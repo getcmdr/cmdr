@@ -411,6 +411,10 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
+  "fileExplorer.typeToJump.quickFindHint": "{shortcut} 搜尋子資料夾",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "0b32724"
+  },
   "fileExplorer.quickFilter.prefix": "篩選：",
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"

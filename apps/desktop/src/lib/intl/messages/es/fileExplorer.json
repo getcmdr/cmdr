@@ -414,6 +414,10 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
+  "fileExplorer.typeToJump.quickFindHint": "{shortcut} para buscar en subcarpetas",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "0b32724"
+  },
   "fileExplorer.quickFilter.prefix": "Filtrar: ",
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"

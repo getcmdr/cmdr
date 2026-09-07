@@ -991,6 +991,17 @@
         jump.backspace()
     }
 
+    /**
+     * Reads the type-to-jump buffer and clears it in one step, so a caller that
+     * escalates what was typed into something else (quick find) can't leave the
+     * indicator up or let the next keystroke extend a buffer already consumed.
+     */
+    export function takeJumpBuffer(): string {
+        const buffer = jump.buffer
+        jump.clearJumpState()
+        return buffer
+    }
+
     // Whether the Backspace being held edited a pattern (`routeTypingKey`); per pane, not reactive.
     let backspaceHoldClaimed = false
     export function isBackspaceHoldClaimed(): boolean {

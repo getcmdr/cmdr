@@ -653,6 +653,13 @@
     "description": "Visible label before the typed characters in the quick-filter indicator, shown while typing narrows the file list to matching names (the typed text follows in its own styled span). Keep the gap before the typed text (a trailing space, or nothing after a full-width colon). It's the same word as the Filter option in Settings (settings.fileExplorer.typeToJump.mode.opt.filter).",
     "screenshot": "quick-filter-badge.png"
   },
+  "fileExplorer.typeToJump.quickFindHint": "{shortcut} to search subfolders",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "description": "Hint next to the typed characters in the type-to-jump indicator. Shows which shortcut turns what they typed into a recursive search of the current folder. {shortcut} is the key combination.",
+    "placeholders": {
+      "shortcut": "the key combination bound to the quick find command"
+    }
+  },
   "fileExplorer.searchResults.unavailableTitle": "Search results no longer available",
   "@fileExplorer.searchResults.unavailableTitle": {
     "description": "Title of an empty-state message shown when a saved search-results view can no longer be displayed because its data was cleared."

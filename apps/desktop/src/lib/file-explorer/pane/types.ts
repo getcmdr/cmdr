@@ -392,6 +392,8 @@ export interface FilePaneAPI {
   endFilterTyping(): void
   /** Quick filter: a key that could have typed `char` ran its command (the once-ever hint). */
   noteFilterKeyRanCommand(char: string): void
+  /** Type-to-jump: read the buffer and clear it in one step (what quick find escalates). */
+  takeJumpBuffer(): string
 
   /** Debug only: inject a FriendlyError into this pane's error state. */
   injectError(friendly: FriendlyError): void

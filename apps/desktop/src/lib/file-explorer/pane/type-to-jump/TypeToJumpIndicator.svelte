@@ -1,6 +1,7 @@
 <script lang="ts">
     import { tString } from '#lib/intl/messages.svelte.js'
     import Icon from '#lib/ui/Icon.svelte'
+    import { getFirstShortcutReactive } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 
     /**
      * Tooltip-like overlay that surfaces the user's in-flight type-to-jump buffer
@@ -38,6 +39,8 @@
     }
 
     const { buffer, visible, stale, kind = 'jump', caret = false, onClear }: Props = $props()
+
+    const quickFindShortcut = $derived(getFirstShortcutReactive('search.quickFind'))
 </script>
 
 {#if visible}
@@ -49,6 +52,11 @@
                     class="caret"
                     aria-hidden="true"
                 ></span>{/if}
+            {#if kind === 'jump' && quickFindShortcut}
+                <span class="hint"
+                    >{tString('fileExplorer.typeToJump.quickFindHint', { shortcut: quickFindShortcut })}</span
+                >
+            {/if}
         </span>
         {#if onClear}
             <button
@@ -103,6 +111,12 @@
         font-family: var(--font-mono);
         color: var(--color-accent-text);
         transition: color var(--transition-base);
+    }
+
+    .hint {
+        margin-left: var(--spacing-sm);
+        color: var(--color-text-tertiary);
+        font-size: var(--font-size-xs);
     }
 
     .caret {
