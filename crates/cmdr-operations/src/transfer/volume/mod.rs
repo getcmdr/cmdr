@@ -213,6 +213,11 @@ mod no_content_skip_tests;
 #[cfg(test)]
 mod source_length_tests;
 
+/// A source whose length shows only at its end copies in one decode, and a
+/// known-length copy beside it keeps its exact length and total.
+#[cfg(test)]
+mod unknown_length_tests;
+
 /// A copied folder keeps its source folder's dates, stamped after its contents.
 #[cfg(test)]
 mod folder_metadata_tests;
