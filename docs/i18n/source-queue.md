@@ -576,3 +576,7 @@ the entries (`docs/guides/multi-agent-refactors.md` § Fan-out sweeps).
   patterns, not the key entries); `sed -i` fixed termbase drift in my own `values.json` files, never a catalog. (all)
 - `i18n:apply --lang es-419 --values …` lists the eight keys an overlay never forks as "Not covered", which reads like a
   miss; an overlay run could skip that list. (es-419)
+- `i18n:check-locale` DOES take several tags with one `--keys-file` (13 locales plus `es-419` in one 60 s call), so only
+  `i18n:apply` still lacks multi-locale input. `i18n:pile` silently honors only the LAST `--lang` when given several. A
+  one-off Node script (scratchpad, never a catalog) wrote the 13 `values.json` files from one table; an
+  `i18n:apply --values` that takes one `{ tag: { key: value } }` file would replace it. (all, compressed-size batch)

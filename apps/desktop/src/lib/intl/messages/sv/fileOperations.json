@@ -297,6 +297,10 @@
   "@fileOperations.transferDialog.scanFile": {
     "sourceHash": "46012b1"
   },
+  "fileOperations.transferDialog.scanSizeFloor": "{known, select, yes {minst <size></size>} other {okänd storlek}}",
+  "@fileOperations.transferDialog.scanSizeFloor": {
+    "sourceHash": "1153c60"
+  },
   "fileOperations.transferDialog.scanDir": "{count, plural, one {mapp} other {mappar}}",
   "@fileOperations.transferDialog.scanDir": {
     "sourceHash": "46b23b5"
@@ -937,6 +941,23 @@
   "@fileOperations.transferProgress.sizeProgressValueText": {
     "sourceHash": "edce3be"
   },
+  "fileOperations.transferProgress.sizeEstimateNote": "Det här är en uppskattning: den exakta storleken är inte känd än.",
+  "@fileOperations.transferProgress.sizeEstimateNote": {
+    "sourceHash": "18ff9c1"
+  },
+  "fileOperations.transferProgress.approximateSize": "~<size></size>",
+  "@fileOperations.transferProgress.approximateSize": {
+    "sourceHash": "58e856e",
+    "sameAsSourceJustification": "The ~ is the short \"about\" mark this Swedish catalog already writes before an amount (ai.local.etaSeconds, etaMinutes, and etaHours keep it); the size cell is narrow, so a spelled-out word would crowd it."
+  },
+  "fileOperations.transferProgress.sizeEstimateValueText": "{doneText} av cirka {totalText}",
+  "@fileOperations.transferProgress.sizeEstimateValueText": {
+    "sourceHash": "bd27202"
+  },
+  "fileOperations.transferProgress.sizeWrittenValueText": "Hittills skrivet: {doneText}",
+  "@fileOperations.transferProgress.sizeWrittenValueText": {
+    "sourceHash": "1e592c0"
+  },
   "fileOperations.transferProgress.fileProgressValueText": "{count, plural, one {{doneText} av {totalText} fil} other {{doneText} av {totalText} filer}}",
   "@fileOperations.transferProgress.fileProgressValueText": {
     "sourceHash": "56bd593"
@@ -1432,6 +1453,10 @@
   "fileOperations.transferTree.filesTotal": "{countText} {count, plural, one {fil} other {filer}}",
   "@fileOperations.transferTree.filesTotal": {
     "sourceHash": "76ef0a6"
+  },
+  "fileOperations.transferTree.unknownSize": "{started, select, yes {{doneText} hittills} other {okänd storlek}}",
+  "@fileOperations.transferTree.unknownSize": {
+    "sourceHash": "854e4cd"
   },
   "fileOperations.transferTree.filesProgress": "{doneText} / {totalText} {total, plural, one {fil} other {filer}}",
   "@fileOperations.transferTree.filesProgress": {

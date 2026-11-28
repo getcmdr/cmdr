@@ -295,6 +295,10 @@
   "@fileOperations.transferDialog.scanFile": {
     "sourceHash": "46012b1"
   },
+  "fileOperations.transferDialog.scanSizeFloor": "{known, select, yes {至少 <size></size>} other {大小未知}}",
+  "@fileOperations.transferDialog.scanSizeFloor": {
+    "sourceHash": "1153c60"
+  },
   "fileOperations.transferDialog.scanDir": "{count, plural, other {個資料夾}}",
   "@fileOperations.transferDialog.scanDir": {
     "sourceHash": "46b23b5"
@@ -935,6 +939,22 @@
   "@fileOperations.transferProgress.sizeProgressValueText": {
     "sourceHash": "edce3be"
   },
+  "fileOperations.transferProgress.sizeEstimateNote": "這是估算值：目前還不知道確切的大小。",
+  "@fileOperations.transferProgress.sizeEstimateNote": {
+    "sourceHash": "18ff9c1"
+  },
+  "fileOperations.transferProgress.approximateSize": "約 <size></size>",
+  "@fileOperations.transferProgress.approximateSize": {
+    "sourceHash": "58e856e"
+  },
+  "fileOperations.transferProgress.sizeEstimateValueText": "{doneText}，共約 {totalText}",
+  "@fileOperations.transferProgress.sizeEstimateValueText": {
+    "sourceHash": "bd27202"
+  },
+  "fileOperations.transferProgress.sizeWrittenValueText": "目前已寫入 {doneText}",
+  "@fileOperations.transferProgress.sizeWrittenValueText": {
+    "sourceHash": "1e592c0"
+  },
   "fileOperations.transferProgress.fileProgressValueText": "{count, plural, other {{doneText} 個檔案，共 {totalText} 個}}",
   "@fileOperations.transferProgress.fileProgressValueText": {
     "sourceHash": "56bd593"
@@ -1430,6 +1450,10 @@
   "fileOperations.transferTree.filesTotal": "{countText} 個{count, plural, other {檔案}}",
   "@fileOperations.transferTree.filesTotal": {
     "sourceHash": "76ef0a6"
+  },
+  "fileOperations.transferTree.unknownSize": "{started, select, yes {已寫入 {doneText}} other {大小未知}}",
+  "@fileOperations.transferTree.unknownSize": {
+    "sourceHash": "854e4cd"
   },
   "fileOperations.transferTree.filesProgress": "{doneText} / {totalText} 個{total, plural, other {檔案}}",
   "@fileOperations.transferTree.filesProgress": {

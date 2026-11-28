@@ -298,6 +298,10 @@
   "@fileOperations.transferDialog.scanFile": {
     "sourceHash": "46012b1"
   },
+  "fileOperations.transferDialog.scanSizeFloor": "{known, select, yes {au moins <size></size>} other {taille inconnue}}",
+  "@fileOperations.transferDialog.scanSizeFloor": {
+    "sourceHash": "1153c60"
+  },
   "fileOperations.transferDialog.scanDir": "{count, plural, one {dossier} many {dossiers} other {dossiers}}",
   "@fileOperations.transferDialog.scanDir": {
     "sourceHash": "46b23b5"
@@ -938,6 +942,23 @@
   "@fileOperations.transferProgress.sizeProgressValueText": {
     "sourceHash": "edce3be"
   },
+  "fileOperations.transferProgress.sizeEstimateNote": "Il s’agit d’une estimation : la taille exacte n’est pas encore connue.",
+  "@fileOperations.transferProgress.sizeEstimateNote": {
+    "sourceHash": "18ff9c1"
+  },
+  "fileOperations.transferProgress.approximateSize": "~<size></size>",
+  "@fileOperations.transferProgress.approximateSize": {
+    "sourceHash": "58e856e",
+    "sameAsSourceJustification": "The ~ is the short \"about\" mark this French catalog already writes before an amount (ai.local.etaSeconds, etaMinutes, and etaHours keep it); the size cell is narrow, so a spelled-out word would crowd it."
+  },
+  "fileOperations.transferProgress.sizeEstimateValueText": "{doneText} sur environ {totalText}",
+  "@fileOperations.transferProgress.sizeEstimateValueText": {
+    "sourceHash": "bd27202"
+  },
+  "fileOperations.transferProgress.sizeWrittenValueText": "Déjà écrit : {doneText}",
+  "@fileOperations.transferProgress.sizeWrittenValueText": {
+    "sourceHash": "1e592c0"
+  },
   "fileOperations.transferProgress.fileProgressValueText": "{count, plural, one {{doneText} sur {totalText} fichier} many {{doneText} sur {totalText} fichiers} other {{doneText} sur {totalText} fichiers}}",
   "@fileOperations.transferProgress.fileProgressValueText": {
     "sourceHash": "56bd593"
@@ -1434,6 +1455,10 @@
   "fileOperations.transferTree.filesTotal": "{countText} {count, plural, one {fichier} many {fichiers} other {fichiers}}",
   "@fileOperations.transferTree.filesTotal": {
     "sourceHash": "76ef0a6"
+  },
+  "fileOperations.transferTree.unknownSize": "{started, select, yes {{doneText} pour l’instant} other {taille inconnue}}",
+  "@fileOperations.transferTree.unknownSize": {
+    "sourceHash": "854e4cd"
   },
   "fileOperations.transferTree.filesProgress": "{doneText} / {totalText} {total, plural, one {fichier} many {fichiers} other {fichiers}}",
   "@fileOperations.transferTree.filesProgress": {

@@ -297,6 +297,10 @@
   "@fileOperations.transferDialog.scanFile": {
     "sourceHash": "46012b1"
   },
+  "fileOperations.transferDialog.scanSizeFloor": "{known, select, yes {alespoň <size></size>} other {velikost neznámá}}",
+  "@fileOperations.transferDialog.scanSizeFloor": {
+    "sourceHash": "1153c60"
+  },
   "fileOperations.transferDialog.scanDir": "{count, plural, one {složka} few {složky} many {složky} other {složek}}",
   "@fileOperations.transferDialog.scanDir": {
     "sourceHash": "46b23b5"
@@ -937,6 +941,23 @@
   "@fileOperations.transferProgress.sizeProgressValueText": {
     "sourceHash": "edce3be"
   },
+  "fileOperations.transferProgress.sizeEstimateNote": "Jde o odhad: přesná velikost zatím není známá.",
+  "@fileOperations.transferProgress.sizeEstimateNote": {
+    "sourceHash": "18ff9c1"
+  },
+  "fileOperations.transferProgress.approximateSize": "~<size></size>",
+  "@fileOperations.transferProgress.approximateSize": {
+    "sourceHash": "58e856e",
+    "sameAsSourceJustification": "The ~ is the short \"about\" mark this Czech catalog already writes before an amount (ai.local.etaSeconds, etaMinutes, and etaHours keep it); the size cell is narrow, so a spelled-out word would crowd it."
+  },
+  "fileOperations.transferProgress.sizeEstimateValueText": "{doneText} z přibližně {totalText}",
+  "@fileOperations.transferProgress.sizeEstimateValueText": {
+    "sourceHash": "bd27202"
+  },
+  "fileOperations.transferProgress.sizeWrittenValueText": "Dosud zapsáno {doneText}",
+  "@fileOperations.transferProgress.sizeWrittenValueText": {
+    "sourceHash": "1e592c0"
+  },
   "fileOperations.transferProgress.fileProgressValueText": "{count, plural, one {{doneText} z {totalText} souboru} few {{doneText} z {totalText} souborů} many {{doneText} z {totalText} souboru} other {{doneText} z {totalText} souborů}}",
   "@fileOperations.transferProgress.fileProgressValueText": {
     "sourceHash": "56bd593"
@@ -1432,6 +1453,10 @@
   "fileOperations.transferTree.filesTotal": "{countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}",
   "@fileOperations.transferTree.filesTotal": {
     "sourceHash": "76ef0a6"
+  },
+  "fileOperations.transferTree.unknownSize": "{started, select, yes {zatím {doneText}} other {velikost neznámá}}",
+  "@fileOperations.transferTree.unknownSize": {
+    "sourceHash": "854e4cd"
   },
   "fileOperations.transferTree.filesProgress": "{doneText} / {totalText} {total, plural, one {souboru} few {souborů} many {souboru} other {souborů}}",
   "@fileOperations.transferTree.filesProgress": {

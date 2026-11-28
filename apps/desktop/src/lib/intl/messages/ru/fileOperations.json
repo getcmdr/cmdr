@@ -296,6 +296,10 @@
   "@fileOperations.transferDialog.scanFile": {
     "sourceHash": "46012b1"
   },
+  "fileOperations.transferDialog.scanSizeFloor": "{known, select, yes {не менее <size></size>} other {размер неизвестен}}",
+  "@fileOperations.transferDialog.scanSizeFloor": {
+    "sourceHash": "1153c60"
+  },
   "fileOperations.transferDialog.scanDir": "{count, plural, one {папка} few {папки} many {папок} other {папки}}",
   "@fileOperations.transferDialog.scanDir": {
     "sourceHash": "46b23b5"
@@ -936,6 +940,23 @@
   "@fileOperations.transferProgress.sizeProgressValueText": {
     "sourceHash": "edce3be"
   },
+  "fileOperations.transferProgress.sizeEstimateNote": "Это примерное значение: точный размер пока неизвестен.",
+  "@fileOperations.transferProgress.sizeEstimateNote": {
+    "sourceHash": "18ff9c1"
+  },
+  "fileOperations.transferProgress.approximateSize": "~<size></size>",
+  "@fileOperations.transferProgress.approximateSize": {
+    "sourceHash": "58e856e",
+    "sameAsSourceJustification": "The ~ is the short \"about\" mark this Russian catalog already writes before an amount (ai.local.etaSeconds, etaMinutes, and etaHours keep it); the size cell is narrow, so a spelled-out word would crowd it."
+  },
+  "fileOperations.transferProgress.sizeEstimateValueText": "{doneText} из примерно {totalText}",
+  "@fileOperations.transferProgress.sizeEstimateValueText": {
+    "sourceHash": "bd27202"
+  },
+  "fileOperations.transferProgress.sizeWrittenValueText": "Пока записано: {doneText}",
+  "@fileOperations.transferProgress.sizeWrittenValueText": {
+    "sourceHash": "1e592c0"
+  },
   "fileOperations.transferProgress.fileProgressValueText": "{count, plural, one {{doneText} из {totalText} файла} few {{doneText} из {totalText} файлов} many {{doneText} из {totalText} файлов} other {{doneText} из {totalText} файла}}",
   "@fileOperations.transferProgress.fileProgressValueText": {
     "sourceHash": "56bd593"
@@ -1431,6 +1452,10 @@
   "fileOperations.transferTree.filesTotal": "{countText} {count, plural, one {файл} few {файла} many {файлов} other {файла}}",
   "@fileOperations.transferTree.filesTotal": {
     "sourceHash": "76ef0a6"
+  },
+  "fileOperations.transferTree.unknownSize": "{started, select, yes {записано {doneText}} other {размер неизвестен}}",
+  "@fileOperations.transferTree.unknownSize": {
+    "sourceHash": "854e4cd"
   },
   "fileOperations.transferTree.filesProgress": "{doneText} / {totalText} {total, plural, one {файл} few {файла} many {файлов} other {файла}}",
   "@fileOperations.transferTree.filesProgress": {

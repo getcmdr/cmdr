@@ -297,6 +297,10 @@
   "@fileOperations.transferDialog.scanFile": {
     "sourceHash": "46012b1"
   },
+  "fileOperations.transferDialog.scanSizeFloor": "{known, select, yes {pelo menos <size></size>} other {tamanho desconhecido}}",
+  "@fileOperations.transferDialog.scanSizeFloor": {
+    "sourceHash": "1153c60"
+  },
   "fileOperations.transferDialog.scanDir": "{count, plural, one {pasta} many {pastas} other {pastas}}",
   "@fileOperations.transferDialog.scanDir": {
     "sourceHash": "46b23b5"
@@ -938,6 +942,23 @@
   "@fileOperations.transferProgress.sizeProgressValueText": {
     "sourceHash": "edce3be"
   },
+  "fileOperations.transferProgress.sizeEstimateNote": "É uma estimativa: o tamanho exato ainda é desconhecido.",
+  "@fileOperations.transferProgress.sizeEstimateNote": {
+    "sourceHash": "18ff9c1"
+  },
+  "fileOperations.transferProgress.approximateSize": "~<size></size>",
+  "@fileOperations.transferProgress.approximateSize": {
+    "sourceHash": "58e856e",
+    "sameAsSourceJustification": "The ~ is the short \"about\" mark this Portuguese catalog already writes before an amount (ai.local.etaSeconds, etaMinutes, and etaHours keep it); the size cell is narrow, so a spelled-out word would crowd it."
+  },
+  "fileOperations.transferProgress.sizeEstimateValueText": "{doneText} de cerca de {totalText}",
+  "@fileOperations.transferProgress.sizeEstimateValueText": {
+    "sourceHash": "bd27202"
+  },
+  "fileOperations.transferProgress.sizeWrittenValueText": "Gravado até agora: {doneText}",
+  "@fileOperations.transferProgress.sizeWrittenValueText": {
+    "sourceHash": "1e592c0"
+  },
   "fileOperations.transferProgress.fileProgressValueText": "{count, plural, one {{doneText} de {totalText} arquivo} many {{doneText} de {totalText} arquivos} other {{doneText} de {totalText} arquivos}}",
   "@fileOperations.transferProgress.fileProgressValueText": {
     "sourceHash": "56bd593"
@@ -1433,6 +1454,10 @@
   "fileOperations.transferTree.filesTotal": "{countText} {count, plural, one {arquivo} many {arquivos} other {arquivos}}",
   "@fileOperations.transferTree.filesTotal": {
     "sourceHash": "76ef0a6"
+  },
+  "fileOperations.transferTree.unknownSize": "{started, select, yes {{doneText} até agora} other {tamanho desconhecido}}",
+  "@fileOperations.transferTree.unknownSize": {
+    "sourceHash": "854e4cd"
   },
   "fileOperations.transferTree.filesProgress": "{doneText} / {totalText} {total, plural, one {arquivo} many {arquivos} other {arquivos}}",
   "@fileOperations.transferTree.filesProgress": {
