@@ -62,6 +62,9 @@ pub(crate) fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) ->
             .compression()
             .is_some_and(|compression| bytes_match_compression_magic(compression, header)),
         ArchiveFormat::SevenZ => header.starts_with(&[0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]),
+        // A member header's method id (`-lh5-`) at offset 2, with its level's
+        // size field plausible. A self-extracting `.exe` LZH isn't routed.
+        ArchiveFormat::Lha => super::read::starts_an_lha_header(header),
         ArchiveFormat::Compressed(compression) => bytes_match_compression_magic(compression, header),
     }
 }

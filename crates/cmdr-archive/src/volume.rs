@@ -1000,3 +1000,7 @@ mod volume_runtime_test;
 #[cfg(test)]
 #[path = "volume_compressed_test.rs"]
 mod volume_compressed_test;
+
+#[cfg(test)]
+#[path = "volume_lha_test.rs"]
+mod volume_lha_test;

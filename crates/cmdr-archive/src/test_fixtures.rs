@@ -10,6 +10,9 @@ use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, System, ZipWriter};
 
+mod lha;
+pub use lha::*;
+
 /// A file to write into a fixture zip.
 pub struct FixtureFile {
     /// The entry's inner path. A trailing `/` writes a directory entry.

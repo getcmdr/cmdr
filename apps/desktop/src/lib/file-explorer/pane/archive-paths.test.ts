@@ -161,6 +161,13 @@ describe('pathInsideArchive — tar family and 7z', () => {
       expect(isWritableArchiveName(name), name).toBe(false)
     }
   })
+
+  it('reads an LZH as a read-only archive under either suffix', () => {
+    for (const name of ['old.lzh', 'old.lha', 'GAME.LHA']) {
+      expect(pathInsideArchive(`/dir/${name}/inner`), name).toBe(true)
+      expect(isWritableArchiveName(name), name).toBe(false)
+    }
+  })
 })
 
 describe('archiveNameFromPath — the archive display name for a prompt', () => {

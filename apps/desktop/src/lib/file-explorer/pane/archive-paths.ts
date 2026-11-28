@@ -31,6 +31,8 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
   '.tar',
   '.zip',
   '.7z',
+  '.lzh',
+  '.lha',
   // Zip containers that are a DOCUMENT or an app package rather than an archive
   // the user assembled. Browsable, never writable — see below.
   '.docx',
@@ -51,7 +53,7 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
 ]
 
 /**
- * The WRITABLE archive suffixes: only zip. tar and 7z are browse + extract only,
+ * The WRITABLE archive suffixes: only zip. tar, 7z, and LZH are browse + extract only,
  * so a pane inside one gets the read-only archive capability. Mirrors the backend
  * write chokepoint (`archive_edit::ensure_zip_writable`).
  *

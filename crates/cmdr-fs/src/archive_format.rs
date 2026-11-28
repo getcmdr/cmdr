@@ -39,6 +39,11 @@ pub enum ArchiveFormat {
     Tar(TarCodec),
     /// A 7z archive (read-only).
     SevenZ,
+    /// An LZH / LHA archive (`.lzh`, `.lha`; read-only). Each member's header
+    /// sits right before its data and records the data's length, so the index
+    /// hops header to header and a member reads on its own: random-access, like
+    /// a zip.
+    Lha,
     /// ONE file wrapped in one compression stream (`notes.txt.gz`), shown the way
     /// 7-Zip and Total Commander show it: a read-only folder holding the single
     /// decompressed file. Sequential, like a compressed tar.
@@ -109,7 +114,7 @@ pub enum Compression {
 
 impl ArchiveFormat {
     /// The format as a person (or a model) names it: `zip`, `tar`, `tar.gz`,
-    /// `tar.bz2`, `tar.xz`, `tar.zst`, `tar.lz4`, `tar.br`, `tar.Z`, `7z`, and for a
+    /// `tar.bz2`, `tar.xz`, `tar.zst`, `tar.lz4`, `tar.br`, `tar.Z`, `7z`, `lzh`, and for a
     /// single compressed file `gz`,
     /// `bz2`, `xz`, `zst`, `lz4`, `br`, `Z`. The canonical suffix without its dot,
     /// so it round-trips through [`format_for_name`].
@@ -130,6 +135,7 @@ impl ArchiveFormat {
             ArchiveFormat::Tar(TarCodec::Brotli) => "tar.br",
             ArchiveFormat::Tar(TarCodec::Lzw) => "tar.Z",
             ArchiveFormat::SevenZ => "7z",
+            ArchiveFormat::Lha => "lzh",
             ArchiveFormat::Compressed(Compression::Gzip) => "gz",
             ArchiveFormat::Compressed(Compression::Bzip2) => "bz2",
             ArchiveFormat::Compressed(Compression::Xz) => "xz",
@@ -143,8 +149,8 @@ impl ArchiveFormat {
     /// Whether extracting from this format is inherently SEQUENTIAL: the whole
     /// stream (or a solid block) must be decoded front-to-back, so there's no
     /// cheap random access to an arbitrary entry. A plain `.tar` and a `.zip` are
-    /// random-access; a compressed tar, 7z, and a single compressed file are
-    /// sequential.
+    /// random-access, and so is an LZH; a compressed tar, 7z, and a single
+    /// compressed file are sequential.
     ///
     /// Drives the copy planner's one-pass strategy (the O(n²) trap: a per-entry
     /// random read of a sequential archive re-decodes the prefix every time).
@@ -155,6 +161,9 @@ impl ArchiveFormat {
             ArchiveFormat::Tar(TarCodec::Plain) => false,
             ArchiveFormat::Tar(_) => true,
             ArchiveFormat::SevenZ => true,
+            // Every member's header records where its data ends, so the index
+            // seeks past what it doesn't need and a member decodes on its own.
+            ArchiveFormat::Lha => false,
             ArchiveFormat::Compressed(_) => true,
         }
     }
@@ -165,9 +174,11 @@ impl ArchiveFormat {
     /// gzip's header). What an archive volume answers for `Volume::namer`.
     pub const fn namer(self) -> crate::app_path::Namer {
         match self {
-            ArchiveFormat::Zip | ArchiveFormat::Ooxml | ArchiveFormat::Tar(_) | ArchiveFormat::Compressed(_) => {
-                crate::app_path::Namer::Bytes
-            }
+            ArchiveFormat::Zip
+            | ArchiveFormat::Ooxml
+            | ArchiveFormat::Tar(_)
+            | ArchiveFormat::Lha
+            | ArchiveFormat::Compressed(_) => crate::app_path::Namer::Bytes,
             ArchiveFormat::SevenZ => crate::app_path::Namer::Units,
         }
     }
@@ -226,6 +237,8 @@ fn matching_suffix(name: &str) -> Option<(usize, ArchiveFormat)> {
         (".tar", ArchiveFormat::Tar(TarCodec::Plain)),
         (".zip", ArchiveFormat::Zip),
         (".7z", ArchiveFormat::SevenZ),
+        (".lzh", ArchiveFormat::Lha),
+        (".lha", ArchiveFormat::Lha),
         // Zip containers that are a DOCUMENT or an app package, not an archive
         // the user assembled. Browsable (they really are zips), never writable.
         (".docx", ArchiveFormat::Ooxml),
@@ -437,6 +450,7 @@ mod tests {
             ArchiveFormat::Tar(TarCodec::Brotli),
             ArchiveFormat::Tar(TarCodec::Lzw),
             ArchiveFormat::SevenZ,
+            ArchiveFormat::Lha,
             ArchiveFormat::Compressed(Compression::Gzip),
             ArchiveFormat::Compressed(Compression::Bzip2),
             ArchiveFormat::Compressed(Compression::Xz),
@@ -495,6 +509,17 @@ mod tests {
             Some(ArchiveFormat::Compressed(Compression::Lzw))
         );
         assert_eq!(decompressed_name("a.tar.lz4"), None);
+    }
+
+    #[test]
+    fn lzh_and_lha_are_one_random_access_format() {
+        for name in ["old.lzh", "old.lha", "OLD.LZH", "Game.Lha"] {
+            assert_eq!(format_for_name(name), Some(ArchiveFormat::Lha), "{name}");
+        }
+        assert_eq!(format_for_name(".lzh"), None);
+        assert!(!ArchiveFormat::Lha.is_sequential());
+        assert_eq!(ArchiveFormat::Lha.namer(), crate::app_path::Namer::Bytes);
+        assert_eq!(decompressed_name("old.lzh"), None);
     }
 
     #[test]

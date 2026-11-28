@@ -167,7 +167,8 @@ by reading each decoder's source, 2026-11-28): zstd's window caps at `ruzstd`'s 
 without `--long`; past it the frame fails as `TooLarge`), an LZ4 block at 4 MiB, brotli's window at 16 MiB
 (`brotli-decompressor` 6.0.1 refuses the large-window extension), Unix `compress`'s LZW table at 2^16 codes (`compcol`
 0.8.0), and deflate and bzip2 at their formats' fixed 32 KiB and 900 KB. A decompression bomb therefore costs CPU, never
-memory: output streams through the bounded channel below.
+memory: output streams through the bounded channel below. The one decoder that holds its input is LZH's, capped per
+member (§ "LZH / LHA").
 
 ## Zip Slip guarantee (`sanitize_entry_name`)
 
@@ -358,7 +359,8 @@ bzip2, xz, zstd, LZ4, brotli, `compress`), each with its short aliases.
 
 The boundary detector (`../boundary.rs`) then confirms with per-format magic (`bytes_match_archive_magic`; a compressed
 tar takes its compression's check, the same one a single file takes): zip `PK`, gzip `1f 8b`, bzip2 `BZh`, xz
-`fd 37 7a 58 5a 00`, zstd `28 b5 2f fd`, LZ4 frame `04 22 4d 18`, Unix `compress` `1f 9d`, 7z `37 7a bc af 27 1c`, and —
+`fd 37 7a 58 5a 00`, zstd `28 b5 2f fd`, LZ4 frame `04 22 4d 18`, Unix `compress` `1f 9d`, 7z `37 7a bc af 27 1c`, an
+LZH's method id (`-lh5-`) at offset 2 with its level's size field plausible (`lha_header::starts_an_lha_header`), and —
 the one that isn't at offset 0 — a plain tar's `ustar` at offset 257, so the confirm reads a 512-byte prefix
 (`ARCHIVE_MAGIC_PREFIX_LEN`). Brotli has no signature, so its confirm DECODES that prefix and accepts it unless the
 decoder calls the bytes invalid (running out of input is fine), capped at 64 KiB of output; a mislabeled `.br` fails
@@ -463,6 +465,54 @@ single decode from the start, read to the stream's end.
   so a file that changes between them fails the copy as a changed source, never lands short.
 - **Multi-member gzip, concatenated xz streams, zstd and LZ4 frames all decode whole**, like their CLIs (§ "Codecs").
 
+## LZH / LHA (`lha.rs`, `lha_header.rs`, `lha_codec.rs`)
+
+`.lzh` and `.lha` are `ArchiveFormat::Lha`, read-only. An LZH is a run of members, each a header followed by its stored
+bytes, ended by a zero byte.
+
+- **Our own sans-IO header parser** (`lha_header::parse_header`): handed the bytes at a header's start, it answers the
+  header, the end, or `NeedBytes(n)`, and never reads. Levels 0 to 3, with the extended headers a listing needs (file
+  and folder names, UTF-16 names, code page, Unix mode and mtime, Windows FILETIMEs, 64-bit sizes) and the integrity
+  checks each level has: the 8-bit sum (levels 0 and 1) and the header CRC16 (levels 2 and 3, the CRC record's own bytes
+  read as zero). Every size is checked against the buffer, and a header past `MAX_HEADER_LEN` (64 KiB) is refused before
+  it's buffered, as libarchive refuses one. Written from the public format notes with libarchive's reader as a
+  cross-check of field offsets; no code ported. Level 1's gotcha: its compressed size COUNTS the extended headers, so
+  the data starts after the chain and is that much shorter.
+- **Decision: random-access (`is_sequential` is `false`).** Every header records its member's stored length, so the walk
+  hops header to header without decoding, and a member is one contiguous byte range a read seeks straight to. So no
+  one-pass extract: the copy engine reads member by member, as for a zip. The walk reads headers through a 64 KiB window
+  (`HeaderWindow`), so a remote archive of small members costs one ranged read per window, not one per member (pinned by
+  `the_header_walk_reads_small_members_through_one_window`).
+- **Decoders: `compcol`'s `lha` feature, behind `lha_codec.rs` alone.** `-lh1-`, `-lh2-`, `-lh4-` to `-lh7-` decode;
+  `-lh0-` and LArc's `-lz4-` are stored. `-lh3-`, `-lh8-`, `-lzs-`, `-lz5-`, and any other id list but read as typed
+  `Unsupported` (compcol's `lzs` is Stac LZS and its `lz5` is Lizard, not LArc's). The streaming API fits with one cost:
+  compcol 0.8.0 buffers a member's whole COMPRESSED payload before decoding (the static-Huffman methods end only at a
+  block boundary), and `-lh1-` / `-lh2-` also build their whole output (verified by reading compcol's `lha` module
+  source, 2026-11-28). So `lha_codec::MAX_BUFFERED_BYTES` (256 MiB) caps what a member may make it hold, typed
+  `TooLarge` before a byte is read; output still reaches the pump in caller buffers, so the chunk channel stays bounded.
+  Every decoder gets the header's original size (`DecoderConfig::with_len`), which `-lh1-` and `-lh2-` need to know
+  where they end.
+- **Integrity: every read checks the member's length and CRC16 at its end** (`CheckedMember`), typed `Corrupt` through a
+  private error type downcast at the pump (`classify_read_error`), as compcol's own errors are downcast in
+  `lha_codec::classify`. ❌ Never by message.
+- **Names: decoded once the walk has seen every header**, so an archive's names read in one encoding (`NameDecoder`): a
+  UTF-16 name wins, then a recorded code page (UTF-8, 932, 437, 1252), then UTF-8 if every remaining name is valid
+  UTF-8, then Shift_JIS if every one decodes cleanly as it (LHA was above all the Japanese archiver), else each header's
+  OS default: CP437 for MS-DOS, OS/2, and level 0, Windows-1252 otherwise. `0xFF` (the folder separator in level 1 to 3
+  folder headers, and a level 0/1 quirk in names) becomes `/` BEFORE decoding, which is safe because `0xFF` is never
+  part of a UTF-8 or Shift_JIS character, while `\` is split only AFTER decoding, by the sanitizer, because it's a
+  Shift_JIS trail byte (`表` is `95 5C`). Tradeoff: a European name that happens to decode cleanly as Shift_JIS reads as
+  kanji. Then every name passes `sanitize_entry_name`.
+- **What a member records**: a link (Unix mode `S_IFLNK`) names its target after a `|` in its own name, which the
+  listing drops; mode is the low nine bits, `None` when no Unix mode was recorded (a DOS attribute byte isn't one); a
+  DOS time (levels 0 and 1 without a Unix extension) is the writer's wall clock, read like a zip's
+  (`zip_times::wall_clock_to_unix`).
+- **Broken archives**: bytes that aren't an LHA header at the start are `NotAnArchive`; a bad header later, a cut-off
+  header, or a checksum or CRC mismatch is `Corrupt` for the whole parse; a level past 3 is `Unsupported`. A member
+  whose data runs past the file's end is the last one: it lists, and its read fails `Corrupt`, so a cut-off download
+  still shows what it holds. Bytes after the zero end mark (libarchive's `withjunk` fixture) are ignored. A
+  self-extracting `.exe` LZH isn't routed (the boundary magic wants a method id at offset 2).
+
 ## Testing
 
 `test_fixtures.rs` (lives at the archive root, shared with the volume/mutation/watch tests) builds clean zips with the
@@ -500,3 +550,12 @@ reach the user as the same `VolumeError::IoError`). `compressed_test.rs` covers 
 the outer-name fallback, hostile FNAMEs), date, listed versus declared size per format, the measured copy length, the
 one-pass extract, bounded chunks for an 8 MiB bomb, and corrupt streams. Suffix detection and the sequential class are
 `cmdr_fs::archive_format`'s tests.
+
+`lha_test.rs` reads libarchive's LZH fixtures (`test-fixtures/lha/`, BSD-2, made by LHa for UNIX and a Windows LHA,
+provenance on `test_fixtures::lha_fixture`; `lsar`, `7z`, and libarchive's own expectations were the oracle) at every
+level and with `-lh5-` to `-lh7-`, Shift_JIS, UTF-16, and Latin-1 names, and libarchive's regression cases. Every method
+round-trips at every level through `test_fixtures::lha_archive`, our own writer over compcol's encoders (CRC computed by
+an independent bitwise CRC16), and the hostile cases fail typed: traversal names, bad checksums and CRCs, lying size
+fields, truncation at a header and in data, an unsupported method, a member past the buffer cap, and every prefix and
+single-byte flip of a small archive. `lha_header_test.rs` pins the parser's `NeedBytes` contract and the magic check;
+`../volume_lha_test.rs` drives the `Volume` trait on a local and a remote parent.

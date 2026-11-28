@@ -1,8 +1,8 @@
 # Archive reading core
 
 The read-only engine under the `ArchiveVolume` backend: parse an archive's directory into a synthetic tree and
-stream-decompress entries. Serves zip, tar (every codec), 7z, and a single compressed file behind ONE tree + query
-surface; only parsing and the per-entry read handle differ per format.
+stream-decompress entries. Every format shares ONE tree + query surface; only parsing and the per-entry read handle
+differ.
 
 **Volume-free by design.** Everything here deals in archive-native types (`ArchiveIndex` / `ArchiveNode` /
 `ArchiveError`); the [volume layer](../volume.rs) maps them onto `FileEntry` / `VolumeError`. Keep this module free of
@@ -16,8 +16,8 @@ the `Volume` trait, capability flags, and any write path.
 - `format.rs`: `open_decoder` (every stream codec), plus a re-export of the naming vocabulary (`ArchiveFormat`,
   `format_for_name`, `is_sequential`), which lives in `crates/cmdr-fs/src/archive_format.rs` because
   `FileEntry.is_archive` reads it.
-- `zip.rs` / `tar.rs` / `sevenz.rs` / `compressed.rs` (a bare `.gz` etc. as a one-file folder): per-format parse +
-  producer + `EntryStore` arm. `zip_times.rs`: DOS-only entry times.
+- `zip.rs` / `tar.rs` / `sevenz.rs` / `compressed.rs` (a bare `.gz` etc. as a one-file folder) / `lha.rs` (LZH): per-
+  format parse + producer + `EntryStore` arm (LZH: + `lha_header.rs`, `lha_codec.rs`). `zip_times.rs`: DOS-only times.
 - `source.rs`: the `ArchiveByteSource` seam + `LocalFileSource` / `BytesSource` / `TailCachedSource`.
 - `reader.rs`: `ArchiveEntryReader`, chunked off-executor decompression. `extract.rs`: `SubtreeExtractReader`, the
   decode-once bulk extract for sequential formats.
@@ -35,7 +35,7 @@ the `Volume` trait, capability flags, and any write path.
   executor).
 - **Decompression runs on the passed `Runtime`'s blocking pool**, ❌ never an ambient `spawn_blocking`; reads are
   chunked, never whole-entry buffered.
-- **Compressed tar, 7z, and a single compressed file are SEQUENTIAL-access**; plain `.tar` and zip are random.
+- **Compressed tar, 7z, and a single compressed file are SEQUENTIAL-access**; plain `.tar`, zip, and LZH are random.
   `ArchiveFormat::is_sequential` declares the class (surfaced as `Volume::extraction_is_sequential`).
 - **A size is listed only where the format records one, and a copy read always declares an exact length**
   (`open_read_for_copy` measures with a counting pass when it isn't). ❌ Never a guessed size. DETAILS § "Single
@@ -49,8 +49,9 @@ the `Volume` trait, capability flags, and any write path.
 - **The index cache key is `(path, size, mtime)`** (external edits auto-invalidate); `index_for_local` is blocking, call
   it from `spawn_blocking`.
 - **DoS caps**: per-entry depth (`name::MAX_COMPONENT_DEPTH`, over-deep entries quarantine), total node count
-  (`raw::MAX_TREE_NODES`), and an xz block's dictionary (`format::XZ_MEMORY_LIMIT_KIB`, tar and zip) fail as `TooLarge`;
-  one sidecar's and one index's held xattr bytes drop metadata. ❌ Don't remove any. DETAILS § "Resource caps".
+  (`raw::MAX_TREE_NODES`), an xz block's dictionary (`format::XZ_MEMORY_LIMIT_KIB`, every xz path, zip's included), and
+  an LZH member's buffer (`lha_codec::MAX_BUFFERED_BYTES`) fail as `TooLarge`; one sidecar's and one index's held xattr
+  bytes drop metadata. ❌ Don't remove any. DETAILS § "Resource caps".
 - **AppleDouble sidecars (`__MACOSX/._x`, a tar's `._x`) pair AFTER the sanitizer and never become nodes**: their xattrs
   ride the item (`item_xattrs`). DETAILS § "AppleDouble sidecars".
 

@@ -1,7 +1,7 @@
 //! Archive reading core: parse an archive's directory into a synthetic tree, and
 //! stream-decompress individual entries — the read-only foundation the
-//! `ArchiveVolume` backend is built on. Serves zip, tar (+ gzip/xz/bzip2/zstd),
-//! and 7z behind one tree + query surface; only parsing and the per-entry read
+//! `ArchiveVolume` backend is built on. Serves zip, tar (every codec), 7z, LZH,
+//! and a single compressed file behind one tree + query surface; only parsing and the per-entry read
 //! handle differ per format.
 //!
 //! This module is deliberately decoupled from the `Volume` trait: it deals in
@@ -41,6 +41,9 @@ mod error;
 mod extract;
 mod format;
 mod index;
+mod lha;
+mod lha_codec;
+mod lha_header;
 mod name;
 mod raw;
 mod reader;
@@ -65,6 +68,7 @@ pub use error::ArchiveError;
 pub use extract::{SubtreeExtractReader, SubtreeMember};
 pub use format::{ArchiveFormat, TarCodec, format_for_name, format_for_path};
 pub use index::{ArchiveIndex, ArchiveNode};
+pub(crate) use lha_header::starts_an_lha_header;
 pub use name::{QuarantineReason, SanitizedName, sanitize_entry_name};
 pub use reader::ArchiveEntryReader;
 pub use source::{ArchiveByteSource, BytesSource, DEFAULT_TAIL_CACHE_LEN, LocalFileSource, TailCachedSource};

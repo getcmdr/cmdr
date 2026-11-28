@@ -42,8 +42,8 @@
   Seeds: the knfsd captures (`crates/cmdr-nfs/src/proto/testdata/knfsd/`, hex to binary, no record mark) plus hand-built
   WRITE and COMMIT answers, which no capture has.
 - `archive_index`: `ArchiveIndex::parse` over in-memory zip, tar (plain, gzip, bzip2, xz, zstd, LZ4, brotli,
-  `compress`), 7z, and a single compressed file under every codec; walks the tree asserting every listed path is safe
-  and consistent, then reads up to 256 KiB from each of the first three files.
+  `compress`), 7z, LZH, and a single compressed file under every codec; walks the tree asserting every listed path is
+  safe and consistent, then reads up to 256 KiB from each of the first three files.
 - `archive_entry_name`: `sanitize_entry_name` never accepts a name that escapes its root, and accepting is idempotent.
 - `app_path_native`: the app path's native boundary (`cmdr_fs::app_path`). The input is a POSIX path's bytes and, read
   as UTF-16LE, a Windows path's units; asserts the lossless escape round-trips every byte and unit, and that an app path

@@ -185,6 +185,24 @@ fn confirm_matches_per_format_magic() {
 }
 
 #[test]
+fn an_lzh_confirms_by_its_member_header_at_every_level() {
+    use crate::test_fixtures::{LhaFixtureMember, lha_archive, lha_fixture};
+    for level in 0..=3 {
+        let bytes = lha_archive(level, &[LhaFixtureMember::file("a.txt", b"abc", "-lh5-")]);
+        let (_dir, lzh) = on_disk("real.lzh", &bytes);
+        assert!(
+            confirm_archive_boundary_at(&at(&lzh, "a.txt")).is_some(),
+            "level {level}"
+        );
+    }
+    let (_dir, lha) = on_disk("real.LHA", lha_fixture("header0"));
+    assert!(confirm_archive_boundary_at(&at(&lha, "file1")).is_some());
+    // A mislabeled file isn't routed.
+    let (_dir, fake) = on_disk("fake.lzh", b"plain text that only looks like an archive by name");
+    assert!(confirm_archive_boundary_at(&at(&fake, "x")).is_none());
+}
+
+#[test]
 fn an_lz4_brotli_or_compress_tar_confirms_by_its_streams_magic() {
     use crate::test_fixtures::compressed_tar_fixture;
     for (name, codec) in [

@@ -1,6 +1,6 @@
 //! The parsed archive index: a synthetic directory tree plus the query surface
-//! the volume layer reads. Format-agnostic — zip, tar, and 7z all feed the same
-//! tree.
+//! the volume layer reads. Format-agnostic — zip, tar, 7z, LZH, and a single
+//! compressed file all feed the same tree.
 //!
 //! Each format's `parse` (in [`super::zip`] / [`super::tar`] / [`super::sevenz`])
 //! produces a `Vec<(RawEntry, H)>` — a format-neutral [`RawEntry`] (the parser
@@ -113,6 +113,7 @@ pub(super) enum EntryStore {
     Tar(super::tar::TarStore),
     SevenZ(super::sevenz::SevenZStore),
     Compressed(super::compressed::CompressedStore),
+    Lha(super::lha::LhaStore),
 }
 
 impl EntryStore {
@@ -123,7 +124,9 @@ impl EntryStore {
     fn declared_length(&self, size: Option<u64>) -> Option<u64> {
         match self {
             EntryStore::Compressed(store) => store.declared_length(size),
-            EntryStore::Zip(_) | EntryStore::Tar(_) | EntryStore::SevenZ(_) => Some(size.unwrap_or(0)),
+            EntryStore::Zip(_) | EntryStore::Tar(_) | EntryStore::SevenZ(_) | EntryStore::Lha(_) => {
+                Some(size.unwrap_or(0))
+            }
         }
     }
 
@@ -153,6 +156,7 @@ impl EntryStore {
             EntryStore::Tar(store) => store.open_read(inner, length.unwrap_or(0), source, runtime),
             EntryStore::SevenZ(store) => store.open_read(inner, length.unwrap_or(0), source, password, runtime),
             EntryStore::Compressed(store) => store.open_read(inner, length, source, runtime),
+            EntryStore::Lha(store) => store.open_read(inner, length.unwrap_or(0), source, runtime),
         }
     }
 
@@ -190,7 +194,7 @@ impl EntryStore {
             }
             // Random-access: no one-pass producer. Dropping `sink` closes the
             // channel, so the reader yields no members.
-            EntryStore::Zip(_) => drop(sink),
+            EntryStore::Zip(_) | EntryStore::Lha(_) => drop(sink),
         }
         reader
     }
@@ -316,6 +320,11 @@ impl ArchiveIndex {
                 Ok(build_index(entries, SidecarLayout::None)?
                     .into_index(|members| EntryStore::SevenZ(super::sevenz::SevenZStore::new(meta, members))))
             }
+            ArchiveFormat::Lha => {
+                let entries = super::lha::parse(source.as_ref())?;
+                Ok(build_index(entries, SidecarLayout::None)?
+                    .into_index(|members| EntryStore::Lha(super::lha::LhaStore::new(members))))
+            }
             ArchiveFormat::Compressed(compression) => {
                 let parsed = super::compressed::parse(source, compression, outer)?;
                 let exact = parsed.size_is_exact;
@@ -367,7 +376,7 @@ impl ArchiveIndex {
             EntryStore::Zip(files) => files
                 .get(normalize_lookup(inner_path))
                 .map(super::zip::ZipHandle::header_offset),
-            EntryStore::Tar(_) | EntryStore::SevenZ(_) | EntryStore::Compressed(_) => None,
+            EntryStore::Tar(_) | EntryStore::SevenZ(_) | EntryStore::Compressed(_) | EntryStore::Lha(_) => None,
         }
     }
 

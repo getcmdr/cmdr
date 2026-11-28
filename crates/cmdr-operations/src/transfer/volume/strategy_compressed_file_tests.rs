@@ -2,7 +2,8 @@
 //! holding `notes.txt`), through `copy_single_path` like any copy: the one file
 //! by itself (the per-file pipe), and the folder's root (the one-pass extract).
 //! gzip records no trustworthy size, so both paths lean on the archive measuring
-//! one; an xz records it, so it doesn't.
+//! one; an xz records it, so it doesn't. An LZH is random-access, so its copy
+//! reads member by member through the same entry point.
 
 use super::test_support::make_state;
 use super::*;
@@ -12,7 +13,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_archive::ArchiveVolume;
-use cmdr_archive::test_fixtures::{COMPRESSED_NOTES, COMPRESSED_TAIL, compressed_fixture};
+use cmdr_archive::test_fixtures::{
+    COMPRESSED_NOTES, COMPRESSED_TAIL, LHA_FILE1, LHA_FILE2, compressed_fixture, lha_fixture,
+};
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
@@ -114,4 +117,33 @@ async fn copying_the_folder_itself_extracts_the_one_file_in_one_pass() {
         read_dest(&dest, "/out/notes.txt").await.expect("landed"),
         COMPRESSED_NOTES
     );
+}
+
+/// An LZH (`sample.lzh`, libarchive's level 2 fixture) on disk, browsed as a folder.
+fn lha_source() -> (TestDir, PathBuf, Arc<dyn Volume>) {
+    let dir = TestDir::new("lha-copy");
+    let path = dir.join("sample.lzh");
+    std::fs::write(&path, lha_fixture("header2")).expect("write the fixture");
+    let parent: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("parent").with_local_fs_access());
+    let format = cmdr_archive::format_for_name("sample.lzh").expect("an LZH suffix");
+    let volume: Arc<dyn Volume> = Arc::new(ArchiveVolume::new(parent, path.clone(), format, VolumeHost::detached()));
+    (dir, path, volume)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn f5_out_of_an_lzh_copies_a_file_and_the_whole_archive_member_by_member() {
+    let (_dir, archive, source) = lha_source();
+    let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("dest"));
+    let bytes = copy(&source, &archive.join("file1"), false, &dest, "/file1")
+        .await
+        .expect("the file lands");
+    assert_eq!(bytes, LHA_FILE1.len() as u64);
+    assert_eq!(read_dest(&dest, "/file1").await.expect("landed"), LHA_FILE1);
+
+    // The archive's root: random-access, so the planner copies member by member.
+    copy(&source, &archive, true, &dest, "/out")
+        .await
+        .expect("the tree lands");
+    assert_eq!(read_dest(&dest, "/out/file1").await.expect("landed"), LHA_FILE1);
+    assert_eq!(read_dest(&dest, "/out/file2").await.expect("landed"), LHA_FILE2);
 }

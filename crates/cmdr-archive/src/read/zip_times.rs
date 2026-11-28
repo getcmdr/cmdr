@@ -170,7 +170,7 @@ fn ntfs_has_times(payload: &[u8]) -> bool {
 }
 
 /// An MS-DOS date and time as a wall clock, or `None` when it isn't a real one.
-fn dos_wall_clock(date: u16, time: u16) -> Option<DateTime> {
+pub(super) fn dos_wall_clock(date: u16, time: u16) -> Option<DateTime> {
     let day = (date & 0x1f) as i8;
     let month = ((date >> 5) & 0x0f) as i8;
     let year = (date >> 9) as i16 + 1980;
