@@ -434,6 +434,15 @@ impl ArchiveIndex {
         self.store.open_read(key, length, source, password, runtime)
     }
 
+    /// The size a copy can count on for a file the tree lists at `size`: exact
+    /// wherever the archive records it so, `None` for a single compressed file
+    /// whose header records none or only a first frame's (a `zstd -k` file's),
+    /// which the listing shows but no read promises. A copy's scan counts that
+    /// as nothing (`transfer/volume/DETAILS.md` § "A source of unknown length").
+    pub fn copy_size(&self, size: Option<u64>) -> Option<u64> {
+        self.store.declared_length(size)
+    }
+
     /// How many files a copy of `inner_path` (a file, or a folder's subtree)
     /// can't know the length of before it reads them: only a single compressed
     /// file whose format records no exact size has one. Read from the index,

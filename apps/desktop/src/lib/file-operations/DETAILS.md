@@ -211,6 +211,11 @@ catalog keys.
   don't know the exact size yet." under the bar until `exact`. The byte rate stays empty: it's the compressed side's, ❌
   never a speed of the bytes written. The done view ends on `bytesProcessed` alone, since the bar's total was never
   bytes. Backend: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source of unknown length".
+- **Before the copy, the Copy dialog's scan floors such a size.** Its scan counts a file of unknown length as nothing,
+  so `ScanPreviewCompleteEvent.unknownLengthFiles` (and the recovery path's `ScanPreviewTotals`) says how many there
+  are, and the size stat reads "at least 1.2 GB", or "size unknown" when nothing else has a size
+  (`fileOperations.transferDialog.scanSizeFloor`), ❌ never a plain "0 bytes". A floor, not the readout's `~`: before
+  any byte is read there's nothing to extrapolate from. Pinned by `TransferDialog.test.ts`.
 - **"N left" starts the time-left line** ("1,312 files left", or items, by the same noun), opposite the ETA. It shows
   only with a real total and while anything is left, and it shares the line the ETA already reserved, so it costs no
   height on either surface.

@@ -233,7 +233,7 @@ fn a_file_of_unknown_length_fills_the_bar_on_its_work_and_reports_its_bytes_besi
         1_000,
         Duration::ZERO,
     );
-    ledger.expect_unknown_length_files(1);
+    ledger.expect_unknown_length_files([(cmdr_fs::app_path!("/src/item").to_owned(), 1)]);
     let progress = ledger.for_source(
         cmdr_fs::app_path!("/src/item"),
         Arc::new(Mutex::new(crate::rt::now() - Duration::from_secs(1))),

@@ -179,10 +179,11 @@ pub(super) struct VolumePreflight {
     pub total_files: usize,
     /// The scan's byte total, every file of unknown length counted as nothing.
     pub total_bytes: u64,
-    /// Files whose length shows only at their end (`Volume::unknown_length_files`):
-    /// `total_bytes` holds none of their bytes, and the transfer's progress is an
-    /// estimate until each has settled.
-    pub unknown_length_files: usize,
+    /// Files whose length shows only at their end (`Volume::unknown_length_files`),
+    /// counted per top-level source that holds any: `total_bytes` holds none of
+    /// their bytes, and the transfer's progress is an estimate until each has
+    /// settled or its source ended without it.
+    pub unknown_length_files: Vec<(AppPathBuf, usize)>,
     pub source_hints: HashMap<AppPathBuf, SourceHint>,
     /// The transfer tree the scan recorded (or the cached preview built), for
     /// the caller to install with where its sources land. `None` after a tree
@@ -486,18 +487,24 @@ pub(super) async fn scan_volume_sources(
 /// their end (a single `.gz`), answered from what it already holds. A top-level
 /// FILE among them has its hint's size taken back to unknown: the scan counted
 /// it as nothing, which a conflict would show as `0` and "overwrite smaller"
-/// would compare. Returns how many there are in all, for the ledger
-/// (`LeafProgressLedger::expect_unknown_length_files`).
-async fn unsize_unknown_lengths(volume: &Arc<dyn Volume>, source_hints: &mut HashMap<AppPathBuf, SourceHint>) -> usize {
-    let mut files = 0;
+/// would compare. Returns how many there are per top-level source that holds
+/// any, for the ledger (`LeafProgressLedger::expect_unknown_length_files`).
+async fn unsize_unknown_lengths(
+    volume: &Arc<dyn Volume>,
+    source_hints: &mut HashMap<AppPathBuf, SourceHint>,
+) -> Vec<(AppPathBuf, usize)> {
+    let mut sources = Vec::new();
     for (path, hint) in source_hints.iter_mut() {
         let unknown = volume.unknown_length_files(path).await;
-        if unknown > 0 && !hint.is_directory {
+        if unknown == 0 {
+            continue;
+        }
+        if !hint.is_directory {
             hint.size = None;
         }
-        files += unknown;
+        sources.push((path.clone(), unknown));
     }
-    files
+    sources
 }
 
 /// A carried link's hint: a file to every loop and conflict check, whatever the

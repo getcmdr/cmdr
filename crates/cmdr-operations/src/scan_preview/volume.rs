@@ -232,6 +232,12 @@ pub(crate) async fn run_volume_scan_preview(
             // copy_between_volumes can reuse both without re-statting.
             let tree = recorder.and_then(|recorder| recorder.finish());
             let name_portability = names.map(|names| names.finish());
+            // What the batch counted as nothing (a single `.gz`), so the dialog
+            // shows its size as the floor it is. Off what the volume holds, no I/O.
+            let mut unknown_length_files = 0;
+            for (path, _) in &batch.per_path {
+                unknown_length_files += volume.unknown_length_files(path).await;
+            }
             engine.stores().previews().settle_preview(
                 &preview_id,
                 ScanOutcome::Complete,
@@ -251,6 +257,7 @@ pub(crate) async fn run_volume_scan_preview(
                     .keeping_files(batch.files)
                     .with_tree(tree)
                     .with_name_portability(name_portability.clone())
+                    .with_unknown_length_files(unknown_length_files)
                     .leaving_out(state.os_junk),
                 ),
             );
@@ -267,6 +274,7 @@ pub(crate) async fn run_volume_scan_preview(
                 // or an archive, where nothing is evicted to a File Provider.
                 online_only_found: false,
                 name_portability,
+                unknown_length_files,
             });
         }
         Err(error) => settle_failed_preview(engine.stores().previews(), &*events, &watchdog, preview_id, error),

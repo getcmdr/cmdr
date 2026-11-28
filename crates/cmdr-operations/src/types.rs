@@ -552,6 +552,12 @@ pub struct OperationStatus {
     /// that keeps no in-flight table and has nobody parked on a decision (a local
     /// copy, a delete, a trash).
     pub activity: Option<TransferActivity>,
+    /// The last progress event's `size_estimate`: set while the transfer holds a
+    /// file whose length shows only at its end (a single `.gz`), when
+    /// `bytes_done` / `bytes_total` are its WORK (compressed bytes read) and
+    /// this says what was WRITTEN. A reader shows these sizes, as the progress
+    /// readout does. `None` for every ordinary operation.
+    pub size_estimate: Option<SizeEstimate>,
 }
 
 // ============================================================================
@@ -739,6 +745,9 @@ pub struct ScanPreviewTotals {
     /// Mirrors `ScanPreviewCompleteEvent::name_portability`.
     #[serde(default)]
     pub name_portability: Option<NamePortabilityTally>,
+    /// Mirrors `ScanPreviewCompleteEvent::unknown_length_files`.
+    #[serde(default)]
+    pub unknown_length_files: usize,
 }
 
 /// The names a transfer's scan found that Windows can't use as they are, per

@@ -25,9 +25,11 @@ impl ArchiveVolume {
         let node = index.get(&inner).ok_or_else(|| self.not_found(&inner))?;
         let top_level_modified_at = node.modified.and_then(|secs| u64::try_from(secs).ok());
 
-        // A single file: one entry, its uncompressed size.
+        // A single file: one entry, its uncompressed size. A size no read
+        // promises (a `.zst` header's first frame) counts as nothing, like a
+        // `.gz`'s: the copy adds such a file's work as it opens it.
         if !node.is_dir {
-            let size = node.size.unwrap_or(0);
+            let size = index.copy_size(node.size).unwrap_or(0);
             return Ok(CopyScanResult {
                 file_count: 1,
                 dir_count: 0,
@@ -57,7 +59,7 @@ impl ArchiveVolume {
                     pending.push(child.path);
                 } else {
                     file_count += 1;
-                    total_bytes += child.size.unwrap_or(0);
+                    total_bytes += index.copy_size(child.size).unwrap_or(0);
                 }
             }
         }
@@ -119,7 +121,7 @@ impl ArchiveVolume {
         let path = super::std_view(path);
         let path: &std::path::Path = &path;
         if !node.is_dir {
-            recorder.file(path, node.size.unwrap_or(0));
+            record_file(recorder, path, index.copy_size(node.size));
             return Ok(());
         }
         recorder.dir(path);
@@ -135,10 +137,19 @@ impl ArchiveVolume {
                     recorder.dir(&child_as_called);
                     pending.push((child.path, child_as_called));
                 } else {
-                    recorder.file(&child_as_called, child.size.unwrap_or(0));
+                    record_file(recorder, &child_as_called, index.copy_size(child.size));
                 }
             }
         }
         Ok(())
+    }
+}
+
+/// Hands `recorder` one file at the size a copy can count on, or as one of
+/// unknown size (a single `.gz`), ❌ never as a `0`-byte file.
+fn record_file(recorder: &dyn ScanRecorder, path: &std::path::Path, copy_size: Option<u64>) {
+    match copy_size {
+        Some(size) => recorder.file(path, size),
+        None => recorder.file_of_unknown_size(path),
     }
 }

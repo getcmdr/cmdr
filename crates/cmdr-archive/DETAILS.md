@@ -132,6 +132,9 @@ way, and costs no byte source for a folder with nothing to carry. The sidecars t
 **`scan_for_copy`.** Counts and byte totals come straight from the central directory — no decompression during the scan.
 A single file is one entry at its uncompressed size; a directory walks the subtree via the index's per-dir child lists
 (the top-level dir isn't counted, matching `LocalPosixVolume`). `dedup_bytes == total_bytes`: a zip has no hardlinks.
+Sizes are the ones a read promises (`ArchiveIndex::copy_size`): a single compressed file whose header records only a
+first frame's size (`zstd -k`) lists it but counts as nothing, as a `.gz` does, since the copy adds such a file's work
+as it opens it and a header size on top left the bar short of full.
 
 **Capability flags (set explicitly, not inherited).** `local_path = None` and `supports_local_fs_access = false` (inner
 paths aren't reachable via `std::fs`, so no `copyfile` fast path and the legacy synthetic-diff path is skipped);

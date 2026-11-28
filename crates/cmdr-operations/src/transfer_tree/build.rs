@@ -442,6 +442,10 @@ impl ScanRecorder for TreeRecorder {
         });
     }
 
+    fn file_of_unknown_size(&self, path: &Path) {
+        self.file(path, super::model::UNKNOWN_FILE_SIZE);
+    }
+
     fn dir(&self, path: &Path) {
         self.record(|tree| {
             if tree.dir(path).is_none() {

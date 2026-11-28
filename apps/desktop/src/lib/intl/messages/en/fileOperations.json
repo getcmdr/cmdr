@@ -449,6 +449,14 @@
     },
     "screenshot": "conflict-dialog.png"
   },
+  "fileOperations.transferDialog.scanSizeFloor": "{known, select, yes {at least <size></size>} other {size unknown}}",
+  "@fileOperations.transferDialog.scanSizeFloor": {
+    "description": "The size figure in the copy/move dialog's scan stats (before the person confirms), shown instead of a plain size when the selection holds a compressed file (like a .gz) whose real size only shows once it has been read to the end. With known=yes it reads “at least 1.2 GB”: the size of everything else, which the compressed file adds to. With known=no (nothing else has a size) it reads “size unknown”. Sits in a short row beside “123 files / 4 folders”, so keep it short and lowercase like those labels. <size> renders the formatted size (a widget, no inner text).",
+    "placeholders": {
+      "known": "“yes” when part of the size is known (shows “at least <size>”), “no” when none of it is"
+    },
+    "screenshot": "conflict-dialog.png"
+  },
   "fileOperations.transferDialog.scanDir": "{count, plural, one {folder} other {folders}}",
   "@fileOperations.transferDialog.scanDir": {
     "description": "Unit noun after the live folder tally in the transfer dialog's scan stats (e.g. '4 folders'). The number is rendered separately.",
@@ -2351,6 +2359,14 @@
     "placeholders": {
       "countText": "the number of files, already formatted for display (e.g. 1,000)",
       "count": "the same number (drives the singular/plural form of the noun)"
+    }
+  },
+  "fileOperations.transferTree.unknownSize": "{started, select, yes {{doneText} so far} other {size unknown}}",
+  "@fileOperations.transferTree.unknownSize": {
+    "description": "The small gray size text at the end of a file’s row in the live file tree of a copy/move, for a compressed file (like a .gz) whose real size only shows once it has been read to the end. While it’s being copied (started=yes) it reads “1.2 MB so far”: how much has been written; before it starts (started=no) it reads “size unknown”. Once it lands, the row shows its real size instead. Screen readers hear it as one item of the row’s comma-separated description. Tight space: keep it short and lowercase like the row’s other counts.",
+    "placeholders": {
+      "started": "“yes” while the file is being copied, “no” before it starts",
+      "doneText": "how much of the file has been written so far, already formatted with its unit (e.g. 1.2 MB); used only when started is “yes”"
     }
   },
   "fileOperations.transferTree.filesProgress": "{doneText} / {totalText} {total, plural, one {file} other {files}}",

@@ -20,6 +20,7 @@ interface ScanCompleteEvent {
   dirsTotal: number
   bytesTotal: number
   dedupBytesTotal: number
+  unknownLengthFiles?: number
 }
 
 // `scanVolumeForConflicts`'s real signature (`mtp.ts`) is positional all the way down to

@@ -266,6 +266,7 @@ export function createScriptedTransfer(options: ScriptedTransferOptions): Script
       skipped: node.folder ? own.skipped : 0,
       failed: node.folder ? own.failed : 0,
       failure: !node.folder && leaf === 'failed' ? failureFor(`/Users/you/Transfers/${pathOf(key)}`) : null,
+      sizeUnknown: false,
     }
   }
 

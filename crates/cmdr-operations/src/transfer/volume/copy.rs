@@ -815,7 +815,7 @@ pub async fn copy_volumes_with_progress(
     // unknown length"); such a file that outgrows the room fails as a full disk
     // mid-write, its temp gone, never a partial at the real name.
     let total_bytes = preflight.total_bytes;
-    let unknown_length_files = preflight.unknown_length_files;
+    let unknown_length_files = preflight.unknown_length_files.clone();
     let known_directory_paths = preflight.known_directory_paths();
     // Both drivers take sources in the order given, so this is what makes them
     // start in tree order.
@@ -875,7 +875,7 @@ pub async fn copy_volumes_with_progress(
         total_bytes,
         progress_interval,
     );
-    leaf_ledger.expect_unknown_length_files(unknown_length_files);
+    leaf_ledger.expect_unknown_length_files(unknown_length_files.iter().cloned());
 
     // The concurrency window and the sequential fallback (F7, for 1-2 file
     // batches where spawning tasks isn't worth it, and backends that return 1
@@ -930,6 +930,7 @@ pub async fn copy_volumes_with_progress(
         0,
         total_bytes,
     );
+    leaf_ledger.publish_size_estimate();
 
     // Bulk-skip pre-known conflicts when the user chose Skip upfront. The FE's
     // `scan_for_conflicts` already found these; without this bulk pass, the
@@ -977,6 +978,7 @@ pub async fn copy_volumes_with_progress(
     // own prelude using `bulk_skip_files` / `bulk_skip_bytes`).
     if use_concurrent_path && bulk_skip_files > 0 {
         let new_files = files_done_atomic.fetch_add(bulk_skip_files, Ordering::Relaxed) + bulk_skip_files;
+        pre_skip_paths.iter().for_each(|path| leaf_ledger.source_ended(path));
         leaf_ledger.credit_finished(bulk_skip_bytes);
         let new_bytes = leaf_ledger.finished_bytes();
         files_skipped_atomic.fetch_add(bulk_skip_files, Ordering::Relaxed);

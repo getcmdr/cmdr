@@ -62,8 +62,8 @@ pub(super) struct SerialCopy<'a> {
     pub(super) file_window: super::merge_ctx::FileWindow,
     pub(super) total_files: usize,
     pub(super) total_bytes: u64,
-    /// Files whose length shows only at their end (`VolumePreflight`).
-    pub(super) unknown_length_files: usize,
+    /// Files whose length shows only at their end, per source (`VolumePreflight`).
+    pub(super) unknown_length_files: Vec<(AppPathBuf, usize)>,
     /// What the bulk pre-skip pass already credited, so the driver's prelude
     /// emits one progress event rather than replaying them one by one.
     pub(super) bulk_skip_files: usize,

@@ -28,6 +28,14 @@ pub trait ScanRecorder: Send + Sync {
     /// arrives here too: it copies as one entry.
     fn file(&self, path: &Path, size: u64);
 
+    /// A file at `path` whose length shows only once it's read to its end (a
+    /// single `.gz`, `Volume::unknown_length_files`), ❌ never reported as a
+    /// `0`-byte file to a recorder that can tell the two apart. The default is
+    /// for one that can't.
+    fn file_of_unknown_size(&self, path: &Path) {
+        self.file(path, 0);
+    }
+
     /// A directory at `path`, reported before its listing goes out. A selected
     /// directory arrives here as well as every directory below it.
     fn dir(&self, path: &Path);

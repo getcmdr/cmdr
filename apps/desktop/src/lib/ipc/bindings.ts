@@ -1582,6 +1582,8 @@ export const commands = {
       estimatedCompressedBytes?: CompressedSizeEstimate | null
       // Mirrors `ScanPreviewCompleteEvent::name_portability`.
       namePortability?: NamePortabilityTally | null
+      // Mirrors `ScanPreviewCompleteEvent::unknown_length_files`.
+      unknownLengthFiles?: number
     } | null>('check_scan_preview_status', { previewId }),
   /**
    *  In Stop mode, the operation pauses on conflict and waits for this call to
@@ -20437,6 +20439,12 @@ export type ScanPreviewCompleteEvent = {
    *  for a delete's or a compress's walk.
    */
   namePortability?: NamePortabilityTally | null
+  /**
+   *  Files whose length shows only at their end (a single `.gz`,
+   *  `Volume::unknown_length_files`), which `bytes_total` counts as nothing:
+   *  the dialog shows the size as a floor ("at least …") when there are any.
+   */
+  unknownLengthFiles?: number
 }
 
 // Error event for scan preview.
@@ -20556,6 +20564,8 @@ export type ScanPreviewTotals = {
   estimatedCompressedBytes?: CompressedSizeEstimate | null
   // Mirrors `ScanPreviewCompleteEvent::name_portability`.
   namePortability?: NamePortabilityTally | null
+  // Mirrors `ScanPreviewCompleteEvent::unknown_length_files`.
+  unknownLengthFiles?: number
 }
 
 // Progress event during scanning phase (emitted in dry-run mode).
@@ -23988,6 +23998,13 @@ export type TransferTreeRow = {
   failed: number
   // Failed files only.
   failure: WriteOperationError | null
+  /**
+   *  A file whose length shows only at its end (a single `.gz`) and that
+   *  hasn't landed: `bytes_total` is `0` because nobody knows it, ❌ never
+   *  because it's empty, and `bytes_done` is what it has written so far.
+   *  Always `false` for a folder.
+   */
+  sizeUnknown: boolean
 }
 
 // One window of rows.

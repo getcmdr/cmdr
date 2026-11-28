@@ -27,7 +27,11 @@ A SESSION starts when the first operation goes live (queued, running, or paused)
   corner's rule (`apps/desktop/src/lib/status-corner/operation-chip.ts`). A scan measures nothing (its totals are what
   it's counting); rolling back holds the last measure (undoing isn't progress); the finishing phases (no denominator
   left) read their step as full. A two-step operation (compress, then upload) folds into one run: step 2 of 2 at half
-  is 75 %.
+  is 75 %. A transfer with a size estimate (a single `.gz`, `WriteProgressEvent::size_estimate`) needs nothing apart:
+  its `bytes_done` / `bytes_total` are its work (compressed bytes read), the same numbers the readout's bar and time
+  left run on, so the tile fills with that bar and weighs the operation by its work. Its sizes (the bytes written) are
+  the readout's to show, and the tile shows no sizes (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A
+  source of unknown length").
 - **Across operations**: weighed by byte total when every measured operation moved bytes, else evenly. An operation not
   yet measured (queued, scanning) weighs as much as the average measured one and counts as nothing done, so five
   queued copies behind one at 90 % don't read "almost done".

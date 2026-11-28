@@ -125,13 +125,22 @@ async fn copy_into_inbox(
     dest: Arc<dyn Volume>,
     config: &VolumeCopyConfig,
 ) -> Vec<WriteProgressEvent> {
+    copy_all_into_inbox(source, &[source_path.to_path_buf()], dest, config).await
+}
+
+/// [`copy_into_inbox`] for several sources in one copy.
+async fn copy_all_into_inbox(
+    source: Arc<dyn Volume>,
+    paths: &[PathBuf],
+    dest: Arc<dyn Volume>,
+    config: &VolumeCopyConfig,
+) -> Vec<WriteProgressEvent> {
     let engine = TestOperations::new();
     let state = Arc::new(engine.new_operation_state(Duration::ZERO));
     let events = Arc::new(CollectorEventSink::new());
     if !dest.exists(app_path!("/inbox")).await {
         dest.create_directory(app_path!("/inbox")).await.unwrap();
     }
-    let paths = [source_path.to_path_buf()];
     // No throttle: every tick is observable, a tiny fixture's included.
     let config = VolumeCopyConfig {
         progress_interval_ms: 0,
@@ -142,7 +151,7 @@ async fn copy_into_inbox(
         "op-unknown-len",
         &state,
         source,
-        &crate::testing::app_paths_of(&paths),
+        &crate::testing::app_paths_of(paths),
         dest,
         &crate::testing::app_path_of(Path::new("/inbox")),
         &config,
@@ -219,11 +228,16 @@ const GZ: &str = "two-members.txt.gz";
 /// `fixture` on disk as `both.txt.gz`, browsed as a folder holding `notes.txt`.
 /// The dir is returned so it outlives the volume.
 fn gz_source() -> (TestDir, PathBuf, Arc<dyn Volume>) {
+    compressed_source("both.txt.gz", GZ)
+}
+
+/// `fixture` on disk as `outer_name`, browsed as the folder holding its one file.
+fn compressed_source(outer_name: &str, fixture: &str) -> (TestDir, PathBuf, Arc<dyn Volume>) {
     let dir = TestDir::new("unknown-length-copy");
-    let path = dir.join("both.txt.gz");
-    std::fs::write(&path, compressed_fixture(GZ)).expect("write the fixture");
+    let path = dir.join(outer_name);
+    std::fs::write(&path, compressed_fixture(fixture)).expect("write the fixture");
     let parent: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("parent").with_local_fs_access());
-    let format = cmdr_archive::format_for_name("both.txt.gz").expect("a compressed suffix");
+    let format = cmdr_archive::format_for_name(outer_name).expect("a compressed suffix");
     let volume: Arc<dyn Volume> = Arc::new(ArchiveVolume::new(parent, path.clone(), format, VolumeHost::detached()));
     (dir, path, volume)
 }
@@ -271,6 +285,31 @@ async fn a_gz_copies_in_one_decode_into_a_destination_that_takes_an_unknown_leng
     assert_eq!(last.bytes_written, decoded().len() as u64);
     assert_eq!(last.bytes_total, Some(decoded().len() as u64));
     assert!(last.exact, "read to its end, the size is no estimate any more");
+}
+
+/// A `.zst` written by `zstd -k` records its first frame's size, which the
+/// listing shows but nothing promises: the scan counts it as nothing, like any
+/// file of unknown length, so the bar still ends full and the size estimate
+/// lands on the decoded size, ❌ never that header size added on top of what
+/// was written (regression: the bar stopped at the stored bytes' share, and the
+/// size read twice the file).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_zst_with_a_header_size_ends_its_bar_full_and_its_size_exact() {
+    let (_dir, archive, source) = compressed_source("notes.txt.zst", "notes.txt.zst");
+
+    let events = copy_into_inbox(
+        source,
+        &archive.join("notes.txt"),
+        taking_unknown_lengths("Dest"),
+        &VolumeCopyConfig::default(),
+    )
+    .await;
+
+    let copying = copying(&events);
+    let last = copying.last().expect("a copy reports its progress");
+    assert_eq!(last.bytes_done, last.bytes_total, "the bar ends full: {copying:?}");
+    let estimate = last.size_estimate.expect("an estimate");
+    assert_eq!(estimate.bytes_total, Some(COMPRESSED_NOTES.len() as u64), "{copying:?}");
 }
 
 /// A destination that needs the length before it starts (MTP's object info)
@@ -382,10 +421,28 @@ impl Volume for UnsizedSource {
         is_directory,
         supports_streaming,
         supports_export,
+        max_concurrent_ops,
+        operations_are_local,
     );
 
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+
+    /// The unsized file counts as nothing, as a compressed file's scan does;
+    /// every other file as itself.
+    fn scan_for_copy<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<cmdr_fs::volume::CopyScanResult, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let mut scan = self.inner.scan_for_copy(path).await?;
+            if is_unsized(path) {
+                scan.total_bytes = 0;
+                scan.dedup_bytes = 0;
+            }
+            Ok(scan)
+        })
     }
 
     fn open_read_stream<'a>(
@@ -393,6 +450,9 @@ impl Volume for UnsizedSource {
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
+            if !is_unsized(path) {
+                return self.inner.open_read_stream(path).await;
+            }
             let open = self.opens.fetch_add(1, Ordering::SeqCst) + 1;
             let inner = self.inner.open_read_stream(path).await?;
             let len = inner.total_size().known().expect("an in-memory file knows its length");
@@ -412,9 +472,14 @@ impl Volume for UnsizedSource {
         })
     }
 
-    fn unknown_length_files<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = usize> + Send + 'a>> {
-        Box::pin(async { 1 })
+    fn unknown_length_files<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = usize> + Send + 'a>> {
+        Box::pin(async move { usize::from(is_unsized(path)) })
     }
+}
+
+/// The one file [`UnsizedSource`] serves without a length.
+fn is_unsized(path: &AppPath) -> bool {
+    path == app_path!("/log.txt")
 }
 
 struct UnsizedStream {
@@ -484,7 +549,7 @@ fn collected(state: &Arc<WriteOperationState>, events: &Arc<CollectorEventSink>)
         0,
         Duration::ZERO,
     );
-    ledger.expect_unknown_length_files(1);
+    ledger.expect_unknown_length_files([(app_path!("/log.txt").to_owned(), 1)]);
     ledger.for_source(
         app_path!("/log.txt"),
         Arc::new(Mutex::new(crate::rt::now() - Duration::from_secs(1))),
@@ -718,4 +783,40 @@ async fn a_cancel_ends_the_measuring_pass() {
     assert_eq!(source.opens(), 1, "the copy never started");
     let left = dest.list_directory(app_path!("/"), None).await.unwrap();
     assert!(left.is_empty(), "nothing lands: {left:?}");
+}
+
+// ── Once no file of unknown length is left ───────────────────────────
+
+/// Copies the unsized `/log.txt` and `others` into an inbox that already holds
+/// a `log.txt`, under Skip, and hands back the progress events.
+async fn copy_skipping_the_unsized_file(others: &[&str]) -> Vec<WriteProgressEvent> {
+    let source = UnsizedSource::holding(&pattern()).await;
+    let mut paths = vec![PathBuf::from("/log.txt")];
+    for other in others {
+        let path = AppPath::from_normalized(other).expect("a canonical path");
+        source.inner.create_file(path, BYTES).await.unwrap();
+        paths.push(PathBuf::from(other));
+    }
+    let dest = taking_unknown_lengths("Dest");
+    dest.create_directory(app_path!("/inbox")).await.unwrap();
+    dest.create_file(app_path!("/inbox/log.txt"), b"mine").await.unwrap();
+    let config = VolumeCopyConfig {
+        conflict_resolution: ConflictResolution::Skip,
+        ..VolumeCopyConfig::default()
+    };
+    copy_all_into_inbox(Arc::new(source), &paths, dest, &config).await
+}
+
+/// A skipped file of unknown length leaves no estimate behind: the rest of the
+/// copy reads as the exact copy it is, with no estimate note, on both drivers
+/// (two sources run serially, three concurrently).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_skipped_file_of_unknown_length_leaves_no_estimate_behind() {
+    for others in [&["/a.txt"][..], &["/a.txt", "/b.txt", "/c.txt"][..]] {
+        let events = copy_skipping_the_unsized_file(others).await;
+        let copying = copying(&events);
+        let last = copying.last().expect("a copy reports its progress");
+        assert_eq!(last.size_estimate, None, "{others:?}: {copying:?}");
+        assert_eq!(last.bytes_done, last.bytes_total, "{others:?}: {copying:?}");
+    }
 }

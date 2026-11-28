@@ -142,6 +142,11 @@ pub struct TransferTreeRow {
     pub failed: u32,
     /// Failed files only.
     pub failure: Option<WriteOperationError>,
+    /// A file whose length shows only at its end (a single `.gz`) and that
+    /// hasn't landed: `bytes_total` is `0` because nobody knows it, ❌ never
+    /// because it's empty, and `bytes_done` is what it has written so far.
+    /// Always `false` for a folder.
+    pub size_unknown: bool,
 }
 
 /// An open row above a window's first row.
@@ -398,6 +403,7 @@ impl<'m> Layout<'m> {
 
     fn row(&self, key: NodeId, depth: u16, position: u32, parent: NodeId) -> TransferTreeRow {
         let model = self.model;
+        let size_unknown = model.file_size_is_unknown(key);
         let (kind, state, files, bytes, skipped, failed) = match model.folder(key) {
             Some(agg) => {
                 let in_flight = self.in_flight.get(&key.get()).copied();
@@ -413,12 +419,14 @@ impl<'m> Layout<'m> {
             }
             None => {
                 let size = model.file_size(key).unwrap_or(0);
+                // No total to clamp the live bytes of a file nobody can size to.
+                let ceiling = if size_unknown { u64::MAX } else { size };
                 let (state, files_done, bytes_done) = match model.leaf_state(key) {
                     LeafState::Waiting => (TreeRowState::Waiting, 0, 0),
                     LeafState::Active => (
                         TreeRowState::Active,
                         0,
-                        model.in_flight_bytes(key).unwrap_or(0).min(size),
+                        model.in_flight_bytes(key).unwrap_or(0).min(ceiling),
                     ),
                     LeafState::Done => (TreeRowState::Done, 1, size),
                     LeafState::Skipped => (TreeRowState::Skipped, 1, size),
@@ -444,6 +452,7 @@ impl<'m> Layout<'m> {
             skipped,
             failed,
             failure: model.failure(key).cloned(),
+            size_unknown,
         }
     }
 }

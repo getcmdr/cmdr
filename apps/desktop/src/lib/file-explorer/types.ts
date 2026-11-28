@@ -542,4 +542,7 @@ export interface ScanPreviewTotals {
   /** A transfer's names Windows can't use as they are; `null` otherwise. Mirrors
    *  `ScanPreviewCompleteEvent.namePortability`. */
   namePortability?: NamePortabilityTally | null
+  /** Files whose length shows only at their end, which `bytesTotal` counts as
+   *  nothing. Mirrors `ScanPreviewCompleteEvent.unknownLengthFiles`. */
+  unknownLengthFiles?: number
 }

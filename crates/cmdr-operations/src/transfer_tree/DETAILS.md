@@ -86,6 +86,14 @@ and nothing below is in flight, skipped if all were skipped, done otherwise; els
 or landed; else waiting. An empty folder is done once created. "Nothing in flight" matters for an opaque folder whose
 scan counted fewer files than its walk finds: its counts read complete while the newcomer is still landing.
 
+**A file of unknown size** (a single `.gz`, whose length shows only at its end) is recorded through
+`ScanRecorder::file_of_unknown_size` and held in `file_sizes` as the `UNKNOWN_FILE_SIZE` sentinel, so the 16-byte node
+stays as it is. Every folder total counts it as nothing (`counted`), its row carries `size_unknown` (`bytes_total` 0,
+its live written bytes unclamped), and `complete` lands it at its live byte count, which then joins its folders' totals
+(it's always a scan seed, so no opaque folder is above it; a discovered file carries its listed size). A folder holding
+one has no flag of its own: its total reads as the known part until the file lands (only an archive's root folder can
+hold one). Pinned by `report_tests.rs::a_file_of_unknown_size_reads_so_and_lands_at_what_it_wrote`.
+
 ## The view (`view.rs`)
 
 `flatten(model, request)` answers one window of at most 200 rows:

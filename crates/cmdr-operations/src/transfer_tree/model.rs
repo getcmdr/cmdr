@@ -178,6 +178,14 @@ impl TreeLanding {
     }
 }
 
+/// A `file_sizes` sentinel for a file nobody can size yet (a single `.gz`), so the
+/// 16-byte node stays as it is: folder totals count it as nothing until it lands.
+pub(crate) const UNKNOWN_FILE_SIZE: u64 = u64::MAX;
+
+fn counted(size: u64) -> u64 {
+    if size == UNKNOWN_FILE_SIZE { 0 } else { size }
+}
+
 /// The selection as a tree, plus where every file stands.
 // DEFAULT-OK: an empty arena with nothing active; `from_seeds` fills it before
 // anyone reads it.
@@ -253,7 +261,7 @@ impl TreeModel {
         for index in (1..model.nodes.len()).rev() {
             let node = model.nodes[index];
             let (files, bytes) = match node.kind {
-                NodeKind::File => (1, model.file_sizes[node.slot as usize]),
+                NodeKind::File => (1, counted(model.file_sizes[node.slot as usize])),
                 NodeKind::Folder | NodeKind::Opaque => {
                     let agg = model.folders[node.slot as usize];
                     (agg.files_total, agg.bytes_total)
@@ -442,10 +450,16 @@ impl TreeModel {
         node.kind.is_folder().then(|| &self.folders[node.slot as usize])
     }
 
-    /// A file's size, or `None` for a folder.
+    /// A file's size (`0` while unknown), or `None` for a folder.
     pub(crate) fn file_size(&self, id: NodeId) -> Option<u64> {
         let node = &self.nodes[id.index()];
-        (!node.kind.is_folder()).then(|| self.file_sizes[node.slot as usize])
+        (!node.kind.is_folder()).then(|| counted(self.file_sizes[node.slot as usize]))
+    }
+
+    /// Whether `id` is a file nobody can size yet (`UNKNOWN_FILE_SIZE`).
+    pub(crate) fn file_size_is_unknown(&self, id: NodeId) -> bool {
+        let node = &self.nodes[id.index()];
+        !node.kind.is_folder() && self.file_sizes[node.slot as usize] == UNKNOWN_FILE_SIZE
     }
 
     pub(crate) fn leaf_state(&self, id: NodeId) -> LeafState {
@@ -541,10 +555,17 @@ impl TreeModel {
         self.last_started = Some(file);
     }
 
-    /// A file landed: every ancestor gains it.
+    /// A file landed: every ancestor gains it, one of unknown size at its live byte count.
     pub(crate) fn complete(&mut self, file: NodeId) {
+        let landed = self
+            .file_size_is_unknown(file)
+            .then(|| self.in_flight_bytes(file).unwrap_or(0));
         if !self.settle(file, LeafState::Done) {
             return;
+        }
+        if let Some(size) = landed {
+            self.file_sizes[self.nodes[file.index()].slot as usize] = size;
+            self.for_each_ancestor(file, |agg| agg.bytes_total += size);
         }
         let size = self.file_size(file).unwrap_or(0);
         self.for_each_ancestor(file, |agg| {
@@ -704,7 +725,7 @@ impl TreeModel {
                 }
                 let agg = self.folder_mut(ancestor);
                 agg.files_total += 1;
-                agg.bytes_total += size;
+                agg.bytes_total += counted(size);
                 at = self.parent(ancestor);
             }
         }

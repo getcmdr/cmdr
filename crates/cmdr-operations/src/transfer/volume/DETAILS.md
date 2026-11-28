@@ -2227,8 +2227,18 @@ The pieces, in the order a copy meets them:
   contract), never carried on after an outage (the rest of it has no length to declare: the file runs again), and never
   settles an unanswered create. A file of known length takes none of this: its declared length, its total, and its
   events are exactly what they were (`unknown_length_tests.rs`' first two cells pin that).
-- **A skipped file of unknown length** credits nothing (it never registered work), and the estimate stays flagged to the
-  end; a file that failed keeps its work in the total, as a failed file of known length keeps its size.
+- **A skipped file of unknown length** credits nothing (it never registered work), and stops keeping the transfer an
+  estimate: the ledger counts such files per top-level source (`LeafProgressLedger::expect_unknown_length_files`), a
+  leaf's first report takes one off its source's count, and a source that ENDS (its `SourceProgress` dropping, or a
+  driver skipping it whole: `source_ended`) takes the rest. With none left to start and none started, events carry no
+  `size_estimate` at all, so the note goes. A file that failed keeps its work in the total, as a failed file of known
+  length keeps its size. The status cache carries the ledger's `size_estimate` too (`OperationStatus::size_estimate`),
+  so the MCP state reads the bytes written as the readout does
+  (`apps/desktop/src-tauri/src/tools/resources/DETAILS.md`).
+- **A listed size no read promises counts as nothing too**: a `zstd -k` file records its first frame's size, which the
+  archive lists but can't promise (a second frame may follow). The archive's scan counts only what
+  `ArchiveIndex::copy_size` promises, so the bar doesn't hold that header size on top of the file's work and stop short
+  of full (pinned by `unknown_length_tests.rs::a_zst_with_a_header_size_ends_its_bar_full_and_its_size_exact`).
 
 The stall watchdog doesn't act on a task in `TaskPhase::Measuring` (`is_abortable_on_stall` is the two wire phases
 only); the source's own deadlines bound a wedged read there. Pinned by `unknown_length_tests.rs` (one decode into a

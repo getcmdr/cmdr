@@ -66,6 +66,11 @@ export function countSegments(row: TransferTreeRow, operation: TransferTreeOpera
 }
 
 function fileSegments(row: TransferTreeRow, operation: TransferTreeOperation): CountSegment[] {
+  // A file whose length shows only at its end (a single `.gz`): no total to
+  // set its bytes against, ❌ never a "0 B" for one nobody knows.
+  if (row.sizeUnknown && (row.state === 'active' || row.state === 'waiting')) {
+    return [{ text: unknownSizeText(row), tone: 'quiet' }]
+  }
   switch (row.state) {
     case 'active':
       return [{ text: sizeLine(row.bytesDone, row.bytesTotal), tone: 'quiet' }]
@@ -150,6 +155,14 @@ function plainSize(bytes: number): string {
   return sizeDisplayParts(bytes, true)
     .map((part) => part.value)
     .join('')
+}
+
+/** A file of unknown size: "1.2 MB so far" at work, "Size unknown" before. */
+function unknownSizeText(row: TransferTreeRow): string {
+  return tString('fileOperations.transferTree.unknownSize', {
+    started: row.state === 'active' ? 'yes' : 'no',
+    doneText: plainSize(row.bytesDone),
+  })
 }
 
 /** The visible size: "4.0 MB", or "1.2 GB / 4.0 GB" while it's at work. */

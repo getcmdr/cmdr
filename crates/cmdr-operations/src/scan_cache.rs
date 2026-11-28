@@ -93,9 +93,25 @@ pub(super) struct CachedScanResult {
     /// A transfer's names Windows can't use as they are, for the recovery path
     /// (`get_scan_preview_totals`). `None` for a delete's or a compress's walk.
     name_portability: Option<super::types::NamePortabilityTally>,
+    /// Files the walk can't size, for the recovery path
+    /// (`ScanPreviewTotals::unknown_length_files`).
+    unknown_length_files: usize,
 }
 
 impl CachedScanResult {
+    /// Carries how many files the walk can't size (a single `.gz`).
+    pub(super) fn with_unknown_length_files(self, unknown_length_files: usize) -> Self {
+        Self {
+            unknown_length_files,
+            ..self
+        }
+    }
+
+    /// How many files the walk can't size.
+    pub(super) fn unknown_length_files(&self) -> usize {
+        self.unknown_length_files
+    }
+
     /// Carries what the walk's name tally counted.
     pub(super) fn with_name_portability(self, name_portability: Option<super::types::NamePortabilityTally>) -> Self {
         Self {
@@ -166,6 +182,7 @@ impl CachedScanResult {
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             name_portability: None,
+            unknown_length_files: 0,
         }
     }
 
@@ -195,6 +212,7 @@ impl CachedScanResult {
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             name_portability: None,
+            unknown_length_files: 0,
         }
     }
 }

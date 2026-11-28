@@ -1057,6 +1057,11 @@ pub struct ScanPreviewCompleteEvent {
     /// for a delete's or a compress's walk.
     #[serde(default)]
     pub name_portability: Option<super::NamePortabilityTally>,
+    /// Files whose length shows only at their end (a single `.gz`,
+    /// `Volume::unknown_length_files`), which `bytes_total` counts as nothing:
+    /// the dialog shows the size as a floor ("at least …") when there are any.
+    #[serde(default)]
+    pub unknown_length_files: usize,
 }
 
 /// Error event for scan preview.

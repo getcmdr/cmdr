@@ -86,8 +86,12 @@ the estimated leaves (`Estimates`, under the same lock): a leaf's first report r
 `finished` with its own tally of bytes WRITTEN between sources, and a skip credits a hint's bytes, so `finished` stays
 in bytes and the work's terms are applied on top. Every event from the first then carries `size_estimate` (written
 bytes, the extrapolated whole, `exact` once every such file has settled), since `bytes_done` is no longer the bytes
-written. A transfer with no such file is untouched: `Estimates` stays zero and the event carries `None`. The design:
-`../volume/DETAILS.md` § "A source of unknown length". Pinned by `progress_tests.rs`.
+written. The files still to start are counted per top-level source, and a source that ends without starting one (a
+`SourceProgress` dropping, or a driver's `source_ended` for a source it skips whole) takes its count with it, so a
+skipped `.gz` leaves no estimate behind. A transfer with no such file left is untouched: `Estimates` holds nothing and
+the event carries `None`. The ledger also writes the estimate to the status cache (`OperationStatus::size_estimate`),
+beside the counters it always wrote there. The design: `../volume/DETAILS.md` § "A source of unknown length". Pinned by
+`progress_tests.rs`.
 
 ### The file counter counts COMPLETED files, and the gap that opens is real
 

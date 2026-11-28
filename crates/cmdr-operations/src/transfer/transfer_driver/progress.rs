@@ -180,6 +180,7 @@ impl LeafProgressLedger {
     pub(in crate::transfer) fn silent_source(state: Arc<WriteOperationState>) -> Arc<SourceProgress> {
         Arc::new(SourceProgress {
             ledger: Self::silent(state),
+            source: None,
             file_name: None,
             node: None,
             last_emit: Arc::new(Mutex::new(crate::rt::now())),
@@ -202,17 +203,34 @@ impl LeafProgressLedger {
     ) -> Arc<SourceProgress> {
         Arc::new(SourceProgress {
             ledger: Arc::clone(self),
+            source: Some(source.to_owned()),
             file_name: label_of(source),
             node: self.tree.source(&std_of(source)),
             last_emit,
         })
     }
 
-    /// The scan found `files` whose length shows only at their end
-    /// (`Volume::unknown_length_files`): the transfer's sizes are an estimate
-    /// from its first event until each has settled.
-    pub(in crate::transfer) fn expect_unknown_length_files(&self, files: usize) {
-        self.totals.lock_ignore_poison().estimates.expect(files);
+    /// The scan found files whose length shows only at their end
+    /// (`Volume::unknown_length_files`), counted per top-level source: the
+    /// transfer's sizes are an estimate from its first event until each has
+    /// settled, or its source ended without starting it
+    /// ([`source_ended`](Self::source_ended)).
+    pub(in crate::transfer) fn expect_unknown_length_files(
+        &self,
+        sources: impl IntoIterator<Item = (cmdr_fs::app_path::AppPathBuf, usize)>,
+    ) {
+        let estimates = &mut self.totals.lock_ignore_poison().estimates;
+        for (source, files) in sources {
+            estimates.expect(source, files);
+        }
+    }
+
+    /// The top-level `source` ended, whichever way (landed, skipped, failed):
+    /// a file of unknown length in it that never started won't, so it no
+    /// longer keeps the transfer an estimate. A [`SourceProgress`] says so as
+    /// it drops; a driver says so for a source it skips without one.
+    pub(in crate::transfer) fn source_ended(&self, source: &cmdr_fs::app_path::AppPath) {
+        self.totals.lock_ignore_poison().estimates.source_ended(source);
     }
 
     /// What an event sent outside the ledger (the copy's first) says about the
@@ -220,6 +238,17 @@ impl LeafProgressLedger {
     pub(in crate::transfer) fn size_estimate_now(&self) -> Option<SizeEstimate> {
         let totals = self.totals.lock_ignore_poison();
         totals.estimates.size_estimate(self.total_bytes, totals.written())
+    }
+
+    /// Writes [`size_estimate_now`](Self::size_estimate_now) to the status
+    /// cache, for a driver's own event sent outside the ledger (the copy's
+    /// first), as [`emit`](Self::emit) does for the ledger's.
+    pub(in crate::transfer) fn publish_size_estimate(&self) {
+        let estimate = self.size_estimate_now();
+        self.state
+            .scope()
+            .status()
+            .set_size_estimate(&self.operation_id, estimate);
     }
 
     /// Credits bytes that landed (or were declined) OUTSIDE any leaf: the
@@ -313,7 +342,8 @@ impl LeafProgressLedger {
             )
             .with_size_estimate(snapshot.size_estimate),
         );
-        self.state.scope().status().update(
+        let status = self.state.scope().status();
+        status.update(
             &self.operation_id,
             WriteOperationPhase::Copying,
             file_name,
@@ -322,6 +352,9 @@ impl LeafProgressLedger {
             snapshot.bytes_done,
             snapshot.bytes_total,
         );
+        // So the status read (the MCP state, a queue row's poll) shows the
+        // bytes written beside the work, as the readout does.
+        status.set_size_estimate(&self.operation_id, snapshot.size_estimate);
     }
 }
 
@@ -338,6 +371,9 @@ impl std::fmt::Debug for LeafProgressLedger {
 /// One top-level source's view of the operation's ledger.
 pub(in crate::transfer) struct SourceProgress {
     ledger: Arc<LeafProgressLedger>,
+    /// The top-level source, as the scan keyed it; `None` for a silent one.
+    /// What its files of unknown length are counted under (`estimate.rs`).
+    source: Option<cmdr_fs::app_path::AppPathBuf>,
     /// The name every event from this source carries. A directory source labels
     /// its events with the FOLDER's name, not each inner file's.
     file_name: Option<String>,
@@ -413,6 +449,16 @@ impl SourceProgress {
     }
 }
 
+impl Drop for SourceProgress {
+    /// The source ended: every leaf of it (each holds this handle) has settled,
+    /// so a file of unknown length in it that never started never will.
+    fn drop(&mut self) {
+        if let Some(source) = &self.source {
+            self.ledger.source_ended(source);
+        }
+    }
+}
+
 /// One leaf file's slot in the operation's in-flight sum.
 ///
 /// Held for the file's whole life, including across the per-file retries
@@ -464,7 +510,9 @@ impl LeafProgress {
             totals.written_in_flight += raise(self.row.bytes(), progress.written);
             let work_done = match progress.estimate {
                 Some(estimate) => {
-                    totals.estimates.report(&self.estimate, estimate);
+                    totals
+                        .estimates
+                        .report(&self.estimate, estimate, self.source.source.as_deref());
                     estimate.done
                 }
                 None => progress.written,

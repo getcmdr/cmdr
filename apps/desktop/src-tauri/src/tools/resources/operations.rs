@@ -157,10 +157,18 @@ pub(crate) fn build_operations_yaml(rows: &[OperationRow], now_ms: u64) -> Strin
                 // a question the user asks through the agent.
                 yaml.push_str(&format!("    currentFile: {file:?}\n"));
             }
+            if op.size_estimate.is_some_and(|estimate| !estimate.exact) {
+                yaml.push_str("    sizeIsEstimate: true\n");
+            }
             let elapsed_s = now_ms.saturating_sub(op.started_at) / 1000;
             if elapsed_s > 0 && op.bytes_done > 0 {
                 let rate = op.bytes_done / elapsed_s;
-                yaml.push_str(&format!("    speed: {}/s\n", format_size(rate)));
+                // With a size estimate the rate is the compressed bytes', ❌
+                // never a speed of the bytes written: left out, as the readout
+                // leaves it out. The ETA still runs on the bar's numbers.
+                if op.size_estimate.is_none() {
+                    yaml.push_str(&format!("    speed: {}/s\n", format_size(rate)));
+                }
                 if op.bytes_total > op.bytes_done && rate > 0 {
                     let eta_s = (op.bytes_total - op.bytes_done) / rate;
                     yaml.push_str(&format!("    etaSeconds: {eta_s}\n"));
@@ -334,7 +342,31 @@ fn optional_size(size: Option<KnownSize>) -> String {
 
 /// One human line: bytes and file counters, with a percent when totals are known.
 /// Totals are 0 while scanning, so each part only renders once it's meaningful.
+///
+/// A transfer with a size estimate (a single `.gz` among its files) runs its
+/// bytes on the compressed side, so the line shows the bytes WRITTEN against
+/// the estimated total (`~`), or alone while there's none yet, with the
+/// percent from the bar's own numbers: what the progress readout shows
+/// (`TransferProgressReadout.svelte`).
 fn progress_line(op: &OperationStatus) -> String {
+    if let Some(estimate) = op.size_estimate {
+        let percent =
+            (op.bytes_total > 0).then(|| ((op.bytes_done as f64 / op.bytes_total as f64) * 100.0).min(100.0) as u8);
+        let written = format_size(estimate.bytes_written);
+        let sizes = match estimate.bytes_total {
+            None => format!("{written} written so far"),
+            Some(total) if estimate.exact => format!("{written} / {}", format_size(total)),
+            Some(total) => format!("{written} / ~{}", format_size(total)),
+        };
+        let bytes = match percent {
+            Some(percent) => format!("{sizes} ({percent}%)"),
+            None => sizes,
+        };
+        return match counts_line(0, 0, op.files_done as u64, op.files_total as u64) {
+            Some(files) => format!("{bytes}, {files}"),
+            None => bytes,
+        };
+    }
     counts_line(
         op.bytes_done,
         op.bytes_total,
@@ -445,7 +477,10 @@ fn active_folders_yaml(tree: &TransferTreeView) -> String {
         yaml.push_str("        files:\n");
         for file in files {
             yaml.push_str(&format!("          - {:?}", file.label));
-            if file.bytes_total > 0 {
+            if file.size_unknown {
+                // Its size shows only at its end (a single `.gz`): what it wrote.
+                yaml.push_str(&format!(" ({} so far, size unknown)", format_size(file.bytes_done)));
+            } else if file.bytes_total > 0 {
                 yaml.push_str(&format!(
                     " ({} / {})",
                     format_size(file.bytes_done),

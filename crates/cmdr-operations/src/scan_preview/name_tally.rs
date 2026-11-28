@@ -75,6 +75,13 @@ impl ScanRecorder for NameTally {
         }
     }
 
+    fn file_of_unknown_size(&self, path: &Path) {
+        self.note_path(path);
+        if let Some(inner) = &self.inner {
+            inner.file_of_unknown_size(path);
+        }
+    }
+
     fn dir(&self, path: &Path) {
         self.note_path(path);
         if let Some(inner) = &self.inner {

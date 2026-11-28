@@ -67,6 +67,7 @@ fn progress(
         bytes_total,
         started_at: 10_000,
         activity: None,
+        size_estimate: None,
     }
 }
 
@@ -117,6 +118,59 @@ fn running_op_shows_status_progress_speed_and_eta() {
     assert!(yaml.contains("speed: 50 MiB/s"), "yaml: {yaml}");
     assert!(yaml.contains("etaSeconds: 16"), "yaml: {yaml}");
     assert!(yaml.contains("elapsedSeconds: 4"), "yaml: {yaml}");
+}
+
+/// A copy holding a file of unknown length (a single `.gz`): its bytes run on
+/// the compressed side, so the row reads as the UI's readout does: the bytes
+/// written against an estimated total, flagged as one, the percent and the ETA
+/// from the bar's numbers, and no speed (it would be the compressed bytes').
+#[test]
+fn a_size_estimate_reads_as_the_bytes_written_and_says_so() {
+    let mb = 1_024 * 1_024;
+    let mut live = progress("op-gz", LifecycleStatus::Running, 10 * mb, 40 * mb, 0, 1);
+    live.size_estimate = Some(cmdr_operations::testing::SizeEstimate {
+        bytes_written: 200 * mb,
+        bytes_total: Some(800 * mb),
+        exact: false,
+    });
+    let row = |progress| OperationRow {
+        snapshot: snapshot("op-gz", LifecycleStatus::Running),
+        progress: Some(progress),
+        pending_conflict: None,
+        tree: None,
+        pending_sources_gone: None,
+        pending_locked_sources: None,
+    };
+    let yaml = build_operations_yaml(&[row(live.clone())], 14_000);
+    assert!(
+        yaml.contains("progress: 200 MiB / ~800 MiB (25%), 0/1 file\n"),
+        "yaml: {yaml}"
+    );
+    assert!(yaml.contains("sizeIsEstimate: true"), "yaml: {yaml}");
+    assert!(!yaml.contains("speed:"), "yaml: {yaml}");
+    assert!(yaml.contains("etaSeconds: 12"), "yaml: {yaml}");
+
+    // Before any of it is written, there's no total to show.
+    live.size_estimate = Some(cmdr_operations::testing::SizeEstimate {
+        bytes_written: 0,
+        bytes_total: None,
+        exact: false,
+    });
+    let yaml = build_operations_yaml(&[row(live.clone())], 14_000);
+    assert!(
+        yaml.contains("progress: 0 B written so far (25%), 0/1 file\n"),
+        "yaml: {yaml}"
+    );
+
+    // Exact: the written bytes against the real total, no flag.
+    live.size_estimate = Some(cmdr_operations::testing::SizeEstimate {
+        bytes_written: 800 * mb,
+        bytes_total: Some(800 * mb),
+        exact: true,
+    });
+    let yaml = build_operations_yaml(&[row(live)], 14_000);
+    assert!(yaml.contains("progress: 800 MiB / 800 MiB (25%)"), "yaml: {yaml}");
+    assert!(!yaml.contains("sizeIsEstimate"), "yaml: {yaml}");
 }
 
 #[test]

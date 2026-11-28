@@ -83,6 +83,51 @@ fn a_leaf_is_active_while_it_lives_and_back_to_waiting_when_dropped_unsettled() 
     );
 }
 
+/// A file whose length shows only at its end (a single `.gz`) reads as one of
+/// unknown size, ❌ never a `0`-byte file: its row says so, its live bytes
+/// aren't clamped to a total nobody has, the folder counts it as nothing, and it
+/// lands at the bytes it wrote.
+#[test]
+fn a_file_of_unknown_size_reads_so_and_lands_at_what_it_wrote() {
+    let recorder = TreeRecorder::new(&[PathBuf::from("/src/top")], english());
+    recorder.dir(Path::new("/src/top"));
+    recorder.file(Path::new("/src/top/a.bin"), 10);
+    recorder.file_of_unknown_size(Path::new("/src/top/notes.txt"));
+    let slot = TransferTreeSlot::default();
+    slot.install(
+        recorder.finish(),
+        TreeLanding::under(Path::new("/dest"), &TransferLeaves::default()),
+    );
+    let reporter = slot.reporter();
+    let gz = node(&slot, &["top", "notes.txt"]);
+    let top = node(&slot, &["top"]);
+    let request = TransferTreeViewRequest {
+        expanded: vec![top.get()],
+        ..request()
+    };
+    let row_of = |id: NodeId| {
+        let view = tree(&slot).view(&request, ProgressAxis::Bytes).expect("the tree is on");
+        view.rows.into_iter().find(|row| row.id == id.get()).expect("a row")
+    };
+
+    let waiting = row_of(gz);
+    assert!(waiting.size_unknown);
+    assert_eq!(row_of(top).bytes_total, 10, "the folder counts it as nothing");
+
+    let leaf = reporter.leaf(Some(gz));
+    leaf.bytes().store(500, Ordering::Relaxed);
+    let active = row_of(gz);
+    assert!(active.size_unknown);
+    assert_eq!((active.bytes_done, active.bytes_total), (500, 0), "nothing to clamp to");
+
+    leaf.complete();
+    let done = row_of(gz);
+    assert!(!done.size_unknown, "landed, its size is known");
+    assert_eq!((done.bytes_done, done.bytes_total), (500, 500));
+    let folder = row_of(top);
+    assert_eq!((folder.bytes_done, folder.bytes_total), (500, 510));
+}
+
 #[test]
 fn a_walker_finds_each_child_by_name_and_a_newcomer_joins_the_tree() {
     let slot = installed();

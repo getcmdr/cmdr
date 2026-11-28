@@ -20,7 +20,7 @@ use std::sync::{Arc, RwLock};
 
 use super::Operations;
 use super::host::EngineEvents;
-use super::types::{LifecycleStatus, OperationStatus, WriteOperationPhase, WriteOperationType};
+use super::types::{LifecycleStatus, OperationStatus, SizeEstimate, WriteOperationPhase, WriteOperationType};
 #[cfg(target_os = "macos")]
 use cmdr_operation_log::types::OperationId;
 
@@ -38,6 +38,8 @@ struct OperationStatusInternal {
     files_total: usize,
     bytes_done: u64,
     bytes_total: u64,
+    /// The leaf ledger's `size_estimate` (`OperationStatus::size_estimate`).
+    size_estimate: Option<SizeEstimate>,
     started_at: u64,
     /// Volume IDs this operation reads from or writes to (source and/or
     /// destination). Drives the "busy volumes" set the volume picker reads to
@@ -101,6 +103,15 @@ impl StatusCache {
         }
     }
 
+    /// Sets what the operation's bytes say about its sizes, next to the
+    /// [`update`](Self::update) of the same tick. Only the leaf ledger, which
+    /// owns the estimate, writes it; every other tick leaves it as it is.
+    pub(super) fn set_size_estimate(&self, operation_id: &str, size_estimate: Option<SizeEstimate>) {
+        if let Some(status) = self.entries.write_ignore_poison().get_mut(operation_id) {
+            status.size_estimate = size_estimate;
+        }
+    }
+
     /// Registers a new operation in the status cache.
     ///
     /// `volume_ids` lists every volume the operation touches (source and/or
@@ -129,6 +140,7 @@ impl StatusCache {
                 files_total: 0,
                 bytes_done: 0,
                 bytes_total: 0,
+                size_estimate: None,
                 started_at: now,
                 volume_ids,
             },
@@ -224,6 +236,7 @@ impl StatusCache {
             bytes_total: status.bytes_total,
             started_at: status.started_at,
             activity: None,
+            size_estimate: status.size_estimate,
         })
     }
 }

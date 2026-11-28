@@ -323,6 +323,8 @@ pub(crate) fn run_scan_preview(
                 estimated_compressed_bytes: estimate,
                 online_only_found: online_only_seen.load(Ordering::Relaxed),
                 name_portability,
+                // A local walk reads every file's size off its stat.
+                unknown_length_files: 0,
             });
         }
         Err(error) => settle_failed_preview(previews, &*events, &watchdog, preview_id, error),

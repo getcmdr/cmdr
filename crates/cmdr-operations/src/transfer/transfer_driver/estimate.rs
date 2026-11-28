@@ -14,9 +14,11 @@
 //! tally (the serial driver's reseed, a bulk skip's credit) still adds up, and a
 //! transfer with no such file is exactly what it was.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::types::SizeEstimate;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 /// One file's progress, as its stream reports it to its leaf.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,9 +80,11 @@ impl LeafEstimate {
 // DEFAULT-OK: zero of everything is a transfer before any file of unknown length is known of.
 #[derive(Default)]
 pub(super) struct Estimates {
-    /// Files of unknown length the scan found that haven't settled yet
-    /// (`Volume::unknown_length_files`).
-    pending: usize,
+    /// Files of unknown length the scan found (`Volume::unknown_length_files`)
+    /// that no leaf has started yet, per top-level source. A source's entry
+    /// goes when the source ends, whichever way: a file of it that was skipped,
+    /// or never reached, leaves no unknown behind.
+    unstarted: HashMap<AppPathBuf, usize>,
     /// Leaves in flight that registered their work.
     started: usize,
     /// The work every estimated leaf registered: what the bar's total grows by.
@@ -95,20 +99,37 @@ pub(super) struct Estimates {
 }
 
 impl Estimates {
-    /// The scan found `files` of unknown length: the transfer is an estimate
-    /// from its first event.
-    pub(super) fn expect(&mut self, files: usize) {
-        self.pending = files;
+    /// The scan found `files` of unknown length under the top-level `source`:
+    /// the transfer is an estimate from its first event.
+    pub(super) fn expect(&mut self, source: AppPathBuf, files: usize) {
+        if files > 0 {
+            self.unstarted.insert(source, files);
+        }
     }
 
-    /// Folds one report of `leaf` into the sums. Its first report registers
-    /// its work, which grows the bar's total by exactly that much.
-    pub(super) fn report(&mut self, leaf: &LeafEstimate, estimate: FileEstimate) {
+    /// The top-level `source` ended: whatever file of unknown length it held
+    /// that never started (skipped, or never reached) is no longer to come.
+    pub(super) fn source_ended(&mut self, source: &AppPath) {
+        self.unstarted.remove(source);
+    }
+
+    /// Folds one report of `leaf`, a file under the top-level `source`, into
+    /// the sums. Its first report registers its work, which grows the bar's
+    /// total by exactly that much.
+    pub(super) fn report(&mut self, leaf: &LeafEstimate, estimate: FileEstimate, source: Option<&AppPath>) {
         if !leaf.is_registered() {
             leaf.work.store(estimate.total.max(1), Ordering::Relaxed);
             self.work += estimate.total.max(1);
             self.started += 1;
             self.sizeless += 1;
+            if let Some(source) = source
+                && let Some(unstarted) = self.unstarted.get_mut(source)
+            {
+                *unstarted -= 1;
+                if *unstarted == 0 {
+                    self.unstarted.remove(source);
+                }
+            }
         }
         match (leaf.size(), estimate.size) {
             (None, Some(size)) => {
@@ -132,7 +153,6 @@ impl Estimates {
             return;
         }
         self.started -= 1;
-        self.pending = self.pending.saturating_sub(1);
         match leaf.size() {
             Some(size) => self.sizes -= size,
             None => self.sizeless -= 1,
@@ -159,21 +179,23 @@ impl Estimates {
     ///
     /// Once one has registered, every event carries it to the end: the bar's
     /// numbers are the work's from then on, so the bytes written have to ride
-    /// beside them. It turns `exact` once every such file has settled.
+    /// beside them. It turns `exact` once every such file has settled. One that
+    /// never started (its source skipped or failed first) added no work, so
+    /// once it's gone and none started, the transfer is no estimate at all.
     ///
     /// `known_total` is the scan's byte total, which counts every file of
     /// unknown length as nothing, and `written` the bytes written so far.
     pub(super) fn size_estimate(&self, known_total: u64, written: u64) -> Option<SizeEstimate> {
-        if self.pending == 0 && self.started == 0 && self.work == 0 {
+        let none_unstarted = self.unstarted.is_empty();
+        if none_unstarted && self.started == 0 && self.work == 0 {
             return None;
         }
-        let unstarted = self.pending.saturating_sub(self.started);
-        let bytes_total = (unstarted == 0 && self.sizeless == 0)
+        let bytes_total = (none_unstarted && self.sizeless == 0)
             .then(|| known_total.saturating_add(self.landed_bytes + self.sizes).max(written));
         Some(SizeEstimate {
             bytes_written: written,
             bytes_total,
-            exact: self.pending == 0 && self.started == 0,
+            exact: none_unstarted && self.started == 0,
         })
     }
 }

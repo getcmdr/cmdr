@@ -329,6 +329,8 @@
     // updates exactly as before.
     const bytesFound = $derived(scan.bytesFound)
     const dedupBytesFound = $derived(scan.dedupBytesFound)
+    /** Files the scan can't size (a single `.gz`): `bytesFound` is then only a floor. */
+    const unknownLengthFiles = $derived(scan.unknownLengthFiles)
     const filesFound = $derived(scan.filesFound)
     const dirsFound = $derived(scan.dirsFound)
     const isScanning = $derived(scan.isScanning)
@@ -949,7 +951,13 @@
         <!-- Scan stats (live counting) -->
         <div class="scan-stats" data-scan-state={scanState}>
             <div class="scan-stat">
-                <span class="scan-value"><Size bytes={bytesFound} /></span>
+                <span class="scan-value">
+                    {#if unknownLengthFiles > 0}<Trans
+                            key="fileOperations.transferDialog.scanSizeFloor"
+                            params={{ known: bytesFound > 0 ? 'yes' : 'no' }}
+                            snippets={{ size: knownSize }}
+                        />{:else}<Size bytes={bytesFound} />{/if}
+                </span>
             </div>
             <span class="scan-divider">/</span>
             <div class="scan-stat">
@@ -1077,6 +1085,7 @@
     {/snippet}
 </ModalDialog>
 
+{#snippet knownSize(children: import('svelte').Snippet)}<Size bytes={bytesFound} />{@render children()}{/snippet}
 {#snippet written(children: import('svelte').Snippet)}<Size bytes={bytesFound} />{@render children()}{/snippet}
 {#snippet ondisk(children: import('svelte').Snippet)}<Size bytes={dedupBytesFound} />{@render children()}{/snippet}
 

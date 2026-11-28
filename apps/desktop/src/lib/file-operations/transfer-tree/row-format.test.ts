@@ -26,6 +26,7 @@ function folder(overrides: Partial<TransferTreeRow> = {}): TransferTreeRow {
     skipped: 0,
     failed: 0,
     failure: null,
+    sizeUnknown: false,
     ...overrides,
   }
 }
@@ -62,6 +63,15 @@ describe('barFraction', () => {
     expect(barFraction(file({ bytesDone: 0, bytesTotal: 0, state: 'done' }), 'bytes')).toBe(1)
     expect(barFraction(file({ bytesDone: 0, bytesTotal: 0, state: 'active' }), 'bytes')).toBe(0)
     expect(barFraction(folder({ filesDone: 0, filesTotal: 0, state: 'waiting' }), 'files')).toBe(0)
+  })
+})
+
+describe('a file of unknown size', () => {
+  it('says what it has written so far at work, and that its size is unknown before', () => {
+    const gz = (overrides: Partial<TransferTreeRow>) => file({ sizeUnknown: true, bytesTotal: 0, ...overrides })
+    expect(text(gz({ state: 'active', bytesDone: 1_200_000 }))).toEqual(['1.2 MB so far'])
+    expect(text(gz({ state: 'waiting', bytesDone: 0 }))).toEqual(['size unknown'])
+    expect(barFraction(gz({ state: 'active', bytesDone: 1_200_000 }), 'bytes')).toBe(0)
   })
 })
 

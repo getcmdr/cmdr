@@ -29,6 +29,7 @@ fn folder(label: &str, depth: u16, files_done: u64, files_total: u64) -> Transfe
         skipped: 0,
         failed: 0,
         failure: None,
+        size_unknown: false,
     }
 }
 
@@ -50,6 +51,7 @@ fn file(label: &str, depth: u16, state: TreeRowState, bytes_done: u64) -> Transf
         skipped: 0,
         failed: 0,
         failure: None,
+        size_unknown: false,
     }
 }
 

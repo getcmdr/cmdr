@@ -150,7 +150,7 @@ pub async fn move_volumes_with_progress(
     );
     let total_files = preflight.total_files;
     let total_bytes = preflight.total_bytes;
-    let unknown_length_files = preflight.unknown_length_files;
+    let unknown_length_files = preflight.unknown_length_files.clone();
     let known_directory_paths = preflight.known_directory_paths();
     // The driver takes sources in the order given, so this is what makes it
     // start in tree order.

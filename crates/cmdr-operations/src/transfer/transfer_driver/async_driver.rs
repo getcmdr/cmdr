@@ -97,6 +97,11 @@ where
     let tree = state.transfer_tree.reporter();
     // The tree and the event keep the `std::path` spelling the scan recorded.
     let skipped_whole = |source: &AppPath| {
+        // Before the skip's own tick goes out, so it already drops the
+        // estimate a skipped file of unknown length held up.
+        if let Some(ledger) = &config.skip_ledger {
+            ledger.source_ended(source);
+        }
         let source = std_of(source);
         tree.skip_whole(tree.source(&source));
         if config.report_source_outcomes {

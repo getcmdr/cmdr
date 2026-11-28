@@ -348,6 +348,8 @@ impl ConcurrentCopy<'_> {
     /// A source skipped whole, before any task: its tree rows, and its
     /// `write-source-item-done`. A skipped copy touched no source.
     fn skipped_whole(&self, source_path: &AppPath) {
+        // A file of unknown length in it no longer keeps the copy an estimate.
+        self.leaf_ledger.source_ended(source_path);
         let source_std = std_of(source_path);
         let tree = self.state.transfer_tree.reporter();
         tree.skip_whole(tree.source(&source_std));

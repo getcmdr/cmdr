@@ -346,5 +346,6 @@ function base() {
     skipped: 0,
     failed: 0,
     failure: null,
+    sizeUnknown: false,
   }
 }

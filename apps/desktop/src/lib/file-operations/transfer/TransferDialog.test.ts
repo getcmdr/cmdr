@@ -494,6 +494,35 @@ describe('TransferDialog data-scan-state marker', () => {
     expect(scanState(target)).toBe('done')
   })
 
+  it('shows a size it can only floor as "at least", and none at all as unknown', async () => {
+    // A single `.gz` counts as nothing in `bytesTotal`: a plain "3 KB" (or "0 bytes") would lie.
+    const target = mountDialog({ operationType: 'copy', sourceVolumeId: 'root', currentVolumeId: 'root' })
+    await flushMicrotasks()
+    scanCompleteCb?.({
+      previewId: 'preview-1',
+      filesTotal: 2,
+      dirsTotal: 0,
+      bytesTotal: 3267,
+      dedupBytesTotal: 3267,
+      unknownLengthFiles: 1,
+    })
+    await flushMicrotasks()
+    expect(target.querySelector('.scan-stats')?.textContent).toContain('at least')
+
+    const alone = mountDialog({ operationType: 'copy', sourceVolumeId: 'root', currentVolumeId: 'root' })
+    await flushMicrotasks()
+    scanCompleteCb?.({
+      previewId: 'preview-1',
+      filesTotal: 1,
+      dirsTotal: 0,
+      bytesTotal: 0,
+      dedupBytesTotal: 0,
+      unknownLengthFiles: 1,
+    })
+    await flushMicrotasks()
+    expect(alone.querySelector('.scan-stats')?.textContent).toContain('size unknown')
+  })
+
   it('reads "skipped" for a same-volume move (no deep scan ever runs)', async () => {
     // A same-volume move renames server-side (zero bytes); the deep scan is
     // skipped, so the tallies legitimately stay at 0 and must say so.

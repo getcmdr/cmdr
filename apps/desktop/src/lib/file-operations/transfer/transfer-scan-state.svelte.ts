@@ -86,6 +86,9 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
   // dialog shows a one-line note clarifying the gap.
   let bytesFound = $state(0)
   let dedupBytesFound = $state(0)
+  // Files whose length shows only at their end (a single `.gz`), which `bytesFound`
+  // counts as nothing: the dialog shows the size as a floor then (`unknownLengthFiles`).
+  let unknownLengthFiles = $state(0)
   // Compressed-size estimate (Compress mode, local sources only). `null` while
   // scanning, for remote sources, and for copy/move. Carries the per-class
   // level-6 subtotals so the dialog re-scales to the chosen level with no
@@ -177,6 +180,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
         dirsFound = event.dirsTotal
         bytesFound = event.bytesTotal
         dedupBytesFound = event.dedupBytesTotal
+        unknownLengthFiles = event.unknownLengthFiles ?? 0
         estimatedBytes = event.estimatedCompressedBytes ?? null
         namePortability = event.namePortability ?? null
         isScanning = false
@@ -237,6 +241,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
         dirsFound = totals.dirsTotal
         bytesFound = totals.bytesTotal
         dedupBytesFound = totals.dedupBytesTotal
+        unknownLengthFiles = totals.unknownLengthFiles ?? 0
         estimatedBytes = totals.estimatedCompressedBytes ?? null
         namePortability = totals.namePortability ?? null
         isScanning = false
@@ -262,6 +267,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     dirsFound = 0
     bytesFound = 0
     dedupBytesFound = 0
+    unknownLengthFiles = 0
     estimatedBytes = null
     namePortability = null
     scanFailure = null
@@ -371,6 +377,9 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     },
     get dedupBytesFound() {
       return dedupBytesFound
+    },
+    get unknownLengthFiles() {
+      return unknownLengthFiles
     },
     /** Compressed-size estimate (Compress + local only), or `null`. */
     get estimatedBytes() {
