@@ -596,9 +596,9 @@ none, and the column, the sort, and the warning could disagree about one name.
   underscore, a hyphen, a non-ASCII letter, 11+ characters) makes it part of the name: `J. Novak - notes`,
   `db.sqlite3-journal`, and `photo.jpg_old` have none. The cost is the odd real extension that breaks the shape, which
   then reads as part of the name; the misfires it removes are far more common.
-- **A compressed tar counts as one** (`COMPOUND_EXTENSIONS`: `tar.gz`, `tar.bz2`, `tar.xz`, `tar.zst`), exactly the
-  dotted `ArchiveFormat::label`s (a test pins it), so the archive the app browses and the extension the rename field
-  selects agree on where the name ends.
+- **A compressed tar counts as one** (`COMPOUND_EXTENSIONS`: `tar.gz`, `tar.bz2`, `tar.xz`, `tar.zst`, `tar.lz4`,
+  `tar.br`, `tar.z`), exactly the dotted `ArchiveFormat::label`s, lowercased (a test pins it), so the archive the app
+  browses and the extension the rename field selects agree on where the name ends.
 - **A leading dot isn't one, and needs a stem**: `.gitignore` has none, `.config.json` has `json`, `.tar.gz` has `gz`. A
   trailing dot (`file.`) has none.
 - **The answer keeps the name's case and drops the dot.** Callers lowercase to compare.

@@ -61,6 +61,12 @@ pub enum TarCodec {
     Xz,
     /// `.tar.zst` / `.tzst`.
     Zstd,
+    /// `.tar.lz4` / `.tlz4` (the LZ4 frame format).
+    Lz4,
+    /// `.tar.br` / `.tbr`.
+    Brotli,
+    /// `.tar.Z` / `.tZ` (Unix `compress`).
+    Lzw,
 }
 
 impl TarCodec {
@@ -74,6 +80,9 @@ impl TarCodec {
             TarCodec::Bzip2 => Some(Compression::Bzip2),
             TarCodec::Xz => Some(Compression::Xz),
             TarCodec::Zstd => Some(Compression::Zstd),
+            TarCodec::Lz4 => Some(Compression::Lz4),
+            TarCodec::Brotli => Some(Compression::Brotli),
+            TarCodec::Lzw => Some(Compression::Lzw),
         }
     }
 }
@@ -100,7 +109,8 @@ pub enum Compression {
 
 impl ArchiveFormat {
     /// The format as a person (or a model) names it: `zip`, `tar`, `tar.gz`,
-    /// `tar.bz2`, `tar.xz`, `tar.zst`, `7z`, and for a single compressed file `gz`,
+    /// `tar.bz2`, `tar.xz`, `tar.zst`, `tar.lz4`, `tar.br`, `tar.Z`, `7z`, and for a
+    /// single compressed file `gz`,
     /// `bz2`, `xz`, `zst`, `lz4`, `br`, `Z`. The canonical suffix without its dot,
     /// so it round-trips through [`format_for_name`].
     ///
@@ -116,6 +126,9 @@ impl ArchiveFormat {
             ArchiveFormat::Tar(TarCodec::Bzip2) => "tar.bz2",
             ArchiveFormat::Tar(TarCodec::Xz) => "tar.xz",
             ArchiveFormat::Tar(TarCodec::Zstd) => "tar.zst",
+            ArchiveFormat::Tar(TarCodec::Lz4) => "tar.lz4",
+            ArchiveFormat::Tar(TarCodec::Brotli) => "tar.br",
+            ArchiveFormat::Tar(TarCodec::Lzw) => "tar.Z",
             ArchiveFormat::SevenZ => "7z",
             ArchiveFormat::Compressed(Compression::Gzip) => "gz",
             ArchiveFormat::Compressed(Compression::Bzip2) => "bz2",
@@ -196,11 +209,20 @@ fn matching_suffix(name: &str) -> Option<(usize, ArchiveFormat)> {
         (".tar.bz2", ArchiveFormat::Tar(TarCodec::Bzip2)),
         (".tar.xz", ArchiveFormat::Tar(TarCodec::Xz)),
         (".tar.zst", ArchiveFormat::Tar(TarCodec::Zstd)),
+        (".tar.lz4", ArchiveFormat::Tar(TarCodec::Lz4)),
+        (".tar.br", ArchiveFormat::Tar(TarCodec::Brotli)),
+        (".tar.z", ArchiveFormat::Tar(TarCodec::Lzw)),
+        // The short aliases bsdtar (libarchive) or 7-Zip (`.tlz4` and `.tbr`
+        // from the 7-Zip-zstd fork) recognize. `.tz` is libarchive's `.tZ`. ❌ No
+        // `.taz`: libarchive reads it as gzip, 7-Zip as `compress`.
         (".tgz", ArchiveFormat::Tar(TarCodec::Gzip)),
         (".tbz2", ArchiveFormat::Tar(TarCodec::Bzip2)),
         (".tbz", ArchiveFormat::Tar(TarCodec::Bzip2)),
         (".txz", ArchiveFormat::Tar(TarCodec::Xz)),
         (".tzst", ArchiveFormat::Tar(TarCodec::Zstd)),
+        (".tlz4", ArchiveFormat::Tar(TarCodec::Lz4)),
+        (".tbr", ArchiveFormat::Tar(TarCodec::Brotli)),
+        (".tz", ArchiveFormat::Tar(TarCodec::Lzw)),
         (".tar", ArchiveFormat::Tar(TarCodec::Plain)),
         (".zip", ArchiveFormat::Zip),
         (".7z", ArchiveFormat::SevenZ),
@@ -411,6 +433,9 @@ mod tests {
             ArchiveFormat::Tar(TarCodec::Bzip2),
             ArchiveFormat::Tar(TarCodec::Xz),
             ArchiveFormat::Tar(TarCodec::Zstd),
+            ArchiveFormat::Tar(TarCodec::Lz4),
+            ArchiveFormat::Tar(TarCodec::Brotli),
+            ArchiveFormat::Tar(TarCodec::Lzw),
             ArchiveFormat::SevenZ,
             ArchiveFormat::Compressed(Compression::Gzip),
             ArchiveFormat::Compressed(Compression::Bzip2),
@@ -437,6 +462,39 @@ mod tests {
         assert_eq!(format_for_name("a.tzst"), Some(ArchiveFormat::Tar(TarCodec::Zstd)));
         assert_eq!(format_for_name("a.zip"), Some(ArchiveFormat::Zip));
         assert_eq!(format_for_name("a.7z"), Some(ArchiveFormat::SevenZ));
+    }
+
+    #[test]
+    fn lz4_brotli_and_compress_tars_route_to_tar_with_their_aliases() {
+        for (name, codec) in [
+            ("a.tar.lz4", TarCodec::Lz4),
+            ("a.tlz4", TarCodec::Lz4),
+            ("a.tar.br", TarCodec::Brotli),
+            ("a.tbr", TarCodec::Brotli),
+            ("a.tar.Z", TarCodec::Lzw),
+            ("a.tZ", TarCodec::Lzw),
+            ("A.TAR.LZ4", TarCodec::Lz4),
+        ] {
+            assert_eq!(format_for_name(name), Some(ArchiveFormat::Tar(codec)), "{name}");
+            assert!(ArchiveFormat::Tar(codec).is_sequential(), "{name}");
+        }
+        // `.taz` is gzip to libarchive but `compress` to 7-Zip, so it names no
+        // format rather than a guess.
+        assert_eq!(format_for_name("a.taz"), None);
+        // The bare suffixes stay single compressed files.
+        assert_eq!(
+            format_for_name("a.lz4"),
+            Some(ArchiveFormat::Compressed(Compression::Lz4))
+        );
+        assert_eq!(
+            format_for_name("a.br"),
+            Some(ArchiveFormat::Compressed(Compression::Brotli))
+        );
+        assert_eq!(
+            format_for_name("a.Z"),
+            Some(ArchiveFormat::Compressed(Compression::Lzw))
+        );
+        assert_eq!(decompressed_name("a.tar.lz4"), None);
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use super::*;
-use crate::archive_format::{ArchiveFormat, format_for_name};
+use crate::archive_format::{ArchiveFormat, TarCodec, format_for_name};
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -79,7 +79,21 @@ fn the_compounds_are_the_dotted_archive_labels() {
     for compound in COMPOUND_EXTENSIONS {
         let format = format_for_name(&format!("a.{compound}")).expect("a compound names an archive");
         assert!(matches!(format, ArchiveFormat::Tar(_)), "{compound} is a tar");
-        assert_eq!(format.label(), *compound);
+        // Lowercase here, while `tar.Z` keeps the capital `compress` gives it.
+        assert!(format.label().eq_ignore_ascii_case(compound), "{compound}");
+    }
+    // And the other way round: every compressed tar's label is listed.
+    for codec in [
+        TarCodec::Gzip,
+        TarCodec::Bzip2,
+        TarCodec::Xz,
+        TarCodec::Zstd,
+        TarCodec::Lz4,
+        TarCodec::Brotli,
+        TarCodec::Lzw,
+    ] {
+        let label = ArchiveFormat::Tar(codec).label().to_ascii_lowercase();
+        assert!(COMPOUND_EXTENSIONS.contains(&label.as_str()), "{label}");
     }
 }
 

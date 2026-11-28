@@ -347,12 +347,22 @@ one `module-cycles` tangle (#421). A parser or `sidecars` importing from `index`
 **Format detection (`format.rs`).** `format_for_name` is the single source of truth (both
 `has_supported_archive_extension` and the FE mirror defer to it). It matches by NAME SUFFIX, longest-first, so `.tar.gz`
 is a gzip tar (not the `.tar` its substring suggests, nor a single compressed file named `x.tar`); a bare `.gz` is a
-single compressed file (§ "Single compressed files"). The boundary detector (`../boundary.rs`) then confirms with
-per-format magic (`bytes_match_archive_magic`): zip `PK`, gzip `1f 8b`, bzip2 `BZh`, xz `fd 37 7a 58 5a 00`, zstd
-`28 b5 2f fd`, LZ4 frame `04 22 4d 18`, Unix `compress` `1f 9d`, 7z `37 7a bc af 27 1c`, and — the one that isn't at
-offset 0 — a plain tar's `ustar` at offset 257, so the confirm reads a 512-byte prefix (`ARCHIVE_MAGIC_PREFIX_LEN`).
-Brotli has no signature, so its confirm DECODES that prefix and accepts it unless the decoder calls the bytes invalid
-(running out of input is fine), capped at 64 KiB of output; a mislabeled `.br` fails within a few bytes.
+single compressed file (§ "Single compressed files"). Every codec a single file has also wraps a tar (`TarCodec`: gzip,
+bzip2, xz, zstd, LZ4, brotli, `compress`), each with its short aliases.
+
+- **Decision: an alias is in only when a mainstream tool reads it the same way.** The aliases come from bsdtar's
+  `tar/creation_set.c` (`.tgz`, `.tbz`/`.tbz2`, `.txz`, `.tzst`, `.tZ`) and 7-Zip's handler registrations (`.tlz4` and
+  `.tbr` from the 7-Zip-zstd fork), verified 2026-11-28 against both sources' main branches. ❌ No `.taz`: bsdtar reads
+  it as gzip (and `.taZ` as `compress`), 7-Zip as `compress`, and the match is case-insensitive. `.tz` is `.tZ`
+  lowercased.
+
+The boundary detector (`../boundary.rs`) then confirms with per-format magic (`bytes_match_archive_magic`; a compressed
+tar takes its compression's check, the same one a single file takes): zip `PK`, gzip `1f 8b`, bzip2 `BZh`, xz
+`fd 37 7a 58 5a 00`, zstd `28 b5 2f fd`, LZ4 frame `04 22 4d 18`, Unix `compress` `1f 9d`, 7z `37 7a bc af 27 1c`, and —
+the one that isn't at offset 0 — a plain tar's `ustar` at offset 257, so the confirm reads a 512-byte prefix
+(`ARCHIVE_MAGIC_PREFIX_LEN`). Brotli has no signature, so its confirm DECODES that prefix and accepts it unless the
+decoder calls the bytes invalid (running out of input is fine), capped at 64 KiB of output; a mislabeled `.br` fails
+within a few bytes.
 
 **Codecs — all pure-Rust, all pull-model `Read`, bounded memory (`format.rs::open_decoder`, which a compressed tar
 reaches through `open_tar_decoder`).** gzip → `flate2` (`miniz_oxide`), bzip2 → `bzip2` (pure `libbz2-rs-sys` default,
@@ -472,16 +482,21 @@ refills and a bounded-chunk zero run for each. `name.rs` and `index.rs` carry pu
 the depth cap) and the tree builder (incl. the node-count cap and the collision orders).
 
 `multiformat_test.rs` builds tar and 7z fixtures in memory (dev-only encoders: `tar`/`flate2`/`bzip2` writers,
-`lzma-rust2`'s `XzWriter`, `zstd`, and `sevenz-rust2`'s `compress` feature — the shipped path stays decode-only) and
-covers the tar synthetic tree, a per-codec round-trip (plain/gzip/bzip2/xz/zstd), bounded-chunk streaming, the tar Zip
-Slip quarantine (a hostile `../evil.txt` injected as a raw ustar header), the symlink-extracts-to-nothing safety, and 7z
-browse + solid-block extract of a later member. It also pins the ONE-PASS extractor: a `CountingSource` (counts offset-0
-reads = decode passes) proves `open_subtree_extract` decodes a compressed tar / solid 7z subtree exactly once (not once
-per file), delivers only the subtree's files, and round-trips a later chunk-spanning member.
+`lzma-rust2`'s `XzWriter`, `zstd`, `lz4rip`'s frame encoder, `compcol`'s brotli and LZW encoders, and `sevenz-rust2`'s
+`compress` feature — the shipped path stays decode-only) and covers the tar synthetic tree, a per-codec round-trip of a
+300 KB member (every `TarCodec`), bounded-chunk streaming, the tar Zip Slip quarantine (a hostile `../evil.txt` injected
+as a raw ustar header), the symlink-extracts-to-nothing safety, and 7z browse + solid-block extract of a later member.
+It also pins the ONE-PASS extractor: a `CountingSource` (counts offset-0 reads = decode passes) proves
+`open_subtree_extract` decodes a compressed tar / solid 7z subtree exactly once (not once per file), delivers only the
+subtree's files, and round-trips a later chunk-spanning member.
 
 `format_test.rs` decodes what the real CLIs wrote (`test-fixtures/compressed/`, provenance on
 `test_fixtures::COMPRESSED_NOTES`) through every codec, concatenations included, plus zstd's skippable frame, bad
-checksum, oversized window, and truncation. `compressed_test.rs` covers a single compressed file's name (FNAME, the
-outer-name fallback, hostile FNAMEs), date, listed versus declared size per format, the measured copy length, the
+checksum, oversized window, and truncation. `tar_codecs_test.rs` does the same for `.tar.lz4`, `.tar.br`, and `.tar.Z`
+(`test-fixtures/compressed-tar/`, provenance on `test_fixtures::COMPRESSED_TAR_TOP`): the listing, member reads, the
+one-pass extract, an LZ4 tar whose frame boundary falls inside a member, and truncated, corrupt, and non-stream bytes
+failing typed. A truncation surfaces as `Corrupt` from LZ4 but `Io` from brotli and from the `tar` crate's skip (both
+reach the user as the same `VolumeError::IoError`). `compressed_test.rs` covers a single compressed file's name (FNAME,
+the outer-name fallback, hostile FNAMEs), date, listed versus declared size per format, the measured copy length, the
 one-pass extract, bounded chunks for an 8 MiB bomb, and corrupt streams. Suffix detection and the sequential class are
 `cmdr_fs::archive_format`'s tests.

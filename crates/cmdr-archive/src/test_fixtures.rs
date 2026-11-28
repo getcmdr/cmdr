@@ -175,6 +175,32 @@ pub fn compressed_fixture(name: &str) -> &'static [u8] {
     }
 }
 
+/// `top.txt` inside every compressed tar fixture below (`test-fixtures/compressed-tar/`).
+/// Each wraps one ustar tar of `docs/`, `docs/readme.txt` ([`COMPRESSED_TAR_README`]),
+/// and this file, made on macOS 27.0 (2026-11-28) with `COPYFILE_DISABLE=1 bsdtar
+/// --format ustar --no-mac-metadata --no-xattrs --uid 1000 --gid 1000 --uname
+/// test_user_1 --gname test_users -cf sample.tar docs top.txt` (files dated
+/// 2024-01-02 03:04 local), then `lz4 -c`, `brotli -c`, and `compress -c` into
+/// `sample.tar.lz4`, `.br`, and `.Z`. `two-frames.tar.lz4` is `cat` of `lz4 -c` over
+/// the tar's first 1,100 bytes and over the rest, so the frame boundary falls inside
+/// `readme.txt`'s data (lz4 1.11.1, brotli 1.2.1, macOS's own `compress`).
+pub const COMPRESSED_TAR_TOP: &[u8] = include_bytes!("../test-fixtures/compressed-tar/top.txt");
+
+/// `docs/readme.txt` inside every compressed tar fixture (see [`COMPRESSED_TAR_TOP`]).
+pub const COMPRESSED_TAR_README: &[u8] = include_bytes!("../test-fixtures/compressed-tar/readme.txt");
+
+/// A compressed tar fixture by its file name, for example `sample.tar.lz4` (the
+/// list is on [`COMPRESSED_TAR_TOP`]).
+pub fn compressed_tar_fixture(name: &str) -> &'static [u8] {
+    match name {
+        "sample.tar.lz4" => include_bytes!("../test-fixtures/compressed-tar/sample.tar.lz4"),
+        "two-frames.tar.lz4" => include_bytes!("../test-fixtures/compressed-tar/two-frames.tar.lz4"),
+        "sample.tar.br" => include_bytes!("../test-fixtures/compressed-tar/sample.tar.br"),
+        "sample.tar.Z" => include_bytes!("../test-fixtures/compressed-tar/sample.tar.Z"),
+        other => panic!("no compressed tar fixture named {other}"),
+    }
+}
+
 /// The AppleDouble sidecar bytes `copyfile(3)` would write for `xattrs`, so a
 /// host test can put any xattr, a hostile one included, into a `__MACOSX` entry.
 pub fn apple_double_sidecar(xattrs: &[(&str, &[u8])]) -> Vec<u8> {

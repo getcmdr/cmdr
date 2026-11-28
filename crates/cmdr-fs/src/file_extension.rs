@@ -35,8 +35,9 @@ pub const PACKAGE_EXTENSIONS: &[&str] = &[
 ];
 
 /// Two-part extensions that count as one: the compressed tars whose
-/// `ArchiveFormat::label` carries a dot. Lowercase, no leading dot.
-pub const COMPOUND_EXTENSIONS: &[&str] = &["tar.gz", "tar.bz2", "tar.xz", "tar.zst"];
+/// `ArchiveFormat::label` carries a dot, lowercased (`tar.Z` is `tar.z`). No
+/// leading dot.
+pub const COMPOUND_EXTENSIONS: &[&str] = &["tar.gz", "tar.bz2", "tar.xz", "tar.zst", "tar.lz4", "tar.br", "tar.z"];
 
 /// Longest plain extension, in ASCII characters.
 const MAX_EXTENSION_LEN: usize = 10;

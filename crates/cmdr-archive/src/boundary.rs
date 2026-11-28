@@ -56,23 +56,28 @@ pub(crate) fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) ->
         // (A pre-POSIX v7 tar has none at all — those are accepted by extension +
         // a successful parse rather than magic, but modern tars are ustar/GNU/pax.)
         ArchiveFormat::Tar(TarCodec::Plain) => matches!(header.get(257..262), Some(b"ustar")),
-        ArchiveFormat::Tar(TarCodec::Gzip) | ArchiveFormat::Compressed(Compression::Gzip) => {
-            header.starts_with(&[0x1f, 0x8b])
-        }
-        ArchiveFormat::Tar(TarCodec::Bzip2) | ArchiveFormat::Compressed(Compression::Bzip2) => {
-            header.starts_with(b"BZh")
-        }
-        ArchiveFormat::Tar(TarCodec::Xz) | ArchiveFormat::Compressed(Compression::Xz) => {
-            header.starts_with(&[0xfd, b'7', b'z', b'X', b'Z', 0x00])
-        }
-        ArchiveFormat::Tar(TarCodec::Zstd) | ArchiveFormat::Compressed(Compression::Zstd) => {
-            header.starts_with(&[0x28, 0xb5, 0x2f, 0xfd])
-        }
+        // A compressed tar is confirmed as its outer stream, the same check a
+        // single file with that compression takes.
+        ArchiveFormat::Tar(codec) => codec
+            .compression()
+            .is_some_and(|compression| bytes_match_compression_magic(compression, header)),
         ArchiveFormat::SevenZ => header.starts_with(&[0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]),
+        ArchiveFormat::Compressed(compression) => bytes_match_compression_magic(compression, header),
+    }
+}
+
+/// Whether `header` starts a `compression` stream: the signature at offset 0, or
+/// for brotli, which has none, a prefix that decodes.
+fn bytes_match_compression_magic(compression: Compression, header: &[u8]) -> bool {
+    match compression {
+        Compression::Gzip => header.starts_with(&[0x1f, 0x8b]),
+        Compression::Bzip2 => header.starts_with(b"BZh"),
+        Compression::Xz => header.starts_with(&[0xfd, b'7', b'z', b'X', b'Z', 0x00]),
+        Compression::Zstd => header.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]),
         // The LZ4 FRAME format; the legacy `lz4 -l` format isn't decoded.
-        ArchiveFormat::Compressed(Compression::Lz4) => header.starts_with(&[0x04, 0x22, 0x4d, 0x18]),
-        ArchiveFormat::Compressed(Compression::Lzw) => header.starts_with(&[0x1f, 0x9d]),
-        ArchiveFormat::Compressed(Compression::Brotli) => brotli_prefix_decodes(header),
+        Compression::Lz4 => header.starts_with(&[0x04, 0x22, 0x4d, 0x18]),
+        Compression::Lzw => header.starts_with(&[0x1f, 0x9d]),
+        Compression::Brotli => brotli_prefix_decodes(header),
     }
 }
 

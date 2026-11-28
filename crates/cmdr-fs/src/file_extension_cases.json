@@ -18,7 +18,7 @@
     "xcodeproj",
     "xcworkspace"
   ],
-  "compoundExtensions": ["tar.gz", "tar.bz2", "tar.xz", "tar.zst"],
+  "compoundExtensions": ["tar.gz", "tar.bz2", "tar.xz", "tar.zst", "tar.lz4", "tar.br", "tar.z"],
   "cases": [
     { "name": "report.pdf", "kind": "file", "extension": "pdf" },
     { "name": "IMG_2041.JPG", "kind": "file", "extension": "JPG" },
@@ -43,6 +43,8 @@
     { "name": "SRC.TAR.GZ", "kind": "file", "extension": "TAR.GZ" },
     { "name": "data.tar.zst", "kind": "file", "extension": "tar.zst" },
     { "name": "x.tar.bz2", "kind": "file", "extension": "tar.bz2" },
+    { "name": "logs.tar.lz4", "kind": "file", "extension": "tar.lz4" },
+    { "name": "old.tar.Z", "kind": "file", "extension": "tar.Z" },
     { "name": ".tar.gz", "kind": "file", "extension": "gz" },
     { "name": "plain.tar", "kind": "file", "extension": "tar" },
     { "name": "single.gz", "kind": "file", "extension": "gz" },

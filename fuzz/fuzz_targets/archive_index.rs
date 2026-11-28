@@ -14,13 +14,16 @@ use cmdr_archive::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, BytesSource, 
 const FILES_READ: usize = 3;
 const BYTES_PER_FILE: u64 = 256 * 1024;
 
-const FORMATS: [ArchiveFormat; 7] = [
+const FORMATS: [ArchiveFormat; 10] = [
     ArchiveFormat::Zip,
     ArchiveFormat::Tar(TarCodec::Plain),
     ArchiveFormat::Tar(TarCodec::Gzip),
     ArchiveFormat::Tar(TarCodec::Bzip2),
     ArchiveFormat::Tar(TarCodec::Xz),
     ArchiveFormat::Tar(TarCodec::Zstd),
+    ArchiveFormat::Tar(TarCodec::Lz4),
+    ArchiveFormat::Tar(TarCodec::Brotli),
+    ArchiveFormat::Tar(TarCodec::Lzw),
     ArchiveFormat::SevenZ,
 ];
 

@@ -305,3 +305,7 @@ pub(super) fn stream_subtree(
         tx.send_err(err);
     }
 }
+
+#[cfg(test)]
+#[path = "tar_codecs_test.rs"]
+mod tar_codecs_test;

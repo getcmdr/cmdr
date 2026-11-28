@@ -81,7 +81,15 @@ export function nameKindByName(name: string, isDirectory: boolean): NameKind {
 }
 
 /** Two-part extensions that count as one: the compressed tars. Lowercase, no leading dot. */
-export const COMPOUND_EXTENSIONS: readonly string[] = ['tar.gz', 'tar.bz2', 'tar.xz', 'tar.zst']
+export const COMPOUND_EXTENSIONS: readonly string[] = [
+  'tar.gz',
+  'tar.bz2',
+  'tar.xz',
+  'tar.zst',
+  'tar.lz4',
+  'tar.br',
+  'tar.z',
+]
 
 const PLAIN_EXTENSION = /^[A-Za-z0-9]{1,10}$/
 

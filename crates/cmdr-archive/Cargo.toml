@@ -72,8 +72,8 @@ flate2 = "1"
 bzip2 = "0.6.1"
 ruzstd = "0.9.0"
 lzma-rust2 = "0.25.0"
-# The three codecs only a single compressed file (`.lz4`, `.br`, `.Z`) uses, all
-# pure-Rust and decode-only. `lz4rip` is the LZ4 crate the rest of the workspace
+# The LZ4, brotli, and Unix `compress` codecs (`.lz4`, `.br`, `.Z`, and their
+# `.tar.*`), all pure-Rust and decode-only. `lz4rip` is the LZ4 crate the rest of the workspace
 # is moving to (its frame decoder reads concatenated frames as one stream).
 # `brotli-decompressor` is Dropbox's decoder, already in the graph through
 # `brotli`; its window caps at 16 MiB by the format. `compcol` (`#![forbid(unsafe_code)]`,
@@ -138,6 +138,9 @@ zstd = "0.14"
 # for rc-zip's zstd decoder. C libzstd too, so test builds only; shipped builds keep
 # the `zip` line above.
 zip = { version = "9.8.0", default-features = false, features = ["zstd"] }
+# The brotli ENCODER for in-memory `.tar.br` fixtures; `lzw` is the `.Z` one the
+# lib already links. Test builds only.
+compcol = { version = "0.8.0", default-features = false, features = ["std", "lzw", "brotli"] }
 # `CancellationToken`, for the cancelable-listing test. Same version and feature
 # shape as `cmdr-fs`'s, so no second copy enters the graph.
 tokio-util = { version = "0.7.18", default-features = false }
