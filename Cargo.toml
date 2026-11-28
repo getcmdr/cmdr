@@ -43,8 +43,8 @@ resolver = "2"
 # its `vendor/<crate>/CMDR-PATCH.md` lists. `desktop-rust-vendor-patch-applied` fails when a bump
 # past the vendored version makes cargo resolve crates.io again.
 [patch.crates-io]
-# Built on `zstd` 0.14, clearing the 0.13 line's RustSec advisories (RUSTSEC-2026-0391,
-# 0395–0406), which no rc-zip release has moved off yet.
+# Decodes zip's zstd entries through the pure-Rust `ruzstd`, so no C libzstd (nor the
+# RUSTSEC-2026-0391 and 0395–0406 its 0.13 line carries) ships with `cmdr-archive`.
 rc-zip = { path = "vendor/rc-zip" }
 # `Store::save` writes a synced temp file and renames it over the store, so a crash mid-save
 # can't leave `settings.json`, `shortcuts.json`, or `license.json` truncated (#461), and it

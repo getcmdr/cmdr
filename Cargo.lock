@@ -2872,6 +2872,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "092966b41edc516079bdf31ec78a2e0588d1d0c08f78b91d8307215928642b2b"
 
 [[package]]
+name = "deflate64"
+version = "0.1.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac6b926516df9c60bfa16e107b21086399f8285a44ca9711344b9e553c5146e2"
+
+[[package]]
 name = "defmt"
 version = "0.3.100"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9073,15 +9079,16 @@ dependencies = [
  "chardetng",
  "chrono",
  "crc32fast",
+ "deflate64",
  "encoding_rs",
  "lzma-rs",
  "miniz_oxide 0.8.9",
  "oem_cp",
  "oval",
  "ownable",
+ "ruzstd",
  "tracing",
  "winnow 0.5.40",
- "zstd",
 ]
 
 [[package]]
@@ -13586,6 +13593,7 @@ dependencies = [
  "aes 0.9.3",
  "constant_time_eq 0.6.1",
  "crc32fast",
+ "deflate64",
  "flate2",
  "getrandom 0.4.3",
  "hmac 0.13.0",

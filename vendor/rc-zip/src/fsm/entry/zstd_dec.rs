@@ -1,131 +1,236 @@
-use std::{cmp, io::Write};
+//! Zip method 93 (zstd), decoded by the pure-Rust `ruzstd` (Cmdr patch: see
+//! `CMDR-PATCH.md`; upstream decodes through the C `zstd` crate).
+//!
+//! `ruzstd`'s `FrameDecoder` reads a frame header or a whole block from a
+//! reader, and a reader that runs dry mid-block leaves it broken. So this
+//! decoder buffers the entry's input itself and hands `ruzstd` one complete unit
+//! at a time: a frame header, then one block (plus the frame's checksum after
+//! the last block). It decodes the next block only once the previous one's
+//! output is out, so memory stays at one window plus one block, however well the
+//! entry compresses. Concatenated frames decode as one stream and skippable
+//! frames are skipped, as libzstd does.
+
+use std::{cmp, io::Read};
+
+use ruzstd::decoding::{BlockDecodingStrategy, FrameDecoder};
 
 use crate::{parse::Method, Error};
 
 use super::{DecompressOutcome, Decompressor, HasMoreInput};
 
-use tracing::trace;
-use zstd::stream::write::Decoder;
+/// The first four bytes of a zstd frame.
+const FRAME_MAGIC: u32 = 0xFD2F_B528;
+/// A skippable frame's magic is this with any low nibble.
+const SKIPPABLE_MAGIC: u32 = 0x184D_2A50;
+/// The largest block a frame may hold (zstd spec § "Block_Maximum_Size").
+const MAX_BLOCK_SIZE: usize = 128 * 1024;
+/// The input held at once: always room for the largest unit (a block header,
+/// a full block, and a checksum), so a buffered unit always completes.
+const INPUT_CAP: usize = 2 * MAX_BLOCK_SIZE;
 
-#[derive(Default)]
-enum State {
-    Writing(Box<Decoder<'static, Vec<u8>>>),
-    Draining(Vec<u8>),
-
-    #[default]
-    Transition,
+enum Phase {
+    /// Between frames: the next bytes are a frame's magic, or the entry's end.
+    FrameStart,
+    /// Inside a frame, the next bytes a block header.
+    Blocks { has_checksum: bool },
+    /// Inside a skippable frame, this many bytes left to drop.
+    Skipping(u64),
+    /// The frame's last block is decoded; its output may still be draining.
+    FrameDone { has_checksum: bool },
 }
 
 pub(crate) struct ZstdDec {
-    state: State,
+    decoder: FrameDecoder,
+    /// Input taken from the fsm but not yet decoded: `input[start..]`.
+    input: Vec<u8>,
+    start: usize,
+    phase: Phase,
+    /// Whether any frame started, so a bare trailing byte can be told apart.
+    saw_frame: bool,
 }
 
 impl ZstdDec {
     pub fn new() -> Result<Self, Error> {
         Ok(Self {
-            state: State::Writing(Box::new(Decoder::new(vec![])?)),
+            decoder: FrameDecoder::new(),
+            input: Vec::new(),
+            start: 0,
+            phase: Phase::FrameStart,
+            saw_frame: false,
         })
     }
+
+    fn pending(&self) -> &[u8] {
+        &self.input[self.start..]
+    }
+
+    /// Takes as much of `in_buf` as fits under [`INPUT_CAP`].
+    fn take_input(&mut self, in_buf: &[u8]) -> usize {
+        if self.start > 0 {
+            self.input.drain(..self.start);
+            self.start = 0;
+        }
+        let n = cmp::min(in_buf.len(), INPUT_CAP - self.input.len());
+        self.input.extend_from_slice(&in_buf[..n]);
+        n
+    }
+
+    /// Decodes the next buffered unit. `Ok(false)` means it isn't all here yet
+    /// (or the stream ended cleanly); with `input_done`, a partial unit is an
+    /// error.
+    fn step(&mut self, input_done: bool) -> Result<bool, Error> {
+        let pending = &self.input[self.start..];
+        let incomplete = |what: &str| {
+            if input_done {
+                Err(dec_err(format!("the entry ends inside a zstd {what}")))
+            } else {
+                Ok(false)
+            }
+        };
+        match self.phase {
+            Phase::FrameStart => {
+                if pending.is_empty() {
+                    return Ok(false);
+                }
+                if pending.len() < 4 {
+                    // Some writers leave one stray byte past the last frame
+                    // (upstream's `found-me-zstd.zip` corpus case); libzstd's
+                    // stream API never looked at it.
+                    if input_done && pending.len() == 1 && self.saw_frame {
+                        self.start += 1;
+                        return Ok(false);
+                    }
+                    return incomplete("frame header");
+                }
+                let magic = u32::from_le_bytes([pending[0], pending[1], pending[2], pending[3]]);
+                if magic & 0xFFFF_FFF0 == SKIPPABLE_MAGIC {
+                    if pending.len() < 8 {
+                        return incomplete("skippable frame header");
+                    }
+                    let len = u32::from_le_bytes([pending[4], pending[5], pending[6], pending[7]]);
+                    self.start += 8;
+                    self.phase = Phase::Skipping(u64::from(len));
+                    return Ok(true);
+                }
+                if magic != FRAME_MAGIC {
+                    return Err(dec_err("not a zstd frame"));
+                }
+                let Some(&descriptor) = pending.get(4) else {
+                    return incomplete("frame header");
+                };
+                let header_len = frame_header_len(descriptor);
+                if pending.len() < header_len {
+                    return incomplete("frame header");
+                }
+                let mut header = &pending[..header_len];
+                self.decoder.reset(&mut header).map_err(dec_err)?;
+                self.start += header_len - header.len();
+                self.saw_frame = true;
+                self.phase = Phase::Blocks {
+                    has_checksum: descriptor & 0b100 != 0,
+                };
+                Ok(true)
+            }
+            Phase::Skipping(left) => {
+                if left == 0 {
+                    self.phase = Phase::FrameStart;
+                    return Ok(true);
+                }
+                if pending.is_empty() {
+                    return incomplete("skippable frame");
+                }
+                let n = cmp::min(left, pending.len() as u64);
+                self.start += n as usize;
+                self.phase = Phase::Skipping(left - n);
+                Ok(true)
+            }
+            Phase::Blocks { has_checksum } => {
+                if pending.len() < 3 {
+                    return incomplete("block header");
+                }
+                let header = u32::from_le_bytes([pending[0], pending[1], pending[2], 0]);
+                let last = header & 1 != 0;
+                let size = (header >> 3) as usize;
+                if size > MAX_BLOCK_SIZE {
+                    return Err(dec_err(format!("a zstd block of {size} bytes, past the 128 KiB maximum")));
+                }
+                let body = match (header >> 1) & 0b11 {
+                    0 | 2 => size, // raw, compressed
+                    1 => 1,        // RLE: one byte, repeated `size` times
+                    _ => return Err(dec_err("a zstd block of the reserved type")),
+                };
+                let unit = 3 + body + if last && has_checksum { 4 } else { 0 };
+                if pending.len() < unit {
+                    return incomplete("block");
+                }
+                let mut block = &pending[..unit];
+                self.decoder
+                    .decode_blocks(&mut block, BlockDecodingStrategy::UptoBlocks(1))
+                    .map_err(dec_err)?;
+                self.start += unit - block.len();
+                if last {
+                    self.phase = Phase::FrameDone { has_checksum };
+                }
+                Ok(true)
+            }
+            Phase::FrameDone { has_checksum } => {
+                // Reached only once the frame's output is fully drained.
+                if has_checksum {
+                    let expected = self.decoder.get_checksum_from_data();
+                    if expected != self.decoder.get_calculated_checksum() {
+                        return Err(dec_err("zstd frame checksum mismatch"));
+                    }
+                }
+                self.phase = Phase::FrameStart;
+                Ok(true)
+            }
+        }
+    }
+}
+
+/// The length of a frame header from its descriptor byte (zstd spec §
+/// "Frame_Header"): magic, descriptor, window descriptor unless single-segment,
+/// dictionary ID, and frame content size.
+fn frame_header_len(descriptor: u8) -> usize {
+    let single_segment = descriptor & 0b10_0000 != 0;
+    let window = if single_segment { 0 } else { 1 };
+    let dict_id = [0, 1, 2, 4][usize::from(descriptor & 0b11)];
+    let content_size = match descriptor >> 6 {
+        0 => usize::from(single_segment),
+        1 => 2,
+        2 => 4,
+        _ => 8,
+    };
+    4 + 1 + window + dict_id + content_size
 }
 
 impl Decompressor for ZstdDec {
     fn decompress(
         &mut self,
-        mut in_buf: &[u8],
+        in_buf: &[u8],
         out: &mut [u8],
         has_more_input: HasMoreInput,
     ) -> Result<DecompressOutcome, Error> {
-        let mut outcome: DecompressOutcome = Default::default();
+        let bytes_read = self.take_input(in_buf);
+        let input_done = matches!(has_more_input, HasMoreInput::No) && bytes_read == in_buf.len();
+        tracing::trace!(bytes_read, pending = self.pending().len(), input_done, "decompress");
 
         loop {
-            tracing::trace!(
-                in_buf_len = in_buf.len(),
-                out_len = out.len(),
-                remain_in_internal_buffer = self.internal_buf_mut().len(),
-                ?outcome,
-                "decompress",
-            );
-
-            self.copy_to_out(out, &mut outcome);
-            if outcome.bytes_written > 0 {
-                trace!(
-                    "still draining internal buffer, just copied {} bytes",
-                    outcome.bytes_written
-                );
-                return Ok(outcome);
-            }
-
-            match &mut self.state {
-                State::Writing(stream) => {
-                    let n = stream.write(in_buf).map_err(dec_err)?;
-                    trace!(
-                        "wrote {} bytes to decompressor (of {} available)",
-                        n,
-                        in_buf.len()
-                    );
-                    outcome.bytes_read += n;
-                    in_buf = &in_buf[n..];
-
-                    // if we wrote some of the input, and we haven't gotten any
-                    // output, then we need to loop. The decoder stops taking
-                    // input once its output buffer fills, so input left over
-                    // here is more of the stream, never a trailer: with output
-                    // pending, hand it out and let the caller feed the rest.
-                    if n > 0 && !in_buf.is_empty() {
-                        if self.internal_buf_mut().is_empty() {
-                            trace!("fed _some_ to the decoder and no output yet, keep going");
-                            continue;
-                        }
-                        trace!("fed _some_ to the decoder, handing out its output first");
-                        self.copy_to_out(out, &mut outcome);
-                        return Ok(outcome);
-                    }
-
-                    match has_more_input {
-                        HasMoreInput::Yes => {
-                            trace!("more input to come");
-                        }
-                        HasMoreInput::No => {
-                            trace!("no more input to come");
-
-                            match in_buf.len() {
-                                0 => {
-                                    // no trailer, good
-                                }
-                                1 => {
-                                    // TODO: figure out a good explanation for this.
-                                    // in some test files the compressed size is 37 bytes but
-                                    // the zstd decompressor will only accept 36 bytes.
-                                    trace!("eating ZSTD trailer?");
-                                    outcome.bytes_read += 1;
-                                }
-                                _ => {
-                                    return Err(Error::Decompression { method: Method::Zstd, msg: format!("expected ZSTD trailer or no ZSTD trailer, but not a {}-byte trailer", in_buf.len()) });
-                                }
-                            }
-
-                            match std::mem::take(&mut self.state) {
-                                State::Writing(mut stream) => {
-                                    trace!("finishing...");
-                                    stream.flush().map_err(dec_err)?;
-                                    self.state = State::Draining(stream.into_inner());
-                                    continue;
-                                }
-                                _ => unreachable!(),
-                            }
-                        }
-                    }
+            if matches!(self.phase, Phase::Blocks { .. } | Phase::FrameDone { .. }) {
+                let bytes_written = self.decoder.read(out).map_err(dec_err)?;
+                if bytes_written > 0 {
+                    return Ok(DecompressOutcome {
+                        bytes_read,
+                        bytes_written,
+                    });
                 }
-                State::Draining(_) => {
-                    // keep going
-                    trace!("draining");
-                }
-                State::Transition => unreachable!(),
             }
-
-            self.copy_to_out(out, &mut outcome);
-            trace!("decompressor gave us {} bytes", outcome.bytes_written);
-            return Ok(outcome);
+            if !self.step(input_done)? {
+                return Ok(DecompressOutcome {
+                    bytes_read,
+                    bytes_written: 0,
+                });
+            }
         }
     }
 }
@@ -134,34 +239,5 @@ fn dec_err(e: impl std::fmt::Display) -> Error {
     Error::Decompression {
         method: Method::Zstd,
         msg: e.to_string(),
-    }
-}
-
-impl ZstdDec {
-    #[inline(always)]
-    fn internal_buf_mut(&mut self) -> &mut Vec<u8> {
-        match &mut self.state {
-            State::Writing(stream) => stream.get_mut(),
-            State::Draining(buf) => buf,
-            State::Transition => unreachable!(),
-        }
-    }
-
-    fn copy_to_out(&mut self, mut out: &mut [u8], outcome: &mut DecompressOutcome) {
-        let internal_buf = self.internal_buf_mut();
-
-        while !out.is_empty() && !internal_buf.is_empty() {
-            let to_copy = cmp::min(out.len(), internal_buf.len());
-            trace!("copying {} bytes from internal buffer", to_copy);
-            out[..to_copy].copy_from_slice(&internal_buf[..to_copy]);
-            out = &mut out[to_copy..];
-
-            // rotate the internal buffer
-            internal_buf.rotate_left(to_copy);
-            // and shrink it
-            internal_buf.resize(internal_buf.len() - to_copy, 0);
-
-            outcome.bytes_written += to_copy;
-        }
     }
 }

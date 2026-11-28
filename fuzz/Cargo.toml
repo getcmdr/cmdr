@@ -16,7 +16,7 @@ cargo-fuzz = true
 
 # The root workspace's `[patch.crates-io]` doesn't reach a separate workspace, so
 # the patched crates under test link against repeats it here. The vendored `rc-zip`
-# keeps its `zstd` off the advisory-hit 0.13 line.
+# decodes zstd through the pure-Rust `ruzstd`, as the app ships it.
 [patch.crates-io]
 rc-zip = { path = "../vendor/rc-zip" }
 

@@ -29,10 +29,10 @@ reasons that are both load-bearing here:
    whole `EntryFsm` loop on a `spawn_blocking` thread.
 
 `rc-zip` still owns everything hard: the EOCD/zip64 hunt, central-directory parsing, filename encoding detection, and
-the per-method decoders (deflate/bzip2/lzma/zstd via cargo features on `rc-zip`). `rc-zip` is vendored
-(`vendor/rc-zip/CMDR-PATCH.md`): it sits on `zstd` 0.14, and its zstd decoder reads an entry that fills its output
-buffer mid-read. A future remote source implements the same `ArchiveByteSource` trait — one uniform seam for local and
-remote — which is cleaner than `rc-zip-tokio`'s GAT `HasCursor` for our caching needs.
+the per-method decoders (deflate/deflate64/bzip2/lzma/zstd via cargo features on `rc-zip`). `rc-zip` is vendored
+(`vendor/rc-zip/CMDR-PATCH.md`): its zstd (method 93) decoder runs on the pure-Rust `ruzstd`, the tar path's decoder
+too, so no C libzstd ships. A future remote source implements the same `ArchiveByteSource` trait — one uniform seam for
+local and remote — which is cleaner than `rc-zip-tokio`'s GAT `HasCursor` for our caching needs.
 
 ## The byte-source seam (`ArchiveByteSource`)
 
@@ -263,6 +263,10 @@ see below.)
   the same late path also catches an AES HMAC failure. No password on an encrypted entry ⇒ `Encrypted` (the
   needs-password signal). The `ArchiveError → VolumeError` mapping (both to typed
   `NeedsPassword { container: Archive, wrong_attempt }`) lives in `../../DETAILS.md`.
+- **The decrypt path decodes only the methods the `zip` crate is built with**: stored, deflate, and deflate64 (no zstd:
+  the `zip` crate's is the C libzstd, which never ships). It reports any other method as an `Unsupported`-kind io error,
+  which `map_decrypt_io_err` maps to `Unsupported` by the io KIND, so an encrypted zstd entry is a typed "can't read
+  this method", never an `Io` fault (`encrypted_entry_of_a_method_the_decrypt_path_lacks_is_unsupported`).
 
 ## Filename encoding
 
@@ -402,10 +406,11 @@ local header).
 
 `archive_test.rs` covers parse + listing, synthetic dirs, Zip Slip quarantine, zip cloaking, the depth-bomb quarantine,
 first-writer-wins file/dir collisions (both orders), the empty archive, a zip64 round-trip, encrypted/corrupt/not-an-
-archive typed errors, streaming (bounded chunks + decompression correctness + truncated-entry error), stored reads, a
-zstd (method 93) entry, concurrent reads, best-effort encoding, and cache hit/invalidation. `name.rs` and `index.rs`
-carry pure unit tests for the sanitizer (incl. the depth cap) and the tree builder (incl. the node-count cap and the
-collision orders).
+archive typed errors, streaming (bounded chunks + decompression correctness + truncated-entry error), stored reads, zstd
+(method 93) entries (a big one, several frames, a stray trailing byte, a bounded-chunk RLE run, corrupt, truncated),
+Deflate64 (method 9) entries from a 7-Zip fixture (plain, encrypted, corrupt, truncated), concurrent reads, best-effort
+encoding, and cache hit/invalidation. `name.rs` and `index.rs` carry pure unit tests for the sanitizer (incl. the depth
+cap) and the tree builder (incl. the node-count cap and the collision orders).
 
 `multiformat_test.rs` builds tar and 7z fixtures in memory (dev-only encoders: `tar`/`flate2`/`bzip2` writers,
 `lzma-rust2`'s `XzWriter`, `zstd`, and `sevenz-rust2`'s `compress` feature — the shipped path stays decode-only) and

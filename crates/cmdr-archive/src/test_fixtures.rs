@@ -1,7 +1,7 @@
 //! Fixture builders for the archive tests.
 //!
-//! Clean fixtures are built programmatically with the `zip` crate (no binary
-//! blobs checked in). Hostile fixtures — traversal names, an encrypted flag, a
+//! Clean fixtures are built programmatically with the `zip` crate, apart from
+//! the few only a foreign tool writes (checked in under `test-fixtures/`). Hostile fixtures — traversal names, an encrypted flag, a
 //! corrupt record count, a non-UTF-8 name — start from a clean zip and patch
 //! raw bytes, which keeps them tiny and their intent obvious.
 
@@ -79,9 +79,10 @@ pub fn with_unix_mode(name: impl Into<String>, content: impl Into<Vec<u8>>, mode
     }
 }
 
-/// A Finder-made zip whose sidecars carry Finder tags: the two archives below are
-/// the only fixtures checked in as files, because only macOS's own tools write
-/// the AppleDouble layout we must read. Both hold `tagged.txt` (tag "Red"),
+/// A Finder-made zip whose sidecars carry Finder tags. It and the archive below
+/// are checked in as files because only macOS's own tools write the AppleDouble
+/// layout we must read (the Deflate64 zip further down is the one other file
+/// fixture: no Rust crate writes Deflate64). Both hold `tagged.txt` (tag "Red"),
 /// `plain.txt` (no tag), and `tagged-dir/` (tag "Red") holding `inner.txt`, every
 /// date 2020-06-15 12:00 local. Made on macOS 27.0 with
 /// `ditto -c -k --sequesterRsrc . apple-double-ditto.zip`, which writes each
@@ -94,6 +95,32 @@ pub const APPLE_DOUBLE_DITTO_ZIP: &[u8] = include_bytes!("../test-fixtures/apple
 /// sibling right BEFORE its item, and the same xattrs again as `SCHILY.xattr.*`
 /// pax records on the item itself.
 pub const APPLE_DOUBLE_BSDTAR_TAR_GZ: &[u8] = include_bytes!("../test-fixtures/apple-double-bsdtar.tar.gz");
+
+/// A zip of three Deflate64 (method 9) entries, the method Windows Explorer
+/// reportedly writes for big zips: `lines.txt` holds `line N of a Deflate64
+/// fixture\n` for N in 1..=2000, `run.bin` 200,000 bytes cycling `cmdr deflate64 `,
+/// and `secret.txt`, ZipCrypto-encrypted with password `fixture-pw`, holds
+/// `secret line N of a Deflate64 fixture\n` for N in 1..=300. No Rust crate
+/// ENCODES Deflate64, so this is checked in. Made with p7zip 17.05 (Homebrew) on
+/// macOS 27.0, 2026-11-28: `7z a -tzip -mm=Deflate64 -mx=9 deflate64-7z.zip
+/// lines.txt run.bin`, then the same plus `-pfixture-pw` adding `secret.txt`.
+pub const DEFLATE64_7Z_ZIP: &[u8] = include_bytes!("../test-fixtures/deflate64-7z.zip");
+
+/// Relabels the one entry of a single-`stored`-entry zip as `method`, its stored
+/// bytes (already in `zip`) now read as that method's stream which decodes to
+/// `content`: the CRC and uncompressed size move to `content`'s. For a
+/// hand-made stream no writer produces, like a zstd entry of several frames.
+pub fn relabel_stored_entry(zip: &mut [u8], method: u16, content: &[u8]) {
+    let crc = crc32(content).to_le_bytes();
+    let size = (content.len() as u32).to_le_bytes();
+    let central = find(zip, &[0x50, 0x4b, 0x01, 0x02]).expect("a central directory header");
+    // (method, crc, uncompressed size) offsets in the local and the central header.
+    for (method_at, crc_at, size_at) in [(8, 14, 22), (central + 10, central + 16, central + 24)] {
+        zip[method_at..method_at + 2].copy_from_slice(&method.to_le_bytes());
+        zip[crc_at..crc_at + 4].copy_from_slice(&crc);
+        zip[size_at..size_at + 4].copy_from_slice(&size);
+    }
+}
 
 /// The AppleDouble sidecar bytes `copyfile(3)` would write for `xattrs`, so a
 /// host test can put any xattr, a hostile one included, into a `__MACOSX` entry.

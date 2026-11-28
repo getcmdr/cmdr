@@ -916,6 +916,12 @@
       "url": "https://github.com/RustCrypto/utils"
     },
     {
+      "name": "deflate64",
+      "version": "0.1.12",
+      "license": "MIT",
+      "url": "https://github.com/anatawa12/deflate64-rs"
+    },
+    {
       "name": "delegate",
       "version": "0.13.5",
       "license": "MIT OR Apache-2.0",

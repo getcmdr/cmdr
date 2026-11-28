@@ -353,8 +353,20 @@ fn pump_decrypt(mut reader: impl Read, tx: &ChunkTx) {
             Err(err) if err.kind() == std::io::ErrorKind::InvalidData => {
                 return tx.send_err(ArchiveError::WrongPassword);
             }
-            Err(err) => return tx.send_err(ArchiveError::from(err)),
+            Err(err) => return tx.send_err(map_decrypt_io_err(err)),
         }
+    }
+}
+
+/// Maps an I/O error off the `zip` crate's decrypt path. That crate reports an
+/// entry method it wasn't built to decode (PPMd, or zstd: the shipped build
+/// carries no C zstd) as an `Unsupported`-kind I/O error, which is a method this
+/// build can't read rather than an I/O fault on the archive.
+fn map_decrypt_io_err(err: std::io::Error) -> ArchiveError {
+    if err.kind() == std::io::ErrorKind::Unsupported {
+        ArchiveError::Unsupported(err.to_string())
+    } else {
+        ArchiveError::from(err)
     }
 }
 
@@ -370,7 +382,7 @@ fn map_zip_err(err: ZipError) -> ArchiveError {
         ZipError::CompressionMethodNotSupported(id) => ArchiveError::Unsupported(format!("compression method {id}")),
         ZipError::FileNotFound => ArchiveError::NotFound(String::new()),
         ZipError::InvalidArchive(msg) => ArchiveError::Corrupt(msg.to_string()),
-        ZipError::Io(io) => ArchiveError::from(io),
+        ZipError::Io(io) => map_decrypt_io_err(io),
         // `ZipError` is `#[non_exhaustive]`; any future variant is a structural
         // fault on the path being read.
         other => ArchiveError::Corrupt(other.to_string()),

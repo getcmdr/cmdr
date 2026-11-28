@@ -42,13 +42,18 @@ uuid = { version = "1.29.3", features = ["v4"] }
 # rewrite carry a retained entry's extra fields verbatim, `ditto`'s `0x5855` included
 # (`src/mutation/DETAILS.md`). 9.5.1 is the floor: its raw copy keeps an encrypted
 # entry's flags, so a ZipCrypto entry kept through an edit still decrypts (#592).
-zip = { version = "9.8.0", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }
+# `deflate64` decrypts a Deflate64 entry (7-Zip writes them encrypted). No `zstd`:
+# it's the C libzstd, so an encrypted zstd entry reads as `Unsupported`.
+zip = { version = "9.8.0", default-features = false, features = ["deflate", "deflate64", "aes-crypto", "unreserved"] }
 # The zip READ side: a sans-IO reader whose state machines (`ArchiveFsm` for the
 # central directory, `EntryFsm` per entry) request byte ranges and let the caller
 # supply them under any I/O model. We drive those fsms over our own
 # `ArchiveByteSource` rather than the `rc-zip-tokio` wrapper, whose only public
 # entry reader borrows its handle and decompresses on the async executor.
-rc-zip = { version = "5.4.1", features = ["deflate", "bzip2", "lzma", "zstd"] }
+# `deflate64` (method 9) is what Windows Explorer reportedly writes for big zips. `zstd` (method 93)
+# decodes through the pure-Rust `ruzstd` in our vendored copy, where upstream
+# pulls the C libzstd (`vendor/rc-zip/CMDR-PATCH.md`).
+rc-zip = { version = "5.4.1", features = ["deflate", "deflate64", "bzip2", "lzma", "zstd"] }
 # The tar family and 7z, all pure-Rust and decode-only, driven as pull-model `Read`
 # decoders so a whole-file decompress streams in bounded chunks. `bzip2` defaults to
 # the pure-Rust `libbz2-rs-sys` backend; `ruzstd` is a pure-Rust zstd DECODER;
@@ -106,11 +111,13 @@ tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 # Unique fixture paths under the system temp dir.
 uuid = { version = "1.29.3", features = ["v4"] }
-# The zstd ENCODER for `.tar.zst` fixtures (the shipped path decodes with the
-# pure-Rust `ruzstd`). Dev-only, so no C dependency reaches a shipped build.
+# The zstd ENCODER for `.tar.zst` and raw zstd-entry fixtures. It's the C libzstd,
+# so it stays dev-only: every shipped zstd decode (tar and zip) is `ruzstd`, and
+# `cargo tree -p cmdr-archive -e normal -i zstd-sys` finds nothing.
 zstd = "0.14"
 # The zip writer's `zstd` feature, so a fixture can carry a method-93 (zstd) entry
-# for rc-zip's zstd decoder. Test builds only; shipped builds keep the line above.
+# for rc-zip's zstd decoder. C libzstd too, so test builds only; shipped builds keep
+# the `zip` line above.
 zip = { version = "9.8.0", default-features = false, features = ["zstd"] }
 # `CancellationToken`, for the cancelable-listing test. Same version and feature
 # shape as `cmdr-fs`'s, so no second copy enters the graph.
