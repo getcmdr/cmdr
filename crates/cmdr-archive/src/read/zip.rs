@@ -359,8 +359,8 @@ fn pump_decrypt(mut reader: impl Read, tx: &ChunkTx) {
 }
 
 /// Maps an I/O error off the `zip` crate's decrypt path. That crate reports an
-/// entry method it wasn't built to decode (PPMd, or zstd: the shipped build
-/// carries no C zstd) as an `Unsupported`-kind I/O error, which is a method this
+/// entry method it wasn't built to decode (zstd: the shipped build carries no C
+/// zstd) as an `Unsupported`-kind I/O error, which is a method this
 /// build can't read rather than an I/O fault on the archive.
 fn map_decrypt_io_err(err: std::io::Error) -> ArchiveError {
     if err.kind() == std::io::ErrorKind::Unsupported {

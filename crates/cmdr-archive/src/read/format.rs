@@ -17,8 +17,9 @@ pub use cmdr_fs::archive_format::{ArchiveFormat, TarCodec, format_for_name, form
 
 /// The most memory one xz block's LZMA2 decoder may ask for, in KiB: a 256 MiB
 /// dictionary plus 1 MiB for the decoder's own buffers. The block header names its
-/// dictionary and the decoder allocates AND zeroes it up front, so without a cap
-/// 40 hostile bytes cost 4 GiB of real memory (and seconds of CPU) per browse.
+/// dictionary (up to 4 GiB) and the decoder's window grows with the output up to it,
+/// so without a cap a small hostile stream that expands far decides how much real
+/// memory one read holds (`lzma-rust2` 0.25, `LzDecoder::grow_to`).
 ///
 /// 256 MiB is four times the largest preset (`xz -9` / `-9e` and 7-Zip's Ultra all
 /// use 64 MiB), so everything written with presets opens. Refused: only a stream
@@ -27,6 +28,10 @@ pub use cmdr_fs::archive_format::{ArchiveFormat, TarCodec, format_for_name, form
 /// decoder refuses before allocating with `io::ErrorKind::OutOfMemory`, which
 /// `ArchiveError` types as `TooLarge`.
 pub(super) const XZ_MEMORY_LIMIT_KIB: u32 = 256 * 1024 + 1024;
+
+// A zip's xz entries (method 95) decode in the vendored `rc-zip`, under its own copy
+// of this cap: one limit for xz, however it's wrapped.
+const _: () = assert!(XZ_MEMORY_LIMIT_KIB == rc_zip::fsm::XZ_MEMORY_LIMIT_KIB);
 
 /// Wraps `reader` (the raw archive bytes) in the streaming decoder for `codec`,
 /// yielding the decompressed tar byte stream. `Plain` passes through. Every codec

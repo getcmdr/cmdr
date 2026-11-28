@@ -48,8 +48,8 @@ the `Volume` trait, capability flags, and any write path.
 - **The index cache key is `(path, size, mtime)`** (external edits auto-invalidate); `index_for_local` is blocking, call
   it from `spawn_blocking`.
 - **DoS caps**: per-entry depth (`name::MAX_COMPONENT_DEPTH`, over-deep entries quarantine), total node count
-  (`raw::MAX_TREE_NODES`), and an xz block's dictionary (`format::XZ_MEMORY_LIMIT_KIB`) fail as `TooLarge`; one
-  sidecar's and one index's held xattr bytes drop metadata. ❌ Don't remove any. DETAILS § "Resource caps".
+  (`raw::MAX_TREE_NODES`), and an xz block's dictionary (`format::XZ_MEMORY_LIMIT_KIB`, tar and zip) fail as `TooLarge`;
+  one sidecar's and one index's held xattr bytes drop metadata. ❌ Don't remove any. DETAILS § "Resource caps".
 - **AppleDouble sidecars (`__MACOSX/._x`, a tar's `._x`) pair AFTER the sanitizer and never become nodes**: their xattrs
   ride the item (`item_xattrs`). DETAILS § "AppleDouble sidecars".
 

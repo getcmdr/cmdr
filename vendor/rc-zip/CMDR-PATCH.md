@@ -29,15 +29,46 @@ C zstd (`cargo tree -p cmdr-archive -e normal -i zstd-sys` finds nothing), and i
   #173), and a fix for upstream's leftover check, which failed any zstd entry big enough to fill the C decoder's 32 KiB
   output buffer on its last read (a 200 KB one did; upstream `master` at `15fb2e34` still has it).
 
-Cmdr's tests: `crates/cmdr-archive/src/read/archive_test.rs`, `reads_zstd_compressed_entry` (the 200 KB case),
+Cmdr's tests: `crates/cmdr-archive/src/read/zip_codec_test.rs`, `reads_zstd_compressed_entry` (the 200 KB case),
 `reads_zstd_entry_of_several_frames`, `reads_zstd_entry_with_one_stray_trailing_byte`,
 `reads_highly_compressible_zstd_entry_in_bounded_chunks`, `corrupt_zstd_entry_errors_typed`, and
 `truncated_zstd_stream_errors_typed`. The `archive_index` fuzz target's seeds include a two-frame zstd zip
 (`fuzz/seeds/archive_index/zstd.zip.bin`).
 
+## The addition: xz (method 95) and PPMd (method 98) decode, in pure Rust
+
+Upstream lists both methods but decodes neither (`MethodNotSupported`). 7-Zip and WinZip write PPMd var. I rev. 1 for
+text-heavy zips, and 7-Zip writes xz. Two new features, off by default like the others:
+
+- `Cargo.toml`: `xz = ["dep:lzma-rust2"]` (0.25, `std` + `xz`, the line `cmdr-archive` uses for `.tar.xz`) and
+  `ppmd = ["dep:ppmd-rust"]` (1.5.2, the 100% safe-Rust line; 1.4.1 fixed out-of-bounds access in PPMd8's model
+  restoration, GHSA-rqc2-j9v2-j22v).
+- `src/fsm/entry/mod.rs`: the two `AnyDecompressor` arms and their `cfg(not)` fallbacks, as for every other method.
+  `src/fsm/mod.rs` re-exports `XZ_MEMORY_LIMIT_KIB`.
+- `src/fsm/entry/xz_dec.rs`: a thin adapter over `lzma-rust2`'s sans-IO `XzStream`, which keeps its own place across
+  calls. Concatenated streams and padding decode as one, as `xz` does; data after the stream, or a stream that ends
+  short, is `Error::Decompression`. Its dictionary cap, `XZ_MEMORY_LIMIT_KIB` (256 MiB plus 1 MiB), is the one
+  `cmdr-archive` puts on `.tar.xz` (asserted equal in its `read/format.rs`); past it `XzStream` refuses before
+  allocating, kept as an `OutOfMemory` `Error::IO` so the caller can tell "too big" from corrupt by kind.
+- `src/fsm/entry/ppmd_dec.rs`: reads the two property bytes (order, model MiB, restore method), then drives
+  `ppmd-rust`'s `Ppmd8Decoder`. That decoder pulls its input one byte at a time from a reader and is broken by a reader
+  that runs dry mid-symbol, so the adapter buffers the entry's input (at most 64 KiB) and, until the fsm says the input
+  is complete, decodes at most `buffered / 256` symbols per call: one symbol of a valid stream reads at most about 90
+  bytes (one range-decoder renormalization of at most five bytes per context visited, at most 17 contexts). A decoder
+  that starves anyway is corrupt input, `Error::Decompression`. Output stops at the entry's uncompressed size, since
+  the zip format doesn't promise an end marker, and whatever follows (7-Zip's end marker and flush bytes) is dropped.
+  The model memory is the header's (at most 256 MiB, the field's ceiling and what `7z -mmem=256m` writes), allocated
+  up front; a refused allocation is an `OutOfMemory` `Error::IO`.
+
+Cmdr's tests: `crates/cmdr-archive/src/read/zip_codec_test.rs`, the PPMd and xz section (a 7-Zip fixture at three
+model orders and both restore methods, encrypted entries, corrupt and truncated streams, hostile PPMd properties, an
+xz dictionary past the cap, a model that fills and restarts across many input refills, and bounded chunks). The
+`archive_index` fuzz target's seeds include one zip per method (`fuzz/seeds/archive_index/ppmd.zip.bin`, `xz.zip.bin`).
+
 ## Dropping it
 
-When an rc-zip release decodes zstd in pure Rust (or offers a feature that does), move to it, run the tests above
-against it, then delete this folder, its two `[patch.crates-io]` lines (root and `fuzz/`), and its `exclude` entry, and
-keep the tests. Check `cargo tree -p cmdr-archive -e normal -i zstd-sys` still finds nothing.
-`desktop-rust-vendor-patch-applied` fails as soon as a bump past 5.4.1 makes cargo resolve crates.io again.
+When an rc-zip release decodes zstd in pure Rust (or offers a feature that does) and decodes xz and PPMd, move to it
+(renaming `cmdr-archive`'s `xz` and `ppmd` features to its names), run the tests above against it, then delete this
+folder, its two `[patch.crates-io]` lines (root and `fuzz/`), and its `exclude` entry, and keep the tests. Check
+`cargo tree -p cmdr-archive -e normal -i zstd-sys` still finds nothing. `desktop-rust-vendor-patch-applied` fails as
+soon as a bump past 5.4.1 makes cargo resolve crates.io again.

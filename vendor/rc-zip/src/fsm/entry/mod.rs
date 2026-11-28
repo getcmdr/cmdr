@@ -25,6 +25,14 @@ mod lzma_dec;
 #[cfg(feature = "zstd")]
 mod zstd_dec;
 
+#[cfg(feature = "xz")]
+mod xz_dec;
+#[cfg(feature = "xz")]
+pub use xz_dec::XZ_MEMORY_LIMIT_KIB;
+
+#[cfg(feature = "ppmd")]
+mod ppmd_dec;
+
 use crate::{
     error::{Error, FormatError, UnsupportedError},
     parse::{DataDescriptorRecord, Entry, LocalFileHeader, Method},
@@ -398,6 +406,10 @@ enum AnyDecompressor {
     Lzma(Box<lzma_dec::LzmaDec>),
     #[cfg(feature = "zstd")]
     Zstd(zstd_dec::ZstdDec),
+    #[cfg(feature = "xz")]
+    Xz(Box<xz_dec::XzDec>),
+    #[cfg(feature = "ppmd")]
+    Ppmd(Box<ppmd_dec::PpmdDec>),
 }
 
 /// Outcome of [EntryFsm::process]
@@ -471,6 +483,22 @@ impl AnyDecompressor {
                 return Err(err);
             }
 
+            #[cfg(feature = "xz")]
+            Method::Xz => Self::Xz(Box::new(xz_dec::XzDec::new())),
+            #[cfg(not(feature = "xz"))]
+            Method::Xz => {
+                let err = Error::Unsupported(UnsupportedError::MethodNotEnabled(method));
+                return Err(err);
+            }
+
+            #[cfg(feature = "ppmd")]
+            Method::Ppmd => Self::Ppmd(Box::new(ppmd_dec::PpmdDec::new(uncompressed_size))),
+            #[cfg(not(feature = "ppmd"))]
+            Method::Ppmd => {
+                let err = Error::Unsupported(UnsupportedError::MethodNotEnabled(method));
+                return Err(err);
+            }
+
             _ => {
                 let err = Error::Unsupported(UnsupportedError::MethodNotSupported(method));
                 return Err(err);
@@ -501,6 +529,10 @@ impl Decompressor for AnyDecompressor {
             Self::Lzma(dec) => dec.decompress(in_buf, out, has_more_input),
             #[cfg(feature = "zstd")]
             Self::Zstd(dec) => dec.decompress(in_buf, out, has_more_input),
+            #[cfg(feature = "xz")]
+            Self::Xz(dec) => dec.decompress(in_buf, out, has_more_input),
+            #[cfg(feature = "ppmd")]
+            Self::Ppmd(dec) => dec.decompress(in_buf, out, has_more_input),
         }
     }
 }

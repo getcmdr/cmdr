@@ -285,7 +285,7 @@ fn crc32(bytes: &[u8]) -> u32 {
 /// An xz stream whose one block header names an LZMA2 dictionary of
 /// `dict_byte` (the xz property encoding: 40 is 4 GiB - 1), followed by a few
 /// bytes of nothing the decoder should ever reach.
-fn xz_naming_dictionary(dict_byte: u8) -> Vec<u8> {
+pub(super) fn xz_naming_dictionary(dict_byte: u8) -> Vec<u8> {
     let flags = [0x00, 0x01]; // CRC32 check
     let mut out = vec![0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00];
     out.extend(flags);

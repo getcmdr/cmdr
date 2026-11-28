@@ -3119,7 +3119,7 @@
     },
     {
       "name": "ppmd-rust",
-      "version": "1.4.0",
+      "version": "1.5.2",
       "license": "CC0-1.0 OR MIT-0",
       "url": "https://github.com/hasenbanck/ppmd-rust"
     },

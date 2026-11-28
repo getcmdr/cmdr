@@ -24,6 +24,8 @@ pub use archive::ArchiveFsm;
 
 mod entry;
 pub use entry::{DecompressOutcome, EntryFsm};
+#[cfg(feature = "xz")]
+pub use entry::XZ_MEMORY_LIMIT_KIB;
 
 /// Indicates whether or not the state machine has completed its work
 pub enum FsmResult<M, R> {

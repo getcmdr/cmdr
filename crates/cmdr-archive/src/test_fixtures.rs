@@ -81,8 +81,9 @@ pub fn with_unix_mode(name: impl Into<String>, content: impl Into<Vec<u8>>, mode
 
 /// A Finder-made zip whose sidecars carry Finder tags. It and the archive below
 /// are checked in as files because only macOS's own tools write the AppleDouble
-/// layout we must read (the Deflate64 zip further down is the one other file
-/// fixture: no Rust crate writes Deflate64). Both hold `tagged.txt` (tag "Red"),
+/// layout we must read (the 7-Zip zips further down are the other file
+/// fixtures: no Rust crate writes Deflate64, and PPMd and xz want a second
+/// encoder). Both hold `tagged.txt` (tag "Red"),
 /// `plain.txt` (no tag), and `tagged-dir/` (tag "Red") holding `inner.txt`, every
 /// date 2020-06-15 12:00 local. Made on macOS 27.0 with
 /// `ditto -c -k --sequesterRsrc . apple-double-ditto.zip`, which writes each
@@ -105,6 +106,17 @@ pub const APPLE_DOUBLE_BSDTAR_TAR_GZ: &[u8] = include_bytes!("../test-fixtures/a
 /// macOS 27.0, 2026-11-28: `7z a -tzip -mm=Deflate64 -mx=9 deflate64-7z.zip
 /// lines.txt run.bin`, then the same plus `-pfixture-pw` adding `secret.txt`.
 pub const DEFLATE64_7Z_ZIP: &[u8] = include_bytes!("../test-fixtures/deflate64-7z.zip");
+
+/// A zip of PPMd (method 98) and xz (method 95) entries as 7-Zip writes them,
+/// so the decoders round-trip against an independent encoder. `ppmd-o4.txt`,
+/// `ppmd-o8.txt`, `ppmd-o12.txt`, and `xz.txt` each hold `line N of a PPMd
+/// fixture\n` for N in 1..=600; `secret-ppmd.txt` and `secret-xz.txt`, WinZip
+/// AES-256 encrypted with password `fixture-pw`, hold `secret line N of a PPMd
+/// fixture\n` for N in 1..=300. Made with p7zip 17.05 (Homebrew) on macOS 27.0,
+/// 2026-11-28, one `7z a -tzip` per entry: `-mm=PPMd` at `-mx=1`, `-mx=5`, and
+/// `-mx=9` (model order 4, 8, and 12; the last restores by cut-off), `-mm=xz
+/// -mx=5`, then `-mm=PPMd` and `-mm=xz` with `-pfixture-pw -mem=AES256`.
+pub const PPMD_XZ_7Z_ZIP: &[u8] = include_bytes!("../test-fixtures/ppmd-xz-7z.zip");
 
 /// Relabels the one entry of a single-`stored`-entry zip as `method`, its stored
 /// bytes (already in `zip`) now read as that method's stream which decodes to

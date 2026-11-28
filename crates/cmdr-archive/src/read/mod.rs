@@ -56,6 +56,8 @@ mod apple_double_index_test;
 mod archive_test;
 #[cfg(test)]
 mod multiformat_test;
+#[cfg(test)]
+mod zip_codec_test;
 
 pub use cache::ArchiveIndexCache;
 pub use error::ArchiveError;

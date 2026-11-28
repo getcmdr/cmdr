@@ -29,10 +29,12 @@ reasons that are both load-bearing here:
    whole `EntryFsm` loop on a `spawn_blocking` thread.
 
 `rc-zip` still owns everything hard: the EOCD/zip64 hunt, central-directory parsing, filename encoding detection, and
-the per-method decoders (deflate/deflate64/bzip2/lzma/zstd via cargo features on `rc-zip`). `rc-zip` is vendored
+the per-method decoders (deflate/deflate64/bzip2/lzma/zstd/xz/ppmd via cargo features on `rc-zip`). `rc-zip` is vendored
 (`vendor/rc-zip/CMDR-PATCH.md`): its zstd (method 93) decoder runs on the pure-Rust `ruzstd`, the tar path's decoder
-too, so no C libzstd ships. A future remote source implements the same `ArchiveByteSource` trait — one uniform seam for
-local and remote — which is cleaner than `rc-zip-tokio`'s GAT `HasCursor` for our caching needs.
+too, so no C libzstd ships; xz (95) and PPMd (98, what 7-Zip and WinZip write) are our additions, over `lzma-rust2`'s
+sans-IO `XzStream` and `ppmd-rust`'s `Ppmd8Decoder`. A future remote source implements the same `ArchiveByteSource`
+trait — one uniform seam for local and remote — which is cleaner than `rc-zip-tokio`'s GAT `HasCursor` for our caching
+needs.
 
 ## The byte-source seam (`ArchiveByteSource`)
 
@@ -150,11 +152,15 @@ can claim anything and inflate to more; and **the xattrs one index holds** from 
 are dropped and logged, never an error.
 
 A further cap sits in a decoder, not the tree: **an xz block's LZMA2 dictionary** (`format::XZ_MEMORY_LIMIT_KIB`, 256
-MiB plus 1 MiB). The block header names the dictionary and `lzma-rust2` allocates and zeroes it up front, so 40 hostile
-bytes asked for 4 GiB of real memory. `XzReader::new_mem_limit` refuses before allocating with
-`io::ErrorKind::OutOfMemory`, which `From<io::Error>` types as `TooLarge`. The constant's doc carries why 256 MiB (4×
-the largest preset). 7z has no equivalent knob: `sevenz-rust2` hardcodes an unlimited decoder memory limit (verified on
-0.23.0, 2026-10-05).
+MiB plus 1 MiB). The block header names the dictionary (up to 4 GiB) and the decoder's window grows with the output up
+to it, so a small hostile stream decided how much real memory a read held. `XzReader::new_mem_limit` refuses before
+allocating with `io::ErrorKind::OutOfMemory`, which `From<io::Error>` types as `TooLarge`. A zip's xz entries get the
+same cap through the vendored `rc-zip` (`rc_zip::fsm::XZ_MEMORY_LIMIT_KIB`, asserted equal at compile time). The
+constant's doc carries why 256 MiB (4× the largest preset). **A zip's PPMd model** (method 98) needs no cap of ours: its
+8-bit header field tops out at 256 MiB, the xz dictionary's cap, and `7z -mmem=256m` writes exactly that, so a lower cap
+would refuse real archives. `ppmd-rust` allocates and zeroes the model up front, so a tiny entry can cost that much
+while it's read; a refused allocation is `OutOfMemory` and so `TooLarge` too. 7z has no equivalent knob: `sevenz-rust2`
+hardcodes an unlimited decoder memory limit (verified on 0.23.0, 2026-10-05).
 
 ## Zip Slip guarantee (`sanitize_entry_name`)
 
@@ -263,10 +269,12 @@ see below.)
   the same late path also catches an AES HMAC failure. No password on an encrypted entry ⇒ `Encrypted` (the
   needs-password signal). The `ArchiveError → VolumeError` mapping (both to typed
   `NeedsPassword { container: Archive, wrong_attempt }`) lives in `../../DETAILS.md`.
-- **The decrypt path decodes only the methods the `zip` crate is built with**: stored, deflate, and deflate64 (no zstd:
-  the `zip` crate's is the C libzstd, which never ships). It reports any other method as an `Unsupported`-kind io error,
-  which `map_decrypt_io_err` maps to `Unsupported` by the io KIND, so an encrypted zstd entry is a typed "can't read
-  this method", never an `Io` fault (`encrypted_entry_of_a_method_the_decrypt_path_lacks_is_unsupported`).
+- **The decrypt path decodes only the methods the `zip` crate is built with**: stored, deflate, deflate64, PPMd, and xz
+  (all pure Rust; no zstd: the `zip` crate's is the C libzstd, which never ships). Its xz has no dictionary cap
+  (`XzReader::new`), but the window grows with the output, so an encrypted entry's memory follows what it decodes to. It
+  reports any other method as an `Unsupported`-kind io error, which `map_decrypt_io_err` maps to `Unsupported` by the io
+  KIND, so an encrypted zstd entry is a typed "can't read this method", never an `Io` fault
+  (`encrypted_entry_of_a_method_the_decrypt_path_lacks_is_unsupported`).
 
 ## Filename encoding
 
@@ -406,11 +414,14 @@ local header).
 
 `archive_test.rs` covers parse + listing, synthetic dirs, Zip Slip quarantine, zip cloaking, the depth-bomb quarantine,
 first-writer-wins file/dir collisions (both orders), the empty archive, a zip64 round-trip, encrypted/corrupt/not-an-
-archive typed errors, streaming (bounded chunks + decompression correctness + truncated-entry error), stored reads, zstd
-(method 93) entries (a big one, several frames, a stray trailing byte, a bounded-chunk RLE run, corrupt, truncated),
-Deflate64 (method 9) entries from a 7-Zip fixture (plain, encrypted, corrupt, truncated), concurrent reads, best-effort
-encoding, and cache hit/invalidation. `name.rs` and `index.rs` carry pure unit tests for the sanitizer (incl. the depth
-cap) and the tree builder (incl. the node-count cap and the collision orders).
+archive typed errors, streaming (bounded chunks + decompression correctness + truncated-entry error), stored reads,
+concurrent reads, best-effort encoding, and cache hit/invalidation. `zip_codec_test.rs` covers the methods past Deflate:
+zstd (method 93: a big entry, several frames, a stray trailing byte, a bounded-chunk RLE run, corrupt, truncated),
+Deflate64 (method 9) from a 7-Zip fixture (plain, encrypted, corrupt, truncated), and PPMd (98) and xz (95) from a 7-Zip
+fixture (three model orders and both restore methods, WinZip AES over each, corrupt, truncated, hostile PPMd properties,
+an xz dictionary past the cap, data after the xz stream), plus a PPMd model that fills and restarts across many input
+refills and a bounded-chunk zero run for each. `name.rs` and `index.rs` carry pure unit tests for the sanitizer (incl.
+the depth cap) and the tree builder (incl. the node-count cap and the collision orders).
 
 `multiformat_test.rs` builds tar and 7z fixtures in memory (dev-only encoders: `tar`/`flate2`/`bzip2` writers,
 `lzma-rust2`'s `XzWriter`, `zstd`, and `sevenz-rust2`'s `compress` feature — the shipped path stays decode-only) and

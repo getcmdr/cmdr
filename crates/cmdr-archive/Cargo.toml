@@ -42,9 +42,17 @@ uuid = { version = "1.29.3", features = ["v4"] }
 # rewrite carry a retained entry's extra fields verbatim, `ditto`'s `0x5855` included
 # (`src/mutation/DETAILS.md`). 9.5.1 is the floor: its raw copy keeps an encrypted
 # entry's flags, so a ZipCrypto entry kept through an edit still decrypts (#592).
-# `deflate64` decrypts a Deflate64 entry (7-Zip writes them encrypted). No `zstd`:
-# it's the C libzstd, so an encrypted zstd entry reads as `Unsupported`.
-zip = { version = "9.8.0", default-features = false, features = ["deflate", "deflate64", "aes-crypto", "unreserved"] }
+# `deflate64`, `ppmd`, and `xz` decrypt those methods (7-Zip writes them encrypted),
+# all pure Rust: `ppmd-rust` and `lzma-rust2`, the decoders the plain path uses too.
+# No `zstd`: it's the C libzstd, so an encrypted zstd entry reads as `Unsupported`.
+zip = { version = "9.8.0", default-features = false, features = [
+  "deflate",
+  "deflate64",
+  "ppmd",
+  "xz",
+  "aes-crypto",
+  "unreserved",
+] }
 # The zip READ side: a sans-IO reader whose state machines (`ArchiveFsm` for the
 # central directory, `EntryFsm` per entry) request byte ranges and let the caller
 # supply them under any I/O model. We drive those fsms over our own
@@ -52,8 +60,9 @@ zip = { version = "9.8.0", default-features = false, features = ["deflate", "def
 # entry reader borrows its handle and decompresses on the async executor.
 # `deflate64` (method 9) is what Windows Explorer reportedly writes for big zips. `zstd` (method 93)
 # decodes through the pure-Rust `ruzstd` in our vendored copy, where upstream
-# pulls the C libzstd (`vendor/rc-zip/CMDR-PATCH.md`).
-rc-zip = { version = "5.4.1", features = ["deflate", "deflate64", "bzip2", "lzma", "zstd"] }
+# pulls the C libzstd; `xz` (95) and `ppmd` (98, what 7-Zip and WinZip write) are
+# our additions over `lzma-rust2` and `ppmd-rust` (`vendor/rc-zip/CMDR-PATCH.md`).
+rc-zip = { version = "5.4.1", features = ["deflate", "deflate64", "bzip2", "lzma", "zstd", "xz", "ppmd"] }
 # The tar family and 7z, all pure-Rust and decode-only, driven as pull-model `Read`
 # decoders so a whole-file decompress streams in bounded chunks. `bzip2` defaults to
 # the pure-Rust `libbz2-rs-sys` backend; `ruzstd` is a pure-Rust zstd DECODER;
