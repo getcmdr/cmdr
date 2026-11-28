@@ -1725,11 +1725,21 @@ mount would hold it); every other backend ignores the path. Each answer was read
 ### Stream lengths and write progress
 
 `StreamLength::{Known, Unknown}` is shared by `VolumeReadStream::total_size`, `Volume::write_is_single_shot`, and
-`Volume::write_from_stream`. Real-file streams remain `Known`; generated streams use `Unknown` because zero means an
-empty stream, not an absent length. Keeping the distinction at the writer boundary lets a backend decide before I/O
-whether its protocol can frame the body. `supports_unknown_length_writes()` defaults to `false`, and every backend keeps
-that answer until its writer can consume to EOF without a declared total. An unsupported `Unknown` is refused before
-opening or truncating the destination and before polling the source. Unknown writes are never single-shot.
+`Volume::write_from_stream`. Real-file streams remain `Known`; generated streams and a decode whose length shows only at
+its end (a single `.gz`) use `Unknown`, because zero means an empty stream, not an absent length. Keeping the
+distinction at the writer boundary lets a backend decide before I/O whether its protocol can frame the body.
+`supports_unknown_length_writes()` defaults to `false`, and every backend keeps that answer until its writer can consume
+to EOF without a declared total. An unsupported `Unknown` is refused before opening or truncating the destination and
+before polling the source. Unknown writes are never single-shot. Who answers `true`: local (POSIX and Windows), SMB,
+SFTP, ADB, S3 (multipart of open length), NFS (offset `WRITE`s into a file `CREATE` already made), and
+`InMemoryVolume::with_unknown_length_writes`. MTP (the object info carries the size) and WebDAV (`writes.rs` always
+sends a `Content-Length`) don't, so the copy engine measures such a source first for them
+(`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source of unknown length").
+
+A stream of unknown length that reads stored bytes of known size answers `VolumeReadStream::stored_progress` (a `.gz`:
+how far the decode is through the compressed file), which a copy bases its bar and ETA on, ❌ never a guessed decoded
+length; a wrapper forwards it. `Volume::unknown_length_files` names such files for the copy's scan, which counts each as
+nothing in `CopyScanResult::total_bytes` and must not hand a conflict or "overwrite smaller" that `0`.
 
 `VolumeReadStream::modified_at` carries the source file's own date beside its bytes, from whatever the opening already
 read (a local `stat`, an S3 GET's headers), so a destination that stores dates as data (S3's `x-amz-meta-mtime`) keeps

@@ -1477,6 +1477,28 @@ pub trait Volume: Send + Sync {
         false
     }
 
+    /// How many files a copy of `path` (the file itself, or every file under a
+    /// folder) can't know the length of until a read reaches its end: a single
+    /// `.gz`, whose format records no trustworthy decoded size. Their read
+    /// streams declare [`StreamLength::Unknown`] and answer
+    /// [`VolumeReadStream::stored_progress`].
+    ///
+    /// The copy reads it after its scan: such a file is unknown in every size
+    /// it reports (a conflict's source size, "overwrite smaller"), ❌ never a
+    /// `0`, and its progress says it's an estimate while any is left.
+    ///
+    /// Answered from what the volume already holds (an archive's parsed
+    /// index), ❌ never a walk or a round trip of its own. Default `0`: every
+    /// file the backend lists has an exact size.
+    #[allow(
+        clippy::type_complexity,
+        reason = "async trait method returns a pinned boxed future by design"
+    )]
+    fn unknown_length_files<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = usize> + Send + 'a>> {
+        let _ = path;
+        Box::pin(async { 0 })
+    }
+
     /// Opens a ONE-PASS extractor over the subtree at `path`, for a SEQUENTIAL
     /// source (see [`extraction_is_sequential`](Self::extraction_is_sequential)).
     /// Decoding the stream once, it yields the subtree's files in archive order so
@@ -2726,7 +2748,7 @@ pub use patching::{
     PatchSource, patch_created, patch_created_at, patch_deleted, patch_deleted_at, patch_modified_at, patch_mutation,
     patch_mutation_at, patch_renamed, patch_renamed_at,
 };
-pub use read_stream::{SequentialExtract, VolumeRandomReader, VolumeReadStream};
+pub use read_stream::{SequentialExtract, StoredProgress, VolumeRandomReader, VolumeReadStream};
 pub use remote_paths::{
     RemoteRefuser, ServerPath, adb_app_root, adb_serial_of_path, nfs_app_root, refuser_of_path, s3_app_root,
     server_of_path, sftp_app_root, webdav_app_root, without_s3_key_ids,

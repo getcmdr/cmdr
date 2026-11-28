@@ -665,6 +665,10 @@ impl Volume for InMemoryVolume {
         true
     }
 
+    fn supports_unknown_length_writes(&self) -> bool {
+        self.takes_unknown_lengths
+    }
+
     fn operations_are_local(&self) -> bool {
         // A `HashMap` behind a lock: no transport, no round trip.
         true
@@ -799,9 +803,11 @@ impl Volume for InMemoryVolume {
         mut stream: Box<dyn VolumeReadStream>,
         on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
-        let Some(size) = length.known() else {
+        // ❗ Refused before anything opens, unless the double plays a backend
+        // that runs a write to its stream's end.
+        if length.known().is_none() && !self.takes_unknown_lengths {
             return Box::pin(async { Err(VolumeError::NotSupported) });
-        };
+        }
         Box::pin(async move {
             let result: Result<StreamWritten, VolumeError> = async {
                 // What it keeps: of the flags only `staged_flags`, the ones a real
@@ -812,7 +818,11 @@ impl Volume for InMemoryVolume {
                 let kept = carried
                     .clone()
                     .restricted_to(MetadataClasses::ALL.without(self.write_refuses));
-                self.check_room_for(size)?;
+                // A known length is checked whole up front; an unknown one as
+                // it grows, the way a disk fills mid-write.
+                if let Some(size) = length.known() {
+                    self.check_room_for(size)?;
+                }
                 let mut data = ContentSink::default();
                 let mut bytes_written = 0u64;
 
@@ -828,10 +838,13 @@ impl Volume for InMemoryVolume {
                         }
                     };
                     bytes_written += chunk.len() as u64;
+                    if length.known().is_none() {
+                        self.check_room_for(bytes_written)?;
+                    }
                     data.push(&chunk);
                     self.breathe().await;
 
-                    if on_progress(StreamWriteProgress::in_order(bytes_written, StreamLength::Known(size)))
+                    if on_progress(StreamWriteProgress::in_order(bytes_written, length))
                         == std::ops::ControlFlow::Break(())
                     {
                         // `Cancelled`, as every real backend answers a stopped stream:

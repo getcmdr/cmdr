@@ -112,6 +112,13 @@ impl Volume for NfsVolume {
         true
     }
 
+    /// A write is offset-addressed `WRITE`s into a file `CREATE` already made,
+    /// so it needs no length before it starts: it runs to the stream's end
+    /// (`writes.rs::pump`), and only a declared length is checked against it.
+    fn supports_unknown_length_writes(&self) -> bool {
+        true
+    }
+
     /// ❗ Implementing the read path does not declare it; this does.
     fn supports_export(&self) -> bool {
         true
@@ -231,11 +238,6 @@ impl Volume for NfsVolume {
         stream: Box<dyn VolumeReadStream>,
         on_progress: &'a (dyn Fn(StreamWriteProgress) -> ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
-        // ❗ Refused before anything opens: this backend hasn't opted into
-        // unknown-length writes.
-        if length.known().is_none() {
-            return Box::pin(async { Err(VolumeError::NotSupported) });
-        }
         Box::pin(async move {
             self.noting(self.write_from_stream_impl(dest, mode, length, stream, on_progress))
                 .await

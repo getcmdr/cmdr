@@ -10,6 +10,17 @@ use std::pin::Pin;
 use super::{ExtractedFile, ScanStop, StreamLength, VolumeError};
 use crate::metadata::{CarriedMetadata, MetadataClasses};
 
+/// How far a stream of unknown length is through the stored bytes it decodes
+/// (a compressed file's), which ARE of known size:
+/// [`VolumeReadStream::stored_progress`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoredProgress {
+    /// Stored bytes consumed so far.
+    pub read: u64,
+    /// All of them: the stored file's exact size.
+    pub total: u64,
+}
+
 /// A stream of bytes read from a volume.
 ///
 /// This is an async interface for reading file data in chunks. Used for
@@ -101,6 +112,23 @@ pub trait VolumeReadStream: Send {
     ///
     /// [`Volume::resume_read_stream`]: super::Volume::resume_read_stream
     fn source_version(&self) -> Option<super::SourceVersion> {
+        None
+    }
+
+    /// For a stream whose [`total_size`](Self::total_size) is
+    /// [`Unknown`](StreamLength::Unknown) but which reads stored bytes of a
+    /// known size (a single `.gz`: the decoded length shows only at its end,
+    /// the compressed file's is exact): how far through those stored bytes the
+    /// stream has read. A copy bases its progress and ETA on it, ❌ never on a
+    /// guessed decoded length.
+    ///
+    /// Cached, ❌ never a round trip: `read` is what the stream has already
+    /// consumed, and it reaches `total` by the stream's end.
+    ///
+    /// Default `None`: the stream's length is known, or nothing about it can
+    /// say how far along it is. ❗ A wrapper stream forwards its inner stream's
+    /// answer.
+    fn stored_progress(&self) -> Option<StoredProgress> {
         None
     }
 

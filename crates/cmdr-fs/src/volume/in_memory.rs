@@ -201,6 +201,11 @@ pub struct InMemoryVolume {
     /// `false`, where a failed write leaves nothing. Set via
     /// [`Self::with_continuable_writes`].
     continues_writes: bool,
+    /// What [`Volume::supports_unknown_length_writes`] reports: whether a write
+    /// declared [`StreamLength::Unknown`](super::StreamLength::Unknown) runs to
+    /// its stream's end. Default `false`, the trait's conservative answer, which
+    /// refuses one before any I/O. Set via [`Self::with_unknown_length_writes`].
+    takes_unknown_lengths: bool,
     /// What [`Volume::cut_off_write_may_land_late`] reports. Default `false`;
     /// set via [`Self::with_cut_off_writes_landing_late`].
     cut_off_writes_land_late: bool,
@@ -304,6 +309,7 @@ impl InMemoryVolume {
             composes_new_names: false,
             publishes_writes_whole: false,
             continues_writes: false,
+            takes_unknown_lengths: false,
             cut_off_writes_land_late: false,
             renames_by_copy: false,
             holds_links: false,
@@ -731,6 +737,16 @@ impl InMemoryVolume {
     /// `GitPortalVolume` can't say that.
     pub fn routing_over_a_parent(mut self) -> Self {
         self.routes_over_a_parent = true;
+        self
+    }
+
+    /// Makes this volume take a write of unknown length, as a disk does: it runs
+    /// to the stream's end, and a full volume refuses the chunk that overfills
+    /// it. What lets an engine test copy a single `.gz` onto this double in one
+    /// decode; without it the double plays a destination that needs the length
+    /// first (MTP, WebDAV).
+    pub fn with_unknown_length_writes(mut self) -> Self {
+        self.takes_unknown_lengths = true;
         self
     }
 

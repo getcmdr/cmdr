@@ -42,6 +42,12 @@ impl Source {
         self.declared = StreamLength::Known(length);
         self
     }
+
+    /// A source whose length shows only at its end (a single `.gz`'s decode).
+    fn of_unknown_length(mut self) -> Self {
+        self.declared = StreamLength::Unknown;
+        self
+    }
 }
 
 impl VolumeReadStream for Source {
@@ -122,6 +128,25 @@ async fn a_write_across_two_commit_spans_lands_every_byte_and_commits_each() {
         2,
         "one COMMIT per 8 MiB span, the last one short"
     );
+}
+
+#[tokio::test]
+async fn a_write_of_unknown_length_runs_to_the_streams_end() {
+    let fake = FakeNfs::new();
+    let volume = over_pipe(&fake).await;
+    assert!(volume.supports_unknown_length_writes());
+    let bytes = patterned(9 * 1024 * 1024 + 123);
+
+    let written = write(
+        &volume,
+        "/decoded.bin",
+        WriteMode::CreateNew,
+        Source::of(&bytes).of_unknown_length(),
+    )
+    .await;
+
+    assert_eq!(written.unwrap(), bytes.len() as u64);
+    assert_eq!(fake.contents("/decoded.bin").unwrap(), bytes);
 }
 
 #[tokio::test]

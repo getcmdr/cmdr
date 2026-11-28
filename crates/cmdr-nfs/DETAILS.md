@@ -241,6 +241,11 @@ takes the user's name only through the landing rename.
   bumps the mtime, and the landing rename touches only the `ctime`.
 - **Every failure removes the partial**, cancel and a byte count that disagrees with the declared length included,
   through `remove_if_ours`: a LOOKUP first, and the REMOVE only while the name still holds the `fileid` this write made.
+- **A write of unknown length is taken** (`supports_unknown_length_writes` → `true`): the WRITEs are addressed by offset
+  into a file the CREATE already made, so nothing needs the total up front; the pump runs to the stream's end and checks
+  only a declared length. So a single `.gz` copies onto an export in one decode. Pinned by
+  `writes_test.rs::a_write_of_unknown_length_runs_to_the_streams_end` (fake server) and the fixture's
+  `conformance_test.rs::unknown_write_runs_to_the_streams_end`.
 
 ### Mutations
 

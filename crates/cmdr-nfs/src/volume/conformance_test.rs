@@ -130,14 +130,33 @@ async fn write_from_stream_create_new_refuses_to_clobber() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs the NFS fixture stack: nfs-servers/start.sh (nfs-fixture)"]
-async fn unknown_write_is_refused_before_io() {
+async fn unknown_write_runs_to_the_streams_end() {
     let (volume, dir) = insecure_with_scratch("unknown-length").await;
     let notes = under(&dir, "notes.txt");
-    let original = b"the user's notes";
-    volume.create_file(&notes, original).await.expect(FIXTURE);
+    let bytes = b"decoded to the end, with no length up front".to_vec();
+    let (chunk_tx, chunk_rx) = tokio::sync::mpsc::channel(1);
+    let (cancel_tx, _cancel_rx) = tokio::sync::oneshot::channel();
+    chunk_tx
+        .send(Ok(bytes.clone()))
+        .await
+        .expect("the stream takes a chunk");
+    drop(chunk_tx);
+    let stream = ChannelReadStream::new(chunk_rx, cancel_tx, StreamLength::Unknown);
 
-    conformance::assert_unknown_write_is_refused_before_io(&volume, &std_path_of(&notes), original).await;
+    let written = volume
+        .write_from_stream(
+            &notes,
+            WriteMode::CreateNew,
+            StreamLength::Unknown,
+            Box::new(stream),
+            &|_| std::ops::ControlFlow::Continue(()),
+        )
+        .await
+        .expect(FIXTURE);
 
+    assert_eq!(written.bytes, bytes.len() as u64);
+    let read = volume.read_range(&notes, 0, bytes.len()).await.expect(FIXTURE);
+    assert_eq!(read, bytes);
     clean_deep(&volume, &dir).await;
 }
 
