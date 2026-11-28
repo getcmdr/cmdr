@@ -16,6 +16,14 @@
 
     Under them, opposite the time left, how many files (or items) are left.
 
+    A transfer holding a file whose length shows only at its end (a single
+    `.gz`) carries a `sizeEstimate`: the bar and the time left then run on the
+    compressed bytes read (`bytesDone` / `bytesTotal`), and the size shown is the
+    bytes WRITTEN, against an estimated total, with a line saying it's an
+    estimate until it's exact. The byte rate is the compressed side's then, so it
+    stays empty. Backend: `crates/cmdr-operations/src/transfer/volume/DETAILS.md`
+    § "A source of unknown length".
+
     BOTH densities label their bars. The two densities differ only in the size of
     the bar, the gaps, and the bar's floor.
 -->
@@ -28,6 +36,7 @@
     import { calculatePercentage, formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
     import { formatDuration, formatFilesPerSecond, seconds, type Seconds } from '#lib/units/index.js'
     import type { StallNotice, TransferWaitLine } from './transfer/transfer-stall'
+    import type { SizeEstimate } from '#lib/ipc/bindings.js'
 
     interface Props {
         bytesDone: number
@@ -56,6 +65,10 @@
          *  the totals were raised to what's done and there's no countdown. The
          *  line says so in the countdown's place; a stall and a wait outrank it. */
         outgrewTotals?: boolean
+        /** The backend's `sizeEstimate`: set when a file's length is unknown,
+         *  so the size shown is the bytes written while the bar runs on
+         *  `bytesDone` / `bytesTotal`. `null` for every ordinary transfer. */
+        sizeEstimate?: SizeEstimate | null
         /** The count row's noun: trash moves items, everything else files. */
         countKind?: 'files' | 'items'
         /** `compact` is a Transfers-window row, `comfortable` the dialog. */
@@ -73,6 +86,7 @@
         stall = null,
         waitLine = null,
         outgrewTotals = false,
+        sizeEstimate = null,
         countKind = 'files',
         density = 'comfortable',
     }: Props = $props()
@@ -96,8 +110,21 @@
      *  fires; it's here so a surface that forgets one can't invent a percentage. */
     const hasCountFraction = $derived(filesTotal > 0)
 
-    /** A zero rate is the estimator saying nothing has moved yet, not a speed. */
-    const byteRate = $derived(bytesPerSecond !== null && bytesPerSecond > 0 ? bytesPerSecond : null)
+    /** `undefined` from an event that predates the field reads as none. */
+    const estimate = $derived(sizeEstimate ?? null)
+    /** Still an estimate: the line under the bar says so, and the total wears `~`. */
+    const estimating = $derived(estimate !== null && !estimate.exact)
+    /** What the size cell shows: the bytes written, against what the whole
+     *  transfer writes (`null` while nothing can tell yet). */
+    const shownDone = $derived(estimate?.bytesWritten ?? bytesDone)
+    const shownTotal = $derived(estimate === null ? bytesTotal : estimate.bytesTotal)
+
+    /** A zero rate is the estimator saying nothing has moved yet, not a speed.
+     *  With a size estimate the rate is the compressed bytes', ❌ never shown as
+     *  the speed of the bytes written. */
+    const byteRate = $derived(
+        estimate === null && bytesPerSecond !== null && bytesPerSecond > 0 ? bytesPerSecond : null,
+    )
     /** `null` for a rate that rounds to zero, so the cell stays empty. The
      *  "files/s" marker is catalog copy, ❌ never a literal here: the byte rate
      *  one line up composes its own marker the same way, and a hardcoded one
@@ -111,12 +138,16 @@
 
     /** What each bar's `aria-valuetext` says: the amount printed beside it, so a screen
      *  reader hears "1.2 GB of 3 GB", not only "40 percent". */
-    const sizeValueText = $derived(
-        tString('fileOperations.transferProgress.sizeProgressValueText', {
-            doneText: sizeDisplayText(bytesDone, true),
-            totalText: sizeDisplayText(bytesTotal, true),
-        }),
-    )
+    const sizeValueText = $derived.by(() => {
+        const doneText = sizeDisplayText(shownDone, true)
+        if (shownTotal === null) {
+            return tString('fileOperations.transferProgress.sizeWrittenValueText', { doneText })
+        }
+        const totalText = sizeDisplayText(shownTotal, true)
+        return estimating
+            ? tString('fileOperations.transferProgress.sizeEstimateValueText', { doneText, totalText })
+            : tString('fileOperations.transferProgress.sizeProgressValueText', { doneText, totalText })
+    })
     const countValueText = $derived(
         tString(
             countKind === 'items'
@@ -180,11 +211,25 @@
             ariaLabel={tString('fileOperations.transferProgress.sizeProgressAria')}
             ariaValuetext={sizeValueText}
         />
-        <span class="amount"><Size bytes={bytesDone} rounded /> / <Size bytes={bytesTotal} rounded /></span>
+        {#if shownTotal === null}
+            <span class="amount"><Size bytes={shownDone} rounded /></span>
+        {:else if estimating}
+            <span class="amount"
+                ><Size bytes={shownDone} rounded /> / <Trans
+                    key="fileOperations.transferProgress.approximateSize"
+                    snippets={{ size: estimatedTotalSize }}
+                /></span
+            >
+        {:else}
+            <span class="amount"><Size bytes={shownDone} rounded /> / <Size bytes={shownTotal} rounded /></span>
+        {/if}
         <span class="percent">({formatNumber(bytePercent)}%)</span>
         <span class="rate">
             {#if byteRate !== null}<Trans key="fileOperations.shared.byteRate" snippets={{ size: byteRateSize }} />{/if}
         </span>
+        {#if estimating}
+            <span class="estimate-note">{tString('fileOperations.transferProgress.sizeEstimateNote')}</span>
+        {/if}
     {/if}
 
     <span class="bar-label">{countLabel}</span>
@@ -218,6 +263,10 @@
     >
 </div>
 
+{#snippet estimatedTotalSize(children: import('svelte').Snippet)}<Size
+        bytes={shownTotal ?? 0}
+        rounded
+    />{@render children()}{/snippet}
 {#snippet byteRateSize(children: import('svelte').Snippet)}<Size bytes={byteRate ?? 0} rounded />{@render children()}{/snippet}
 {#snippet receivingRateSize(children: import('svelte').Snippet)}<Size
         bytes={receivingRate ?? 0}
@@ -271,6 +320,12 @@
         white-space: nowrap;
         text-align: right;
         color: var(--color-text-secondary);
+    }
+
+    /* Under the Size bar, the width of the readout: why its numbers are about. */
+    .estimate-note {
+        grid-column: 1 / -1;
+        color: var(--color-text-tertiary);
     }
 
     /* Its own row under the bars: the bars get the width back, and an estimate

@@ -1499,6 +1499,39 @@
     },
     "screenshot": "conflict-dialog.png"
   },
+  "fileOperations.transferProgress.sizeEstimateNote": "This is an estimate: we don’t know the exact size yet.",
+  "@fileOperations.transferProgress.sizeEstimateNote": {
+    "description": "One line under the size progress bar of a running copy or move, shown while one of the files is a compressed file (like a .gz) whose real size only shows once it has been read to the end. The bar and the time left then come from how much of the compressed file has been read, and the total size beside the bar is a guess that firms up as the copy goes. Tells the person why the numbers are approximate. Appears in the copy/move progress dialog and in the rows of the operation queue window. It disappears once the size is known.",
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
+  },
+  "fileOperations.transferProgress.approximateSize": "~<size></size>",
+  "@fileOperations.transferProgress.approximateSize": {
+    "description": "The estimated total size beside the size progress bar of a running copy or move, for example “~3.4 GB” in “1.2 GB / ~3.4 GB”, while a compressed file’s real size is still unknown. <size> renders the formatted size (a widget, no inner text); the ~ means “about”. Use whatever mark your language uses for an approximate amount, kept short: the cell is narrow.",
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
+  },
+  "fileOperations.transferProgress.sizeEstimateValueText": "{doneText} of about {totalText}",
+  "@fileOperations.transferProgress.sizeEstimateValueText": {
+    "description": "What a screen reader says for the size progress bar of a running copy/move while the total is only an estimate (a compressed file whose real size shows once it’s read), for example “1.2 GB of about 3.4 GB”. Screen-reader only, never shown. Sibling: fileOperations.transferProgress.sizeProgressValueText, for an exact total.",
+    "placeholders": {
+      "doneText": "how much has been written so far, already formatted with its unit (e.g. 1.2 GB)",
+      "totalText": "the estimated total size, already formatted with its unit (e.g. 3.4 GB)"
+    },
+    "screenshot": "transfer-dialog.png",
+    "visibility": "screenReader",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
+  },
+  "fileOperations.transferProgress.sizeWrittenValueText": "{doneText} written so far",
+  "@fileOperations.transferProgress.sizeWrittenValueText": {
+    "description": "What a screen reader says for the size progress bar of a running copy/move when the total size can’t be told yet (a compressed file whose real size shows once it’s read, before any of it is written), for example “1.2 GB written so far”. Screen-reader only, never shown.",
+    "placeholders": {
+      "doneText": "how much has been written so far, already formatted with its unit (e.g. 1.2 GB)"
+    },
+    "screenshot": "transfer-dialog.png",
+    "visibility": "screenReader",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
+  },
   "fileOperations.transferProgress.fileProgressValueText": "{count, plural, one {{doneText} of {totalText} file} other {{doneText} of {totalText} files}}",
   "@fileOperations.transferProgress.fileProgressValueText": {
     "description": "What a screen reader says for the count-progress bar of a running copy/move, for example “1,312 of 4,000 files”, so it hears the count shown beside the bar and not only a percentage. Screen-reader only, never shown. Sibling: fileOperations.transferProgress.itemProgressValueText for a trash.",

@@ -707,6 +707,7 @@
                 {stall}
                 {waitLine}
                 outgrewTotals={progress.outgrewTotals ?? false}
+                sizeEstimate={progress.sizeEstimate ?? null}
                 countKind={progressCountKind(opKindForWireType(snapshot.operationType), progress.phase)}
             />
             {#if stall}

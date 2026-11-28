@@ -719,11 +719,14 @@
         {#if done !== null}
             <!-- Finished: both bars full whatever the last tick said (the
                  completion's own counts), no rate or time left, then what it
-                 did. -->
+                 did. A transfer whose sizes were an estimate ran its bar on
+                 compressed bytes, so it ends on the bytes it wrote alone. -->
             <div class="progress-section">
                 <TransferProgressReadout
                     bytesDone={done.event.bytesProcessed}
-                    bytesTotal={Math.max(bytesTotal, done.event.bytesProcessed)}
+                    bytesTotal={progress.sizeEstimate
+                        ? done.event.bytesProcessed
+                        : Math.max(bytesTotal, done.event.bytesProcessed)}
                     filesDone={done.event.filesProcessed}
                     filesTotal={Math.max(filesTotal, done.event.filesProcessed)}
                     countKind={progressCountKind(opKind, phase)}
@@ -785,6 +788,7 @@
                     {stall}
                     {waitLine}
                     outgrewTotals={progress.outgrewTotals}
+                    sizeEstimate={progress.sizeEstimate}
                     countKind={progressCountKind(opKind, phase)}
                 />
             </div>

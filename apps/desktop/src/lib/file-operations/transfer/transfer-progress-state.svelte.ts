@@ -73,7 +73,7 @@ import type {
 } from '#lib/file-explorer/types.js'
 import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialog-props.js'
 import type { ProgressAtStop, WriteCompleteEvent } from '#lib/tauri-commands/index.js'
-import type { OperationRow, ProgressStep, RollbackSupport } from '#lib/ipc/bindings.js'
+import type { OperationRow, ProgressStep, RollbackSupport, SizeEstimate } from '#lib/ipc/bindings.js'
 import { pluralize } from '#lib/utils/pluralize.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -993,6 +993,11 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
      *  what's done and gives no countdown (ERR-BGEKC). */
     get outgrewTotals(): boolean {
       return session()?.progress?.outgrewTotals ?? false
+    },
+    /** Set while a file's length is unknown (a single `.gz`): the bytes
+     *  written beside a bar that runs on the compressed bytes read. */
+    get sizeEstimate(): SizeEstimate | null {
+      return session()?.progress?.sizeEstimate ?? null
     },
     get isCancelling(): boolean {
       return session()?.cancelling ?? false

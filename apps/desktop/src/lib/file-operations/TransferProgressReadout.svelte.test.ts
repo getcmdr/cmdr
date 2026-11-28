@@ -75,6 +75,46 @@ describe('TransferProgressReadout', () => {
     expect(texts('.percent')).toEqual([''])
   })
 
+  // A single `.gz`: the bar runs on the compressed bytes read, the size shown is
+  // the bytes written against an estimated total, and a line says it's an estimate.
+  describe('with a file of unknown length', () => {
+    const compressedHalfway = { bytesDone: 500, bytesTotal: 1_000, filesDone: 0, filesTotal: 1 }
+
+    it('fills the bar on the compressed side and shows the bytes written against the estimate', () => {
+      render({
+        ...compressedHalfway,
+        bytesPerSecond: 999,
+        sizeEstimate: { bytesWritten: 7_610_000_000, bytesTotal: 15_220_000_000, exact: false },
+      })
+      const sizeBar = target.querySelectorAll('[role="progressbar"]')[0]
+      expect(sizeBar.getAttribute('aria-valuenow')).toBe('50')
+      expect(sizeBar.getAttribute('aria-valuetext')).toBe('7.6 GB of about 15 GB')
+      expect(texts('.amount')[0]).toBe('7.6 GB / ~15 GB')
+      expect(texts('.estimate-note')).toEqual(['This is an estimate: we don’t know the exact size yet.'])
+      // The rate is the compressed bytes', so it isn't shown as a speed.
+      expect(texts('.rate')[0]).toBe('')
+    })
+
+    it('shows only what was written while nothing can tell the total yet', () => {
+      render({ ...compressedHalfway, sizeEstimate: { bytesWritten: 0, bytesTotal: null, exact: false } })
+      expect(texts('.amount')[0]).toBe('0 bytes')
+      const sizeBar = target.querySelectorAll('[role="progressbar"]')[0]
+      expect(sizeBar.getAttribute('aria-valuetext')).toBe('0 bytes written so far')
+    })
+
+    it('drops the note and the ~ once the size is exact', () => {
+      render({
+        bytesDone: 1_000,
+        bytesTotal: 1_000,
+        filesDone: 1,
+        filesTotal: 1,
+        sizeEstimate: { bytesWritten: 4_200, bytesTotal: 4_200, exact: true },
+      })
+      expect(texts('.amount')[0]).toBe('4.2 kB / 4.2 kB')
+      expect(texts('.estimate-note')).toEqual([])
+    })
+  })
+
   it('shows both amounts: bytes done/total and files done/total', () => {
     render(halfway)
     expect(texts('.amount')).toEqual(['50 bytes / 200 bytes', '1 / 4'])

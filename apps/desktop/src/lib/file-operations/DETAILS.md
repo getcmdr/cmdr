@@ -204,6 +204,13 @@ catalog keys.
   and the percentage until a real total lands — the same answer `hasBytesRow` gives the size axis, and the same one the
   corner chip gives a scanning operation. Both callers gate the whole readout on the phase anyway; this is here so a
   third surface that forgets can't invent "(0%)" over an operation that's moving.
+- **A size estimate shows the bytes WRITTEN, and says it's an estimate.** A transfer holding a file whose length shows
+  only at its end (a single `.gz`) carries `sizeEstimate` on its progress: the bar and the time left then run on the
+  compressed bytes read (`bytesDone` / `bytesTotal`), and the size cell shows `sizeEstimate.bytesWritten` against its
+  `bytesTotal` as "1.2 GB / ~3.4 GB" (the written bytes alone while there's no total yet), with "This is an estimate: we
+  don't know the exact size yet." under the bar until `exact`. The byte rate stays empty: it's the compressed side's, ❌
+  never a speed of the bytes written. The done view ends on `bytesProcessed` alone, since the bar's total was never
+  bytes. Backend: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source of unknown length".
 - **"N left" starts the time-left line** ("1,312 files left", or items, by the same noun), opposite the ETA. It shows
   only with a real total and while anything is left, and it shares the line the ETA already reserved, so it costs no
   height on either surface.
