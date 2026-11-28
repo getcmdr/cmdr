@@ -9,8 +9,8 @@
  * The supported archive-name SUFFIXES, MIRRORING the backend's `format_for_name`
  * (`crates/cmdr-fs/src/archive_format.rs`). Kept in lockstep — the FE does the
  * cheap suffix pre-filter, the backend stat- and magic-confirms on actual
- * navigation. Suffix-based (not just the last `.ext`) so `.tar.gz` matches while
- * a bare `.gz` doesn't. Longest-first so `.tar.gz` wins over `.tar`.
+ * navigation. Suffix-based (not just the last `.ext`) and longest-first, so
+ * `.tar.gz` is a tar, never `.tar` nor a single compressed file named `x.tar`.
  */
 export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
   '.tar.gz',
@@ -32,6 +32,16 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
   '.pptx',
   '.jar',
   '.apk',
+  // A single compressed file: a read-only folder holding the one decompressed
+  // file. After every tar alias, so `.tar.gz` stays a tar. `.z` is `.Z`, since
+  // the match is case-insensitive.
+  '.bz2',
+  '.zst',
+  '.lz4',
+  '.gz',
+  '.xz',
+  '.br',
+  '.z',
 ]
 
 /**

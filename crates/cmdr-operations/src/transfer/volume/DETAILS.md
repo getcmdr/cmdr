@@ -1313,7 +1313,9 @@ re-decoding the prefix in front of each file, so the normal per-entry walk would
 engine routes it to a one-pass path instead. `copy_single_path`'s directory branch checks
 `source_volume.extraction_is_sequential(source_path)`: when `true` it calls `extract_sequential_subtree`; otherwise (any
 real FS, a plain `.tar`, a zip) it keeps `copy_directory_streaming` unchanged — **zero regression for random-access
-sources**.
+sources**. A single compressed file (`notes.txt.gz`, a one-file folder) is sequential too, and both of its paths (the
+folder through here, the one file through `stream_pipe_file`) still hand this engine an exact length: the archive
+measures one the format doesn't record (`crates/cmdr-archive/src/read/DETAILS.md` § "Single compressed files").
 
 `extract_sequential_subtree` runs two phases:
 

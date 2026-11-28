@@ -15,7 +15,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::archive_format::archive_name_text;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::error::ArchiveError;
@@ -74,7 +75,9 @@ impl ArchiveIndexCache {
         }
 
         let source: Arc<dyn ArchiveByteSource> = Arc::new(LocalFileSource::open(path)?);
-        let index = Arc::new(ArchiveIndex::parse(source, format, password)?);
+        let name = path.file_name().map(|name| name.to_string_lossy()).unwrap_or_default();
+        let modified = unix_seconds(key.mtime_nanos);
+        let index = Arc::new(ArchiveIndex::parse_named(source, format, password, &name, modified)?);
         self.insert(key, Arc::clone(&index));
         Ok(index)
     }
@@ -106,7 +109,16 @@ impl ArchiveIndexCache {
         if let Some(hit) = self.get(&key) {
             return Ok(hit);
         }
-        let index = Arc::new(ArchiveIndex::parse(source, format, password)?);
+        // The app spelling escapes a name that isn't text natively; read it as
+        // its native text, the way the format was picked from it.
+        let name = path.file_name().and_then(archive_name_text).unwrap_or_default();
+        let index = Arc::new(ArchiveIndex::parse_named(
+            source,
+            format,
+            password,
+            &name,
+            unix_seconds(mtime_nanos),
+        )?);
         self.insert(key, Arc::clone(&index));
         Ok(index)
     }
@@ -133,6 +145,11 @@ impl ArchiveIndexCache {
     fn insert(&self, key: CacheKey, index: Arc<ArchiveIndex>) {
         self.entries.lock_ignore_poison().insert(key, index);
     }
+}
+
+/// A key's mtime as whole Unix seconds, what an entry's date is in.
+fn unix_seconds(mtime_nanos: Option<i128>) -> Option<i64> {
+    mtime_nanos.and_then(|nanos| i64::try_from(nanos.div_euclid(1_000_000_000)).ok())
 }
 
 /// Builds the `(path, size, mtime)` key by stat-ing `path`.

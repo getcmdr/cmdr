@@ -36,12 +36,13 @@ const CHANNEL_CAPACITY: usize = 4;
 /// A streaming reader over one decoded archive entry.
 ///
 /// Yields chunks via [`next_chunk`](Self::next_chunk) until `None` (end of
-/// entry) or an error. Reports the entry's full uncompressed size up front and
+/// entry) or an error. Reports the entry's full uncompressed size up front (when
+/// the archive records it exactly) and
 /// tracks bytes delivered so far, matching what a volume read stream needs.
 #[derive(Debug)]
 pub struct ArchiveEntryReader {
     rx: mpsc::Receiver<Result<Vec<u8>, ArchiveError>>,
-    total_size: u64,
+    total_size: Option<u64>,
     bytes_read: u64,
     finished: bool,
 }
@@ -71,7 +72,7 @@ impl ArchiveEntryReader {
     /// entry of `total_size` uncompressed bytes, sending chunks through the
     /// returned reader's channel. The producer starts immediately and fills the
     /// channel up to capacity, then parks on backpressure until the consumer pulls.
-    pub(super) fn spawn_with<F>(runtime: &Runtime, total_size: u64, producer: F) -> Self
+    pub(super) fn spawn_with<F>(runtime: &Runtime, total_size: Option<u64>, producer: F) -> Self
     where
         F: FnOnce(ChunkTx) + Send + 'static,
     {
@@ -86,14 +87,34 @@ impl ArchiveEntryReader {
         }
     }
 
-    /// The full uncompressed size of the entry, in bytes.
-    pub fn total_size(&self) -> u64 {
+    /// The full uncompressed size of the entry, in bytes, when the archive records
+    /// it exactly. `None` means only the decode's end says (a single `.gz`), so a
+    /// consumer reads to the end instead of holding the stream to a length.
+    pub fn total_size(&self) -> Option<u64> {
         self.total_size
     }
 
     /// Bytes delivered to the consumer so far.
     pub fn bytes_read(&self) -> u64 {
         self.bytes_read
+    }
+
+    /// This reader, declaring `total_size` bytes: what a counting pass measured
+    /// for an entry whose archive records no size.
+    pub(super) fn with_total_size(self, total_size: u64) -> Self {
+        Self {
+            total_size: Some(total_size),
+            ..self
+        }
+    }
+
+    /// Decodes the rest of the entry, keeping nothing, and answers how many bytes
+    /// it held. Dropping the future stops the decode, as dropping the reader does.
+    pub(super) async fn count_to_end(mut self) -> Result<u64, ArchiveError> {
+        while let Some(chunk) = self.next_chunk().await {
+            chunk?;
+        }
+        Ok(self.bytes_read)
     }
 
     /// Returns the next decoded chunk, `None` at end of entry, or an error if

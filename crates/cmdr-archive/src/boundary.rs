@@ -24,12 +24,13 @@
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, NativeRefusal, PathArithmetic, RelativeAppPathBuf};
+use cmdr_fs::archive_format::Compression;
 
 use super::read::{ArchiveFormat, TarCodec, format_for_name, format_for_path};
 
 /// Longest header prefix any format's magic check needs. A plain `.tar`'s ustar
 /// magic sits at offset 257, so one 512-byte tar block covers every format
-/// (zip/gzip/bzip2/xz/zstd/7z magics all live at offset 0).
+/// (every other magic lives at offset 0, and brotli, which has none, decodes it).
 pub(crate) const ARCHIVE_MAGIC_PREFIX_LEN: usize = 512;
 
 // The extension predicate and the extension-only split live in
@@ -55,11 +56,66 @@ pub(crate) fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) ->
         // (A pre-POSIX v7 tar has none at all — those are accepted by extension +
         // a successful parse rather than magic, but modern tars are ustar/GNU/pax.)
         ArchiveFormat::Tar(TarCodec::Plain) => matches!(header.get(257..262), Some(b"ustar")),
-        ArchiveFormat::Tar(TarCodec::Gzip) => header.starts_with(&[0x1f, 0x8b]),
-        ArchiveFormat::Tar(TarCodec::Bzip2) => header.starts_with(b"BZh"),
-        ArchiveFormat::Tar(TarCodec::Xz) => header.starts_with(&[0xfd, b'7', b'z', b'X', b'Z', 0x00]),
-        ArchiveFormat::Tar(TarCodec::Zstd) => header.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]),
+        ArchiveFormat::Tar(TarCodec::Gzip) | ArchiveFormat::Compressed(Compression::Gzip) => {
+            header.starts_with(&[0x1f, 0x8b])
+        }
+        ArchiveFormat::Tar(TarCodec::Bzip2) | ArchiveFormat::Compressed(Compression::Bzip2) => {
+            header.starts_with(b"BZh")
+        }
+        ArchiveFormat::Tar(TarCodec::Xz) | ArchiveFormat::Compressed(Compression::Xz) => {
+            header.starts_with(&[0xfd, b'7', b'z', b'X', b'Z', 0x00])
+        }
+        ArchiveFormat::Tar(TarCodec::Zstd) | ArchiveFormat::Compressed(Compression::Zstd) => {
+            header.starts_with(&[0x28, 0xb5, 0x2f, 0xfd])
+        }
         ArchiveFormat::SevenZ => header.starts_with(&[0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]),
+        // The LZ4 FRAME format; the legacy `lz4 -l` format isn't decoded.
+        ArchiveFormat::Compressed(Compression::Lz4) => header.starts_with(&[0x04, 0x22, 0x4d, 0x18]),
+        ArchiveFormat::Compressed(Compression::Lzw) => header.starts_with(&[0x1f, 0x9d]),
+        ArchiveFormat::Compressed(Compression::Brotli) => brotli_prefix_decodes(header),
+    }
+}
+
+/// How much output the brotli confirm decodes before it calls the prefix good: a
+/// few hundred header bytes can expand a long way, and the first 64 KiB of valid
+/// output is proof enough.
+const BROTLI_CONFIRM_OUTPUT: usize = 64 * 1024;
+
+/// The brotli "magic": a brotli stream has no signature, so the confirm decodes
+/// `header` and accepts it unless the decoder rejects the bytes as invalid. A
+/// prefix that just runs out is fine (the rest of the file follows it); an empty
+/// one names nothing. A random file mislabeled `.br` almost always fails within
+/// its first few bytes (a bad window size or Huffman code).
+fn brotli_prefix_decodes(header: &[u8]) -> bool {
+    use brotli_decompressor::{BrotliDecompressStream, BrotliResult, BrotliState, StandardAlloc};
+    if header.is_empty() {
+        return false;
+    }
+    let mut state = BrotliState::new(
+        StandardAlloc::default(),
+        StandardAlloc::default(),
+        StandardAlloc::default(),
+    );
+    let mut output = vec![0u8; 4096];
+    let (mut avail_in, mut input_offset, mut total_out) = (header.len(), 0usize, 0usize);
+    loop {
+        let (mut avail_out, mut output_offset) = (output.len(), 0usize);
+        let result = BrotliDecompressStream(
+            &mut avail_in,
+            &mut input_offset,
+            header,
+            &mut avail_out,
+            &mut output_offset,
+            &mut output,
+            &mut total_out,
+            &mut state,
+        );
+        match result {
+            BrotliResult::ResultFailure => return false,
+            BrotliResult::NeedsMoreInput | BrotliResult::ResultSuccess => return true,
+            BrotliResult::NeedsMoreOutput if total_out >= BROTLI_CONFIRM_OUTPUT => return true,
+            BrotliResult::NeedsMoreOutput => {}
+        }
     }
 }
 

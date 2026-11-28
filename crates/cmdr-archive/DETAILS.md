@@ -153,6 +153,12 @@ ONCE. The extractor mechanism lives in `src/read/DETAILS.md` § "One-pass subtre
 `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "One-pass sequential extract". A plain `.tar` and zip are
 random-access and keep the per-entry path unchanged.
 
+**A copy's read declares an exact length; a view's may not.** `open_read_stream_for_copy` and the at-offset read open
+through `ArchiveIndex::open_read_for_copy`, while `open_read_stream` (F3, previews) streams at once. They differ only
+for a single compressed file whose format records no size (a `.gz`): the view declares `StreamLength::Unknown`, and the
+copy pays a counting decode pass first so the copy engine gets the length it holds every source to. Why, and the cost:
+`src/read/DETAILS.md` § "Single compressed files".
+
 ### Decision: `get_space_info` delegates to the parent volume
 
 **Why**: An archive isn't a disk with its own free space. The pre-copy space check
@@ -396,8 +402,12 @@ the `create_directory_all` guard), encrypted/corrupt/non-zip typed errors throug
 hands a volume a native or relative spelling). `src/boundary_test.rs` tests the per-format magic (incl. plain-tar
 ustar-at-257), the double-extension split, and the typed split's agreement with the `std::path` one;
 `src/boundary_on_parent_test.rs` the parent-aware confirm (the local-or-remote fork, a folder named `foo.zip`, a
-mislabeled file, and the sniff's refuse-typed routing on a missing primitive or a transient fault). The reading-core,
-mutation, and watch tests live with their modules.
+mislabeled file, and the sniff's refuse-typed routing on a missing primitive or a transient fault).
+`src/volume_compressed_test.rs` drives a single compressed file through the trait on a local and a remote parent (the
+listing's unknown size, the view's unknown length versus the copy's measured one, the one-pass extract, every codec over
+`read_range`); the copy engine's own F5 cells are
+`crates/cmdr-operations/src/transfer/volume/strategy_compressed_file_tests.rs`. The reading-core, mutation, and watch
+tests live with their modules.
 
 ## Left for later
 

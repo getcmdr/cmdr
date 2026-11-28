@@ -10,6 +10,7 @@ import { describe, it, expect } from 'vitest'
 import {
   pathCrossesArchiveBoundary,
   pathInsideArchive,
+  isWritableArchiveName,
   archiveNameFromPath,
   SUPPORTED_ARCHIVE_SUFFIXES,
   WRITABLE_ARCHIVE_SUFFIXES,
@@ -146,9 +147,13 @@ describe('pathInsideArchive — tar family and 7z', () => {
     }
   })
 
-  it('does NOT treat a bare compressed file (not a tar) as an archive', () => {
-    expect(pathInsideArchive('/dir/photo.gz')).toBe(false)
-    expect(pathInsideArchive('/dir/data.zst/x')).toBe(false)
+  it('treats a single compressed file as a folder holding the one file', () => {
+    // The `.gz` itself is an ordinary file; only a path past it is inside.
+    expect(pathInsideArchive('/dir/notes.txt.gz')).toBe(false)
+    for (const name of ['notes.txt.gz', 'data.zst', 'a.bz2', 'a.xz', 'a.lz4', 'a.br', 'a.Z']) {
+      expect(pathInsideArchive(`/dir/${name}/inner`), name).toBe(true)
+      expect(isWritableArchiveName(name), name).toBe(false)
+    }
   })
 })
 

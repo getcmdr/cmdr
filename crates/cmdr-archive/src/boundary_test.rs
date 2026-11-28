@@ -110,9 +110,59 @@ fn extension_check_recognizes_the_tar_family_and_7z() {
     ] {
         assert!(has_supported_archive_extension(name), "{name} should be an archive");
     }
-    // A bare compressed file (not a tar) is not a browsable archive.
-    assert!(!has_supported_archive_extension("photo.gz"));
-    assert!(!has_supported_archive_extension("data.zst"));
+    // A single compressed file browses too, as a folder holding the one file.
+    for name in ["notes.txt.gz", "data.zst", "a.bz2", "a.xz", "a.lz4", "a.br", "a.Z"] {
+        assert!(has_supported_archive_extension(name), "{name} should browse");
+    }
+}
+
+#[test]
+fn confirm_matches_each_single_compressed_files_magic() {
+    use crate::test_fixtures::compressed_fixture;
+    for name in [
+        "notes.txt.gz",
+        "notes.txt.bz2",
+        "notes.txt.xz",
+        "notes.txt.zst",
+        "notes.txt.lz4",
+        "notes.txt.br",
+        "notes.txt.Z",
+    ] {
+        let (_dir, real) = on_disk(name, compressed_fixture(name));
+        assert!(confirm_archive_boundary_at(&at(&real, "notes.txt")).is_some(), "{name}");
+        // The same name over bytes that aren't that format doesn't route.
+        let (_fake_dir, fake) = on_disk(name, b"plain text, definitely not compressed at all");
+        assert!(
+            confirm_archive_boundary_at(&at(&fake, "notes.txt")).is_none(),
+            "{name} mislabeled"
+        );
+    }
+    // A tar's codec magic doesn't stand in for another single-file codec's.
+    let (_dir, swapped) = on_disk("notes.txt.xz", compressed_fixture("notes.txt.gz"));
+    assert!(confirm_archive_boundary_at(&at(&swapped, "notes.txt")).is_none());
+}
+
+#[test]
+fn the_brotli_confirm_decodes_its_prefix() {
+    // Brotli has no signature, so the confirm decodes: a valid prefix (even cut
+    // short) passes, an empty file and garbage don't.
+    let real = crate::test_fixtures::compressed_fixture("notes.txt.br");
+    assert!(bytes_match_archive_magic(
+        ArchiveFormat::Compressed(Compression::Brotli),
+        real
+    ));
+    assert!(bytes_match_archive_magic(
+        ArchiveFormat::Compressed(Compression::Brotli),
+        &real[..real.len() / 2]
+    ));
+    assert!(!bytes_match_archive_magic(
+        ArchiveFormat::Compressed(Compression::Brotli),
+        &[]
+    ));
+    assert!(!bytes_match_archive_magic(
+        ArchiveFormat::Compressed(Compression::Brotli),
+        b"#!/bin/sh\necho this is a shell script\n"
+    ));
 }
 
 #[test]

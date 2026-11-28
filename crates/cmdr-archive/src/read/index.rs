@@ -26,6 +26,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::Xattr;
 use cmdr_fs::rt::Runtime;
 
+use super::compressed::OuterFile;
 use super::error::ArchiveError;
 use super::extract::{SubtreeExtractReader, SubtreeMember};
 use super::format::ArchiveFormat;
@@ -111,20 +112,33 @@ pub(super) enum EntryStore {
     Zip(HashMap<String, super::zip::ZipHandle>),
     Tar(super::tar::TarStore),
     SevenZ(super::sevenz::SevenZStore),
+    Compressed(super::compressed::CompressedStore),
 }
 
 impl EntryStore {
+    /// The length a read of a file whose tree size is `size` declares: the size
+    /// itself wherever the archive records it exactly, which is every format but
+    /// a single compressed file whose header records none or only a first frame's
+    /// (`None`: read to the stream's end).
+    fn declared_length(&self, size: Option<u64>) -> Option<u64> {
+        match self {
+            EntryStore::Compressed(store) => store.declared_length(size),
+            EntryStore::Zip(_) | EntryStore::Tar(_) | EntryStore::SevenZ(_) => Some(size.unwrap_or(0)),
+        }
+    }
+
     /// Opens a streaming reader for the file at the already-normalized `inner`
     /// path. The caller ([`ArchiveIndex::open_read`]) has confirmed it's a file,
-    /// not a directory, and passes the tree's `size` so every format reports the
-    /// same uncompressed total for progress. `password` decrypts an encrypted zip
-    /// entry (ZipCrypto or WinZip AES) or a content-encrypted 7z entry; it's
-    /// ignored for a plaintext entry and for tar (never encrypted). Maps a missing
-    /// handle to `NotFound`. The decode runs on `runtime`'s blocking pool.
+    /// not a directory, and passes its [`declared_length`](Self::declared_length)
+    /// so every format reports the same uncompressed total for progress.
+    /// `password` decrypts an encrypted zip entry (ZipCrypto or WinZip AES) or a
+    /// content-encrypted 7z entry; it's ignored for a plaintext entry and for tar
+    /// (never encrypted). Maps a missing handle to `NotFound`. The decode runs on
+    /// `runtime`'s blocking pool.
     pub(super) fn open_read(
         &self,
         inner: &str,
-        size: u64,
+        length: Option<u64>,
         source: Arc<dyn ArchiveByteSource>,
         password: Option<&str>,
         runtime: &Runtime,
@@ -136,8 +150,9 @@ impl EntryStore {
                     .ok_or_else(|| ArchiveError::NotFound(inner.to_string()))?;
                 super::zip::open_read(handle, source, password.map(str::as_bytes), runtime)
             }
-            EntryStore::Tar(store) => store.open_read(inner, size, source, runtime),
-            EntryStore::SevenZ(store) => store.open_read(inner, size, source, password, runtime),
+            EntryStore::Tar(store) => store.open_read(inner, length.unwrap_or(0), source, runtime),
+            EntryStore::SevenZ(store) => store.open_read(inner, length.unwrap_or(0), source, password, runtime),
+            EntryStore::Compressed(store) => store.open_read(inner, length, source, runtime),
         }
     }
 
@@ -168,6 +183,10 @@ impl EntryStore {
                 drop(runtime.spawn_blocking(move || {
                     super::sevenz::stream_subtree(source, wanted, password.as_deref(), &sink);
                 }));
+            }
+            EntryStore::Compressed(store) => {
+                let job = store.subtree_job();
+                drop(runtime.spawn_blocking(move || super::compressed::stream_subtree(source, job, wanted, &sink)));
             }
             // Random-access: no one-pass producer. Dropping `sink` closes the
             // channel, so the reader yields no members.
@@ -259,6 +278,27 @@ impl ArchiveIndex {
         format: ArchiveFormat,
         password: Option<&str>,
     ) -> Result<Self, ArchiveError> {
+        Self::parse_named(source, format, password, "", None)
+    }
+
+    /// [`parse`](Self::parse), told the archive file's own name (`archive_name`,
+    /// no directory part) and date (`archive_modified`, Unix seconds), which a
+    /// single compressed file ([`ArchiveFormat::Compressed`]) names and dates its
+    /// one entry from when its stream records neither (`notes.txt.gz` holds
+    /// `notes.txt`). Every other format ignores both. The index cache passes them
+    /// on every parse; without a name, a single compressed file only opens when
+    /// its stream names its file (gzip's FNAME).
+    pub fn parse_named(
+        source: Arc<dyn ArchiveByteSource>,
+        format: ArchiveFormat,
+        password: Option<&str>,
+        archive_name: &str,
+        archive_modified: Option<i64>,
+    ) -> Result<Self, ArchiveError> {
+        let outer = OuterFile {
+            name: archive_name,
+            modified: archive_modified,
+        };
         match format {
             // A document container IS a zip, so it reads through the identical
             // path. The two part company only at the write guard.
@@ -275,6 +315,13 @@ impl ArchiveIndex {
                 let (entries, meta) = super::sevenz::parse(source, password)?;
                 Ok(build_index(entries, SidecarLayout::None)?
                     .into_index(|members| EntryStore::SevenZ(super::sevenz::SevenZStore::new(meta, members))))
+            }
+            ArchiveFormat::Compressed(compression) => {
+                let parsed = super::compressed::parse(source, compression, outer)?;
+                let exact = parsed.size_is_exact;
+                Ok(build_index(parsed.entries, SidecarLayout::None)?.into_index(|members| {
+                    EntryStore::Compressed(super::compressed::CompressedStore::new(compression, members, exact))
+                }))
             }
         }
     }
@@ -320,7 +367,7 @@ impl ArchiveIndex {
             EntryStore::Zip(files) => files
                 .get(normalize_lookup(inner_path))
                 .map(super::zip::ZipHandle::header_offset),
-            EntryStore::Tar(_) | EntryStore::SevenZ(_) => None,
+            EntryStore::Tar(_) | EntryStore::SevenZ(_) | EntryStore::Compressed(_) => None,
         }
     }
 
@@ -360,8 +407,33 @@ impl ArchiveIndex {
         }
         // ❗ Only a node opens: a sidecar's handle sits in the store too, keyed
         // by its hidden path, and must stay as unreachable as it is unlisted.
-        self.store
-            .open_read(key, node.size.unwrap_or(0), source, password, runtime)
+        let length = self.store.declared_length(node.size);
+        self.store.open_read(key, length, source, password, runtime)
+    }
+
+    /// [`open_read`](Self::open_read) for a COPY, whose reader always declares
+    /// its exact length: the copy engine holds every source to one, and refuses
+    /// a source without one. Every format records it but a single compressed
+    /// file whose header doesn't (a `.gz`, `.bz2`, `.br`, `.Z`, or a zstd / LZ4
+    /// frame without its size), and for that one a counting decode pass measures
+    /// it first: twice the decode, the honest price of a format that never says.
+    /// Dropping the returned future mid-measure stops that pass, like dropping a
+    /// reader does.
+    pub async fn open_read_for_copy(
+        &self,
+        inner_path: &str,
+        source: Arc<dyn ArchiveByteSource>,
+        password: Option<&str>,
+        runtime: &Runtime,
+    ) -> Result<ArchiveEntryReader, ArchiveError> {
+        let reader = self.open_read(inner_path, Arc::clone(&source), password, runtime)?;
+        if reader.total_size().is_some() {
+            return Ok(reader);
+        }
+        let measured = reader.count_to_end().await?;
+        Ok(self
+            .open_read(inner_path, source, password, runtime)?
+            .with_total_size(measured))
     }
 
     /// Whether the item at `inner_path` carries xattrs from a sidecar or a pax
@@ -415,7 +487,7 @@ impl ArchiveIndex {
         }
         let reader = match self
             .store
-            .open_read(&sidecar.key, sidecar.size, source, password, runtime)
+            .open_read(&sidecar.key, Some(sidecar.size), source, password, runtime)
         {
             Ok(reader) => reader,
             Err(e) => {
@@ -424,14 +496,6 @@ impl ArchiveIndex {
             }
         };
         sidecar.read_capped(reader).await
-    }
-
-    /// The uncompressed size of the file at `inner_path`, or `None` for a missing
-    /// path or a directory. Used by the sequential one-pass extractor to size a
-    /// member from the tree without touching the store.
-    pub(super) fn file_size(&self, inner_path: &str) -> Option<u64> {
-        let node = self.nodes.get(normalize_lookup(inner_path))?;
-        (!node.is_dir).then_some(node.size.unwrap_or(0))
     }
 
     /// Opens a ONE-PASS extractor over the file subtree rooted at `inner_path`,
@@ -455,7 +519,9 @@ impl ArchiveIndex {
         let mut wanted: HashMap<String, SubtreeMember> = HashMap::new();
         let member = |path: &str, node: &ArchiveNode| SubtreeMember {
             inner_path: path.to_string(),
-            size: self.file_size(path).unwrap_or(0),
+            // A single compressed file with no recorded size has its producer
+            // measure it before the member goes out (`compressed::stream_subtree`).
+            size: self.store.declared_length(node.size).unwrap_or(0),
             modified: node.modified,
             mode: node.mode,
             // A sequential format reads its sidecars during the parse, so a
@@ -546,7 +612,7 @@ pub(super) fn build_index<H>(
                     target,
                     LazySidecar {
                         key: path.clone(),
-                        size: raw.size,
+                        size: raw.size.unwrap_or(0),
                     },
                 );
                 sidecar_handles.insert(path, handle);
@@ -557,7 +623,7 @@ pub(super) fn build_index<H>(
                 None => log::warn!(
                     target: "archive",
                     "Skipped the {}-byte sidecar {}: past the cap, so its item lands without its xattrs",
-                    raw.size,
+                    raw.size.unwrap_or(0),
                     LogPrivate::file_path(&path)
                 ),
             },
@@ -567,7 +633,7 @@ pub(super) fn build_index<H>(
                     path: path.clone(),
                     is_dir: raw.is_dir,
                     is_symlink: raw.is_symlink,
-                    size: if raw.is_dir { None } else { Some(raw.size) },
+                    size: if raw.is_dir { None } else { raw.size },
                     compressed_size: if raw.is_dir { None } else { Some(raw.compressed_size) },
                     modified: raw.modified,
                     encrypted: raw.encrypted,

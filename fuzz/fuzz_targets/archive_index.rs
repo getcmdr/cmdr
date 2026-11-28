@@ -1,12 +1,13 @@
-//! Archive browsing and reading: `ArchiveIndex::parse` over an in-memory archive in
-//! each format (zip via rc-zip, tar under every codec, 7z), the synthetic-tree walk,
+//! Archive browsing and reading: `ArchiveIndex::parse_named` over an in-memory archive in
+//! each format (zip via rc-zip, tar under every codec, 7z, a single compressed file under
+//! every codec), the synthetic-tree walk,
 //! and a bounded read of the first few files. Checks the index-level Zip Slip
 //! guarantee on every node the tree lists.
 #![no_main]
 
 use std::sync::Arc;
 
-use cmdr_archive::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, BytesSource, TarCodec};
+use cmdr_archive::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, BytesSource, TarCodec, format_for_name};
 
 /// Files read per input, and bytes drained from each. Enough to drive every
 /// decoder through its first blocks without letting a bomb dominate the run.
@@ -23,11 +24,30 @@ const FORMATS: [ArchiveFormat; 7] = [
     ArchiveFormat::SevenZ,
 ];
 
+/// A single compressed file under every codec, picked by name as the app picks
+/// it. The name is also what its one entry falls back to.
+const COMPRESSED_NAMES: [&str; 7] = [
+    "fuzzed.bin.gz",
+    "fuzzed.bin.bz2",
+    "fuzzed.bin.xz",
+    "fuzzed.bin.zst",
+    "fuzzed.bin.lz4",
+    "fuzzed.bin.br",
+    "fuzzed.bin.Z",
+];
+
 libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     let Some((&selector, archive)) = data.split_first() else {
         return;
     };
-    let format = FORMATS[usize::from(selector) % FORMATS.len()];
+    let choice = usize::from(selector) % (FORMATS.len() + COMPRESSED_NAMES.len());
+    let (format, name) = match FORMATS.get(choice) {
+        Some(format) => (*format, "fuzzed.archive"),
+        None => {
+            let name = COMPRESSED_NAMES[choice - FORMATS.len()];
+            (format_for_name(name).expect("a compressed suffix"), name)
+        }
+    };
     let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(archive.to_vec()));
     let runtime = tokio::runtime::Builder::new_current_thread()
         .build()
@@ -35,7 +55,7 @@ libfuzzer_sys::fuzz_target!(|data: &[u8]| {
     // The parse reads through the source synchronously, but the tar and 7z stores
     // hand decoding to `spawn_blocking`, so everything runs inside the runtime.
     runtime.block_on(async {
-        let Ok(index) = ArchiveIndex::parse(Arc::clone(&source), format, None) else {
+        let Ok(index) = ArchiveIndex::parse_named(Arc::clone(&source), format, None, name, None) else {
             return;
         };
         let mut files = Vec::new();

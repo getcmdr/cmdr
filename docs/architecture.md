@@ -561,11 +561,11 @@ is an ordinary member.
   `crates/cmdr-update-trust/CLAUDE.md`
 - `crates/cmdr-update-manifest/`: `latest.json`'s reader and every reader that ever shipped, shared by the updater and
   the release gate binary `cmdr-check-update-manifest`. See `crates/cmdr-update-manifest/CLAUDE.md`
-- `crates/cmdr-archive/`: the archive backend — a `Volume` over a zip / tar / 7z file that physically lives on another
-  volume. Browse + extract for every format, plus temp+rename WRITES for zip, over a decoupled `Volume`-free reading
-  core (central-directory parse, synthetic tree, streaming decompress, Zip Slip defense) and the shared boundary
-  detector its host routes with. The first backend in its own crate, so it's the worked example for the next one. See
-  `crates/cmdr-archive/CLAUDE.md`
+- `crates/cmdr-archive/`: the archive backend — a `Volume` over a zip / tar / 7z / single `.gz` (and kin) file that
+  physically lives on another volume. Browse + extract for every format, plus temp+rename WRITES for zip, over a
+  decoupled `Volume`-free reading core (central-directory parse, synthetic tree, streaming decompress, Zip Slip defense)
+  and the shared boundary detector its host routes with. The first backend in its own crate, so it's the worked example
+  for the next one. See `crates/cmdr-archive/CLAUDE.md`
 - `crates/cmdr-sftp/`: everything Cmdr says to an SFTP server. `SftpVolume` over one SSH connection with one SFTP
   channel, on `russh` + `openssh-sftp-client`, plus host-key trust-on-first-use, the four-rung auth ladder, windowed
   read and write paths, and an error policy that puts back the variants SFTP v3 collapses into one catch-all code. The

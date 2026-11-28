@@ -162,6 +162,13 @@ would refuse real archives. `ppmd-rust` allocates and zeroes the model up front,
 while it's read; a refused allocation is `OutOfMemory` and so `TooLarge` too. 7z has no equivalent knob: `sevenz-rust2`
 hardcodes an unlimited decoder memory limit (verified on 0.23.0, 2026-10-05).
 
+Every other stream codec's working memory is bounded by its format or its decoder, whatever the header claims (verified
+by reading each decoder's source, 2026-11-28): zstd's window caps at `ruzstd`'s default 128 MiB (`zstd -d`'s own default
+without `--long`; past it the frame fails as `TooLarge`), an LZ4 block at 4 MiB, brotli's window at 16 MiB
+(`brotli-decompressor` 6.0.1 refuses the large-window extension), Unix `compress`'s LZW table at 2^16 codes (`compcol`
+0.8.0), and deflate and bzip2 at their formats' fixed 32 KiB and 900 KB. A decompression bomb therefore costs CPU, never
+memory: output streams through the bounded channel below.
+
 ## Zip Slip guarantee (`sanitize_entry_name`)
 
 Entry names are attacker-controlled. `sanitize_entry_name` is the **single choke point** every entry passes before it
@@ -339,18 +346,24 @@ one `module-cycles` tangle (#421). A parser or `sidecars` importing from `index`
 
 **Format detection (`format.rs`).** `format_for_name` is the single source of truth (both
 `has_supported_archive_extension` and the FE mirror defer to it). It matches by NAME SUFFIX, longest-first, so `.tar.gz`
-is a gzip tar (not the `.tar` its substring suggests, nor a bare `.gz` — a single compressed file with nothing to browse
-is deliberately NOT an archive). The boundary detector (`../boundary.rs`) then confirms with per-format magic
-(`bytes_match_archive_magic`): zip `PK`, gzip `1f 8b`, bzip2 `BZh`, xz `fd 37 7a 58 5a 00`, zstd `28 b5 2f fd`, 7z
-`37 7a bc af 27 1c`, and — the one that isn't at offset 0 — a plain tar's `ustar` at offset 257, so the confirm reads a
-512-byte prefix (`ARCHIVE_MAGIC_PREFIX_LEN`).
+is a gzip tar (not the `.tar` its substring suggests, nor a single compressed file named `x.tar`); a bare `.gz` is a
+single compressed file (§ "Single compressed files"). The boundary detector (`../boundary.rs`) then confirms with
+per-format magic (`bytes_match_archive_magic`): zip `PK`, gzip `1f 8b`, bzip2 `BZh`, xz `fd 37 7a 58 5a 00`, zstd
+`28 b5 2f fd`, LZ4 frame `04 22 4d 18`, Unix `compress` `1f 9d`, 7z `37 7a bc af 27 1c`, and — the one that isn't at
+offset 0 — a plain tar's `ustar` at offset 257, so the confirm reads a 512-byte prefix (`ARCHIVE_MAGIC_PREFIX_LEN`).
+Brotli has no signature, so its confirm DECODES that prefix and accepts it unless the decoder calls the bytes invalid
+(running out of input is fine), capped at 64 KiB of output; a mislabeled `.br` fails within a few bytes.
 
-**Codecs — all pure-Rust, all pull-model `Read`, bounded memory (`format.rs::open_tar_decoder`).** gzip → `flate2`
-(`miniz_oxide`), bzip2 → `bzip2` (pure `libbz2-rs-sys` default, no C libbz2), xz → `lzma-rust2`'s `XzReader` (the pure
-streaming `.xz` reader `lzma-rs` lacks), zstd → `ruzstd`'s `StreamingDecoder`. Each handles concatenated members
-(`gzip -c a b`). tar parsing/streaming rides the `tar` crate over a `SourceReader` (a `Read`+`Seek` cursor on the byte
-source); 7z uses `sevenz-rust2`'s `ArchiveReader` (needs `Read`+`Seek`, hence `SourceReader`). LZMA/LZMA2 (the common 7z
-codec) is built into `sevenz-rust2`; `bzip2`/`deflate`/`ppmd` are feature-enabled.
+**Codecs — all pure-Rust, all pull-model `Read`, bounded memory (`format.rs::open_decoder`, which a compressed tar
+reaches through `open_tar_decoder`).** gzip → `flate2` (`miniz_oxide`), bzip2 → `bzip2` (pure `libbz2-rs-sys` default,
+no C libbz2), xz → `lzma-rust2`'s `XzReader` (the pure streaming `.xz` reader `lzma-rs` lacks), zstd → `ruzstd`'s
+`FrameDecoder` driven by `ZstdFrames`, LZ4 → `lz4rip`'s frame decoder, brotli → `brotli-decompressor`, `.Z` →
+`compcol`'s LZW (only its `lzw` feature). Each reads a concatenation whole, as its CLI does (`gzip -c a b`, xz streams,
+LZ4 frames); `ruzstd`'s own `StreamingDecoder` stops at its first frame, which is why `ZstdFrames` exists (it also skips
+skippable frames and checks each frame's content checksum). tar parsing/streaming rides the `tar` crate over a
+`SourceReader` (a `Read`+`Seek` cursor on the byte source); 7z uses `sevenz-rust2`'s `ArchiveReader` (needs
+`Read`+`Seek`, hence `SourceReader`). LZMA/LZMA2 (the common 7z codec) is built into `sevenz-rust2`;
+`bzip2`/`deflate`/`ppmd` are feature-enabled.
 
 **7z decryption (`aes256` on).** A per-archive password threads through `sevenz.rs`'s `parse` AND every re-open
 (`SevenZStore::open_read` → `stream_entry`, `stream_subtree`) — each takes `Option<&str>` and builds a `Password` (empty
@@ -405,6 +418,41 @@ including the parent-backed `VolumeByteSource`, so a remote tar/7z browses and e
 reads with no new code. A compressed-tar index parse streams the whole file once over `read_range`; a 7z header parse
 benefits from `TailCachedSource`. The plain-tar random-access path issues one `read_range` per member read.
 
+## Single compressed files (`compressed.rs`)
+
+A bare `notes.txt.gz` (or `.bz2`, `.xz`, `.zst`, `.lz4`, `.br`, `.Z`) is `ArchiveFormat::Compressed`: a read-only folder
+holding the one decompressed file, the way 7-Zip and Total Commander show it. Its "index" is what the stream records
+about its file, read without decoding, and the one entry still passes `sanitize_entry_name` and `build_tree`. The outer
+file's name and date come in as `OuterFile` (`ArchiveIndex::parse_named`; the cache passes them on every parse), because
+the bytes alone can't name the file. Sequential like a compressed tar; `open_read` and the one-pass extract are the same
+single decode from the start, read to the stream's end.
+
+- **Decision: the name is gzip's FNAME when it's one clean component, else the outer name minus its suffix**
+  (`decompressed_name`: `notes.txt.gz` → `notes.txt`), else the outer name itself. Why FNAME first: it's the file's real
+  name when a `.gz` was renamed, and what 7-Zip shows and `gunzip -N` restores. A FNAME holding a `/` or `\` is refused
+  outright rather than sanitized into a nested path: gzip strips directories when it writes FNAME, so one that has any
+  is hostile or broken. Only gzip records a name. `.tgz`-style aliases are tars, never this.
+- **Decision: the date is gzip's MTIME when set (0 means none), else the outer file's**, as `gunzip` and `xz -d` give
+  their output the compressed file's date. No format records a mode, so `mode` is `None`.
+- **Decision: a size is listed only where the format records one, and promised only where it's exact.** xz: every
+  stream's index summed (`lzma_rust2::xz_uncompressed_size`, tail reads only, like `xz --list`), exact for the whole
+  file, so the read declares it. zstd and LZ4: the FIRST frame's content size when its header has one (`zstd` writes it
+  for a file, `lz4` only with `--content-size`), listed but never declared, since a concatenation (`cat a.zst b.zst`)
+  decodes to more. gzip: ISIZE is the LAST member's size mod 2^32, wrong past 4 GiB or for a multi-member file, so it's
+  not read at all and the size lists as unknown, the same as bzip2, brotli, and `.Z`, which record none. ❌ Never fill a
+  missing size with a guess (ISIZE, compressed size times a ratio): the listing shows `None` as unknown.
+- **Decision: a copy always declares an exact length, measured when the format records none.** The copy engine holds
+  every source to a known length and refuses one without (`stream_pipe_steps.rs`), and a one-pass extract member is held
+  the same way. So `ArchiveIndex::open_read_for_copy` (what `ArchiveVolume::open_read_stream_for_copy` and the at-offset
+  read use) runs a counting decode pass first when the length isn't exact, and the one-pass producer measures before it
+  announces the member (`count_decoded`, which stops when the consumer leaves). Why measure rather than teach the copy
+  engine unknown lengths: the length contract stays whole (resume, the short-or-long source check, single-shot
+  destinations, MTP and WebDAV, which need a length up front), and the cost lands only on the formats that never say.
+  The cost: twice the decode for such a copy (twice the reads on a remote parent), with the progress bar at zero during
+  the measure. A plain `open_read` (F3) skips it and declares no length. The measure and the copy are separate decodes,
+  so a file that changes between them fails the copy as a changed source, never lands short.
+- **Multi-member gzip, concatenated xz streams, zstd and LZ4 frames all decode whole**, like their CLIs (§ "Codecs").
+
 ## Testing
 
 `test_fixtures.rs` (lives at the archive root, shared with the volume/mutation/watch tests) builds clean zips with the
@@ -429,5 +477,11 @@ covers the tar synthetic tree, a per-codec round-trip (plain/gzip/bzip2/xz/zstd)
 Slip quarantine (a hostile `../evil.txt` injected as a raw ustar header), the symlink-extracts-to-nothing safety, and 7z
 browse + solid-block extract of a later member. It also pins the ONE-PASS extractor: a `CountingSource` (counts offset-0
 reads = decode passes) proves `open_subtree_extract` decodes a compressed tar / solid 7z subtree exactly once (not once
-per file), delivers only the subtree's files, and round-trips a later chunk-spanning member. `format.rs` unit-tests
-suffix detection and the sequential class.
+per file), delivers only the subtree's files, and round-trips a later chunk-spanning member.
+
+`format_test.rs` decodes what the real CLIs wrote (`test-fixtures/compressed/`, provenance on
+`test_fixtures::COMPRESSED_NOTES`) through every codec, concatenations included, plus zstd's skippable frame, bad
+checksum, oversized window, and truncation. `compressed_test.rs` covers a single compressed file's name (FNAME, the
+outer-name fallback, hostile FNAMEs), date, listed versus declared size per format, the measured copy length, the
+one-pass extract, bounded chunks for an 8 MiB bomb, and corrupt streams. Suffix detection and the sequential class are
+`cmdr_fs::archive_format`'s tests.

@@ -446,7 +446,7 @@ async fn streams_large_entry_in_bounded_chunks() {
     let src = bytes_source(zip);
 
     let mut reader = index.open_read("big.bin", src, None, &Runtime::current()).unwrap();
-    assert_eq!(reader.total_size(), content.len() as u64);
+    assert_eq!(reader.total_size(), Some(content.len() as u64));
 
     let (data, chunk_sizes) = read_all(&mut reader).await.unwrap();
     assert_eq!(data, content, "decompressed content must match");

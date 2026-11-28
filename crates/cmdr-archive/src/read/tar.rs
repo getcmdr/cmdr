@@ -80,14 +80,14 @@ impl TarStore {
         match self.codec {
             TarCodec::Plain => {
                 let offset = member.data_offset;
-                Ok(ArchiveEntryReader::spawn_with(runtime, total, move |tx| {
+                Ok(ArchiveEntryReader::spawn_with(runtime, Some(total), move |tx| {
                     let range = SourceRangeReader::new(source, offset, total);
                     pump_read(range, &tx, Some(total), ArchiveError::from);
                 }))
             }
             codec => {
                 let target = inner.to_string();
-                Ok(ArchiveEntryReader::spawn_with(runtime, total, move |tx| {
+                Ok(ArchiveEntryReader::spawn_with(runtime, Some(total), move |tx| {
                     stream_compressed_member(source, codec, &target, total, &tx);
                 }))
             }
@@ -148,7 +148,7 @@ pub(super) fn parse(
                 name,
                 is_dir,
                 is_symlink,
-                size,
+                size: Some(size),
                 // Tar stores no compressed per-entry size; report the plain size.
                 compressed_size: size,
                 modified,

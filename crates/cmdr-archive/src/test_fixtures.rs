@@ -134,6 +134,47 @@ pub fn relabel_stored_entry(zip: &mut [u8], method: u16, content: &[u8]) {
     }
 }
 
+/// The text inside every single compressed file fixture below
+/// (`test-fixtures/compressed/`), and the second member a concatenated one
+/// appends. Checked in as files because the point is to read what the real CLIs
+/// write. Made on macOS 27.0 (2026-11-28) from `notes.txt` and `tail.txt`, both
+/// dated 2026-01-02 03:04:05 local (`touch -t 202601020304.05`), with:
+/// `gzip -9 -k notes.txt` (FNAME `notes.txt`, MTIME set), `gzip -n -c notes.txt >
+/// nameless.gz` (neither), `cat notes.txt.gz <(gzip -c tail.txt) >
+/// two-members.txt.gz`, `bzip2 -k`, `xz -k`, `cat notes.txt.xz <(xz -c tail.txt) >
+/// two-streams.txt.xz`, `zstd -k` (records the content size), `zstd -c <
+/// notes.txt > no-size.zst` (doesn't), the same `cat` for `two-frames.txt.zst`,
+/// `lz4 notes.txt notes.txt.lz4` (no content size), `lz4 --content-size ...
+/// sized.lz4`, `two-frames.txt.lz4` by `cat`, `brotli -k`, and `compress -c >
+/// notes.txt.Z` (xz 5.8.4, zstd 1.6.0, lz4 1.11.1, brotli 1.2.1, and macOS's own
+/// `gzip`, `bzip2`, and `compress`).
+pub const COMPRESSED_NOTES: &[u8] = include_bytes!("../test-fixtures/compressed/notes.txt");
+
+/// The member [`COMPRESSED_NOTES`]' concatenated fixtures append.
+pub const COMPRESSED_TAIL: &[u8] = include_bytes!("../test-fixtures/compressed/tail.txt");
+
+/// A single compressed file fixture by its file name, for example
+/// `notes.txt.gz` (the list is on [`COMPRESSED_NOTES`]).
+pub fn compressed_fixture(name: &str) -> &'static [u8] {
+    match name {
+        "notes.txt.gz" => include_bytes!("../test-fixtures/compressed/notes.txt.gz"),
+        "nameless.gz" => include_bytes!("../test-fixtures/compressed/nameless.gz"),
+        "two-members.txt.gz" => include_bytes!("../test-fixtures/compressed/two-members.txt.gz"),
+        "notes.txt.bz2" => include_bytes!("../test-fixtures/compressed/notes.txt.bz2"),
+        "notes.txt.xz" => include_bytes!("../test-fixtures/compressed/notes.txt.xz"),
+        "two-streams.txt.xz" => include_bytes!("../test-fixtures/compressed/two-streams.txt.xz"),
+        "notes.txt.zst" => include_bytes!("../test-fixtures/compressed/notes.txt.zst"),
+        "no-size.zst" => include_bytes!("../test-fixtures/compressed/no-size.zst"),
+        "two-frames.txt.zst" => include_bytes!("../test-fixtures/compressed/two-frames.txt.zst"),
+        "notes.txt.lz4" => include_bytes!("../test-fixtures/compressed/notes.txt.lz4"),
+        "sized.lz4" => include_bytes!("../test-fixtures/compressed/sized.lz4"),
+        "two-frames.txt.lz4" => include_bytes!("../test-fixtures/compressed/two-frames.txt.lz4"),
+        "notes.txt.br" => include_bytes!("../test-fixtures/compressed/notes.txt.br"),
+        "notes.txt.Z" => include_bytes!("../test-fixtures/compressed/notes.txt.Z"),
+        other => panic!("no compressed fixture named {other}"),
+    }
+}
+
 /// The AppleDouble sidecar bytes `copyfile(3)` would write for `xattrs`, so a
 /// host test can put any xattr, a hostile one included, into a `__MACOSX` entry.
 pub fn apple_double_sidecar(xattrs: &[(&str, &[u8])]) -> Vec<u8> {

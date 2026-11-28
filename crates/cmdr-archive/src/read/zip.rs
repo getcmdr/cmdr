@@ -110,7 +110,7 @@ fn parse_in(source: &dyn ArchiveByteSource, local_zone: &TimeZone) -> Result<Vec
                 name: entry.name.clone(),
                 is_dir: is_dir_entry(&entry),
                 is_symlink: entry.kind() == EntryKind::Symlink,
-                size: entry.uncompressed_size,
+                size: Some(entry.uncompressed_size),
                 compressed_size: entry.compressed_size,
                 modified: Some(modified),
                 encrypted,
@@ -222,12 +222,12 @@ pub(super) fn open_read(
         };
         let header_offset = handle.entry.header_offset;
         let password = password.to_vec();
-        return Ok(ArchiveEntryReader::spawn_with(runtime, total_size, move |tx| {
+        return Ok(ArchiveEntryReader::spawn_with(runtime, Some(total_size), move |tx| {
             run_decrypt_producer(source, header_offset, &password, &tx);
         }));
     }
     let entry = handle.entry.clone();
-    Ok(ArchiveEntryReader::spawn_with(runtime, total_size, move |tx| {
+    Ok(ArchiveEntryReader::spawn_with(runtime, Some(total_size), move |tx| {
         run_producer(source, entry, tx)
     }))
 }

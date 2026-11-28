@@ -440,7 +440,10 @@ impl ArchiveVolume {
 
     /// Loads the index + byte source and opens a streaming reader for `path`.
     /// `offset` is the decompressed byte offset the returned stream starts at
-    /// (0 = the whole entry).
+    /// (0 = the whole entry). A `Copy` read always declares an exact length,
+    /// measuring one the archive doesn't record
+    /// ([`ArchiveIndex::open_read_for_copy`]); a `View` read (F3, a preview)
+    /// streams at once and may declare none.
     #[allow(
         clippy::type_complexity,
         reason = "mirrors the VolumeReadStream trait method's pinned-boxed-future return shape"
@@ -449,6 +452,7 @@ impl ArchiveVolume {
         &'a self,
         path: &'a AppPath,
         offset: u64,
+        purpose: ReadPurpose,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         let inner = self.inner_path(path);
         Box::pin(async move {
@@ -466,9 +470,11 @@ impl ArchiveVolume {
             // `NeedsPassword`); a WRONG password surfaces later, during streaming
             // (the decrypt/verify runs inside the producer), as the same typed
             // signal — the frontend retries after `unlock_container`.
-            let reader = index
-                .open_read(&inner, source, password, &runtime)
-                .map_err(to_volume_error)?;
+            let reader = match purpose {
+                ReadPurpose::View => index.open_read(&inner, source, password, &runtime),
+                ReadPurpose::Copy => index.open_read_for_copy(&inner, source, password, &runtime).await,
+            }
+            .map_err(to_volume_error)?;
             Ok(Box::new(ArchiveVolumeReadStream {
                 reader,
                 skip_remaining: offset,
@@ -677,7 +683,19 @@ impl Volume for ArchiveVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
-        self.open_stream(path, 0)
+        self.open_stream(path, 0, ReadPurpose::View)
+    }
+
+    /// A copy's read: always an exact length, which the copy engine holds every
+    /// source to. Only a single compressed file that records no size pays for it,
+    /// with a counting decode pass before the first byte (`open_stream`).
+    fn open_read_stream_for_copy<'a>(
+        &'a self,
+        path: &'a AppPath,
+        _size_hint: Option<u64>,
+        _ask: cmdr_fs::metadata::MetadataAsk,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        self.open_stream(path, 0, ReadPurpose::Copy)
     }
 
     fn open_read_stream_at_offset<'a>(
@@ -685,7 +703,8 @@ impl Volume for ArchiveVolume {
         path: &'a AppPath,
         offset: u64,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
-        self.open_stream(path, offset)
+        // Called to resume a transfer, which holds the stream to a length.
+        self.open_stream(path, offset, ReadPurpose::Copy)
     }
 
     /// Opens the one-pass subtree extractor for a compressed tar / solid 7z, so a
@@ -849,6 +868,16 @@ fn from_std_view(path: &std::path::Path) -> AppPathBuf {
     AppPath::legacy_unchecked(path).into_owned()
 }
 
+/// What an entry is read for, which decides whether its stream must declare an
+/// exact length up front (`ArchiveVolume::open_stream`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ReadPurpose {
+    /// A viewer or preview: stream now, an unknown length is fine.
+    View,
+    /// A copy: the engine holds the source to an exact length.
+    Copy,
+}
+
 /// Runs a blocking archive-parse closure on `runtime`'s blocking pool (the
 /// host's, never an ambient one), mapping a `JoinError` — a PANIC inside the
 /// closure — to a typed [`VolumeError`] instead of `expect`-aborting the whole
@@ -967,3 +996,7 @@ mod volume_apple_double_test;
 #[cfg(test)]
 #[path = "volume_runtime_test.rs"]
 mod volume_runtime_test;
+
+#[cfg(test)]
+#[path = "volume_compressed_test.rs"]
+mod volume_compressed_test;

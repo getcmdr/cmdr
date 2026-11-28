@@ -13,8 +13,8 @@
 //! [`archive_boundary_candidate_at`] is its app-path twin, here for the same reason
 //! (the browser demo asks it too).
 //!
-//! Only the naming lives here. The decoders that unwrap a tar's outer
-//! compression are the app's, next to the rest of the archive reading core.
+//! Only the naming lives here. The decoders that unwrap a compressed tar or a
+//! single compressed file are the app's, next to the rest of the archive reading core.
 
 use std::borrow::Cow;
 use std::ffi::OsStr;
@@ -39,6 +39,10 @@ pub enum ArchiveFormat {
     Tar(TarCodec),
     /// A 7z archive (read-only).
     SevenZ,
+    /// ONE file wrapped in one compression stream (`notes.txt.gz`), shown the way
+    /// 7-Zip and Total Commander show it: a read-only folder holding the single
+    /// decompressed file. Sequential, like a compressed tar.
+    Compressed(Compression),
 }
 
 /// The outer compression wrapping a tar's byte stream. `Plain` is an
@@ -59,9 +63,45 @@ pub enum TarCodec {
     Zstd,
 }
 
+impl TarCodec {
+    /// The whole-stream compression this tar is wrapped in, `None` for a plain
+    /// `.tar`. One decoder set serves both a compressed tar and a single
+    /// compressed file.
+    pub const fn compression(self) -> Option<Compression> {
+        match self {
+            TarCodec::Plain => None,
+            TarCodec::Gzip => Some(Compression::Gzip),
+            TarCodec::Bzip2 => Some(Compression::Bzip2),
+            TarCodec::Xz => Some(Compression::Xz),
+            TarCodec::Zstd => Some(Compression::Zstd),
+        }
+    }
+}
+
+/// A whole-stream compression format: what wraps a compressed tar, and what a
+/// single compressed file ([`ArchiveFormat::Compressed`]) is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Compression {
+    /// gzip (`.gz`): deflate in one or more concatenated members.
+    Gzip,
+    /// bzip2 (`.bz2`).
+    Bzip2,
+    /// xz (`.xz`): LZMA2 in one or more concatenated streams.
+    Xz,
+    /// Zstandard (`.zst`).
+    Zstd,
+    /// The LZ4 frame format (`.lz4`).
+    Lz4,
+    /// Brotli (`.br`): a raw stream with no header or signature.
+    Brotli,
+    /// Unix `compress` (`.Z`): LZW.
+    Lzw,
+}
+
 impl ArchiveFormat {
     /// The format as a person (or a model) names it: `zip`, `tar`, `tar.gz`,
-    /// `tar.bz2`, `tar.xz`, `tar.zst`, `7z`. The canonical suffix without its dot,
+    /// `tar.bz2`, `tar.xz`, `tar.zst`, `7z`, and for a single compressed file `gz`,
+    /// `bz2`, `xz`, `zst`, `lz4`, `br`, `Z`. The canonical suffix without its dot,
     /// so it round-trips through [`format_for_name`].
     ///
     /// [`Ooxml`](Self::Ooxml) is the one exception, and can't be otherwise: it
@@ -77,13 +117,21 @@ impl ArchiveFormat {
             ArchiveFormat::Tar(TarCodec::Xz) => "tar.xz",
             ArchiveFormat::Tar(TarCodec::Zstd) => "tar.zst",
             ArchiveFormat::SevenZ => "7z",
+            ArchiveFormat::Compressed(Compression::Gzip) => "gz",
+            ArchiveFormat::Compressed(Compression::Bzip2) => "bz2",
+            ArchiveFormat::Compressed(Compression::Xz) => "xz",
+            ArchiveFormat::Compressed(Compression::Zstd) => "zst",
+            ArchiveFormat::Compressed(Compression::Lz4) => "lz4",
+            ArchiveFormat::Compressed(Compression::Brotli) => "br",
+            ArchiveFormat::Compressed(Compression::Lzw) => "Z",
         }
     }
 
     /// Whether extracting from this format is inherently SEQUENTIAL: the whole
     /// stream (or a solid block) must be decoded front-to-back, so there's no
     /// cheap random access to an arbitrary entry. A plain `.tar` and a `.zip` are
-    /// random-access; a compressed tar and 7z are sequential.
+    /// random-access; a compressed tar, 7z, and a single compressed file are
+    /// sequential.
     ///
     /// Drives the copy planner's one-pass strategy (the O(n²) trap: a per-entry
     /// random read of a sequential archive re-decodes the prefix every time).
@@ -94,15 +142,19 @@ impl ArchiveFormat {
             ArchiveFormat::Tar(TarCodec::Plain) => false,
             ArchiveFormat::Tar(_) => true,
             ArchiveFormat::SevenZ => true,
+            ArchiveFormat::Compressed(_) => true,
         }
     }
 
     /// How this format stores entry names, which picks the escape alphabet a path inside
-    /// it takes: 7z writes UTF-16, zip and tar raw bytes (UTF-8 or a legacy code page).
-    /// What an archive volume answers for `Volume::namer`.
+    /// it takes: 7z writes UTF-16, zip and tar raw bytes (UTF-8 or a legacy code page),
+    /// and a single compressed file names its one entry from bytes too (the outer name or
+    /// gzip's header). What an archive volume answers for `Volume::namer`.
     pub const fn namer(self) -> crate::app_path::Namer {
         match self {
-            ArchiveFormat::Zip | ArchiveFormat::Ooxml | ArchiveFormat::Tar(_) => crate::app_path::Namer::Bytes,
+            ArchiveFormat::Zip | ArchiveFormat::Ooxml | ArchiveFormat::Tar(_) | ArchiveFormat::Compressed(_) => {
+                crate::app_path::Namer::Bytes
+            }
             ArchiveFormat::SevenZ => crate::app_path::Namer::Units,
         }
     }
@@ -112,14 +164,33 @@ impl ArchiveFormat {
 /// archive. Suffix-only, case-insensitive, no I/O.
 ///
 /// Longest suffix wins, so `foo.tar.gz` is a gzip-compressed tar, not a plain
-/// `.tar` (which its `.tar` substring would suggest) nor a bare `.gz`. A bare
-/// `.gz` / `.xz` / `.bz2` / `.zst` (a single compressed file, not a tar) is
-/// deliberately NOT an archive — there's nothing to browse.
+/// `.tar` (which its `.tar` substring would suggest) nor a single compressed
+/// file named `foo.tar`. A bare `.gz` (and every other single-file suffix) is an
+/// [`ArchiveFormat::Compressed`]: a folder holding the one decompressed file.
 pub fn format_for_name(name: &str) -> Option<ArchiveFormat> {
+    matching_suffix(name).map(|(_, format)| format)
+}
+
+/// What a single compressed file decompresses to by name: `name` minus its
+/// compression suffix (`notes.txt.gz` → `notes.txt`), as `gunzip` names its
+/// output. `None` unless `name` denotes an [`ArchiveFormat::Compressed`].
+pub fn decompressed_name(name: &str) -> Option<&str> {
+    match matching_suffix(name)? {
+        // Every suffix is ASCII, so cutting its byte length off the end lands on
+        // a char boundary.
+        (len, ArchiveFormat::Compressed(_)) => name.get(..name.len() - len),
+        _ => None,
+    }
+}
+
+/// The suffix entry `name` matches, as its byte length and its format.
+/// Case-insensitive, and the suffix must be preceded by a real stem (a
+/// leading-dot dotfile like `.tar` is not an archive), matching
+/// `Path::extension`'s "needs a stem" rule.
+fn matching_suffix(name: &str) -> Option<(usize, ArchiveFormat)> {
     let lower = name.to_ascii_lowercase();
-    // Ordered longest-first so `.tar.gz` matches before `.tar`. Each arm's suffix
-    // must be preceded by a real stem (a leading-dot dotfile like `.tar` is not an
-    // archive), matching `Path::extension`'s "needs a stem" rule.
+    // Ordered longest-first so `.tar.gz` matches before `.tar` or `.gz`. The FE
+    // mirror's test parses this table, so keep its `(".suffix", …)` shape.
     const SUFFIXES: &[(&str, ArchiveFormat)] = &[
         (".tar.gz", ArchiveFormat::Tar(TarCodec::Gzip)),
         (".tar.bz2", ArchiveFormat::Tar(TarCodec::Bzip2)),
@@ -140,13 +211,20 @@ pub fn format_for_name(name: &str) -> Option<ArchiveFormat> {
         (".pptx", ArchiveFormat::Ooxml),
         (".jar", ArchiveFormat::Ooxml),
         (".apk", ArchiveFormat::Ooxml),
+        // A single compressed file: a one-file folder. After every tar alias, so
+        // `.tar.gz` stays a tar. `.z` is `.Z` lowercased (Unix `compress`).
+        (".bz2", ArchiveFormat::Compressed(Compression::Bzip2)),
+        (".zst", ArchiveFormat::Compressed(Compression::Zstd)),
+        (".lz4", ArchiveFormat::Compressed(Compression::Lz4)),
+        (".gz", ArchiveFormat::Compressed(Compression::Gzip)),
+        (".xz", ArchiveFormat::Compressed(Compression::Xz)),
+        (".br", ArchiveFormat::Compressed(Compression::Brotli)),
+        (".z", ArchiveFormat::Compressed(Compression::Lzw)),
     ];
-    for (suffix, format) in SUFFIXES {
-        if lower.ends_with(suffix) && lower.len() > suffix.len() {
-            return Some(*format);
-        }
-    }
-    None
+    SUFFIXES
+        .iter()
+        .find(|(suffix, _)| lower.ends_with(suffix) && lower.len() > suffix.len())
+        .map(|(suffix, format)| (suffix.len(), *format))
 }
 
 /// The archive format the last component of `path` denotes (see
@@ -313,7 +391,7 @@ mod tests {
             pair("sftp://test_user_1@testnas.local:22/srv/a.tar.gz", "d")
         );
         assert_eq!(split("/x/plain/folder"), None);
-        assert_eq!(split("/x/photo.gz/y"), None);
+        assert_eq!(split("/x/photo.jpg/y"), None);
         // An authority named like an archive is the first match, as the `std::path`
         // form reads it, and names no file.
         assert_eq!(split("sftp://box.zip/srv/a.zip/x"), None);
@@ -334,6 +412,13 @@ mod tests {
             ArchiveFormat::Tar(TarCodec::Xz),
             ArchiveFormat::Tar(TarCodec::Zstd),
             ArchiveFormat::SevenZ,
+            ArchiveFormat::Compressed(Compression::Gzip),
+            ArchiveFormat::Compressed(Compression::Bzip2),
+            ArchiveFormat::Compressed(Compression::Xz),
+            ArchiveFormat::Compressed(Compression::Zstd),
+            ArchiveFormat::Compressed(Compression::Lz4),
+            ArchiveFormat::Compressed(Compression::Brotli),
+            ArchiveFormat::Compressed(Compression::Lzw),
         ] {
             assert_eq!(format_for_name(&format!("a.{}", format.label())), Some(format));
         }
@@ -357,13 +442,50 @@ mod tests {
     #[test]
     fn tar_gz_wins_over_bare_tar_or_gz() {
         // The `.tar.gz` suffix is gzip-compressed, not the plain `.tar` its
-        // substring suggests, and a bare `.gz` (not a tar) is not an archive.
+        // substring suggests, nor a single compressed file named `backup.tar`.
         assert_eq!(
             format_for_name("backup.tar.gz"),
             Some(ArchiveFormat::Tar(TarCodec::Gzip))
         );
-        assert_eq!(format_for_name("photo.gz"), None);
-        assert_eq!(format_for_name("data.xz"), None);
+        assert_eq!(format_for_name("backup.tgz"), Some(ArchiveFormat::Tar(TarCodec::Gzip)));
+        assert_eq!(
+            format_for_name("backup.tar.zst"),
+            Some(ArchiveFormat::Tar(TarCodec::Zstd))
+        );
+    }
+
+    #[test]
+    fn a_bare_compressed_file_is_a_one_file_folder() {
+        for (name, codec) in [
+            ("notes.txt.gz", Compression::Gzip),
+            ("notes.txt.bz2", Compression::Bzip2),
+            ("notes.txt.xz", Compression::Xz),
+            ("notes.txt.zst", Compression::Zstd),
+            ("notes.txt.lz4", Compression::Lz4),
+            ("notes.txt.br", Compression::Brotli),
+            ("notes.txt.Z", Compression::Lzw),
+            ("NOTES.TXT.GZ", Compression::Gzip),
+        ] {
+            assert_eq!(format_for_name(name), Some(ArchiveFormat::Compressed(codec)), "{name}");
+            assert!(has_supported_archive_extension(name), "{name}");
+        }
+        // A suffix with no stem is a dotfile, as for every other format.
+        assert_eq!(format_for_name(".gz"), None);
+        let compressed = ArchiveFormat::Compressed(Compression::Gzip);
+        assert!(compressed.is_sequential());
+        assert_eq!(compressed.namer(), crate::app_path::Namer::Bytes);
+    }
+
+    #[test]
+    fn the_decompressed_name_drops_the_matched_suffix_only() {
+        assert_eq!(decompressed_name("notes.txt.gz"), Some("notes.txt"));
+        assert_eq!(decompressed_name("NOTES.TXT.GZ"), Some("NOTES.TXT"));
+        assert_eq!(decompressed_name("archive.Z"), Some("archive"));
+        assert_eq!(decompressed_name("dump.sql.zst"), Some("dump.sql"));
+        // Not a single compressed file: a tar, a zip, a plain file.
+        assert_eq!(decompressed_name("backup.tar.gz"), None);
+        assert_eq!(decompressed_name("a.zip"), None);
+        assert_eq!(decompressed_name("notes.txt"), None);
     }
 
     #[test]

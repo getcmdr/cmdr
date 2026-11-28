@@ -31,7 +31,9 @@ pub(super) struct RawEntry {
     pub is_dir: bool,
     pub is_symlink: bool,
     /// Uncompressed size (0 for a dir/symlink is fine — dirs report `None`).
-    pub size: u64,
+    /// `None` only where the format records no size at all (a single `.gz`), so
+    /// the listing shows an unknown size rather than a made-up one.
+    pub size: Option<u64>,
     pub compressed_size: u64,
     pub modified: Option<i64>,
     pub encrypted: bool,

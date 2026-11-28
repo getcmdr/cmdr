@@ -72,6 +72,16 @@ flate2 = "1"
 bzip2 = "0.6.1"
 ruzstd = "0.9.0"
 lzma-rust2 = "0.25.0"
+# The three codecs only a single compressed file (`.lz4`, `.br`, `.Z`) uses, all
+# pure-Rust and decode-only. `lz4rip` is the LZ4 crate the rest of the workspace
+# is moving to (its frame decoder reads concatenated frames as one stream).
+# `brotli-decompressor` is Dropbox's decoder, already in the graph through
+# `brotli`; its window caps at 16 MiB by the format. `compcol` (`#![forbid(unsafe_code)]`,
+# no dependencies with these features) carries Unix `compress`'s LZW, whose table
+# caps at 65,536 codes; only its `lzw` feature is on.
+lz4rip = "0.12.10"
+brotli-decompressor = "6.0.1"
+compcol = { version = "0.8.0", default-features = false, features = ["std", "lzw"] }
 # 7z: metadata-only index, then per-block streaming. LZMA/LZMA2 decode is built in
 # (via `lzma-rust2`); `bzip2`/`deflate`/`ppmd` add the other common 7z codecs.
 # `aes256` decrypts a password-protected 7z. `compress` (the encoders) stays off

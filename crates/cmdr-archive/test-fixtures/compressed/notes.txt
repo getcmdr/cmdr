@@ -1,0 +1,3 @@
+Fixture notes for the single compressed file tests.
+Line two says hello.
+Line three ends it.

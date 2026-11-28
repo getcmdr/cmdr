@@ -61,7 +61,7 @@ impl SevenZStore {
         }
         let target = inner.to_string();
         let password = password.map(str::to_owned);
-        Ok(ArchiveEntryReader::spawn_with(runtime, total, move |tx| {
+        Ok(ArchiveEntryReader::spawn_with(runtime, Some(total), move |tx| {
             stream_entry(source, &target, password.as_deref(), &tx);
         }))
     }
@@ -113,7 +113,7 @@ pub(super) fn parse(
                 // 7z symlinks are rare and not distinguished by this API surface;
                 // treat every non-dir as a regular file.
                 is_symlink: false,
-                size: if is_dir { 0 } else { entry.size() },
+                size: Some(if is_dir { 0 } else { entry.size() }),
                 compressed_size: if is_dir { 0 } else { entry.size() },
                 modified: unix_seconds(entry),
                 encrypted,

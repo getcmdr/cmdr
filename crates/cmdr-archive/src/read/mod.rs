@@ -36,6 +36,7 @@
 )]
 
 mod cache;
+mod compressed;
 mod error;
 mod extract;
 mod format;

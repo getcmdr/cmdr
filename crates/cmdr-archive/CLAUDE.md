@@ -5,7 +5,7 @@ example**: writing `cmdr-ftp`? Read `DETAILS.md` § "The pattern, for the next b
 
 Two layers: a `Volume`-free **reading core** (`src/read/CLAUDE.md`) that parses an archive into a synthetic tree, and
 **`ArchiveVolume`** (`src/volume.rs`), the only place its archive-native types map onto `FileEntry` / `VolumeError`. Zip
-browses, extracts, and **writes**; tar (every codec), 7z, and OOXML are **read-only**.
+browses, extracts, and **writes**; tar (every codec), 7z, OOXML, and a single `.gz` (and kin) are **read-only**.
 
 ## Module map
 
@@ -31,10 +31,10 @@ browses, extracts, and **writes**; tar (every codec), 7z, and OOXML are **read-o
 ## Routing must-knows
 
 - **Format is decided by NAME SUFFIX (`format_for_name`, the single source of truth), then confirmed by per-format magic
-  (`boundary.rs`).** Longest-suffix wins: `.tar.gz` is a gzip tar, a bare `.gz` is not an archive. ❌ Don't fork a
+  (`boundary.rs`).** Longest-suffix wins: `.tar.gz` is a gzip tar, a bare `.gz` a one-file folder. ❌ Don't fork a
   second detector; the host shares this one.
-- **This backend is headless: it never registers itself.** The host mints an `ArchiveVolume` on demand, routes
-  archive-crossing paths to it, and LRU-caps it. Every read site re-resolves, so eviction is safe.
+- **This backend is headless: it never registers itself.** The host mints an `ArchiveVolume` on demand, routes to it,
+  and LRU-caps it. Every read site re-resolves, so eviction is safe.
 - **`archive_boundary_candidate` (`cmdr_fs::archive_format`) SLICES the archive path out of its input, ❌ never rebuilds
   it from components**: a rebuild collapses a remote path's `sftp://` to `sftp:/`, which breaks parent navigation in the
   pane. `Path`'s `Eq` is a component compare, so assert on `to_str()`. DETAILS § Routing.

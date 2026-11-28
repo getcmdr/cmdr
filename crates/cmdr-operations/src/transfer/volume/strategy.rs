@@ -248,6 +248,9 @@ pub(crate) async fn pull_path_to_local(
 #[path = "strategy_abort_tests.rs"]
 mod abort_tests;
 #[cfg(test)]
+#[path = "strategy_compressed_file_tests.rs"]
+mod compressed_file_tests;
+#[cfg(test)]
 #[path = "strategy_copy_tests.rs"]
 mod copy_tests;
 #[cfg(test)]

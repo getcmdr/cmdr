@@ -1573,12 +1573,15 @@ dependencies = [
 name = "cmdr-archive"
 version = "0.0.0"
 dependencies = [
+ "brotli-decompressor",
  "bzip2",
  "cmdr-archive",
  "cmdr-fs",
+ "compcol",
  "flate2",
  "jiff 0.2.46",
  "log",
+ "lz4rip",
  "lzma-rust2",
  "notify-debouncer-full",
  "positioned-io",
@@ -2187,6 +2190,12 @@ dependencies = [
  "bytes",
  "memchr",
 ]
+
+[[package]]
+name = "compcol"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4be160df80e77bdf4902bb026c6a0f6c700ec7793379c26305d45e293e17b8c"
 
 [[package]]
 name = "compression-codecs"
