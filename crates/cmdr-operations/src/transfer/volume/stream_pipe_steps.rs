@@ -167,17 +167,11 @@ impl FileRun<'_> {
         Ok(Some(size))
     }
 
-    /// Opens the source. A device round-trip on MTP / SMB that can hang on its
-    /// own, so it has a phase of its own in a dump. It happens BEFORE the
-    /// staging decision because that decision needs the stream's
-    /// `total_size()`: the same number the destination gets, so the exemption
-    /// is asked about exactly the write that will be performed. Nothing is
-    /// staged yet, so a failure here has nothing to clean up.
-    ///
-    /// Raced against TIER 2 for the same reason the write is: on the SERIAL
-    /// path nothing above this await can end it, and a device round trip that
-    /// hangs before the first byte is half of the wedge shape. With nothing
-    /// staged, the abort has nothing to do but return.
+    /// Opens the source and settles the length the destination is told. It
+    /// happens BEFORE the staging decision because that decision needs the
+    /// length: the same number the destination gets, so the exemption is asked
+    /// about exactly the write that will be performed. Nothing is staged yet, so
+    /// a failure here has nothing to clean up.
     ///
     /// A source of unknown length (a single `.gz`) streams as it is into a
     /// destination that takes one; any other gets a measuring pass first
@@ -241,8 +235,13 @@ impl FileRun<'_> {
         })
     }
 
-    /// Opens the source, raced against tier 2. A device round-trip on MTP / SMB
-    /// that can hang on its own, so it has a phase of its own in a dump.
+    /// Opens the source. A device round-trip on MTP / SMB that can hang on its
+    /// own, so it has a phase of its own in a dump.
+    ///
+    /// Raced against TIER 2 for the same reason the write is: on the SERIAL
+    /// path nothing above this await can end it, and a device round trip that
+    /// hangs before the first byte is half of the wedge shape. With nothing
+    /// staged, the abort has nothing to do but return.
     async fn open_raw_source(&self) -> Result<Box<dyn VolumeReadStream>, Stop> {
         let (state, source_volume, dest_volume) = (self.state, self.source_volume, self.dest_volume);
         set_task_phase(TaskPhase::OpeningSource);
