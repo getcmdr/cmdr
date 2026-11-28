@@ -68,10 +68,12 @@ use cmdr_fs::volume::{
 #[derive(Clone, Copy, Debug)]
 pub(super) struct SourceHint {
     pub is_directory: bool,
-    /// For top-level files, the file size. For directories this stays `0`
-    /// (the recursive total isn't tracked per-source — it lives in
-    /// `VolumePreflight::total_bytes`).
-    pub size: u64,
+    /// For a top-level file, its size, when the scan knows it exactly. `None`
+    /// for a directory (the recursive total isn't tracked per-source — it lives
+    /// in `VolumePreflight::total_bytes`) and for a file whose length shows only
+    /// at its end (`Volume::unknown_length_files`), so a conflict's source size
+    /// and "overwrite smaller" see an unknown, ❌ never a `0`.
+    pub size: Option<u64>,
     /// The top-level path's own modification date (Unix seconds), from the
     /// stat the scan already did. What a copied top-level FOLDER is dated with
     /// once its contents land (`folder_metadata.rs`); `None` leaves it the
@@ -155,7 +157,7 @@ impl SourceFileFacts {
     /// FILE source, and the dates.
     pub(super) fn from_hint(hint: Option<SourceHint>) -> Self {
         Self {
-            size: hint.and_then(|h| (!h.is_directory).then_some(h.size)),
+            size: hint.and_then(|h| h.size),
             folder_dates: SourceFolderDates {
                 modified_at: hint.and_then(|h| h.modified_at),
                 created_at: hint.and_then(|h| h.created_at),
@@ -175,7 +177,12 @@ impl SourceFileFacts {
 #[derive(Debug)]
 pub(super) struct VolumePreflight {
     pub total_files: usize,
+    /// The scan's byte total, every file of unknown length counted as nothing.
     pub total_bytes: u64,
+    /// Files whose length shows only at their end (`Volume::unknown_length_files`):
+    /// `total_bytes` holds none of their bytes, and the transfer's progress is an
+    /// estimate until each has settled.
+    pub unknown_length_files: usize,
     pub source_hints: HashMap<AppPathBuf, SourceHint>,
     /// The transfer tree the scan recorded (or the cached preview built), for
     /// the caller to install with where its sources land. `None` after a tree
@@ -293,25 +300,22 @@ pub(super) async fn scan_volume_sources(
             .or_else(|| from_per_path(source_paths_std, &cached.per_path, &TreeOrder::active(state.scope().host())));
         let mut source_hints = HashMap::with_capacity(cached.per_path.len());
         for (path, scan) in cached.per_path {
-            let size = if scan.top_level_is_directory {
-                0
-            } else {
-                scan.total_bytes
-            };
             source_hints.insert(
                 on_volume(&path).into_owned(),
                 SourceHint {
                     is_directory: scan.top_level_is_directory,
-                    size,
+                    size: (!scan.top_level_is_directory).then_some(scan.total_bytes),
                     modified_at: scan.top_level_modified_at,
                     created_at: scan.top_level_created_at,
                 },
             );
         }
         note_carried_links(&mut source_hints, links);
+        let unknown_length_files = unsize_unknown_lengths(volume, &mut source_hints).await;
         return Ok(VolumePreflight {
             total_files: cached.file_count,
             total_bytes: cached.total_bytes,
+            unknown_length_files,
             source_hints,
             tree,
         });
@@ -447,16 +451,11 @@ pub(super) async fn scan_volume_sources(
 
     let mut source_hints = HashMap::with_capacity(batch.per_path.len());
     for (source_path, scan) in &batch.per_path {
-        let size = if scan.top_level_is_directory {
-            0
-        } else {
-            scan.total_bytes
-        };
         source_hints.insert(
             source_path.clone(),
             SourceHint {
                 is_directory: scan.top_level_is_directory,
-                size,
+                size: (!scan.top_level_is_directory).then_some(scan.total_bytes),
                 modified_at: scan.top_level_modified_at,
                 created_at: scan.top_level_created_at,
             },
@@ -464,6 +463,7 @@ pub(super) async fn scan_volume_sources(
     }
 
     note_carried_links(&mut source_hints, links);
+    let unknown_length_files = unsize_unknown_lengths(volume, &mut source_hints).await;
 
     log::debug!(
         "scan_volume_sources: scan complete for op={}, files={}, dirs={}, bytes={}",
@@ -476,9 +476,28 @@ pub(super) async fn scan_volume_sources(
     Ok(VolumePreflight {
         total_files,
         total_bytes: batch.aggregate.total_bytes,
+        unknown_length_files,
         source_hints,
         tree,
     })
+}
+
+/// Asks the source which of the scanned files have a length that shows only at
+/// their end (a single `.gz`), answered from what it already holds. A top-level
+/// FILE among them has its hint's size taken back to unknown: the scan counted
+/// it as nothing, which a conflict would show as `0` and "overwrite smaller"
+/// would compare. Returns how many there are in all, for the ledger
+/// (`LeafProgressLedger::expect_unknown_length_files`).
+async fn unsize_unknown_lengths(volume: &Arc<dyn Volume>, source_hints: &mut HashMap<AppPathBuf, SourceHint>) -> usize {
+    let mut files = 0;
+    for (path, hint) in source_hints.iter_mut() {
+        let unknown = volume.unknown_length_files(path).await;
+        if unknown > 0 && !hint.is_directory {
+            hint.size = None;
+        }
+        files += unknown;
+    }
+    files
 }
 
 /// A carried link's hint: a file to every loop and conflict check, whatever the
@@ -489,7 +508,7 @@ fn note_carried_links(source_hints: &mut HashMap<AppPathBuf, SourceHint>, links:
             on_volume(link).into_owned(),
             SourceHint {
                 is_directory: false,
-                size: 0,
+                size: Some(0),
                 modified_at: None,
                 created_at: None,
             },
@@ -562,7 +581,7 @@ pub(super) async fn top_level_move_hints(
                     path,
                     SourceHint {
                         is_directory: false,
-                        size: scan.total_bytes,
+                        size: Some(scan.total_bytes),
                         modified_at: scan.top_level_modified_at,
                         created_at: scan.top_level_created_at,
                     },
@@ -614,7 +633,7 @@ pub(super) async fn top_level_move_hints(
                 .filter(|entry| !crate::hidden_links::listed_folder_may_be_a_link(volume.as_ref(), entry))
             {
                 let is_directory = super::rename_merge::merges_as_a_directory(entry);
-                let size = if is_directory { 0 } else { entry.size.unwrap_or(0) };
+                let size = if is_directory { None } else { entry.size };
                 source_hints.insert(
                     path.clone(),
                     SourceHint {

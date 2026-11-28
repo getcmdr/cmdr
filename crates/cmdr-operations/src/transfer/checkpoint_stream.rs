@@ -166,6 +166,10 @@ impl VolumeReadStream for CheckpointStream {
     fn stop_signal(&self) -> ScanStop {
         ScanStop::new(Arc::new(UploadPark(Arc::clone(&self.state))) as Arc<dyn ScanStopSignal>)
     }
+
+    fn stored_progress(&self) -> Option<cmdr_fs::volume::StoredProgress> {
+        self.inner.stored_progress()
+    }
 }
 
 /// The operation's stop and pause as a destination's upload parks on them,

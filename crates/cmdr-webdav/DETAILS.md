@@ -392,8 +392,12 @@ here as one server's answer, evidence-anchored, rather than as the protocol's.
 - **A PUT with no `Content-Length` is accepted, 201 Created, body byte-exact** (same server and date; 256 KiB by the
   Docker cell, 8 MiB by hand with `curl`). ❌ So "sabre/dav answers 411 to a chunked PUT" is NOT true of Nextcloud on
   Apache with `mod_php`, which is what the official image runs. `writes.rs` sends the length regardless, and the reason
-  is simply that it always knows the size: a body of unknown length buys nothing here and gives every proxy and every
-  server configuration in the world a chance to disagree. The cell is what would tell us if a version answered 411.
+  is that a chunked body gives every proxy and every server configuration in the world a chance to disagree (a 411, a
+  proxy that buffers or drops it), and a refusal there arrives after the source has been read. So
+  `supports_unknown_length_writes` stays `false`, and a source of unknown length (a single `.gz`) costs one measuring
+  decode before its copy (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source of unknown length"). The
+  cell is what would tell us if a version answered 411; one that shows the servers we meet all take a chunked PUT is
+  what would earn the switch.
 - **RFC 4331 quota reports the ACCOUNT's numbers.** A 5 GiB account answers `quota-available-bytes` + `quota-used-bytes`
   adding up to exactly 5,368,709,120, nothing like the container's disk (same server and date). `get_space_info` reads
   that pair as `SpaceInfo::Bounded`, and ❗ the used figure there is `quota-used-bytes` and ❌ never `oc:size`, so the

@@ -35,19 +35,20 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   (`copy_single_path`, `resolve_source_is_directory`, `pull_path_to_local`); `stream_pipe.rs` moves one file's bytes
   (`stream_pipe_file`: staging, retry, outages, the auto-yield tuning, both cancel tiers) and calls neither half back.
   It's a step runner: `stream_pipe.rs` holds the runner and its one fault decision, `stream_pipe_steps.rs` the steps
-  (settle an unanswered create, open, write or carry a write on, land), with `remembered_source.rs` replaying the first
-  stream's metadata to a carried-on one (`../DETAILS.md` § "Carrying a file on after a long outage"). What a landed file
-  reports (`PipedFile`, `landed_at_final_name`) is a leaf, `piped_file.rs`, shared with `server_side_copy.rs` and
-  `sequential_extract.rs`, so the server-side copy never imports `stream_pipe.rs` back (it would close a module cycle).
-  The vocabulary both halves and both drivers speak (`FileWindow`, `MergeCtx`, `MergeProbe`, `CreatedPaths`) sits beside
-  them in `merge_ctx.rs`. `merge.rs` walks a tree (`copy_directory_streaming`, `resolve_merge_child`): a directory child
-  is a level the walk descends into (§ "The walk keeps its depth on the heap"), a file child goes to `stream_pipe.rs`
-  through `merge_leaves.rs` (the walker's `LeafPool`, its one-file leaves `copy_leaf` and `copy_link_leaf`, and the
-  refused-name half: a name the destination won't take is asked about on the walker, ❌ never in a leaf).
-  `sequential_extract.rs` reuses the same walk in plan mode, which is why the merge/conflict/rollback code is not
-  reimplemented for one-pass archives. `folder_metadata.rs` holds what the walk notes about the folders it created,
-  stamped once the subtree landed, and `landed_flags.rs` the flags a FILE waits to wear until its landing (both §
-  "Copies keep the source's metadata").
+  (settle an unanswered create, open, write or carry a write on, land), `stream_pipe_measure.rs` a source of unknown
+  length's progress basis and measuring pass (§ "A source of unknown length"), with `remembered_source.rs` replaying the
+  first stream's metadata to a carried-on one (`../DETAILS.md` § "Carrying a file on after a long outage"). What a
+  landed file reports (`PipedFile`, `landed_at_final_name`) is a leaf, `piped_file.rs`, shared with
+  `server_side_copy.rs` and `sequential_extract.rs`, so the server-side copy never imports `stream_pipe.rs` back (it
+  would close a module cycle). The vocabulary both halves and both drivers speak (`FileWindow`, `MergeCtx`,
+  `MergeProbe`, `CreatedPaths`) sits beside them in `merge_ctx.rs`. `merge.rs` walks a tree (`copy_directory_streaming`,
+  `resolve_merge_child`): a directory child is a level the walk descends into (§ "The walk keeps its depth on the
+  heap"), a file child goes to `stream_pipe.rs` through `merge_leaves.rs` (the walker's `LeafPool`, its one-file leaves
+  `copy_leaf` and `copy_link_leaf`, and the refused-name half: a name the destination won't take is asked about on the
+  walker, ❌ never in a leaf). `sequential_extract.rs` reuses the same walk in plan mode, which is why the
+  merge/conflict/rollback code is not reimplemented for one-pass archives. `folder_metadata.rs` holds what the walk
+  notes about the folders it created, stamped once the subtree landed, and `landed_flags.rs` the flags a FILE waits to
+  wear until its landing (both § "Copies keep the source's metadata").
 - **The move is three files, and the dependency runs ONE way.** `r#move` is the DISPATCHER and nothing else: it picks
   same-volume (`move_same`), both-local (`local_move_start`, one level up), or cross-volume (`move_cross`), then owns
   the managed-op lifecycle around whichever it picked. Both engines are leaves under it. ❗ Nothing in an engine may
@@ -1313,9 +1314,9 @@ re-decoding the prefix in front of each file, so the normal per-entry walk would
 engine routes it to a one-pass path instead. `copy_single_path`'s directory branch checks
 `source_volume.extraction_is_sequential(source_path)`: when `true` it calls `extract_sequential_subtree`; otherwise (any
 real FS, a plain `.tar`, a zip) it keeps `copy_directory_streaming` unchanged — **zero regression for random-access
-sources**. A single compressed file (`notes.txt.gz`, a one-file folder) is sequential too, and both of its paths (the
-folder through here, the one file through `stream_pipe_file`) still hand this engine an exact length: the archive
-measures one the format doesn't record (`crates/cmdr-archive/src/read/DETAILS.md` § "Single compressed files").
+sources**. A single compressed file (`notes.txt.gz`, a one-file folder) is sequential too, but its archive answers
+`false` here: with one member, the per-entry read IS the one decode, and the per-file pipe is the one path that copies a
+file of unknown length (§ "A source of unknown length"). Every member this path streams has an exact length.
 
 `extract_sequential_subtree` runs two phases:
 
@@ -2100,9 +2101,10 @@ behind a proxy, an SFTP upload of a file that shrank mid-read, and a WebDAV `200
 declared `Known(0)`) each landed as done, and a move then deleted the original.
 
 **The backends own the honest length**: a GET answer that names no length declares the caller's size hint (S3 and WebDAV
-override `open_read_stream_with_hint`), ❌ never `Known(0)`; a body that ends before the length the server DID name
-fails as a transport cut in the backend itself, before this check sees it. Pinned by `source_length_tests.rs` (short and
-long copies, a short move).
+override `open_read_stream_with_hint`), ❌ never `Known(0)`; a source with no length at all declares `Unknown` (§ "A
+source of unknown length"), whose measured length the copy is then held to; a body that ends before the length the
+server DID name fails as a transport cut in the backend itself, before this check sees it. Pinned by
+`source_length_tests.rs` (short and long copies, a short move).
 
 **A destination failure names the file the user chose, ❌ never a temp.** Every write labels its destination failures
 with `write_path`, which under a safe-replace IS the original (the swap is the write's own landing), so the
@@ -2183,6 +2185,57 @@ phase), `move_failure_tests.rs::cross_volume_move_delete_error_names_the_child_t
 (delete phase), and `cleanup_tests.rs::remove_tree_reports_the_leaf_that_refused` (the walker itself). The
 `UndeletableSource` double (`strategy_test_support.rs`) stages it: `InMemoryVolume` alone can't, because its `delete`
 drops a directory entry whether or not the directory still holds children.
+
+## A source of unknown length
+
+**Decision (David, 2026-11-28): a source whose length shows only at its end (a single `.gz`, `.bz2`, `.br`, `.Z`, or a
+zstd / LZ4 frame without a recorded size) decodes ONCE, with honest progress from the compressed side, and is measured
+first only for a destination that truly needs the length before it starts.** Before, the archive measured every such
+copy with a counting decode: twice the CPU, twice a NAS's reads, the bar at zero for the whole first pass, and no pause
+during it.
+
+The pieces, in the order a copy meets them:
+
+- **The scan** counts such a file as nothing in `total_bytes` (no format gives a size worth reserving), and
+  `preflight.rs::unsize_unknown_lengths` asks `Volume::unknown_length_files` of each source (answered off what the
+  volume holds, no I/O): a top-level FILE among them gets `SourceHint::size` `None`, so a conflict's source size reads
+  unknown and "overwrite smaller" skips (`reduce_volume_conditional_resolution`), ❌ never a `0`. The count goes to the
+  ledger (`LeafProgressLedger::expect_unknown_length_files`).
+- **The free-space check** asks only for `total_bytes`, the part it can know. Such a file that outgrows the room fails
+  as a full disk mid-write, its temp dropped with it; nothing lands at the real name.
+- **The open** (`stream_pipe_steps.rs::open_source`) sees `StreamLength::Unknown`. A destination that answers
+  `supports_unknown_length_writes` (local, SMB, SFTP, ADB, S3, NFS) is handed the stream as it is, declared `Unknown`;
+  it runs to the stream's end, and a decode that fails on the way fails the write, the staged temp with it. Any other
+  (MTP, whose object info carries the size; WebDAV, whose PUT always sends a length) gets a **measuring pass** first
+  (`stream_pipe_measure.rs::FileRun::measure`): the stream read to its end and counted, through the same
+  `CheckpointStream` a write reads through (a pause parks it, a foreground yield yields), raced against tier 2, with
+  Cancel answered within a chunk. Then the source opens again and the copy declares `Known(counted)`, which
+  `source_reads.rs` holds it to: a file that changed between the two passes fails as `SourceChanged`, ❌ never lands
+  short or long. The count is kept on the `FileRun`, so a retry or an outage's rerun measures nothing twice. A read
+  failure during the measure is the open's failure (`Fault::OpenSource`), so the outage wait and the retries treat it
+  the same.
+- **Progress** (`stream_pipe_measure.rs::Basis`, `../transfer_driver/estimate.rs`): the bar, the rate, and the ETA run
+  on how far the decode is through the compressed bytes (`VolumeReadStream::stored_progress`, read after each chunk by
+  `source_reads.rs`), whose size IS known; the bytes written ride beside them and are shown as they are. The work is the
+  stored size once per pass (twice when measured); it joins the bar's total at the open, before the first byte. The
+  file's own size is extrapolated (written times stored over read), exact once measured or read to the end. Every event
+  from the first carries `WriteProgressEvent::size_estimate` (bytes written, the extrapolated total, and whether it's
+  exact yet); the UI shows the written bytes, says it's an estimate until `exact`, and drops the byte rate, which is the
+  work's. ❌ Never a guessed ratio up front: no total at all before the first byte.
+- **What doesn't change.** The write stages and lands as any file does; the ledger rows, the journal's landed row, and
+  the completion's `bytes_processed` are the bytes written. An unknown length is never single-shot (the trait's
+  contract), never carried on after an outage (the rest of it has no length to declare: the file runs again), and never
+  settles an unanswered create. A file of known length takes none of this: its declared length, its total, and its
+  events are exactly what they were (`unknown_length_tests.rs`' first two cells pin that).
+- **A skipped file of unknown length** credits nothing (it never registered work), and the estimate stays flagged to the
+  end; a file that failed keeps its work in the total, as a failed file of known length keeps its size.
+
+The stall watchdog doesn't act on a task in `TaskPhase::Measuring` (`is_abortable_on_stall` is the two wire phases
+only); the source's own deadlines bound a wedged read there. Pinned by `unknown_length_tests.rs` (one decode into a
+destination that takes it, the measure before one that doesn't, both against a real `.gz`; "overwrite smaller"; a
+multi-chunk double for the converging estimate, a file that changed between the passes, a late decode failure, a pause
+and a cancel inside the measure), `../transfer_driver/progress_tests.rs` (the work beside the written bytes, a serial
+reseed), and `strategy_compressed_file_tests.rs` (F5 through `copy_single_path`, every codec).
 
 ## A child with no bytes is one skipped item
 

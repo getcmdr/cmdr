@@ -18,7 +18,7 @@ use futures_util::stream::FuturesUnordered;
 
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::NodeId;
-use super::super::transfer_driver::SourceProgress;
+use super::super::transfer_driver::{FileProgress, SourceProgress};
 use super::super::transfer_probe::{CURRENT_TASK_PROBE, TaskProbeHandle, TaskRole};
 use super::folder_metadata::FolderMetadata;
 use super::listed_name::std_of;
@@ -330,7 +330,7 @@ pub(super) async fn copy_leaf<'a>(
     // A leaf that never lands withdraws its share when this handle drops. It is
     // also the file's tree row, active from here.
     let leaf = progress.begin_leaf(node);
-    let on_chunk = |file_bytes_done: u64, _file_bytes_total: u64| leaf.on_chunk(file_bytes_done);
+    let on_chunk = |progress: FileProgress| leaf.on_chunk(progress);
     let source_size = source_facts.size;
     // ❗ This is the deepest frame that knows WHICH file failed, and the error
     // leaves it carrying that file's path on the side that refused. Report it

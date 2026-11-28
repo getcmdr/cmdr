@@ -67,7 +67,16 @@ impl WriteProgressEvent {
             activity: None,
             step: None,
             outgrew_totals: false,
+            size_estimate: None,
         }
+    }
+
+    /// Marks the bytes as an estimate's: `bytes_done` / `bytes_total` are the
+    /// work, and `estimate` says what was written (`WriteProgressEvent::size_estimate`).
+    #[must_use]
+    pub fn with_size_estimate(mut self, estimate: Option<super::types::SizeEstimate>) -> Self {
+        self.size_estimate = estimate;
+        self
     }
 
     /// Marks which step of a multi-step operation this event's phase belongs to.

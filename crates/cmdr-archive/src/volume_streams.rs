@@ -17,7 +17,9 @@ use crate::{ArchiveByteSource, ArchiveEntryReader, SubtreeExtractReader};
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses, Xattr};
 use cmdr_fs::rt::Runtime;
-use cmdr_fs::volume::{ExtractedFile, SequentialExtract, StreamLength, Volume, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{
+    ExtractedFile, SequentialExtract, StoredProgress, StreamLength, Volume, VolumeError, VolumeReadStream,
+};
 
 /// Wraps an [`ArchiveEntryReader`] as a [`VolumeReadStream`], mapping the core's
 /// [`ArchiveError`](crate::ArchiveError) to [`VolumeError`] and, for a resumed read, discarding the
@@ -106,6 +108,12 @@ impl VolumeReadStream for ArchiveVolumeReadStream {
 
     fn metadata(&self, wanted: MetadataClasses) -> CarriedMetadata {
         member_metadata(self.mode, &self.xattrs, wanted)
+    }
+
+    /// How far the decode is through the compressed file, for an entry the
+    /// archive records no exact size for (a single `.gz`).
+    fn stored_progress(&self) -> Option<StoredProgress> {
+        self.reader.stored_progress()
     }
 }
 

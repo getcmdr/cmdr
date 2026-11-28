@@ -22357,6 +22357,27 @@ export type SizeCoverage =
   // Some folder was never listed, so the real size is at least this.
   | 'lowerBound'
 
+/**
+ *  The sizes a transfer can tell while one of its files' length is unknown.
+ *  Rides on [`WriteProgressEvent::size_estimate`].
+ */
+export type SizeEstimate = {
+  // Bytes written so far, exact.
+  bytesWritten: number
+  /**
+   *  What the whole transfer will write: extrapolated from how far its files
+   *  of unknown length are through their compressed bytes, or counted by a
+   *  measuring pass. `None` while there's nothing to base it on yet (no byte
+   *  of such a file written).
+   */
+  bytesTotal: number | null
+  /**
+   *  Every file of unknown length has been read to its end, so `bytes_total`
+   *  is exact and the UI stops calling it an estimate.
+   */
+  exact: boolean
+}
+
 // One child with its size.
 export type SizedChild = {
   // Its name, for showing.
@@ -27575,6 +27596,15 @@ export type WriteProgressEvent = {
    *  its draining bar starts.
    */
   outgrewTotals?: boolean
+  /**
+   *  Set on a transfer that holds a file whose length shows only at its end
+   *  (a single `.gz`): `bytes_done` / `bytes_total` (the bar, the rate, and
+   *  the ETA) are then how far it is through its WORK, the compressed bytes
+   *  its decode has consumed, and this says what was WRITTEN, which is the
+   *  size to show. `None`, the ordinary case, means every length is known
+   *  and `bytes_done` is the bytes written.
+   */
+  sizeEstimate?: SizeEstimate | null
 }
 
 /**

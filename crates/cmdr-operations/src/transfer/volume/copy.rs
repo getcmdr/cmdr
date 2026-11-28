@@ -810,7 +810,12 @@ pub async fn copy_volumes_with_progress(
         TreeLanding::under(&std_of(dest_path), &config.leaves),
     );
     let total_files = preflight.total_files;
+    // Every file of unknown length counts as nothing here, so the space check
+    // below asks only for what it can know (`DETAILS.md` § "A source of
+    // unknown length"); such a file that outgrows the room fails as a full disk
+    // mid-write, its temp gone, never a partial at the real name.
     let total_bytes = preflight.total_bytes;
+    let unknown_length_files = preflight.unknown_length_files;
     let known_directory_paths = preflight.known_directory_paths();
     // Both drivers take sources in the order given, so this is what makes them
     // start in tree order.
@@ -870,6 +875,7 @@ pub async fn copy_volumes_with_progress(
         total_bytes,
         progress_interval,
     );
+    leaf_ledger.expect_unknown_length_files(unknown_length_files);
 
     // The concurrency window and the sequential fallback (F7, for 1-2 file
     // batches where spawning tasks isn't worth it, and backends that return 1
@@ -912,7 +918,8 @@ pub async fn copy_volumes_with_progress(
             total_files,
             0,
             total_bytes,
-        ),
+        )
+        .with_size_estimate(leaf_ledger.size_estimate_now()),
     );
     state.scope().status().update(
         operation_id,
@@ -959,10 +966,7 @@ pub async fn copy_volumes_with_progress(
     let mut bulk_skip_files = 0usize;
     let mut bulk_skip_bytes = 0u64;
     for path in &pre_skip_paths {
-        let size = source_hints
-            .get(path)
-            .map(|h| if h.is_directory { 0 } else { h.size })
-            .unwrap_or(0);
+        let size = source_hints.get(path).and_then(|h| h.size).unwrap_or(0);
         bulk_skip_files += 1;
         bulk_skip_bytes += size;
     }
@@ -1093,6 +1097,7 @@ pub async fn copy_volumes_with_progress(
             file_window,
             total_files,
             total_bytes,
+            unknown_length_files,
             bulk_skip_files,
             bulk_skip_bytes,
             pre_skip_paths: &pre_skip_paths,

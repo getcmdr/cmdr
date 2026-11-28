@@ -1,6 +1,6 @@
 //! A single compressed file (`notes.txt.gz`) through the `Volume` trait, on a
 //! local parent and on a remote one: browsing, the F3 read stream, the copy
-//! scan, and the one-pass extract the copy engine runs.
+//! scan, and the copy's read of unknown length.
 
 use std::sync::Arc;
 
@@ -62,7 +62,9 @@ async fn a_gz_lists_its_one_file_with_an_unknown_size_and_views_it_to_the_end() 
     assert!(!entry.is_directory);
     // gzip records no trustworthy size, so the listing says it doesn't know.
     assert_eq!(entry.size, None);
-    assert!(volume.extraction_is_sequential(&at(volume.root(), "notes.txt")));
+    // One file: its per-entry read is already the single decode, so a copy of
+    // the folder takes the per-file pipe like a copy of the file.
+    assert!(!volume.extraction_is_sequential(&at(volume.root(), "")));
 
     // F3 streams at once, with no length to promise.
     let mut stream = volume
@@ -74,9 +76,10 @@ async fn a_gz_lists_its_one_file_with_an_unknown_size_and_views_it_to_the_end() 
 }
 
 #[tokio::test]
-async fn a_copy_of_a_gz_file_declares_the_measured_length() {
-    // The copy engine refuses a source with no length, so F5 out of a `.gz` gets
-    // one: a counting pass measures it before the first byte.
+async fn a_copy_of_a_gz_file_reads_once_with_no_length_and_reports_its_compressed_progress() {
+    // gzip records no trustworthy size, so a copy's read declares none and the
+    // engine runs it to its end in one decode; its progress comes from how far
+    // the decode is through the compressed file, whose size IS known.
     let (_dir, volume) = local_volume("both.txt.gz", "two-members.txt.gz");
     let whole = [COMPRESSED_NOTES, COMPRESSED_TAIL].concat();
     let mut stream = volume
@@ -87,8 +90,20 @@ async fn a_copy_of_a_gz_file_declares_the_measured_length() {
         )
         .await
         .expect("opens");
-    assert_eq!(stream.total_size(), StreamLength::Known(whole.len() as u64));
+    assert_eq!(stream.total_size(), StreamLength::Unknown);
+    let compressed = compressed_fixture("two-members.txt.gz").len() as u64;
+    assert_eq!(stream.stored_progress().map(|p| p.total), Some(compressed));
     assert_eq!(drain(stream.as_mut()).await, whole);
+    assert_eq!(stream.stored_progress().map(|p| p.read), Some(compressed));
+}
+
+#[tokio::test]
+async fn only_the_file_of_unknown_size_counts_as_one() {
+    let (_gz_dir, gz) = local_volume("notes.txt.gz", "notes.txt.gz");
+    assert_eq!(gz.unknown_length_files(&at(gz.root(), "")).await, 1);
+    assert_eq!(gz.unknown_length_files(&at(gz.root(), "notes.txt")).await, 1);
+    let (_xz_dir, xz) = local_volume("notes.txt.xz", "notes.txt.xz");
+    assert_eq!(xz.unknown_length_files(&at(xz.root(), "notes.txt")).await, 0);
 }
 
 #[tokio::test]
@@ -108,26 +123,14 @@ async fn an_xz_declares_its_exact_size_as_the_stream_length() {
 }
 
 #[tokio::test]
-async fn the_copy_scan_counts_the_one_file_and_the_extract_yields_it_once() {
+async fn the_copy_scan_counts_the_one_file() {
     let (_dir, volume) = local_volume("both.txt.gz", "two-members.txt.gz");
     let scan = volume.scan_for_copy(&at(volume.root(), "")).await.expect("scans");
     assert_eq!(scan.file_count, 1);
     assert_eq!(scan.dir_count, 0);
-
-    let mut extract = volume
-        .open_sequential_extract(&at(volume.root(), ""))
-        .await
-        .expect("opens the extract");
-    let file = extract.next_file().await.expect("next_file").expect("the one file");
-    // A multi-member gzip names its file from the first member's header.
-    assert_eq!(file.source_path, at(volume.root(), "notes.txt"));
-    // Measured by the producer's counting pass, so the extract holds it exactly.
-    let whole = [COMPRESSED_NOTES, COMPRESSED_TAIL].concat();
-    assert_eq!(file.size, whole.len() as u64);
-    let mut stream = extract.current_stream();
-    assert_eq!(stream.total_size(), StreamLength::Known(whole.len() as u64));
-    assert_eq!(drain(stream.as_mut()).await, whole);
-    assert!(extract.next_file().await.expect("next_file").is_none());
+    // Its size is unknown, and the scan's byte total doesn't pretend otherwise
+    // with a guess: the copy learns it's unknown from `unknown_length_files`.
+    assert_eq!(scan.total_bytes, 0);
 }
 
 #[tokio::test]

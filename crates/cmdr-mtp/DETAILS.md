@@ -184,6 +184,14 @@ reserved `" * : < > ? \ |` (Android's FUSE layer; unverified on a device). Nothi
 device (a folder on the host) takes whatever the host's disk takes, so that rule is enforced only at proposal time. An
 ADB destination takes the same proposal rules.
 
+## A write needs its length up front
+
+PTP's `SendObjectInfo` carries the object's size before a byte of it goes out, so `write_from_stream` refuses a
+`StreamLength::Unknown` before any I/O (`supports_unknown_length_writes` keeps its `false` default, pinned by
+`conformance_test.rs::unknown_write_honors_the_shared_early_refusal_contract`). A source of unknown length (a single
+`.gz`) reaches a phone anyway: the copy engine measures it first and declares what it counted
+(`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source of unknown length").
+
 ## Dates on copies
 
 Both halves keep the date. (The contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies keep the

@@ -17,6 +17,7 @@ use super::super::super::host::AnnouncedOnVolume;
 use super::super::super::state::WriteOperationState;
 use super::super::retry;
 use super::super::staged_write::{CutOffLanding, StagedWrite, WriteStaging, announce_app_on};
+use super::super::transfer_driver::FileProgress;
 use super::super::transfer_probe::{TaskPhase, note_task_retry, set_task_phase};
 use super::super::volume_outage::{
     self, LostConnection, OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure,
@@ -34,6 +35,9 @@ use cmdr_fs::volume::{Volume, VolumeError};
 
 #[path = "stream_pipe_steps.rs"]
 mod steps;
+
+#[path = "stream_pipe_measure.rs"]
+mod measure;
 
 /// Debounce window for the foreground auto-yield: after foreground work drains,
 /// the checkpoint stays parked until the device has been quiet for this long
@@ -141,7 +145,7 @@ pub(super) async fn stream_pipe_file(
     dest_volume: &Arc<dyn Volume>,
     dest_app: &AppPath,
     state: &Arc<WriteOperationState>,
-    on_file_progress: &(dyn Fn(u64, u64) -> ControlFlow<()> + Sync),
+    on_file_progress: &(dyn Fn(FileProgress) -> ControlFlow<()> + Sync),
     staging: WriteStaging,
 ) -> Result<PipedFile, PathedVolumeError> {
     // Every volume call addresses the app paths; the text exits (the logs, a
@@ -215,6 +219,7 @@ pub(super) async fn stream_pipe_file(
         unanswered_create: None,
         landing_to_resume: None,
         write_to_continue: None,
+        measured: None,
     };
     run.run_to_the_end(fault).await
 }
@@ -244,7 +249,7 @@ pub(super) async fn land_link(
     if state.work_stopped() {
         return Err(volume_outage::cancelled()).at_source(source_path);
     }
-    let no_progress = |_: u64, _: u64| ControlFlow::Continue(());
+    let no_progress = |_: FileProgress| ControlFlow::Continue(());
     let mut run = FileRun {
         source_volume,
         source_path,
@@ -264,6 +269,7 @@ pub(super) async fn land_link(
         unanswered_create: None,
         landing_to_resume: None,
         write_to_continue: None,
+        measured: None,
     };
     match run.run_to_the_end(None).await {
         Ok(_) => Ok(()),
@@ -305,7 +311,7 @@ struct FileRun<'a> {
     dest_app: &'a AppPath,
     announced_dest: AnnouncedOnVolume<'a>,
     state: &'a Arc<WriteOperationState>,
-    on_file_progress: &'a (dyn Fn(u64, u64) -> ControlFlow<()> + Sync),
+    on_file_progress: &'a (dyn Fn(FileProgress) -> ControlFlow<()> + Sync),
     /// The staging the caller asked for, until a destination that can't land a
     /// staged write sends the file back to be written at its final name.
     ///
@@ -348,6 +354,11 @@ struct FileRun<'a> {
     /// the last byte its destination confirmed: the next pass does that rather
     /// than run the file again from its first byte (`steps::continue_write`).
     write_to_continue: Option<steps::Continuation>,
+    /// The length a measuring pass counted for a source of unknown length
+    /// (`measure.rs`), kept across this file's attempts so a retry measures
+    /// nothing twice. The copying pass is held to it, so a file that changed
+    /// since fails as a changed source.
+    measured: Option<u64>,
 }
 
 /// A cut-off landing, with what its file's landed tail still needs.

@@ -162,6 +162,10 @@ impl VolumeReadStream for QuarantinedStream {
         self.inner.stop_signal()
     }
 
+    fn stored_progress(&self) -> Option<cmdr_fs::volume::StoredProgress> {
+        self.inner.stored_progress()
+    }
+
     fn cancel_and_release(&mut self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         self.inner.cancel_and_release()
     }

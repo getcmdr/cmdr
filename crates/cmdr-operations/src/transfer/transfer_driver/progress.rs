@@ -34,20 +34,18 @@
 //! keeps the total from dipping between the two halves of that swap.
 
 use std::ops::ControlFlow;
-#[cfg(test)]
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::event_sinks::OperationEventSink;
 use crate::state::WriteOperationState;
 use crate::transfer_tree::{NodeId, TreeLeaf, TreeReporter};
-use crate::types::{WriteOperationPhase, WriteOperationType};
+use crate::types::{SizeEstimate, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::super::volume::{label_of, std_of};
-use super::emit_progress_and_status;
+use super::estimate::{Estimates, FileProgress, LeafEstimate};
 
 /// The operation's byte total, split into the part that is settled and the part
 /// that is still moving.
@@ -56,30 +54,47 @@ use super::emit_progress_and_status;
 /// `finished` and `in_flight` from two separate atomics lets a leaf settle
 /// between the two reads, and the reader then pairs an old `finished` with a
 /// new `in_flight` and reports a number lower than the one before it.
+// DEFAULT-OK: zero of everything is the operation before its first byte or leaf.
+#[derive(Default)]
 struct Totals {
     /// Bytes of leaves that have LANDED or been skipped, plus whatever the
     /// driver credited up front (bulk-skipped sources).
     finished: u64,
-    /// The sum of every in-flight leaf's high-water mark.
+    /// The sum of every in-flight leaf's high-water mark, on the WORK's terms:
+    /// its bytes for a file of known length, how far through its compressed
+    /// bytes for one of unknown length (`estimate.rs`).
     in_flight: u64,
+    /// The sum of every in-flight leaf's bytes-WRITTEN high-water mark. The
+    /// same as `in_flight` while no file of unknown length is in flight.
+    written_in_flight: u64,
+    /// The files of unknown length, summed (`estimate.rs`).
+    estimates: Estimates,
     /// Numbers every [`Snapshot`] taken, so the emit can tell an older one
     /// from a newer one however they race to the sink.
     seq: u64,
 }
 
 impl Totals {
+    /// `bytes_done` on the work's terms: the bar's, the rate's, the ETA's.
     fn reported(&self) -> u64 {
-        self.finished + self.in_flight
+        self.estimates.done_on_work(self.finished) + self.in_flight
+    }
+
+    /// The bytes written so far, exact.
+    fn written(&self) -> u64 {
+        self.finished + self.written_in_flight
     }
 }
 
-/// The two counters an event carries, read together under the ledger's lock,
-/// and which reading this was.
+/// The counters an event carries, read together under the ledger's lock, and
+/// which reading this was.
 #[derive(Clone, Copy)]
 pub(in crate::transfer) struct Snapshot {
     seq: u64,
     files_done: usize,
     bytes_done: u64,
+    bytes_total: u64,
+    size_estimate: Option<SizeEstimate>,
 }
 
 /// Operation-wide leaf accounting. See the module header for the split.
@@ -129,11 +144,7 @@ impl LeafProgressLedger {
             state,
             operation_id,
             operation_type,
-            totals: Mutex::new(Totals {
-                finished: 0,
-                in_flight: 0,
-                seq: 0,
-            }),
+            totals: Mutex::new(Totals::default()),
             files_done,
             sent: Mutex::new(0),
             total_files,
@@ -154,11 +165,7 @@ impl LeafProgressLedger {
             state,
             operation_id: String::new(),
             operation_type: WriteOperationType::Copy,
-            totals: Mutex::new(Totals {
-                finished: 0,
-                in_flight: 0,
-                seq: 0,
-            }),
+            totals: Mutex::new(Totals::default()),
             files_done: Arc::new(AtomicUsize::new(0)),
             sent: Mutex::new(0),
             total_files: 0,
@@ -201,6 +208,20 @@ impl LeafProgressLedger {
         })
     }
 
+    /// The scan found `files` whose length shows only at their end
+    /// (`Volume::unknown_length_files`): the transfer's sizes are an estimate
+    /// from its first event until each has settled.
+    pub(in crate::transfer) fn expect_unknown_length_files(&self, files: usize) {
+        self.totals.lock_ignore_poison().estimates.expect(files);
+    }
+
+    /// What an event sent outside the ledger (the copy's first) says about the
+    /// sizes: `WriteProgressEvent::size_estimate`.
+    pub(in crate::transfer) fn size_estimate_now(&self) -> Option<SizeEstimate> {
+        let totals = self.totals.lock_ignore_poison();
+        totals.estimates.size_estimate(self.total_bytes, totals.written())
+    }
+
     /// Credits bytes that landed (or were declined) OUTSIDE any leaf: the
     /// driver's bulk-skip prelude, and a source whose transfer reported a byte
     /// count no leaf accounted for.
@@ -234,6 +255,8 @@ impl LeafProgressLedger {
             seq: totals.seq,
             files_done: self.files_done.load(Ordering::Relaxed),
             bytes_done: totals.reported(),
+            bytes_total: self.total_bytes.saturating_add(totals.estimates.work()),
+            size_estimate: totals.estimates.size_estimate(self.total_bytes, totals.written()),
         }
     }
 
@@ -276,17 +299,28 @@ impl LeafProgressLedger {
             return;
         }
         *sent = snapshot.seq;
-        emit_progress_and_status(
+        self.state.emit_progress_via_sink(
             &**events,
-            &self.state,
+            WriteProgressEvent::new(
+                self.operation_id.clone(),
+                self.operation_type,
+                WriteOperationPhase::Copying,
+                file_name.clone(),
+                snapshot.files_done,
+                self.total_files,
+                snapshot.bytes_done,
+                snapshot.bytes_total,
+            )
+            .with_size_estimate(snapshot.size_estimate),
+        );
+        self.state.scope().status().update(
             &self.operation_id,
-            self.operation_type,
             WriteOperationPhase::Copying,
             file_name,
             snapshot.files_done,
             self.total_files,
             snapshot.bytes_done,
-            self.total_bytes,
+            snapshot.bytes_total,
         );
     }
 }
@@ -328,6 +362,8 @@ impl SourceProgress {
         LeafProgress {
             source: Arc::clone(self),
             row: self.ledger.tree.leaf(node),
+            work: AtomicU64::new(0),
+            estimate: LeafEstimate::default(),
             settled: AtomicBool::new(false),
         }
     }
@@ -397,31 +433,43 @@ pub(in crate::transfer) struct LeafProgress {
     /// keeps it honest at the end, because `complete` adds the leaf's exact size
     /// once, whatever the attempt count.
     row: TreeLeaf,
+    /// The leaf's high-water mark on the WORK's terms, which is what it
+    /// contributed to the ledger's `in_flight`: its bytes for a file of known
+    /// length (then the same as `row`'s), how far through its compressed bytes
+    /// for one of unknown length.
+    work: AtomicU64,
+    /// What a file of unknown length added to the ledger's estimate.
+    estimate: LeafEstimate,
     /// Whether this leaf has already been taken out of the in-flight sum, so
     /// `Drop` after a `complete` doesn't withdraw a second time.
     settled: AtomicBool,
 }
 
 impl LeafProgress {
-    /// Per-chunk progress. `file_bytes_done` is THIS leaf's running byte count
-    /// (0 → leaf size). Throttled; returns `Break` to abort the write once the
+    /// Per-chunk progress: THIS leaf's running byte count (0 → leaf size), plus,
+    /// for a file of unknown length, how far through its work it is
+    /// ([`FileProgress`]). Throttled; returns `Break` to abort the write once the
     /// operation's work stops (a cancel, or a sibling's failure: `stop_work`),
     /// so the backend closes its own handle and deletes its own partial.
-    pub(in crate::transfer) fn on_chunk(&self, file_bytes_done: u64) -> ControlFlow<()> {
+    pub(in crate::transfer) fn on_chunk(&self, progress: impl Into<FileProgress>) -> ControlFlow<()> {
+        let progress = progress.into();
         let ledger = &self.source.ledger;
         if ledger.state.work_stopped() {
             return ControlFlow::Break(());
         }
         let snapshot = {
             let mut totals = ledger.totals.lock_ignore_poison();
-            // Under the ledger's lock, so the sum and this leaf's share of it
-            // always agree. Only this leaf's own task writes the mark.
-            let high_water = self.row.bytes();
-            let previous = high_water.load(Ordering::Relaxed);
-            if file_bytes_done > previous {
-                high_water.store(file_bytes_done, Ordering::Relaxed);
-                totals.in_flight += file_bytes_done - previous;
-            }
+            // Under the ledger's lock, so the sums and this leaf's shares of
+            // them always agree. Only this leaf's own task writes the marks.
+            totals.written_in_flight += raise(self.row.bytes(), progress.written);
+            let work_done = match progress.estimate {
+                Some(estimate) => {
+                    totals.estimates.report(&self.estimate, estimate);
+                    estimate.done
+                }
+                None => progress.written,
+            };
+            totals.in_flight += raise(&self.work, work_done);
             ledger.snapshot(&mut totals)
         };
         // Whether the throttle let this tick through changes nothing: the
@@ -444,7 +492,7 @@ impl LeafProgress {
         let ledger = &self.source.ledger;
         let snapshot = {
             let mut totals = ledger.totals.lock_ignore_poison();
-            totals.in_flight -= self.withdraw_share();
+            self.withdraw_shares(&mut totals, Some(leaf_bytes));
             totals.finished += leaf_bytes;
             ledger.files_done.fetch_add(1, Ordering::Relaxed);
             ledger.snapshot(&mut totals)
@@ -454,18 +502,32 @@ impl LeafProgress {
         ledger.emit(self.source.file_name.clone(), snapshot);
     }
 
-    /// This leaf's contribution to the in-flight sum, claimed exactly once.
-    /// Returns `0` on every call after the first, so the sum can't go negative
-    /// when `Drop` runs behind a `complete`.
+    /// Takes this leaf's contributions back out of the in-flight sums (and out
+    /// of the estimate, `landed` saying whether and how many bytes it LANDED),
+    /// exactly once: every call after the first does nothing, so the sums can't
+    /// go negative when `Drop` runs behind a `complete`.
     ///
     /// ❗ Callers hold the ledger's lock. It isn't taken here because `complete`
     /// needs the withdrawal and the credit to land under ONE acquisition.
-    fn withdraw_share(&self) -> u64 {
+    fn withdraw_shares(&self, totals: &mut Totals, landed: Option<u64>) {
         if self.settled.swap(true, Ordering::Relaxed) {
-            return 0;
+            return;
         }
-        self.row.bytes().load(Ordering::Relaxed)
+        totals.in_flight -= self.work.load(Ordering::Relaxed);
+        totals.written_in_flight -= self.row.bytes().load(Ordering::Relaxed);
+        totals.estimates.settle(&self.estimate, landed);
     }
+}
+
+/// Raises the high-water mark `mark` to `to`, answering by how much (`0` when
+/// `to` isn't higher: a retried file starting over never moves a bar back).
+fn raise(mark: &AtomicU64, to: u64) -> u64 {
+    let previous = mark.load(Ordering::Relaxed);
+    if to <= previous {
+        return 0;
+    }
+    mark.store(to, Ordering::Relaxed);
+    to - previous
 }
 
 impl Drop for LeafProgress {
@@ -475,9 +537,9 @@ impl Drop for LeafProgress {
     /// landed. The reported total DOES fall here, which is the honest answer
     /// for a file that failed. Its row goes back to waiting as `row` drops.
     fn drop(&mut self) {
-        let share = self.withdraw_share();
-        if share > 0 {
-            self.source.ledger.totals.lock_ignore_poison().in_flight -= share;
+        if !self.settled.load(Ordering::Relaxed) {
+            let mut totals = self.source.ledger.totals.lock_ignore_poison();
+            self.withdraw_shares(&mut totals, None);
         }
     }
 }
@@ -535,7 +597,7 @@ struct ByteWatchSink {
     reason = "this sink exists to record ONE field of ONE event; every other emit is deliberately dropped"
 )]
 impl OperationEventSink for ByteWatchSink {
-    fn emit_progress(&self, event: crate::types::WriteProgressEvent) {
+    fn emit_progress(&self, event: WriteProgressEvent) {
         self.bytes.store(event.bytes_done, Ordering::SeqCst);
         self.files.store(event.files_done, Ordering::SeqCst);
         self.emits.fetch_add(1, Ordering::SeqCst);
@@ -586,214 +648,5 @@ impl ObservedProgress {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::event_sinks::CollectorEventSink;
-    use crate::testing::{RegisteredOperation, TestOperations};
-
-    /// The bytes the FE was told about, in order.
-    fn totals(sink: &CollectorEventSink) -> Vec<u64> {
-        sink.progress
-            .lock_ignore_poison()
-            .iter()
-            .map(|e| e.bytes_done)
-            .collect()
-    }
-
-    fn source_progress(guard: &RegisteredOperation, sink: &Arc<CollectorEventSink>, seed: u64) -> Arc<SourceProgress> {
-        let ledger = LeafProgressLedger::new(
-            Arc::clone(sink) as Arc<dyn OperationEventSink>,
-            Arc::clone(guard.state()),
-            guard.id().to_string().to_owned(),
-            WriteOperationType::Copy,
-            Arc::new(AtomicUsize::new(0)),
-            10,
-            1_000_000,
-            // No throttle: every call must be observable.
-            Duration::ZERO,
-        );
-        ledger.reseed_finished(seed);
-        ledger.for_source(
-            cmdr_fs::app_path!("/src/item"),
-            Arc::new(Mutex::new(crate::rt::now() - Duration::from_secs(1))),
-        )
-    }
-
-    /// A file that is run again after a transport blip restarts at byte zero
-    /// (`retry.rs`), so the leaf's own counter goes backwards. What the user sees
-    /// must not: the Size bar dropping from 4 MiB back to 0 and climbing again
-    /// reads as data being lost, and the ETA estimator would take the reversal as
-    /// negative throughput.
-    #[test]
-    fn a_retried_leaf_never_walks_the_size_bar_backwards() {
-        let engine = TestOperations::new();
-        let guard = engine.register("leaf-retry-progress");
-        let sink = Arc::new(CollectorEventSink::new());
-        let progress = source_progress(&guard, &sink, 1_000);
-
-        let leaf = progress.begin_leaf(None);
-        // First attempt gets a third of the way in, then the blip.
-        let _ = leaf.on_chunk(2_000);
-        let _ = leaf.on_chunk(4_000);
-        // The retry starts over from zero.
-        let _ = leaf.on_chunk(1_000);
-        let _ = leaf.on_chunk(4_000);
-        let _ = leaf.on_chunk(6_000);
-        leaf.complete(6_000);
-
-        let seen = totals(&sink);
-        assert!(
-            seen.windows(2).all(|w| w[1] >= w[0]),
-            "the reported byte total must never go backwards across a retry: {seen:?}"
-        );
-        assert_eq!(
-            *seen.last().expect("the leaf milestone emits"),
-            7_000,
-            "the finished leaf must be counted exactly once: base 1000 + 6000 bytes"
-        );
-    }
-
-    /// A DIRECTORY source streams many leaves at once through the
-    /// operation-wide `volume/merge_ctx.rs::FileWindow`, all reporting into this
-    /// accounting. A single shared high-water slot could not hold that: the big
-    /// leaf's mark was what the bar showed, and the next small leaf to finish
-    /// wiped it, dropping the reported total by everything the big one had
-    /// streamed.
-    #[test]
-    fn a_small_leaf_finishing_does_not_wipe_a_big_leaf_still_in_flight() {
-        let engine = TestOperations::new();
-        let guard = engine.register("leaf-interleaved-progress");
-        let sink = Arc::new(CollectorEventSink::new());
-        let progress = source_progress(&guard, &sink, 0);
-
-        // A big leaf climbs while a small one runs alongside it.
-        let big = progress.begin_leaf(None);
-        let small = progress.begin_leaf(None);
-        let _ = big.on_chunk(200_000);
-        let _ = small.on_chunk(1_000);
-        // The small one lands first. The big one is still streaming.
-        small.complete(1_000);
-        let _ = big.on_chunk(210_000);
-
-        let seen = totals(&sink);
-        assert!(
-            seen.windows(2).all(|w| w[1] >= w[0]),
-            "a leaf completing must not drop the total while another is still in flight: {seen:?}"
-        );
-        assert_eq!(
-            *seen.last().expect("the in-flight chunk emits"),
-            211_000,
-            "the finished leaf's 1,000 bytes plus the in-flight leaf's 210,000"
-        );
-    }
-
-    /// Several leaves in flight add up, rather than the largest one standing in
-    /// for all of them. The old single-slot accounting reported `max`, so a
-    /// subtree streaming ten files at once showed roughly a tenth of its real
-    /// progress between completions.
-    #[test]
-    fn leaves_in_flight_sum_instead_of_reporting_the_largest() {
-        let engine = TestOperations::new();
-        let guard = engine.register("leaf-in-flight-sum");
-        let sink = Arc::new(CollectorEventSink::new());
-        let progress = source_progress(&guard, &sink, 0);
-
-        let first = progress.begin_leaf(None);
-        let second = progress.begin_leaf(None);
-        let third = progress.begin_leaf(None);
-        let _ = first.on_chunk(5_000);
-        let _ = second.on_chunk(3_000);
-        let _ = third.on_chunk(2_000);
-
-        assert_eq!(
-            totals(&sink).last().copied(),
-            Some(10_000),
-            "three leaves at 5,000 + 3,000 + 2,000 are 10,000 bytes of progress, not 5,000"
-        );
-    }
-
-    /// A leaf that never landed — a read failure, a give-up, a cancel between
-    /// chunks — takes its bytes back out. They aren't on the destination, and
-    /// leaving them in would report data that never arrived, which is the one
-    /// direction this accounting must never lie in.
-    #[test]
-    fn a_leaf_that_never_landed_withdraws_its_bytes() {
-        let engine = TestOperations::new();
-        let guard = engine.register("leaf-failed-withdraws");
-        let sink = Arc::new(CollectorEventSink::new());
-        let progress = source_progress(&guard, &sink, 0);
-
-        let landed = progress.begin_leaf(None);
-        let _ = landed.on_chunk(4_000);
-        landed.complete(4_000);
-
-        {
-            let doomed = progress.begin_leaf(None);
-            let _ = doomed.on_chunk(7_000);
-            assert_eq!(
-                totals(&sink).last().copied(),
-                Some(11_000),
-                "while it is streaming, its bytes count"
-            );
-        }
-
-        let survivor = progress.begin_leaf(None);
-        let _ = survivor.on_chunk(500);
-        assert_eq!(
-            totals(&sink).last().copied(),
-            Some(4_500),
-            "the failed leaf's 7,000 bytes are gone again: only the landed 4,000 plus the new leaf's 500"
-        );
-    }
-
-    /// And a leaf's `Drop` after a `complete` must not withdraw a second time,
-    /// which would silently erase bytes that really did land.
-    #[test]
-    fn a_completed_leaf_is_not_withdrawn_again_when_it_drops() {
-        let engine = TestOperations::new();
-        let guard = engine.register("leaf-complete-then-drop");
-        let sink = Arc::new(CollectorEventSink::new());
-        let progress = source_progress(&guard, &sink, 0);
-
-        {
-            let leaf = progress.begin_leaf(None);
-            let _ = leaf.on_chunk(9_000);
-            leaf.complete(9_000);
-        }
-
-        let next = progress.begin_leaf(None);
-        let _ = next.on_chunk(100);
-        assert_eq!(
-            totals(&sink).last().copied(),
-            Some(9_100),
-            "the completed leaf's bytes stay counted after its handle drops"
-        );
-    }
-
-    /// A skipped leaf is done: both bars count it, and its bytes stay out of the
-    /// rate.
-    #[test]
-    fn a_skipped_leaf_credits_both_bars() {
-        let engine = TestOperations::new();
-        let guard = engine.register("leaf-skipped-credits");
-        let sink = Arc::new(CollectorEventSink::new());
-        let progress = source_progress(&guard, &sink, 0);
-
-        progress.skip_leaf(2_500, None);
-
-        assert_eq!(
-            totals(&sink).last().copied(),
-            Some(2_500),
-            "a declined child still moves the Size bar to its total"
-        );
-        assert_eq!(
-            sink.progress
-                .lock_ignore_poison()
-                .last()
-                .expect("the skip emits")
-                .files_done,
-            1,
-            "and the File bar, or a merge that declines everything reaches neither total"
-        );
-    }
-}
+#[path = "progress_tests.rs"]
+mod tests;

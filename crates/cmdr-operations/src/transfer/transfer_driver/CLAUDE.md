@@ -4,7 +4,7 @@ The scaffolding all four transfer cores run through (local-FS copy plus the thre
 the per-iter cancellation check, skip accounting, post-loop bookkeeping, and the paired progress + status updates exist
 ONCE. Each operation supplies a `transfer_one` closure that does only the per-source work and reports a
 `TransferOutcome`. `sync_driver.rs` serves local-FS, `async_driver.rs` the volume ops, `progress.rs` the per-file
-callbacks. The transfers themselves: `../CLAUDE.md`.
+callbacks, `estimate.rs` their arithmetic for a file of unknown length. The transfers themselves: `../CLAUDE.md`.
 
 ## Must-knows
 
@@ -22,6 +22,9 @@ callbacks. The transfers themselves: `../CLAUDE.md`.
   prefix gets credited twice). `complete` swaps that share for the leaf's exact size; `Drop` withdraws it if the leaf
   never landed. The handle is also the file's transfer-tree row, settled at the same moments (`DETAILS.md`).
 - **The bars are leaf-granular against preflight LEAF totals**, so ❌ never reset the tally per inner file.
+- **A file of unknown length fills the bar on its WORK, its written bytes beside it**; `finished` stays in bytes (a
+  driver reseeds it with its own tally) and `estimate.rs` applies the work's terms on top. DETAILS § "A file of unknown
+  length".
 - **Every skip credits the bars AND calls `state.note_skipped`** (`SourceProgress::skip_leaf` does both), ❌ never one
   without the other. The bars must reach their totals; the rate must not see bytes nothing moved, or one big skipped
   file spikes the reported speed. `../DETAILS.md` § "Skipped work moves the bars, and stays out of the rate".

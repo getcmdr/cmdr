@@ -438,8 +438,10 @@ A bare `notes.txt.gz` (or `.bz2`, `.xz`, `.zst`, `.lz4`, `.br`, `.Z`) is `Archiv
 holding the one decompressed file, the way 7-Zip and Total Commander show it. Its "index" is what the stream records
 about its file, read without decoding, and the one entry still passes `sanitize_entry_name` and `build_tree`. The outer
 file's name and date come in as `OuterFile` (`ArchiveIndex::parse_named`; the cache passes them on every parse), because
-the bytes alone can't name the file. Sequential like a compressed tar; `open_read` and the one-pass extract are the same
-single decode from the start, read to the stream's end.
+the bytes alone can't name the file. Sequential like a compressed tar, but with ONE member its `open_read` is already
+the single decode a one-pass extract would be, so the store has no one-pass producer and `ArchiveVolume` answers
+`extraction_is_sequential` `false`: a copy of the folder takes the per-file pipe, the one path that handles an unknown
+length.
 
 - **Decision: the name is gzip's FNAME when it's one clean component, else the outer name minus its suffix**
   (`decompressed_name`: `notes.txt.gz` → `notes.txt`), else the outer name itself. Why FNAME first: it's the file's real
@@ -455,16 +457,15 @@ single decode from the start, read to the stream's end.
   decodes to more. gzip: ISIZE is the LAST member's size mod 2^32, wrong past 4 GiB or for a multi-member file, so it's
   not read at all and the size lists as unknown, the same as bzip2, brotli, and `.Z`, which record none. ❌ Never fill a
   missing size with a guess (ISIZE, compressed size times a ratio): the listing shows `None` as unknown.
-- **Decision: a copy always declares an exact length, measured when the format records none.** The copy engine holds
-  every source to a known length and refuses one without (`stream_pipe_steps.rs`), and a one-pass extract member is held
-  the same way. So `ArchiveIndex::open_read_for_copy` (what `ArchiveVolume::open_read_stream_for_copy` and the at-offset
-  read use) runs a counting decode pass first when the length isn't exact, and the one-pass producer measures before it
-  announces the member (`count_decoded`, which stops when the consumer leaves). Why measure rather than teach the copy
-  engine unknown lengths: the length contract stays whole (resume, the short-or-long source check, single-shot
-  destinations, MTP and WebDAV, which need a length up front), and the cost lands only on the formats that never say.
-  The cost: twice the decode for such a copy (twice the reads on a remote parent), with the progress bar at zero during
-  the measure. A plain `open_read` (F3) skips it and declares no length. The measure and the copy are separate decodes,
-  so a file that changes between them fails the copy as a changed source, never lands short.
+- **Decision: a read with no exact size declares `Unknown` and reports its compressed progress; ❌ it never measures.**
+  The reader taps its `SourceReader`'s position (`reader.rs::StoredTap`), so `ArchiveEntryReader::stored_progress` says
+  how far the decode is through the compressed file, whose size the byte source knows, reaching its total at the clean
+  end. The copy engine decodes ONCE into a destination that takes an unknown length and bases the bar and the ETA on
+  that progress; only a destination that needs the length before it starts (MTP, WebDAV) gets a measuring pass, and the
+  engine runs it, with pause, cancel, and progress (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source
+  of unknown length"). Why not here: a measure inside the archive ran with the bar at zero, beyond pause, and doubled
+  every copy's decode (and a remote parent's reads) whatever the destination. `ArchiveIndex::unknown_length_files` names
+  such a file off the index, for the copy's scan.
 - **Multi-member gzip, concatenated xz streams, zstd and LZ4 frames all decode whole**, like their CLIs (§ "Codecs").
 
 ## LZH / LHA (`lha.rs`, `lha_header.rs`, `lha_codec.rs`)
@@ -613,9 +614,9 @@ checksum, oversized window, and truncation. `tar_codecs_test.rs` does the same f
 one-pass extract, an LZ4 tar whose frame boundary falls inside a member, and truncated, corrupt, and non-stream bytes
 failing typed. A truncation surfaces as `Corrupt` from LZ4 but `Io` from brotli and from the `tar` crate's skip (both
 reach the user as the same `VolumeError::IoError`). `compressed_test.rs` covers a single compressed file's name (FNAME,
-the outer-name fallback, hostile FNAMEs), date, listed versus declared size per format, the measured copy length, the
-one-pass extract, bounded chunks for an 8 MiB bomb, and corrupt streams. Suffix detection and the sequential class are
-`cmdr_fs::archive_format`'s tests.
+the outer-name fallback, hostile FNAMEs), date, listed versus declared size per format, the compressed progress of a
+read of unknown length, which files count as unknown length, the absent one-pass producer, bounded chunks for an 8 MiB
+bomb, and corrupt streams. Suffix detection and the sequential class are `cmdr_fs::archive_format`'s tests.
 
 `lha_test.rs` reads libarchive's LZH fixtures (`test-fixtures/lha/`, BSD-2, made by LHa for UNIX and a Windows LHA,
 provenance on `test_fixtures::lha_fixture`; `lsar`, `7z`, and libarchive's own expectations were the oracle) at every

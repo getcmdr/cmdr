@@ -15,6 +15,7 @@
 
 use std::io;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 #[cfg(not(target_family = "wasm"))]
@@ -108,12 +109,29 @@ pub(super) struct SourceReader {
     source: Arc<dyn ArchiveByteSource>,
     size: u64,
     pos: u64,
+    /// Where the cursor has reached, published for a reader on another thread
+    /// ([`StoredTap`](super::reader::StoredTap)): how far a single compressed
+    /// file's decode is through its stored bytes.
+    tap: Option<Arc<AtomicU64>>,
 }
 
 impl SourceReader {
     pub(super) fn new(source: Arc<dyn ArchiveByteSource>) -> Self {
         let size = source.size();
-        Self { source, size, pos: 0 }
+        Self {
+            source,
+            size,
+            pos: 0,
+            tap: None,
+        }
+    }
+
+    /// A cursor that publishes its position to `tap` after every read.
+    pub(super) fn tapped(source: Arc<dyn ArchiveByteSource>, tap: Arc<AtomicU64>) -> Self {
+        Self {
+            tap: Some(tap),
+            ..Self::new(source)
+        }
     }
 }
 
@@ -121,6 +139,9 @@ impl io::Read for SourceReader {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let n = self.source.read_at(self.pos, buf)?;
         self.pos += n as u64;
+        if let Some(tap) = &self.tap {
+            tap.store(self.pos, Ordering::Relaxed);
+        }
         Ok(n)
     }
 }

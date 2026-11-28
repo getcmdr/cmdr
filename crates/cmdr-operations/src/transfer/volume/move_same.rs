@@ -561,7 +561,7 @@ pub async fn move_within_same_volume_with_progress(
                         LogPrivate::path(&initial_dest_owned)
                     );
                     let source_hint = source_hints.get(&source_path_owned).copied();
-                    let source_size_hint = source_hint.and_then(|h| (!h.is_directory).then_some(h.size));
+                    let source_size_hint = source_hint.and_then(|h| h.size);
                     // Always `Some`: the resolver's own fallback probe is
                     // `Volume::is_directory`, which some backends answer by
                     // following a link, and a link meeting a folder must reach
@@ -731,7 +731,7 @@ pub async fn move_within_same_volume_with_progress(
                     } else {
                         cmdr_operation_log::types::EntryType::File
                     };
-                    let row_size = hint.and_then(|h| (!h.is_directory).then_some(h.size as i64));
+                    let row_size = hint.and_then(|h| h.size).and_then(|size| i64::try_from(size).ok());
                     let buffered_leaves = journal_volumes.as_ref().filter(|_| source_is_dir).map(|(src_vol, _)| {
                         super::super::super::journal_search::enumerate_subtree_for_search(
                             state.scope().host().index(),

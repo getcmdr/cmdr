@@ -36,9 +36,8 @@ the `Volume` trait, capability flags, and any write path.
   chunked, never whole-entry buffered.
 - **Compressed tar, 7z, cab, and a single compressed file are SEQUENTIAL**; plain `.tar`, zip, and LZH are random.
   `ArchiveFormat::is_sequential` declares the class (surfaced as `Volume::extraction_is_sequential`).
-- **A size is listed only where the format records one, and a copy read always declares an exact length**
-  (`open_read_for_copy` measures with a counting pass when it isn't). ❌ Never a guessed size. DETAILS § "Single
-  compressed files".
+- **A size is listed only where the format records one, and a read declares only an exact one**, else `Unknown` with its
+  `stored_progress`. ❌ Never a guessed or measured size: the copy engine measures. DETAILS § "Single compressed files".
 - **Encryption: browsing usually works; extraction decrypts with a per-archive password.** Zip (ZipCrypto and WinZip
   AES) decrypts through the `zip` crate's `by_index_decrypt`, paired by LOCAL HEADER OFFSET (❌ never by ordinal, which
   a duplicate name shifts). No password ⇒ `Encrypted`; wrong ⇒ `WrongPassword`, typed. A HEADER-encrypted 7z needs the

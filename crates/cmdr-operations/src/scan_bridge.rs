@@ -463,6 +463,7 @@ pub(super) fn emit_scan_progress(manager: &OperationManager, operation_id: &Oper
         activity: None,
         step: None,
         outgrew_totals: false,
+        size_estimate: None,
     };
     #[cfg(test)]
     record_tick_for_test(&event, manager.emit_count());

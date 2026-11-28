@@ -440,10 +440,10 @@ impl ArchiveVolume {
 
     /// Loads the index + byte source and opens a streaming reader for `path`.
     /// `offset` is the decompressed byte offset the returned stream starts at
-    /// (0 = the whole entry). A `Copy` read always declares an exact length,
-    /// measuring one the archive doesn't record
-    /// ([`ArchiveIndex::open_read_for_copy`]); a `View` read (F3, a preview)
-    /// streams at once and may declare none.
+    /// (0 = the whole entry). Streams at once, a copy's read as much as a
+    /// viewer's: an entry whose size the archive doesn't record exactly (a
+    /// single `.gz`) declares no length and reports its decode's progress
+    /// through the compressed bytes instead (`VolumeReadStream::stored_progress`).
     #[allow(
         clippy::type_complexity,
         reason = "mirrors the VolumeReadStream trait method's pinned-boxed-future return shape"
@@ -452,7 +452,6 @@ impl ArchiveVolume {
         &'a self,
         path: &'a AppPath,
         offset: u64,
-        purpose: ReadPurpose,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         let inner = self.inner_path(path);
         Box::pin(async move {
@@ -470,11 +469,9 @@ impl ArchiveVolume {
             // `NeedsPassword`); a WRONG password surfaces later, during streaming
             // (the decrypt/verify runs inside the producer), as the same typed
             // signal — the frontend retries after `unlock_container`.
-            let reader = match purpose {
-                ReadPurpose::View => index.open_read(&inner, source, password, &runtime),
-                ReadPurpose::Copy => index.open_read_for_copy(&inner, source, password, &runtime).await,
-            }
-            .map_err(to_volume_error)?;
+            let reader = index
+                .open_read(&inner, source, password, &runtime)
+                .map_err(to_volume_error)?;
             Ok(Box::new(ArchiveVolumeReadStream {
                 reader,
                 skip_remaining: offset,
@@ -655,8 +652,32 @@ impl Volume for ArchiveVolume {
     /// A compressed tar or 7z is sequential-access (see
     /// [`Volume::extraction_is_sequential`] and [`ArchiveFormat::is_sequential`]);
     /// a plain `.tar` and a zip are random-access.
+    ///
+    /// A single compressed file is sequential too, but it holds ONE file, so its
+    /// per-entry read is already the one decode a one-pass extract would be.
+    /// Answering `false` sends a copy of its folder through the per-file pipe,
+    /// the one path that copies a file of unknown length (and measures it first
+    /// for a destination that needs the length: `transfer/volume/DETAILS.md` §
+    /// "A source of unknown length").
     fn extraction_is_sequential(&self, _path: &AppPath) -> bool {
-        self.format.is_sequential()
+        self.format.is_sequential() && !matches!(self.format, ArchiveFormat::Compressed(_))
+    }
+
+    /// The one file of a single compressed file whose format records no exact
+    /// size (`.gz`, `.bz2`, `.br`, `.Z`, a zstd or LZ4 frame without one), read
+    /// off the parsed index.
+    fn unknown_length_files<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = usize> + Send + 'a>> {
+        Box::pin(async move {
+            if !matches!(self.format, ArchiveFormat::Compressed(_)) {
+                return 0;
+            }
+            match self.index().await {
+                Ok(index) => index.unknown_length_files(&self.inner_path(path)),
+                // The scan that just ran read this same index; one that can't be
+                // read now fails the copy's own open the same way.
+                Err(_) => 0,
+            }
+        })
     }
 
     fn scan_for_copy<'a>(
@@ -683,19 +704,7 @@ impl Volume for ArchiveVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
-        self.open_stream(path, 0, ReadPurpose::View)
-    }
-
-    /// A copy's read: always an exact length, which the copy engine holds every
-    /// source to. Only a single compressed file that records no size pays for it,
-    /// with a counting decode pass before the first byte (`open_stream`).
-    fn open_read_stream_for_copy<'a>(
-        &'a self,
-        path: &'a AppPath,
-        _size_hint: Option<u64>,
-        _ask: cmdr_fs::metadata::MetadataAsk,
-    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
-        self.open_stream(path, 0, ReadPurpose::Copy)
+        self.open_stream(path, 0)
     }
 
     fn open_read_stream_at_offset<'a>(
@@ -703,8 +712,7 @@ impl Volume for ArchiveVolume {
         path: &'a AppPath,
         offset: u64,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
-        // Called to resume a transfer, which holds the stream to a length.
-        self.open_stream(path, offset, ReadPurpose::Copy)
+        self.open_stream(path, offset)
     }
 
     /// Opens the one-pass subtree extractor for a compressed tar / solid 7z, so a
@@ -866,16 +874,6 @@ fn std_view(path: &AppPath) -> std::borrow::Cow<'_, std::path::Path> {
 /// path a transfer keys on (what the listing row reads as). Goes with it.
 fn from_std_view(path: &std::path::Path) -> AppPathBuf {
     AppPath::legacy_unchecked(path).into_owned()
-}
-
-/// What an entry is read for, which decides whether its stream must declare an
-/// exact length up front (`ArchiveVolume::open_stream`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ReadPurpose {
-    /// A viewer or preview: stream now, an unknown length is fine.
-    View,
-    /// A copy: the engine holds the source to an exact length.
-    Copy,
 }
 
 /// Runs a blocking archive-parse closure on `runtime`'s blocking pool (the

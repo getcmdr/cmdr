@@ -192,17 +192,14 @@ impl EntryStore {
                     super::sevenz::stream_subtree(source, wanted, password.as_deref(), &sink);
                 }));
             }
-            EntryStore::Compressed(store) => {
-                let job = store.subtree_job();
-                drop(runtime.spawn_blocking(move || super::compressed::stream_subtree(source, job, wanted, &sink)));
-            }
             EntryStore::Cab(store) => {
                 let job = store.subtree_job(wanted);
                 drop(runtime.spawn_blocking(move || super::cab::stream_subtree(source, job, &sink)));
             }
-            // Random-access: no one-pass producer. Dropping `sink` closes the
-            // channel, so the reader yields no members.
-            EntryStore::Zip(_) | EntryStore::Lha(_) => drop(sink),
+            // Random-access, or a single compressed file (one member, whose
+            // per-entry read is already the one pass): no one-pass producer.
+            // Dropping `sink` closes the channel, so the reader yields no members.
+            EntryStore::Zip(_) | EntryStore::Lha(_) | EntryStore::Compressed(_) => drop(sink),
         }
         reader
     }
@@ -437,29 +434,15 @@ impl ArchiveIndex {
         self.store.open_read(key, length, source, password, runtime)
     }
 
-    /// [`open_read`](Self::open_read) for a COPY, whose reader always declares
-    /// its exact length: the copy engine holds every source to one, and refuses
-    /// a source without one. Every format records it but a single compressed
-    /// file whose header doesn't (a `.gz`, `.bz2`, `.br`, `.Z`, or a zstd / LZ4
-    /// frame without its size), and for that one a counting decode pass measures
-    /// it first: twice the decode, the honest price of a format that never says.
-    /// Dropping the returned future mid-measure stops that pass, like dropping a
-    /// reader does.
-    pub async fn open_read_for_copy(
-        &self,
-        inner_path: &str,
-        source: Arc<dyn ArchiveByteSource>,
-        password: Option<&str>,
-        runtime: &Runtime,
-    ) -> Result<ArchiveEntryReader, ArchiveError> {
-        let reader = self.open_read(inner_path, Arc::clone(&source), password, runtime)?;
-        if reader.total_size().is_some() {
-            return Ok(reader);
+    /// How many files a copy of `inner_path` (a file, or a folder's subtree)
+    /// can't know the length of before it reads them: only a single compressed
+    /// file whose format records no exact size has one. Read from the index,
+    /// no I/O (`Volume::unknown_length_files`).
+    pub fn unknown_length_files(&self, inner_path: &str) -> usize {
+        match &self.store {
+            EntryStore::Compressed(store) => store.unknown_length_files(normalize_lookup(inner_path)),
+            EntryStore::Zip(_) | EntryStore::Tar(_) | EntryStore::SevenZ(_) => 0,
         }
-        let measured = reader.count_to_end().await?;
-        Ok(self
-            .open_read(inner_path, source, password, runtime)?
-            .with_total_size(measured))
     }
 
     /// Whether the item at `inner_path` carries xattrs from a sidecar or a pax
@@ -545,8 +528,7 @@ impl ArchiveIndex {
         let mut wanted: HashMap<String, SubtreeMember> = HashMap::new();
         let member = |path: &str, node: &ArchiveNode| SubtreeMember {
             inner_path: path.to_string(),
-            // A single compressed file with no recorded size has its producer
-            // measure it before the member goes out (`compressed::stream_subtree`).
+            // Exact for every format with a one-pass producer (tar, 7z).
             size: self.store.declared_length(node.size).unwrap_or(0),
             modified: node.modified,
             mode: node.mode,

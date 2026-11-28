@@ -43,7 +43,8 @@
 //!   closure future shapes (`FetchFut`, `ResolveFut`, `TransferFut`) the async driver's `where`
 //!   clause is written in, plus the `build_pre_skip_set` / `emit_progress_and_status` helpers.
 //! - [`progress`]: the leaf-granular progress accounting (`LeafProgressLedger`,
-//!   `SourceProgress`, `LeafProgress`).
+//!   `SourceProgress`, `LeafProgress`), and [`estimate`] its arithmetic for a
+//!   file whose length shows only at its end.
 //! - [`sync_driver`]: [`drive_transfer_serial_sync`] for local-FS copy/move.
 //! - [`async_driver`]: [`drive_transfer_serial_async`] for the volume ops.
 //!
@@ -131,10 +132,12 @@ use super::super::types::{
 };
 
 mod async_driver;
+mod estimate;
 mod progress;
 mod sync_driver;
 
 pub(in crate::transfer) use async_driver::drive_transfer_serial_async;
+pub(crate) use estimate::{FileEstimate, FileProgress};
 #[cfg(test)]
 pub(in crate::transfer) use progress::ObservedProgress;
 pub(in crate::transfer) use progress::{LeafProgressLedger, SourceProgress};

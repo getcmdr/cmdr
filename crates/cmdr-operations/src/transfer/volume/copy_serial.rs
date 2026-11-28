@@ -62,6 +62,8 @@ pub(super) struct SerialCopy<'a> {
     pub(super) file_window: super::merge_ctx::FileWindow,
     pub(super) total_files: usize,
     pub(super) total_bytes: u64,
+    /// Files whose length shows only at their end (`VolumePreflight`).
+    pub(super) unknown_length_files: usize,
     /// What the bulk pre-skip pass already credited, so the driver's prelude
     /// emits one progress event rather than replaying them one by one.
     pub(super) bulk_skip_files: usize,
@@ -102,6 +104,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         file_window,
         total_files,
         total_bytes,
+        unknown_length_files,
         bulk_skip_files,
         bulk_skip_bytes,
         pre_skip_paths,
@@ -143,6 +146,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         total_bytes,
         progress_interval,
     );
+    leaf_ledger.expect_unknown_length_files(unknown_length_files);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Copy,

@@ -177,7 +177,7 @@ async fn pipe(
         dest_volume,
         &crate::testing::app_path_of(Path::new(to)),
         state,
-        &|_, _| ControlFlow::Continue(()),
+        &|_| ControlFlow::Continue(()),
         WriteStaging::Stage,
     )
     .await
@@ -339,7 +339,7 @@ async fn a_cancelled_server_side_copy_leaves_no_destination_behind() {
         &as_volume,
         &crate::testing::app_path_of(Path::new("big copy.bin")),
         &state,
-        &|_, _| ControlFlow::Break(()),
+        &|_| ControlFlow::Break(()),
         WriteStaging::Stage,
     )
     .await;

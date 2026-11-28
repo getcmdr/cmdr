@@ -150,6 +150,7 @@ pub async fn move_volumes_with_progress(
     );
     let total_files = preflight.total_files;
     let total_bytes = preflight.total_bytes;
+    let unknown_length_files = preflight.unknown_length_files;
     let known_directory_paths = preflight.known_directory_paths();
     // The driver takes sources in the order given, so this is what makes it
     // start in tree order.
@@ -193,10 +194,7 @@ pub async fn move_volumes_with_progress(
     let mut bulk_skip_files = 0usize;
     let mut bulk_skip_bytes = 0u64;
     for path in &pre_skip_paths {
-        let size = source_hints
-            .get(path)
-            .map(|h| if h.is_directory { 0 } else { h.size })
-            .unwrap_or(0);
+        let size = source_hints.get(path).and_then(|h| h.size).unwrap_or(0);
         bulk_skip_files += 1;
         bulk_skip_bytes += size;
     }
@@ -225,6 +223,7 @@ pub async fn move_volumes_with_progress(
         total_bytes,
         state.progress_interval,
     );
+    leaf_ledger.expect_unknown_length_files(unknown_length_files);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Move,

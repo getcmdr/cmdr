@@ -39,9 +39,7 @@ const CHANNEL_CAPACITY: usize = 4;
 pub struct SubtreeMember {
     /// Sanitized inner path (the index key), `/`-separated, no surrounding slashes.
     pub inner_path: String,
-    /// Uncompressed size in bytes, exact: the tree's for a tar or 7z member, and
-    /// for a single compressed file whose format records none, what a counting
-    /// decode pass measured just before the member streams.
+    /// Uncompressed size in bytes.
     pub size: u64,
     /// Last-modified time as a Unix timestamp in seconds, as the tree recorded
     /// it, so an extracted file keeps the member's date.
@@ -82,12 +80,6 @@ impl SubtreeTx {
     /// Reports a decode / byte-source failure to the consumer (best-effort).
     pub(super) fn send_err(&self, err: ArchiveError) {
         let _ = self.0.blocking_send(Err(err));
-    }
-
-    /// Whether the consumer has dropped the reader, for a producer doing work
-    /// that sends nothing yet (a counting pass) to stop early.
-    pub(super) fn is_closed(&self) -> bool {
-        self.0.is_closed()
     }
 }
 

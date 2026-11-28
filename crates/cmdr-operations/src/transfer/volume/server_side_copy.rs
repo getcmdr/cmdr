@@ -13,6 +13,7 @@ use super::super::super::host::AnnouncedOnVolume;
 use super::super::super::state::WriteOperationState;
 use super::super::recovered_name::FinalizeFailure;
 use super::super::staged_write::{CutOffLanding, LandingError, StagedWrite, WriteStaging, resolve_staging};
+use super::super::transfer_driver::FileProgress;
 use super::super::transfer_probe::{TaskPhase, set_task_bytes, set_task_phase};
 use super::super::volume_outage::StartedOn;
 use super::listed_name::std_of;
@@ -71,7 +72,7 @@ pub(super) async fn try_server_side_copy(
     dest_volume: &Arc<dyn Volume>,
     announced_dest: AnnouncedOnVolume<'_>,
     state: &Arc<WriteOperationState>,
-    on_file_progress: &(dyn Fn(u64, u64) -> ControlFlow<()> + Sync),
+    on_file_progress: &(dyn Fn(FileProgress) -> ControlFlow<()> + Sync),
     staging: WriteStaging,
 ) -> Result<ServerSideCopy, FinalizeFailure> {
     // The text exits (the logs, a hard abort's error) read the `std::path`
@@ -202,12 +203,12 @@ pub(super) enum ServerSideCopy {
 /// the operation's own cooperative boundary, so a pause parks there.
 struct EngineCopyProgress<'a> {
     state: &'a Arc<WriteOperationState>,
-    on_file_progress: &'a (dyn Fn(u64, u64) -> ControlFlow<()> + Sync),
+    on_file_progress: &'a (dyn Fn(FileProgress) -> ControlFlow<()> + Sync),
 }
 
 impl ServerCopyProgress for EngineCopyProgress<'_> {
-    fn advanced(&self, done: u64, total: u64) -> ControlFlow<()> {
-        (self.on_file_progress)(done, total)
+    fn advanced(&self, done: u64, _total: u64) -> ControlFlow<()> {
+        (self.on_file_progress)(FileProgress::from(done))
     }
 
     fn checkpoint(&self) -> Pin<Box<dyn Future<Output = ControlFlow<()>> + Send + '_>> {

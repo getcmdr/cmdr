@@ -13,6 +13,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::super::super::state::WriteOperationState;
+use super::super::transfer_driver::FileProgress;
 use super::listed_name::on_volume;
 use super::preflight::SourceFileFacts;
 use super::strategy::WriteStaging;
@@ -44,7 +45,7 @@ pub(crate) async fn move_file_across_volumes(
     dest_volume: &Arc<dyn Volume>,
     dest_path: &Path,
     state: &Arc<WriteOperationState>,
-    on_file_progress: &(dyn Fn(u64, u64) -> ControlFlow<()> + Sync),
+    on_file_progress: &(dyn Fn(FileProgress) -> ControlFlow<()> + Sync),
 ) -> Result<u64, VolumeError> {
     // The rollback engine still hands `std::path` values in.
     let (source_app, dest_app) = (on_volume(source_path), on_volume(dest_path));

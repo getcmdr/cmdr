@@ -74,6 +74,21 @@ don't split them.
 
 The file counter needs nothing: `complete` fires only after `stream_pipe_file` returns `Ok`.
 
+### A file of unknown length: the bar on its work, its bytes beside it
+
+A file whose length shows only at its end (a single `.gz`) reports a `FileProgress` with a `FileEstimate`: how far
+through its WORK it is (the compressed bytes its decode consumed, once per pass) beside the bytes it WROTE. So a leaf
+keeps two high-water marks: `work` (what it adds to `in_flight`, the bar's number) and its tree row's bytes (written,
+what `written_in_flight` sums and the row shows); for a file of known length they're the same number. `estimate.rs` sums
+the estimated leaves (`Estimates`, under the same lock): a leaf's first report registers its work, which grows
+`bytes_total` by exactly that, and a landed one counts as its work, not its bytes, in `bytes_done`
+(`Estimates::done_on_work`). Why the correction rides beside `finished` rather than in it: the serial driver reseeds
+`finished` with its own tally of bytes WRITTEN between sources, and a skip credits a hint's bytes, so `finished` stays
+in bytes and the work's terms are applied on top. Every event from the first then carries `size_estimate` (written
+bytes, the extrapolated whole, `exact` once every such file has settled), since `bytes_done` is no longer the bytes
+written. A transfer with no such file is untouched: `Estimates` stays zero and the event carries `None`. The design:
+`../volume/DETAILS.md` § "A source of unknown length". Pinned by `progress_tests.rs`.
+
 ### The file counter counts COMPLETED files, and the gap that opens is real
 
 `LeafProgress::complete` fires after the write returns, so with a window of `W` the destination can legitimately hold up

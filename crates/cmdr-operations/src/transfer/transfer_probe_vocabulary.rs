@@ -57,6 +57,10 @@ pub(crate) enum TaskPhase {
     /// come back before it runs its file again (`volume_outage.rs`). A
     /// deliberate, bounded, cancelable park: never aborted as a stall.
     WaitingForVolume = 11,
+    /// Reading a source of unknown length (a single `.gz`) to its end to learn
+    /// the length a destination needs before it starts (MTP), ahead of the pass
+    /// that copies it (`volume/stream_pipe_measure.rs`).
+    Measuring = 12,
 }
 
 impl TaskPhase {
@@ -74,6 +78,7 @@ impl TaskPhase {
             Self::Walking => "walking",
             Self::CopyingOnServer => "copying-on-server",
             Self::WaitingForVolume => "waiting-for-volume",
+            Self::Measuring => "measuring",
         }
     }
 
@@ -108,7 +113,9 @@ impl TaskPhase {
             // Walking is WORKING — listing levels and resolving what's there.
             // It waits on the source and the destination in turn, so naming
             // either one would be a guess.
-            | Self::Walking => None,
+            | Self::Walking
+            // Measuring is reading the source to its end: working, like streaming.
+            | Self::Measuring => None,
         }
     }
 
@@ -143,6 +150,7 @@ impl TaskPhase {
             9 => Self::Walking,
             10 => Self::CopyingOnServer,
             11 => Self::WaitingForVolume,
+            12 => Self::Measuring,
             _ => Self::Spawned,
         }
     }

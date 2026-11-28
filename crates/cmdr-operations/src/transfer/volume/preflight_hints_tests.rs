@@ -39,7 +39,7 @@ async fn a_backslash_source_takes_its_own_entrys_hint() {
 
     let hint = hints.source_hints.get(&source).expect("a hint for the source");
     assert!(!hint.is_directory, "the source is the file, not the decoy folder");
-    assert_eq!(hint.size, 3);
+    assert_eq!(hint.size, Some(3));
 }
 
 /// No `/src/sub` at all: `Path`'s Windows split listed it and failed the move.
@@ -72,7 +72,7 @@ async fn hostile_backslash_and_colon_sources_list_their_own_folder() {
     for source in &sources {
         let hint = hints.source_hints.get(source);
         assert!(
-            hint.is_some_and(|hint| !hint.is_directory && hint.size == 1),
+            hint.is_some_and(|hint| !hint.is_directory && hint.size == Some(1)),
             "{source:?}: {hint:?}"
         );
     }

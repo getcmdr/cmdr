@@ -8,6 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use super::measure::Basis;
 use super::{Fault, FileRun, LandingToResume, PipedFile, Stop, auto_yield_tuning};
 use crate::metadata_losses;
 use crate::transfer::checkpoint_stream::CheckpointStream;
@@ -15,6 +16,7 @@ use crate::transfer::interrupted_landing::{create_went_unanswered, settle_unansw
 use crate::transfer::recovered_name::FinalizeFailure;
 use crate::transfer::retry;
 use crate::transfer::staged_write::{LandingError, LandingSource, Resumed, StagedWrite, WriteStaging, resolve_staging};
+use crate::transfer::transfer_driver::FileProgress;
 use crate::transfer::transfer_probe::{TaskPhase, arm_current_task_stall_abort, set_task_bytes, set_task_phase};
 use crate::transfer::volume::piped_file::landed_at_final_name;
 use crate::transfer::volume::remembered_source::{self, Remembered};
@@ -25,14 +27,19 @@ use crate::transfer::volume_outage::{self, StartedOn};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataAsk, MetadataClasses};
-use cmdr_fs::volume::{SourceVersion, StreamWritten, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{SourceVersion, StreamLength, StreamWritten, VolumeError, VolumeReadStream};
 
 /// The source, open and wrapped, with what was asked of it before the write
 /// consumes it.
 pub(super) struct Opened {
     stream: Box<dyn VolumeReadStream>,
     source_reads: SourceReads,
-    size: u64,
+    /// The length the destination is told: the source's own, or what a
+    /// measuring pass counted, or `Unknown` for a destination that takes one.
+    length: StreamLength,
+    /// How a source of unknown length reports its progress (`None` for one of
+    /// known length, whose bytes are its progress).
+    basis: Option<Basis>,
     /// What the destination can't keep of what this file had worth keeping.
     lost: MetadataClasses,
     /// What can't go on until the file has its final name (Locked).
@@ -57,6 +64,9 @@ pub(super) struct CarryOn {
     /// contiguous prefix of the temp, by `Volume::continues_writes`' promise.
     confirmed: Arc<AtomicU64>,
     size: u64,
+    /// A measured source's progress basis, so a carried-on write's bar picks
+    /// up where it was.
+    basis: Option<Basis>,
     lost: MetadataClasses,
     after_landing: CarriedMetadata,
 }
@@ -96,7 +106,8 @@ struct Streaming {
     staged: StagedWrite,
     stream: Box<dyn VolumeReadStream>,
     source_reads: SourceReads,
-    size: u64,
+    length: StreamLength,
+    basis: Option<Basis>,
     at: u64,
     lost: MetadataClasses,
     after_landing: CarriedMetadata,
@@ -167,38 +178,46 @@ impl FileRun<'_> {
     /// path nothing above this await can end it, and a device round trip that
     /// hangs before the first byte is half of the wedge shape. With nothing
     /// staged, the abort has nothing to do but return.
-    pub(super) async fn open_source(&self) -> Result<Opened, Stop> {
-        let state = self.state;
-        let (source_volume, dest_volume) = (self.source_volume, self.dest_volume);
-        set_task_phase(TaskPhase::OpeningSource);
-        // Each step snapshots which session its volumes are on before it runs,
-        // so a failure that turns out to be a replaced session's is run again
-        // rather than reported (`volume_outage::StartedOn`).
-        let started_on = StartedOn::now(&[source_volume, dest_volume]);
-        // What the destination and the loss note below will ask the stream,
-        // so a source that learns it in its open's own frame (SMB's stream
-        // listing) asks only then.
-        let ask = MetadataAsk::for_copy(source_volume.metadata_caps(), dest_volume.metadata_caps());
-        let opened = tokio::select! {
-            biased;
-            () = state.backend_abort.cancelled() => {
-                return Err(hard_abort_error(self.source_path)).at_source(self.source_path).map_err(Stop::Over);
+    ///
+    /// A source of unknown length (a single `.gz`) streams as it is into a
+    /// destination that takes one; any other gets a measuring pass first
+    /// (`stream_pipe_measure.rs`), and the copy that follows declares what it
+    /// counted. `DETAILS.md` § "A source of unknown length".
+    pub(super) async fn open_source(&mut self) -> Result<Opened, Stop> {
+        let stream = loop {
+            let stream = self.open_raw_source().await?;
+            let needs_measuring = stream.total_size() == StreamLength::Unknown
+                && self.measured.is_none()
+                && !self.dest_volume.supports_unknown_length_writes();
+            if !needs_measuring {
+                break stream;
             }
-            opened = source_volume.open_read_stream_for_copy(self.source_app, self.source_facts.size, ask) => opened,
+            self.measured = Some(self.measure(stream).await?);
         };
-        let stream = opened.map_err(|error| Stop::Faulted(Box::new(Fault::OpenSource { error, started_on })))?;
+        let (state, source_volume, dest_volume) = (self.state, self.source_volume, self.dest_volume);
         // Asked of the stream the backend handed out, before anything wraps it.
         let version = stream.source_version();
         let (stream, remembered) = remembered_source::remember(stream);
-        let Some(size) = stream.total_size().known() else {
-            return Err(VolumeError::NotSupported)
-                .at_source(self.source_path)
-                .map_err(Stop::Over);
+        let (length, basis) = match (stream.total_size(), self.measured) {
+            (StreamLength::Known(size), _) => (StreamLength::Known(size), None),
+            (StreamLength::Unknown, measured) => {
+                let stored = stream.stored_progress().map(|stored| stored.total);
+                match measured {
+                    Some(size) => (StreamLength::Known(size), stored.map(|s| Basis::after_measure(s, size))),
+                    None => (StreamLength::Unknown, stored.map(Basis::one_pass)),
+                }
+            }
         };
-        let length = cmdr_fs::volume::StreamLength::Known(size);
-        // Holds the source to `size` too: one that ends short or runs long fails
-        // the write as `SourceChanged` before anything lands (`source_reads.rs`).
+        // Holds the source to a known length (its own, or the measured one):
+        // one that ends short or runs long fails the write as `SourceChanged`
+        // before anything lands (`source_reads.rs`). An unknown one runs to its
+        // end, and a decode that fails on the way fails the write the same way.
         let (stream, source_reads) = source_reads::watch(stream, self.source_path, length);
+        if let Some(basis) = basis {
+            // Its work joins the bar's total now, before its first byte.
+            // allowed-discarded-outcome: a stop is the write's to answer, on its first chunk.
+            let _ = (self.on_file_progress)(basis.progress(0, 0));
+        }
         // An extract carries the archive's quarantine with the rest of what
         // the source reports, so the destination puts it on before the landing
         // like any other xattr (`extract_quarantine.rs`).
@@ -213,12 +232,36 @@ impl FileRun<'_> {
         Ok(Opened {
             stream,
             source_reads,
-            size,
+            length,
+            basis,
             lost,
             after_landing,
             version,
             remembered,
         })
+    }
+
+    /// Opens the source, raced against tier 2. A device round-trip on MTP / SMB
+    /// that can hang on its own, so it has a phase of its own in a dump.
+    async fn open_raw_source(&self) -> Result<Box<dyn VolumeReadStream>, Stop> {
+        let (state, source_volume, dest_volume) = (self.state, self.source_volume, self.dest_volume);
+        set_task_phase(TaskPhase::OpeningSource);
+        // Each step snapshots which session its volumes are on before it runs,
+        // so a failure that turns out to be a replaced session's is run again
+        // rather than reported (`volume_outage::StartedOn`).
+        let started_on = StartedOn::now(&[source_volume, dest_volume]);
+        // What the destination and the loss note will ask the stream, so a
+        // source that learns it in its open's own frame (SMB's stream listing)
+        // asks only then.
+        let ask = MetadataAsk::for_copy(source_volume.metadata_caps(), dest_volume.metadata_caps());
+        let opened = tokio::select! {
+            biased;
+            () = state.backend_abort.cancelled() => {
+                return Err(hard_abort_error(self.source_path)).at_source(self.source_path).map_err(Stop::Over);
+            }
+            opened = source_volume.open_read_stream_for_copy(self.source_app, self.source_facts.size, ask) => opened,
+        };
+        opened.map_err(|error| Stop::Faulted(Box::new(Fault::OpenSource { error, started_on })))
     }
 
     /// Stages this attempt's target and streams the source into it, raced
@@ -229,13 +272,13 @@ impl FileRun<'_> {
         let Opened {
             stream,
             source_reads,
-            size,
+            length,
+            basis,
             lost,
             after_landing,
             version,
             remembered,
         } = opened;
-        let length = cmdr_fs::volume::StreamLength::Known(size);
         // ONE probe, two consumers: the staging decision below and the
         // destination-side foreground yield's floor exemption (handed to the
         // `CheckpointStream`). See `resolve_staging`.
@@ -248,22 +291,28 @@ impl FileRun<'_> {
             write_is_single_shot || dest_volume.publishes_writes_whole(),
         );
         let staged = StagedWrite::begin(state, &**dest_volume, self.announced_dest, resolved_staging);
-        let carry = match version {
-            Some(version) if dest_volume.continues_writes() && staged.writes_a_temp() => Some(CarryOn {
-                version,
-                remembered,
-                confirmed: Arc::new(AtomicU64::new(0)),
-                size,
-                lost,
-                after_landing: after_landing.clone(),
-            }),
+        // Only a write of known length carries on: the rest of an unknown one
+        // has no length to declare.
+        let carry = match (version, length) {
+            (Some(version), StreamLength::Known(size)) if dest_volume.continues_writes() && staged.writes_a_temp() => {
+                Some(CarryOn {
+                    version,
+                    remembered,
+                    confirmed: Arc::new(AtomicU64::new(0)),
+                    size,
+                    basis,
+                    lost,
+                    after_landing: after_landing.clone(),
+                })
+            }
             _ => None,
         };
         self.stream_into(Streaming {
             staged,
             stream,
             source_reads,
-            size,
+            length,
+            basis,
             at: 0,
             lost,
             after_landing,
@@ -332,7 +381,7 @@ impl FileRun<'_> {
             LogPrivate::file_path(source_path),
             carry.size,
         );
-        let left = cmdr_fs::volume::StreamLength::Known(carry.size - at);
+        let left = StreamLength::Known(carry.size - at);
         let stream = carry.remembered.answering(stream);
         let (stream, source_reads) = source_reads::watch(stream, source_path, left);
         let stream = extract_quarantine::quarantine_stream(state, source_volume, stream);
@@ -340,7 +389,8 @@ impl FileRun<'_> {
             staged,
             stream,
             source_reads,
-            size: carry.size,
+            length: StreamLength::Known(carry.size),
+            basis: carry.basis,
             at,
             lost: carry.lost,
             after_landing: carry.after_landing.clone(),
@@ -360,7 +410,8 @@ impl FileRun<'_> {
             staged,
             stream,
             source_reads,
-            size,
+            length,
+            basis,
             at,
             lost,
             after_landing,
@@ -368,9 +419,8 @@ impl FileRun<'_> {
             single_shot_promise: write_is_single_shot,
             single_shot_staging,
         } = streaming;
-        let length = cmdr_fs::volume::StreamLength::Known(size);
         // Wrap so a paused op parks (and a long copy yields to foreground)
-        // between bounded windows. `size` is read off the raw stream first — the
+        // between bounded windows. `length` is read off the raw stream first — the
         // wrapper forwards `total_size()` unchanged, so the destination still sees
         // the real size. The wrapper carries BOTH volumes: the source drives the
         // read-side auto-yield (downloads), the destination drives the bounded
@@ -388,7 +438,9 @@ impl FileRun<'_> {
             write_is_single_shot,
         ));
         set_task_phase(TaskPhase::Streaming);
-        set_task_bytes(at, size);
+        if let Some(size) = length.known() {
+            set_task_bytes(at, size);
+        }
         // The watchdog ACTING: a task that sits inside a backend call with
         // zero byte movement for `STALL_ABORT_AFTER` has its wait ended here, and
         // the transport error that produces feeds straight back into the retry.
@@ -427,11 +479,17 @@ impl FileRun<'_> {
         // (`CarryOn`). ❌ Never its live count: SMB's runs ahead of what it
         // has proven.
         let confirmed = carry.as_ref().map(|carry| Arc::clone(&carry.confirmed));
+        // A source of unknown length moves the bar by how far its decode is
+        // through the stored bytes, as of the chunk just written.
+        let stored_read = &source_reads;
         let write_progress = |progress: cmdr_fs::volume::StreamWriteProgress| {
             if let Some(confirmed) = &confirmed {
                 confirmed.store(progress.continues_from, Ordering::Release);
             }
-            on_file_progress(progress.bytes_written, size)
+            on_file_progress(match basis {
+                Some(basis) => basis.progress(progress.bytes_written, stored_read.stored_read()),
+                None => FileProgress::from(progress.bytes_written),
+            })
         };
         let started_on = StartedOn::now(&[source_volume, dest_volume]);
         let target_app = staged.target_app();
@@ -478,7 +536,10 @@ impl FileRun<'_> {
                     .map_err(Stop::Over);
             }
         };
-        if create_went_unanswered(staged.write_mode(), &write_result) {
+        // Only a single-shot write goes unanswered, and only a known length is one.
+        if let Some(size) = length.known()
+            && create_went_unanswered(staged.write_mode(), &write_result)
+        {
             self.unanswered_create = Some((size, lost));
         }
         match write_result {

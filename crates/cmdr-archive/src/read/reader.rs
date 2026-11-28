@@ -19,8 +19,11 @@
 //! cursor, so concurrent entry reads don't contend.
 
 use std::io::Read;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use cmdr_fs::rt::Runtime;
+use cmdr_fs::volume::StoredProgress;
 use tokio::sync::mpsc;
 
 use super::error::ArchiveError;
@@ -45,6 +48,29 @@ pub struct ArchiveEntryReader {
     total_size: Option<u64>,
     bytes_read: u64,
     finished: bool,
+    /// The entry reached its end (as opposed to an error ending it).
+    ended: bool,
+    /// For an entry of unknown length: how far the decoder is through the
+    /// stored bytes ([`StoredTap`]), what a copy's progress is based on.
+    stored: Option<StoredTap>,
+}
+
+/// How far a decoder is through the stored (compressed) bytes it reads: the
+/// position its [`SourceReader`](super::source::SourceReader) has reached,
+/// shared with the producer's blocking thread, and their exact total.
+#[derive(Debug, Clone)]
+pub(super) struct StoredTap {
+    pub(super) read: Arc<AtomicU64>,
+    pub(super) total: u64,
+}
+
+impl StoredTap {
+    pub(super) fn new(total: u64) -> Self {
+        Self {
+            read: Arc::new(AtomicU64::new(0)),
+            total,
+        }
+    }
 }
 
 /// The producer's send side: a chunk sink with backpressure. `send` returns
@@ -84,6 +110,8 @@ impl ArchiveEntryReader {
             total_size,
             bytes_read: 0,
             finished: false,
+            ended: false,
+            stored: None,
         }
     }
 
@@ -99,22 +127,27 @@ impl ArchiveEntryReader {
         self.bytes_read
     }
 
-    /// This reader, declaring `total_size` bytes: what a counting pass measured
-    /// for an entry whose archive records no size.
-    pub(super) fn with_total_size(self, total_size: u64) -> Self {
+    /// This reader, reporting how far its decoder is through the stored bytes
+    /// `tap` counts: for an entry the archive records no exact size for.
+    pub(super) fn with_stored_tap(self, tap: StoredTap) -> Self {
         Self {
-            total_size: Some(total_size),
+            stored: Some(tap),
             ..self
         }
     }
 
-    /// Decodes the rest of the entry, keeping nothing, and answers how many bytes
-    /// it held. Dropping the future stops the decode, as dropping the reader does.
-    pub(super) async fn count_to_end(mut self) -> Result<u64, ArchiveError> {
-        while let Some(chunk) = self.next_chunk().await {
-            chunk?;
-        }
-        Ok(self.bytes_read)
+    /// How far the decoder is through the stored bytes, for an entry of unknown
+    /// length (`None` for one whose length is known). Reaches the stored total
+    /// once the entry has ended cleanly, whatever bytes past its end the decoder
+    /// left unread.
+    pub fn stored_progress(&self) -> Option<StoredProgress> {
+        let tap = self.stored.as_ref()?;
+        let read = if self.ended {
+            tap.total
+        } else {
+            tap.read.load(Ordering::Relaxed).min(tap.total)
+        };
+        Some(StoredProgress { read, total: tap.total })
     }
 
     /// Returns the next decoded chunk, `None` at end of entry, or an error if
@@ -135,6 +168,7 @@ impl ArchiveEntryReader {
             }
             None => {
                 self.finished = true;
+                self.ended = true;
                 None
             }
         }

@@ -8,6 +8,10 @@
 //! labels the failure with the side that actually refused
 //! (`transfer_error.rs::PathedVolumeError`).
 //!
+//! It also notes how far a source of unknown length is through its stored
+//! bytes after each chunk ([`SourceReads::stored_read`]), which is what such a
+//! file's progress is based on (`stream_pipe_measure.rs::Basis`).
+//!
 //! The same wrapper holds the source to its declared length (#538):
 //! `StreamLength::Known(n)` promises exactly `n` bytes, and a destination that
 //! copies until EOF would otherwise land a short or overlong file under the
@@ -22,35 +26,53 @@ use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use super::transfer_error::{PathRole, PathedVolumeError};
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses};
 use cmdr_fs::pluralize::pluralize_grouped;
-use cmdr_fs::volume::{ScanStop, StreamLength, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{ScanStop, StoredProgress, StreamLength, VolumeError, VolumeReadStream};
 
-/// Whether a watched source stream failed a read. Shared with the stream, which
+/// Whether a watched source stream failed a read, and how far a source of
+/// unknown length is through its stored bytes. Shared with the stream, which
 /// the destination owns once the write starts.
-pub(super) struct SourceReads(Arc<AtomicBool>);
+pub(super) struct SourceReads {
+    failed: Arc<AtomicBool>,
+    stored_read: Arc<AtomicU64>,
+}
 
 impl SourceReads {
+    fn new(failed: bool) -> Self {
+        Self {
+            failed: Arc::new(AtomicBool::new(failed)),
+            stored_read: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
     /// For a write that reads no stream (a link's target is already in hand):
     /// nothing it can fail on is the source's.
     pub(super) fn unwatched() -> Self {
-        Self(Arc::new(AtomicBool::new(false)))
+        Self::new(false)
     }
 
     /// For a source that failed before any stream existed (a resume refused at
     /// its open): the failure is the source's.
     pub(super) fn failed() -> Self {
-        Self(Arc::new(AtomicBool::new(true)))
+        Self::new(true)
+    }
+
+    /// How far a source of unknown length is through its stored bytes, as of
+    /// the last chunk it handed out (`VolumeReadStream::stored_progress`). `0`
+    /// for one that says nothing.
+    pub(super) fn stored_read(&self) -> u64 {
+        self.stored_read.load(Ordering::Acquire)
     }
 
     /// Labels a failed `write_from_stream` with the side that broke: the source,
     /// at `source_path`, when one of its reads failed, else the destination, at
     /// `dest_path`.
     pub(super) fn label(&self, error: VolumeError, source_path: &Path, dest_path: &Path) -> PathedVolumeError {
-        if self.0.load(Ordering::Acquire) {
+        if self.failed.load(Ordering::Acquire) {
             PathedVolumeError::new(PathRole::Source, source_path, error)
         } else {
             PathedVolumeError::new(PathRole::Destination, dest_path, error)
@@ -66,20 +88,22 @@ pub(super) fn watch(
     source_path: &Path,
     declared: StreamLength,
 ) -> (Box<dyn VolumeReadStream>, SourceReads) {
-    let failed = Arc::new(AtomicBool::new(false));
+    let reads = SourceReads::new(false);
     let watched = Box::new(WatchedStream {
         inner: stream,
-        failed: Arc::clone(&failed),
+        failed: Arc::clone(&reads.failed),
+        stored_read: Arc::clone(&reads.stored_read),
         source_path: source_path.display().to_string(),
         declared,
         delivered: 0,
     });
-    (watched, SourceReads(failed))
+    (watched, reads)
 }
 
 struct WatchedStream {
     inner: Box<dyn VolumeReadStream>,
     failed: Arc<AtomicBool>,
+    stored_read: Arc<AtomicU64>,
     /// What a `SourceChanged` names.
     source_path: String,
     declared: StreamLength,
@@ -128,12 +152,25 @@ impl VolumeReadStream for WatchedStream {
             if matches!(chunk, Some(Err(_))) {
                 self.failed.store(true, Ordering::Release);
             }
+            if let Some(stored) = self.inner.stored_progress() {
+                self.stored_read.store(stored.read, Ordering::Release);
+            }
             chunk
         })
     }
 
+    /// The length the engine declared: a source of unknown length that a
+    /// measuring pass counted is `Known` from here on, so a destination that
+    /// asks the stream sees the same promise its `length` argument made.
     fn total_size(&self) -> StreamLength {
-        self.inner.total_size()
+        match self.declared {
+            StreamLength::Known(_) => self.declared,
+            StreamLength::Unknown => self.inner.total_size(),
+        }
+    }
+
+    fn stored_progress(&self) -> Option<StoredProgress> {
+        self.inner.stored_progress()
     }
 
     fn bytes_read(&self) -> u64 {

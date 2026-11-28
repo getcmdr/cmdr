@@ -9,6 +9,7 @@ use cmdr_fs::rt::Runtime;
 
 use super::super::{ArchiveFormat, ArchiveIndex, BytesSource, SubtreeExtractReader};
 use super::*;
+use crate::read::reader::CHUNK_SIZE;
 use crate::test_fixtures::{COMPRESSED_NOTES, COMPRESSED_TAIL, compressed_fixture};
 
 /// The outer file's date in these tests, distinct from gzip's recorded MTIME.
@@ -182,36 +183,16 @@ async fn only_an_exact_size_is_declared_as_the_read_length() {
 }
 
 #[tokio::test]
-async fn the_one_pass_extract_yields_the_one_file_with_its_exact_size() {
-    // xz's size is read from its index; gzip's and a concatenated zstd's are
-    // measured by a counting pass, so the copy engine can still hold the member
-    // to an exact length.
-    for (name, inner) in [
-        ("notes.txt.xz", "notes.txt"),
-        ("notes.txt.gz", "notes.txt"),
-        ("two-members.txt.gz", "notes.txt"),
-        ("two-frames.txt.zst", "two-frames.txt"),
-    ] {
-        let (index, source) = index_named(name, compressed_fixture(name));
-        let expected = if name.starts_with("two-") {
-            [COMPRESSED_NOTES, COMPRESSED_TAIL].concat()
-        } else {
-            COMPRESSED_NOTES.to_vec()
-        };
-        // From the root, and from the file itself: both are the whole subtree.
-        for root in ["", inner] {
-            let mut reader = index.open_subtree_extract(root, Arc::clone(&source), None, &Runtime::current());
-            let got = drain_subtree(&mut reader).await;
-            assert_eq!(got.len(), 1, "{name} from {root:?}");
-            let (size, data) = &got[inner];
-            assert_eq!(*size, expected.len() as u64, "{name}");
-            assert_eq!(*data, expected, "{name}");
-        }
-    }
+async fn the_one_file_has_no_one_pass_producer() {
+    // One member, so its per-entry read is already the single decode: the copy
+    // engine never routes here, and the extractor yields nothing if asked.
+    let (index, source) = index_named("notes.txt.gz", compressed_fixture("notes.txt.gz"));
+    let mut reader = index.open_subtree_extract("", source, None, &Runtime::current());
+    assert!(drain_subtree(&mut reader).await.is_empty());
 }
 
 #[tokio::test]
-async fn a_copy_read_declares_the_measured_size_when_the_format_records_none() {
+async fn a_read_of_unknown_length_reports_how_far_it_is_through_the_compressed_bytes() {
     for (name, inner, expected) in [
         ("notes.txt.gz", "notes.txt", COMPRESSED_NOTES.to_vec()),
         ("notes.txt.br", "notes.txt", COMPRESSED_NOTES.to_vec()),
@@ -220,33 +201,62 @@ async fn a_copy_read_declares_the_measured_size_when_the_format_records_none() {
             "two-frames.txt",
             [COMPRESSED_NOTES, COMPRESSED_TAIL].concat(),
         ),
-        // Exact already: no counting pass, the index's number.
-        ("notes.txt.xz", "notes.txt", COMPRESSED_NOTES.to_vec()),
     ] {
-        let (index, source) = index_named(name, compressed_fixture(name));
+        let bytes = compressed_fixture(name);
+        let (index, source) = index_named(name, bytes);
         let mut reader = index
-            .open_read_for_copy(inner, source, None, &Runtime::current())
-            .await
+            .open_read(inner, source, None, &Runtime::current())
             .expect("opens");
-        assert_eq!(reader.total_size(), Some(expected.len() as u64), "{name}");
+        assert_eq!(reader.total_size(), None, "{name}: one decode, no measured length");
+        let total = bytes.len() as u64;
+        let mut last = reader.stored_progress().expect("a stored total to base progress on");
+        assert_eq!(last.total, total, "{name}");
         let mut out = Vec::new();
         while let Some(chunk) = reader.next_chunk().await {
             out.extend_from_slice(&chunk.expect("decodes"));
+            let now = reader.stored_progress().expect("still reported");
+            assert!(
+                now.read >= last.read && now.read <= total,
+                "{name}: {last:?} then {now:?}"
+            );
+            last = now;
         }
         assert_eq!(out, expected, "{name}");
+        assert_eq!(
+            reader.stored_progress().map(|p| p.read),
+            Some(total),
+            "{name}: done means all of it"
+        );
     }
 }
 
 #[tokio::test]
-async fn a_copy_read_of_a_corrupt_stream_fails_at_the_measure() {
-    let mut bytes = compressed_fixture("notes.txt.bz2").to_vec();
-    let middle = bytes.len() / 2;
-    bytes[middle] ^= 0xff;
-    let (index, source) = index_named("notes.txt.bz2", &bytes);
-    let opened = index
-        .open_read_for_copy("notes.txt", source, None, &Runtime::current())
-        .await;
-    assert!(opened.is_err(), "a stream that can't be measured can't be copied");
+async fn a_read_of_known_length_reports_no_stored_progress() {
+    let (index, source) = index_named("notes.txt.xz", compressed_fixture("notes.txt.xz"));
+    let reader = index
+        .open_read("notes.txt", source, None, &Runtime::current())
+        .expect("opens");
+    assert_eq!(reader.total_size(), Some(COMPRESSED_NOTES.len() as u64));
+    assert_eq!(reader.stored_progress(), None);
+}
+
+#[test]
+fn only_a_file_without_an_exact_size_counts_as_unknown_length() {
+    for (name, unknown) in [
+        ("notes.txt.gz", 1),
+        ("notes.txt.bz2", 1),
+        ("notes.txt.br", 1),
+        ("notes.txt.Z", 1),
+        // A first frame's size is listed, never promised: still unknown.
+        ("notes.txt.zst", 1),
+        ("notes.txt.xz", 0),
+    ] {
+        let (index, _) = index_named(name, compressed_fixture(name));
+        let inner = only_entry(&index).name;
+        assert_eq!(index.unknown_length_files(""), unknown, "{name}: the folder");
+        assert_eq!(index.unknown_length_files(&inner), unknown, "{name}: the file");
+        assert_eq!(index.unknown_length_files("other.txt"), 0, "{name}: not a file in it");
+    }
 }
 
 #[tokio::test]

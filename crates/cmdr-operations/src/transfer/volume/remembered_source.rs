@@ -113,6 +113,10 @@ impl VolumeReadStream for Recording {
         self.inner.stop_signal()
     }
 
+    fn stored_progress(&self) -> Option<cmdr_fs::volume::StoredProgress> {
+        self.inner.stored_progress()
+    }
+
     fn source_version(&self) -> Option<SourceVersion> {
         self.inner.source_version()
     }
@@ -152,6 +156,10 @@ impl VolumeReadStream for Answering {
 
     fn stop_signal(&self) -> ScanStop {
         self.inner.stop_signal()
+    }
+
+    fn stored_progress(&self) -> Option<cmdr_fs::volume::StoredProgress> {
+        self.inner.stored_progress()
     }
 
     fn source_version(&self) -> Option<SourceVersion> {

@@ -70,7 +70,7 @@ impl TopLevelConflicts {
         // produced one, so the resolver keeps its trait-call fallback rather
         // than trusting a defaulted `false`.
         let source_hint = self.source_hints.get(&source_path).copied();
-        let source_size_hint = source_hint.and_then(|h| (!h.is_directory).then_some(h.size));
+        let source_size_hint = source_hint.and_then(|h| h.size);
         let source_is_directory_hint = source_hint.map(|h| h.is_directory);
         log::debug!(
             "{}: conflict detected at {} (source_is_directory_hint={:?})",
@@ -115,7 +115,7 @@ impl TopLevelConflicts {
                 // file counter when every source is skipped. Dirs report 0 in
                 // `source_hints` by convention (the recursive total isn't
                 // tracked there); per-file skips credit the real size.
-                let bytes_accounted = source_hint.map(|h| h.size).unwrap_or(0);
+                let bytes_accounted = source_hint.and_then(|h| h.size).unwrap_or(0);
                 ConflictDecision::Skip { bytes_accounted }
             }
             Some(rc) => {

@@ -153,10 +153,12 @@ ONCE. The extractor mechanism lives in `src/read/DETAILS.md` § "One-pass subtre
 `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "One-pass sequential extract". A plain `.tar` and zip are
 random-access and keep the per-entry path unchanged.
 
-**A copy's read declares an exact length; a view's may not.** `open_read_stream_for_copy` and the at-offset read open
-through `ArchiveIndex::open_read_for_copy`, while `open_read_stream` (F3, previews) streams at once. They differ only
-for a single compressed file whose format records no size (a `.gz`): the view declares `StreamLength::Unknown`, and the
-copy pays a counting decode pass first so the copy engine gets the length it holds every source to. Why, and the cost:
+**A read of unknown length is honest about it, a copy's as much as a view's.** For a single compressed file whose format
+records no size (a `.gz`), every read stream declares `StreamLength::Unknown` and answers
+`VolumeReadStream::stored_progress` (how far the decode is through the compressed file, whose size is known), and
+`Volume::unknown_length_files` names it, off the index, for the copy's scan. The copy engine streams it in one decode
+and measures it first only for a destination that needs a length up front
+(`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source of unknown length"). The format side:
 `src/read/DETAILS.md` § "Single compressed files".
 
 ### Decision: `get_space_info` delegates to the parent volume
@@ -404,10 +406,10 @@ ustar-at-257), the double-extension split, and the typed split's agreement with 
 `src/boundary_on_parent_test.rs` the parent-aware confirm (the local-or-remote fork, a folder named `foo.zip`, a
 mislabeled file, and the sniff's refuse-typed routing on a missing primitive or a transient fault).
 `src/volume_compressed_test.rs` drives a single compressed file through the trait on a local and a remote parent (the
-listing's unknown size, the view's unknown length versus the copy's measured one, the one-pass extract, every codec over
-`read_range`); the copy engine's own F5 cells are
-`crates/cmdr-operations/src/transfer/volume/strategy_compressed_file_tests.rs`. The reading-core, mutation, and watch
-tests live with their modules.
+listing's unknown size, a copy's read of unknown length and its compressed progress, `unknown_length_files`, every codec
+over `read_range`); the copy engine's own cells are
+`crates/cmdr-operations/src/transfer/volume/strategy_compressed_file_tests.rs` and `unknown_length_tests.rs` beside it.
+The reading-core, mutation, and watch tests live with their modules.
 
 ## Left for later
 

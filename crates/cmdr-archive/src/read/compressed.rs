@@ -10,9 +10,9 @@
 //! guarantee holds here as everywhere.
 //!
 //! Reading it is one sequential decode from the start, through the shared
-//! [`open_decoder`], read to the stream's end: a single compressed file has
-//! nothing to seek past, so `open_read` and the one-pass subtree extract do the
-//! same thing.
+//! [`open_decoder`], read to the stream's end. With only one file to reach, a
+//! per-entry read IS the single pass, so this format has no one-pass subtree
+//! producer (`ArchiveVolume::extraction_is_sequential` answers `false`).
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -21,11 +21,10 @@ use std::sync::Arc;
 use cmdr_fs::rt::Runtime;
 
 use super::error::ArchiveError;
-use super::extract::{SubtreeMember, SubtreeTx};
 use super::format::{Compression, decompressed_name, open_decoder};
 use super::name::{SanitizedName, sanitize_entry_name};
 use super::raw::RawEntry;
-use super::reader::{ArchiveEntryReader, CHUNK_SIZE, ChunkTx, pump_chunks, pump_read};
+use super::reader::{ArchiveEntryReader, ChunkTx, StoredTap, pump_read};
 use super::source::{ArchiveByteSource, SourceReader};
 
 /// What the reading core can't learn from a compressed stream's bytes but a
@@ -75,7 +74,10 @@ impl CompressedStore {
     }
 
     /// Opens a streaming reader over the decompressed file at `inner`: one decode
-    /// from the start of the stream to its end.
+    /// from the start of the stream to its end. With no exact `length`, the
+    /// reader reports how far the decode is through the compressed bytes
+    /// ([`ArchiveEntryReader::stored_progress`]), which a copy bases its progress
+    /// on.
     pub(super) fn open_read(
         &self,
         inner: &str,
@@ -87,89 +89,31 @@ impl CompressedStore {
             return Err(ArchiveError::NotFound(inner.to_string()));
         }
         let compression = self.compression;
-        Ok(ArchiveEntryReader::spawn_with(runtime, length, move |tx| {
-            stream_entry(source, compression, &tx);
-        }))
+        if length.is_some() {
+            return Ok(ArchiveEntryReader::spawn_with(runtime, length, move |tx| {
+                stream_entry(SourceReader::new(source), compression, &tx);
+            }));
+        }
+        let tap = StoredTap::new(source.size());
+        let read = Arc::clone(&tap.read);
+        Ok(ArchiveEntryReader::spawn_with(runtime, None, move |tx| {
+            stream_entry(SourceReader::tapped(source, read), compression, &tx);
+        })
+        .with_stored_tap(tap))
     }
 
-    /// What the one-pass producer ([`stream_subtree`]) owns on its blocking
-    /// thread.
-    pub(super) fn subtree_job(&self) -> SubtreeJob {
-        SubtreeJob {
-            compression: self.compression,
-            member: self.member.clone(),
-            size_is_exact: self.size_is_exact,
-        }
-    }
-}
-
-/// The one-pass producer's share of the store.
-pub(super) struct SubtreeJob {
-    compression: Compression,
-    member: Option<String>,
-    size_is_exact: bool,
-}
-
-/// The one-pass subtree extract: the one member, if it's wanted, decoded to the
-/// stream's end. A copy holds every member to its size, so a member whose size
-/// isn't exact is measured by a counting pass first (the same price
-/// [`ArchiveIndex::open_read_for_copy`](super::ArchiveIndex::open_read_for_copy)
-/// pays), and that pass stops as soon as the consumer leaves.
-pub(super) fn stream_subtree(
-    source: Arc<dyn ArchiveByteSource>,
-    job: SubtreeJob,
-    mut wanted: HashMap<String, SubtreeMember>,
-    tx: &SubtreeTx,
-) {
-    let SubtreeJob {
-        compression,
-        member,
-        size_is_exact,
-    } = job;
-    let Some(mut member) = member.and_then(|path| wanted.remove(&path)) else {
-        return;
-    };
-    if !size_is_exact {
-        match count_decoded(&source, compression, || tx.is_closed()) {
-            Ok(Some(size)) => member.size = size,
-            Ok(None) => return,
-            Err(err) => return tx.send_err(err),
-        }
-    }
-    if !tx.send_member(member) {
-        return;
-    }
-    let decoded = open_decoder(compression, Box::new(SourceReader::new(source)))
-        .and_then(|decoder| pump_chunks(decoder, None, |chunk| tx.send_chunk(chunk), ArchiveError::from));
-    if let Err(err) = decoded {
-        tx.send_err(err);
-    }
-}
-
-/// Decodes the whole stream keeping nothing, and answers how many bytes it held;
-/// `None` once `gone` says nobody wants the answer anymore (checked per chunk).
-fn count_decoded(
-    source: &Arc<dyn ArchiveByteSource>,
-    compression: Compression,
-    gone: impl Fn() -> bool,
-) -> Result<Option<u64>, ArchiveError> {
-    let mut decoder = open_decoder(compression, Box::new(SourceReader::new(Arc::clone(source))))?;
-    let mut scratch = vec![0u8; CHUNK_SIZE];
-    let mut total = 0u64;
-    loop {
-        if gone() {
-            return Ok(None);
-        }
-        match decoder.read(&mut scratch)? {
-            0 => return Ok(Some(total)),
-            n => total += n as u64,
-        }
+    /// How many files a copy of `inner` can't know the length of before it reads
+    /// them: the one file, when its size isn't exact, whether `inner` names it or
+    /// the folder holding it.
+    pub(super) fn unknown_length_files(&self, inner: &str) -> usize {
+        let names_it = inner.is_empty() || self.member.as_deref() == Some(inner);
+        usize::from(names_it && self.member.is_some() && !self.size_is_exact)
     }
 }
 
 /// Decodes the whole stream into `tx`, to its end.
-fn stream_entry(source: Arc<dyn ArchiveByteSource>, compression: Compression, tx: &ChunkTx) {
-    match open_decoder(compression, Box::new(SourceReader::new(source))) {
+fn stream_entry(reader: SourceReader, compression: Compression, tx: &ChunkTx) {
+    match open_decoder(compression, Box::new(reader)) {
         Ok(decoder) => pump_read(decoder, tx, None, ArchiveError::from),
         Err(err) => tx.send_err(err),
     }

@@ -237,11 +237,11 @@ impl RollbackRunner for ReversalRunner {
                         // retry, and stall detection. The callback carries BOTH: the
                         // stop travels to the backend as a `Break`, and the bytes so
                         // far move the bar inside one large file.
-                        let on_progress = |written: u64, _total: u64| {
+                        let on_progress = |progress: super::transfer::transfer_driver::FileProgress| {
                             if self.should_stop() {
                                 return ControlFlow::Break(());
                             }
-                            self.frame(written, false);
+                            self.frame(progress.written, false);
                             ControlFlow::Continue(())
                         };
                         Ok(move_file_across_volumes(
