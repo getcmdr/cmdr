@@ -2190,9 +2190,9 @@ drops a directory entry whether or not the directory still holds children.
 
 **Decision (David, 2026-11-28): a source whose length shows only at its end (a single `.gz`, `.bz2`, `.br`, `.Z`, or a
 zstd / LZ4 frame without a recorded size) decodes ONCE, with honest progress from the compressed side, and is measured
-first only for a destination that truly needs the length before it starts.** Before, the archive measured every such
-copy with a counting decode: twice the CPU, twice a NAS's reads, the bar at zero for the whole first pass, and no pause
-during it.
+first only for a destination that truly needs the length before it starts.** Why: measuring every such copy with a
+counting decode costs twice the CPU and twice a NAS's reads, and an archive-side measure ran with the bar at zero for
+the whole first pass and no pause during it.
 
 The pieces, in the order a copy meets them:
 

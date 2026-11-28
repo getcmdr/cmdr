@@ -454,8 +454,7 @@
     "description": "The size figure in the copy/move dialog's scan stats (before the person confirms), shown instead of a plain size when the selection holds a compressed file (like a .gz) whose real size only shows once it has been read to the end. With known=yes it reads “at least 1.2 GB”: the size of everything else, which the compressed file adds to. With known=no (nothing else has a size) it reads “size unknown”. Sits in a short row beside “123 files / 4 folders”, so keep it short and lowercase like those labels. <size> renders the formatted size (a widget, no inner text).",
     "placeholders": {
       "known": "“yes” when part of the size is known (shows “at least <size>”), “no” when none of it is"
-    },
-    "screenshot": "conflict-dialog.png"
+    }
   },
   "fileOperations.transferDialog.scanDir": "{count, plural, one {folder} other {folders}}",
   "@fileOperations.transferDialog.scanDir": {

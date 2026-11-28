@@ -73,8 +73,9 @@ bzip2 = "0.6.1"
 ruzstd = "0.9.0"
 lzma-rust2 = "0.25.0"
 # The LZ4, brotli, and Unix `compress` codecs (`.lz4`, `.br`, `.Z`, and their
-# `.tar.*`), all pure-Rust and decode-only. `lz4rip` is the LZ4 crate the rest of the workspace
-# is moving to (its frame decoder reads concatenated frames as one stream).
+# `.tar.*`), all pure-Rust and decode-only. `lz4rip` is the one LZ4 codec the app
+# ships (ADB and `smb2` use it too); its frame decoder reads concatenated frames as
+# one stream.
 # `brotli-decompressor` is Dropbox's decoder, already in the graph through
 # `brotli`; its window caps at 16 MiB by the format. `compcol` (`#![forbid(unsafe_code)]`,
 # no dependencies with these features) carries Unix `compress`'s LZW, whose table

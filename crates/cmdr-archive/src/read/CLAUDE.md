@@ -31,25 +31,26 @@ the `Volume` trait, capability flags, and any write path.
   it.** No `Accepted` inner path escapes its root. Don't swap in rc-zip's coarser `Entry::sanitized_name`.
 - **Format is decided by NAME SUFFIX (`format_for_name`, the single source of truth), then confirmed by per-format magic
   (in `../boundary.rs`).** Longest-suffix wins: `.tar.gz` is a gzip tar, a bare `.gz` a one-file folder.
-- **We drive rc-zip's sans-IO fsm directly, NOT `rc-zip-tokio`** (it decompresses on the executor).
+- **We drive rc-zip's sans-IO fsm, NOT `rc-zip-tokio`** (it decompresses on the executor).
 - **Decompression runs on the passed `Runtime`'s blocking pool**, ❌ never an ambient `spawn_blocking`; reads are
   chunked, never whole-entry buffered.
-- **Compressed tar, 7z, cab, and a single compressed file are SEQUENTIAL**; plain `.tar`, zip, and LZH are random.
-  `ArchiveFormat::is_sequential` declares the class (surfaced as `Volume::extraction_is_sequential`).
+- **Compressed tar, 7z, cab, and a single compressed file are SEQUENTIAL** (`ArchiveFormat::is_sequential`); plain
+  `.tar`, zip, and LZH are random. `Volume::extraction_is_sequential` says `false` for a single file: one read is its
+  one decode.
 - **A size is listed only where the format records one, and a read declares only an exact one**, else `Unknown` with its
   `stored_progress`. ❌ Never a guessed or measured size: the copy engine measures. DETAILS § "Single compressed files".
-- **Encryption: browsing usually works; extraction decrypts with a per-archive password.** Zip (ZipCrypto and WinZip
-  AES) decrypts through the `zip` crate's `by_index_decrypt`, paired by LOCAL HEADER OFFSET (❌ never by ordinal, which
-  a duplicate name shifts). No password ⇒ `Encrypted`; wrong ⇒ `WrongPassword`, typed. A HEADER-encrypted 7z needs the
-  password to even BROWSE. DETAILS § "Decryption (zip)", `../../DETAILS.md` § "Password-protected archives".
+- **Encryption: browsing usually works; extraction decrypts with a per-archive password.** Zip decrypts through the
+  `zip` crate's `by_index_decrypt`, paired by LOCAL HEADER OFFSET (❌ never by ordinal: duplicate names shift it). No
+  password ⇒ `Encrypted`; wrong ⇒ `WrongPassword`, typed. A HEADER-encrypted 7z needs the password to even BROWSE.
+  DETAILS § "Decryption (zip)", `../../DETAILS.md` § "Password-protected archives".
 - **`ArchiveNode::mode` is what the archive RECORDED, `None` when it recorded nothing.** ❌ Never a plausible `0o644`:
   the copy engine puts it on what an extract writes. Low nine bits only; setuid/setgid/sticky drop at the parser.
 - **The index cache key is `(path, size, mtime)`**; `index_for_local` is blocking, call it from `spawn_blocking`.
 - **DoS caps**: per-entry depth (`name::MAX_COMPONENT_DEPTH`, over-deep entries quarantine), total node count
-  (`raw::MAX_TREE_NODES`), an xz block's dictionary (`format::XZ_MEMORY_LIMIT_KIB`, every xz path, zip's included), and
-  an LZH member's buffer (`lha_codec::MAX_BUFFERED_BYTES`) fail as `TooLarge`; one sidecar's and one index's held xattr
-  bytes drop metadata. ❌ Don't remove any. DETAILS § "Resource caps".
+  (`raw::MAX_TREE_NODES`), an xz block's dictionary (`format::XZ_MEMORY_LIMIT_KIB`, zip's too), and an LZH member's
+  buffer (`lha_codec::MAX_BUFFERED_BYTES`) fail as `TooLarge`; one sidecar's and one index's held xattr bytes drop
+  metadata. ❌ Don't remove any. DETAILS § "Resource caps".
 - **AppleDouble sidecars (`__MACOSX/._x`, a tar's `._x`) pair AFTER the sanitizer and never become nodes**: their xattrs
   ride the item (`item_xattrs`). DETAILS § "AppleDouble sidecars".
 
-Depth, rationale, and the full test list: `DETAILS.md`. Read it before any non-trivial work here.
+Depth, rationale, and tests: `DETAILS.md`. Read it before any non-trivial work here.

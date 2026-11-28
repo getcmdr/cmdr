@@ -32,9 +32,8 @@ reasons that are both load-bearing here:
 the per-method decoders (deflate/deflate64/bzip2/lzma/zstd/xz/ppmd via cargo features on `rc-zip`). `rc-zip` is vendored
 (`vendor/rc-zip/CMDR-PATCH.md`): its zstd (method 93) decoder runs on the pure-Rust `ruzstd`, the tar path's decoder
 too, so no C libzstd ships; xz (95) and PPMd (98, what 7-Zip and WinZip write) are our additions, over `lzma-rust2`'s
-sans-IO `XzStream` and `ppmd-rust`'s `Ppmd8Decoder`. A future remote source implements the same `ArchiveByteSource`
-trait — one uniform seam for local and remote — which is cleaner than `rc-zip-tokio`'s GAT `HasCursor` for our caching
-needs.
+sans-IO `XzStream` and `ppmd-rust`'s `Ppmd8Decoder`. A remote source implements the same `ArchiveByteSource` trait — one
+uniform seam for local and remote — which is cleaner than `rc-zip-tokio`'s GAT `HasCursor` for our caching needs.
 
 ## The byte-source seam (`ArchiveByteSource`)
 
@@ -342,9 +341,9 @@ the parsers and the index share. `EntryStore` (in `index.rs`) is the ONLY per-fo
 reader and, in `spawn_subtree_extract`, picks the one-pass producer, so `extract.rs` stays a format-free channel plus
 consumer. `sidecars.rs` never sees the store: `ArchiveIndex::read_sidecar` checks the claimed size
 (`LazySidecar::claimed_size_fits`), opens the entry, and hands the reader to `LazySidecar::read_capped`, which bounds
-the decoder's actual output. So `index → {raw, sidecars, extract, zip, tar, sevenz}`, each parser → `{raw, extract}`,
-and `sidecars → raw`. Why: `index.rs` used to be the vocabulary floor AND the dispatcher, so these five modules sat in
-one `module-cycles` tangle (#421). A parser or `sidecars` importing from `index` re-welds it.
+the decoder's actual output. So `index → {raw, sidecars, extract, zip, tar, sevenz, compressed, lha, cab}`, each parser
+→ `{raw, extract}`, and `sidecars → raw`. Why: `index.rs` used to be the vocabulary floor AND the dispatcher, so these
+five modules sat in one `module-cycles` tangle (#421). A parser or `sidecars` importing from `index` re-welds it.
 
 **Format detection (`format.rs`).** `format_for_name` is the single source of truth (both
 `has_supported_archive_extension` and the FE mirror defer to it). It matches by NAME SUFFIX, longest-first, so `.tar.gz`
@@ -395,8 +394,9 @@ cases (content + header, right/wrong/no password, plus a solid-block subtree ext
 
 **Access class — the sequential trap (`ArchiveFormat::is_sequential`, `Volume::extraction_is_sequential`).** A plain
 `.tar` is RANDOM-access: `TarStore` records each member's data offset, so `open_read` seeks and streams the member's
-exact bytes (no decompression). A COMPRESSED tar and 7z are SEQUENTIAL: there's no random access into the decoded
-stream.
+exact bytes (no decompression); a zip or LZH member is one byte range a read seeks to and decodes alone. A COMPRESSED
+tar, 7z, a cabinet (§ "Cabinets"), and a single compressed file (§ "Single compressed files") are SEQUENTIAL: there's no
+random access into the decoded stream.
 
 - **tar (compressed):** `open_read` prefix-decodes the whole stream from the start, matching entries by their sanitized
   name, and streams the target — O(prefix) per entry, bounded memory (data before the target is decoded and discarded).
@@ -407,10 +407,10 @@ stream.
 
 **One-pass subtree extract (`extract.rs`).** A per-entry `open_read` re-decodes the prefix, so extracting a whole
 subtree file-by-file would be O(n²). `ArchiveIndex::open_subtree_extract(inner_root, source)` decodes the stream ONCE
-instead: a `spawn_blocking` producer (`tar::stream_subtree` / `sevenz::stream_subtree`) drives a single decoder and, for
-each wanted FILE member in ARCHIVE order, emits a header frame then its data chunks through one bounded channel. The
-consumer (`SubtreeExtractReader`) pulls members with `next_member()` and drains each with `next_chunk()`. Details that
-make it correct and bounded:
+instead: a `spawn_blocking` producer (`tar::stream_subtree` / `sevenz::stream_subtree` / `cab::stream_subtree`, one
+decode per folder) drives a single decoder and, for each wanted FILE member in ARCHIVE order, emits a header frame then
+its data chunks through one bounded channel. The consumer (`SubtreeExtractReader`) pulls members with `next_member()`
+and drains each with `next_chunk()`. Details that make it correct and bounded:
 
 - **Files only, never directories.** The wanted set is computed from the parsed tree (files under `inner_root`, each as
   the `SubtreeMember` the producer sends: its tree size, so it matches `scan_for_copy` totals, and its tree date, so an
@@ -424,8 +424,9 @@ make it correct and bounded:
 - **Bounded memory + drop-cancel.** Same channel discipline as `ArchiveEntryReader`: `pump_chunks` bounds each chunk to
   `CHUNK_SIZE` and the channel to `CHANNEL_CAPACITY`, so peak memory is independent of the subtree size; dropping the
   reader closes the channel and the producer's next `send` fails, stopping the decode.
-- **Random-access formats yield nothing.** A zip / plain-tar store has no producer (the planner never routes it here —
-  it gates on `Volume::extraction_is_sequential`), so `spawn` drops the sink and the stream is empty.
+- **Random-access formats yield nothing.** A zip, plain-tar, or LZH store has no producer, nor has a single compressed
+  file's (the planner never routes them here: it gates on `Volume::extraction_is_sequential`), so `spawn` drops the sink
+  and the stream is empty.
 
 **Remote (SMB/MTP).** tar/7z fall out of the remote seams naturally: `SourceReader` reads over any `ArchiveByteSource`,
 including the parent-backed `VolumeByteSource`, so a remote tar/7z browses and extracts through the parent's ranged

@@ -147,14 +147,15 @@ disk, `ThisMachineOnly` for one on an OS-mounted share (the watch is FSEvents on
 to other clients there), `None` otherwise. `can_watch_listings` stays `false`: that flag drives the generic per-listing
 FSEvents dir-watcher, which can't watch an archive-inner path — the archive self-watches its backing `.zip` instead.
 
-**Bulk extract is one-pass for sequential archives.** Extracting a whole subtree from a compressed tar / solid 7z would
-be O(n²) if the copy engine read it entry-by-entry (each `open_read_stream` re-decodes the prefix). It doesn't:
-`Volume::extraction_is_sequential` declares the class, and the copy planner routes a sequential directory source through
-a one-pass extractor (`Volume::open_sequential_extract` → `ArchiveIndex::open_subtree_extract`) that decodes the stream
-ONCE. The extractor mechanism lives in `src/read/DETAILS.md` § "One-pass subtree extract"; the copy-engine dispatch
-(create dirs from the tree, then a single decode pass for the files) lives in
-`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "One-pass sequential extract". A plain `.tar` and zip are
-random-access and keep the per-entry path unchanged.
+**Bulk extract is one-pass for sequential archives.** Extracting a whole subtree from a compressed tar / solid 7z /
+cabinet would be O(n²) if the copy engine read it entry-by-entry (each `open_read_stream` re-decodes the prefix). It
+doesn't: `Volume::extraction_is_sequential` declares the class, and the copy planner routes a sequential directory
+source through a one-pass extractor (`Volume::open_sequential_extract` → `ArchiveIndex::open_subtree_extract`) that
+decodes the stream ONCE. The extractor mechanism lives in `src/read/DETAILS.md` § "One-pass subtree extract"; the
+copy-engine dispatch (create dirs from the tree, then a single decode pass for the files) lives in
+`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "One-pass sequential extract". A plain `.tar`, zip, and LZH
+are random-access and keep the per-entry path. So does a single compressed file: it holds one file, whose per-entry read
+already is the one decode (`extraction_is_sequential` answers `false`).
 
 **A read of unknown length is honest about it, a copy's as much as a view's.** For a single compressed file whose format
 records no size (a `.gz`), every read stream declares `StreamLength::Unknown` and answers
@@ -274,10 +275,11 @@ empty, so the frontend re-prompts (pinned by `volume_test`'s LRU-semantic test).
 `set_password` overwrites, and the frontend overwrites-then-retries after a `WrongPassword`.
 
 **Where the password threads in.** `password_snapshot()` flows into every parse and read seam that can hit encrypted
-bytes: `open_read` (per-entry extract, via `open_stream`), `open_sequential_extract` (compressed tar / solid 7z bulk
-extract — a content-encrypted solid 7z decrypts here), AND `index()`/`load()` parse (a header-encrypted 7z needs the
-password to read its metadata; zip and content-encrypted 7z ignore it at parse). Each seam takes `Option<&str>`; the
-`Volume` trait's read methods are NOT widened with a password param — the password stays internal to the backend.
+bytes: `open_read` (per-entry extract, via `open_stream`), `open_sequential_extract` (compressed tar / solid 7z /
+cabinet bulk extract — a content-encrypted solid 7z decrypts here), AND `index()`/`load()` parse (a header-encrypted 7z
+needs the password to read its metadata; zip and content-encrypted 7z ignore it at parse). Each seam takes
+`Option<&str>`; the `Volume` trait's read methods are NOT widened with a password param — the password stays internal to
+the backend.
 
 **Typed signal to the frontend — two paths.** `Encrypted` / `WrongPassword` map to
 `VolumeError::NeedsPassword { container: Archive, wrong_attempt }` (above). The `container` is what lets the frontend
