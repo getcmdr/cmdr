@@ -450,7 +450,11 @@ impl ArchiveIndex {
     pub fn unknown_length_files(&self, inner_path: &str) -> usize {
         match &self.store {
             EntryStore::Compressed(store) => store.unknown_length_files(normalize_lookup(inner_path)),
-            EntryStore::Zip(_) | EntryStore::Tar(_) | EntryStore::SevenZ(_) => 0,
+            EntryStore::Zip(_)
+            | EntryStore::Tar(_)
+            | EntryStore::SevenZ(_)
+            | EntryStore::Lha(_)
+            | EntryStore::Cab(_) => 0,
         }
     }
 

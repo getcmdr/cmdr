@@ -81,6 +81,13 @@ impl SubtreeTx {
     pub(super) fn send_err(&self, err: ArchiveError) {
         let _ = self.0.blocking_send(Err(err));
     }
+
+    /// Whether the consumer has dropped the reader. `pump_chunks` returns `Ok`
+    /// either way, so a producer that would decode further before its next send
+    /// (a cabinet skipping to the next file in its folder) asks this to stop.
+    pub(super) fn is_closed(&self) -> bool {
+        self.0.is_closed()
+    }
 }
 
 /// The consumer side of the one-pass extractor: pull members with
