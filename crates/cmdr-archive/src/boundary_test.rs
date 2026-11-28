@@ -203,6 +203,19 @@ fn an_lzh_confirms_by_its_member_header_at_every_level() {
 }
 
 #[test]
+fn a_cab_confirms_by_its_header_and_a_mislabeled_one_doesnt() {
+    use crate::test_fixtures::cab_fixture;
+    for fixture in ["1", "2", "3", "gcab-mszip"] {
+        let (_dir, cab) = on_disk("real.cab", cab_fixture(fixture));
+        assert!(confirm_archive_boundary_at(&at(&cab, "x")).is_some(), "{fixture}");
+    }
+    let (_dir, upper) = on_disk("SETUP.CAB", cab_fixture("1"));
+    assert!(confirm_archive_boundary_at(&at(&upper, "x")).is_some());
+    let (_dir, fake) = on_disk("fake.cab", b"plain text that only looks like an archive by name");
+    assert!(confirm_archive_boundary_at(&at(&fake, "x")).is_none());
+}
+
+#[test]
 fn an_lz4_brotli_or_compress_tar_confirms_by_its_streams_magic() {
     use crate::test_fixtures::compressed_tar_fixture;
     for (name, codec) in [

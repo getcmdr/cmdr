@@ -173,6 +173,67 @@ impl io::Read for SourceRangeReader {
     }
 }
 
+/// A read-ahead window over a source, for a parser that walks small records
+/// (LZH member headers, a cabinet's directory and data-block headers): a
+/// [`view`](Self::view) inside the window costs nothing, and one outside it
+/// refills the window from that offset with at least `refill` bytes, so a
+/// remote archive of records that sit close together costs one ranged read per
+/// window, not one per record.
+pub(super) struct ReadWindow<'a> {
+    source: &'a dyn ArchiveByteSource,
+    size: u64,
+    refill: usize,
+    start: u64,
+    bytes: Vec<u8>,
+}
+
+impl<'a> ReadWindow<'a> {
+    /// A window over `source` that refills `refill` bytes at a time.
+    pub(super) fn new(source: &'a dyn ArchiveByteSource, refill: usize) -> Self {
+        Self {
+            source,
+            size: source.size(),
+            refill,
+            start: 0,
+            bytes: Vec::new(),
+        }
+    }
+
+    /// Up to `len` bytes at `offset`, fewer only where the file ends (or where
+    /// the source stops short).
+    pub(super) fn view(&mut self, offset: u64, len: usize) -> io::Result<&[u8]> {
+        let end = offset.saturating_add(len as u64).min(self.size).max(offset);
+        if offset < self.start || end > self.start + self.bytes.len() as u64 {
+            // `end - offset` is at most `len`, so it fits a `usize`.
+            let want = usize::try_from(end - offset).unwrap_or(len);
+            self.fill(offset, want.max(self.refill))?;
+        }
+        let from = usize::try_from(offset - self.start).unwrap_or(usize::MAX);
+        let to = usize::try_from(end - self.start)
+            .unwrap_or(usize::MAX)
+            .min(self.bytes.len());
+        Ok(self.bytes.get(from..to).unwrap_or_default())
+    }
+
+    /// Refills the window with up to `len` bytes from `offset`.
+    fn fill(&mut self, offset: u64, len: usize) -> io::Result<()> {
+        let left = usize::try_from(self.size.saturating_sub(offset)).unwrap_or(usize::MAX);
+        self.start = offset;
+        self.bytes.clear();
+        self.bytes.resize(len.min(left), 0);
+        let mut filled = 0;
+        while filled < self.bytes.len() {
+            let n = self.source.read_at(offset + filled as u64, &mut self.bytes[filled..])?;
+            if n == 0 {
+                break;
+            }
+            filled += n;
+        }
+        self.bytes.truncate(filled);
+        Ok(())
+    }
+}
+
 /// An in-memory archive source over a shared byte buffer.
 ///
 /// Used by tests (hand-crafted hostile fixtures, no disk) and available for a

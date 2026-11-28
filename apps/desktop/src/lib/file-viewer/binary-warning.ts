@@ -91,6 +91,7 @@ const OTHER_BINARY_EXTS = new Set([
   '7z',
   'lzh',
   'lha',
+  'cab',
   'rar',
   'dmg',
   'iso',

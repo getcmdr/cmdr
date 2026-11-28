@@ -168,6 +168,13 @@ describe('pathInsideArchive — tar family and 7z', () => {
       expect(isWritableArchiveName(name), name).toBe(false)
     }
   })
+
+  it('reads a cabinet as a read-only archive', () => {
+    for (const name of ['setup.cab', 'DRIVER.CAB']) {
+      expect(pathInsideArchive(`/dir/${name}/inner`), name).toBe(true)
+      expect(isWritableArchiveName(name), name).toBe(false)
+    }
+  })
 })
 
 describe('archiveNameFromPath — the archive display name for a prompt', () => {

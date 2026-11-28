@@ -65,6 +65,9 @@ pub(crate) fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) ->
         // A member header's method id (`-lh5-`) at offset 2, with its level's
         // size field plausible. A self-extracting `.exe` LZH isn't routed.
         ArchiveFormat::Lha => super::read::starts_an_lha_header(header),
+        // `MSCF`, the zero field after it, and major version 1. A
+        // self-extracting `.exe` cabinet isn't routed.
+        ArchiveFormat::Cab => super::read::starts_a_cab_header(header),
         ArchiveFormat::Compressed(compression) => bytes_match_compression_magic(compression, header),
     }
 }

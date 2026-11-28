@@ -10,7 +10,9 @@ use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, System, ZipWriter};
 
+mod cab;
 mod lha;
+pub use cab::*;
 pub use lha::*;
 
 /// A file to write into a fixture zip.

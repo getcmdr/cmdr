@@ -3,7 +3,8 @@
 //! by itself (the per-file pipe), and the folder's root (the one-pass extract).
 //! gzip records no trustworthy size, so both paths lean on the archive measuring
 //! one; an xz records it, so it doesn't. An LZH is random-access, so its copy
-//! reads member by member through the same entry point.
+//! reads member by member through the same entry point; a cabinet is
+//! sequential, so its folder copies in one pass.
 
 use super::test_support::make_state;
 use super::*;
@@ -14,7 +15,8 @@ use std::sync::Arc;
 
 use cmdr_archive::ArchiveVolume;
 use cmdr_archive::test_fixtures::{
-    COMPRESSED_NOTES, COMPRESSED_TAIL, LHA_FILE1, LHA_FILE2, compressed_fixture, lha_fixture,
+    CAB_FILE1, CAB_FILE2, COMPRESSED_NOTES, COMPRESSED_TAIL, LHA_FILE1, LHA_FILE2, cab_fixture, compressed_fixture,
+    lha_fixture,
 };
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::host::VolumeHost;
@@ -146,4 +148,35 @@ async fn f5_out_of_an_lzh_copies_a_file_and_the_whole_archive_member_by_member()
         .expect("the tree lands");
     assert_eq!(read_dest(&dest, "/out/file1").await.expect("landed"), LHA_FILE1);
     assert_eq!(read_dest(&dest, "/out/file2").await.expect("landed"), LHA_FILE2);
+}
+
+/// A cabinet (`sample.cab`, libarchive's LZX fixture) on disk, browsed as a folder.
+fn cab_source() -> (TestDir, PathBuf, Arc<dyn Volume>) {
+    let dir = TestDir::new("cab-copy");
+    let path = dir.join("sample.cab");
+    std::fs::write(&path, cab_fixture("3")).expect("write the fixture");
+    let parent: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("parent").with_local_fs_access());
+    let format = cmdr_archive::format_for_name("sample.cab").expect("a cabinet suffix");
+    let volume: Arc<dyn Volume> = Arc::new(ArchiveVolume::new(parent, path.clone(), format, VolumeHost::detached()));
+    (dir, path, volume)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn f5_out_of_a_cab_copies_a_file_and_the_whole_cabinet_in_one_pass() {
+    let (_dir, archive, source) = cab_source();
+    let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("dest"));
+    let bytes = copy(&source, &archive.join("dir2/file2"), false, &dest, "/file2")
+        .await
+        .expect("the file lands");
+    assert_eq!(bytes, CAB_FILE2.len() as u64);
+    assert_eq!(read_dest(&dest, "/file2").await.expect("landed"), CAB_FILE2);
+
+    // The cabinet's root: sequential, so the planner extracts its folder in one pass.
+    copy(&source, &archive, true, &dest, "/out")
+        .await
+        .expect("the tree lands");
+    assert_eq!(read_dest(&dest, "/out/dir1/file1").await.expect("landed"), CAB_FILE1);
+    assert_eq!(read_dest(&dest, "/out/dir2/file2").await.expect("landed"), CAB_FILE2);
+    assert_eq!(read_dest(&dest, "/out/zero").await.expect("landed"), vec![0; 33_000]);
+    assert!(read_dest(&dest, "/out/empty").await.expect("landed").is_empty());
 }

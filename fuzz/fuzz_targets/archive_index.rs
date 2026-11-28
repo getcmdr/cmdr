@@ -1,6 +1,6 @@
 //! Archive browsing and reading: `ArchiveIndex::parse_named` over an in-memory archive in
-//! each format (zip via rc-zip, tar under every codec, 7z, LZH, a single compressed file
-//! under every codec), the synthetic-tree walk,
+//! each format (zip via rc-zip, tar under every codec, 7z, LZH, a cabinet, a single
+//! compressed file under every codec), the synthetic-tree walk,
 //! and a bounded read of the first few files. Checks the index-level Zip Slip
 //! guarantee on every node the tree lists.
 #![no_main]
@@ -14,9 +14,11 @@ use cmdr_archive::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, BytesSource, 
 const FILES_READ: usize = 3;
 const BYTES_PER_FILE: u64 = 256 * 1024;
 
-/// ❗ Append only: a seed's first byte picks its format by index here, so an
-/// insertion re-routes every committed seed after it.
-const FORMATS: [ArchiveFormat; 11] = [
+/// ❗ Append only: a seed's first byte picks its format by index here (and past
+/// the end, a [`COMPRESSED_NAMES`] entry), so an insertion re-routes every
+/// committed seed after it. An append shifts only the compressed names, which no
+/// committed seed picks.
+const FORMATS: [ArchiveFormat; 12] = [
     ArchiveFormat::Zip,
     ArchiveFormat::Tar(TarCodec::Plain),
     ArchiveFormat::Tar(TarCodec::Gzip),
@@ -28,6 +30,7 @@ const FORMATS: [ArchiveFormat; 11] = [
     ArchiveFormat::Tar(TarCodec::Lzw),
     ArchiveFormat::SevenZ,
     ArchiveFormat::Lha,
+    ArchiveFormat::Cab,
 ];
 
 /// A single compressed file under every codec, picked by name as the app picks

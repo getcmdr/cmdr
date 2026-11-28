@@ -78,11 +78,17 @@ lzma-rust2 = "0.25.0"
 # `brotli-decompressor` is Dropbox's decoder, already in the graph through
 # `brotli`; its window caps at 16 MiB by the format. `compcol` (`#![forbid(unsafe_code)]`,
 # no dependencies with these features) carries Unix `compress`'s LZW, whose table
-# caps at 65,536 codes. Its `lha` feature carries LZH's `-lh1-` to `-lh7-`.
+# caps at 65,536 codes. Its `lha` feature carries LZH's `-lh1-` to `-lh7-`, and
+# `lzx` and `quantum` a cabinet's LZX (window ≤ 2 MiB) and Quantum (≤ 2 MiB).
 lz4rip = "0.12.10"
 brotli-decompressor = "6.0.1"
-compcol = { version = "0.8.0", default-features = false, features = ["std", "lzw", "lha"] }
-# LZH member names: Shift_JIS and Windows-1252 (`encoding_rs`) and CP437
+compcol = { version = "0.8.0", default-features = false, features = ["std", "lzw", "lha", "lzx", "quantum"] }
+# A cabinet's MSZIP: raw deflate per data block, with the 32 KiB history carried
+# from block to block. flate2 can preset that history only on a zlib backend, so
+# the inflate core flate2 already runs on (same version, no new crate) decodes
+# into one 32 KiB ring that every block's back-references reach into.
+miniz_oxide = "0.9.1"
+# LZH and cabinet names: Shift_JIS and Windows-1252 (`encoding_rs`) and CP437
 # (`oem_cp`), decoded best-effort the way rc-zip decodes a zip's. Both are
 # already in the graph through rc-zip, at these versions.
 encoding_rs = "0.8.44"
@@ -145,7 +151,7 @@ zstd = "0.14"
 zip = { version = "9.8.0", default-features = false, features = ["zstd"] }
 # The brotli ENCODER for in-memory `.tar.br` fixtures; `lzw` is the `.Z` one the
 # lib already links. Test builds only.
-compcol = { version = "0.8.0", default-features = false, features = ["std", "lzw", "lha", "brotli"] }
+compcol = { version = "0.8.0", default-features = false, features = ["std", "lzw", "lha", "lzx", "quantum", "brotli"] }
 # `CancellationToken`, for the cancelable-listing test. Same version and feature
 # shape as `cmdr-fs`'s, so no second copy enters the graph.
 tokio-util = { version = "0.7.18", default-features = false }

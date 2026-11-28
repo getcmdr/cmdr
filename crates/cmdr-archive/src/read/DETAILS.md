@@ -168,7 +168,8 @@ without `--long`; past it the frame fails as `TooLarge`), an LZ4 block at 4 MiB,
 (`brotli-decompressor` 6.0.1 refuses the large-window extension), Unix `compress`'s LZW table at 2^16 codes (`compcol`
 0.8.0), and deflate and bzip2 at their formats' fixed 32 KiB and 900 KB. A decompression bomb therefore costs CPU, never
 memory: output streams through the bounded channel below. The one decoder that holds its input is LZH's, capped per
-member (§ "LZH / LHA").
+member (§ "LZH / LHA"). A cabinet's windows are bounded by its format and range-checked before a decoder exists (§
+"Cabinets").
 
 ## Zip Slip guarantee (`sanitize_entry_name`)
 
@@ -325,7 +326,7 @@ file, parses on a miss); call it from `spawn_blocking`. No eviction policy here 
 
 ## tar and 7z (read-only, multi-format core)
 
-The read core serves three formats behind ONE tree + query surface. Only parsing and the per-entry read handle differ;
+The read core serves every format behind ONE tree + query surface. Only parsing and the per-entry read handle differ;
 the Zip Slip sanitizer (`name.rs`), the synthetic-tree builder and DoS caps (`index.rs`), the byte-source seam
 (`source.rs`), the cache, and `ArchiveEntryReader` are all format-agnostic.
 
@@ -360,8 +361,9 @@ bzip2, xz, zstd, LZ4, brotli, `compress`), each with its short aliases.
 The boundary detector (`../boundary.rs`) then confirms with per-format magic (`bytes_match_archive_magic`; a compressed
 tar takes its compression's check, the same one a single file takes): zip `PK`, gzip `1f 8b`, bzip2 `BZh`, xz
 `fd 37 7a 58 5a 00`, zstd `28 b5 2f fd`, LZ4 frame `04 22 4d 18`, Unix `compress` `1f 9d`, 7z `37 7a bc af 27 1c`, an
-LZH's method id (`-lh5-`) at offset 2 with its level's size field plausible (`lha_header::starts_an_lha_header`), and —
-the one that isn't at offset 0 — a plain tar's `ustar` at offset 257, so the confirm reads a 512-byte prefix
+LZH's method id (`-lh5-`) at offset 2 with its level's size field plausible (`lha_header::starts_an_lha_header`), a
+cabinet's `MSCF` with its zero `reserved1` and major version 1 (`cab_header::starts_a_cab_header`), and — the one that
+isn't at offset 0 — a plain tar's `ustar` at offset 257, so the confirm reads a 512-byte prefix
 (`ARCHIVE_MAGIC_PREFIX_LEN`). Brotli has no signature, so its confirm DECODES that prefix and accepts it unless the
 decoder calls the bytes invalid (running out of input is fine), capped at 64 KiB of output; a mislabeled `.br` fails
 within a few bytes.
@@ -495,14 +497,15 @@ bytes, ended by a zero byte.
 - **Integrity: every read checks the member's length and CRC16 at its end** (`CheckedMember`), typed `Corrupt` through a
   private error type downcast at the pump (`classify_read_error`), as compcol's own errors are downcast in
   `lha_codec::classify`. ❌ Never by message.
-- **Names: decoded once the walk has seen every header**, so an archive's names read in one encoding (`NameDecoder`): a
-  UTF-16 name wins, then a recorded code page (UTF-8, 932, 437, 1252), then UTF-8 if every remaining name is valid
-  UTF-8, then Shift_JIS if every one decodes cleanly as it (LHA was above all the Japanese archiver), else each header's
-  OS default: CP437 for MS-DOS, OS/2, and level 0, Windows-1252 otherwise. `0xFF` (the folder separator in level 1 to 3
-  folder headers, and a level 0/1 quirk in names) becomes `/` BEFORE decoding, which is safe because `0xFF` is never
-  part of a UTF-8 or Shift_JIS character, while `\` is split only AFTER decoding, by the sanitizer, because it's a
-  Shift_JIS trail byte (`表` is `95 5C`). Tradeoff: a European name that happens to decode cleanly as Shift_JIS reads as
-  kanji. Then every name passes `sanitize_entry_name`.
+- **Names: decoded once the walk has seen every header**, so an archive's names read in one encoding (`NameDecoder`,
+  over the archive-wide choice in `name_encoding.rs`, which cabinets share): a UTF-16 name wins, then a recorded code
+  page (UTF-8, 932, 437, 1252), then UTF-8 if every remaining name is valid UTF-8, then Shift_JIS if every one decodes
+  cleanly as it (LHA was above all the Japanese archiver), else each header's OS default: CP437 for MS-DOS, OS/2, and
+  level 0, Windows-1252 otherwise. `0xFF` (the folder separator in level 1 to 3 folder headers, and a level 0/1 quirk in
+  names) becomes `/` BEFORE decoding, which is safe because `0xFF` is never part of a UTF-8 or Shift_JIS character,
+  while `\` is split only AFTER decoding, by the sanitizer, because it's a Shift_JIS trail byte (`表` is `95 5C`).
+  Tradeoff: a European name that happens to decode cleanly as Shift_JIS reads as kanji. Then every name passes
+  `sanitize_entry_name`.
 - **What a member records**: a link (Unix mode `S_IFLNK`) names its target after a `|` in its own name, which the
   listing drops; mode is the low nine bits, `None` when no Unix mode was recorded (a DOS attribute byte isn't one); a
   DOS time (levels 0 and 1 without a Unix extension) is the writer's wall clock, read like a zip's
@@ -512,6 +515,69 @@ bytes, ended by a zero byte.
   whose data runs past the file's end is the last one: it lists, and its read fails `Corrupt`, so a cut-off download
   still shows what it holds. Bytes after the zero end mark (libarchive's `withjunk` fixture) are ignored. A
   self-extracting `.exe` LZH isn't routed (the boundary magic wants a method id at offset 2).
+
+## Cabinets (`cab.rs`, `cab_header.rs`, `cab_codec.rs`)
+
+`.cab` is `ArchiveFormat::Cab`, read-only. A cabinet is a header, its folders, its files, then each folder's data
+blocks. A FOLDER is the compression unit: its files are byte ranges (`uoffFolderStart`, `cbFile`) of the one stream its
+data blocks decode to.
+
+- **Our own sans-IO record parser** (`cab_header.rs`): each of CFHEADER, CFFOLDER, CFFILE, and the CFDATA header takes
+  the bytes at its start and answers the record or `NeedBytes(n)`, and never reads. Every length is checked against the
+  buffer; a file name past 256 bytes and a cabinet or disk name past 255 are refused before they're buffered; the
+  reserve areas (per cabinet, folder, and data block) are skipped by their recorded lengths. Written from Microsoft's
+  public Cabinet File Format spec (MS-CAB), with libarchive's reader as a cross-check of field offsets; no code ported,
+  and libmspack (LGPL) not read.
+- **Integrity: every data block's checksum is verified** when the writer recorded one (0 means none): the spec's
+  `CSUMCompute` over the data, then over the header's lengths and reserve seeded with that. A mismatch is `Corrupt`.
+- **Decision: sequential (`is_sequential` is `true`).** MSZIP's deflate history, LZX's, and Quantum's all carry from
+  block to block across a folder, so a file is reachable only by decoding its folder from the start, and the data blocks
+  record no index to seek by. Folders are independent, which the one-pass extract uses: it groups the wanted files by
+  folder, decodes each folder ONCE, and delivers its files in stream order (sorted by offset; a hostile cabinet whose
+  files overlap gets that folder decoded again from the start rather than a wrong range). Most cabinets have a single
+  folder, so this is the solid-7z shape.
+- **Decoders through one seam (`cab_codec.rs`)**, each folder's blocks fed in order:
+  - Stored: a block's bytes, which must equal its decoded length.
+  - MSZIP: `CK` plus a raw deflate stream per block, whose back-references reach into the previous blocks' output
+    (makecab's cabinets do; gcab's don't). flate2 can preset that 32 KiB history only on a zlib backend, so the block
+    decodes with `miniz_oxide`'s inflate core (flate2's own backend, same version) into one 32 KiB ring: a fresh decoder
+    per block, the ring (no non-wrapping flag) as its history. A block may not decode past its header's length, checked
+    as it goes, so a deflate bomb stops at 32 KiB.
+  - LZX: `compcol`'s CAB-profile decoder over the blocks joined, window from `typeCompress` (15 to 21 bits), E8
+    translation per the stream's first bit, a 16-bit realign per 32 KiB frame (verified by reading compcol 0.8.0's LZX
+    decoder source, 2026-11-28, and by libarchive's `lzx_e8` and `lzx_16bit` fixtures). Its framing needs the folder's
+    whole decoded length up front (the last frame ends there; a shorter length would cut it and translate its E8 calls
+    differently), so a read first hops the folder's data block headers (`Blocks::decoded_len`, a 4 KiB window, no data
+    read): one extra pass of small reads per LZX read, free locally, a few round trips remotely.
+  - Quantum: `compcol`'s decoder with the folder's window (10 to 21 bits), over each block followed by the `0xFF` a
+    Quantum frame ends on, which a cabinet leaves out (libmspack's `cabd` adds it the same way, per compcol's notes). It
+    records no length, so a reader takes only the bytes it needs.
+  - Anything else (a method past 3, a window out of range) lists, and its files read as typed `Unsupported`.
+- **Memory**: every window is bounded by the format (2 MiB for LZX and Quantum, 32 KiB for MSZIP) and range-checked by
+  the parser before a decoder is built, and a block's stored bytes by its 16-bit length. Nothing holds a folder.
+- **Multi-cabinet sets are out of scope.** A file marked continued from the previous cabinet (`0xFFFD`, `0xFFFF`) or to
+  the next (`0xFFFE`) lists with its size and reads as typed `Unsupported`, and so does every file of the first folder
+  when any file continues into it (its stream starts in the other cabinet). A file of the last folder that isn't itself
+  continued lies before the split and reads. A block that decodes to 0 bytes (a split block) ends what the folder holds
+  here. The one-pass extract refuses a wanted unreadable file before decoding anything, so a copy lands nothing rather
+  than a part.
+- **Names**: UTF-8 when `_A_NAME_IS_UTF` is set; else the cabinet's own code page, decided once (`name_encoding.rs`):
+  UTF-8 if every such name is, else Shift_JIS if every one decodes cleanly, else Windows-1252 (the ANSI code page
+  makecab wrote outside East Asia). `\` separates folders and is split by the sanitizer only after decoding, so a
+  Shift_JIS trail byte never cuts a name.
+- **What a file records**: a DOS date and time, the writer's wall clock, read like a zip's (`zip_times`; makecab writes
+  local time, gcab 1.6 writes UTC, so a gcab cabinet lists hours off outside UTC, as in 7-Zip); DOS attributes only, so
+  `mode` is `None`; no compressed size of its own (it's a range of its folder's stream), so 0.
+- **Broken cabinets**: fewer than four bytes or no `MSCF` is `NotAnArchive`; a major version other than 1 `Unsupported`;
+  a cut-off directory or a file naming a folder the cabinet lacks is `Corrupt` for the whole parse. A cut-off data
+  block, a checksum mismatch, a block of the wrong length, MSZIP without `CK` or with a deflate stream that doesn't
+  decode, and a file running past what its folder decodes to are `Corrupt` at the read, typed through a private
+  `DataFault` downcast at the pump (`cab_codec::classify`), never by message. A match into history the folder hasn't
+  produced yet reads the zeroed window in MSZIP and LZX, where libarchive refuses it (`lzx_invalid_history`): wrong
+  bytes for a broken cabinet, never memory outside the window.
+- **Remote parents**: the directory walk reads through a 64 KiB window (`source::ReadWindow`, shared with LZH), so a
+  remote cabinet's index is usually one ranged read (pinned by `a_remote_cabinets_directory_is_one_ranged_read`), and a
+  folder decode reads its blocks through a 64 KiB buffer.
 
 ## Testing
 
@@ -559,3 +625,13 @@ an independent bitwise CRC16), and the hostile cases fail typed: traversal names
 fields, truncation at a header and in data, an unsupported method, a member past the buffer cap, and every prefix and
 single-byte flip of a small archive. `lha_header_test.rs` pins the parser's `NeedBytes` contract and the magic check;
 `../volume_lha_test.rs` drives the `Volume` trait on a local and a remote parent.
+
+`cab_test.rs` reads libarchive's cabinet fixtures (`test-fixtures/cab/`, BSD-2: makecab's stored, MSZIP, and LZX
+cabinets, plus its LZX, name, two-folder, multi-cabinet, and regression cases) and one gcab-made MSZIP cabinet (four
+blocks, a UTF-8 name), provenance on `test_fixtures::cab_fixture`; `7z x` CRCs and libarchive's own expectations were
+the oracle. `test_fixtures::cab_archive` writes what no tool does on demand (Quantum folders from compcol's test
+vectors, reserve areas, continuation flags, unknown methods, hostile blocks), with an independently written checksum. It
+pins the one-pass extract (one decode per folder, overlapping files), bounded chunks, every hostile case typed, and
+every prefix and byte flip of the makecab fixtures. `cab_header_test.rs` pins the parsers' `NeedBytes` contract, the
+name caps, the compression field, and the checksum; `../volume_cab_test.rs` drives the `Volume` trait (the one-pass
+extract included) on a local and a remote parent.

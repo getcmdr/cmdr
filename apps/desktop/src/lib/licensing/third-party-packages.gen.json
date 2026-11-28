@@ -586,6 +586,12 @@
       "url": "https://github.com/image-rs/color_quant.git"
     },
     {
+      "name": "compcol",
+      "version": "0.8.0",
+      "license": "MIT",
+      "url": "https://github.com/KarpelesLab/compcol"
+    },
+    {
       "name": "compression-codecs",
       "version": "0.4.46",
       "license": "MIT OR Apache-2.0",

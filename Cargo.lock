@@ -1584,6 +1584,7 @@ dependencies = [
  "log",
  "lz4rip",
  "lzma-rust2",
+ "miniz_oxide 0.9.1",
  "notify-debouncer-full",
  "oem_cp",
  "positioned-io",
