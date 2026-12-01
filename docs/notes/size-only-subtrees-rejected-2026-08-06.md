@@ -99,14 +99,12 @@ Reference material if anyone picks it up:
 2. Global hardlink dedup without per-file rows, given 92.2% cross-directory partners.
 3. A marking signal that doesn't silently swallow dependency source people search.
 
-## The instruments, which outlived the plan
+## The instruments
 
-Both are committed and generic, so a re-measurement is a re-run:
-
-- `index-size-probe`: rows, bytes, fan-out, size distribution, and vacuum-reclaim, all safe against the live index.
-  Usage is in `docs/tooling/index-query.md`. It carries no trace of this proposal: any subtree it reports on is named
-  with `--scope`, so re-measuring the slice above means passing those paths rather than re-deriving them from tags.
-- `scripts/churn-baseline`: CPU, memory, rows written, and log volume across an idle control and a churn phase, with the
-  root writer thread's own CPU read off its heartbeat. It carries no trace of this proposal either: the subtrees whose
-  rows it counts separately are named with `-scope-roots` (a file of paths, one per line), so reproducing the split
-  above means listing those paths.
+- `index-size-probe` (committed): rows, bytes, fan-out, size distribution, and vacuum-reclaim, all safe against the live
+  index. Usage is in `docs/tooling/index-query.md`. It carries no trace of this proposal: any subtree it reports on is
+  named with `--scope`, so re-measuring the slice above means passing those paths rather than re-deriving them from
+  tags.
+- Churn-baseline harness (retired in #1602; recoverable from git history): measured CPU, memory, rows written, and log
+  volume across an idle control and a churn phase, with the root writer thread's own CPU read off its heartbeat, naming
+  the subtrees whose rows it counted separately via `-scope-roots`.

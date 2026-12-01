@@ -15,9 +15,8 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 - `archive-extraction-baseline.md` — the `cmdr-archive` extraction, the pilot the backend-crate boundary was measured
   on. **Its numbers are provisional**: the machine was contended and the volume near-full throughout, so most readings
   are withdrawn and the note carries the procedure for re-taking them.
-- `transfer-extraction-baseline.md` — the write engine, operation log, and `LocalPosixVolume` leaving the app crate
-  (#415). Before half only; its committed Criterion baseline sits beside it, and its driver is
-  `scripts/transfer-baseline/`.
+- `transfer-extraction-baseline.md`: the write engine, operation log, and `LocalPosixVolume` leaving the app crate
+  (#415), with its committed Criterion baseline beside it.
 
 **A model eval's regression record**, which a rerun compares against:
 

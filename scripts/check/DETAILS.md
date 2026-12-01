@@ -777,9 +777,9 @@ on:
 - `rustWorkspaceConfigInputs` alone is enough for `cargo-deny`: it answers a question about the lockfile, not about
   anybody's sources.
 
-❌ `tools/**` is not in any of them. `tools/intellij-plugin` and `tools/privatesize-poc` are outside the cargo
-workspace, so no Rust lane compiles or scans either one; carrying them cost 22 commits a full Rust battery plus both E2E
-suites for nothing.
+❌ `tools/**` is not in any of them. `tools/intellij-plugin` and `tools/demo-video` are outside the cargo workspace, so
+no Rust lane compiles or scans them; carrying `tools/**` cost 22 commits a full Rust battery plus both E2E suites for
+nothing.
 
 **`TestRustInputsCoverEveryEmbeddedFile` is what makes narrowing safe.** It walks the WHOLE registry and pairs each
 check against each `include_str!` / `include_bytes!` site individually: a lane that covers the embedding source must

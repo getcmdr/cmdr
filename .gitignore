@@ -62,12 +62,7 @@ scripts/lane-markers/lane-markers
 scripts/check-a11y-contrast/check-a11y-contrast
 scripts/check-btn-restyle/check-btn-restyle
 scripts/check-css-unused/check-css-unused
-scripts/churn-analysis/churn-analysis
-scripts/churn-baseline/churn-baseline
-scripts/cpu-rss-sampler/cpu-rss-sampler
 scripts/e2e-test-timings/e2e-test-timings
-scripts/loc-counter/loc-counter
-scripts/reanchor-cost/reanchor-cost
 scripts/test-data-generator/test-data-generator
 
 # Downloaded llama-server binaries (fetched at build time, not committed).

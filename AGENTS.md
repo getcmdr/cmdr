@@ -128,8 +128,8 @@ Writing them:
   `docs/business/README.md` (pricing, licensing, product facts), `docs/specs/DETAILS.md` (big design docs; open work is
   GitHub issues, ❌ not specs), `docs/notes/README.md`, `style-guide.md`, `design-principles.md`, `security.md`,
   `maintenance.md`.
-- `tools/`: dev tooling outside every workspace and check: `tools/intellij-plugin/`, `tools/privatesize-poc/README.md`,
-  and `tools/demo-video/CLAUDE.md` (Remotion videos).
+- `tools/`: dev tooling outside every workspace and check: `tools/intellij-plugin/` and `tools/demo-video/CLAUDE.md`
+  (Remotion videos).
 - `vendor/`: third-party crates we patch (today `notify`, `rc-zip`, and `tauri-plugin-store`), swapped in via
   `[patch.crates-io]` and identical to upstream apart from the fix its `CMDR-PATCH.md` lists. Tooling skips it;
   `desktop-rust-vendor-patch-applied` guards the patch.

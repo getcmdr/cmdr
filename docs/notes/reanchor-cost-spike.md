@@ -5,7 +5,7 @@ periodic full re-anchor the primary correctness mechanism for a sealed subtree, 
 walk the design exists to avoid, now on a timer. This note measures that walk and answers whether a cadence exists that
 is both affordable and tight enough to keep drift tolerable.
 
-Measured 2026-07-20 with `scripts/reanchor-cost`.
+Measured 2026-07-20 with a one-off Go probe (retired in #1602; recoverable from git history).
 
 ## Verdict: go, with conditions
 
@@ -148,16 +148,18 @@ by walking harder, and M1's counter is the instrument that would tell us whether
 
 ### Reproducing
 
+Restore the one-off Go probe from git history (retired in #1602), then run:
+
 ```sh
 # The three real targets, two runs each.
-go run ./scripts/reanchor-cost -runs 2 \
+go run . -runs 2 \
   ~/Library/Containers/com.google.drivefs.fpext/Data/tmp/domain-temp-gdrive-*/fetch_temp \
   ~/Library/Caches/Google/Chrome/Default/Cache/Cache_Data \
   "$HOME/projects-git/vdavid/cmdr/_ignored/test-data/folder with 100000 files"
 
 # The synthetic controls (outside any container; ~3.5 min to build the big one).
-go run ./scripts/reanchor-cost -generate 1430000 /private/tmp/control-empty-1430k
-go run ./scripts/reanchor-cost -runs 2 /private/tmp/control-empty-1430k
+go run . -generate 1430000 /private/tmp/control-empty-1430k
+go run . -runs 2 /private/tmp/control-empty-1430k
 rm -rf /private/tmp/control-empty-1430k
 ```
 

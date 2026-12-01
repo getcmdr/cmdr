@@ -35,7 +35,7 @@ plugin, the second feature is cheap.
 **Why in-repo, and why `tools/`.** The plugin hardcodes catalog paths and function names, so it has to move when they
 move; that coupling is the argument for keeping it in the repo rather than in one of its own. `scripts/` is for things
 the repo runs and this runs inside an editor, `apps/*` is a pnpm workspace glob so a Gradle project there would confuse
-`pnpm install`, and `crates/` is Rust. `tools/privatesize-poc/` is the precedent.
+`pnpm install`, and `crates/` is Rust.
 
 **Why never published.** Sideloading from `build/distributions/*.zip` keeps the BSL license out of the discussion
 entirely. If we ever want to publish, that's an extraction rather than a config flag.

@@ -50,14 +50,13 @@ re-run, and the "before" figures below are the context record. § "After" has th
 
 ## The driver
 
-`scripts/transfer-baseline/` (a Go program, run with `go -C scripts/transfer-baseline run .`) times one scenario: before
-every run (warm-up included) it rewrites a log string to `<anchor> [bench <i>]`, runs an optional untimed pre-step,
-records the load, and times the command; it prints median / min / max of wall and CPU seconds, flags any run whose
-output shows cargo waiting on the build lock, and restores the file on exit. It runs from the repo root wherever you
-call it from.
+A one-off Go harness (retired after the extraction in #1602; recoverable from git history at `d6097d29c`) timed one
+scenario (`B` in the commands below): before every run (warm-up included) it rewrote a log string to
+`<anchor> [bench <i>]`, ran an optional untimed pre-step, recorded the load, and timed the command; it printed median /
+min / max of wall and CPU seconds, flagged any run whose output showed cargo waiting on the build lock, and restored the
+file on exit.
 
 ```sh
-B() { go -C "$(git rev-parse --show-toplevel)/scripts/transfer-baseline" run . "$@"; }
 COPY=apps/desktop/src-tauri/src/file_system/write_operations/transfer/copy/mod.rs
 LOG=apps/desktop/src-tauri/src/operation_log/writer.rs
 POSIX=apps/desktop/src-tauri/src/file_system/volume/backends/local_posix.rs

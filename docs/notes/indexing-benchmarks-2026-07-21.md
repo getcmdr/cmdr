@@ -5,8 +5,8 @@ active). Dev build at commit `0ecdf4f44`, launched with `CMDR_LOG_RAM_USE=1` and
 against an empty `cmdr-dev-bench` data dir.
 
 Two independent memory sources: the app's own `phys_footprint` (logged per line) and an external `ps` sampler at 2 s
-intervals (`scripts/cpu-rss-sampler`: `go run ./scripts/cpu-rss-sampler`, which matches the app's executable, not any
-process with the repo path in its arguments). They disagree by design; see "Memory" below.
+intervals (a one-off Go sampler, retired in #1602, matching the app's executable rather than any process with the repo
+path in its arguments). They disagree by design; see "Memory" below.
 
 ## Fresh scan (truncate + parallel guarded walker)
 
@@ -136,10 +136,10 @@ short of the pre-M2 backlog that spiked into the thousands in the June bench. It
 scan finished at 3,277 entries/s).
 
 **Memory.** Peak `phys_footprint` (the honest number, logged with `CMDR_LOG_RAM_USE=1`) was **1,023 MB** (~1.0 GB)
-during the NAS scan, versus the baseline's 1.14 GB peak. The external `ps` sampler (`scripts/cpu-rss-sampler`, watching
-the dev app PID) reported RSS peak 1,908.8 MB (`ps` over-counts vs `phys_footprint` by design, see "Memory" above) and
-CPU peak 284.7% of one core (~2.85 cores, the pool's parallel listing); its averages are diluted because the sampler
-window overran the scan into post-completion idle, so quote the peaks, not the averages.
+during the NAS scan, versus the baseline's 1.14 GB peak. The external `ps` sampler (watching the dev app PID) reported
+RSS peak 1,908.8 MB (`ps` over-counts vs `phys_footprint` by design, see "Memory" above) and CPU peak 284.7% of one core
+(~2.85 cores, the pool's parallel listing); its averages are diluted because the sampler window overran the scan into
+post-completion idle, so quote the peaks, not the averages.
 
 **Honesty bound held.** The root's `recursiveSizeComplete` is `false`, so the app shows the NAS total as a lower bound
 (`≥ 5.53 TB`): the intentionally-skipped NAS system dirs `@Recycle` and `@Recently-Snapshot` each report size 0 with

@@ -946,13 +946,10 @@ fn a_stalled_writer_heartbeat_always_logs() {
     );
 }
 
-/// The heartbeat's field names are a cross-language contract:
-/// `scripts/churn-baseline/parse.go` scrapes `volume_id` and the cumulative
-/// `writer_cpu_ms_total` off this line to attribute CPU to the writer THREAD,
-/// which macOS won't do from outside the process. Renaming a field here would
-/// silently zero that column in the harness's JSON, with no error on either side,
-/// so the exact text is pinned. Change it only together with the Go regex, whose
-/// own test carries this string verbatim.
+/// The heartbeat's field names are scraped by external log parsers (`volume_id`
+/// and the cumulative `writer_cpu_ms_total`) to attribute CPU to the writer
+/// THREAD, which macOS won't do from outside the process. Renaming a field here
+/// would silently break downstream log analysis, so the exact text is pinned.
 #[test]
 fn the_heartbeat_line_carries_the_fields_the_churn_harness_scrapes() {
     let mut probe = ProbeStats::new("root");

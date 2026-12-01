@@ -390,7 +390,7 @@ and `sha` pins that head (a newer head answers 409).
 - **The fast-forward still wins when it can**: it keeps `main` linear and exactly the commits CI tested.
 - **History isn't linear**: `main` carries GitHub's "Merge pull request #N" commits. Readers of `main`'s history skip
   them (`git log --no-merges` for the CHANGELOG, `docs/guides/releasing.md` § Writing the CHANGELOG; `--first-parent`
-  for `main`'s own states, `scripts/loc-counter/`).
+  for `main`'s own states).
 
 Exception: a branch carrying a merge commit (a security-only patch merged back by hand, `docs/guides/releasing.md`) is
 never rebased, by `land` or by GitHub, since a plain rebase flattens the merge. GitHub's merge commit lands it like any

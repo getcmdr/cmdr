@@ -135,12 +135,8 @@ Fields:
 
 ## Analyse
 
-```sh
-cd scripts/churn-analysis
-go run . -csv /tmp/churn.csv ~/Library/Application\ Support/com.veszelovszki.cmdr-dev-sealed-subtrees/logs/cmdr.log*
-```
-
-That prints all three answers per volume and (with `-csv`) writes the full per-node time series for plotting.
+The one-off Go offline analyser (retired after the spike in #1602; recoverable from git history) parsed `cmdr.log*` to
+print all three answers per volume and (with `-csv`) write the full per-node time series for plotting.
 
 Flags:
 
@@ -181,7 +177,6 @@ comma in a path can't shift columns.
   `run_live_event_loop` (post-scan) and `replay.rs` Phase 3 (post-journal-replay, the cold-start route). Both funnel
   through `process_live_batch`, which takes a `ChurnObserver` by `&mut`, so the hook is compiler-enforced at every live
   batch. `churn_monitor/tests.rs::every_live_loop_owns_a_real_churn_observer` catches a third loop appearing.
-- `scripts/churn-analysis/` — the offline analyser.
 
 The aggregator is designed to be promoted into the sealed-subtrees churn accounting rather than deleted: only the sink
 changes (a decision instead of a log line), and the ancestor rollup plus the distinct-children signal are exactly what
@@ -206,8 +201,8 @@ from it**, because it is not one continuous window:
 **Instrument resolution is one whole period.** `ChurnMonitor::rollup` returns nothing until a period elapses, and the
 analyser derives every timing from differences between period timestamps. So the smallest non-zero reading it can
 produce is one period, and a reading _equal_ to one period means "already hot by the next period", not "in exactly that
-many seconds": the true value is anywhere between instant and one period. `go run ./scripts/churn-analysis` prints all
-of this at the top of its report.
+many seconds": the true value is anywhere between instant and one period. The spike analyser printed all of this at the
+top of its report.
 
 ### Q1. Separation is fast, so the seed list is genuinely unnecessary
 

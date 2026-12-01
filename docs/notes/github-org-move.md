@@ -15,10 +15,10 @@ what's identity-bound) is in the issue. Delete this note once the move is done a
   runs take `-signer-workflow` for older ones.
 - **All four rulesets live in `.github/rulesets/`**, and `pnpm land rulesets` reported all four matching the live ones
   (2026-10-22), so `-apply` restores any that don't carry over.
-- **The swap is a script, re-run on transfer day**: `./scripts/org-move.sh -cutoff vX.Y.Z [-dry-run] [-v]`. The policy
-  is `scripts/org-move/rules.go`: the file types it rewrites, the paths it leaves alone (each with a reason), the
-  mentions it keeps wherever they appear, and hand-written edits a rename can't express. It's idempotent, prints every
-  change and every kept mention by reason, and exits 1 on a mention no rule covers or an edit whose anchor is gone.
+- **The swap ran via a one-off Go tool** (retired in #1602, recoverable from git history at `3fba564e1d`): its policy
+  specified the file types to rewrite, the paths to leave alone (each with a reason), the mentions to keep wherever they
+  appeared, and hand-written edits a rename couldn't express. It was idempotent, printed every change and every kept
+  mention by reason, and exited 1 on a mention no rule covered or an edit whose anchor was gone.
 - **What the swap rewrites**: `github.com/vdavid/cmdr`, `git@github.com:vdavid/cmdr`, `repos/vdavid/cmdr`,
   `-R`/`--repo vdavid/cmdr`, bare `vdavid/cmdr` and `vdavid/cmdr#N`, and the runner service name
   `actions.runner.vdavid-cmdr.*`.
@@ -85,14 +85,15 @@ what's identity-bound) is in the issue. Delete this note once the move is done a
    digests, so the attestations still match. Needs `gh auth refresh -s write:packages` and `docker login ghcr.io`. Then
    David sets github.com/orgs/getcmdr/packages/container/cmdr-demo/settings to public and gives the `cmdr` repo Actions
    write access there. `released-demo.sh` then resolves the image under the org and accepts the pre-move signer.
-9. **Agent: run the swap on fresh `main` and land it.**
-   - `WT=$(~/.claude/scripts/new-worktree.sh org-move-swap)`, then in it `./scripts/org-move.sh -cutoff "$CUTOFF"`. It
-     must exit 0. Read its "Kept on the old name" section, and fix `rules.go` for anything new that's misfiled.
+9. **Agent: run the swap on fresh `main` and land it.** (The one-off swap tool was retired after the move in #1602;
+   restore from `3fba564e1d` if ever needed.)
+   - `WT=$(~/.claude/scripts/new-worktree.sh org-move-swap)`, then run the swap tool with `-cutoff "$CUTOFF"`. It must
+     exit 0. Read its "Kept on the old name" section, and adjust its rules for anything new that's misfiled.
    - Commit the output, run `pnpm check oxfmt` (rewraps lines that grew) and commit that too, then run the lanes the
      swap touches:
      `pnpm check website api-server dashboard go desktop-svelte-eslint desktop-svelte-check desktop-svelte-tests desktop-rust-rustfmt desktop-rust-clippy`
      (Rust comments change). `docker-build` passes now.
-   - Re-run `./scripts/org-move.sh -cutoff "$CUTOFF" -dry-run`: "Would swap 0", every edit "already applied".
+   - Re-run with `-cutoff "$CUTOFF" -dry-run`: "Would swap 0", every edit "already applied".
    - `git grep vdavid/cmdr -- ':!docs/notes/' ':!CHANGELOG.md'` lists only what the "Kept" section explains.
    - `pnpm land`. It's the first push under the org: watch CI, both `main` rulesets, Renovate, GitGuardian, and the
      website deploy webhook fire.
