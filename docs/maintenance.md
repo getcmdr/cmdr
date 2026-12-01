@@ -114,7 +114,7 @@ automate it, and survives `oxfmt` (which collapses whitespace in regular markdow
   `grep -rE "await sleep\(" apps/desktop/test/e2e-playwright/*.spec.ts | grep -v "eslint-disable"` (should return
   empty). If not, the new sleeps got past the lint somehow and need attention.
 - **As needed: surviving `eslint-disable cmdr/no-arbitrary-sleep-in-e2e` annotations**. ~66 were added during the Step 6
-  speedup; 8 remain as of 2026-07-01. Each is a candidate for replacement with `pollUntil`. Picking off a few per
+  speedup; 7 remain as of 2026-12-01. Each is a candidate for replacement with `pollUntil`. Picking off a few per
   quarter shrinks the technical-debt surface without forcing a single huge cleanup.
 - **Quarterly: i18n translation completeness**. After any batch of new strings lands, verify the 9 non-English locales
   have translations for new keys (the automated stale-check catches outdated translations; the gap is new strings that
@@ -127,6 +127,21 @@ automate it, and survives `oxfmt` (which collapses whitespace in regular markdow
 Newest-first. Tab-separated columns: `date`, `hash(es)`, `task`, `comment`.
 
 ```log
+2026-11-27	bb021245	Split files that grew too big	Splits now ride along with feature work under the file-length check, no dedicated pass: AI suggestions state split into reviews, live facts, and decisions (850→558 lines, off the allowlist). 46 of 86 allowlist entries still carry a TODO split plan.
+2026-11-26	3926cf9f 6f21f222 52f7ec04 be6778c2	Purge old specs	Shipped plans wiped as each feature lands (Servers list, share-list-as-listing, Product dashboard, per-platform keymap), decisions rehomed beside the code.
+2026-11-23	dbe155c7 b2cc74c3 dbe363d5 a34f045d	Bump pinned tool versions in .mise.toml	pnpm 12.21.0, Go 1.27.4 (GO-2026-6859), Rust 1.100.0 in rust-toolchain.toml, Node 26 LTS in the Linux E2E image.
+2026-11-23	bbaf3312	Bump the pinned nightly for cargo-udeps, fuzz, and Miri	Nightly moved to 2026-11-19 for stable `std::fs::set_times`; slow checks green again. The pin itself landed 2026-07-20 (c5b4417a).
+2026-11-23	2126069f 20fe22d3 ddc98fa8	Bump npm packages, Bump Rust crates	Weekly upgrades pass (now run at the user level, outside this repo, 3-day release-age gate): desktop npm incl. SvelteKit 3.4 and Svelte 5.58, linters and formatters, Rust workspace incl. rustic_core 0.14. Earlier passes: 2026-11-17, 2026-10-27, 2026-10-12.
+2026-11-23	a4a8e6f4 366d7184	Quarterly: i18n translation completeness	New SMB share and Servers-list strings translated into all 13 languages; translator screenshots recaptured, 0 of 1,789 couplings now miss their string (was 567 of 1,743).
+2026-11-21	f1d13fa1 92de36b5 053edb2b 5892299d	Security advisory sweep	osv-scanner and cargo-deny now run daily (advisories.yml); November drained heapless, picomatch, ammonia, the dashboard's Cloudflare adapter, and Lighthouse CI 0.16's Dependabot alerts.
+2026-11-11	ac0e93e8 044f42c0	Review the osv-scanner.toml ignores	Partial, ignores curated as advisories move: braces ignore dropped, async-std RUSTSEC ignore dropped with the fsevent-stream tokio port. RSA/Marvin analysis refreshed 2026-08-23 (944b0bc2). No full walk of every entry's removal condition on record.
+2026-11-01	f89b7d69 d0d36cdc 96b81d03	Review file structure	AI-callable tools gathered under one `tools` module; tests moved beside the code they pin; write engine extracted to `cmdr-operations` (2026-10-17); index became its own crate (2026-07-31).
+2026-10-13	054c9a5e b9b41631	Bump Go modules	Renovate non-major batch in scripts/check; golang.org/x/net 0.62.0 for two vulnerabilities on 2026-10-30.
+2026-10-03	8c18c0b3 a8372452	Dead code sweep	Partial, no full sweep: dropped the never-called AVIF encoder (27 crates, 1.4 MB), and knip now covers the IPC wrappers in `tauri-commands/`.
+2026-09-07	57e85b27 bdd60b31 47c58f0a	Refresh CLAUDE.md files	Every C.md back under the word budget (2026-08-02); fourteen area guides slimmed to 360–470 words; target set to 300–400 words.
+2026-09-02	73b4cfa7	Bump GitHub Actions, Pin GitHub Actions to commit SHAs	Node 24 Actions ahead of the Node 20 retirement (checkout v7, cache v6, upload-artifact v7), every one SHA-pinned with a version comment.
+2026-08-12	39b2f240	Refresh AGENTS.md	Hard rules consolidated into AGENTS.md; `resident-doc-budget` now keeps it trim (trims 2026-09-27, 2026-11-03, 2026-11-06).
+2026-08-05	00d51ac6	Quarterly: mutation-testing sweep on hot-spot modules	Off-list only: `cargo mutants` over search's live.rs and excludes.rs, two survivors killed. The listed hot spots have no run on record. Property tests are now covered nightly by `property-mutants`.
 2026-07-01	c335b2d0 3b14354b e7084aea	Per release: E2E suite health check	Releases v0.30-v0.32: de-flaked Linux focus race and transfer-error E2E tests; added per-test contention budget for borderline timings.
 2026-06-30	4c5ef483 714caeae	Bump pinned tool versions in .mise.toml	Node 25→26; @types/node 26 in the same pass.
 2026-06-27	e3b792a4 bf805da0	Purge old specs	Wiped shipped specs from docs/specs/; ticked off completed features in docs/specs/index.md.
