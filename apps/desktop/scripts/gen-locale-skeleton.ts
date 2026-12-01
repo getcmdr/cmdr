@@ -9,7 +9,7 @@
  * checks-passing locale whose values are still English — so a translator EDITS
  * each value in place (never recomputing the hash, which the script already got
  * right). Because the value starts byte-identical to English, the coverage check
- * (`i18n:check-coverage`) lists exactly the keys still untranslated, which is the
+ * (`i18n:check-catalogs` / `coverage`) lists exactly the keys still untranslated, which is the
  * honest progress signal during a translation pass.
  *
  * This is the reference implementation of step 2 of "Add a new language" in
@@ -28,7 +28,7 @@
  * It also refuses an OVERLAY tag outright (`en-GB`, or `pt-PT` once `pt` ships):
  * a variant whose language base already ships carries ONLY the keys it forks, so
  * a full mirror of `en` would be 100% dead weight, and every mirrored key would
- * fail `desktop-i18n-coverage`. See `docs/guides/i18n.md` § Overlay catalogs.
+ * fail `desktop-i18n-catalogs` (`coverage`). See `docs/guides/i18n.md` § Overlay catalogs.
  */
 
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'

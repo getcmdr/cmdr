@@ -343,7 +343,7 @@ func allowlistFilesOnDisk(t *testing.T, checksDir string) []string {
 }
 
 // siblingToolRE catches a check shelling out to a helper program that lives
-// beside the runner (`filepath.Join(ctx.RootDir, "scripts", "check-css-unused")`).
+// beside the runner (`filepath.Join(ctx.RootDir, "scripts", "check-a11y-contrast")`).
 var siblingToolRE = regexp.MustCompile(`"scripts",\s*"([A-Za-z0-9._-]+)"`)
 
 // TestSiblingToolDirsAreFingerprintedByTheirCheck covers the third thing no

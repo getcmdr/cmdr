@@ -26,7 +26,7 @@
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { BASE_LOCALE, baseLanguageOf, listLocales, loadCatalog } from './i18n-catalog-lib.ts'
+import { BASE_LOCALE, baseLanguageOf, listLocales, loadCatalog, withCatalogCache } from './i18n-catalog-lib.ts'
 import { changedKeys, selectKeys } from './i18n-brief-select.ts'
 import { englishAt, keyPatternsFrom } from './i18n-repo-lib.ts'
 import { runAriaCheck } from './i18n-check-aria-label.ts'
@@ -187,17 +187,19 @@ export function runLocaleChecks({
     ...(external ? externalSteps(tags) : []),
   ]
   let failed = 0
-  for (const { name, run } of steps) {
-    const lines: string[] = []
-    const code = run((line) => void lines.push(line))
-    if (code === EXIT_CLEAN) {
-      write(`✓ ${name}`)
-      continue
+  withCatalogCache(() => {
+    for (const { name, run } of steps) {
+      const lines: string[] = []
+      const code = run((line) => void lines.push(line))
+      if (code === EXIT_CLEAN) {
+        write(`✓ ${name}`)
+        continue
+      }
+      failed++
+      write(`✗ ${name}`)
+      for (const line of lines) write(`    ${line}`)
     }
-    failed++
-    write(`✗ ${name}`)
-    for (const line of lines) write(`    ${line}`)
-  }
+  })
   return failed === 0 ? EXIT_CLEAN : 1
 }
 

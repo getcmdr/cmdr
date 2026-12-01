@@ -299,14 +299,14 @@ longer the Go scanners (`error-string-match` was 8.3 s under that load). Most of
 `cargo-machete` and the Node lanes.
 
 **Gotcha: it's a snapshot.** A scanner that must see what an auto-fixer wrote earlier in the same run (one that
-`DependsOn` a formatter) has to read from disk. No in-process scanner does today; the formatter dependents are all
-external tools (ESLint, stylelint, `go vet`).
+`DependsOn` a formatter) has to read from disk (`css-unused` and `btn-restyle` both depend on `stylelint --fix` and walk
+`apps/desktop/src` from disk in-process; the other formatter dependents are external tools like ESLint and `go vet`).
 
 **Not migrated, and why:**
 
-- The 12 i18n lanes (`desktop-i18n-*`, `*-fresh`) each spawn `node` on a TypeScript script, so their cost is 12 Node
-  startups plus 12 catalog parses inside Node, which a Go memo can't reach. Folding them into one Node process is a
-  separate change in `apps/desktop/scripts/`.
+- `desktop-i18n-catalogs` (`i18n-catalogs`) runs all 12 catalog checks in a single Node process over one shared
+  in-memory catalog and ICU AST cache (`apps/desktop/scripts/i18n-check-catalogs.ts`, ~8 s across 16 non-`en` locales,
+  down from 12 separate Node startups and 34 s sequential).
 - Scanners that read a handful of config or allowlist files gain nothing, and the SDK headers `macos-availability` reads
   live outside the repo and are read by nobody else.
 
@@ -777,7 +777,7 @@ can't quietly become a second permanent section.
 exactly like prose does (a concept `note`, an `exceptions` reason), a JSON object key never holds a backtick, and the
 raw-line scan keeps `file:line` findings. `isTranslatorGuide` names the files; other JSON under `docs/i18n/`
 (reference-pile inventories) is mined evidence, not a guide. The `exceptions` KEYS themselves aren't backticked, so
-`desktop-i18n-termbase` validates those against the catalog instead.
+`desktop-i18n-catalogs` (`termbase` section) validates those against the catalog instead.
 
 ❗ **The check ships green only because the allowlist excuses every finding it has.** Empty the allowlist and it reports
 **91 dead citations, 24 distinct keys, 12 files** (measured 2026-09-09 at `ce0d112ab`); with it, zero. That is the whole
@@ -2630,63 +2630,42 @@ doubles as production code.
   of which has its own capture; runs the coupler's `--check` and maps its exit code, reads no PNGs; a warn prints the
   coupler's one-line summary, which also counts report keys the catalogs dropped, and saves the lists as `Details`. Not
   an auto-fixer on purpose: `pnpm i18n:couple` is deterministic, but after a key rename it would clear the renamed key's
-  still-truthful screenshot, which the warn exists to spare until the next capture), i18n-stale (warn-only; a non-`en`
-  translation whose `@key.sourceHash` no longer matches the value it was translated from), i18n-parity (ERROR; each
-  locale key's `{placeholder}`+`<tag>` set, or raw `{token}` set for `errors.*`, must equal that of the value it renders
-  instead of, since a mismatch crashes at runtime), i18n-icu (ERROR; every message is written in its own family's
-  grammar: an ICU message must compile via `intl-messageformat`, and a RAW value (`errors.*` plus the native `menu.*`)
-  must carry no ICU escaping, since a doubled `''` renders verbatim there; the one locale check that inspects `en` too,
-  the rule being about a catalog's own syntax), i18n-platform-select (ERROR, desktop-i18n-platform-select; a per-OS
-  value is one whole-value `{platform, select, macos {…} windows {…} other {…}}` block in canonical spelling, with no
-  `macos`/`windows` branch equal to `other`, no `platform` anywhere else, raw bodies the one splitter reads as ICU does,
-  no block in a key read as-is, and each locale's branch set equal to its source's; checks `en` too),
-  i18n-tag-param-collision (ERROR; a message naming a `<tag>` and a `{param}` alike renders the param as a stringified
-  handler, because `Trans` lets the tag win the merged lookup), i18n-trans-snippets (ERROR; a message `<tag>` with no
-  matching `snippets={{ … }}` key at the call site renders as nothing, so its inner text silently vanishes; catches a
-  rename finished on only one side), i18n-plural (ERROR; each plural covers its locale's required CLDR categories, gated
-  on the English source's plural shape, per platform branch), i18n-coverage (ERROR; for a full translation, keys missing
-  from the locale or still showing English without a `@key.sameAsSourceJustification`, either of which ships a
-  half-translated locale, plus a fresh key's platform branch left English where English differs from macOS's text.
-  "Still English" is byte-identical OR English text under a plural/select branch set the locale legitimately changed,
-  which byte comparison alone reads as translated; for an OVERLAY the rules invert, and a key identical to what it
-  overrides, or unknown to it, is the finding), i18n-dont-translate (warn-only; a curated brand/system token English
-  carries but the locale dropped), i18n-terms (warn-only, nickname of desktop-i18n-term-consistency; the only CROSS-key
-  check: two keys sharing one English value must render one way in a locale, judged on the EFFECTIVE value so a
-  half-forked overlay term is caught, with a reasoned allowlist and a ratchet-down `notYetReviewed` baseline for locales
-  that predate it), i18n-aria-label (ERROR, desktop-i18n-aria-label; a translated `fooAria` must still CONTAIN its
-  visible `foo` label (WCAG 2.5.3), gated on English getting it right, so it needs no allowlist and grandfathers
-  nothing), i18n-termbase (desktop-i18n-termbase; ERROR on a schema problem in `docs/i18n/concepts.json` /
-  `<tag>/terms.json`, WARN on coverage drift past a per-locale ratchet-down count in
-  `apps/desktop/scripts/i18n-termbase-baseline.json`: a shipped key whose English uses a ruled concept while its
-  translation carries none of the ruling's forms; the same file's `decisionsBytes` warns when a locale's `decisions.md`
-  grows past its byte budget, which local runs ratchet down and record for a first-seen file. Script exit 3 is the
-  ERROR, 1 the WARN; a locale with no `terms.json` is skipped. Its CI step sits in `hygiene` beside i18n-citations,
-  since `docs/i18n/` is outside the `svelte` filter; `docs/i18n/termbase.md`), i18n-mechanics (desktop-i18n-mechanics;
-  ERROR on a malformed `docs/i18n/<tag>/mechanics.json`, WARN past a ratchet-down count in
-  `apps/desktop/scripts/i18n-mechanics-baseline.json` on catalog values breaking the locale's declared typography: a
-  straight `"`, an undeclared quote mark, `...`, or a hit of its spacing or hedge patterns. A locale with no file is
-  skipped, an overlay inherits its base's, and `--adopt <tag>` records a newly declared locale once. Same exit contract
-  and `hygiene` CI step as i18n-termbase; `docs/i18n/termbase.md`). Those locale checks share one classification of
-  every locale as a full translation or an overlay (`resolveLocaleSource` in `apps/desktop/scripts/i18n-catalog-lib.ts`;
-  rule table in `docs/guides/i18n.md` § Overlay catalogs). The Go side deliberately doesn't mirror it:
-  `nonEnLocaleCount` counts catalog dirs for the success lines and nothing more, because classifying needs CLDR script
-  data (`zh-Hant` is NOT an overlay of Simplified `zh`) that Node's `Intl` has and Go doesn't, and an approximate second
-  copy would drift exactly where it matters. i18n-terms goes one step further and echoes the script's own last line as
-  its success message, so the untriaged-divergence total is stated once, by the layer that computed it. Then
-  i18n-citations (ERROR, desktop-i18n-doc-citations; the only check pointed at the translator GUIDES rather than the
-  catalogs: the per-locale guides and termbase files justify a term by citing a message key as evidence, and a citation
-  orphaned by a rename hands the next translator false authority, so every backticked dotted token whose first segment
-  is a real catalog namespace must name part of a real English key. § "The doc-citation check" for the namespace gate,
-  the matcher, and the two allowlist sections), bundle-size (pre-release lane, fails on growth past 10%; builds a
-  production-shaped frontend into a private dir and compares its total against a committed baseline, since the app
-  embeds this output so every byte ships in each silent update and is parsed before first paint), vite-build-target
-  (ERROR; `apps/desktop/vite.config.js` must pin `build.target` to a `safari<major>`, because Vite's default is a MOVING
-  "widely available" baseline: leave it unset and a routine Vite major bump raises the browser floor above the
-  `minimumSystemVersion` the bundle claims, silently, with a green build. It parses the config structurally (comments
-  blanked, string literals masked, then brace-matched) so the comment explaining the pin can neither fake one nor hide
-  one, and so a `target` under `server` or `optimizeDeps` doesn't answer for `build`. It deliberately enforces no UPPER
-  bound against the plist: mapping a macOS version to "the WebKit we must assume" is a product call, not a fact), knip,
-  type-drift, tests, e2e-linux-typecheck, e2e-linux (slow), e2e-playwright (slow)
+  still-truthful screenshot, which the warn exists to spare until the next capture), i18n-catalogs
+  (`desktop-i18n-catalogs`, `IsFast`, ~8 s single-pass Node run of `apps/desktop/scripts/i18n-check-catalogs.ts` over
+  one shared catalog/AST/termbase load; runs in the light lane's `i18n` gated section because `docs/i18n/**` sits
+  outside the `svelte` filter, combining all 12 catalog checks: `parity` [ERROR on `{placeholder}`/`<tag>` or raw
+  `{token}` mismatch], `icu` [ERROR on invalid ICU or raw `''` escaping across all catalogs including `en`],
+  `platform-select` [ERROR on non-canonical `{platform, select, ...}` blocks or mismatched branch sets across all
+  catalogs including `en`], `plural` [ERROR on missing CLDR plural categories per platform branch], `aria-label` [ERROR
+  when a translated `fooAria` stops containing its visible `foo` label under WCAG 2.5.3], `coverage` [ERROR in `--ci`
+  and WARN locally on missing/identical/sourceTextOnly/untranslatedPlatformBranches for full locales or
+  redundant/unknown keys on overlays, plus WARN on `englishBranches`], `stale` [WARN in normal dev and `--ci`, escalated
+  to ERROR under `CMDR_I18N_STALE_STRICT=1` in `scripts/release.sh` when `@key.sourceHash` drifts], `termbase` [ERROR on
+  schema errors in `docs/i18n/concepts.json` or `<tag>/terms.json`, WARN past ratchet-down baselines in
+  `apps/desktop/scripts/i18n-termbase-baseline.json`], `mechanics` [ERROR on schema errors in
+  `docs/i18n/<tag>/mechanics.json`, WARN past ratchet-down baselines in
+  `apps/desktop/scripts/i18n-mechanics-baseline.json`; `--adopt-mechanics <tag>` records a new locale once],
+  `term-consistency` [ERROR on malformed `@key.agreesWith`, WARN on cross-key divergent renderings with reasoned
+  allowlist and `notYetReviewed` ratchet in `i18n-term-consistency-allowlist.json`], `dont-translate` [WARN on dropped
+  `BRAND_WORDS`/`SYSTEM_TOKENS`], and `quoted-labels` [WARN when quoted UI labels diverge from their target key's label,
+  with reasoned exemptions in `i18n-quoted-labels-allowlist.json`]; all 12 share `resolveLocaleSource` in
+  `i18n-catalog-lib.ts`, `docs/guides/i18n.md` § Overlay catalogs, and exit `0` clean / `20` warn / `21` error),
+  i18n-source (`desktop-i18n-source`, `IsFast`, Go-native single pass combining `<tag>`/`{param}` collision detection
+  across all `<locale>/*.json` and `<Trans>` `snippets={{ ... }}` parity against English tags across tracked `.svelte`
+  files; runs in `svelte-lane`), i18n-citations (ERROR, `desktop-i18n-doc-citations`; the only check pointed at the
+  translator GUIDES rather than the catalogs: the per-locale guides and termbase files justify a term by citing a
+  message key as evidence, and a citation orphaned by a rename hands the next translator false authority, so every
+  backticked dotted token whose first segment is a real catalog namespace must name part of a real English key. § "The
+  doc-citation check" for the namespace gate, the matcher, and the two allowlist sections), bundle-size (pre-release
+  lane, fails on growth past 10%; builds a production-shaped frontend into a private dir and compares its total against
+  a committed baseline, since the app embeds this output so every byte ships in each silent update and is parsed before
+  first paint), vite-build-target (ERROR; `apps/desktop/vite.config.js` must pin `build.target` to a `safari<major>`,
+  because Vite's default is a MOVING "widely available" baseline: leave it unset and a routine Vite major bump raises
+  the browser floor above the `minimumSystemVersion` the bundle claims, silently, with a green build. It parses the
+  config structurally (comments blanked, string literals masked, then brace-matched) so the comment explaining the pin
+  can neither fake one nor hide one, and so a `target` under `server` or `optimizeDeps` doesn't answer for `build`. It
+  deliberately enforces no UPPER bound against the plist: mapping a macOS version to "the WebKit we must assume" is a
+  product call, not a fact), knip, type-drift, tests, e2e-linux-typecheck, e2e-linux (slow), e2e-playwright (slow)
 - **Desktop / Docs**: pluralize-noun, prompt-lint (every agent prompt in `apps/desktop/src-tauri/src/agent/prompts/` has
   complete frontmatter and a template that compiles, and its `render` call in `mod.rs` passes exactly the variables its
   `variables:` declares and its body uses; a call in any other shape fails closed), third-party-notices

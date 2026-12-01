@@ -133,8 +133,8 @@ exit codes are unchanged. Suppression is output-only.
 ### Output budget and the full-output log
 
 Quiet mode also caps what ONE check can print, because the same agent reading the run pays for every line of it. The
-trigger was `i18n-coverage` on a branch between writing English and translating it: 19 keys × 10 locales printed 204
-lines (14 KB) to say one thing.
+trigger was the translation coverage section of `i18n-catalogs` on a branch between writing English and translating it:
+19 keys × 10 locales printed 204 lines (14 KB) to say one thing.
 
 - **The budget** (`output_log.go`): an output over 40 lines or 8 KB prints its first 20 and last eight lines, each
   clipped to 300 characters, then one closing line:
@@ -707,11 +707,11 @@ Two things live outside what any source analysis here can reach, so the check th
 - The allowlists and baselines beside the checks are DATA, read through a path built at runtime. The eight checks that
   own one name it through `runnerDataInputs`, and `TestAllowlistFilesAreFingerprintedByTheirCheck` fails both on an
   allowlist its check doesn't fingerprint and on one nothing watches at all.
-- Three checks shell out to a helper program BESIDE the runner (`scripts/check-css-unused`, `check-a11y-contrast`,
-  `check-btn-restyle`), whose rules are in a different Go module. `siblingToolInputs` names those dirs, and
-  `TestSiblingToolDirsAreFingerprintedByTheirCheck` is what found all three cache-skipping their own rule engines: a
-  `scripts/check/**` global never matched `scripts/check-css-unused/**`, so editing a rule left the lane it governs on a
-  cached pass.
+- One check (`desktop-svelte-a11y-contrast`) shells out to a helper program BESIDE the runner
+  (`scripts/check-a11y-contrast`), whose rules are in a different Go module (`css-unused` and `btn-restyle` run
+  in-process inside `scripts/check/checks/`). `siblingToolInputs` names that dir, and
+  `TestSiblingToolDirsAreFingerprintedByTheirCheck` ensures any check running a separate `scripts/<tool>` module
+  fingerprints its rule engine instead of cache-skipping edits outside `scripts/check/**`.
 
 **Measured on this worktree with a warm cache** (110 default lanes, 80 in `--fast`), by lanes whose fingerprint changes;
 `docs/notes/rust-lane-input-narrowing-2026-08-23.md` § "Closing the runner's own residue" has the wall clock and the
@@ -1095,9 +1095,9 @@ filter (same escape hatch as `IsSlow` and `CIOnly`).
 
 **Decision**: the fast lane holds scanners, not tools that boot a toolchain, and it judges a check by its `--fresh`
 cost. **Why**: with `--fresh` the lane took 54 s, almost all of it a long tail of lanes that start a compiler, a test
-runner, or a whole-tree generator: `message-keys-fresh` (33 s), `message-keys-unused` (24 s), `go-tests`,
-`i18n-termbase`, `staticcheck`, `api-server-tests`, `knip` (the desktop one is back, see "Fast lane" above), `go-vet`,
-`macos-symbol-floor`, the dashboard's svelte-check, tests, and knip, `e2e-linux-typecheck`, `api-server-typecheck`, and
+runner, or a whole-tree generator: `message-keys-fresh` (33 s), `message-keys-unused` (24 s), `go-tests`, `staticcheck`,
+`api-server-tests`, `knip` (the desktop one is back, see "Fast lane" above), `go-vet`, `macos-symbol-floor`, the
+dashboard's svelte-check, tests, and knip, `e2e-linux-typecheck`, `api-server-typecheck`, and
 `go-version-single-source`. Moving them to the default lane cut it to ~6 s (2026-10-13). The two message-key lanes came
 back once they stopped scanning per key: the codegen dropped its dead-key scan (`message-keys-unused` owns that
 question) and the Go check matches every key in one Aho-Corasick pass per file, taking them from 27–35 s and 22–27 s to

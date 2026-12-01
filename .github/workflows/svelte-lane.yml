@@ -130,29 +130,8 @@ jobs:
       - name: Check message screenshot couplings
         run: ./scripts/check/check --check desktop-message-screenshots-fresh --ci
 
-      - name: Check i18n placeholder/tag parity
-        run: ./scripts/check/check --check desktop-i18n-parity --ci
-
-      - name: Check i18n ICU validity
-        run: ./scripts/check/check --check desktop-i18n-icu --ci
-
-      - name: Check i18n platform-select shape
-        run: ./scripts/check/check --check desktop-i18n-platform-select --ci
-
-      - name: Check i18n tag/param name collisions
-        run: ./scripts/check/check --check desktop-i18n-tag-param-collision --ci
-
-      - name: Check <Trans> snippet parity
-        run: ./scripts/check/check --check desktop-i18n-trans-snippet-parity --ci
-
-      - name: Check i18n plural-category coverage
-        run: ./scripts/check/check --check desktop-i18n-plural --ci
-
-      - name: Check i18n translation coverage
-        run: ./scripts/check/check --check desktop-i18n-coverage --ci
-
-      - name: Check accessible names still contain their visible label
-        run: ./scripts/check/check --check desktop-i18n-aria-label --ci
+      - name: Check i18n message tags and <Trans> snippets
+        run: ./scripts/check/check --check desktop-i18n-source --ci
 
       - name: Run Knip
         run: ./scripts/check/check --check desktop-svelte-knip --ci

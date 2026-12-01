@@ -186,12 +186,12 @@ func TestGatedCheckFiltersCoverTheirChecks(t *testing.T) {
 	if got := validateGatedCheckFilters(root, ciYml); len(got) != 0 {
 		t.Fatalf("want the real ci.yml to pass, got:\n%s", strings.Join(got, "\n"))
 	}
-	broken := strings.Replace(ciYml, "              - 'scripts/check/checks/desktop-i18n-termbase.go'\n", "", 1)
+	broken := strings.Replace(ciYml, "              - 'scripts/check/checks/desktop-i18n-catalogs.go'\n", "", 1)
 	if broken == ciYml {
-		t.Fatal("the termbase filter no longer lists desktop-i18n-termbase.go; update this test")
+		t.Fatal("the i18n filter no longer lists desktop-i18n-catalogs.go; update this test")
 	}
 	got := validateGatedCheckFilters(root, broken)
-	if len(got) != 1 || !strings.Contains(got[0], "desktop-i18n-termbase.go") {
+	if len(got) != 1 || !strings.Contains(got[0], "desktop-i18n-catalogs.go") {
 		t.Errorf("want one violation naming the dropped input, got:\n%s", strings.Join(got, "\n"))
 	}
 }

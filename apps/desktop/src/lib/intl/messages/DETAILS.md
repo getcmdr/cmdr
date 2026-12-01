@@ -60,11 +60,11 @@ runtime `../CLAUDE.md`). The apostrophe-doubling rule above is the OPPOSITE here
   them).
 
 The unit on which this raw/ICU split is decided is the KEY PREFIX (`errors.`), single-sourced as `isRawKey()` in
-`apps/desktop/src/lib/error-messages/CLAUDE.md`. The locale checks honor it: the message-syntax check
-(`desktop-i18n-icu`) doesn't ICU-parse a raw value (so valid raw copy isn't flagged as invalid ICU) and instead holds it
-to the mirror rule, no ICU escaping (a doubled `''` renders verbatim here), and the parity check (`desktop-i18n-parity`)
-compares the raw `{token}` set instead of an ICU placeholder set for these keys. Translator-facing version of this note:
-`docs/guides/i18n.md` § Error pipeline.
+`apps/desktop/src/lib/error-messages/CLAUDE.md`. The locale checks (`desktop-i18n-catalogs`) honor it: the
+message-syntax check (`icu` section) doesn't ICU-parse a raw value (so valid raw copy isn't flagged as invalid ICU) and
+instead holds it to the mirror rule, no ICU escaping (a doubled `''` renders verbatim here), and the parity check
+(`parity` section) compares the raw `{token}` set instead of an ICU placeholder set for these keys. Translator-facing
+version of this note: `docs/guides/i18n.md` § Error pipeline.
 
 ## `@key` metadata schema
 
@@ -146,8 +146,9 @@ The shape:
 - `identicalBranches` (`en` only, optional): `{ "<branch>": "<why>" }`, the branches of a per-OS block that repeat
   `other`'s English on purpose because translations split there. Every settings-window pointer carries
   `{ "windows": "…" }`: English says "Settings" on macOS and Windows, but French Windows says `Paramètres` where macOS
-  says `Réglages`. It lets `desktop-i18n-platform-select` accept that branch, and it shrink-wraps: naming `other`, a
-  missing branch, or one that already differs fails the check (`src/lib/intl/DETAILS.md` § Platform variants).
+  says `Réglages`. It lets `desktop-i18n-catalogs` (`platform-select` section) accept that branch, and it shrink-wraps:
+  naming `other`, a missing branch, or one that already differs fails the check (`src/lib/intl/DETAILS.md` § Platform
+  variants).
 - `agreesWith` (`en` only, optional): the key of the LABEL this value sits beside and agrees with in gender and number,
   for a value word English writes identically across rows (the managed card's per-row "Off":
   `@settings.managed.summary.usageStatsOff` carries `"agreesWith": "settings.managed.summary.usageStats"`). It takes the
@@ -158,17 +159,18 @@ The shape:
   the translation was made from), computed by `sourceHash()` in `apps/desktop/scripts/i18n-catalog-lib.ts`. That value
   is the English one for a full translation; for an OVERLAY (`en-GB`, `pt-PT`) it's the value the key overrides, so a
   copy edit in the base language marks the fork stale (`docs/guides/i18n.md` § Overlay catalogs). The pseudolocale
-  generator and any locale skeleton write it; the `desktop-i18n-stale` check compares the stored hash against the
-  current source value's hash and flags a translation whose source has since changed as STALE. Deterministic and
-  git-independent (survives rebases/reformats); not present in `en` (the source has no source). **Only a human-judged
-  act refreshes it.** A translator's `pnpm i18n:apply` stamps it as it writes the re-translation; `sync-locale-keys.ts`
-  carries a kept key's whole `@key` block across untouched, so routine key propagation can't clear a warning nobody
-  answered. The one exception is explicit: `sync-locale-keys.ts --restamp <key>`, for an `en` edit that left every
-  translation accurate. See `docs/guides/i18n-translation.md` § New feature. **Release-strict gate:** the stale check is
-  warn-only in normal `pnpm check` (a maintenance signal, not a daily-dev build breaker), but at release time it
-  escalates a stale finding to a build-failing ERROR. The release flow (`scripts/release.sh`) sets
-  `CMDR_I18N_STALE_STRICT=1` before its `pnpm check i18n-stale`, so a release can NOT ship a stale translation: the fix
-  lands first. The gate fires locally in `scripts/release.sh`, not a GitHub workflow; see `docs/guides/releasing.md`.
+  generator and any locale skeleton write it; the `stale` section of `desktop-i18n-catalogs` compares the stored hash
+  against the current source value's hash and flags a translation whose source has since changed as STALE. Deterministic
+  and git-independent (survives rebases/reformats); not present in `en` (the source has no source). **Only a
+  human-judged act refreshes it.** A translator's `pnpm i18n:apply` stamps it as it writes the re-translation;
+  `sync-locale-keys.ts` carries a kept key's whole `@key` block across untouched, so routine key propagation can't clear
+  a warning nobody answered. The one exception is explicit: `sync-locale-keys.ts --restamp <key>`, for an `en` edit that
+  left every translation accurate. See `docs/guides/i18n-translation.md` § New feature. **Release-strict gate:** the
+  stale check is warn-only in normal `pnpm check` (a maintenance signal, not a daily-dev build breaker), but at release
+  time it escalates a stale finding to a build-failing ERROR. The release flow (`scripts/release.sh`) sets
+  `CMDR_I18N_STALE_STRICT=1` before its `pnpm check i18n-catalogs`, so a release can NOT ship a stale translation: the
+  fix lands first. The gate fires locally in `scripts/release.sh`, not a GitHub workflow; see
+  `docs/guides/releasing.md`.
 - `reviewed` (non-`en` locales only): an OPTIONAL boolean human sign-off (principle 6: a human reviewed this translated
   copy). Reset to absent/`false` by a human when the stale check reports that `sourceHash` changed, because a
   re-translation needs a fresh review. NOT a gate: no check requires `reviewed: true` to pass. The stale check only
@@ -181,7 +183,7 @@ The shape:
   English (German `Server`, Swedish `Smart`, Portuguese `token`). "Still English" covers a byte-identical value AND one
   whose only difference is its plural/select branch SET, since a Portuguese counter reading
   `one {token} many {tokens} other {tokens}` is English text under a correct Portuguese branch set. Present and
-  non-empty → the `desktop-i18n-coverage` check stops flagging that key as "possibly untranslated" (see
+  non-empty → the `coverage` section of `desktop-i18n-catalogs` stops flagging that key as "possibly untranslated" (see
   `i18n-check-coverage.ts`). It is a per-LOCALE judgment (German keeps `Server`; Spanish translates it to `Servidor`),
   so it lives in the locale catalog, never in `en`, and is repeated per locale even for universal brands (the repetition
   is accepted: each translator vouches for each identical key in their language). It only suppresses the IDENTICAL

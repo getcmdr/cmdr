@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * STALE-TRANSLATION check (i18n maintenance): WARN class, ERROR at release.
  *
@@ -41,8 +40,7 @@
  * A genuine error (can't read a catalog) throws and exits 2 in both modes (the
  * Go wrapper tells the two-exit-2 cases apart by whether the env var is set).
  *
- * Run: `pnpm i18n:check-stale` (desktop) or `node scripts/i18n-check-stale.ts`.
- * Pass `--messages-root <dir>` to point at a fixture (used by the tests).
+ * Library module invoked by `i18n-check-catalogs.ts` and `i18n-check-locale.ts`.
  */
 
 import { sourceHash } from './i18n-catalog-lib.ts'
@@ -135,17 +133,4 @@ export function runStaleCheck(opts: RunStaleCheckOptions = {}): number {
   // A clean run (exit 0) stays clean in both modes.
   if (opts.strict && code === EXIT_ISSUES) return EXIT_ERROR
   return code
-}
-
-// Run as a CLI (not when imported by tests).
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const rootFlag = process.argv.indexOf('--messages-root')
-  const messagesRoot = rootFlag !== -1 ? process.argv[rootFlag + 1] : undefined
-  const strict = process.env[STALE_STRICT_ENV] === '1'
-  try {
-    process.exit(runStaleCheck({ messagesRoot, strict }))
-  } catch (err) {
-    console.error(`Couldn't run the stale check: ${err instanceof Error ? err.message : String(err)}`)
-    process.exit(EXIT_ERROR)
-  }
 }

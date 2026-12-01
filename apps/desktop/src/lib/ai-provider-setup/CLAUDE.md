@@ -23,8 +23,8 @@ controls), `preset-hosts.svelte.ts` (which presets the organization refuses). Pr
   `$effect(() => controller.setProvider(id))` re-runs itself when a check lands and wipes what it just produced. Copy
   `CloudProviderSetup.svelte`'s effect.
 - **Copy branches on a LITERAL message key** in `ProviderSetupSteps.svelte`, never one read off the plan:
-  `desktop-i18n-trans-snippet-parity` can only match `<tag>`s to snippets when it can see the key. The plan says which
-  steps and in what order; this file says what they read.
+  `desktop-i18n-source` can only match `<tag>`s to snippets when it can see the key. The plan says which steps and in
+  what order; this file says what they read.
 - **The key never comes back from the backend**, so the field starts empty behind a "your key is saved" placeholder and
   `keyIsSet` (from `getAiApiKeyStatus`) drives the gate. `docs/security.md` § "AI API keys".
 - **Every async answer is compared against `providerId` before it lands**, and a check also against `#checkSeq`, so only

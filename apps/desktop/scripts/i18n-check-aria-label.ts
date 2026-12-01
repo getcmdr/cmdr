@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * ARIA-LABEL CONTAINMENT check (i18n a11y): ERROR class, run in CI on every push.
  *
@@ -42,8 +41,7 @@
  * it's a real regression rather than a judgment call, and no pair has a legitimate
  * reason to stay broken. ❌ Don't soften this to a warn.
  *
- * Run: `pnpm i18n:check-aria-label` (desktop). Pass `--messages-root <dir>` to
- * point at a fixture (used by the tests).
+ * Library module invoked by `i18n-check-catalogs.ts` and `i18n-check-locale.ts`.
  */
 
 import { pickPlatformBranch } from '../src/lib/intl/platform-select.ts'
@@ -61,7 +59,7 @@ import {
   resolveLocaleSource,
 } from './i18n-catalog-lib.ts'
 import type { Catalog, RenderedPlatform } from './i18n-catalog-lib.ts'
-import { EXIT_CLEAN, EXIT_ERROR, EXIT_ISSUES, withoutGeneratedLocales } from './i18n-locale-check-lib.ts'
+import { EXIT_CLEAN, EXIT_ISSUES, withoutGeneratedLocales } from './i18n-locale-check-lib.ts'
 import type { LocaleCheckOptions } from './i18n-locale-check-lib.ts'
 
 /**
@@ -243,19 +241,4 @@ export function runAriaCheck({ messagesRoot, write, only }: LocaleCheckOptions =
     return EXIT_CLEAN
   }
   return EXIT_ISSUES
-}
-
-function main(): void {
-  const args = process.argv.slice(2)
-  const rootFlag = args.indexOf('--messages-root')
-  process.exit(runAriaCheck({ messagesRoot: rootFlag === -1 ? undefined : args[rootFlag + 1] }))
-}
-
-if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  try {
-    main()
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error))
-    process.exit(EXIT_ERROR)
-  }
 }

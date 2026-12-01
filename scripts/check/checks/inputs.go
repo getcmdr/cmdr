@@ -585,12 +585,12 @@ func runnerDataInputs(names ...string) []string {
 }
 
 // siblingToolInputs names a helper program that lives BESIDE the runner
-// (`scripts/check-css-unused`, …) and that a check shells out to. Its rules are
+// (`scripts/check-a11y-contrast`) and that a check shells out to. Its rules are
 // outside the runner module, so neither `GlobalInputs` nor the per-check runner
 // sources reach it, and the check that runs it has to say so.
 // `TestSiblingToolDirsAreFingerprintedByTheirCheck` fails on a check that runs one
-// without fingerprinting it, which is how these three were found cache-skipping
-// their own rule engines.
+// without fingerprinting it, which is how standalone helper tools were found
+// cache-skipping their own rule engines.
 func siblingToolInputs(dirs ...string) []string {
 	out := make([]string, 0, len(dirs))
 	for _, dir := range dirs {

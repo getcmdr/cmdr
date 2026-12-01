@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * TERM CONSISTENCY check (i18n maintenance): WARN class.
  *
@@ -74,9 +73,8 @@
  * baselined locale would be a translation edit, which is the wrong answer whenever
  * the split is the honest one, and untriaged locales are exactly where those live.
  *
- * Run: `pnpm i18n:check-term-consistency` (desktop); `--list` names a baselined
- * locale's divergent terms too. Pass `--messages-root <dir>` to point at a fixture
- * (used by the tests).
+ * Library module invoked by `i18n-check-catalogs.ts` (`--list`) and
+ * `i18n-check-locale.ts`.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -99,7 +97,7 @@ import { visibleJson } from './i18n-catalog-lib.ts'
 import type { Catalog } from './i18n-catalog-lib.ts'
 import { parsePlatformSelect } from '../src/lib/intl/platform-select.ts'
 import type { PlatformSelectBranch } from '../src/lib/intl/platform-select.ts'
-import { EXIT_CLEAN, EXIT_ERROR, EXIT_ISSUES } from './i18n-locale-check-lib.ts'
+import { EXIT_CLEAN, EXIT_ISSUES } from './i18n-locale-check-lib.ts'
 import { loadConceptsFor, notMatchKey } from './i18n-termbase-lib.ts'
 import type { Concepts } from './i18n-termbase-lib.ts'
 
@@ -306,38 +304,57 @@ interface Member {
  * @param senses `conceptSenses` of the concept registry: keys it marks as another sense group apart
  * @returns findings sorted by source value, each listing its renderings
  */
+function collectGroupRenderings({
+  members,
+  os,
+  source,
+  catalog,
+  isOverlay,
+  english,
+}: {
+  members: readonly Member[]
+  os: RenderedPlatform
+  source: Catalog
+  catalog: Catalog
+  isOverlay: boolean
+  english?: Record<string, string>
+}): Map<string, string[]> {
+  const byRendering = new Map<string, string[]>()
+  for (const { key, branch } of members) {
+    // What the locale renders: its own value, or for an overlay the source value
+    // it falls through to. A full translation missing a key is the coverage
+    // check's problem, not ours.
+    let effective: string
+    if (key in catalog.messages) effective = catalog.messages[key]
+    else if (isOverlay && key in source.messages) effective = source.messages[key]
+    else continue
+    const pair = pairPlatformBranches(source.messages[key], effective).find(({ name }) => name === branch)
+    if (pair === undefined) continue
+    // A branch still carrying its English is pending translation: the stale check's.
+    if (branch !== null && english?.[key] !== undefined && carriesSourceOn(english[key], effective, os)) continue
+    const normalized = normalizeForComparison(pair.locale, key)
+    const label = branch === null ? key : `${key} (${branch})`
+    const bucket = byRendering.get(normalized)
+    if (bucket) bucket.push(label)
+    else byRendering.set(normalized, [label])
+  }
+  return byRendering
+}
+
 export function findDivergences(
   source: Catalog,
   catalog: Catalog,
   isOverlay: boolean,
   english?: Record<string, string>,
   senses?: ReadonlyMap<string, string>,
+  precomputedGroups?: ReadonlyMap<string, { text: string; os: RenderedPlatform; members: Member[] }>,
 ): DivergenceFinding[] {
   // A split every OS shows (two plain keys) is found once per OS; one entry per distinct split is the finding.
   const findings = new Map<string, DivergenceFinding>()
-  for (const { text: normalizedSource, os, members } of groupBySourceValue(source, senses).values()) {
+  const groups = precomputedGroups ?? groupBySourceValue(source, senses)
+  for (const { text: normalizedSource, os, members } of groups.values()) {
     if (members.length < 2) continue
-
-    const byRendering = new Map<string, string[]>()
-    for (const { key, branch } of members) {
-      // What the locale renders: its own value, or for an overlay the source value
-      // it falls through to. A full translation missing a key is the coverage
-      // check's problem, not ours.
-      let effective: string
-      if (key in catalog.messages) effective = catalog.messages[key]
-      else if (isOverlay && key in source.messages) effective = source.messages[key]
-      else continue
-      const pair = pairPlatformBranches(source.messages[key], effective).find(({ name }) => name === branch)
-      if (pair === undefined) continue
-      // A branch still carrying its English is pending translation: the stale check's.
-      if (branch !== null && english?.[key] !== undefined && carriesSourceOn(english[key], effective, os)) continue
-      const normalized = normalizeForComparison(pair.locale, key)
-      const label = branch === null ? key : `${key} (${branch})`
-      const bucket = byRendering.get(normalized)
-      if (bucket) bucket.push(label)
-      else byRendering.set(normalized, [label])
-    }
-
+    const byRendering = collectGroupRenderings({ members, os, source, catalog, isOverlay, english })
     if (byRendering.size < 2) continue
     const renderings = [...byRendering]
       .map(([value, renderedKeys]) => ({ value, keys: renderedKeys.sort() }))
@@ -416,6 +433,7 @@ export function inspectLocales({
   const base = load(BASE_LOCALE)
   const problems = agreementProblems(base)
   if (problems.length > 0) throw new Error(`Malformed @key.agreesWith in ${BASE_LOCALE}:\n  ${problems.join('\n  ')}`)
+  const baseGroups = groupBySourceValue(base, senses)
 
   const outcomes: LocaleOutcome[] = []
   for (const locale of available.filter((tag) => tag !== BASE_LOCALE && isCheckedLocale(tag, only))) {
@@ -426,7 +444,14 @@ export function inspectLocales({
       ? { messages: layerCatalogs(base, load(overrides)).messages, metadata: base.metadata }
       : base
     const english = pendingTranslationOf(locale, base.messages)
-    const divergences = findDivergences(source, load(locale), isOverlay, english, senses)
+    const divergences = findDivergences(
+      source,
+      load(locale),
+      isOverlay,
+      english,
+      senses,
+      isOverlay ? undefined : baseGroups,
+    )
 
     const entries = locale in allowlist.reviewed ? allowlist.reviewed[locale] : []
     const unallowed = divergences.filter((finding) => !isAllowed(finding.source, entries))
@@ -564,28 +589,4 @@ export function shrinkWrap(outcomes: readonly LocaleOutcome[], allowlist: Allowl
   }
   if (lowered.length > 0) writeFileSync(path, `${JSON.stringify(allowlist, null, 2)}\n`)
   return lowered
-}
-
-function main(): void {
-  const args = process.argv.slice(2)
-  const rootFlag = args.indexOf('--messages-root')
-  const messagesRoot = rootFlag === -1 ? undefined : args[rootFlag + 1]
-  const allowlist = loadAllowlist()
-  const outcomes = inspectLocales({ messagesRoot, allowlist })
-  const code = report(outcomes, undefined, { listAll: args.includes('--list') })
-  if (!process.env.CI && messagesRoot === undefined) {
-    for (const locale of shrinkWrap(outcomes, allowlist, ALLOWLIST_PATH)) {
-      console.log(`(ratcheted the ${locale} baseline down)`)
-    }
-  }
-  process.exit(code)
-}
-
-if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  try {
-    main()
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error))
-    process.exit(EXIT_ERROR)
-  }
 }

@@ -27,10 +27,10 @@ call sites. Runes force the `.svelte.ts` extension.
 point — the whole 16-provider matrix is asserted in `provider-setup-plan.test.ts` without mounting anything, and that's
 the test that would have caught the Qwen gap.
 
-**`ProviderSetupSteps.svelte`** renders the plan. It owns the wording, because `desktop-i18n-trans-snippet-parity`
-resolves a `<Trans>` call site only when its `key` is a literal; a `key={step.messageKey}` would be reported as skipped
-and the tag/snippet pairing would go unchecked. So the plan emits distinct step ids (`ollamaModel` vs `lmStudioServer`)
-and the component branches on them.
+**`ProviderSetupSteps.svelte`** renders the plan. It owns the wording, because `desktop-i18n-source` resolves a
+`<Trans>` call site only when its `key` is a literal; a `key={step.messageKey}` would be reported as skipped and the
+tag/snippet pairing would go unchecked. So the plan emits distinct step ids (`ollamaModel` vs `lmStudioServer`) and the
+component branches on them.
 
 **Decision / a shared controller plus a shared steps component, not one component with a `variant` prop.** The two
 chromes genuinely differ: Settings frames the service picker in a `SettingRow`, carries recheck buttons, mirrors a

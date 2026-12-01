@@ -14,9 +14,9 @@ JSON message catalogs, one file per feature area, under `en/` plus one dir per t
   **Gitignored, regenerable** with `pnpm i18n:pseudo`; never hand-edit or hand-justify it (it auto-emits
   `sameAsSourceJustification`). Fixture: `test/fixtures/i18n-pseudolocale/`. `docs/guides/i18n.md` § Pseudolocale.
 - `<lang>-<REGION>/` (`en-GB`, `pt-PT`): an **overlay**. It holds ONLY the keys that differ from its language base;
-  everything else resolves through the fallback chain. A key identical to what it overrides fails `i18n-coverage`
-  (delete it), and `sameAsSourceJustification` doesn't apply. A different-SCRIPT variant (`zh-Hant`) is a full
-  translation instead. Rules: `docs/guides/i18n.md` § Overlay catalogs.
+  everything else resolves through the fallback chain. A key identical to what it overrides fails `i18n-catalogs`
+  (`coverage`) (delete it), and `sameAsSourceJustification` doesn't apply. A different-SCRIPT variant (`zh-Hant`) is a
+  full translation instead. Rules: `docs/guides/i18n.md` § Overlay catalogs.
 
 ## Must-knows
 
@@ -26,26 +26,24 @@ JSON message catalogs, one file per feature area, under `en/` plus one dir per t
   reads a lone one before `{`/`<`/`#` as an escape and swallows what follows.
 - **The RAW families never meet ICU**, so their apostrophes stay SINGLE and their `{token}`s are literal replacement
   targets: `errors.*`, plus the NATIVE ones Rust draws (`menu.*`, `licensing.windowTitle.*`, `main.instanceLock.*`)
-  through `menu_t`, never `t()`. `i18n-icu` (ERROR) fails a raw value carrying `''`: the menu bar would show two. A
-  per-OS raw value is the same whole-value `{platform, select, …}` block, split by `../platform-select.ts`. A native
-  key's `@key` description is the whole translator aid (no capture sees it): which menu, what it does, VERB or NOUN.
-  `isRawKey()` is the single source; `DETAILS.md`.
+  through `menu_t`, never `t()`. `i18n-catalogs` (`icu` section, ERROR) fails a raw value carrying `''`: the menu bar
+  would show two. A per-OS raw value is the same whole-value `{platform, select, …}` block, split by
+  `../platform-select.ts`. A native key's `@key` description is the whole translator aid (no capture sees it): which
+  menu, what it does, VERB or NOUN. `isRawKey()` is the single source; `DETAILS.md`.
 - **A `<tag>` name must never equal a param name in the same message.** `Trans.svelte` merges the tag snippets into the
   interpolation params, so a shared name resolves to the tag handler and the sentence renders a stringified function
   instead of the value. Name the tag for its role, the param for its content: `<processName>{process}</processName>`.
-  Enforced by `i18n-tag-param-collision` (ERROR): the message is valid ICU and renders without throwing.
+  Enforced by `i18n-source` (ERROR): the message is valid ICU and renders without throwing.
 - **Embed counts as preformatted `*Text` STRING params, not ICU `{n, number}`** (formatting is single-sourced in
   `#lib/intl`). Pass the raw integer alongside ONLY to drive `plural` selection. See `transfer.json`.
-- **`@key` metadata is ARB-style sibling entries** (`@transfer.trash`), holding `description` + a `placeholders` map +
-  optional `screenshot`, and `visibility` on an off-screen key. Codegen and runtime strip every `@` entry, so it never
-  reaches `format()`; keep the twin in sync on a rename. **Write the `description` to set a translator up for
-  excellence** (surface + trigger + constraints + do-not-translate tokens; plain-language placeholder meanings; NO ICU
-  plumbing, NO tone, which lives in the per-language style guide). Every key SHOULD carry one. Litmus test and fields:
-  `DETAILS.md` § `@key` metadata schema.
-- **Never hand-edit `../keys.gen.ts`.** It's generated from these files by `pnpm intl:keys`; run that after any key
-  add/remove/rename. The `desktop-message-keys-fresh` check fails if it's stale.
-- **A new key needs a real call site, or it fails `desktop-message-keys-unused`** (ERROR): a key referenced in neither
-  `apps/desktop/src/` nor `src-tauri/src/` is dead translation work. Runtime-built keys are carried by that check's
-  closed dynamic-prefix allowlist. `DETAILS.md` § Dead-key honesty.
+- **`@key` metadata is ARB-style sibling entries** (`@transfer.trash`), holding `description` + `placeholders` +
+  optional `screenshot`, and `visibility` on off-screen keys. Codegen and runtime strip `@` entries; keep the twin in
+  sync on renames. **Write `description` to set a translator up for excellence** (surface, trigger, constraints,
+  do-not-translate tokens, plain-language placeholder meanings; NO ICU plumbing or tone). `DETAILS.md` § `@key` metadata
+  schema.
+- **Never hand-edit `../keys.gen.ts`.** Run `pnpm intl:keys` after any key add/remove/rename
+  (`desktop-message-keys-fresh`).
+- **A new key needs a real call site, or it fails `desktop-message-keys-unused`** (ERROR). Runtime-built keys use that
+  check's closed dynamic-prefix allowlist. `DETAILS.md` § Dead-key honesty.
 
 Depth (the `@key` schema, screenshots-by-filename, the dead-key honesty caveat, parity rules): `DETAILS.md`.

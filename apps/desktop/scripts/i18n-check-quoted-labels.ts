@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * QUOTED-LABEL check (i18n maintenance): WARN class.
  *
@@ -33,7 +32,7 @@
  * finding. A blank reason doesn't count, and an entry that silences nothing is a
  * finding itself, so the list only shrinks.
  *
- * Run: `pnpm i18n:check-quoted-labels` (desktop). `--messages-root <dir>` points at a fixture.
+ * Library module invoked by `i18n-check-catalogs.ts` and `i18n-check-locale.ts`.
  */
 
 import { readFileSync } from 'node:fs'
@@ -48,7 +47,7 @@ import {
   pendingTranslationOf,
 } from './i18n-catalog-lib.ts'
 import type { RenderedPlatform } from './i18n-catalog-lib.ts'
-import { EXIT_ERROR, runLocaleCheck, withoutGeneratedLocales } from './i18n-locale-check-lib.ts'
+import { runLocaleCheck, withoutGeneratedLocales } from './i18n-locale-check-lib.ts'
 import type { LocaleCheckOptions } from './i18n-locale-check-lib.ts'
 import type { Issue } from './i18n-locale-check-lib.ts'
 
@@ -269,15 +268,4 @@ export function runQuotedLabelsCheck(opts: LocaleCheckOptions & { allowlistPath?
       }
     },
   })
-}
-
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const rootFlag = process.argv.indexOf('--messages-root')
-  const messagesRoot = rootFlag !== -1 ? process.argv[rootFlag + 1] : undefined
-  try {
-    process.exit(runQuotedLabelsCheck({ messagesRoot }))
-  } catch (err) {
-    console.error(`Couldn't run the quoted-label check: ${err instanceof Error ? err.message : String(err)}`)
-    process.exit(EXIT_ERROR)
-  }
 }

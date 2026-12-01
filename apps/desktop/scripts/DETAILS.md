@@ -175,8 +175,11 @@ attestations.
 
 ## Translator tools
 
-What a translator agent runs, beside the brief (`pnpm i18n:brief`) and the check (`pnpm i18n:check-locale`). Flags and
-output: `docs/i18n/termbase.md` § Tooling; the translator-facing rules: `docs/i18n/translator-instructions.md`.
+What a translator agent runs, beside the brief (`pnpm i18n:brief`), the per-locale check (`pnpm i18n:check-locale`), and
+the repo-wide single-pass catalog validator (`i18n-check-catalogs.ts` / `pnpm i18n:check-catalogs`, invoked by the Go
+runner's `desktop-i18n-catalogs` check over a single `withCatalogCache` pass across all 12 `i18n-check-*.ts` check
+modules). Flags and output: `docs/i18n/termbase.md` § Tooling; the translator-facing rules:
+`docs/i18n/translator-instructions.md`.
 
 - **`i18n-apply.ts`** (+ `-lib.ts`, `pnpm i18n:apply`): writes a values file into one locale's catalogs and stamps each
   key from its source's current English. It plans the whole batch first and writes nothing when one value fails, judging

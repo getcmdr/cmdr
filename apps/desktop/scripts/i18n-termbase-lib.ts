@@ -329,17 +329,10 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/**
- * Compiles a concept's `match` forms into one predicate over English copy:
- * case-insensitive, whole-word (a letter or digit on either side breaks the
- * match, accented letters included), any whitespace run standing in for a space in
- * a phrase, and a trailing `*` meaning "this prefix". With `caseSensitive`, the
- * word and phrase forms match case for case (a `=` form never compares case).
- */
-export function compileMatch(
+function compileNormalizedMatch(
   forms: readonly string[],
   { caseSensitive = false }: { caseSensitive?: boolean } = {},
-): (text: string) => boolean {
+): (straightText: string) => boolean {
   const trimmed = forms.map((form) => straightQuotes(form.trim())).filter((form) => form.length > 0)
   const wholeValues = new Set(trimmed.filter((form) => form.startsWith('=')).map((form) => wholeValueOf(form.slice(1))))
   const alternatives = trimmed
@@ -351,10 +344,22 @@ export function compileMatch(
     })
   const flags = caseSensitive ? 'u' : 'iu'
   const re = alternatives.length > 0 ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join('|')})`, flags) : undefined
-  return (raw) => {
-    const text = straightQuotes(raw)
-    return (re?.test(text) ?? false) || (wholeValues.size > 0 && wholeValues.has(wholeValueOf(text)))
-  }
+  return (text) => (re?.test(text) ?? false) || (wholeValues.size > 0 && wholeValues.has(wholeValueOf(text)))
+}
+
+/**
+ * Compiles a concept's `match` forms into one predicate over English copy:
+ * case-insensitive, whole-word (a letter or digit on either side breaks the
+ * match, accented letters included), any whitespace run standing in for a space in
+ * a phrase, and a trailing `*` meaning "this prefix". With `caseSensitive`, the
+ * word and phrase forms match case for case (a `=` form never compares case).
+ */
+export function compileMatch(
+  forms: readonly string[],
+  options: { caseSensitive?: boolean } = {},
+): (text: string) => boolean {
+  const matchNormalized = compileNormalizedMatch(forms, options)
+  return (raw) => matchNormalized(straightQuotes(raw))
 }
 
 /**
@@ -459,16 +464,16 @@ export function compileConcepts(concepts: Concepts): ConceptMatchers {
   const matchers: ConceptMatchers = new Map()
   for (const [id, concept] of Object.entries(concepts)) {
     const entries: unknown[] = Array.isArray(concept.notMatch) ? concept.notMatch : []
-    const hits = compileMatch(Array.isArray(concept.match) ? concept.match : [])
+    const hits = compileNormalizedMatch(Array.isArray(concept.match) ? concept.match : [])
     const forms = entries.filter((entry): entry is string => typeof entry === 'string')
-    const excluded = compileMatch(forms.filter((form) => !isCasedForm(form)))
-    const excludedCased = compileMatch(forms.filter(isCasedForm), { caseSensitive: true })
+    const excluded = compileNormalizedMatch(forms.filter((form) => !isCasedForm(form)))
+    const excludedCased = compileNormalizedMatch(forms.filter(isCasedForm), { caseSensitive: true })
     const excludedKeys = new Set(entries.flatMap((entry) => notMatchKey(entry) ?? []))
-    matchers.set(
-      id,
-      (text, key) =>
-        hits(text) && !excluded(text) && !excludedCased(text) && !(key !== undefined && excludedKeys.has(key)),
-    )
+    matchers.set(id, (raw, key) => {
+      if (key !== undefined && excludedKeys.has(key)) return false
+      const text = straightQuotes(raw)
+      return hits(text) && !excluded(text) && !excludedCased(text)
+    })
   }
   return matchers
 }

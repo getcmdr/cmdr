@@ -563,9 +563,9 @@ Steps:
    every step of `scripts/release.sh` from the version bump (`npm pkg set version=...`) through `git tag -s`, in its
    order, with the new version: the settings-defaults stamp, `tauri.conf.json`, `Cargo.toml` plus
    `cargo update --workspace`, the CHANGELOG heading, the `LICENSE` change date, the visual baselines, both `oxfmt`
-   passes, the strict `i18n-stale` check, the `chore(release): vX.Y.Z+1` commit, and the signed tag. Skip its pull, its
-   pushes, and its CI dispatch (step 4 replaced them). The commit subject must match exactly, or the CI gate looks for a
-   full CI run on the release commit itself and fails.
+   passes, the strict `i18n-catalogs` check, the `chore(release): vX.Y.Z+1` commit, and the signed tag. Skip its pull,
+   its pushes, and its CI dispatch (step 4 replaced them). The commit subject must match exactly, or the CI gate looks
+   for a full CI run on the release commit itself and fails.
 6. **Push the tag only** (`git push origin vX.Y.Z+1`), then follow § The release procedure from step 8 on: in `local`
    mode `release-finish.sh`, run from this worktree so it reads the tag's own `tauri.conf.json` pubkey, then the build
    monitoring, step 12's checks, and step 13's evidence. Step 11 doesn't apply: step 7 below merges the patch back.
@@ -843,13 +843,13 @@ tagged. Beyond the version/CHANGELOG checks and `oxfmt --ci`, five are worth kno
   release before tagging. The baselines no longer include `/features`, so release-prep copy shouldn't move any of them;
   the call stays as a cheap guard. Mechanism: `apps/website/DETAILS.md` § Visual baselines.
 - **No stale translations may ship.** A non-`en` translation whose stored `@key.sourceHash` no longer matches the
-  current English value is STALE (it renders text translated from a sentence that no longer exists). The
-  `desktop-i18n-stale` check is warn-only in normal `pnpm check` (a maintenance signal, not a daily-dev build breaker),
-  but the release script escalates it to a build-failing ERROR by running
-  `CMDR_I18N_STALE_STRICT=1 pnpm check i18n-stale`. With `set -e`, a stale finding aborts the release before tagging, so
-  the re-translation lands first. Fix: re-translate the changed keys and refresh `@key.sourceHash` (and re-review), then
-  re-run the release. English-only today, so this is a clean no-op until a real locale exists. Mechanism and schema:
-  `apps/desktop/src/lib/intl/messages/DETAILS.md` § `@key` metadata schema.
+  current English value is STALE (it renders text translated from a sentence that no longer exists). Stale findings in
+  `desktop-i18n-catalogs` (`i18n-catalogs`) are warn-only in normal `pnpm check` (a maintenance signal, not a daily-dev
+  build breaker), but the release script escalates them to a build-failing ERROR by running
+  `CMDR_I18N_STALE_STRICT=1 pnpm check i18n-catalogs`. With `set -e`, a stale finding aborts the release before tagging,
+  so the re-translation lands first. Fix: re-translate the changed keys and refresh `@key.sourceHash` (and re-review),
+  then re-run the release. English-only today, so this is a clean no-op until a real locale exists. Mechanism and
+  schema: `apps/desktop/src/lib/intl/messages/DETAILS.md` § `@key` metadata schema.
 
 ## The settings-defaults stamp
 

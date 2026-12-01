@@ -33,8 +33,8 @@ on:
         description: Scorecard's file checks read something that changed (`changes` decides both halves)
         type: boolean
         default: false
-      termbase:
-        description: The translation termbase check's inputs changed
+      i18n:
+        description: The i18n catalog validator's inputs changed
         type: boolean
         default: false
       changelog:
@@ -70,7 +70,7 @@ jobs:
           SCRIPTS: ${{ inputs.scripts }}
           API_SERVER: ${{ inputs.api-server }}
           DASHBOARD: ${{ inputs.dashboard }}
-          TERMBASE: ${{ inputs.termbase }}
+          I18N: ${{ inputs.i18n }}
           CHANGELOG: ${{ inputs.changelog }}
         run: |
           on() { [[ "$FULL" == true || "$1" == true ]] && echo true || echo false; }
@@ -78,7 +78,7 @@ jobs:
             echo "scripts=$(on "$SCRIPTS")"
             echo "api-server=$(on "$API_SERVER")"
             echo "dashboard=$(on "$DASHBOARD")"
-            echo "termbase=$(on "$TERMBASE")"
+            echo "i18n=$(on "$I18N")"
             echo "changelog=$(on "$CHANGELOG")"
           } | tee -a "$GITHUB_OUTPUT"
 
@@ -138,13 +138,13 @@ jobs:
         run: |
           ./scripts/check/check --ci --check docs-reachable,docs-dead-links,website-trust-sources,copy-language-count,docs-section-refs,docs-table-hygiene,docs-link-text,claude-md-details-sibling,file-length,claude-md-length
 
-      # Here rather than in the Svelte lane: the guides and each locale's `mechanics.json` sit
-      # under `docs/i18n/`, which no app filter watches, and the unused-keys scan reads the Rust
-      # app too (`menu_t`), so an app-gated lane would skip exactly the edit that breaks them.
-      - name: Check translator guides, typography, and unused message keys
+      # Here rather than in the Svelte lane: the guides sit under `docs/i18n/`, which no app filter
+      # watches, and the unused-keys scan reads the Rust app too (`menu_t`), so an app-gated lane
+      # would skip the edit that breaks them.
+      - name: Check translator guides and unused message keys
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: |
-          ./scripts/check/check --ci --check desktop-i18n-doc-citations,desktop-i18n-mechanics,desktop-message-keys-unused
+          ./scripts/check/check --ci --check desktop-i18n-doc-citations,desktop-message-keys-unused
 
       # Checks whose inputs span apps, so an app-gated lane would skip the edit that breaks them:
       # a mutant record names any file (its fuzz target and input sit under `fuzz/`; the slow half
@@ -164,10 +164,12 @@ jobs:
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && steps.plan.outputs.changelog == 'true' }}
         run: ./scripts/check/check --check changelog-commit-links --ci
 
-      # The termbase (`concepts.json`, `<tag>/terms.json`) lives under `docs/i18n/`.
-      - name: Check the translation termbase schema and coverage drift
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' && steps.plan.outputs.termbase == 'true' }}
-        run: ./scripts/check/check --check desktop-i18n-termbase --ci
+      # Unified single-pass i18n catalog check (parity, ICU, platform-select, plural, aria-label,
+      # coverage, stale, termbase, mechanics, term-consistency, dont-translate, quoted-labels).
+      # Lives here rather than in the Svelte lane because `docs/i18n/**` sits outside the `svelte` filter.
+      - name: Check the i18n catalogs, termbase, and typography
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && steps.plan.outputs.i18n == 'true' }}
+        run: ./scripts/check/check --check desktop-i18n-catalogs --ci
 
       # ---- Go (scripts) ----
 

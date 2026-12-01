@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * TERMBASE check (i18n maintenance): schema is ERROR, coverage drift is WARN.
  *
@@ -28,9 +27,8 @@
  *
  * A locale without `terms.json` is skipped silently: it hasn't been migrated.
  *
- * Run: `pnpm i18n:check-termbase` (desktop). `--messages-root <dir>` and
- * `--docs-root <dir>` point at fixtures; `--list` prints every drifting key even
- * under the baseline (the cleanup view).
+ * Library module invoked by `i18n-check-catalogs.ts` (`--list`) and
+ * `i18n-check-locale.ts`.
  */
 
 import { writeFileSync } from 'node:fs'
@@ -42,9 +40,10 @@ import {
   judgedBranchPairs,
   listLocales,
   loadCatalog,
+  platformBranches,
   resolveLocaleSource,
 } from './i18n-catalog-lib.ts'
-import { EXIT_CLEAN, EXIT_ERROR, EXIT_ISSUES } from './i18n-locale-check-lib.ts'
+import { EXIT_CLEAN, EXIT_ISSUES } from './i18n-locale-check-lib.ts'
 import {
   CONFIDENCES,
   OS_FORM_BRANCHES,
@@ -68,7 +67,7 @@ import {
   readTextIfPresent,
   termsPath,
 } from './i18n-termbase-lib.ts'
-import type { Concepts, Term, Termbase } from './i18n-termbase-lib.ts'
+import type { ConceptMatchers, Concepts, Term, Termbase } from './i18n-termbase-lib.ts'
 
 /** Exit code for a schema error: the Go wrapper maps it to a failing check. */
 export const EXIT_SCHEMA = 3
@@ -340,6 +339,29 @@ export interface FindDriftArgs {
   concepts: Concepts
   en: Record<string, string>
   locale: Record<string, string>
+  /** Pre-indexed concept hits keyed by `${key}\0${source}` when `concepts` is the shared registry. */
+  preindexedHits?: ReadonlyMap<string, readonly string[]>
+}
+
+function preindexEnglishConcepts(
+  en: Record<string, string>,
+  matchers: ConceptMatchers,
+): Map<string, readonly string[]> {
+  const index = new Map<string, readonly string[]>()
+  for (const [key, value] of Object.entries(en)) {
+    if (isSearchKeywordsKey(key)) continue
+    for (const { text: source } of platformBranches(value)) {
+      const cacheKey = `${key}\0${source}`
+      if (index.has(cacheKey)) continue
+      const matchText = englishMatchText(key, source)
+      const matched: string[] = []
+      for (const [id, hits] of matchers) {
+        if (hits(matchText, key)) matched.push(id)
+      }
+      index.set(cacheKey, matched)
+    }
+  }
+  return index
 }
 
 /**
@@ -353,16 +375,40 @@ export interface FindDriftArgs {
  * ruling has them (`formsForBranch`), and a branch still carrying its English is
  * skipped (pending translation, the stale check's job).
  */
-export function findDrift({ tag, terms, concepts, en, locale }: FindDriftArgs): DriftFinding[] {
-  const ruled = Object.fromEntries(Object.keys(terms).flatMap((id) => (id in concepts ? [[id, concepts[id]]] : [])))
-  const matchers = compileConcepts(ruled)
+function buildConceptHitLookup(
+  terms: Termbase,
+  concepts: Concepts,
+  preindexedHits?: ReadonlyMap<string, readonly string[]>,
+): (key: string, source: string) => readonly string[] {
+  if (preindexedHits !== undefined) {
+    const termOrder = new Map(Object.keys(terms).map((id, idx) => [id, idx]))
+    return (key, source) => {
+      const candidates = preindexedHits.get(`${key}\0${source}`) ?? []
+      return candidates
+        .filter((id) => termOrder.has(id))
+        .sort((a, b) => (termOrder.get(a) ?? 0) - (termOrder.get(b) ?? 0))
+    }
+  }
+  const matchers = compileConcepts(
+    Object.fromEntries(Object.keys(terms).flatMap((id) => (id in concepts ? [[id, concepts[id]]] : []))),
+  )
+  return (key, source) => {
+    const text = englishMatchText(key, source)
+    const hits: string[] = []
+    for (const [id, matches] of matchers) {
+      if (matches(text, key)) hits.push(id)
+    }
+    return hits
+  }
+}
+
+export function findDrift({ tag, terms, concepts, en, locale, preindexedHits }: FindDriftArgs): DriftFinding[] {
+  const lookupHits = buildConceptHitLookup(terms, concepts, preindexedHits)
   const findings: DriftFinding[] = []
   for (const key of Object.keys(en).sort()) {
     if (!(key in locale) || isSearchKeywordsKey(key)) continue
     for (const { name, source, locale: value } of judgedBranchPairs(en[key], locale[key])) {
-      const text = englishMatchText(key, source)
-      for (const [id, hits] of matchers) {
-        if (!hits(text, key)) continue
+      for (const id of lookupHits(key, source)) {
         const term = terms[id]
         if (term.exceptions && key in term.exceptions) continue
         if (carriesRuling({ tag, key, term, branch: name, source, value })) continue
@@ -435,8 +481,9 @@ export function staleExceptionErrors(
   terms: Termbase,
   concepts: Concepts,
   en: Record<string, string>,
+  compiledMatchers?: ConceptMatchers,
 ): string[] {
-  const matchers = compileConcepts(concepts)
+  const matchers = compiledMatchers ?? compileConcepts(concepts)
   const errors: string[] = []
   for (const [id, term] of Object.entries(terms)) {
     const hits = matchers.get(id)
@@ -512,6 +559,9 @@ export function inspectTermbase({
 
   const available = listLocales(messagesRoot)
   const locales: LocaleOutcome[] = []
+  let sharedMatchers: ConceptMatchers | undefined
+  let sharedHits: Map<string, readonly string[]> | undefined
+
   for (const tag of available) {
     if (tag === BASE_LOCALE || resolveLocaleSource(tag, available).isOverlay) continue
     const terms = loadTerms(tag, docsRoot)
@@ -520,6 +570,11 @@ export function inspectTermbase({
     duplicates(proposedConceptsPath(tag, docsRoot), `${tag}/concepts-proposed.json`)
 
     const concepts = localeConcepts({ tag, shared, docsRoot, enKeys, schemaErrors })
+    const usesSharedOnly = concepts === shared
+    if (usesSharedOnly) {
+      sharedMatchers ??= compileConcepts(shared)
+      sharedHits ??= preindexEnglishConcepts(en.messages, sharedMatchers)
+    }
     schemaErrors.push(
       ...validateTerms({
         tag,
@@ -529,8 +584,17 @@ export function inspectTermbase({
         decisionHeadings: decisionHeadings(tag, docsRoot),
       }),
     )
-    schemaErrors.push(...staleExceptionErrors(tag, terms, concepts, en.messages))
-    const drift = findDrift({ tag, terms, concepts, en: en.messages, locale: loadCatalog(tag, messagesRoot).messages })
+    schemaErrors.push(
+      ...staleExceptionErrors(tag, terms, concepts, en.messages, usesSharedOnly ? sharedMatchers : undefined),
+    )
+    const drift = findDrift({
+      tag,
+      terms,
+      concepts,
+      en: en.messages,
+      locale: loadCatalog(tag, messagesRoot).messages,
+      preindexedHits: usesSharedOnly ? sharedHits : undefined,
+    })
     const decisions = readTextIfPresent(decisionsPath(tag, docsRoot))
     locales.push({
       locale: tag,
@@ -699,32 +763,4 @@ export function shrinkWrap(outcome: TermbaseOutcome, baseline: Baseline, path: s
   const moved = [...new Set([...drift.moved, ...decisions.moved])]
   if (moved.length > 0) writeFileSync(path, `${JSON.stringify(baseline, null, 2)}\n`)
   return moved.sort()
-}
-
-/** The value after a `--flag`, or `undefined`. */
-function flagValue(args: readonly string[], flag: string): string | undefined {
-  const index = args.indexOf(flag)
-  return index === -1 ? undefined : args[index + 1]
-}
-
-function main(): void {
-  const args = process.argv.slice(2)
-  const messagesRoot = flagValue(args, '--messages-root')
-  const docsRoot = flagValue(args, '--docs-root')
-  const baseline = loadBaseline()
-  const outcome = inspectTermbase({ messagesRoot, docsRoot, baseline })
-  const code = report(outcome, undefined, args.includes('--list'))
-  if (!process.env.CI && messagesRoot === undefined && docsRoot === undefined) {
-    for (const locale of shrinkWrap(outcome, baseline, BASELINE_PATH)) console.log(`(ratcheted the ${locale} baseline)`)
-  }
-  process.exit(code)
-}
-
-if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  try {
-    main()
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error))
-    process.exit(EXIT_ERROR)
-  }
 }

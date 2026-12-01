@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * PLACEHOLDER / TAG PARITY check (i18n maintenance): ERROR class.
  *
@@ -32,12 +31,11 @@
  * through the chain, no crash); the coverage check owns missing keys. Here we
  * only inspect keys the locale actually defines.
  *
- * Run: `pnpm i18n:check-parity` (desktop) or `node scripts/i18n-check-parity.ts`.
- * Pass `--messages-root <dir>` to point at a fixture (used by the tests).
+ * Library module invoked by `i18n-check-catalogs.ts` and `i18n-check-locale.ts`.
  */
 
 import { parseMessage, isRawKey, pairPlatformBranches, rawTokens } from './i18n-catalog-lib.ts'
-import { EXIT_ERROR, runLocaleCheck } from './i18n-locale-check-lib.ts'
+import { runLocaleCheck } from './i18n-locale-check-lib.ts'
 
 /**
  * Renders a set as a stable, comma-joined string for a finding detail, or `(none)`.
@@ -136,16 +134,4 @@ export function runParityCheck(opts: RunParityCheckOptions = {}): number {
       }
     },
   })
-}
-
-// Run as a CLI (not when imported by tests).
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const rootFlag = process.argv.indexOf('--messages-root')
-  const messagesRoot = rootFlag !== -1 ? process.argv[rootFlag + 1] : undefined
-  try {
-    process.exit(runParityCheck({ messagesRoot }))
-  } catch (err) {
-    console.error(`Couldn't run the parity check: ${err instanceof Error ? err.message : String(err)}`)
-    process.exit(EXIT_ERROR)
-  }
 }

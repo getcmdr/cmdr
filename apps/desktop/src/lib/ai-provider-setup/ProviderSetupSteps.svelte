@@ -20,7 +20,7 @@
      *
      * Which steps appear, and in which order, comes from `buildSetupPlan(preset)`; this file
      * owns only the wording and the controls. Copy branches on a literal message key rather
-     * than one looked up from the plan, so `desktop-i18n-trans-snippet-parity` can still
+     * than one looked up from the plan, so `desktop-i18n-source` can still
      * match every `<tag>` to its snippet.
      *
      * The connection status is NOT rendered here: the two surfaces show it differently (the

@@ -463,7 +463,7 @@ var realTreeReadingTests = map[string][]string{
 	"TestEveryWorkspaceMemberIsOwned":                              {"Cargo.toml", "crates/cmdr-fs/Cargo.toml"},
 	"TestRustScopeReadersAreWorkspaceMembers":                      {"Cargo.toml", "crates/cmdr-fs/Cargo.toml"},
 	"TestRustTestScopeOnTheRealWorkspace":                          {"Cargo.toml", "crates/cmdr-webdav/Cargo.toml", "apps/desktop/src-tauri/Cargo.toml"},
-	"TestSiblingToolDirsAreFingerprintedByTheirCheck":              {"scripts/check-a11y-contrast", "scripts/check-css-unused", "scripts/check-btn-restyle"},
+	"TestSiblingToolDirsAreFingerprintedByTheirCheck":              {"scripts/check-a11y-contrast"},
 	"TestVendoredCreditsCoverOnlyFilesTheNoticesCheckFingerprints": {"scripts/check/checks/registry.go", "scripts/check/checks/third-party-vendored.json"},
 }
 

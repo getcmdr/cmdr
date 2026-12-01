@@ -172,7 +172,8 @@ It leans to "name" on purpose. On the English catalog at the time of writing: ab
 
 ## `<tag>/mechanics.json` schema
 
-A locale's typography, which the brief prints beside its digest and `i18n-mechanics` checks against its catalog:
+A locale's typography, which the brief prints beside its digest and `desktop-i18n-catalogs` (`mechanics` section) checks
+against its catalog:
 
 ```json
 {
@@ -363,7 +364,7 @@ The reference pile, from any worktree: the main clone comes from git's common di
 - `--source macos,microsoft,linux,orthodox,git`, `--limit <n>` (per source, default 6). Not covered: the live macOS
   bundles and the style-guide PDFs (`reference-pile/how-to-mine.md`).
 
-### `pnpm i18n:check-termbase` (`apps/desktop/scripts/i18n-check-termbase.ts`, Go check `desktop-i18n-termbase`)
+### Termbase check (`apps/desktop/scripts/i18n-check-termbase.ts`, `termbase` section of `desktop-i18n-catalogs` / `pnpm i18n:check-catalogs -- --only termbase`)
 
 - **Schema problems are an ERROR** (exit 3): an unknown concept ID in `terms.json`, a missing `chosen` / `confidence` /
   `sources`, a bad confidence, an `exceptions` key the English catalog lacks, a `decision` naming no heading, a
@@ -406,7 +407,7 @@ still apply.
 - A `<tag>/concepts-proposed.json`, when a parallel fan-out leaves one, is validated too, and its IDs count as known for
   that locale's `terms.json` until they're merged.
 
-### `pnpm i18n:check-mechanics` (`apps/desktop/scripts/i18n-check-mechanics.ts`, Go check `desktop-i18n-mechanics`)
+### Mechanics check (`apps/desktop/scripts/i18n-check-mechanics.ts`, `mechanics` section of `desktop-i18n-catalogs` / `pnpm i18n:check-catalogs -- --only mechanics`)
 
 - **Schema problems are an ERROR** (exit 3): a malformed `mechanics.json` (§ `<tag>/mechanics.json` schema). That locale
   isn't scanned until it's fixed.
@@ -422,9 +423,9 @@ still apply.
   is transparent: the value renders once per branch, so the text around the node meets each branch's text
   (`{count, plural, … {# fájl}}ban` reads `fájlban`).
 - Held to a per-locale count baseline in `apps/desktop/scripts/i18n-mechanics-baseline.json`, the same ratchet-down
-  design as termbase drift. A locale not listed is strict; `node scripts/i18n-check-mechanics.ts --adopt <tag>` records
-  a newly declared locale at its current count, once (it refuses a locale that already has a number), so a locale can
-  declare its rules first and clean up after.
+  design as termbase drift. A locale not listed is strict; `node scripts/i18n-check-catalogs.ts --adopt-mechanics <tag>`
+  records a newly declared locale at its current count, once (it refuses a locale that already has a number), so a
+  locale can declare its rules first and clean up after.
 - A platform block is scanned branch by branch (read whole, a raw block's brace-free body would read as a `{token}`). A
   translating locale's branch still byte-identical to `en`'s same branch is pending translation and skipped, since it's
   English typography by design; `en` and the English overlays scan every branch (`pendingTranslationOf` in

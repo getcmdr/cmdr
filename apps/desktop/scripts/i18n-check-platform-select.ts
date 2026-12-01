@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * PLATFORM-SELECT SHAPE check (i18n maintenance): ERROR class.
  *
@@ -42,14 +41,12 @@
  *
  * Mechanism: `src/lib/intl/DETAILS.md` § "Platform variants".
  *
- * Run: `pnpm i18n:check-platform-select` (desktop) or
- * `node scripts/i18n-check-platform-select.ts`. Pass `--messages-root <dir>` to
- * point at a fixture (used by the tests).
+ * Library module invoked by `i18n-check-catalogs.ts` and `i18n-check-locale.ts`.
  */
 
 import { FINDER_MENU_KEY } from './gen-native-strings-lib.ts'
 import { isRawKey, parseMessage } from './i18n-catalog-lib.ts'
-import { EXIT_ERROR, runLocaleCheck } from './i18n-locale-check-lib.ts'
+import { runLocaleCheck } from './i18n-locale-check-lib.ts'
 import type { LocaleCheckOptions } from './i18n-locale-check-lib.ts'
 import { MANIFEST_KEYS } from './vite-locale-catalogs.ts'
 import {
@@ -262,16 +259,4 @@ export function runPlatformSelectCheck(opts: LocaleCheckOptions = {}): number {
       }
     },
   })
-}
-
-// Run as a CLI (not when imported by tests).
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const rootFlag = process.argv.indexOf('--messages-root')
-  const messagesRoot = rootFlag !== -1 ? process.argv[rootFlag + 1] : undefined
-  try {
-    process.exit(runPlatformSelectCheck({ messagesRoot }))
-  } catch (err) {
-    console.error(`Couldn't run the platform-select check: ${err instanceof Error ? err.message : String(err)}`)
-    process.exit(EXIT_ERROR)
-  }
 }

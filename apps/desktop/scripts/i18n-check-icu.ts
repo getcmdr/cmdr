@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * ICU VALIDITY check (i18n maintenance): ERROR class.
  *
@@ -25,12 +24,11 @@
  * this rule is about a catalog's own syntax, not about how a translation stands
  * against its source, so the base catalog is subject to it as much as any locale.
  *
- * Run: `pnpm i18n:check-icu` (desktop) or `node scripts/i18n-check-icu.ts`.
- * Pass `--messages-root <dir>` to point at a fixture (used by the tests).
+ * Library module invoked by `i18n-check-catalogs.ts` and `i18n-check-locale.ts`.
  */
 
 import { parseMessage, isRawKey } from './i18n-catalog-lib.ts'
-import { EXIT_ERROR, runLocaleCheck } from './i18n-locale-check-lib.ts'
+import { runLocaleCheck } from './i18n-locale-check-lib.ts'
 import type { LocaleCheckOptions } from './i18n-locale-check-lib.ts'
 
 /**
@@ -75,16 +73,4 @@ export function runIcuCheck(opts: LocaleCheckOptions = {}): number {
       }
     },
   })
-}
-
-// Run as a CLI (not when imported by tests).
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const rootFlag = process.argv.indexOf('--messages-root')
-  const messagesRoot = rootFlag !== -1 ? process.argv[rootFlag + 1] : undefined
-  try {
-    process.exit(runIcuCheck({ messagesRoot }))
-  } catch (err) {
-    console.error(`Couldn't run the message-syntax check: ${err instanceof Error ? err.message : String(err)}`)
-    process.exit(EXIT_ERROR)
-  }
 }

@@ -128,7 +128,7 @@ jobs:
       scripts: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.scripts || 'false' }}
       finder-extension:
         ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.finder-extension || 'false' }}
-      termbase: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.termbase || 'false' }}
+      i18n: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.i18n || 'false' }}
       changelog: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.changelog || 'false' }}
       # A pull request runs Scorecard on the path filter or the content scan (`scorecard-scan`);
       # a push or dispatch that runs the light lane always runs it.
@@ -325,7 +325,7 @@ jobs:
       #   installs mise also lists `.github/actions/install-mise/**` beside `.mise.toml`.
       # - `pnpm-lock.yaml` is in every Node-based filter so lockfile-only bumps
       #   (pnpm dedupe, transitive updates) still run the affected apps' checks.
-      # - The light lane's gated hygiene checks (`termbase`, `changelog`, `scorecard`) carry
+      # - The light lane's gated hygiene checks (`i18n`, `changelog`, `scorecard`) carry
       #   their check's full input set as the check runner fingerprints it (`Inputs`,
       #   `GlobalInputs`, and the runner files its `Run` reaches); `ci-coverage` fails when one
       #   drifts. `scorecard` is the one deliberate narrowing: the check fingerprints the whole
@@ -482,10 +482,8 @@ jobs:
               - 'apps/desktop/src-tauri/src/intl/**'
               - 'apps/desktop/src-tauri/Info.plist'
               - 'apps/desktop/finder-extension/lproj/**'
-              # The Go tools behind the a11y-contrast, btn-restyle, and css-unused checks.
+              # The standalone Go tool behind the a11y-contrast check (`btn-restyle` and `css-unused` run in-process).
               - 'scripts/check-a11y-contrast/**'
-              - 'scripts/check-btn-restyle/**'
-              - 'scripts/check-css-unused/**'
               - 'package.json'
               - 'pnpm-workspace.yaml'
               - 'apps/desktop/eslint-plugins/**'
@@ -637,14 +635,20 @@ jobs:
               - '!**/DETAILS.md'
             # The light lane's gated hygiene checks. Each lists its check's fingerprint inputs
             # (`ci-coverage` names any that's missing), plus the lane's own files.
-            termbase:
+            i18n:
               - 'docs/i18n/**'
               - 'apps/desktop/src/lib/intl/messages/**'
+              - 'apps/desktop/src/lib/intl/platform-select.ts'
+              - 'apps/desktop/src/lib/intl/locale-inheritance.ts'
               - 'apps/desktop/scripts/i18n-*.ts'
+              - 'apps/desktop/scripts/gen-native-strings-lib.ts'
+              - 'apps/desktop/scripts/vite-locale-catalogs.ts'
+              - 'apps/desktop/scripts/i18n-term-consistency-allowlist.json'
+              - 'apps/desktop/scripts/i18n-quoted-labels-allowlist.json'
               - 'apps/desktop/scripts/i18n-termbase-baseline.json'
-              - 'scripts/check/checks/desktop-i18n-termbase.go'
-              - 'scripts/check/checks/desktop-i18n-term-consistency.go'
-              - 'scripts/check/checks/desktop-message-screenshots-fresh.go'
+              - 'apps/desktop/scripts/i18n-mechanics-baseline.json'
+              - 'pnpm-lock.yaml'
+              - 'scripts/check/checks/desktop-i18n-catalogs.go'
               - 'scripts/check.sh'
               - 'scripts/check/*.go'
               - 'scripts/check/go.mod'
@@ -1149,7 +1153,7 @@ jobs:
       api-server: ${{ needs.changes.outputs.api-server == 'true' }}
       dashboard: ${{ needs.changes.outputs.dashboard == 'true' }}
       scorecard: ${{ needs.changes.outputs.scorecard == 'true' }}
-      termbase: ${{ needs.changes.outputs.termbase == 'true' }}
+      i18n: ${{ needs.changes.outputs.i18n == 'true' }}
       changelog: ${{ needs.changes.outputs.changelog == 'true' }}
 
   # ===========================================

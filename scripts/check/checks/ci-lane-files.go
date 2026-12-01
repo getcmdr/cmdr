@@ -31,7 +31,7 @@ import (
 // ciFilterGatedChecks maps each change filter that gates single checks in the light lane to
 // those checks. Each must cover its checks' fingerprints (rule 7).
 var ciFilterGatedChecks = map[string][]string{
-	"termbase":  {"desktop-i18n-termbase"},
+	"i18n":      {"desktop-i18n-catalogs"},
 	"changelog": {"changelog-commit-links"},
 	"scorecard": {"scorecard-local"},
 	"scripts": {

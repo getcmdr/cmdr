@@ -32,30 +32,31 @@ A Go-based tool that detects:
 - **Unused CSS classes** - Defined in `<style>` but never used in templates
 - **Undefined CSS classes** - Used in templates but no CSS definition exists
 
-Run: `go run ./scripts/check-css-unused` or via `pnpm check`
+Run: `pnpm check css-unused` (or via `pnpm check --fast`)
 
 ### How it works
 
-1. Scans `app.css` and all `.svelte` files in `apps/desktop/src/`
-2. Extracts CSS class and variable definitions from `<style>` sections
+1. Scans `app.css`, other `.css` files, `.ts` files, and all `.svelte` files in `apps/desktop/src/` in-process inside
+   the Go check runner
+2. Extracts CSS class and variable definitions from stylesheets and `<style>` sections
 3. Extracts class usages from templates (outside `<script>` and `<style>`)
 4. Reports mismatches
 
 ### Allowlist
 
 Some classes/variables are used dynamically and can't be detected statically. Add them to
-`scripts/check-css-unused/allowlist.go`:
+`scripts/check/checks/desktop-svelte-css-unused-allowlist.go`:
 
 ```go
-var allowedUnusedClasses = map[string]bool{
+var cssUnusedAllowedClasses = map[string]bool{
     "size-bytes": true, // Applied dynamically via triad.tierClass
 }
 
-var allowedUnusedVariables = map[string]bool{
+var cssUnusedAllowedVariables = map[string]bool{
     // Add variables here with a comment explaining why
 }
 
-var allowedUndefinedClasses = map[string]bool{
+var cssUnusedAllowedUndefinedClasses = map[string]bool{
     // Classes used for JS selection or third-party libs
 }
 ```
@@ -68,13 +69,8 @@ var allowedUndefinedClasses = map[string]bool{
 
 ### File structure
 
-```
-scripts/check-css-unused/
-├── main.go        # CLI entry point
-├── parser.go      # CSS/Svelte parsing with regex
-├── scanner.go     # File walking and content extraction
-├── reporter.go    # Output formatting
-├── allowlist.go   # Allowlist definitions
-├── utils.go       # Helper functions
-└── go.mod
-```
+- `scripts/check/checks/desktop-svelte-css-unused.go`: in-process CSS/Svelte scanner, parser, and reporter
+  (`desktop-svelte-css-unused` / `css-unused`)
+- `scripts/check/checks/desktop-svelte-css-unused-allowlist.go`: allowlists for dynamic classes and custom properties
+- `scripts/check/checks/desktop-svelte-btn-restyle.go`: companion in-process check (`desktop-svelte-btn-restyle` /
+  `btn-restyle`) forbidding scoped `.btn-*` color/background overrides outside `Button.svelte`

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * TRANSLATION COVERAGE check (i18n maintenance): ERROR class.
  *
@@ -66,8 +65,7 @@
  * warn-only signal lets slip past a release, so coverage gaps block the build.
  * The full rule table across the checks: `docs/guides/i18n.md` § Overlay catalogs.
  *
- * Run: `pnpm i18n:check-coverage` (desktop) or `node scripts/i18n-check-coverage.ts`.
- * Pass `--messages-root <dir>` to point at a fixture (used by the tests).
+ * Library module invoked by `i18n-check-catalogs.ts` and `i18n-check-locale.ts`.
  */
 
 import {
@@ -83,7 +81,7 @@ import {
 import type { AstElement } from './i18n-catalog-lib.ts'
 import { pickPlatformBranch } from '../src/lib/intl/platform-select.ts'
 import type { PlatformSelectBranch } from '../src/lib/intl/platform-select.ts'
-import { EXIT_CLEAN, EXIT_ERROR, runLocaleCheck } from './i18n-locale-check-lib.ts'
+import { EXIT_CLEAN, runLocaleCheck } from './i18n-locale-check-lib.ts'
 import type { LocaleCheckOptions } from './i18n-locale-check-lib.ts'
 import type { Issue } from './i18n-locale-check-lib.ts'
 
@@ -340,16 +338,4 @@ export function runCoverageCheck(opts: LocaleCheckOptions = {}): number {
     for (const { key, detail } of issues) out(`  - ${key} → ${detail}`)
   }
   return EXIT_WARN
-}
-
-// Run as a CLI (not when imported by tests).
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const rootFlag = process.argv.indexOf('--messages-root')
-  const messagesRoot = rootFlag !== -1 ? process.argv[rootFlag + 1] : undefined
-  try {
-    process.exit(runCoverageCheck({ messagesRoot }))
-  } catch (err) {
-    console.error(`Couldn't run the coverage check: ${err instanceof Error ? err.message : String(err)}`)
-    process.exit(EXIT_ERROR)
-  }
 }

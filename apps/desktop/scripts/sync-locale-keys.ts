@@ -38,7 +38,7 @@
  * A regional variant whose language base ships (`en-GB`, `pt-PT`) carries ONLY
  * the keys it forks, so "bring it into key-parity with `en`" is precisely the
  * wrong thing to do: it would balloon a 60-key overlay into a full clone, and
- * `desktop-i18n-coverage` would then flag every cloned key as dead weight. So
+ * `desktop-i18n-catalogs` (`coverage`) would then flag every cloned key as dead weight. So
  * `syncableLocales` filters them out of the sweep AND out of an explicit tag
  * list, with a note. A new key needs no overlay work: the variant inherits the
  * base language's translation. See `docs/guides/i18n.md` § Overlay catalogs.

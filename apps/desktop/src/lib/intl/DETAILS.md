@@ -41,12 +41,12 @@ ellipsis beside a path); without one, those runs are bare text nodes.
 **Why a tag and its snippet must be renamed together.** The renderer is `{#if childSnippet}…{/if}` with no else, so a
 tag the call site doesn't supply a snippet for renders NOTHING: its inner text vanishes from the UI, at runtime, with no
 warning. The realistic way in is renaming a tag in the catalog (or the `snippets={{ … }}` key) and finishing only one
-side, which looks complete in review and passes every other check — the catalog is valid ICU, `i18n-parity` compares
-locales to each other rather than to the component, and nothing throws. `i18n-trans-snippets` closes that by comparing
-each call site's snippet keys against the English message's tags in both directions, so a half-finished rename names its
-own other half. It resolves what it can read statically and SKIPS the rest (a computed `key={…}`, or a snippets prop
-naming a variable rather than an inline object), reporting the skipped count rather than guessing: a false positive
-would cost the check the only thing that makes it useful, that a failure means a real bug.
+side, which looks complete in review and passes every other check: the catalog is valid ICU, `desktop-i18n-catalogs`
+(`parity`) compares locales to each other rather than to the component, and nothing throws. `i18n-source` closes that by
+comparing each call site's snippet keys against the English message's tags in both directions, so a half-finished rename
+names its own other half. It resolves what it can read statically and SKIPS the rest (a computed `key={…}`, or a
+snippets prop naming a variable rather than an inline object), reporting the skipped count rather than guessing: a false
+positive would cost the check the only thing that makes it useful, that a failure means a real bug.
 
 ### The resolver: per-locale catalogs + fallback chain
 
@@ -243,14 +243,14 @@ space after each comma). Never a block inside a sentence, never `{platform}` int
   desktop is, and what each reader reads from sample blocks) is passed by `platform-select-cases.test.ts` (`t()`,
   `getMessage()`, the splitter), `app-boot-guard.test.ts` (the ES5 `pickText`), `gen-native-strings.test.ts` (the
   generator's folding), and Rust's `native_strings_per_os_test.rs` (`pick`). The Go check runner has no resolver: its
-  `desktop-i18n-platform-select` runs the TypeScript check.
+  `desktop-i18n-catalogs` check runs the TypeScript `platform-select` check.
 - **ICU family**: `t()` and `tStringIn()` share one private `format()` that passes `{ ...params, platform }` (the
   reader, last so no caller overrides it; a frozen `{ platform }` per reader when there are no params). The engine does
   the select, and its own `other` fallback is the desktop fallback (plain Linux passes `linux`, which no branch names),
   so plurals nested in a branch work and `Trans.svelte` needs nothing. `platform` is a format ARG, not part of the
   compiled cache's key, so one compiled message serves a platform flip. `TranslationParams` carries
   `& { platform?: never }`: passing it is a type error (a plain `Omit` on a `Record<string, …>` would do nothing), and
-  `i18n-tag-param-collision` reserves the name, since a `<platform>` tag would shadow the injected arg.
+  `i18n-source` reserves the name, since a `<platform>` tag would shadow the injected arg.
 - **Raw families**: `platform-select.ts` is the one splitter. `parsePlatformSelect()` brace-matches with ICU's
   apostrophe quoting (`''` literal; a lone `'` before `{`, `}`, `<`, or `>` opens a run the next lone `'` closes), and
   answers `null` for anything that isn't a well-formed block. `pickPlatformBranch(value, reader)` maps `linux` and a
@@ -277,8 +277,8 @@ space after each comma). Never a block inside a sentence, never `{platform}` int
   keys has its branch (`distinctReaders`); elsewhere it reads plain Linux's text and would repeat every Linux finding.
   Term consistency drops a desktop group none of whose members has that desktop's branch, for the same reason. The
   termbase judges each branch against its OS's optional `windows` / `other` forms, a desktop branch against `other`'s
-  (`docs/i18n/termbase.md`). And `desktop-i18n-platform-select` enforces every rule above, plus each locale's branch set
-  matching its source's, in every catalog including `en`.
+  (`docs/i18n/termbase.md`). And `desktop-i18n-catalogs` (`platform-select` section) enforces every rule above, plus
+  each locale's branch set matching its source's, in every catalog including `en`.
 - **No OS test picks copy**: `cmdr/no-platform-copy-branch` (`apps/desktop/eslint-plugins/`) flags a ternary, `if`,
   `{#if}`, `&&` / `||`, `switch`, or lookup testing `isMacOS()` / `getPlatform()` (or a name bound to one) whose arms
   resolve copy (`t`, `tString`, `tStringIn`, `getMessage`, `<Trans>`, or a key-shaped string literal). Whether a surface
@@ -286,8 +286,9 @@ space after each comma). Never a block inside a sentence, never `{platform}` int
   `mac ? 'needsAdminMac' : 'needsAdminOther'` spliced into a key later), so don't write one.
 - **A branch may be empty** where an OS has nothing to say: `mtp.connectedToast.body`'s `windows {}`, since Windows
   shares an MTP device and the toast has no "other apps" line there. The component renders the line only for a non-empty
-  text and asks no platform question. Only the source decides that: `desktop-i18n-platform-select` fails a locale branch
-  that is empty where its source's has text (a blank label on that OS, which no other check reads), or the reverse.
+  text and asks no platform question. Only the source decides that: `desktop-i18n-catalogs` (`platform-select` section)
+  fails a locale branch that is empty where its source's has text (a blank label on that OS, which no other check
+  reads), or the reverse.
 - **Tests**: `withPlatform('macos' | 'windows' | 'linux')` from `#lib/platform/test-platform` moves both the select and
   the split, and `withPlatform('linux', 'gnome' | 'kde')` the desktop too (it moves the conventions to that row);
   Vitest's fallback is Linux on no named desktop, so an assertion on macOS text names macOS.
@@ -339,19 +340,20 @@ only a Mac ever shows it (its surface needs a macOS-only capability), list the k
   goes stale. The brief shows the translator a word diff against the English the translation was made from, so the moved
   branch is plain to see.
 - **A branch-set edit** (a plain value becomes a block, a branch appears or folds) restructures every locale in the same
-  commit, or parity and `desktop-i18n-platform-select` go red. Each full locale and `es-419` gets the source's branch
-  set; the branch macOS reads keeps the locale's own text, any other branch keeps it only where that branch's English is
-  unchanged and the translation was current, and the rest hold the new English, pending translation. Hashes stay as they
-  are, so stale lists the key. `es-419` takes its own fork text or the English, ❌ never `es`'s translation (that puts
-  Spain-only forms back). A locale's branches may repeat a text; the "no branch equal to `other`" rule binds source
-  values only. `en-GB` / `en-AU` are English: spell their new branches by the overlay's glossary and restamp them with
-  `node scripts/sync-locale-keys.ts en-GB en-AU --restamp <key>`, ❌ never a bare `--restamp <key>`, which restamps
-  every full locale too and wipes the translators' worklist. An overlay never adds a branch its source folded away.
+  commit, or `desktop-i18n-catalogs` (`parity` and `platform-select` sections) goes red. Each full locale and `es-419`
+  gets the source's branch set; the branch macOS reads keeps the locale's own text, any other branch keeps it only where
+  that branch's English is unchanged and the translation was current, and the rest hold the new English, pending
+  translation. Hashes stay as they are, so stale lists the key. `es-419` takes its own fork text or the English, ❌
+  never `es`'s translation (that puts Spain-only forms back). A locale's branches may repeat a text; the "no branch
+  equal to `other`" rule binds source values only. `en-GB` / `en-AU` are English: spell their new branches by the
+  overlay's glossary and restamp them with `node scripts/sync-locale-keys.ts en-GB en-AU --restamp <key>`, ❌ never a
+  bare `--restamp <key>`, which restamps every full locale too and wipes the translators' worklist. An overlay never
+  adds a branch its source folded away.
 - **A message whose SHAPE changes** (new placeholders or tags, as when a literal key glyph becomes a `{combo}`): ❌
-  never edit the old key's shape under translations written for it (`i18n-parity` and `i18n-platform-select` fail every
-  translated locale). Add a NEW key with the new shape and a full `@key` description, and delete the old key from every
-  catalog; the translator pass picks the new key up (until then it falls back to English). The one shape edit made in
-  place: a key placeholder becoming an empty key-cap tag (`{combo}` → `<key></key>`, `../shortcuts/DETAILS.md` §
+  never edit the old key's shape under translations written for it (`parity` and `platform-select` in `i18n-catalogs`
+  fail every translated locale). Add a NEW key with the new shape and a full `@key` description, and delete the old key
+  from every catalog; the translator pass picks the new key up (until then it falls back to English). The one shape edit
+  made in place: a key placeholder becoming an empty key-cap tag (`{combo}` → `<key></key>`, `../shortcuts/DETAILS.md` §
   Shortcuts as text). Make the same edit in every locale, wording untouched, so parity holds, and leave the stale hash
   for a translator to review and restamp.
 - **A `macos` branch's translation stays unless it's wrong**: a fix there is an ordinary translation edit, with the
@@ -569,9 +571,9 @@ Product decisions, so a later "we should also…" pass has something to read bef
 - **No "coming soon" rows for languages we don't ship yet.** The picker lists what a user can pick right now; a disabled
   row is a promise with a date attached, and the roster (`docs/i18n/language-selection-decisions.md`) is a plan, not a
   commitment.
-- **No partial locales, auto-enabled or otherwise.** `desktop-i18n-coverage` is the enforcement, at error level: a key
-  missing from a locale, or byte-identical to English without a `@key.sameAsSourceJustification`, fails the build
-  (`docs/guides/i18n.md`).
+- **No partial locales, auto-enabled or otherwise.** `desktop-i18n-catalogs` (`coverage` section) is the enforcement, at
+  error level in CI: a key missing from a locale, or byte-identical to English without a
+  `@key.sameAsSourceJustification`, fails the build (`docs/guides/i18n.md`).
 
 That last one is why auto-selection draws from `availableLocales()` and the resolver from the generated catalog table,
 both of which are the coverage-gated set: switching a user's app to their own language without being asked is a promise

@@ -86,4 +86,4 @@ through `source-queue.md`.
   the user types), apostrophe, ellipsis glyph (never three dots; keep a trailing one wherever English has it,
   placeholder examples included), required spacing (such as a non-breaking space before certain punctuation or `%`), and
   list and number punctuation. Straight ASCII quotes (`"`) never appear in UI text. Your locale's `mechanics.json`
-  declares these, and `i18n-mechanics` checks the catalog against it.
+  declares these, and `desktop-i18n-catalogs` (`mechanics`) checks the catalog against it.

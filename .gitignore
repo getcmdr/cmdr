@@ -60,8 +60,6 @@ crates/cmdr-listing-wasm/pkg/
 scripts/check/check
 scripts/lane-markers/lane-markers
 scripts/check-a11y-contrast/check-a11y-contrast
-scripts/check-btn-restyle/check-btn-restyle
-scripts/check-css-unused/check-css-unused
 scripts/churn-analysis/churn-analysis
 scripts/churn-baseline/churn-baseline
 scripts/cpu-rss-sampler/cpu-rss-sampler

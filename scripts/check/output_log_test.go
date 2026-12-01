@@ -45,7 +45,7 @@ func readOutputLog(t *testing.T, home string) [][]string {
 func runOne(t *testing.T, quiet, noLog bool, run checks.CheckFunc) string {
 	t.Helper()
 	def := checks.CheckDefinition{
-		ID: "desktop-i18n-coverage", Nickname: "i18n-coverage", DisplayName: "i18n coverage",
+		ID: "desktop-i18n-catalogs", Nickname: "i18n-catalogs", DisplayName: "i18n catalogs",
 		App: checks.AppDesktop, Tech: "🌐 i18n", CpuWeight: 1, Run: run,
 	}
 	r := NewRunner(&checks.CheckContext{RootDir: t.TempDir()}, []checks.CheckDefinition{def}, nil, false, noLog, quiet)
@@ -137,7 +137,7 @@ func TestAFailedCheckSavesItsFullOutputAndPrintsAnExcerpt(t *testing.T) {
 	}
 	// timestamp,check,result,output_bytes,output_lines,printed_bytes,full_output
 	row := rows[1]
-	if row[1] != "i18n-coverage" || row[2] != "fail" {
+	if row[1] != "i18n-catalogs" || row[2] != "fail" {
 		t.Errorf("unexpected row: %v", row)
 	}
 	if row[3] != fmt.Sprint(len(body)) || row[4] != "200" {

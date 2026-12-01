@@ -17,9 +17,10 @@ feasible for the foreseeable future, so **a locale ships machine-made**: transla
 overflow-checked. Human review does not block shipping.
 
 The review infrastructure stays and is used opportunistically: `@key.reviewed: true` records a human sign-off when one
-happens (and `desktop-i18n-stale` clears it when the source changes, so the flag never lies). If we get native reviewers
-for a language, wonderful — we record it and quality goes up. Until then, absence of `reviewed` is the normal shipped
-state, not a blocker. This override is the reason the steps below treat review as optional, not required.
+happens (and the `stale` section of `desktop-i18n-catalogs` clears it when the source changes, so the flag never lies).
+If we get native reviewers for a language, wonderful — we record it and quality goes up. Until then, absence of
+`reviewed` is the normal shipped state, not a blocker. This override is the reason the steps below treat review as
+optional, not required.
 
 Everything else in principle 6 stands — this carve-out is translations only, not a general license to skip human review
 elsewhere.
@@ -211,15 +212,15 @@ aria around an awkward label. Two consequences worth knowing: the pair is ONE un
 break containment, and a later "make these consistent" pass over the aria can break it too, so record the constraint in
 the `note` of the term's `terms.json` entry, naming both keys.
 
-`desktop-i18n-aria-label` (`pnpm check i18n-aria`) enforces it. A pair counts only when English's own `fooAria` already
-contains `foo`, so there's nothing to allowlist: if it fires, the translation genuinely broke it. It's warn-only while
-`de`, `es`, `pt`, and `zh` still carry known breaks.
+The `aria-label` section of `desktop-i18n-catalogs` (`pnpm check i18n-catalogs`) enforces it. A pair counts only when
+English's own `fooAria` already contains `foo`, so there's nothing to allowlist: if it fires, the translation genuinely
+broke it.
 
 ## A quote must copy the label it names, unless it names another app's
 
 Text that quotes a button or setting ("Click “Don’t show again”") must carry that label exactly as your catalog writes
-it, or the reader hunts for a control that doesn't exist. `desktop-i18n-quoted-labels` (`pnpm check i18n-quoted-labels`,
-warn-only) pairs the quote with every key whose whole English value is the quoted text, and checks each OS branch.
+it, or the reader hunts for a control that doesn't exist. The `quoted-labels` section of `desktop-i18n-catalogs`
+(warn-only) pairs the quote with every key whose whole English value is the quoted text, and checks each OS branch.
 
 That pairing has one false positive: a quote naming ANOTHER app's own control on one OS, whose English happens to match
 a Cmdr key. The `windows` branch of `errors.write.fileLocked.suggestion` quotes File Explorer's “Read-only” checkbox, so
@@ -238,8 +239,8 @@ Some keys are CORRECTLY identical to English in your language and must never be 
 string (`{width} × {height}`, `{systemSettings} > {appearance}`), or a real word the language genuinely shares with
 English (German `Server`, French `Type`, Swedish `Smart`). Translating these would be a regression, not an improvement.
 
-The `desktop-i18n-coverage` check flags every still-English value as "possibly untranslated", and it sees past the
-plural shape: a counter whose branch set is your language's own but whose branch text is English
+The `coverage` section of `desktop-i18n-catalogs` flags every still-English value as "possibly untranslated", and it
+sees past the plural shape: a counter whose branch set is your language's own but whose branch text is English
 (`one {token} many {tokens} other {tokens}}`) is flagged like a byte-identical value, because the reader gets English
 either way. To keep an honest, clean coverage signal — every warning is a real gap, every deliberate identical is
 silenced WITH a recorded reason — record a `@key.sameAsSourceJustification` on that key in YOUR locale catalog: a short,
@@ -283,8 +284,8 @@ Mechanism + schema: `apps/desktop/src/lib/intl/messages/DETAILS.md` § `@key` me
 2. **Create the skeleton.** Run `node apps/desktop/scripts/gen-locale-skeleton.ts <tag>`: it mirrors `en/`'s files and
    keys under `messages/<tag>/` with the English values in place and each `@key.sourceHash` = the 7-char hash of the
    exact English value it was translated from (computed by `sourceHash()` in `apps/desktop/scripts/i18n-catalog-lib.ts`;
-   the pseudolocale generator does exactly this and is the reference). The hash is what `desktop-i18n-stale` uses to
-   know a translation is still current.
+   the pseudolocale generator does exactly this and is the reference). The hash is what the `stale` section of
+   `desktop-i18n-catalogs` uses to know a translation is still current.
 3. **Write the per-language style guide and start the termbase** (input 2 above): copy `docs/i18n/_template/` to
    `docs/i18n/<tag>/` (`style.md` with its `## Digest`, an empty `terms.json`, a `mechanics.json` stub, and the
    `decisions.md` and `review-queue.md` stubs), fill the style guide, and declare the language's typography in
@@ -298,11 +299,11 @@ Mechanism + schema: `apps/desktop/src/lib/intl/messages/DETAILS.md` § `@key` me
    check, the full report only for a failing one, exit 1 until all are clean. A batch scope (`--keys-file`, `--keys`,
    `--changed-since`, the brief's own selectors) narrows `stale` to the batch, and the brief's header prints that scoped
    command with the run's `keys.txt`. It never ratchets a baseline; the repo-wide set is
-   `pnpm check i18n-parity i18n-icu i18n-plural i18n-stale i18n-coverage i18n-dont-translate i18n-quoted-labels i18n-aria i18n-terms i18n-termbase i18n-mechanics i18n-citations`.
-   Parity (placeholder/tag/token sets), ICU validity, plural coverage, translation coverage, aria containment,
-   citations, and the termbase and mechanics schemas are ERROR class, so a locale can't ship half-translated; stale,
-   don't-translate, term consistency, termbase drift, `decisions.md` growth, and typography findings are WARN class.
-   What each catches: `i18n.md` § Enforcement (the termbase and mechanics checks: `docs/i18n/termbase.md` § Tooling).
+   `pnpm check i18n-catalogs i18n-source i18n-citations`. Parity (placeholder/tag/token sets), ICU validity, plural
+   coverage, translation coverage, aria containment, citations, and the termbase and mechanics schemas are ERROR class,
+   so a locale can't ship half-translated; stale, don't-translate, term consistency, termbase drift, `decisions.md`
+   growth, and typography findings are WARN class. What each catches: `i18n.md` § Enforcement (the termbase and
+   mechanics checks: `docs/i18n/termbase.md` § Tooling).
 6. **Overflow-check the layout.** Drive the app and look for clipping; the pseudolocale (`en-XA`) is the deliberately
    long stand-in for this. See `i18n.md` § Pseudolocale.
 7. **Human review (optional, not a ship gate).** If a native reviewer is available, set `@key.reviewed: true` per key as
@@ -329,7 +330,7 @@ One thing to settle first: a variant in a DIFFERENT SCRIPT is not an overlay. Tr
 region that implies it like `zh-TW`) inherits nothing from the Simplified `zh` catalog, because a reader who needs
 Traditional can't read Simplified. It's a full translation, and everything it doesn't carry renders in English. Same for
 any of the nine script-split languages in `docs/i18n/script-decisions.md`. If you're unsure which you're writing, run
-`pnpm check desktop-i18n-coverage`: it tells you which contract it's holding your catalog to.
+`pnpm check i18n-catalogs`: its `coverage` section tells you which contract it's holding your catalog to.
 
 1. **List what actually differs.** For `en-GB`: spelling (`colour`, `favourite`, `organise`), terminology (macOS calls
    the Trash the "Bin" in the UK), and date/measure phrasing that isn't already handled by the formatter layer. Evidence
@@ -371,12 +372,12 @@ The routine maintenance loop, run for every change that adds or edits user-facin
    brief: `pnpm i18n:brief --lang <tag> --changed-since <ref>` (or `--keys` for the feature's namespace). The coverage
    check lists exactly what's still English. A string that quotes a button or other label goes in the same batch as that
    label's own key, so the translator quotes a label that exists instead of inventing one.
-3. **Run the checks** (same set as step 5 above). `desktop-i18n-stale` is the safety net here: editing an `en` value
-   changes its hash, so EVERY locale's translation of that key reads as stale until re-translated and re-hashed. You
-   can't silently leave a locale behind on a copy edit: the stale warning lists exactly which keys each locale owes.
-   When you re-translate a key, update its `@key.sourceHash` in the same edit. **When an `en` edit doesn't change the
-   meaning** ("is larger" → "may be larger", where every locale already used a modal form), the translations are still
-   accurate and only the stored hash needs to catch up. Refresh it with
+3. **Run the checks** (same set as step 5 above). The `stale` section of `desktop-i18n-catalogs` is the safety net here:
+   editing an `en` value changes its hash, so EVERY locale's translation of that key reads as stale until re-translated
+   and re-hashed. You can't silently leave a locale behind on a copy edit: the stale warning lists exactly which keys
+   each locale owes. When you re-translate a key, update its `@key.sourceHash` in the same edit. **When an `en` edit
+   doesn't change the meaning** ("is larger" → "may be larger", where every locale already used a modal form), the
+   translations are still accurate and only the stored hash needs to catch up. Refresh it with
    `node apps/desktop/scripts/sync-locale-keys.ts --restamp <key>` (repeatable, applies across every locale;
    `--restamp-file <file>` takes one key per line). Check each locale's value first: this is the one command that clears
    a warning without a translation changing, so it belongs in its own commit with the per-locale reasoning in the
@@ -419,10 +420,10 @@ word ends up with two names and the app contradicts itself. Traditional Chinese 
 several passes have landed since the last one. **Doing it by reading the catalog does not work**: it's 3,263 keys.
 Script it.
 
-**Half of it is automated.** `pnpm check i18n-terms` (`desktop-i18n-term-consistency`) catches every case where two keys
-share one English string and the locale renders them differently, and for an overlay it catches a half-fork. Fix what it
-reports, or record the split with its reason in `apps/desktop/scripts/i18n-term-consistency-allowlist.json`. See
-`i18n.md` § Term consistency.
+**Half of it is automated.** The `term-consistency` section of `desktop-i18n-catalogs`
+(`pnpm i18n:check-catalogs -- --only term-consistency`) catches every case where two keys share one English string and
+the locale renders them differently, and for an overlay it catches a half-fork. Fix what it reports, or record the split
+with its reason in `apps/desktop/scripts/i18n-term-consistency-allowlist.json`. See `i18n.md` § Term consistency.
 
 **The other half is manual, because no check can do it.** The drift that hurts most is a term rendered two ways across
 keys whose ENGLISH differs ("Show thumbnails" vs "Thumbnail size"), and deciding which English words are "terms" is
@@ -433,12 +434,12 @@ judgment. Three passes, each a short script over `loadCatalog('en')` and `loadCa
    ≥3 such keys, collect the substrings of the translations that correlate with it, and flag any word where two
    different substrings each cover a distinct set of keys. This is what surfaced Traditional Chinese rendering "list" as
    both `清單` and `列表`, and "operation" as `操作` everywhere except `errors.json`, which said `作業`.
-2. **Probe in reverse: automated for every ruled term.** `pnpm check i18n-termbase` (`desktop-i18n-termbase`) lists
-   every key whose English matches a concept while its translation carries none of the ruling's forms and isn't in the
-   term's `exceptions` (`pnpm i18n:check-termbase --list` in `apps/desktop` prints them all, even under the baseline).
-   Each one is either drift or a ruling that has gone stale. This is the probe that caught `theme → 佈景主題`: the
-   ruling claimed it, the catalog used `主題` in all eight keys. For a term with no ruling yet, do the same probe by
-   hand, then write the ruling.
+2. **Probe in reverse: automated for every ruled term.** The `termbase` section of `desktop-i18n-catalogs` lists every
+   key whose English matches a concept while its translation carries none of the ruling's forms and isn't in the term's
+   `exceptions` (`pnpm i18n:check-catalogs -- --only termbase --list` in `apps/desktop` prints them all, even under the
+   baseline). Each one is either drift or a ruling that has gone stale. This is the probe that caught
+   `theme → 佈景主題`: the ruling claimed it, the catalog used `主題` in all eight keys. For a term with no ruling yet,
+   do the same probe by hand, then write the ruling.
 3. **Probe the near-miss pairs.** For any two terms a translator could confuse, list both and read the English beside
    them. Traditional Chinese needed `複製` (copy) vs `製作副本` (duplicate), `還原` (undo) vs `復原` (roll back), `標籤`
    (tag) vs `分頁` (tab), and `金鑰` (an API key) vs `授權碼` (a licence key). Two of those had already gone wrong.

@@ -1,3 +1,0 @@
-module cmdr/scripts/check-css-unused
-
-go 1.26.0

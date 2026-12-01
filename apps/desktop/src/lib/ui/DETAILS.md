@@ -831,8 +831,8 @@ one leading a banner or dialog header is a bare `<Icon>` in a `<span>` (`AdbHint
 Adopted content also widens the tooltip: `setTooltipContent` stamps `cmdr-tooltip-rich` whenever it takes a `contentEl`,
 and that class raises the box from the 320px label measure to 460px. Several paragraphs at label width wrap into a
 column of stubs; 460px at 12px is about 75 characters, the top of a comfortable reading measure. The class is the
-action's to set, ❌ never a caller's, and it's in `check-css-unused`'s allowlist with the tooltip's other runtime
-classes.
+action's to set, ❌ never a caller's, and it's in `css-unused`'s allowlist (`desktop-svelte-css-unused-allowlist.go`)
+with the tooltip's other runtime classes.
 
 ### StatusGlyph
 
@@ -970,8 +970,9 @@ by `lib/accent-color.ts`:
   by the same amount for accents that take white text (Purple). That keeps the readable-fg contrast on hover.
 
 The contrast checker (`scripts/check-a11y-contrast`) mirrors all of this in its accent matrix and runs against the 9
-runtime variants. **Don't restyle `.btn-*` colors from a scoped feature component** — `scripts/check-btn-restyle` will
-flag it. If you genuinely need a one-off variant, add the rationale via a `/* allowed-btn-restyle: <reason> */` comment.
+runtime variants. **Don't restyle `.btn-*` colors from a scoped feature component**: `pnpm check btn-restyle`
+(`scripts/check/checks/desktop-svelte-btn-restyle.go`) will flag it. If you genuinely need a one-off variant, add the
+rationale via a `/* allowed-btn-restyle: <reason> */` comment.
 
 ## Select
 

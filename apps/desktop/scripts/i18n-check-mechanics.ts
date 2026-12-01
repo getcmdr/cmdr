@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * MECHANICS check (i18n maintenance): schema is ERROR, typography findings are WARN.
  *
@@ -32,8 +31,8 @@
  * can declare its rules first and clean up after. An overlay without its own file
  * inherits its base language's. A locale with neither is skipped: not declared yet.
  *
- * Run: `pnpm i18n:check-mechanics` (desktop). `--list` prints every finding even
- * under the baseline; `--messages-root <dir>` / `--docs-root <dir>` point at fixtures.
+ * Library module invoked by `i18n-check-catalogs.ts` (`--list`, `--adopt-mechanics`)
+ * and `i18n-check-locale.ts`.
  */
 
 import { writeFileSync } from 'node:fs'
@@ -47,7 +46,7 @@ import {
   platformBranches,
   resolveLocaleSource,
 } from './i18n-catalog-lib.ts'
-import { EXIT_CLEAN, EXIT_ERROR, EXIT_ISSUES } from './i18n-locale-check-lib.ts'
+import { EXIT_CLEAN, EXIT_ISSUES } from './i18n-locale-check-lib.ts'
 import {
   ELLIPSIS_GLYPHS,
   NO_BREAK_SPACES,
@@ -426,38 +425,4 @@ export function adopt(outcome: MechanicsOutcome, baseline: MechanicsBaseline, ta
   save(baseline, path)
   locale.baseline = locale.issues.length
   return locale.issues.length
-}
-
-/** The value after a `--flag`, or `undefined`. */
-function flagValue(args: readonly string[], flag: string): string | undefined {
-  const index = args.indexOf(flag)
-  return index === -1 ? undefined : args[index + 1]
-}
-
-function main(): void {
-  const args = process.argv.slice(2)
-  const messagesRoot = flagValue(args, '--messages-root')
-  const docsRoot = flagValue(args, '--docs-root')
-  const baseline = loadBaseline()
-  const outcome = inspectMechanics({ messagesRoot, docsRoot, baseline })
-  const adopting = flagValue(args, '--adopt')
-  if (adopting !== undefined) {
-    const count = adopt(outcome, baseline, adopting, BASELINE_PATH)
-    console.log(`(recorded ${adopting} at ${String(count)} findings; it ratchets down from here)`)
-  }
-  const code = report(outcome, undefined, args.includes('--list'))
-  const fixture = messagesRoot !== undefined || docsRoot !== undefined
-  if (!process.env.CI && !fixture && outcome.schemaErrors.length === 0) {
-    for (const locale of shrinkWrap(outcome, baseline, BASELINE_PATH)) console.log(`(ratcheted the ${locale} baseline)`)
-  }
-  process.exit(code)
-}
-
-if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  try {
-    main()
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error))
-    process.exit(EXIT_ERROR)
-  }
 }

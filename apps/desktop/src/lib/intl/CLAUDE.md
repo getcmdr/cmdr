@@ -49,7 +49,7 @@ Two locale sources: the UI LANGUAGE for catalog text and numbers, the OS REGION 
 - **An app-path param goes in as `pathParam(path)`**; ❌ nothing guesses, a plain string stays prose. `DETAILS.md` §
   Path params.
 - **`<Trans>` renders tag content via a zero-arg `{#snippet content()}`** (`invalid_snippet_arguments`). No `{@html}`,
-  so XSS-safe. An unmatched tag renders NOTHING (`i18n-trans-snippets`).
+  so XSS-safe. An unmatched tag renders NOTHING (`i18n-source`).
 - **Only the runtime writes `<html lang>`** (`setLocale()` and the startup catalog), with the RESOLVED catalog tag
   (`ja-JP` → `en`). ❌ No per-window write.
 - **Copy reads `getUiLocale()`, numbers and joins `getCatalogLocale()`, dates `getFormatLocale()`; nothing else resolves

@@ -232,9 +232,10 @@ three PRs pushed together queued behind each other. Hosted runners run them in p
   full run, which takes the two slowest Go tools off the light job's critical path. It restores the check tool, the Go
   caches (nilaway's binary among them), and the scorecard binary, and saves nothing. nilaway fans out two modules at a
   time (`scripts/check/checks/DETAILS.md`).
-- **Two slow hygiene checks, per filter** (each filter carries the check's fingerprint, `ci-coverage` rule 7):
-  `desktop-i18n-termbase` (~40 s) on `termbase`; `changelog-commit-links` on `changelog`, which alone needs history, so
-  the lane fetches it (`git fetch --unshallow`) only then. `scorecard-local` on `scorecard` is the third, in `go-tools`.
+- **Two gated hygiene checks, per filter** (each filter carries the check's fingerprint, `ci-coverage` rule 7):
+  `desktop-i18n-catalogs` (~8 s, all 12 catalog checks in one Node pass) on `i18n`; `changelog-commit-links` on
+  `changelog`, which alone needs history, so the lane fetches it (`git fetch --unshallow`) only then. `scorecard-local`
+  on `scorecard` is the third, in `go-tools`.
 - **Scorecard's trigger has two halves**, both decided in `changes`. Its file checks read workflows, Dockerfiles, the
   Renovate config, the license, security policy, and fuzz harness: the `scorecard` filter. But Binary-Artifacts and
   Pinned-Dependencies' shell half read EVERY file, by content (read in ossf/scorecard v5.5.0's source, 2026-11-05: its

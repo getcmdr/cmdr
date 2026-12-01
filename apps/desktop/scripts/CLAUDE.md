@@ -21,41 +21,35 @@ launch boundary and the llama-server fetch.
 - **`vite-webkit-floor.ts`**: fails a build Safari 15.4 can't run (regex, API, CSS: `vite-webkit-*-floor.ts`)
 - **`precompress-demo.ts`**: the demo's `.br` files; **`demo-sample-docs/`**: its sample PDFs' sources
   (`src/lib/demo/DETAILS.md`)
-- **`i18n-*.ts`**: catalog lib, checks, generators, key sync, the translator tools (DETAILS § "Translator tools"),
+- **`i18n-*.ts`**: catalog lib, single-pass catalog validator (`i18n-check-catalogs.ts`, `pnpm i18n:check-catalogs`),
+  per-locale runner (`i18n-check-locale.ts`), generators, key sync, translator tools (DETAILS § "Translator tools"),
   per-OS blocks (`src/lib/intl/DETAILS.md`)
-- **`gen-analytics-defaults.ts`** (+ `-lib.ts`): the per-version settings-defaults manifest the dashboard resolves
-  absent config keys against (`pnpm analytics:defaults`, guarded by `settings-defaults`); DETAILS § "The defaults
-  manifest"
-- **`marketing-shots.ts`** / **`marketing-clips.ts`**: the brand stills and the website clips, both launched through
-  `marketing-launch.ts`; `docs/guides/screenshots.md`, `docs/guides/product-clips.md`
-- **`capture-runtime.ts`**: launch primitives for both capture orchestrators, plus `createTrackedArtifactGuard` (DETAILS
-  § "The capture guard"). `capture-countdown.ts`: the self-calibrating estimate behind the specs' orange hands-off
-  countdown (DETAILS § "The pre-capture countdown"). `screenshot-store.ts`: where translator PNGs live;
-  `screenshot-ocr.ts`, `-text-match.ts`, `-placement.ts`: the coupler's OCR check
-- **`e2e-linux.sh`** + its sourced `e2e-linux-fixtures.sh` (fixture stacks): Linux Docker E2E
+- **`gen-analytics-defaults.ts`** (+ `-lib.ts`): per-version settings-defaults manifest (`pnpm analytics:defaults`,
+  `settings-defaults`); DETAILS § "The defaults manifest"
+- **`marketing-shots.ts`** / **`marketing-clips.ts`**: brand stills and website clips via `marketing-launch.ts`;
+  `docs/guides/screenshots.md`, `docs/guides/product-clips.md`
+- **`capture-runtime.ts`**: capture launch primitives + `createTrackedArtifactGuard` (DETAILS § "The capture guard").
+  `capture-countdown.ts`: pre-capture countdown (DETAILS § "The pre-capture countdown"). `screenshot-store.ts`,
+  `-ocr.ts`, `-text-match.ts`, `-placement.ts`: translator PNG store + OCR check
+- **`e2e-linux.sh`** + `e2e-linux-fixtures.sh`: Linux Docker E2E
 
 Wrapper architecture, decisions, instance-isolation reference: `DETAILS.md`, `docs/tooling/instance-isolation.md`.
 
 ## Must-knows
 
-- **Scripts are TypeScript run directly by Node** (`node scripts/foo.ts`), on Node 25's native type stripping, no build
-  step. Two rules follow: a sibling import MUST carry the real `.ts` extension (`from './instance-id.ts'`; bare Node
-  won't resolve a `.js` specifier to a `.ts` file), enabled by `allowImportingTsExtensions`; and stripping can't emit,
-  so no `enum`/`namespace`/parameter properties/decorators. `console` is allowed here via an `eslint.config.js`
-  override. The Go check runner invokes these by path, so renaming one means updating its caller there and in
-  `package.json`.
-- **Don't bypass the wrapper.** Raw `cargo tauri dev` / `cargo build` skips the env composition AND the
-  `beforeBuildCommand` chain (llama-server download + frontend build), so the app launches with the prod identifier or
-  no embedded frontend.
-- **`pnpm dev` refuses to run in the main clone** (a dev launch regenerates `bindings.ts` and runs the wrong instance;
-  the workflow always devs from a worktree). Detection: `--git-dir` == `--git-common-dir` (`isMainWorkingTree`). `build`
-  is exempt (CI runs in the main checkout); override with `--allow-main` / `-m`. Same guard in the check runner.
-- **The generated `tauri.instance.json` lives in `$TMPDIR`, not the repo**, so a crashed wrapper can't pollute tracked
-  space and `/tmp` self-prunes. Wrapper exit cleanup is best-effort and skips `SIGKILL`/OOM/terminal-close, so that
-  location is the load-bearing fallback. Don't move it into the repo.
-- **`download-llama-server.go` takes the binaries from the main clone in a worktree when `.version` matches**, as a
-  COPY, ❌ never a symlink: the Linux-E2E container bind-mounts only the worktree, where such a symlink dangles. Signing
-  is the `sign` subcommand, ❌ never the fetch. DETAILS § "The llama-server fetch".
+- **Scripts are TypeScript run directly by Node** (`node scripts/foo.ts`), via Node 25 native type stripping. Sibling
+  imports MUST carry `.ts` (`from './instance-id.ts'`); no emitting syntax (`enum`/`namespace`/parameter
+  properties/decorators). `console` is allowed via `eslint.config.js`. Updating a filename requires updating callers in
+  `scripts/check/` and `package.json`.
+- **Don't bypass the wrapper.** Raw `cargo tauri dev` / `cargo build` skips env composition AND `beforeBuildCommand`
+  (llama-server download + frontend build), launching with the prod identifier or no embedded frontend.
+- **`pnpm dev` refuses to run in the main clone** (`--git-dir` == `--git-common-dir`, `isMainWorkingTree`): always dev
+  from a worktree. `build` is exempt; override with `--allow-main` / `-m`.
+- **Generated `tauri.instance.json` lives in `$TMPDIR`, not the repo**, so a crashed wrapper (`SIGKILL`/OOM) never
+  pollutes tracked files and `/tmp` self-prunes. Don't move it into the repo.
+- **`download-llama-server.go` copies binaries from the main clone in a worktree when `.version` matches**, ❌ never a
+  symlink (dangles inside Linux-E2E bind mounts). Signing is the `sign` subcommand, ❌ never the fetch. DETAILS § "The
+  llama-server fetch".
 - **`--worktree` slug isn't checked against the dir.**
-- **`instance-id.ts` is stdlib-only** (`node:net`/`fs`/`os`/`path`/`child_process`), imported by `tauri-wrapper.ts` and
-  the test. New helpers need a default-arg shape so existing wrapper code keeps working.
+- **`instance-id.ts` is stdlib-only** (`node:net`/`fs`/`os`/`path`/`child_process`); new helpers need default args so
+  existing wrapper callers keep working.

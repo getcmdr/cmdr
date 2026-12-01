@@ -67,6 +67,7 @@ export {
   platformBranches,
 } from './i18n-platform-branches.ts'
 export type { PlatformBranch, PlatformBranchPair, RenderedPlatform } from './i18n-platform-branches.ts'
+export { BRAND_WORDS, SYSTEM_TOKENS, hasBrandPresent, hasWholeWord, wholeWordRegExp } from './i18n-brand-words.ts'
 
 /** AST element `type` constants (the `@formatjs` `TYPE` enum, inlined to avoid a deep import). */
 export const TYPE = Object.freeze({
@@ -190,6 +191,39 @@ export function baseLanguageOf(tag: string): string {
   return tag.split('-')[0].toLowerCase()
 }
 
+/** Scoped in-memory caches enabled by `withCatalogCache` during multi-check runs. */
+interface CatalogRunCache {
+  locales: Map<string, string[]>
+  catalogs: Map<string, Catalog>
+  asts: Map<string, readonly AstElement[] | null>
+  parsedMessages: Map<string, MessageStructure & { ok: boolean; error?: string }>
+  visibleLiterals: Map<string, string | null>
+}
+
+let activeRunCache: CatalogRunCache | undefined
+
+/**
+ * Runs `fn` with an in-memory cache over `listLocales`, `loadCatalog`,
+ * `astOrUndefined`, `parseMessage`, and `visibleLiterals`. Outside `withCatalogCache`,
+ * every helper reads and parses fresh so tests mutating temp directories never
+ * observe stale state.
+ */
+export function withCatalogCache<T>(fn: () => T): T {
+  const prev = activeRunCache
+  activeRunCache = prev ?? {
+    locales: new Map(),
+    catalogs: new Map(),
+    asts: new Map(),
+    parsedMessages: new Map(),
+    visibleLiterals: new Map(),
+  }
+  try {
+    return fn()
+  } finally {
+    activeRunCache = prev
+  }
+}
+
 /**
  * Lists the locale directories under `messages/` (each holding `<area>.json`
  * files), sorted. A locale is any direct subdirectory that holds at least one
@@ -199,6 +233,8 @@ export function baseLanguageOf(tag: string): string {
  */
 export function listLocales(messagesRoot?: string): string[] {
   const root = resolveMessagesRoot(messagesRoot)
+  const cached = activeRunCache?.locales.get(root)
+  if (cached) return [...cached]
   const locales: string[] = []
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || NON_LOCALE_DIRS.has(entry.name)) continue
@@ -206,7 +242,9 @@ export function listLocales(messagesRoot?: string): string[] {
     const hasJson = readdirSync(dir).some((f) => f.endsWith('.json'))
     if (hasJson) locales.push(entry.name)
   }
-  return locales.sort()
+  locales.sort()
+  activeRunCache?.locales.set(root, locales)
+  return [...locales]
 }
 
 /** Which catalog a locale is checked against, and how. See `resolveLocaleSource`. */
@@ -288,7 +326,13 @@ export function readLocaleFiles(locale: string, messagesRoot?: string): Record<s
  * @param messagesRoot
  */
 export function loadCatalog(locale: string, messagesRoot?: string): Catalog {
-  return mergeCatalogFiles(readLocaleFiles(locale, messagesRoot))
+  if (!activeRunCache) return mergeCatalogFiles(readLocaleFiles(locale, messagesRoot))
+  const cacheKey = `${resolveMessagesRoot(messagesRoot)}\0${locale}`
+  const hit = activeRunCache.catalogs.get(cacheKey)
+  if (hit) return hit
+  const fresh = mergeCatalogFiles(readLocaleFiles(locale, messagesRoot))
+  activeRunCache.catalogs.set(cacheKey, fresh)
+  return fresh
 }
 
 /**
@@ -381,21 +425,46 @@ function walkAst(ast: readonly AstElement[], acc: MessageStructure): void {
  *   is locale-independent, so this only affects which CLDR plural set the engine
  *   would later use, irrelevant to structure extraction)
  */
-export function parseMessage(value: string, locale = 'en'): MessageStructure & { ok: boolean; error?: string } {
-  const acc: MessageStructure = {
+function emptyMessageStructure(): MessageStructure {
+  return {
     placeholders: new Set(),
     tags: new Set(),
     pluralCategories: new Map(),
     selectCategories: new Map(),
     ordinalArgs: new Set(),
   }
+}
+
+function parseMessageUncached(
+  value: string,
+  locale: string,
+  astKey?: string,
+): MessageStructure & { ok: boolean; error?: string } {
+  const acc = emptyMessageStructure()
+  const cachedAst = astKey === undefined ? undefined : activeRunCache?.asts.get(astKey)
+  if (cachedAst) {
+    walkAst(cachedAst, acc)
+    return { ...acc, ok: true }
+  }
   try {
     const ast = new IntlMessageFormat(value, locale).getAst() as unknown as readonly AstElement[]
+    if (astKey !== undefined) activeRunCache?.asts.set(astKey, ast)
     walkAst(ast, acc)
     return { ...acc, ok: true }
   } catch (err) {
+    if (astKey !== undefined) activeRunCache?.asts.set(astKey, null)
     return { ...acc, ok: false, error: err instanceof Error ? err.message : String(err) }
   }
+}
+
+export function parseMessage(value: string, locale = 'en'): MessageStructure & { ok: boolean; error?: string } {
+  if (!activeRunCache) return parseMessageUncached(value, locale)
+  const cacheKey = `${locale}\0${value}`
+  const hit = activeRunCache.parsedMessages.get(cacheKey)
+  if (hit) return hit
+  const parsed = parseMessageUncached(value, locale, cacheKey)
+  activeRunCache.parsedMessages.set(cacheKey, parsed)
+  return parsed
 }
 
 /**
@@ -419,8 +488,15 @@ export function parseMessage(value: string, locale = 'en'): MessageStructure & {
  * @returns the literal runs joined by a space, or `undefined` when the value is not parseable ICU
  */
 export function visibleLiterals(value: string, locale = 'en'): string | undefined {
+  const cacheKey = activeRunCache ? `${locale}\0${value}` : undefined
+  if (cacheKey !== undefined && activeRunCache?.visibleLiterals.has(cacheKey)) {
+    return activeRunCache.visibleLiterals.get(cacheKey) ?? undefined
+  }
   const ast = astOrUndefined(value, locale)
-  if (!ast) return undefined
+  if (!ast) {
+    if (cacheKey !== undefined) activeRunCache?.visibleLiterals.set(cacheKey, null)
+    return undefined
+  }
   const runs: string[] = []
   const collect = (elements: readonly AstElement[]): void => {
     for (const el of elements) {
@@ -431,14 +507,23 @@ export function visibleLiterals(value: string, locale = 'en'): string | undefine
     }
   }
   collect(ast)
-  return runs.join(' ')
+  const joined = runs.join(' ')
+  if (cacheKey !== undefined) activeRunCache?.visibleLiterals.set(cacheKey, joined)
+  return joined
 }
 
 /** Parses to an AST, or `undefined` when the value isn't valid ICU. */
 export function astOrUndefined(value: string, locale: string): readonly AstElement[] | undefined {
+  const cacheKey = activeRunCache ? `${locale}\0${value}` : undefined
+  if (cacheKey !== undefined && activeRunCache?.asts.has(cacheKey)) {
+    return activeRunCache.asts.get(cacheKey) ?? undefined
+  }
   try {
-    return new IntlMessageFormat(value, locale).getAst() as unknown as readonly AstElement[]
+    const ast = new IntlMessageFormat(value, locale).getAst() as unknown as readonly AstElement[]
+    if (cacheKey !== undefined) activeRunCache?.asts.set(cacheKey, ast)
+    return ast
   } catch {
+    if (cacheKey !== undefined) activeRunCache?.asts.set(cacheKey, null)
     return undefined
   }
 }
@@ -538,96 +623,6 @@ export function showsOnlySourceText(sourceValue: string, localeValue: string, lo
  */
 export function sourceHash(englishValue: string): string {
   return createHash('sha256').update(englishValue, 'utf8').digest('hex').slice(0, 7)
-}
-
-/**
- * Brand/product/system WORDS that must survive translation verbatim: never
- * localized, never accented. Curated and explicit (extend deliberately, not by
- * pattern), derived from the brand glossary (`brand/copy/cmdr-copy.md`,
- * `docs/guides/branding.md`) and the product's external entities. Single source of
- * truth, shared by the don't-translate check (which warns when a translation drops
- * one) AND the pseudolocale generator (which keeps them verbatim so en-XA, a
- * faithful translation simulation, passes that check). Case-sensitive, whole-word.
- */
-export const BRAND_WORDS: readonly string[] = Object.freeze([
-  'Cmdr', // the product name
-  'macOS', // Apple's OS name; never localized
-  'GitHub', // external service
-  'SMB', // protocol acronym
-  'MTP', // protocol acronym
-  'Tauri', // tech name (appears in About/credits)
-  'Rust', // tech name
-  'Svelte', // tech name
-  'Safari', // Apple's browser; Apple keeps the name English in every locale, and Cmdr's WebKit IS it
-  'git', // the version-control tool, as prose names it ("your git history")
-  'Git', // the same tool as a label names it (the Git column, Settings › File systems › Git)
-  'ADB', // Android Debug Bridge, a protocol name like MTP
-  'Kindle', // Amazon's e-reader, a product name
-  // NOT here: "Quick Look" and other Apple FEATURE names Apple localizes per-OS
-  // (fr "Coup d’œil", de "Übersicht", es "Vista rápida"). They must be translated
-  // to match the user's macOS, not kept verbatim. Only Apple feature/product names
-  // Apple itself keeps English (Spotlight, AirDrop, Siri, Time Machine, Finder, ...)
-  // belong in this list, and none of those appear in copy yet. Verify per LOCALE
-  // before adding one: Apple localizes more than you'd guess (zh-TW says 指揮中心
-  // for Mission Control, 空間 for Spaces), so a name that looks kept-English in one
-  // language isn't in another.
-  // See docs/guides/i18n-translation.md § Term-choice principles, principle 1.
-])
-
-/**
- * Substitution TOKENS that must appear verbatim (the raw error pipeline replaces
- * them by name with `.replaceAll('{token}', value)`). Mirrors
- * `system-strings.svelte.ts` `ENGLISH_DEFAULTS` in snake_case `{token}` form. Also
- * guarded structurally by the parity check's raw `{token}` comparison; the
- * don't-translate check lists them for a clearer, token-specific message.
- */
-export const SYSTEM_TOKENS: readonly string[] = Object.freeze([
-  '{system_settings}',
-  '{privacy_and_security}',
-  '{full_disk_access}',
-  '{files_and_folders}',
-  '{local_network}',
-  '{appearance}',
-])
-
-/**
- * Whether `word` appears as a whole word in `value` (case-sensitive). Word
- * boundaries use lookarounds against ASCII alphanumerics, so "macOS" inside
- * "macOSes" doesn't count but "macOS." does. Shared by the don't-translate check
- * and the pseudolocale generator's brand-word protection.
- */
-export function hasWholeWord(value: string, word: string): boolean {
-  return wholeWordRegExp(word).test(value)
-}
-
-/**
- * A fresh whole-word matcher for `word` (global, so callers can iterate matches).
- * Regex metacharacters in `word` are escaped (none today, but safe).
- */
-export function wholeWordRegExp(word: string): RegExp {
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'g')
-}
-
-/**
- * Whether `word` is PRESENT in `value`, allowing a brand to take a natural
- * inflectional suffix. Inflecting languages append case/possessive endings to a
- * name (Hungarian "Cmdrben" = "in Cmdr", Swedish genitive "Cmdrs", Hungarian
- * "Cmdrről"); those are CORRECT translations, not a dropped brand. So we accept
- * `word` at a word start (no letter/digit immediately before) optionally followed
- * by a run of LOWERCASE letters (the suffix — including accented, via `\p{Ll}`
- * with the `u` flag) and then a non-letter/digit boundary.
- *
- * The suffix must be lowercase so an UPPERCASE compound ("CmdrFoo") doesn't count
- * as the brand: a new capital starts a new word, not an inflection. "MacCmdr"
- * (embedded, letter before) doesn't count either — the brand must be at a word
- * start. This is intentionally looser than `hasWholeWord`: use it for the
- * LOCALE-side presence test, where inflection is legitimate; keep `hasWholeWord`
- * for the ENGLISH side, where the brand appears bare.
- */
-export function hasBrandPresent(value: string, word: string): boolean {
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}\\p{Ll}*(?![\\p{L}\\p{N}])`, 'u').test(value)
 }
 
 /**

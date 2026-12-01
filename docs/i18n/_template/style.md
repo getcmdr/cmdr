@@ -49,14 +49,14 @@ article goes in a short label).
 ## Brand and do-not-translate
 
 Keep these verbatim (they are product or platform names, not words to translate): Cmdr, macOS, GitHub, SMB, MTP, Tauri,
-Rust, Svelte, Quick Look. The same list (plus the system placeholder tokens) is enforced by the
-`desktop-i18n-dont-translate` check; see the curated list in `apps/desktop/scripts/i18n-catalog-lib.ts`.
+Rust, Svelte, Quick Look. The same list (plus the system placeholder tokens) is enforced by `desktop-i18n-catalogs`
+(`dont-translate`); see the curated list in `apps/desktop/scripts/i18n-catalog-lib.ts`.
 
 ## Plurals
 
 This language's CLDR plural categories (run `new Intl.PluralRules('<tag>').resolvedOptions().pluralCategories`), and any
-grammar notes a translator needs (gender or case agreement that interacts with counts). The `desktop-i18n-plural` check
-requires every plural message to cover the categories this language needs.
+grammar notes a translator needs (gender or case agreement that interacts with counts). `desktop-i18n-catalogs`
+(`plural`) requires every plural message to cover the categories this language needs.
 
 ## Notes and decisions
 

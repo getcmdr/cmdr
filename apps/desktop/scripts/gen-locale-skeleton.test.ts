@@ -4,7 +4,7 @@
  * The load-bearing case is the overlay refusal: the generator mirrors the WHOLE
  * `en` catalog, which is right for a new language and exactly wrong for a
  * regional variant, where every mirrored key would be a redundant override that
- * `desktop-i18n-coverage` then flags. Scaffolding is the one moment that mistake
+ * `desktop-i18n-catalogs` (`coverage`) then flags. Scaffolding is the one moment that mistake
  * is cheap to prevent.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'

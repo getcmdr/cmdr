@@ -142,14 +142,14 @@ style guide disagree, the style guide's general rule wins unless the ruling says
   reason, and anything only a native reviewer can settle to docs/i18n/{{TAG}}/review-queue.md.
 - **decisions.md holds distilled rulings only**: "X over Y because Z", citing the keys in backticks in its heading, at
   most ~3 lines. When a ruling changes, edit or replace its entry and delete what it supersedes; never append a
-  narrative, a dated story, or a second entry beside the old one. The file has a byte budget (`i18n-termbase` warns past
-  it): distill first, and bump it when new decisions need room. Anything that applies beyond one language goes to
-  docs/i18n/source-queue.md as a proposal to promote, never into this language's files.
+  narrative, a dated story, or a second entry beside the old one. The file has a byte budget (`desktop-i18n-catalogs`'s
+  `termbase` section warns past it): distill first, and bump it when new decisions need room. Anything that applies
+  beyond one language goes to docs/i18n/source-queue.md as a proposal to promote, never into this language's files.
 - **Check**: run the scoped command the brief's header prints,
   `pnpm i18n:check-locale {{TAG}} --keys-file <your run directory>/keys.txt`, in `apps/desktop`. It prints one line per
   clean check and the full report only for one that isn't; `stale` judges only your batch, so the batch is done when
-  every line is a ✓. It's the one check you need: `pnpm check --fast` runs most of the same checks across every locale
-  but skips the termbase.
+  every line is a ✓. It's the one check you need: `pnpm check --fast` runs the full `desktop-i18n-catalogs` sweep across
+  every locale instead of scoping to your batch.
 - **Report**: your output may ship without human review, so translate only what you're confident in and flag every
   string where the context was insufficient. When you changed text macOS already read, open with a "macOS text fixed"
   section: each key and one line on what was wrong, which the lead copies into the commit message. End with two

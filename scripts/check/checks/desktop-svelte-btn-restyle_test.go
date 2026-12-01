@@ -1,15 +1,20 @@
-package main
+package checks
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
 
-func TestScanFlagsBtnPrimaryRestyle(t *testing.T) {
+func TestBtnRestyleFlagsPrimaryRestyle(t *testing.T) {
 	svelte := `<style>
   .btn-primary {
     color: red;
     background: blue;
   }
 </style>`
-	vs, as, _ := scanFile("/root", "/root/apps/desktop/src/foo/Foo.svelte", svelte)
+	vs, as, _ := scanBtnRestyleFile("/root", "/root/apps/desktop/src/foo/Foo.svelte", svelte)
 	if len(as) != 0 {
 		t.Errorf("unexpected allowlist entries: %#v", as)
 	}
@@ -21,7 +26,7 @@ func TestScanFlagsBtnPrimaryRestyle(t *testing.T) {
 	}
 }
 
-func TestScanIgnoresLayoutOnly(t *testing.T) {
+func TestBtnRestyleIgnoresLayoutOnly(t *testing.T) {
 	svelte := `<style>
   .btn {
     flex: 1;
@@ -29,16 +34,13 @@ func TestScanIgnoresLayoutOnly(t *testing.T) {
     margin: 0;
   }
 </style>`
-	vs, _, _ := scanFile("/root", "/root/x/Foo.svelte", svelte)
+	vs, _, _ := scanBtnRestyleFile("/root", "/root/x/Foo.svelte", svelte)
 	if len(vs) != 0 {
 		t.Errorf("layout-only override should pass, got: %#v", vs)
 	}
 }
 
-func TestScanIgnoresSimilarlyNamedClasses(t *testing.T) {
-	// `.btn-mini` and `.btn-regular` are size classes inside Button.svelte
-	// itself, but if they appear in feature components they're not the
-	// banned set.
+func TestBtnRestyleIgnoresSimilarlyNamedClasses(t *testing.T) {
 	svelte := `<style>
   .btn-mini {
     color: red;
@@ -50,60 +52,71 @@ func TestScanIgnoresSimilarlyNamedClasses(t *testing.T) {
     color: green;
   }
 </style>`
-	vs, _, _ := scanFile("/root", "/root/x/Foo.svelte", svelte)
+	vs, _, _ := scanBtnRestyleFile("/root", "/root/x/Foo.svelte", svelte)
 	if len(vs) != 0 {
 		t.Errorf("non-canonical class names should be ignored, got: %#v", vs)
 	}
 }
 
-func TestScanRespectsAllowlistComment(t *testing.T) {
+func TestBtnRestyleRespectsAllowlistComment(t *testing.T) {
 	svelte := `<style>
   /* allowed-btn-restyle: rendered inside the high-contrast pre-onboarding modal where we explicitly want the dimmed look */
   .btn-primary {
     color: red;
   }
 </style>`
-	vs, as, _ := scanFile("/root", "/root/x/Foo.svelte", svelte)
+	vs, as, _ := scanBtnRestyleFile("/root", "/root/x/Foo.svelte", svelte)
 	if len(vs) != 0 {
 		t.Errorf("allowlisted rule should not violate, got: %#v", vs)
 	}
 	if len(as) != 1 {
 		t.Fatalf("want 1 allowlist entry, got %d", len(as))
 	}
-	if !contains(as[0].Rationale, "high-contrast pre-onboarding") {
+	if !strings.Contains(as[0].Rationale, "high-contrast pre-onboarding") {
 		t.Errorf("rationale not captured: %q", as[0].Rationale)
 	}
 }
 
-func TestScanEmptyRationaleNotAllowed(t *testing.T) {
-	// Empty rationale defeats the purpose; treat as no allowlist comment.
+func TestBtnRestyleEmptyRationaleNotAllowed(t *testing.T) {
 	svelte := `<style>
   /* allowed-btn-restyle: */
   .btn-primary {
     color: red;
   }
 </style>`
-	vs, _, _ := scanFile("/root", "/root/x/Foo.svelte", svelte)
+	vs, _, _ := scanBtnRestyleFile("/root", "/root/x/Foo.svelte", svelte)
 	if len(vs) != 1 {
 		t.Errorf("empty-rationale comment shouldn't allowlist; got %d violations", len(vs))
 	}
 }
 
-func TestScanAllowsCanonicalButtonFile(t *testing.T) {
-	// The walker in main() filters by filename; scanFile is the inner
-	// primitive and doesn't know about Button.svelte. The test confirms
-	// the helper's contract: it surfaces violations regardless of path.
-	// The file-level skip is exercised by run() under integration.
-	svelte := `<style>
-  .btn-primary { color: red; }
-</style>`
-	vs, _, _ := scanFile("/root", "/root/x/Button.svelte", svelte)
-	if len(vs) != 1 {
-		t.Errorf("scanFile should flag regardless of path; got %d", len(vs))
+func TestBtnRestyleSkipsCanonicalButtonFileInTreeWalk(t *testing.T) {
+	root := t.TempDir()
+	uiDir := filepath.Join(root, "apps", "desktop", "src", "lib", "ui")
+	featDir := filepath.Join(root, "apps", "desktop", "src", "lib", "feat")
+	if err := os.MkdirAll(uiDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(featDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(uiDir, "Button.svelte"), []byte(`<style>.btn-primary { color: red; }</style>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(featDir, "Clean.svelte"), []byte(`<style>.btn-primary { flex: 1; }</style>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := RunBtnRestyle(&CheckContext{RootDir: root})
+	if err != nil {
+		t.Fatalf("expected Button.svelte to be skipped and Clean.svelte to pass, got error: %v", err)
+	}
+	if res.Code != ResultSuccess {
+		t.Errorf("expected ResultSuccess, got %v", res.Code)
 	}
 }
 
-func TestScanDescendsIntoMediaBlocks(t *testing.T) {
+func TestBtnRestyleDescendsIntoMediaBlocks(t *testing.T) {
 	svelte := `<style>
   @media (prefers-color-scheme: dark) {
     .btn-primary {
@@ -111,33 +124,22 @@ func TestScanDescendsIntoMediaBlocks(t *testing.T) {
     }
   }
 </style>`
-	// Note: the current walker bumps depth on `@`-rule braces but doesn't
-	// re-scan their inner rules for selector matches. This test pins
-	// today's behavior (nested rules NOT flagged). If we extend coverage
-	// later, update this test.
-	vs, _, _ := scanFile("/root", "/root/x/Foo.svelte", svelte)
+	// The walker bumps depth on `@`-rule braces without re-scanning inner rules
+	// for selector matches. This test pins that behavior.
+	vs, _, _ := scanBtnRestyleFile("/root", "/root/x/Foo.svelte", svelte)
 	if len(vs) != 0 {
 		t.Errorf("nested @media rules currently not scanned; got %d", len(vs))
 	}
 }
 
-func contains(s, sub string) bool {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return true
-		}
-	}
-	return false
-}
-
-func TestScanFlagsOrphanCommentOnNonBtnRule(t *testing.T) {
+func TestBtnRestyleFlagsOrphanCommentOnNonBtnRule(t *testing.T) {
 	svelte := `<style>
   /* allowed-btn-restyle: stale, this rule no longer touches a btn class */
   .toggle-button {
     color: red;
   }
 </style>`
-	vs, _, orphans := scanFile("/root", "/root/x/Foo.svelte", svelte)
+	vs, _, orphans := scanBtnRestyleFile("/root", "/root/x/Foo.svelte", svelte)
 	if len(vs) != 0 {
 		t.Errorf("non-btn rule should not violate, got: %#v", vs)
 	}
@@ -149,29 +151,27 @@ func TestScanFlagsOrphanCommentOnNonBtnRule(t *testing.T) {
 	}
 }
 
-func TestScanFlagsOrphanCommentOnLayoutOnlyBtnRule(t *testing.T) {
-	// Layout-only overrides aren't flagged at all, so they don't need (or
-	// consume) a rationale.
+func TestBtnRestyleFlagsOrphanCommentOnLayoutOnlyBtnRule(t *testing.T) {
 	svelte := `<style>
   /* allowed-btn-restyle: stale, the color override below was removed */
   .btn-primary {
     flex: 1;
   }
 </style>`
-	_, _, orphans := scanFile("/root", "/root/x/Foo.svelte", svelte)
+	_, _, orphans := scanBtnRestyleFile("/root", "/root/x/Foo.svelte", svelte)
 	if len(orphans) != 1 {
 		t.Fatalf("want 1 orphaned allowlist comment, got %d: %#v", len(orphans), orphans)
 	}
 }
 
-func TestScanUsedAllowlistCommentIsNotOrphan(t *testing.T) {
+func TestBtnRestyleUsedAllowlistCommentIsNotOrphan(t *testing.T) {
 	svelte := `<style>
   /* allowed-btn-restyle: intentionally dimmed in the pre-onboarding modal */
   .btn-primary {
     color: red;
   }
 </style>`
-	vs, as, orphans := scanFile("/root", "/root/x/Foo.svelte", svelte)
+	vs, as, orphans := scanBtnRestyleFile("/root", "/root/x/Foo.svelte", svelte)
 	if len(vs) != 0 || len(as) != 1 {
 		t.Fatalf("expected the comment to excuse the rule (vs=%d, as=%d)", len(vs), len(as))
 	}

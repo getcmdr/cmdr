@@ -7,10 +7,10 @@ Which of the 139 researched languages Cmdr plans to localize, and in what order.
   3-4 are market-size / reach estimates, to re-rank as the user base grows. `en` is the source locale (not translated).
 - **deferred**: a regional/script variant added after its base, on demand (es-ES, fr-CA, zh-HK).
 - **shipped**: twelve catalogs are live. Ten are full translations, every one of the 3,263 keys translated and passing
-  `desktop-i18n-coverage`: `de`, `es`, `fr`, `hu`, `nl`, `pt`, `sv`, `vi`, `zh`, and `zh-Hant`. Two are regional
-  OVERLAYS of `en`, carrying only the keys they fork and inheriting the rest: `en-GB` (151 keys) and `en-AU` (161).
-  `en-GB` also answers for CLDR's `en-001`, so `en-NZ`, `en-IE`, `en-ZA`, and ~110 other regions reach it without a
-  catalog of their own (`apps/desktop/src-tauri/src/intl/DETAILS.md` § The ancestor chain). All twelve finished
+  `desktop-i18n-catalogs` (`coverage`): `de`, `es`, `fr`, `hu`, `nl`, `pt`, `sv`, `vi`, `zh`, and `zh-Hant`. Two are
+  regional OVERLAYS of `en`, carrying only the keys they fork and inheriting the rest: `en-GB` (151 keys) and `en-AU`
+  (161). `en-GB` also answers for CLDR's `en-001`, so `en-NZ`, `en-IE`, `en-ZA`, and ~110 other regions reach it without
+  a catalog of their own (`apps/desktop/src-tauri/src/intl/DETAILS.md` § The ancestor chain). All twelve finished
   2026-08-29. A locale ships once it's translated, passes the checks, and is overflow-checked; human review is
   opportunistic, not a gate (`../guides/i18n-translation.md`). Being in a wave below is a PLAN, not a ship state, so
   check this line rather than the wave column to know what's live.

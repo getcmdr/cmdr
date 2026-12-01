@@ -747,80 +747,62 @@ var AllChecks = []CheckDefinition{
 		Run:       RunDesktopMessageScreenshotsFresh,
 	},
 	{
-		ID:          "desktop-i18n-stale",
-		Nickname:    "i18n-stale",
-		DisplayName: "i18n-stale",
+		ID:          "desktop-i18n-catalogs",
+		Nickname:    "i18n-catalogs",
+		DisplayName: "i18n-catalogs",
 		App:         AppDesktop,
 		Tech:        "🎨 Svelte",
-		// Two modes (a non-`en` translation whose @key.sourceHash no longer matches
-		// the current English value is STALE): warn-only in normal `pnpm check` (a
-		// maintenance signal, not a daily-dev build breaker), but a build-failing
-		// ERROR at release via CMDR_I18N_STALE_STRICT. The release gate fires in
-		// `scripts/release.sh` (run locally before tagging), NOT in any GitHub
-		// workflow, so there's still no workflow step to wire. (English-only today,
-		// so it's a no-op until a real locale lands.)
-		NotInCI:   "normal lane is warn-only (a CI step would be noise); the release gate runs in scripts/release.sh, not a GitHub workflow",
+		// Single-pass Node validator (`apps/desktop/scripts/i18n-check-catalogs.ts`)
+		// running all twelve locale catalog checks over one shared in-memory load:
+		// parity, icu, platform-select, plural, aria-label, coverage (error in --ci,
+		// warn locally), stale (warn normally, error under CMDR_I18N_STALE_STRICT=1
+		// in scripts/release.sh), termbase, mechanics, term-consistency,
+		// dont-translate, and quoted-labels. Runs in the light lane's `i18n` gated
+		// section because `docs/i18n/**` sits outside the `svelte` lane filter.
 		DependsOn: nil,
 		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/scripts/i18n-*.ts"}),
-		Run:       RunDesktopI18nStale,
+		Inputs: inputs([]string{
+			"docs/i18n/**",
+			"apps/desktop/src/lib/intl/messages/**",
+			"apps/desktop/src/lib/intl/platform-select.ts",
+			"apps/desktop/src/lib/intl/locale-inheritance.ts",
+			"apps/desktop/scripts/i18n-*.ts",
+			"apps/desktop/scripts/gen-native-strings-lib.ts",
+			"apps/desktop/scripts/vite-locale-catalogs.ts",
+			"apps/desktop/scripts/i18n-term-consistency-allowlist.json",
+			"apps/desktop/scripts/i18n-quoted-labels-allowlist.json",
+			"apps/desktop/scripts/i18n-termbase-baseline.json",
+			"apps/desktop/scripts/i18n-mechanics-baseline.json",
+			"pnpm-lock.yaml",
+		}),
+		Run: RunDesktopI18nCatalogs,
 	},
 	{
-		ID:          "desktop-i18n-parity",
-		Nickname:    "i18n-parity",
-		DisplayName: "i18n-parity",
+		ID:          "desktop-i18n-source",
+		Nickname:    "i18n-source",
+		DisplayName: "i18n-source",
 		App:         AppDesktop,
 		Tech:        "🎨 Svelte",
-		// ERROR class (NOT warn-only): a non-`en` translation whose {placeholder}/<tag>
-		// set (or raw {token} set, for errors.*) differs from English crashes at
-		// runtime. So this is a real CI gate, wired with a step in ci.yml.
+		// Go-native single-pass check over `<locale>/*.json` and tracked `.svelte`
+		// files: forbids `<tag>`/`{param}` name collisions (`Trans.svelte` lets the
+		// tag overwrite the param) and requires `<Trans>` `snippets={{ ... }}` keys
+		// to match the English message's `<tag>` set.
 		DependsOn: nil,
 		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/scripts/i18n-*.ts"}),
-		Run:       RunDesktopI18nParity,
-	},
-	{
-		ID:          "desktop-i18n-aria-label",
-		Nickname:    "i18n-aria",
-		DisplayName: "i18n-aria",
-		App:         AppDesktop,
-		Tech:        "\U0001F3A8 Svelte",
-		// ERROR class: a translated accessible name that stopped containing its
-		// visible label (WCAG 2.5.3) makes the control unpressable by voice control.
-		// Every locale is clean, so there is nothing to grandfather and the gate holds
-		// the line rather than describing where it once was.
-		DependsOn: nil,
-		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/scripts/i18n-*.ts"}),
-		Run:       RunDesktopI18nAriaLabel,
-	},
-	{
-		ID:          "desktop-i18n-term-consistency",
-		Nickname:    "i18n-terms",
-		DisplayName: "i18n-terms",
-		App:         AppDesktop,
-		Tech:        "\U0001F3A8 Svelte",
-		// WARN class: one English string rendered two ways inside one locale (the
-		// menu item and the dialog it opens disagreeing). A maintenance signal, not
-		// a build breaker, and nine locales still carry an untriaged baseline, so a
-		// CI step would be noise rather than a gate.
-		NotInCI:   "warn-only maintenance signal; nine locales still carry a notYetReviewed baseline",
-		DependsOn: nil,
-		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/scripts/i18n-*.ts", "apps/desktop/scripts/i18n-term-consistency-allowlist.json"}),
-		Run:       RunDesktopI18nTermConsistency,
+		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/src/**/*.svelte"}, agentDocExclusions),
+		Run:       RunDesktopI18nSource,
 	},
 	{
 		ID:          "desktop-i18n-doc-citations",
 		Nickname:    "i18n-citations",
 		DisplayName: "i18n-citations",
 		App:         AppDesktop,
-		Tech:        "\U0001F3A8 Svelte",
+		Tech:        "🎨 Svelte",
 		// ERROR class: a translator guide citing a key that doesn't exist asserts
 		// something false about the shipped app, and the next translator acts on it
 		// (reverting a correct fix, or copying a value that never shipped). Its CI
-		// step runs in the `hygiene` job rather than `desktop-svelte`, since the
-		// guides live under `docs/i18n/` and the `svelte` filter can't see them.
+		// step runs in the light lane rather than `svelte-lane`, since the guides
+		// live under `docs/i18n/` and the `svelte` filter can't see them.
 		DependsOn: nil,
 		IsFast:    true,
 		Inputs: inputs(
@@ -828,167 +810,6 @@ var AllChecks = []CheckDefinition{
 			runnerDataInputs("desktop-i18n-doc-citations-allowlist.json"),
 		),
 		Run: RunDesktopI18nDocCitations,
-	},
-	{
-		ID:          "desktop-i18n-termbase",
-		Nickname:    "i18n-termbase",
-		DisplayName: "i18n-termbase",
-		App:         AppDesktop,
-		Tech:        "\U0001F3A8 Svelte",
-		// ERROR on a schema problem in `docs/i18n/concepts.json` / `<tag>/terms.json`
-		// (the translation brief prints the termbase as settled, so a dangling ID or
-		// decision pointer is a false fact); WARN on coverage drift past the locale's
-		// ratchet-down baseline. Its CI step sits in `hygiene` next to i18n-citations,
-		// since the termbase lives under `docs/i18n/`, which the `svelte` filter can't see.
-		DependsOn: nil,
-		Inputs: inputs([]string{
-			"docs/i18n/**",
-			"apps/desktop/src/lib/intl/messages/**",
-			"apps/desktop/scripts/i18n-*.ts",
-			"apps/desktop/scripts/i18n-termbase-baseline.json",
-		}),
-		Run: RunDesktopI18nTermbase,
-	},
-	{
-		ID:          "desktop-i18n-mechanics",
-		Nickname:    "i18n-mechanics",
-		DisplayName: "i18n-mechanics",
-		App:         AppDesktop,
-		Tech:        "\U0001F3A8 Svelte",
-		// ERROR on a malformed `docs/i18n/<tag>/mechanics.json`; WARN on catalog
-		// values that break the locale's declared typography (quote marks, spacing,
-		// `...`, hedged forms) past its ratchet-down baseline. Its CI step sits in
-		// `hygiene` next to i18n-termbase, since the declarations live under
-		// `docs/i18n/`, which the `svelte` filter can't see.
-		DependsOn: nil,
-		IsFast:    true,
-		Inputs: inputs([]string{
-			"docs/i18n/**",
-			"apps/desktop/src/lib/intl/messages/**",
-			"apps/desktop/scripts/i18n-*.ts",
-			"apps/desktop/scripts/i18n-mechanics-baseline.json",
-		}),
-		Run: RunDesktopI18nMechanics,
-	},
-	{
-		ID:          "desktop-i18n-icu",
-		Nickname:    "i18n-icu",
-		DisplayName: "i18n-icu",
-		App:         AppDesktop,
-		Tech:        "🎨 Svelte",
-		// ERROR class: an ICU message that doesn't compile via intl-messageformat
-		// throws at render time, and ICU escaping in a RAW value renders verbatim
-		// (`''` puts two apostrophes in the real macOS menu bar). Real CI gate.
-		DependsOn: nil,
-		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/scripts/i18n-*.ts"}),
-		Run:       RunDesktopI18nIcu,
-	},
-	{
-		ID:          "desktop-i18n-platform-select",
-		Nickname:    "i18n-platform-select",
-		DisplayName: "i18n-platform-select",
-		App:         AppDesktop,
-		Tech:        "🎨 Svelte",
-		// ERROR class: a per-OS value must be one whole-value
-		// `{platform, select, …}` block in canonical shape, with its source's
-		// branch set, or the raw readers split it wrong. Real CI gate.
-		DependsOn: nil,
-		IsFast:    true,
-		Inputs: inputs([]string{
-			"apps/desktop/src/lib/intl/messages/**",
-			"apps/desktop/src/lib/intl/platform-select.ts",
-			"apps/desktop/scripts/i18n-*.ts",
-			"apps/desktop/scripts/gen-native-strings-lib.ts",
-			"apps/desktop/scripts/vite-locale-catalogs.ts",
-		}),
-		Run: RunDesktopI18nPlatformSelect,
-	},
-	{
-		ID:          "desktop-i18n-tag-param-collision",
-		Nickname:    "i18n-tag-param-collision",
-		DisplayName: "i18n-tag-param-collision",
-		App:         AppDesktop,
-		Tech:        "🎨 Svelte",
-		// ERROR class: `Trans` lets a tag shadow a same-named param, so the param
-		// renders as a stringified handler function in the UI. Nothing else catches
-		// it (valid ICU, matching placeholders, no throw). Real CI gate.
-		DependsOn: nil,
-		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**"}),
-		Run:       RunI18nTagParamCollision,
-	},
-	{
-		ID:          "desktop-i18n-trans-snippet-parity",
-		Nickname:    "i18n-trans-snippets",
-		DisplayName: "i18n-trans-snippets",
-		App:         AppDesktop,
-		Tech:        "🎨 Svelte",
-		// ERROR class: a message tag with no matching snippet renders NOTHING, so
-		// the tag's inner text silently vanishes from the UI. Real CI gate.
-		DependsOn: nil,
-		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/en/**", "apps/desktop/src/**/*.svelte"}),
-		Run:       RunI18nTransSnippetParity,
-	},
-	{
-		ID:          "desktop-i18n-plural",
-		Nickname:    "i18n-plural",
-		DisplayName: "i18n-plural",
-		App:         AppDesktop,
-		Tech:        "🎨 Svelte",
-		// ERROR class: a plural message missing a category its LOCALE requires (per
-		// CLDR) renders the wrong branch (or throws). Real CI gate.
-		DependsOn: nil,
-		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/scripts/i18n-*.ts"}),
-		Run:       RunDesktopI18nPlural,
-	},
-	{
-		ID:          "desktop-i18n-coverage",
-		Nickname:    "i18n-coverage",
-		DisplayName: "i18n-coverage",
-		App:         AppDesktop,
-		Tech:        "🎨 Svelte",
-		// Error-level gate in CI: a key missing from a locale (silent English fallback) or
-		// byte-identical to English without a `@key.sameAsSourceJustification` is an
-		// untranslated string that would ship a half-translated locale, so coverage gaps
-		// block every land. Locally a gap only warns, so new strings can be committed
-		// before the translator agents run (`coverageGapVerdict`).
-		DependsOn: nil,
-		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/scripts/i18n-*.ts"}),
-		Run:       RunDesktopI18nCoverage,
-	},
-	{
-		ID:          "desktop-i18n-dont-translate",
-		Nickname:    "i18n-dont-translate",
-		DisplayName: "i18n-dont-translate",
-		App:         AppDesktop,
-		Tech:        "🎨 Svelte",
-		// Warn-only metric (a curated brand/system token English carries for a key
-		// but the locale's value dropped). A judgment-call quality signal, not a
-		// crash, so a CI step would be noise since it can never fail.
-		NotInCI:   "warn-only metric; it can never fail, so a CI step would be noise",
-		DependsOn: nil,
-		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/scripts/i18n-*.ts"}),
-		Run:       RunDesktopI18nDontTranslate,
-	},
-	{
-		ID:          "desktop-i18n-quoted-labels",
-		Nickname:    "i18n-quoted-labels",
-		DisplayName: "i18n-quoted-labels",
-		App:         AppDesktop,
-		Tech:        "🎨 Svelte",
-		// Warn-only metric (text quoting a button or setting in words the label
-		// itself doesn't use). A reviewer judges each one, since a label is
-		// sometimes bent to fit its sentence on purpose, so it can never fail.
-		NotInCI:   "warn-only metric; it can never fail, so a CI step would be noise",
-		DependsOn: nil,
-		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/scripts/i18n-*.ts", "apps/desktop/scripts/i18n-quoted-labels-allowlist.json"}),
-		Run:       RunDesktopI18nQuotedLabels,
 	},
 	{
 		ID:          "desktop-rust-tests",
@@ -1262,7 +1083,7 @@ var AllChecks = []CheckDefinition{
 		Tech:        "🎨 Svelte",
 		DependsOn:   []string{"desktop-svelte-stylelint"},
 		IsFast:      true,
-		Inputs:      inputs(svelteInputs, siblingToolInputs("check-css-unused")),
+		Inputs:      svelteInputs,
 		Run:         RunCSSUnused,
 	},
 	{
@@ -1283,7 +1104,7 @@ var AllChecks = []CheckDefinition{
 		App:         AppDesktop,
 		Tech:        "🎨 Svelte",
 		DependsOn:   []string{"desktop-svelte-stylelint"},
-		Inputs:      inputs(svelteInputs, siblingToolInputs("check-btn-restyle")),
+		Inputs:      svelteInputs,
 		Run:         RunBtnRestyle,
 	},
 	{
