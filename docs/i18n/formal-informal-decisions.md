@@ -12,8 +12,8 @@ Assistant's separately drafted click-through; its mtime matches every other bund
 no agreement prose anyway: its licensing strings are purchase chrome. Traditional zh-Hant splits differently, since
 Apple's Traditional SLA prose IS 您 while its purchase UI is 你; `zh-Hant/style.md` § Formality owns that boundary.
 tr=sen bucks the OS-vendor norm (Apple/MS use siz) as a deliberate brand choice. All other languages keep the
-OS/retail-confirmed register. This is the authoritative formality record; reconcile each `<tag>/style.md` Formality
-section to it.
+OS/retail-confirmed register. This is the authoritative formality record; consult it when starting a locale and
+reconcile each shipped `<tag>/style.md` Formality section to it.
 
 | id  | language        | OS evidence                                                                    | OS suggestion                          | retail evidence                                                                                     | retail suggestion   | decision                               |
 | --- | --------------- | ------------------------------------------------------------------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------- |

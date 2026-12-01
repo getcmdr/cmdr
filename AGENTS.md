@@ -1,11 +1,12 @@
 # Cmdr
 
-This file is for AI agents. Human contributors, see `CONTRIBUTING.md`.
+For AI agents (human contributors: `CONTRIBUTING.md`).
 
 Cmdr is an extremely fast, keyboard-first two-pane file manager in Rust, free for personal use on macOS (BSL license),
-at [getcmdr.com](https://getcmdr.com). Started 2025-12-25; in open beta with a few dozen early-stage-aware users.
+at [getcmdr.com](https://getcmdr.com). Started 2025-12-25; in open beta with hundreds of active users across 17 locales
+and enterprise evaluations.
 
-This is a monorepo of four apps:
+Monorepo of four apps:
 
 - **`apps/desktop/`**: the app itself (Rust + Tauri 2 backend, Svelte 5 + TypeScript frontend).
 - **`apps/website/`**: getcmdr.com marketing site (Astro + Tailwind v4).

@@ -287,9 +287,9 @@ Mechanism + schema: `apps/desktop/src/lib/intl/messages/DETAILS.md` § `@key` me
    know a translation is still current.
 3. **Write the per-language style guide and start the termbase** (input 2 above): copy `docs/i18n/_template/` to
    `docs/i18n/<tag>/` (`style.md` with its `## Digest`, an empty `terms.json`, a `mechanics.json` stub, and the
-   `decisions.md` and `review-queue.md` stubs), fill the style guide, and declare the language's typography in
-   `mechanics.json` (quote pairs, apostrophes, required spacing, the hedges its grammar invites; schema in
-   `docs/i18n/termbase.md`).
+   `decisions.md` and `review-queue.md` stubs), add `<tag>` to `docs/i18n/README.md`, fill the style guide, and declare
+   the language's typography in `mechanics.json` (quote pairs, apostrophes, required spacing, the hedges its grammar
+   invites; schema in `docs/i18n/termbase.md`).
 4. **Translate** with a translator agent (§ The translator-agent context), in batches, each from a
    `pnpm i18n:brief --lang <tag>` brief. The first batches will mostly say "no ruling": each term you settle becomes a
    `terms.json` entry the next batch inherits.

@@ -1,19 +1,18 @@
 # Language selection decisions
 
-Which of the 139 researched languages Cmdr plans to localize, and in what order. Per-language knowledge lives in
-`<tag>/style.md`; this is the ship/skip and sequencing roster.
+Which of the 139 researched languages Cmdr plans to localize, and in what order. Each shipped locale has a guide at
+`<tag>/style.md` (new locales copy `_template/`); this is the ship/skip and sequencing roster.
 
 - **wave 1-4**: implementation order. Waves 1-2 are driven by Cmdr's 30-day install usage (analytics, 2026-06-20); waves
   3-4 are market-size / reach estimates, to re-rank as the user base grows. `en` is the source locale (not translated).
 - **deferred**: a regional/script variant added after its base, on demand (es-ES, fr-CA, zh-HK).
-- **shipped**: twelve catalogs are live. Ten are full translations, every one of the 3,263 keys translated and passing
-  `desktop-i18n-coverage`: `de`, `es`, `fr`, `hu`, `nl`, `pt`, `sv`, `vi`, `zh`, and `zh-Hant`. Two are regional
-  OVERLAYS of `en`, carrying only the keys they fork and inheriting the rest: `en-GB` (151 keys) and `en-AU` (161).
-  `en-GB` also answers for CLDR's `en-001`, so `en-NZ`, `en-IE`, `en-ZA`, and ~110 other regions reach it without a
-  catalog of their own (`apps/desktop/src-tauri/src/intl/DETAILS.md` § The ancestor chain). All twelve finished
-  2026-08-29. A locale ships once it's translated, passes the checks, and is overflow-checked; human review is
-  opportunistic, not a gate (`../guides/i18n-translation.md`). Being in a wave below is a PLAN, not a ship state, so
-  check this line rather than the wave column to know what's live.
+- **shipped**: 17 catalogs are live (`docs/guides/i18n.md`): source `en`, 13 full translations (`cs`, `de`, `es`, `fr`,
+  `hu`, `nl`, `pt`, `ru`, `sv`, `uk`, `vi`, `zh`, `zh-Hant`), two regional OVERLAYS of `en` (`en-GB` and `en-AU`, with
+  `en-GB` also answering for CLDR's `en-001` across ~110 regions; `apps/desktop/src-tauri/src/intl/DETAILS.md` § The
+  ancestor chain), and one overlay of `es` (`es-419`). A locale ships once it's translated, passes the checks, and is
+  overflow-checked; human review is opportunistic, not a gate (`../guides/i18n-translation.md`). Being in a wave below
+  is a PLAN, not a ship state, so check `apps/desktop/src/lib/intl/messages/` rather than the wave column to know what's
+  live.
 - **exclude RTL**: set aside until Cmdr supports right-to-left layout. Decision 2026-06-20: no RTL for now.
 - **exclude long-tail**: no major-product localization ecosystem. Decision 2026-06-20: skip the long tail.
 
