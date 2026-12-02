@@ -267,6 +267,7 @@ export function createPanePointer(deps: PanePointerDeps): PanePointer {
       addToast(DoubleClickPaneHintToastContent, {
         level: 'info',
         dismissal: 'persistent',
+        once: true,
         id: 'double-click-pane-hint',
       })
     }

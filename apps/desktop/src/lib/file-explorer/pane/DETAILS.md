@@ -438,7 +438,7 @@ filter), and everything the pane reads (count, rows, selection, diffs) is the fi
   to select once the person is done typing, and a wildcard typed after a short pause should still reach the pattern,
   hence a window longer than the jump delay. Mirrors Jump mode's reset timeout, so one rule covers both.
 - **The first key that runs its command instead raises a once-ever toast** (`quick-filter-typing-hint.ts`): what
-  happened and how to type it. It hides after 10 seconds, and `fileExplorer.quickFilterTypingHintSeen` in Settings >
+  happened and how to type it. It stays until closed, and `fileExplorer.quickFilterTypingHintSeen` in Settings >
   Advanced > Hints and warnings brings it back.
 
 - **One call in flight, latest pattern wins**: keystrokes that land mid-call only move `pattern`, and the loop sends

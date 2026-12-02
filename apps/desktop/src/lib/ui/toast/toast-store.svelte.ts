@@ -91,6 +91,13 @@ export interface ToastOptions {
    */
   originPane?: ToastOriginPane
   /**
+   * A once-ever toast: its seen flag is spent when it goes up, so however it closes, it never
+   * comes back. The frame says so ("You'll only see this once.") above the body's action row,
+   * or under the body when it has none. Pair it with `dismissal: 'persistent'`: a hint the user
+   * gets one look at shouldn't time out. ui/DETAILS.md § Toast system.
+   */
+  once?: boolean
+  /**
    * Whether this toast offers "Send error report…", and about what. An error-level
    * STRING toast offers it by default, its text as the note; pass an incident to word
    * the note from typed facts instead (`#lib/error-reporter/report-incident.ts`). Any
@@ -131,6 +138,8 @@ export interface Toast {
   props?: Record<string, any>
   widthPx?: number
   originPane?: ToastOriginPane
+  /** See {@link ToastOptions.once}. */
+  once: boolean
   /** The resolved offer: the incident "Send error report…" opens, or null for none. */
   report: ReportIncident | null
 }
@@ -174,6 +183,7 @@ function replaceExisting(
   toasts[index].closeTooltip = options?.closeTooltip
   toasts[index].onDismiss = options?.onDismiss
   toasts[index].props = options?.props
+  toasts[index].once = options?.once ?? false
   toasts[index].report = resolveReport(content, resolved.level, options?.report)
   toasts[index].postedAt = Date.now()
 }
@@ -278,6 +288,7 @@ export function addToast<C extends ToastContent>(content: C, toastOptions?: Toas
     props: options?.props,
     widthPx: options?.widthPx,
     originPane: options?.originPane,
+    once: options?.once ?? false,
     report: resolveReport(content, level, options?.report),
   })
   return id

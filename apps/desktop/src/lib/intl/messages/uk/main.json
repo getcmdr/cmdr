@@ -203,10 +203,6 @@
   "@main.escapeFullScreenHint.settingsLine": {
     "sourceHash": "b156976"
   },
-  "main.escapeFullScreenHint.onceNote": "Це повідомлення зʼявиться лише раз.",
-  "@main.escapeFullScreenHint.onceNote": {
-    "sourceHash": "210b892"
-  },
   "main.cliCommand.installed": "Команда «cmdr» готова. Щоб відкрити поточну папку, введіть у терміналі «cmdr .».",
   "@main.cliCommand.installed": {
     "sourceHash": "5b72efe"

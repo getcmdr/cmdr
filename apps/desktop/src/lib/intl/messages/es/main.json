@@ -203,10 +203,6 @@
   "@main.escapeFullScreenHint.settingsLine": {
     "sourceHash": "b156976"
   },
-  "main.escapeFullScreenHint.onceNote": "Solo verás este aviso una vez.",
-  "@main.escapeFullScreenHint.onceNote": {
-    "sourceHash": "210b892"
-  },
   "main.cliCommand.installed": "El comando “cmdr” está listo. En un terminal, escribe “cmdr .” para abrir la carpeta en la que estás.",
   "@main.cliCommand.installed": {
     "sourceHash": "5b72efe"

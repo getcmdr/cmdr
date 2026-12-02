@@ -203,10 +203,6 @@
   "@main.escapeFullScreenHint.settingsLine": {
     "sourceHash": "b156976"
   },
-  "main.escapeFullScreenHint.onceNote": "Du får bara se det här en gång.",
-  "@main.escapeFullScreenHint.onceNote": {
-    "sourceHash": "210b892"
-  },
   "main.cliCommand.installed": "Kommandot ”cmdr” är redo. Skriv ”cmdr .” i en terminal för att öppna mappen du är i.",
   "@main.cliCommand.installed": {
     "sourceHash": "5b72efe"

@@ -25,7 +25,6 @@ vi.mock('#lib/logging/logger.js', () => ({
 
 import {
   REVEAL_ACTIVATION_TOAST_ID,
-  REVEAL_ACTIVATION_TOAST_MS,
   showRevealActivationNoticeOnce,
   startRevealActivationNotice,
 } from './reveal-activation-notice'
@@ -47,14 +46,14 @@ beforeEach(() => {
 })
 
 describe('showRevealActivationNoticeOnce', () => {
-  it('raises a self-dismissing notice the first time a reveal lands', () => {
+  it('raises a once-ever notice that stays until closed the first time a reveal lands', () => {
     showRevealActivationNoticeOnce()
 
     expect(mocks.addToast).toHaveBeenCalledOnce()
     expect(mocks.addToast.mock.calls[0][1]).toMatchObject({
       level: 'info',
-      dismissal: 'transient',
-      timeoutMs: REVEAL_ACTIVATION_TOAST_MS,
+      dismissal: 'persistent',
+      once: true,
       id: REVEAL_ACTIVATION_TOAST_ID,
     })
   })

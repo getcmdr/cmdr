@@ -203,10 +203,6 @@
   "@main.escapeFullScreenHint.settingsLine": {
     "sourceHash": "b156976"
   },
-  "main.escapeFullScreenHint.onceNote": "这条提示只会显示一次。",
-  "@main.escapeFullScreenHint.onceNote": {
-    "sourceHash": "210b892"
-  },
   "main.cliCommand.installed": "“cmdr”命令已就绪。在终端里输入“cmdr .”，就能打开你当前所在的文件夹。",
   "@main.cliCommand.installed": {
     "sourceHash": "5b72efe"

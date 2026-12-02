@@ -79,5 +79,6 @@ export async function exitFullScreenOnEscape(): Promise<void> {
     id: ESCAPE_FULL_SCREEN_TOAST_ID,
     level: 'info',
     dismissal: 'persistent',
+    once: true,
   })
 }

@@ -203,10 +203,6 @@
   "@main.escapeFullScreenHint.settingsLine": {
     "sourceHash": "b156976"
   },
-  "main.escapeFullScreenHint.onceNote": "這則提示只會出現這一次。",
-  "@main.escapeFullScreenHint.onceNote": {
-    "sourceHash": "210b892"
-  },
   "main.cliCommand.installed": "「cmdr」指令已準備就緒。在終端機中輸入「cmdr .」，就能開啟你目前所在的資料夾。",
   "@main.cliCommand.installed": {
     "sourceHash": "5b72efe"

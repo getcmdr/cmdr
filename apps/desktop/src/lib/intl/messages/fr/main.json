@@ -203,10 +203,6 @@
   "@main.escapeFullScreenHint.settingsLine": {
     "sourceHash": "b156976"
   },
-  "main.escapeFullScreenHint.onceNote": "Vous ne verrez ce message qu’une seule fois.",
-  "@main.escapeFullScreenHint.onceNote": {
-    "sourceHash": "210b892"
-  },
   "main.cliCommand.installed": "La commande « cmdr » est prête. Dans un terminal, saisissez « cmdr . » pour ouvrir le dossier où vous êtes.",
   "@main.cliCommand.installed": {
     "sourceHash": "5b72efe"

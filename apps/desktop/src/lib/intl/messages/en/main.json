@@ -250,10 +250,6 @@
       "settingsLink": "the clickable link wrapping the text \"Settings > Advanced\""
     }
   },
-  "main.escapeFullScreenHint.onceNote": "You’ll only see this once.",
-  "@main.escapeFullScreenHint.onceNote": {
-    "description": "Small footnote at the bottom of the one-time Escape full-screen toast (main.escapeFullScreenHint.message). It reassures the user that this toast never comes back, so they don't need to turn anything off to stop seeing it. \"this\" refers to the toast itself. Keep it short and friendly."
-  },
   "main.cliCommand.installed": "The “cmdr” command is ready. In a terminal, type “cmdr .” to open the folder you’re in.",
   "@main.cliCommand.installed": {
     "description": "Success toast (macOS) after the user picked \"Install “cmdr” command\" in the app menu and it worked. cmdr is a terminal command the user types; “cmdr .” (cmdr, a space, and a period) is the literal thing to type, meaning \"this folder\". Keep cmdr, the period, and the space exactly as they are."

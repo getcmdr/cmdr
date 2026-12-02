@@ -20,6 +20,7 @@ export function showShareParentHintOnce(landing: ShareParentLanding): void {
   addToast(ShareParentHintToastContent, {
     level: 'info',
     dismissal: 'persistent',
+    once: true,
     id: 'share-parent-row-hint',
     props: { volumeId: landing.volumeId, serverLabel: landing.serverLabel },
   })

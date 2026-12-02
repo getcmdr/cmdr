@@ -203,10 +203,6 @@
   "@main.escapeFullScreenHint.settingsLine": {
     "sourceHash": "b156976"
   },
-  "main.escapeFullScreenHint.onceNote": "Bạn sẽ chỉ thấy thông báo này một lần.",
-  "@main.escapeFullScreenHint.onceNote": {
-    "sourceHash": "210b892"
-  },
   "main.cliCommand.installed": "Lệnh “cmdr” đã sẵn sàng. Trong terminal, hãy gõ “cmdr .” để mở thư mục bạn đang ở.",
   "@main.cliCommand.installed": {
     "sourceHash": "5b72efe"

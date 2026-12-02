@@ -127,6 +127,7 @@ async function pickAppForThisRun(): Promise<string> {
     replaceToast(OpenTerminalHintToastContent, {
       level: 'info',
       dismissal: 'persistent',
+      once: true,
       widthPx: TOAST_WIDTH_PX,
     })
   }

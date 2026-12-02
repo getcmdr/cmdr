@@ -50,6 +50,7 @@ export function maybeShowGitPortalIntro({ panePath, repoRoot, goToGitDir }: GitP
     id: TOAST_ID,
     level: 'info',
     dismissal: 'persistent',
+    once: true,
     props: { goToGitDir },
     // Three buttons in one row: at the default 360 px their labels wrapped mid-word.
     widthPx: INTRO_TOAST_WIDTH_PX,

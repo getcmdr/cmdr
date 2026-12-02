@@ -129,6 +129,10 @@
   "@ui.toast.noneToFocus": {
     "sourceHash": "cbce204"
   },
+  "ui.toast.onceNote": "Vous ne verrez ce message qu’une seule fois.",
+  "@ui.toast.onceNote": {
+    "sourceHash": "210b892"
+  },
   "ui.toast.age": "il y a {durationText}",
   "@ui.toast.age": {
     "sourceHash": "6dcfed0"

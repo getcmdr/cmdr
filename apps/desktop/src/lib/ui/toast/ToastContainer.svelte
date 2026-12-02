@@ -122,6 +122,7 @@
                 contentProps={toast.props}
                 widthPx={toast.widthPx}
                 report={toast.report}
+                once={toast.once}
                 onTimeout={dismissToast}
                 onUserDismiss={handleUserDismiss}
                 onSpeak={speak}

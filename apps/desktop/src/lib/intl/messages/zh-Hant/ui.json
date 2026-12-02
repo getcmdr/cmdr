@@ -127,6 +127,10 @@
   "@ui.toast.noneToFocus": {
     "sourceHash": "cbce204"
   },
+  "ui.toast.onceNote": "這則提示只會出現這一次。",
+  "@ui.toast.onceNote": {
+    "sourceHash": "210b892"
+  },
   "ui.toast.age": "{durationText}前",
   "@ui.toast.age": {
     "sourceHash": "6dcfed0"

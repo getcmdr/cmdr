@@ -159,6 +159,10 @@
     "description": "Spoken by the screen reader (never shown) when the user runs the \"Move focus to the notifications\" command while no notification toast is on screen, so there's nothing for focus to move to.",
     "visibility": "screenReader"
   },
+  "ui.toast.onceNote": "You’ll only see this once.",
+  "@ui.toast.onceNote": {
+    "description": "Small gray note inside a one-time notification toast (a tip or explainer Cmdr shows only the first time something happens), just above its buttons, or at the bottom when it has none. It tells the user this toast never comes back, however they close it, so they read it now. \"this\" refers to the toast itself. Keep it short and friendly."
+  },
   "ui.toast.age": "{durationText} ago",
   "@ui.toast.age": {
     "description": "Small gray label at the top right of a notification toast, beside its close button, saying how long ago the notification appeared. Only shown once the toast is at least a minute old, and it counts up as time passes. Keep it very short: it shares a line with the toast's first line of text.",

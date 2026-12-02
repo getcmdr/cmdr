@@ -64,6 +64,7 @@ async function handleFired(explorer: ExplorerAPI | undefined): Promise<void> {
       id: WARN_TOAST_ID,
       level: 'warn',
       dismissal: 'persistent',
+      once: true,
       props: { binding },
     })
   }

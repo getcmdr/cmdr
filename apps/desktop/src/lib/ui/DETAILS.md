@@ -1959,6 +1959,16 @@ FIRST toast's `originPane` (consistent with its partial replace of other fields)
   closes: a component error toast used to offer nothing, silently. A toast about error reporting itself (the "Couldn't
   send error report" toast) passes `false`, so it doesn't offer to re-run the flow that just didn't work. A component
   toast that never errors types its level `NonErrorToastLevel`.
+- `once?: boolean`: a once-ever toast (a hint whose `…Seen` flag is spent as it goes up, so however it closes, it never
+  comes back). The frame says "You'll only see this once." (`ui.toast.onceNote`): `ToastItem` provides a slot by context
+  (`toast/toast-once-note.svelte.ts`), every `ToastActions` row in it registers and draws the note ABOVE its buttons, so
+  it's read before a choice; with no row registered, the frame draws it under the body. Always right-aligned, like the
+  row, so it sits in the same spot on every once-ever toast. Bodies never place it themselves. **Decision: a note, ❌
+  not a "Don't show again" button label.** The flag is spent already, so the ×, a timeout, and every action button end
+  it just the same; a label on one button would suggest the others mean "later". Pair it with `dismissal: 'persistent'`:
+  a hint seen once mustn't time out while someone looks away. Every once-ever hint toast sets it (the list is Settings >
+  Advanced > Hints and warnings, `settings/definitions/advanced.ts`). The once-ever OFFERS (`#lib/nudges/`) don't:
+  "You'll only see this once" under an offer reads as sales pressure, and "No, thanks" is already final.
 
 ### Hold behavior (pointer and keyboard focus)
 

@@ -1,7 +1,7 @@
 /**
  * The once-ever toast for a key that ran its command instead of typing into the quick
- * filter. It pins that the toast comes up ONCE (stamped on the way up), hides by itself
- * after 10 seconds, and names the key and the window the way a person reads them.
+ * filter. It pins that the toast comes up ONCE (stamped on the way up), stays until
+ * closed and says it's once-ever, and names the key and the window the way a person reads them.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -30,15 +30,15 @@ beforeEach(() => {
 })
 
 describe('the quick filter typing hint', () => {
-  it('comes up once, stamped on the way up, and hides by itself after 10 seconds', () => {
+  it('comes up once, stamped on the way up, and stays until closed', () => {
     maybeShowQuickFilterTypingHint('*', 1500)
     maybeShowQuickFilterTypingHint('-', 1500)
 
     expect(mocks.addToast).toHaveBeenCalledTimes(1)
     expect(mocks.addToast.mock.calls[0][1]).toMatchObject({
       id: QUICK_FILTER_TYPING_HINT_TOAST_ID,
-      dismissal: 'transient',
-      timeoutMs: 10_000,
+      dismissal: 'persistent',
+      once: true,
       props: { keyLabel: '*', seconds: 1.5, secondsText: '1.5' },
     })
     expect(mocks.setSetting).toHaveBeenCalledWith('fileExplorer.quickFilterTypingHintSeen', true)

@@ -201,6 +201,7 @@ function notePinnedCount(list: VolumeInfo[]): void {
   addToast(ServersPinHintToastContent, {
     level: 'info',
     dismissal: 'persistent',
+    once: true,
     id: 'servers-pin-hint',
   })
 }

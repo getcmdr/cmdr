@@ -72,8 +72,9 @@ so it takes no part in the shared cooldown: suppressing it because the Dock offe
 surprise unexplained, which is the whole thing it's for. Its `behavior.revealActivationNoticeSeen` stays a bool, since
 nothing needs to know how long ago it fired.
 
-Transient, 10 seconds. Nothing on it needs an answer, and the pane the reveal just landed in is exactly what a
-persistent toast would sit on top of.
+**Decision: persistent, with the toast frame's once note** (`once: true`, `ui/DETAILS.md` § Toast system). It's the one
+explanation this feature ever gives, so a timer firing while someone looks away would take it for good. It does sit over
+the pane the reveal just landed in until closed; we accept that for a notice seen once per install.
 
 ## Testing
 

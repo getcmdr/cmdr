@@ -25,13 +25,6 @@ const log = getAppLogger('reveal')
 export const REVEAL_ACTIVATION_TOAST_ID = 'reveal-activation'
 
 /**
- * Long enough to read two sentences and reach for the link, short enough that
- * the pane the reveal just landed in isn't covered while someone works in it.
- * ❗ Transient, ❌ never persistent: nothing here needs an answer.
- */
-export const REVEAL_ACTIVATION_TOAST_MS = 10_000
-
-/**
  * Subscribes for the life of the main window. The listener costs nothing on a
  * machine where reveals never come, and the flag is read per event rather than
  * at startup, so the notice can't be armed by a stale snapshot.
@@ -52,10 +45,12 @@ export function showRevealActivationNoticeOnce(): void {
   // between the two costs one reading, where the other order risks repeating it.
   setSetting('behavior.revealActivationNoticeSeen', true)
   log.info('A reveal landed here for the first time; saying so once')
+  // Persistent: it's the one explanation this feature ever gives, so a timer that
+  // fires while someone looks away would take it for good.
   addToast(RevealActivationToastContent, {
     level: 'info',
-    dismissal: 'transient',
-    timeoutMs: REVEAL_ACTIVATION_TOAST_MS,
+    dismissal: 'persistent',
+    once: true,
     id: REVEAL_ACTIVATION_TOAST_ID,
   })
 }

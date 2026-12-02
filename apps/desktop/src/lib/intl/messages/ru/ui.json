@@ -128,6 +128,10 @@
   "@ui.toast.noneToFocus": {
     "sourceHash": "cbce204"
   },
+  "ui.toast.onceNote": "Это сообщение вы увидите только один раз.",
+  "@ui.toast.onceNote": {
+    "sourceHash": "210b892"
+  },
   "ui.toast.age": "{durationText} назад",
   "@ui.toast.age": {
     "sourceHash": "6dcfed0"

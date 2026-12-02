@@ -255,6 +255,8 @@ export const advancedSettings: SettingDefinitionSource[] = [
   // reading, never a repeat forever). On means "already shown, don't show it
   // again"; turning a row off makes the hint show once more the next time its
   // moment comes. The ids keep their feature prefixes: they are stored keys.
+  // A hint that's a toast raises it with `once: true` + `dismissal: 'persistent'`,
+  // so it says it's once-ever (`ui/DETAILS.md` § Toast system).
   // ------------------------------------------------------------------------
   {
     // The "What just happened?" toast the first quick filter raises

@@ -134,6 +134,7 @@ function showHint(openedInName: string | null): void {
   replaceToast(TextEditorToastContent, {
     level: 'info',
     dismissal: 'persistent',
+    once: true,
     props: { message, showDismiss: true },
     widthPx: TOAST_WIDTH_PX,
   })

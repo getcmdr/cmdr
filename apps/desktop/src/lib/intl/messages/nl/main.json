@@ -203,10 +203,6 @@
   "@main.escapeFullScreenHint.settingsLine": {
     "sourceHash": "b156976"
   },
-  "main.escapeFullScreenHint.onceNote": "Je ziet dit maar één keer.",
-  "@main.escapeFullScreenHint.onceNote": {
-    "sourceHash": "210b892"
-  },
   "main.cliCommand.installed": "De opdracht ‘cmdr’ staat klaar. Typ ‘cmdr .’ in een terminal om de map te openen waarin je nu zit.",
   "@main.cliCommand.installed": {
     "sourceHash": "5b72efe"

@@ -25,6 +25,7 @@ export function maybeShowQuickFilterIntro(): void {
   addToast(QuickFilterIntroToastContent, {
     level: 'info',
     dismissal: 'persistent',
+    once: true,
     id: QUICK_FILTER_INTRO_TOAST_ID,
   })
 }
