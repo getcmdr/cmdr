@@ -77,7 +77,7 @@ pub struct QuickLookController {
     is_open: bool,
     /// The process-wide local close-key monitor is installed on the first open.
     close_key_monitor_installed: bool,
-    /// The temp copy `current_url` points at when the panel previews an archive entry
+    /// The temp copy `current_url` points at when the panel previews a copied-out file
     /// (`platform/macos/preview_target.rs`). Replaced on every show and dropped on close, which removes it.
     held_copy: Option<PreviewTemp>,
 }

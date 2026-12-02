@@ -34,8 +34,8 @@ pub(crate) use imp::QuickLookState;
 /// The empty state.
 pub(crate) use imp::init_state;
 
-/// Opens (or re-opens) the panel on `path`, copying an archive entry out first. Answers what
-/// came of it: shown, or why not (a volume the OS can't preview, an entry over the size limit,
+/// Opens (or re-opens) the panel on `path`, copying a file the OS can't open out first. Answers what
+/// came of it: shown, or why not (a file that couldn't be copied out, one over the size limit,
 /// a newer request, or no panel on this OS).
 pub(crate) use imp::open;
 
@@ -45,7 +45,7 @@ pub(crate) use imp::set_path;
 /// Closes the panel.
 pub(crate) use imp::close;
 
-/// Sets the biggest archive entry Quick Look copies out to preview, in decimal MB
+/// Sets the biggest file Quick Look copies out to preview, in decimal MB
 /// (`advanced.quickLookSizeLimitMb`). A no-op where there's no panel.
 pub(crate) use imp::set_size_limit_mb;
 

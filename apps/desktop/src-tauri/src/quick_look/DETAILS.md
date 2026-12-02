@@ -52,34 +52,39 @@ Space to the pane. The close notification remains the native side's source of tr
 the frontend's `quick-look-closed` event.
 
 `quick_look_open` and `quick_look_set_path` answer a `QuickLookOutcome`: `shown`, `notPreviewable`, `tooLarge { size,
-limit }`, or `superseded`. A volume whose paths macOS can't preview (MTP) opens nothing and no close event follows, so
+limit }`, or `superseded`. Anything but `shown` (a file that couldn't be copied out, one over the limit) opens nothing and no close event follows, so
 the frontend drops its optimistic `isOpen` on anything but `shown`; a stale `true` would make the next Space close a
 panel that isn't there.
 
-## Archive entries
+## Copied-out files
 
-A file inside a zip opened as a folder (or a blob in a repo's `.git` trees) has no file of its own, so
-`apps/desktop/src-tauri/src/quick_look/platform/macos/preview_target.rs` copies it out through the viewer's `extract_routed_cancellable` (`file_viewer/materialize.rs`)
-and hands the panel the copy. Decisions:
+A file inside a zip opened as a folder (or a blob in a repo's `.git` trees), and a file on a volume whose paths aren't
+OS-visible (a phone over MTP or ADB; an SFTP, S3, or WebDAV server; NFS where not OS-mounted), has no file of its own,
+so `apps/desktop/src-tauri/src/quick_look/platform/macos/preview_target.rs` copies it out through the viewer's
+`materialize_cancellable` (`file_viewer/materialize.rs`, the same pull F3 and `inspect_file` take) and hands the panel
+the copy. Decisions:
 
 - **The viewer's temp family, reaper, and cleanup**: the copy is a `PreviewTemp` in `.cmdr-viewer-*`, held by the
   controller (`hold_copy`) while the panel shows it, dropped (and removed) on the next show or on close
   (`mark_closed`), and reaped at startup after a crash. No second temp lifecycle.
 - **Its own size limit, 50 MB by default** (`apps/desktop/src-tauri/src/quick_look/platform/macos/size_limit.rs`, decimal MB, `advanced.quickLookSizeLimitMb`), far under
   the viewer's 256 MiB: cursor-follow previews whatever the cursor rests on, and a person waits on F3 but not on a
-  cursor move. Refused from the archive's declared size before a byte is written; the frontend says so in one toast
-  (`apps/desktop/src/lib/file-explorer/quick-look/quick-look-too-large.ts`), replaced in place while cursoring.
-- **Only routed paths are copied.** A file on a volume whose paths aren't OS-visible (MTP, SFTP) still answers
-  `notPreviewable`, as Finder does; extending the copy to those is a product call, not a technical one.
+  cursor move. Refused from the declared size (an archive's central directory, a phone's or server's stat) before a
+  byte is written; the frontend says so in one toast
+  (`apps/desktop/src/lib/file-explorer/quick-look/quick-look-too-large.ts`), replaced in place while cursoring. Its
+  second line suggests unpacking a file inside an archive and copying any other file to this Mac.
+- **Phones and servers too, unlike Finder.** One pull covers both kinds (the viewer's must-know: never an archive-only
+  check), so a phone's photos preview like a zip's.
 - **Superseding, not queueing**: each request takes a `PULLS` ticket, which flips the previous ticket's cancel flag (the
   pull stops at its next chunk boundary, ❌ never mid-chunk: `file_viewer/CLAUDE.md`). The show runs only while its
   ticket is still the latest, checked inside the main-thread closure, where requests serialize. Resolves run on a
   two-permit `BlockingBudget`; one that waited its turn and was overtaken returns at once. `quick_look_close` takes a
   ticket too, so a pull on its way to a closing panel stops.
-- **The pull has no deadline**: a 50 MB entry on a slow share may take longer than 2 s, and the next cursor move or a
-  close is what stops it. The main-thread hop keeps its 2 s `blocking_with_timeout`.
-- **The frontend debounces harder inside an archive** (300 ms against 100 ms, `quick-look-follow.svelte.ts`), so
-  stepping through a zip asks for the entry the cursor rests on, not every one it passes.
+- **The pull has no deadline**: a 50 MB file on a slow share or phone may take longer than 2 s, and the next cursor
+  move or a close is what stops it. The main-thread hop keeps its 2 s `blocking_with_timeout`.
+- **The frontend debounces harder for a copy-out** (300 ms against 100 ms, `quick-look-follow.svelte.ts`, keyed on
+  `rowHasFileOnThisMac`), so stepping through a zip or a phone's folder asks for the file the cursor rests on, not
+  every one it passes.
 
 ## Coexistence with NSOpenPanel
 
@@ -129,4 +134,4 @@ The state-machine refactor in step 1 is the load-bearing one; the IPC and fronte
 
 External: `objc2`, `objc2-app-kit`, `objc2-foundation`, `objc2-quick-look-ui` (all macOS-only). Internal:
 `tauri::AppHandle`, `crate::file_system::volume::manager::get_volume_manager` (the volume gate in `preview_target`),
-`crate::file_viewer::materialize` (an archive entry's temp copy).
+`crate::file_viewer::materialize` (a copied-out file's temp copy).

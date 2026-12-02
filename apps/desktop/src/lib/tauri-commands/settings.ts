@@ -118,7 +118,7 @@ export const setShareCacheDuration = forwardIpc(() => commands.setShareCacheDura
 export const setLogLlmCalls = forwardIpc(() => commands.setLogLlmCalls)
 
 /**
- * Sets the Quick Look size limit: the biggest archive entry Quick Look copies out to preview.
+ * Sets the Quick Look size limit: the biggest file Quick Look copies out (from an archive, a phone, or a server) to preview.
  * Pushed live whenever `advanced.quickLookSizeLimitMb` changes.
  * @param mb - The limit in decimal megabytes
  */

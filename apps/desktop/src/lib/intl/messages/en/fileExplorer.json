@@ -2728,7 +2728,7 @@
   },
   "fileExplorer.quickLookTooLarge.message": "This file is too big ({sizeText}) to use Quick Look on (current limit: {limitText}).",
   "@fileExplorer.quickLookTooLarge.message": {
-    "description": "First line of a toast shown when the user presses Quick Look (the macOS preview feature; use the name your language’s macOS shows) on a file inside an archive (a zip opened like a folder) that's bigger than the Quick Look size limit. Cmdr would have to unpack a temporary copy to preview it, and refuses above the limit. The toast hides by itself after a few seconds.",
+    "description": "First line of a toast shown when the user presses Quick Look (the macOS preview feature; use the name your language’s macOS shows) on a file that's bigger than the Quick Look size limit and that Cmdr would first have to copy to a temporary file: one inside an archive (a zip opened like a folder), or one on a phone or server. Cmdr refuses above the limit. The toast hides by itself after a few seconds.",
     "placeholders": {
       "sizeText": "the file’s size with its unit, already formatted, for example “120 MB”",
       "limitText": "the current size limit with its unit, already formatted, for example “50 MB”"
@@ -2736,7 +2736,14 @@
   },
   "fileExplorer.quickLookTooLarge.hint": "Unpack the file first to look into it, or raise the {limitText} limit in Settings.",
   "@fileExplorer.quickLookTooLarge.hint": {
-    "description": "Second line of the Quick Look too-big toast (see fileExplorer.quickLookTooLarge.message). Suggests unpacking (extracting) the file out of the archive, or raising the size limit in Settings. The toast's buttons below it open that setting or close the toast. macOS only (Quick Look is a macOS feature), so \"Settings\" is the macOS name of Cmdr's settings window.",
+    "description": "Second line of the Quick Look too-big toast (see fileExplorer.quickLookTooLarge.message), shown for a file inside an archive. Suggests unpacking (extracting) the file out of the archive, or raising the size limit in Settings. The toast's buttons below it open that setting or close the toast. macOS only (Quick Look is a macOS feature), so \"Settings\" is the macOS name of Cmdr's settings window. Its sibling fileExplorer.quickLookTooLarge.hintCopy covers files on phones and servers.",
+    "placeholders": {
+      "limitText": "the current size limit with its unit, already formatted, for example “50 MB”"
+    }
+  },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Copy the file to a folder on this Mac first to preview it, or raise the {limitText} limit in Settings.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "description": "Second line of the Quick Look too-big toast (see fileExplorer.quickLookTooLarge.message), shown for a file that isn't inside an archive: one on a phone (over USB) or on a server (SFTP, WebDAV, cloud storage). Suggests copying the file to a folder on the user's Mac first, or raising the size limit in Settings. The toast's buttons below it open that setting or close the toast. macOS only (Quick Look is a macOS feature), so \"Mac\" and \"Settings\" (the macOS name of Cmdr's settings window) fit. Its sibling fileExplorer.quickLookTooLarge.hint covers files inside archives.",
     "placeholders": {
       "limitText": "the current size limit with its unit, already formatted, for example “50 MB”"
     }

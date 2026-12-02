@@ -1,5 +1,5 @@
-//! The Quick Look size limit: the biggest entry Quick Look copies out of an archive (or
-//! a repo's `.git` trees) to preview, `advanced.quickLookSizeLimitMb` in Settings.
+//! The Quick Look size limit: the biggest file Quick Look copies out of an archive (or
+//! a repo's `.git` trees), or off a phone or server, to preview, `advanced.quickLookSizeLimitMb` in Settings.
 //!
 //! Seeded from `settings.json` at startup (`apply_saved_limit`), live-set by
 //! `commands::settings::set_quick_look_size_limit_mb` (through the `quick_look/platform/` seam) when the person changes it. Decimal megabytes, as the

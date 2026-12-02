@@ -2,9 +2,11 @@
 //!
 //! `QLPreviewPanel` needs an `NSURL` to a real file. A path with a file of its own on a
 //! volume macOS can see goes to the panel as it is. A path only a ROUTE serves (a file
-//! inside a zip opened as a folder, a blob in a repo's `.git` trees) has no file behind
-//! it, so it's copied out to the viewer's bounded temp (`file_viewer/materialize.rs`)
-//! under the Quick Look size limit (`size_limit.rs`), and the panel previews the copy.
+//! inside a zip opened as a folder, a blob in a repo's `.git` trees) or on a volume whose
+//! paths aren't OS-visible (a phone over MTP or ADB, an SFTP, S3, or WebDAV server) has no
+//! file behind it, so it's copied out to the viewer's bounded temp
+//! (`file_viewer/materialize.rs`) under the Quick Look size limit (`size_limit.rs`), and
+//! the panel previews the copy.
 //!
 //! Cursor-follow can ask for a new entry every few hundred ms, so each request takes a
 //! [`PullTicket`] from [`PULLS`]: taking one stops the previous request's pull at its
@@ -29,7 +31,7 @@ use crate::quick_look::QuickLookOutcome;
 pub(crate) enum PreviewTarget {
     /// The path itself: a file macOS can open where it is.
     Path(PathBuf),
-    /// A temp copy of a routed entry, removed when dropped.
+    /// A temp copy of a file the OS can't open, removed when dropped.
     Copy(PreviewTemp),
     /// Nothing to show, and why.
     Refused(QuickLookOutcome),
@@ -47,11 +49,11 @@ impl PreviewTarget {
     }
 }
 
-/// What the panel previews for `path` on `volume_id`, copying a routed entry of at most
-/// `limit` bytes out first. Blocking (a copy streams the entry): run it off the IPC thread.
+/// What the panel previews for `path` on `volume_id`, copying a file the OS can't open
+/// (of at most `limit` bytes) out first. Blocking (a copy streams the entry): run it off the IPC thread.
 pub(crate) fn resolve_preview_target(path: &Path, volume_id: &str, limit: u64, ticket: &PullTicket) -> PreviewTarget {
-    let extracted = crate::file_viewer::materialize::extract_routed_cancellable(path, volume_id, limit, &ticket.cancel);
-    decide(path, volume_id, extracted, || paths_are_os_visible(volume_id))
+    let pulled = crate::file_viewer::materialize::materialize_cancellable(path, volume_id, limit, &ticket.cancel);
+    decide(path, volume_id, pulled, || paths_are_os_visible(volume_id))
 }
 
 /// [`resolve_preview_target`] copying into `dir`, for tests.
@@ -63,20 +65,22 @@ fn resolve_preview_target_in(
     limit: u64,
     ticket: &PullTicket,
 ) -> PreviewTarget {
-    let extracted =
-        crate::file_viewer::materialize::extract_routed_cancellable_in(path, volume_id, dir, limit, &ticket.cancel);
-    decide(path, volume_id, extracted, || paths_are_os_visible(volume_id))
+    let pulled =
+        crate::file_viewer::materialize::materialize_cancellable_in(path, volume_id, dir, limit, &ticket.cancel);
+    decide(path, volume_id, pulled, || paths_are_os_visible(volume_id))
 }
 
 fn decide(
     path: &Path,
     volume_id: &str,
-    extracted: Result<Option<MaterializedFile>, ViewerError>,
+    pulled: Result<Option<MaterializedFile>, ViewerError>,
     os_visible: impl FnOnce() -> bool,
 ) -> PreviewTarget {
-    match extracted {
+    match pulled {
         Ok(Some(file)) => PreviewTarget::Copy(preview_temp(file, path.to_path_buf(), volume_id)),
         Ok(None) if os_visible() => PreviewTarget::Path(path.to_path_buf()),
+        // The pull copies every file the OS can't open, so this is only a race: the
+        // volume went from OS-visible to not between the pull's read and this one.
         Ok(None) => {
             log::debug!(
                 target: "quick_look",

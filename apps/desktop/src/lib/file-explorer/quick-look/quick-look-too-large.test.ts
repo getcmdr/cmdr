@@ -12,13 +12,25 @@ vi.mock('./QuickLookTooLargeToastContent.svelte', () => ({
 import { showQuickLookTooLarge, QUICK_LOOK_TOO_LARGE_TOAST_ID } from './quick-look-too-large'
 import QuickLookTooLargeToastContent from './QuickLookTooLargeToastContent.svelte'
 
+const ENTRY = '/x/videos.zip/huge.mov'
+
 describe('showQuickLookTooLarge', () => {
   beforeEach(() => {
     addToastMock.mockReset()
   })
 
+  it('suggests unpacking a file inside an archive, and copying any other file over', () => {
+    showQuickLookTooLarge(67_000_000, 50_000_000, ENTRY)
+    showQuickLookTooLarge(67_000_000, 50_000_000, 'mtp://1:1/1/DCIM/huge.mov')
+
+    const inside = addToastMock.mock.calls.map(
+      ([, options]) => (options as { props: { insideArchive: boolean } }).props.insideArchive,
+    )
+    expect(inside).toEqual([true, false])
+  })
+
   it('shows one transient toast that hides by itself after seven seconds', () => {
-    showQuickLookTooLarge(67_000_000, 50_000_000)
+    showQuickLookTooLarge(67_000_000, 50_000_000, ENTRY)
 
     expect(addToastMock).toHaveBeenCalledTimes(1)
     const [content, options] = addToastMock.mock.calls[0] as [unknown, Record<string, unknown>]
@@ -32,7 +44,7 @@ describe('showQuickLookTooLarge', () => {
   })
 
   it('reads the limit in decimal units, as its "(MB)" setting is set', () => {
-    showQuickLookTooLarge(67_000_000, 50_000_000)
+    showQuickLookTooLarge(67_000_000, 50_000_000, ENTRY)
 
     const [, options] = addToastMock.mock.calls[0] as [unknown, { props: { sizeText: string; limitText: string } }]
     expect(options.props.limitText).toBe('50 MB')
@@ -40,8 +52,8 @@ describe('showQuickLookTooLarge', () => {
   })
 
   it('re-adds under the same id, so cursoring replaces the toast instead of stacking them', () => {
-    showQuickLookTooLarge(67_000_000, 50_000_000)
-    showQuickLookTooLarge(90_000_000, 50_000_000)
+    showQuickLookTooLarge(67_000_000, 50_000_000, ENTRY)
+    showQuickLookTooLarge(90_000_000, 50_000_000, ENTRY)
 
     const ids = addToastMock.mock.calls.map(([, options]) => (options as { id: string }).id)
     expect(ids).toEqual([QUICK_LOOK_TOO_LARGE_TOAST_ID, QUICK_LOOK_TOO_LARGE_TOAST_ID])

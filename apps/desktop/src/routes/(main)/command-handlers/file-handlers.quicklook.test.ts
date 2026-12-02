@@ -66,7 +66,7 @@ describe('file.quickLook on a file inside an archive', () => {
   it('says the file is too big when the backend refuses it over the limit, and leaves isOpen false', async () => {
     vi.mocked(quickLookOpen).mockResolvedValueOnce({ kind: 'tooLarge', size: 120_000_000, limit: 50_000_000 })
     await fileHandlers['file.quickLook'](ctxAt('/x/foo.zip/huge.mov'))
-    expect(showQuickLookTooLarge).toHaveBeenCalledWith(120_000_000, 50_000_000)
+    expect(showQuickLookTooLarge).toHaveBeenCalledWith(120_000_000, 50_000_000, '/x/foo.zip/huge.mov')
     expect(quickLookState.isOpen).toBe(false)
   })
 

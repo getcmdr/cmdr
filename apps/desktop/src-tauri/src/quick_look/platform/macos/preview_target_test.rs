@@ -122,6 +122,86 @@ fn a_request_a_newer_one_took_over_copies_nothing() {
     assert_eq!(entries_in(extract.path()), 0, "a stale pull leaves no temp");
 }
 
+/// Registers a volume whose paths macOS can't open (standing in for a phone over MTP or
+/// ADB, or an SFTP, S3, or WebDAV server) under `id`, holding one `name` with `content`,
+/// and returns that file's path as the pane hands it over.
+fn a_file_on_a_volume_macos_cant_open(id: &str, name: &str, content: &[u8]) -> std::path::PathBuf {
+    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::file_system::volume::{InMemoryVolume, Volume as _};
+    use cmdr_fs::app_path::AppPath;
+
+    let root = format!("mtp://{id}/1");
+    let volume = InMemoryVolume::new("Phone").with_root(&root);
+    let path = format!("{root}/{name}");
+    tauri::async_runtime::block_on(
+        volume.create_file(AppPath::from_normalized(&path).expect("a canonical app path"), content),
+    )
+    .expect("seed the file");
+    assert!(
+        !volume.paths_are_os_visible(),
+        "the fixture must model a protocol-only volume"
+    );
+    get_volume_manager().register(id, Arc::new(volume));
+    crate::app_text::as_std_path_text(&path)
+}
+
+#[test]
+fn a_file_on_a_phone_or_server_previews_as_a_temp_copy_that_goes_with_the_preview() {
+    let path = a_file_on_a_volume_macos_cant_open("ql-phone-copy", "photo.txt", b"hello");
+    let extract = tempfile::tempdir().expect("extract dir");
+    let tickets = PullTickets::new();
+
+    let got = resolve_preview_target_in(&path, "ql-phone-copy", extract.path(), 1_000, &tickets.begin());
+
+    let (shown, copy) = got.into_shown().expect("a file under the limit shows");
+    assert_eq!(
+        shown.file_name().and_then(|n| n.to_str()),
+        Some("photo.txt"),
+        "keeps its name for the panel"
+    );
+    assert_eq!(std::fs::read(&shown).expect("the copy is on disk"), b"hello");
+    drop(copy);
+    assert_eq!(entries_in(extract.path()), 0, "letting go of the copy removes its temp");
+}
+
+#[test]
+fn a_file_on_a_phone_or_server_over_the_limit_is_refused_with_its_size_before_anything_is_copied() {
+    let path = a_file_on_a_volume_macos_cant_open("ql-phone-big", "big.bin", &[0u8; 2_000]);
+    let extract = tempfile::tempdir().expect("extract dir");
+    let tickets = PullTickets::new();
+
+    let got = resolve_preview_target_in(&path, "ql-phone-big", extract.path(), 1_000, &tickets.begin());
+
+    assert!(
+        matches!(
+            got,
+            PreviewTarget::Refused(QuickLookOutcome::TooLarge {
+                size: 2_000,
+                limit: 1_000
+            })
+        ),
+        "got {got:?}"
+    );
+    assert_eq!(entries_in(extract.path()), 0, "refused before a temp exists");
+}
+
+#[test]
+fn a_pull_from_a_phone_or_server_a_newer_request_took_over_copies_nothing() {
+    let path = a_file_on_a_volume_macos_cant_open("ql-phone-stale", "a.txt", b"a");
+    let extract = tempfile::tempdir().expect("extract dir");
+    let tickets = PullTickets::new();
+    let stale = tickets.begin();
+    let _newer = tickets.begin();
+
+    let got = resolve_preview_target_in(&path, "ql-phone-stale", extract.path(), 1_000, &stale);
+
+    assert!(
+        matches!(got, PreviewTarget::Refused(QuickLookOutcome::Superseded)),
+        "got {got:?}"
+    );
+    assert_eq!(entries_in(extract.path()), 0, "a stale pull leaves no temp");
+}
+
 #[test]
 fn a_new_ticket_stops_the_one_before_and_takes_its_place() {
     let tickets = PullTickets::new();

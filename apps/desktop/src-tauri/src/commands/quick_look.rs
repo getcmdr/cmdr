@@ -8,7 +8,7 @@
 //!
 //! Each OS's half is `quick_look/platform/`; on macOS all three wrap their main-thread hop in
 //! `blocking_with_timeout` (2 s) so a wedged AppKit pump never freezes the IPC blocking pool.
-//! An archive entry is copied out first, on the blocking pool under the Quick Look size limit.
+//! A file the OS can't open (an archive entry, a file on a phone or server) is copied out first, on the blocking pool under the Quick Look size limit.
 
 use tauri::AppHandle;
 
@@ -16,7 +16,7 @@ use crate::quick_look::{QuickLookOutcome, platform};
 
 /// Open (or re-open) Quick Look on the given path. Answers what came of it, so the frontend
 /// drops its optimistic open state when nothing showed (no close event follows a panel that
-/// never showed) and says so when an archive entry is over the size limit.
+/// never showed) and says so when a file to copy out is over the size limit.
 #[tauri::command]
 #[specta::specta]
 pub async fn quick_look_open(app: AppHandle, path: String, volume_id: String) -> Result<QuickLookOutcome, String> {

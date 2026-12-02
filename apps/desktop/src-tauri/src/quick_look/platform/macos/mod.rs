@@ -3,12 +3,12 @@
 //! never freezes the IPC pool.
 //!
 //! Before the hop, `preview_target` decides what the panel shows: the path itself, or a temp
-//! copy of an archive entry, pulled on a blocking thread with no deadline (the next request's
-//! ticket stops it instead, so cursoring never queues pulls).
+//! copy of an archive entry or a file on a phone or server, pulled on a blocking thread with
+//! no deadline (the next request's ticket stops it instead, so cursoring never queues pulls).
 
 // What the panel shows for a pane's path, and the tickets that let a newer request stop a pull.
 mod preview_target;
-// The biggest archive entry Quick Look copies out (`advanced.quickLookSizeLimitMb`).
+// The biggest file Quick Look copies out (`advanced.quickLookSizeLimitMb`).
 mod size_limit;
 
 use std::path::PathBuf;

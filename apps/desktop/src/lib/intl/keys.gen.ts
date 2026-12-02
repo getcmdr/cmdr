@@ -2801,6 +2801,7 @@ export type MessageKey =
   | 'fileExplorer.quickLookTooLarge.dismiss'
   | 'fileExplorer.quickLookTooLarge.editLimit'
   | 'fileExplorer.quickLookTooLarge.hint'
+  | 'fileExplorer.quickLookTooLarge.hintCopy'
   | 'fileExplorer.quickLookTooLarge.message'
   | 'fileExplorer.readOnly.archiveMessage'
   | 'fileExplorer.readOnly.archiveTitle'

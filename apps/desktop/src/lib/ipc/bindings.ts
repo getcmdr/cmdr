@@ -2906,7 +2906,7 @@ export const commands = {
   /**
    *  Open (or re-open) Quick Look on the given path. Answers what came of it, so the frontend
    *  drops its optimistic open state when nothing showed (no close event follows a panel that
-   *  never showed) and says so when an archive entry is over the size limit.
+   *  never showed) and says so when a file to copy out is over the size limit.
    */
   quickLookOpen: (path: string, volumeId: string) =>
     typedError<QuickLookOutcome, string>(__TAURI_INVOKE('quick_look_open', { path, volumeId })),
@@ -3579,7 +3579,7 @@ export const commands = {
   setDirectSmbConnection: (enabled: boolean) => __TAURI_INVOKE<void>('set_direct_smb_connection', { enabled }),
   /**
    *  The person's Quick Look size limit (`advanced.quickLookSizeLimitMb`, decimal MB), pushed live
-   *  from the frontend whenever it changes: the biggest archive entry Quick Look copies out to
+   *  from the frontend whenever it changes: the biggest file Quick Look copies out to
    *  preview (`apps/desktop/src-tauri/src/quick_look/platform/macos/size_limit.rs`; a no-op where there's no panel).
    */
   setQuickLookSizeLimitMb: (mb: number) => __TAURI_INVOKE<void>('set_quick_look_size_limit_mb', { mb }),
@@ -18932,16 +18932,20 @@ export type QuickLookKeyEvent = {
  *  `isOpen` honest and say why nothing showed.
  */
 export type QuickLookOutcome =
-  // The panel shows the path (or, for an archive entry, a temp copy of it).
+  /**
+   *  The panel shows the path (or, for an archive entry or a file on a phone or server, a
+   *  temp copy of it).
+   */
   | { kind: 'shown' }
   /**
-   *  Nothing to show: a volume macOS can't preview (an MTP phone), an entry that couldn't
-   *  be read, a closed panel to re-target, or an OS with no panel.
+   *  Nothing to show: a file that couldn't be read or copied out, a closed panel to
+   *  re-target, or an OS with no panel.
    */
   | { kind: 'notPreviewable' }
   /**
-   *  An archive entry over the Quick Look size limit (`limit` bytes), refused before a
-   *  byte was copied. `size` is the entry's declared size.
+   *  A file Quick Look would copy out (an archive entry, a file on a phone or server) over
+   *  the Quick Look size limit (`limit` bytes), refused before a byte was copied. `size` is
+   *  the file's declared size.
    */
   | { kind: 'tooLarge'; size: number; limit: number }
   // A newer request (the next cursor move, or a close) took over before this one showed.

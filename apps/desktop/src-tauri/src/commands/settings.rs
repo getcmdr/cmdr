@@ -166,7 +166,7 @@ pub fn set_require_smb_encryption(value: bool) {
 }
 
 /// The person's Quick Look size limit (`advanced.quickLookSizeLimitMb`, decimal MB), pushed live
-/// from the frontend whenever it changes: the biggest archive entry Quick Look copies out to
+/// from the frontend whenever it changes: the biggest file Quick Look copies out to
 /// preview (`apps/desktop/src-tauri/src/quick_look/platform/macos/size_limit.rs`; a no-op where there's no panel).
 #[tauri::command]
 #[specta::specta]

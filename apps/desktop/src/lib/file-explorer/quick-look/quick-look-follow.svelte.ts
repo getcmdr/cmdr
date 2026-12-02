@@ -15,7 +15,7 @@ import { quickLookSetPath } from '#lib/tauri-commands/index.js'
 import { closeFromPaneError, quickLookState } from '#lib/file-explorer/quick-look/quick-look-state.svelte.js'
 import { showQuickLookTooLarge } from '#lib/file-explorer/quick-look/quick-look-too-large.js'
 import { getAppLogger } from '#lib/logging/logger.js'
-import { pathInsideArchive } from '../pane/volume/archive-paths'
+import { rowHasFileOnThisMac } from '../pane/volume/volume-capabilities'
 import type { FilePaneAPI } from '../pane/types'
 
 const log = getAppLogger('fileExplorer')
@@ -23,12 +23,13 @@ const log = getAppLogger('fileExplorer')
 const QUICK_LOOK_FOLLOW_DEBOUNCE_MS = 100
 
 /**
- * A file inside an archive costs a copy-out (up to the Quick Look size limit) before the
- * panel can show it, so the cursor has to rest a little longer before we ask: stepping
- * through a zip shouldn't unpack every entry on the way. The backend also stops a pull the
- * next request overtakes.
+ * A file with no file of its own on this Mac (inside an archive, on a phone or server)
+ * costs a copy-out (up to the Quick Look size limit) before the panel can show it, so the
+ * cursor has to rest a little longer before we ask: stepping through a zip or a phone's
+ * photos shouldn't pull every file on the way. The backend also stops a pull the next
+ * request overtakes.
  */
-const QUICK_LOOK_FOLLOW_ARCHIVE_DEBOUNCE_MS = 300
+const QUICK_LOOK_FOLLOW_COPY_OUT_DEBOUNCE_MS = 300
 
 export interface QuickLookFollowDeps {
   getFocusedPane: () => 'left' | 'right'
@@ -51,12 +52,12 @@ export function initQuickLookFollow(deps: QuickLookFollowDeps): QuickLookFollow 
 
   // Quick Look cursor-follow: while the panel is open, push the path under the
   // focused pane's cursor to the backend on every cursor move, pane switch, or
-  // directory navigation. The backend silently no-ops for volumes without OS-visible
-  // paths (MTP), and copies a file inside an archive out to a temp first, so no skip
-  // logic is needed here.
+  // directory navigation. The backend copies a file with no file of its own on this Mac
+  // (inside an archive, on a phone or server) out to a temp first, so no skip logic is
+  // needed here.
   //
-  // Trailing-edge debounce ~100 ms (300 ms inside an archive): holding ArrowDown
-  // shouldn't fire `reloadData` 60×/s, nor unpack every entry it passes.
+  // Trailing-edge debounce ~100 ms (300 ms for a copy-out): holding ArrowDown
+  // shouldn't fire `reloadData` 60×/s, nor pull every file it passes.
   $effect(() => {
     if (!quickLookState.isOpen) {
       // Panel closed → cancel any pending dispatch and forget the last-sent path
@@ -76,8 +77,11 @@ export function initQuickLookFollow(deps: QuickLookFollowDeps): QuickLookFollow 
     // No path → don't reloadData with stale state; wait for the next $effect fire
     // once the entry resolves (FilePane fetches it on every cursorIndex change).
     if (!path || !volId) return
-    // NARROW: a `.zip` or `.docx` row is a real file, so only an entry inside one waits longer.
-    const debounceMs = pathInsideArchive(path) ? QUICK_LOOK_FOLLOW_ARCHIVE_DEBOUNCE_MS : QUICK_LOOK_FOLLOW_DEBOUNCE_MS
+    // The row-level answer: a `.zip` or `.docx` row is a real file, so only an entry inside
+    // one waits longer, and so does every row on a volume macOS can't open.
+    const debounceMs = rowHasFileOnThisMac(volId, path)
+      ? QUICK_LOOK_FOLLOW_DEBOUNCE_MS
+      : QUICK_LOOK_FOLLOW_COPY_OUT_DEBOUNCE_MS
     const generation = ++quickLookFollowGeneration
     if (quickLookFollowTimer !== null) clearTimeout(quickLookFollowTimer)
     quickLookFollowTimer = setTimeout(() => {
@@ -98,7 +102,8 @@ export function initQuickLookFollow(deps: QuickLookFollowDeps): QuickLookFollow 
         .then((outcome) => {
           // The panel keeps its last preview; the toast says why it didn't move. One toast,
           // replaced in place, however many big entries the cursor passes.
-          if (outcome.kind === 'tooLarge' && quickLookState.isOpen) showQuickLookTooLarge(outcome.size, outcome.limit)
+          if (outcome.kind === 'tooLarge' && quickLookState.isOpen)
+            showQuickLookTooLarge(outcome.size, outcome.limit, path)
         })
         .catch((e: unknown) => {
           log.warn('quickLookSetPath failed: {error}', { error: e })

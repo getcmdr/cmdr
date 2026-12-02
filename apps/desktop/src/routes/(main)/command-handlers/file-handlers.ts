@@ -395,9 +395,9 @@ export const fileHandlers = {
       detached(trackEvent('quick_look_used', { outcome: 'noTarget' }))
       return
     }
-    // A file INSIDE an archive goes to the backend like any other: it copies the
-    // entry out to a temp under the Quick Look size limit, and answers `tooLarge`
-    // past it (`apps/desktop/src-tauri/src/quick_look/platform/macos/preview_target.rs`).
+    // A file INSIDE an archive, or on a phone or server, goes to the backend like any
+    // other: it copies the file out to a temp under the Quick Look size limit, and
+    // answers `tooLarge` past it (`apps/desktop/src-tauri/src/quick_look/platform/macos/preview_target.rs`).
     //
     // A Servers row is a server, ❌ never a file to preview: its path (`smb://<server>`, a
     // place's `sftp://…`) would reach macOS as one. Said, like Get info's.
@@ -415,10 +415,10 @@ export const fileHandlers = {
     // press immediately after the first reads the right state.
     quickLookState.isOpen = true
     const outcome = await quickLookOpen(entryUnderCursor.path, volumeId)
-    // Anything but `shown` opened nothing (a volume macOS can't preview, an archive entry
-    // over the limit), and no close event follows, so drop the optimistic flip.
+    // Anything but `shown` opened nothing (a file that couldn't be copied out, one over the
+    // limit), and no close event follows, so drop the optimistic flip.
     if (outcome.kind !== 'shown') quickLookState.isOpen = false
-    if (outcome.kind === 'tooLarge') showQuickLookTooLarge(outcome.size, outcome.limit)
+    if (outcome.kind === 'tooLarge') showQuickLookTooLarge(outcome.size, outcome.limit, entryUnderCursor.path)
     // Every outcome is counted, so a low `opened` number can be told apart from people
     // reaching for it where it can't work (`analytics/DETAILS.md` § Reading a zero).
     detached(trackEvent('quick_look_used', { outcome: quickLookOutcomeForAnalytics(outcome) }))

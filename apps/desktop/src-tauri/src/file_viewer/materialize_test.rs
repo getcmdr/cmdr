@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use super::ViewerError;
 use super::materialize::{
-    PREVIEW_CAP_BYTES, extract_if_routed_with, init_materialize_dir, is_orphan_temp_name, materialize_for_inspect_with,
+    PREVIEW_CAP_BYTES, extract_if_routed_with, init_materialize_dir, is_orphan_temp_name, materialize_cancellable_in,
     materialize_for_viewer_with, reap_orphan_temps,
 };
 use super::volume_error::map_volume_error;
@@ -494,7 +494,7 @@ fn an_inspection_cancel_stops_the_pull_and_removes_its_partial_temp() {
         let cancel = Arc::clone(&cancel);
         let dir = extract.to_path_buf();
         std::thread::spawn(move || {
-            materialize_for_inspect_with(
+            materialize_cancellable_in(
                 &crate::app_text::as_std_path_text(&path),
                 "inspect-pull-cancel-cell",
                 &dir,

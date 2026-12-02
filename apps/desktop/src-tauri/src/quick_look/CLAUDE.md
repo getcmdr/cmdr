@@ -10,7 +10,8 @@ keys keep navigating the file list while the panel tracks the cursor.
 - **`controller.rs`**: macOS-only. `QuickLookController` (bookkeeping, plus the temp copy it shows), `QuickLookDelegate`
   (data source + delegate + close observer), `define_class!` glue, key-event translation, and state-machine unit tests.
 - **`platform/macos/`**: the panel's arm. `preview_target.rs` decides what the panel shows for a path (itself, or a
-  temp copy of an archive entry) and holds `PULLS`, the tickets that let a newer request stop an older pull;
+  temp copy of an archive entry or of a file on a phone or server) and holds `PULLS`, the tickets that let a newer
+  request stop an older pull;
   `size_limit.rs` holds the copy-out limit (`advanced.quickLookSizeLimitMb`).
 
 The three Tauri commands (`quick_look_open`, `quick_look_set_path`, `quick_look_close`) live in `commands/quick_look.rs`, one
@@ -24,14 +25,14 @@ Full details (decisions, NSOpenPanel coexistence, the testing gap, multi-selecti
 
 - **The panel is process-wide (`sharedPreviewPanel`), behind a singleton `Mutex<QuickLookController>`.** Don't "new one
   each time"; opening installs ourselves as data source + delegate and orders the shared panel front.
-- **Gate on `Volume::paths_are_os_visible()`, NOT `Path::exists()` and ❌ not `supports_local_fs_access()`.** MTP
-  virtual paths return `false` from `exists()` even when the file is real on the device, and `QLPreviewPanel` needs an
-  `NSURL` to a local file. Non-FS volumes no-op (debug log). The volume kind is the correct signal; Finder doesn't
-  preview MTP either. Direct SMB reads over smb2 (`supports_local_fs_access() == false`) but stays OS-mounted, so its
-  paths ARE previewable; keying on the other flag silently killed Quick Look on an SMB pane.
-- **An archive entry is copied out first**, under the size limit. A request shows only while its `PULLS` ticket is
-  current, checked ON the main thread; ❌ drop that and a late pull overwrites the newer preview. `DETAILS.md` § Archive
-  entries.
+- **What needs a copy is `Volume::paths_are_os_visible()` plus routing, ❌ never `Path::exists()` nor
+  `supports_local_fs_access()`.** `QLPreviewPanel` needs an `NSURL` to a local file; an MTP path answers `false` from
+  `exists()` though the file is real. Direct SMB reads over smb2 (`supports_local_fs_access() == false`) but stays
+  OS-mounted, so its paths preview as they are; keying on the other flag silently killed Quick Look on an SMB pane. The
+  viewer's `materialize_cancellable` makes that call; don't re-derive it here.
+- **An archive entry, or a file on a phone or server, is copied out first**, under the size limit. A request shows
+  only while its `PULLS` ticket is current, checked ON the main thread; ❌ drop that and a late pull overwrites the newer
+  preview. `DETAILS.md` § Copied-out files.
 - **All three commands hop to the AppKit main thread** via `app.run_on_main_thread()` + a one-shot `mpsc`, wrapped in
   `blocking_with_timeout` (2 s) so a wedged AppKit pump can't freeze the IPC pool. Keep new entry points on this
   pattern.

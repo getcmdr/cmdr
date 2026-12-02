@@ -1,6 +1,7 @@
 /**
  * Tier 3 a11y + behavior tests for `QuickLookTooLargeToastContent.svelte`: the toast for a
- * file inside an archive over the Quick Look size limit. Two buttons: "Edit the limit"
+ * file Quick Look would copy out (inside an archive, or on a phone or server) over the Quick
+ * Look size limit. Its second line fits where the file is. Two buttons: "Edit the limit"
  * (deep-links to the limit's row in Settings > Advanced) and "Dismiss".
  */
 
@@ -18,12 +19,12 @@ vi.mock('#lib/settings/settings-window.js', () => ({
   settingAnchorId: (id: string) => `setting-${id}`,
 }))
 
-function render(): HTMLElement {
+function render(insideArchive = true): HTMLElement {
   const target = document.createElement('div')
   document.body.appendChild(target)
   mount(QuickLookTooLargeToastContent, {
     target,
-    props: { toastId: 'quick-look-too-large', sizeText: '120 MB', limitText: '50 MB' },
+    props: { toastId: 'quick-look-too-large', sizeText: '120 MB', limitText: '50 MB', insideArchive },
   })
   return target
 }
@@ -49,6 +50,16 @@ describe('QuickLookTooLargeToastContent', () => {
     const text = render().textContent
     expect(text).toContain('This file is too big (120 MB) to use Quick Look on (current limit: 50 MB).')
     expect(text).toContain('raise the 50 MB limit in Settings')
+  })
+
+  it('suggests unpacking a file inside an archive', () => {
+    expect(render(true).textContent).toContain('Unpack the file first')
+  })
+
+  it('suggests copying a file from a phone or server to this Mac', () => {
+    const text = render(false).textContent
+    expect(text).toContain('Copy the file to a folder on this Mac first')
+    expect(text).not.toContain('Unpack')
   })
 
   it('Edit the limit closes the toast and opens the limit’s row in Settings > Advanced', async () => {
