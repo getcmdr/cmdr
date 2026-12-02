@@ -14,6 +14,7 @@ pub(crate) mod materialize;
 pub mod media_protocol;
 mod open_with_copies;
 pub(crate) mod open_with_extract;
+pub(crate) mod pull_watch;
 
 #[cfg(test)]
 mod analytics_test;

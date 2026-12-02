@@ -274,6 +274,33 @@ impl BlockingBudget {
         result
     }
 
+    /// [`blocking_typed_result_until_stalled`] under a permit, which goes back when the
+    /// waiter answers: with the work's result, or with the watch's error once the work went
+    /// idle for `stall_limit`.
+    ///
+    /// ❗ Unlike [`Self::run`], a stalled task gives its slot back while its thread is still
+    /// stuck. That's the point: a pull hung inside one chunk (a phone that stopped answering)
+    /// must not hold off every newer request, and the watch's `give_up` tells it to stop at
+    /// its next chunk boundary. The pool thread it keeps is the price of never dropping an
+    /// in-flight transaction.
+    pub async fn run_until_stalled<T, E>(
+        &'static self,
+        stall_limit: Duration,
+        watch: &mut impl StallWatch<E>,
+        on_join_failure: impl FnOnce(String) -> E,
+        f: impl FnOnce() -> Result<T, E> + Send + 'static,
+    ) -> Result<T, E>
+    where
+        T: Send + 'static,
+        E: Send + 'static,
+    {
+        // Never closed, as in `run`.
+        let permit = self.permits.acquire().await.ok();
+        let result = blocking_typed_result_until_stalled(stall_limit, watch, on_join_failure, f).await;
+        drop(permit);
+        result
+    }
+
     /// A permit NOW, or `None` when the budget is spent: for work whose blocking thread
     /// something deeper spawns (a volume's own `spawn_blocking`), so [`Self::run`] can't
     /// wrap it, and whose caller would rather answer "couldn't check" than wait.

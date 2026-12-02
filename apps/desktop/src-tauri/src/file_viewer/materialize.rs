@@ -312,23 +312,25 @@ pub(crate) fn materialize_for_inspect(
     volume_id: &str,
     cancel: &AtomicBool,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
-    materialize_cancellable(requested, volume_id, PREVIEW_CAP_BYTES, cancel)
+    materialize_cancellable(requested, volume_id, PREVIEW_CAP_BYTES, &PendingOpen::new(), cancel)
 }
 
 /// A bounded temp copy of `requested` when the OS can't open it (a route serves it, or
 /// its volume's paths aren't OS-visible), at most `cap` bytes, stopped at its next chunk
-/// when `cancel` flips; `Ok(None)` when the OS opens it where it is. `inspect_file`'s
-/// read (at the preview cap, under its per-path deadline), and Quick Look's copy-out
-/// (`quick_look/platform/macos/preview_target.rs`, with its size limit as `cap` and the
-/// next cursor move as `cancel`), which wraps the result in [`preview_temp`] so the copy
-/// goes when it's let go.
+/// when `cancel` flips or `open` is abandoned; `Ok(None)` when the OS opens it where it
+/// is. `open` records the pull's progress for a stall watch (`pull_watch.rs`).
+/// `inspect_file`'s read (at the preview cap, under its per-path deadline), and Quick
+/// Look's copy-out (`quick_look/platform/macos/preview_target.rs`, with its size limit as
+/// `cap`, the next cursor move as `cancel`, and the stall rule on `open`), which wraps
+/// the result in [`preview_temp`] so the copy goes when it's let go.
 pub(crate) fn materialize_cancellable(
     requested: &Path,
     volume_id: &str,
     cap: u64,
+    open: &PendingOpen,
     cancel: &AtomicBool,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
-    materialize_cancellable_in(requested, volume_id, &materialize_dir(), cap, cancel)
+    materialize_cancellable_in(requested, volume_id, &materialize_dir(), cap, open, cancel)
 }
 
 /// [`materialize_cancellable`] into `dir`, for tests.
@@ -337,9 +339,10 @@ pub(crate) fn materialize_cancellable_in(
     volume_id: &str,
     dir: &Path,
     cap: u64,
+    open: &PendingOpen,
     cancel: &AtomicBool,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
-    materialize_with(requested, volume_id, dir, cap, &PendingOpen::new(), Some(cancel))
+    materialize_with(requested, volume_id, dir, cap, open, Some(cancel))
 }
 
 fn materialize_with(

@@ -36,7 +36,10 @@ must-knows.
   the work idle for the stall limit, and detaches like the deadline helpers. Its callers are the two viewer operations
   whose honest duration has no ceiling but whose silence does: a pulling open
   (`apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § "Watching a pull") and a save of a selection (same file, §
-  "Gotchas").
+  "Gotchas"). `BlockingBudget::run_until_stalled` is the same wait under a permit, which goes back when the waiter
+  answers, so a stalled task frees its slot while its thread is still stuck: Quick Look's copy-out
+  (`apps/desktop/src-tauri/src/quick_look/DETAILS.md` § Copied-out files), where two pulls hung inside a chunk would
+  otherwise hold both slots for good.
 
 ## Callers
 

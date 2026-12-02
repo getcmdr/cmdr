@@ -1,5 +1,6 @@
 //! Tests for `blocking_typed_result_until_stalled`: the waiter with no total deadline
-//! that gives up on work only once it stops moving, and never drops it.
+//! that gives up on work only once it stops moving, and never drops it; and for
+//! `BlockingBudget::run_until_stalled`, which frees its slot when it gives up.
 
 use std::sync::mpsc;
 use std::time::Duration;
@@ -109,4 +110,58 @@ async fn work_that_delivered_before_the_give_up_answers_its_result() {
 
     assert!(watch.gave_up);
     assert_eq!(result, Ok(7));
+}
+
+/// A budgeted task given up as stalled hands its permit back at once, while its thread
+/// is still stuck: the next caller runs rather than queueing behind work that stopped
+/// answering. The stuck work still runs to its own end once released.
+#[tokio::test]
+async fn a_stalled_task_gives_its_budget_slot_back_while_it_is_still_stuck() {
+    static ONE_SLOT: super::BlockingBudget = super::BlockingBudget::new(1);
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let (finished_tx, finished_rx) = mpsc::channel::<()>();
+    let mut stalled = FixedWatch {
+        idle: Duration::from_secs(3600),
+        verdict: Some("stalled"),
+        release_on_give_up: None,
+        gave_up: false,
+    };
+
+    let first = ONE_SLOT
+        .run_until_stalled(
+            Duration::from_millis(50),
+            &mut stalled,
+            |_| "join failed",
+            move || {
+                release_rx.recv().expect("the test releases the work");
+                finished_tx.send(()).expect("the test listens");
+                Ok::<_, &'static str>(1)
+            },
+        )
+        .await;
+    assert_eq!(first, Err("stalled"));
+
+    let mut moving = FixedWatch {
+        idle: Duration::ZERO,
+        verdict: Some("stalled"),
+        release_on_give_up: None,
+        gave_up: false,
+    };
+    let second = tokio::time::timeout(
+        Duration::from_secs(5),
+        ONE_SLOT.run_until_stalled(
+            Duration::from_millis(50),
+            &mut moving,
+            |_| "join failed",
+            || Ok::<_, &'static str>(2),
+        ),
+    )
+    .await
+    .expect("the slot came back with the stalled answer");
+    assert_eq!(second, Ok(2));
+
+    release_tx.send(()).expect("the stuck work is still waiting");
+    finished_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the stuck work runs to its own end");
 }

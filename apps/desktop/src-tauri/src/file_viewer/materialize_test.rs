@@ -499,6 +499,7 @@ fn an_inspection_cancel_stops_the_pull_and_removes_its_partial_temp() {
                 "inspect-pull-cancel-cell",
                 &dir,
                 EXTRACT_CAP_FOR_TESTS,
+                &super::PendingOpen::new(),
                 &cancel,
             )
         })

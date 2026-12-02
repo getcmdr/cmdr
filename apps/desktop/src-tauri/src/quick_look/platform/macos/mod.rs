@@ -12,13 +12,16 @@ mod preview_target;
 mod size_limit;
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::deadline::BlockingBudget;
 use tauri::{AppHandle, Manager};
 
 use crate::file_viewer::host::pulls::PreviewTemp;
+use crate::file_viewer::pull_watch::{PULL_STALL_LIMIT, PullWatch};
+use crate::file_viewer::{PendingOpen, ViewerError};
 use crate::ignore_poison::IgnorePoison;
 use crate::quick_look::{QuickLookController, QuickLookOutcome};
 use preview_target::{PULLS, PullTicket, resolve_preview_target};
@@ -59,7 +62,6 @@ async fn show(
 ) -> Result<QuickLookOutcome, String> {
     use cmdr_fs::deadline::blocking_with_timeout;
     use std::sync::mpsc::channel;
-    use tokio::time::Duration;
 
     let Resolved { shown, copy, ticket } = match resolve(path, volume_id, PULLS.begin()).await? {
         Ok(resolved) => resolved,
@@ -108,37 +110,85 @@ async fn resolve(
     volume_id: String,
     ticket: PullTicket,
 ) -> Result<Result<Resolved, QuickLookOutcome>, String> {
-    let limit = size_limit::size_limit_bytes();
-    RESOLVES
-        .run(move || {
-            // A request that waited its turn behind a slow pull may be stale by now: skip
-            // the route confirm and the pull it would start.
-            if !PULLS.is_current(&ticket) {
-                return Err(QuickLookOutcome::Superseded);
-            }
-            // A pane path crosses to the OS here, once: the panel needs its NSURL, and the
-            // copy-out reads it back through the viewer's bridge.
-            let Some(requested) = AppPathBuf::from_wire(&path).ok().and_then(|p| p.to_native().ok()) else {
-                log::debug!(target: "quick_look", "not a path the OS can name: {}", cmdr_fs::log_private::LogPrivate::path(&path));
-                return Err(QuickLookOutcome::NotPreviewable);
-            };
-            let target = resolve_preview_target(&requested, &volume_id, limit, &ticket);
-            target.into_shown().map(|(shown, copy)| Resolved { shown, copy, ticket })
-        })
-        .await
-        .map_err(|e| format!("preview target task failed: {e}"))
+    resolve_within(path, volume_id, ticket, PULL_STALL_LIMIT).await
 }
 
-/// Cursor-follow re-issues `set_path` faster than a slow archive (a zip on a busy share)
-/// answers, so two resolves run at a time and the rest wait; a waiting one that a newer
-/// request overtook returns at once.
+/// [`resolve`], giving up on a pull that gets no bytes for `stall_limit` (the viewer's
+/// stall rule, `file_viewer/pull_watch.rs`): it answers `NotPreviewable` and frees its
+/// `RESOLVES` slot, and the pull, detached rather than dropped, stops at its next chunk.
+async fn resolve_within(
+    path: String,
+    volume_id: String,
+    ticket: PullTicket,
+    stall_limit: Duration,
+) -> Result<Result<Resolved, QuickLookOutcome>, String> {
+    let limit = size_limit::size_limit_bytes();
+    let open = Arc::new(PendingOpen::new());
+    let mut watch = PullWatch::new(Arc::clone(&open), |_| {});
+    let resolved = RESOLVES
+        .run_until_stalled(
+            stall_limit,
+            &mut watch,
+            |message| ViewerError::Io {
+                message: message.into(),
+            },
+            move || Ok(resolve_now(&path, &volume_id, limit, &open, ticket)),
+        )
+        .await;
+    match resolved {
+        Ok(resolved) => Ok(resolved),
+        Err(ViewerError::StoppedResponding) => {
+            log::debug!(target: "quick_look", "a copy-out got no bytes for {stall_limit:?}; previewing nothing");
+            Ok(Err(QuickLookOutcome::NotPreviewable))
+        }
+        Err(e) => Err(format!("preview target task failed: {e}")),
+    }
+}
+
+/// [`resolve`]'s blocking half: what to show for `path`, pulling it if it must.
+fn resolve_now(
+    path: &str,
+    volume_id: &str,
+    limit: u64,
+    open: &PendingOpen,
+    ticket: PullTicket,
+) -> Result<Resolved, QuickLookOutcome> {
+    // A request that waited its turn behind a slow pull may be stale by now: skip the
+    // route confirm and the pull it would start.
+    if !PULLS.is_current(&ticket) {
+        return Err(QuickLookOutcome::Superseded);
+    }
+    // The stall clock starts now, not when the request began waiting for its slot.
+    open.record_pull(0, None);
+    let Ok(app_path) = AppPathBuf::from_wire(path) else {
+        log::debug!(target: "quick_look", "not an app path: {}", cmdr_fs::log_private::LogPrivate::path(path));
+        return Err(QuickLookOutcome::NotPreviewable);
+    };
+    // A pane path crosses to the OS here, once: the panel needs its NSURL. A phone's or
+    // server's path (`mtp://…`) has no native form; the copy-out reads it by its text
+    // through the viewer's bridge, as F3 does.
+    let requested = app_path
+        .to_native()
+        .unwrap_or_else(|_| crate::app_text::as_std_path_text(path));
+    let target = resolve_preview_target(&requested, volume_id, limit, open, &ticket);
+    target
+        .into_shown()
+        .map(|(shown, copy)| Resolved { shown, copy, ticket })
+}
+
+/// Cursor-follow re-issues `set_path` faster than a slow archive (a zip on a busy share) or
+/// phone answers, so two resolves run at a time and the rest wait; a waiting one that a
+/// newer request overtook returns at once, and a stalled one gives its slot back.
 static RESOLVES: BlockingBudget = BlockingBudget::new(2);
+
+#[cfg(test)]
+#[path = "resolve_test.rs"]
+mod resolve_tests;
 
 /// Closes the panel, stopping any pull still on its way to it.
 pub(crate) async fn close(app: AppHandle) -> Result<(), String> {
     use cmdr_fs::deadline::blocking_with_timeout;
     use std::sync::mpsc::channel;
-    use tokio::time::Duration;
 
     drop(PULLS.begin());
     let app_inner = app.clone();

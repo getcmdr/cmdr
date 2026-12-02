@@ -19,9 +19,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use crate::file_viewer::ViewerError;
 use crate::file_viewer::host::pulls::PreviewTemp;
 use crate::file_viewer::materialize::{MaterializedFile, preview_temp};
+use crate::file_viewer::{PendingOpen, ViewerError};
 use crate::ignore_poison::IgnorePoison;
 
 use crate::quick_look::QuickLookOutcome;
@@ -50,9 +50,17 @@ impl PreviewTarget {
 }
 
 /// What the panel previews for `path` on `volume_id`, copying a file the OS can't open
-/// (of at most `limit` bytes) out first. Blocking (a copy streams the entry): run it off the IPC thread.
-pub(crate) fn resolve_preview_target(path: &Path, volume_id: &str, limit: u64, ticket: &PullTicket) -> PreviewTarget {
-    let pulled = crate::file_viewer::materialize::materialize_cancellable(path, volume_id, limit, &ticket.cancel);
+/// (of at most `limit` bytes) out first. Blocking (a copy streams the entry): run it off the
+/// IPC thread. `open` carries the pull's progress to the stall watch, and abandoning it
+/// stops the pull at its next chunk, as the ticket's cancel does.
+pub(crate) fn resolve_preview_target(
+    path: &Path,
+    volume_id: &str,
+    limit: u64,
+    open: &PendingOpen,
+    ticket: &PullTicket,
+) -> PreviewTarget {
+    let pulled = crate::file_viewer::materialize::materialize_cancellable(path, volume_id, limit, open, &ticket.cancel);
     decide(path, volume_id, pulled, || paths_are_os_visible(volume_id))
 }
 
@@ -65,8 +73,14 @@ fn resolve_preview_target_in(
     limit: u64,
     ticket: &PullTicket,
 ) -> PreviewTarget {
-    let pulled =
-        crate::file_viewer::materialize::materialize_cancellable_in(path, volume_id, dir, limit, &ticket.cancel);
+    let pulled = crate::file_viewer::materialize::materialize_cancellable_in(
+        path,
+        volume_id,
+        dir,
+        limit,
+        &PendingOpen::new(),
+        &ticket.cancel,
+    );
     decide(path, volume_id, pulled, || paths_are_os_visible(volume_id))
 }
 
@@ -93,6 +107,9 @@ fn decide(
             PreviewTarget::Refused(QuickLookOutcome::TooLarge { size, limit: cap })
         }
         Err(ViewerError::Cancelled) => PreviewTarget::Refused(QuickLookOutcome::Superseded),
+        // The stall watch gave up on this pull (`platform/macos/mod.rs` already answered
+        // and logged it); no path in the log for a source that went quiet.
+        Err(ViewerError::StoppedResponding) => PreviewTarget::Refused(QuickLookOutcome::NotPreviewable),
         Err(e) => {
             log::debug!(
                 target: "quick_look",

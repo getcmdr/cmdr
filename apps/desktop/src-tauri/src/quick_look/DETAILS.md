@@ -80,8 +80,15 @@ the copy. Decisions:
   ticket is still the latest, checked inside the main-thread closure, where requests serialize. Resolves run on a
   two-permit `BlockingBudget`; one that waited its turn and was overtaken returns at once. `quick_look_close` takes a
   ticket too, so a pull on its way to a closing panel stops.
-- **The pull has no deadline**: a 50 MB file on a slow share or phone may take longer than 2 s, and the next cursor
-  move or a close is what stops it. The main-thread hop keeps its 2 s `blocking_with_timeout`.
+- **No total deadline, the viewer's stall rule instead**: a 50 MB file on a slow share or phone may take longer than
+  2 s, and the next cursor move or a close is what stops it. A pull that gets no bytes for `PULL_STALL_LIMIT` (45 s,
+  `apps/desktop/src-tauri/src/file_viewer/pull_watch.rs`, the same `PullWatch` the viewer's open uses) answers `notPreviewable` (logged without
+  the path) and gives its `RESOLVES` slot back at once through `BlockingBudget::run_until_stalled`; the pull, detached
+  rather than dropped, stops at its next chunk. Without that, two pulls hung inside a chunk held both slots for good
+  and Quick Look stopped until a restart. Pinned by `platform/macos/resolve_test.rs`. The main-thread hop keeps its
+  2 s `blocking_with_timeout`.
+- **A phone's or server's path has no native form** (`mtp://…`), so `resolve_now` hands the copy-out its text through
+  the viewer's bridge (`app_text::as_std_path_text`), as F3 does.
 - **The frontend debounces harder for a copy-out** (300 ms against 100 ms, `quick-look-follow.svelte.ts`, keyed on
   `rowHasFileOnThisMac`), so stepping through a zip or a phone's folder asks for the file the cursor rests on, not
   every one it passes.

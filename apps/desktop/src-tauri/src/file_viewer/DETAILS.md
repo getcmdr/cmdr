@@ -218,6 +218,7 @@ pull can report progress to that window and stop when it closes. `pending_open.r
   that routes, or a volume whose `paths_are_os_visible()` is false; no I/O) waits through `util.rs`'s
   `blocking_typed_result_until_stalled`. Every 200 ms, `PullWatch` emits `ViewerPullProgress` when the byte count
   changed; once `idle_for()` reaches `PULL_STALL_LIMIT` it abandons the open as `StoppedResponding` and answers that.
+  Both live in `pull_watch.rs`, shared with Quick Look's copy-out, which emits nothing.
   Giving up detaches the task like the deadline helpers do, and the pull still reaches its chunk boundary and cleanup.
   `idle_for` counts from the open's start, so a stat that hangs trips it too. Every other open keeps the strict 2 s.
 - **Why 45 s.** Above each backend's own read timeout, so a backend that notices a dead connection answers first with

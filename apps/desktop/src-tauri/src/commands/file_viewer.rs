@@ -6,6 +6,7 @@ use std::sync::atomic::AtomicBool;
 use tauri_specta::Event as _;
 use tokio::time::Duration;
 
+use crate::file_viewer::pull_watch::{PULL_STALL_LIMIT, PullWatch};
 use crate::file_viewer::{
     self, AbandonReason, EncodingOptions, FileEncoding, LineChunk, PendingOpen, RangeEnd, RowText, SearchMode,
     SearchPollResult, SeekTarget, SeekTargetKind, ViewerError, ViewerOpenResult, ViewerPullProgress,
@@ -15,19 +16,6 @@ use cmdr_fs::deadline::{StallWatch, blocking_typed_result_until_stalled, blockin
 use log::debug;
 
 const VIEWER_TIMEOUT: Duration = Duration::from_secs(2);
-
-/// How long a pull into the preview temp may go without a byte before the open answers
-/// `StoppedResponding`. A pull has no total limit: the viewer window shows its progress,
-/// and closing the window stops it.
-///
-/// Above every backend's own read timeout, so a backend that notices a dead connection
-/// answers first with its own error: MTP gives one USB transfer 30 s
-/// (`USB_TRANSFER_TIMEOUT_SECS`), WebDAV allows 10 s between body chunks
-/// (`REQUEST_BUDGET`). ADB's sync stream and SFTP's read window carry no read timeout of
-/// their own (verified in code, 2026-09-10), so for them this is the only guard. The
-/// 15 s over MTP's limit leaves room for a phone that answers a window slowly but does
-/// answer.
-const PULL_STALL_LIMIT: Duration = Duration::from_secs(45);
 
 /// Maximum read timeout for `viewer_read_range`. The 100 MiB hard ceiling (enforced
 /// at the FE) means even on a slow disk we shouldn't blow this. The backend's per-read
@@ -153,11 +141,7 @@ async fn open_pulling(
     stall_limit: Duration,
     emit: impl FnMut(ViewerPullProgress) + Send,
 ) -> Result<ViewerOpenResult, ViewerError> {
-    let mut watch = PullWatch {
-        open: Arc::clone(open),
-        emit,
-        last_emitted: None,
-    };
+    let mut watch = PullWatch::new(Arc::clone(open), emit);
     let work_open = Arc::clone(open);
     blocking_typed_result_until_stalled(
         stall_limit,
@@ -180,38 +164,6 @@ impl OpenRequest {
             self.rows,
             open,
         )
-    }
-}
-
-/// Watches one pulling open for [`blocking_typed_result_until_stalled`].
-struct PullWatch<F> {
-    open: Arc<PendingOpen>,
-    emit: F,
-    /// What the window last heard, so a poll with no new bytes sends nothing.
-    last_emitted: Option<ViewerPullProgress>,
-}
-
-impl<F: FnMut(ViewerPullProgress)> StallWatch<ViewerError> for PullWatch<F> {
-    fn idle_for(&self) -> Duration {
-        self.open.idle_for()
-    }
-
-    fn on_poll(&mut self) {
-        if let Some(progress) = self.open.pull_progress().map(ViewerPullProgress::from)
-            && self.last_emitted != Some(progress)
-        {
-            (self.emit)(progress);
-            self.last_emitted = Some(progress);
-        }
-    }
-
-    fn give_up(&mut self) -> Option<ViewerError> {
-        // An open already abandoned (its window closed) keeps that first reason.
-        if self.open.abandon(AbandonReason::StoppedResponding) {
-            self.open.abandoned_error()
-        } else {
-            None
-        }
     }
 }
 
