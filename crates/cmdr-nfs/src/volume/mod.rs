@@ -245,6 +245,8 @@ mod fake_volume_test;
 #[cfg(test)]
 mod fixture_test;
 #[cfg(test)]
+mod live_nas_test;
+#[cfg(test)]
 mod reconnect_test;
 // The cross-backend promises, against the fixture's `/insecure` export.
 #[cfg(test)]
