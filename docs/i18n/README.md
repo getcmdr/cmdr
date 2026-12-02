@@ -71,4 +71,6 @@ Copy the whole `_template/` folder to `<tag>/` (`style.md`, an empty `terms.json
 `decisions.md` and `review-queue.md` stubs), add `<tag>` to the list above, and fill in
 [`style.md`](_template/style.md), digest included, and `mechanics.json` before the first translation pass (checking
 `formal-informal-decisions.md` and `script-decisions.md` for pre-decided register and script calls). These files are
-working notes, not catalog data: they are never loaded by the app and never affect the build.
+working notes, not catalog data: they are never loaded by the app and never affect the build. Unshipped tags once had
+pre-ship research guides (register, script, and glossary calls, sourced from macOS and Microsoft); before writing a new
+guide, recover its predecessor with `git show ba7f52fda2:docs/i18n/<tag>/style.md`.
