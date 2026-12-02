@@ -12,10 +12,13 @@
      * its own, so with no padding the first row of content sits under the macOS
      * traffic lights, which the OS draws over the webview's top-left corner.
      */
+    import type { Snippet } from 'svelte'
+
+    const { children }: { children?: Snippet } = $props()
 </script>
 
 <div class="dev-route">
-    <slot />
+    {@render children?.()}
 </div>
 
 <style>

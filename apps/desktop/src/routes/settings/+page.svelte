@@ -421,7 +421,7 @@
     }
 </script>
 
-<svelte:window on:keydown={handleKeydown} on:focusout={handleFocusOut} on:beforeunload={handleBeforeUnload} />
+<svelte:window onkeydown={handleKeydown} onfocusout={handleFocusOut} onbeforeunload={handleBeforeUnload} />
 
 <!-- Prevent body from being a tab stop by keeping focus within the settings window -->
 <main class="settings-window" tabindex="-1">

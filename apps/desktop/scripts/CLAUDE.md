@@ -19,6 +19,8 @@ launch boundary and the llama-server fetch.
 - **`gen-boot-guard-lib.ts`**: the old-WebKit block screen's strings, spliced in by `vite.config.js` (nothing
   committed). `src/lib/utils/DETAILS.md` § Old-WebKit boot guard
 - **`vite-webkit-floor.ts`**: fails a build Safari 15.4 can't run (regex, API, CSS: `vite-webkit-*-floor.ts`)
+- **`svelte-runes-mode.ts`**: forces runes mode on every `src/` component, `vite.config.js`'s `svelteOptions`
+  (`src/DETAILS.md` § Runes mode everywhere)
 - **`precompress-demo.ts`**: the demo's `.br` files; **`demo-sample-docs/`**: its sample PDFs' sources
   (`src/lib/demo/DETAILS.md`)
 - **`i18n-*.ts`**: catalog lib, single-pass catalog validator (`i18n-check-catalogs.ts`, `pnpm i18n:check-catalogs`),

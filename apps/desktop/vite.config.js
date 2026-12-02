@@ -16,6 +16,7 @@ import { frontendSbom } from './scripts/vite-frontend-sbom.ts'
 import { localeCatalogs } from './scripts/vite-locale-catalogs.ts'
 import { demoVoidCommands } from './scripts/vite-demo-void-commands.ts'
 import { webkitFloor } from './scripts/vite-webkit-floor.ts'
+import { refuseLegacyOptOut, runesForOwnSource } from './scripts/svelte-runes-mode.ts'
 
 // Compiler warnings suppressed app-wide. The ONE list: `svelte-check` (the `svelte-check`
 // lane, which fails on any warning) and the Vite build both read this filter.
@@ -33,6 +34,10 @@ const suppressedWarnings = [
   'non_reactive_update',
 ]
 
+// Our own components: every one compiles in runes mode, and none may opt out
+// (`scripts/svelte-runes-mode.ts`).
+const ownSourceDir = fileURLToPath(new URL('./src/', import.meta.url))
+
 /**
  * The Svelte compiler setup every build of our components shares: the app build here, and
  * `vitest.config.ts`'s bare `svelte()` plugin, which no longer finds a `svelte.config.js` to
@@ -40,7 +45,9 @@ const suppressedWarnings = [
  */
 export const svelteOptions = {
   preprocess: vitePreprocess(),
+  dynamicCompileOptions: refuseLegacyOptOut(ownSourceDir),
   compilerOptions: {
+    runes: runesForOwnSource(ownSourceDir),
     warningFilter: (/** @type {{ code: string }} */ warning) => !suppressedWarnings.includes(warning.code),
   },
 }

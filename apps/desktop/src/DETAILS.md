@@ -10,6 +10,31 @@ Leading. The text surfaces (`.modal-dialog`, `.toast`, the sheet, the secondary 
 `app.css`, which is why a component usually writes no `line-height` at all. The main window and the file lists
 deliberately inherit no ratio: their rows size from the density tiers, and a ratio there would fight them.
 
+## Runes mode everywhere
+
+Every `.svelte` file under `src/` compiles in runes mode, including one with no rune in it. `svelteOptions` in
+`vite.config.js` (which the app build, `pnpm dev`, and `vitest.config.ts` all share) wires the two halves from
+`apps/desktop/scripts/svelte-runes-mode.ts`:
+
+- `compilerOptions.runes` is a function of the filename: `true` under `src/`, `undefined` elsewhere, so third-party
+  components in `node_modules` (`@ark-ui/svelte`) and `unplugin-icons`' virtual `~icons/*` ones keep Svelte's own
+  per-file inference and compile as their authors intended.
+- `dynamicCompileOptions` fails the compile of any of ours carrying `<svelte:options runes={false} />`, the one way a
+  file could still opt back into legacy mode (a component's own `svelte:options` beats the compiler option).
+
+Why: left to inference, a component with no rune compiles as a LEGACY component, and loading even one imports
+`svelte/internal/flags/legacy`, which flips a global flag and changes effect scheduling for the WHOLE app. Adding a
+rune-less `ToastOnceNote.svelte` made `place-connect.svelte.test.ts` › "drops the not-connected view when the cancelled
+mount finished anyway" fail deterministically: the `$effect` in `place-connect.svelte.ts` stopped re-running after a
+`$state` write made during its own run (Svelte 5.58.0, 2026-12-02). About 33 rune-less components (toast contents, the
+`/dev` catalog sections, two route layouts) meant the shipped app ran with that flag on until this was forced.
+
+The consequence for authors: a rune-less component's top-level `let` is NOT reactive (and `non_reactive_update` is in
+the suppressed-warnings list, so nothing says so). `export let`, `$:`, and `$$props` are compile errors; `<slot>` and
+`on:event` compile with a deprecation warning, which `svelte-check` (it loads `vite.config.js`, so it sees the same
+runes setting) turns into a failing lane. Use `{@render children?.()}` and `onevent` (verified on svelte 5.58.0 and
+svelte-check 4.7, by compiling each form, 2026-12-02).
+
 ## Dev gates
 
 A `.svelte` script gates dev-only behavior on `isDevBuild()` (`#lib/app-mode`), never on an inline

@@ -75,7 +75,7 @@
     })
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} />
 
 <main class="shortcuts-window" tabindex="-1">
     <h1 class="sr-only">{tString('shortcuts.window.title')}</h1>

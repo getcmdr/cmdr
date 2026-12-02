@@ -6,7 +6,10 @@
   the viewer adds was a silent no-op.
 -->
 <script lang="ts">
+    import type { Snippet } from 'svelte'
     import ToastContainer from '#lib/ui/toast/ToastContainer.svelte'
+
+    const { children }: { children?: Snippet } = $props()
 </script>
 
 <!--
@@ -21,7 +24,7 @@
   covers it like the rest of the window (`app.css` § Window chrome without an overlay title bar).
 -->
 <div class="viewer-window-root">
-    <slot />
+    {@render children?.()}
     <ToastContainer />
 </div>
 

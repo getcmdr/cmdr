@@ -1,10 +1,12 @@
 # Svelte frontend (`src/`)
 
-The Svelte 5 + TypeScript frontend (SvelteKit static adapter, custom CSS with design tokens). These rules cover all of
-it; feature must-knows live in each directory's colocated `CLAUDE.md`, and the map is `docs/architecture.md`.
+The Svelte 5 + TypeScript frontend (SvelteKit static adapter, custom CSS with design tokens). Feature must-knows live in
+colocated `CLAUDE.md`s; the map is `docs/architecture.md`.
 
 ## Frontend rules
 
+- Every component here compiles in runes mode, even a rune-less one (a plain `let` isn't reactive); `runes={false}`
+  fails the compile. `DETAILS.md` § Runes mode everywhere.
 - Use the CSS variables in `app.css` (stylelint rejects undefined ones). Don't hardcode a `px` value that has a matching
   `--spacing-*` / `--font-size-*` / `--radius-*` token, a `z-index` ≥ 10, or a non-token `font-family`:
   `declaration-property-value-disallowed-list` flags exactly those. Token-less values (1px borders, negative nudges,
@@ -12,8 +14,7 @@ it; feature must-knows live in each directory's colocated `CLAUDE.md`, and the m
 - Global CSS is `app.css` (tokens, base) plus `app-field` / `app-utilities` / `app-tooltip` / `app-file-list`, loaded
   AFTER it by `routes/+layout.svelte`. Never `@import` those four: that hoists and inverts the cascade.
 - ❌ Never write a raw `line-height` number (stylelint rejects all but `0`). Leading comes from the
-  `--font-line-height-*` tokens, which text surfaces inherit. Which token where: `docs/design-system.md` § Leading; who
-  inherits what: `DETAILS.md` § Leading.
+  `--font-line-height-*` tokens, which text surfaces inherit. `DETAILS.md` § Leading.
 - A frosted-glass surface uses the `--color-bg-glass` / `--glass-backdrop` / `--color-border-glass` tokens: they follow
   the Liquid Glass slider and go opaque under the `html.reduce-transparency` CLASS, ❌ never
   `@media (prefers-reduced-transparency)` (WKWebView ignores it). `DETAILS.md` § Glass material.
@@ -32,8 +33,7 @@ it; feature must-knows live in each directory's colocated `CLAUDE.md`, and the m
 - ❌ Render inline glyphs via `<Icon name size>` and spinners via `<Spinner size>` (`#lib/ui/`), never a
   `~icons/lucide/*` import in feature code or a hand-rolled spinner ring. New glyphs register in
   `lib/ui/icons/icon-map.ts`, the one place lucide is imported (`cmdr/no-raw-lucide-import`). `Icon` has no `color` prop
-  (set it on the wrapping span). Custom glyphs, the Debug "Graphics" catalog, other Iconify sets:
-  `docs/guides/icons.md`.
+  (set it on the wrapping span). More: `docs/guides/icons.md`.
 - ❌ A size or duration becomes text in ONE place: `#lib/units` (`formatByteSize` / `formatDuration`), `<Size bytes>` in
   markup, ❌ never a private `formatBytes` or `1024` ladder (four copies drifted). `cmdr/no-private-unit-format`.
 - A `lib/ui/` wrapper takes its `@ark-ui/svelte` component's name, 1:1 (raise any divergence). Feature code imports the

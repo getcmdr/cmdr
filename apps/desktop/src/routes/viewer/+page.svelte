@@ -1196,7 +1196,7 @@
     })
 </script>
 
-<svelte:window on:keydown={handleWindowKeyDown} on:blur={pointerDrag.handleWindowBlur} />
+<svelte:window onkeydown={handleWindowKeyDown} onblur={pointerDrag.handleWindowBlur} />
 
 <main
     class="viewer-container"
