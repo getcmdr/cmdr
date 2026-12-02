@@ -33,6 +33,7 @@ cmdr-operations	golden_trace_tests::golden_local_delete	fails	#1225: std::path a
 cmdr-operations	golden_trace_tests::golden_local_instant	fails	#1225: std::path arithmetic on an app path (cluster S) (windows-test-failures.md)
 cmdr-operations	golden_trace_tests::golden_local_move	fails	#1225: std::path arithmetic on an app path (cluster S) (windows-test-failures.md)
 cmdr-operations	golden_trace_tests::golden_local_undo_copy	fails	#1225: std::path arithmetic on an app path (cluster S) (windows-test-failures.md)
+cmdr-operations	journal_root_shape_tests::every_root_shape_journals_each_files_source_and_destination	flaky	#1661: timed out on all three tries on the busy hosted runner (run 46910591611, 2026-12-02), passed in earlier runs; cause unread
 cmdr-operations	rename::tests::route_archive_rename_onto_an_existing_name_errors_without_building_a_temp	fails	#1225: std::path arithmetic on an app path (cluster S) (windows-test-failures.md)
 cmdr-operations	scan_preview_tree_tests::a_transfer_preview_of_a_local_selection_carries_its_tree_and_each_files_node	fails	#1225: std::path arithmetic on an app path (cluster S) (windows-test-failures.md)
 cmdr-operations	scan_preview_tree_tests::an_operation_without_a_preview_tree_builds_one_from_the_walk	fails	#1225: std::path arithmetic on an app path (cluster S) (windows-test-failures.md)
