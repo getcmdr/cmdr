@@ -1,7 +1,7 @@
 name: Install the wasm C toolchain
 description: >-
   Restores, installs, and (on `main`) saves the pinned conda LLVM clang the browser build compiles SQLite with
-  (`scripts/build-listing-wasm/toolchain.go`), in its private mise home under `~/.cache/cmdr/wasm-toolchain/`. Never on
+  (`scripts/build-demo-wasm/toolchain.go`), in its private mise home under `~/.cache/cmdr/wasm-toolchain/`. Never on
   PATH: the build script hands cargo only absolute wasm-target `CC`/`AR` paths. Expects a checkout and mise.
 
 # Used by `rust-lane.yml`'s nightly `wasm` job and by `build-website-demo` (the release pipeline's
@@ -20,12 +20,11 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/cmdr/wasm-toolchain/data/installs
-        key:
-          wasm-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-listing-wasm/toolchain.go') }}
+        key: wasm-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-demo-wasm/toolchain.go') }}
 
     - name: Install the wasm toolchain
       shell: bash
-      run: ./scripts/build-listing-wasm.sh -toolchain-only
+      run: ./scripts/build-demo-wasm.sh -toolchain-only
 
     - name: Save the wasm toolchain
       if: inputs.save-cache == 'true' && steps.restore.outputs.cache-hit != 'true'

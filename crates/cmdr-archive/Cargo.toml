@@ -150,7 +150,7 @@ positioned-io = "0.3.5"
 [target.'cfg(target_os = "macos")'.dependencies]
 xattr = "1"
 
-# The browser build (`crates/cmdr-listing-wasm`): `sevenz-rust2` compiles its
+# The browser build (`crates/cmdr-demo`): `sevenz-rust2` compiles its
 # wasm helper module only with `compress`, and its AES needs the browser's
 # randomness (`aes256_wasm`). `crates/cmdr-fs/DETAILS.md` § "The browser build".
 [target.'cfg(target_family = "wasm")'.dependencies]

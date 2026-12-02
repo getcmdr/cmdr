@@ -1,8 +1,7 @@
 # Browser demo (`lib/demo/`)
 
 The real Cmdr frontend in a plain browser on a fake backend, for getcmdr.com/demo (issue #302). Every `invoke` lands in
-a typed answer here; listing commands go to the real listing engine, built to WASM
-(`crates/cmdr-listing-wasm/CLAUDE.md`).
+a typed answer here; listing commands go to the real listing engine, built to WASM (`crates/cmdr-demo/CLAUDE.md`).
 
 - `boot.ts`: the frame's role. `backend.ts`: the page's one backend. `webview.ts`: one frame's `__TAURI_INTERNALS__`.
   `windows.ts`: secondary windows as in-page panels (Settings, Keyboard shortcuts, the queue, `viewer-*`).

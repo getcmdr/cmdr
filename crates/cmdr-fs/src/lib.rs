@@ -65,7 +65,7 @@ pub mod log_json;
 pub mod log_private;
 pub mod log_rollup;
 pub mod os_junk_files;
-// The browser build (`wasm32`, `crates/cmdr-listing-wasm`) maps no files, so
+// The browser build (`wasm32`, `crates/cmdr-demo`) maps no files, so
 // this one is host-only. `DETAILS.md` § "The browser build".
 #[cfg(cmdr_host)]
 pub mod mapped_file_faults;

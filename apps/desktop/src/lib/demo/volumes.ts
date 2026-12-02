@@ -46,7 +46,7 @@ function location(
     // The in-memory volume has no Trash (`Volume::has_trash`), so F8 deletes for good after the
     // app's own confirm, as on a network share.
     supportsTrash: false,
-    // Writes land, in memory, through the real write engine (`crates/cmdr-listing-wasm`).
+    // Writes land, in memory, through the real write engine (`crates/cmdr-demo`).
     mountIsReadOnly: false,
     isDiskImage: false,
     sharesDiskWithOthers: false,

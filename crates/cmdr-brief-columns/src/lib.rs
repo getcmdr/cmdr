@@ -6,7 +6,7 @@
 //! a column's width is hash lookups over the names the pane draws
 //! ([`compute_brief_column_text_widths`]). Hosted by the desktop app (which
 //! persists each font's widths to disk) and by the browser demo
-//! (`crates/cmdr-listing-wasm`, memory only). `CLAUDE.md` has the must-knows.
+//! (`crates/cmdr-demo`, memory only). `CLAUDE.md` has the must-knows.
 #![warn(unused_crate_dependencies)]
 #![deny(missing_docs)]
 

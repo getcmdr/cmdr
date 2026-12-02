@@ -2,8 +2,8 @@
 
 Brief mode's column widths: `FontMetricsStore` (per-code-point widths the frontend measured with the Canvas API) and
 `compute_brief_column_text_widths` (each column's widest name over the pane's rows). No `tauri`, no disk. Hosts: the app
-(`apps/desktop/src-tauri/src/font_metrics/`, which persists the store) and the browser demo (`crates/cmdr-listing-wasm`,
-memory only).
+(`apps/desktop/src-tauri/src/font_metrics/`, which persists the store) and the browser demo (`crates/cmdr-demo`, memory
+only).
 
 ## Module map
 

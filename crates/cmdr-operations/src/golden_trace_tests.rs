@@ -1,7 +1,7 @@
 //! The golden traces' native cells: every scenario in `crate::golden` on both
 //! engines, against the fixtures under `crates/cmdr-operations/tests/golden/`.
 //! What a trace holds and why: `golden/mod.rs`. The volume engine's traces also
-//! run on the browser demo's host (`cmdr-listing-wasm`'s `golden_test.rs`).
+//! run on the browser demo's host (`cmdr-demo`'s `golden_test.rs`).
 //!
 //! These exist so a refactor that should change nothing (the clock seam, the
 //! local-disk facade, the browser build) can PROVE it changed nothing: run them

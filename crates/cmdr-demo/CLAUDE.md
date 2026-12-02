@@ -1,7 +1,8 @@
-# cmdr-listing-wasm
+# cmdr-demo
 
-The real listing engine (`cmdr-listing` over `cmdr-fs`'s `InMemoryVolume`) in a browser, for the `/demo` page (#302).
-The engine's second host, beside `apps/desktop/src-tauri/src/listing_host/`. Nothing in the desktop app depends on it.
+The backend of getcmdr.com/demo: the real engines (listing, writes and operation log, viewer, search, Multi-Rename,
+about, menus) over `cmdr-fs`'s `InMemoryVolume`, compiled to WASM (#302). Their second host, beside the desktop's
+`listing_host/` and `operations_host/`. Nothing in the desktop app depends on it.
 
 ## Module map
 
@@ -20,7 +21,7 @@ The engine's second host, beside `apps/desktop/src-tauri/src/listing_host/`. Not
 - `operations_host/`: the write engine's host (seams, sinks, `wire.rs` event names, `commands/` by domain), on the same
   volume and `Listings` the listing engine uses. DETAILS § Writes.
 - `smoke.mjs` (+ `smoke-writes.mjs`, `smoke-multi-rename.mjs`, `smoke-viewer.mjs`): loads the built module in Node and
-  drives a listing, every write, a Multi-Rename, every viewer command, and a search. Build: `pnpm build:listing-wasm`.
+  drives a listing, every write, a Multi-Rename, every viewer command, and a search. Build: `pnpm build:demo-wasm`.
 
 ## Must-knows
 
@@ -36,8 +37,8 @@ The engine's second host, beside `apps/desktop/src-tauri/src/listing_host/`. Not
 - **Everything but `bindings.rs` builds natively**, so the tests run with `cargo nextest` like any crate. Keep JS types
   out of `commands.rs`, `events.rs`, and `tree.rs`.
 - **The runtime traps are browser-only**: `std::time::Instant::now` and `SystemTime::now` panic, `Path::is_absolute` is
-  always `false`, and nothing can spawn a thread. Native tests can't see them; `desktop-rust-listing-wasm` runs
-  `smoke.mjs` against the real `.wasm` so they fail a check.
+  always `false`, and nothing can spawn a thread. Native tests can't see them; `desktop-rust-demo-wasm` runs `smoke.mjs`
+  against the real `.wasm` so they fail a check.
 - **jiff's `js` feature is on here** (wasm-only), or Multi-Rename's dates come out in UTC: `TimeZone::system()` reads
   the page's zone through `Intl`. The smoke runs in a UTC+05:45 zone to catch that. DETAILS § The build.
 - **`JsSink` is `unsafe impl Send + Sync`**, sound only while the build has no `atomics` target feature (one thread).

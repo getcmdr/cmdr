@@ -2,7 +2,7 @@
  * Files dragged in from the visitor's computer. On desktop, a Finder drag reaches the webview as
  * wry's drag-drop events with real paths, and the app's drag controller opens the transfer dialog.
  * A browser hands over `File` objects with no path, so this lands their bytes on the in-memory disk
- * first (a staging folder, `crates/cmdr-listing-wasm/src/imports.rs`), then sends the same events
+ * first (a staging folder, `crates/cmdr-demo/src/imports.rs`), then sends the same events
  * with the staged paths. The controller (`file-explorer/drag/drag-drop-controller.svelte.ts`) runs
  * unchanged: its hit test, the transfer dialog, its conflict handling, and the write engine.
  * Nothing leaves the page. See `DETAILS.md` § Files dropped in from the computer.

@@ -212,7 +212,7 @@ export const appAnswers = {
     holdsIndexStorage: false,
   }),
 
-  // Search (⌘F) is the WASM engine's (`crates/cmdr-listing-wasm/src/search.rs`); no cloud AI, so
+  // Search (⌘F) is the WASM engine's (`crates/cmdr-demo/src/search.rs`); no cloud AI, so
   // the AI mode stays off as on a Mac with AI off.
   cloudAiConsentStatus: () => ({
     accepted: false,

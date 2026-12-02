@@ -37,7 +37,7 @@ shuttle = ["dep:shuttle"]
 
 # "Replay the golden traces." The scenarios and normalizer behind `tests/golden/`
 # (`src/golden/`), for a host that replays them on its own engine: the browser
-# demo's wasm test build (`cmdr-listing-wasm`'s `golden_test.rs`). Separate from
+# demo's wasm test build (`cmdr-demo`'s `golden_test.rs`). Separate from
 # `testing` because that one pulls `cmdr-local`, which the wasm target can't
 # build. Dev-dependencies only, so no shipped `.wasm` carries the scenarios.
 golden = []

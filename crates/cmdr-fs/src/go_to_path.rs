@@ -4,7 +4,7 @@
 //! Two hosts call [`resolve`]: the desktop's `go_to_path::resolve` over the local disk
 //! and the volume registry (`apps/desktop/src-tauri/src/go_to_path/`, where the decisions
 //! live) and the browser demo's engine over its in-memory volume
-//! (`crates/cmdr-listing-wasm/src/go_to.rs`). The steps, so both answer alike: trim
+//! (`crates/cmdr-demo/src/go_to.rs`). The steps, so both answer alike: trim
 //! (empty is [`GoToPathResolution::Invalid`]), resolve the text as a person typed it
 //! ([`crate::typed_path`]: `~`, the pane's folder, and each `..` as the volume answers
 //! it), then a folder, a file (its parent and name), or the nearest ancestor that exists.

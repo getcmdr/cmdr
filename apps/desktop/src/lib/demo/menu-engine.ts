@@ -1,5 +1,5 @@
 /**
- * The demo's menu bar state: `DemoMenuBar` from the WASM engine (`crates/cmdr-listing-wasm/src/menu.rs`
+ * The demo's menu bar state: `DemoMenuBar` from the WASM engine (`crates/cmdr-demo/src/menu.rs`
  * over `crates/cmdr-menu`). It answers the menu-state pushes the app sends the native menu
  * (`activate_window_menu`, `update_menu_accelerator`, `set_commands_refused_over_dialog`, …) and
  * draws the visitor's own OS's bar from them, so this file holds no menu logic: it loads, routes, and types the
@@ -59,8 +59,8 @@ export interface MenuEngineHandle {
 
 /** Starts the bar and menus of `platform` (the visitor's OS: `platform.ts`). */
 export function startMenuEngine(platform: Platform): MenuEngineHandle {
-  let menu: InstanceType<typeof import('virtual:cmdr-listing-wasm').DemoMenuBar> | null = null
-  let DemoMenuBar: typeof import('virtual:cmdr-listing-wasm').DemoMenuBar | null = null
+  let menu: InstanceType<typeof import('virtual:cmdr-demo').DemoMenuBar> | null = null
+  let DemoMenuBar: typeof import('virtual:cmdr-demo').DemoMenuBar | null = null
   const ready = loadEngineModule().then((wasm) => {
     if (!wasm) return false
     DemoMenuBar = wasm.DemoMenuBar

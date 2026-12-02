@@ -140,8 +140,8 @@ The full top-level inventory is here:
   `TestOperations`, an engine a test owns, in `engine.rs`; the Criterion bench's door in `bench.rs`; and what test cells
   outside the crate reach beyond the public list), `golden/` (`any(test, feature = "golden")`: the golden-trace
   scenarios, written once against a `World`, their normalizer, and `VOLUME_GOLDENS`, the volume fixtures embedded; run
-  by `golden_trace_tests.rs` on both engines and by `cmdr-listing-wasm`'s `golden_test.rs` on the demo's host, natively
-  and in wasm. Its own feature because `testing` pulls `cmdr-local`, which wasm32 can't build), `write_start.rs` (the
+  by `golden_trace_tests.rs` on both engines and by `cmdr-demo`'s `golden_test.rs` on the demo's host, natively and in
+  wasm. Its own feature because `testing` pulls `cmdr-local`, which wasm32 can't build), `write_start.rs` (the
   same-`root` move, delete, and trash starts, routing to the local disk or the volume engine), `wire_paths.rs` (where a
   typed start's `AppPathBuf`s cross into the `std::path` bodies behind it, `engine_path`, and the way back for a value a
   body made itself, `seam_path`, both through the bridge; `seam_child`, a new name under a body's folder joined typed,
@@ -2955,10 +2955,10 @@ asks the index through `OperationIndex`.
 
 ## The browser build
 
-The demo's WASM engine links this crate (`crates/cmdr-listing-wasm`), so it builds for `wasm32-unknown-unknown`:
-`cmdr-local` and tokio's `fs` are host-only dependencies (`Cargo.toml`), the shared code reaches the host's disk only
-through `local_disk/` (the browser answers there are a host with none), and clocks go through `rt.rs`. The local-disk
-engine's trees (the list in `operations-local-disk-boundary.go`) are NOT compiled there: each `mod` line carries
+The demo's WASM engine links this crate (`crates/cmdr-demo`), so it builds for `wasm32-unknown-unknown`: `cmdr-local`
+and tokio's `fs` are host-only dependencies (`Cargo.toml`), the shared code reaches the host's disk only through
+`local_disk/` (the browser answers there are a host with none), and clocks go through `rt.rs`. The local-disk engine's
+trees (the list in `operations-local-disk-boundary.go`) are NOT compiled there: each `mod` line carries
 `#[cfg(not(target_family = "wasm"))]`, so a browser path into them can't be written. What they shared lives outside
 them: the same-`root` move, delete, and trash starts (`write_start.rs`, which hand the local disk's case to
 `local_start.rs` behind one `cfg`), the trash routing's wire answer (`src/delete/trash_routing.rs`), the oracle subtree
@@ -2966,7 +2966,7 @@ scan (`scan_oracle.rs`), an Overwrite's displaced entry and the no-replace renam
 resolution's result (`conflict.rs`), and the mount table (`local_disk::mount_points`, so `mount_boundary.rs` is shared).
 Helpers in shared modules that only the local engine calls go unused there, which `lib.rs` allows on that target. The
 leftover sweep's `block_on` shapes have browser twins (`in_flight_sweep.rs`): no persisted records there, and the
-arrival sweep awaits on the page's loop. The wasm lane (`desktop-rust-listing-wasm`) compiles it as part of the demo's
+arrival sweep awaits on the page's loop. The wasm lane (`desktop-rust-demo-wasm`) compiles it as part of the demo's
 module, which links it. The boundary is enforced: `operations-local-disk-boundary`
 (`scripts/check/checks/operations-local-disk-boundary.go`) fails any `libc`, `cmdr_local`, `objc2`, `xattr`, `trash`,
 `dirs`, or `std::os::unix` in production code outside `local_disk/` and the local-engine trees it lists (test files and

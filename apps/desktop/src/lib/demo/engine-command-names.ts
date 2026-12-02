@@ -1,9 +1,9 @@
 /**
  * Every command the two WASM engines answer, by their Tauri (snake_case) names: the listing engine
- * (`DemoListing.handles`, `Demo::commands` in `crates/cmdr-listing-wasm/src/commands.rs`) and the
+ * (`DemoListing.handles`, `Demo::commands` in `crates/cmdr-demo/src/commands.rs`) and the
  * menu engine (`DemoMenuBar.handles` and `opensPopup`). A copy, because an engine says what it
  * answers only once its `.wasm` loads, and the demo's coverage (`coverage.ts`) has to know at type
- * check. `crates/cmdr-listing-wasm/src/engine_command_names_test.rs` fails when this drifts from the
+ * check. `crates/cmdr-demo/src/engine_command_names_test.rs` fails when this drifts from the
  * crate's own lists.
  */
 

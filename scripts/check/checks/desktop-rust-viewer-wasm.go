@@ -14,7 +14,7 @@ import (
 // panics); the demo engine's smoke run is.
 //
 // It builds its own target triple with the `wasm-release` profile, like
-// `desktop-rust-listing-wasm`, so it shares no artifacts with the host lanes.
+// `desktop-rust-demo-wasm`, so it shares no artifacts with the host lanes.
 func RunDesktopRustViewerWasm(ctx *CheckContext) (CheckResult, error) {
 	cmd := exec.Command("cargo", "build", "-p", "cmdr-viewer",
 		"--target", "wasm32-unknown-unknown", "--profile", "wasm-release")

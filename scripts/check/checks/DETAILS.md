@@ -1756,9 +1756,9 @@ actions they use, and the runner itself (`scripts/check/**`, `scripts/check.sh`)
 default, and so is any error computing the scope.
 
 Decision: an out-of-crate input is a `scopeReaders` rule naming its reader, not a valve. Why: the frontend's message
-catalogs, `CHANGELOG.md`, and the shared case tables change in most feature PRs, and only `cmdr` (or
-`cmdr-listing-wasm`) reads them, so a valve would make nearly every Rust PR a full run. It's as safe as a valve because
-the reader is checked against the source that does the reading (below).
+catalogs, `CHANGELOG.md`, and the shared case tables change in most feature PRs, and only `cmdr` (or `cmdr-demo`) reads
+them, so a valve would make nearly every Rust PR a full run. It's as safe as a valve because the reader is checked
+against the source that does the reading (below).
 
 What keeps the rule table honest (`rust-test-scope_test.go`):
 

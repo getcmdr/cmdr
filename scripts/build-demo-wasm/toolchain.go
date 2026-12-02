@@ -10,7 +10,7 @@ package main
 // (bundled SQLite, `ring`, the objc shims) to another compiler. Cargo hears only the two
 // wasm-target variables, with absolute paths.
 //
-// `crates/cmdr-listing-wasm/DETAILS.md` § The build has the why and the evidence.
+// `crates/cmdr-demo/DETAILS.md` § The build has the why and the evidence.
 
 import (
 	"fmt"

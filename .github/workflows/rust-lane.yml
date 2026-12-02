@@ -363,7 +363,7 @@ jobs:
   # The browser demo's engines for wasm32: the listing engine with its Node smoke run and golden
   # traces, and the viewer core. Each builds when the change can reach it: on a pull request, when
   # the Rust test scope (the changed crates plus every member depending on them, read from
-  # `cargo metadata`, so no path list to keep) holds `cmdr-listing-wasm` or `cmdr-viewer`, and
+  # `cargo metadata`, so no path list to keep) holds `cmdr-demo` or `cmdr-viewer`, and
   # always on a push, a dispatch, and the nightly (`build-wasm`), which test everything. A crate
   # the engine reaches fails here, not first in another branch's demo build (PR #1329's
   # `cmdr-operations` call into the native-only trash seam, 2026-11-21). The job itself always
@@ -407,7 +407,7 @@ jobs:
         shell: bash
         run: |
           scope=" ${CMDR_RUST_TEST_SCOPE:-all} "
-          for pair in listing:cmdr-listing-wasm viewer:cmdr-viewer; do
+          for pair in demo:cmdr-demo viewer:cmdr-viewer; do
             name=${pair%%:*} pkg=${pair#*:}
             if [[ "$scope" == *" all "* || "$scope" == *" $pkg "* ]]; then
               echo "$name=true" >>"$GITHUB_OUTPUT"
@@ -420,7 +420,7 @@ jobs:
 
       # `wasm-bindgen-cli` installs into `~/.cargo/bin`, which this entry keeps.
       - name: Cache Rust build
-        if: steps.reach.outputs.listing == 'true' || steps.reach.outputs.viewer == 'true'
+        if: steps.reach.outputs.demo == 'true' || steps.reach.outputs.viewer == 'true'
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           shared-key: website-demo
@@ -429,14 +429,14 @@ jobs:
 
       # The C toolchain that compiles SQLite for wasm32, from its own cache.
       - name: Install the wasm C toolchain
-        if: steps.reach.outputs.listing == 'true' || steps.reach.outputs.viewer == 'true'
+        if: steps.reach.outputs.demo == 'true' || steps.reach.outputs.viewer == 'true'
         uses: ./.github/actions/wasm-toolchain
         with:
           save-cache: ${{ env.SAVE_RUST_CACHE }}
 
       - name: Build the listing engine for wasm
-        if: steps.reach.outputs.listing == 'true'
-        run: ./scripts/check/check --check desktop-rust-listing-wasm --ci
+        if: steps.reach.outputs.demo == 'true'
+        run: ./scripts/check/check --check desktop-rust-demo-wasm --ci
 
       - name: Build the viewer core for wasm
         if: steps.reach.outputs.viewer == 'true'

@@ -2,15 +2,14 @@
 
 Total Commander's Multi-Rename Tool, the semantics taken from its help (TOTALCMD.CHM, TC 11.58) and wiki. Proposed
 upstream in getcmdr/cmdr#372. The desktop host (its files, IPC deadlines, and volume reads) is
-`apps/desktop/src-tauri/src/multi_rename/DETAILS.md`; the browser host is `crates/cmdr-listing-wasm/DETAILS.md` §
-Multi-Rename.
+`apps/desktop/src-tauri/src/multi_rename/DETAILS.md`; the browser host is `crates/cmdr-demo/DETAILS.md` § Multi-Rename.
 
 ## Why its own crate
 
-The browser demo (`crates/cmdr-listing-wasm`) should run the real sheet: the same masks, statuses, presets, previews,
-and apply as the desktop, through the same code. A crate with no `tauri` in its tree is what lets the wasm build link
-it. Rejected: a desktop-only `run.rs` with the demo reimplementing apply (two copies of the proof `prepare` gives, the
-thing most worth sharing), and free functions over a process static (the demo's golden replay builds several engines per
+The browser demo (`crates/cmdr-demo`) should run the real sheet: the same masks, statuses, presets, previews, and apply
+as the desktop, through the same code. A crate with no `tauri` in its tree is what lets the wasm build link it.
+Rejected: a desktop-only `run.rs` with the demo reimplementing apply (two copies of the proof `prepare` gives, the thing
+most worth sharing), and free functions over a process static (the demo's golden replay builds several engines per
 module, and the desktop's tests would share a cap of four).
 
 ## Pipeline
@@ -332,9 +331,9 @@ Ported from PR #386 (Jiri Slovacek), where it lived in `presets.rs`.
   `results_path` in the app's cache dir), and `preset_store.rs` (the presets file). It re-exports this crate
   (`pub use cmdr_multi_rename::*`), so app code names everything as `crate::multi_rename::…`. The IPC deadlines stay in
   `commands/multi_rename.rs`, around the engine's methods.
-- **The browser host** (`crates/cmdr-listing-wasm/src/multi_rename.rs`, `DemoMultiRename`): one engine over the demo's
-  one volume, `Listings`, and write engine; presets, last settings, and history in memory; no media reader, no Results.
-  `crates/cmdr-listing-wasm/DETAILS.md` § Multi-Rename.
+- **The browser host** (`crates/cmdr-demo/src/multi_rename.rs`, `DemoMultiRename`): one engine over the demo's one
+  volume, `Listings`, and write engine; presets, last settings, and history in memory; no media reader, no Results.
+  `crates/cmdr-demo/DETAILS.md` § Multi-Rename.
 - **Decision/Why: `RecentEntry` is implemented in the host**: it names the app's file and its `state_recovery` key, and
   the orphan rule allows it because the trait is the app's.
 
@@ -391,10 +390,10 @@ item is argued here first.
 
 ## The browser build
 
-- The browser demo links it (`crates/cmdr-listing-wasm/src/multi_rename.rs`, its host: no media reader, no Results).
+- The browser demo links it (`crates/cmdr-demo/src/multi_rename.rs`, its host: no media reader, no Results).
   `cmdr-media-meta` comes with its default features, readers included: they compile for wasm32, and fat LTO drops them
-  since nothing there calls them (measured, and the `read` feature decided against, in
-  `crates/cmdr-listing-wasm/DETAILS.md` § The build).
+  since nothing there calls them (measured, and the `read` feature decided against, in `crates/cmdr-demo/DETAILS.md` §
+  The build).
 - In the browser, `spawn_blocking_on` runs the read inline and queues it as a finished task, so a whole media read runs
   in one task (no tokio coop budget there) and the throttle sends only the first and the final event.
 - The loader's `catch_unwind` does nothing under the browser build's `panic = "abort"`; harmless while the demo's reader
@@ -405,8 +404,8 @@ item is argued here first.
   and undo on the real `.wasm`.
 - A modified time becomes a wall clock through `jiff::tz::TimeZone::system()` (`plan.rs::local_time`), which in the
   browser asks the page's `Intl` for its zone only with jiff's `js` feature; the host turns that on
-  (`crates/cmdr-listing-wasm/DETAILS.md` § The build), as uuid's `js` comes from `cmdr-fs`. Without it the demo's dates
-  are UTC. Past year 9999 (an SMB FILETIME reaches 30,828) a modified time is no date: the row reads as undated.
+  (`crates/cmdr-demo/DETAILS.md` § The build), as uuid's `js` comes from `cmdr-fs`. Without it the demo's dates are UTC.
+  Past year 9999 (an SMB FILETIME reaches 30,828) a modified time is no date: the row reads as undated.
 
 ## Tests
 
@@ -415,4 +414,4 @@ session-level tests run over a real disk through the desktop's listing host and 
 stay desktop host tests (`apps/desktop/src-tauri/src/multi_rename/`), along with the wire-shape pins (`wire_test.rs`).
 **Why not ported to an in-memory volume**: that's a rewrite, and a rewrite is where a pin goes soft; the unchanged
 assertions over the real host are the extraction's regression net. The in-memory session cells are the demo's
-(`crates/cmdr-listing-wasm/src/multi_rename_test.rs`). Add crate-side session tests only where neither covers a branch.
+(`crates/cmdr-demo/src/multi_rename_test.rs`). Add crate-side session tests only where neither covers a branch.

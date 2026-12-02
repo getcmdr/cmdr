@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// RunDesktopRustListingWasm builds the browser demo's listing engine (`crates/cmdr-listing-wasm`)
-// for `wasm32-unknown-unknown` through the same `scripts/build-listing-wasm.sh` a developer runs,
+// RunDesktopRustDemoWasm builds the browser demo's listing engine (`crates/cmdr-demo`)
+// for `wasm32-unknown-unknown` through the same `scripts/build-demo-wasm.sh` a developer runs,
 // into a temp dir, and loads the result in Node (`-smoke`).
 //
 // Two failures only this lane sees. A host-only dependency or `std::os::unix` import reaching
@@ -26,14 +26,14 @@ import (
 // It builds its own target triple with its own profile (`wasm-release`), so it shares no
 // artifacts with the host lanes and can't invalidate them; it still holds the build directory
 // while cargo runs.
-func RunDesktopRustListingWasm(ctx *CheckContext) (CheckResult, error) {
-	outDir, err := os.MkdirTemp("", "cmdr-listing-wasm-")
+func RunDesktopRustDemoWasm(ctx *CheckContext) (CheckResult, error) {
+	outDir, err := os.MkdirTemp("", "cmdr-demo-")
 	if err != nil {
 		return CheckResult{}, fmt.Errorf("couldn't make a temp dir: %w", err)
 	}
 	defer os.RemoveAll(outDir)
 
-	script := filepath.Join(ctx.RootDir, "scripts", "build-listing-wasm.sh")
+	script := filepath.Join(ctx.RootDir, "scripts", "build-demo-wasm.sh")
 	cmd := exec.Command(script, "-out", outDir, "-smoke", "-golden")
 	cmd.Dir = ctx.RootDir
 	output, runErr := RunCommand(cmd, true)
@@ -41,15 +41,15 @@ func RunDesktopRustListingWasm(ctx *CheckContext) (CheckResult, error) {
 		return CheckResult{}, fmt.Errorf("the browser listing engine doesn't build or run:\n%s", indentOutput(output))
 	}
 
-	info, err := os.Stat(filepath.Join(outDir, "cmdr_listing_wasm_bg.wasm"))
+	info, err := os.Stat(filepath.Join(outDir, "cmdr_demo_bg.wasm"))
 	if err != nil {
 		return CheckResult{}, fmt.Errorf("the build left no .wasm: %w", err)
 	}
 	smoke := "smoke test passed"
 	golden := "golden traces match"
 	for _, line := range strings.Split(output, "\n") {
-		if strings.HasPrefix(line, "listing-wasm smoke: OK") {
-			smoke = strings.TrimPrefix(line, "listing-wasm smoke: ")
+		if strings.HasPrefix(line, "demo-wasm smoke: OK") {
+			smoke = strings.TrimPrefix(line, "demo-wasm smoke: ")
 		}
 		// libtest's summary: `test result: ok. 7 passed; 0 failed; …`.
 		if rest, ok := strings.CutPrefix(line, "test result: ok. "); ok {

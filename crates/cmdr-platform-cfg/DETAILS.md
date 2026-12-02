@@ -11,7 +11,7 @@ printed it, never to its dependents. So the choice is where the shared logic liv
 
 The app (`apps/desktop/src-tauri/build.rs`), for the crate root's unknown-target gate. A crate joins by adding
 `cmdr-platform-cfg` under `[build-dependencies]` and calling `emit()` from its `build.rs`; one the browser demo links
-also adds this crate to the demo image's inputs (`crates/cmdr-listing-wasm/DETAILS.md` § The build).
+also adds this crate to the demo image's inputs (`crates/cmdr-demo/DETAILS.md` § The build).
 
 ## The public surface is capped
 

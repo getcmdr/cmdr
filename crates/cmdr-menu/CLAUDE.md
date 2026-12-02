@@ -2,7 +2,7 @@
 
 Cmdr's menu bar and every right-click menu as data, with no UI toolkit. Two hosts: the desktop builds native muda menus
 from it (`apps/desktop/src-tauri/src/menu/CLAUDE.md`), and the browser demo draws the macOS bar and its right-click
-menus through `cmdr-listing-wasm` (`crates/cmdr-listing-wasm/CLAUDE.md`).
+menus through `cmdr-demo` (`crates/cmdr-demo/CLAUDE.md`).
 
 ## Module map
 

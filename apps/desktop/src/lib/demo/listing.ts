@@ -1,5 +1,5 @@
 /**
- * The demo's listing engine: the real `cmdr-listing` built to WASM (`crates/cmdr-listing-wasm`),
+ * The demo's listing engine: the real `cmdr-listing` built to WASM (`crates/cmdr-demo`),
  * answering the listing commands in place of the Tauri backend. This file only loads and routes; it
  * holds no sorting, filtering, or fuzzy logic, so the demo lists exactly like the app. See
  * `DETAILS.md` § The listing seam.

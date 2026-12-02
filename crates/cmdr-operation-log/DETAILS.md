@@ -994,7 +994,7 @@ run, report, and bar are an unfiltered run's. The engine normalizes again before
   narrow selection's wait on a multi-million-row op proves a real problem.
 - Left-out rows keep the op `partially_rolled_back` (§ below), and the inverse's header counts only what the run
   attempted (`RunAcc::totals`), so "3 of 400" reads 3. Pinned by the same `selection_tests.rs`, each cell shown red on a
-  mutant of the clause it guards; a demo cell (`cmdr-listing-wasm`'s `commands_test.rs`) pins that the demo's
+  mutant of the clause it guards; a demo cell (`cmdr-demo`'s `commands_test.rs`) pins that the demo's
   `rollback_operation` takes the selection and refuses an unknown field.
 
 Rollback eligibility is narrow at both boundaries: mutation code journals rollback leaves only for committed rows, and

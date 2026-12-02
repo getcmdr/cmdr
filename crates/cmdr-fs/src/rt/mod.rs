@@ -8,7 +8,7 @@
 //! `std` / tokio call of the same name, so the desktop build runs the code it ran
 //! before the seam existed (start-paused test clocks included).
 //!
-//! The browser build (`wasm32`, for `crates/cmdr-listing-wasm`) swaps all of it
+//! The browser build (`wasm32`, for `crates/cmdr-demo`) swaps all of it
 //! (`wasm.rs`): a browser has no threads to put a tokio runtime on, and
 //! `std::time::Instant::now` panics on `wasm32-unknown-unknown`. Why this shape
 //! and not another: `DETAILS.md` § "The browser build".

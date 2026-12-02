@@ -61,7 +61,7 @@ const MAC_VISITOR_CAPABILITIES: Readonly<PlatformCapabilities> = Object.freeze({
 
 /**
  * What every other visitor gets: no OS-backed surface, as the desktop answers for Windows and
- * Linux. `appMenu` stays off, since their bar is their own OS's (`crates/cmdr-listing-wasm/src/menu.rs`),
+ * Linux. `appMenu` stays off, since their bar is their own OS's (`crates/cmdr-demo/src/menu.rs`),
  * which ends File with Quit, so Quit is a palette command too, as on their desktop. A page can't
  * quit its tab: the bar greys Quit and the palette's says so (`answers.ts`'s `quitApp`). No
  * `overlayTitleBar` either: their windows keep the OS's title bar above the page, which the demo

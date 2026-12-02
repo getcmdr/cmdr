@@ -432,8 +432,8 @@ gives it browser globals.
 ## Browser demo
 
 `/demo/` serves the real desktop frontend on a fake backend, with the listing engine built to WASM (issue #302; the app
-side is `apps/desktop/src/lib/demo/CLAUDE.md`, the engine `crates/cmdr-listing-wasm/CLAUDE.md`). The home page's hero
-embeds it (below), and `/demo/` is a page of its own too, in the sitemap and `llms.txt`.
+side is `apps/desktop/src/lib/demo/CLAUDE.md`, the engine `crates/cmdr-demo/CLAUDE.md`). The home page's hero embeds it
+(below), and `/demo/` is a page of its own too, in the sitemap and `llms.txt`.
 
 - **Indexing**: search engines list `/demo/` and nothing else under it. The app's own routes (`/demo/settings` and the
   like, its secondary windows) get the same page from the SPA fallback, so the page's canonical link names `/demo/`, and
@@ -471,7 +471,7 @@ embeds it (below), and `/demo/` is a page of its own too, in the sitemap and `ll
 - **Decision: the demo ships at release cadence.** The site serves the LAST RELEASE's demo, not `main`'s. Building it
   per land put ~4 min of wasm builds in the Rust lane and a demo build in the website lane on every land run, for a page
   that shows what users can download, which is the release. `release-pipeline.yml`'s `demo` job builds both wasm engines
-  with the listing engine's smoke run and golden traces (`desktop-rust-listing-wasm`, `desktop-rust-viewer-wasm`), runs
+  with the listing engine's smoke run and golden traces (`desktop-rust-demo-wasm`, `desktop-rust-viewer-wasm`), runs
   `pnpm build:demo` on the tagged sources, runs the full demo suite against it, pushes `cmdr-demo:<tag>`, and attests it
   (SLSA provenance naming `release-pipeline.yml`, pushed beside the image). `publish` needs it, so a release whose demo
   doesn't build or pass doesn't ship. Any CI run whose change reaches an engine's crates builds it for wasm
@@ -538,8 +538,8 @@ embeds it (below), and `/demo/` is a page of its own too, in the sitemap and `ll
     and every chunk of 10 KiB or more should print a strong `etag: "…"`; a `W/` there means the edge recompressed it.
     Before this shipped, `chunks/IoygyzeY.js` (646,867 bytes) went out as 166,052 bytes of edge Brotli with
     `etag: W/"6aebaa25-9ded3"`; its quality-11 twin is 137,492 bytes, 17% smaller (2026-11-04). For the engine, find
-    `cmdr_listing_wasm_bg.<hash>.wasm` in the browser's network tab on `/demo/` (it loads lazily, so the page's HTML
-    doesn't name it) and `curl -sI -H 'Accept-Encoding: br'` it the same way.
+    `cmdr_demo_bg.<hash>.wasm` in the browser's network tab on `/demo/` (it loads lazily, so the page's HTML doesn't
+    name it) and `curl -sI -H 'Accept-Encoding: br'` it the same way.
 - **Headers**: `nginx-demo-security-headers.conf` replaces the site's CSP for `/demo/` only, sharing the rest via
   `nginx-security-headers-base.conf`. The policy and why each part is there are in that file's header. Verified in the
   built image with Chromium (2026-11-04): no CSP violation on boot, `WebAssembly.instantiate` allowed under `/demo/` and

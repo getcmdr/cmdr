@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// The engine's glue only exists after `pnpm build:listing-wasm`, so the test stands a fake in for
-// it with the same surface (`listing-wasm.d.ts`).
+// The engine's glue only exists after `pnpm build:demo-wasm`, so the test stands a fake in for
+// it with the same surface (`demo-wasm.d.ts`).
 const engine = vi.hoisted(() => {
   const state = {
     tree: undefined as unknown,
@@ -12,7 +12,7 @@ const engine = vi.hoisted(() => {
   return state
 })
 
-vi.mock('virtual:cmdr-listing-wasm', () => ({
+vi.mock('virtual:cmdr-demo', () => ({
   default: () => (engine.failInit ? Promise.reject(new Error('no wasm')) : Promise.resolve()),
   DemoListing: class {
     static handles(command: string): boolean {

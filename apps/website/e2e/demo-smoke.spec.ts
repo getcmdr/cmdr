@@ -33,7 +33,7 @@ test.describe('Browser demo smoke', () => {
     expect(demoUrls).toEqual(['https://getcmdr.com/demo/'])
   })
 
-  // The real listing engine (crates/cmdr-listing-wasm, loaded by apps/desktop/src/lib/demo/listing.ts)
+  // The real listing engine (crates/cmdr-demo, loaded by apps/desktop/src/lib/demo/listing.ts)
   // answers the pane: a missing `.wasm`, a CSP block, or a wire mismatch leaves it on `..` alone.
   test('lists the home folder in a pane', async ({ page }) => {
     const errors = collectPageErrors(page)

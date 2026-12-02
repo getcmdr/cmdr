@@ -1,6 +1,6 @@
-# cmdr-listing-wasm details
+# cmdr-demo details
 
-The browser build of the listing engine, for the website's `/demo` (#302). Must-knows: `CLAUDE.md`. The engine's side of
+The browser build of the app's engines, for the website's `/demo` (#302). Must-knows: `CLAUDE.md`. The engine's side of
 the seam it needs: `crates/cmdr-listing/DETAILS.md` § "The browser build"; `cmdr-fs`'s gates:
 `crates/cmdr-fs/DETAILS.md` § "The browser build".
 
@@ -37,8 +37,8 @@ coalescing, so a demo using it would behave unlike the app. The real `setTimeout
 `wasm-bindgen --target web` output, one ES module. All JSON crosses as JS values (`JSON.stringify` in, `JSON.parse`
 out), so answers are exactly what Tauri's `invoke` resolves with.
 
-- `default(init?)`: the glue's initializer. In a page `await init()` fetches `cmdr_listing_wasm_bg.wasm` next to the
-  glue; Node passes `{ module_or_path: bytes }`.
+- `default(init?)`: the glue's initializer. In a page `await init()` fetches `cmdr_demo_bg.wasm` next to the glue; Node
+  passes `{ module_or_path: bytes }`.
 - `new DemoListing(tree, onEvent, contents?)`: `tree` is
   `{ volumeId, volumeName?, home?, freeBytes?, root, entries: [{ path, kind: "file" | "dir" | "symlink", size?, modifiedMs?, createdMs?, symlinkTarget? }] }`,
   every parent folder listed. Throws on a bad tree (a relative path, a duplicate, a missing parent). `contents` is
@@ -98,28 +98,28 @@ tree lists as a folder (as on disk).
 
 ## The build
 
-- `pnpm build:listing-wasm` (`scripts/build-listing-wasm.sh [-out DIR] [-smoke] [-golden]`, a Go program):
-  `cargo build -p cmdr-listing-wasm --target wasm32-unknown-unknown --profile wasm-release` (plus the crates the browser
-  build is about to link, `browserBound` in `main.go`, so a host-only dep can't creep into them first; empty while every
-  such crate is linked), then `wasm-bindgen --target web`, then `wasm-opt` (below).
+- `pnpm build:demo-wasm` (`scripts/build-demo-wasm.sh [-out DIR] [-smoke] [-golden]`, a Go program):
+  `cargo build -p cmdr-demo --target wasm32-unknown-unknown --profile wasm-release` (plus the crates the browser build
+  is about to link, `browserBound` in `main.go`, so a host-only dep can't creep into them first; empty while every such
+  crate is linked), then `wasm-bindgen --target web`, then `wasm-opt` (below).
 - **The C toolchain**: `cmdr-fs` links SQLite (`rusqlite`, which in the browser swaps in `sqlite-wasm-rs` and compiles
   `sqlite3.c` with `cc`). Apple's clang can't target wasm32, and `sqlite-wasm-rs` 0.5.5 has no precompiled option, so
-  the script installs conda-forge's LLVM clang and llvm-ar (pinned in `scripts/build-listing-wasm/toolchain.go`,
+  the script installs conda-forge's LLVM clang and llvm-ar (pinned in `scripts/build-demo-wasm/toolchain.go`,
   Renovate-tracked) with mise into a PRIVATE home, `~/.cache/cmdr/wasm-toolchain/` (`CMDR_WASM_TOOLCHAIN_DIR`
   overrides), and hands cargo only `CC_wasm32_unknown_unknown` / `AR_wasm32_unknown_unknown` as absolute paths. ❗ Never
   on PATH and never in the default mise home: the conda env ships its own `cc`, `cpp`, `ar`, and `ld`, and their mise
   shims would sit ahead of `/usr/bin`, one `mise use` away from switching every native C build (verified on macOS 27 and
   Linux aarch64, mise 2026.10.25, 2026-11-04). First build downloads about 770 MB (macOS) or 1.5 GB (Linux); CI restores
   it from its own cache (`.github/actions/wasm-toolchain`, saved from `main` only).
-- Output: `crates/cmdr-listing-wasm/pkg/` (gitignored): `cmdr_listing_wasm.js`, `cmdr_listing_wasm_bg.wasm`, their
-  `.d.ts`, and a `package.json` saying `"type": "module"`.
+- Output: `crates/cmdr-demo/pkg/` (gitignored): `cmdr_demo.js`, `cmdr_demo_bg.wasm`, their `.d.ts`, and a `package.json`
+  saying `"type": "module"`.
 - `wasm-release` (root `Cargo.toml`): `opt-level = "s"`, fat LTO, one codegen unit, `panic = "abort"`, stripped. With
   the write engine, SQLite, and the operation log linked: 6.5 MB raw, 2.5 MB gzipped (`gzip -9`, 2026-11-04; the listing
   engine alone was about 2.5 MB raw, ICU collation data most of it). With the viewer and the search core (rayon among
   it) too: 9,836,769 bytes raw, 3,565,021 gzipped. Rayon (with `crossbeam`) is about 27 KB of the 7.5 MB of code, about
   0.4%, and the search core about 120 KB (code naming each, after fat LTO; verified 2026-11-04 with an unstripped build,
-  `CARGO_PROFILE_WASM_RELEASE_STRIP=false pnpm build:listing-wasm`, then the toolchain's own
-  `llvm-nm -S -C --defined-only` over `target/wasm32-unknown-unknown/wasm-release/cmdr_listing_wasm.wasm`).
+  `CARGO_PROFILE_WASM_RELEASE_STRIP=false pnpm build:demo-wasm`, then the toolchain's own `llvm-nm -S -C --defined-only`
+  over `target/wasm32-unknown-unknown/wasm-release/cmdr_demo.wasm`).
 - **Multi-Rename** (`cmdr-multi-rename`, with `cmdr-media-meta` beside it) adds 335,351 bytes raw, 111,589 gzipped, and
   76,705 Brotli'd (shipped build after `wasm-opt`, raw / `gzip -9` / `brotli -q 11`: 9,447,722 / 3,568,545 / 2,589,429
   without it, 9,783,073 / 3,680,134 / 2,666,134 with it; rustc 1.99.1, binaryen 133, 2026-11-05). `regex` and
@@ -161,10 +161,10 @@ tree lists as a folder (as on disk).
   so a break shows the next morning. An engine change reaches getcmdr.com with the next release
   (`apps/website/DETAILS.md` § Browser demo). `websiteDemoInputs` in `scripts/check/checks/inputs.go` lists the crates
   the module links, for the local website Docker build's fingerprint; a new path dep goes there too. List them with
-  `cargo tree -p cmdr-listing-wasm --target wasm32-unknown-unknown -e normal --prefix none | rg '\(/'`.
+  `cargo tree -p cmdr-demo --target wasm32-unknown-unknown -e normal --prefix none | rg '\(/'`.
 - The `wasm-bindgen` CLI has to be the exact version of the `wasm-bindgen` crate in `Cargo.lock`, or it refuses the
   module; the script reads the lockfile and `cargo install`s that version into `~/.cargo/bin` when it's missing.
-- The check: `desktop-rust-listing-wasm` runs the script with `-smoke -golden` into a temp dir, in CI's "Desktop (Rust)"
+- The check: `desktop-rust-demo-wasm` runs the script with `-smoke -golden` into a temp dir, in CI's "Desktop (Rust)"
   job. The smoke test (`smoke.mjs`) loads the module in Node and drives a listing, a fuzzy jump, a refresh, Brief column
   widths from stored font metrics, and a typed rejection, which is what catches the browser-only traps. It also drives
   ⌘F (a glob, a scope, a folder-size filter, and a streaming run to its `search-complete`) with `debug` logging on: the

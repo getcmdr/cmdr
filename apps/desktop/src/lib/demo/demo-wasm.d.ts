@@ -1,11 +1,11 @@
 /**
- * The WASM listing engine's JS glue (`crates/cmdr-listing-wasm/pkg/cmdr_listing_wasm.js`, built by
- * `pnpm build:listing-wasm`), which `vite.config.js` aliases in demo builds only. Declared here, by
+ * The WASM listing engine's JS glue (`crates/cmdr-demo/pkg/cmdr_demo.js`, built by
+ * `pnpm build:demo-wasm`), which `vite.config.js` aliases in demo builds only. Declared here, by
  * hand, so the typecheck passes without the generated package: keep it to the subset `listing.ts`
- * and `menu-engine.ts` call, and in step with `crates/cmdr-listing-wasm/src/bindings.rs`.
+ * and `menu-engine.ts` call, and in step with `crates/cmdr-demo/src/bindings.rs`.
  */
-declare module 'virtual:cmdr-listing-wasm' {
-  /** One entry of the tree, as `crates/cmdr-listing-wasm/src/tree.rs` reads it. */
+declare module 'virtual:cmdr-demo' {
+  /** One entry of the tree, as `crates/cmdr-demo/src/tree.rs` reads it. */
   interface DemoTreeEntry {
     path: string
     kind: 'file' | 'dir' | 'symlink'
@@ -52,7 +52,7 @@ declare module 'virtual:cmdr-listing-wasm' {
     importReleaseOffered(): Promise<null>
   }
 
-  /** The menus (`crates/cmdr-listing-wasm/src/menu.rs`, `context_menu.rs`): the menu-state pushes, the bar, the right-click popups, a click. */
+  /** The menus (`crates/cmdr-demo/src/menu.rs`, `context_menu.rs`): the menu-state pushes, the bar, the right-click popups, a click. */
   export class DemoMenuBar {
     /** Throws on a platform other than `macos`, `windows`, or `linux`. */
     constructor(platform: string)
@@ -65,6 +65,6 @@ declare module 'virtual:cmdr-listing-wasm' {
     contextClick(menuId: string): unknown
   }
 
-  /** Fetches and instantiates `cmdr_listing_wasm_bg.wasm` next to the glue. */
+  /** Fetches and instantiates `cmdr_demo_bg.wasm` next to the glue. */
   export default function init(): Promise<unknown>
 }

@@ -109,7 +109,7 @@ Where the emitting lives, and why:
 - ✅ A build-dependency crate with no dependencies of its own: the standard Rust shape (the `cfg_aliases` crate is the
   public version), one definition, tested on its own, and each member's script stays one call. A member that names a cfg
   adds `cmdr-platform-cfg` under `[build-dependencies]` and calls `cmdr_platform_cfg::emit()`. A crate the browser demo
-  links also adds the crate to the demo image's inputs (`crates/cmdr-listing-wasm/DETAILS.md` § The build).
+  links also adds the crate to the demo image's inputs (`crates/cmdr-demo/DETAILS.md` § The build).
 
 ## Enforcement
 

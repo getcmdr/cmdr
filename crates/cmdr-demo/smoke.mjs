@@ -1,7 +1,7 @@
 // Loads the built module the way a page does and drives one listing through it (then search,
 // every write, Multi-Rename, and the viewer), so a
 // runtime trap only the browser build has (a `std` clock, a thread spawn) fails a check
-// instead of a visitor's tab. Run by `scripts/build-listing-wasm.sh -smoke`.
+// instead of a visitor's tab. Run by `scripts/build-demo-wasm.sh -smoke`.
 //
 // Usage: node smoke.mjs <pkg-dir>
 import { readFile } from 'node:fs/promises'
@@ -17,12 +17,12 @@ import { smokeWrites, writesTree } from './smoke-writes.mjs'
 process.env.TZ = 'Asia/Kathmandu'
 
 const pkg = resolve(process.argv[2] ?? 'pkg')
-const glue = await import(pathToFileURL(join(pkg, 'cmdr_listing_wasm.js')).href)
-await glue.default({ module_or_path: await readFile(join(pkg, 'cmdr_listing_wasm_bg.wasm')) })
+const glue = await import(pathToFileURL(join(pkg, 'cmdr_demo.js')).href)
+await glue.default({ module_or_path: await readFile(join(pkg, 'cmdr_demo_bg.wasm')) })
 const { DemoListing } = glue
 
 function fail(message) {
-  console.error(`listing-wasm smoke: ${message}`)
+  console.error(`demo-wasm smoke: ${message}`)
   process.exit(1)
 }
 // A trap or a dropped promise in the engine must fail the run, not pass it quietly.
@@ -168,14 +168,14 @@ try {
   }
   // The runtime seam's browser half: task sets, aborts, macrotask yields, timers, the wall clock.
   const rtSummary = await glue.rtSelfTest(Date.now())
-  console.log(`listing-wasm smoke: ${rtSummary}`)
+  console.log(`demo-wasm smoke: ${rtSummary}`)
   // ⌘F: the search core over the same volume, on the real `.wasm`, with `debug` logging on so
   // the engine's timing log reads the page's clock and its scan's thread fallback runs inline.
-  console.log(`listing-wasm smoke: ${await smokeSearch()}`)
+  console.log(`demo-wasm smoke: ${await smokeSearch()}`)
 
-  console.log(`listing-wasm smoke: ${await smokeWrites(demo, { events: recent, waitFor })}`)
-  console.log(`listing-wasm smoke: ${await smokeMultiRename(demo, { events: recent, waitFor })}`)
-  console.log(`listing-wasm smoke: ${await smokeViewer(glue, fail)}`)
+  console.log(`demo-wasm smoke: ${await smokeWrites(demo, { events: recent, waitFor })}`)
+  console.log(`demo-wasm smoke: ${await smokeMultiRename(demo, { events: recent, waitFor })}`)
+  console.log(`demo-wasm smoke: ${await smokeViewer(glue, fail)}`)
 } catch (error) {
   fail(error?.stack ?? String(error))
 }
@@ -249,6 +249,6 @@ if (!DemoListing.isArchiveName('fonts.tar.gz') || DemoListing.isArchiveName('not
   await refused
 }
 
-console.log(`listing-wasm smoke: OK (${events.length} events, ${DemoListing.commands().length} commands)`)
+console.log(`demo-wasm smoke: OK (${events.length} events, ${DemoListing.commands().length} commands)`)
 // The engine's six-hour orphan reaper holds a timer, which would keep Node alive.
 process.exit(0)
