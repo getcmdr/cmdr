@@ -11,7 +11,7 @@
 import { addToast } from '#lib/ui/toast/index.js'
 import { formatByteSize } from '#lib/units/index.js'
 import { formatRoundSize } from '#lib/units/byte-size.js'
-import { pathInsideArchive } from '#lib/file-explorer/pane/archive-paths.js'
+import { pathInsideArchive } from '#lib/file-explorer/pane/volume/archive-paths.js'
 
 import QuickLookTooLargeToastContent from './QuickLookTooLargeToastContent.svelte'
 
