@@ -11,6 +11,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use super::VolumeError;
+use crate::app_path::AppPathBuf;
 
 /// What an unlock attempt did with the password.
 ///
@@ -78,7 +79,17 @@ pub trait PasswordLocked: Send + Sync {
     /// memory, in the credential store, and in anything opened with it, so the
     /// next read asks again. The default forgets the in-memory copy, all a
     /// container that keeps no store entry (an archive) has.
-    fn forget_saved_password<'a>(&'a self) -> Pin<Box<dyn Future<Output = PasswordForgotten> + Send + 'a>> {
+    ///
+    /// `parent_roots` is every mount root the host knows for the parent
+    /// volume's id, the active one included (empty when it knows none). One
+    /// share mounted twice (macOS names the later mount `/Volumes/share-1`) is
+    /// one volume id at two roots, and a container reached through either is
+    /// the same container, so a copy filed through the other root goes too.
+    fn forget_saved_password<'a>(
+        &'a self,
+        parent_roots: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = PasswordForgotten> + Send + 'a>> {
+        let _ = parent_roots;
         Box::pin(async move {
             self.forget_password();
             PasswordForgotten::Everywhere

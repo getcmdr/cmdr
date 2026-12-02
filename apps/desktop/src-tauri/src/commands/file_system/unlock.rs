@@ -151,6 +151,10 @@ pub async fn forget_container_password(parent_volume_id: String, path: String) -
 /// the next read asks again. Answers whether the Keychain let go of its copy;
 /// the container is locked for this session either way.
 ///
+/// Every saved copy goes, whichever route filed it: the container gets every
+/// mount root the registry knows for `parent_volume_id`, so a share mounted
+/// twice loses the copy filed through its other mount too.
+///
 /// Within the unlock's budget, detached rather than dropped past it: a Keychain
 /// call that hangs answers `TimedOut` and the forget still runs to its end.
 #[tauri::command]
@@ -163,6 +167,7 @@ pub async fn forget_saved_container_password(
     if volume.as_password_locked().is_none() {
         return Err(UnlockError::NotLocked);
     }
+    let parent_roots = get_volume_manager().known_roots(&parent_volume_id);
     cmdr_fs::deadline::timeout_detached_typed(
         UNLOCK_BUDGET,
         || UnlockError::TimedOut,
@@ -174,7 +179,7 @@ pub async fn forget_saved_container_password(
         },
         async move {
             let locked = volume.as_password_locked().ok_or(UnlockError::NotLocked)?;
-            Ok(locked.forget_saved_password().await)
+            Ok(locked.forget_saved_password(&parent_roots).await)
         },
     )
     .await

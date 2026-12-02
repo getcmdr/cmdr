@@ -191,7 +191,7 @@ async fn forgetting_the_saved_password_locks_the_repo_until_the_next_unlock() {
     let inside = file.parent().expect("a folder inside the snapshot").to_owned();
     let locked = rig.volume.as_password_locked().expect("a repo is password-locked");
 
-    assert_eq!(locked.forget_saved_password().await, PasswordForgotten::Everywhere);
+    assert_eq!(locked.forget_saved_password(&[]).await, PasswordForgotten::Everywhere);
 
     assert!(
         store.credentials(KEYCHAIN_SERVICE, Some(&scope(ROOT))).is_none(),
@@ -233,7 +233,7 @@ async fn a_store_that_refuses_to_forget_still_locks_the_repo() {
         .expect("opens with the stored password");
     let locked = rig.volume.as_password_locked().expect("a repo is password-locked");
 
-    assert_eq!(locked.forget_saved_password().await, PasswordForgotten::StoreKeptIt);
+    assert_eq!(locked.forget_saved_password(&[]).await, PasswordForgotten::StoreKeptIt);
     assert!(matches!(
         rig.volume.list_directory(&view(ROOT), None).await,
         Err(VolumeError::NeedsPassword {
@@ -241,6 +241,99 @@ async fn a_store_that_refuses_to_forget_still_locks_the_repo() {
             wrong_attempt: false,
         })
     ));
+}
+
+/// The repo at `ROOT` through the share's second mount (macOS names a later
+/// mount of the same share `-1`): the same volume id, another root.
+const SECOND_MOUNT_ROOT: &str = "/Volumes/testshare-1/backups/test-restic";
+
+/// Unlocks `volume`'s repo and files the password, the way the dialog does
+/// with Remember on.
+async fn unlock_and_remember(volume: &ResticVolume) {
+    let locked = volume.as_password_locked().expect("a repo is password-locked");
+    let outcome = locked.unlock(PASSWORD.to_string()).await.expect("asks the repo");
+    assert_eq!(outcome, UnlockOutcome::Unlocked);
+    locked.remember_password(PASSWORD.to_string(), true).await;
+}
+
+fn asks_again(listing: &Result<Vec<FileEntry>, VolumeError>) -> bool {
+    matches!(
+        listing,
+        Err(VolumeError::NeedsPassword {
+            container: LockedContainer::ResticRepo,
+            wrong_attempt: false,
+        })
+    )
+}
+
+/// ❗ Forgetting clears every saved copy for the repo. One share mounted twice
+/// is one volume id at two roots, so a password filed through the other mount
+/// sat under another store account and the next launch through that mount
+/// still unlocked without asking. The forget takes that copy, and the other
+/// mount's view (which held the password in memory) asks again too.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forget_clears_the_copy_filed_through_the_shares_other_mount() {
+    let store = Arc::new(InMemoryCredentials::new());
+    let rig = locked_rig(Arc::clone(&store) as Arc<dyn CredentialStore>).await;
+    rig.fixture
+        .write_into_at(rig.parent.inner.as_ref(), &app(SECOND_MOUNT_ROOT))
+        .await;
+    let other = view_of(&rig.hub, &rig.parent, SECOND_MOUNT_ROOT);
+    unlock_and_remember(&other).await;
+    assert!(
+        store
+            .credentials(KEYCHAIN_SERVICE, Some(&scope(SECOND_MOUNT_ROOT)))
+            .is_some(),
+        "filed through the other mount"
+    );
+
+    let mounts = [app("/Volumes/testshare"), app("/Volumes/testshare-1")];
+    let locked = rig.volume.as_password_locked().expect("a repo is password-locked");
+    assert_eq!(
+        locked.forget_saved_password(&mounts).await,
+        PasswordForgotten::Everywhere
+    );
+
+    assert!(
+        store
+            .credentials(KEYCHAIN_SERVICE, Some(&scope(SECOND_MOUNT_ROOT)))
+            .is_none(),
+        "the other mount's copy is gone"
+    );
+    let listing = other.list_directory(&view(SECOND_MOUNT_ROOT), None).await;
+    assert!(asks_again(&listing), "the other mount's view asks again: {listing:?}");
+}
+
+/// ❗ The kernel's SMB mount spells an accented name decomposed and a direct
+/// session composed, so one repo folder is two byte strings and two store
+/// accounts. A forget through either spelling takes both, and leaves the saved
+/// spellings as they were filed (❌ no re-keying of what's already stored).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forget_clears_the_copy_filed_under_the_other_unicode_spelling() {
+    const DECOMPOSED: &str = "/Volumes/testshare/backups/cafe\u{301}";
+    const COMPOSED: &str = "/Volumes/testshare/backups/caf\u{e9}";
+    let store = Arc::new(InMemoryCredentials::new());
+    let rig = locked_rig(Arc::clone(&store) as Arc<dyn CredentialStore>).await;
+    rig.fixture
+        .write_into_at(rig.parent.inner.as_ref(), &app(DECOMPOSED))
+        .await;
+    let through_the_mount = view_of(&rig.hub, &rig.parent, DECOMPOSED);
+    unlock_and_remember(&through_the_mount).await;
+    assert!(
+        store.credentials(KEYCHAIN_SERVICE, Some(&scope(DECOMPOSED))).is_some(),
+        "filed under the decomposed spelling"
+    );
+
+    let direct = view_of(&rig.hub, &rig.parent, COMPOSED);
+    let locked = direct.as_password_locked().expect("a repo is password-locked");
+    assert_eq!(locked.forget_saved_password(&[]).await, PasswordForgotten::Everywhere);
+
+    assert!(
+        store.credentials(KEYCHAIN_SERVICE, Some(&scope(DECOMPOSED))).is_none(),
+        "the decomposed spelling's copy is gone"
+    );
+    let listing = through_the_mount.list_directory(&view(DECOMPOSED), None).await;
+    assert!(asks_again(&listing), "the mount's view asks again: {listing:?}");
 }
 
 /// A store whose delete always says no (a locked keychain).
@@ -301,7 +394,7 @@ async fn a_forget_answers_at_once_and_an_open_in_flight_keeps_nothing() {
     .await;
     let locked = rig.volume.as_password_locked().expect("a repo is password-locked");
 
-    let forgot = tokio::time::timeout(Duration::from_secs(2), locked.forget_saved_password()).await;
+    let forgot = tokio::time::timeout(Duration::from_secs(2), locked.forget_saved_password(&[])).await;
     assert_eq!(
         forgot.ok(),
         Some(PasswordForgotten::Everywhere),
@@ -339,7 +432,7 @@ async fn a_forget_cancels_an_index_load_in_flight_and_it_installs_nothing() {
     wait_until_async(WITHIN, "the load is reading", || parent.in_flight() > 0).await;
     let locked = rig.volume.as_password_locked().expect("a repo is password-locked");
 
-    locked.forget_saved_password().await;
+    locked.forget_saved_password(&[]).await;
     rig.open_gate();
 
     assert!(listing.await.expect("task").is_err(), "the load was cancelled");
@@ -369,7 +462,7 @@ async fn an_unlock_in_flight_during_a_forget_keeps_and_files_nothing() {
     .await;
     let locked = rig.volume.as_password_locked().expect("a repo is password-locked");
 
-    locked.forget_saved_password().await;
+    locked.forget_saved_password(&[]).await;
     rig.list_gate.send_replace(true);
     let unlocked = unlocking.await.expect("task");
     locked.remember_password(PASSWORD.to_string(), true).await;

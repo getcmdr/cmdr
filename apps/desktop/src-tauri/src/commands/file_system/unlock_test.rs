@@ -2,7 +2,7 @@
 //! back as the volume answered it, a cancel or a timeout keeps nothing, and a
 //! path that leads into nothing locked is a typed refusal.
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -38,6 +38,8 @@ struct LockedStub {
     script: Script,
     kept: Mutex<Option<String>>,
     filed: Mutex<Option<(String, bool)>>,
+    /// The parent roots the last forget of the saved password was handed.
+    forgot_with: Mutex<Option<Vec<AppPathBuf>>>,
     /// Fired the moment the unlock answers: a Cancel that lands just after.
     cancel_on_answer: Option<tokio_util::sync::CancellationToken>,
 }
@@ -49,6 +51,7 @@ impl LockedStub {
             script,
             kept: Mutex::new(None),
             filed: Mutex::new(None),
+            forgot_with: Mutex::new(None),
             cancel_on_answer: None,
         }
     }
@@ -102,7 +105,11 @@ impl PasswordLocked for LockedStub {
 
     /// Forgets everywhere, and answers that the store kept its copy, so a test
     /// sees the volume's answer come back untouched.
-    fn forget_saved_password<'a>(&'a self) -> Pin<Box<dyn Future<Output = PasswordForgotten> + Send + 'a>> {
+    fn forget_saved_password<'a>(
+        &'a self,
+        parent_roots: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = PasswordForgotten> + Send + 'a>> {
+        *self.forgot_with.lock_ignore_poison() = Some(parent_roots.to_vec());
         Box::pin(async move {
             *self.kept.lock_ignore_poison() = None;
             *self.filed.lock_ignore_poison() = None;
@@ -311,11 +318,18 @@ async fn forgetting_the_saved_password_drops_it_everywhere_and_says_what_the_sto
     let id = register(stub.clone());
     unlock(&id, "hunter2", true).await.unwrap();
     let answer = forget_saved_container_password(id.clone(), "/repo".to_string()).await;
+    let roots = get_volume_manager().known_roots(&id);
     get_volume_manager().unregister(&id);
 
     assert!(matches!(answer, Ok(PasswordForgotten::StoreKeptIt)), "{answer:?}");
     assert_eq!(stub.kept(), None);
     assert_eq!(stub.filed(), None);
+    assert!(!roots.is_empty(), "a registered volume has its root");
+    assert_eq!(
+        *stub.forgot_with.lock_ignore_poison(),
+        Some(roots),
+        "the container hears every mount root of its volume, so each route's copy goes"
+    );
 }
 
 #[tokio::test]

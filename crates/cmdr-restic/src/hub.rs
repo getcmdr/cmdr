@@ -101,9 +101,9 @@ pub(crate) struct RepoKey {
 }
 
 impl RepoKey {
-    /// The repo's account in the credential store: `<volume id>:<repo path>`.
-    /// The same share through an OS mount and through a direct session is two
-    /// volume ids, so two entries.
+    /// The repo's account in the credential store: `<volume id>:<repo path>` as
+    /// the route spelled it. One repo can be filed under more than one; a forget
+    /// clears them all (`store_scopes` in `passwords.rs`).
     pub(crate) fn store_scope(&self) -> String {
         format!("{}:{}", self.volume_id, text_of(&self.root))
     }

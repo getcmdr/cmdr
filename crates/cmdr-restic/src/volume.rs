@@ -646,10 +646,14 @@ impl PasswordLocked for ResticVolume {
     }
 
     /// Forgets the password in the hub and the credential store, and drops what
-    /// was opened with it (`ResticRepos::forget_saved_password`).
-    fn forget_saved_password<'a>(&'a self) -> Pin<Box<dyn Future<Output = PasswordForgotten> + Send + 'a>> {
+    /// was opened with it (`ResticRepos::forget_saved_password`), under every
+    /// spelling the same repo may have been reached by.
+    fn forget_saved_password<'a>(
+        &'a self,
+        parent_roots: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = PasswordForgotten> + Send + 'a>> {
         Box::pin(async move {
-            if self.hub.forget_saved_password(&self.slot).await {
+            if self.hub.forget_saved_password(&self.slot, parent_roots).await {
                 PasswordForgotten::Everywhere
             } else {
                 PasswordForgotten::StoreKeptIt
