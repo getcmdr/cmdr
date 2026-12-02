@@ -39,7 +39,7 @@ export interface QuickFilterSessionDeps {
   >
   jump: Pick<
     TypeToJumpController,
-    'buffer' | 'canMatch' | 'hold' | 'release' | 'handleJumpKeystroke' | 'backspaceHeld' | 'clearJumpState'
+    'buffer' | 'canMatch' | 'hold' | 'release' | 'handleJumpKeystroke' | 'backspace' | 'clearJumpState'
   >
   /** Says the kind through the pane's live region: on screen only the badge's word changes. */
   announce: (message: string) => void
@@ -133,7 +133,7 @@ export function createQuickFilterSession(deps: QuickFilterSessionDeps): QuickFil
       deps.typing.touch()
       const pattern = kind === 'jump' ? jump.buffer : filter.pattern
       if (pattern === '') end()
-      else if (kind === 'jump') jump.backspaceHeld()
+      else if (kind === 'jump') jump.backspace()
       else filter.backspace()
     },
     clear: () => {

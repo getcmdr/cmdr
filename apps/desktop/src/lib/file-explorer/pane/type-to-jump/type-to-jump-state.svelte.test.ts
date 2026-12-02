@@ -208,6 +208,42 @@ describe('createTypeToJumpState', () => {
   })
 })
 
+describe('createTypeToJumpState backspace on a plain jump', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('drops the last character, matches what is left, and restarts the reset timer', () => {
+    const onMatch = vi.fn()
+    const state = createTypeToJumpState({ getResetMs: () => 1000, onMatch })
+    state.appendChar('a')
+    state.appendChar('b')
+    vi.advanceTimersByTime(900)
+    onMatch.mockClear()
+    state.backspace()
+    expect(state.buffer).toBe('a')
+    expect(onMatch).toHaveBeenCalledWith('a', state.generation)
+    vi.advanceTimersByTime(900)
+    expect(state.buffer).toBe('a')
+    vi.advanceTimersByTime(101)
+    expect(state.buffer).toBe('')
+  })
+
+  it('ends the jump once the buffer empties: no match, the indicator hides', () => {
+    const onMatch = vi.fn()
+    const state = createTypeToJumpState({ getResetMs: () => 1000, onMatch })
+    state.appendChar('a')
+    onMatch.mockClear()
+    state.backspace()
+    expect(state.buffer).toBe('')
+    expect(state.indicatorVisible).toBe(false)
+    expect(onMatch).not.toHaveBeenCalled()
+  })
+})
+
 describe('createTypeToJumpState held', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -260,11 +296,11 @@ describe('createTypeToJumpState held', () => {
 
   it('backspace matches the shorter pattern, and an empty one matches nothing', () => {
     const { state, onMatch } = heldState()
-    state.backspaceHeld()
+    state.backspace()
     expect(state.buffer).toBe('r')
     expect(onMatch).toHaveBeenCalledWith('r', expect.any(Number))
     onMatch.mockClear()
-    state.backspaceHeld()
+    state.backspace()
     expect(state.buffer).toBe('')
     expect(state.indicatorVisible).toBe(true)
     expect(onMatch).not.toHaveBeenCalled()

@@ -41,7 +41,7 @@ function setup({ canFilter = true, canMatch = true, pattern = '', buffer = '' } 
     handleJumpKeystroke: vi.fn((char: string) => {
       jump.buffer += char
     }),
-    backspaceHeld: vi.fn(() => {
+    backspace: vi.fn(() => {
       jump.buffer = jump.buffer.slice(0, -1)
     }),
     clearJumpState: vi.fn(() => {

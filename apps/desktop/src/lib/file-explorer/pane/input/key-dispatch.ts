@@ -15,7 +15,8 @@
  *   4. Type-to-jump intercept → route printable keys into the active pane's buffer
  *      BEFORE any shortcut sees them. Once a jump is active the captured set
  *      widens to any printable key (L9 — mirror of `pane-commands.routePanelKey`).
- *      Reset keys clear the buffer and fall through.
+ *      Reset keys clear the buffer and fall through. `handleKeyUp` ends a held
+ *      Backspace's claim (`releaseTypingKey`).
  *   5. Otherwise forward to the focused pane's `handleKeyDown`.
  */
 
@@ -24,7 +25,7 @@ import { cancelCountInPane } from '../listing/folder-size-count'
 import { isTextInputTarget } from '#lib/utils/text-input-focus.js'
 import { claimKey } from '#lib/shortcuts/claim-key.js'
 import { isPaneChromeTarget, movePaneChromeFocus } from '../chrome/pane-chrome'
-import { routeTypingKey } from '../type-to-jump/type-to-jump-keys'
+import { releaseTypingKey, routeTypingKey } from '../type-to-jump/type-to-jump-keys'
 import type { FilePaneAPI } from '../types'
 
 export interface KeyDispatchDeps {
@@ -173,9 +174,11 @@ export function createKeyDispatch(deps: KeyDispatchDeps): KeyDispatch {
   }
 
   function handleKeyUp(e: KeyboardEvent): void {
+    const activePaneRef = deps.getPaneRef(deps.getFocusedPane())
+    // A released Backspace ends its hold's claim, wherever focus went meanwhile.
+    if (activePaneRef) releaseTypingKey(activePaneRef, e)
     if (isPaneChromeTarget(e.target)) return
     // Forward to the focused pane for range selection finalization
-    const activePaneRef = deps.getPaneRef(deps.getFocusedPane())
     activePaneRef?.handleKeyUp(e)
   }
 

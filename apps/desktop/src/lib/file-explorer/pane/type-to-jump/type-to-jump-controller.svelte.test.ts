@@ -180,6 +180,28 @@ describe('createTypeToJumpController', () => {
     ctl.dispose()
   })
 
+  it('backspace re-jumps on the shorter buffer, and emptying it ends the jump and drops the matched name', async () => {
+    ipc.findFirstFuzzyMatch.mockResolvedValue(0)
+    ipc.getFileAt.mockResolvedValue({ name: 'bar' })
+    const { ctl, onSyncMcp } = setup({ getHasParent: () => false })
+    ctl.handleJumpKeystroke('b')
+    ctl.handleJumpKeystroke('x')
+    ipc.findFirstFuzzyMatch.mockClear()
+    ctl.backspace()
+    expect(ctl.buffer).toBe('b')
+    expect(ipc.findFirstFuzzyMatch).toHaveBeenCalledWith('listing-1', 'b', true)
+    await vi.waitFor(() => {
+      expect(ctl.lastMatchedName).toBe('bar')
+    })
+    onSyncMcp.mockClear()
+    ctl.backspace()
+    expect(ctl.isJumpActive()).toBe(false)
+    expect(ctl.indicatorVisible).toBe(false)
+    expect(ctl.lastMatchedName).toBeNull()
+    expect(onSyncMcp).toHaveBeenCalled()
+    ctl.dispose()
+  })
+
   it('clearJumpState resets the last-matched name and syncs MCP', async () => {
     ipc.findFirstFuzzyMatch.mockResolvedValue(0)
     ipc.getFileAt.mockResolvedValue({ name: 'bar' })

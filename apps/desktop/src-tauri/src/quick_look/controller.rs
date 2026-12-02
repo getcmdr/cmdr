@@ -520,6 +520,7 @@ fn build_key_event(event: &NSEvent) -> Option<QuickLookKeyEvent> {
         meta_key,
         alt_key,
         ctrl_key,
+        repeat: event.isARepeat(),
     })
 }
 

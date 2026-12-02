@@ -57,8 +57,11 @@ export interface TypeToJumpController {
    * case-sensitive on an uppercase query, and the filter it came from ignored case.
    */
   hold: (pattern: string) => void
-  /** Drops the held pattern's last character and matches what's left. */
-  backspaceHeld: () => void
+  /**
+   * Drops the buffer's last character and matches what's left: Backspace mid-jump, and on a ⌃S
+   * Jump session. Emptying a plain jump ends it; a held pattern stays, empty, for the session.
+   */
+  backspace: () => void
   /** Ends a hold: clears the buffer and the last-matched name. */
   release: () => void
   /** Stop pending timers so they can't fire after the pane is gone. Call from `onDestroy`. */
@@ -165,8 +168,10 @@ export function createTypeToJumpController(deps: TypeToJumpControllerDeps): Type
     hold: (pattern) => {
       typeToJump.hold(pattern.toLowerCase())
     },
-    backspaceHeld: () => {
-      typeToJump.backspaceHeld()
+    backspace: () => {
+      typeToJump.backspace()
+      // An emptied plain jump has ended, and its match with it.
+      if (!typeToJump.held && typeToJump.buffer === '') lastMatchedName = null
       deps.onSyncMcp()
     },
     release: () => {

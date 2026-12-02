@@ -18925,6 +18925,12 @@ export type QuickLookKeyEvent = {
   metaKey: boolean
   altKey: boolean
   ctrlKey: boolean
+  /**
+   *  `KeyboardEvent.repeat` (`NSEvent.isARepeat`): an auto-repeat of a held key. The
+   *  typing intercept needs it so a held Backspace that emptied the quick filter's
+   *  pattern doesn't repeat into "go to parent" (`routeTypingKey`).
+   */
+  repeat: boolean
 }
 
 /**

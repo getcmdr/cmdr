@@ -61,8 +61,11 @@ export interface TypeToJumpState {
   readonly held: boolean
   /** Holds `pattern` as the buffer, shown with no timers, without matching it. */
   hold: (pattern: string) => void
-  /** Drops the held pattern's last character and matches what's left, if anything. */
-  backspaceHeld: () => void
+  /**
+   * Drops the buffer's last character and matches what's left, if anything. A plain jump
+   * restarts its timers, and ends once the buffer empties; a held one stays, empty.
+   */
+  backspace: () => void
   /** Ends a hold and clears, however it stands. */
   release: () => void
   /**
@@ -147,10 +150,16 @@ export function createTypeToJumpState(options: TypeToJumpStateOptions): TypeToJu
     indicatorStale = false
   }
 
-  function backspaceHeld() {
+  function backspace() {
     buffer = Array.from(buffer).slice(0, -1).join('')
     generation = generation + 1
-    if (buffer !== '') onMatch(buffer, generation)
+    if (buffer === '') {
+      // A held pattern stays on as an empty badge (the session closes it); a plain jump ends.
+      clear()
+      return
+    }
+    if (!held) scheduleTimers()
+    onMatch(buffer, generation)
   }
 
   function release() {
@@ -196,7 +205,7 @@ export function createTypeToJumpState(options: TypeToJumpStateOptions): TypeToJu
     appendChar,
     clear,
     hold,
-    backspaceHeld,
+    backspace,
     release,
     dispose,
   }

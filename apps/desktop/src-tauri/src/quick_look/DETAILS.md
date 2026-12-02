@@ -51,6 +51,10 @@ the central keyboard+menu dedup catches a menu duplicate, and closes on plain Sp
 Space to the pane. The close notification remains the native side's source of truth for state and
 the frontend's `quick-look-closed` event.
 
+Only keydowns cross (`handleEvent:` returns NO for the rest), so `QuickLookKeyEvent.repeat` (`NSEvent.isARepeat`) is
+the one sign of a held key: the typing intercept needs it to keep a held Backspace that emptied a pattern from repeating
+into "go to parent" (`apps/desktop/src/lib/file-explorer/pane/DETAILS.md` § type-to-jump).
+
 `quick_look_open` and `quick_look_set_path` answer a `QuickLookOutcome`: `shown`, `notPreviewable`, `tooLarge { size,
 limit }`, or `superseded`. A volume whose paths macOS can't preview (MTP) opens nothing and no close event follows, so
 the frontend drops its optimistic `isOpen` on anything but `shown`; a stale `true` would make the next Space close a

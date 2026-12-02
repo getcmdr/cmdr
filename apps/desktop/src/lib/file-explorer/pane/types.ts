@@ -362,8 +362,13 @@ export interface FilePaneAPI {
   handleJumpKeystroke(char: string): void
   /** Type-to-jump: true while the buffer has content (before the reset timeout empties it). */
   isJumpActive(): boolean
+  /** Type-to-jump: drop the buffer's last character and re-jump; emptying it ends the jump. */
+  backspaceJump(): void
   /** Type-to-jump: clear the buffer + hide the indicator immediately. */
   clearJumpState(): void
+  /** Typing intercept: whether the Backspace being held edited a pattern (`routeTypingKey`, #1642). */
+  isBackspaceHoldClaimed(): boolean
+  setBackspaceHoldClaimed(claimed: boolean): void
 
   /** Quick filter: `pane.quickFilter` (⌃S), which opens the badge or switches it between Filter and Jump. */
   cycleQuickFilter(): void

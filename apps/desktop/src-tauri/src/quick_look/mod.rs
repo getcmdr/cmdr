@@ -76,6 +76,10 @@ pub struct QuickLookKeyEvent {
     pub meta_key: bool,
     pub alt_key: bool,
     pub ctrl_key: bool,
+    /// `KeyboardEvent.repeat` (`NSEvent.isARepeat`): an auto-repeat of a held key. The
+    /// typing intercept needs it so a held Backspace that emptied the quick filter's
+    /// pattern doesn't repeat into "go to parent" (`routeTypingKey`).
+    pub repeat: bool,
 }
 
 /// `quick-look-closed`: the preview panel left the screen (our `orderOut:`, the

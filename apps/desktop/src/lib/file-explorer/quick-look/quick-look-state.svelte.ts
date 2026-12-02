@@ -43,6 +43,8 @@ export interface QuickLookKeyEventPayload {
   metaKey: boolean
   altKey: boolean
   ctrlKey: boolean
+  /** An auto-repeat of a held key, so a held Backspace can't repeat into `nav.parent` (`routeTypingKey`). */
+  repeat: boolean
 }
 
 /**

@@ -22,6 +22,7 @@
     import { type ViewMode } from '#lib/app-status-store.js'
     import type { CommandId, McpSelectMode, McpTabAction, ConfirmDialogType } from '#lib/commands/index.js'
     import type { SelectionActionArgs } from '../../../routes/(main)/explorer-api'
+    import type { QuickLookKeyEventPayload } from '../quick-look/quick-look-state.svelte'
     import {
         listen,
         type Location,
@@ -1107,14 +1108,7 @@
     }
 
     // noinspection JSUnusedGlobalSymbols -- consumed by quick-look-state
-    export function routePanelKey(payload: {
-        key: string
-        code: string
-        shiftKey: boolean
-        metaKey: boolean
-        altKey: boolean
-        ctrlKey: boolean
-    }) {
+    export function routePanelKey(payload: QuickLookKeyEventPayload) {
         paneCommands.routePanelKey(payload)
     }
 

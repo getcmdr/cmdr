@@ -87,7 +87,12 @@ export interface TypingKeyTarget {
   isRenaming(): boolean
   isJumpActive(): boolean
   handleJumpKeystroke(char: string): void
+  /** Drops the jump buffer's last character and re-jumps; emptying it ends the jump. */
+  backspaceJump(): void
   clearJumpState(): void
+  /** Whether the Backspace being held edited a pattern, so its repeats stay with it (`routeTypingKey`). */
+  isBackspaceHoldClaimed(): boolean
+  setBackspaceHoldClaimed(claimed: boolean): void
   /** True when typing in this pane narrows the list (the `filter` mode) instead of jumping. */
   isQuickFilterMode(): boolean
   /** True while the quick filter holds a pattern. */
@@ -117,8 +122,8 @@ export function typingFilters(mode: 'filter' | 'jump'): boolean {
  * can't drift (landmine L9). Returns true when it consumed the key; on false the
  * caller hands the key to the pane's own handler.
  *
- * Jump mode: letters/digits (and, mid-jump, any printable) feed the buffer;
- * reset keys clear it and fall through.
+ * Jump mode: letters/digits (and, mid-jump, any printable) feed the buffer, and
+ * Backspace mid-jump edits it; other reset keys clear it and fall through.
  *
  * Filter mode (Total Commander's quick filter): letters/digits start the
  * pattern and always extend it. Once it's active, any other printable extends it
@@ -133,13 +138,35 @@ export function typingFilters(mode: 'filter' | 'jump'): boolean {
  * A ⌃S session (`quick-filter-session.svelte.ts`) takes this same Filter route on both of its
  * kinds, even with an empty pattern: `isQuickFilterMode` and `isQuickFilterActive` say yes, and
  * the session sends the pattern's edits to whichever controller is on.
+ *
+ * A held Backspace that edited a pattern (either mode) belongs to it for the whole hold
+ * (#1642): once the pattern is empty, its auto-repeats are swallowed, so going up takes a
+ * fresh press. The claim ends on any non-repeat keydown and on `releaseTypingKey`. A hold
+ * that started with no pattern still repeats into `nav.parent`, climbing on purpose.
  */
 export function routeTypingKey(pane: TypingKeyTarget, e: KeyboardEvent): boolean {
   if (pane.isRenaming()) return false
-  if (pane.isQuickFilterMode()) return routeFilterKey(pane, e)
+  // Any fresh press ends a claim, which also covers a keyup lost to a focus change.
+  if (!e.repeat) pane.setBackspaceHoldClaimed(false)
+  if (pane.isQuickFilterMode() ? routeFilterKey(pane, e) : routeJumpKey(pane, e)) return true
+  return e.repeat && e.key === 'Backspace' && pane.isBackspaceHoldClaimed()
+}
 
-  if (isTypeToJumpChar(e) || (pane.isJumpActive() && isPrintableJumpContinuation(e))) {
+/** The keyup half of `routeTypingKey`: releasing Backspace ends its hold's claim. */
+export function releaseTypingKey(pane: TypingKeyTarget, e: KeyboardEvent): void {
+  if (e.key === 'Backspace') pane.setBackspaceHoldClaimed(false)
+}
+
+/** `routeTypingKey` in Jump mode: what extends, edits, or clears the buffer. */
+function routeJumpKey(pane: TypingKeyTarget, e: KeyboardEvent): boolean {
+  const active = pane.isJumpActive()
+  if (isTypeToJumpChar(e) || (active && isPrintableJumpContinuation(e))) {
     pane.handleJumpKeystroke(e.key)
+    return true
+  }
+  if (active && e.key === 'Backspace' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    pane.backspaceJump()
+    pane.setBackspaceHoldClaimed(true)
     return true
   }
   if (isTypeToJumpResetKey(e)) {
@@ -170,6 +197,7 @@ function routeFilterKey(pane: TypingKeyTarget, e: KeyboardEvent): boolean {
   if (!active || e.metaKey || e.ctrlKey || e.altKey) return false
   if (e.key === 'Backspace') {
     pane.backspaceQuickFilter()
+    pane.setBackspaceHoldClaimed(true)
     return true
   }
   if (e.key === 'Escape') {

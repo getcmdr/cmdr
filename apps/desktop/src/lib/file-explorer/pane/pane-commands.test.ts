@@ -47,6 +47,17 @@ import { createPaneCommands } from './pane-commands'
  * select-mode tests can assert exactly which pane method fired. Reads override
  * the defaults via the config bag.
  */
+/** A real per-pane Backspace-hold claim, so a test can see a held key's repeats routed. */
+function backspaceHoldLatch() {
+  let claimed = false
+  return {
+    isBackspaceHoldClaimed: () => claimed,
+    setBackspaceHoldClaimed: (next: boolean) => {
+      claimed = next
+    },
+  }
+}
+
 function buildPaneRef(
   overrides: Partial<{
     listingId: string
@@ -110,6 +121,7 @@ function buildPaneRef(
     handleKeyDown: vi.fn(),
     handleJumpKeystroke: vi.fn(),
     isJumpActive: () => overrides.isJumpActive ?? false,
+    backspaceJump: vi.fn(),
     clearJumpState: vi.fn(),
     isQuickFilterMode: vi.fn(() => false),
     isQuickFilterActive: vi.fn(() => false),
@@ -118,6 +130,7 @@ function buildPaneRef(
     clearQuickFilter: vi.fn(),
     isFilterTypingLive: vi.fn(() => false),
     endFilterTyping: vi.fn(),
+    ...backspaceHoldLatch(),
     noteFilterKeyRanCommand: vi.fn(),
     // Delegate spies
     toggleVolumeChooser: vi.fn(),
@@ -383,7 +396,16 @@ describe('getPathToCopyUnderCursor', () => {
 
 describe('routePanelKey type-to-jump intercept mirroring', () => {
   function payload(over: Partial<Parameters<ReturnType<typeof create>['routePanelKey']>[0]> = {}) {
-    return { key: 'a', code: 'KeyA', shiftKey: false, metaKey: false, altKey: false, ctrlKey: false, ...over }
+    return {
+      key: 'a',
+      code: 'KeyA',
+      shiftKey: false,
+      metaKey: false,
+      altKey: false,
+      ctrlKey: false,
+      repeat: false,
+      ...over,
+    }
   }
 
   it('routes a printable char to handleJumpKeystroke and does NOT forward to handleKeyDown', () => {
@@ -426,6 +448,22 @@ describe('routePanelKey type-to-jump intercept mirroring', () => {
     const cmds = create(buildAccess({ paneRefs: { left: ref } }))
     cmds.routePanelKey(payload({ key: '-', code: 'Minus' }))
     expect(ref.handleJumpKeystroke).not.toHaveBeenCalled()
+    expect(ref.handleKeyDown).toHaveBeenCalledOnce()
+  })
+
+  // #1642: the panel road needs `repeat` too, or a held Backspace climbs folders behind the panel.
+  it('keeps a held Backspace that emptied the jump from repeating into the parent folder', () => {
+    let active = true
+    const ref = { ...buildPaneRef(), isJumpActive: () => active }
+    ref.backspaceJump.mockImplementation(() => {
+      active = false
+    })
+    const cmds = create(buildAccess({ paneRefs: { left: ref } }))
+    cmds.routePanelKey(payload({ key: 'Backspace', code: 'Backspace' }))
+    cmds.routePanelKey(payload({ key: 'Backspace', code: 'Backspace', repeat: true }))
+    expect(ref.backspaceJump).toHaveBeenCalledOnce()
+    expect(ref.handleKeyDown).not.toHaveBeenCalled()
+    cmds.routePanelKey(payload({ key: 'Backspace', code: 'Backspace' }))
     expect(ref.handleKeyDown).toHaveBeenCalledOnce()
   })
 

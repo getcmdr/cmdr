@@ -418,10 +418,20 @@ things moved at once the cause wins (the filter's count or clearing over the sel
 speaks through the cursor row it lands on.
 
 **Type-to-jump factory.** One `createTypeToJumpState` instance per pane, inside `FilePane`. Reset triggers (ESC, arrows,
-Page/Home/End, Enter, Tab, Backspace, rename entry, context menu, drag start, pane switch, tab switch, dir change,
-re-sort, listing replace) all call the factory's `clearJumpState()`. The generation counter discards stale async match
-responses. Backend match runs in `crates/cmdr-listing/src/fuzzy_jump.rs`. The Servers list and a share list are
-listings, so they jump the same way.
+Page/Home/End, Enter, Tab, Backspace with no jump on, rename entry, context menu, drag start, pane switch, tab switch,
+dir change, re-sort, listing replace) all call the factory's `clearJumpState()`. Backspace mid-jump edits instead
+(`backspace`, shared with the ⌃S Jump session): it drops the last character, re-jumps, and restarts the reset timer, and
+emptying the buffer ends the jump. The generation counter discards stale async match responses. Backend match runs in
+`crates/cmdr-listing/src/fuzzy_jump.rs`. The Servers list and a share list are listings, so they jump the same way.
+
+**A held Backspace belongs to the pattern it started on** (#1642). Once a Backspace keydown edits a pattern (filter,
+jump, or either ⌃S kind), the pane's claim (`isBackspaceHoldClaimed`) makes `routeTypingKey` swallow that hold's
+auto-repeats after the pattern empties, so going up takes a fresh press. The claim ends on the Backspace keyup
+(`releaseTypingKey`, from `key-dispatch.ts`) and on any non-repeat keydown, which covers a keyup lost to a focus change.
+**Why**: nothing told a repeat from a fresh press, so holding Backspace to clear a pattern climbed the folder tree. A
+hold that starts with no pattern still repeats into `nav.parent`: climbing on purpose keeps working. The Quick Look
+panel forwards no keyups, so `QuickLookKeyEvent` carries `repeat` (`NSEvent.isARepeat`) and the next fresh press ends
+the claim.
 
 **Quick filter (Filter typing mode, the default).** `fileExplorer.typeToJump.mode` picks what typing does: `filter`
 (Total Commander's quick filter) or `jump`, and the network views always jump (`typingFilters`). `routeTypingKey`
@@ -460,7 +470,8 @@ filter), and everything the pane reads (count, rows, selection, diffs) is the fi
   above the setting for this pane until Esc, the ×, or the folder changing, and it has to survive the jump reset
   triggers, so on Jump the buffer is HELD (`hold` in `type-to-jump-state.svelte.ts`): no timers, and `clear` is a no-op
   until `release`. Both kinds take `routeFilterKey`, so Backspace edits and arrows navigate either way; Backspace on an
-  empty badge closes it. The network views open on Jump and stay there; a load or search results ignores the key.
+  empty badge closes it, and a held one's later repeats stop there (the held-Backspace claim above). The network views
+  open on Jump and stay there; a load or search results ignores the key.
 - **Decision: the caret is drawn, ❌ not a text field.** A real input would take DOM focus off the list (the focus model
   above) and the arrows with it, and moving around while the pattern stays editable is the point of ⌃S. So edits happen
   at the end only. It doesn't blink, which would keep the compositor awake while a badge is up.

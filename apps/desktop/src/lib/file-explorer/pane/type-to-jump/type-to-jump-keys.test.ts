@@ -6,7 +6,7 @@ import { beforeEach, describe, it, expect, onTestFinished, vi } from 'vitest'
 import { withPlatform } from '#lib/platform/test-platform.js'
 import { keydownWithAltGraph } from '#lib/shortcuts/test-key-events.js'
 import { isBoundByAnyCommand } from '#lib/shortcuts/index.js'
-import { routeTypingKey, typingFilters, type TypingKeyTarget } from './type-to-jump-keys'
+import { releaseTypingKey, routeTypingKey, typingFilters, type TypingKeyTarget } from './type-to-jump-keys'
 
 vi.mock('#lib/shortcuts/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/shortcuts/index.js')>()),
@@ -19,6 +19,7 @@ beforeEach(() => {
 
 /** The target with its spies as plain `vi.fn()` properties (not `TypingKeyTarget` methods), so asserting on one isn't an unbound method. */
 function pane(mode: 'jump' | 'filter', active = false, renaming = false, typingLive = false) {
+  let backspaceHoldClaimed = false
   const target = {
     isFilterTypingLive: () => typingLive,
     endFilterTyping: vi.fn(),
@@ -26,17 +27,40 @@ function pane(mode: 'jump' | 'filter', active = false, renaming = false, typingL
     isRenaming: () => renaming,
     isJumpActive: () => active,
     handleJumpKeystroke: vi.fn(),
+    backspaceJump: vi.fn(),
     clearJumpState: vi.fn(),
     isQuickFilterMode: () => mode === 'filter',
     isQuickFilterActive: () => active,
     appendQuickFilter: vi.fn(),
     backspaceQuickFilter: vi.fn(),
     clearQuickFilter: vi.fn(),
+    isBackspaceHoldClaimed: () => backspaceHoldClaimed,
+    setBackspaceHoldClaimed: (claimed: boolean) => {
+      backspaceHoldClaimed = claimed
+    },
   } satisfies TypingKeyTarget
   return target
 }
 
+/**
+ * A pane whose pattern really shrinks, in either mode: `pattern` is the jump buffer or the
+ * filter's pattern, and an emptied one ends it (as a plain filter and a plain jump do).
+ */
+function patternPane(mode: 'jump' | 'filter', initial: string) {
+  const p = pane(mode)
+  const state = { pattern: initial }
+  const shrink = () => {
+    state.pattern = state.pattern.slice(0, -1)
+  }
+  p.isJumpActive = () => state.pattern !== ''
+  p.isQuickFilterActive = () => state.pattern !== ''
+  p.backspaceJump.mockImplementation(shrink)
+  p.backspaceQuickFilter.mockImplementation(shrink)
+  return { p, state, edits: mode === 'jump' ? p.backspaceJump : p.backspaceQuickFilter }
+}
+
 const key = (k: string, mods: KeyboardEventInit = {}) => new KeyboardEvent('keydown', { key: k, ...mods })
+const held = (k: string) => key(k, { repeat: true })
 
 describe('typingFilters', () => {
   it('follows the setting, the Servers list and a share list included (both are listings)', () => {
@@ -198,6 +222,62 @@ describe('routeTypingKey in jump mode', () => {
     expect(p.handleJumpKeystroke).toHaveBeenCalledWith('д')
     expect(routeTypingKey(p, key('-'))).toBe(false)
     expect(routeTypingKey(p, key(' '))).toBe(false)
+  })
+
+  // Regression: Backspace mid-jump cleared the buffer and went up a folder.
+  it('edits an active jump with Backspace and keeps the key from going up', () => {
+    const p = pane('jump', true)
+    expect(routeTypingKey(p, key('Backspace'))).toBe(true)
+    expect(p.backspaceJump).toHaveBeenCalledOnce()
+    expect(p.clearJumpState).not.toHaveBeenCalled()
+  })
+
+  it('lets Backspace go up with no jump on, and ⌘Backspace through mid-jump', () => {
+    expect(routeTypingKey(pane('jump'), key('Backspace'))).toBe(false)
+    const p = pane('jump', true)
+    expect(routeTypingKey(p, key('Backspace', { metaKey: true }))).toBe(false)
+    expect(p.backspaceJump).not.toHaveBeenCalled()
+  })
+})
+
+// #1642: a held Backspace that emptied the pattern kept auto-repeating into `nav.parent`.
+describe.each(['filter', 'jump'] as const)('a held Backspace in %s mode', (mode) => {
+  it('edits the pattern, then swallows the repeats once it is empty', () => {
+    const { p, state, edits } = patternPane(mode, 'ab')
+    expect(routeTypingKey(p, key('Backspace'))).toBe(true)
+    expect(routeTypingKey(p, held('Backspace'))).toBe(true)
+    expect(state.pattern).toBe('')
+    for (let i = 0; i < 3; i++) expect(routeTypingKey(p, held('Backspace'))).toBe(true)
+    expect(edits).toHaveBeenCalledTimes(2)
+  })
+
+  it('goes up on a fresh press after the hold', () => {
+    const { p } = patternPane(mode, 'a')
+    routeTypingKey(p, key('Backspace'))
+    routeTypingKey(p, held('Backspace'))
+    expect(routeTypingKey(p, key('Backspace'))).toBe(false)
+  })
+
+  it('lets go on the Backspace keyup', () => {
+    const { p } = patternPane(mode, 'a')
+    routeTypingKey(p, key('Backspace'))
+    releaseTypingKey(p, new KeyboardEvent('keyup', { key: 'Backspace' }))
+    expect(routeTypingKey(p, held('Backspace'))).toBe(false)
+  })
+
+  it("lets go on another key's keydown, in case the keyup got lost", () => {
+    const { p } = patternPane(mode, 'a')
+    routeTypingKey(p, key('Backspace'))
+    routeTypingKey(p, key('ArrowDown'))
+    expect(routeTypingKey(p, held('Backspace'))).toBe(false)
+  })
+})
+
+describe('a held Backspace with no pattern', () => {
+  it.each(['filter', 'jump'] as const)('keeps climbing folders in %s mode, as holding it on purpose does', (mode) => {
+    const p = pane(mode)
+    expect(routeTypingKey(p, key('Backspace'))).toBe(false)
+    for (let i = 0; i < 3; i++) expect(routeTypingKey(p, held('Backspace'))).toBe(false)
   })
 })
 

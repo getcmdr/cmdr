@@ -979,6 +979,18 @@
     export function clearJumpState(): void {
         jump.clearJumpState()
     }
+    export function backspaceJump(): void {
+        jump.backspace()
+    }
+
+    // Whether the Backspace being held edited a pattern (`routeTypingKey`); per pane, not reactive.
+    let backspaceHoldClaimed = false
+    export function isBackspaceHoldClaimed(): boolean {
+        return backspaceHoldClaimed
+    }
+    export function setBackspaceHoldClaimed(claimed: boolean): void {
+        backspaceHoldClaimed = claimed
+    }
 
     // Quick filter delegates (`FilePaneAPI`), driven by `routeTypingKey` and `pane.quickFilter`.
     export function isQuickFilterMode(): boolean {

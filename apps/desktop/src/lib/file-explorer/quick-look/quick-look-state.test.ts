@@ -129,7 +129,15 @@ describe('quickLookState', () => {
     teardown = await initQuickLookListeners(() => undefined, dispatchKeyboard)
     quickLookState.isOpen = true
     handlers['quick-look-key']({
-      payload: { key: ' ', code: 'Space', shiftKey: true, metaKey: false, altKey: false, ctrlKey: false },
+      payload: {
+        key: ' ',
+        code: 'Space',
+        shiftKey: true,
+        metaKey: false,
+        altKey: false,
+        ctrlKey: false,
+        repeat: false,
+      },
     })
     expect(dispatchKeyboard).toHaveBeenCalledExactlyOnceWith('file.quickLook')
     expect(quickLookCloseMock).not.toHaveBeenCalled()
@@ -146,7 +154,7 @@ describe('quickLookState', () => {
     // `payload.shiftKey && payload.key === ' '` test matched both, so any ⇧Space
     // superset dismissed the panel on its way elsewhere.
     handlers['quick-look-key']({
-      payload: { key: ' ', code: 'Space', shiftKey: true, metaKey: false, altKey: true, ctrlKey: false },
+      payload: { key: ' ', code: 'Space', shiftKey: true, metaKey: false, altKey: true, ctrlKey: false, repeat: false },
     })
     expect(quickLookCloseMock).not.toHaveBeenCalled()
     expect(quickLookState.isOpen).toBe(true)
@@ -163,7 +171,15 @@ describe('quickLookState', () => {
     teardown = await initQuickLookListeners(() => fakeExplorer, noDispatch)
     quickLookState.isOpen = true
     handlers['quick-look-key']({
-      payload: { key: ' ', code: 'Space', shiftKey: false, metaKey: false, altKey: false, ctrlKey: false },
+      payload: {
+        key: ' ',
+        code: 'Space',
+        shiftKey: false,
+        metaKey: false,
+        altKey: false,
+        ctrlKey: false,
+        repeat: false,
+      },
     })
     expect(routePanelKey).not.toHaveBeenCalled()
     expect(quickLookCloseMock).toHaveBeenCalledTimes(1)
@@ -183,6 +199,7 @@ describe('quickLookState', () => {
       metaKey: false,
       altKey: false,
       ctrlKey: false,
+      repeat: false,
     }
     handlers['quick-look-key']({ payload })
     expect(routePanelKey).toHaveBeenCalledWith(payload)

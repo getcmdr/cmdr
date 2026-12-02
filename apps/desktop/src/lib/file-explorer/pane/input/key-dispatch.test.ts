@@ -11,6 +11,7 @@ function makePaneRef(overrides: Record<string, unknown> = {}) {
     isRenaming: vi.fn(() => false),
     isJumpActive: vi.fn(() => false),
     handleJumpKeystroke: vi.fn(),
+    backspaceJump: vi.fn(),
     clearJumpState: vi.fn(),
     isQuickFilterMode: vi.fn(() => false),
     isQuickFilterActive: vi.fn(() => false),
@@ -20,6 +21,8 @@ function makePaneRef(overrides: Record<string, unknown> = {}) {
     isFilterTypingLive: vi.fn(() => false),
     endFilterTyping: vi.fn(),
     noteFilterKeyRanCommand: vi.fn(),
+    isBackspaceHoldClaimed: vi.fn(() => false),
+    setBackspaceHoldClaimed: vi.fn(),
     handleKeyDown: vi.fn(),
     handleKeyUp: vi.fn(),
     focusList: vi.fn(() => false),
@@ -139,6 +142,15 @@ describe('createKeyDispatch', () => {
     kd.handleKeyUp(e)
 
     expect(left.handleKeyUp).toHaveBeenCalledWith(e)
+  })
+
+  it("handleKeyUp on Backspace ends the hold's claim on its repeats (#1642)", () => {
+    const left = makePaneRef()
+    const kd = setup({ left })
+
+    kd.handleKeyUp(new KeyboardEvent('keyup', { key: 'Backspace' }))
+
+    expect(left.setBackspaceHoldClaimed).toHaveBeenCalledWith(false)
   })
 
   describe('handleFocusGuard', () => {
