@@ -24,6 +24,14 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.s3VersionsKeptEnabled": "Den här bucketen sparar versioner, så de raderade filerna lagras kvar (och debiteras) som äldre versioner tills du raderar dem i din leverantörs konsol.",
+  "@fileOperations.delete.s3VersionsKeptEnabled": {
+    "sourceHash": "cb3c01e"
+  },
+  "fileOperations.delete.s3VersionsKeptSuspended": "Den här bucketen sparade versioner tidigare, så äldre versioner av de här filerna kan lagras kvar (och debiteras) tills du raderar dem i din leverantörs konsol.",
+  "@fileOperations.delete.s3VersionsKeptSuspended": {
+    "sourceHash": "91d859b"
+  },
   "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {En del av det du har markerat finns bara online. Att flytta dem till Papperskorgen skulle <strong>hämta dem först</strong>. Därför erbjuder Cmdr här bara att <strong>radera</strong> hela markeringen. Ingen kopia hamnar i Papperskorgen, men molntjänster brukar behålla raderade filer i ungefär 30 dagar. Välj ”Radera permanent” om det är okej att radera, annars avbryt den här dialogen och gör antingen alla filer tillgängliga offline först, eller avmarkera alla filer som bara finns online.} other {En del av det du har markerat finns bara online. Att flytta dem till papperskorgen skulle <strong>hämta dem först</strong>. Därför erbjuder Cmdr här bara att <strong>radera</strong> hela markeringen. Ingen kopia hamnar i papperskorgen, men molntjänster brukar behålla sin egen papperskorg i ungefär 30 dagar. Klicka på ”Radera” om det är okej att radera, annars avbryt den här dialogen och gör antingen alla filer tillgängliga offline först, eller avmarkera alla filer som bara finns online.}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
     "sourceHash": "88a6cc7"

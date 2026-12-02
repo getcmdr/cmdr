@@ -24,6 +24,14 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.s3VersionsKeptEnabled": "Tento bucket uchovává verze, takže smazané soubory zůstanou uložené (a účtované) jako starší verze, dokud je nesmažete v konzoli svého poskytovatele.",
+  "@fileOperations.delete.s3VersionsKeptEnabled": {
+    "sourceHash": "cb3c01e"
+  },
+  "fileOperations.delete.s3VersionsKeptSuspended": "Tento bucket dřív uchovával verze, takže starší verze těchto souborů můžou zůstat uložené (a účtované), dokud je nesmažete v konzoli svého poskytovatele.",
+  "@fileOperations.delete.s3VersionsKeptSuspended": {
+    "sourceHash": "91d859b"
+  },
   "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {Část výběru je dostupná jen online. Přesunutí těchto položek do koše by je <strong>nejdřív stáhlo</strong>. V takovém případě Cmdr nabízí jen <strong>smazání</strong> celého výběru. V koši nezůstanou žádné kopie, ale cloudové služby obvykle drží smazané soubory asi 30 dní. Pokud vám smazání nevadí, vyberte „Smazat trvale“. Jinak toto dialogové okno zrušte a buď nejdřív všechny soubory stáhněte, nebo zrušte výběr všech souborů dostupných jen online.} other {Část výběru je dostupná jen online. Přesunutí těchto položek do koše by je <strong>nejdřív stáhlo</strong>. V takovém případě Cmdr nabízí jen <strong>smazání</strong> celého výběru. V koši nezůstanou žádné kopie, ale cloudové služby obvykle mají vlastní koš, kde smazané soubory drží asi 30 dní. Pokud vám smazání nevadí, klikněte na „Smazat“. Jinak toto dialogové okno zrušte a buď nejdřív všechny soubory stáhněte, nebo zrušte výběr všech souborů dostupných jen online.}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
     "sourceHash": "88a6cc7"

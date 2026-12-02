@@ -24,6 +24,14 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.s3VersionsKeptEnabled": "Bộ chứa này giữ lại các phiên bản, nên các tệp đã xóa vẫn được lưu (và tính phí) dưới dạng phiên bản cũ cho đến khi bạn xóa chúng trong bảng điều khiển của nhà cung cấp.",
+  "@fileOperations.delete.s3VersionsKeptEnabled": {
+    "sourceHash": "cb3c01e"
+  },
+  "fileOperations.delete.s3VersionsKeptSuspended": "Bộ chứa này từng giữ lại các phiên bản, nên các phiên bản cũ của những tệp này có thể vẫn được lưu (và tính phí) cho đến khi bạn xóa chúng trong bảng điều khiển của nhà cung cấp.",
+  "@fileOperations.delete.s3VersionsKeptSuspended": {
+    "sourceHash": "91d859b"
+  },
   "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {Một phần lựa chọn của bạn chỉ có trực tuyến. Chuyển chúng vào Thùng rác sẽ <strong>tải chúng về trước</strong>. Vì vậy ở đây Cmdr chỉ đề nghị <strong>xóa</strong> toàn bộ lựa chọn. Sẽ không có bản sao nào trong Thùng rác, nhưng các dịch vụ đám mây thường giữ các tệp đã xóa khoảng 30 ngày. Hãy chọn “Xóa vĩnh viễn” nếu bạn đồng ý xóa, nếu không hãy hủy hộp thoại này rồi tải về tất cả tệp để dùng ngoại tuyến trước, hoặc bỏ chọn tất cả tệp chỉ có trực tuyến.} other {Một phần lựa chọn của bạn chỉ có trực tuyến. Chuyển chúng vào thùng rác sẽ <strong>tải chúng về trước</strong>. Vì vậy ở đây Cmdr chỉ đề nghị <strong>xóa</strong> toàn bộ lựa chọn. Sẽ không có bản sao nào trong thùng rác, nhưng các dịch vụ đám mây thường giữ thùng rác riêng của họ khoảng 30 ngày. Hãy bấm “Xóa” nếu bạn đồng ý xóa, nếu không hãy hủy hộp thoại này rồi tải về tất cả tệp để dùng ngoại tuyến trước, hoặc bỏ chọn tất cả tệp chỉ có trực tuyến.}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
     "sourceHash": "88a6cc7"

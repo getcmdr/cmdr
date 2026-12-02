@@ -23,6 +23,14 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.s3VersionsKeptEnabled": "这个存储桶会保留版本，所以删除的文件会作为旧版本继续存储（并计费），直到你在提供方的控制台里删除它们。",
+  "@fileOperations.delete.s3VersionsKeptEnabled": {
+    "sourceHash": "cb3c01e"
+  },
+  "fileOperations.delete.s3VersionsKeptSuspended": "这个存储桶以前保留过版本，所以这些文件的旧版本可能还会继续存储（并计费），直到你在提供方的控制台里删除它们。",
+  "@fileOperations.delete.s3VersionsKeptSuspended": {
+    "sourceHash": "91d859b"
+  },
   "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {你选中的内容里有一部分只在云端。把它们移到回收站得<strong>先下载回来</strong>。所以 Cmdr 在这里只提供<strong>删除</strong>整个选择。回收站里不会留副本，不过云服务通常会把删除的文件保留约 30 天。如果可以删除，请选择“彻底删除”；否则就取消这个对话框，先把所有文件设为离线可用，或者取消选择所有只在云端的文件。} other {你选中的内容里有一部分只在云端。把它们移到废纸篓得<strong>先下载回来</strong>。所以 Cmdr 在这里只提供<strong>删除</strong>整个选择。废纸篓里不会留副本，不过云服务通常会在自己的回收站里保留约 30 天。如果可以删除，请点按“删除”；否则就取消这个对话框，先把所有文件设为离线可用，或者取消选择所有只在云端的文件。}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
     "sourceHash": "88a6cc7"

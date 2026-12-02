@@ -23,6 +23,14 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.s3VersionsKeptEnabled": "Este bucket guarda versiones, así que los archivos eliminados siguen almacenados (y facturados) como versiones anteriores hasta que los elimines en la consola de tu proveedor.",
+  "@fileOperations.delete.s3VersionsKeptEnabled": {
+    "sourceHash": "cb3c01e"
+  },
+  "fileOperations.delete.s3VersionsKeptSuspended": "Este bucket guardaba versiones antes, así que las versiones anteriores de estos archivos pueden seguir almacenadas (y facturadas) hasta que las elimines en la consola de tu proveedor.",
+  "@fileOperations.delete.s3VersionsKeptSuspended": {
+    "sourceHash": "91d859b"
+  },
   "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {Parte de tu selección está solo en línea. Moverlos a la Papelera de reciclaje los <strong>descargaría primero</strong>. Por eso aquí Cmdr solo ofrece <strong>eliminar</strong> la selección entera. No quedará ninguna copia en la Papelera de reciclaje, pero los servicios en la nube suelen guardar los archivos eliminados durante unos 30 días. Selecciona “Eliminar permanentemente” si te parece bien eliminarlos; si no, cancela este diálogo y haz que todos los archivos estén disponibles sin conexión, o deselecciona todos los archivos que están solo en línea.} other {Parte de tu selección está solo en línea. Moverlos a la papelera los <strong>descargaría primero</strong>. Por eso aquí Cmdr solo ofrece <strong>eliminar</strong> la selección entera. No quedará ninguna copia en la papelera, pero los servicios en la nube suelen guardar su propia papelera durante unos 30 días. Haz clic en “Eliminar” si te parece bien eliminarlos; si no, cancela este diálogo y haz que todos los archivos estén disponibles sin conexión, o deselecciona todos los archivos que están solo en línea.}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
     "sourceHash": "88a6cc7"

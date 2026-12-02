@@ -24,6 +24,14 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.s3VersionsKeptEnabled": "Dieser Bucket bewahrt Versionen auf, daher werden die gelöschten Dateien weiter als ältere Versionen gespeichert (und berechnet), bis du sie in der Konsole deines Anbieters löschst.",
+  "@fileOperations.delete.s3VersionsKeptEnabled": {
+    "sourceHash": "cb3c01e"
+  },
+  "fileOperations.delete.s3VersionsKeptSuspended": "Dieser Bucket hat früher Versionen aufbewahrt, daher können ältere Versionen dieser Dateien weiter gespeichert (und berechnet) werden, bis du sie in der Konsole deines Anbieters löschst.",
+  "@fileOperations.delete.s3VersionsKeptSuspended": {
+    "sourceHash": "91d859b"
+  },
   "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {Ein Teil deiner Auswahl ist nur online verfügbar. Diese in den Papierkorb zu bewegen würde sie <strong>zuerst herunterladen</strong>. Deshalb bietet Cmdr hier nur an, die gesamte Auswahl zu <strong>löschen</strong>. Im Papierkorb landet keine Kopie, aber Cloud-Dienste bewahren gelöschte Dateien meist etwa 30 Tage auf. Wähle „Endgültig löschen“, wenn das in Ordnung ist. Sonst brich diesen Dialog ab und mache entweder alle Dateien zuerst offline verfügbar oder wähle alle nur online verfügbaren Dateien ab.} other {Ein Teil deiner Auswahl ist nur online verfügbar. Diese in den Papierkorb zu bewegen würde sie <strong>zuerst herunterladen</strong>. Deshalb bietet Cmdr hier nur an, die gesamte Auswahl zu <strong>löschen</strong>. Im Papierkorb landet keine Kopie, aber Cloud-Dienste bewahren Gelöschtes meist etwa 30 Tage in ihrem eigenen Papierkorb auf. Klicke auf „Löschen“, wenn das in Ordnung ist. Sonst brich diesen Dialog ab und mache entweder alle Dateien zuerst offline verfügbar oder wähle alle nur online verfügbaren Dateien ab.}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
     "sourceHash": "88a6cc7"
