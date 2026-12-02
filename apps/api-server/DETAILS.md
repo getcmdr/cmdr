@@ -353,16 +353,20 @@ dataset is `DEVICE_COUNTS` for fair-use monitoring. All other state (license cod
 link codes, blog likes) lives in Cloudflare KV. Short codes never expire (perpetual licenses last forever); subscription
 validity is checked live via the Paddle API.
 
-**Data location (#805).** The `eu`-jurisdiction twins exist: D1 `cmdr-telemetry-eu` (empty until its cutover) and R2
-`cmdr-error-reports-eu` (a full copy, with per-date expiry rules so copied bundles still go 90 days after their ORIGINAL
-upload). A jurisdiction can only be set when a resource is created, so a move is a copy plus a binding switch. The
-switch, its preconditions (Workers Paid before the D1 import, met since 2026-11-05: Workers Free's 100,000 rows written
-a day is account-wide, so importing ~300,000 rows would have stopped the production database for the day), the gap
-reconcile, and the rollback: `docs/notes/eu-data-moves-2026-11.md`. The local-only tool it drives:
-`scripts/eu-move/worker.js` (❌ never deployed). The presign host follows `R2_ERROR_REPORTS_JURISDICTION`, which
-`error-report-bucket-config.test.ts` pins to the binding's `jurisdiction`, and the deploy workflow migrates by binding
-(`TELEMETRY_DB`), so neither keeps pointing at the old resource after a switch. KV and Analytics Engine have no
-jurisdiction and stay on the global network.
+**Data location (#805).** D1 `cmdr-telemetry-eu` and R2 `cmdr-error-reports-eu` live in Cloudflare's `eu` jurisdiction,
+so the stored data stays in the EU, as `/trust` and privacy policy §6 promise. KV (license activation codes) and
+Analytics Engine have no jurisdiction and stay on the global network. A jurisdiction can only be set when a resource is
+created, so a move is a copy plus a binding switch. The move from the unlocked `cmdr-telemetry` and `cmdr-error-reports`
+cut over on 2026-11-05; the old pair was deleted on 2026-12-02 after a check that the EU side held every old row and
+object (the rows it lacked were ones the retention and synthetic-heartbeat sweeps had since removed), with a SQL export
+of the old database kept on David's NAS (`backups/cmdr/cmdr-us-d1-backup-2026-12-02.sql`). The R2 copy got one lifecycle
+rule per copied date prefix (`copied-prod-<date>`), so copied bundles still expire 90 days after their ORIGINAL upload;
+rules for passed dates can go after 2027-02-03. For a future move, the runbook (export, import, `sqlite_sequence` bump,
+gap reconcile, rollback) and its local-only copy tool are in git:
+`git show d34c2fa1c3:docs/notes/eu-data-moves-2026-11.md` and `git show d34c2fa1c3:apps/api-server/scripts/eu-move/`.
+The presign host follows `R2_ERROR_REPORTS_JURISDICTION`, which `error-report-bucket-config.test.ts` pins to the
+binding's `jurisdiction`, and the deploy workflow migrates by binding (`TELEMETRY_DB`), so neither keeps pointing at an
+old resource after a switch.
 
 **Workers types:** there's no `@cloudflare/workers-types` dependency. `wrangler types` generates
 `worker-configuration.d.ts` from `wrangler.toml`, and `tsconfig.json` includes it. Two things come out of that file: the
