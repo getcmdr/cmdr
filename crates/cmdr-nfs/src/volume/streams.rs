@@ -30,8 +30,9 @@ use crate::errors::map_nfs_error;
 use crate::proto::nfs3::{Fattr3, FileHandle, FileType, FsInfo, Nfs3Client, NfsError, NfsTime};
 use crate::transport::MAX_PAYLOAD;
 
-/// How many READs one stream keeps in flight. SFTP's measured optimum, taken
-/// as the starting point; to be re-measured against a NAS.
+/// How many READs one stream keeps in flight. On a real NAS throughput is flat
+/// from depth 2 up, so 8 is headroom for a longer round trip
+/// (`crates/cmdr-nfs/DETAILS.md` § "Listings and reads").
 pub(super) const READ_WINDOW_DEPTH: usize = 8;
 
 /// Chunks buffered between the producer and the consumer. Peak memory per
@@ -164,10 +165,22 @@ impl NfsVolume {
         offset: u64,
     ) -> Result<ChannelReadStream, VolumeError> {
         let opened = self.open_file(path).await?;
-        Ok(self.stream_opened(opened, offset))
+        Ok(self.stream_opened(opened, offset, READ_WINDOW_DEPTH))
     }
 
-    fn stream_opened(&self, opened: Opened, offset: u64) -> ChannelReadStream {
+    /// [`Self::open_read_stream_impl`] from 0 at `depth` READs in flight, for
+    /// the live-NAS cell that measures which depth to ship (`live_nas_test.rs`).
+    #[cfg(test)]
+    pub(super) async fn open_read_stream_at_depth(
+        &self,
+        path: &AppPath,
+        depth: usize,
+    ) -> Result<ChannelReadStream, VolumeError> {
+        let opened = self.open_file(path).await?;
+        Ok(self.stream_opened(opened, 0, depth))
+    }
+
+    fn stream_opened(&self, opened: Opened, offset: u64, depth: usize) -> ChannelReadStream {
         let size = opened.attrs.size;
         let version = NfsVersion::of(&opened.attrs);
         let (chunk_tx, chunk_rx) = tokio::sync::mpsc::channel(STREAM_CHANNEL_CAPACITY);
@@ -175,7 +188,7 @@ impl NfsVolume {
         // ❌ Never `tokio::spawn`: a backend inherits whatever runtime it's
         // called on, and some callers are OS threads with none.
         self.inner.host.runtime().spawn(produce_stream(
-            chunk_window(opened.file, offset, size, READ_WINDOW_DEPTH, opened.chunk),
+            chunk_window(opened.file, offset, size, depth, opened.chunk),
             chunk_tx,
             cancel_rx,
         ));

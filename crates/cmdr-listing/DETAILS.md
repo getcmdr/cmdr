@@ -1094,9 +1094,13 @@ the stuck call answers when the server comes back differs by filesystem, so reco
 - **`smbfs`**: blocks for as long as the server is silent (116 s observed, with no sign of ending), then answers
   `ENOTCONN` the instant the server is back, and the kernel drops the mount (macOS 27.0, `docker pause` on a Samba
   fixture mounted with `mount_smbfs`, `ls` timed from a second shell, 2026-10-02).
-- **NFS (hard mount)**: blocks until the server answers, then completes, or refuses with `EPERM` if it comes back with
-  stricter exports (the NAS in the issue rewrote its exports as `secure` on restart). Reasoned from GitHub issue #305,
-  not reproduced here.
+- **NFS (hard mount)**: blocks for as long as the service is stopped (56 s observed), then answers the instant it's
+  back: `EPERM` when it returns with stricter exports, and every later call on the mount too, until the export allows
+  this Mac again, when the same mount works with no remount. A QNAP rewrites its exports as `secure` on every NFS start,
+  so after a restart that's the usual answer (verified on QuTS hero h6.0.1 and macOS 27, `mount_nfs -o vers=3` on an
+  export flipped to `insecure`, `/etc/init.d/nfs stop` and `start`, `ls` timed from a second shell, 2026-12-02). In a
+  dev build the pane showed "Still waiting for this folder" 8 s in, then landed on the `EPERM` within 2 s of the
+  restart, as a permission screen whose System Settings advice doesn't fit a server's refusal (#1651).
 
 **The watch.** `read_until_answered` races each read against `StallPolicy::stall_after` (8 s) of silence: no entry count
 growth, since a local read stuck on one `stat` repeats the same number every progress tick. 8 s clears the 0.3–6 s a

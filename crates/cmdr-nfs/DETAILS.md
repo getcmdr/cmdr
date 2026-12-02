@@ -218,10 +218,38 @@ the length and date the caller wants.
   listing goes through `list_for_pane`, the poller's cue; a scan lists through `list_directory_impl` and never starts
   it.
 - **The read window** (`streams.rs`): `cmdr_fs`'s `ReadWindow` (shared with SFTP) over positioned READs of `rtpref`
-  within `rtmax` and 1 MiB, depth 8 (SFTP's measured optimum; re-measure on a NAS). A short answer is re-asked from
-  where it stopped; only `eof` or an empty answer ends a chunk. The length is the fresh LOOKUP's `size` (always present
-  in `fattr3`, so `Known`). `read_range` and `open_read_stream_at_offset` run the same window. 200 MiB off the knfsd
-  fixture streams at about 76 MB/s in a debug build over loopback (2026-10-20, `fixture_test.rs`).
+  within `rtmax` and 1 MiB, depth 8. A short answer is re-asked from where it stopped; only `eof` or an empty answer
+  ends a chunk. The length is the fresh LOOKUP's `size` (always present in `fattr3`, so `Known`). `read_range` and
+  `open_read_stream_at_offset` run the same window. 200 MiB off the knfsd fixture streams at about 76 MB/s in a debug
+  build over loopback (2026-10-20, `fixture_test.rs`).
+- **Why depth 8 stays**: on a real NAS the window stops mattering by depth 2. A 488 MB file off the QNAP, cache-warm,
+  streamed at 25.3 MB/s at depth 1, 29.4 at 2, and 28.6–30.6 at 4, 8, 16, and 32 alike, the link's ceiling (the kernel
+  client read the same file at 18.6 MB/s). Depth 8 costs nothing there and keeps headroom for a longer round trip
+  (verified on QuTS hero h6.0.1, knfsd, Wi-Fi 6 at about 3 ms RTT from macOS 27, release build,
+  `live_nas_test::live_nas_streams_a_file_at_each_depth`, 2026-12-02). Not measured: wired gigabit, and Tailscale (QTS
+  exports to `192.168.1.0/24` only, so a tailnet address gets no `MNT`).
+
+### Live NAS pass
+
+`live_nas_test.rs` (`#[ignore]`d, env-gated) runs the backend against a real server: `NFS_LIVE_HOST`, `NFS_LIVE_EXPORT`
+(as `EXPORT` lists it), optional `NFS_LIVE_UID`/`NFS_LIVE_GID` (default 1000/100), `NFS_LIVE_BIG_DIR`, `NFS_LIVE_READ`
+(an existing file to stream), `NFS_LIVE_DEPTHS`, `NFS_LIVE_ROUNDS`, `NFS_LIVE_WRITE_MIB`, `NFS_LIVE_SCRATCH`,
+`NFS_LIVE_OUTAGE_SECS`. Run it with `cargo test -p cmdr-nfs --release --lib live_nas -- --ignored --nocapture`, ❌ not
+nextest (its 30 s cap ends the depth and outage cells). It writes only inside a scratch folder it creates fresh and
+removes. What the QNAP pass found (verified on QuTS hero h6.0.1, Wi-Fi 6, macOS 27, release build, this file,
+2026-12-02):
+
+- **Connect and list**: the dial took 36–242 ms; a 6,309-entry folder listed in 250–1,230 ms; the root in about 10 ms.
+- **The export is named by its alias.** QTS's `EXPORT` lists `/naspi`, while its `/etc/exports` (and a `mount_nfs`) say
+  `/share/ZFS18_DATA/naspi`. Typing the long spelling answers `ExportNotFound`, since the split trusts the list.
+- **A nested dataset is invisible.** A ZFS dataset mounted inside the export (a separate filesystem, like QTS's
+  `@Recently-Snapshot`) is absent from READDIRPLUS and answers `NOENT` to LOOKUP. The macOS kernel client sees the same
+  24 entries, so this is knfsd without `crossmnt`, ❌ not our listing.
+- **Write**: 256 MiB `CreateNew` at 18.0 MB/s (the kernel client: 15.7 MB/s), read back byte-exact, then `rename` and
+  `delete`.
+- **Outage**: with the NFS service stopped, the next call answered `DeviceDisconnected` within one listing tick (about 2
+  s) and every call after it at once (0 ms), ❌ never a hang. The service back, the redial landed at the backoff's next
+  step (2, 5, 15, 30, 60, 120 s, `http_session/reconnect.rs`), here 51 s after the server answered again.
 - **Space** is `FSSTAT` on the root (`abytes` is this identity's room, used is total minus free), polled every 5 s.
   `write_access_at` is one `ACCESS` asking `MODIFY | EXTEND`: `EXTEND` granted is `Writable`, anything else
   `Unwritable { Unexplained }` (a read-only export and a refused permission look the same), a failure `Unknown`.
@@ -318,6 +346,7 @@ folder edited on a connected place moves the live params (`NfsVolume::set_start_
   `list_exports`, `guess_identity` answering 1000.
 - `connection_drop_test.rs` (`#[ignore]`d, the knfsd fixture through a `TcpProxy` on its NFS port): refused and silent
   drops, recovery on its own, and the switch off.
+- `live_nas_test.rs` (`#[ignore]`d, env-gated): a real NAS over the LAN, § "Live NAS pass".
 - **The fixture** is real knfsd in Docker (`apps/desktop/test/nfs-servers/README.md`). Its `rpc.nfsd` and `rpc.mountd`
   listen on the very numbers the host publishes, so a `GETPORT` answer means something on the host and a cell only moves
   `portmap_port` (§ "The portmap port trick" there). `/secure` can only be refused from macOS, since every path OrbStack
