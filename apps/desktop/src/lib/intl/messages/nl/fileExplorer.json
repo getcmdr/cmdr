@@ -1754,6 +1754,10 @@
   "@fileExplorer.quickLookTooLarge.hint": {
     "sourceHash": "463d8c9"
   },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Kopieer het bestand eerst naar een map op deze Mac om het te bekijken, of verhoog de limiet van {limitText} in Instellingen.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
   "fileExplorer.quickLookTooLarge.editLimit": "Wijzig limiet",
   "@fileExplorer.quickLookTooLarge.editLimit": {
     "sourceHash": "027d292"

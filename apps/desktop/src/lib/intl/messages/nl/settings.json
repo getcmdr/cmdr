@@ -1976,17 +1976,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "Groottelimiet voor snelle weergave in archieven (MB)",
+  "settings.advanced.quickLookSizeLimitMb.label": "Groottelimiet voor snelle weergave in archieven, op telefoons en op servers (MB)",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "Om een bestand in een archief te bekijken, pakt Cmdr er eerst een tijdelijke kopie van uit. Bestanden boven deze limiet krijgen geen voorvertoning, zodat je snel met de cursor door een archief blijft gaan.",
+  "settings.advanced.quickLookSizeLimitMb.description": "Om een bestand in een archief, op een telefoon of op een server te bekijken, kopieert Cmdr het eerst naar een tijdelijk bestand. Bestanden boven deze limiet krijgen geen voorvertoning, zodat je er snel met de cursor langs blijft gaan.",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "voorvertoning, bekijken, gecomprimeerd, uitpakken, bestandsgrootte, maximum, groot",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "voorvertoning, bekijken, gecomprimeerd, uitpakken, bestandsgrootte, maximum, groot, mobiel, smartphone, apparaat, extern, netwerk, downloaden",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "Time-out voor aankoppelen",
   "@settings.advanced.mountTimeout.label": {

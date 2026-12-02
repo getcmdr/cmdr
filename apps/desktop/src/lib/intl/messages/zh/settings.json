@@ -1971,17 +1971,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "压缩文件内快速查看的大小上限（MB）",
+  "settings.advanced.quickLookSizeLimitMb.label": "压缩文件、手机和服务器中快速查看的大小上限（MB）",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "要预览压缩文件里的文件，Cmdr 会先解压出一份临时副本。超过这个上限的文件不会预览，这样在压缩文件里移动光标时依然很快。",
+  "settings.advanced.quickLookSizeLimitMb.description": "要预览压缩文件里、手机上或服务器上的文件，Cmdr 会先把它拷贝成一个临时文件。超过这个上限的文件不会预览，这样移动光标经过这些文件时依然很快。",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "预览、压缩包、解压、大小、限制、大文件",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "预览、压缩包、解压、大小、限制、大文件、设备、远程、网络、下载、移动",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "装载超时",
   "@settings.advanced.mountTimeout.label": {

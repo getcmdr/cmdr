@@ -1742,6 +1742,10 @@
   "@fileExplorer.quickLookTooLarge.hint": {
     "sourceHash": "463d8c9"
   },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Сначала скопируйте файл в папку на этом Mac, чтобы просмотреть его, или увеличьте ограничение в настройках (сейчас {limitText}).",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
   "fileExplorer.quickLookTooLarge.editLimit": "Изменить ограничение",
   "@fileExplorer.quickLookTooLarge.editLimit": {
     "sourceHash": "027d292"

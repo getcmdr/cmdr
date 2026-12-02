@@ -1969,17 +1969,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "Ограничение размера для Быстрого просмотра в архивах (МБ)",
+  "settings.advanced.quickLookSizeLimitMb.label": "Ограничение размера для Быстрого просмотра в архивах, на телефонах и серверах (МБ)",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "Чтобы показать файл из архива в просмотре, Cmdr сначала распаковывает его временную копию. Файлы крупнее этого ограничения не просматриваются, чтобы курсор быстро перемещался по архиву.",
+  "settings.advanced.quickLookSizeLimitMb.description": "Чтобы показать в просмотре файл из архива, с телефона или с сервера, Cmdr сначала копирует этот файл во временный файл. Файлы крупнее этого ограничения не просматриваются, чтобы курсор быстро перемещался по ним.",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "предпросмотр, архив, сжатый, распаковать, размер, лимит, предел, большой",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "предпросмотр, архив, сжатый, распаковать, размер, лимит, предел, большой, смартфон, мобильный, устройство, удаленный, сеть, скачать, загрузка",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "Тайм-аут подключения общей папки",
   "@settings.advanced.mountTimeout.label": {

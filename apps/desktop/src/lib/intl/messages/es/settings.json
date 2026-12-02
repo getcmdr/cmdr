@@ -1972,17 +1972,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "Límite de tamaño de Vista rápida dentro de archivos comprimidos (MB)",
+  "settings.advanced.quickLookSizeLimitMb.label": "Límite de tamaño de Vista rápida para archivos comprimidos, teléfonos y servidores (MB)",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "Para previsualizar un archivo dentro de un archivo comprimido, Cmdr extrae primero una copia temporal. Los archivos que superan este límite no se previsualizan, para que moverte con el cursor por un archivo comprimido siga siendo rápido.",
+  "settings.advanced.quickLookSizeLimitMb.description": "Para previsualizar un archivo dentro de un archivo comprimido, o en un teléfono o servidor, Cmdr primero copia el archivo a un archivo temporal. Los archivos que superan este límite no se previsualizan, para que moverte con el cursor entre ellos siga siendo rápido.",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "vista previa, previsualizar, comprimido, descomprimir, extraer, tamaño, grande, pesado",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "vista previa, previsualizar, comprimido, descomprimir, extraer, tamaño, grande, pesado, móvil, celular, dispositivo, remoto, red, descargar",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "Tiempo de espera de montaje",
   "@settings.advanced.mountTimeout.label": {

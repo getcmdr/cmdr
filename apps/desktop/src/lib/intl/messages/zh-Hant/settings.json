@@ -1971,17 +1971,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "封存檔內快速查看的大小上限（MB）",
+  "settings.advanced.quickLookSizeLimitMb.label": "封存檔、手機和伺服器中快速查看的大小上限（MB）",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "要預覽封存檔裡的檔案，Cmdr 會先解壓縮出一份暫存副本。超過這個上限的檔案不會預覽，這樣在封存檔裡移動游標時才能保持快速。",
+  "settings.advanced.quickLookSizeLimitMb.description": "要預覽封存檔裡、手機上或伺服器上的檔案，Cmdr 會先把它複製成一個暫存檔案。超過這個上限的檔案不會預覽，這樣移動游標經過這些檔案時才能保持快速。",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "預覽, 壓縮檔, 解壓縮, 大小, 限制, 大檔案",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "預覽, 壓縮檔, 解壓縮, 大小, 限制, 大檔案, 裝置, 遠端, 網路, 下載",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "裝載逾時",
   "@settings.advanced.mountTimeout.label": {

@@ -1746,6 +1746,10 @@
   "@fileExplorer.quickLookTooLarge.hint": {
     "sourceHash": "463d8c9"
   },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Copia primero el archivo a una carpeta de este Mac para previsualizarlo, o sube el límite de {limitText} en Ajustes.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
   "fileExplorer.quickLookTooLarge.editLimit": "Editar el límite",
   "@fileExplorer.quickLookTooLarge.editLimit": {
     "sourceHash": "027d292"

@@ -1743,6 +1743,10 @@
   "@fileExplorer.quickLookTooLarge.hint": {
     "sourceHash": "463d8c9"
   },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Kopiera filen till en mapp på den här Macen först för att förhandsvisa den, eller höj gränsen på {limitText} i Inställningar.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
   "fileExplorer.quickLookTooLarge.editLimit": "Redigera gränsen",
   "@fileExplorer.quickLookTooLarge.editLimit": {
     "sourceHash": "027d292"

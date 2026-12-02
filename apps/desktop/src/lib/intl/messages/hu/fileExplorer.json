@@ -1743,6 +1743,10 @@
   "@fileExplorer.quickLookTooLarge.hint": {
     "sourceHash": "463d8c9"
   },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Előbb másold át a fájlt egy ezen a Macen lévő mappába, hogy előnézetben megnézhesd, vagy a Beállításokban emeld meg a korlátot (jelenleg {limitText}).",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
   "fileExplorer.quickLookTooLarge.editLimit": "Korlát módosítása",
   "@fileExplorer.quickLookTooLarge.editLimit": {
     "sourceHash": "027d292"

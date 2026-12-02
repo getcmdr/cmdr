@@ -1744,6 +1744,10 @@
   "@fileExplorer.quickLookTooLarge.hint": {
     "sourceHash": "463d8c9"
   },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Soubor nejdřív zkopírujte do složky na tomto Macu a pak si zobrazte jeho náhled, nebo v Nastavení zvyšte limit {limitText}.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
   "fileExplorer.quickLookTooLarge.editLimit": "Upravit limit",
   "@fileExplorer.quickLookTooLarge.editLimit": {
     "sourceHash": "027d292"

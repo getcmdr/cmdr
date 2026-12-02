@@ -1746,6 +1746,10 @@
   "@fileExplorer.quickLookTooLarge.hint": {
     "sourceHash": "463d8c9"
   },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Để xem trước, hãy sao chép tệp vào một thư mục trên máy Mac này, hoặc tăng giới hạn {limitText} trong Cài đặt.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
   "fileExplorer.quickLookTooLarge.editLimit": "Sửa giới hạn",
   "@fileExplorer.quickLookTooLarge.editLimit": {
     "sourceHash": "027d292"

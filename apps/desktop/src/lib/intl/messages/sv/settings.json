@@ -1974,17 +1974,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "Storleksgräns för Överblick i arkiv (MB)",
+  "settings.advanced.quickLookSizeLimitMb.label": "Storleksgräns för Överblick i arkiv, på telefoner och på servrar (MB)",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "För att förhandsvisa en fil i ett arkiv extraherar Cmdr först en tillfällig kopia av den. Filer över gränsen förhandsvisas inte, så att det går snabbt att flytta markören genom ett arkiv.",
+  "settings.advanced.quickLookSizeLimitMb.description": "För att förhandsvisa en fil i ett arkiv, på en telefon eller på en server kopierar Cmdr först filen till en tillfällig fil. Filer över gränsen förhandsvisas inte, så att det går snabbt att flytta markören förbi dem.",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "förhandsvisning, komprimerad, packa upp, extrahera, filstorlek, maxstorlek, stor",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "förhandsvisning, komprimerad, packa upp, extrahera, filstorlek, maxstorlek, stor, mobil, mobiltelefon, enhet, fjärr, nätverk, ladda ner, hämta",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "Tidsgräns för montering",
   "@settings.advanced.mountTimeout.label": {

@@ -1972,17 +1972,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "Gyorsnézet méretkorlátja archívumokban (MB)",
+  "settings.advanced.quickLookSizeLimitMb.label": "Gyorsnézet méretkorlátja archívumokban, telefonokon és szervereken (MB)",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "Ha egy archívumban lévő fájlt előnézetben szeretnél látni, a Cmdr előbb kicsomagol belőle egy ideiglenes másolatot. Az ennél nagyobb fájlokról nem készül előnézet, így gyors marad a kurzorral való lépkedés az archívumban.",
+  "settings.advanced.quickLookSizeLimitMb.description": "Ha egy archívumban, telefonon vagy szerveren lévő fájlt előnézetben szeretnél látni, a Cmdr előbb átmásolja egy ideiglenes fájlba. Az ennél nagyobb fájlokról nem készül előnézet, így gyors marad a kurzorral való lépkedés közöttük.",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "előnézet, tömörített, kicsomagolás, fájlméret, korlát, nagy, megtekintés",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "előnézet, tömörített, kicsomagolás, fájlméret, korlát, nagy, megtekintés, mobil, okostelefon, eszköz, távoli, hálózat, letöltés",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "Csatolási időtúllépés",
   "@settings.advanced.mountTimeout.label": {

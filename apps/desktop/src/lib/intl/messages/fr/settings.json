@@ -1977,17 +1977,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "Limite de taille de Coup d’œil dans les archives (Mo)",
+  "settings.advanced.quickLookSizeLimitMb.label": "Limite de taille de Coup d’œil pour les archives, téléphones et serveurs (Mo)",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "Pour afficher l’aperçu d’un fichier situé dans une archive, Cmdr en extrait d’abord une copie temporaire. Au-delà de cette limite, les fichiers ne sont pas prévisualisés, pour que le déplacement du curseur dans une archive reste rapide.",
+  "settings.advanced.quickLookSizeLimitMb.description": "Pour afficher l’aperçu d’un fichier situé dans une archive, sur un téléphone ou sur un serveur, Cmdr en fait d’abord une copie dans un fichier temporaire. Au-delà de cette limite, les fichiers ne sont pas prévisualisés, pour que le déplacement du curseur parmi eux reste rapide.",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "aperçu, prévisualisation, compressé, décompresser, extraire, taille, gros, volumineux",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "aperçu, prévisualisation, compressé, décompresser, extraire, taille, gros, volumineux, portable, smartphone, appareil, distant, réseau, télécharger",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "Délai d’attente de montage",
   "@settings.advanced.mountTimeout.label": {

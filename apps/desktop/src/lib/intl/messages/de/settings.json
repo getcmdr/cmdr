@@ -1974,17 +1974,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "Größenlimit für die Übersicht in Archiven (MB)",
+  "settings.advanced.quickLookSizeLimitMb.label": "Größenlimit für die Übersicht in Archiven, auf Telefonen und Servern (MB)",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "Für die Vorschau einer Datei in einem Archiv entpackt Cmdr zuerst eine temporäre Kopie davon. Dateien über diesem Limit bekommen keine Vorschau, damit du mit dem Cursor flott durch ein Archiv gehen kannst.",
+  "settings.advanced.quickLookSizeLimitMb.description": "Für die Vorschau einer Datei in einem Archiv, auf einem Telefon oder auf einem Server kopiert Cmdr die Datei zuerst in eine temporäre Datei. Dateien über diesem Limit bekommen keine Vorschau, damit du mit dem Cursor flott an ihnen vorbeikommst.",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "Vorschau, Archiv, gepackt, komprimiert, entpacken, Dateigröße, Grenze, groß",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "Vorschau, Archiv, gepackt, komprimiert, entpacken, Dateigröße, Grenze, groß, Handy, Smartphone, Gerät, entfernt, Netzwerk, herunterladen",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "Zeitüberschreitung beim Einbinden",
   "@settings.advanced.mountTimeout.label": {

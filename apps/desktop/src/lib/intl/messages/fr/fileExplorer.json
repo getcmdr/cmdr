@@ -1748,6 +1748,10 @@
   "@fileExplorer.quickLookTooLarge.hint": {
     "sourceHash": "463d8c9"
   },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Copiez d’abord le fichier dans un dossier de ce Mac pour en afficher l’aperçu, ou augmentez la limite de {limitText} dans les Réglages.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
   "fileExplorer.quickLookTooLarge.editLimit": "Modifier la limite",
   "@fileExplorer.quickLookTooLarge.editLimit": {
     "sourceHash": "027d292"

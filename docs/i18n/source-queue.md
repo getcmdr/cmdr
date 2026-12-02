@@ -625,3 +625,9 @@ the entries (`docs/guides/multi-agent-refactors.md` § Fan-out sweeps).
   patches went through 11 heredoc files plus a loop of `apply-terms`, since it takes one `--lang` per call. The es-419
   overlay test failed only after apply (13 Spain-only hits); listing them in the brief up front would save a round.
   (all, home dot-folder tools + boring-folders batch)
+- A new key (`fileExplorer.quickLookTooLarge.hintCopy`) needed `node scripts/sync-locale-keys.ts <tag>` in each of 13
+  locales before `i18n:apply` took it; `i18n:apply` could sync a missing batch key itself. The brief's "Regional
+  overlays" said es-419 forks none of the batch, yet the new key's sibling `fileExplorer.quickLookTooLarge.hint` is
+  forked (`Configuración`), so the new key needed a fork too, found only by grepping `es-419/`; the brief could flag
+  forked siblings of a new key. "No concept yet: raise, inside, bigger, quick" went unmined: the sibling `.hint` and the
+  old description already carried each word. (all; Quick Look phones-and-servers batch)

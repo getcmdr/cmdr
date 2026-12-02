@@ -1969,17 +1969,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "Giới hạn kích cỡ Xem nhanh trong tệp nén (MB)",
+  "settings.advanced.quickLookSizeLimitMb.label": "Giới hạn kích cỡ Xem nhanh cho tệp nén, điện thoại và máy chủ (MB)",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "Để xem trước một tệp trong tệp nén, Cmdr giải nén một bản sao tạm của tệp đó trước. Tệp vượt quá giới hạn này sẽ không được xem trước, để việc di chuyển con trỏ trong tệp nén vẫn nhanh.",
+  "settings.advanced.quickLookSizeLimitMb.description": "Để xem trước một tệp trong tệp nén, trên điện thoại hoặc trên máy chủ, Cmdr sao chép tệp đó sang một tệp tạm trước. Tệp vượt quá giới hạn này sẽ không được xem trước, để việc di chuyển con trỏ qua các tệp này vẫn nhanh.",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "xem trước, nén, giải nén, dung lượng, kích cỡ, lớn, nặng",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "xem trước, nén, giải nén, dung lượng, kích cỡ, lớn, nặng, di động, thiết bị, từ xa, mạng, tải về, tải xuống",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "Thời gian chờ gắn kết",
   "@settings.advanced.mountTimeout.label": {

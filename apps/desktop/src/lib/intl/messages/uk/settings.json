@@ -1969,17 +1969,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "Ліміт розміру для Швидкого перегляду в архівах (МБ)",
+  "settings.advanced.quickLookSizeLimitMb.label": "Ліміт розміру для Швидкого перегляду в архівах, на телефонах і серверах (МБ)",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "Щоб показати файл з архіву в перегляді, Cmdr спершу розпаковує його тимчасову копію. Файли, більші за цей ліміт, не переглядаються, щоб курсор швидко переміщувався архівом.",
+  "settings.advanced.quickLookSizeLimitMb.description": "Щоб показати в перегляді файл з архіву, з телефона чи з сервера, Cmdr спершу копіює цей файл у тимчасовий файл. Файли, більші за цей ліміт, не переглядаються, щоб курсор швидко переміщувався ними.",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "перегляд, стиснутий, розпакувати, розмір, обмеження, великий, архів",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "перегляд, стиснутий, розпакувати, розмір, обмеження, великий, архів, смартфон, мобільний, пристрій, віддалений, мережа, завантажити",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "Час очікування монтування",
   "@settings.advanced.mountTimeout.label": {

@@ -1970,17 +1970,17 @@
   "@settings.advanced.maxLogStorageMb.keywords": {
     "sourceHash": "328d0cc"
   },
-  "settings.advanced.quickLookSizeLimitMb.label": "Limit velikosti pro Rychlý náhled v archivech (MB)",
+  "settings.advanced.quickLookSizeLimitMb.label": "Limit velikosti pro Rychlý náhled v archivech, na telefonech a serverech (MB)",
   "@settings.advanced.quickLookSizeLimitMb.label": {
-    "sourceHash": "210657a"
+    "sourceHash": "4e97341"
   },
-  "settings.advanced.quickLookSizeLimitMb.description": "Aby mohl Cmdr zobrazit náhled souboru v archivu, nejdřív z něj rozbalí dočasnou kopii. Soubory nad tento limit se v náhledu nezobrazují, aby procházení archivu kurzorem zůstalo rychlé.",
+  "settings.advanced.quickLookSizeLimitMb.description": "Aby mohl Cmdr zobrazit náhled souboru v archivu, na telefonu nebo na serveru, nejdřív ho zkopíruje do dočasného souboru. Soubory nad tento limit se v náhledu nezobrazují, aby pohyb kurzoru přes ně zůstal rychlý.",
   "@settings.advanced.quickLookSizeLimitMb.description": {
-    "sourceHash": "8de9098"
+    "sourceHash": "e429f5b"
   },
-  "settings.advanced.quickLookSizeLimitMb.keywords": "náhled, archiv, komprimovaný, rozbalit, extrahovat, velikost, omezení, velký, zobrazení",
+  "settings.advanced.quickLookSizeLimitMb.keywords": "náhled, archiv, komprimovaný, rozbalit, extrahovat, velikost, omezení, velký, zobrazení, mobil, zařízení, vzdálený, síť, stáhnout",
   "@settings.advanced.quickLookSizeLimitMb.keywords": {
-    "sourceHash": "6553bf4"
+    "sourceHash": "e0702c7"
   },
   "settings.advanced.mountTimeout.label": "Časový limit připojení",
   "@settings.advanced.mountTimeout.label": {

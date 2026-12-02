@@ -287,6 +287,10 @@
   "@fileExplorer.quickLookTooLarge.hint": {
     "sourceHash": "b2aff38"
   },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Copia primero el archivo a una carpeta de este Mac para previsualizarlo, o sube el límite de {limitText} en Configuración.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "93cebe9"
+  },
   "fileExplorer.navigation.favoritesAddCurrent": "Agregar la carpeta actual a favoritos",
   "@fileExplorer.navigation.favoritesAddCurrent": {
     "sourceHash": "5dc6365"
