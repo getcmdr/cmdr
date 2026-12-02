@@ -159,8 +159,11 @@ pane's route and toasts "forgotten"; the next launch through the other route sti
 connection in the toast, or have the forget also drop the sibling slot's entry when the host knows both spellings.
 Confidence: high on the behavior; whether it's worth fixing is a product call.
 
-Status: left for David, as a product call: naming the connection in the toast, or forgetting the sibling route's entry
-too, changes what the person is told or what gets deleted.
+Status: fixed, on David's call that a forget from any route clears every saved copy. The premise didn't hold: an OS
+mount and a direct session of one share are one volume id at one root, so one entry. Two real splits remained, an
+accented folder (decomposed through the kernel mount, composed through a direct session) and a share mounted twice (one
+id at two roots); the forget now deletes every spelling under every known root (`crates/cmdr-restic/DETAILS.md` §
+"Passwords and the credential store").
 
 ### 9. A doc line predates the hold
 

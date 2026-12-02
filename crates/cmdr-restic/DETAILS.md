@@ -235,8 +235,12 @@ as long as it stays loaded; `docs/notes/restic/open-cost.md` § "Streaming the i
 - **Filed as** service `restic://` (`KEYCHAIN_SERVICE`, which no SMB server, SFTP host, or WebDAV URL can spell: the app
   files every service under one `smb://…` account scheme, pinned by
   `a_restic_repo_entry_never_shares_a_key_with_an_smb_server` in the app's `network/keychain.rs`), scope and username
-  `<volume id>:<repo path>`. The same share through an OS mount and through a direct session is two volume ids, so two
-  entries.
+  `<volume id>:<repo path>`, the path as the route spelled it. An OS mount and a direct session of one SMB share are ONE
+  volume id (`smb_volume_id` keys on server, port, and share) at one root (the direct session sits at the mount path),
+  so one entry. One repo still gets two entries in two cases: an accented folder, which the kernel's SMB mount spells
+  decomposed and a direct session composed; and a share mounted twice (macOS names the later mount `/Volumes/share-1`),
+  one volume id at two roots. A save never folds or re-keys, so nothing already filed moves; the forget below clears
+  both cases.
 - **Unlock** (`PasswordLocked::unlock` on `ResticVolume`, over `ResticRepos::unlock`): opens the repo with the password
   (scrypt on the blocking pool) and keeps the password (and the opened repo, unless another open holds the slot's lock)
   only after the open returns, with no await before the answer, so a dialog's Cancel (the host dropping the future)
@@ -251,6 +255,13 @@ as long as it stays loaded; `docs/notes/restic/open-cost.md` § "Streaming the i
   one serves reads without asking (a cached list and index answer every path inside a snapshot), so dropping only the
   password left the repo open. Answers `StoreKeptIt` when the store refused the delete; the repo is locked for the
   session either way.
+- **A forget clears every saved copy for the repo, whichever route filed it** (David's call, 2026-12-02). The host hands
+  it every mount root the registry knows for the parent's volume id (`VolumeManager::known_roots`), and
+  `RepoKey::store_scopes` lists the repo's folder under each, every one spelled as given, composed, and decomposed
+  (`cmdr_fs::name_fold::every_form`). Each of those accounts is deleted, and every slot keyed by one is locked like the
+  route's own, so neither the other route's Keychain entry nor its in-memory password unlocks it again. `StoreKeptIt`
+  when the store refused any of the deletes. Pinned by `a_forget_clears_the_copy_filed_through_the_shares_other_mount`
+  and `a_forget_clears_the_copy_filed_under_the_other_unicode_spelling`.
 - **A forget wins over work that started before it.** An open, a snapshot refresh, an index load, a store read, and an
   unlock each capture the forget count before their first await and commit only while it's unchanged (the password and
   the snapshot list check it under their own lock, so a forget can't land between check and commit; an opened repo

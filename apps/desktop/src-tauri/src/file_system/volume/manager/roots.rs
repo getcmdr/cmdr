@@ -206,8 +206,9 @@ impl Registration {
 /// The mount-root half of the registry API: the two ways a root leaves the
 /// active seat, and the read that shows the whole set.
 impl VolumeManager {
-    /// Every mount root known to reach `id`, active one first.
-    #[cfg(test)]
+    /// Every mount root known to reach `id`, active one first. Empty for an id
+    /// nothing registered. A forget of a container's saved password reads it to
+    /// clear the copy filed through each root (`forget_saved_container_password`).
     pub fn known_roots(&self, id: &str) -> Vec<AppPathBuf> {
         let volumes = self.volumes.read_ignore_poison();
         let Some(entry) = volumes.get(id) else {

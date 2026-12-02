@@ -56,6 +56,25 @@ pub fn composed(name: &str) -> Cow<'_, str> {
     Cow::Owned(name.nfc().collect())
 }
 
+/// `text` as given, composed (NFC), and decomposed (NFD), each once: every
+/// spelling a key built from `text` may have been filed under, for a delete
+/// that has to find whichever one a store holds (the kernel's SMB mount
+/// decomposes a name a direct session spells composed). One entry for ASCII.
+///
+/// ❌ Never to pick a name to write: that's [`composed`]'s job.
+pub fn every_form(text: &str) -> Vec<Cow<'_, str>> {
+    let mut forms = vec![Cow::Borrowed(text)];
+    if text.is_ascii() {
+        return forms;
+    }
+    for form in [text.nfc().collect::<String>(), text.nfd().collect::<String>()] {
+        if !forms.iter().any(|kept| *kept == form) {
+            forms.push(Cow::Owned(form));
+        }
+    }
+    forms
+}
+
 mod platform;
 
 /// A string folded the way THIS machine's local filesystem compares names: the
@@ -142,6 +161,22 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn every_form_lists_each_unicode_spelling_once_starting_with_the_given_one() {
+        assert_eq!(every_form("/Volumes/share/repo"), ["/Volumes/share/repo"]);
+        assert_eq!(every_form("caf\u{e9}"), ["caf\u{e9}", "cafe\u{301}"]);
+        assert_eq!(every_form("cafe\u{301}"), ["cafe\u{301}", "caf\u{e9}"]);
+        // A mixed spelling is neither form, so all three are distinct.
+        assert_eq!(
+            every_form("caf\u{e9}/cafe\u{301}"),
+            [
+                "caf\u{e9}/cafe\u{301}",
+                "caf\u{e9}/caf\u{e9}",
+                "cafe\u{301}/cafe\u{301}"
+            ]
+        );
     }
 
     #[test]

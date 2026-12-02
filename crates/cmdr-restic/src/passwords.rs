@@ -2,9 +2,11 @@
 //! person forgetting it, and looking it up before a prompt. DETAILS §
 //! "Passwords and the credential store".
 
-use super::{Bound, KEYCHAIN_SERVICE, RepoSlot, ResticRepos, lock};
+use super::{Bound, KEYCHAIN_SERVICE, RepoKey, RepoSlot, ResticRepos, lock};
 use crate::path::text_of;
 use crate::repo::{ResticError, ResticRepo};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::name_fold::{composed, every_form};
 use cmdr_fs::volume::secret_store::{self, SignIn};
 use cmdr_fs::volume::{LockedContainer, Volume, VolumeError};
 use std::sync::Arc;
@@ -94,7 +96,32 @@ impl ResticRepos {
     /// (`RepoSlot::forgets`). So it waits on none of them, ❌ never an open's
     /// lock (an open wedged on a dead NAS would hang the forget, with the
     /// Keychain entry still there). An index load in flight is cancelled.
-    pub(crate) async fn forget_saved_password(&self, slot: &RepoSlot) -> bool {
+    ///
+    /// Clears every saved copy for the repo, ❌ not just the route's: every
+    /// account in [`RepoKey::store_scopes`] (the folder under each of
+    /// `parent_roots`, in each Unicode spelling) is deleted, and every slot
+    /// keyed by one of them is locked the same way, so neither the other route's
+    /// store entry nor its in-memory password unlocks it again. Answers `true`
+    /// only when the store let go of all of them.
+    pub(crate) async fn forget_saved_password(&self, slot: &RepoSlot, parent_roots: &[AppPathBuf]) -> bool {
+        let scopes = slot.key.store_scopes(parent_roots);
+        self.lock_out(slot);
+        for sibling in self.all_slots() {
+            if !std::ptr::eq(sibling.as_ref(), slot) && scopes.contains(&sibling.key.store_scope()) {
+                self.lock_out(&sibling);
+            }
+        }
+        let mut forgotten = true;
+        for scope in &scopes {
+            forgotten &= secret_store::forget_stored_secret(&self.host, KEYCHAIN_SERVICE, scope).await;
+        }
+        forgotten
+    }
+
+    /// The in-memory half of a forget for one slot: bumps its forget count,
+    /// drops the password, the opened repo, the snapshot list, and the index,
+    /// cancels a load in flight, and marks the store missed for the session.
+    fn lock_out(&self, slot: &RepoSlot) {
         {
             let mut password = lock(&slot.password);
             slot.forgets.fetch_add(1, Ordering::SeqCst);
@@ -107,7 +134,6 @@ impl ResticRepos {
         if let Some(load) = loading {
             load.cancel_now();
         }
-        secret_store::forget_stored_secret(&self.host, KEYCHAIN_SERVICE, &slot.key.store_scope()).await
     }
 
     /// The repo's password: the one in memory, else the credential store's
@@ -167,4 +193,43 @@ impl ResticRepos {
         }
         err.into_volume_error(&slot.key.root)
     }
+}
+
+impl RepoKey {
+    /// Every account a copy of this repo's password may be filed under, this
+    /// key's own first: its folder under each of `parent_roots` (the parent
+    /// volume id's mount roots: a share mounted twice is one id at
+    /// `/Volumes/share` and `/Volumes/share-1`), each spelled as given,
+    /// composed, and decomposed (the kernel's SMB mount decomposes a name a
+    /// direct session spells composed). What a forget deletes, ❌ never what a
+    /// save files under: re-keying would move entries already stored.
+    pub(crate) fn store_scopes(&self, parent_roots: &[AppPathBuf]) -> Vec<String> {
+        let own = composed_path(&self.root);
+        let mut roots = vec![self.root.clone()];
+        let mount = parent_roots
+            .iter()
+            .map(|root| composed_path(root))
+            .filter(|root| own.starts_with(root))
+            .max_by_key(|root| root.as_str().len());
+        if let Some(mount) = mount {
+            roots.extend(parent_roots.iter().filter_map(|other| own.rebase(&mount, other)));
+        }
+        let mut scopes: Vec<String> = Vec::new();
+        for root in &roots {
+            for form in every_form(&text_of(root)) {
+                let scope = format!("{}:{form}", self.volume_id);
+                if !scopes.contains(&scope) {
+                    scopes.push(scope);
+                }
+            }
+        }
+        scopes
+    }
+}
+
+/// `path` with its names composed (NFC), so two spellings of one folder compare
+/// as one. For matching only; the path as it was spelled stays the key.
+fn composed_path(path: &AppPath) -> AppPathBuf {
+    let text = text_of(path);
+    AppPathBuf::from_text(&composed(&text)).unwrap_or_else(|_| path.to_owned())
 }
