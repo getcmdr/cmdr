@@ -52,7 +52,7 @@ const (
 	// AppImage, Deb, NSIS, and MSIX are the Linux and Windows packages. The AppImage and the NSIS
 	// `-setup.exe` double as their OS's update payload (a row with an `UpdaterKey`); the MSIX is
 	// the Microsoft Store's upload, unsigned (the Store signs it). Linux has no rows yet
-	// (`docs/specs/linux-builds-plan.md`).
+	// (#286; `scripts/release-assets/DETAILS.md` § Shipped and wired rows).
 	AppImage Kind = "appimage"
 	Deb      Kind = "deb"
 	NSIS     Kind = "nsis"

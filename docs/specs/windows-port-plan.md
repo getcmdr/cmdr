@@ -11,7 +11,8 @@ Status: planned 2026-11-04 at `7a199a9705`. Tracking issue: [#942](https://githu
 - `docs/notes/windows-port/crates-audit.md`: every crate under `crates/`, per concern, with the Windows API per site.
 - `docs/notes/windows-port/app-audit.md`: the app crate, feature by feature, and the six dispatch patterns in use.
 - `docs/notes/windows-port/frontend-build-audit.md`: frontend, Tauri config, CI, release, website, api-server, tests.
-- Linux precedent: `docs/specs/linux-builds-plan.md` and `docs/notes/linux-gaps-2026-08-10.md`. Most wins below close
+- Linux precedent: the Linux release build and download ([#286](https://github.com/getcmdr/cmdr/issues/286),
+  [#287](https://github.com/getcmdr/cmdr/issues/287)) and `docs/notes/linux-gaps-2026-08-10.md`. Most wins below close
   Linux gaps too.
 - An earlier rough spec (`linux-and-windows-versions.md`, 2026-01-18, deleted in `eac9e6187f`) predates almost all of
   today's code; read it with `git show eac9e6187f^:docs/specs/linux-and-windows-versions.md` for history only.

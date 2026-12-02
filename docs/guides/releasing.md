@@ -143,7 +143,7 @@ In `local` mode a tag push builds only into a private draft (`publish` and `bump
 pre-release tag tests the whole flow for real: the release commit, its CI run beside the build, signing, notarization,
 the gate, provenance. Done for `v0.52.1-pipelinetest.1` on 2026-10-15 (the record and the installed-app half:
 `docs/notes/2026-10-15-update-path-proof.md`) and for the release flow itself with `v0.55.1-pipelinetest.4` on
-2026-10-22 (`docs/notes/2026-10-22-faster-release-flow.md`).
+2026-10-22 (the record: `git show 525581e564:docs/notes/2026-10-22-faster-release-flow.md`).
 
 1. Confirm `RELEASE_UPDATE_SIGNING` is `local`. In `ci` mode the same push would PUBLISH, so `release.sh -test` refuses.
 2. In a clean worktree whose branch carries what you're testing (the pipeline runs the workflow files at the tag's
@@ -794,10 +794,11 @@ once.
   `RELEASE_SKIP_CI_GATE_TAG` set to the exact tag (like `v0.51.1`) before the run that publishes starts. Same shape as
   `RELEASE_REPUBLISH_TAG`: it unblocks only the tag written in it. It skips the CodeQL half too. Clear it once that run
   finishes.
-- **Verified** with pipeline test releases on 2026-10-22 (`docs/notes/2026-10-22-faster-release-flow.md`): the build ran
-  while CI ran, a dry run refused while CI was running and on a red run and went through signing once both were green,
-  the `ci-gate` job passed in a finishing dispatch, and the wait stopped two minutes in on a deliberately misformatted
-  file, with the Rust lanes still running.
+- **Verified** with pipeline test releases on 2026-10-22
+  (`git show 525581e564:docs/notes/2026-10-22-faster-release-flow.md`): the build ran while CI ran, a dry run refused
+  while CI was running and on a red run and went through signing once both were green, the `ci-gate` job passed in a
+  finishing dispatch, and the wait stopped two minutes in on a deliberately misformatted file, with the Rust lanes still
+  running.
 
 ## Merging the release back into `main`
 
@@ -816,7 +817,8 @@ commit.
 - **Its PR's CI reports green in about a minute when `main` hasn't moved since R's parent**: the run tests R's exact
   tree, which the release's `run_all` run already passed, so `changes`' `verified` step skips every lane
   (`docs/tooling/ci.md` § Landing doesn't re-run the suite). If `main` moved, the merged tree is new and the lanes run
-  (a full land run). Nothing users get waits for either.
+  (a full land run). Nothing users get waits for either. Skipping that run too, on R's green dispatch run, is #1645 (it
+  loosens the `CI OK` gate, so it waits on David's design call).
 
 ## Release prep checks that abort before tagging
 

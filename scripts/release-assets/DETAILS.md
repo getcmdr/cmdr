@@ -85,6 +85,13 @@ plus the test that pins it (`TestWindowsShipsOnlyOnceTurnedOn`). Decision/Why `S
 would change what every past release "should" hold, and the mirror, `release-evidence`, and a `local` draft tagged
 before the flip would demand Windows files those releases never had.
 
+Linux has no rows yet: building and publishing them is #286, offering them on the website #287. Decision/Why for when
+they land: an AppImage (the update payload) plus a `.deb` per arch, no RPM, and no distro detection, since an AppImage
+runs on every distro and the CPU arch is the only axis that matters. Both x86_64 and aarch64 from the start, each
+compiled natively on its own GitHub runner (no cross-compiling). The open Linux gaps
+(`docs/notes/linux-gaps-2026-08-10.md`) gate the website's download button, not publishing the files: a self-builder
+finding them on the release page fits the roadmap's "Linux in alpha (self-build for now)".
+
 ## Legs
 
 `legs.go` splits a release into its core (macOS's rows, the frontend SBOM) and a leg per other OS (its rows plus the

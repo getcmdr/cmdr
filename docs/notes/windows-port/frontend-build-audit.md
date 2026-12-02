@@ -3,8 +3,9 @@
 Read-only audit of everything outside the Rust internals: the Svelte frontend, Tauri config, CI and release, the
 website, api-server, and dashboard, and the test harnesses. Done 2026-11-04 on `main` at `7a199a9705`, by grep plus
 reading the hot spots. Rust crates and app modules are covered by the sibling audits in this folder. The Linux build
-plan (`docs/specs/linux-builds-plan.md`) and gap ledger (`docs/notes/linux-gaps-2026-08-10.md`) already cover a lot of
-the shape; this doc points at them where they apply and only adds what Windows changes.
+plan (now [#286](https://github.com/getcmdr/cmdr/issues/286) and [#287](https://github.com/getcmdr/cmdr/issues/287)) and
+gap ledger (`docs/notes/linux-gaps-2026-08-10.md`) already cover a lot of the shape; this doc points at them where they
+apply and only adds what Windows changes.
 
 ## Headline
 

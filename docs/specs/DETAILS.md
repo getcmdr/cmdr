@@ -60,9 +60,6 @@ Read this before adding, wiping, or reorganizing a spec.
 - `data-dir-rename-spec-draft.md`: **Plain data-directory names** (`cmdr/`, not `com.veszelovszki.cmdr/`). Cosmetic and
   low value; a timeboxed go/no-go comes first. Issues: [#282](https://github.com/getcmdr/cmdr/issues/282),
   [#283](https://github.com/getcmdr/cmdr/issues/283).
-- `linux-builds-plan.md`: **A Linux release build (AppImage + .deb) and a website that offers it.** Three known Linux
-  gaps gate the download button. Issues: [#151](https://github.com/getcmdr/cmdr/issues/151),
-  [#284](https://github.com/getcmdr/cmdr/issues/284)–[#287](https://github.com/getcmdr/cmdr/issues/287).
 - `windows-port-plan.md`: **Cmdr on Windows, starting from platform code scattered across ad hoc `cfg` patterns.**
   Platform seams, typed OS errors, file identity, backend-reported capabilities, and an N-platform release, each a win
   on its own, then the Windows arms behind them, then native feel. 66 sized tasks, phases 0–5 mostly done; which crates
