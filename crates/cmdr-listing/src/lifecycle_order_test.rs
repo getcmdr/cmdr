@@ -4,8 +4,6 @@
 //!   cache removal: an observer's detached arm reconciles against cache
 //!   membership, so a close it heard early would let a racing arm re-take what
 //!   the close just gave back.
-//! - The test-only synchronous start tells the observers too, the way the
-//!   streaming read does.
 //!
 //! The app's change watch is the first observer it registers; that the watch
 //! arms and disarms on that order is `listing_host/tests/lifecycle_order_test.rs`.
@@ -20,7 +18,6 @@ use super::testing::{Heard, RecordingObserver, TestEngine, TestListing, TestList
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::{InMemoryVolume, ListingProgress, ListingWatch, Volume, VolumeError};
-use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
 /// An engine whose observer records every open and close, serving an empty
 /// in-memory volume under `volume_id`.
@@ -70,33 +67,6 @@ fn an_observer_hears_a_close_after_the_listing_left_the_cache() {
         [Heard::Closed {
             id: listing.id().to_string(),
             cached: false
-        }]
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_synchronously_started_listing_tells_its_observers_it_opened() {
-    let (engine, observer) = observed_engine("lifecycle-sync-vol");
-
-    let started = engine
-        .inner
-        .list_directory_start_with_volume(
-            "lifecycle-sync-vol",
-            cmdr_fs::app_path!("/"),
-            true,
-            SortColumn::Name,
-            SortOrder::Ascending,
-            DirectorySortMode::LikeFiles,
-        )
-        .await
-        .expect("the volume lists");
-    let listing = TestListingGuard::adopt(&engine, started.listing_id);
-
-    assert_eq!(
-        observer.heard(),
-        [Heard::Opened {
-            id: listing.id().to_string(),
-            cached: true
         }]
     );
 }

@@ -316,11 +316,14 @@ var surfaceGuardedCrates = []struct {
 		// from `mtp-rs` 0.36.0, so the app's proposal-time phone-name check reads the
 		// one limit the device layer refuses past instead of its own copy of 254.
 		//
+		// Back to 20 (2026-12-02): `MtpDeleteScope` went with the recursive delete
+		// nothing called; `delete_object` stops at one node.
+		//
 		// Item-by-item, and which of the four audiences each one serves:
 		// `crates/cmdr-mtp/DETAILS.md` § "The public surface is capped".
 		Name: "cmdr-mtp",
 		Ceilings: surfaceCeilings{
-			RootPromises:   21,
+			RootPromises:   20,
 			PublicModules:  2,
 			SubsystemItems: 12,
 		},

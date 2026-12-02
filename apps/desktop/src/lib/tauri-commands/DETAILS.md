@@ -279,7 +279,7 @@ Every exported function or const in a sub-file needs a production caller outside
 entry in `#lib/ipc/bindings` needs a live caller; otherwise it's deleted, wired up, or allowlisted with a reason in
 `scripts/check/checks/desktop-ipc-unused-allowlist.json`. The `desktop-ipc-unused` check (fast lane) enforces both,
 because nothing else can: knip counts the barrel's re-exports as uses, and rustc never calls a registered command
-unused. Before it existed, 37 dead commands and 28 dead wrappers piled up (a 2026-10-03 audit found them).
+unused. Before it existed, 37 dead commands and 28 dead wrappers piled up, found only by a one-off manual audit.
 
 - **Counts as a caller**: an import from `#lib/tauri-commands` (static, `await import(…)` with destructuring, or a
   re-export) in a non-test file; `commands.<name>` outside this folder or inside a live wrapper; a raw `invoke('name')`

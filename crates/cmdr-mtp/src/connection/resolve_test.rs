@@ -11,7 +11,7 @@
 //! and a path the device really doesn't hold answers the TYPED
 //! `MtpConnectionError::ObjectNotFound` carrying the path that was asked for.
 
-use crate::connection::{MTP_READ_PACING, MtpConnectionError, MtpDeleteScope};
+use crate::connection::{MTP_READ_PACING, MtpConnectionError};
 use crate::testing::{connect_virtual_device, device_lock, test_connection_manager};
 
 /// A read of a file whose folder nobody listed heals the cache and succeeds.
@@ -57,22 +57,12 @@ async fn an_object_already_deleted_answers_object_not_found_with_its_path() {
         .await
         .expect("listing the folder the pane shows");
     manager
-        .delete_object(
-            &device.id,
-            device.storage_id,
-            "/Documents/report.txt",
-            MtpDeleteScope::SingleNode,
-        )
+        .delete_object(&device.id, device.storage_id, "/Documents/report.txt")
         .await
         .expect("the first delete removes the file");
 
     let again = manager
-        .delete_object(
-            &device.id,
-            device.storage_id,
-            "/Documents/report.txt",
-            MtpDeleteScope::SingleNode,
-        )
+        .delete_object(&device.id, device.storage_id, "/Documents/report.txt")
         .await;
     assert!(
         matches!(&again, Err(MtpConnectionError::ObjectNotFound { path, .. }) if path == "/Documents/report.txt"),
@@ -106,12 +96,7 @@ async fn a_path_under_a_missing_folder_is_not_found_for_the_path_asked_about() {
     let device = connect_virtual_device(test_connection_manager()).await;
 
     let outcome = test_connection_manager()
-        .delete_object(
-            &device.id,
-            device.storage_id,
-            "/Nowhere/ghost.txt",
-            MtpDeleteScope::SingleNode,
-        )
+        .delete_object(&device.id, device.storage_id, "/Nowhere/ghost.txt")
         .await;
     assert!(
         matches!(&outcome, Err(MtpConnectionError::ObjectNotFound { path, .. }) if path == "/Nowhere/ghost.txt"),

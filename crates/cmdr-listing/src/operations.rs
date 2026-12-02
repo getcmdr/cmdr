@@ -3,25 +3,17 @@
 //! This is the synchronous, frontend-facing API. Low-level disk I/O is in reading.rs,
 //! async streaming is in streaming.rs.
 
-#[cfg(test)]
-use cmdr_fs::app_path::AppPath;
 use cmdr_fs::app_path::AppPathBuf;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 use std::sync::atomic::Ordering;
-#[cfg(test)]
-use uuid::Uuid;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 
 use crate::Inner;
 use crate::cached_listing::CachedListing;
-#[cfg(test)]
-use crate::pipeline::ReadBy;
 use crate::visible_rows::VisibleRows;
-#[cfg(test)]
-use cmdr_fs::benchmark;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
@@ -30,106 +22,7 @@ use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 // Listing lifecycle
 // ============================================================================
 
-/// Result of starting a new directory listing synchronously.
-#[cfg(test)]
-#[derive(Debug, Clone)]
-pub(crate) struct ListingStartResult {
-    pub(crate) listing_id: String,
-    pub(crate) total_count: usize,
-}
-
 impl Inner {
-    /// Starts a directory listing on a volume and returns once it's cached: the
-    /// synchronous twin of `list_directory_start_streaming`, which needs a Tauri
-    /// runtime for its events. A test seam only; every pane lists through the
-    /// streaming path.
-    #[cfg(test)]
-    pub(crate) async fn list_directory_start_with_volume(
-        &self,
-        volume_id: &str,
-        path: &AppPath,
-        include_hidden: bool,
-        sort_by: SortColumn,
-        sort_order: SortOrder,
-        dir_sort_mode: DirectorySortMode,
-    ) -> Result<ListingStartResult, std::io::Error> {
-        // Reset benchmark epoch for this navigation
-        benchmark::reset_epoch();
-        benchmark::log_event_value("list_directory_start CALLED", path.as_str());
-
-        // Resolve the volume, routing a `.zip`-crossing path to its read-only
-        // `ArchiveVolume`. The cache keeps the FE-provided `volume_id` (parent drive);
-        // the downstream re-read sites re-resolve the archive from `(volume_id, path)`.
-        let resolved = self.volumes.resolve(volume_id, path).await;
-        let is_routed = resolved.is_routed();
-        let volume = resolved.volume.ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                format!("Volume '{}' not found", volume_id),
-            )
-        })?;
-
-        // Use the Volume trait to list the directory. A refused read is the error
-        // and nothing else: the streaming path's `ListingEvents::finished` is where
-        // the host hears about a failure (and moves a volume off a dead mount).
-        let all_entries = volume.list_directory(path, None).await.map_err(std::io::Error::other)?;
-        benchmark::log_event_value("volume.list_directory COMPLETE, entries", all_entries.len());
-
-        // Generate listing ID
-        let listing_id = Uuid::new_v4().to_string();
-
-        // Enrich (before sorting, so sort-by-size works for directories) and fold
-        // in the rows a PANE sees that the volume doesn't hold, as the streaming
-        // path does (`pipeline.rs`). A routed volume has no drive index (its paths
-        // aren't real FS paths), so enrich and verify are skipped.
-        let read_by = ReadBy::Volume {
-            volume: &volume,
-            routed: is_routed,
-        };
-        let all_entries = self.prepare(read_by, volume_id, path, all_entries).await;
-        if !is_routed {
-            self.index.verify_directory(volume_id, path);
-        }
-
-        // Sort through the listing, which resolves the requested column against the
-        // volume's dates, and cache it FIRST (watcher will read from here), then
-        // read the row count back off the listing's own map so the number the
-        // frontend sizes its scroller with comes from the same filter every later
-        // fetch goes through.
-        let mut listing = CachedListing::new(
-            self,
-            volume_id.to_string(),
-            path.to_owned(),
-            all_entries,
-            include_hidden,
-            sort_by,
-            sort_order,
-            dir_sort_mode,
-        );
-        listing.sort_rows(&self.collator());
-        let total_count = listing.rows(include_hidden).len();
-        let cached_path = listing.path.as_path().to_owned();
-        self.cache.write_ignore_poison().insert(listing_id.clone(), listing);
-
-        // Whatever a subsystem keeps alive while a pane shows this directory: in
-        // Cmdr the change watch first, then the git portal's per-repo watcher.
-        // `host/observers.rs`.
-        self.listing_opened(&super::host::OpenedListing {
-            id: &super::listing_id::ListingId::new(listing_id.as_str()),
-            volume_id,
-            volume: volume.as_ref(),
-            path,
-            stored_path: &cached_path,
-            engine: self,
-        });
-
-        benchmark::log_event("list_directory_start RETURNING");
-        Ok(ListingStartResult {
-            listing_id,
-            total_count,
-        })
-    }
-
     /// Ends a directory listing: the cache entry and its pending diffs, then
     /// every observer (the change watch among them).
     pub(crate) fn list_directory_end(&self, listing_id: &str) {

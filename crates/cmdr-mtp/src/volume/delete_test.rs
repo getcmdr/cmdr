@@ -3,16 +3,16 @@
 //! MTP is the one backend that has to IMPLEMENT the non-recursion contract
 //! rather than inherit it: POSIX gets `ENOTEMPTY` from `remove_dir` and SMB gets
 //! `STATUS_DIRECTORY_NOT_EMPTY` from the server, but PTP `DeleteObject` on a
-//! folder is whatever the code around it decides. So the scope lives in
-//! `MtpConnectionManager` (`MtpDeleteScope`), and this file pins both halves of
-//! the split plus the shared cross-backend assertion.
+//! folder is whatever the code around it decides. So the refusal lives in
+//! `MtpConnectionManager::delete_object`, and this file pins it plus the shared
+//! cross-backend assertion.
 
 use cmdr_fs::app_path;
 use std::path::Path;
 
 use cmdr_fs::volume::{Volume, VolumeError};
 
-use crate::connection::{MtpConnectionError, MtpDeleteScope};
+use crate::connection::MtpConnectionError;
 use crate::testing::{ConnectedDevice, connect_virtual_device, device_lock, test_connection_manager, volume_for};
 use crate::volume::MtpVolume;
 
@@ -61,7 +61,7 @@ async fn delete_refuses_a_non_empty_folder_with_a_typed_error() {
 
     // And the connection layer's own answer is the typed variant, not a message.
     let raw = test_connection_manager()
-        .delete_object(&device.id, device.storage_id, "/Documents", MtpDeleteScope::SingleNode)
+        .delete_object(&device.id, device.storage_id, "/Documents")
         .await;
     assert!(
         matches!(raw, Err(MtpConnectionError::DirectoryNotEmpty { .. })),
@@ -115,37 +115,11 @@ async fn delete_honors_the_shared_non_recursion_contract() {
     device.teardown(test_connection_manager()).await;
 }
 
-/// `MtpDeleteScope::Tree` still removes a whole subtree, so the split stays a
-/// decision rather than an accident.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn tree_scope_still_removes_a_whole_subtree() {
-    let _guard = device_lock().await;
-    let (device, vol) = connect_virtual_volume(None).await;
-    let backing = device.root().join("internal");
-    // `/DCIM` holds a file AND a `Burst/` subfolder with its own file, so this
-    // covers the recursive branch, not just a one-level directory.
-    vol.list_directory(app_path!("/DCIM"), None)
-        .await
-        .expect("priming the DCIM listing");
-
-    test_connection_manager()
-        .delete_object(&device.id, device.storage_id, "/DCIM", MtpDeleteScope::Tree)
-        .await
-        .expect("a Tree-scoped delete must remove the whole subtree");
-
-    assert!(
-        !backing.join("DCIM").exists(),
-        "the whole subtree must be gone from the device's storage"
-    );
-
-    device.teardown(test_connection_manager()).await;
-}
-
 /// ❗ A folder whose only child the device names `a/b` (or `..`, ``, `.`) lists empty,
 /// since such a child is no row, so its refusal says it holds items Cmdr can't show,
-/// ❌ never a bare "still has contents" that contradicts the empty pane. A tree delete
-/// takes every child a path names, keeps the unlisted one, and refuses the same way.
-/// Nothing unlisted is ever deleted: it's a real object only the device's tools name.
+/// ❌ never a bare "still has contents" that contradicts the empty pane. Beside a listed
+/// child, the refusal is the plain `DirectoryNotEmpty`. Nothing unlisted is ever
+/// deleted: it's a real object only the device's tools name.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_folder_holding_only_an_unlisted_object_refuses_its_delete_as_holding_it() {
     let _guard = device_lock().await;
@@ -169,15 +143,16 @@ async fn a_folder_holding_only_an_unlisted_object_refuses_its_delete_as_holding_
         .report_object_as_for_test(&device.id, mtp_rs::ObjectHandle(hidden), "a/b")
         .await;
 
-    // Mixed: the tree delete takes `plain.txt`, keeps the unlisted one, and refuses.
-    let tree = manager
-        .delete_object(&device.id, device.storage_id, "/Solo", MtpDeleteScope::Tree)
-        .await;
+    // Mixed: a listed child is there to see, so the refusal is the plain one.
+    let mixed = manager.delete_object(&device.id, device.storage_id, "/Solo").await;
     assert!(
-        matches!(&tree, Err(MtpConnectionError::HoldsUnlistedItems { path, .. }) if path == "/Solo"),
-        "got {tree:?}"
+        matches!(&mixed, Err(MtpConnectionError::DirectoryNotEmpty { path, .. }) if path == "/Solo"),
+        "got {mixed:?}"
     );
-    assert!(!solo.join("plain.txt").exists(), "a child a path names goes");
+    manager
+        .delete_object(&device.id, device.storage_id, "/Solo/plain.txt")
+        .await
+        .expect("a child a path names can go");
     assert!(solo.join("hidden.txt").exists(), "❌ never the unlisted object");
 
     // Now holding only the unlisted object: `Volume::delete` refuses, typed.

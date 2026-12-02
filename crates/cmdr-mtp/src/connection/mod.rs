@@ -80,7 +80,6 @@ pub use events::RecordingMtpDeviceEvents;
 pub use events::{MtpDeviceEvent, MtpDeviceEvents, no_device_events};
 pub(crate) use file_ops::{MtpReadSession, ReadPacing, UploadedFile};
 pub use handle_resolver::ResolvedMtpObject;
-pub use mutation_ops::MtpDeleteScope;
 use scheduler::{DevicePriorityGate, ForegroundGuard};
 pub use volume_registrar::MtpVolumeRegistrar;
 

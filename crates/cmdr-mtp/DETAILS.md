@@ -32,17 +32,18 @@ SUPPRESSION half of ptpcamerad stayed app-side, because that half is a policy.
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to **21 root promises, 2 public modules, and 12 public items inside them**, set
-on 2026-09-05 to exactly what it exposed the day the extraction finished (20 root promises), no headroom, so each
-addition has to be argued for. The one since: `MAX_NAME_UNITS` (2026-10-28, David's OK), below.
+`index-crate-isolation` holds this crate to **20 root promises, 2 public modules, and 12 public items inside them**, set
+on 2026-09-05 to exactly what it exposed the day the extraction finished, no headroom, so each addition has to be argued
+for. Since then `MAX_NAME_UNITS` joined (2026-10-28, David's OK, below) and `MtpDeleteScope` left with the recursive
+delete nothing called.
 
 **A backend's API is the `Volume` trait it implements**, which is `cmdr-fs`'s promise rather than this crate's, so
 `MtpVolume`'s trait methods aren't counted. What IS counted serves one of four audiences, and a new item should name
 which:
 
 - **Driving a device** (`commands/mtp.rs`, `mtp/watcher.rs`, `mtp/volume_wiring.rs`): `MtpConnectionManager`,
-  `DeviceWatch` (whether to poll), `MtpDeleteScope` (which of the two deletes), `MtpDisconnectReason` (the toggle or the
-  USB stack), and `MtpVolumeRegistrar` with `no_device_events` beside it for a manager reporting nowhere.
+  `DeviceWatch` (whether to poll), `MtpDisconnectReason` (the toggle or the USB stack), and `MtpVolumeRegistrar` with
+  `no_device_events` beside it for a manager reporting nowhere.
 - **What a call answers with**: `ConnectedDeviceInfo`, `MtpObjectInfo`, `MtpConnectionError`, `ResolvedMtpObject` (the
   index watch path's one question), plus `MtpDeviceInfo` and `MtpStorageInfo`, the two types that cross IPC and carry
   `specta::Type`.
@@ -260,7 +261,7 @@ test lives on" states in full. Both sides drive the same virtual device through 
   and the watch-coverage gate the app's fresh-listing oracle reads.
 - `volume/conformance_test.rs` — the shared `cmdr_fs::volume::conformance` promises, answered by a device rather than an
   in-process double. `volume/delete_test.rs` is its third sibling: MTP is the one backend that has to IMPLEMENT
-  non-recursion rather than inherit it, and `MtpDeleteScope` needs enough scaffolding to earn a file.
+  non-recursion rather than inherit it, and its refusal needs enough scaffolding to earn a file.
 - `volume/read_range_test.rs` — both read paths, sharing one fixture: the DIRECT `read_range` (a ranged read costs one
   device operation, not three) and the WINDOWED `open_read_stream` the copy engine and native drag-out go through.
 - `src/connection/read_session_test.rs` — who holds the device during a streamed read: windows free it between calls, a

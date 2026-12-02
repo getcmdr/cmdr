@@ -5,7 +5,7 @@
 //! different in kind: not how this backend behaves, but that it keeps the
 //! contracts `cmdr_fs::volume::conformance` holds EVERY backend to.
 //! `delete_test.rs` is the third sibling — the non-recursion contract needs
-//! enough MTP-specific scaffolding (`MtpDeleteScope`) to earn its own file. The
+//! enough MTP-specific scaffolding (the manager's own refusal) to earn its own file. The
 //! SMB twin is `cmdr-smb`'s `volume::conformance_test`.
 
 use std::path::Path;

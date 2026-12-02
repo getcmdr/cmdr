@@ -40,54 +40,35 @@ fn is_the_object_at(info: &ObjectInfo, path: &AppPath, parent: ObjectHandle) -> 
     named_so && filed_so
 }
 
-/// How far a delete may reach.
-///
-/// Fieldless on purpose, with **no `Default` and no `From<bool>`**: which scope
-/// a call wants is a decision, and a zero value would hand recursion to whoever
-/// didn't make it. `Volume::delete` means the same thing on every backend
-/// (`crates/cmdr-fs/src/volume/mod.rs`), so `MtpVolume` passes `SingleNode`;
-/// `Tree` exists for the one IPC command that asks for a recursive delete by
-/// name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MtpDeleteScope {
-    /// One file, or one **empty** directory. A directory that still has
-    /// children is refused with [`MtpConnectionError::DirectoryNotEmpty`] (or
-    /// [`MtpConnectionError::HoldsUnlistedItems`] when no child lists a row) and
-    /// nothing is deleted.
-    SingleNode,
-    /// The whole subtree, children first. Nothing in the app calls it: every
-    /// delete goes through `MtpVolume`, which walks the tree itself so each
-    /// node gets its own error attribution.
-    Tree,
-}
-
 impl MtpConnectionManager {
-    /// Deletes an object from the MTP device, as far as `scope` allows.
+    /// Deletes one file, or one **empty** directory, from the MTP device: what
+    /// `Volume::delete` means on every backend (`crates/cmdr-fs/src/volume/mod.rs`).
+    /// A directory that still has children is refused with
+    /// [`MtpConnectionError::DirectoryNotEmpty`] (or
+    /// [`MtpConnectionError::HoldsUnlistedItems`] when no child lists a row) and
+    /// nothing is deleted. A caller that wants a whole tree walks it itself, so
+    /// each node gets its own error attribution.
     ///
     /// # Arguments
     ///
     /// * `device_id` - The connected device ID
     /// * `storage_id` - The storage ID within the device
     /// * `object_path` - Virtual path on the device
-    /// * `scope` - Whether a non-empty directory is refused or recursed into
     pub async fn delete_object(
         &self,
         device_id: &str,
         storage_id: u32,
         object_path: &str,
-        scope: MtpDeleteScope,
     ) -> Result<(), MtpConnectionError> {
-        self.delete_object_with_cancel(device_id, storage_id, object_path, scope, None)
+        self.delete_object_with_cancel(device_id, storage_id, object_path, None)
             .await
     }
 
     /// Like [`delete_object`](Self::delete_object) but accepts a cooperative
     /// cancel token. Cancellation is checked:
-    /// 1. Before each recursive child delete (between iterations of the
-    ///    children loop, `Tree` only).
-    /// 2. Before each per-handle `GetObjectInfo` USB roundtrip inside
+    /// 1. Before each per-handle `GetObjectInfo` USB roundtrip inside
     ///    `list_objects` (via `mtp-rs`'s `list_objects_with_cancel`).
-    /// 3. Before issuing the final `DeleteObject` PTP request (via
+    /// 2. Before issuing the final `DeleteObject` PTP request (via
     ///    `delete_with_cancel`).
     ///
     /// A flipped token bails with `MtpConnectionError::Cancelled` within ≈one
@@ -95,15 +76,14 @@ impl MtpConnectionManager {
     /// the wire activity instead of just the loop above it.
     ///
     /// **The emptiness answer costs nothing.** The directory branch already
-    /// lists its children before it can do anything else, so `SingleNode`
-    /// refuses on the listing it was going to fetch anyway — one fewer USB
-    /// roundtrip than deleting, never one more.
+    /// lists its children before it can do anything else, so a non-empty
+    /// folder is refused on the listing it was going to fetch anyway — one
+    /// fewer USB roundtrip than deleting, never one more.
     pub(crate) async fn delete_object_with_cancel(
         &self,
         device_id: &str,
         storage_id: u32,
         object_path: &str,
-        scope: MtpDeleteScope,
         cancel: Option<&CancelToken>,
     ) -> Result<(), MtpConnectionError> {
         // Fast bail before any I/O if cancel is already set. Cheap and avoids
@@ -117,22 +97,19 @@ impl MtpConnectionManager {
             });
         }
 
-        // Foreground priority: a user delete preempts the background scan. A
-        // `Tree` delete's recursive child calls nest the guard count (harmless —
-        // it just keeps the scan yielded for the whole subtree delete).
+        // Foreground priority: a user delete preempts the background scan.
         let _fg = self.foreground_guard(device_id).await;
 
         debug!(
-            "MTP delete_object: device={}, storage={}, path={}, scope={:?}, cancel={}",
+            "MTP delete_object: device={}, storage={}, path={}, cancel={}",
             device_id,
             storage_id,
             LogPrivate::path(object_path),
-            scope,
             cancel.is_some()
         );
 
         self.on_the_object_at(device_id, storage_id, object_path, move || {
-            self.delete_once(device_id, storage_id, object_path, scope, cancel)
+            self.delete_once(device_id, storage_id, object_path, cancel)
         })
         .await?;
 
@@ -164,7 +141,6 @@ impl MtpConnectionManager {
         device_id: &str,
         storage_id: u32,
         object_path: &str,
-        scope: MtpDeleteScope,
         cancel: Option<&CancelToken>,
     ) -> Result<Attempt<()>, MtpConnectionError> {
         let (object_handle, parent_handle) = self.resolve_with_parent(device_id, storage_id, object_path).await?;
@@ -187,16 +163,12 @@ impl MtpConnectionManager {
             return Ok(Attempt::StaleHandle);
         };
 
-        let is_dir = object_info.is_folder();
-
-        if is_dir {
-            // The children have to be listed either way: MTP can't delete a
-            // folder that still holds anything, so `Tree` needs the list to
-            // recurse and `SingleNode` needs it to know whether to refuse.
-            // Threading the cancel token into `list_objects_with_cancel` is what
-            // makes the 950-entry `/DCIM/Camera` listing bail at the next
-            // per-handle USB boundary instead of running all 950 GetObjectInfo
-            // roundtrips to completion.
+        if object_info.is_folder() {
+            // MTP can't delete a folder that still holds anything, so the
+            // children are listed to know whether to refuse. Threading the cancel
+            // token into `list_objects_with_cancel` is what makes the 950-entry
+            // `/DCIM/Camera` listing bail at the next per-handle USB boundary
+            // instead of running all 950 GetObjectInfo roundtrips to completion.
             let mut children = storage
                 .list_objects_with_cancel(Some(object_handle), cancel)
                 .await
@@ -205,38 +177,32 @@ impl MtpConnectionManager {
                 self.as_reported(device_id, child_info);
             }
 
-            drop(storage);
-            drop(device);
-
-            // A child no path can address (`a/b`, `..`) lists no row
-            // (`directory_ops::entry_for_object`), so a folder holding only such
-            // children looks empty: its refusal says so, ❌ never a bare "still has
-            // contents" that contradicts the pane.
-            let parent_path = storage_path_on(device_id, object_path)?;
-            let unlisted = || MtpConnectionError::HoldsUnlistedItems {
-                device_id: device_id.to_string(),
-                path: parent_path.as_str().to_string(),
-            };
-            if scope == MtpDeleteScope::SingleNode
-                && !children.is_empty()
-                && children
-                    .iter()
-                    .all(|child_info| child(&parent_path, &child_info.filename).is_none())
-            {
-                debug!(
-                    "MTP delete refused (folder holds only unlisted objects): {}",
-                    LogPrivate::dir_path(object_path)
-                );
-                return Err(unlisted());
-            }
-
-            if scope == MtpDeleteScope::SingleNode && !children.is_empty() {
+            if !children.is_empty() {
                 // Refuse, and delete nothing — including the path-cache
-                // bookkeeping below, which describes an object that's still
+                // bookkeeping after this, which describes an object that's still
                 // there. `Volume::delete`'s contract is "one file or one EMPTY
                 // directory", and callers lean on the refusal to protect data:
                 // the same-volume move's source cleanup keeps a skipped child's
                 // only copy purely by letting this fail.
+                //
+                // A child no path can address (`a/b`, `..`) lists no row
+                // (`directory_ops::entry_for_object`), so a folder holding only
+                // such children looks empty: its refusal says so, ❌ never a bare
+                // "still has contents" that contradicts the pane.
+                let parent_path = storage_path_on(device_id, object_path)?;
+                if children
+                    .iter()
+                    .all(|child_info| child(&parent_path, &child_info.filename).is_none())
+                {
+                    debug!(
+                        "MTP delete refused (folder holds only unlisted objects): {}",
+                        LogPrivate::dir_path(object_path)
+                    );
+                    return Err(MtpConnectionError::HoldsUnlistedItems {
+                        device_id: device_id.to_string(),
+                        path: parent_path.as_str().to_string(),
+                    });
+                }
                 debug!(
                     "MTP delete refused (folder still has {} entries): {}",
                     children.len(),
@@ -247,66 +213,16 @@ impl MtpConnectionManager {
                     path: object_path.to_string(),
                 });
             }
-
-            // Recursively delete children. The token is checked between
-            // iterations and inside each child's own list/delete USB call.
-            let mut holds_unlisted = false;
-            for child_info in children {
-                if let Some(t) = cancel
-                    && t.is_cancelled()
-                {
-                    return Err(MtpConnectionError::Cancelled {
-                        device_id: device_id.to_string(),
-                        message: "Delete cancelled between children".to_string(),
-                    });
-                }
-
-                // A child no path can address (`a/b`, `..`) can't be deleted by path:
-                // ❌ never a joined path, which would name another object. The rest
-                // go, and the folder, now looking empty, refuses as holding it.
-                let (Some(child_path), child_path_str) = child_and_text(&parent_path, &child_info.filename) else {
-                    holds_unlisted = true;
-                    continue;
-                };
-
-                // Cache the child handle for the recursive call
-                {
-                    let devices = self.devices.lock().await;
-                    if let Some(entry) = devices.get(device_id)
-                        && let Ok(mut cache_map) = entry.path_cache.write()
-                    {
-                        let storage_cache = cache_map.entry(storage_id).or_default();
-                        storage_cache.insert(child_path.clone(), child_info.handle);
-                    }
-                }
-
-                // Use Box::pin for recursive async call
-                Box::pin(self.delete_object_with_cancel(device_id, storage_id, &child_path_str, scope, cancel)).await?;
-            }
-            if holds_unlisted {
-                return Err(unlisted());
-            }
-
-            // Re-acquire device and storage lock to delete the now-empty folder
-            let device = acquire_device_lock(&device_arc, device_id, "delete_object (empty folder)").await?;
-            let storage = device
-                .storage(StorageId(u64::from(storage_id)))
-                .await
-                .map_err(|e| self.map_device_error(e, device_id))?;
-
-            storage
-                .delete_with_cancel(object_handle, cancel)
-                .await
-                .map_err(|e| self.map_device_error(e, device_id))?;
-        } else {
-            // For files, just delete directly. The cancel check inside
-            // delete_with_cancel bails before the PTP `DeleteObject` request
-            // is issued, so a cancelled token never touches the wire here.
-            storage
-                .delete_with_cancel(object_handle, cancel)
-                .await
-                .map_err(|e| self.map_device_error(e, device_id))?;
         }
+
+        // The cancel check inside `delete_with_cancel` bails before the PTP
+        // `DeleteObject` request is issued, so a cancelled token never touches
+        // the wire here. An empty folder goes under the same lock hold that
+        // checked its handle and listed it.
+        storage
+            .delete_with_cancel(object_handle, cancel)
+            .await
+            .map_err(|e| self.map_device_error(e, device_id))?;
         Ok(Attempt::Done(()))
     }
 

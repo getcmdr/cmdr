@@ -1299,9 +1299,8 @@ polling the outermost one polls every level below it, one stack frame per level.
   stands: the raise can be refused or capped by a low hard limit, and every other subsystem shares the same budget. The
   deep cells run under that cut (`local_deep_tree_tests.rs::on_a_thread`).
 
-Every walk the 2026-11-27 audit listed now keeps its depth on the heap; the one recursion left that it found is
-`cmdr-mtp`'s whole-subtree delete (`MtpDeleteScope::Tree`), which nothing in the app calls. ❌ A new walk that recurses
-per level, sync or async, needs a measured bound and its pin.
+Every walk the 2026-11-27 audit listed now keeps its depth on the heap. ❌ A new walk that recurses per level, sync or
+async, needs a measured bound and its pin.
 
 The pre-copy scan the walk waits on follows the same rule: the shared `cmdr_fs::volume::scan_walk` (ADB, NFS, restic,
 S3, SFTP, WebDAV, `skip_if_folder_refused`'s count) keeps its depth on the heap too (`cmdr-fs/DETAILS.md`).

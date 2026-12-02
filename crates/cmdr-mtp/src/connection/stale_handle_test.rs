@@ -8,7 +8,6 @@
 //! #524: delete, rename, and move used to act on whatever held the handle.
 
 use super::DeviceWatch;
-use super::MtpDeleteScope;
 use super::testing::test_connection_manager as connection_manager;
 use crate::virtual_device::{
     VirtualDeviceFixture, setup_virtual_mtp_device, unregister_virtual_mtp_device, virtual_device_test_lock,
@@ -75,12 +74,7 @@ async fn a_delete_through_a_reused_handle_leaves_the_object_now_holding_it() {
     let device = device_with_a_reused_handle().await;
 
     let outcome = connection_manager()
-        .delete_object(
-            &device.id,
-            device.storage_id,
-            "/Documents/notes.txt",
-            MtpDeleteScope::SingleNode,
-        )
+        .delete_object(&device.id, device.storage_id, "/Documents/notes.txt")
         .await;
 
     assert_eq!(

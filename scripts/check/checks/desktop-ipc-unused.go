@@ -17,7 +17,7 @@ import (
 // with a reason. knip can't see either: it counts the barrel's re-exports as
 // uses, `bindings.ts` is generated, and rustc never calls a registered
 // `#[tauri::command]` unused. 37 commands and 28 wrappers piled up that way
-// before this check existed (a 2026-10-03 audit; git history has it).
+// before this check existed, each found only by a one-off manual audit.
 //
 // Mechanics (token scanning, no TS parser):
 //   - Production file: a tracked `.ts` / `.svelte` / `.js` under
