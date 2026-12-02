@@ -8,9 +8,8 @@ Depth and rationale. `CLAUDE.md` holds the must-knows; the depth lives here.
   disconnect. A suppressed event schedules a TRAILING re-emit so a burst's last change isn't lost, and it must
   `claim_trailing` first so the burst gets one trailing emit rather than one per event. See § "Trailing emits must be
   claimed".
-- **Async recursion** (`delete_object_with_cancel` under `MtpDeleteScope::Tree`, which nothing in the app calls):
-  `Box::pin(async move { ... })` breaks the infinite future. Every walk the app runs keeps its depth on the heap
-  (`bulk_ops.rs::scan_entries`, the heal, `PathHandleCache::remove_path`; #1541).
+- **No recursion**: every walk here keeps its depth on the heap (`bulk_ops.rs::scan_entries`, the heal,
+  `PathHandleCache::remove_path`; #1541), and `delete_object` stops at one node.
 - **Event-loop shutdown**: biased `tokio::select!` so the shutdown signal always wins over the event poll.
 
 ## Foreground-priority device scheduler

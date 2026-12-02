@@ -7,7 +7,7 @@ use super::mapping::map_mtp_error;
 use super::streams::{MtpReadStream, mtp_read_pacing, volume_read_stream_to_chunk_stream};
 use super::{MtpVolume, app_spelling_of, device_name, device_spelling, device_text};
 use crate::connection::storage_path::{folder_or_root, storage_path};
-use crate::connection::{MtpConnectionError, MtpDeleteScope, UploadedFile, std_path_for_host, twins};
+use crate::connection::{MtpConnectionError, UploadedFile, std_path_for_host, twins};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
@@ -399,16 +399,10 @@ impl Volume for MtpVolume {
             let bridge = MtpCancelBridge::open(self.manager.host(), cancel);
             let cancel_ref = bridge.as_ref().map(MtpCancelBridge::token);
 
-            // `SingleNode`, because `Volume::delete` means one node on every
-            // backend. A caller that wants a tree walks it itself.
+            // One node, as `Volume::delete` means on every backend: the manager
+            // refuses a non-empty folder. A caller that wants a tree walks it itself.
             self.manager
-                .delete_object_with_cancel(
-                    &self.device_id,
-                    self.storage_id,
-                    &mtp_path,
-                    MtpDeleteScope::SingleNode,
-                    cancel_ref,
-                )
+                .delete_object_with_cancel(&self.device_id, self.storage_id, &mtp_path, cancel_ref)
                 .await
                 .map_err(map_mtp_error)?;
 

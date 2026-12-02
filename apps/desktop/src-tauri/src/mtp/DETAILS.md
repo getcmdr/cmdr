@@ -120,27 +120,21 @@ spawns the watcher task, so the stream's initial already-connected `Arrived` bur
 disabled at startup the seed is deliberately left empty (we're not connecting those devices), so a later
 `set_mtp_enabled(true)` still sees them as new; that mirrors the disable path, which clears the set.
 
-## Delete has two scopes
+## Delete stops at one node
 
-`MtpConnectionManager`'s delete takes an explicit `MtpDeleteScope` (`crates/cmdr-mtp/src/connection/mutation_ops.rs`), because PTP
-`DeleteObject` on a folder is whatever the code around it decides — POSIX gets `ENOTEMPTY` from `remove_dir` and SMB
-gets `STATUS_DIRECTORY_NOT_EMPTY` from the server, but MTP has to choose.
+`MtpConnectionManager::delete_object` (`crates/cmdr-mtp/src/connection/mutation_ops.rs`) deletes one file, or one EMPTY
+folder, because PTP `DeleteObject` on a folder is whatever the code around it decides — POSIX gets `ENOTEMPTY` from
+`remove_dir` and SMB gets `STATUS_DIRECTORY_NOT_EMPTY` from the server, but MTP has to choose. A folder that still has
+children returns `MtpConnectionError::DirectoryNotEmpty` (or `HoldsUnlistedItems` when no child lists a row) and deletes
+nothing — not the object, and not its path-cache bookkeeping, which still describes a live object. That's what
+`Volume::delete` means on every backend (`crates/cmdr-fs/src/volume/mod.rs`), and the manager offers no recursive
+delete: every delete goes through `MtpVolume`, which walks the tree caller-side so each node gets its own error
+attribution.
 
-- **`SingleNode`**: one file, or one EMPTY folder. A folder that still has children returns
-  `MtpConnectionError::DirectoryNotEmpty` and deletes nothing — not the object, and not its path-cache bookkeeping,
-  which still describes a live object. `MtpVolume::delete` / `delete_with_cancel` pass this, because `Volume::delete`
-  means one node on every backend (`crates/cmdr-fs/src/volume/mod.rs`).
-- **`Tree`**: the whole subtree, children first, with the cancel token checked between children. Nothing in the app
-  calls it today: every delete goes through `MtpVolume`, which walks the tree itself so each node gets its own error
-  attribution.
-
-**The enum is fieldless with no `Default` and no `From<bool>`**, so a new caller has to decide rather than inherit.
-Both entry points (`delete_object` and `delete_object_with_cancel`) take it, or the split would have a hole in it.
-
-**Why the refusal is free.** The directory branch already lists its children before it can do anything else: MTP can't
-delete a folder that holds anything, so `Tree` needs the listing to recurse and `SingleNode` needs it to decide.
-Refusing costs one fewer USB roundtrip than deleting, never one more. ❌ Don't reach for `is_directory` here — on MTP
-that's `get_metadata`, which lists the node's whole PARENT to stat one child, per node.
+**Why the refusal is free.** The directory branch lists the folder's children under the same device-lock hold that
+checked its handle, and refuses on that listing. Refusing costs one fewer USB roundtrip than deleting, never one more.
+❌ Don't reach for `is_directory` here — on MTP that's `get_metadata`, which lists the node's whole PARENT to stat one
+child, per node.
 
 **Decision / why this shape rather than an opt-in `delete_tree` trait capability.** Naming a capability wouldn't have
 caught the bug that motivated this: MTP never claimed recursion, it just did it. And a backend-native tree delete
@@ -151,7 +145,7 @@ conformance assertion every backend's suite runs (`cmdr_fs::volume::conformance`
 
 **The refusal is allowed to look like a failure, and that's the honest outcome.** A delete whose top-level source
 couldn't be classified surfaces as a per-item failure with the folder still standing, rather than as a "one file"
-success that quietly took a whole tree. That's the reason not to soften `SingleNode` into a recursive fallback to make
+success that quietly took a whole tree. That's the reason not to soften the refusal into a recursive fallback to make
 such a case "just work" (the `CLAUDE.md` guardrail): Cmdr never removes more than it told the user it was removing, and
 a retry after a transient MTP stat failure is cheap. What each delete branch does with a missing or wrong fact is
 `crates/cmdr-operations/src/delete/DETAILS.md`.

@@ -3039,8 +3039,9 @@ export const commands = {
        *  offset. Attached at next-launch assembly from `~/Library/Logs/DiagnosticReports/`; see
        *  `os_crash_report.rs` for the allowlist and why it's an allowlist.
        *
-       *  `None` when no matching report was found, which is a normal outcome (see § macOS crash
-       *  reports in `DETAILS.md`), and on every platform but macOS.
+       *  When no report matched (normal, and always on macOS 10.15–11: see § macOS crash reports in
+       *  `DETAILS.md`), a signal crash fills it from the handler's own record instead (§ Our own
+       *  fault record); `None` for a panic with no report.
        */
       osException?: string | null
       /**
@@ -3050,7 +3051,8 @@ export const commands = {
        *  Distinct from [`Self::backtrace_frames`], which on the signal path holds the raw addresses
        *  our async-signal-safe handler could capture. These carry names, including for the system
        *  frames (WebKit, AppKit) where a native crash usually actually is and where our own symbols
-       *  would never have helped. Empty when no report matched.
+       *  would never have helped. With no report, a signal crash fills it from its own record: the
+       *  faulting pc, then the walk, our frames as `Cmdr+0x<offset>`.
        */
       osFrames?: string[]
     } | null>('check_pending_crash_report'),
@@ -9745,8 +9747,9 @@ export type CrashReport = {
    *  offset. Attached at next-launch assembly from `~/Library/Logs/DiagnosticReports/`; see
    *  `os_crash_report.rs` for the allowlist and why it's an allowlist.
    *
-   *  `None` when no matching report was found, which is a normal outcome (see § macOS crash
-   *  reports in `DETAILS.md`), and on every platform but macOS.
+   *  When no report matched (normal, and always on macOS 10.15–11: see § macOS crash reports in
+   *  `DETAILS.md`), a signal crash fills it from the handler's own record instead (§ Our own
+   *  fault record); `None` for a panic with no report.
    */
   osException?: string | null
   /**
@@ -9756,7 +9759,8 @@ export type CrashReport = {
    *  Distinct from [`Self::backtrace_frames`], which on the signal path holds the raw addresses
    *  our async-signal-safe handler could capture. These carry names, including for the system
    *  frames (WebKit, AppKit) where a native crash usually actually is and where our own symbols
-   *  would never have helped. Empty when no report matched.
+   *  would never have helped. With no report, a signal crash fills it from its own record: the
+   *  faulting pc, then the walk, our frames as `Cmdr+0x<offset>`.
    */
   osFrames?: string[]
 }

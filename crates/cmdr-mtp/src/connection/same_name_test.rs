@@ -11,8 +11,8 @@
 //! `testing::make_twins` has `report.txt` answer to `notes.txt` too. Its backing
 //! file keeps its own name, which is how a cell tells which object an op hit.
 
+use super::MtpConnectionError;
 use super::testing::test_connection_manager as connection_manager;
-use super::{MtpConnectionError, MtpDeleteScope};
 use crate::testing::{ConnectedDevice, connect_virtual_device, device_lock, make_twins};
 use cmdr_fs::entry::FileEntry;
 
@@ -80,7 +80,7 @@ async fn deleting_a_twin_row_deletes_that_object_and_leaves_the_other() {
     let (notes, _report) = twin_rows(&device).await;
 
     connection_manager()
-        .delete_object(&device.id, device.storage_id, &notes.path, MtpDeleteScope::SingleNode)
+        .delete_object(&device.id, device.storage_id, &notes.path)
         .await
         .expect("deleting row one should succeed");
 

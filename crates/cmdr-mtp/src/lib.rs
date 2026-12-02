@@ -83,8 +83,8 @@ pub mod volume;
 pub mod virtual_device;
 
 pub use connection::{
-    ConnectedDeviceInfo, DeviceWatch, MtpConnectionError, MtpConnectionManager, MtpDeleteScope, MtpDeviceEvent,
-    MtpDeviceEvents, MtpDisconnectReason, MtpObjectInfo, MtpVolumeRegistrar, ResolvedMtpObject, no_device_events,
+    ConnectedDeviceInfo, DeviceWatch, MtpConnectionError, MtpConnectionManager, MtpDeviceEvent, MtpDeviceEvents,
+    MtpDisconnectReason, MtpObjectInfo, MtpVolumeRegistrar, ResolvedMtpObject, no_device_events,
 };
 pub use discovery::{HotplugEvent, list_mtp_devices, watch_devices};
 /// The most UTF-16 code units a name on the device can have (254: a PTP string's

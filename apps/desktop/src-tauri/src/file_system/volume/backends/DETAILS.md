@@ -207,9 +207,9 @@ Resolving the id instead would answer with the SUCCESSOR after a swap and mark a
 
 `cmdr_fs::volume::conformance` holds the promises no backend may quietly opt out of, and each backend runs the ones it
 can: `crates/cmdr-local/src/local_conformance_test.rs`, and every other crate backend's own
-`volume/conformance_test.rs`. MTP's
-`volume/delete_test.rs` stays separate from its conformance file because the non-recursion contract is the one MTP has
-to IMPLEMENT rather than inherit (`MtpDeleteScope`), with enough scaffolding to earn its own file. The roster and what
+`volume/conformance_test.rs`. MTP's `volume/delete_test.rs` stays separate from its conformance file because the
+non-recursion contract is the one MTP has to IMPLEMENT rather than inherit (`delete_object` refuses a non-empty folder
+itself), with enough scaffolding to earn its own file. The roster and what
 each one defends: `crates/cmdr-fs/DETAILS.md` § "The shared assertions in `volume::conformance`".
 
 Where a crate backend's own `Volume` impl deviates from the shared shape is that crate's business, not this doc's:

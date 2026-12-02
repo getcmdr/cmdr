@@ -1,7 +1,7 @@
 //! Overlay rows survive EVERY read path that builds or replaces a listing:
 //! the streaming read, a watcher's `FullRefresh`, a backend swap's respell
-//! re-read, the watcher's own full re-read (`handle_directory_change`, also ⌘R),
-//! and the test-only synchronous start. Each one re-reads through the volume,
+//! re-read, and the watcher's own full re-read (`handle_directory_change`, also
+//! ⌘R). Each one re-reads through the volume,
 //! which holds no contributed row, so a path that skips the overlays strips
 //! them from an open pane.
 //!
@@ -20,7 +20,6 @@ use super::testing::{StaticOverlay, TestEngine, TestListing, TestListingGuard, a
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::{unique_test_id, wait_until_async};
 use cmdr_fs::volume::InMemoryVolume;
-use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
 fn entry(name: &str) -> FileEntry {
     FileEntry::new(name.to_string(), format!("/{name}"), false, false)
@@ -138,28 +137,6 @@ async fn the_watchers_full_re_read_folds_in_overlay_rows() {
     // `Listings::refresh` IS the watcher's full re-read; the app's
     // `handle_directory_change` only acts on how it ended.
     volume.engine.refresh(&listing.listing_id()).await;
-
-    assert_decorated(&listing);
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_synchronous_start_folds_in_overlay_rows() {
-    let volume = MarkerVolume::new("overlay-path-sync-start");
-
-    let started = volume
-        .engine
-        .inner
-        .list_directory_start_with_volume(
-            &volume.id,
-            cmdr_fs::app_path!("/"),
-            true,
-            SortColumn::Name,
-            SortOrder::Ascending,
-            DirectorySortMode::LikeFiles,
-        )
-        .await
-        .expect("the marker volume lists");
-    let listing = TestListingGuard::adopt(&volume.engine, started.listing_id);
 
     assert_decorated(&listing);
 }
