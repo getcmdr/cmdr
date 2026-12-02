@@ -406,3 +406,30 @@ async fn what_isnt_there_is_not_found_on_versitygw() {
 async fn what_isnt_there_is_not_found_on_garage() {
     what_isnt_there_is_not_found(GARAGE).await;
 }
+
+// ── Versioning ───────────────────────────────────────────────────────
+
+/// Neither fixture versions its buckets (VersityGW runs without
+/// `--versioning-dir`; Garage has no versioning), and both answer an empty
+/// `<VersioningConfiguration>` (verified on VersityGW v1.11.0 and the Garage
+/// image, curl, 2026-12-02). The account root itself has no bucket to ask about.
+async fn an_unversioned_bucket_never_reads_as_keeping_versions(service: FixtureService) {
+    let volume = connect_fixture(service, None).await;
+    let state = volume
+        .bucket_versioning(&at(&volume, &format!("{FIXTURE_BUCKET}/a.txt")))
+        .await;
+    assert_eq!(state, Some(super::BucketVersioning::Off), "{}", service.key);
+    assert_eq!(volume.bucket_versioning(volume.root()).await, None, "{}", service.key);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the S3 fixture stack: apps/desktop/test/s3-servers/start.sh (s3-fixture)"]
+async fn an_unversioned_bucket_never_reads_as_keeping_versions_on_versitygw() {
+    an_unversioned_bucket_never_reads_as_keeping_versions(VERSITYGW).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the S3 fixture stack: apps/desktop/test/s3-servers/start.sh (s3-fixture)"]
+async fn an_unversioned_bucket_never_reads_as_keeping_versions_on_garage() {
+    an_unversioned_bucket_never_reads_as_keeping_versions(GARAGE).await;
+}

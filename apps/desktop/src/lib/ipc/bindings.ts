@@ -3039,8 +3039,9 @@ export const commands = {
        *  offset. Attached at next-launch assembly from `~/Library/Logs/DiagnosticReports/`; see
        *  `os_crash_report.rs` for the allowlist and why it's an allowlist.
        *
-       *  `None` when no matching report was found, which is a normal outcome (see § macOS crash
-       *  reports in `DETAILS.md`), and on every platform but macOS.
+       *  When no report matched (normal, and always on macOS 10.15–11: see § macOS crash reports in
+       *  `DETAILS.md`), a signal crash fills it from the handler's own record instead (§ Our own
+       *  fault record); `None` for a panic with no report.
        */
       osException?: string | null
       /**
@@ -3050,7 +3051,8 @@ export const commands = {
        *  Distinct from [`Self::backtrace_frames`], which on the signal path holds the raw addresses
        *  our async-signal-safe handler could capture. These carry names, including for the system
        *  frames (WebKit, AppKit) where a native crash usually actually is and where our own symbols
-       *  would never have helped. Empty when no report matched.
+       *  would never have helped. With no report, a signal crash fills it from its own record: the
+       *  faulting pc, then the walk, our frames as `Cmdr+0x<offset>`.
        */
       osFrames?: string[]
     } | null>('check_pending_crash_report'),
@@ -5781,6 +5783,23 @@ export const commands = {
    */
   estimateOperationCost: (request: CostEstimateRequest) =>
     __TAURI_INVOKE<CostEstimate[]>('estimate_operation_cost', { request }),
+  /**
+   *  The versioning state of the bucket `path` is in on S3 volume `volume_id`.
+   *  `null` when it's unknown: no S3 volume under that id, the account root, a
+   *  refusal, or no answer. ❗ One billed request per bucket per connection
+   *  (`crates/cmdr-s3/src/volume/versioning.rs` caches it); ask when a delete
+   *  dialog opens, ❌ never poll.
+   */
+  getS3BucketVersioning: (volumeId: string, path: string) =>
+    __TAURI_INVOKE<
+      // Every delete keeps the old bytes as a noncurrent version.
+      | 'enabled'
+      // Paused: versions made while it was on stay.
+      | 'suspended'
+      // Never turned on: a delete frees the bytes.
+      | 'off'
+      | null
+    >('get_s3_bucket_versioning', { volumeId, path }),
   /**
    *  The exports the server at `host` (and `port`, when the address named one)
    *  lists.
@@ -9745,8 +9764,9 @@ export type CrashReport = {
    *  offset. Attached at next-launch assembly from `~/Library/Logs/DiagnosticReports/`; see
    *  `os_crash_report.rs` for the allowlist and why it's an allowlist.
    *
-   *  `None` when no matching report was found, which is a normal outcome (see § macOS crash
-   *  reports in `DETAILS.md`), and on every platform but macOS.
+   *  When no report matched (normal, and always on macOS 10.15–11: see § macOS crash reports in
+   *  `DETAILS.md`), a signal crash fills it from the handler's own record instead (§ Our own
+   *  fault record); `None` for a panic with no report.
    */
   osException?: string | null
   /**
@@ -9756,7 +9776,8 @@ export type CrashReport = {
    *  Distinct from [`Self::backtrace_frames`], which on the signal path holds the raw addresses
    *  our async-signal-safe handler could capture. These carry names, including for the system
    *  frames (WebKit, AppKit) where a native crash usually actually is and where our own symbols
-   *  would never have helped. Empty when no report matched.
+   *  would never have helped. With no report, a signal crash fills it from its own record: the
+   *  faulting pc, then the walk, our frames as `Cmdr+0x<offset>`.
    */
   osFrames?: string[]
 }
@@ -20087,6 +20108,19 @@ export type RustHeapDiagnostics =
        */
       mallocSlackBytes: number
     }
+
+/**
+ *  A bucket's versioning state, for the delete dialog's note that deleted
+ *  bytes stay stored (and billed) as older versions. Mirrors
+ *  `cmdr_s3::volume::BucketVersioning`.
+ */
+export type S3BucketVersioning =
+  // Every delete keeps the old bytes as a noncurrent version.
+  | 'enabled'
+  // Paused: versions made while it was on stay.
+  | 'suspended'
+  // Never turned on: a delete frees the bytes.
+  | 'off'
 
 /**
  *  Which provider a saved S3 place is on, as the connect form's presets name

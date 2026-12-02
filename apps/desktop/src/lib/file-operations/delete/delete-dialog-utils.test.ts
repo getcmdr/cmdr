@@ -7,8 +7,18 @@ import {
   countSymlinks,
   getSymlinkNotice,
   MAX_VISIBLE_ITEMS,
+  bucketVersionsNoteKey,
   type DeleteSourceItem,
 } from './delete-dialog-utils'
+
+describe('bucketVersionsNoteKey', () => {
+  it('has a note only for a bucket that keeps (or kept) versions', () => {
+    expect(bucketVersionsNoteKey('enabled')).toBe('fileOperations.delete.s3VersionsKeptEnabled')
+    expect(bucketVersionsNoteKey('suspended')).toBe('fileOperations.delete.s3VersionsKeptSuspended')
+    expect(bucketVersionsNoteKey('off')).toBeNull()
+    expect(bucketVersionsNoteKey(null)).toBeNull()
+  })
+})
 
 // Pin the base locale so the catalog-resolved copy these helpers return is the
 // deterministic en parity net (these assertions ARE the delete-dialog parity net).

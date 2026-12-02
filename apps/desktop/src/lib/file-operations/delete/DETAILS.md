@@ -51,6 +51,21 @@ turns the suite into a false-positive net; one test asserts the overlay really d
 Each volume exposes `supportsTrash` from its `fsType` (statfs): APFS and HFS+ yes; FAT32, exFAT, smbfs, nfs, afpfs, and
 webdav no.
 
+## S3 buckets that keep versions
+
+S3 has no trash, so a delete there is permanent, but a bucket with versioning on keeps the deleted bytes as older
+versions, still billed. `S3VersionsNote.svelte` says so under the banner: one
+`getS3BucketVersioning(sourceVolumeId, sourcePaths[0])` at mount (a delete stays in one folder, so one bucket), rendered
+when the answer lands, as a `role="status"` line so a late arrival is announced without taking focus.
+`bucketVersionsNoteKey` (in `delete-dialog-utils.ts`) picks the words: `enabled` and `suspended` each have their own (a
+suspended bucket kept only the versions made while it was on, hence "can stay"), `off` and `null` show nothing.
+
+- ❗ **It never holds the dialog up**, and confirm doesn't wait for it: the note is information, not a gate.
+- ❗ **Every failure is silence**: not an S3 volume, the account root, a refusal, a timeout, or a thrown IPC (the call
+  runs inside a `then`, so even a mock missing the export lands in the quiet path). The backend asks S3 once per bucket
+  per connection and caches it (`crates/cmdr-s3/DETAILS.md` § "Buckets that keep versions"), so asking on every dialog,
+  local ones included, costs no request.
+
 ## The home folder refuses up front
 
 Deleting, trashing, moving, or renaming the person's own home folder, or a folder holding it, is refused by the engine

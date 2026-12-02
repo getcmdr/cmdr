@@ -118,6 +118,11 @@ struct World {
     upload_listings_open: Option<tokio::sync::watch::Receiver<bool>>,
     /// `ListMultipartUploads` requests waiting on that hold right now.
     held_upload_listings: usize,
+    /// What `GetBucketVersioning` answers ([`FakeS3::answer_versioning`]);
+    /// `None` refuses it (`501`), as a fake that doesn't know the call would.
+    versioning: Option<String>,
+    /// Every `GetBucketVersioning` that reached the fake.
+    versioning_asks: usize,
 }
 
 /// An object GET's answer: close-delimited, with no `content-length`, and
@@ -245,6 +250,17 @@ impl FakeS3 {
     /// not counted).
     pub(super) fn batch_deletes(&self) -> usize {
         self.world.lock_ignore_poison().batch_deletes
+    }
+
+    /// From now on, `GetBucketVersioning` answers `200` with this
+    /// `<VersioningConfiguration>` body.
+    pub(super) fn answer_versioning(&self, body: &str) {
+        self.world.lock_ignore_poison().versioning = Some(body.to_string());
+    }
+
+    /// Every `GetBucketVersioning` that reached the fake so far.
+    pub(super) fn versioning_asks(&self) -> usize {
+        self.world.lock_ignore_poison().versioning_asks
     }
 
     /// The next HEAD of `key` answers as usual, and then another writer

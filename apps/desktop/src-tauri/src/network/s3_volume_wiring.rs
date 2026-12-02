@@ -8,6 +8,8 @@
 
 use std::sync::Arc;
 
+use cmdr_fs::app_path::AppPath;
+use cmdr_s3::volume::BucketVersioning;
 use cmdr_s3::{S3ConnectError, S3ConnectionParams, S3Volume, UnattendedReconnect};
 
 use super::connect_wiring::{self, AttemptTable};
@@ -227,6 +229,15 @@ pub async fn unattended_reconnect(volume_id: &str) -> Option<UnattendedReconnect
     let volume = manager.get(volume_id)?;
     let s3 = volume.as_any().downcast_ref::<S3Volume>()?;
     Some(s3.unattended_reconnect().await)
+}
+
+/// The versioning state of the bucket `path` is in, `None` when nothing S3 is
+/// registered under that id or the volume doesn't know (`S3Volume::bucket_versioning`).
+pub async fn bucket_versioning(volume_id: &str, path: &AppPath) -> Option<BucketVersioning> {
+    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let volume = manager.get(volume_id)?;
+    let s3 = volume.as_any().downcast_ref::<S3Volume>()?;
+    s3.bucket_versioning(path).await
 }
 
 /// Drops an S3 volume's client and takes it out of the registry, answering

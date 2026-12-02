@@ -19,7 +19,7 @@ use cmdr_s3::UnattendedReconnect;
 use std::time::Duration;
 
 use crate::s3_costs::{CostEstimate, CostEstimateRequest};
-use cmdr_fs::deadline::blocking_with_timeout;
+use cmdr_fs::deadline::{Raced, blocking_with_timeout, race_detached};
 
 /// Whether an S3 volume can actually come back on its own as it stands. The
 /// WebDAV twin (`WebdavUnattendedReconnect`), for the same reasons: ❌ never
@@ -173,6 +173,53 @@ pub fn get_known_s3_places() -> Vec<SavedS3Place> {
         .filter_map(SavedS3Place::of)
         .collect()
 }
+
+/// A bucket's versioning state, for the delete dialog's note that deleted
+/// bytes stay stored (and billed) as older versions. Mirrors
+/// `cmdr_s3::volume::BucketVersioning`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum S3BucketVersioning {
+    /// Every delete keeps the old bytes as a noncurrent version.
+    Enabled,
+    /// Paused: versions made while it was on stay.
+    Suspended,
+    /// Never turned on: a delete frees the bytes.
+    Off,
+}
+
+impl From<cmdr_s3::volume::BucketVersioning> for S3BucketVersioning {
+    fn from(state: cmdr_s3::volume::BucketVersioning) -> Self {
+        use cmdr_s3::volume::BucketVersioning;
+        match state {
+            BucketVersioning::Enabled => Self::Enabled,
+            BucketVersioning::Suspended => Self::Suspended,
+            BucketVersioning::Off => Self::Off,
+        }
+    }
+}
+
+/// The versioning state of the bucket `path` is in on S3 volume `volume_id`.
+/// `null` when it's unknown: no S3 volume under that id, the account root, a
+/// refusal, or no answer. ❗ One billed request per bucket per connection
+/// (`crates/cmdr-s3/src/volume/versioning.rs` caches it); ask when a delete
+/// dialog opens, ❌ never poll.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_s3_bucket_versioning(volume_id: String, path: String) -> Option<S3BucketVersioning> {
+    let path = crate::commands::wire_path::app_path(&path).ok().flatten()?;
+    // Detached, so an answer landing after the deadline still fills the cache
+    // for the next dialog.
+    let asked = async move { s3_volume_wiring::bucket_versioning(&volume_id, &path).await };
+    match race_detached(VERSIONING_TIMEOUT, asked).await {
+        Raced::Answered(Ok(state)) => state.map(S3BucketVersioning::from),
+        Raced::Answered(Err(_)) | Raced::StillRunning(_) => None,
+    }
+}
+
+/// The dialog's line can come late, so this only bounds how long the IPC call
+/// stays open: `deadline::SESSION_IO_TIMEOUT`, a live session's read budget.
+const VERSIONING_TIMEOUT: Duration = cmdr_fs::deadline::SESSION_IO_TIMEOUT;
 
 /// Whether an S3 volume can come back on its own as it stands. `null` when
 /// nothing S3 is registered under that id. ❗ Reads the store: ask when a

@@ -85,7 +85,9 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   contract is `crates/cmdr-webdav/DETAILS.md` § "Connecting from the frontend".
 - **`s3.rs`**: the S3 surface the facade has no reason to widen: the ACCOUNT's secret (`save` / `has` / `delete`, keyed
   `s3+<scheme>://<host>:<port>` + the access key id, shared by every bucket under the key), `get_known_s3_places` (each
-  saved place with its provider, which an edit sheet resends), and `get_s3_unattended_reconnect`. Connecting, saving,
+  saved place with its provider, which an edit sheet resends), `get_s3_unattended_reconnect`, and
+  `get_s3_bucket_versioning` (the delete dialog's versions note; detached past its 10 s deadline so a late answer still
+  fills the volume's cache, `null` on every unknown). Connecting, saving,
   pinning, and forgetting all go through `servers.rs`. The flow is `network::s3_volume_wiring`.
 - **`servers.rs`**: the protocol-agnostic server family, a FACADE over the three above. The Servers list, the switcher, the
   sign-in sheet, and the pane banner speak about servers rather than about SFTP, WebDAV, and SMB, so this is the

@@ -13,6 +13,7 @@ use time::format_description::well_known::Rfc3339;
 
 use super::{Element, Malformed, parse_tree};
 use crate::error::{S3Error, S3ErrorCode};
+use crate::volume::BucketVersioning;
 
 /// Why a 2xx body didn't yield its result.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -269,6 +270,20 @@ pub(crate) fn parse_delete_result(body: &str) -> Result<DeleteOutcome, BodyError
         });
     }
     Ok(DeleteOutcome { deleted, failed })
+}
+
+/// `GetBucketVersioning`'s `<VersioningConfiguration>`. No `<Status>` (or an
+/// empty one) is a bucket whose versioning was never turned on; a status this
+/// parser doesn't know is `Malformed`, so the caller says nothing rather than
+/// guess.
+pub(crate) fn parse_bucket_versioning(body: &str) -> Result<BucketVersioning, BodyError> {
+    let root = document(body, "VersioningConfiguration")?;
+    match root.value("Status") {
+        None => Ok(BucketVersioning::Off),
+        Some("Enabled") => Ok(BucketVersioning::Enabled),
+        Some("Suspended") => Ok(BucketVersioning::Suspended),
+        Some(_) => Err(BodyError::Malformed),
+    }
 }
 
 /// An `<Error>` document, or `None` when `body` isn't one. The status is a

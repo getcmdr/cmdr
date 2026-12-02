@@ -2943,6 +2943,8 @@ export type MessageKey =
   | 'fileOperations.delete.noTrashWarningRest'
   | 'fileOperations.delete.noTrashWarningStrong'
   | 'fileOperations.delete.overflowMore'
+  | 'fileOperations.delete.s3VersionsKeptEnabled'
+  | 'fileOperations.delete.s3VersionsKeptSuspended'
   | 'fileOperations.delete.scanDir'
   | 'fileOperations.delete.scanFile'
   | 'fileOperations.delete.selectedFilesPart'

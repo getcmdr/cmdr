@@ -19,6 +19,7 @@ export type {
   KnownClash,
   S3ProviderChoice,
   S3UnattendedReconnect,
+  S3BucketVersioning,
   SavedS3Place,
 } from '#lib/ipc/bindings.js'
 
@@ -63,3 +64,12 @@ export const getS3UnattendedReconnect = forwardIpc(() => commands.getS3Unattende
  * isn't settled. Pricing model: `apps/desktop/src-tauri/src/s3_costs/DETAILS.md`.
  */
 export const estimateOperationCost = forwardIpc(() => commands.estimateOperationCost)
+
+/**
+ * Whether the bucket a path is in keeps older versions (`enabled`, `suspended`,
+ * `off`), for the delete dialog's note that deleted bytes stay billed. `null`
+ * when unknown: not an S3 volume, the account root, a refusal, or no answer
+ * inside the backend's deadline. The backend asks S3 once per bucket per
+ * connection, so it's cheap to ask whenever a delete dialog opens.
+ */
+export const getS3BucketVersioning = forwardIpc(() => commands.getS3BucketVersioning)
