@@ -9,7 +9,7 @@ import type { S3BucketVersioning } from '#lib/tauri-commands/index.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
 const { getS3BucketVersioning } = vi.hoisted(() => ({
-  getS3BucketVersioning: vi.fn<(volumeId: string, path: string) => Promise<S3BucketVersioning | null>>(),
+  getS3BucketVersioning: vi.fn<typeof import('#lib/tauri-commands/index.js').getS3BucketVersioning>(),
 }))
 vi.mock('#lib/tauri-commands/index.js', () => ({ getS3BucketVersioning }))
 
