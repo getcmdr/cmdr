@@ -53,7 +53,7 @@ mimalloc = ["dep:mimalloc", "dep:libmimalloc-sys"]
 # `fallible_uint` for the app-side stores; the feature set has to be a superset of
 # every consumer's or Cargo unification silently drops one. In the browser build
 # rusqlite swaps in `sqlite-wasm-rs` by itself, which compiles `sqlite3.c` with the
-# pinned LLVM clang (`scripts/build-listing-wasm/toolchain.go`).
+# pinned LLVM clang (`scripts/build-demo-wasm/toolchain.go`).
 rusqlite = { version = "0.43", features = ["bundled", "collation", "fallible_uint"] }
 # The digest half of every volume ID (`volume::ids`). Cryptographic on purpose:
 # an ID is identity, and a volume name is user-controlled, so a *chosen*
@@ -121,7 +121,7 @@ futures-util = "0.3"
 mimalloc = { version = "0.1", optional = true }
 
 # Everything that needs a host OS, which the browser build (`wasm32-unknown-unknown`,
-# for `crates/cmdr-listing-wasm`) doesn't have. The modules using them are gated in
+# for `crates/cmdr-demo`) doesn't have. The modules using them are gated in
 # `lib.rs`; `DETAILS.md` § "The browser build".
 [build-dependencies]
 # The named platform cfgs (`cmdr_host`), one definition the whole workspace shares:

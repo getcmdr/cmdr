@@ -40,7 +40,7 @@ var guardedIndexCrates = []string{
 	// Not libraries the app links, but app-free by design all the same: the browser demo
 	// has no Tauri to reach, and the two dev CLIs read the index and the journal straight
 	// off disk. A `tauri` creeping into any of them is the same erosion.
-	"cmdr-listing-wasm", "index-query", "operation-log-dump",
+	"cmdr-demo", "index-query", "operation-log-dump",
 }
 
 // forbiddenForIndexCrates are the packages that must not appear in a guarded

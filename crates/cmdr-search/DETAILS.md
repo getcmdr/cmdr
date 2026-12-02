@@ -9,7 +9,7 @@ unindexed ground, history, AI translation) is `apps/desktop/src-tauri/src/search
 The search core lived in the app crate, braided with the index handle, SQL, Tauri events, app statics, the home folder,
 and `cfg!(target_os)`. As a crate: (1) desktop tests the core over an in-memory source with no SQLite, the purity rules
 are a compiler-enforced boundary, and the platform name rules are a value (macOS rules testable on Linux CI); (2) the
-browser demo runs the real search over its in-memory tree (`crates/cmdr-listing-wasm/DETAILS.md` § Search).
+browser demo runs the real search over its in-memory tree (`crates/cmdr-demo/DETAILS.md` § Search).
 
 - **The name**: it's the drive search (filenames over a volume). Media and OCR search stay in `cmdr-index`'s
   `media_index` read API, which this crate doesn't touch.
@@ -28,7 +28,7 @@ Each is what a review of this crate checks first.
    (`apps/desktop/src-tauri/src/search/execute/tests/goldens.rs`); a moved golden is a bug, except a change registered
    below.
 2. No `tauri`, `tauri-specta`, `cmdr`, or `cmdr-index` in the tree (`index-crate-isolation`); the crate builds for
-   `wasm32-unknown-unknown` (`desktop-rust-listing-wasm` links and smoke-runs it).
+   `wasm32-unknown-unknown` (`desktop-rust-demo-wasm` links and smoke-runs it).
 3. The scan runs over a concrete arena inside the crate; every source call is per query, never per row.
 4. One matcher, one exclusion set, one `NameRules` per run: no case folding or normalization derived outside it.
 5. No statics, and no ambient clock, zone, home, platform, or runtime (`clippy.toml` bans the reads; `NameRules::host()`
@@ -70,8 +70,7 @@ Desktop behavior moved on purpose in exactly these places, each a red-first comm
   load within noise of the baseline: `docs/notes/search-crate-baseline-2026-11-04.md`.
 - **In the browser, rayon runs inline**: rayon-core's `default_global_registry` falls back to a one-thread pool on the
   calling thread when threads are unsupported (rayon-core 1.13.0 `registry.rs`, read 2026-11-04), so `par_chunks` runs
-  on the page's thread; `smoke.mjs` proves it doesn't trap. Its size cost: `crates/cmdr-listing-wasm/DETAILS.md` § The
-  build.
+  on the page's thread; `smoke.mjs` proves it doesn't trap. Its size cost: `crates/cmdr-demo/DETAILS.md` § The build.
 
 ## The seam (`seam.rs`)
 

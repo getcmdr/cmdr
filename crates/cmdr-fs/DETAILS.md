@@ -473,8 +473,8 @@ before the text becomes an `AppPathBuf` (`typed_path::resolve_typed_with`, behin
 
 ## The browser build
 
-The engines build for `wasm32-unknown-unknown` (`crates/cmdr-listing-wasm`, the website's demo), so this crate does too.
-A browser has no host filesystem, user database, threads, or C toolchain, and the gates are as few and coarse as that
+The engines build for `wasm32-unknown-unknown` (`crates/cmdr-demo`, the website's demo), so this crate does too. A
+browser has no host filesystem, user database, threads, or C toolchain, and the gates are as few and coarse as that
 allows:
 
 - **Host-only deps** sit in `Cargo.toml`'s `cfg(not(target_family = "wasm"))` table (tokio's `rt-multi-thread`) and, for
@@ -496,15 +496,15 @@ allows:
   `docs/specs/windows-port-plan.md` § "Windows build state".
 - **SQLite builds for the browser too**: `rusqlite` is an ordinary dependency, and on `wasm32-unknown-unknown` it links
   `sqlite-wasm-rs`, which compiles `sqlite3.c` with the pinned conda LLVM clang the wasm build script installs
-  (`scripts/build-listing-wasm/toolchain.go`); Apple's clang can't target wasm32. `sqlite_util` is the same code there.
-  A path opens on `sqlite-wasm-rs`'s memory VFS (files keyed by path, shared between connections, gone on reload), and
+  (`scripts/build-demo-wasm/toolchain.go`); Apple's clang can't target wasm32. `sqlite_util` is the same code there. A
+  path opens on `sqlite-wasm-rs`'s memory VFS (files keyed by path, shared between connections, gone on reload), and
   `journal_mode=WAL` quietly stays `delete` (no shared memory). The slab still has to be installed before the first
   connection, as natively: a connection opened first makes `ensure_shared_page_cache` answer `TooLate` (verified on
   `sqlite-wasm-rs` 0.5.5, SQLite 3.53.0, a Node run of the real op-log store, 2026-11-04).
 - **The browser SQLite needs a host**: from `sqlite-wasm-rs` 0.6, `sqlite3.c`'s clock, sleep, and entropy calls are
   `rust_sqlite_wasm_host_*` imports that only its `wasm-bindgen` feature defines, and rusqlite doesn't turn it on. So
   `cmdr-fs` names `sqlite-wasm-rs` for wasm with that feature (and `lib.rs` marks it used); drop it and the `.wasm`
-  fails to link on those symbols (`sqlite-wasm-rs` 0.6.3 via rusqlite 0.42, `desktop-rust-listing-wasm`, 2026-11-17).
+  fails to link on those symbols (`sqlite-wasm-rs` 0.6.3 via rusqlite 0.42, `desktop-rust-demo-wasm`, 2026-11-17).
 - **The rest answer as "the platform can't hold this"**, the way the Linux branches already do for macOS-only classes:
   ACL, mode, and xattr reads find nothing, writes report `ClassOutcome::NotApplicable`, the umask is the `022` fallback,
   owners resolve to their numeric id, `open_parent_folder` opens nothing, and `Acl` wraps `Infallible`, so no code path
@@ -517,7 +517,7 @@ allows:
   `wasm_bindgen_futures::spawn_local` behind a `oneshot` `JoinHandle` (dropping it detaches, as tokio's does),
   `spawn_blocking` runs the closure inline, `Instant` is `web-time`'s, and `sleep` is a `Send` `setTimeout` future. Why
   a seam and not a runtime: `std::time::Instant::now` panics on that target, which takes tokio's whole time driver with
-  it, and a page has no thread to run a runtime on (`crates/cmdr-listing-wasm/DETAILS.md` § "Decision").
+  it, and a page has no thread to run a runtime on (`crates/cmdr-demo/DETAILS.md` § "Decision").
 - **`VolumeHost::runtime` hands out `rt::Runtime`**, so a backend and an engine spawn on the same executor on either
   target. The fallback is `cmdr-fs`'s multi-threaded runtime natively and the page's event loop in the browser
   (`volume/host/runtime.rs`).
@@ -526,7 +526,7 @@ allows:
   ambient-runtime lookup (`Instant::now` / `elapsed` on both clocks, `SystemTime::now`,
   `tokio::time::{sleep, sleep_until, timeout, interval}`, `Handle::current`), and `rt/` opts out with one `#[allow]`.
   Method bans, not `disallowed-types`: natively `rt::Instant` and `rt::Runtime` ARE the `std` and tokio types, so a type
-  ban would fire on the seam itself. `desktop-rust-listing-wasm`'s smoke test backs it at runtime. This crate's own
+  ban would fire on the seam itself. `desktop-rust-demo-wasm`'s smoke test backs it at runtime. This crate's own
   `clippy.toml` carries the clock half of that list (not the spawn bans: `deadline` and the fallback runtime spawn on
   the ambient runtime by design), because `InMemoryVolume`, the scan clocks, and `deadline` run in the browser too;
   `testing/` opts out with a reasoned module-level `#[allow]`, and `lib.rs` lifts the bans for its own tests.
@@ -554,8 +554,8 @@ allows:
   the `setImmediate` arm, and only a browser runs the channel arm. `rtSelfTest` fails when 100 yields cost 50 ms (a
   timer-backed yield cost 112 ms in Node).
 - **`Path::is_absolute` is always `false` on that target** (it has no notion of a filesystem root). Code the browser
-  build runs checks a leading `/` instead (`crates/cmdr-listing-wasm/src/tree.rs`); `InMemoryVolume::normalize` gets the
-  right answer anyway, because joining a rooted path onto `/` replaces it.
+  build runs checks a leading `/` instead (`crates/cmdr-demo/src/tree.rs`); `InMemoryVolume::normalize` gets the right
+  answer anyway, because joining a rooted path onto `/` replaces it.
 
 Desktop behavior is unchanged: each native path keeps its old body, a few moved into a gated helper of their own
 (`entry.rs`'s `user_name_of`, `metadata/platform/`'s `open_parent_folder`).
@@ -832,7 +832,7 @@ through a local helper, a fully-qualified call inline in an expression, a `use` 
 - **`InMemoryVolume`.** The one `Volume` impl that needs no host. It rides with the trait so a test in any crate can
   build a volume without the app. It also hosts the browser demo's one store, so it answers a host question a page can't
   ask the OS: `canonicalize` is its `realpath` over its own symlinks (`in_memory/links.rs`; the demo's ⌘F scopes resolve
-  through it, `crates/cmdr-listing-wasm/DETAILS.md` § "Where the demo differs from the app").
+  through it, `crates/cmdr-demo/DETAILS.md` § "Where the demo differs from the app").
 - **`ignore_poison`, `pluralize`, `thread_qos`, `thread_cpu`, `process_memory`.** Host primitives with 8–49 references
   from the index trees, none of which can sensibly be injected. `thread_qos` in particular is the property that kept
   indexing in-process at all: a `tokio::runtime::Handle` does nothing for thread scheduling class. `thread_cpu` reads
@@ -1877,8 +1877,8 @@ models something a real backend genuinely does:
 
 - **`with_held_folders_only()`** is the one knob that makes the double STRICTER, not hostile: a listing of a folder it
   doesn't hold answers `NotFound` (a file, `NotADirectory`), as a disk does, where the default lists it empty. The
-  browser demo turns it on (`crates/cmdr-listing-wasm/src/tree.rs`); tests leave it off because most build files without
-  their parent folders.
+  browser demo turns it on (`crates/cmdr-demo/src/tree.rs`); tests leave it off because most build files without their
+  parent folders.
 - **`with_delete_failing()`** — `delete` returns an `IoError` instead of removing the entry. A backend that can't remove
   a path (a permission, a lock, a dead session).
 - **`set_stat_failing(path)`** — `is_directory` and `get_metadata` (so `entry_kind` too) FAIL for that path rather than
@@ -1938,7 +1938,7 @@ unless set, so a test that only cares about bytes sees the store it always did:
 - **Pane patches** (`with_pane_patches(volume_id, listings)`, `src/volume/in_memory/panes.rs`): every create, delete,
   rename, and streamed write then patches the listings through the shared patcher (`patching.rs`), as SFTP and S3 do,
   and `notify_mutation` (the engine's own reports) goes there too. The demo hands it its listing engine
-  (`crates/cmdr-listing-wasm/src/backend_listings.rs`). Without it nothing is patched, as before.
+  (`crates/cmdr-demo/src/backend_listings.rs`). Without it nothing is patched, as before.
 - **Capacity** (`with_capacity`): free space is the total minus what the files hold, read live, and a write that
   wouldn't fit is refused `StorageFull` before it reads a byte.
 

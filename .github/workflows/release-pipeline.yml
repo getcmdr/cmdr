@@ -1562,7 +1562,7 @@ jobs:
 
       - name: Build and smoke-run the listing engine for wasm
         if: steps.existing.outputs.found != 'true'
-        run: ./scripts/check/check --check desktop-rust-listing-wasm --ci
+        run: ./scripts/check/check --check desktop-rust-demo-wasm --ci
 
       - name: Build the viewer core for wasm
         if: steps.existing.outputs.found != 'true'

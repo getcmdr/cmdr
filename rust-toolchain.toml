@@ -22,5 +22,5 @@ components = ["rustfmt", "clippy", "rust-analyzer"]
 # step is needed in CI.
 #
 # `wasm32-unknown-unknown` is the browser demo's listing engine
-# (`crates/cmdr-listing-wasm`), which `desktop-rust-listing-wasm` builds in CI.
+# (`crates/cmdr-demo`), which `desktop-rust-demo-wasm` builds in CI.
 targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "wasm32-unknown-unknown"]

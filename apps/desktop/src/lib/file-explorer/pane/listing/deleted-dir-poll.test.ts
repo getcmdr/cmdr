@@ -99,7 +99,7 @@ describe('createDeletedDirPoll', () => {
   })
 
   // Regression anchor: the demo's volume once answered "missing" for `/`, and this walked the
-  // pane home after two ticks. The host's half is pinned in `cmdr-listing-wasm`'s
+  // pane home after two ticks. The host's half is pinned in `cmdr-demo`'s
   // `the_path_questions_see_every_write`, which asks `path_exists("/")` on the demo's volume.
   it('keeps a pane on the root folder past many ticks', async () => {
     state.currentPath = '/'

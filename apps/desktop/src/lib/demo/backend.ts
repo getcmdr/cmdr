@@ -72,7 +72,7 @@ export interface DemoBackend {
   mediaUrl(token: string, label: string): string
 }
 
-/** The engine's own notices, which no Tauri listener knows (`crates/cmdr-listing-wasm/src/viewer.rs`). */
+/** The engine's own notices, which no Tauri listener knows (`crates/cmdr-demo/src/viewer.rs`). */
 const DEMO_EVENT_PREFIX = 'demo://'
 
 function camelCase(snake: string): string {

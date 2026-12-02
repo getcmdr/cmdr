@@ -15,7 +15,7 @@ var goldenPaths = []string{
 	"apps/desktop/src-tauri-x/a.rs", "CLAUDE.md", "docs/CLAUDE.md", "docs/XCLAUDE.md", ".mise.toml",
 	"x/.mise.toml", "crates/a/.hidden/b.rs", "crates", "apps/website/src/lib/trust-mdm.ts",
 	"apps/website/src/lib/trust-mdm.tsx", "a/b.ts", "a/.b.ts", "a/b/c.ts", "a/c.ts", "a/x/y/c.ts",
-	"a/bb.ts", "a/x.ts", "scripts/build-listing-wasm.sh", ".github/workflows/ci.yml", "a/b",
+	"a/bb.ts", "a/x.ts", "scripts/build-demo-wasm.sh", ".github/workflows/ci.yml", "a/b",
 }
 
 var goldenGlobs = []struct {
@@ -29,7 +29,7 @@ var goldenGlobs = []struct {
 	{"apps/website/src/lib/trust-mdm.ts", []string{"apps/website/src/lib/trust-mdm.ts"}},
 	{"a/*.ts", []string{"a/b.ts", "a/.b.ts", "a/c.ts", "a/bb.ts", "a/x.ts"}},
 	{"a/?.ts", []string{"a/b.ts", "a/c.ts", "a/x.ts"}},
-	{"scripts/build-listing-wasm/**", nil},
+	{"scripts/build-demo-wasm/**", nil},
 	{"**", goldenPaths},
 	{"a/**/c.ts", []string{"a/b/c.ts", "a/c.ts", "a/x/y/c.ts"}},
 	// picomatch inverts a negated matcher: everything but the `**/CLAUDE.md` hits above.
@@ -37,7 +37,7 @@ var goldenGlobs = []struct {
 		"apps/desktop/src-tauri/src/main.rs", "apps/desktop/src-tauri", "apps/desktop/src-tauri-x/a.rs",
 		"docs/XCLAUDE.md", ".mise.toml", "x/.mise.toml", "crates/a/.hidden/b.rs", "crates",
 		"apps/website/src/lib/trust-mdm.ts", "apps/website/src/lib/trust-mdm.tsx", "a/b.ts", "a/.b.ts",
-		"a/b/c.ts", "a/c.ts", "a/x/y/c.ts", "a/bb.ts", "a/x.ts", "scripts/build-listing-wasm.sh",
+		"a/b/c.ts", "a/c.ts", "a/x/y/c.ts", "a/bb.ts", "a/x.ts", "scripts/build-demo-wasm.sh",
 		".github/workflows/ci.yml", "a/b",
 	}},
 }

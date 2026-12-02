@@ -23,8 +23,8 @@ enabled state of every row (`bar_states_test.rs`), which before the move was onl
   passes (icons, display accelerators, the Edit cleanup), the main/viewer swap, building each context menu from its rows
   (`context_rows.rs`) and filling its `Slot`s from the OS, `menu_t` resolution, and the parts of a click that need
   windows or the OS (is the main window focused, close the focused window, the native selector, a slot row's pick).
-- **The demo** (`crates/cmdr-listing-wasm/src/menu.rs` + `apps/desktop/src/lib/demo/menu-bar.svelte.ts`): it stores the
-  same pushes the desktop's menu-state commands store, asks this crate for the bar's state, and the page draws it. Its
+- **The demo** (`crates/cmdr-demo/src/menu.rs` + `apps/desktop/src/lib/demo/menu-bar.svelte.ts`): it stores the same
+  pushes the desktop's menu-state commands store, asks this crate for the bar's state, and the page draws it. Its
   right-click menus (`context_menu.rs` + `context-menu.ts`) stash what each `show_*` command was opened over, as
   `MenuState` does, and draw the same rows.
 

@@ -1,6 +1,6 @@
 //! What sits below a path of an `InMemoryVolume`, counted from the store
 //! itself: complete and never stale, since the store holds every byte. The
-//! browser demo's folder sizes stand on it (`crates/cmdr-listing-wasm`'s
+//! browser demo's folder sizes stand on it (`crates/cmdr-demo`'s
 //! `folder_sizes.rs`), so the demo shows real sizes without the drive index.
 
 use std::path::PathBuf;

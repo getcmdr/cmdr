@@ -2,7 +2,7 @@
 //! with their words, shown keys, `aria-keyshortcuts`, and state, for a host that draws its menus
 //! in HTML instead of handing them to the OS.
 //!
-//! Two hosts draw from here: the browser demo (`cmdr-listing-wasm`'s `menu.rs` and
+//! Two hosts draw from here: the browser demo (`cmdr-demo`'s `menu.rs` and
 //! `context_menu.rs`), and the desktop wherever its menus live in the page (the in-window bar and
 //! the in-page right-click menus off macOS, `apps/desktop/src-tauri/src/menu/page_bar.rs` and
 //! `page_context.rs`). Both feed the same inputs through the same functions, so the page's menus

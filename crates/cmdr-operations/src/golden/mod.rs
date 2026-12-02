@@ -10,7 +10,7 @@
 //!
 //! The scenarios and the normalizer live here, not in a test file, because two
 //! hosts run them: this crate's own cells (`golden_trace_tests.rs`, every
-//! engine, natively) and `cmdr-listing-wasm`'s (the volume engine on the demo's
+//! engine, natively) and `cmdr-demo`'s (the volume engine on the demo's
 //! host, natively AND as a wasm test build under Node), so the browser's
 //! `JoinSet` ordering, inline op-log writer, and inline `spawn_blocking` must
 //! produce the same traces the native engine blesses. Behind the `golden`

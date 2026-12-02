@@ -3,7 +3,7 @@
 //!
 //! Two hosts, like the bar: the desktop builds a native popup from the rows
 //! (`apps/desktop/src-tauri/src/menu/context_rows.rs`), and the browser demo draws them as an HTML
-//! menu (`crates/cmdr-listing-wasm/src/context_menu.rs`). A [`Slot`] is the one thing neither the
+//! menu (`crates/cmdr-demo/src/context_menu.rs`). A [`Slot`] is the one thing neither the
 //! rows nor the demo know: a group only the OS can fill (Open with, Share, the provider's actions,
 //! the tag colors, Services), which the desktop builds in place and the demo leaves out.
 //!

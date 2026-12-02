@@ -444,18 +444,18 @@ var AllChecks = []CheckDefinition{
 		Run:    RunFuzzTargetsCompile,
 	},
 	{
-		ID:          "desktop-rust-listing-wasm",
+		ID:          "desktop-rust-demo-wasm",
 		CpuWeight:   8,
 		Exclusive:   ResourceCargoBuildDir,
-		Nickname:    "listing-wasm",
-		DisplayName: "listing engine builds and runs as wasm",
+		Nickname:    "demo-wasm",
+		DisplayName: "demo engines build and run as wasm",
 		App:         AppDesktop,
 		Tech:        "🦀 Rust",
 		DependsOn:   []string{"desktop-rust-clippy"},
 		// Every crate the wasm build compiles is a workspace member, so the shared
 		// Rust set covers them; the build script is the rest of the pipeline.
-		Inputs: inputs(rustCompileInputs, []string{"scripts/build-listing-wasm.sh", "scripts/build-listing-wasm/**"}),
-		Run:    RunDesktopRustListingWasm,
+		Inputs: inputs(rustCompileInputs, []string{"scripts/build-demo-wasm.sh", "scripts/build-demo-wasm/**"}),
+		Run:    RunDesktopRustDemoWasm,
 	},
 	{
 		ID:          "desktop-rust-viewer-wasm",

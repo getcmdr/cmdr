@@ -24,7 +24,7 @@ runs:
         cache-on-failure: true
         save-if: ${{ inputs.save-rust-cache }}
 
-    # SQLite compiles for wasm32 with a pinned LLVM clang (`scripts/build-listing-wasm/toolchain.go`).
+    # SQLite compiles for wasm32 with a pinned LLVM clang (`scripts/build-demo-wasm/toolchain.go`).
     - name: Install the wasm C toolchain
       uses: ./.github/actions/wasm-toolchain
       with:

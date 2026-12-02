@@ -32,9 +32,9 @@
       "depTypeTemplate": "go-check-tool"
     },
     {
-      "description": "The browser build's LLVM clang (compiles SQLite for wasm32) is pinned as `conda:<tool>@<version>` constants in the wasm build script, each under a `// renovate: datasource=conda depName=conda-forge/<tool>` comment, and installed into a private mise home, never `.mise.toml` (the conda env ships its own `cc`/`ar`/`ld`; `scripts/build-listing-wasm/toolchain.go` says why). No manager reads Go constants, so this one does.",
+      "description": "The browser build's LLVM clang (compiles SQLite for wasm32) is pinned as `conda:<tool>@<version>` constants in the wasm build script, each under a `// renovate: datasource=conda depName=conda-forge/<tool>` comment, and installed into a private mise home, never `.mise.toml` (the conda env ships its own `cc`/`ar`/`ld`; `scripts/build-demo-wasm/toolchain.go` says why). No manager reads Go constants, so this one does.",
       "customType": "regex",
-      "managerFilePatterns": ["scripts/build-listing-wasm/toolchain.go"],
+      "managerFilePatterns": ["scripts/build-demo-wasm/toolchain.go"],
       "matchStrings": [
         "// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*\\w+\\s*=\\s*\"conda:[^@\"]+@(?<currentValue>[^\"]+)\""
       ],

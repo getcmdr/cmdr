@@ -1,6 +1,6 @@
 //! `blocking_typed_result_with_timeout_on`: the work runs on the HELD runtime's
 //! blocking pool (not the caller's), and answers in the caller's type for each
-//! of its three ends. The browser half (inline) runs in `cmdr-listing-wasm`'s
+//! of its three ends. The browser half (inline) runs in `cmdr-demo`'s
 //! `rt_self_test.rs`.
 
 use super::blocking_typed_result_with_timeout_on;

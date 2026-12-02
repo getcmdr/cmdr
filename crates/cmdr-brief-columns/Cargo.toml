@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 # The pane's rows (`Listings::with_rows`) a column is sized around, and the
 # entries they're made of. No app crate: the desktop and the browser demo
-# (`crates/cmdr-listing-wasm`) both host this.
+# (`crates/cmdr-demo`) both host this.
 cmdr-listing = { path = "../cmdr-listing" }
 # `FileEntry`, the poison-tolerant lock, and `rt::Instant` (the browser-safe clock).
 cmdr-fs = { path = "../cmdr-fs" }

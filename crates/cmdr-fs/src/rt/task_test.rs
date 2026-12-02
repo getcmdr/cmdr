@@ -1,6 +1,6 @@
 //! The native half of `rt::task::JoinSet`'s blocking surface (tokio's own): what
 //! an engine leans on, pinned so the browser half (`rt/wasm.rs`, checked in
-//! `cmdr-listing-wasm`'s `rt_self_test.rs`) has the same contract to match.
+//! `cmdr-demo`'s `rt_self_test.rs`) has the same contract to match.
 
 use super::Runtime;
 use super::task::JoinSet;

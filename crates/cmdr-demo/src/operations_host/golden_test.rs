@@ -5,7 +5,7 @@
 //! the native engine blesses (`crates/cmdr-operations/tests/golden/`).
 //!
 //! Natively under `cargo nextest`, and as a wasm test build under Node
-//! (`wasm-bindgen-test`, run by `scripts/build-listing-wasm` with `-golden`),
+//! (`wasm-bindgen-test`, run by `scripts/build-demo-wasm` with `-golden`),
 //! where it catches what only the browser runtime does differently: the
 //! `JoinSet` ordering, the inline op-log writer, and inline `spawn_blocking`.
 

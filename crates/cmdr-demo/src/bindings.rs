@@ -54,9 +54,7 @@ static CONSOLE_LOG: ConsoleLog = ConsoleLog;
 /// Runs once when the module loads: panics and warnings land on the console.
 #[wasm_bindgen(start)]
 fn start() {
-    std::panic::set_hook(Box::new(|info| {
-        console_error(&format!("cmdr-listing-wasm panicked: {info}"))
-    }));
+    std::panic::set_hook(Box::new(|info| console_error(&format!("cmdr-demo panicked: {info}"))));
     if log::set_logger(&CONSOLE_LOG).is_ok() {
         log::set_max_level(log::LevelFilter::Warn);
     }

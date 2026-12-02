@@ -1,5 +1,5 @@
 //! Bytes from outside the store: a file or folder a visitor dropped into the
-//! browser demo from their own computer (`crates/cmdr-listing-wasm/src/imports.rs`).
+//! browser demo from their own computer (`crates/cmdr-demo/src/imports.rs`).
 //! An imported file holds its real bytes ([`InMemoryContent::Bytes`]) beside the
 //! seeded files' synthetic ones, so a read, a copy, a search, and a folder size
 //! treat it like any other file.

@@ -1,7 +1,7 @@
 /**
  * The demo's right-click menus, in place of the native popups a browser doesn't have: when the
  * app sends a `show_*_context_menu` command, the backend asks the engine for the menu's rows
- * (`crates/cmdr-listing-wasm/src/context_menu.rs`, over `crates/cmdr-menu`'s `context`) and this
+ * (`crates/cmdr-demo/src/context_menu.rs`, over `crates/cmdr-menu`'s `context`) and this
  * draws them with the app's own in-page context menu (`#lib/ui/ContextMenu.svelte`, the one
  * Windows draws), in the visitor's OS's rows and look (macOS 27's for a Mac visitor, Windows 11's
  * for a Windows one), in the top frame (so a menu can reach past a panel's edge, as a native one

@@ -79,9 +79,9 @@ that made it, so two frames can hold the same id. `channels.ts` makes it page-wi
   `{ end: true, index }`, so the `Channel` delivers in order and unregisters itself. A frame gone since hears nothing,
   as with Tauri.
 - Notices ride the engine's events, a task late and in order (§ The listing seam).
-- Today's one user is "Tell me about this" (`crates/cmdr-listing-wasm/DETAILS.md` § Tell me about this): the card's
-  identity and Kind rows from the in-memory volume, no verdict. Pinned by `channels.test.ts`, `webview.test.ts`, and the
-  website suite's About cell.
+- Today's one user is "Tell me about this" (`crates/cmdr-demo/DETAILS.md` § Tell me about this): the card's identity and
+  Kind rows from the in-memory volume, no verdict. Pinned by `channels.test.ts`, `webview.test.ts`, and the website
+  suite's About cell.
 
 ## Secondary windows
 
@@ -96,8 +96,8 @@ that made it, so two frames can hold the same id. `channels.ts` makes it page-wi
   `operations-changed`, pause, resume, cancel, reorder, the tree view). Every other label (`debug`) gets Tauri's
   refusal: the creation promise rejects with a string, which reaches the opener as `tauri://error`, so the app's own
   failure handling runs and no panel appears.
-- The viewer runs on the WASM engine's viewer (`crates/cmdr-listing-wasm/src/viewer.rs`), so the route is unmodified:
-  its commands route to the engine like the listing's, its native-menu plumbing (`viewer_set_word_wrap`,
+- The viewer runs on the WASM engine's viewer (`crates/cmdr-demo/src/viewer.rs`), so the route is unmodified: its
+  commands route to the engine like the listing's, its native-menu plumbing (`viewer_set_word_wrap`,
   `viewer_set_search_input_focused`, `viewer_set_history_state`) is silent, and a closing panel calls the engine's
   `closeViewerWindow` (the app's window-destroyed hook), freeing its sessions and media tokens. An engine event with a
   target (`viewer-media-load`) reaches that window only. The engine's `demo://open-url` notice goes through the same
@@ -213,12 +213,12 @@ that made it, so two frames can hold the same id. `channels.ts` makes it page-wi
   desktop), so `menu-bar-style.ts` moves both down by it; without that the bar covers the copy's progress chip and eats
   its click (the website spec's queue cell caught it).
 - **Decision**: the bar is the desktop's own, through WASM. `crates/cmdr-menu` holds the bar as data and the enabled
-  fold; `cmdr-listing-wasm`'s `DemoMenuBar` stores the menu-state pushes the app already sends the native menu
+  fold; `cmdr-demo`'s `DemoMenuBar` stores the menu-state pushes the app already sends the native menu
   (`activate_window_menu`, `set_commands_refused_over_dialog`, `update_menu_accelerator`, `update_sort_menu`,
   `update_view_mode_menu`, `sync_menu_show_hidden`, the live labels) and answers the bar and a click from them, built
-  for the visitor's OS (`new DemoMenuBar(platform)`, `crates/cmdr-listing-wasm/DETAILS.md` § The JS API). **Why**: a TS
-  copy of the bar would drift on the first new item, and a click that sent anything other than the native event would
-  need its own handler in the app.
+  for the visitor's OS (`new DemoMenuBar(platform)`, `crates/cmdr-demo/DETAILS.md` § The JS API). **Why**: a TS copy of
+  the bar would drift on the first new item, and a click that sent anything other than the native event would need its
+  own handler in the app.
 - **Words**: each row's catalog key through `getMessage`, its `{token}`s replaced literally, as the desktop's
   `menu_t_with` does. The Mac app menu's title is the literal `Cmdr`.
 - **Live**: the engine calls `onChange` after every push and bar click (`menu-engine.ts`), the demo's
@@ -259,10 +259,10 @@ that made it, so two frames can hold the same id. `channels.ts` makes it page-wi
   look and keys. The app already cancels the browser's own menu (`#lib/context-menu-ownership.ts`), so a right-click
   reaches the same `show_*` command it does on desktop.
 - **Decision**: the rows are the desktop's own, through WASM. `crates/cmdr-menu`'s `context` holds every popup's rows
-  and what a pick asks for; `cmdr-listing-wasm`'s `context_menu.rs` answers each `show_*` command with them and stashes
-  what the menu went up over, as `commands/menu.rs` stashes it in `MenuState` (`crates/cmdr-listing-wasm/DETAILS.md` §
-  The JS API). **Why**: the same as the bar's; a TS copy drifts on the first new item, and a pick that sent anything but
-  the native event would need its own handler in the app.
+  and what a pick asks for; `cmdr-demo`'s `context_menu.rs` answers each `show_*` command with them and stashes what the
+  menu went up over, as `commands/menu.rs` stashes it in `MenuState` (`crates/cmdr-demo/DETAILS.md` § The JS API).
+  **Why**: the same as the bar's; a TS copy drifts on the first new item, and a pick that sent anything but the native
+  event would need its own handler in the app.
 - **Routing**: the backend asks `menu.opensPopup(cmd)` before the menu-state pushes. Each webview passes its label and
   where its pointer last went down (`InvokeOrigin`, tracked in `webview.ts`), so the backend draws the menu in the TOP
   frame at the pointer, offset by the panel's iframe for a secondary window, or at the `anchor` the app names for a
@@ -358,15 +358,15 @@ origin) from framing `localhost`; serve the parent page from a real loopback ser
 
 ## Build and serve
 
-- `pnpm build:demo` (in `apps/desktop`, or at the repo root, which runs this one): `pnpm -w build:listing-wasm` (the
-  engine into `crates/cmdr-listing-wasm/pkg/`, gitignored), then `CMDR_DEMO_BUILD=1 vite build` with SvelteKit
-  `paths.base = '/demo'`, output in `apps/desktop/build-demo/` (gitignored; eslint and oxfmt skip it). Never into
-  `build/`: Tauri embeds that dir, and the adapter wipes its output dir on every build.
+- `pnpm build:demo` (in `apps/desktop`, or at the repo root, which runs this one): `pnpm -w build:demo-wasm` (the engine
+  into `crates/cmdr-demo/pkg/`, gitignored), then `CMDR_DEMO_BUILD=1 vite build` with SvelteKit `paths.base = '/demo'`,
+  output in `apps/desktop/build-demo/` (gitignored; eslint and oxfmt skip it). Never into `build/`: Tauri embeds that
+  dir, and the adapter wipes its output dir on every build.
 - `pnpm dev:demo`: the same engine build, then the dev server under `/demo/`. Pass `CMDR_VITE_PORT` for a port other
   than 1420. The first load after a config change can sit on the spinner while Vite re-optimizes dependencies; reload.
-- `virtual:cmdr-listing-wasm` is an alias (demo builds only) to the engine's JS glue; `listing-wasm.d.ts` types the
-  subset `listing.ts` uses, so the typecheck passes without the generated package. `server.fs.allow` gets the `pkg/`
-  dir, since SvelteKit's allow list doesn't reach `crates/` and the glue fetches its `.wasm` from there.
+- `virtual:cmdr-demo` is an alias (demo builds only) to the engine's JS glue; `demo-wasm.d.ts` types the subset
+  `listing.ts` uses, so the typecheck passes without the generated package. `server.fs.allow` gets the `pkg/` dir, since
+  SvelteKit's allow list doesn't reach `crates/` and the glue fetches its `.wasm` from there.
 - The static host needs an SPA fallback to `index.html` for paths under `/demo/`, as adapter-static's `fallback`
   assumes.
 - Hosting on getcmdr.com, the demo's CSP, and the Playwright smoke (`apps/website/e2e/demo-smoke.spec.ts`: boots without
@@ -385,23 +385,22 @@ origin) from framing `localhost`; serve the parent page from a real loopback ser
   traffic lights' actions and key-window state, the Cmdr gold seed, and the boot role pick. The lights' look is QA'd
   against AppKit's renders in a real browser (§ Traffic lights).
 - vitest aliases `#lib/demo/boot.js` to `boot-absent.ts`, `$app/paths` to `apps/desktop/src/test-app-paths-shim.ts`, and
-  `virtual:cmdr-listing-wasm` to `apps/desktop/src/test-listing-wasm-shim.ts`; `listing.test.ts` mocks the last with a
-  fake engine. `test-setup.ts` stubs `@tauri-apps/api/event` app-wide, so `webview.test.ts` unmocks it to test the real
-  one.
-- The real `.wasm` and the iframes' pages loading are covered outside vitest: `desktop-rust-listing-wasm` runs the
-  engine's smoke, `apps/website/e2e/demo-smoke.spec.ts` boots the built demo (`demo.spec.ts` drives the rest, against a
-  demo of the same sources: `apps/website/DETAILS.md` § Browser demo), and the headless QA above.
+  `virtual:cmdr-demo` to `apps/desktop/src/test-demo-wasm-shim.ts`; `listing.test.ts` mocks the last with a fake engine.
+  `test-setup.ts` stubs `@tauri-apps/api/event` app-wide, so `webview.test.ts` unmocks it to test the real one.
+- The real `.wasm` and the iframes' pages loading are covered outside vitest: `desktop-rust-demo-wasm` runs the engine's
+  smoke, `apps/website/e2e/demo-smoke.spec.ts` boots the built demo (`demo.spec.ts` drives the rest, against a demo of
+  the same sources: `apps/website/DETAILS.md` § Browser demo), and the headless QA above.
 
 ## Answering a command
 
 **Every bindings command is accounted for** (`coverage.ts`): answered by a TS table, an engine's list
-(`engine-command-names.ts`, which `crates/cmdr-listing-wasm/src/engine_command_names_test.rs` holds equal to the crate's
-own lists), or a page host (`WINDOW_HOST_COMMANDS`, `DRAG_COMMANDS`), or left out in `notInDemo` with the reason a
-browser can't. `notInDemo satisfies Record<Unanswered, string>`, so a new command in none of them fails `svelte-check`,
-and `coverage.test.ts` fails in `svelte-tests-related` (it imports `bindings.ts` at runtime, so a bindings change
-reaches it). Why: a pane-boot command (`live_volume_path`) once shipped unanswered, the app read the rejection as "not
-ready", and every pane said "didn't respond in time"; only the nightly demo suite would have caught it. A `notInDemo`
-command takes the unanswered path quietly.
+(`engine-command-names.ts`, which `crates/cmdr-demo/src/engine_command_names_test.rs` holds equal to the crate's own
+lists), or a page host (`WINDOW_HOST_COMMANDS`, `DRAG_COMMANDS`), or left out in `notInDemo` with the reason a browser
+can't. `notInDemo satisfies Record<Unanswered, string>`, so a new command in none of them fails `svelte-check`, and
+`coverage.test.ts` fails in `svelte-tests-related` (it imports `bindings.ts` at runtime, so a bindings change reaches
+it). Why: a pane-boot command (`live_volume_path`) once shipped unanswered, the app read the rejection as "not ready",
+and every pane said "didn't respond in time"; only the nightly demo suite would have caught it. A `notInDemo` command
+takes the unanswered path quietly.
 
 **Every call outside the bindings is accounted for too** (`ipc-calls.test.ts`), so the same holds for them:
 
@@ -425,7 +424,7 @@ command takes the unanswered path quietly.
    tests above missed) logs `[demo] no answer for …` as a console error and lands in `window.__cmdrDemo.unanswered`
    (command → call count). `demo.spec.ts`'s `afterEach` fails any test that left one there, but only for what a spec
    reaches.
-2. A listing command belongs to the engine (`crates/cmdr-listing-wasm`): ask there, don't answer it in TS.
+2. A listing command belongs to the engine (`crates/cmdr-demo`): ask there, don't answer it in TS.
 3. Look up its return type in `bindings.ts` (the `__TAURI_INVOKE<...>` or `typedError<Ok, Err>`).
 4. Void command (returns `()`): add its bindings name to `silentCommands` in `answers.ts`. `VoidCommand` rejects a
    command that returns a value. A void the demo shouldn't acknowledge goes in `notInDemo` instead; either way the
@@ -456,30 +455,30 @@ restored tab opened as "Couldn't reach ~ … didn't respond in time", with no pa
 catches it, so after adding a command the pane boot calls, build the demo and run `pnpm check website-demo-e2e`.
 
 Answer as a fresh, personal-use Cmdr on a Mac with nothing extra would: no index (folder sizes are real anyway, from the
-engine's fold: `crates/cmdr-listing-wasm/DETAILS.md` § Folder sizes), no AI, no network hosts, no updater
-(`getManagedPolicy` says updates are disabled), no tags or custom folder icons. Icons: macOS draws the live ones and the
-demo can't ask it, so `getIcons` answers every id with the app's bundled generic folder or document
-(`static/icons/default-*.png`), through `$app/paths`' `asset()` so they resolve under `/demo`.
+engine's fold: `crates/cmdr-demo/DETAILS.md` § Folder sizes), no AI, no network hosts, no updater (`getManagedPolicy`
+says updates are disabled), no tags or custom folder icons. Icons: macOS draws the live ones and the demo can't ask it,
+so `getIcons` answers every id with the app's bundled generic folder or document (`static/icons/default-*.png`), through
+`$app/paths`' `asset()` so they resolve under `/demo`.
 
 - Gotcha: the unanswered fallback answers `null`, which is only right for a void command. A value command left
   unanswered gets a `null` the app's types say can't happen: `getRecentSearches` did, and the search dialog's render
   threw on it, so ⌘F flashed the dialog and its boundary closed it. Answer every value command the app asks for.
-- Search: ⌘F is the WASM engine's (`crates/cmdr-listing-wasm/DETAILS.md` § Search), so no TS table answers a search
-  command (`engine-commands.test.ts` pins it). TS answers only `cloudAiConsentStatus` (no consent), which with
-  `getAiStatus` unavailable keeps the dialog's AI mode off.
+- Search: ⌘F is the WASM engine's (`crates/cmdr-demo/DETAILS.md` § Search), so no TS table answers a search command
+  (`engine-commands.test.ts` pins it). TS answers only `cloudAiConsentStatus` (no consent), which with `getAiStatus`
+  unavailable keeps the dialog's AI mode off.
 - Go to folder (⌘G / Ctrl+G) and its recent paths are the engine's too, by the desktop's own rules
-  (`cmdr_fs::go_to_path`; `crates/cmdr-listing-wasm/DETAILS.md` § Go to path), so a typed path navigates, a missing one
-  lands on its nearest folder with the app's toast, and recents last the visit, the Selection dialog's too. So are
-  "Calculate folder sizes" (every size is already the fold's exact one, so it answers at once with nothing to count, as
-  a Mac with a full index does) and Settings' operation-log toggle (live on the engine's log).
+  (`cmdr_fs::go_to_path`; `crates/cmdr-demo/DETAILS.md` § Go to path), so a typed path navigates, a missing one lands on
+  its nearest folder with the app's toast, and recents last the visit, the Selection dialog's too. So are "Calculate
+  folder sizes" (every size is already the fold's exact one, so it answers at once with nothing to count, as a Mac with
+  a full index does) and Settings' operation-log toggle (live on the engine's log).
 
 ## Writes
 
 - Every write, queue, path, and undo command goes to the real write engine in the WASM module
-  (`crates/cmdr-listing-wasm/DETAILS.md` § Writes), on the same in-memory volume the panes list, so a copy lands in the
-  other pane through `directory-diff`, the queue window controls it, and the operation log rolls it back. Gone on
-  reload, like the rest of the demo's state. Verified in headless Chromium (2026-11-04): F7, F5, a conflict answered
-  Skip, Shift+F6, F6, F8, the queue's pause and resume, and a roll back (`apps/website/e2e/demo.spec.ts`).
+  (`crates/cmdr-demo/DETAILS.md` § Writes), on the same in-memory volume the panes list, so a copy lands in the other
+  pane through `directory-diff`, the queue window controls it, and the operation log rolls it back. Gone on reload, like
+  the rest of the demo's state. Verified in headless Chromium (2026-11-04): F7, F5, a conflict answered Skip, Shift+F6,
+  F6, F8, the queue's pause and resume, and a roll back (`apps/website/e2e/demo.spec.ts`).
 - The volume is writable and has no Trash (`volumes.ts`: `mountIsReadOnly: false`, `supportsTrash: false`, as the
   engine's `Volume::has_trash` answers), so F8 takes the app's permanent-delete confirm, as on a network share.
 - `listing.ts` expands `~` in every path argument (`path`, `paths`, `parentPath`, `sources`, `sourcePaths`, `destPath`,
@@ -489,7 +488,7 @@ demo can't ask it, so `getIcons` answers every id with the app's bundled generic
 - Multi-Rename (⌃M) runs the real engine in the WASM module over the same panes and write engine, so a rename lands in
   the pane, the queue shows it, and Roll back undoes it. No media reads (a mask with an EXIF or tag field shows its rows
   couldn't be read), and Results is disabled (`resultsAvailable: false`, tooltip: it needs the desktop app);
-  `crates/cmdr-listing-wasm/DETAILS.md` § Multi-Rename. ⌃M needs no browser shortcut entry: no macOS browser takes it
+  `crates/cmdr-demo/DETAILS.md` § Multi-Rename. ⌃M needs no browser shortcut entry: no macOS browser takes it
   (Playwright's synthetic keys can't prove browser chrome leaves it alone, so that's a by-hand check). Real media reads
   in the demo are out of scope (David, 2026-11-05).
 - Not answered yet: tags (`toggle_tags`) and the new folder dialog's AI name suggestions (`get_ai_status`).
@@ -543,9 +542,9 @@ staged paths. The controller runs unchanged: hit test, transfer dialog, conflict
 - The staging folder goes when its transfer ends, or once nothing can take it: `backend.ts` passes the app's
   `set_file_operations_blocked { blocked: false }` on to the engine's `importReleaseOffered`. The lifecycle and why it
   isn't the dialog's close: the engine DETAILS below.
-- The engine side, the staging folder, and the 10 MB per-visit budget: `crates/cmdr-listing-wasm/DETAILS.md` § Files
-  dropped in from the computer. A cut-short drop shows the `ui.demoDrop.overBudget` toast (from `backend.ts`), after the
-  part that fit lands.
+- The engine side, the staging folder, and the 10 MB per-visit budget: `crates/cmdr-demo/DETAILS.md` § Files dropped in
+  from the computer. A cut-short drop shows the `ui.demoDrop.overBudget` toast (from `backend.ts`), after the part that
+  fit lands.
 - **Decision/Why: Move, the app's standard.** The staged files sit on the demo disk, so the controller picks Move, as it
   does for a Finder drag from the Mac's own disk, and the transfer leaves no staged copy behind (Option still copies).
   Collisions go through the transfer dialog's conflict handling, as for any drop.
@@ -596,8 +595,8 @@ What a visitor reaches that the desktop hands to the OS, answered the way a page
 ## The listing seam
 
 - `listing.ts` (`startListingEngine`) imports the engine module, `await`s its `init()`, and builds one `DemoListing`
-  over `demoEntries` (`{ volumeId, root, entries }`, the shape `crates/cmdr-listing-wasm/src/tree.rs` reads). Loading
-  starts at boot, so the `.wasm` downloads while the app starts; the first listing command waits for it.
+  over `demoEntries` (`{ volumeId, root, entries }`, the shape `crates/cmdr-demo/src/tree.rs` reads). Loading starts at
+  boot, so the `.wasm` downloads while the app starts; the first listing command waits for it.
 - Routing: the backend tries its TS tables first, then `DemoMenuBar.handles(cmd)`, then `DemoListing.handles(cmd)`, then
   `unanswered`. So a new engine command needs no TS change, and a TS answer for an engine command would shadow it.
 - `demo.invoke(cmd, args)` takes the Tauri (snake_case) name and the camelCase IPC args, and resolves or rejects exactly
@@ -620,8 +619,8 @@ What a visitor reaches that the desktop hands to the OS, answered the way a page
 
 ## Archives
 
-The demo doesn't browse archives (`crates/cmdr-listing-wasm/DETAILS.md` § "Where the demo differs from the app"), and
-tells the visitor with one notice, `ui.demoArchive.notBrowsable`, whichever way they try:
+The demo doesn't browse archives (`crates/cmdr-demo/DETAILS.md` § "Where the demo differs from the app"), and tells the
+visitor with one notice, `ui.demoArchive.notBrowsable`, whichever way they try:
 
 - **Enter, a double-click, or the context menu's Open**: `plugins.ts` seeds `behavior.archiveEnter.zip` to `open`, so
   the app sends the row to `open_path`. The backend's answer for an archive is the notice, where any other file opens in

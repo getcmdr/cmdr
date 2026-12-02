@@ -8,7 +8,7 @@ answers), for the sheet and for the MCP `multi_rename` tool. The browser demo li
 
 - **Decision/Why: no `read` feature gating the readers off.** They compile for wasm32, and fat LTO drops them from the
   demo's module since nothing there calls them: gating them saved 866 bytes raw and nothing gzipped (measured,
-  `crates/cmdr-listing-wasm/DETAILS.md` § The build).
+  `crates/cmdr-demo/DETAILS.md` § The build).
 
 ## Why its own crate
 

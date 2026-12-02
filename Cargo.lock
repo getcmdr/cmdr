@@ -1631,6 +1631,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "cmdr-demo"
+version = "0.0.0"
+dependencies = [
+ "cmdr-about",
+ "cmdr-brief-columns",
+ "cmdr-collation",
+ "cmdr-fs",
+ "cmdr-listing",
+ "cmdr-media-meta",
+ "cmdr-menu",
+ "cmdr-multi-rename",
+ "cmdr-operation-log",
+ "cmdr-operations",
+ "cmdr-recents",
+ "cmdr-search",
+ "cmdr-viewer",
+ "futures-util",
+ "jiff 1.0.3",
+ "js-sys",
+ "log",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "wasm-bindgen-test",
+]
+
+[[package]]
 name = "cmdr-fs"
 version = "0.0.0"
 dependencies = [
@@ -1767,37 +1798,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "uuid",
-]
-
-[[package]]
-name = "cmdr-listing-wasm"
-version = "0.0.0"
-dependencies = [
- "cmdr-about",
- "cmdr-brief-columns",
- "cmdr-collation",
- "cmdr-fs",
- "cmdr-listing",
- "cmdr-media-meta",
- "cmdr-menu",
- "cmdr-multi-rename",
- "cmdr-operation-log",
- "cmdr-operations",
- "cmdr-recents",
- "cmdr-search",
- "cmdr-viewer",
- "futures-util",
- "jiff 1.0.3",
- "js-sys",
- "log",
- "rusqlite",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "wasm-bindgen-test",
 ]
 
 [[package]]

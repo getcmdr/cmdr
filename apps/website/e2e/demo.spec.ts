@@ -20,7 +20,7 @@ test.afterEach(async ({ page }) => {
 })
 
 test.describe('Browser demo', () => {
-  // ⌘F runs the real search core in the WASM module (crates/cmdr-listing-wasm, `search.rs`) over the
+  // ⌘F runs the real search core in the WASM module (crates/cmdr-demo, `search.rs`) over the
   // volume the panes list. Enter (Go to file) lands the pane's cursor on the found file.
   test('finds a file with ⌘F and Enter lands the cursor on it', async ({ page }) => {
     const errors = collectPageErrors(page)
@@ -209,7 +209,7 @@ test.describe('Browser demo', () => {
     expect(errors.map((error) => error.message)).toEqual([])
   })
 
-  // File operations run through the real write engine in the WASM module (crates/cmdr-listing-wasm,
+  // File operations run through the real write engine in the WASM module (crates/cmdr-demo,
   // `operations_host/`), on the in-memory volume both panes list, so each lands in the other pane.
   test.describe('file operations', () => {
     const left = (page: Page) => page.locator('.file-pane').nth(0)
@@ -293,7 +293,7 @@ test.describe('Browser demo', () => {
       expect(errors.map((error) => error.message)).toEqual([])
     })
 
-    // "Tell me about this" runs `cmdr-about` in the WASM module (`crates/cmdr-listing-wasm/src/about.rs`) over
+    // "Tell me about this" runs `cmdr-about` in the WASM module (`crates/cmdr-demo/src/about.rs`) over
     // the demo's volume, streamed over a Tauri `Channel` (`lib/demo/channels.ts`): the card fills, never sits loading.
     test('Tell me about this fills the card from the file’s own bytes', async ({ page }) => {
       const errors = collectPageErrors(page)
@@ -398,7 +398,7 @@ test.describe('Browser demo', () => {
       expect(errors.map((error) => error.message)).toEqual([])
     })
 
-    // ⌃M runs the real Multi-Rename engine in the WASM module (crates/cmdr-listing-wasm, `multi_rename.rs`) over
+    // ⌃M runs the real Multi-Rename engine in the WASM module (crates/cmdr-demo, `multi_rename.rs`) over
     // the panes and the write engine, so a rename lands in the pane and the operation log rolls it back.
     const multiRename = (page: Page) => page.getByRole('dialog').filter({ hasText: 'Multi-rename' })
 

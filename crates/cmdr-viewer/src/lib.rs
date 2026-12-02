@@ -15,7 +15,7 @@
 //! encodings, Markdown rendering, and the media token model, Tauri-free. A host builds
 //! one [`Viewer`] over its [`host::ViewerHost`] and keeps it: the desktop app in
 //! `apps/desktop/src-tauri/src/file_viewer/`, the browser demo in
-//! `crates/cmdr-listing-wasm`.
+//! `crates/cmdr-demo`.
 //!
 //! Backends:
 //! - `FullLoadBackend`: loads entire file into memory (small files, <1 MB)

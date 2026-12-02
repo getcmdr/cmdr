@@ -639,11 +639,11 @@ shipped build.
 
 ## The browser build
 
-The engine also builds for `wasm32-unknown-unknown`, hosted by `crates/cmdr-listing-wasm` for the website's demo. The
-whole difference is `cmdr-fs`'s executor-and-clock seam, `cmdr_fs::rt`, which the engine names as `crate::rt`
-(`src/rt.rs`): every spawn, sleep, timeout, and `Instant` goes through it. What it is on each target, why it's a seam,
-and how clippy enforces it: `crates/cmdr-fs/DETAILS.md` § "The browser build". Here, it covers the 50 ms diff flush, the
-stall clock, and the reaper tick.
+The engine also builds for `wasm32-unknown-unknown`, hosted by `crates/cmdr-demo` for the website's demo. The whole
+difference is `cmdr-fs`'s executor-and-clock seam, `cmdr_fs::rt`, which the engine names as `crate::rt` (`src/rt.rs`):
+every spawn, sleep, timeout, and `Instant` goes through it. What it is on each target, why it's a seam, and how clippy
+enforces it: `crates/cmdr-fs/DETAILS.md` § "The browser build". Here, it covers the 50 ms diff flush, the stall clock,
+and the reaper tick.
 
 - **What the gates cost here**: `ListingsBuilder::runtime` exists natively only, and the default runtime is
   `VolumeHost::detached().runtime()` on both targets (`rt::default_runtime`). Nothing else in the engine knows which

@@ -5,7 +5,7 @@
 //! it as rows a page draws (`page`).
 //!
 //! Two hosts: the desktop builds native menus from it (`apps/desktop/src-tauri/src/menu/`), and
-//! the browser demo draws the macOS bar through `cmdr-listing-wasm`. See `CLAUDE.md`.
+//! the browser demo draws the macOS bar through `cmdr-demo`. See `CLAUDE.md`.
 
 pub mod accelerators;
 pub mod bar;

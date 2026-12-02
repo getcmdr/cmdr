@@ -116,13 +116,13 @@ scope's rule table in step (every path the scope says a test reads starts a Rust
 
 ### Browser engines for wasm
 
-`rust-lane.yml`'s `wasm` job builds the browser demo's engines for `wasm32` (`desktop-rust-listing-wasm`, with its Node
+`rust-lane.yml`'s `wasm` job builds the browser demo's engines for `wasm32` (`desktop-rust-demo-wasm`, with its Node
 smoke run and golden traces, and `desktop-rust-viewer-wasm`) whenever the change can reach them. On a pull request it
-runs the same `rust-test-scope` action and builds each engine whose package (`cmdr-listing-wasm`, `cmdr-viewer`) is in
-the scope, or both on `all`; a push, a dispatch, and the nightly (`build-wasm`) build both. The scope is the changed
-crates plus every member depending on them over every edge kind and target, read from `cargo metadata`, so it's a
-superset of the engine's real wasm closure with no path list to drift. The job always runs (about a minute of setup) and
-skips its build steps when neither engine is reached, so the lane's `marker` requires it green.
+runs the same `rust-test-scope` action and builds each engine whose package (`cmdr-demo`, `cmdr-viewer`) is in the
+scope, or both on `all`; a push, a dispatch, and the nightly (`build-wasm`) build both. The scope is the changed crates
+plus every member depending on them over every edge kind and target, read from `cargo metadata`, so it's a superset of
+the engine's real wasm closure with no path list to drift. The job always runs (about a minute of setup) and skips its
+build steps when neither engine is reached, so the lane's `marker` requires it green.
 
 - **Why**: the `rust` filter starts this lane on any `crates/**` change, but the job used to run on the nightly only,
   and the website lane's `website-demo` filter watches only the demo's own sources. PR #1329 (`2e5a98eee3`) made
@@ -504,9 +504,9 @@ job, `build-wasm`; a PR builds them only when its scope reaches them, § Browser
 `website-demo` Rust cache and the wasm toolchain cache that job and the release's `demo` job restore. Likewise the
 website lane's `demo-suite` job (`demo-suite` input) builds the demo from `main` and runs the full demo suite
 (`website-demo-e2e`), which other runs do only when their change touches the demo's own sources (`ci.yml`'s
-`website-demo` filter: `lib/demo/`, `crates/cmdr-listing-wasm`, the demo specs and build scripts). The rest smoke-test
-the released demo image only, since its tests can't know features `main` added after that release. It doesn't deploy:
-the deploy jobs run on pushes and dispatches only. A red one reaches David the way a red `main` push does: through the
+`website-demo` filter: `lib/demo/`, `crates/cmdr-demo`, the demo specs and build scripts). The rest smoke-test the
+released demo image only, since its tests can't know features `main` added after that release. It doesn't deploy: the
+deploy jobs run on pushes and dispatches only. A red one reaches David the way a red `main` push does: through the
 digest (§ How a red `main` reaches David). A schedule rather than a dispatch from another workflow: dispatching needs
 `actions: write`, which Scorecard's Token-Permissions flags.
 
@@ -716,7 +716,7 @@ later PR happened to fix it.
   entry, which `workspace-member-coverage` enforces (`scripts/check/checks/DETAILS.md` § "The Windows ratchet").
   `cmdr-fs` and 16 members above it joined on 2026-11-18 after `cargo clippy --all-targets -D warnings` passed for them
   on the Windows 10 22H2 builder (MSVC), and `cmdr-index`, `index-query`, `cmdr-local`, `cmdr-operations`,
-  `cmdr-multi-rename`, `cmdr-restic`, and `cmdr-listing-wasm` the same day, and the app (`cmdr`) last, after
+  `cmdr-multi-rename`, `cmdr-restic`, and `cmdr-demo` the same day, and the app (`cmdr`) last, after
   `cargo clippy -p cmdr --all-targets -D warnings` passed on the builder: `windowsPending` is empty, so every member
   must compile. Milestones and the builder's test runs: `docs/notes/windows-port/build-progress.md`. The same step also
   lints the app as it ships, alone and without `testing` (§ The shipped app's own build).
@@ -772,14 +772,14 @@ later PR happened to fix it.
   one command fixes it. The one silent case is a resurrected `builder` entry, which leaves its test out of the run:
   check the list's diff after a merge that touched one.
 - **What the list holds** (run 44938012136, 2026-11-21, `main` at `cca9cbea44`): 14,303 tests, 239 failures, 238 `fails`
-  and one `flaky`. By crate: `cmdr-operations` 101, `cmdr` 81, `cmdr-index` 32, `cmdr-listing-wasm` 7, `cmdr-fs` 5,
-  `cmdr-nfs` 4, `cmdr-adb` 3, one each in `cmdr-archive`, `cmdr-http`, `cmdr-listing`, `cmdr-local`,
-  `cmdr-operation-log`, and `cmdr-s3`. By cause, read the way the builder's are (`windows-test-failures.md`): the app
-  path clusters S 87, P 54, and H 23 (#1225), #1226 32, task 35 12, Windows-only expectations eight, task 34 five, Linux
-  errnos five, timeouts five, unread five, and three product gaps. Of four runs over two trees, one cell differed: a
-  `cmdr-index` subtree delete that times out at the 8 s cap three times in four, now `flaky`; the other four timeouts
-  held every time. No `builder` entries yet: the hosted runner holds the symlink privilege (no cell skipped itself), and
-  no cell needed a second drive or a folder mount to pass where the builder passes it. The builder's own record stays
+  and one `flaky`. By crate: `cmdr-operations` 101, `cmdr` 81, `cmdr-index` 32, `cmdr-demo` 7, `cmdr-fs` 5, `cmdr-nfs`
+  4, `cmdr-adb` 3, one each in `cmdr-archive`, `cmdr-http`, `cmdr-listing`, `cmdr-local`, `cmdr-operation-log`, and
+  `cmdr-s3`. By cause, read the way the builder's are (`windows-test-failures.md`): the app path clusters S 87, P 54,
+  and H 23 (#1225), #1226 32, task 35 12, Windows-only expectations eight, task 34 five, Linux errnos five, timeouts
+  five, unread five, and three product gaps. Of four runs over two trees, one cell differed: a `cmdr-index` subtree
+  delete that times out at the 8 s cap three times in four, now `flaky`; the other four timeouts held every time. No
+  `builder` entries yet: the hosted runner holds the symlink privilege (no cell skipped itself), and no cell needed a
+  second drive or a folder mount to pass where the builder passes it. The builder's own record stays
   `windows-test-failures.tsv`: its two cores time out where a hosted runner doesn't, so the two lists differ on purpose.
   Since then (run 44944915665, 2026-11-21, after merging `main` at `ff908871f7`): 14,324 tests, 237 `fails` and one
   `flaky`, as task 36 turned `delete::trash::tests::test_move_to_trash_sync_nonexistent` green. The same day's runs saw

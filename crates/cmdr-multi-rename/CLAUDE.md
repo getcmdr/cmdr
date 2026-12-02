@@ -1,7 +1,7 @@
 # cmdr-multi-rename
 
 The Multi-Rename Tool's engine (⌃M, Total Commander's mask renamer), Tauri-free so the desktop and the browser demo run
-the same sheet. Hosts: `apps/desktop/src-tauri/src/multi_rename/` and `crates/cmdr-listing-wasm/src/multi_rename.rs`.
+the same sheet. Hosts: `apps/desktop/src-tauri/src/multi_rename/` and `crates/cmdr-demo/src/multi_rename.rs`.
 
 ## Module map
 
