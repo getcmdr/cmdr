@@ -101,6 +101,8 @@
          * share list), in place of files and dirs (`ListWords.countRows`).
          */
         countRows?: (count: number) => string
+        /** Keep `countRows` on an empty list too (`ListWords.countsEmptyList`). */
+        countsEmptyList?: boolean
     }
 
     const {
@@ -116,6 +118,7 @@
         showInFolderHint = false,
         mtpSpaceHint,
         countRows,
+        countsEmptyList = false,
     }: Props = $props()
 
     /** The free-space readout: a figure to show, and a pane allowed to show it. */
@@ -320,7 +323,11 @@
 
 <div class="selection-info" data-pane-footer>
     {#if displayMode === 'empty'}
-        <!-- No words on the left: the list's own empty state says why it's empty. -->
+        <!-- No words on the left: the list's own empty state says why it's empty. Unless the
+             kind's count carries news the empty state can't (the Servers list's "networking is off"). -->
+        {#if countRows && countsEmptyList}
+            <span class="summary-text">{noSelectionText}</span>
+        {/if}
         {#if spaceReadout}
             <span class="disk-space-text" use:tooltip={diskSpaceTooltipText(spaceReadout)}>{diskSpaceStatusText(spaceReadout)}</span>
         {/if}

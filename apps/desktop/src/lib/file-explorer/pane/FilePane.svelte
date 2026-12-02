@@ -2409,6 +2409,7 @@
             showInFolderHint={isSearchResultsView}
             {mtpSpaceHint}
             countRows={listWords?.countRows}
+            countsEmptyList={listWords?.countsEmptyList}
         />
     {/if}
 </div>

@@ -32,6 +32,8 @@ describe('listWordsFor', () => {
     expect(words?.rowsHaveNoDates).toBeUndefined()
     expect(words?.rowsHaveNoSizes).toBe(true)
     expect(words?.emptyText).toContain('F7')
+    expect(words?.countsEmptyList).toBe(true)
+    expect(listWordsFor('share-list')?.countsEmptyList).toBeUndefined()
   })
 
   it('counts servers, saying when the nearby search is still looking or networking is off', () => {

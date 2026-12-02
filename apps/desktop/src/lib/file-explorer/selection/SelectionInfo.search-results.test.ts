@@ -100,6 +100,29 @@ describe("SelectionInfo on a server's share list", () => {
   })
 })
 
+describe('SelectionInfo on an empty Servers list', () => {
+  // Regression: with nothing saved and networking off, the list is empty, and the footer
+  // went blank, so nothing said why no nearby server showed (network-toggle.spec.ts).
+  it('still counts when the kind says its count carries news on an empty list', () => {
+    const target = render({
+      stats: stats({ totalFiles: 0, totalDirs: 0, totalSize: 0, totalPhysicalSize: 0 }),
+      countRows: (count: number) => `${String(count)} servers, networking is off`,
+      countsEmptyList: true,
+      showVolumeSpace: false,
+    })
+    expect(target.querySelector('.summary-text')?.textContent).toContain('0 servers, networking is off')
+  })
+
+  it('stays blank on an empty list whose kind counts only rows', () => {
+    const target = render({
+      stats: stats({ totalFiles: 0, totalDirs: 0, totalSize: 0, totalPhysicalSize: 0 }),
+      countRows: (count: number) => `${String(count)} shares`,
+      showVolumeSpace: false,
+    })
+    expect(target.querySelector('.summary-text')).toBeNull()
+  })
+})
+
 describe('SelectionInfo on a search-results pane', () => {
   it('shows the live shortcut as a compact reveal hint', () => {
     setShortcut('nav.parent', 0, '⌃K')

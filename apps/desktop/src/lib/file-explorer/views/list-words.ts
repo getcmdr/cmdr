@@ -33,4 +33,10 @@ export interface ListWords {
   emptyText?: string
   /** The footer's count when nothing is selected, in place of "N files and N dirs". */
   countRows?: (count: number) => string
+  /**
+   * The footer keeps `countRows` on an empty list too, where a folder's footer goes blank and
+   * lets `emptyText` speak: the Servers list's count carries the nearby search's state
+   * ("0 servers, networking is off"), the one thing an empty list there can't say itself.
+   */
+  countsEmptyList?: boolean
 }

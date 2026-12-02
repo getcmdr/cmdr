@@ -116,6 +116,8 @@ Four `$derived displayMode` values, each with its condition:
 
 - `empty`: `stats.totalFiles === 0 && stats.totalDirs === 0`. Only the free-space readout shows; the left side stays
   blank, since the list's own empty state (`../views/EmptyFolderState.svelte`) already says why the pane is empty.
+  Exception: a kind with `ListWords.countsEmptyList` (the Servers list) keeps its `countRows` line ("0 servers,
+  networking is off"), the one thing its empty state can't say.
 - `selection-summary`: `selectedCount > 0` (any view mode). Directory recursive sizes are included when available (from
   the drive index). The `hasOnlyDirs` branch shows size triads when `totalSize > 0`; when sizes are unavailable
   (indexing off), it falls back to dir count and percentage.

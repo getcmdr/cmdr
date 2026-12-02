@@ -8,7 +8,9 @@
  *   where it leads, ❌ not from the kind (`listWordsFor`'s `parentRowName`).
  * - The Servers list (`network` at `smb://`): its Ext column is each server's Details
  *   (prose), its date is "Last used", it has no Size, its footer counts servers with the
- *   nearby search's state (`network-store.svelte.ts`, read live), an empty list names F7, and
+ *   nearby search's state (`network-store.svelte.ts`, read live) even when the list is empty
+ *   (`countsEmptyList`: with nothing saved and networking off, that's the only place saying
+ *   why no server shows), an empty list names F7, and
  *   it ends in an "Add server…" row (`trailingRowFor`).
  */
 
@@ -52,6 +54,7 @@ function kindWordsFor(kind: VolumeKind): ListWords | undefined {
       rowsHaveNoSizes: true,
       emptyText: tString('fileExplorer.network.servers.emptyList'),
       countRows: (count) => tString(serverCountKey(), { count, countText: formatInteger(count) }),
+      countsEmptyList: true,
     }
   }
   return undefined
