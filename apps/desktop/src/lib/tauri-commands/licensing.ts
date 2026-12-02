@@ -1,7 +1,7 @@
 // License commands
 
 import { commands, type LicenseActivationError as BindingsLicenseActivationError } from '#lib/ipc/bindings.js'
-import { throwIpcError } from './ipc-types'
+import { forwardIpc, throwIpcError, unwrapIpc } from './ipc-types'
 
 /** License types */
 export type LicenseType = 'commercial_subscription' | 'commercial_perpetual'
@@ -91,78 +91,28 @@ export function parseActivationError(e: unknown): LicenseActivationError | null 
   return null
 }
 
-/**
- * Gets the current application license status.
- * @returns Current license status (personal, commercial, or expired)
- */
-export async function getLicenseStatus(): Promise<LicenseStatus> {
-  return commands.getLicenseStatus()
-}
+export const getLicenseStatus = forwardIpc(() => commands.getLicenseStatus)
 
-/** Verifies a license key offline without writing anything to disk. */
-export async function verifyLicense(licenseKey: string): Promise<VerifyResult> {
-  const res = await commands.verifyLicense(licenseKey)
-  if (res.status === 'error') throwIpcError(res.error)
-  return res.data
-}
+export const verifyLicense = unwrapIpc(() => commands.verifyLicense)
 
-/** Persists a verified license key to disk and updates caches. */
-export async function commitLicense(licenseKey: string, shortCode: string | null): Promise<LicenseInfo> {
-  const res = await commands.commitLicense(licenseKey, shortCode)
-  if (res.status === 'error') throwIpcError(res.error)
-  return res.data
-}
+export const commitLicense = unwrapIpc(() => commands.commitLicense)
+
+export const getLicenseInfo = forwardIpc(() => commands.getLicenseInfo)
+
+export const markExpirationModalShown = forwardIpc(() => commands.markExpirationModalShown)
+
+export const markCommercialReminderDismissed = forwardIpc(() => commands.markCommercialReminderDismissed)
+
+/** Resets all license data (debug builds only). */
+export const resetLicense = forwardIpc(() => commands.resetLicense)
+
+export const needsLicenseValidation = forwardIpc(() => commands.needsLicenseValidation)
+
+export const hasLicenseBeenValidated = forwardIpc(() => commands.hasLicenseBeenValidated)
 
 /**
- * Gets information about the current stored license.
- * @returns License info if a valid license is stored, null otherwise
- */
-export async function getLicenseInfo(): Promise<LicenseInfo | null> {
-  return commands.getLicenseInfo()
-}
-
-/**
- * Marks the expiration modal as shown to prevent showing it again.
- */
-export async function markExpirationModalShown(): Promise<void> {
-  await commands.markExpirationModalShown()
-}
-
-/**
- * Marks the commercial reminder as dismissed (resets the 30-day timer).
- */
-export async function markCommercialReminderDismissed(): Promise<void> {
-  await commands.markCommercialReminderDismissed()
-}
-
-/**
- * Resets all license data (debug builds only).
- */
-export async function resetLicense(): Promise<void> {
-  await commands.resetLicense()
-}
-
-/**
- * Checks if the license needs re-validation with the server.
- * Should be called on app startup to determine if validateLicenseWithServer should be invoked.
- * @returns True if validation is needed (7+ days since last validation)
- */
-export async function needsLicenseValidation(): Promise<boolean> {
-  return commands.needsLicenseValidation()
-}
-
-/**
- * Checks if a server validation has ever completed for the current license.
- * Returns false if the license was committed locally but never verified with the server.
- */
-export async function hasLicenseBeenValidated(): Promise<boolean> {
-  return commands.hasLicenseBeenValidated()
-}
-
-/**
- * Validates the license with the license server.
- * If transactionId is provided, uses it directly (for pre-commit validation).
- * If omitted, reads from the stored license (for periodic re-validation).
+ * Validates the license with the license server (explicit `transactionId` for pre-commit,
+ * or stored license when omitted).
  */
 export async function validateLicenseWithServer(transactionId?: string): Promise<LicenseStatus> {
   const res = await commands.validateLicenseWithServer(transactionId ?? null)

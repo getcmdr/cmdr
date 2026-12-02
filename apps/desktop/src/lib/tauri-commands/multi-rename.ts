@@ -2,7 +2,6 @@
 // presets, the last settings, and the fields' history. The work and the filenames are the backend's (`src-tauri/src/multi_rename/`); these are
 // pass-throughs.
 
-import { type UnlistenFn } from '@tauri-apps/api/event'
 import {
   commands,
   events,
@@ -26,6 +25,7 @@ import {
   type MultiRenameStarted,
   type PreviewCounts,
   type PresetMove,
+  type PresetSaveRefusal,
   type PresetSeed,
   type PreviewFilter,
   type PreviewRow,
@@ -34,6 +34,7 @@ import {
   type RowMove,
 } from '#lib/ipc/bindings.js'
 import { PresetSaveFailure } from '#lib/multi-rename/preset-save-refusal.js'
+import { forwardIpc, listenEvent, unwrapIpc } from './ipc-types'
 
 export type {
   FieldGap,
@@ -157,25 +158,11 @@ export async function getMultiRenameFieldSamples(
   return result(await commands.getMultiRenameFieldSamples(sessionId, token, rows))
 }
 
-/** Reads the files at `rows` (the ones the list shows) next. Fire-and-forget. */
-export async function prioritizeMultiRenameMedia(sessionId: string, rows: number[]): Promise<void> {
-  await commands.prioritizeMultiRenameMedia(sessionId, rows)
-}
+export const prioritizeMultiRenameMedia = forwardIpc(() => commands.prioritizeMultiRenameMedia)
 
-/** A session's read of its files' EXIF and tags moved on: at most every 250 ms, plus a last one with `done`. */
-export function onMultiRenameMediaProgress(handler: (progress: MultiRenameMediaProgress) => void): Promise<UnlistenFn> {
-  return events.multiRenameMediaProgress.listen((event) => {
-    handler(event.payload)
-  })
-}
+export const onMultiRenameMediaProgress = listenEvent(() => events.multiRenameMediaProgress)
 
-/**
- * Each example's new name, rendered by the rename engine on a made-up file, for the
- * sheet's tooltips; `null` for a spec that doesn't run.
- */
-export async function renderMultiRenameExamples(examples: RenameExample[]): Promise<(string | null)[]> {
-  return commands.renderMultiRenameExamples(examples)
-}
+export const renderMultiRenameExamples = forwardIpc(() => commands.renderMultiRenameExamples)
 
 /**
  * Renames the rows preview `previewId` showed as ready, as one operation (queue,
@@ -203,60 +190,27 @@ export async function clearMultiRenameNames(sessionId: string): Promise<MultiRen
   return result(await commands.clearMultiRenameNames(sessionId))
 }
 
-/** Ends the session (the sheet closed). */
-export async function closeMultiRename(sessionId: string): Promise<void> {
-  await commands.closeMultiRename(sessionId)
+export const closeMultiRename = forwardIpc(() => commands.closeMultiRename)
+
+export const getMultiRenamePresets = forwardIpc(() => commands.getMultiRenamePresets)
+
+function throwPresetSaveError(error: PresetSaveRefusal): never {
+  throw new PresetSaveFailure(error)
 }
 
-/**
- * The saved presets, top to bottom. A list that never took the seeds (a new install, or one from before
- * seeding) gets `seeds` after its presets first, once; the backend decides.
- */
-export async function getMultiRenamePresets(seeds: PresetSeed[]): Promise<MultiRenamePreset[]> {
-  return commands.getMultiRenamePresets(seeds)
-}
+/** Throws {@link PresetSaveFailure} (`listFull`) past the cap. */
+export const saveMultiRenamePreset = unwrapIpc(() => commands.saveMultiRenamePreset, throwPresetSaveError)
 
-/**
- * Saves a preset at the end of the list, or over the one with its name where that stands. Answers the list after.
- * A new one past the cap throws a {@link PresetSaveFailure} (`listFull`), which the name popover words.
- */
-export async function saveMultiRenamePreset(preset: MultiRenamePreset): Promise<MultiRenamePreset[]> {
-  const res = await commands.saveMultiRenamePreset(preset)
-  if (res.status === 'error') throw new PresetSaveFailure(res.error)
-  return res.data
-}
+export const deleteMultiRenamePreset = forwardIpc(() => commands.deleteMultiRenamePreset)
 
-/** Deletes a preset. Answers the list after. */
-export async function deleteMultiRenamePreset(id: string): Promise<MultiRenamePreset[]> {
-  return commands.deleteMultiRenamePreset(id)
-}
+export const renameMultiRenamePreset = forwardIpc(() => commands.renameMultiRenamePreset)
 
-/** Renames a preset in place; a preset already called `name` is replaced. Answers the list after. */
-export async function renameMultiRenamePreset(id: string, name: string): Promise<MultiRenamePreset[]> {
-  return commands.renameMultiRenamePreset(id, name)
-}
+export const moveMultiRenamePreset = forwardIpc(() => commands.moveMultiRenamePreset)
 
-/** Move up / Move down: swaps a preset with its neighbor. Answers the list after. */
-export async function moveMultiRenamePreset(id: string, direction: PresetMove): Promise<MultiRenamePreset[]> {
-  return commands.moveMultiRenamePreset(id, direction)
-}
+export const updateMultiRenamePreset = forwardIpc(() => commands.updateMultiRenamePreset)
 
-/** Gives a preset new settings in place. Answers the list after. */
-export async function updateMultiRenamePreset(id: string, spec: MultiRenameSpec): Promise<MultiRenamePreset[]> {
-  return commands.updateMultiRenamePreset(id, spec)
-}
+export const getMultiRenameLastSettings = forwardIpc(() => commands.getMultiRenameLastSettings)
 
-/** The settings the sheet last closed with, and the preset they came from; `null` before the first close. */
-export async function getMultiRenameLastSettings(): Promise<MultiRenameLastSettings | null> {
-  return commands.getMultiRenameLastSettings()
-}
+export const saveMultiRenameLastSettings = forwardIpc(() => commands.saveMultiRenameLastSettings)
 
-/** Remembers the settings the sheet closes with, and the preset they came from, for the next ⌃M. */
-export async function saveMultiRenameLastSettings(spec: MultiRenameSpec, presetId: string | null): Promise<void> {
-  await commands.saveMultiRenameLastSettings(spec, presetId)
-}
-
-/** What the text fields held when earlier renames ran, newest first, every field together. */
-export async function getMultiRenameHistory(): Promise<FieldHistoryEntry[]> {
-  return commands.getMultiRenameHistory()
-}
+export const getMultiRenameHistory = forwardIpc(() => commands.getMultiRenameHistory)

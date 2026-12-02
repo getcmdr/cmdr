@@ -7,7 +7,7 @@
 
 import { commands } from '#lib/ipc/bindings.js'
 import { throwAddFavoriteError } from '#lib/file-explorer/navigation/add-favorite-error.js'
-import { throwIpcError } from './ipc-types'
+import { unwrapVoidIpc } from './ipc-types'
 
 /** The `fav-` prefix the backend puts on a favorite's `LocationInfo.id`. */
 const FAVORITE_ID_PREFIX = 'fav-'
@@ -27,37 +27,17 @@ export function favoriteLocationId(favoriteId: string): string {
   return FAVORITE_ID_PREFIX + favoriteId
 }
 
-/**
- * Favorites `path`. When `name` is null the backend defaults the label to the path's filename.
- * Deduping by normalized path: re-adding an existing path moves it to the end and keeps its id.
- * A refusal throws an `AddFavoriteFailure` carrying the typed `AddFavoriteError`; `asAddFavoriteError`
- * gets it back.
- */
-export async function addFavorite(path: string, name: string | null): Promise<void> {
-  const res = await commands.addFavorite(path, name)
-  if (res.status === 'error') throwAddFavoriteError(res.error)
-}
+/** Throws `AddFavoriteFailure` on refusal (`asAddFavoriteError` recovers it). */
+export const addFavorite = unwrapVoidIpc(() => commands.addFavorite, throwAddFavoriteError)
 
-/** Removes a favorite by its bare id (strip the `fav-` prefix first via `stripFavoritePrefix`). */
-export async function removeFavorite(id: string): Promise<void> {
-  const res = await commands.removeFavorite(id)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+/** Strip the `fav-` prefix first via `stripFavoritePrefix`. */
+export const removeFavorite = unwrapVoidIpc(() => commands.removeFavorite)
 
-/** Renames a favorite by its bare id. */
-export async function renameFavorite(id: string, name: string): Promise<void> {
-  const res = await commands.renameFavorite(id, name)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+/** Strip the `fav-` prefix first via `stripFavoritePrefix`. */
+export const renameFavorite = unwrapVoidIpc(() => commands.renameFavorite)
 
-/** Sets or clears a favorite's unmodified A–Z menu shortcut. */
-export async function setFavoriteShortcut(id: string, shortcut: string | null): Promise<void> {
-  const res = await commands.setFavoriteShortcut(id, shortcut)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+/** Strip the `fav-` prefix first via `stripFavoritePrefix`. */
+export const setFavoriteShortcut = unwrapVoidIpc(() => commands.setFavoriteShortcut)
 
-/** Persists the full favorites order. Pass bare ids in the desired display order. */
-export async function reorderFavorites(orderedIds: string[]): Promise<void> {
-  const res = await commands.reorderFavorites(orderedIds)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+/** Pass bare ids in the desired display order. */
+export const reorderFavorites = unwrapVoidIpc(() => commands.reorderFavorites)

@@ -1,6 +1,6 @@
 import { commands, type ClipboardFilesError, type PastedClipboardFile } from '#lib/ipc/bindings.js'
 import { TypedFailure } from '#lib/ipc/typed-failure.js'
-import { throwIpcError } from './ipc-types'
+import { forwardIpc, unwrapIpc } from './ipc-types'
 import { awaitClipboardPaste, type MutationWaitOptions } from './mutation-reply'
 
 export type { ClipboardFilesError, PastedClipboardFile } from '#lib/ipc/bindings.js'
@@ -27,40 +27,20 @@ export interface ClipboardReadResult {
   isDirectory: (boolean | null)[]
 }
 
-/**
- * Writes the given paths to the system clipboard as a copy. Paths by value: a
- * pane's selection is resolved through the revision-checked
- * `getSelectionSnapshot` first, never sent as row numbers.
- */
-export async function copyPathsToClipboard(paths: string[]): Promise<number> {
-  const res = await commands.copyPathsToClipboard(paths)
-  if (res.status === 'error') throw new ClipboardFilesFailure(res.error)
-  return res.data
+function throwClipboardFilesError(error: ClipboardFilesError): never {
+  throw new ClipboardFilesFailure(error)
 }
 
-/** Writes the given paths to the system clipboard and marks them as cut. */
-export async function cutPathsToClipboard(paths: string[]): Promise<number> {
-  const res = await commands.cutPathsToClipboard(paths)
-  if (res.status === 'error') throw new ClipboardFilesFailure(res.error)
-  return res.data
-}
+/** Resolve selection via `getSelectionSnapshot` first — never pass row numbers. */
+export const copyPathsToClipboard = unwrapIpc(() => commands.copyPathsToClipboard, throwClipboardFilesError)
 
-/** The files on the clipboard, and whether they were cut (in Cmdr, or in Explorer on Windows). */
-export async function readClipboardFiles(): Promise<ClipboardReadResult> {
-  const res = await commands.readClipboardFiles()
-  if (res.status === 'error') throw new ClipboardFilesFailure(res.error)
-  return res.data
-}
+export const cutPathsToClipboard = unwrapIpc(() => commands.cutPathsToClipboard, throwClipboardFilesError)
 
-export async function readClipboardText(): Promise<string | null> {
-  const res = await commands.readClipboardText()
-  if (res.status === 'error') throwIpcError(res.error)
-  return res.data
-}
+export const readClipboardFiles = unwrapIpc(() => commands.readClipboardFiles, throwClipboardFilesError)
 
-export async function clearClipboardCutState(): Promise<void> {
-  await commands.clearClipboardCutState()
-}
+export const readClipboardText = unwrapIpc(() => commands.readClipboardText)
+
+export const clearClipboardCutState = forwardIpc(() => commands.clearClipboardCutState)
 
 /**
  * Reads the highest-intent non-file clipboard flavor (image / PDF / text) and

@@ -5,8 +5,13 @@ commands, and notable non-obvious placements.
 
 ## Per-file inventory
 
-- **`ipc-types.ts`**: `TimedOut<T>` and `throwIpcError()`. ❌ No generic IPC error type: each command family ships its
-  own typed enum, and a refusal a person reads crosses the throw as a `TypedFailure` (`#lib/ipc/typed-failure.ts`).
+- **`ipc-types.ts`**: `TimedOut<T>`, `throwIpcError()`, and the lazy-getter wrapper helpers (`unwrapIpc`,
+  `unwrapVoidIpc`, `forwardIpc`, `listenEvent`, `listenVoidEvent`). `unwrapIpc` / `unwrapVoidIpc` take an optional
+  `onError` callback for `TypedFailure` families; `unwrapVoidIpc` maps `Result<null, E>` to `Promise<void>`
+  (`undefined`) rather than `Promise<null>`. Lazy `() => commands.foo` / `() => events.foo` getters preserve partial
+  Vitest mocks and spies while remaining statically visible to `desktop-ipc-unused`. ❌ No generic IPC error type: each
+  command family ships its own typed enum, and a refusal a person reads crosses the throw as a `TypedFailure`
+  (`#lib/ipc/typed-failure.ts`).
 - **`index.ts`**: barrel re-export of everything below.
 - **`home-folder.ts`**: `getHomeFolder`, the home folder as an app path, asked once and shared. Its own module so
   `src/test-setup.ts` stands one in for every suite. ❌ Never Tauri's `homeDir()`: its native `C:\Users\…` is no app

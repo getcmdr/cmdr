@@ -11,33 +11,22 @@
 // `src-tauri/src/commands/servers.rs`.
 
 import { commands } from '#lib/ipc/bindings.js'
-import type {
-  EjectAndSaveOutcome,
-  S3ProviderChoice,
-  SavedPlace,
-  SavedPlaceRefusal,
-  SavedServer,
-  SavedServerOutcome,
-  SecretOffer,
-  ServerConnectOutcome,
-  ServerProtocol,
-  ServerTarget,
-} from '#lib/ipc/bindings.js'
+import type { SavedPlaceRefusal, SecretOffer, ServerConnectOutcome, ServerTarget } from '#lib/ipc/bindings.js'
 import { TypedFailure, failureOf } from '#lib/ipc/typed-failure.js'
 import { throwKeychainError } from '#lib/servers/keychain-failure.js'
 import type { NetworkHost } from '#lib/file-explorer/types.js'
+import { forwardIpc, unwrapIpc } from './ipc-types'
 
 export type {
   EjectAndSaveOutcome,
   SavedPlace,
   SavedPlaceRefusal,
   SavedServer,
-  SavedServerOutcome,
   SecretOffer,
   ServerConnectOutcome,
   ServerProtocol,
   ServerTarget,
-}
+} from '#lib/ipc/bindings.js'
 
 /**
  * An `Error` that still carries `connect_saved_place`'s typed refusal.
@@ -58,24 +47,9 @@ export function asSavedPlaceRefusal(error: unknown): SavedPlaceRefusal | null {
   return failureOf(SavedPlaceFailure, error)
 }
 
-/**
- * Every server the user has saved, across all three stores.
- *
- * Cached state only, so calling it on a `volumes-changed` refresh costs no
- * network traffic. An SMB host's places are its saved shares, which carry the
- * pins; the host row never does. See the type's own note.
- */
-export async function listSavedServers(): Promise<SavedServer[]> {
-  return await commands.listSavedServers()
-}
+export const listSavedServers = forwardIpc(() => commands.listSavedServers)
 
-/**
- * The id of the saved server whose Servers row opens the share list at `path`, or `null` (a
- * server nobody saved): what Edit server edits on a share list. Cached state only.
- */
-export async function savedServerOfShareList(path: string): Promise<string | null> {
-  return await commands.savedServerOfShareList(path)
-}
+export const savedServerOfShareList = forwardIpc(() => commands.savedServerOfShareList)
 
 /**
  * The host the share list at `path` signs in to, as its listing resolves it (so by the id
@@ -130,176 +104,38 @@ export async function connectServer(
   return await commands.connectServer(target, attemptId, secret)
 }
 
-/**
- * Calls off the connect running under `attemptId`, answering whether one was.
- *
- * `false` is what a click landing just after the dial finished looks like, and
- * nothing is wrong with it.
- */
-export async function cancelServerConnect(attemptId: string): Promise<boolean> {
-  return await commands.cancelServerConnect(attemptId)
-}
+export const cancelServerConnect = forwardIpc(() => commands.cancelServerConnect)
+
+export const disconnectPlace = forwardIpc(() => commands.disconnectPlace)
+
+export const setPlacePinned = forwardIpc(() => commands.setPlacePinned)
+
+export const setPlaceAutoReconnect = forwardIpc(() => commands.setPlaceAutoReconnect)
+
+export const forgetServer = forwardIpc(() => commands.forgetServer)
+
+export const hasServerSecret = forwardIpc(() => commands.hasServerSecret)
+
+export const forgetServerSecret = forwardIpc(() => commands.forgetServerSecret)
 
 /**
- * Drops a place's session, answering whether there was one.
- *
- * ❗ The place stays SAVED: a pinned place becomes a `saved` row in the switcher.
- * Emits `VolumeUnmounted`, so a pane standing on it goes home.
+ * Saves an edited server (`editing` is the saved place id, `null` for "Add anyway").
+ * The backend decides whether an address change moves the server, secret, and favorites.
  */
-export async function disconnectPlace(volumeId: string): Promise<boolean> {
-  return await commands.disconnectPlace(volumeId)
-}
+export const updateSavedServer = forwardIpc(() => commands.updateSavedServer)
 
-/**
- * Moves a place's pin, answering whether a saved place was there.
- *
- * Emits `volumes-changed`: the Network group IS the pinned and connected places,
- * so an unpin the list never hears about leaves a row nothing will remove.
- */
-export async function setPlacePinned(volumeId: string, pinned: boolean): Promise<boolean> {
-  return await commands.setPlacePinned(volumeId, pinned)
-}
+export const savedServerId = forwardIpc(() => commands.savedServerId)
 
-/**
- * Moves a saved place's "Reconnect automatically" switch, answering whether a
- * saved place was there. Moves the stored switch AND a connected volume's live
- * one, the same two copies the sign-in sheet's save moves, but touches no other
- * field, so a row menu can't clobber a sheet edit. Emits `volumes-changed`.
- */
-export async function setPlaceAutoReconnect(volumeId: string, autoReconnect: boolean): Promise<boolean> {
-  return await commands.setPlaceAutoReconnect(volumeId, autoReconnect)
-}
+/** ❗ Pass the row `id`, never an address. */
+export const forgetSavedSmbHost = forwardIpc(() => commands.forgetSavedSmbHost)
 
-/**
- * Drops a server from the saved list, answering whether one was there.
- *
- * Also drops the session and unregisters the volume, and leaves the stored
- * secret alone: `forgetServerSecret` is the other request.
- */
-export async function forgetServer(id: string): Promise<boolean> {
-  return await commands.forgetServer(id)
-}
+/** ❗ Call BEFORE `forgetSavedSmbHost`, which removes the rows its names come from. */
+export const forgetSavedSmbHostPassword = unwrapIpc(() => commands.forgetSavedSmbHostPassword, throwKeychainError)
 
-/**
- * Whether a secret is remembered for the place `id` names.
- *
- * The protocol-agnostic reader behind the "Forget saved password" menu item. A
- * store that didn't answer reads as `false`, the same harmless collapse the
- * per-protocol readers make.
- */
-export async function hasServerSecret(id: string): Promise<boolean> {
-  return await commands.hasServerSecret(id)
-}
+export const updateSavedSmbHost = forwardIpc(() => commands.updateSavedSmbHost)
 
-/** Forgets a place's remembered secret, keeping the SERVER saved. */
-export async function forgetServerSecret(id: string): Promise<boolean> {
-  return await commands.forgetServerSecret(id)
-}
+export const ejectAndUpdateSavedSmbHost = forwardIpc(() => commands.ejectAndUpdateSavedSmbHost)
 
-/**
- * Saves an edited server, or adds one without connecting.
- *
- * A saved server's PIN isn't in the patch: `setPlacePinned` is the one writer
- * that moves one. A start folder outside the root answers
- * `start_folder_outside_root`, and nothing is written.
- *
- * `editing` is the id of the saved place the edit sheet opened on, `null` for
- * "Add anyway". ❗ The backend decides whether the edit moved the address (and
- * moves the server, its password, and its favorites if so), so a caller never
- * compares addresses itself. Required, so no caller forgets which it is.
- */
-export async function updateSavedServer(server: ServerTarget, editing: string | null): Promise<SavedServerOutcome> {
-  return await commands.updateSavedServer(server, editing)
-}
+export const updateSavedS3Account = forwardIpc(() => commands.updateSavedS3Account)
 
-/**
- * The id the servers listing gives the account `server` names, minted by the
- * backend's own id funnel, or `null` for a WebDAV address that isn't a URL.
- * ❗ How to find the row a save made: the stores normalize addresses, so a typed
- * spelling can miss it.
- */
-export async function savedServerId(server: ServerTarget): Promise<string | null> {
-  return await commands.savedServerId(server)
-}
-
-/**
- * Forgets the saved SMB host the listing calls `id`: its manual entry, its
- * sign-in history, and every share saved under it, exactly the rows the listing
- * showed under it. Nothing is unmounted and no password is touched. Answers
- * whether anything was there.
- *
- * ❗ The id alone, never an address: the backend finds the host in the same
- * listing the row came from, so a Forget can't reach a host the row didn't show.
- */
-export async function forgetSavedSmbHost(id: string): Promise<boolean> {
-  return await commands.forgetSavedSmbHost(id)
-}
-
-/**
- * Forgets every password stored for the saved SMB host the listing calls `id`
- * (Forget server's "Also forget the saved password"), answering whether one was
- * there. ❗ Call it BEFORE `forgetSavedSmbHost`, which takes away the rows its
- * names come from. A store that refuses throws a `KeychainFailure`.
- */
-export async function forgetSavedSmbHostPassword(id: string): Promise<boolean> {
-  const res = await commands.forgetSavedSmbHostPassword(id)
-  if (res.status === 'error') throwKeychainError(res.error)
-  return res.data
-}
-
-/**
- * Names the saved SMB host the listing calls `id` and sets the account it's used
- * with; an empty name unnames it and a `null` account clears it. An `address` that
- * names another server MOVES the host there (`src-tauri/src/server_move_smb.rs`);
- * the backend decides, so pass what the field holds.
- */
-export async function updateSavedSmbHost(
-  id: string,
-  name: string,
-  username: string | null,
-  address: string | null,
-): Promise<SavedServerOutcome> {
-  return await commands.updateSavedSmbHost(id, name, username, address)
-}
-
-/**
- * {@link updateSavedSmbHost} for "Eject and save", the button on its `share_mounted`
- * refusal: a move first takes down every saved share still mounted from the old
- * address, then saves. `attemptId` is the sheet's own ({@link newServerAttemptId}),
- * so {@link cancelServerConnect} calls the run off before the next eject and before
- * the save.
- */
-export async function ejectAndUpdateSavedSmbHost(
-  id: string,
-  name: string,
-  username: string | null,
-  address: string | null,
-  attemptId: string,
-): Promise<EjectAndSaveOutcome> {
-  return await commands.ejectAndUpdateSavedSmbHost(id, name, username, address, attemptId)
-}
-
-/**
- * Names the saved S3 account the listing calls `id` (its row's id); an empty name
- * unnames it, so it reads as `key id@host` again. The account carries the name: a
- * bucket reads as its own. `endpoint` is the account's provider as the sheet holds
- * it, `null` to leave it: a new "Other S3-compatible" endpoint MOVES the account and
- * every bucket under its key (`src-tauri/src/server_move.rs`), and a changed preset
- * answers `account_changed`. An account nothing is saved under answers `unreachable`.
- */
-export async function updateSavedS3Account(
-  id: string,
-  name: string,
-  endpoint: S3ProviderChoice | null,
-): Promise<SavedServerOutcome> {
-  return await commands.updateSavedS3Account(id, name, endpoint)
-}
-
-/**
- * Saves the root of the S3 account `accountId` names (the place listing its buckets) when it
- * isn't saved yet, answering whether it is now: what Enter on an S3 account's Servers row
- * runs before the pane opens that root. `false` when nothing under the account is saved.
- */
-export async function saveS3AccountRoot(accountId: string): Promise<boolean> {
-  return await commands.saveS3AccountRoot(accountId)
-}
+export const saveS3AccountRoot = forwardIpc(() => commands.saveS3AccountRoot)

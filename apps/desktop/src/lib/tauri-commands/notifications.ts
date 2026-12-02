@@ -3,6 +3,7 @@
 import { commands } from '#lib/ipc/bindings.js'
 import type { NotificationPermission } from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
+import { forwardIpc } from './ipc-types'
 
 const log = getAppLogger('notifications')
 
@@ -20,11 +21,5 @@ export async function getNotificationPermission(): Promise<NotificationPermissio
   }
 }
 
-/**
- * Sends a native notification. Passes the typed `Result` through; the `Err`
- * string is the plugin's message, for the log only. Feature code goes through
- * `sendMacosNotification` in `#lib/notifications`, which handles both.
- */
-export function showNotification(title: string, body: string) {
-  return commands.showNotification(title, body)
-}
+/** Feature code calls `sendMacosNotification` in `#lib/notifications`. */
+export const showNotification = forwardIpc(() => commands.showNotification)

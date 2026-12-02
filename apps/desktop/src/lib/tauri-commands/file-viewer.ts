@@ -9,8 +9,6 @@ import {
   type ChunkEnd,
   type FileEncoding,
   type LineChunk,
-  type MarkdownLink,
-  type MarkdownRender,
   type MediaDimensions,
   type RangeEnd,
   type RowText,
@@ -20,15 +18,13 @@ import {
   type SearchMode as ViewerSearchMode,
   type SearchPollResult,
   type SearchStatus as ViewerSearchStatus,
-  type SeekTargetKind,
   type TotalRows,
   type ViewerContentKind,
-  type ViewerEditActionKind,
   type ViewerError,
   type ViewerPullProgress,
   type ViewerRow,
 } from '#lib/ipc/bindings.js'
-import { throwIpcError } from './ipc-types'
+import { forwardIpc, throwIpcError, unwrapIpc, unwrapVoidIpc } from './ipc-types'
 import { popContextMenu } from './in-page-menus'
 
 export type {
@@ -189,101 +185,29 @@ export async function viewerOpenAsText(path: string, volumeId = 'root', windowLa
   return res.data
 }
 
-/**
- * Fetches lines from a viewer session.
- *
- * A refusal throws the backend's typed `ViewerError`; `asViewerError` gets it
- * back, so the deadline is a variant (`timedOut`) rather than a flag beside a
- * sentence.
- */
-export async function viewerGetLines(
-  sessionId: string,
-  targetType: SeekTargetKind,
-  targetValue: number,
-  count: number,
-): Promise<LineChunk> {
-  const res = await commands.viewerGetLines(sessionId, targetType, targetValue, count)
-  if (res.status === 'error') throwViewerError(res.error)
-  return res.data
-}
+export const viewerGetLines = unwrapIpc(() => commands.viewerGetLines, throwViewerError)
 
-/** Bounded raw bytes for the binary and hex viewer modes. */
-export async function viewerGetBytes(sessionId: string, offset: number, count: number): Promise<number[]> {
-  const res = await commands.viewerGetBytes(sessionId, offset, count)
-  if (res.status === 'error') throwViewerError(res.error)
-  return res.data
-}
+export const viewerGetBytes = unwrapIpc(() => commands.viewerGetBytes, throwViewerError)
 
-/**
- * A Markdown session's document as sanitized HTML. Its images carry `data-md-image`
- * markers (`local:<token>`, `remote:<token>`, `blocked`) instead of a `src`.
- */
-export async function viewerRenderMarkdown(sessionId: string): Promise<MarkdownRender> {
-  const res = await commands.viewerRenderMarkdown(sessionId)
-  if (res.status === 'error') throwViewerError(res.error)
-  return res.data
-}
+export const viewerRenderMarkdown = unwrapIpc(() => commands.viewerRenderMarkdown, throwViewerError)
 
-/** The user's "Load remote images" for one Markdown session. */
-export async function viewerAllowRemoteImages(sessionId: string): Promise<void> {
-  const res = await commands.viewerAllowRemoteImages(sessionId)
-  if (res.status === 'error') throwViewerError(res.error)
-}
+export const viewerAllowRemoteImages = unwrapVoidIpc(() => commands.viewerAllowRemoteImages, throwViewerError)
 
-/**
- * Follows a link clicked in a Markdown session's rendered view. A web or mail link has
- * already opened in the user's browser or mail app when this returns; the rest says what
- * the viewer does: scroll to an anchor, open a file in this window, or nothing.
- */
-export async function viewerFollowMarkdownLink(sessionId: string, href: string): Promise<MarkdownLink> {
-  const res = await commands.viewerFollowMarkdownLink(sessionId, href)
-  if (res.status === 'error') throwViewerError(res.error)
-  return res.data
-}
+export const viewerFollowMarkdownLink = unwrapIpc(() => commands.viewerFollowMarkdownLink, throwViewerError)
 
-/** Starts a background search in the viewer session. */
-export async function viewerSearchStart(sessionId: string, query: string, mode: ViewerSearchMode): Promise<void> {
-  const res = await commands.viewerSearchStart(sessionId, query, mode)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+export const viewerSearchStart = unwrapVoidIpc(() => commands.viewerSearchStart)
 
-/** Polls search progress and new matches since `sinceIndex`. */
-export async function viewerSearchPoll(sessionId: string, sinceIndex: number): Promise<SearchPollResult> {
-  const res = await commands.viewerSearchPoll(sessionId, sinceIndex)
-  if (res.status === 'error') throwIpcError(res.error)
-  return res.data
-}
+export const viewerSearchPoll = unwrapIpc(() => commands.viewerSearchPoll)
 
-/** Cancels an ongoing search. */
-export async function viewerSearchCancel(sessionId: string): Promise<void> {
-  const res = await commands.viewerSearchCancel(sessionId)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+export const viewerSearchCancel = unwrapVoidIpc(() => commands.viewerSearchCancel)
 
-/** Gets the current status of a viewer session (backend type, indexing state). */
-export async function viewerGetStatus(sessionId: string): Promise<ViewerSessionStatus> {
-  const res = await commands.viewerGetStatus(sessionId)
-  if (res.status === 'error') throwIpcError(res.error)
-  return res.data
-}
+export const viewerGetStatus = unwrapIpc(() => commands.viewerGetStatus)
 
-/** Closes a viewer session and frees resources. */
-export async function viewerClose(sessionId: string): Promise<void> {
-  const res = await commands.viewerClose(sessionId)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+export const viewerClose = unwrapVoidIpc(() => commands.viewerClose)
 
-/** Syncs the viewer menu "Word wrap" check state (called when toggled via keyboard). */
-export async function viewerSetWordWrap(label: string, checked: boolean): Promise<void> {
-  const res = await commands.viewerSetWordWrap(label, checked)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+export const viewerSetWordWrap = unwrapVoidIpc(() => commands.viewerSetWordWrap)
 
-/**
- * Pops the viewer's right-click menu (Copy, Select all) at the pointer, native or in-page by the
- * platform (`popContextMenu`). Copy is greyed unless `hasSelection`; the pick comes back through
- * `onViewerContextMenuAction`.
- */
+/** Pops the viewer's right-click menu (Copy, Select all) at the pointer (`popContextMenu`). */
 export async function showViewerContextMenu(hasSelection: boolean): Promise<void> {
   await popContextMenu({ menu: 'viewer', hasSelection }, async () => {
     const res = await commands.showViewerContextMenu(hasSelection)
@@ -291,26 +215,9 @@ export async function showViewerContextMenu(hasSelection: boolean): Promise<void
   })
 }
 
-/**
- * Tells the viewer menu bar whether this viewer's search box holds keyboard focus, which is what
- * decides whether its Edit > Cut and Edit > Paste look live: that box is the only editable field
- * in the window. Push it on the input's focus and blur, when the search bar closes, and on the
- * window's focus-gain, so a switch between two viewers can't leave the shared bar stale.
- */
-export async function viewerSetSearchInputFocused(label: string, focused: boolean): Promise<void> {
-  const res = await commands.viewerSetSearchInputFocused(label, focused)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+export const viewerSetSearchInputFocused = unwrapVoidIpc(() => commands.viewerSetSearchInputFocused)
 
-/**
- * Tells the viewer menu bar whether this viewer can step back or forward through the
- * documents its links led to, which greys Go > Back and Go > Forward. Push it when the
- * history changes while this window has focus, and on the window's focus-gain.
- */
-export async function viewerSetHistoryState(canGoBack: boolean, canGoForward: boolean): Promise<void> {
-  const res = await commands.viewerSetHistoryState(canGoBack, canGoForward)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+export const viewerSetHistoryState = unwrapVoidIpc(() => commands.viewerSetHistoryState)
 
 /**
  * Reads a logical `(line, offset)` range of the file as a single UTF-8 string.
@@ -364,33 +271,15 @@ export async function viewerWriteRangeToFile(
   return { ok: false, error: res.error }
 }
 
-// Callers branch on the typed `Result`/error discriminant, so these are
-// passthroughs — they don't unwrap the generated `Result` shape.
+// Passthroughs: callers branch on the typed `Result`/error discriminant directly.
 
-/** Switches the active encoding for a session. */
-export function viewerSetEncoding(sessionId: string, encoding: FileEncoding) {
-  return commands.viewerSetEncoding(sessionId, encoding)
-}
+export const viewerSetEncoding = forwardIpc(() => commands.viewerSetEncoding)
 
-/** Toggles tail mode for a viewer session (auto-follow new bytes as the file grows). */
-export function viewerSetTailMode(sessionId: string, enabled: boolean) {
-  return commands.viewerSetTailMode(sessionId, enabled)
-}
+export const viewerSetTailMode = forwardIpc(() => commands.viewerSetTailMode)
 
-/**
- * Hands Edit > Copy or Select all to the native responder chain, for the one view whose
- * selection only that chain reaches: the PDF embed.
- */
-export function viewerForwardEditActionToPage(action: ViewerEditActionKind) {
-  return commands.viewerForwardEditActionToPage(action)
-}
+/** Hands Edit > Copy or Select all to the native responder chain (for the PDF embed). */
+export const viewerForwardEditActionToPage = forwardIpc(() => commands.viewerForwardEditActionToPage)
 
-/** Reopens the viewer's backend against the file on disk under the session's current encoding. */
-export function viewerReload(sessionId: string) {
-  return commands.viewerReload(sessionId)
-}
+export const viewerReload = forwardIpc(() => commands.viewerReload)
 
-/** Fetches the encoding-picker options (all, detected, current) for a text session. */
-export function viewerGetEncodingOptions(sessionId: string) {
-  return commands.viewerGetEncodingOptions(sessionId)
-}
+export const viewerGetEncodingOptions = forwardIpc(() => commands.viewerGetEncodingOptions)

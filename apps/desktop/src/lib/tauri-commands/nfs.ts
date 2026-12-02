@@ -6,29 +6,15 @@
 // grammar: `crates/cmdr-nfs/DETAILS.md`.
 
 import { commands } from '#lib/ipc/bindings.js'
-import type { GuessedNfsIdentity, NfsExportList, NfsIdentitySourceWire, SavedNfsPlace } from '#lib/ipc/bindings.js'
+import type { SavedNfsPlace } from '#lib/ipc/bindings.js'
+import { forwardIpc } from './ipc-types'
 
-export type { GuessedNfsIdentity, NfsExportList, NfsIdentitySourceWire, SavedNfsPlace }
+export type { GuessedNfsIdentity, NfsExportList, NfsIdentitySourceWire, SavedNfsPlace } from '#lib/ipc/bindings.js'
 
-/**
- * The exports the server at `host` lists. ❗ `listing_refused` is not a dead end: an
- * export typed by hand may still mount, so the form keeps the field editable.
- */
-export async function listNfsExports(host: string, port: number | null): Promise<NfsExportList> {
-  return commands.listNfsExports(host, port)
-}
+/** `listing_refused` is not a dead end: a hand-typed export may still mount. */
+export const listNfsExports = forwardIpc(() => commands.listNfsExports)
 
-/**
- * The uid and groups to act as on `exportPath`, with where they came from. Always
- * answers: an export that can't be read falls back to this Mac's own ids.
- */
-export async function guessNfsIdentity(
-  host: string,
-  port: number | null,
-  exportPath: string,
-): Promise<GuessedNfsIdentity> {
-  return commands.guessNfsIdentity(host, port, exportPath)
-}
+export const guessNfsIdentity = forwardIpc(() => commands.guessNfsIdentity)
 
 /**
  * The saved NFS place a volume id names, or `null` when none does. It carries the

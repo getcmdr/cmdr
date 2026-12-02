@@ -12,17 +12,16 @@ import {
   type BarMenuView,
   type BarPickOutcome,
   type BarPickVia,
-  type ContextPickOutcome,
   type InPageContextMenu,
   type InPageContextMenuRequest,
   type MenuBarChanged,
-  type ViewerBarInputs,
 } from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { convention } from '#lib/platform/index.js'
 import { applyMenuBarChange } from '#lib/ui/command-menu/bar-change.js'
 import { runTextFieldEdit, textTargetOf } from '#lib/context-menu/text-field-menu.js'
 import { readClipboardText } from './clipboard-files'
+import { forwardIpc } from './ipc-types'
 
 const log = getAppLogger('inPageMenus')
 
@@ -52,23 +51,11 @@ export async function pickMenuBarItem(
   return outcome
 }
 
-/** The viewer window's bar from its own state; asked again whenever one of `inputs` moves (no event). */
-export async function getViewerMenuBar(inputs: ViewerBarInputs): Promise<BarMenuView[]> {
-  return commands.getViewerMenuBar(inputs)
-}
+export const getViewerMenuBar = forwardIpc(() => commands.getViewerMenuBar)
 
-/**
- * One right-click menu's rows for the page to draw, with the facts its picks need stashed first,
- * as the native `show_*` command does. Ask where `convention('contextMenus')` is `inPage`.
- */
-export async function openContextMenuInPage(request: InPageContextMenuRequest): Promise<InPageContextMenu> {
-  return commands.openContextMenuInPage(request)
-}
+export const openContextMenuInPage = forwardIpc(() => commands.openContextMenuInPage)
 
-/** A pick from the in-page right-click menu `token` names: `stale` when another menu opened since. */
-export async function pickContextMenuItem(token: number, menuId: string): Promise<ContextPickOutcome> {
-  return commands.pickContextMenuItem(token, menuId)
-}
+export const pickContextMenuItem = forwardIpc(() => commands.pickContextMenuItem)
 
 /**
  * Draws an answered right-click menu in the window and resolves once it's closed and its pick (if

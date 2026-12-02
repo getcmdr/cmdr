@@ -1,7 +1,6 @@
 # Tauri commands
 
-Typed TypeScript wrappers for every Tauri IPC command and event. This is the canonical import path for all backend
-communication.
+Typed TypeScript wrappers for every Tauri IPC command and event — the canonical import path for backend communication:
 
 ```ts
 import { listDirectoryStart, copyBetweenVolumes } from '#lib/tauri-commands' // correct
@@ -10,62 +9,39 @@ import { listDirectoryStart } from '#lib/tauri-commands/file-listing' // wrong: 
 
 ## Module map
 
-`index.ts` barrel-re-exports per-domain sub-files: `file-listing.ts`, `file-viewer.ts`, `file-actions.ts`,
-`favorites.ts`, `icons.ts`, `app-state.ts`, `write-operations.ts`, `rename.ts`, `storage.ts`, `networking.ts`, `mtp.ts`,
-`licensing.ts`, `settings.ts`, `logging.ts`, `tab.ts`, `date-sort-menu.ts`, `function-key-bar.ts`, `clipboard-files.ts`,
-`git.ts`, `go-to-path.ts`, `tags.ts`, `updates.ts`, `debug.ts`, `usage.ts`, `dock.ts`, `notifications.ts`,
-`crash-reporter.ts`, `managed-policy.ts`, `data-wipe.ts`, `cli-command.ts`, `in-page-menus.ts`, plus mostly-event
-modules (several also carry a few commands): `indexing.ts`, `ai.ts`, `appearance.ts`, `menu-events.ts`,
-`directory-watcher.ts`, `native-drag.ts`, `quick-look.ts`, `downloads.ts`, `reveal.ts`, `restricted-paths.ts`,
-`dialog-events.ts`, `security-notices.ts`, `state-recovery.ts`. `ipc-types.ts` holds `TimedOut<T>` and the last-resort
-`throwIpcError`. `listing-gone.ts` is the listing reads' typed `gone` / `changed` refusal (`asListingLookupError` reads
-it back); `onListingGone` lets the pane showing that listing re-list (`file-explorer/pane/listing-liveness.ts`).
-DETAILS.md has the per-file contents and the "where to put a new command" routing map.
+`index.ts` barrel-re-exports per-domain modules; `DETAILS.md` holds the full per-file inventory and new-command routing
+map. `ipc-types.ts` holds `TimedOut<T>`, `throwIpcError`, and the lazy-getter wrapper helpers (`unwrapIpc`,
+`unwrapVoidIpc`, `forwardIpc`, `listenEvent`, `listenVoidEvent`). `listing-gone.ts` handles listing-read `gone` /
+`changed` refusals (`asListingLookupError`, `onListingGone`).
 
 ## Must-knows (invariants and guardrails)
 
-- **Always import from the `#lib/tauri-commands` barrel, never a sub-file directly.** Sub-file layout is internal and
-  shifts; the barrel is the stable contract.
-- **Prefer the typed-bindings path for new commands.** Every wrapper delegates to `#lib/ipc/bindings`
-  (`commands.commandName(args)`), unwrapping the `Result<T, E>`. A few commands aren't yet in the typed bindings (see
-  `lib/ipc/CLAUDE.md` § Excluded commands); those still call `invoke<T>(commandName, args)` with camelCase args matching
-  Rust's `serde(rename_all = "camelCase")` and carry an `// eslint-disable-next-line cmdr/no-raw-tauri-invoke -- …`
-  comment naming the conversion blocker. Only fall back to raw `invoke` if the signature hits a documented specta
-  blocker.
-- **A wrapper or command needs a production caller, or an allowlist entry with a reason.** Tests and mocks don't count.
-  `desktop-ipc-unused` enforces it; `DETAILS.md` § "Unused wrappers and commands".
-- **Event listeners return `UnlistenFn`; call it in `onDestroy` or you leak.**
-
-  ```ts
-  const unlisten = await onWriteProgress((event) => { ... })
-  onDestroy(() => { unlisten() })
-  ```
-
-- **macOS-only commands** (`quickLook`, `getInfo`, `showInFinder`, …) are wrapped in try/catch returning safe empty/null
-  fallbacks, so the same code runs on other platforms. ❌ Not the permission wrappers (`checkFullDiskAccess`,
-  `openPrivacySettings`, …): every platform registers those, so a fallback there only hid a broken bridge or a System
-  Settings that didn't open. They reject, and the caller decides.
-- **Timeout-aware return types distinguish "timed out" from "genuinely empty".** Don't collapse them.
-  - `TimedOut<T>` (`{ data: T, timedOut: boolean }`): for commands returning collections, `Option`, or `()`. Unwrap
-    `.data`, check `.timedOut`. Used by `listVolumes`, `getVolumeSpace`, `getSyncStatus`, `getIcons`,
-    `refreshDirectoryIcons`, `refreshListing`.
-  - A `Result` command carries it as a VARIANT of its own typed error (`MutationError`, `EjectError`, `ViewerError`,
-    `DeadlineError`, …), so a catch site matches ONE exhaustive union.
-- **❌ Never put a backend string in front of a person.** A wrapper whose refusal reaches a human throws a
-  `TypedFailure` subclass (`#lib/ipc/typed-failure.ts`), and the catch site words it from the catalog. `throwIpcError`
-  is the LAST RESORT, for the handful of commands still answering with a bare `String`; its `Error.message` is a
-  diagnostic for logs. How the whole split works: `../../../../../docs/guides/error-handling.md`.
+- **Always import from `#lib/tauri-commands`, never a sub-file directly.** Sub-file layout shifts; the barrel is the
+  stable contract.
+- **Prefer typed bindings.** Mechanical pass-throughs use `ipc-types.ts`'s lazy-getter helpers (`unwrapIpc`,
+  `unwrapVoidIpc`, `forwardIpc`, `listenEvent`, `listenVoidEvent`) so partial Vitest `commands` mocks and `vi.spyOn`
+  still work. Commands blocked by specta (see `lib/ipc/CLAUDE.md` § Excluded commands) keep raw `invoke<T>(…)` with
+  camelCase args and `// eslint-disable-next-line cmdr/no-raw-tauri-invoke -- <blocker>`.
+- **Every wrapper and command needs a production caller, or an allowlist entry with a reason.** Tests and mocks don't
+  count. Enforced by `desktop-ipc-unused`; `DETAILS.md` § "Unused wrappers and commands".
+- **Call event `UnlistenFn` in `onDestroy` or you leak.**
+- **macOS-only commands** (`quickLook`, `getInfo`, `showInFinder`, …) catch and return safe fallbacks so other OSes keep
+  running. ❌ Not permission wrappers (`checkFullDiskAccess`, `openPrivacySettings`, …): every platform registers those,
+  so failures must reject.
+- **Timeout-aware types distinguish timed-out from empty**: `TimedOut<T>` (`{ data: T, timedOut: boolean }`) for
+  collection/`Option`/`()` reads; typed error variants (`MutationError`, `EjectError`, `ViewerError`, `DeadlineError`)
+  for `Result` commands.
+- **❌ Never put a backend string in front of a person.** User-facing refusals throw a `TypedFailure` subclass
+  (`#lib/ipc/typed-failure.ts`). `throwIpcError` is the LAST RESORT for bare-`String` commands
+  (`../../../../../docs/guides/error-handling.md`).
 
 ## Dependencies
 
 - `#lib/ipc/bindings`: typed `commands.*` and `events.*` (auto-generated by `tauri-specta`).
-- `./ipc-types`: `throwIpcError`, `TimedOut`.
-- `#lib/ipc/typed-failure`: `TypedFailure` + `failureOf`, for carrying a typed refusal across a throw.
-- `@tauri-apps/api/core`: raw `invoke` (only for excluded commands; see `lib/ipc/CLAUDE.md`).
-- `@tauri-apps/api/event`: `listen`, `UnlistenFn`.
-- `@tauri-apps/plugin-opener`: `openUrl` only. File opening goes through the backend `openPath` command (so the
-  `playwright-e2e` build can record instead of launch); see `file-actions.ts`.
-- Types from `#lib/file-explorer/types`.
+- `./ipc-types`: `throwIpcError`, `TimedOut`, `unwrapIpc`, `unwrapVoidIpc`, `forwardIpc`, `listenEvent`,
+  `listenVoidEvent`.
+- `#lib/ipc/typed-failure`: `TypedFailure`, `failureOf`.
+- `@tauri-apps/api/core` / `@tauri-apps/api/event`: raw `invoke` (excluded commands only), `listen`, `UnlistenFn`.
+- `@tauri-apps/plugin-opener`: `openUrl` only (file opens go through `openPath`).
 
-Per-file inventory and the new-command routing map: `DETAILS.md`. Read it before any non-trivial work here: editing,
-planning, reorganizing, or advising.
+Per-file inventory and routing map: `DETAILS.md`. Read it before non-trivial work here.

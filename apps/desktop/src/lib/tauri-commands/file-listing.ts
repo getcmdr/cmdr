@@ -1,16 +1,12 @@
 // On-demand virtual scrolling API (listing-based), sync status, font metrics
 
-import { type UnlistenFn } from '@tauri-apps/api/event'
 import {
   commands,
   events,
   type CompareDirectoriesMode,
   type CompareDirectoriesResult,
-  type FolderSizeCountOutcome,
   type Initiator,
   type NameFilterResult,
-  type NameRules,
-  type PathLimits,
   type RowBeside,
 } from '#lib/ipc/bindings.js'
 import type {
@@ -37,7 +33,7 @@ import type {
   TopFolderParent,
 } from '#lib/ipc/bindings.js'
 import type { TimedOut } from './ipc-types'
-import { throwIpcError } from './ipc-types'
+import { forwardIpc, listenEvent, throwIpcError, unwrapIpc, unwrapVoidIpc } from './ipc-types'
 import { throwListingLookupError } from './listing-gone'
 import { awaitMutation, type MutationWaitOptions } from './mutation-reply'
 import type { ListingDirectorySortMode } from '#lib/settings/index.js'
@@ -89,14 +85,7 @@ export async function listDirectoryStart(
   return res.data
 }
 
-/**
- * Cancels an in-progress streaming directory listing.
- * The task will emit a listing-cancelled event when it stops.
- * @param listingId - The listing ID to cancel.
- */
-export async function cancelListing(listingId: string): Promise<void> {
-  await commands.cancelListing(listingId)
-}
+export const cancelListing = forwardIpc(() => commands.cancelListing)
 
 /**
  * Re-sorts an existing cached listing in-place.
@@ -182,80 +171,18 @@ export async function compareDirectories(
   return res.data
 }
 
-/**
- * Calculates folder sizes in a pane (⌥⇧⏎; `paths` for Space on a folder). Each
- * reading arrives as `listing-index-sizes-changed`; this resolves when the count
- * ends. Throws with `type` `gone` or `notConnected` when it can't start.
- */
-export async function countFolderSizes(
-  listingId: string,
-  includeHidden: boolean,
-  paths: string[] | null,
-): Promise<FolderSizeCountOutcome> {
-  const res = await commands.countFolderSizes(listingId, includeHidden, paths)
-  if (res.status === 'error') throwIpcError(res.error)
-  return res.data
-}
+export const countFolderSizes = unwrapIpc(() => commands.countFolderSizes)
 
-/** Stops the folder-size count running in a pane. Reports whether one was running. */
-export async function cancelFolderSizeCount(listingId: string): Promise<boolean> {
-  return commands.cancelFolderSizeCount(listingId)
-}
+export const cancelFolderSizeCount = forwardIpc(() => commands.cancelFolderSizeCount)
 
-/**
- * Finds the index of a file by name in a cached listing.
- * @param listingId - The listing ID from listDirectoryStart.
- * @param name - Filename to find.
- * @param includeHidden - Whether to include hidden files when calculating index.
- */
-export async function findFileIndex(listingId: string, name: string, includeHidden: boolean): Promise<number | null> {
-  const res = await commands.findFileIndex(listingId, name, includeHidden)
-  if (res.status === 'error') throwListingLookupError(res.error)
-  return res.data
-}
+export const findFileIndex = unwrapIpc(() => commands.findFileIndex, throwListingLookupError)
 
-/**
- * Finds the row whose entry's path is exactly `path` in a cached listing: where the cursor
- * lands on a list whose row names aren't the key a pane left by (the Servers list).
- */
-export async function findPathIndex(listingId: string, path: string, includeHidden: boolean): Promise<number | null> {
-  const res = await commands.findPathIndex(listingId, path, includeHidden)
-  if (res.status === 'error') throwListingLookupError(res.error)
-  return res.data
-}
+export const findPathIndex = unwrapIpc(() => commands.findPathIndex, throwListingLookupError)
 
-/**
- * Finds the indices of multiple files by name in a cached listing (batch version of `findFileIndex`).
- * Returns only found names as keys; removed files are absent from the map.
- */
-export async function findFileIndices(
-  listingId: string,
-  names: string[],
-  includeHidden: boolean,
-): Promise<Record<string, number>> {
-  const res = await commands.findFileIndices(listingId, names, includeHidden)
-  if (res.status === 'error') throwListingLookupError(res.error)
-  return res.data
-}
+export const findFileIndices = unwrapIpc(() => commands.findFileIndices, throwListingLookupError)
 
-/**
- * Returns the backend index of the highest-scoring fuzzy match for `query`,
- * or `null` if nothing matches or the listing is empty. Powers the type-to-jump
- * feature. The result is a BACKEND index; the caller must add 1 when the
- * listing has a synthetic ".." parent.
- * @param listingId - The listing ID from listDirectoryStart.
- * @param query - The buffer the user has typed. Lowercased before scoring.
- * @param includeHidden - Whether dotfiles count as candidates.
- */
-export async function findFirstFuzzyMatch(
-  listingId: string,
-  query: string,
-  includeHidden: boolean,
-): Promise<number | null> {
-  const res = await commands.findFirstFuzzyMatch(listingId, query, includeHidden)
-  if (res.status === 'error') throwIpcError(res.error)
-  return res.data
-}
+/** Backend index (caller adds 1 when the listing has a synthetic `".."` parent). */
+export const findFirstFuzzyMatch = unwrapIpc(() => commands.findFirstFuzzyMatch)
 
 /**
  * Gets a single file at the given index.
@@ -293,66 +220,15 @@ export async function getFileBeside(
   return res.data as FileEntry | null
 }
 
-/**
- * Ends a directory listing and cleans up the cache.
- * @param listingId - The listing ID to clean up.
- */
-export async function listDirectoryEnd(listingId: string): Promise<void> {
-  await commands.listDirectoryEnd(listingId)
-}
+export const listDirectoryEnd = forwardIpc(() => commands.listDirectoryEnd)
 
-/**
- * The panes' heartbeat: keeps the named listings safe from the backend's orphan
- * reaper and returns the ids it no longer holds. Driven by `file-explorer/pane/listing-liveness.ts`.
- * @param listingIds - Every listing a pane currently shows.
- */
-export async function keepListingsAlive(listingIds: string[]): Promise<string[]> {
-  return commands.keepListingsAlive(listingIds)
-}
+/** Driven by `file-explorer/pane/listing-liveness.ts`. */
+export const keepListingsAlive = forwardIpc(() => commands.keepListingsAlive)
 
-/**
- * Tells the backend whether the pane showing this listing shows hidden files. Its
- * `directory-diff` events number the pane's rows and skip rows it doesn't show.
- * @param listingId - The listing ID from listDirectoryStart.
- * @param includeHidden - The pane's hidden-files setting.
- */
-export async function setListingIncludeHidden(
-  listingId: string,
-  includeHidden: boolean,
-  expectedSequence: number | null,
-  cursorFilename: string | null,
-  selectedIndices: number[] | null,
-  allSelected: boolean | null,
-): Promise<ResortResult> {
-  const res = await commands.setListingIncludeHidden(
-    listingId,
-    includeHidden,
-    expectedSequence,
-    cursorFilename,
-    selectedIndices,
-    allSelected,
-  )
-  if (res.status === 'error') throwListingLookupError(res.error)
-  return res.data
-}
+export const setListingIncludeHidden = unwrapIpc(() => commands.setListingIncludeHidden, throwListingLookupError)
 
-/**
- * Paths and counts resolved under one lock, only for the caller's exact row state:
- * the pane's applied `expectedSequence` and its own hidden-files setting. A typed
- * `changed` refusal means the rows moved since the pane applied them, so the old
- * row numbers would name other files. Every read of a selection goes through here
- * or `getSelectionEntries`.
- */
-export async function getSelectionSnapshot(
-  listingId: string,
-  includeHidden: boolean,
-  selectedIndices: number[],
-  expectedSequence: number,
-) {
-  const res = await commands.getSelectionSnapshot(listingId, includeHidden, selectedIndices, expectedSequence)
-  if (res.status === 'error') throwListingLookupError(res.error)
-  return res.data
-}
+/** Every read of a selection goes through here or `getSelectionEntries`. */
+export const getSelectionSnapshot = unwrapIpc(() => commands.getSelectionSnapshot, throwListingLookupError)
 
 /**
  * The full entries on the selected backend rows, under the same revision guard as
@@ -401,35 +277,10 @@ export async function setListingNameFilter(
   return res.data
 }
 
-/**
- * Re-reads a listing, emitting any diff.
- *
- * `force` is required rather than defaulted, because the two callers mean
- * different things and the difference is expensive. Pass `true` only for an
- * explicit "re-read this now" from the user (⌘R) or an agent (the MCP `refresh`
- * tool): it bypasses the backend short-circuit that answers out of the cache on
- * a volume whose watcher claims to see every writer, which is a lie on SMB.
- * Pass `false` for a top-up after a write op, where the short-circuit is what
- * keeps a 1k-entry MTP folder from costing ~17 s. Rationale lives with
- * `refresh_listing` in `commands/file_system/listing.rs`.
- */
-export async function refreshListing(listingId: string, force: boolean): Promise<TimedOut<null>> {
-  return commands.refreshListing(listingId, force)
-}
+/** `force` is required: `true` for user/agent refresh (bypasses SMB cache), `false` for post-write top-up. */
+export const refreshListing = forwardIpc(() => commands.refreshListing)
 
-/**
- * Gets statistics about a cached listing.
- * Returns total file/dir counts and sizes. If selectedIndices is provided,
- * also returns statistics for the selected items.
- * @param listingId - The listing ID from listDirectoryStart.
- * @param includeHidden - Whether to include hidden files in calculations.
- * @param selectedIndices - Optional indices of selected files to calculate selection stats.
- */
-/** Re-enriches cached listing entries with fresh drive index data (recursive_size). */
-export async function refreshListingIndexSizes(listingId: string): Promise<void> {
-  const res = await commands.refreshListingIndexSizes(listingId)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+export const refreshListingIndexSizes = unwrapVoidIpc(() => commands.refreshListingIndexSizes)
 
 export async function getListingStats(
   listingId: string,
@@ -441,59 +292,18 @@ export async function getListingStats(
   return res.data
 }
 
-/**
- * Begins a native drag with explicit file paths, for every drag: a single row
- * the frontend holds, a pane selection resolved through the revision-checked
- * `getSelectionSnapshot`, and the search-results snapshot's paths. The source
- * volume id decides the pasteboard layout for the whole session (file URLs for
- * a local one, file promises for a virtual one; `native_drag/type_plan.rs`);
- * `null` defaults to a local session.
- */
-export async function startDragPaths(paths: string[], iconPath: string, sourceVolumeId: string | null): Promise<void> {
-  const res = await commands.startDragPaths(paths, iconPath, sourceVolumeId)
-  if (res.status === 'error') throwIpcError(res.error)
-}
+export const startDragPaths = unwrapVoidIpc(() => commands.startDragPaths)
 
-/**
- * Marks a self-drag as active and stores the rich image path. The native swizzle will:
- * - Hide the OS drag image over our window (swap to transparent in `draggingEntered:`)
- * - Show the rich image outside the window (swap back in `draggingExited:`)
- * @param richImagePath - Path to the rich canvas-rendered drag image.
- */
-export async function prepareSelfDragOverlay(richImagePath: string): Promise<void> {
-  await commands.prepareSelfDragOverlay(richImagePath)
-}
+export const prepareSelfDragOverlay = forwardIpc(() => commands.prepareSelfDragOverlay)
 
-/**
- * Clears self-drag state after drop or cancellation.
- */
-export async function clearSelfDragOverlay(): Promise<void> {
-  await commands.clearSelfDragOverlay()
-}
+export const clearSelfDragOverlay = forwardIpc(() => commands.clearSelfDragOverlay)
 
-/**
- * Pushes the frontend's resolved drop operation (`none` where nothing can be dropped) down to
- * the native side so the OS-drawn feedback tracks reality. macOS: a self-drag's "+" copy badge
- * (Copy → +, Move → no badge; wry's `draggingEntered:` would answer `Copy` unconditionally).
- * Windows: Cmdr's drop target's cursor, for every drag. No-op on Linux.
- */
-export async function setSelfDragResolvedOperation(operation: 'move' | 'copy' | 'none'): Promise<void> {
-  await commands.setSelfDragResolvedOp(operation)
-}
+/** No-op on Linux. */
+export const setSelfDragResolvedOperation = forwardIpc(() => commands.setSelfDragResolvedOp)
 
-/** The host's own name and path limits, each in its unit, for a path typed before any destination answers. */
-export async function getPathLimits(): Promise<PathLimits> {
-  return commands.getPathLimits()
-}
+export const getPathLimits = forwardIpc(() => commands.getPathLimits)
 
-/**
- * Which names the filesystem holding `dir` on `volumeId` takes, for a name field's keystroke
- * check. Asked once per editor; the backend answers `posix` when it can't tell in time, and the
- * create or rename itself checks again.
- */
-export async function getNameRules(volumeId: string | null, dir: string): Promise<NameRules> {
-  return commands.getNameRules(volumeId, dir)
-}
+export const getNameRules = forwardIpc(() => commands.getNameRules)
 
 /**
  * Checks if a path exists.
@@ -637,98 +447,27 @@ export async function extendFontMetrics(fontId: string, codePoints: number[], wi
   await invoke('extend_font_metrics', { fontId, codePoints, widths })
 }
 
-/**
- * Checks if font metrics are available for a font ID.
- * @param fontId - Font identifier to check
- * @returns True if metrics are cached
- */
-export async function hasFontMetrics(fontId: string): Promise<boolean> {
-  return commands.hasFontMetrics(fontId)
-}
+export const hasFontMetrics = forwardIpc(() => commands.hasFontMetrics)
 
 // ============================================================================
 // Streaming-listing event helpers
 // ============================================================================
-//
-// Thin typed wrappers over the generated `events.*` API for the streaming
-// directory-listing lifecycle (opening → progress → read-complete → complete,
-// plus error / cancelled). Call the returned `UnlistenFn` on destroy.
 
-/** Emitted just before `read_dir` starts (the slow part for network folders). */
-export async function onListingOpening(callback: (event: ListingOpeningEvent) => void): Promise<UnlistenFn> {
-  return events.listingOpening.listen((event) => {
-    callback(event.payload)
-  })
-}
+export const onListingOpening = listenEvent(() => events.listingOpening)
 
-/**
- * Emitted when a read goes several seconds without a new entry: the folder's volume
- * stopped answering. The listing keeps waiting and retrying; any later event for the
- * same id supersedes it.
- */
-export async function onListingStalled(callback: (event: ListingStalledEvent) => void): Promise<UnlistenFn> {
-  return events.listingStalled.listen((event) => {
-    callback(event.payload)
-  })
-}
+export const onListingStalled = listenEvent(() => events.listingStalled)
 
-/** Emitted every ~200 ms with the running loaded-entry count. */
-export async function onListingProgress(callback: (event: ListingProgressEvent) => void): Promise<UnlistenFn> {
-  return events.listingProgress.listen((event) => {
-    callback(event.payload)
-  })
-}
+export const onListingProgress = listenEvent(() => events.listingProgress)
 
-/** Emitted when `read_dir` finishes, before sorting and caching. */
-export async function onListingReadComplete(callback: (event: ListingReadCompleteEvent) => void): Promise<UnlistenFn> {
-  return events.listingReadComplete.listen((event) => {
-    callback(event.payload)
-  })
-}
+export const onListingReadComplete = listenEvent(() => events.listingReadComplete)
 
-/** Emitted when the listing is sorted, cached, and ready to render. */
-export async function onListingComplete(callback: (event: ListingCompleteEvent) => void): Promise<UnlistenFn> {
-  return events.listingComplete.listen((event) => {
-    callback(event.payload)
-  })
-}
+export const onListingComplete = listenEvent(() => events.listingComplete)
 
-/**
- * Emitted when an open listing now shows its directory under the volume's own
- * spelling of the same path (after the kernel mount hands a share to a direct
- * SMB connection). The pane adopts `path` and refetches its rows.
- */
-export async function onListingRespelled(callback: (event: ListingRespelledEvent) => void): Promise<UnlistenFn> {
-  return events.listingRespelled.listen((event) => {
-    callback(event.payload)
-  })
-}
+export const onListingRespelled = listenEvent(() => events.listingRespelled)
 
-/** Emitted when the listing fails (carries an optional `FriendlyError`). */
-export async function onListingError(callback: (event: ListingErrorEvent) => void): Promise<UnlistenFn> {
-  return events.listingError.listen((event) => {
-    callback(event.payload)
-  })
-}
+export const onListingError = listenEvent(() => events.listingError)
 
-/** Emitted when the listing is cancelled (ESC, navigation away). */
-export async function onListingCancelled(callback: (event: ListingCancelledEvent) => void): Promise<UnlistenFn> {
-  return events.listingCancelled.listen((event) => {
-    callback(event.payload)
-  })
-}
+export const onListingCancelled = listenEvent(() => events.listingCancelled)
 
-/**
- * Measures per-column text widths for Brief view, given the current font metrics.
- * Passthrough: on failure the caller branches on `error.kind`
- * (`BriefColumnsErrorKind`), never on `error.message`, which is log text.
- */
-export function getBriefColumnTextWidths(
-  listingId: string,
-  itemsPerColumn: number,
-  hasParent: boolean,
-  fontId: string,
-  includeHidden: boolean,
-) {
-  return commands.getBriefColumnTextWidths(listingId, itemsPerColumn, hasParent, fontId, includeHidden)
-}
+/** Passthrough: caller branches on `error.kind` (`BriefColumnsErrorKind`). */
+export const getBriefColumnTextWidths = forwardIpc(() => commands.getBriefColumnTextWidths)

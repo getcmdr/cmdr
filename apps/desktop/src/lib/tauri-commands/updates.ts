@@ -3,68 +3,33 @@
 // `#lib/updates/updater.svelte.ts` for the full flow, including the non-macOS
 // Tauri-plugin fallback). Plus the cross-platform background-check schedule.
 
-import {
-  commands,
-  type BundleWriteBlocker,
-  type UpdateCheckOutcome,
-  type UpdateCheckTrigger,
-  type UpdateInstalled,
-} from '#lib/ipc/bindings.js'
+import { commands } from '#lib/ipc/bindings.js'
 import { throwServerRequestError } from '#lib/error-messages/server-request.js'
 import { UpdateDownloadFailure } from '#lib/updates/update-download-failure.js'
 import { UpdateInstallFailure } from '#lib/updates/update-install-failure.js'
-import { throwIpcError } from './ipc-types'
+import { forwardIpc, unwrapIpc, unwrapVoidIpc } from './ipc-types'
 
-export type { BundleWriteBlocker, UpdateCheckOutcome, UpdateCheckTrigger }
+export type { BundleWriteBlocker, UpdateCheckOutcome, UpdateCheckTrigger } from '#lib/ipc/bindings.js'
 
-/**
- * Whether the running bundle sits somewhere an update can be written into, or `null` when nothing
- * is in the way. Asked once an update is found and before the download starts: an install that
- * can't write its own bundle would otherwise pull ~63 MB and rewrite nothing, every poll interval.
- */
-export async function updateWriteBlocker(): Promise<BundleWriteBlocker | null> {
-  const res = await commands.updateWriteBlocker()
-  if (res.status === 'error') throwIpcError(res.error)
-  return res.data
-}
+export const updateWriteBlocker = unwrapIpc(() => commands.updateWriteBlocker)
 
-/**
- * The running `.app` bundle's path, or `null` outside one. The unwritable-bundle notice names it, so the person reads
- * the real folder and app name.
- */
-export async function updateBundlePath(): Promise<string | null> {
-  return commands.updateBundlePath()
-}
+export const updateBundlePath = forwardIpc(() => commands.updateBundlePath)
 
-/**
- * Fetches `latest.json` and answers what it found, with the organization's policy applied (the backend decides; a
- * managed outcome is an answer, not a failure). `trigger` tells the backend whether this is a background check. A check
- * that doesn't land throws a `ServerRequestFailure`, which the updater words and logs at the level it earns.
- */
-export async function checkForUpdate(trigger: UpdateCheckTrigger): Promise<UpdateCheckOutcome> {
-  const res = await commands.checkForUpdate(trigger)
-  if (res.status === 'error') throwServerRequestError(res.error)
-  return res.data
-}
+export const checkForUpdate = unwrapIpc(() => commands.checkForUpdate, throwServerRequestError)
 
-/**
- * Downloads the update the last check offered and verifies its minisign signature. A download that doesn't land throws
- * an `UpdateDownloadFailure`, which the updater logs at the level it earns.
- */
-export async function downloadUpdate(): Promise<void> {
-  const res = await commands.downloadUpdate()
-  if (res.status === 'error') throw new UpdateDownloadFailure(res.error)
-}
+export const downloadUpdate = unwrapVoidIpc(
+  () => commands.downloadUpdate,
+  (err) => {
+    throw new UpdateDownloadFailure(err)
+  },
+)
 
-/**
- * Installs the downloaded update by syncing files into the running `.app` bundle, and answers what it fixes
- * security-wise (read from the staged bundle's own signed list). A refusal or failure throws an `UpdateInstallFailure`.
- */
-export async function installUpdate(): Promise<UpdateInstalled> {
-  const res = await commands.installUpdate()
-  if (res.status === 'error') throw new UpdateInstallFailure(res.error)
-  return res.data
-}
+export const installUpdate = unwrapIpc(
+  () => commands.installUpdate,
+  (err) => {
+    throw new UpdateInstallFailure(err)
+  },
+)
 
 /**
  * Milliseconds until the background update check is due for an interval of `intervalMs` (0 = now), or `null` when

@@ -1,19 +1,17 @@
 // Error reporter commands (Flow A: user-initiated) and the Flow B auto-send event
 
 import { invoke } from '@tauri-apps/api/core'
-import { type UnlistenFn } from '@tauri-apps/api/event'
 import {
   commands,
   events,
   type BreadcrumbEvent,
-  type ErrorReportAutoSent,
   type OpenErrorReport,
   type ReportPreviewFile,
   type SystemSnapshot,
 } from '#lib/ipc/bindings.js'
 import { throwErrorReportSendError } from '#lib/error-reporter/error-report-send-error.js'
 import { throwReportPreviewError } from '#lib/error-reporter/report-preview-error.js'
-import { throwIpcError } from './ipc-types'
+import { listenEvent, throwIpcError, unwrapIpc } from './ipc-types'
 
 export interface ActiveSettingsSnapshot {
   indexingEnabled: boolean | null
@@ -96,19 +94,10 @@ export async function sendErrorReport(userNote?: string, email?: string, id?: st
 
 /**
  * Send the log from the session a crash report describes, as its own error report.
- *
- * Reached only from the "crash report sent" toast's action, which IS the consent: crash reports are
- * on by default and carry no log, while `updates.errorReports` is opt-in, so nothing here may be
- * called without a person pressing the button. The bundle is scoped around `crashTimestamp` rather
- * than around now, because the lines worth reading are in the previous session.
- *
- * A send that doesn't land throws an `ErrorReportSendFailure` carrying the typed reason.
+ * Only called from the "crash report sent" toast's action (the consent).
+ * Throws `ErrorReportSendFailure` on failure.
  */
-export async function sendCrashLogReport(crashShortId: string, crashTimestamp: string): Promise<{ id: string }> {
-  const res = await commands.sendCrashLogReport(crashShortId, crashTimestamp)
-  if (res.status === 'error') throwErrorReportSendError(res.error)
-  return res.data
-}
+export const sendCrashLogReport = unwrapIpc(() => commands.sendCrashLogReport, throwErrorReportSendError)
 
 /**
  * What Flow B auto-sent this run, for the dialog's amend mode: no bundle rebuild, and the
@@ -165,16 +154,7 @@ export async function writeErrorReportPreviewFile(
   return res.data
 }
 
-/**
- * Flow B: subscribes to `error-report-auto-sent`, emitted after a successful
- * opt-in auto-send. The payload's `id` is the server-issued `ERR-XXXXX` report
- * id; the FE shows a confirmation toast.
- */
-export function onErrorReportAutoSent(handler: (payload: ErrorReportAutoSent) => void): Promise<UnlistenFn> {
-  return events.errorReportAutoSent.listen((event) => {
-    handler(event.payload)
-  })
-}
+export const onErrorReportAutoSent = listenEvent(() => events.errorReportAutoSent)
 
 /**
  * Ask the main window to open the compose dialog, pre-filled. Emitted by a window that
@@ -185,9 +165,4 @@ export function requestErrorReportInMainWindow(request: OpenErrorReport): Promis
   return events.openErrorReport.emit(request)
 }
 
-/** The main window's half of {@link requestErrorReportInMainWindow}. */
-export function onErrorReportRequested(handler: (request: OpenErrorReport) => void): Promise<UnlistenFn> {
-  return events.openErrorReport.listen((event) => {
-    handler(event.payload)
-  })
-}
+export const onErrorReportRequested = listenEvent(() => events.openErrorReport)

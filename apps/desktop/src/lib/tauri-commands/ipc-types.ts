@@ -1,10 +1,87 @@
-// Shared IPC types for timeout-aware backend communication.
+import type { UnlistenFn } from '@tauri-apps/api/event'
+
+// Shared IPC types and wrapper helpers for backend communication.
 //
 // ❌ There is deliberately no generic "IPC error" type here any more. Every
 // command family ships its OWN typed error enum, which the frontend renders from
 // through the message catalog (`#lib/ipc/typed-failure.ts` carries one across a
 // throw). A shared `{ message, timedOut }` shape is how a typed refusal used to
 // become an untranslated English sentence in front of a person.
+
+type IpcResult<T, E> = { status: 'ok'; data: T } | { status: 'error'; error: E }
+
+/**
+ * Wraps a lazy getter for a `Result<T, E>` command, unwrapping `'ok'` to `T` and throwing on `'error'`.
+ * Lazy lookup preserves Vitest partial `commands` mocks and `vi.spyOn(commands, …)` mutations.
+ */
+export function unwrapIpc<A extends unknown[], T, E>(
+  getFn: () => (...args: A) => Promise<IpcResult<T, E>>,
+  onError?: (error: E) => never,
+): (...args: A) => Promise<T> {
+  return async (...args) => {
+    const res = await getFn()(...args)
+    if (res.status === 'ok') return res.data
+    if (onError) onError(res.error)
+    throwIpcError(res.error)
+  }
+}
+
+/**
+ * Wraps a lazy getter for a `Result<null, E>` command as `Promise<void>` (`undefined` on `'ok'`),
+ * matching existing void wrappers rather than exposing specta's `null`.
+ */
+export function unwrapVoidIpc<A extends unknown[], E>(
+  getFn: () => (...args: A) => Promise<IpcResult<null, E>>,
+  onError?: (error: E) => never,
+): (...args: A) => Promise<void> {
+  return async (...args) => {
+    const res = await getFn()(...args)
+    if (res.status === 'ok') return
+    if (onError) onError(res.error)
+    throwIpcError(res.error)
+  }
+}
+
+/**
+ * Forwards an infallible command via a lazy getter so partial `commands` mocks and spies stay intact.
+ * Always returns a Promise even if a test mocks the underlying Tauri `invoke` with `vi.fn()`.
+ */
+export function forwardIpc<A extends unknown[], R>(
+  getFn: () => (...args: A) => Promise<R>,
+): (...args: A) => Promise<R> {
+  return async (...args) => {
+    const res = await getFn()(...args)
+    return res
+  }
+}
+
+/**
+ * Wraps a typed `tauri-specta` event (`events.*`) so callers receive `event.payload` directly.
+ */
+export function listenEvent<P>(
+  getEv: () => { listen: (cb: (event: { payload: P }) => void) => Promise<UnlistenFn> },
+): (handler: (payload: P) => void) => Promise<UnlistenFn> {
+  return async (handler) => {
+    const unlisten = await getEv().listen((event) => {
+      handler(event.payload)
+    })
+    return unlisten
+  }
+}
+
+/**
+ * Wraps a payloadless `tauri-specta` event (`events.*` with `null` payload).
+ */
+export function listenVoidEvent(
+  getEv: () => { listen: (cb: () => void) => Promise<UnlistenFn> },
+): (handler: () => void) => Promise<UnlistenFn> {
+  return async (handler) => {
+    const unlisten = await getEv().listen(() => {
+      handler()
+    })
+    return unlisten
+  }
+}
 
 /**
  * Wraps a backend result with a flag indicating whether the operation timed out.

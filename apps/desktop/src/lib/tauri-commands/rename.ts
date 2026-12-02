@@ -1,7 +1,8 @@
 // Rename-related Tauri command wrappers
 
-import { commands, type Initiator, type RenameByMove, type TrashView, type ValidationError } from '#lib/ipc/bindings.js'
+import { commands, type Initiator, type RenameByMove, type ValidationError } from '#lib/ipc/bindings.js'
 import { throwMutationError } from '#lib/file-operations/mutation-error.js'
+import { unwrapIpc, unwrapVoidIpc } from './ipc-types'
 import { awaitMutation, type MutationWaitOptions } from './mutation-reply'
 
 export interface RenameConflictFileInfo {
@@ -62,32 +63,16 @@ export async function renameFile(
   await awaitMutation(() => commands.renameFile(from, to, force, volumeId ?? null, initiator), wait)
 }
 
-export async function moveToTrash(path: string, initiator: Initiator): Promise<void> {
-  const res = await commands.moveToTrash(path, initiator)
-  if (res.status === 'error') throwMutationError(res.error)
-}
+export const moveToTrash = unwrapVoidIpc(() => commands.moveToTrash, throwMutationError)
 
 /**
- * Which trash directory holds items trashed from `path`'s volume (macOS keeps one
- * per volume). `null` means that volume has no trash to go to, which is an answer,
- * not a refusal: a volume nobody has trashed to yet, or one with no trash at all.
- *
  * `path` need not still exist — the resolver climbs to a live ancestor on the same
  * volume, which is what makes it usable on an item that was just trashed away.
  */
-export async function getTrashDir(path: string): Promise<string | null> {
-  const res = await commands.getTrashDir(path)
-  if (res.status === 'error') throwMutationError(res.error)
-  return res.data
-}
+export const getTrashDir = unwrapIpc(() => commands.getTrashDir, throwMutationError)
 
 /**
- * Opens the trash of `path`'s volume in the OS's own file manager, where that trash is a
- * view no pane can list (Windows' Recycle Bin opens in File Explorer). `'noView'` where a
- * pane goes to a folder instead (`getTrashDir`), or the drive keeps no trash.
+ * Opens the trash of `path`'s volume in the OS's own file manager where it is a view
+ * (`'noView'` where a pane goes to `getTrashDir`, or the drive keeps no trash).
  */
-export async function openTrashView(path: string): Promise<TrashView> {
-  const res = await commands.openTrashView(path)
-  if (res.status === 'error') throwMutationError(res.error)
-  return res.data
-}
+export const openTrashView = unwrapIpc(() => commands.openTrashView, throwMutationError)

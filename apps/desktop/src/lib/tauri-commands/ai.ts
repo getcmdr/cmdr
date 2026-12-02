@@ -1,103 +1,38 @@
-// AI lifecycle event listeners. Typed `on*` wrappers over the `tauri-specta`
-// `events.ai*` helpers. The install flow emits these in sequence
-// (`ai-extracting` → repeated `ai-download-progress` → `ai-verifying` →
-// `ai-installing` → `ai-install-complete`); `ai-starting` / `ai-server-ready`
-// bracket a server boot on a returning launch.
+// AI lifecycle event listeners and cloud AI consent commands.
 
-import { type UnlistenFn } from '@tauri-apps/api/event'
-import { commands, events, type CloudAiConsentStatus, type DownloadProgress } from '#lib/ipc/bindings.js'
-import { throwIpcError } from './ipc-types'
+import { commands, events, type CloudAiConsentStatus } from '#lib/ipc/bindings.js'
+import { forwardIpc, listenEvent, listenVoidEvent, unwrapVoidIpc } from './ipc-types'
 
 export type { CloudAiConsentStatus }
 
-/** Model-download progress (bytes, total, speed, ETA), throttled to ~200 ms. */
-export function onAiDownloadProgress(handler: (payload: DownloadProgress) => void): Promise<UnlistenFn> {
-  return events.aiDownloadProgress.listen((event) => {
-    handler(event.payload)
-  })
-}
+export const onAiDownloadProgress = listenEvent(() => events.aiDownloadProgress)
 
-/** The local server is starting up (boot on a returning launch). */
-export function onAiStarting(handler: () => void): Promise<UnlistenFn> {
-  return events.aiStarting.listen(() => {
-    handler()
-  })
-}
+export const onAiStarting = listenVoidEvent(() => events.aiStarting)
 
-/** The local server became healthy and ready. */
-export function onAiServerReady(handler: () => void): Promise<UnlistenFn> {
-  return events.aiServerReady.listen(() => {
-    handler()
-  })
-}
+export const onAiServerReady = listenVoidEvent(() => events.aiServerReady)
 
-/** Post-download file-size verification started. */
-export function onAiVerifying(handler: () => void): Promise<UnlistenFn> {
-  return events.aiVerifying.listen(() => {
-    handler()
-  })
-}
+export const onAiVerifying = listenVoidEvent(() => events.aiVerifying)
 
-/** Server startup (health-check polling) began. */
-export function onAiInstalling(handler: () => void): Promise<UnlistenFn> {
-  return events.aiInstalling.listen(() => {
-    handler()
-  })
-}
+export const onAiInstalling = listenVoidEvent(() => events.aiInstalling)
 
-/** The server is healthy and the install completed. */
-export function onAiInstallComplete(handler: () => void): Promise<UnlistenFn> {
-  return events.aiInstallComplete.listen(() => {
-    handler()
-  })
-}
+export const onAiInstallComplete = listenVoidEvent(() => events.aiInstallComplete)
 
-/** Binary extraction from the bundled archive started (usually instant). */
-export function onAiExtracting(handler: () => void): Promise<UnlistenFn> {
-  return events.aiExtracting.listen(() => {
-    handler()
-  })
-}
+export const onAiExtracting = listenVoidEvent(() => events.aiExtracting)
 
 // ── Cloud AI consent ────────────────────────────────────────────────────────────
-// The "Allow cloud AI" record lives in `main.db`, behind these commands. The backend enforces it
-// in `ai::manager::resolve_backend` for every cloud call; the frontend only reads it to render the
-// switch and the gates. State and the held "no" live in `#lib/ai/cloud-consent.svelte.ts`.
+// The "Allow cloud AI" record lives in `main.db`, behind these commands. State and the held "no"
+// live in `#lib/ai/cloud-consent.svelte.ts`.
 
-/** Whether the user allowed cloud AI. A missing or unreadable store reads as not accepted. */
-export async function cloudAiConsentStatus(): Promise<CloudAiConsentStatus> {
-  return commands.cloudAiConsentStatus()
-}
+export const cloudAiConsentStatus = forwardIpc(() => commands.cloudAiConsentStatus)
 
 /**
- * Record "Allow cloud AI". Throws when the store didn't take it (unavailable or refused).
- *
  * ❌ Only the switch's own click may reach this, through `#lib/ai/cloud-consent.svelte.ts`,
  * whose accept only `AiCloudConsentToggle.svelte` imports (`cloud-consent-call-sites.test.ts`).
  */
-export async function acceptCloudAiConsent(): Promise<void> {
-  const res = await commands.acceptCloudAiConsent()
-  if (res.status === 'error') throwIpcError(res.error)
-}
+export const acceptCloudAiConsent = unwrapVoidIpc(() => commands.acceptCloudAiConsent)
 
-/** Turn cloud AI off and stop every in-flight cloud call. Throws when the store refused the clear. */
-export async function revokeCloudAiConsent(): Promise<void> {
-  const res = await commands.revokeCloudAiConsent()
-  if (res.status === 'error') throwIpcError(res.error)
-}
+export const revokeCloudAiConsent = unwrapVoidIpc(() => commands.revokeCloudAiConsent)
 
-/** Tell the cloud gates a held "no" (`ai.cloudConsentRevokePending`) was just set or let go of. */
-export async function cloudAiConsentRevokePendingChanged(): Promise<void> {
-  await commands.cloudAiConsentRevokePendingChanged()
-}
+export const cloudAiConsentRevokePendingChanged = forwardIpc(() => commands.cloudAiConsentRevokePendingChanged)
 
-/**
- * Every consent write and held-"no" change, from any window. No payload: re-read the status.
- * Every window that shows a cloud gate subscribes, so the Settings switch and the main window's
- * gates stay in step.
- */
-export function onCloudAiConsentChanged(handler: () => void): Promise<UnlistenFn> {
-  return events.cloudAiConsentChanged.listen(() => {
-    handler()
-  })
-}
+export const onCloudAiConsentChanged = listenVoidEvent(() => events.cloudAiConsentChanged)

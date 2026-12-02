@@ -1,15 +1,6 @@
-// Restricted-paths event listener. Typed `on*` wrapper over the `tauri-specta`
-// `events.restrictedPathsChanged` helper. Carries the full sorted set of paths
-// macOS TCC currently blocks Cmdr from reading.
+// Restricted-paths event listener (`events.restrictedPathsChanged`).
 
-import { type UnlistenFn } from '@tauri-apps/api/event'
-import { events, type RestrictedPathsChangedPayload } from '#lib/ipc/bindings.js'
+import { events } from '#lib/ipc/bindings.js'
+import { listenEvent } from './ipc-types'
 
-/** The TCC-restricted path set changed; `paths` is the full sorted set. */
-export function onRestrictedPathsChanged(
-  handler: (payload: RestrictedPathsChangedPayload) => void,
-): Promise<UnlistenFn> {
-  return events.restrictedPathsChanged.listen((event) => {
-    handler(event.payload)
-  })
-}
+export const onRestrictedPathsChanged = listenEvent(() => events.restrictedPathsChanged)

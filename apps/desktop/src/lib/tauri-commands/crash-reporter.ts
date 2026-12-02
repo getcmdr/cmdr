@@ -3,18 +3,13 @@
 import { commands } from '#lib/ipc/bindings.js'
 import type { CrashReport } from '#lib/ipc/bindings.js'
 import { throwServerRequestError } from '#lib/error-messages/server-request.js'
+import { forwardIpc } from './ipc-types'
 
 export type { CrashReport }
 
-/** Checks for a pending crash report from a previous session. */
-export async function checkPendingCrashReport(): Promise<CrashReport | null> {
-  return commands.checkPendingCrashReport()
-}
+export const checkPendingCrashReport = forwardIpc(() => commands.checkPendingCrashReport)
 
-/** Deletes the crash report without sending. */
-export async function dismissCrashReport(): Promise<void> {
-  await commands.dismissCrashReport()
-}
+export const dismissCrashReport = forwardIpc(() => commands.dismissCrashReport)
 
 /**
  * Sends the backend-owned pending report with this id, then deletes that same local file. A send
