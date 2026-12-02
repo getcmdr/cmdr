@@ -733,7 +733,8 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            // S3 accounts: the secret and the unattended-reconnect answer.
+            // S3 accounts: the secret, the unattended-reconnect answer, cost
+            // estimates, and a bucket's versioning state.
             // Connecting goes through `commands::servers` below.
             cfg(all()) {
                 typed: [
@@ -741,6 +742,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::s3::get_s3_unattended_reconnect,
                     crate::commands::s3::get_known_s3_places,
                     crate::commands::s3::estimate_operation_cost,
+                    crate::commands::s3::get_s3_bucket_versioning,
                 ]
                 dispatch_only: []
             }

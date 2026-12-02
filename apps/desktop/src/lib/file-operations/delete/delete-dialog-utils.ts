@@ -6,6 +6,25 @@
  */
 
 import { tString } from '#lib/intl/messages.svelte.js'
+import type { MessageKey } from '#lib/intl/keys.gen.js'
+import type { S3BucketVersioning } from '#lib/tauri-commands/index.js'
+
+/**
+ * The note for a delete from an S3 bucket that keeps versions, or `null` for no
+ * note: versioning off, or a state nobody could tell us (`null`). Suspended has
+ * its own words, since only the versions made while it was on stay for sure.
+ */
+export function bucketVersionsNoteKey(state: S3BucketVersioning | null): MessageKey | null {
+  switch (state) {
+    case 'enabled':
+      return 'fileOperations.delete.s3VersionsKeptEnabled'
+    case 'suspended':
+      return 'fileOperations.delete.s3VersionsKeptSuspended'
+    case 'off':
+    case null:
+      return null
+  }
+}
 
 /** Minimal item info needed by DeleteDialog for display.
  *  Group A wire-format: IPC sends `null` for absent FileEntry fields, not `undefined`.

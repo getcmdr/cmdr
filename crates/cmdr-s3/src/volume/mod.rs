@@ -47,10 +47,12 @@ mod streams;
 mod upload;
 mod upload_body;
 mod upload_ledger;
+mod versioning;
 mod volume_impl;
 mod writes;
 
 pub use cmdr_fs::volume::http_session::UnattendedReconnect;
+pub use versioning::BucketVersioning;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
@@ -103,6 +105,8 @@ struct S3VolumeInner {
     /// `<name> (file)` or hid it (`paths.rs` § "A file beside a folder of its
     /// name").
     beside_folders: std::sync::Mutex<HashMap<String, paths::Shown>>,
+    /// Each bucket's versioning state, asked once (`versioning.rs`).
+    versioning: versioning::VersioningCache,
 }
 
 impl S3VolumeInner {
@@ -332,6 +336,7 @@ impl S3Volume {
                 ledger,
                 written: std::sync::Mutex::new(HashMap::new()),
                 beside_folders: std::sync::Mutex::new(HashMap::new()),
+                versioning: versioning::VersioningCache::default(),
                 part_floor: AtomicU64::new(MIN_PART_SIZE),
                 pause_hold_ms: AtomicU64::new(u64::try_from(writes::PAUSE_HOLD.as_millis()).unwrap_or(u64::MAX)),
             }),
@@ -411,5 +416,7 @@ mod refused_name_test;
 mod share_link_test;
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod versioning_test;
 #[cfg(test)]
 mod write_test;

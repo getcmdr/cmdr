@@ -278,7 +278,10 @@ eighth and ninth. Public modules: 2 (`volume`, `cost`), plus `volume::testing` u
 `index-crate-isolation` pins it at exactly 9 / 2 / 16: `cmdr-webdav`'s shape plus the provider preset the host maps its
 saved entry onto, the refusal for a preset that can't make an endpoint, the cost estimator (`PriceTable`,
 `PriceTableError`, `Workload`, `Estimate`, `LineItem`, `S3Volume::cost_workload`, `S3Volume::copies_on_server_from`),
-and `volume::follow_account_move` (§ "Unfinished uploads": only the app knows two addresses are one server).
+and `volume::follow_account_move` (§ "Unfinished uploads": only the app knows two addresses are one server). Also
+public, though the check doesn't count them (it counts only items written in a publicly reachable FILE, and these live
+in the private `src/volume/versioning.rs`): `volume::BucketVersioning` and `S3Volume::bucket_versioning` (§ "Buckets
+that keep versions").
 
 **Decision**: the estimator lives here, not in the app. **Why**: how many requests a write sends (a verifying HEAD, the
 part plan, the no-overwrite HEAD) is this crate's knowledge, and counting it beside the write paths keeps the two from
@@ -771,6 +774,27 @@ folder wins over an object of the same name (`NameHolds`), except where the list
   stopping one past the cap; folder markers aren't files. F2 asks it how big a rename would be, and prices the rename
   from what it kept: each object's size and `LastModified` (the upload time early deletion bills from, ❌ never
   `x-amz-meta-mtime`), and the folders the keys name.
+
+### Buckets that keep versions
+
+`versioning.rs`. A delete on a bucket with versioning on (or suspended) frees nothing on the bill: S3 keeps the bytes as
+noncurrent versions, so the delete dialog says so (`apps/desktop/src/lib/file-operations/delete/DETAILS.md` § "S3
+buckets that keep versions"). `S3Volume::bucket_versioning(path)` answers `BucketVersioning` (`Enabled`, `Suspended`,
+`Off`) for the bucket the path is in, or `None` when unknown.
+
+- **One `GetBucketVersioning` per bucket per volume**, asked only when a delete dialog opens, ❌ never on connect or per
+  listing. Cached in `S3VolumeInner::versioning` whatever the server SAID: a refusal (a key without
+  `s3:GetBucketVersioning`, a server that doesn't implement it) or an unreadable body caches `None`, so the same refusal
+  is never paid for twice. A request that got NO answer (offline, timed out) isn't cached, so the next dialog asks
+  again. The account root itself is `None` without a request.
+- **No `<Status>` is `Off`**: AWS answers an empty `<VersioningConfiguration>` for a bucket versioning was never turned
+  on, and so do both fixtures (verified on VersityGW v1.11.0 and the Garage image, curl, 2026-12-02); a status the
+  parser doesn't know is `Malformed`, read as unknown rather than guessed.
+- **Tests**: the parse in `src/xml/parse_test.rs`, the cache and the refusal path in `versioning_test.rs` over
+  `fake_s3.rs` (which answers `501` until a cell sets a configuration), and both fixtures answering `Off` in
+  `integration_test.rs`. ❗ Neither fixture can turn versioning ON (VersityGW needs `--versioning-dir`, which would
+  change every delete cell's semantics; Garage doesn't implement it), so the `Enabled` path is only proven against the
+  fake.
 
 ## Server-side copy
 

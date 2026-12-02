@@ -196,6 +196,8 @@ export const appAnswers = {
   getCustomFolderIconIds: () => ({ data: [], timedOut: false }),
   // Only an S3 transfer has a storage bill to estimate, and the demo has no S3.
   estimateOperationCost: () => [],
+  // The delete dialog asks on every volume; with no S3, no bucket keeps versions.
+  getS3BucketVersioning: () => null,
   getVolumeIndexStatusById: (p) => ({
     volumeId: p.volumeId as string,
     enabled: false,

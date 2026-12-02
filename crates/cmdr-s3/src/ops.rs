@@ -129,6 +129,12 @@ pub(crate) fn head_bucket(profile: &ProviderProfile, bucket: &str) -> Result<S3R
     at(profile, Method::HEAD, bucket, None)
 }
 
+/// `GetBucketVersioning`: whether the bucket keeps older versions of what's
+/// deleted or replaced.
+pub(crate) fn get_bucket_versioning(profile: &ProviderProfile, bucket: &str) -> Result<S3Request, BuildError> {
+    Ok(at(profile, Method::GET, bucket, None)?.query("versioning", ""))
+}
+
 /// `ListObjectsV2`, asking for URL-encoded keys (XML 1.0 can't carry every
 /// character a key may hold; `xml::parse` decodes them).
 pub(crate) fn list_objects(

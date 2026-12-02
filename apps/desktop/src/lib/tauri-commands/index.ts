@@ -1197,12 +1197,19 @@ export type {
 
 // S3 accounts: the account's secret, the unattended-reconnect query, and the
 // list-price cost estimate for a planned operation. Everything else goes through the protocol-agnostic servers family above.
-export { saveS3Credentials, getS3UnattendedReconnect, knownS3PlaceOf, estimateOperationCost } from './s3'
+export {
+  saveS3Credentials,
+  getS3UnattendedReconnect,
+  knownS3PlaceOf,
+  estimateOperationCost,
+  getS3BucketVersioning,
+} from './s3'
 export type {
   ClashPlan,
   CostEstimate,
   CostEstimateRequest,
   KnownClash,
+  S3BucketVersioning,
   S3ProviderChoice,
   S3UnattendedReconnect,
   SavedS3Place,

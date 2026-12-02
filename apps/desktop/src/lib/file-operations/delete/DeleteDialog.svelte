@@ -21,6 +21,7 @@
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { getAppLogger } from '#lib/logging/logger.js'
     import S3CostLine from '../S3CostLine.svelte'
+    import S3VersionsNote from './S3VersionsNote.svelte'
     import { costRequestFor } from '../s3-cost-line'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import { displayPath } from '#lib/utils/display-path.js'
@@ -424,6 +425,7 @@
                 </p>
             </div>
         {/if}
+        <S3VersionsNote {sourceVolumeId} samplePath={sourcePaths[0]} />
 
         <!-- Source path. The tooltip is unconditional whenever `abbreviatePath` swapped a
              home directory for `~`, since then the line is short AND incomplete; otherwise
@@ -593,7 +595,6 @@
         color: var(--color-text-tertiary);
     }
 
-    /* No-trash warning banner */
     .warning-banner {
         display: flex;
         align-items: flex-start;

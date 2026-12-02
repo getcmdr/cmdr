@@ -355,3 +355,44 @@ fn a_body_that_isnt_an_error_document_yields_none() {
     assert_eq!(parse_error_body("<html><body>502 Bad Gateway</body></html>"), None);
     assert_eq!(parse_error_body("<Error><Message>no code</Message></Error>"), None);
 }
+
+#[test]
+fn bucket_versioning_reads_enabled_suspended_and_never_turned_on() {
+    use crate::volume::BucketVersioning;
+    let config = |inner: &str| {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?><VersioningConfiguration {NS}>{inner}</VersioningConfiguration>"#
+        )
+    };
+    assert_eq!(
+        parse_bucket_versioning(&config("<Status>Enabled</Status>")),
+        Ok(BucketVersioning::Enabled)
+    );
+    assert_eq!(
+        parse_bucket_versioning(&config("<Status>Suspended</Status><MfaDelete>Disabled</MfaDelete>")),
+        Ok(BucketVersioning::Suspended)
+    );
+    // A bucket whose versioning was never turned on answers with no `<Status>`
+    // (AWS), or the empty document self-closed.
+    assert_eq!(parse_bucket_versioning(&config("")), Ok(BucketVersioning::Off));
+    assert_eq!(
+        parse_bucket_versioning(&format!("<VersioningConfiguration {NS}/>")),
+        Ok(BucketVersioning::Off)
+    );
+}
+
+#[test]
+fn bucket_versioning_refuses_a_status_it_doesnt_know_and_other_documents() {
+    assert_eq!(
+        parse_bucket_versioning("<VersioningConfiguration><Status>Sometimes</Status></VersioningConfiguration>"),
+        Err(BodyError::Malformed)
+    );
+    assert_eq!(
+        parse_bucket_versioning("<ListBucketResult/>"),
+        Err(BodyError::Malformed)
+    );
+    assert!(matches!(
+        parse_bucket_versioning("<Error><Code>AccessDenied</Code></Error>"),
+        Err(BodyError::Embedded(_))
+    ));
+}

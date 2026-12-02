@@ -314,6 +314,14 @@ pub(super) async fn answer(
             ))
         }
         ("GET", None, None) if query.contains("list-type=2") => list(world, query),
+        ("GET", None, None) if param(query, "versioning").is_some() => {
+            let mut world = world.lock_ignore_poison();
+            world.versioning_asks += 1;
+            match &world.versioning {
+                Some(body) => ok_xml(body),
+                None => "HTTP/1.1 501 Not Implemented\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".into(),
+            }
+        }
         ("POST", None, None) if param(query, "delete").is_some() => batch_delete(world, body),
         _ => "HTTP/1.1 501 Not Implemented\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".into(),
     };

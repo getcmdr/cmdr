@@ -43,6 +43,7 @@ pub(super) fn make_test_volume_with(bucket: Option<&str>, host: VolumeHost) -> S
             part_floor: std::sync::atomic::AtomicU64::new(crate::multipart::MIN_PART_SIZE),
             pause_hold_ms: std::sync::atomic::AtomicU64::new(5_000),
             beside_folders: std::sync::Mutex::new(std::collections::HashMap::new()),
+            versioning: super::versioning::VersioningCache::default(),
         }),
     }
 }
