@@ -204,6 +204,10 @@ export const fileHandlers = {
     detached(explorerRef?.openViewerForCursor())
   },
 
+  'file.compareByContent': ({ explorerRef }) => {
+    detached(explorerRef?.compareByContent())
+  },
+
   'file.multiRename': ({ ctx }) => {
     ctx.dialogs.showMultiRename()
   },

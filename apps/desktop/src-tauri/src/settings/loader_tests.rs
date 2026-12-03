@@ -237,6 +237,13 @@ fn restricted_window_settings_missing_keys_are_none() {
     // `None` here means `'system'`: follow the OS, which is the registry default.
     assert_eq!(parsed.appearance_language, None);
     assert_eq!(parsed.appearance_menu_bar, None);
+    assert_eq!(parsed.compare_align_changes, None);
+}
+
+#[test]
+fn restricted_window_settings_carry_the_compare_layout_choice() {
+    let parsed = parse_restricted_window_settings(r#"{ "compare.alignChanges": true }"#);
+    assert_eq!(parsed.compare_align_changes, Some(true));
 }
 
 #[test]

@@ -60,7 +60,7 @@ use crate::events::index_mapping::{
 use crate::file_system::git::wiring::GitStateChangedPayload;
 use crate::file_system::volume::eject::VolumesEjectingChanged;
 use crate::file_viewer::open_with_extract::{OpenWithCopyLaunched, OpenWithCopyRefused};
-use crate::file_viewer::{ViewerMediaLoad, ViewerPullProgress};
+use crate::file_viewer::{CompareOpenProgress, ViewerMediaLoad, ViewerPullProgress};
 use crate::listing_host::events::{
     DirectoryDiff, ListingCancelledEvent, ListingCompleteEvent, ListingErrorEvent, ListingOpeningEvent,
     ListingProgressEvent, ListingReadCompleteEvent, ListingRespelledEvent, ListingStalledEvent,
@@ -269,6 +269,13 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_viewer::viewer_search_poll,
                     crate::commands::file_viewer::viewer_search_cancel,
                     crate::commands::file_viewer::viewer_close,
+                    crate::commands::file_compare::compare_open,
+                    crate::commands::file_compare::compare_get_lines,
+                    crate::commands::file_compare::compare_get_segments,
+                    crate::commands::file_compare::compare_set_view,
+                    crate::commands::file_compare::compare_get_bytes,
+                    crate::commands::file_compare::compare_find_change,
+                    crate::commands::file_compare::compare_close,
                     crate::commands::file_viewer::viewer_read_range,
                     crate::commands::file_viewer::viewer_cancel_read,
                     crate::commands::file_viewer::viewer_write_range_to_file,
@@ -1306,6 +1313,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             ViewerPullProgress,
             // emit_to(viewer label): how a volume-served picture's or PDF's request is going.
             ViewerMediaLoad,
+            // emit_to(compare label): how far a compare window's open has got.
+            CompareOpenProgress,
             TabContextAction,
             // emit_to("main"): a date picked from a file list header's Sort by popup, for its pane.
             DateSortMenuPick,

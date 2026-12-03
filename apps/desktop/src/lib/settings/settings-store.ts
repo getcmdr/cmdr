@@ -232,6 +232,8 @@ async function initializeSettingsRestricted(): Promise<void> {
       'appearance.language': snapshot.appearanceLanguage,
       // The viewer draws its menu bar, or a main-menu button where the user hid it (off macOS).
       'appearance.menuBar': snapshot.appearanceMenuBar,
+      // The compare window opens in the layout the person last chose ("Align changes").
+      'compare.alignChanges': snapshot.compareAlignChanges,
     }
     for (const [id, value] of Object.entries(mapped)) {
       if (value == null) continue // not persisted: registry default applies

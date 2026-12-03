@@ -71,6 +71,7 @@ const scopeHierarchy: Record<CommandScope, CommandScope[]> = {
   'About window': ['About window', 'App'],
   'Operation queue window': ['Operation queue window', 'App'],
   'Viewer window': ['Viewer window', 'App'],
+  'Compare window': ['Compare window', 'App'],
   Onboarding: ['Onboarding', 'App'],
   'Command palette': ['Command palette', 'Main window', 'App'],
 }

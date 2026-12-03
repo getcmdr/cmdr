@@ -4,6 +4,7 @@ import {
   bytesPerRawRow,
   firstRawRow,
   formatRawRow,
+  formatRawRowCells,
   isRawScrollScaled,
   rawChunkRows,
   rawKeyTopRow,
@@ -68,5 +69,51 @@ describe('raw byte views', () => {
     const rows = rawChunkRows({ chunk: { startRow: 10, bytes }, mode: 'hex', totalBytes: 1000 })
     expect(rows.map((row) => row.offset)).toEqual(['000000A0', '000000B0', '000000C0'])
     expect(rows[2].characters).toBe('GHIJKLMN')
+  })
+
+  it('flags the cells whose byte differs from the peer, and bytes the peer lacks', () => {
+    expect(formatRawRowCells([0x41, 0x0a, 0xff], [0x41, 0x0b])).toEqual([
+      { hex: '41', character: 'A', differs: false },
+      { hex: '0A', character: '·', differs: true },
+      { hex: 'FF', character: 'ÿ', differs: true },
+    ])
+    expect(formatRawRowCells([], [1])).toEqual([])
+  })
+
+  it('adds cells to chunk rows only when the chunk carries peer bytes', () => {
+    const plain = rawChunkRows({ chunk: { startRow: 0, bytes: [1, 2] }, mode: 'hex', totalBytes: 2 })
+    expect(plain[0].cells).toBeUndefined()
+    const compared = rawChunkRows({ chunk: { startRow: 0, bytes: [1, 2], peer: [1, 3] }, mode: 'hex', totalBytes: 2 })
+    expect(compared[0].cells?.map((c) => c.differs)).toEqual([false, true])
+  })
+})
+
+describe('raw view helpers with another row height (the compare window)', () => {
+  const rowHeight = 18
+
+  it('keeps the raw row height as the default', () => {
+    expect(isRawScrollScaled(400_000)).toBe(isRawScrollScaled(400_000, 20))
+    expect(firstRawRow(2000, 600, 10_000)).toBe(firstRawRow(2000, 600, 10_000, 20))
+  })
+
+  it('scales the scrollbar by the given height, not the raw one', () => {
+    // 8,000,000 px of scroll height holds 444,444 rows of 18 px but only 400,000 of 20 px.
+    expect(isRawScrollScaled(420_000, rowHeight)).toBe(false)
+    expect(isRawScrollScaled(420_000)).toBe(true)
+  })
+
+  it('maps scroll positions and rows both ways at that height', () => {
+    expect(firstRawRow(180, 600, 1000, rowHeight)).toBe(10)
+    expect(scrollTopForRawRow(10, 600, 1000, rowHeight)).toBe(180)
+    const rows = 50_000_000
+    const top = scrollTopForRawRow(rows, 600, rows, rowHeight)
+    expect(firstRawRow(top, 600, rows, rowHeight)).toBe(rows - Math.ceil(600 / rowHeight))
+  })
+
+  it('carries a wheel remainder in that height', () => {
+    expect(wheelRowStep({ deltaY: 40, deltaMode: 0, viewportRows: 30, carry: 0, rowHeight })).toEqual({
+      rows: 2,
+      carry: 4,
+    })
   })
 })

@@ -33,7 +33,7 @@ Tauri injects `drag.js` into every webview (`tauri-2.11.5/src/window/scripts/dra
 `data-tauri-drag-region` it invokes `plugin:window|start_dragging`; on a double-click, `internal_toggle_maximize`. Both
 are ACL-gated, so a window with an overlay title bar needs both grants. `core:default` (which bundles
 `core:window:default`) carries them, which is why `default.json` and `debug.json` never had to name them, while
-`settings.json`, `viewer.json`, `queue.json`, and `shortcuts.json` list them one by one.
+`settings.json`, `viewer.json`, `compare.json`, `queue.json`, and `shortcuts.json` list them one by one.
 
 Missing `internal_toggle_maximize` is worse than the usual silent permission failure. The invoke lives in Tauri's own
 injected script with no `.catch()`, so the rejection surfaces as an `FE:uncaught` unhandled promise rejection, which

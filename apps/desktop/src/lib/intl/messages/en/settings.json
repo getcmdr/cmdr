@@ -1894,6 +1894,18 @@
   "@settings.viewer.showTextCursor.keywords": {
     "description": "Search keywords for the “Show text cursor” setting (settings.viewer.showTextCursor.label) in Settings > Viewer. What it does: shows a blinking text cursor (caret) in the file viewer. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
+  "settings.compare.alignChanges.label": "Align changes in Compare by content",
+  "@settings.compare.alignChanges.label": {
+    "description": "Label for the toggle choosing how Compare by content (Shift+F3) lays out two text files side by side. When on, the lines of each change face each other, and blank rows pad the shorter side. When off, each file shows as a continuous list with curved bands joining each change across the middle. In Settings > Viewer. \"Compare by content\" is the command's name; use its translation from the app's menus."
+  },
+  "settings.compare.alignChanges.description": "Line up each change across both files, padding the shorter side. Off shows each file as one continuous list, with bands joining the changes.",
+  "@settings.compare.alignChanges.description": {
+    "description": "Help text for the \"Align changes\" toggle (settings.compare.alignChanges.label) in Settings > Viewer. \"Padding the shorter side\" = blank rows are added where one file has fewer lines in a change, so the two sides stay level. \"Bands\" = the curved colored shapes drawn between the two files that connect a change on the left to the same change on the right."
+  },
+  "settings.compare.alignChanges.keywords": "compare, diff, difference, align, side by side, layout, padding, ribbons",
+  "@settings.compare.alignChanges.keywords": {
+    "description": "Search keywords for the “Align changes in Compare by content” setting (settings.compare.alignChanges.label) in Settings > Viewer. What it does: chooses whether the compare window lines up each change across both files, or shows each file as a continuous list joined by bands. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
   "settings.developer.mcpEnabled.label": "{platform, select, windows {Turn on MCP server} other {Enable MCP server}}",
   "@settings.developer.mcpEnabled.label": {
     "description": "Label for the toggle starting the MCP server. \"MCP\" = Model Context Protocol; keep the abbreviation. In Settings > Developer > MCP server. The Windows branch starts with Windows’ own wording for a switch (\"Turn on\" in English; use the phrase your language’s Windows uses on its Settings switches); the other branch, for macOS and Linux, says \"Enable\".",

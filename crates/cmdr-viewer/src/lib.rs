@@ -28,6 +28,9 @@ use getrandom as _;
 
 mod bridge;
 mod byte_seek;
+// Compare by content (#1135): a desktop window, so native only.
+#[cfg(not(target_family = "wasm"))]
+pub mod compare;
 pub mod content_kind;
 pub mod encoding;
 mod full_load;
@@ -536,6 +539,9 @@ struct ViewerState {
     /// The in-flight opens that belong to a window, by window label (`pending_open.rs`).
     pending_opens: Mutex<HashMap<String, Arc<PendingOpen>>>,
     tokens: Arc<MediaTokens>,
+    /// The open compares (`compare/`), freed by `close_session` like a session.
+    #[cfg(not(target_family = "wasm"))]
+    compares: compare::session::CompareSessions,
 }
 
 impl Viewer {
@@ -555,6 +561,8 @@ impl Viewer {
             windows: Mutex::new(HashMap::new()),
             pending_opens: Mutex::new(HashMap::new()),
             tokens,
+            #[cfg(not(target_family = "wasm"))]
+            compares: compare::session::CompareSessions::default(),
         }))
     }
 

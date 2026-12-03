@@ -408,6 +408,21 @@
   --color-highlight: rgba(255, 213, 0, 0.4);
   --color-highlight-active: rgba(255, 150, 50, 0.6);
 
+  /* === Text diff (compare window) ===
+     Three muted hues that each mean one thing: blue for a modified block, green for an
+     inserted one, gray for a deleted one (never red). `-bg` tints a block's rows and fills
+     its connector ribbon, `-inline-bg` marks the changed characters inside a modified line
+     (only a modified line has them, so only modified has the token),
+     and `-border` draws the ribbon's edges and the line where the other side has no rows.
+     Opaque, so text on them has a fixed contrast (`docs/design-system.md` § "Text diff colors"). */
+  --color-diff-modified-bg: #dfe8f8;
+  --color-diff-inserted-bg: #d9f2d9;
+  --color-diff-deleted-bg: #e6e6e6;
+  --color-diff-modified-inline-bg: #bccff2;
+  --color-diff-modified-border: #8aa8de;
+  --color-diff-inserted-border: #77c077;
+  --color-diff-deleted-border: #ababab;
+
   /* === Size tier colors ===
      * Three palettes selectable via the `appearance.sizeColors` setting,
      * applied as a `data-size-colors` attribute on `<html>` by the settings
@@ -1036,6 +1051,15 @@
     --color-highlight: rgba(255, 213, 100, 0.9);
     --color-highlight-active: rgba(255, 150, 100, 0.9);
 
+    /* === Text diff (dark) === */
+    --color-diff-modified-bg: #2e4560;
+    --color-diff-inserted-bg: #2f4a33;
+    --color-diff-deleted-bg: #464646;
+    --color-diff-modified-inline-bg: #3e5f88;
+    --color-diff-modified-border: #5b80b2;
+    --color-diff-inserted-border: #5a8f61;
+    --color-diff-deleted-border: #7a7a7a;
+
     /* === Shadows (dark) === */
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
@@ -1156,6 +1180,14 @@ html.increase-contrast {
   --shadow-focus-solid: 0 0 0 2px var(--color-focus-ink), 0 0 0 4px var(--color-accent);
   --color-selection-fg-primary: #a80000;
   --color-selection-fg-cursor: #8a0000;
+  /* Stronger diff tints and edges; the compare view also outlines the inline spans. */
+  --color-diff-modified-bg: #ccdbf5;
+  --color-diff-inserted-bg: #c3eac3;
+  --color-diff-deleted-bg: #d9d9d9;
+  --color-diff-modified-inline-bg: #9cb9ec;
+  --color-diff-modified-border: #4a72bd;
+  --color-diff-inserted-border: #3a8f3a;
+  --color-diff-deleted-border: #6e6e6e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1175,6 +1207,13 @@ html.increase-contrast {
     --color-text-quiet: #c2c2c2;
     --color-selection-fg-primary: #ffa0a0;
     --color-selection-fg-cursor: #ffb3b3;
+    --color-diff-modified-bg: #33507a;
+    --color-diff-inserted-bg: #34583a;
+    --color-diff-deleted-bg: #525252;
+    --color-diff-modified-inline-bg: #41639a;
+    --color-diff-modified-border: #7fa3d6;
+    --color-diff-inserted-border: #74b07b;
+    --color-diff-deleted-border: #a0a0a0;
   }
 }
 

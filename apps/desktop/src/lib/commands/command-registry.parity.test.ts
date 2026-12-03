@@ -68,6 +68,8 @@ const EXPECTED_NAMES: Record<string, string> = {
   'viewer.toggleImageZoom': 'Switch the image between fit and actual size',
   'viewer.goBack': 'Go back to the previous document',
   'viewer.goForward': 'Go forward to the next document',
+  'compare.nextChange': 'Go to the next change',
+  'compare.prevChange': 'Go to the previous change',
   'viewer.search': 'Search in the file',
   'viewer.toggleSearchRegex': 'Turn regex search on or off',
   'viewer.toggleSearchCase': 'Turn case-sensitive search on or off',
@@ -188,6 +190,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'operationLog.rollBack': 'Roll back the selected items',
   'aboutThis.stopVerdict': 'Stop the AI take',
   'file.view': 'View',
+  'file.compareByContent': 'Compare by content…',
   'file.edit': 'Edit in default editor',
   'file.copy': 'Copy',
   'file.move': 'Move',
@@ -332,6 +335,8 @@ const EXPECTED_DESCRIPTIONS: Record<string, string | undefined> = {
   'selection.toggleAndDown': 'Selects or deselects the file under the cursor, then moves down (Total Commander style)',
   'selection.invert': 'Selects every unselected file and deselects every selected one',
   'selection.selectSameKind': 'Adds every entry like the one under the cursor to the selection, without clearing it',
+  'file.compareByContent':
+    'Compares the two selected files, or the file under the cursor in each pane, in a new window',
   'selection.compareDirectories':
     'Selects, in each pane, the files the other pane lacks and the newer copies of the rest',
   'selection.compareDirectoriesMissing': 'Selects, in each pane, only the files the other pane lacks',

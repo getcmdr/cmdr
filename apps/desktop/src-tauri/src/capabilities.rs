@@ -100,6 +100,36 @@ mod tests {
         );
     }
 
+    /// A compare window renders two possibly-hostile files, so like the viewer it may listen for
+    /// events but never emit one, and it gets neither the clipboard nor a save dialog (it has no
+    /// copy or save to offer).
+    #[test]
+    fn the_compare_window_can_listen_but_never_emit_and_has_no_clipboard_or_save() {
+        let (_, compare) = manifests()
+            .into_iter()
+            .find(|(name, _)| name == "compare.json")
+            .expect("compare.json exists");
+        let event_grants: Vec<&str> = compare
+            .iter()
+            .map(String::as_str)
+            .filter(|p| p.starts_with("core:event:") || *p == "core:default")
+            .collect();
+        assert_eq!(
+            event_grants,
+            ["core:event:allow-listen", "core:event:allow-unlisten"],
+            "compare.json must grant exactly listen and unlisten from core:event"
+        );
+        let reaching_out: Vec<&str> = compare
+            .iter()
+            .map(String::as_str)
+            .filter(|p| p.starts_with("clipboard-manager:") || p.starts_with("dialog:") || p.starts_with("store:"))
+            .collect();
+        assert!(
+            reaching_out.is_empty(),
+            "compare.json must grant no clipboard, dialog, or store access: {reaching_out:?}"
+        );
+    }
+
     /// The main window's `fs` write and remove grants cover the per-drag temp images and nothing
     /// else, and the frontend names its images to match. A broader scope lets a compromised
     /// webview delete any file; a name the scope misses rejects silently, and every drag loses

@@ -14,6 +14,8 @@ model. A host builds one `Viewer` over its `host::ViewerHost`: the desktop app
   (tail mode, native only), `source.rs` + `volume_source.rs` under `origin.rs`: one held handle per session, ❌ never
   `File::open` per fetch (#303, `DETAILS.md` § "Byte sources").
 - Media: `content_kind.rs`, `media*.rs`. Markdown: `markdown_*.rs`, where ammonia's allowlist is the XSS boundary.
+  `compare/`: Compare by content (native only): segments over each side's rows and the aligned rows (`layout.rs`);
+  `diff.rs` alone names `similar` (`DETAILS.md` § "Compare by content").
 - Seams (`DETAILS.md` § "Host seams"): `host/`, `worker.rs` (every job), `bridge.rs` (every async call),
   `media_serve.rs`. `testing.rs`: the shared test viewer.
 

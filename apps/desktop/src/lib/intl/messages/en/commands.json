@@ -935,6 +935,14 @@
     "description": "Command name that opens the built-in viewer for the selected file. Appears in the command palette. A terse control label.",
     "screenshot": "settings-keyboard-shortcuts-page-2.png"
   },
+  "commands.fileCompareByContent.label": "Compare by content…",
+  "@commands.fileCompareByContent.label": {
+    "description": "Command name in the command palette and File menu. Opens a window that shows two files side by side and highlights what differs, like Total Commander's Compare by content (Shift+F3). The trailing ellipsis marks that it opens a window."
+  },
+  "commands.fileCompareByContent.description": "Compares the two selected files, or the file under the cursor in each pane, in a new window",
+  "@commands.fileCompareByContent.description": {
+    "description": "Longer help text for the Compare by content command, shown as a secondary line in the command palette. \"Pane\" is one of the two side-by-side file lists."
+  },
   "commands.fileEdit.label": "Edit in default editor",
   "@commands.fileEdit.label": {
     "description": "Command name that opens the selected file in the user's default editor app. Appears in the command palette.",
@@ -1676,5 +1684,13 @@
   "commands.handler.viewDebugLog.unavailable": "Couldn’t open the debug log. Try again.",
   "@commands.handler.viewDebugLog.unavailable": {
     "description": "Toast after the View debug log action cannot get the log path or open the internal viewer window. No diagnostic details or placeholders. Suggest retrying."
+  },
+  "commands.compareNextChange.label": "Go to the next change",
+  "@commands.compareNextChange.label": {
+    "description": "Row in the Keyboard shortcuts list: what the key does in the compare window (the separate window that shows two files side by side with their differences highlighted). It scrolls down to the next block of lines that differ. A \"change\" is the same word as the Next change button (compare.text.toolbar.nextChange). The user can rebind or remove this key."
+  },
+  "commands.comparePrevChange.label": "Go to the previous change",
+  "@commands.comparePrevChange.label": {
+    "description": "Row in the Keyboard shortcuts list: what the key does in the compare window (the separate window that shows two files side by side with their differences highlighted). It scrolls up to the previous block of lines that differ. A \"change\" is the same word as the Previous change button (compare.text.toolbar.prevChange). The user can rebind or remove this key."
   }
 }

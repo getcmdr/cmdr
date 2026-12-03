@@ -29,6 +29,7 @@ var messageKeyKnownAreas = map[string]bool{
 	"errors":          true,
 	"search":          true,
 	"viewer":          true,
+	"compare":         true,
 	"menu":            true,
 	"commands":        true,
 	"onboarding":      true,

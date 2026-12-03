@@ -15,7 +15,7 @@ use crate::file_viewer::{
 use cmdr_fs::deadline::{StallWatch, blocking_typed_result_until_stalled, blocking_typed_result_with_timeout};
 use log::debug;
 
-const VIEWER_TIMEOUT: Duration = Duration::from_secs(2);
+pub(crate) const VIEWER_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Maximum read timeout for `viewer_read_range`. The 100 MiB hard ceiling (enforced
 /// at the FE) means even on a slow disk we shouldn't blow this. The backend's per-read

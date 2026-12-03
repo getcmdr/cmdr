@@ -664,6 +664,15 @@ filter = 'test(about_verdict_eval_test::verdict_eval)'
 slow-timeout = { period = "600s", terminate-after = 9 }
 
 [[profile.default.overrides]]
+# The Compare by content bench (`crates/cmdr-viewer/src/compare/bench.rs`, `#[ignore]`d,
+# hand-run with `--release`): six cases at the text caps (1,000,000 lines, ~50 MiB a
+# side), each read, diffed, and opened end to end three times, with fixtures generated
+# per case. A measurement by design; the pathological cases lean on the diff's 5 s
+# deadline, and a debug build is many times slower.
+filter = 'test(compare_bench_at_the_caps)'
+slow-timeout = { period = "900s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # The SFTP window measurements, read and write (`crates/cmdr-sftp/src/volume/streams_bench.rs`).
 # ❗ Deliberately NOT `#[ignore]`d — the integration lane runs `--run-ignored only`
 # over that whole package, so an ignored measurement would gate CI on a throughput

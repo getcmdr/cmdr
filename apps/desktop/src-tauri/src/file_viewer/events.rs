@@ -1,11 +1,12 @@
 //! The Tauri events a viewer window hears about its file's bytes on the way in: the app's
-//! wire for the viewer's facts ([`MediaLoad`], [`PullProgress`]). Both go `emit_to` the
-//! window that asked. Their JSON equals the facts' own, which the wire pins hold
-//! (`wire_characterization_test.rs`).
+//! wire for the viewer's facts ([`MediaLoad`], [`PullProgress`]), plus the compare
+//! window's ([`CompareProgress`]). Each goes `emit_to` the window that asked. Their JSON
+//! equals the facts' own, which the wire pins hold (`wire_characterization_test.rs`).
 
 use serde::{Deserialize, Serialize};
 
 use super::ViewerError;
+use super::compare::CompareProgress;
 use super::media_volume::{MediaLoad, MediaLoadStage};
 use super::pending_open::PullProgress;
 
@@ -53,5 +54,23 @@ impl From<PullProgress> for ViewerPullProgress {
             bytes_done: progress.bytes_done,
             bytes_total: progress.bytes_total,
         }
+    }
+}
+
+/// `compare-open-progress`: how far a compare window's open has got (opening or pulling
+/// a side, reading it, diffing, or scanning bytes). Emitted to the compare window that
+/// asked.
+///
+/// ❗ Its `specta::Type` is hand-written to answer with [`CompareProgress`]'s own
+/// definition, so `bindings.ts` reads `makeEvent<CompareProgress>` and gains no alias
+/// (the `wire_event!` pattern in `operations_host/wire.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, tauri_specta::Event)]
+#[serde(transparent)]
+#[tauri_specta(event_name = "compare-open-progress")]
+pub struct CompareOpenProgress(pub CompareProgress);
+
+impl specta::Type for CompareOpenProgress {
+    fn definition(types: &mut specta::Types) -> specta::datatype::DataType {
+        <CompareProgress as specta::Type>::definition(types)
     }
 }

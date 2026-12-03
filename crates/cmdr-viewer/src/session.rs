@@ -1452,6 +1452,9 @@ impl Viewer {
         // IPC (the common in-app close path). The map holds one entry per open
         // viewer window, so the linear scan is cheap.
         self.windows().retain(|_, sid| sid != session_id);
+        // A compare window's session is a compare (`compare/`): its sides' temps go with it.
+        #[cfg(not(target_family = "wasm"))]
+        self.close_compare(session_id);
 
         let mut sessions = self.sessions();
         if let Some(session) = sessions.remove(session_id) {

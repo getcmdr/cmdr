@@ -43,25 +43,26 @@ menu Cmdr id=menu_app
 menu menu.bar.file id=menu_file
   0 item open menu.file.open tracked
   1 item file_view menu.file.view [F3] tracked
-  2 item edit menu.file.edit [F4] tracked
-  3 separator
-  4 item file_copy menu.file.copy [F5] tracked
-  5 item file_move menu.file.move [F6] tracked
-  6 item file_duplicate menu.file.duplicate [Cmd+D] tracked
-  7 item file_compress menu.file.compress [Alt+F5] tracked
-  8 item file_new_folder menu.file.newFolder [F7] tracked
-  9 item file_new_file menu.file.newFile [Shift+F4] tracked
-  10 item file_delete menu.file.delete [F8] tracked
-  11 item file_delete_permanently menu.file.deletePermanently [Shift+F8] tracked
-  12 separator
-  13 item rename menu.file.rename [F2] tracked
-  14 item multi_rename menu.file.multiRename [Ctrl+M] tracked
-  15 separator
-  16 item show_in_finder menu.file.showInFileManager [Alt+Cmd+O] tracked
-  17 item open_terminal_here menu.file.openTerminalHere [F9] tracked
-  18 item get_info menu.file.getInfo [Cmd+I] tracked
-  19 item tell_me_about menu.file.tellMeAbout [Cmd+Shift+I] tracked
-  20 item quick_look menu.file.quickLook [Shift+Space] tracked
+  2 item file_compare_by_content menu.file.compareByContent [Shift+F3] tracked
+  3 item edit menu.file.edit [F4] tracked
+  4 separator
+  5 item file_copy menu.file.copy [F5] tracked
+  6 item file_move menu.file.move [F6] tracked
+  7 item file_duplicate menu.file.duplicate [Cmd+D] tracked
+  8 item file_compress menu.file.compress [Alt+F5] tracked
+  9 item file_new_folder menu.file.newFolder [F7] tracked
+  10 item file_new_file menu.file.newFile [Shift+F4] tracked
+  11 item file_delete menu.file.delete [F8] tracked
+  12 item file_delete_permanently menu.file.deletePermanently [Shift+F8] tracked
+  13 separator
+  14 item rename menu.file.rename [F2] tracked
+  15 item multi_rename menu.file.multiRename [Ctrl+M] tracked
+  16 separator
+  17 item show_in_finder menu.file.showInFileManager [Alt+Cmd+O] tracked
+  18 item open_terminal_here menu.file.openTerminalHere [F9] tracked
+  19 item get_info menu.file.getInfo [Cmd+I] tracked
+  20 item tell_me_about menu.file.tellMeAbout [Cmd+Shift+I] tracked
+  21 item quick_look menu.file.quickLook [Shift+Space] tracked
 menu menu.bar.edit id=menu_edit
   0 predefined undo menu.edit.undo
   1 predefined redo menu.edit.redo
@@ -167,24 +168,25 @@ const LINUX_MENU_BAR: &str = "\
 menu menu.bar.file
   0 item open menu.file.open tracked
   1 item file_view menu.file.view (F3) tracked
-  2 item edit menu.file.edit (F4) tracked
-  3 separator
-  4 item file_copy menu.file.copy (F5) tracked
-  5 item file_move menu.file.move (F6) tracked
-  6 item file_duplicate menu.file.duplicate (Shift+F5) tracked
-  7 item file_compress menu.file.compress (Alt+F5) tracked
-  8 item file_new_folder menu.file.newFolder (F7) tracked
-  9 item file_new_file menu.file.newFile (Shift+F4) tracked
-  10 item file_delete menu.file.delete (F8) tracked
-  11 item file_delete_permanently menu.file.deletePermanently (Shift+F8) tracked
-  12 separator
-  13 item rename menu.file.rename (F2) tracked
-  14 item multi_rename menu.file.multiRename [Ctrl+M] tracked
-  15 separator
-  16 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
-  17 item tell_me_about menu.file.tellMeAbout [Ctrl+Shift+Enter] tracked
-  18 separator
-  19 item quit menu.file.quit tracked
+  2 item file_compare_by_content menu.file.compareByContent (Shift+F3) tracked
+  3 item edit menu.file.edit (F4) tracked
+  4 separator
+  5 item file_copy menu.file.copy (F5) tracked
+  6 item file_move menu.file.move (F6) tracked
+  7 item file_duplicate menu.file.duplicate (Shift+F5) tracked
+  8 item file_compress menu.file.compress (Alt+F5) tracked
+  9 item file_new_folder menu.file.newFolder (F7) tracked
+  10 item file_new_file menu.file.newFile (Shift+F4) tracked
+  11 item file_delete menu.file.delete (F8) tracked
+  12 item file_delete_permanently menu.file.deletePermanently (Shift+F8) tracked
+  13 separator
+  14 item rename menu.file.rename (F2) tracked
+  15 item multi_rename menu.file.multiRename [Ctrl+M] tracked
+  16 separator
+  17 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
+  18 item tell_me_about menu.file.tellMeAbout [Ctrl+Shift+Enter] tracked
+  19 separator
+  20 item quit menu.file.quit tracked
 menu menu.bar.edit
   0 item undo_trash menu.edit.undoTrash disabled tracked
   1 separator
@@ -296,25 +298,26 @@ const WINDOWS_MENU_BAR: &str = "\
 menu menu.bar.file
   0 item open menu.file.open tracked
   1 item file_view menu.file.view (F3) tracked
-  2 item edit menu.file.edit (F4) tracked
-  3 separator
-  4 item file_copy menu.file.copy (F5) tracked
-  5 item file_move menu.file.move (F6) tracked
-  6 item file_duplicate menu.file.duplicate (Shift+F5) tracked
-  7 item file_compress menu.file.compress (Alt+F5) tracked
-  8 item file_new_folder menu.file.newFolder (F7) tracked
-  9 item file_new_file menu.file.newFile (Shift+F4) tracked
-  10 item file_delete menu.file.delete (F8) tracked
-  11 item file_delete_permanently menu.file.deletePermanently (Shift+F8) tracked
-  12 separator
-  13 item rename menu.file.rename (F2) tracked
-  14 item multi_rename menu.file.multiRename [Ctrl+M] tracked
-  15 separator
-  16 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
-  17 item open_terminal_here menu.file.openTerminalHere [F9] tracked
-  18 item tell_me_about menu.file.tellMeAbout [Ctrl+Shift+Enter] tracked
-  19 separator
-  20 item quit menu.file.quit tracked
+  2 item file_compare_by_content menu.file.compareByContent (Shift+F3) tracked
+  3 item edit menu.file.edit (F4) tracked
+  4 separator
+  5 item file_copy menu.file.copy (F5) tracked
+  6 item file_move menu.file.move (F6) tracked
+  7 item file_duplicate menu.file.duplicate (Shift+F5) tracked
+  8 item file_compress menu.file.compress (Alt+F5) tracked
+  9 item file_new_folder menu.file.newFolder (F7) tracked
+  10 item file_new_file menu.file.newFile (Shift+F4) tracked
+  11 item file_delete menu.file.delete (F8) tracked
+  12 item file_delete_permanently menu.file.deletePermanently (Shift+F8) tracked
+  13 separator
+  14 item rename menu.file.rename (F2) tracked
+  15 item multi_rename menu.file.multiRename [Ctrl+M] tracked
+  16 separator
+  17 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
+  18 item open_terminal_here menu.file.openTerminalHere [F9] tracked
+  19 item tell_me_about menu.file.tellMeAbout [Ctrl+Shift+Enter] tracked
+  20 separator
+  21 item quit menu.file.quit tracked
 menu menu.bar.edit
   0 item undo_trash menu.edit.undoTrash disabled tracked
   1 separator

@@ -462,13 +462,31 @@ var surfaceGuardedCrates = []struct {
 		//   and the native-only `watcher`.
 		//
 		// Trimming the modules to facades is open work, ❌ not a reason to raise these.
+		//
+		// Raised on 2026-11-28 for ONE new concept, Compare by content (#1135), set to
+		// exactly what it measures:
+		//
+		//   - `RootPromises` 55 → 56 and `PublicModules` 21 → 22: `pub mod compare`.
+		//   - `HandleMethods` 28 → 33: one `Viewer` method per compare command in
+		//     `commands/file_compare.rs` (open, rows, view, bytes, next change); the close
+		//     is the viewer's own `close_session`.
+		//   - `SubsystemItems` 135 → 139: the module's re-exports: its wire types (one
+		//     glob, `bindings.ts` exports them), `CompareRequest` and `CompareOpenWatch`
+		//     (the open), and `first_difference` (the byte scan #778 and #871 reuse).
+		//
+		// Raised on 2026-11-29 for the same concept's v2 wire (segments tying each side's
+		// own rows together, the IntelliJ-style view):
+		//
+		//   - `HandleMethods` 33 → 34: v1's one rows call is now two reads, one side's
+		//     display rows (`compare_lines`) and the segments over an axis's rows
+		//     (`compare_segments`), each its own command in `commands/file_compare.rs`.
 		Name:       "cmdr-viewer",
 		HandleType: "Viewer",
 		Ceilings: surfaceCeilings{
-			RootPromises:   55,
-			HandleMethods:  28,
-			PublicModules:  21,
-			SubsystemItems: 135,
+			RootPromises:   56,
+			HandleMethods:  34,
+			PublicModules:  22,
+			SubsystemItems: 139,
 		},
 	},
 	{

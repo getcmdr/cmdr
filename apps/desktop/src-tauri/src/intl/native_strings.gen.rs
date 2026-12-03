@@ -510,6 +510,7 @@ pub(crate) const NATIVE_STRINGS: &[LocaleStrings] = &[
             ("menu.edit.undoTrash", PerOs { macos: "Undo move to trash", windows: "Undo delete", linux_gnome: "Undo move to trash", linux_kde: "Undo move to trash", other: "Undo move to trash" }),
             ("menu.edit.undoTrashMany", PerOs { macos: "Undo move to trash of {countText} items", windows: "Undo delete of {countText} items", linux_gnome: "Undo move to trash of {countText} items", linux_kde: "Undo move to trash of {countText} items", other: "Undo move to trash of {countText} items" }),
             ("menu.edit.undoTrashOne", PerOs { macos: "Undo move to trash of “{name}”", windows: "Undo delete of “{name}”", linux_gnome: "Undo move to trash of “{name}”", linux_kde: "Undo move to trash of “{name}”", other: "Undo move to trash of “{name}”" }),
+            ("menu.file.compareByContent", All("Compare by content…")),
             ("menu.file.compress", All("Compress…")),
             ("menu.file.copy", All("Copy…")),
             ("menu.file.delete", All("Delete")),

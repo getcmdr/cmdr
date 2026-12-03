@@ -65,6 +65,7 @@ pub const VIEW_ZOOM_OUT_ID: &str = "view_zoom_out";
 pub const OPEN_ID: &str = "open";
 pub const EDIT_ID: &str = "edit";
 pub const FILE_VIEW_ID: &str = "file_view";
+pub const FILE_COMPARE_BY_CONTENT_ID: &str = "file_compare_by_content";
 pub const FILE_COPY_ID: &str = "file_copy";
 pub const FILE_MOVE_ID: &str = "file_move";
 pub const FILE_DUPLICATE_ID: &str = "file_duplicate";
@@ -462,6 +463,7 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         MULTI_RENAME_ID => Some(("file.multiRename", CommandScope::FileScoped)),
         EDIT_ID => Some(("file.edit", CommandScope::FileScoped)),
         FILE_VIEW_ID => Some(("file.view", CommandScope::FileScoped)),
+        FILE_COMPARE_BY_CONTENT_ID => Some(("file.compareByContent", CommandScope::FileScoped)),
         FILE_COPY_ID => Some(("file.copy", CommandScope::FileScoped)),
         FILE_MOVE_ID => Some(("file.move", CommandScope::FileScoped)),
         FILE_DUPLICATE_ID => Some(("file.duplicate", CommandScope::FileScoped)),
@@ -578,6 +580,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "file.multiRename" => Some(MULTI_RENAME_ID),
         "file.edit" => Some(EDIT_ID),
         "file.view" => Some(FILE_VIEW_ID),
+        "file.compareByContent" => Some(FILE_COMPARE_BY_CONTENT_ID),
         "file.copy" => Some(FILE_COPY_ID),
         "file.move" => Some(FILE_MOVE_ID),
         "file.duplicate" => Some(FILE_DUPLICATE_ID),

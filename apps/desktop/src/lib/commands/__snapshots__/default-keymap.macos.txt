@@ -96,6 +96,7 @@ file.rename	F2, ⇧F6
 pane.quickFilter	⌃S
 file.multiRename	⌃M
 file.view	F3
+file.compareByContent	⇧F3
 file.edit	F4
 file.copy	F5
 file.move	F6
@@ -228,6 +229,8 @@ viewer.goForward	⌘], ⌥→
 viewer.search	⌘F
 viewer.toggleSearchRegex	⌘⌥R
 viewer.toggleSearchCase	⌘⌥C
+compare.nextChange	⌥↓
+compare.prevChange	⌥↑
 palette.up	↑
 palette.down	↓
 palette.execute	Enter

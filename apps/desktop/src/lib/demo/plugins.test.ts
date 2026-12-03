@@ -55,6 +55,7 @@ describe('in-memory store plugin', () => {
       appearanceFileSizeFormat: null,
       appearanceLanguage: 'hu',
       appearanceMenuBar: null,
+      compareAlignChanges: null,
     })
     call('plugin:store|delete', { rid, key: 'viewer.wordWrap' })
     call('plugin:store|delete', { rid, key: 'appearance.language' })

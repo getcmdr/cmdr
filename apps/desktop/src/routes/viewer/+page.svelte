@@ -77,6 +77,7 @@
     import ViewerSearchBar from './ViewerSearchBar.svelte'
     import ViewerRow from './ViewerRow.svelte'
     import RawByteView from './RawByteView.svelte'
+    import type { ByteRange } from './raw-byte-view'
     import { modeForKey, type ViewerDisplayMode } from './viewer-view-mode'
     import { focusQuietly } from './quiet-focus'
     import { initializeShortcuts } from '#lib/shortcuts/index.js'
@@ -90,7 +91,7 @@
     import { commandHasShortcut } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
     import { binaryWarningKey } from './binary-warning'
     import type { EncodingChoice, FileEncoding } from '#lib/ipc/bindings.js'
-    import { viewerSetEncoding, viewerSetTailMode, viewerGetEncodingOptions } from '#lib/tauri-commands/index.js'
+    import { viewerSetEncoding, viewerGetBytes, viewerSetTailMode, viewerGetEncodingOptions } from '#lib/tauri-commands/index.js'
     import { categorizeForViewerWarning } from '#lib/file-viewer/binary-warning.js'
     import { isMediaKind } from './media-view'
     import { createViewerMedia } from './viewer-media.svelte'
@@ -1347,7 +1348,7 @@
     {:else if viewMode === 'binary' || viewMode === 'hex'}
         {#key viewMode}
             <RawByteView
-                {sessionId}
+                readBytes={({ offset, count }: ByteRange) => viewerGetBytes(sessionId, offset, count)}
                 {totalBytes}
                 fileName={fileName}
                 mode={viewMode}

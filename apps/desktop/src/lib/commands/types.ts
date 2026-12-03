@@ -33,6 +33,7 @@ export type CommandScope =
   | 'About window' // About window commands
   | 'Operation queue window' // The operation queue window's own keys
   | 'Viewer window' // The file viewer window's single keys
+  | 'Compare window' // The compare window's change-navigation keys
   | 'Onboarding' // FDA prompt
   | 'Command palette' // Command palette modal
 

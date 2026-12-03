@@ -271,6 +271,13 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   pickers (`viewer_set_encoding` / `viewer_get_encoding_options`), tail mode (`viewer_set_tail_mode`), `viewer_reload`.
   `viewer_get_lines` runs through `get_lines_within`, which flips the fetch's cancel flag when its deadline fires
   (`apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § Tauri commands).
+- **`file_compare.rs`**: the compare window's seven `compare_*` commands, thin over the viewer core's compare
+  (`crates/cmdr-viewer/DETAILS.md` § "Compare by content"). `compare_open` takes the viewer's pulling-open shape (no total
+  deadline, the 45 s `PULL_STALL_LIMIT` stall rule, `compare-open-progress` to the window). The reads take the 2 s tier:
+  `compare_get_lines` (one side's display rows, at most 1,000 or 4 MiB, short answers normal), `compare_get_segments`
+  (the segments over a window of one axis's rows, `left`, `right`, or `aligned`), and `compare_get_bytes`;
+  `compare_find_change` is a binary search, so it answers inline. `compare_set_view` (a re-diff) gets 30 s with its
+  cancel flag flipped on timeout, and only the newest view change installs.
 - **`menu.rs`**: the context-menu popups (file / breadcrumb / parent row / tab / a file list header's date Sort by /
   function key bar / the viewer's text / a queue row), plus `update_menu_context`, and their in-page twin in
   `menu_in_page.rs`, `open_context_menu_in_page` + `pick_context_menu_item` (Windows), which stash through the same helpers

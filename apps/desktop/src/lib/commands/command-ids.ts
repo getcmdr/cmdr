@@ -86,6 +86,10 @@ export const COMMAND_IDS = [
   'viewer.toggleSearchRegex',
   'viewer.toggleSearchCase',
 
+  // The compare window's change-navigation keys (`sources/compare-window.ts`), remappable.
+  'compare.nextChange',
+  'compare.prevChange',
+
   // Operation log (alpha)
   'log.operationLog',
 
@@ -251,6 +255,7 @@ export const COMMAND_IDS = [
   // The "Tell me about this" card's key, answered by the card itself
   'aboutThis.stopVerdict',
   'file.view',
+  'file.compareByContent',
   'file.edit',
   'file.copy',
   'file.move',

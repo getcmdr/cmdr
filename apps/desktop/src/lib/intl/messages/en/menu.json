@@ -99,6 +99,10 @@
   "@menu.file.open": {
     "description": "VERB (imperative). First item of the File menu and of a file's right-click menu: hands the selected file to whichever app the system opens that kind of file with, or enters the folder. This is Finder's File > Open. ❗ Not \"open\" as in unlocking or unsealing, and not the adjective."
   },
+  "menu.file.compareByContent": "Compare by content…",
+  "@menu.file.compareByContent": {
+    "description": "File menu item that opens a window comparing two files side by side (the two selected files, or the file under the cursor in each pane) and highlights what differs, like Total Commander's Compare by content (Shift+F3). Same wording as the command palette entry; the trailing ellipsis marks that it opens a window."
+  },
   "menu.file.view": "View",
   "@menu.file.view": {
     "description": "VERB (imperative), unlike the View MENU title (menu.bar.view) which is a noun: this item OPENS the selected file in Cmdr's own built-in read-only viewer (F3). It never modifies the file. Classic two-pane file managers call this key \"View\"; if your language distinguishes viewing from editing, pick the viewing verb."

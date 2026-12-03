@@ -8,7 +8,7 @@ window. Having no caller-window guard is deliberate: `docs/security.md` § "Why 
 guard". Don't claim a window "can't invoke" an app command.
 
 - `default.json`: main window (the most powerful capability: `process:allow-exit`, `mcp-bridge`, `create-webview-window`, `global-shortcut`, scoped `fs` write/remove, …). Lists only `"main"`.
-- `settings.json`: settings window (`src/capabilities.rs` pins its APIs to callers). `viewer.json`: file viewer windows (wildcard `"viewer-*"` covers `viewer-0`, …).
+- `settings.json`: settings window (`src/capabilities.rs` pins its APIs to callers). `viewer.json`: file viewer windows (wildcard `"viewer-*"` covers `viewer-0`, …). `compare.json`: `compare-*` windows (the viewer's grants, no clipboard or dialog).
 - `shortcuts.json`: read-only Keyboard shortcuts help window. `debug.json`: dev-only debug window, self-contained with
   `core:default`. E2E's capability sits in `../capabilities-e2e/playwright.json`.
 - `queue.json`: operation-queue window: chrome and events only.

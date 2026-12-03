@@ -186,6 +186,36 @@ Tiers 2 and 3 intentionally overlap for the structural rules. Tier 3 is the fast
 `apps/desktop/src/lib/ui/DETAILS.md` § "Adding a component-level a11y test" for the tier-3 quickstart, including the two
 file layouts `a11y-coverage` accepts (colocated per component, or one directory-level file that imports several).
 
+### Text diff colors
+
+The compare window's text diff (`apps/desktop/src/routes/compare/`), modelled on IntelliJ's: three muted hues, each with
+one meaning. Blue is a modified block, green an inserted one (lines only on the right), gray a deleted one (lines only
+on the left), ❌ never red. A block's rows (text and line number) take its `-bg` tint, which also fills the connector
+ribbon between the sides; the changed characters of a modified line take the stronger `-inline-bg`; `-border` draws the
+ribbon's edges, the 1 px line where a side has no rows for a block, and the scrollbar's change markers. The aligned
+layout's filler rows mix the block's `-bg` (30%) into the page with a faint `-border` hatch. All opaque, so text on them
+has a fixed contrast: `--color-text-primary` clears AA on every tint, and `--color-text-secondary` (the block's line
+numbers) on every `-bg` (`pnpm check a11y-contrast` gates the pairs). Only a modified line has inline marks, so only
+modified has an `-inline-bg`. The byte compare marks a differing byte with `--color-diff-modified-inline-bg`.
+
+| Token                             | Light     | Dark      | Increase contrast (light / dark) | Role                                         |
+| --------------------------------- | --------- | --------- | -------------------------------- | -------------------------------------------- |
+| `--color-diff-modified-bg`        | `#dfe8f8` | `#2e4560` | `#ccdbf5` / `#33507a`            | A modified block's rows and ribbon           |
+| `--color-diff-inserted-bg`        | `#d9f2d9` | `#2f4a33` | `#c3eac3` / `#34583a`            | An inserted block's rows and ribbon          |
+| `--color-diff-deleted-bg`         | `#e6e6e6` | `#464646` | `#d9d9d9` / `#525252`            | A deleted block's rows and ribbon            |
+| `--color-diff-modified-inline-bg` | `#bccff2` | `#3e5f88` | `#9cb9ec` / `#41639a`            | Changed characters inside a modified line    |
+| `--color-diff-modified-border`    | `#8aa8de` | `#5b80b2` | `#4a72bd` / `#7fa3d6`            | Ribbon edges, insertion line, scrollbar tick |
+| `--color-diff-inserted-border`    | `#77c077` | `#5a8f61` | `#3a8f3a` / `#74b07b`            | Ribbon edges, insertion line, scrollbar tick |
+| `--color-diff-deleted-border`     | `#ababab` | `#7a7a7a` | `#6e6e6e` / `#a0a0a0`            | Ribbon edges, insertion line, scrollbar tick |
+
+The current change (the block the last jump landed on) takes no new token: a 3 px `--color-accent` bar at each side's
+divider edge, the block's `-border` as its top and bottom edge, its ribbon edged in `--color-accent`, and an accent
+marker on the scrollbar (`apps/desktop/src/routes/compare/DETAILS.md` § "Change navigation").
+
+Color never carries the meaning alone: a screen reader hears each changed row's kind as a word, and under the OS's
+Differentiate without color the rows gain a `−` / `+` / `~` mark. Under Increase contrast the inline spans also gain a
+1px outline in the modified border hue, so they don't hang on a tint step alone.
+
 ### Search highlight colors
 
 | Token                      | Light                     | Dark                       | Role                                                  |

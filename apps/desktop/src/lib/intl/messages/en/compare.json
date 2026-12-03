@@ -1,0 +1,280 @@
+{
+  "compare.entry.needsTwoFiles": "Select two files, or put the cursor on a file in each pane, to compare them.",
+  "@compare.entry.needsTwoFiles": {
+    "description": "Toast shown when Compare by content (Shift+F3) has fewer than two files to work with: fewer than two files are selected, and one of the two side-by-side panes has no file under its cursor. \"Pane\" is one of the two side-by-side file lists. Conversational; do not use the words \"error\" or \"failed\"."
+  },
+  "compare.entry.tooMany": "Select exactly two files to compare, or clear the selection and use the cursor in each pane.",
+  "@compare.entry.tooMany": {
+    "description": "Toast shown when Compare by content (Shift+F3) is used with more than two files selected in the active pane. \"Pane\" is one of the two side-by-side file lists; \"the cursor\" is the highlighted row. Conversational; do not use the words \"error\" or \"failed\"."
+  },
+  "compare.entry.directory": "Compare by content works on files, not folders. Pick a file in each pane.",
+  "@compare.entry.directory": {
+    "description": "Toast shown when Compare by content (Shift+F3) is used with a folder (or the parent-folder row) where a file is needed. \"Pane\" is one of the two side-by-side file lists. Conversational; do not use the words \"error\" or \"failed\"."
+  },
+  "compare.entry.unsupportedPane": "Compare by content needs a folder open in each pane. Search results and the server list don’t work yet.",
+  "@compare.entry.unsupportedPane": {
+    "description": "Toast shown when Compare by content (Shift+F3) is used while one of the two side-by-side panes shows search results or the list of servers instead of a folder. \"Pane\" is one of the two file lists. Conversational; do not use the words \"error\" or \"failed\"."
+  },
+  "compare.entry.couldNotRead": "Couldn’t read the files in the panes. Try again in a moment.",
+  "@compare.entry.couldNotRead": {
+    "description": "Toast shown when Compare by content (Shift+F3) couldn't read which files are selected or under the cursor, for example because a folder was changing. \"Panes\" are the two side-by-side file lists. Conversational; do not use the words \"error\" or \"failed\"."
+  },
+  "compare.window.fallbackTitle": "Compare by content",
+  "@compare.window.fallbackTitle": {
+    "description": "Title of the compare window while it's still opening, before both filenames are known. Same wording as the Compare by content command, without the ellipsis."
+  },
+  "compare.window.title": "{leftName} ↔ {rightName}",
+  "@compare.window.title": {
+    "description": "Title bar text of the compare window once both files are open: the two filenames with a two-way arrow between them. Keep the arrow.",
+    "placeholders": {
+      "leftName": "name of the file shown on the left (e.g. report.txt)",
+      "rightName": "name of the file shown on the right (e.g. report-old.txt)"
+    }
+  },
+  "compare.window.heading": "Compare by content",
+  "@compare.window.heading": {
+    "description": "Screen-reader-only heading (visually hidden) naming the whole compare window, which shows two files side by side and highlights what differs."
+  },
+  "compare.open.openingLeft": "Fetching the left file…",
+  "@compare.open.openingLeft": {
+    "description": "Progress message in the compare window while the left-hand file is being opened or copied to a temporary file on this computer (for a file inside an archive, or on a phone or server). \"Left\" is the file on the left of the two being compared."
+  },
+  "compare.open.openingRight": "Fetching the right file…",
+  "@compare.open.openingRight": {
+    "description": "Progress message in the compare window while the right-hand file is being opened or copied to a temporary file on this computer (for a file inside an archive, or on a phone or server). \"Right\" is the file on the right of the two being compared."
+  },
+  "compare.open.readingLeft": "Reading the left file…",
+  "@compare.open.readingLeft": {
+    "description": "Progress message in the compare window while the text of the left-hand file is being read."
+  },
+  "compare.open.readingRight": "Reading the right file…",
+  "@compare.open.readingRight": {
+    "description": "Progress message in the compare window while the text of the right-hand file is being read."
+  },
+  "compare.open.diffing": "Comparing the files…",
+  "@compare.open.diffing": {
+    "description": "Progress message in the compare window while the two files' lines are being compared to find what differs."
+  },
+  "compare.open.scanning": "Comparing the files byte by byte…",
+  "@compare.open.scanning": {
+    "description": "Progress message in the compare window while two files (not readable as text, or too big for a line-by-line comparison) are scanned byte by byte to find where they differ."
+  },
+  "compare.open.progress": "{doneText} of {totalText}",
+  "@compare.open.progress": {
+    "description": "Byte progress under the compare window's progress bar. Both placeholders are already formatted sizes.",
+    "placeholders": {
+      "doneText": "bytes handled so far, formatted (e.g. 12 MB)",
+      "totalText": "bytes in total, formatted (e.g. 48 MB)"
+    }
+  },
+  "compare.open.cancel": "Cancel",
+  "@compare.open.cancel": {
+    "description": "Button in the compare window that stops opening the files and closes the window. Keep it short (a button)."
+  },
+  "compare.open.retry": "Retry",
+  "@compare.open.retry": {
+    "description": "Button in the compare window that tries opening the two files again after something went wrong. Keep it short (a button)."
+  },
+  "compare.open.leftFile": "Left file: {message}",
+  "@compare.open.leftFile": {
+    "description": "Message in the compare window when the left-hand file couldn't be opened: names the side, then the reason. The reason is a full sentence from the file viewer's own messages.",
+    "placeholders": {
+      "message": "why the file couldn't be opened, a full sentence (e.g. Couldn’t find this file. It may have been moved, renamed, or deleted.)"
+    }
+  },
+  "compare.open.rightFile": "Right file: {message}",
+  "@compare.open.rightFile": {
+    "description": "Message in the compare window when the right-hand file couldn't be opened: names the side, then the reason. The reason is a full sentence from the file viewer's own messages.",
+    "placeholders": {
+      "message": "why the file couldn't be opened, a full sentence (e.g. Couldn’t find this file. It may have been moved, renamed, or deleted.)"
+    }
+  },
+  "compare.open.needsPassword": "This file is in a password-protected archive. Open the archive in a pane and enter its password, then compare again.",
+  "@compare.open.needsPassword": {
+    "description": "Message (after \"Left file:\" or \"Right file:\") shown in the compare window when one of the files is inside an encrypted archive that hasn't been unlocked yet. \"Pane\" is one of the two side-by-side file lists. A Retry button sits below it. Conversational; do not use the words \"error\" or \"failed\"."
+  },
+  "compare.open.tooLargeForText": "These files are too big to compare line by line. You can compare their bytes instead.",
+  "@compare.open.tooLargeForText": {
+    "description": "Message in the compare window when at least one of the two files is too big for the line-by-line text comparison. A button below it offers the byte-by-byte comparison. Conversational; do not use the words \"error\" or \"failed\"."
+  },
+  "compare.open.compareBytes": "Compare bytes instead",
+  "@compare.open.compareBytes": {
+    "description": "Button in the compare window, below the message that the files are too big to compare line by line. Switches to comparing the two files byte by byte. Keep it short (a button)."
+  },
+  "compare.open.generic": "Couldn’t compare these files. Try again in a moment.",
+  "@compare.open.generic": {
+    "description": "Message in the compare window when opening the two files didn't work and there's no more specific reason to show. A Retry button sits below it. Conversational; do not use the words \"error\" or \"failed\"."
+  },
+  "compare.open.noFiles": "No files to compare were given.",
+  "@compare.open.noFiles": {
+    "description": "Message in the compare window when it opened without the paths of two files to compare. A rare internal condition; terse is fine."
+  },
+  "compare.binary.verdict.identical": "The files are identical",
+  "@compare.binary.verdict.identical": {
+    "description": "Summary line above the byte view of the compare window when both files hold exactly the same bytes. A plain statement of fact; no punctuation at the end."
+  },
+  "compare.binary.verdict.sizesDiffer": "Sizes differ: {leftSize} and {rightSize}",
+  "@compare.binary.verdict.sizesDiffer": {
+    "description": "Summary line above the byte view of the compare window when the two files have different sizes. The left file’s size comes first, then the right file’s, matching the side-by-side order.",
+    "placeholders": {
+      "leftSize": "the left file’s size, already formatted with its unit (for example 1.5 MB)",
+      "rightSize": "the right file’s size, already formatted with its unit (for example 1.6 MB)"
+    }
+  },
+  "compare.binary.verdict.firstDifference": "First difference at byte {offsetText}",
+  "@compare.binary.verdict.firstDifference": {
+    "description": "Summary line above the byte view of the compare window naming where the two files first hold different bytes. Counting starts at 0, like the offset column beside the bytes.",
+    "placeholders": {
+      "offsetText": "the byte position of the first difference, already formatted with the locale’s digit grouping (for example 1,024)"
+    }
+  },
+  "compare.binary.jumpToFirst": "First difference",
+  "@compare.binary.jumpToFirst": {
+    "description": "Label of the button in the compare window’s byte view that scrolls both files back to the first byte where they differ. Short; it sits in a toolbar."
+  },
+  "compare.binary.mode.ariaLabel": "Byte display",
+  "@compare.binary.mode.ariaLabel": {
+    "description": "Accessibility label for the Hex / Binary switch in the compare window’s byte view. Announced by screen readers when the switch gets focus."
+  },
+  "compare.binary.mode.hex": "Hex",
+  "@compare.binary.mode.hex": {
+    "description": "Option in the compare window’s byte view that shows each byte as two hexadecimal digits next to its character. A technical term; keep it short."
+  },
+  "compare.binary.mode.binary": "Binary",
+  "@compare.binary.mode.binary": {
+    "description": "Option in the compare window’s byte view that shows the bytes as raw characters, many per row, without hexadecimal digits. Keep it short."
+  },
+  "compare.binary.side.ariaLabel": "{fileName}, {size}",
+  "@compare.binary.side.ariaLabel": {
+    "description": "Accessibility label for the header above one file’s bytes in the compare window: the filename and its size.",
+    "placeholders": {
+      "fileName": "name of the file (for example photo.bin)",
+      "size": "the file’s size, already formatted with its unit"
+    }
+  },
+  "compare.text.view.ariaLabel": "Differences between {leftName} and {rightName}",
+  "@compare.text.view.ariaLabel": {
+    "description": "Accessible name of the scrollable area in the compare window that shows two text files side by side, with their differences highlighted. Read by a screen reader when the area takes focus.",
+    "placeholders": {
+      "leftName": "filename of the left file (e.g. notes.txt)",
+      "rightName": "filename of the right file (e.g. notes.txt)"
+    }
+  },
+  "compare.text.view.sideAriaLabel": "{side, select, left {Left file, {fileName}} other {Right file, {fileName}}}",
+  "@compare.text.view.sideAriaLabel": {
+    "description": "Accessible name of one file's scrollable text in the compare window, where each file scrolls on its own side by side with the other. Read by a screen reader when the area takes focus.",
+    "placeholders": {
+      "side": "left for the file on the left, other for the file on the right",
+      "fileName": "filename of that file (e.g. notes.txt)"
+    }
+  },
+  "compare.text.side.left": "Left",
+  "@compare.text.side.left": {
+    "description": "One word naming the left file of the two being compared. Read out before a filename so a screen reader user knows which side it is."
+  },
+  "compare.text.side.right": "Right",
+  "@compare.text.side.right": {
+    "description": "One word naming the right file of the two being compared. Read out before a filename so a screen reader user knows which side it is."
+  },
+  "compare.text.toolbar.ariaLabel": "Comparison options",
+  "@compare.text.toolbar.ariaLabel": {
+    "description": "Accessible name of the toolbar at the top of the compare window, which holds the previous and next change buttons, the count of differences, and the button opening the view options."
+  },
+  "compare.text.toolbar.prevChange": "Previous change",
+  "@compare.text.toolbar.prevChange": {
+    "description": "Accessible name and tooltip of the up-arrow button in the compare window that scrolls up to the previous difference between the two files. A \"change\" is one block of lines that differ. The tooltip shows the keyboard shortcut beside it."
+  },
+  "compare.text.toolbar.nextChange": "Next change",
+  "@compare.text.toolbar.nextChange": {
+    "description": "Accessible name and tooltip of the down-arrow button in the compare window that scrolls down to the next difference between the two files. A \"change\" is one block of lines that differ. The tooltip shows the keyboard shortcut beside it."
+  },
+  "compare.text.toolbar.ignoreWhitespace": "Ignore whitespace",
+  "@compare.text.toolbar.ignoreWhitespace": {
+    "description": "A checkable item in the compare window's view options menu (the gear button). When on, lines that differ only in spaces and tabs count as equal and are no longer highlighted."
+  },
+  "compare.text.toolbar.ignoreLineEndings": "Ignore line endings",
+  "@compare.text.toolbar.ignoreLineEndings": {
+    "description": "A checkable item in the compare window's view options menu (the gear button). When on, a line that ends with a Windows line break (CRLF) and the same line ending with a Unix line break (LF) count as equal and are no longer highlighted."
+  },
+  "compare.text.toolbar.showAll": "Show all lines",
+  "@compare.text.toolbar.showAll": {
+    "description": "A checkable item in the compare window's view options menu (the gear button). When on, every line of both files shows. When off, long runs of identical lines are folded into one row that says how many lines it hides."
+  },
+  "compare.text.toolbar.alignChanges": "Align changes",
+  "@compare.text.toolbar.alignChanges": {
+    "description": "A checkable item in the compare window's view options menu (the gear button). When on, the lines of each change face each other across the two files, and blank rows pad the shorter side. When off, each file shows as one continuous list, with curved bands joining each change across the middle. The same choice as the \"Align changes in Compare by content\" setting."
+  },
+  "compare.text.toolbar.viewOptions": "View options",
+  "@compare.text.toolbar.viewOptions": {
+    "description": "Accessible name and tooltip of the gear button at the right end of the compare window's toolbar, and the name of the menu it opens: switches for ignoring whitespace and line endings, showing every line, and aligning changes."
+  },
+  "compare.text.toolbar.differences": "{count, plural, =0 {No differences} one {# difference} other {# differences}}",
+  "@compare.text.toolbar.differences": {
+    "description": "How many differences the compare window found between the two files, shown in its toolbar. A \"difference\" is one block of lines that differ (lines changed, added, or removed together). Says \"No differences\" when the files match (after the ignore options).",
+    "placeholders": {
+      "count": "number of difference blocks (drives the singular/plural form)"
+    }
+  },
+  "compare.text.toolbar.position": "Change {index, number} of {total, number}",
+  "@compare.text.toolbar.position": {
+    "description": "Shown in the compare window's toolbar, beside the count of differences, after the person jumps between changes: which change block is shown now, out of how many. Also spoken when the lines of the change aren't known.",
+    "placeholders": {
+      "index": "1-based position of the change shown now",
+      "total": "number of change blocks"
+    }
+  },
+  "compare.text.row.removed": "Removed",
+  "@compare.text.row.removed": {
+    "description": "Visually hidden word a screen reader speaks before a line that exists only in the left file. One word, like the Added and Changed labels beside it."
+  },
+  "compare.text.row.added": "Added",
+  "@compare.text.row.added": {
+    "description": "Visually hidden word a screen reader speaks before a line that exists only in the right file. One word, like the Removed and Changed labels beside it."
+  },
+  "compare.text.row.changed": "Changed",
+  "@compare.text.row.changed": {
+    "description": "Visually hidden word a screen reader speaks before a line that exists in both files but differs. One word, like the Removed and Added labels beside it."
+  },
+  "compare.text.row.fold": "{count, plural, one {# unchanged line} other {# unchanged lines}}",
+  "@compare.text.row.fold": {
+    "description": "Label of a row in the compare window that stands in for a run of identical lines both files share. Clicking it shows those lines. Keep it short: it sits in a thin row between two blocks of differences.",
+    "placeholders": {
+      "count": "how many identical lines the button hides (drives the singular/plural form)"
+    }
+  },
+  "compare.text.row.foldTooltip": "Show these lines",
+  "@compare.text.row.foldTooltip": {
+    "description": "Tooltip on the button that stands in for a run of identical lines in the compare window (compare.text.row.fold). Pressing it expands the run."
+  },
+  "compare.text.row.eolPrefix": "Line ending:",
+  "@compare.text.row.eolPrefix": {
+    "description": "Visually hidden words a screen reader speaks before a small tag (CRLF, LF) that names how a line ends, shown only when the two files' copies of a line differ in nothing but their ending."
+  },
+  "compare.text.row.eol.crLf": "CRLF",
+  "@compare.text.row.eol.crLf": {
+    "description": "Small tag on a line in the compare window: this line ends with a Windows-style line break (carriage return plus line feed). A technical abbreviation; keep it as is unless your language uses another."
+  },
+  "compare.text.row.eol.lf": "LF",
+  "@compare.text.row.eol.lf": {
+    "description": "Small tag on a line in the compare window: this line ends with a Unix-style line break (line feed). A technical abbreviation; keep it as is unless your language uses another."
+  },
+  "compare.text.row.eol.none": "no line break",
+  "@compare.text.row.eol.none": {
+    "description": "Small tag on a line in the compare window: this is the file's last line and it has no line break after it. Lowercase, a few words at most."
+  },
+  "compare.text.announce.changeAt": "Change {index, number} of {total, number}, {lineCount, plural, one {line {from, number}} other {lines {from, number}–{to, number}}}",
+  "@compare.text.announce.changeAt": {
+    "description": "Spoken by a screen reader after the person jumps to a change in the compare window: which change of how many, then the line or lines (1-based) it covers. lineCount is how many lines, and the range uses an en dash. The lines are the left file's, or the right file's for a change that only adds lines.",
+    "placeholders": {
+      "index": "1-based position of the change",
+      "total": "number of change blocks",
+      "lineCount": "how many lines the change spans (drives the singular/plural form)",
+      "from": "first line number of the change",
+      "to": "last line number of the change"
+    }
+  },
+  "compare.text.announce.noMoreChanges": "No more changes",
+  "@compare.text.announce.noMoreChanges": {
+    "description": "Spoken by a screen reader when the person asks for the next or previous change in the compare window but there is none further in that direction."
+  }
+}

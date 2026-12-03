@@ -263,6 +263,10 @@ Items that don't move the targets, each tracked in its own issue:
 
 Newest first.
 
+- `compare-diff-speed.md`: Compare by content at its caps (1,000,000 lines a side): where an open's 1.4–2.7 s went (a
+  decode copy, an unsized SipHash map, `similar`'s patience re-hashing every line), the read, keying, and patience
+  rework that brings realistic edits to ~0.2–0.5 s and the peak heap from ~230–310 to ~135–170 MiB, and the bench that
+  measures it.
 - `malloc-large-cache-2026-11-03.md`: the `MallocLargeCache=0` experiment behind #864, search and listing throughput,
   burst and settle footprints, a restic visit both ways, the knob's tight-loop cost, and why `LSEnvironment` over a self
   re-exec. Raw numbers: `malloc-large-cache-2026-11-03-memory.csv` and `malloc-large-cache-2026-11-03-timings.csv`.

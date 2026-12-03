@@ -3277,6 +3277,7 @@
     "behavior.shareParentRowHintSeen": false,
     "behavior.switcherFavoritesExpanded": false,
     "behavior.textEditorHintSeen": false,
+    "compare.alignChanges": false,
     "developer.mcpEnabled": false,
     "developer.mcpPort": 0,
     "developer.verboseLogging": false,

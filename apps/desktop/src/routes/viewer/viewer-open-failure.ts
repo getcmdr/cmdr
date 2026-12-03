@@ -25,38 +25,44 @@ export interface OpenFailure {
 }
 
 /**
+ * Maps a typed viewer error to the display copy + whether Retry applies. Exported for the
+ * compare window, which words each side's open failure with the viewer's own copy.
+ */
+export function viewerErrorCopy(ve: ViewerError): OpenFailure {
+  if (ve.kind === 'timedOut') return { message: tString('viewer.error.timeout'), canRetry: true }
+  if (ve.kind === 'stoppedResponding') {
+    return { message: tString('viewer.error.stoppedResponding'), canRetry: true }
+  }
+  if (ve.kind === 'notFound') return { message: tString('viewer.error.notFound'), canRetry: false }
+  if (ve.kind === 'isDirectory') return { message: tString('viewer.error.isDirectory'), canRetry: false }
+  if (ve.kind === 'tooLargeToPreview') return { message: tString('viewer.error.tooLargeToPreview'), canRetry: false }
+  if (ve.kind === 'archive') return { message: tString('viewer.error.archiveUnreadable'), canRetry: false }
+  if (ve.kind === 'needsPassword') return needsPasswordFailure(ve)
+  if (ve.kind === 'coldStorage') return { message: tString('viewer.error.coldStorage'), canRetry: false }
+  // Open somewhere else: once it's closed there, the same open is the way out (cmdr-reports#110).
+  if (ve.kind === 'fileInUse') return { message: tString('errors.volume.fileInUse'), canRetry: true }
+  if (ve.kind === 'linkNeedsConsent') {
+    return { message: tString('viewer.error.linkNeedsConsent'), canRetry: false }
+  }
+  if (ve.kind === 'linkTargetUnreachable') {
+    return { message: tString('viewer.error.linkTargetUnreachable'), canRetry: true }
+  }
+  // A Retry can't grant access, so the message says who can instead.
+  if (ve.kind === 'permissionDenied') return { message: permissionDeniedMessage(ve.refusal), canRetry: false }
+  // The share or drive comes back (Cmdr reconnects a share on its own), and then the same open works.
+  if (ve.kind === 'deviceDisconnected') {
+    return { message: tString('viewer.error.deviceDisconnected'), canRetry: true }
+  }
+  return { message: tString('viewer.error.readFailed'), canRetry: true }
+}
+
+/**
  * Maps a caught viewer-open failure to the display copy + whether Retry applies. Every
  * branch reads the typed `ViewerError`; anything that never reached the typed path at all
  * reads as the generic copy rather than as the backend's own English.
  */
 function openFailureCopy(ve: ViewerError | null): OpenFailure {
-  if (ve) {
-    if (ve.kind === 'timedOut') return { message: tString('viewer.error.timeout'), canRetry: true }
-    if (ve.kind === 'stoppedResponding') {
-      return { message: tString('viewer.error.stoppedResponding'), canRetry: true }
-    }
-    if (ve.kind === 'notFound') return { message: tString('viewer.error.notFound'), canRetry: false }
-    if (ve.kind === 'isDirectory') return { message: tString('viewer.error.isDirectory'), canRetry: false }
-    if (ve.kind === 'tooLargeToPreview') return { message: tString('viewer.error.tooLargeToPreview'), canRetry: false }
-    if (ve.kind === 'archive') return { message: tString('viewer.error.archiveUnreadable'), canRetry: false }
-    if (ve.kind === 'needsPassword') return needsPasswordFailure(ve)
-    if (ve.kind === 'coldStorage') return { message: tString('viewer.error.coldStorage'), canRetry: false }
-    // Open somewhere else: once it's closed there, the same open is the way out (cmdr-reports#110).
-    if (ve.kind === 'fileInUse') return { message: tString('errors.volume.fileInUse'), canRetry: true }
-    if (ve.kind === 'linkNeedsConsent') {
-      return { message: tString('viewer.error.linkNeedsConsent'), canRetry: false }
-    }
-    if (ve.kind === 'linkTargetUnreachable') {
-      return { message: tString('viewer.error.linkTargetUnreachable'), canRetry: true }
-    }
-    // A Retry can't grant access, so the message says who can instead.
-    if (ve.kind === 'permissionDenied') return { message: permissionDeniedMessage(ve.refusal), canRetry: false }
-    // The share or drive comes back (Cmdr reconnects a share on its own), and then the same open works.
-    if (ve.kind === 'deviceDisconnected') {
-      return { message: tString('viewer.error.deviceDisconnected'), canRetry: true }
-    }
-  }
-  return { message: tString('viewer.error.readFailed'), canRetry: true }
+  return ve ? viewerErrorCopy(ve) : { message: tString('viewer.error.readFailed'), canRetry: true }
 }
 
 /** A password opens it: the page prompts, and Retry after a cancel re-runs the open, which prompts again. */

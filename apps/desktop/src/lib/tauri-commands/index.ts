@@ -127,6 +127,44 @@ export type {
   ViewerError,
 } from './file-viewer'
 
+// Compare window (Compare by content)
+export {
+  asCompareError,
+  compareClose,
+  compareFindChange,
+  compareGetBytes,
+  compareGetLines,
+  compareGetSegments,
+  compareOpen,
+  compareSetView,
+  DEFAULT_COMPARE_VIEW,
+  onCompareOpenProgress,
+} from './file-compare'
+export type {
+  ByteVerdict,
+  CompareAxis,
+  CompareChangeTarget,
+  CompareError,
+  CompareFileInfo,
+  CompareFold,
+  CompareInput,
+  CompareKind,
+  CompareLayout,
+  CompareLine,
+  CompareLinesChunk,
+  CompareMode,
+  CompareOpenResult,
+  CompareProgress,
+  CompareSegment,
+  CompareSegmentKind,
+  CompareSegmentsChunk,
+  CompareSide,
+  CompareView,
+  InlineRange,
+  LineEnding,
+  RowRange,
+} from './file-compare'
+
 // File actions (open, reveal, preview, context menu)
 export {
   openFile,

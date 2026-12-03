@@ -26,6 +26,7 @@ macos	edit.copy	⌘C
 macos	edit.paste	⌘V
 macos	edit.pasteAsMove	⌘⌥V
 macos	file.view	F3
+macos	file.compareByContent	⇧F3
 macos	file.edit	F4
 macos	file.copy	F5
 macos	file.move	F6
@@ -113,6 +114,7 @@ windows	edit.copy	Ctrl+C
 windows	edit.paste	Ctrl+V
 windows	edit.pasteAsMove	Ctrl+Shift+V
 windows	file.view	F3
+windows	file.compareByContent	Shift+F3
 windows	file.edit	F4
 windows	file.copy	F5
 windows	file.move	F6
@@ -193,6 +195,7 @@ linux	edit.copy	Ctrl+C
 linux	edit.paste	Ctrl+V
 linux	edit.pasteAsMove	Ctrl+Shift+V
 linux	file.view	F3
+linux	file.compareByContent	Shift+F3
 linux	file.edit	F4
 linux	file.copy	F5
 linux	file.move	F6

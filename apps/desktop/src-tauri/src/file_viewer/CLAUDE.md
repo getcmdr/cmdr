@@ -20,7 +20,8 @@ The app's host for the viewer, whose core is `crates/cmdr-viewer` (read its `CLA
 - **`viewer_set_encoding`, `viewer_set_tail_mode`, and `viewer_reload` are `async` + `spawn_blocking` + 2 s timeout**
   (`blocking_viewer_op`): a sync call freezes the viewer window's IPC thread. ❌ Don't revert to plain `fn`.
 - **A session is freed on BOTH close paths**: the titlebar X never fires `viewer_close`, so
-  `app_lifecycle::on_window_event`'s `Destroyed` branch calls `close_session_for_window` for `viewer-*`.
+  `app_lifecycle::on_window_event`'s `Destroyed` branch calls `close_session_for_window` for `viewer-*` and `compare-*`
+  (a compare window's compare, `../commands/file_compare.rs`).
 - **The event structs keep their names and doc text** (`ViewerMediaLoad`, `ViewerPullProgress`): the event name and
   `bindings.ts` derive from them.
 - **Pulls stop between chunks, ❌ never by dropping an in-flight `next_chunk`** (that wedges MTP). Viewer pulls use a

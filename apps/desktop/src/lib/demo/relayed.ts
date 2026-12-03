@@ -17,6 +17,7 @@ type Emit = (event: string, payload: unknown, target: EventTarget) => void
 const SETTING_IDS: Record<RestrictedWindowPersistableSetting, string> = {
   viewerWordWrap: 'viewer.wordWrap',
   fileViewerSuppressBinaryWarning: 'fileViewer.suppressBinaryWarning',
+  compareAlignChanges: 'compare.alignChanges',
 }
 
 /** The commands `relayedAnswers` answers, for the demo's coverage. */

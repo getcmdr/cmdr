@@ -1,5 +1,6 @@
 <script lang="ts">
     import { compareDirectories as runCompareDirectories } from '../selection/compare-directories'
+    import { compareByContent as runCompareByContent } from '../selection/compare-by-content'
     import type { CompareDirectoriesMode, MenuAnchor } from '#lib/tauri-commands/index.js'
     import { countFoldersInPane } from './listing/folder-size-count'
     import { onMount, onDestroy, untrack, type Snippet } from 'svelte'
@@ -922,6 +923,11 @@
     /** Compare directories (⇧F2), `compare-directories.ts`. */
     export function compareDirectories(mode: CompareDirectoriesMode): Promise<void> {
         return runCompareDirectories({ getPaneRef, getShowHiddenFiles: () => showHiddenFiles }, mode)
+    }
+
+    /** Compare by content (⇧F3), `compare-by-content.ts`. */
+    export function compareByContent(): Promise<void> {
+        return runCompareByContent({ getPaneRef, getFocusedPane: () => focusedPane, getShowHiddenFiles: () => showHiddenFiles })
     }
 
     /** Calculate folder sizes in the focused pane (⌥⇧⏎), then re-sort a size-sorted pane. */

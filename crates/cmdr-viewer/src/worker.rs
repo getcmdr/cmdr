@@ -52,6 +52,18 @@ pub(super) fn spawn(job: impl FnOnce() + Send + 'static) -> Job {
     Job
 }
 
+/// Runs `a` and `b` at once, `b` on a scoped thread and `a` here, and answers both: the
+/// fork-join for one call's CPU work over two independent halves (a compare's two sides).
+/// Native only, like its one caller; a panic in either half carries on in the caller.
+#[cfg(not(target_family = "wasm"))]
+pub(super) fn both<A: Send, B: Send>(a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B + Send) -> (A, B) {
+    std::thread::scope(|scope| {
+        let b = scope.spawn(b);
+        let a = a();
+        (a, b.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
+    })
+}
+
 /// Runs `job` once `delay` has passed. Nothing can call it off: a job that may no longer
 /// be wanted checks its own flag when it runs.
 #[cfg(not(target_family = "wasm"))]

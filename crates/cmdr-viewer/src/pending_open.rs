@@ -105,6 +105,20 @@ impl PendingOpen {
         rt::since(*self.last_activity.lock_ignore_poison())
     }
 
+    /// Forgets the last pull's progress, so an open that pulls more than one file (a
+    /// compare's two sides) reports each from zero. Native only, like the compare.
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn clear_pull_progress(&self) {
+        *self.progress.lock_ignore_poison() = None;
+    }
+
+    /// Set once the open is abandoned, for a loop that takes a cancel flag (the compare's
+    /// byte scan).
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn abandoned_flag(&self) -> &AtomicBool {
+        &self.abandoned
+    }
+
     /// The error an abandoned open answers with, or `None` while someone still wants it.
     pub fn abandoned_error(&self) -> Option<ViewerError> {
         if !self.abandoned.load(Ordering::Relaxed) {

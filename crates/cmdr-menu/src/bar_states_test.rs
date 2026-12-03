@@ -133,6 +133,7 @@ cli_install app.toggleCliCommand@app 1 1 1 1
 settings app.settings@app 1 1 0 1
 open nav.open@file 1 0 1 1
 file_view file.view@file 1 0 0 1
+file_compare_by_content file.compareByContent@file 1 0 1 1
 edit file.edit@file 1 0 1 1
 file_copy file.copy@file 1 0 0 1
 file_move file.move@file 1 0 0 1
@@ -225,6 +226,7 @@ help_send_error_report help.sendErrorReport@app 1 1 1 1
 const LINUX_STATES: &str = "\
 open nav.open@file 1 0 1 1
 file_view file.view@file 1 0 0 1
+file_compare_by_content file.compareByContent@file 1 0 1 1
 edit file.edit@file 1 0 1 1
 file_copy file.copy@file 1 0 0 1
 file_move file.move@file 1 0 0 1
@@ -324,6 +326,7 @@ help_send_error_report help.sendErrorReport@app 1 1 1 1
 const WINDOWS_STATES: &str = "\
 open nav.open@file 1 0 1 1
 file_view file.view@file 1 0 0 1
+file_compare_by_content file.compareByContent@file 1 0 1 1
 edit file.edit@file 1 0 1 1
 file_copy file.copy@file 1 0 0 1
 file_move file.move@file 1 0 0 1

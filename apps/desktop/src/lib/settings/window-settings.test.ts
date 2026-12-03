@@ -52,6 +52,7 @@ describe('windowSettingsAccess', () => {
     // Route path → capability file. The main window's route is `/`.
     const capabilityForRoute: Record<string, string> = {
       '/': 'default.json',
+      '/compare': 'compare.json',
       '/debug': 'debug.json',
       '/queue': 'queue.json',
       '/settings': 'settings.json',

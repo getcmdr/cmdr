@@ -229,6 +229,16 @@ export const fileListCommands: CommandSource[] = [
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
+    // ⇧F3: the file in each pane (or the two selected files) side by side in its own window.
+    id: 'file.compareByContent',
+    nameKey: 'commands.fileCompareByContent.label',
+    scope: 'Main window/File list',
+    showInPalette: true,
+    shortcuts: sameOnAll('⇧F3'),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    descriptionKey: 'commands.fileCompareByContent.description',
+  },
+  {
     id: 'file.edit',
     nameKey: 'commands.fileEdit.label',
     scope: 'Main window/File list',

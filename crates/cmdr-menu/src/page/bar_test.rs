@@ -12,6 +12,7 @@ const WINDOWS_PAGE_BAR: &str = "\
 menu menu_file menu.bar.file
   item open menu.file.open
   item file_view menu.file.view [F3|F3]
+  item file_compare_by_content menu.file.compareByContent [Shift+F3|Shift+F3]
   item edit menu.file.edit [F4|F4]
   separator
   item file_copy menu.file.copy [F5|F5]

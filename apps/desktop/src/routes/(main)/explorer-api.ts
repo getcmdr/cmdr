@@ -74,6 +74,8 @@ export interface ExplorerAPI {
   resetDivider: () => void
   /** Compare directories (⇧F2): mark what differs between the two panes. */
   compareDirectories: (mode: CompareDirectoriesMode) => Promise<void>
+  /** Compare by content (⇧F3): the two selected files, or the file under each pane's cursor. */
+  compareByContent: () => Promise<void>
   /** Calculate folder sizes in the focused pane (⌥⇧⏎); resolves when the count ends. */
   calculateFolderSizes: () => Promise<void>
   copyPathBetweenPanes: (args: CopyPathBetweenPanesArgs) => void

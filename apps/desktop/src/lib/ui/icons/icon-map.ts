@@ -2,8 +2,10 @@ import type { Component } from 'svelte'
 import IconArchive from '~icons/lucide/archive'
 import IconAppWindow from '~icons/lucide/app-window'
 import IconArchiveRestore from '~icons/lucide/archive-restore'
+import IconArrowDown from '~icons/lucide/arrow-down'
 import IconArrowLeft from '~icons/lucide/arrow-left'
 import IconArrowRight from '~icons/lucide/arrow-right'
+import IconArrowUp from '~icons/lucide/arrow-up'
 import IconBot from '~icons/lucide/bot'
 import IconChartNoAxesColumn from '~icons/lucide/chart-no-axes-column'
 import IconCheck from '~icons/lucide/check'
@@ -63,6 +65,7 @@ import IconRotateCcw from '~icons/lucide/rotate-ccw'
 import IconRotateCw from '~icons/lucide/rotate-cw'
 import IconSearch from '~icons/lucide/search'
 import IconServer from '~icons/lucide/server'
+import IconSettings from '~icons/lucide/settings'
 import IconShieldCheck from '~icons/lucide/shield-check'
 import IconShieldOff from '~icons/lucide/shield-off'
 import IconSmartphone from '~icons/lucide/smartphone'
@@ -98,8 +101,10 @@ export const ICON_COMPONENTS = {
   archive: IconArchive,
   'app-window': IconAppWindow,
   'archive-restore': IconArchiveRestore,
+  'arrow-down': IconArrowDown,
   'arrow-left': IconArrowLeft,
   'arrow-right': IconArrowRight,
+  'arrow-up': IconArrowUp,
   bot: IconBot,
   bucket: BucketIcon,
   'chart-no-axes-column': IconChartNoAxesColumn,
@@ -162,6 +167,7 @@ export const ICON_COMPONENTS = {
   'rotate-cw': IconRotateCw,
   search: IconSearch,
   server: IconServer,
+  settings: IconSettings,
   'shield-check': IconShieldCheck,
   'shield-off': IconShieldOff,
   smartphone: IconSmartphone,

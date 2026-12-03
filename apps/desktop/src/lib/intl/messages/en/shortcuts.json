@@ -569,5 +569,9 @@
     },
     "screenshot": "settings-keyboard-shortcuts.png",
     "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+  "shortcuts.scope.compareWindow": "Compare by content",
+  "@shortcuts.scope.compareWindow": {
+    "description": "Group heading in the Keyboard shortcuts list for the keys that work in the compare window (the separate window that shows two files side by side with their differences highlighted): jumping to the next and previous change. A short section title, the same name as the Compare by content command."
   }
 }

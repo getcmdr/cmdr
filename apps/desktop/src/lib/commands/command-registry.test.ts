@@ -107,6 +107,7 @@ const EXPECTED_PALETTE_IDS: readonly CommandId[] = [
   'pane.quickFilter',
   'file.multiRename',
   'file.view',
+  'file.compareByContent',
   'file.edit',
   'file.copy',
   'file.move',

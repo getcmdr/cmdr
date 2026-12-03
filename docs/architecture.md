@@ -67,6 +67,9 @@ All under `apps/desktop/src/lib/`.
   in the progress dialog and inline on running queue rows; the backend's model and view command are
   `crates/cmdr-operations/src/transfer_tree/`. See `apps/desktop/src/lib/file-operations/transfer-tree/CLAUDE.md`
 - `file-viewer/`: Read-only file viewer (separate window, virtual scrolling)
+- `file-compare/`: Compare by content (⇧F3): picks the two files and opens the compare window, whose route is
+  `routes/compare/`; the diff itself is `crates/cmdr-viewer`'s `compare` module. See
+  `apps/desktop/src/routes/compare/CLAUDE.md`
 - `settings/`: Settings UI + registry-based architecture, reactive state
 - `intl/`: The two locale sources (`getUiLocale` for catalog text and, via `getCatalogLocale`, every number;
   `getFormatLocale` for the OS's date conventions) + memoized locale-aware number/size formatters; the `'system'` date
@@ -169,7 +172,7 @@ All under `apps/desktop/src/lib/`.
 
 **Adding a new top-level window** (route + opener + capability file, plus the perms gotcha that window-creation is
 checked against the calling window): see `guides/adding-a-window.md`. Existing windows are Settings, the File viewer,
-and Keyboard shortcuts.
+Compare by content, and Keyboard shortcuts.
 
 **Frontend text measurement uses `@chenglou/pretext`.** Whenever you need to measure text on the frontend, reach for
 pretext (its full API reference is at `apps/desktop/node_modules/@chenglou/pretext/README.md`) rather than a Canvas
@@ -209,7 +212,7 @@ All under `apps/desktop/src-tauri/src/`.
   the one model projection. `verdict/` is the AI take (gate, peek, fence, limits). See
   `apps/desktop/src-tauri/src/about/CLAUDE.md`
 - `file_viewer/`: the app's host for the file viewer (its seams, `cmdr-media://`, "Open with", the pull-to-temp); the
-  core (three backends, search, Markdown, media tokens) is `crates/cmdr-viewer`
+  core (three backends, search, Markdown, media tokens, the two-file compare) is `crates/cmdr-viewer`
 - `network/`: SMB's app-side half: the Servers list's rows (`servers_listing.rs`, live through `servers_relist.rs`),
   mDNS discovery, share listing (smb2 + smbutil/smbclient fallback), mounting, Keychain, the auto-upgrade passes, and
   the frontend's connection events. The backend under it is `crates/cmdr-smb/`
