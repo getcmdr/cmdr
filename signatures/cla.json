@@ -1,3 +1,12 @@
 {
-  "signedContributors": []
+  "signedContributors": [
+    {
+      "id": 5484187,
+      "login": "Fidreus",
+      "signed_at": "2026-12-06T22:07:20Z",
+      "pull_request": 1721,
+      "comment_url": "https://github.com/getcmdr/cmdr/pull/1721#issuecomment-7465850373",
+      "cla_version": "1.0"
+    }
+  ]
 }
