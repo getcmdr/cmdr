@@ -108,9 +108,9 @@ owns its real body. Remove a line when its body lands.
   (dotted and dotless I, final sigma).
 - `cmdr_fs::validation::MAX_PATH_BYTES`: Windows borrows Linux's 4,096 bytes. Task 14 kept path length on the host's
   limit for every volume, so a per-destination limit has no task yet.
-- `cmdr_fs::process_memory` and `process_cpu` (each `platform/windows.rs`), task 13: no footprint and no process CPU
-  census, so the watchdog, `memory_diagnostics`, and `cpu_diagnostics` are off on Windows. `thread_cpu` reads
-  `GetThreadTimes`, so the index writer and rescan lines carry thread CPU there.
+- `memory_diagnostics` (`apps/desktop/src-tauri/src/commands/memory_diagnostics.rs`), task 13: macOS only, as on Linux,
+  since its snapshot is the Mach VM map and malloc zones. The footprint (`PrivateUsage`) and the CPU census (Toolhelp)
+  are real, so the watchdog, the RAM gauge, and `cpu_diagnostics` run on Windows.
 - `cmdr-sftp` agent (`transport/platform/windows.rs`), task 46: asks the OpenSSH agent's pipe (or `SSH_AUTH_SOCK`),
   never Pageant.
 - `cmdr_local::LocalWindowsVolume` (`platform/local_windows.rs`), task 35: no ADS-backed xattrs (the contract doesn't

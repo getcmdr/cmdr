@@ -38,6 +38,11 @@ fn own_thread_id() -> u64 {
         let tid = unsafe { libc::gettid() };
         u64::try_from(tid).expect("a TID is positive")
     }
+    #[cfg(target_os = "windows")]
+    {
+        // SAFETY: a plain call that only returns the caller's thread ID.
+        u64::from(unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() })
+    }
 }
 
 /// Twice the 20 ms both cells assert, so the census's rounding can't sink it.
@@ -91,6 +96,8 @@ fn a_named_busy_thread_shows_up_with_its_name_and_its_cpu() {
         census.process.cpu_us >= probe.cpu.cpu_us,
         "the process delta includes every thread: {census:?}"
     );
+    // Windows keeps no task-wide counters a process can read cheaply (`windows.rs`).
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     assert!(
         census.counters.is_some_and(|c| c.context_switches > 0),
         "the task counters must be readable, and the probe's waits switched context: {census:?}"

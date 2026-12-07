@@ -61,10 +61,11 @@ pub(crate) fn capabilities() -> PlatformCapabilities {
         homebrew_cask: false,
         // `RegisterHotKey` works for every app on the desktop.
         global_shortcuts: true,
-        // Nothing reads the Windows equivalents yet (`cmdr_fs::process_memory` and
-        // `cmdr_fs::process_cpu`'s Windows arms, task 13 of `docs/specs/windows-port-plan.md`).
+        // The snapshot reads macOS's Mach VM map and malloc zones, which Windows has no
+        // equivalent of; the footprint alone reaches the watchdog and the RAM gauge.
         memory_diagnostics: false,
-        cpu_diagnostics: false,
+        // `cmdr_fs::process_cpu`'s Toolhelp thread walk.
+        cpu_diagnostics: true,
     }
 }
 
