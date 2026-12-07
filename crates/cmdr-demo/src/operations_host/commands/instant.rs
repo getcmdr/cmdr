@@ -3,8 +3,6 @@
 //! each answers within the same deadline the desktop's does, and one that
 //! outlives it answers `StillRunning` and settles on `mutation-settled`.
 
-use std::path::PathBuf;
-
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::{MUTATION_REPLY_DEADLINE, MutationError, MutationSettled, reply_within};
 use serde::Deserialize;
@@ -83,10 +81,11 @@ impl DemoOperations {
             "check_rename_permission" => {
                 let a: RenamePermissionArgs = parse(command, args)?;
                 let volume_id = a.volume_id.unwrap_or_else(|| self.volume_id.clone());
-                answer(
-                    e.check_rename_permission_for_volume(PathBuf::from(a.path), volume_id)
-                        .await,
-                )
+                let path = match self.wire_mutation_path(&a.path) {
+                    Ok(path) => path,
+                    Err(refused) => return answer(Err::<(), _>(refused)),
+                };
+                answer(e.check_rename_permission_for_volume(path, volume_id).await)
             }
             "check_rename_validity" => {
                 let a: RenameValidityArgs = parse(command, args)?;

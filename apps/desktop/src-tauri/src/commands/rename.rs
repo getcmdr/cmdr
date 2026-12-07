@@ -35,8 +35,11 @@ use cmdr_operations::{
 #[specta::specta]
 pub async fn move_to_trash(path: String, initiator: cmdr_operation_log::types::Initiator) -> Result<(), MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
-    // Read at the command edge (`wire_path`): a `..` refuses before anything goes.
-    let path_buf = crate::commands::wire_path::checked(&expand_tilde(&path))?;
+    // Read at the command edge (`wire_path`): a `..` refuses before anything goes, and the
+    // path crosses down once; text naming no file here is nothing to trash.
+    let Some(path_buf) = crate::commands::wire_path::local(&expand_tilde(&path))? else {
+        return Err(MutationError::NotFound { path });
+    };
 
     // Defensive registration with the downloads watcher's ignore set; no-ops
     // outside ~/Downloads.
@@ -67,7 +70,10 @@ pub async fn move_to_trash(path: String, initiator: cmdr_operation_log::types::I
 #[tauri::command]
 #[specta::specta]
 pub async fn get_trash_dir(path: String) -> Result<Option<String>, MutationError> {
-    let path_buf = crate::commands::wire_path::checked(&expand_tilde(&path))?;
+    // A path naming no file here has no trash of its own.
+    let Some(path_buf) = crate::commands::wire_path::local(&expand_tilde(&path))? else {
+        return Ok(None);
+    };
 
     match tokio::time::timeout(
         Duration::from_secs(2),
@@ -96,11 +102,11 @@ pub async fn check_rename_permission(path: String, volume_id: Option<String>) ->
     let volume_id_str = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&path));
 
     // Non-local volume paths are volume-relative; never tilde-expand them. Read at the edge
-    // like every engine start's source: a `..` refuses, the rest goes on as sent.
+    // as every engine start's source is: a `..` refuses, the rest goes on typed.
     let path_buf = if volume_id_str == "root" {
-        crate::commands::wire_path::checked(&expand_tilde(&path))?
+        crate::commands::wire_path::start_path(&expand_tilde(&path))?
     } else {
-        crate::commands::wire_path::checked(&path)?
+        crate::commands::wire_path::start_path(&path)?
     };
 
     timeout_detached_typed(

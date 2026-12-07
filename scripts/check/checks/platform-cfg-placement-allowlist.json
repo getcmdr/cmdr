@@ -473,7 +473,7 @@
     "crates/cmdr-operations/src/overwrite_aside_park.rs": {
       "outsideSeam": 1
     },
-    "crates/cmdr-operations/src/rename.rs": {
+    "crates/cmdr-operations/src/rename/preflight.rs": {
       "outsideSeam": 2
     },
     "crates/cmdr-operations/src/state.rs": {

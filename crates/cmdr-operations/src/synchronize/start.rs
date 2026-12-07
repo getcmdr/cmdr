@@ -9,7 +9,6 @@
 //! the single-verb starts already use, so nothing half-starts.
 
 use std::future::Future;
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,7 +23,6 @@ use super::super::routed_writes::{first_routed, routed_transfer_refusal};
 use super::super::target_binding::ExpectedTargets;
 use super::super::transfer::volume::{PathRole, failed_path_text, unregistered_volume_error};
 use super::super::types::{HomeFolderAction, ReadOnlySide, RollbackSupport, WriteOperationError, WriteOperationType};
-use super::super::wire_paths::engine_path;
 use super::parts::{PartKind, Parts};
 use super::run::{CopyBatch, CopyItem, DeleteItem, DeleteVia, Plan, drive};
 use super::{SyncDeleteHow, SyncRun, SyncSide, SyncStarted, SyncStep, root_of, volume_id_of};
@@ -174,8 +172,7 @@ impl crate::Operations {
                     reason,
                 });
             }
-            // The guard holds paths as the delete drivers do.
-            let removed: Vec<PathBuf> = plan.removed_on(side).map(|path| engine_path(path)).collect();
+            let removed: Vec<AppPathBuf> = plan.removed_on(side).cloned().collect();
             if let Some(refusal) = self.home_folder_guard(volume_id, &removed, HomeFolderAction::Delete) {
                 return Err(refusal);
             }
