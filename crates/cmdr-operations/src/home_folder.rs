@@ -55,11 +55,12 @@ impl Operations {
         if volume_id != cmdr_fs::volume::DEFAULT_VOLUME_ID {
             return None;
         }
-        let home = self.host().home_folder()?;
         if self.host().volumes().local_disk(volume_id).is_some() {
+            let home = self.host().home_folder()?;
             let natives: Vec<PathBuf> = sources.iter().filter_map(|source| source.native_if_any()).collect();
             return home_folder_hit(home, &natives, true);
         }
+        let home = self.host().home_on_volume()?;
         sources.iter().find_map(|source| typed_home_hit(home, source))
     }
 
@@ -106,14 +107,12 @@ impl Operations {
 }
 
 /// The lexical rule of [`home_folder_hit`] over a typed `source`, for a host with no local
-/// disk: the home folder read as an app path, then equality or ancestry. A home folder with
-/// no app path (not Unicode text) holds nothing a typed path names.
-fn typed_home_hit(home: &Path, source: &AppPath) -> Option<HomeFolderHit> {
+/// disk: equality or ancestry with its typed home folder.
+fn typed_home_hit(home: &AppPath, source: &AppPath) -> Option<HomeFolderHit> {
     use cmdr_fs::app_path::PathArithmetic;
-    let home = AppPathBuf::from_native_unicode(home).ok()?;
-    let relation = if *source == *home {
+    let relation = if source == home {
         HomeFolderRelation::IsHome
-    } else if PathArithmetic::starts_with(&*home, source) {
+    } else if PathArithmetic::starts_with(home, source) {
         HomeFolderRelation::HoldsHome
     } else {
         return None;

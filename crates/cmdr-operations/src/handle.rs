@@ -36,6 +36,7 @@ pub struct OperationsBuilder {
     pacing: Option<Arc<dyn Pacing>>,
     name_order: Option<Arc<dyn NameOrder>>,
     home_folder: Option<PathBuf>,
+    home_on_volume: Option<cmdr_fs::app_path::AppPathBuf>,
     #[cfg(any(test, feature = "testing"))]
     barrier_interval: Option<Duration>,
 }
@@ -97,6 +98,14 @@ impl OperationsBuilder {
         self
     }
 
+    /// The home folder as an app path on the default volume, for a host with no local
+    /// disk (the browser demo), where no native path names it: the guard compares typed
+    /// sources with it (`home_folder.rs`).
+    pub fn home_folder_on_volume(mut self, home: cmdr_fs::app_path::AppPathBuf) -> Self {
+        self.home_on_volume = Some(home);
+        self
+    }
+
     /// Test seam: every operation's device barriers run on `interval` instead
     /// of `cmdr_fs::durable::BARRIER_INTERVAL`, a real-clock cadence that also
     /// decides when a cross-volume move sweeps its held sources
@@ -129,6 +138,9 @@ impl OperationsBuilder {
         if let Some(home) = self.home_folder {
             host = host.with_home_folder(home);
         }
+        if let Some(home) = self.home_on_volume {
+            host = host.with_home_on_volume(home);
+        }
         #[cfg(any(test, feature = "testing"))]
         if let Some(interval) = self.barrier_interval {
             host = host.with_barrier_interval(interval);
@@ -151,6 +163,7 @@ impl Operations {
             pacing: None,
             name_order: None,
             home_folder: None,
+            home_on_volume: None,
             #[cfg(any(test, feature = "testing"))]
             barrier_interval: None,
         }

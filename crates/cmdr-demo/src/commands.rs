@@ -7,7 +7,6 @@
 //! or a string for arguments that don't parse, as Tauri does).
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -188,7 +187,7 @@ impl Demo {
             &listings,
             Arc::clone(&sizes) as _,
             operations_sink,
-            home.map(PathBuf::from),
+            home.clone(),
         );
         let listed = Arc::clone(&volume);
         let about = Arc::new(DemoAbout::new(Arc::clone(&volume), Arc::clone(&sink)));
