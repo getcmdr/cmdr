@@ -466,12 +466,14 @@ pub(in crate::transfer) fn copy_single_item(
             }
             #[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
             {
-                let link_target = fs::read_link(&source_for_symlink).map_err(|e| WriteOperationError::IoError {
-                    path: source_for_symlink.display().to_string(),
-                    message: format!("Failed to read symlink: {}", e).into(),
+                use crate::local_disk::platform::{LinkCopyFailure, copy_link};
+                copy_link(&source_for_symlink, target).map_err(|failure| match failure {
+                    LinkCopyFailure::Read(e) => WriteOperationError::IoError {
+                        path: source_for_symlink.display().to_string(),
+                        message: format!("Failed to read symlink: {}", e).into(),
+                    },
+                    LinkCopyFailure::Make(e) => crate::error_classification::classify_link_creation_error(&e, target),
                 })?;
-                crate::local_disk::platform::symlink(&link_target, target)
-                    .map_err(|e| crate::error_classification::classify_link_creation_error(&e, target))?;
             }
             Ok(())
         };

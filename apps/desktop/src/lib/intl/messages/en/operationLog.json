@@ -379,7 +379,7 @@
   "@operationLog.skipReason.targetChanged": {
     "description": "Why a Synchronize folders run skipped one item: the file or folder it was about to overwrite, delete, or create something in no longer matched what the person reviewed (it was edited, replaced, or something new appeared there), so touching it could have lost newer work. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is.",
     "screenshot": "operation-log-more-pages.png",
-    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why the row under the cursor was skipped, so this screenshot may not show it."
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
   "operationLog.skipReason.alreadyGone": "This was already back the way it was.",
   "@operationLog.skipReason.alreadyGone": {

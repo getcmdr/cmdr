@@ -123,11 +123,11 @@ owns its real body. Remove a line when its body lands.
 - `cmdr_local::reading` Windows arm (`reading/platform/windows.rs`), task 35: no allocation size and mode `0`; only
   `FILE_ATTRIBUTE_HIDDEN` is real. No owner or group by decision (a SID per entry, and nothing shows the owner yet:
   `crates/cmdr-local/DETAILS.md` § "The Windows sibling").
-- `cmdr_operations::local_disk` Windows arm (`local_disk/platform/windows.rs`), tasks 35 and 36: `set_mode` and
-  `symlink` refuse as unsupported (a copied link fails its item, #1376; a copied folder's mode narrowing is skipped),
-  and there's no purgeable-space figure. Real: the write probe (`FILE_WRITE_DATA` open), free space
-  (`GetDiskFreeSpaceExW`), the folder volume (`LocalWindowsVolume`), and a read-only file as Locked (`is_locked_item`,
-  `locked_against_removal`).
+- `cmdr_operations::local_disk` Windows arm (`local_disk/platform/windows.rs`), tasks 35 and 36: `set_mode` refuses as
+  unsupported (a copied folder's mode narrowing is skipped), and there's no purgeable-space figure. Real: a copied link,
+  as the same kind of link (`cmdr_local::LocalLink`, #1376; a symlink without Developer Mode refuses as
+  `LinksNeedDeveloperMode`), the write probe (`FILE_WRITE_DATA` open), free space (`GetDiskFreeSpaceExW`), the folder
+  volume (`LocalWindowsVolume`), and a read-only file as Locked (`is_locked_item`, `locked_against_removal`).
 - `cmdr_operations` local copy strategy on Windows (`transfer/copy_strategy.rs`), task 36: every file takes the chunked
   loop (cancellable, live progress, staged). No `CopyFileExW` yet, so a copy carries no attributes beyond read-only and
   hidden (the flags, `cmdr_fs::metadata`) and no alternate data streams (Mark of the Web included), and gets no ReFS
@@ -239,7 +239,6 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     (`FileId::at`, #1291), the mount table (`cmdr_local::mounts`), and the listing watch (#1330,
     `apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Windows listing watches"). Decided against: owner names (no
     consumer, a SID per entry) and, for now, ADS-backed xattrs (#1375). Left:
-    - The engine's Windows `symlink` stub in `cmdr-operations` (#1376): ❗ no link lands on Windows until it's real.
     - The `Metadata` identity readers (`device_of`, `link_count`, walk dedup, the journal's `NodeIdentity`; the ledger
       records `Unverifiable`), and the app's `live_volume_space`, `mount_identity_at`, and `network_mount_under` arms.
     - An open watch blocks renaming an ANCESTOR of the watched folder and likely vetoes a removable drive's eject, so

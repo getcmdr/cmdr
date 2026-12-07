@@ -8,6 +8,7 @@ use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
 
 use super::super::WriteProbe;
+use super::LinkCopyFailure;
 
 pub(crate) fn mode_of(permissions: &std::fs::Permissions) -> u32 {
     use std::os::unix::fs::PermissionsExt;
@@ -29,8 +30,14 @@ pub(crate) fn with_mode(options: &mut std::fs::OpenOptions, mode: u32) -> &mut s
     options.mode(mode)
 }
 
-pub(crate) fn symlink(target: &Path, link: &Path) -> std::io::Result<()> {
-    std::os::unix::fs::symlink(target, link)
+pub(crate) fn copy_link(source: &Path, link: &Path) -> Result<(), LinkCopyFailure> {
+    let target = std::fs::read_link(source).map_err(LinkCopyFailure::Read)?;
+    std::os::unix::fs::symlink(&target, link).map_err(LinkCopyFailure::Make)
+}
+
+/// No POSIX errno means "you may not make links here, but could be allowed to".
+pub(crate) fn link_needs_privilege(_e: &std::io::Error) -> bool {
+    false
 }
 
 pub(crate) fn remove_leaf(path: &Path) -> std::io::Result<()> {

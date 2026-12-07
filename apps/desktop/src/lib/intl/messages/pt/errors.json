@@ -2205,6 +2205,18 @@
   "@errors.write.linksNotSupported.suggestion": {
     "sourceHash": "8e0a0f7"
   },
+  "errors.write.linksNeedDeveloperMode.title": "Turn on Developer Mode to copy links",
+  "@errors.write.linksNeedDeveloperMode.title": {
+    "sourceHash": "0565e99"
+  },
+  "errors.write.linksNeedDeveloperMode.message": "Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at {path}. Nothing there changed.",
+  "@errors.write.linksNeedDeveloperMode.message": {
+    "sourceHash": "0896017"
+  },
+  "errors.write.linksNeedDeveloperMode.suggestion": "Turn on Developer Mode in Windows Settings (search for “Developer settings”), then copy again. Or leave the link out of what you copy.",
+  "@errors.write.linksNeedDeveloperMode.suggestion": {
+    "sourceHash": "4187707"
+  },
   "errors.write.newDataKeptAt.title": "Seu arquivo novo ficou com outro nome",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

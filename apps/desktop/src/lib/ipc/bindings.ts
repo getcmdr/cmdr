@@ -1379,16 +1379,19 @@ export const commands = {
       | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
       | { type: 'symlink_loop'; path: string }
       /**
-       *  The destination's file system refused to hold a symlink the copy carries
-       *  (a share or file system with no link operation: `ENOTSUP`, `ENOSYS`; Windows, which makes none yet).
-       *  The link is made under a temp name first, so whatever held `path` is still
-       *  there, untouched; `path` is the name the link was meant to take.
-       *
+       *  The destination's file system refused to hold a symlink the copy carries (no link
+       *  operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
+       *  temp name, so whatever held `path`, the name the link was meant to take, is untouched.
        *  ❗ Built from the errno at the link's creation
-       *  (`error_classification::classify_link_creation_error`), ❌ never from a
-       *  message.
+       *  (`error_classification::classify_link_creation_error`), ❌ never from a message.
        */
       | { type: 'links_not_supported'; path: string }
+      /**
+       *  Windows refused a symlink because Cmdr may not make one (`ERROR_PRIVILEGE_NOT_HELD`: no
+       *  Developer Mode, no elevated token), though the drive holds links. Staged and built like
+       *  [`LinksNotSupported`](Self::LinksNotSupported).
+       */
+      | { type: 'links_need_developer_mode'; path: string }
       | { type: 'cancelled'; message: string }
       /**
        *  Device was disconnected during the operation (USB, MTP, etc.).
@@ -29255,16 +29258,19 @@ export type WriteOperationError =
   | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
   | { type: 'symlink_loop'; path: string }
   /**
-   *  The destination's file system refused to hold a symlink the copy carries
-   *  (a share or file system with no link operation: `ENOTSUP`, `ENOSYS`; Windows, which makes none yet).
-   *  The link is made under a temp name first, so whatever held `path` is still
-   *  there, untouched; `path` is the name the link was meant to take.
-   *
+   *  The destination's file system refused to hold a symlink the copy carries (no link
+   *  operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
+   *  temp name, so whatever held `path`, the name the link was meant to take, is untouched.
    *  ❗ Built from the errno at the link's creation
-   *  (`error_classification::classify_link_creation_error`), ❌ never from a
-   *  message.
+   *  (`error_classification::classify_link_creation_error`), ❌ never from a message.
    */
   | { type: 'links_not_supported'; path: string }
+  /**
+   *  Windows refused a symlink because Cmdr may not make one (`ERROR_PRIVILEGE_NOT_HELD`: no
+   *  Developer Mode, no elevated token), though the drive holds links. Staged and built like
+   *  [`LinksNotSupported`](Self::LinksNotSupported).
+   */
+  | { type: 'links_need_developer_mode'; path: string }
   | { type: 'cancelled'; message: string }
   /**
    *  Device was disconnected during the operation (USB, MTP, etc.).

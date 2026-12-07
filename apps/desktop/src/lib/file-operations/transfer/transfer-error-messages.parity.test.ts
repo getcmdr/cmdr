@@ -869,6 +869,18 @@ const cases: Case[] = [
     },
   },
   {
+    // Says the drive holds links and what to turn on: the refusal is Windows', not the drive's.
+    name: 'links_need_developer_mode',
+    error: { type: 'links_need_developer_mode', path: 'C:/Users/test_user_1/notes.txt' },
+    expected: {
+      title: 'Turn on Developer Mode to copy links',
+      message:
+        'Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at C:/Users/test_user_1/notes.txt. Nothing there changed.',
+      suggestion:
+        'Turn on Developer Mode in Windows Settings (search for “Developer settings”), then copy again. Or leave the link out of what you copy.',
+    },
+  },
+  {
     // Names the file: a move involves two, and "this file" left a reader guessing
     // between the one being moved and the one at the destination (cmdr-reports#17).
     name: 'delete_pending',

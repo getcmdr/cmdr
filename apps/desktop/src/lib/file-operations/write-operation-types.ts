@@ -268,6 +268,9 @@ export type WriteOperationError =
   // The destination's file system can't hold a symlink the copy carries. The link
   // is made under a temp name first, so whatever held `path` is untouched.
   | { type: 'links_not_supported'; path: string }
+  // Windows refused a symlink because Cmdr may not make one (no Developer Mode, not
+  // elevated); the drive holds links. Staged like `links_not_supported`.
+  | { type: 'links_need_developer_mode'; path: string }
   | { type: 'cancelled'; message: string }
   // `side` is null for a backend session that dropped (MTP, SMB), which has no
   // mount table behind it: the copy stays the volume-agnostic one.

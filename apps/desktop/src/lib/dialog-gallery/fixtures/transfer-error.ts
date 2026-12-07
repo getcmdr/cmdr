@@ -222,6 +222,11 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
     operationType: 'copy',
     error: { type: 'links_not_supported', path: '/Volumes/USB/projects/current' },
   },
+  // A symlink copied on Windows without Developer Mode.
+  links_need_developer_mode: {
+    operationType: 'copy',
+    error: { type: 'links_need_developer_mode', path: 'C:/Users/test_user_11/projects/current' },
+  },
   cancelled: {
     operationType: 'copy',
     error: { type: 'cancelled', message: 'Cancelled after 1,284 of 12,900 files' },

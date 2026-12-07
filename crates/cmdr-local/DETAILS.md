@@ -396,6 +396,15 @@ nearly every method and hide which answers are real.
   reports as `LinksNotSupported`; ❌ never elevate, and ❌ never fall back to a junction. **Why**: a junction is a
   different thing (folders only, absolute targets, resolved by the server on a share), so a copy that quietly made one
   would land something other than what the source holds. An access refusal stays a permission refusal.
+- **A local copy's link** (`LocalLink`, `links.rs`, #1376): the write engine's local copy reads a link at the source and
+  makes the SAME kind at the destination: a junction as a junction (its whole reparse data buffer read with
+  `FSCTL_GET_REPARSE_POINT` and written onto a fresh empty folder with `FSCTL_SET_REPARSE_POINT`, the folder removed
+  again on a refusal), a symlink as a file or folder symlink by the `FILE_ATTRIBUTE_DIRECTORY` on the link itself, its
+  target as stored. **Why** not `create_symlink`'s rule: a copy has the source, so it keeps the source's kind, which a
+  dangling target or a relative one that resolves differently beside the new name would otherwise flip. A junction needs
+  no privilege, so a junction copies without Developer Mode; a symlink without it refuses `ERROR_PRIVILEGE_NOT_HELD`,
+  which the engine reports as `LinksNeedDeveloperMode` (the volume's `create_symlink` still folds it into
+  `NotSupported`). Pinned by `crates/cmdr-operations/src/transfer/windows_link_carry_tests.rs` on the Windows lane.
 - **`has_trash`** reads `recycle_bin.rs`, the ONE "does this drive keep a Recycle Bin" answer (a fixed disk Windows
   names a volume GUID for, its bin not turned off), which the app's switcher row and the Recycle Bin arm's refusal read
   too, so the three can't disagree (#1332). A share's mount class says no first, with no call to it; the rest reads live

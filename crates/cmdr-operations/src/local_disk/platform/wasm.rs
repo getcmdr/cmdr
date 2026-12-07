@@ -8,6 +8,7 @@ use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
 
 use super::super::{WriteProbe, no_local_disk};
+use super::LinkCopyFailure;
 
 pub(crate) fn mode_of(permissions: &std::fs::Permissions) -> u32 {
     if permissions.readonly() { 0o444 } else { 0o644 }
@@ -25,8 +26,12 @@ pub(crate) fn with_mode(options: &mut std::fs::OpenOptions, _mode: u32) -> &mut 
     options
 }
 
-pub(crate) fn symlink(_target: &Path, _link: &Path) -> std::io::Result<()> {
-    Err(no_local_disk())
+pub(crate) fn copy_link(_source: &Path, _link: &Path) -> Result<(), LinkCopyFailure> {
+    Err(LinkCopyFailure::Make(no_local_disk()))
+}
+
+pub(crate) fn link_needs_privilege(_e: &std::io::Error) -> bool {
+    false
 }
 
 pub(crate) fn remove_leaf(_path: &Path) -> std::io::Result<()> {
