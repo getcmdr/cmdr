@@ -430,8 +430,9 @@ impl Volume for LocalWindowsVolume {
     }
 
     /// A file or folder symlink by what `target` names now (`links.rs`), stored verbatim.
-    /// ❗ Never elevates: no privilege to make links is `NotSupported`, a typed "this drive
-    /// holds no links", which the engine reports as `LinksNotSupported`.
+    /// ❗ Never elevates: no privilege to make links is `PermissionDenied` carrying
+    /// `ERROR_PRIVILEGE_NOT_HELD`, which the engine reports as `LinksNeedDeveloperMode`; a
+    /// filesystem without links is `NotSupported` (`LinksNotSupported`).
     fn create_symlink<'a>(
         &'a self,
         path: &'a AppPath,
@@ -442,7 +443,12 @@ impl Volume for LocalWindowsVolume {
         Box::pin(blocking("create_symlink", move || {
             let at = at?;
             links::create_symlink_at(&at.os, &target).map_err(|e| {
-                if links::holds_no_links(e.raw_os_error()) {
+                if links::needs_link_privilege(e.raw_os_error()) {
+                    VolumeError::PermissionDenied {
+                        path: at.app.as_str().to_owned(),
+                        raw_os_error: e.raw_os_error(),
+                    }
+                } else if links::holds_no_links(e.raw_os_error()) {
                     VolumeError::NotSupported
                 } else {
                     at.error(&e)

@@ -481,6 +481,13 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         // in a report; the details block still shows them. No folder: ❌ naming
         // one we didn't prove with `access(W_OK)` is what the local path exists
         // to avoid.
+        // A symlink Windows won't let Cmdr make (no Developer Mode): the drive
+        // holds links, so it's ❌ never "this drive can't hold links" (#1376).
+        e @ VolumeError::PermissionDenied { .. } if crate::error_classification::volume_link_needs_privilege(&e) => {
+            WriteOperationError::LinksNeedDeveloperMode {
+                path: context_path.to_string(),
+            }
+        }
         VolumeError::PermissionDenied { path, raw_os_error } => {
             let message: ErrorDetail = match raw_os_error {
                 Some(errno) => std::io::Error::from_raw_os_error(errno).to_string().into(),

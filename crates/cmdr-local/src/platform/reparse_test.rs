@@ -1,16 +1,28 @@
-use super::{ATTRIBUTE_REPARSE_POINT, ReparseKind, TAG_MOUNT_POINT, TAG_SYMLINK, holds_no_links};
+use super::{ATTRIBUTE_REPARSE_POINT, ReparseKind, TAG_MOUNT_POINT, TAG_SYMLINK, holds_no_links, needs_link_privilege};
 
 #[test]
-fn no_privilege_and_no_link_support_mean_the_drive_holds_no_links() {
-    for code in [1314, 50, 1] {
+fn no_link_support_means_the_drive_holds_no_links() {
+    for code in [50, 1] {
         assert!(holds_no_links(Some(code)), "{code}");
     }
+    assert!(
+        !holds_no_links(Some(1314)),
+        "no privilege is Developer Mode's answer, not the drive's"
+    );
     assert!(
         !holds_no_links(Some(5)),
         "an access refusal is the folder's, not the drive's"
     );
     assert!(!holds_no_links(Some(183)), "a taken name is no answer about links");
     assert!(!holds_no_links(None));
+}
+
+#[test]
+fn only_privilege_not_held_needs_the_link_privilege() {
+    assert!(needs_link_privilege(Some(1314)));
+    for code in [Some(1), Some(5), Some(50), None] {
+        assert!(!needs_link_privilege(code), "{code:?}");
+    }
 }
 
 const DIRECTORY: u32 = 0x10;

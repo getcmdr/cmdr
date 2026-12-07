@@ -4,7 +4,8 @@
 //!
 //! ❗ Making a symlink takes Developer Mode or an elevated token; Cmdr never elevates, so
 //! without either the OS refuses (`ERROR_PRIVILEGE_NOT_HELD`) and the volume answers
-//! `NotSupported`, which the engine counts as "this destination holds no links"
+//! `PermissionDenied` carrying that code, which the engine reports as
+//! `LinksNeedDeveloperMode`. A filesystem without links answers `NotSupported`
 //! (`LinksNotSupported`). A junction needs no privilege, but it's a different thing (absolute
 //! targets only, folders only, resolved on the server for a share), so a link is never quietly
 //! made one.
@@ -15,7 +16,7 @@ use std::path::{Component, Path, PathBuf};
 use cmdr_fs::volume::VolumeError;
 
 use super::super::reparse::ReparseKind;
-pub(crate) use super::super::reparse::holds_no_links;
+pub(crate) use super::super::reparse::{holds_no_links, needs_link_privilege};
 
 /// The kind of reparse point at `os` itself, never followed: `GetFileInformationByHandleEx`'s
 /// `FileAttributeTagInfo` on a handle that opens the reparse point (and, with backup semantics,

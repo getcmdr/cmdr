@@ -57,15 +57,21 @@ const ERROR_NOT_SUPPORTED: i32 = 50;
 const ERROR_PRIVILEGE_NOT_HELD: i32 = 1314;
 
 /// Whether a refused `CreateSymbolicLinkW` (its Win32 code) means "this destination can't
-/// hold the link", the trait's `NotSupported`, rather than a refusal of this one name: no
-/// privilege to make links at all, or a filesystem without them. ❗ An access refusal
-/// (`ERROR_ACCESS_DENIED`) stays a permission refusal: it's the folder's DACL, and telling
-/// that person their drive can't hold links would be wrong.
+/// hold the link", the trait's `NotSupported`, rather than a refusal of this one name: a
+/// filesystem without links. ❗ An access refusal (`ERROR_ACCESS_DENIED`) stays a permission
+/// refusal: it's the folder's DACL, and telling that person their drive can't hold links
+/// would be wrong. No privilege is [`needs_link_privilege`], never this: the drive holds
+/// links, and the person can allow Cmdr to make them.
 pub(crate) fn holds_no_links(code: Option<i32>) -> bool {
-    matches!(
-        code,
-        Some(ERROR_PRIVILEGE_NOT_HELD | ERROR_NOT_SUPPORTED | ERROR_INVALID_FUNCTION)
-    )
+    matches!(code, Some(ERROR_NOT_SUPPORTED | ERROR_INVALID_FUNCTION))
+}
+
+/// Whether a refused `CreateSymbolicLinkW` (its Win32 code) means this process may not make
+/// symlinks (`ERROR_PRIVILEGE_NOT_HELD`: no Developer Mode, not elevated). The volume answers
+/// it as `PermissionDenied` carrying that code, which the engine reports as
+/// `LinksNeedDeveloperMode` (#1376).
+pub(crate) fn needs_link_privilege(code: Option<i32>) -> bool {
+    code == Some(ERROR_PRIVILEGE_NOT_HELD)
 }
 
 #[cfg(test)]
