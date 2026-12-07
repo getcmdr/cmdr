@@ -49,7 +49,12 @@ pub(crate) static STUCK: LazyLock<Stuck> = LazyLock::new(Stuck::default);
 impl Stuck {
     /// Whether `volume_id` already holds as many calls as a card may leave out.
     pub(crate) fn is_full(&self, volume_id: &str) -> bool {
-        self.0.lock_ignore_poison().get(volume_id).copied().unwrap_or(0) >= MAX_STUCK_PER_VOLUME
+        self.calls_out(volume_id) >= MAX_STUCK_PER_VOLUME
+    }
+
+    /// How many calls `volume_id` holds right now.
+    pub(crate) fn calls_out(&self, volume_id: &str) -> usize {
+        self.0.lock_ignore_poison().get(volume_id).copied().unwrap_or(0)
     }
 
     /// Counts one call on `volume_id` until the guard drops, which is when the
