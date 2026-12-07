@@ -250,6 +250,32 @@ describe('ContextMenu placement at the window edges', () => {
     expect(surface.style.top).toBe(`${String(expected.top)}px`)
   })
 
+  // Windows' look collapses the glyph column to nothing in a menu with no check, so a menu whose
+  // only glyphs are app icons ("Open with") drew every icon zero pixels wide (#1498).
+  it('reserves the glyph column for app icons, and not in a menu with neither icon nor check', async () => {
+    const { menu } = await setup()
+    menu.open({ rows: ROWS, at: { x: 40, y: 50 }, fromKeyboard: false })
+    await settle()
+    expect(surfaces()[0].hasAttribute('data-has-glyphs')).toBe(false)
+    await press('Escape')
+
+    const icon = 'data:image/webp;base64,AAAA'
+    const iconRow: Row = {
+      kind: 'item',
+      id: 'open_with_notepad',
+      label: { text: 'Notepad' },
+      shortcut: null,
+      ariaKeyshortcuts: null,
+      enabled: true,
+      icon,
+    }
+    menu.open({ rows: [iconRow, ...ROWS.slice(1)], at: { x: 40, y: 50 }, fromKeyboard: false })
+    await settle()
+    const [surface] = surfaces()
+    expect(surface.hasAttribute('data-has-glyphs')).toBe(true)
+    expect(surface.querySelector('.command-menu-glyph-icon')?.getAttribute('src')).toBe(icon)
+  })
+
   it('scrolls a menu taller than the window', async () => {
     MENU.height = H * 2
     try {

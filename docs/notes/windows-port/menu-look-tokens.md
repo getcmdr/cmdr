@@ -165,7 +165,8 @@ Added with the component (task 63 step 4), from the same sources:
 - `--spacing-menu-row-padding-start` / `-end` (the old `-inline` split, so a caller's look can differ by side, as the
   demo's macOS menus do), `--spacing-menu-row-min-height` (WinUI sets none: 0).
 - `--spacing-menu-glyph-size` (12, the check and bullet glyph) and `--spacing-menu-glyph-column-empty` (0: WinUI's
-  placeholder states apply only when a row holds a check, radio, or icon).
+  placeholder states apply only when a row holds a check, radio, or icon; `MenuSurface`'s `hasGlyphs` counts an item's
+  `icon` too, #1498). `--spacing-menu-icon-size` (16, `MenuFlyoutItem`'s `IconRoot`) sizes an app icon there.
 - `--font-menu-header-size`, `--color-menu-header-fg`, `--spacing-menu-header-min-height`: WinUI's menus have no header
   line; Cmdr's context menus lead with one, drawn as caption text (`CaptionTextBlockFontSize` 12) in
   `TextFillColorSecondary`, contrast `CanvasText`. Cmdr's own choice, for the look check.

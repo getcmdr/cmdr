@@ -1008,9 +1008,10 @@ light, dark, reduced transparency, and contrast themes.
 house look); 2px of block padding; a 96px floor on Windows. Fixed-positioned, kept inside the window: a flyout or
 submenu flips or scrolls at the edge, a context menu flips on either axis around the pointer.
 
-**Rows:** 4px rounded rows inset 4px (Windows), the check or radio glyph column (28px on Windows, collapsed in a menu
-without one; always reserved in the house look), the label, the shortcut 24px after it in secondary text at caption
-size, and the submenu chevron. A context menu's header line names what it acts on, in caption-size secondary text.
+**Rows:** 4px rounded rows inset 4px (Windows), the check, radio, or app-icon glyph column (28px on Windows with a 16px
+app icon, collapsed in a menu without one; always reserved in the house look), the label, the shortcut 24px after it in
+secondary text at caption size, and the submenu chevron. A context menu's header line names what it acts on, in
+caption-size secondary text.
 
 **States:** the pointer's row takes the hover fill; the keyboard's row takes WinUI's system focus visual (a 2px outer
 and 1px inner ring) and no fill on Windows, the hover fill in the house look; a submenu row whose submenu is open keeps

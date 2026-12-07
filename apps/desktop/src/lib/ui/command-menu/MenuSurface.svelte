@@ -58,7 +58,9 @@
 
     let position = $state<{ left: number; top: number; maxHeight: number } | null>(null)
 
-    const hasGlyphs = $derived(surface.rows.some((row) => row.kind === 'check'))
+    // A check or an app's icon needs the glyph column, which Windows' look collapses to nothing
+    // otherwise: an icon-only menu ("Open with") drew its icons zero pixels wide (#1498).
+    const hasGlyphs = $derived(surface.rows.some((row) => row.kind === 'check' || (row.kind === 'item' && !!row.icon)))
 
     /** The surface the keyboard is in, which holds DOM focus: the deepest with a cursor. */
     const isActive = $derived(stack.activeDepth === depth)
@@ -327,10 +329,10 @@
         height: var(--spacing-menu-glyph-size);
     }
 
-    /* An app's icon fills the glyph cell, as File Explorer's "Open with" draws it. */
+    /* An app's icon at the look's icon size, as File Explorer's "Open with" draws it. */
     .command-menu-glyph-icon {
-        width: 100%;
-        height: 100%;
+        width: var(--spacing-menu-icon-size);
+        height: var(--spacing-menu-icon-size);
         object-fit: contain;
     }
 

@@ -61,6 +61,8 @@
   --spacing-menu-glyph-size: calc(14px * var(--font-scale));
   --spacing-menu-glyph-column: calc(14px * var(--font-scale) + var(--spacing-sm));
   --spacing-menu-glyph-column-empty: calc(14px * var(--font-scale) + var(--spacing-sm));
+  /* An app's icon in the glyph column (a page-drawn "Open with"): the glyph's size. */
+  --spacing-menu-icon-size: var(--spacing-menu-glyph-size);
 
   /* A context menu's header line, naming what it acts on */
   --font-menu-header-size: var(--font-size-sm);
@@ -198,6 +200,8 @@
   --spacing-menu-glyph-size: 12px;
   --spacing-menu-glyph-column: 28px;
   --spacing-menu-glyph-column-empty: 0px; /* a length, since `calc()` refuses a bare 0 */
+  /* MenuFlyoutItem's IconRoot is 16×16: an app's icon fills that, in the same 28px column. */
+  --spacing-menu-icon-size: 16px;
 
   /* WinUI's menus have no header line; Cmdr's context menus lead with one, drawn as caption
      text (CaptionTextBlockFontSize 12) in TextFillColorSecondary, the accelerator text's color. */
