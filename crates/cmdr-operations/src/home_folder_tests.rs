@@ -263,7 +263,12 @@ async fn another_users_home_folder_stays_deletable() {
 async fn a_delete_on_another_volume_is_not_the_home_folders_business() {
     let (_root, home) = disk_home("home-guard-other-volume");
     let engine = engine_guarding(&home);
-    assert_eq!(engine.home_folder_hit("usb-1", &[home]), None);
+    assert_eq!(engine.home_folder_hit("usb-1", &[typed(&home)]), None);
+}
+
+/// A scratch path as the app path a start takes.
+fn typed(path: &Path) -> cmdr_fs::app_path::AppPathBuf {
+    cmdr_fs::app_path::AppPathBuf::from_native_unicode(path).expect("a test path is text")
 }
 
 fn refused_as(result: &Option<WriteOperationError>) -> Option<(HomeFolderRelation, HomeFolderAction)> {
@@ -285,16 +290,16 @@ async fn the_guard_answers_each_action_before_anything_opens() {
         HomeFolderAction::Rename,
     ] {
         assert_eq!(
-            refused_as(&engine.home_folder_guard("root", std::slice::from_ref(&home), action)),
+            refused_as(&engine.home_folder_guard("root", &[typed(&home)], action)),
             Some((HomeFolderRelation::IsHome, action))
         );
         assert_eq!(
-            refused_as(&engine.home_folder_guard("root", std::slice::from_ref(&users), action)),
+            refused_as(&engine.home_folder_guard("root", &[typed(&users)], action)),
             Some((HomeFolderRelation::HoldsHome, action))
         );
         assert!(
             engine
-                .home_folder_guard("root", &[root.join("Users/other")], action)
+                .home_folder_guard("root", &[typed(&root.join("Users/other"))], action)
                 .is_none()
         );
     }
@@ -379,7 +384,10 @@ async fn a_rename_of_the_home_folder_refuses_at_the_preflight_and_the_rename() {
     let renamed = home.with_file_name("someone-else");
 
     let preflight = engine
-        .check_rename_permission_for_volume(home.clone(), "root".into())
+        .check_rename_permission_for_volume(
+            cmdr_fs::app_path::AppPathBuf::from_native_unicode(&home).expect("a test path is text"),
+            "root".into(),
+        )
         .await;
     assert!(
         matches!(

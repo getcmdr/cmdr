@@ -12,9 +12,8 @@
 //!   ([`refused`]).
 //! - **A write start's paths** ([`start_path`]) are read here as app paths, the type the
 //!   engine's starts take; text that's no app path (relative, empty) is refused with the
-//!   `..`. The engine's pre-checks and the instant ops outside the starts (the single
-//!   trash, the rename pre-flight) still take `std::path` values ([`checked`]), handed on
-//!   as sent: each drops a trailing `/` itself (`crates/cmdr-operations/src/wire_paths.rs`).
+//!   `..`. The rename pre-flight takes one too. The single trash and the trash-folder
+//!   lookup are OS-only, so their path crosses down once here ([`local`]).
 //! - **A person-typed destination** (the transfer dialog's box) anchors on its volume's root
 //!   ([`anchored`]), and a `..` in it is no sender bug: [`destination`] resolves it through the
 //!   typed-path resolver on the volume doing the write, so the probes, the conflict scan, and
@@ -131,12 +130,16 @@ pub(crate) fn routes_over_its_parent(text: &str) -> bool {
     matches!(app_path(text), Ok(Some(path)) if crate::file_system::volume::manager::app_path_routes_over_its_parent(&path))
 }
 
-/// A path for an engine entry point that still takes `std::path` (the single trash, the
-/// trash-folder lookup, the rename pre-flight), checked: refused for a `..`, else the text as
-/// sent (the entry point drops a trailing `/` itself, byte for byte).
-pub(crate) fn checked(text: &str) -> Result<PathBuf, WirePathRefused> {
-    app_path(text)?;
-    Ok(PathBuf::from(text))
+/// Wire text an OS-only engine entry point acts on (the single trash, the trash-folder
+/// lookup), read as [`app_path`] reads it and crossed down once through `to_native`: `None`
+/// for text that names no file this OS holds (no app path, a scheme path, the other OS's
+/// shape), which the caller answers as nothing there.
+///
+/// # Errors
+///
+/// [`WirePathRefused`] for a `..` name, logged as the sender bug it is.
+pub(crate) fn local(text: &str) -> Result<Option<PathBuf>, WirePathRefused> {
+    Ok(app_path(text)?.and_then(|path| path.to_native().ok()))
 }
 
 /// Text a `std::path` API reads LEXICALLY, handed on as sent with no `..` check: the write
@@ -150,9 +153,9 @@ pub(crate) fn as_sent_std_path(text: &str) -> PathBuf {
     crate::app_text::as_std_path_text(text)
 }
 
-/// A write pre-check's rows (the home-folder guard, the scan preview) as its engine call takes
-/// them: [`as_sent_std_path`], `~` expanded on the local volume only (a phone's or a share's
-/// path is volume-relative, `commands/CLAUDE.md`).
+/// The scan preview's rows as its engine call takes them: [`as_sent_std_path`], `~` expanded
+/// on the local volume only (a phone's or a share's path is volume-relative,
+/// `commands/CLAUDE.md`).
 pub(crate) fn pre_check_rows(rows: &[String], is_local: bool) -> Vec<PathBuf> {
     let as_sent = |row: &String| {
         if is_local {
@@ -162,6 +165,24 @@ pub(crate) fn pre_check_rows(rows: &[String], is_local: bool) -> Vec<PathBuf> {
         }
     };
     rows.iter().map(as_sent).collect()
+}
+
+/// [`pre_check_rows`] as app paths, for a pre-check that takes them (the home-folder guard):
+/// each row read as [`start_path`] reads it, `~` expanded on the local volume only.
+///
+/// # Errors
+///
+/// As [`start_path`], refusing the set on the first refusal.
+pub(crate) fn pre_check_paths(rows: &[String], is_local: bool) -> Result<Vec<AppPathBuf>, WirePathRefused> {
+    rows.iter()
+        .map(|row| {
+            if is_local {
+                start_path(&cmdr_fs::tilde::expand_tilde(row))
+            } else {
+                start_path(row)
+            }
+        })
+        .collect()
 }
 
 /// A write start's path (copy, move, delete, trash, rename, compress), as the engine's

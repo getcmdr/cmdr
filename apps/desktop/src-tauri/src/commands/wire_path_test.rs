@@ -25,7 +25,10 @@ fn a_path_built_from_a_listing_row_is_unchanged() {
         "s3://AKIA@host:443/b/a.txt",
     ] {
         assert_eq!(typed(row), row, "{row}");
-        assert_eq!(checked(row), Ok(PathBuf::from(row)), "{row}");
+        // An OS-only entry point gets the row's own bytes, or nothing where no file here has it.
+        if let Some(native) = local(row).expect("no `..`") {
+            assert_eq!(native, PathBuf::from(row), "{row}");
+        }
     }
 }
 
@@ -55,7 +58,7 @@ fn a_dot_dot_name_is_refused() {
             path: text.to_owned(),
             why: NotAnAppPath::DotName,
         };
-        assert_eq!(checked(text), Err(refusal.clone()), "{text}");
+        assert_eq!(local(text), Err(refusal.clone()), "{text}");
         assert_eq!(on_volume(text), Err(refusal), "{text}");
         assert_eq!(read_on_volume(text), Err(NotAnAppPath::DotName), "{text}");
     }
@@ -67,12 +70,12 @@ fn a_name_holding_dots_is_no_dot_dot() {
     assert_eq!(typed("/x/..y/z.."), "/x/..y/z..");
 }
 
-/// Text that's no app path (no root): an engine start keeps today's answer, its text as
-/// sent; a volume call has no place to ask about, so it's refused.
+/// Text that's no app path (no root) names no file an OS-only entry point could act on, and
+/// a volume call has no place to ask about, so it's refused.
 #[test]
-fn text_with_no_root_is_kept_for_a_start_and_refused_for_a_volume() {
-    assert_eq!(checked("relative/dir/"), Ok(PathBuf::from("relative/dir/")));
-    assert_eq!(checked(""), Ok(PathBuf::new()));
+fn text_with_no_root_names_no_local_file_and_is_refused_for_a_volume() {
+    assert_eq!(local("relative/dir/"), Ok(None));
+    assert_eq!(local(""), Ok(None));
     assert!(matches!(
         on_volume("relative/dir"),
         Err(WirePathRefused {
@@ -89,7 +92,7 @@ fn text_with_no_root_is_kept_for_a_start_and_refused_for_a_volume() {
 fn an_escape_range_code_point_crosses_byte_for_byte() {
     let text = "/x/caf\u{10FEE9}.txt";
     assert!(is_escape('\u{10FEE9}'));
-    assert_eq!(checked(text), Ok(PathBuf::from(text)));
+    assert_eq!(local(text), Ok(Some(PathBuf::from(text))));
     let native = on_volume(text).expect("an app path").to_native().expect("a local path");
     assert_eq!(native.to_str(), Some(text));
     // The write starts take the same value (`cmdr-operations`' `wire_paths.rs` pins its bytes).

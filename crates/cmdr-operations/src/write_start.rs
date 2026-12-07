@@ -50,13 +50,13 @@ impl Operations {
         let root = cmdr_fs::volume::DEFAULT_VOLUME_ID;
         #[cfg(not(target_family = "wasm"))]
         if self.host().volumes().local_disk(root).is_some() {
-            // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
-            let sources = engine_paths(&sources);
-            let destination = engine_path(&destination);
             // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
             if let Some(refusal) = self.home_folder_guard(root, &sources, HomeFolderAction::Move) {
                 return Err(refusal);
             }
+            // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
+            let sources = engine_paths(&sources);
+            let destination = engine_path(&destination);
             validate_transfer_leaves(&config.leaves, &sources, &destination, LeafIdentity::NamesAndInodes)?;
             return self
                 .local_move_start(
@@ -119,7 +119,7 @@ impl Operations {
         );
 
         // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
-        if let Some(refusal) = self.home_folder_guard(&volume_id_str, &sources, HomeFolderAction::Delete) {
+        if let Some(refusal) = self.home_folder_guard(&volume_id_str, &typed_sources, HomeFolderAction::Delete) {
             return Err(refusal);
         }
 
@@ -195,9 +195,11 @@ impl Operations {
         // Never the person's own home folder, nor a folder holding it
         // (`home_folder.rs`). Before the preview is freed: the dialog that asked
         // is still up and owns it.
-        if let Some(refusal) =
-            self.home_folder_guard(cmdr_fs::volume::DEFAULT_VOLUME_ID, &sources, HomeFolderAction::Delete)
-        {
+        if let Some(refusal) = self.home_folder_guard(
+            cmdr_fs::volume::DEFAULT_VOLUME_ID,
+            &typed_sources,
+            HomeFolderAction::Delete,
+        ) {
             return Err(refusal);
         }
 

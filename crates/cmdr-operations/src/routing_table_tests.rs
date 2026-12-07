@@ -269,7 +269,10 @@ async fn rename_preflight(volume_id: &str) -> Ran {
     let only_in_memory = rig.mem_root.path().join("a.txt");
     match rig
         .engine
-        .check_rename_permission_for_volume(only_in_memory, id(volume_id).into())
+        .check_rename_permission_for_volume(
+            cmdr_fs::app_path::AppPathBuf::from_native_unicode(&only_in_memory).expect("a test path is text"),
+            id(volume_id).into(),
+        )
         .await
     {
         Ok(()) => Ran::Volume,

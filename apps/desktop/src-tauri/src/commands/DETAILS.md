@@ -553,9 +553,10 @@ The rules at this edge:
   `to_native` and ❗ REFUSES one with no native spelling (a scheme path, a POSIX `/x` on Windows, a name Win32 can't
   store), fail closed: skipping it let a Windows box's native `C:\…\a.zip/x`, anchored as one name under `C:/`, past
   every route check (`write_ops_destination_test.rs`).
-  The engine entry points that still take `std::path` (the single trash, the trash-folder lookup, the rename
-  pre-flight, the home-folder pre-check, the scan preview) get the text as sent (`checked`, `pre_check_rows`), and
-  each drops a trailing `/` itself (`crates/cmdr-operations/src/wire_paths.rs`).
+  The rename pre-flight and the home-folder pre-check take app paths too (`start_path`, `pre_check_paths`). The
+  OS-only single trash and trash-folder lookup cross down once at the edge (`local`: `app_path`, then `to_native`;
+  text naming no file here is nothing there to trash). Only the scan preview still gets the text as sent
+  (`pre_check_rows`), and drops a trailing `/` itself (`crates/cmdr-operations/src/wire_paths.rs`).
 - **A volume call takes the typed path** (`on_volume`), a POSIX `/x` on Windows read as volume-relative; text that names
   no place is refused like a `..`. `read_on_volume` is the same without the bug report, for an agent's stored text.
   The unlock commands (and the MCP `unlock` tool) read their container path through `on_volume` before the route;
@@ -583,7 +584,7 @@ The rules at this edge:
   process's executable, a test's native fixture literal), and `volumes::os_mount_path` for mount-table text. ❌ Neither
   takes app text.
 - **A `std::path` API that reads the text lexically gets it as sent** (`as_sent_std_path` at the edge, `app_text::as_std_path_text`
-  below it, `pre_check_rows`): the write pre-checks, `get_name_rules`, the stored-spelling lookup, `root_echo`, the git
+  below it, `pre_check_rows`): the scan preview, `get_name_rules`, the stored-spelling lookup, `root_echo`, the git
   portal's rows (commit counts, the About card's snapshot), the operation log's lookup, the inspect tool's viewer and
   archive seams, a promise drag's rows, and the git chip's `repo_root` (❌ never rows another app or the OS opens:
   Open with, Services, a local drag, and the inspect tool's plain read cross through `app_text::native`) (Gotcha:

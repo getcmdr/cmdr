@@ -432,7 +432,7 @@ impl crate::Operations {
         let source_paths = engine_paths(&typed_sources);
         // Never the person's own home folder, nor a folder holding it: a move onto
         // another volume is copy-then-delete (`home_folder.rs`).
-        if let Some(refusal) = self.home_folder_guard(&source_volume_id, &source_paths, HomeFolderAction::Move) {
+        if let Some(refusal) = self.home_folder_guard(&source_volume_id, &typed_sources, HomeFolderAction::Move) {
             return Err(refusal);
         }
         // An archive SOURCE routes to the compound move-out op (extract via the copy
@@ -665,9 +665,9 @@ impl crate::Operations {
             path: name,
             message: "a new name is one name, not a path".into(),
         })?;
-        let sources: Vec<PathBuf> = typed_sources.iter().map(|source| engine_path(source)).collect();
+        let _sources: Vec<PathBuf> = typed_sources.iter().map(|source| engine_path(source)).collect();
         // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
-        if let Some(refusal) = self.home_folder_guard(&volume_id, &sources, HomeFolderAction::Rename) {
+        if let Some(refusal) = self.home_folder_guard(&volume_id, &typed_sources, HomeFolderAction::Rename) {
             return Err(refusal);
         }
         // Plain `get`: the route gates below refuse an in-zip or `.git` source or target.

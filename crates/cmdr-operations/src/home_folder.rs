@@ -28,6 +28,7 @@ use std::path::{Component, Path, PathBuf};
 use super::Operations;
 use super::mutation_error::MutationError;
 use super::types::{HomeFolderAction, HomeFolderRelation, WriteOperationError};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::file_identity::FileId;
 
 /// A source that names the home folder, or a folder holding it.
@@ -45,7 +46,27 @@ pub(crate) struct HomeFolderHit {
 impl Operations {
     /// The first of `sources` (on `volume_id`) a delete or trash must refuse for
     /// the home folder's sake, if any.
-    pub(crate) fn home_folder_hit(&self, volume_id: &str, sources: &[PathBuf]) -> Option<HomeFolderHit> {
+    ///
+    /// Typed: on the local disk each source crosses down once (`to_native`) for the lexical
+    /// and file-identity checks (a source with no native form, a scheme path, names nothing
+    /// there); on a host with no disk (the browser demo) each is compared with the home
+    /// folder as app paths, which hold no `.`, `..`, or trailing `/` to fold.
+    pub(crate) fn home_folder_hit(&self, volume_id: &str, sources: &[AppPathBuf]) -> Option<HomeFolderHit> {
+        if volume_id != cmdr_fs::volume::DEFAULT_VOLUME_ID {
+            return None;
+        }
+        let home = self.host().home_folder()?;
+        if self.host().volumes().local_disk(volume_id).is_some() {
+            let natives: Vec<PathBuf> = sources.iter().filter_map(|source| source.native_if_any()).collect();
+            return home_folder_hit(home, &natives, true);
+        }
+        sources.iter().find_map(|source| typed_home_hit(home, source))
+    }
+
+    /// [`Self::home_folder_hit`] for sources the scan preview still holds as sent, as
+    /// `std::path` text: the lexical and file-identity checks over them as they are. Goes when
+    /// the preview's start takes app paths.
+    pub(crate) fn home_folder_hit_as_sent(&self, volume_id: &str, sources: &[PathBuf]) -> Option<HomeFolderHit> {
         if volume_id != cmdr_fs::volume::DEFAULT_VOLUME_ID {
             return None;
         }
@@ -61,7 +82,7 @@ impl Operations {
     pub fn home_folder_guard(
         &self,
         volume_id: &str,
-        sources: &[PathBuf],
+        sources: &[AppPathBuf],
         action: HomeFolderAction,
     ) -> Option<WriteOperationError> {
         self.home_folder_hit(volume_id, sources)
@@ -73,8 +94,8 @@ impl Operations {
     }
 
     /// [`Self::home_folder_guard`] for an instant rename, as its typed refusal.
-    pub(crate) fn home_folder_rename_guard(&self, volume_id: &str, from: &Path) -> Result<(), MutationError> {
-        match self.home_folder_hit(volume_id, &[from.to_path_buf()]) {
+    pub(crate) fn home_folder_rename_guard(&self, volume_id: &str, from: &AppPath) -> Result<(), MutationError> {
+        match self.home_folder_hit(volume_id, &[from.to_owned()]) {
             Some(hit) => Err(MutationError::HomeFolder {
                 path: hit.path,
                 relation: hit.relation,
@@ -82,6 +103,25 @@ impl Operations {
             None => Ok(()),
         }
     }
+}
+
+/// The lexical rule of [`home_folder_hit`] over a typed `source`, for a host with no local
+/// disk: the home folder read as an app path, then equality or ancestry. A home folder with
+/// no app path (not Unicode text) holds nothing a typed path names.
+fn typed_home_hit(home: &Path, source: &AppPath) -> Option<HomeFolderHit> {
+    use cmdr_fs::app_path::PathArithmetic;
+    let home = AppPathBuf::from_native_unicode(home).ok()?;
+    let relation = if *source == *home {
+        HomeFolderRelation::IsHome
+    } else if PathArithmetic::starts_with(&*home, source) {
+        HomeFolderRelation::HoldsHome
+    } else {
+        return None;
+    };
+    Some(HomeFolderHit {
+        path: source.as_str().to_owned(),
+        relation,
+    })
 }
 
 /// [`Operations::home_folder_hit`]'s rule over a home folder in hand. `on_disk`

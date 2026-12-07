@@ -370,7 +370,7 @@ async fn delete_files_with(
 /// `home_folder.rs`). Asked before a confirm dialog or the rename editor opens,
 /// so no confirm UI ever shows for one the engine would refuse. Cheap: a path
 /// compare plus a few `stat`s. Before `install` there's no engine, so nothing
-/// to refuse with yet; the start itself refuses then.
+/// to refuse with yet; the start itself refuses then. A `..` row refuses.
 #[tauri::command]
 #[specta::specta]
 pub fn check_home_folder_guard(
@@ -380,8 +380,8 @@ pub fn check_home_folder_guard(
 ) -> Option<WriteOperationError> {
     let engine = operations().ok()?;
     let volume_id = volume_id.unwrap_or_else(|| "root".to_string());
-    let sources = wire_path::pre_check_rows(&sources, volume_id == "root");
-    engine.home_folder_guard(&volume_id, &sources, action)
+    let sources = wire_path::pre_check_paths(&sources, volume_id == "root").map_err(WriteOperationError::from);
+    sources.map_or_else(Some, |sources| engine.home_folder_guard(&volume_id, &sources, action))
 }
 
 /// Moves files to macOS Trash. Same events as `move_files` but with `operationType: trash`.

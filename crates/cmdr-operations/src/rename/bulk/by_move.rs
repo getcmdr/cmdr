@@ -16,7 +16,6 @@
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::twin_path;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::plan::{RenamePlanStep, build_execution_plan, spelled_destinations};
@@ -75,11 +74,7 @@ impl crate::Operations {
         // Collected, ❌ not a lazy `flat_map`: a closure held across the await makes the
         // future not general enough for a Tauri command to hold.
         // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
-        // The guard's one crossing: it compares `std::path` values against the home folder.
-        let sources: Vec<PathBuf> = rows
-            .iter()
-            .map(|row| crate::wire_paths::engine_path(&row.source))
-            .collect();
+        let sources: Vec<AppPathBuf> = rows.iter().map(|row| row.source.clone()).collect();
         if let Some(error) = self.home_folder_guard(&volume_id, &sources, HomeFolderAction::Rename) {
             return Err(RenameStartError::Engine { error });
         }

@@ -112,7 +112,7 @@ impl Operations {
         // refused at its start (`home_folder.rs`); refusing here too lets the
         // dialog say so up front, without sizing up the whole disk first.
         if purpose == ScanPreviewPurpose::Delete
-            && let Some(hit) = self.home_folder_hit(&source_volume_id, &sources)
+            && let Some(hit) = self.home_folder_hit_as_sent(&source_volume_id, &sources)
         {
             return Err(ScanPreviewRefusal::HomeFolder {
                 path: hit.path,

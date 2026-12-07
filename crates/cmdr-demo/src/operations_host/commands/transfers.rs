@@ -151,8 +151,11 @@ impl DemoOperations {
             "check_home_folder_guard" => {
                 let a: HomeFolderGuardArgs = parse(command, args)?;
                 let volume_id = a.volume_id.unwrap_or_else(|| self.volume_id.clone());
-                let sources: Vec<PathBuf> = a.sources.iter().map(PathBuf::from).collect();
-                ok(e.home_folder_guard(&volume_id, &sources, a.action))
+                // A row the page can't have sent is refused as the guard's own answer.
+                match self.wire_paths(&a.sources) {
+                    Ok(sources) => ok(e.home_folder_guard(&volume_id, &sources, a.action)),
+                    Err(refused) => ok(Some(refused)),
+                }
             }
             "cancel_write_operation" => {
                 let a: CancelArgs = parse(command, args)?;

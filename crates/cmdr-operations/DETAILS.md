@@ -1185,11 +1185,12 @@ format, with the host's path API limit and, on Windows, never weaker than Win32'
 
 ## The rename pre-flight, and who it applies to
 
-`check_rename_permission_for_volume` (`rename.rs`) is what the inline editor asks before it opens: parent writable
-(`access(W_OK)`), not user-immutable, not SIP-protected. All three are local syscalls, so **whether the check applies at
-all is the volume's answer, ❌ never the shape of its id**: it runs when `volume_id` is `"root"` or a registered volume
-reports `supports_local_fs_access()`, and returns `Ok` untouched otherwise, an id that resolves to no volume included
-(an unmount race is the rename's to word, and it does).
+`check_rename_permission_for_volume` (`rename/preflight.rs`) is what the inline editor asks before it opens: parent
+writable (`access(W_OK)`), not user-immutable, not SIP-protected. All three are local syscalls, so **whether the check
+applies at all is the volume's answer, ❌ never the shape of its id**: it runs when `volume_id` is `"root"` or a
+registered volume reports `supports_local_fs_access()`, and returns `Ok` untouched otherwise, an id that resolves to no
+volume included (an unmount race is the rename's to word, and it does). It takes the typed path and crosses it down once
+(`native_if_any`) only where it runs; a path with no native form there answers `NotFound`.
 
 A volume serving its own I/O spells its paths with a scheme (`sftp://root@host:22/srv/data/x.xml`), which
 `symlink_metadata` can't open, so running the check there doesn't answer the question — it manufactures a `NotFound`
