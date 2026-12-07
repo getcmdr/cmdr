@@ -560,6 +560,16 @@ const extraStates: Record<string, TransferErrorFixture> = {
     operationType: 'copy',
     error: { type: 'mounted_volume_inside', mountPoint: '/Users/test_user_11/projects/backup/nas', action: 'replace' },
   },
+  // A move onto a share whose files carry no id, meeting a file of the same name.
+  'cant_tell_if_same_file-move': {
+    operationType: 'move',
+    error: { type: 'cant_tell_if_same_file', path: '//testnas.local/public/reports/notes.txt' },
+  },
+  // A compress on such a share whose archive name is already taken.
+  'cant_tell_if_same_file-compress': {
+    operationType: 'compress',
+    error: { type: 'cant_tell_if_same_file', path: '//testnas.local/public/reports/reports.zip' },
+  },
   // A move onto an external drive of a project folder holding a mounted share.
   'mounted_volume_inside-move': {
     operationType: 'move',

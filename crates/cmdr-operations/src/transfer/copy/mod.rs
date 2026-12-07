@@ -32,7 +32,7 @@ use super::super::types::{
     WriteSourceItemDoneEvent,
 };
 use super::super::unique_name::{create_unique_dir, next_available_name};
-use super::super::validation::{may_be_same_file, validate_file_sizes_for_filesystem};
+use super::super::validation::{lands_on_itself, validate_file_sizes_for_filesystem};
 use super::named_destination::Landings;
 use super::transfer_driver::{DriverConfig, PostLoopIntent, TransferOutcome, drive_transfer_serial_sync};
 
@@ -277,9 +277,12 @@ pub(crate) fn copy_files_with_progress_inner(
 
     // A source that already lives at the destination is a request to DUPLICATE
     // it, not a conflict: redirect its whole subtree to a free ` (N)` name here
-    // and the conflict machinery is never consulted for it. Identity is
-    // `dev+ino` (`may_be_same_file`), which settles a symlinked parent, a
-    // case-differing path, and NFC/NFD in one comparison.
+    // and the conflict machinery is never consulted for it. Identity is the
+    // file id (`lands_on_itself`), which settles a symlinked parent, a
+    // case-differing path, and NFC/NFD in one comparison. Only a PROVEN self
+    // counts: a name the OS can't tell from its source (`Unknown`) is a clash
+    // like any other, so the person is asked, and an Overwrite they pick then
+    // refuses in `single_item.rs` (`cmdr_fs::file_identity` module docs).
     //
     // Asked per TOP-LEVEL source, once, BEFORE the loop: the loop iterates the
     // scan's LEAF files, and in a same-folder folder copy every leaf is its own
@@ -295,7 +298,7 @@ pub(crate) fn copy_files_with_progress_inner(
         };
         let default_dest = landing.to_path_buf();
         let original_dest = apply_dir_remap(&default_dest, &dir_remap);
-        if !may_be_same_file(source, &original_dest) {
+        if !lands_on_itself(source, &original_dest) {
             continue;
         }
         let unique_dest = if source.is_dir() {

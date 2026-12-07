@@ -700,18 +700,23 @@ conflict policy, and neither prompts. Why the suffix is ` (N)` rather than Finde
 selection") and a 10 GB video duplicates instantly, at no extra space. Worth not losing: anything that routes a
 duplicate through a rewrite rather than the ordinary copy path pays full bytes for what the filesystem gives away.
 
-**Why identity rather than paths.** `validation.rs::may_be_same_file` compares file ids (`dev+ino` on Unix, volume
-serial plus file id on Windows, read by path through `cmdr_fs::file_identity::same_node_at`), which settles a symlinked
+**Why identity rather than paths.** `validation.rs::lands_on_itself` compares file ids (`dev+ino` on Unix, volume serial
+plus file id on Windows, read by path through `cmdr_fs::file_identity::FileId::read_at`), which settles a symlinked
 parent, a case-differing path on APFS, and NFC/NFD normalization in one comparison. It FOLLOWS symlinks — that is what
 makes the symlinked-parent case work, so ❌ don't "fix" it to `Follow::NotLinks`.
 
-**The per-file guard refuses what it can't tell** (`copy/single_item.rs`, after conflict resolution, so it only ever
-sees an overwrite): `Same` skips the file as a self-collision, `Unknown` (a filesystem with no file id) stops the copy
-with `CantTellIfSameFile` before anything is written, ❌ never a skip, which reported the person's Overwrite as done
-(#1291). Pinned by `copy/overwrite_identity_tests.rs`, which runs on every OS. The top-level duplicate decision
-(`copy/mod.rs`) still takes `may_be_same` and duplicates on `Unknown`; the `unknown_identity_today_*` cells pin it until
-windows-port task 36 brings the asking flow. (`rename/` answers a narrower question with `symlink_metadata` because it
-must treat a symlink as its own entry; the two are deliberately different.)
+**Only a PROVEN `Same` is a self-collision; `Unknown` is a name clash that asks** (a filesystem whose ids read as zero,
+some SMB servers; never macOS, Linux, or a Windows local disk). Every top-level site asks `lands_on_itself` (copy's
+duplicate, move's already-in-place, the dry run, free space, `routing::transfer_would_land_on_its_source`), so the
+preview and the engine agree. Then a replace the person picks refuses with `CantTellIfSameFile` before anything is
+written: copy's per-file guard (`copy/single_item.rs`, asked only of the name that was TAKEN, since a Keep-both landing
+is this copy's own placeholder), move's same-type overwrite (`move_op::refuse_if_cant_tell`, plus the cross-FS landing,
+which asks of the ORIGINAL source because the staged copy is a new node), and a move of a folder onto a folder of its
+name, refused up front since folders merge without a question and a self-merge walks a tree into itself. A folder and a
+file are never one node, so `file_sameness` answers that pair `Different` with no ids. ❌ Never a skip, which reported
+the person's Overwrite as done (#1291). Pinned by `copy/overwrite_identity_tests.rs` and `unknown_identity_tests.rs`,
+which run on every OS. (`rename/` answers a narrower question with `symlink_metadata` because it must treat a symlink as
+its own entry; the two are deliberately different.)
 
 **The guard and the identity rule are one change, and a self-collision never reaches the conflict machinery.** An
 operation-level lexical verdict (`source.parent() == destination`) answers the wrong question at the wrong altitude: it
@@ -775,7 +780,7 @@ the overwrite/skip/rename radios, and hands the backend a pre-known-conflict lis
 handed `SourceItemInfo` (a name and a size, no source path) and so cannot answer at all; widening that DTO would mean
 touching three backends and every test double for a question one place can answer. That one place has to fork the way
 `copy_between_volumes` forks, because the two engines answer identity differently: both-local goes to the local engine
-and `may_be_same_file`'s file ids, everything else to the cross-volume engine and `is_the_same_item`'s one volume, same
+and `lands_on_itself`'s file ids, everything else to the cross-volume engine and `is_the_same_item`'s one volume, same
 parent, folded leaf. The filter is inert when the caller sends no `source_paths`, which is the pre-`sourceVolumeId`
 name-only shape.
 

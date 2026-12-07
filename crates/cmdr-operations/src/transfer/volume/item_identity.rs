@@ -15,7 +15,7 @@ use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::volume::Volume;
 
 /// Whether `source_path` and `dest_path` name the same item: the question
-/// `validation::may_be_same_file` settles with `dev+ino` on the local-FS side, asked
+/// `validation::lands_on_itself` settles with `dev+ino` on the local-FS side, asked
 /// the only way a volume can answer it.
 ///
 /// Same volume is `Arc::ptr_eq`, which is what every path in this directory

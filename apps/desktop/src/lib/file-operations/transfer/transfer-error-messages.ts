@@ -657,9 +657,6 @@ const NAMED_ITEM_FAMILY: Partial<Record<WriteOperationError['type'], string>> = 
   // An S3 folder that lists empty but keeps keys no path can address (`p//x`):
   // named, so the dialog explains the empty pane instead of saying "not empty".
   folder_holds_unlisted_items: 'folderHoldsUnlistedItems',
-  // An Overwrite onto a file the OS can't tell from its source (no file id): it
-  // might BE the source, so the copy stopped before truncating it (#1291).
-  cant_tell_if_same_file: 'cantTellIfSameFile',
   // A selection straddling a view (a backup's snapshots, an archive's inside, a
   // repository's history) and its drive. The item to leave out is the user's to find.
   sources_span_volumes: 'sourcesSpanVolumes',
@@ -888,9 +885,28 @@ function operationWordedMessage(
         }),
         suggestion: w(`duplicateSourceNames.suggestion.${operationType}`),
       }
+    // A replace onto a file the OS can't tell from its source (no file id): it
+    // might BE the source, so the operation stopped before replacing it (#1291).
+    // Worded per operation, since what was at stake differs: a copy's original, a
+    // move's item (or a folder it would merge into), a compress's source file.
+    case 'cant_tell_if_same_file': {
+      const family = CANT_TELL_FAMILY[operationType] ?? 'cantTellIfSameFile'
+      return {
+        title: w(`${family}.title`),
+        message: w(`${family}.message`, { path: escapeHtml(error.path) }),
+        suggestion: w(`${family}.suggestion`),
+      }
+    }
     default:
       return null
   }
+}
+
+/** The `cant_tell_if_same_file` family per operation; any other operation reads as a copy. */
+const CANT_TELL_FAMILY: Partial<Record<TransferOperationType, string>> = {
+  copy: 'cantTellIfSameFile',
+  move: 'cantTellIfMovingOntoItself',
+  compress: 'cantTellIfArchiveIsASource',
 }
 
 /**

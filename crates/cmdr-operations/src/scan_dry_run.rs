@@ -98,7 +98,7 @@ fn dry_run_scan_internal(
         // same-folder folder copy is its own self-collision, and a per-leaf
         // question would be answering about `docs/a.txt` instead of `docs/`.
         let lands_on_itself = calculate_dest_path(source, source, destination)
-            .is_ok_and(|dest_path| super::validation::may_be_same_file(source, &dest_path));
+            .is_ok_and(|dest_path| super::validation::lands_on_itself(source, &dest_path));
         dry_run_scan_recursive(
             source,
             source,

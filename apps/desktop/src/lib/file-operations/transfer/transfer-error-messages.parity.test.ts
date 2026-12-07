@@ -949,6 +949,32 @@ const cases: Case[] = [
         'If you’re sure they’re two different files, delete the one at the destination and copy again. Or copy to another folder, or keep both files under different names.',
     },
   },
+  {
+    // The same, for a move: its Overwrite, or a folder it would merge into.
+    name: 'cant_tell_if_same_file (move)',
+    error: { type: 'cant_tell_if_same_file', path: 'D:/Shared/test_user_1/notes.txt' },
+    op: 'move',
+    expected: {
+      title: 'This might be the item you’re moving',
+      message:
+        'This drive doesn’t say whether D:/Shared/test_user_1/notes.txt is the very item you’re moving, reached another way. Replacing it or merging into it could have lost your original, so Cmdr stopped the move here and left that item as it was.',
+      suggestion:
+        'If you’re sure they’re two different items, delete the one at the destination and move again. Or move to another folder, or keep both under different names.',
+    },
+  },
+  {
+    // A compress onto an existing archive that might be one of its source files.
+    name: 'cant_tell_if_same_file (compress)',
+    error: { type: 'cant_tell_if_same_file', path: 'D:/Shared/test_user_1/reports.zip' },
+    op: 'compress',
+    expected: {
+      title: 'This archive might be a file you’re compressing',
+      message:
+        'This drive doesn’t say whether the archive D:/Shared/test_user_1/reports.zip is one of the files you’re compressing, reached another way. Replacing it could have erased that file, so Cmdr didn’t start the compress.',
+      suggestion:
+        'Give the archive another name, or save it in another folder. If you’re sure it’s a different file, delete it first and compress again.',
+    },
+  },
 
   {
     // The person's own home folder: refused whoever asked.

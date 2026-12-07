@@ -253,13 +253,10 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     Recycle Bin", #1332), read-only as Locked on delete, Overwrite, and move (#1331, #1352;
     `crates/cmdr-operations/DETAILS.md` § "Moving Locked items"), sharing violations as a typed refusal
     (`TrashRefusalKind::InUse`, `FileInUse`), the per-file guard refusing an overwrite it can't tell from its source
-    (`CantTellIfSameFile`, #1291), and local copies landing on the real desktop. Left, in data-safety order:
+    (`CantTellIfSameFile`, #1291), local copies landing on the real desktop, and the honest `Unknown`-identity rule
+    (`cmdr_fs::file_identity` module docs, `transfer/DETAILS.md` § "Self-collision"): a copy or move onto a name it
+    can't tell from its source asks, and the replace refuses. Left, in data-safety order:
     - The rest of the local engine's app paths (#1225).
-    - The rest of the honest `Unknown`-identity rule (`cmdr_fs::file_identity` module docs): a move onto a taken name
-      with unknown identity goes through the conflict flow (`move_op/mod.rs`, `conflict_preflight.rs`), a copy asks
-      instead of duplicating (`copy/mod.rs`, `free_space.rs`, `scan_dry_run.rs`, `routing.rs`), and a compress onto an
-      existing archive asks instead of refusing (`archive_edit/fresh_plan.rs`); the `unknown_identity_today_*` tests
-      flip with it.
     - The `CopyFileExW` strategy (with ReFS and Dev Drive block clone, attributes, and alternate data streams).
     - The typed-OS-error gaps task 10 left: a backend-built error carries its class only through `host_code`, and
       Windows has no Win32 code for `Busy`, `WouldBlock`, `LinkLoop`, `Protocol`, `BadMessage`, `FileTooLarge`,

@@ -49,7 +49,9 @@ use crate::types::{
     WriteCompleteEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationType,
     WriteProgressEvent, WriteSourceItemDoneEvent,
 };
-use crate::validation::{is_real_directory, path_exists_or_is_symlink, validate_file_sizes_for_filesystem};
+use crate::validation::{
+    is_real_directory, path_exists_or_is_symlink, refuse_if_cant_tell, validate_file_sizes_for_filesystem,
+};
 use cmdr_fs::staging::StagingTemp;
 
 /// Performs cross-filesystem move using atomic staging pattern.
@@ -479,15 +481,15 @@ pub(super) fn move_with_staging(
                     &mut apply_to_all_resolution,
                 )? {
                     Some(resolved) => {
-                        // Cross-FS move: stage→final lands the file at its
-                        // final visible name. Register so the watcher
-                        // suppresses; no-ops outside ~/Downloads.
+                        // Phase 4 deletes the source, so an Overwrite onto what might BE it refuses.
+                        if resolved.path == final_path {
+                            refuse_if_cant_tell(source, &final_path)?;
+                        }
+                        // Lands at the final name; registered so the Downloads watcher suppresses it.
                         let landing = state.scope().host().announce(&resolved.path);
-                        // Reuse the same Rename / Overwrite / type-mismatch logic the
-                        // same-FS path uses, operating on the staged copy. The staged
-                        // item mirrors the source's type, so `staged_path` drives the
-                        // file-vs-dir decision correctly. The local `staging_move_tx`
-                        // is throwaway here (staging cleanup handles rollback).
+                        // The same-FS Rename / Overwrite / type-mismatch logic, on the staged
+                        // copy (which mirrors the source's type). Its tx is throwaway: staging
+                        // cleanup handles rollback.
                         let mut throwaway_tx = MoveTransaction::new();
                         // Phase 2 already journaled this item against the staging
                         // area, rebased onto the CONFLICT-FREE final path. This

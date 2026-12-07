@@ -30,7 +30,10 @@ use super::super::state::WriteOperationState;
 use super::super::types::{
     SourceItemOutcome, WriteOperationConfig, WriteOperationError, WriteOperationType, WriteSourceItemDoneEvent,
 };
-use super::super::validation::{is_real_directory, is_same_filesystem, may_be_same_file, path_exists_or_is_symlink};
+use super::super::validation::{
+    is_real_directory, is_same_filesystem, lands_on_itself, path_exists_or_is_symlink, refuse_if_cant_tell,
+    refuse_merging_what_might_be_itself,
+};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::rollback::ItemResult;
 use cmdr_operation_log::types::SkipReason;
@@ -359,7 +362,10 @@ fn move_resolved_into_place(
             })
         })?;
     } else {
-        // Same-type overwrite: one atomic replace.
+        // Same-type overwrite: one atomic replace, refused first when the OS can't
+        // tell the two apart, since they might be one file (a folder and a file never
+        // are, so the branch above needs no check).
+        refuse_if_cant_tell(source, landing)?;
         fs::rename(source, landing).with_path(source)?;
     }
     move_tx.record(
@@ -401,7 +407,7 @@ pub(crate) fn move_files_with_progress_inner(
 
     // An item asked to move into the folder it already lives in is already
     // where it was asked to go: nothing to write, and it reports itself done.
-    // Identity is `dev+ino` (`may_be_same_file`), so a symlinked parent or a
+    // Identity is the file id (`lands_on_itself`), so a symlinked parent or a
     // case-differing path counts too. `transfer/DETAILS.md` § "Self-collision (duplicating in place)".
     //
     // Dropped HERE, above the same-FS / cross-FS split, so NEITHER engine can
@@ -414,8 +420,9 @@ pub(crate) fn move_files_with_progress_inner(
         config
             .leaves
             .leaf_of(source)
-            .is_some_and(|leaf| may_be_same_file(source, &destination.join(leaf)))
+            .is_some_and(|leaf| lands_on_itself(source, &destination.join(leaf)))
     });
+    refuse_merging_what_might_be_itself(&sources, destination, &config.leaves)?;
     for source in &already_in_place {
         log::info!(
             "move: {} is already in the destination, nothing to do",

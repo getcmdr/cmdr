@@ -14,12 +14,14 @@
 //!   in place" and never a silent skip; and an overwrite the person then picks must itself
 //!   refuse on `Unknown`, since the two might be one file and the overwrite would destroy it.
 //!
-//! Today's callers still take the cautious-but-silent branch on `Unknown` (`may_be_same`: a
-//! copy duplicates, a move counts the item in place, a compress onto an existing archive is
-//! refused), which `unknown_identity_today_*` tests pin until the Windows local backend
-//! brings the rule above with its refusal copy. The one exception is a copy's per-file
-//! guard, which already refuses an overwrite it can't prove safe. Unknown never arises on
-//! macOS or Linux.
+//! The transfers follow it (`cmdr-operations`' `validation::lands_on_itself` and
+//! `file_sameness`, pinned by `transfer/unknown_identity_tests.rs`): a copy or move asks,
+//! and its Overwrite refuses with `CantTellIfSameFile`; a move of a folder onto a folder
+//! refuses up front, since folders merge without a question; a compress onto an existing
+//! archive (already confirmed in the dialog) refuses when a source FILE might be it. A
+//! folder and a file are never one node, so that pair is `Different` with no ids at all.
+//! `Unknown` never arises on macOS or Linux, nor on a Windows local disk (NTFS, ReFS); it's a
+//! filesystem whose ids read as zero (some SMB servers).
 //!
 //! **Two ways to read an id.** [`FileId::of`] reads the `Metadata` a caller already holds,
 //! which is free on Unix and always `None` on Windows: Windows keeps the id (volume serial

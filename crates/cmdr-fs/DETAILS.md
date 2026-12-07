@@ -677,7 +677,7 @@ answer; the Windows arm opens with `FILE_READ_ATTRIBUTES` only, every share mode
 asks `GetFileInformationByHandleEx(FileIdInfo)`, falling back to `GetFileInformationByHandle`'s 64-bit index only when
 the filesystem refuses that class (its module docs hold the details, the zero-id rule among them). With `Metadata`-only
 ids, every Windows pair read `Unknown`, so an Overwrite onto an existing file skipped silently as "the same file"
-(#1291). Data guards that hold a path ask the path reader: `cmdr-operations`' `may_be_same_file` / `file_sameness` and
+(#1291). Data guards that hold a path ask the path reader: `cmdr-operations`' `lands_on_itself` / `file_sameness` and
 `SourceFingerprint::capture_local` (which takes the id from its own `stat` where that carries one, so Unix reads id and
 content in one call), and `leaf_validation`'s identity read. `FileId::read_at` keeps the failed read's `io::Error`, so a
 guard that must tell "not there" (`NotFound`) from "there, but no id" answers in one read: the copy's per-file guard
@@ -703,10 +703,11 @@ landed; a cloned disk keeps its source's serial too. So a Windows `device_at` co
 
 **Decision**: a two-read comparison answers `Sameness` (`Same`, `Different`, `Unknown`), ❌ never a bare `bool`.
 **Why**: the stubs this replaced answered "don't know" as "not the same file", which on a platform without ids switched
-the copy-onto-itself guard off and let a move delete its only copy. A data guard asks `Sameness::may_be_same()` and
-takes the cautious branch on `Unknown`: `cmdr-operations`' `may_be_same_file` duplicates in place instead of copying
-over, a move leaves the item where it is, and a zip edit refuses. A walk total over-counts instead (`first_sighting`),
-and `same_filesystem` answers "different", so a move copies and deletes rather than renaming across volumes.
+the copy-onto-itself guard off and let a move delete its only copy. A data guard never reads `Unknown` as "different": a
+transfer treats it as a name clash and asks, then refuses the replace the person picks (`CantTellIfSameFile`), the rule
+in the module docs; ❌ nor as "same", which duplicated a different file or left a move undone without a word. A walk
+total over-counts instead (`first_sighting`), and `same_filesystem` answers "different", so a move copies and deletes
+rather than renaming across volumes.
 
 **Decision**: `FileId::node_u64` for the stores that keep a 64-bit inode (the index, the operation log's `NodeIdentity`,
 the viewer's pull record). **Why**: a wide id that doesn't fit reads as `None` (unknown), never as a truncated number

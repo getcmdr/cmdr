@@ -419,32 +419,77 @@ pub(crate) fn validate_file_sizes_for_filesystem(
     })
 }
 
-/// Whether `source` and `destination` may resolve to the same file (one node, with
-/// links followed), so a copy or move must not write one over the other.
+/// Whether `source` would land on ITSELF at `destination` (one node, links followed),
+/// the self-collision a copy answers by duplicating and a move by leaving it in place.
 ///
-/// A path that doesn't exist (or can't be stat'd) is no file at all, so it can't be
-/// the same one. Two existing paths the OS can't tell apart answer `true`: ❗ "can't
-/// tell" must never read as "different" here, or a copy truncates its own source.
-pub(crate) fn may_be_same_file(source: &Path, destination: &Path) -> bool {
-    file_sameness(source, destination).is_some_and(Sameness::may_be_same)
+/// Only a PROVEN `Same` counts. ❗ `Unknown` is not a self-collision: it's a name clash
+/// like any other, which goes through the conflict flow, where an Overwrite then refuses
+/// (`CantTellIfSameFile`) because the two might be one file. A path that isn't there
+/// is no file at all, so nothing lands on it. `cmdr_fs::file_identity` module docs.
+pub(crate) fn lands_on_itself(source: &Path, destination: &Path) -> bool {
+    file_sameness(source, destination) == Some(Sameness::Same)
 }
 
 /// Whether `source` and `destination` (links followed) are one file, `None` when either
 /// isn't there. Read by PATH (`FileId::read_at`), the one reader Windows answers (#1291).
-/// `Unknown` is two existing paths the OS can't tell apart.
+/// `Unknown` is two existing paths the OS can't tell apart. Where the ids can't say, a
+/// folder and a file still differ: one node is never both, so that pair is `Different`.
 ///
 /// Asked once per file on every copy, so it costs what the `fs::metadata` pair it replaced
 /// did: the destination first, since on a fresh copy it's absent and that one failed read
-/// settles it. Only a read that fails for another reason (Windows refusing the handle)
-/// pays a second look.
+/// settles it. Only a read that fails for another reason (Windows refusing the handle), or
+/// a filesystem with no ids, pays a second look.
 pub(crate) fn file_sameness(source: &Path, destination: &Path) -> Option<Sameness> {
-    let destination = present_id(destination)?;
-    let source = present_id(source)?;
-    Some(match (source, destination) {
+    let destination_id = present_id(destination)?;
+    let source_id = present_id(source)?;
+    Some(match (source_id, destination_id) {
         (Some(source), Some(destination)) if source == destination => Sameness::Same,
         (Some(_), Some(_)) => Sameness::Different,
+        _ if kinds_differ(source, destination) => Sameness::Different,
         _ => Sameness::Unknown,
     })
+}
+
+/// Refuses replacing `existing` with `incoming` when the OS can't tell whether the two
+/// are one file (`Unknown`): the replace would lose the very file it moves. A proven
+/// `Same` never gets here, and `Different` or an absent side is an ordinary replace.
+pub(crate) fn refuse_if_cant_tell(incoming: &Path, existing: &Path) -> Result<(), WriteOperationError> {
+    match file_sameness(incoming, existing) {
+        Some(Sameness::Unknown) => Err(WriteOperationError::CantTellIfSameFile {
+            path: existing.display().to_string(),
+        }),
+        _ => Ok(()),
+    }
+}
+
+/// Refuses, before anything moves, a top-level folder headed for a folder of its name
+/// that the OS can't tell from it. Two folders merge without a question, so the
+/// conflict flow never gets to ask; and if the two are one folder, the merge walks a
+/// tree into itself (and a cross-FS move then deletes the originals it merged onto).
+pub(crate) fn refuse_merging_what_might_be_itself(
+    sources: &[PathBuf],
+    destination: &Path,
+    leaves: &TransferLeaves,
+) -> Result<(), WriteOperationError> {
+    for source in sources {
+        // allowed-std-join: the local engine's own disk, the join `move_files_with_progress_inner` makes
+        let Some(landing) = leaves.leaf_of(source).map(|leaf| destination.join(leaf)) else {
+            continue;
+        };
+        if is_real_directory(source) && is_real_directory(&landing) {
+            refuse_if_cant_tell(source, &landing)?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether one of the two (links followed) is a folder and the other isn't. A stat
+/// that fails answers `false`: it proves nothing, so the pair stays `Unknown`.
+fn kinds_differ(a: &Path, b: &Path) -> bool {
+    match (fs::metadata(a), fs::metadata(b)) {
+        (Ok(a), Ok(b)) => a.is_dir() != b.is_dir(),
+        _ => false,
+    }
 }
 
 /// `None` when nothing stands at `path` (or it can't be stat'd at all), `Some(None)` when

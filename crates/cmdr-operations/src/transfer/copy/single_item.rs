@@ -561,8 +561,13 @@ pub(in crate::transfer) fn copy_single_item(
         // OS can't tell apart from the source REFUSES (it might be the source,
         // and the overwrite would truncate it), ❌ never a silent skip that
         // reports the person's Overwrite as done (#1291). `cmdr_fs::file_identity`
-        // module docs hold the rule.
-        let sameness = file_sameness(source, &actual_dest);
+        // module docs hold the rule. A Keep-both landing is the free name this
+        // copy just reserved (its placeholder), never the source, so only the
+        // name that was taken is asked: on a filesystem with no ids, asking the
+        // placeholder answered `Unknown` and refused every Keep both.
+        let sameness = (actual_dest == dest_path)
+            .then(|| file_sameness(source, &actual_dest))
+            .flatten();
         if sameness == Some(Sameness::Unknown) {
             return Err(WriteOperationError::CantTellIfSameFile {
                 path: actual_dest.display().to_string(),

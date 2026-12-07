@@ -568,8 +568,8 @@ fn assert_details_carry_the_os_sentence(result: &Result<(), WriteOperationError>
 // ============================================================================
 
 #[test]
-fn test_may_be_same_file_different_files() {
-    use super::may_be_same_file;
+fn test_lands_on_itself_different_files() {
+    use super::lands_on_itself;
 
     let temp_dir = create_temp_dir("same_file_diff");
     let file1 = temp_dir.join("file1.txt");
@@ -577,25 +577,25 @@ fn test_may_be_same_file_different_files() {
     fs::write(&file1, "content1").unwrap();
     fs::write(&file2, "content2").unwrap();
 
-    assert!(!may_be_same_file(&file1, &file2));
+    assert!(!lands_on_itself(&file1, &file2));
 }
 
 /// A destination that doesn't exist is no file at all, so it can't be the source: the
 /// one "no" that doesn't need an id.
 #[test]
-fn test_may_be_same_file_missing_destination() {
-    use super::may_be_same_file;
+fn test_lands_on_itself_missing_destination() {
+    use super::lands_on_itself;
 
     let temp_dir = create_temp_dir("same_file_missing");
     let file = temp_dir.join("file.txt");
     fs::write(&file, "content").unwrap();
 
-    assert!(!may_be_same_file(&file, &temp_dir.join("not-there.txt")));
+    assert!(!lands_on_itself(&file, &temp_dir.join("not-there.txt")));
 }
 
 #[test]
-fn test_may_be_same_file_via_symlink() {
-    use super::may_be_same_file;
+fn test_lands_on_itself_via_symlink() {
+    use super::lands_on_itself;
 
     let temp_dir = create_temp_dir("same_file_symlink");
     let file = temp_dir.join("original.txt");
@@ -604,12 +604,12 @@ fn test_may_be_same_file_via_symlink() {
     cmdr_fs::testing::symlink(&file, &link).unwrap();
 
     // file and link resolve to the same inode
-    assert!(may_be_same_file(&file, &link));
+    assert!(lands_on_itself(&file, &link));
 }
 
 #[test]
-fn test_may_be_same_file_via_hardlink() {
-    use super::may_be_same_file;
+fn test_lands_on_itself_via_hardlink() {
+    use super::lands_on_itself;
 
     let temp_dir = create_temp_dir("same_file_hardlink");
     let file = temp_dir.join("original.txt");
@@ -618,12 +618,12 @@ fn test_may_be_same_file_via_hardlink() {
     fs::hard_link(&file, &link).unwrap();
 
     // Hard links share the same inode
-    assert!(may_be_same_file(&file, &link));
+    assert!(lands_on_itself(&file, &link));
 }
 
 #[test]
-fn test_may_be_same_file_nonexistent_dest() {
-    use super::may_be_same_file;
+fn test_lands_on_itself_nonexistent_dest() {
+    use super::lands_on_itself;
 
     let temp_dir = create_temp_dir("same_file_noexist");
     let file = temp_dir.join("exists.txt");
@@ -631,7 +631,7 @@ fn test_may_be_same_file_nonexistent_dest() {
     fs::write(&file, "content").unwrap();
 
     // Should return false when destination doesn't exist
-    assert!(!may_be_same_file(&file, &missing));
+    assert!(!lands_on_itself(&file, &missing));
 }
 
 /// The per-file guard's three answers: absent on either side is no answer (the copy
@@ -655,6 +655,23 @@ fn file_sameness_tells_absent_from_unknown() {
     let _hidden = cmdr_fs::testing::hide_identity_of(&[&a, &b]);
     assert_eq!(file_sameness(&a, &b), Some(Sameness::Unknown));
     assert_eq!(file_sameness(&a, &missing), None, "absent still wins over no id");
+}
+
+/// With no ids on either side, a folder and a file still differ: one node is never both.
+#[test]
+fn file_sameness_tells_a_folder_from_a_file_without_ids() {
+    use crate::validation::file_sameness;
+    use cmdr_fs::file_identity::Sameness;
+
+    let temp_dir = create_temp_dir("file_sameness_kinds");
+    let (file, folder) = (temp_dir.join("file"), temp_dir.join("folder"));
+    fs::write(&file, "1").unwrap();
+    fs::create_dir(&folder).unwrap();
+    let _hidden = cmdr_fs::testing::hide_identity_of(&[&file, &folder]);
+
+    assert_eq!(file_sameness(&file, &folder), Some(Sameness::Different));
+    assert_eq!(file_sameness(&folder, &file), Some(Sameness::Different));
+    assert_eq!(file_sameness(&folder, &folder), Some(Sameness::Unknown));
 }
 
 // ============================================================================

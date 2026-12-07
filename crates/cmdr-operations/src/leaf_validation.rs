@@ -19,7 +19,7 @@ use cmdr_fs::volume::Volume;
 
 /// How the start may tell whether two paths are one item: by name alone, or
 /// also by `dev+ino` when every path is on this machine's disk and can be
-/// statted (`may_be_same_file`, which settles a symlinked or case-differing route).
+/// statted (`lands_on_itself`, which settles a symlinked or case-differing route).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LeafIdentity {
     /// Folded names only: a remote volume's paths can't be statted here.
@@ -347,7 +347,7 @@ fn folder_of(path: &Path, identity: LeafIdentity) -> Option<&Path> {
     }
 }
 
-/// `path`'s file id, following symlinks the way [`crate::validation::may_be_same_file`] does;
+/// `path`'s file id, following symlinks the way [`crate::validation::lands_on_itself`] does;
 /// `None` when it doesn't exist or the OS gives no id, which leaves the name rules alone.
 fn file_id(path: &Path) -> Option<FileId> {
     FileId::at(path, cmdr_fs::file_identity::Follow::Links)

@@ -95,9 +95,10 @@ fn validate_leaves_for_route(
 /// The pre-flight conflict scan asks this AHEAD of the engines, so it has to
 /// give the answer the engine that will actually run gives, and the two engines
 /// answer identity differently. Same fork as `copy_between_volumes` makes: a
-/// both-local transfer is handed to the local engine, whose rule is `dev+ino`
-/// (`validation::may_be_same_file`, which settles a symlinked parent and a
-/// case- or NFC/NFD-differing route); everything else stays on the cross-volume
+/// both-local transfer is handed to the local engine, whose rule is a proven
+/// file id match (`validation::lands_on_itself`, which settles a symlinked parent
+/// and a case- or NFC/NFD-differing route, and reports a pair it can't tell apart
+/// as the clash the engine asks about); everything else stays on the cross-volume
 /// engine, whose rule is one volume, the same parent, and a folded leaf
 /// (`is_the_same_item`).
 /// Answering it here rather than in each backend's `scan_for_conflicts` is what
@@ -115,7 +116,7 @@ pub(crate) fn transfer_would_land_on_its_source(
 ) -> bool {
     match (source_volume.local_path(), dest_volume.local_path()) {
         // Both local: the OS answers by `dev+ino`, on the paths the native engines walk.
-        (Some(source_root), Some(dest_root)) => super::validation::may_be_same_file(
+        (Some(source_root), Some(dest_root)) => super::validation::lands_on_itself(
             &on_local_root(&std_root(&source_root), &engine_path(source_path)),
             &cmdr_fs::volume::root_anchored(&std_root(&dest_root), &engine_path(dest_path)),
         ),

@@ -451,12 +451,10 @@ pub enum WriteOperationError {
     FolderHoldsUnlistedItems {
         path: String,
     },
-    /// An Overwrite met a file the OS can't tell apart from its source: no node
-    /// identity on one side or both (`cmdr_fs::file_identity::Sameness::Unknown`, a
-    /// filesystem that reports no file id). The two might be one file, and
-    /// overwriting it would truncate the source, so the copy refused before writing
-    /// anything. `path` is the destination file. Not transient: a retry meets the
-    /// same filesystem.
+    /// A replace (a copy's or move's Overwrite, a folder move's merge, a compress onto
+    /// an existing archive) met an item the OS can't tell from its source
+    /// (`Sameness::Unknown`, no file id). They might be one, so it refused first.
+    /// `path` is the destination. Not transient: a retry meets the same filesystem.
     CantTellIfSameFile {
         path: String,
     },
