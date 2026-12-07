@@ -138,8 +138,8 @@ describe('filter and watcher row-space ordering', () => {
         applyCursorIndex: (index) => {
           cursor = index
         },
-        getCurrentPath: () => '/',
         getVolumePath: () => '/',
+        getVolumeId: () => 'root',
         getOperationSelectedNames: () => null,
         setEffectiveSortBy: () => {},
         setTotalCount: (value) => {

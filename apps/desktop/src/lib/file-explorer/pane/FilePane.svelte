@@ -2001,8 +2001,8 @@
         applyCursorIndex: (index: number) => {
             cursorIndex = index
         },
-        getCurrentPath: () => currentPath,
         getVolumePath: () => volumePath,
+        getVolumeId: () => volumeId,
         getOperationSelectedNames: () => operationSelectedNames,
         setTotalCount: (count: number) => {
             totalCount = count

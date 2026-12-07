@@ -357,7 +357,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     if (target === '~' || target === '/') {
       if (deps.getVolumeId() !== 'root' && deps.onVolumeChange) {
         log.info('Volume root unreachable, switching to root volume with path: {target}', { target })
-        deps.onVolumeChange({ volumeId: 'root', volumePath: '/', targetPath: target })
+        deps.onVolumeChange({ volumeId: 'root', volumePath: '/', targetPath: target, exact: true })
       } else {
         landOnFallback(target)
       }
@@ -371,7 +371,9 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
           target,
           volumeId: volume.id,
         })
-        deps.onVolumeChange({ volumeId: volume.id, volumePath: volume.path, targetPath: target })
+        // `exact`: the walk's answer IS the landing. A root target would otherwise trade
+        // itself for the volume's remembered folder, which may be the deleted one (#1341).
+        deps.onVolumeChange({ volumeId: volume.id, volumePath: volume.path, targetPath: target, exact: true })
         return
       }
       landOnFallback(target)
