@@ -93,12 +93,11 @@ pub(crate) fn collect_hot_paths(listings: &[OpenListing], scanned_volume_id: &st
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     fn summary(volume_id: &str, path: &str) -> OpenListing {
         OpenListing {
             volume_id: volume_id.to_string(),
-            path: PathBuf::from(path),
+            path: cmdr_fs::native_text::os_path_buf(path),
         }
     }
 

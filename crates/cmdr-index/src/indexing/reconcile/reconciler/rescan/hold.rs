@@ -534,16 +534,23 @@ mod tests {
         instance.tracker.hold(root);
 
         let mut set = HashSet::new();
-        set.insert(PathBuf::from(root));
+        set.insert(cmdr_fs::native_text::os_path_buf(root));
         let pending = Mutex::new(set);
         let now = Instant::now();
         // The completion the caller records just before this call: a 10 s walk earns
         // a five-minute window, so the re-queued anchor is resting, not working.
         let mut recorded = RescanThrottle::new();
-        recorded.record_completion(Path::new(root), now, Duration::from_secs(10));
+        recorded.record_completion(cmdr_fs::native_text::os_path(root), now, Duration::from_secs(10));
         let throttle = Mutex::new(recorded);
 
-        release_and_emit_completion(volume_id, Path::new(root), &pending, &throttle, now, &writer);
+        release_and_emit_completion(
+            volume_id,
+            cmdr_fs::native_text::os_path(root),
+            &pending,
+            &throttle,
+            now,
+            &writer,
+        );
 
         assert!(
             !instance.tracker.is_pending(root),

@@ -75,7 +75,7 @@ mod tests {
     fn listing(volume_id: &str, path: &str) -> OpenListing {
         OpenListing {
             volume_id: volume_id.to_string(),
-            path: PathBuf::from(path),
+            path: cmdr_fs::native_text::os_path_buf(path),
         }
     }
 

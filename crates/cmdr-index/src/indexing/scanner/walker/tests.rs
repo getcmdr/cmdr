@@ -59,7 +59,7 @@ struct TreeBuilder {
 impl TreeBuilder {
     fn dir(&mut self, path: &str, children: &[(&str, RawFileType)]) -> &mut Self {
         self.dirs.insert(
-            PathBuf::from(path),
+            cmdr_fs::native_text::os_path_buf(path),
             children.iter().map(|(n, t)| ((*n).to_string(), *t)).collect(),
         );
         self
@@ -182,7 +182,7 @@ fn fast_cfg(num_threads: usize) -> WalkConfig {
 
 fn root_task(path: &str) -> DirTask {
     DirTask {
-        path: PathBuf::from(path),
+        path: cmdr_fs::native_text::os_path_buf(path),
         id: 1,
     }
 }

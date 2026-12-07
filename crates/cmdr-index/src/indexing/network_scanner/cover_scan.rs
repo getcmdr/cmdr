@@ -24,7 +24,6 @@
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic as _};
 use std::collections::{HashMap, VecDeque};
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
@@ -341,7 +340,7 @@ pub(crate) async fn cover_volume_subtree(
                     inode: space.trust_inode(entry.inode),
                 },
                 CoveredEntry {
-                    path: PathBuf::from(&entry.path),
+                    path: crate::indexing::paths::app_text::carried_path(&entry.path),
                     is_directory: is_dir,
                     is_symlink,
                     logical_size,

@@ -239,7 +239,8 @@ impl VisionBackend for FakeVisionBackend {
 /// The file stem of a path (no directory, no extension), lossily. Falls back to the
 /// whole path when there's no stem.
 fn stem(path: &str) -> String {
-    std::path::Path::new(path)
+    // The image's path as the backend opens it: native text, through the named door.
+    cmdr_fs::native_text::os_path(path)
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_else(|| path.to_string())

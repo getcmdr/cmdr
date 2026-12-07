@@ -77,9 +77,12 @@ impl<'a> From<&'a String> for PathSpace<'a> {
 /// The last path component (folder name). A path with no final component (the
 /// root `/`) folds back to the whole string.
 pub fn leaf_name(path: &str) -> String {
-    std::path::Path::new(path)
-        .file_name()
-        .map(|s| s.to_string_lossy().into_owned())
+    use cmdr_fs::app_path::{AppPath, PathArithmetic};
+    // The listed-row door keeps the text as the bridge read it, so the arithmetic is
+    // `Path`'s (a trailing `/` or a `.` name drops); a climbing path has no last name.
+    AppPath::from_listed_row(path)
+        .ok()
+        .and_then(|at| at.file_name().map(str::to_owned))
         .unwrap_or_else(|| path.to_string())
 }
 

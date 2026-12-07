@@ -571,7 +571,8 @@ impl crate::indexing::events::EventSink for OpensAFolderMidWalk {
         if self.opened.swap(true, Ordering::Relaxed) {
             return;
         }
-        let opened = Path::new(&first_root)
+        let opened = crate::indexing::paths::app_text::local_path(&first_root)
+            .expect("a stored local root")
             .parent()
             .expect("the frontier root sits under the tree")
             .join(self.folder);

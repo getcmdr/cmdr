@@ -707,10 +707,10 @@ fn an_unchanged_index_reports_an_unchanged_token() {
 #[ignore = "needs a real multi-hundred-thousand-folder index; see the doc comment"]
 #[allow(clippy::print_stdout, reason = "a benchmark prints its measurements")]
 fn measure_frontier_query_on_a_real_index() {
-    let Ok(db_path) = std::env::var("CMDR_COVERAGE_BENCH_DB") else {
+    let Some(db_path) = cmdr_fs::native_text::env_path("CMDR_COVERAGE_BENCH_DB") else {
         panic!("set CMDR_COVERAGE_BENCH_DB to a COPY of a real index-root.db");
     };
-    let conn = IndexStore::open_write_connection(std::path::Path::new(&db_path)).expect("open the corpus");
+    let conn = IndexStore::open_write_connection(&db_path).expect("open the corpus");
     let has_column = conn
         .prepare("SELECT known_unreadable FROM entries LIMIT 1")
         .and_then(|mut s| s.query_row([], |_| Ok(())).or(Ok(())))

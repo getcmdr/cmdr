@@ -302,7 +302,12 @@ mod tests {
         let now = Instant::now();
         let mut p = probe(now);
         for (name, ms) in [("a", 5), ("b", 900), ("c", 30), ("d", 400), ("e", 1)] {
-            p.record(Path::new(name), Duration::from_millis(ms), false, now);
+            p.record(
+                cmdr_fs::native_text::os_path(name),
+                Duration::from_millis(ms),
+                false,
+                now,
+            );
         }
         let paths: Vec<&str> = p.slowest.iter().map(|(_, path)| path.as_str()).collect();
         assert_eq!(paths, vec!["b", "d", "c"]);
