@@ -108,7 +108,7 @@ fn gate_of(answer: Result<(), GateStop>) -> Gate {
     match answer {
         Ok(()) => Gate(None),
         Err(GateStop::Protected(protected)) => Gate(Some(reason(protected))),
-        Err(GateStop::TimedOut) => Gate(Some(ProtectedReason::Unresolved)),
+        Err(GateStop::TimedOut | GateStop::Unresolved) => Gate(Some(ProtectedReason::Unresolved)),
     }
 }
 

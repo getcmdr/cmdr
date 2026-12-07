@@ -1014,7 +1014,15 @@ FOLDER is a Python venv. `com.veszelovszki.cmdr*` matches every instance's data 
 - `classify(path)`: pure. The whole check for `mtp://`, routed, and `.git` portal paths, and for the DB-only photo tools.
 - `path_gate(path)`: also checks `config::standalone_app_data_dir()` (a custom `CMDR_DATA_DIR` has no telling component)
   and the path after following symlinks. It resolves the longest prefix that exists, which is what makes
-  `~/link.zip/inner` and `~/link-to-ssh/gone` resolve at all. Blocking, so it runs only under a deadline.
+  `~/link.zip/inner` and `~/link-to-ssh/gone` resolve at all. Blocking, so it runs only under a deadline. It takes
+  app text and crosses it down once (`app_text::native`), so a name holding an escape is resolved as its own file.
+  ❗ Every branch that can't tell where a local path goes FAILS CLOSED (`GateStop::Unresolved`, #1371): text that's no
+  app path (relative, empty, or holding a `..`), an app path with no native spelling here, and a path whose every
+  ancestor fails to resolve. A `..` is refused, not resolved: through a link it names the target's sibling, only the
+  OS answers it, and the agent's path door (`agent_path.rs`) resolves it first, so one reaching the gate is a bug. A
+  scheme path is the one typed `ComponentsOnly` reach: its names are the whole check. `inspect_file` answers an
+  unresolved row `unreadable`; `multi_rename` refuses the media read (its job's path is read back from the session's
+  folder plus the listed name, `job_app_text`); the card reads it as `unresolved`.
 - `path_gate_within(path, budget)`: the same on a thread it abandons at `budget`, failing closed, for a caller with no
   deadline of its own. `multi_rename`'s loader joins its reads, so a hung resolve there would wedge the call.
 - `names_gate(path)`: `path_gate` minus the realpath (the rules plus Cmdr's data dir on the path as given), pure, for a

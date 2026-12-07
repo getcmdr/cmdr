@@ -91,7 +91,7 @@ use crate::file_viewer::media::read_image_dimensions;
 use crate::file_viewer::{ArchiveFailureKind, Matcher, ViewerError};
 use crate::search::{format_local_date, format_local_datetime, format_size};
 use crate::security_log::ContentTool;
-use crate::tools::sensitive::{self, PROTECTED_NOTE, Protected};
+use crate::tools::sensitive::{self, GateStop, PROTECTED_NOTE, Protected};
 use crate::tools::{ToolError, ToolResult, fit_to_result_budget, is_virtual_path};
 
 pub use archive::{ArchiveContent, ArchiveEntry};
@@ -503,8 +503,16 @@ pub(crate) fn inspect_path_with(path: &str, ask: &TextAsk, cancel: &AtomicBool, 
     let owned = path.to_string();
     // Before anything opens the file, an archive's temp extraction included. A hung mount holds
     // this thread, and the runner abandons it (`unreachable`), which reads nothing either.
-    if let Err(reason) = sensitive::path_gate(path) {
-        return FileRow::protected(owned, reason);
+    match sensitive::path_gate(path) {
+        Ok(()) => {}
+        Err(GateStop::Protected(reason)) => return FileRow::protected(owned, reason),
+        // Nothing proves where the path goes: refused, ❌ never read on its name alone.
+        Err(GateStop::Unresolved | GateStop::TimedOut) => {
+            return FileRow::Unreadable {
+                path: owned,
+                reason: UnreadableReason::Io,
+            };
+        }
     }
     // The volume that holds the path: the longest registered mount root over it, else the
     // main drive. It is the archive's parent for routing, and the one place a path with no

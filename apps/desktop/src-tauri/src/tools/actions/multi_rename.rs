@@ -406,8 +406,8 @@ fn gated(loader: Loader, refused: &RefusedReads) -> Loader {
     let inner = loader.reader;
     let refused = refused.clone();
     Loader {
-        reader: Arc::new(
-            move |job: &FileJob| match path_gate_within(&job.path.to_string_lossy(), GATE_BUDGET) {
+        reader: Arc::new(move |job: &FileJob| {
+            match job_app_text(job).map_or(Err(GateStop::Unresolved), |text| path_gate_within(&text, GATE_BUDGET)) {
                 Ok(()) => match inner(job) {
                     Ok(facts) if holds_a_private_key(&facts) => {
                         refused.0.lock_ignore_poison().push(Protected::PrivateKey);
@@ -420,10 +420,22 @@ fn gated(loader: Loader, refused: &RefusedReads) -> Loader {
                     Err(ReadError::NotSupported)
                 }
                 Err(GateStop::TimedOut) => Err(ReadError::TimedOut),
-            },
-        ),
+                Err(GateStop::Unresolved) => Err(ReadError::NotSupported),
+            }
+        }),
         ..loader
     }
+}
+
+/// The app text the gate reads for `job`: the session folder the media engine joined its
+/// listed name under (a `std::path` value of app text, until that engine takes app paths),
+/// read back as app text, and the listed name joined under it typed. `None` when either has
+/// no app spelling (a Windows name holding `\`), which the gate refuses, fail closed.
+fn job_app_text(job: &FileJob) -> Option<String> {
+    let folder = crate::app_text::parse_on_volume(job.path.parent()?.to_str()?).ok()?;
+    let name = AppName::from_listed_text(&job.name).ok()?;
+    let path = cmdr_fs::app_path::ListedFolder::new(&folder).join(&name).ok()?;
+    Some(path.to_text().ok()?.into_owned())
 }
 
 /// Whether any text a file's media facts carry holds a private key's armor. Every text field: a

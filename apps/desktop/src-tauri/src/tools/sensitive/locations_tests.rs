@@ -8,6 +8,11 @@ use super::Protected::{BrowserData, Credentials, MessageStore};
 use super::*;
 use crate::test_support::TestDir;
 
+/// The app text a native test path spells, what the gate takes.
+fn app(path: &Path) -> String {
+    crate::app_text::of_native(path).expect("a test dir's path is plain Unicode text")
+}
+
 type Cell = (&'static str, Protected);
 
 const MAC_HOME: &str = "/Users/someone";
@@ -844,14 +849,14 @@ fn the_gate_follows_links_into_and_out_of_a_moved_dir() {
         let host = vec![(Dir::XdgConfig, host_dir.clone())];
         for path in [&token, &config_link.join("gh/hosts.yml"), &file_link] {
             assert_eq!(
-                gate_on(path.to_str().unwrap(), None, &host),
-                Err(Credentials),
+                gate_on(&app(path), None, &host),
+                Err(GateStop::Protected(Credentials)),
                 "{path:?} with the host dir at {host_dir:?}"
             );
         }
-        assert_eq!(gate_on(plain.to_str().unwrap(), None, &host), Ok(()));
+        assert_eq!(gate_on(&app(&plain), None, &host), Ok(()));
     }
-    assert_eq!(gate_on(token.to_str().unwrap(), None, &[]), Ok(()));
+    assert_eq!(gate_on(&app(&token), None, &[]), Ok(()));
 }
 
 #[test]
@@ -871,8 +876,9 @@ fn a_symlink_into_a_mail_or_browser_folder_is_refused_by_the_gate() {
         std::fs::write(&file, "x").unwrap();
         let link = dir.join(format!("innocent-{index}.txt"));
         cmdr_fs::testing::symlink(&file, &link).unwrap();
-        let link = link.to_str().unwrap();
+        let link = &app(&link);
         assert_eq!(classify_plain(link), None, "the name alone gives nothing away");
-        assert_eq!(gate_on(link, None, &[]), Err(*reason), "{rest}");
+
+        assert_eq!(gate_on(link, None, &[]), Err(GateStop::Protected(*reason)), "{rest}");
     }
 }

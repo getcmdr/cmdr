@@ -71,12 +71,17 @@ pub(crate) fn note_refusal(tool: ContentTool, reason: Protected) {
     security_log::note_content_refusal(tool, reason.log_reason());
 }
 
-/// Why [`path_gate_within`] said no.
+/// Why [`path_gate`] or [`path_gate_within`] said no.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum GateStop {
     Protected(Protected),
     /// The resolve didn't answer in time (a hung mount). Fails closed: no read.
     TimedOut,
+    /// Nothing proves where the path goes, so it fails closed (#1371): text that's no app path
+    /// (relative, a `..` name, which only the OS resolves and the agent's path door resolves
+    /// first), a local app path with no native spelling, or one whose every ancestor fails to
+    /// resolve.
+    Unresolved,
 }
 
 /// Any component starting with this is a Cmdr data dir: every instance, so a dev build can't
@@ -146,7 +151,8 @@ fn is_under(path: &str, dir: &str) -> bool {
 
 /// `path` with symlinks followed: the longest prefix that exists, resolved, plus the rest.
 /// A prefix is what makes `~/link.zip/inner` and `~/link-to-ssh/gone.txt` resolve at all.
-/// Blocking.
+/// Blocking. `path` is native and holds no `..` (a typed app path's `to_native`, or a host
+/// dir), so each name it peels is a real name.
 fn resolve_existing(path: &Path) -> Option<PathBuf> {
     let mut rest = Vec::new();
     for ancestor in path.ancestors() {
@@ -158,9 +164,10 @@ fn resolve_existing(path: &Path) -> Option<PathBuf> {
     None
 }
 
-/// Whether contents of `path` may be read. Checks the rules and Cmdr's data dir on the path as
-/// given and again after following symlinks. Blocking: run it under a deadline.
-pub(crate) fn path_gate(path: &str) -> Result<(), Protected> {
+/// Whether contents of `path` (app text) may be read. Checks the rules and Cmdr's data dir on
+/// the path as given and again after following symlinks; ❗ every branch that can't tell where
+/// a local path goes refuses ([`GateStop::Unresolved`]). Blocking: run it under a deadline.
+pub(crate) fn path_gate(path: &str) -> Result<(), GateStop> {
     gate_against(path, crate::config::standalone_app_data_dir().as_deref())
 }
 
@@ -170,21 +177,45 @@ pub(crate) fn names_gate(path: &str) -> Result<(), Protected> {
     check_rules(path, crate::config::standalone_app_data_dir().as_deref(), &MOVED)
 }
 
-fn gate_against(path: &str, data_dir: Option<&Path>) -> Result<(), Protected> {
+fn gate_against(path: &str, data_dir: Option<&Path>) -> Result<(), GateStop> {
     gate_on(path, data_dir, &MOVED_DIRS)
 }
 
-/// The gate for a host whose data dir and moved per-user dirs are these.
-fn gate_on(path: &str, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]) -> Result<(), Protected> {
-    check_rules(path, data_dir, &folded_dirs(moved))?;
-    // A phone, a server, or a routed scheme has no realpath: its components were the whole check.
-    if crate::tools::is_virtual_path(path) || !Path::new(path).is_absolute() {
-        return Ok(());
+/// How far the realpath check reaches a path.
+enum Reach {
+    /// A phone, a server, or a routed scheme: it has no realpath, so its components are the
+    /// whole check.
+    ComponentsOnly,
+    /// A place on this computer's disks, as its native path.
+    Native(PathBuf),
+    /// Nothing proves where it goes: refused.
+    Unresolved,
+}
+
+/// `path`'s [`Reach`]: app text read through `app_text::parse` and crossed down at
+/// `to_native`, ❌ never through a `std::path` value of the text, which would hand a live
+/// escape to `canonicalize` as literal text and miss the file.
+fn reach(path: &str) -> Reach {
+    if crate::tools::is_virtual_path(path) {
+        return Reach::ComponentsOnly;
     }
-    let Some(real) = resolve_existing(Path::new(path)) else {
-        return Ok(());
-    };
-    check_resolved(&real, data_dir, moved)
+    match crate::app_text::native(path) {
+        Some(native) => Reach::Native(native),
+        None => Reach::Unresolved,
+    }
+}
+
+/// The gate for a host whose data dir and moved per-user dirs are these.
+fn gate_on(path: &str, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]) -> Result<(), GateStop> {
+    check_rules(path, data_dir, &folded_dirs(moved)).map_err(GateStop::Protected)?;
+    match reach(path) {
+        Reach::ComponentsOnly => Ok(()),
+        Reach::Native(native) => {
+            let real = resolve_existing(&native).ok_or(GateStop::Unresolved)?;
+            check_resolved(&real, data_dir, moved).map_err(GateStop::Protected)
+        }
+        Reach::Unresolved => Err(GateStop::Unresolved),
+    }
 }
 
 /// [`path_gate`] with the links already followed by the caller, as far as it may follow
@@ -238,7 +269,8 @@ pub(crate) fn path_gate_within(path: &str, budget: Duration) -> Result<(), GateS
         return Err(GateStop::TimedOut);
     }
     match answer.recv_timeout(budget) {
-        Ok(result) => result.map_err(GateStop::Protected),
+        Ok(result) => result,
+
         Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => Err(GateStop::TimedOut),
     }
 }
