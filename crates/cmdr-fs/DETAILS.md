@@ -1772,6 +1772,11 @@ can't quietly opt out of one. Each takes an already-seeded fixture, because seed
 (a local volume needs a temp dir, MTP a backing dir plus a rescan, SMB a share); what the assertion checks is identical
 everywhere, which is the point.
 
+Most still take their fixture as a `std::path` value, crossed once through the bridge. One a converted caller needs
+takes an `_at` twin over `&AppPath` (`assert_listing_dates_are_claimed_at`, `assert_a_link_lands_verbatim_at`,
+`assert_writability_matches_the_mutations_offered_at`, both batch-scan cells' `_at`): the body is typed, and the
+`std::path` form wraps it with the one bridge call, so it goes with its last caller.
+
 - `assert_delete_leaves_a_non_empty_dir_intact` — the refusal that data-safety logic leans on rather than re-checking.
   This is the one MTP broke for years: it claimed the contract by implementing the trait, and nothing looked.
 - `assert_delete_of_a_link_to_a_folder_removes_the_link_alone` — `entry_kind` reports a link AS a link, and `delete`

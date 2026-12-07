@@ -261,8 +261,8 @@ fn spawn_child(live: &Live, dir: &Path, key: &str) -> std::process::Child {
 /// variables.
 #[tokio::test(flavor = "multi_thread")]
 async fn live_hostile_crash_child() {
-    let (Ok(dir), Ok(key)) = (
-        std::env::var("CMDR_S3_HOSTILE_CHILD_DIR"),
+    let (Some(dir), Ok(key)) = (
+        cmdr_fs::native_text::env_path("CMDR_S3_HOSTILE_CHILD_DIR"),
         std::env::var("CMDR_S3_HOSTILE_CHILD_KEY"),
     ) else {
         return;
@@ -272,7 +272,7 @@ async fn live_hostile_crash_child() {
         .next()
         .expect("the parent names one provider");
     let volume = live
-        .connect_with_state(Some(&live.bucket), Path::new(&dir))
+        .connect_with_state(Some(&live.bucket), &dir)
         .await
         .expect("the child connects");
     volume.set_part_floor(5 * MIB as u64);

@@ -21,16 +21,21 @@ use crate::volume::Volume;
 /// a real date behind the fallback. The claim is a hand-written answer per
 /// backend, and nothing but this keeps it in step with the mapping code.
 pub async fn assert_listing_dates_are_claimed(volume: &dyn Volume, dir: &Path) {
+    assert_listing_dates_are_claimed_at(volume, &AppPath::legacy_unchecked(dir)).await;
+}
+
+/// [`assert_listing_dates_are_claimed`] at an app path.
+pub async fn assert_listing_dates_are_claimed_at(volume: &dyn Volume, dir: &AppPath) {
     let listed = volume
-        .list_directory(&AppPath::legacy_unchecked(dir), None)
+        .list_directory(dir, None)
         .await
-        .unwrap_or_else(|e| panic!("{} must be listable, got {e:?}", dir.display()));
+        .unwrap_or_else(|e| panic!("{} must be listable, got {e:?}", dir));
     assert!(
         !listed.is_empty(),
         "fixture precondition: {} must hold at least one entry",
-        dir.display()
+        dir
     );
-    let claimed = volume.supported_dates(&AppPath::legacy_unchecked(dir)).await;
+    let claimed = volume.supported_dates(dir).await;
 
     for entry in &listed {
         let stat = volume
@@ -42,16 +47,14 @@ pub async fn assert_listing_dates_are_claimed(volume: &dyn Volume, dir: &Path) {
                 assert!(
                     claimed.created,
                     "{} carries a creation date ({created}) in {read}, but supported_dates({}) claims none ({claimed:?})",
-                    entry.path,
-                    dir.display()
+                    entry.path, dir
                 );
             }
             if let Some(added) = entry.added_at {
                 assert!(
                     claimed.added,
                     "{} carries an added date ({added}) in {read}, but supported_dates({}) claims none ({claimed:?})",
-                    entry.path,
-                    dir.display()
+                    entry.path, dir
                 );
             }
         }

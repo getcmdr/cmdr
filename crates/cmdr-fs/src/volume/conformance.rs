@@ -40,9 +40,9 @@ pub use directory_creation::{
 };
 pub use forced_rename::assert_forced_rename_keeps_a_non_empty_dir;
 pub use link_delete::assert_delete_of_a_link_to_a_folder_removes_the_link_alone;
-pub use link_landing::assert_a_link_lands_verbatim;
+pub use link_landing::{assert_a_link_lands_verbatim, assert_a_link_lands_verbatim_at};
 pub use link_move::assert_a_link_to_a_folder_moves_as_the_link;
-pub use listed_dates::assert_listing_dates_are_claimed;
+pub use listed_dates::{assert_listing_dates_are_claimed, assert_listing_dates_are_claimed_at};
 pub use metadata::{
     BIRTH_SECS, assert_apply_metadata_keeps, assert_read_stream_reports_the_listed_metadata,
     assert_write_from_stream_keeps_metadata,
@@ -442,28 +442,33 @@ pub async fn assert_unknown_write_is_refused_before_io(volume: &dyn Volume, path
 /// the methods it speaks for. A stale `true` is an enabled button that can't
 /// work; a stale `false` is a working volume the user can't write to.
 pub async fn assert_writability_matches_the_mutations_offered(volume: &dyn Volume, scratch_dir: &Path) {
+    assert_writability_matches_the_mutations_offered_at(volume, &AppPath::legacy_unchecked(scratch_dir)).await;
+}
+
+/// [`assert_writability_matches_the_mutations_offered`] at an app path.
+pub async fn assert_writability_matches_the_mutations_offered_at(volume: &dyn Volume, scratch_dir: &AppPath) {
     assert!(
-        !volume.exists(&AppPath::legacy_unchecked(scratch_dir)).await,
+        !volume.exists(scratch_dir).await,
         "fixture precondition: {} must not exist yet",
-        scratch_dir.display()
+        scratch_dir
     );
 
-    let outcome = volume.create_directory(&AppPath::legacy_unchecked(scratch_dir)).await;
+    let outcome = volume.create_directory(scratch_dir).await;
     if volume.is_writable() {
         assert!(
             outcome.is_ok(),
             "{} answers is_writable() == true, so creating {} must work. Got {outcome:?}",
             volume.name(),
-            scratch_dir.display(),
+            scratch_dir,
         );
         // Leave the volume as we found it, so a caller can reuse the fixture.
-        let _ = volume.delete(&AppPath::legacy_unchecked(scratch_dir)).await;
+        let _ = volume.delete(scratch_dir).await;
     } else {
         assert!(
             matches!(outcome, Err(VolumeError::NotSupported)),
             "{} answers is_writable() == false, so creating {} must refuse with NotSupported. Got {outcome:?}",
             volume.name(),
-            scratch_dir.display(),
+            scratch_dir,
         );
     }
 }
@@ -735,20 +740,25 @@ pub async fn assert_conflict_scan_reads_a_missing_destination_as_empty(volume: &
 ///
 /// `dir` must already exist on `volume` and hold at least one entry.
 pub async fn assert_batch_scan_stops_when_told(volume: &dyn Volume, dir: &Path) {
+    assert_batch_scan_stops_when_told_at(volume, &AppPath::legacy_unchecked(dir)).await;
+}
+
+/// [`assert_batch_scan_stops_when_told`] at an app path.
+pub async fn assert_batch_scan_stops_when_told_at(volume: &dyn Volume, dir: &AppPath) {
     let entries = volume
-        .list_directory(&AppPath::legacy_unchecked(dir), None)
+        .list_directory(dir, None)
         .await
-        .unwrap_or_else(|e| panic!("fixture precondition: listing {} must work, got {e:?}", dir.display()));
+        .unwrap_or_else(|e| panic!("fixture precondition: listing {} must work, got {e:?}", dir));
     assert!(
         !entries.is_empty(),
         "fixture precondition: {} must hold something to walk",
-        dir.display()
+        dir
     );
 
     let signal = TestScanStop::already_stopping();
     let boundary = ScanBoundary::silent().stopping_at(ScanStop::new(Arc::clone(&signal) as Arc<dyn ScanStopSignal>));
     let outcome = volume
-        .scan_for_copy_batch_with_boundary(&[AppPath::legacy_unchecked(dir).into_owned()], &boundary)
+        .scan_for_copy_batch_with_boundary(&[dir.to_owned()], &boundary)
         .await;
 
     match outcome {
@@ -757,14 +767,14 @@ pub async fn assert_batch_scan_stops_when_told(volume: &dyn Volume, dir: &Path) 
             "{}'s batch scan of {} ran to completion ({} files) with the stop already armed. \
              Cancel is a button that does nothing on this backend.",
             volume.name(),
-            dir.display(),
+            dir,
             scan.aggregate.file_count,
         ),
         Err(e) => panic!(
             "{}'s batch scan of {} must report VolumeError::Cancelled when stopped, got {e:?}. \
              Callers classify on the variant, never on the message.",
             volume.name(),
-            dir.display(),
+            dir,
         ),
     }
 }
@@ -781,18 +791,23 @@ pub async fn assert_batch_scan_stops_when_told(volume: &dyn Volume, dir: &Path) 
 ///
 /// `dir` must hold at least `at_least` entries across its subtree.
 pub async fn assert_batch_scan_asks_inside_the_walk(volume: &dyn Volume, dir: &Path, at_least: usize) {
+    assert_batch_scan_asks_inside_the_walk_at(volume, &AppPath::legacy_unchecked(dir), at_least).await;
+}
+
+/// [`assert_batch_scan_asks_inside_the_walk`] at an app path.
+pub async fn assert_batch_scan_asks_inside_the_walk_at(volume: &dyn Volume, dir: &AppPath, at_least: usize) {
     let signal = TestScanStop::new();
     let boundary = ScanBoundary::silent().stopping_at(ScanStop::new(Arc::clone(&signal) as Arc<dyn ScanStopSignal>));
     let scan = volume
-        .scan_for_copy_batch_with_boundary(&[AppPath::legacy_unchecked(dir).into_owned()], &boundary)
+        .scan_for_copy_batch_with_boundary(&[dir.to_owned()], &boundary)
         .await
-        .unwrap_or_else(|e| panic!("nothing is stopping this scan of {}, got {e:?}", dir.display()));
+        .unwrap_or_else(|e| panic!("nothing is stopping this scan of {}, got {e:?}", dir));
 
     assert!(
         scan.aggregate.file_count + scan.aggregate.dir_count >= at_least,
         // allowed-pluralize-noun: a mis-seeded-fixture panic; one entry can't prove this.
         "fixture precondition: {} must hold at least {at_least} entries, the scan found {}",
-        dir.display(),
+        dir,
         scan.aggregate.file_count + scan.aggregate.dir_count,
     );
     assert!(
@@ -801,7 +816,7 @@ pub async fn assert_batch_scan_asks_inside_the_walk(volume: &dyn Volume, dir: &P
          path rather than inside the walk, so a Cancel lands only after the whole subtree is \
          counted.",
         volume.name(),
-        dir.display(),
+        dir,
         signal.asks(),
         at_least,
     );

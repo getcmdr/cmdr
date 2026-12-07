@@ -591,12 +591,9 @@ impl EventFeed<'_> {
             // cache lookup misses forever.
             let (action, filename) = fold_stream_event(event.action, &event.filename);
             let share_path = readdress(self.root, filename);
-            let parent = Path::new(&share_path)
-                .parent()
-                .map(|p| p.to_string_lossy().to_string())
-                .unwrap_or_default();
-            forget_spellings_in(self.share, &parent);
-            let Some(parent_display) = to_display_path(anchor, &parent) else {
+            let parent = share_parent(&share_path);
+            forget_spellings_in(self.share, parent);
+            let Some(parent_display) = to_display_path(anchor, parent) else {
                 continue;
             };
             events_by_dir
@@ -605,6 +602,14 @@ impl EventFeed<'_> {
                 .push((action, share_path));
         }
     }
+}
+
+/// The folder of a share path (`dir/sub` for `dir/sub/x`, empty for a top-level name),
+/// split on `/` alone: SMB names are opaque, so a `\` is part of a name, where `Path`
+/// split on it on Windows. On macOS and Linux it's `Path::parent`'s answer for every
+/// path an event makes (relative, no doubled or trailing `/`).
+fn share_parent(share_path: &str) -> &str {
+    share_path.rsplit_once('/').map_or("", |(parent, _)| parent)
 }
 
 /// `name`, an event's path relative to the watched directory, as a share path:
@@ -729,7 +734,17 @@ mod stat_misses_test;
 
 #[cfg(test)]
 mod readdress_test {
-    use super::readdress;
+    use super::{readdress, share_parent};
+
+    /// The folder whose remembered spellings an event drops: `Path::parent`'s answer on
+    /// POSIX, and on every host a `\` stays part of the name.
+    #[test]
+    fn an_events_folder_is_its_share_path_up_to_the_last_slash() {
+        assert_eq!(share_parent("data/sub/b.txt"), "data/sub");
+        assert_eq!(share_parent("b.txt"), "", "a top-level name sits in the share's top");
+        assert_eq!(share_parent(""), "");
+        assert_eq!(share_parent("data/a\\b.txt"), "data", "a backslash is part of the name");
+    }
 
     #[test]
     fn an_event_name_becomes_a_share_path_under_the_watched_root() {
