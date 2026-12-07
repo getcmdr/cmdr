@@ -157,6 +157,18 @@
     },
     "screenshot": "delete-confirm.png"
   },
+  "fileOperations.delete.countStoppedNothing": "Couldn’t count these items, so their size is unknown.",
+  "@fileOperations.delete.countStoppedNothing": {
+    "description": "One line in the delete confirmation dialog, in place of the size / file / folder tally, when Cmdr couldn't count the selected items at all (the drive stopped answering, or the count was refused). It tells the person the size is unknown rather than zero; the delete button still works. Friendly and calm, no words like 'error' or 'failed'.",
+    "screenshot": "delete-confirm.png",
+    "screenshotNote": "The delete confirmation dialog, pictured here. Your string is one of its variants: a different item count, an archive or symlink warning, or the progress line it shows while scanning."
+  },
+  "fileOperations.delete.countStoppedPartway": "Counting stopped early, so there may be more than this.",
+  "@fileOperations.delete.countStoppedPartway": {
+    "description": "Small note under the size / file / folder tally in the delete confirmation dialog, when Cmdr stopped counting partway (the drive stopped answering or got too slow). The numbers above it are only what was counted before it stopped, so the real total may be larger. Friendly and calm, no words like 'error' or 'failed'.",
+    "screenshot": "delete-confirm.png",
+    "screenshotNote": "The delete confirmation dialog, pictured here. Your string is one of its variants: a different item count, an archive or symlink warning, or the progress line it shows while scanning."
+  },
   "fileOperations.delete.confirmDelete": "{platform, select, windows {Delete permanently} other {Delete}}",
   "@fileOperations.delete.confirmDelete": {
     "description": "Primary (destructive) confirm button in the delete dialog when the 'Move to trash' switch is off. Short control label. The windows branch says \"Delete permanently\", since the trash button reads \"Delete\" there. The screenshot shows the macOS wording.",

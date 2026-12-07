@@ -3098,6 +3098,8 @@ export type MessageKey =
   | 'fileOperations.delete.cloudOnlineOnlyMixedWarning'
   | 'fileOperations.delete.confirmDelete'
   | 'fileOperations.delete.confirmMoveToTrash'
+  | 'fileOperations.delete.countStoppedNothing'
+  | 'fileOperations.delete.countStoppedPartway'
   | 'fileOperations.delete.foldersPart'
   | 'fileOperations.delete.fromPath'
   | 'fileOperations.delete.noTrashWarningRest'
