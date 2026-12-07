@@ -439,7 +439,7 @@ async fn the_plan_lists_the_selection_in_tree_order() {
     }
     let source: Arc<dyn Volume> = Arc::new(ReversedListing { inner });
     let state = Arc::new(engine.new_operation_state(Duration::ZERO));
-    let selection = ["/src/z.txt", "/src/b", "/src/Y.txt", "/src/a"].map(PathBuf::from);
+    let selection = ["/src/z.txt", "/src/b", "/src/Y.txt", "/src/a"].map(crate::testing::engine_path_text);
 
     let plan = plan_sources_with_context(&source, &selection, ConflictResolution::Stop, &state, None, None)
         .await

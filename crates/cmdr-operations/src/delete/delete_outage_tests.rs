@@ -87,7 +87,10 @@ async fn delete(
     sources: &[&str],
 ) -> Run {
     let sink = CollectorEventSink::new();
-    let sources: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
+    let sources: Vec<PathBuf> = sources
+        .iter()
+        .map(|text| crate::testing::engine_path_text(text))
+        .collect();
     let _op = engine.register_state(op_id, Arc::clone(state));
     let result = delete_volume_files_with_progress_inner(
         volume,
@@ -103,7 +106,9 @@ async fn delete(
 }
 
 async fn exists(inner: &InMemoryVolume, path: &str) -> bool {
-    inner.exists(&AppPath::legacy_unchecked(Path::new(path))).await
+    inner
+        .exists(AppPath::from_normalized(path).expect("a canonical path"))
+        .await
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -70,7 +70,8 @@ fn ensure_zip_writable_allows_zip_and_refuses_read_only_formats() {
         "issue_1.cbt",
     ] {
         let path = format!("/x/{name}");
-        let err = ensure_zip_writable(Path::new(&path), ReadOnlySide::Destination).expect_err(name);
+        let err =
+            ensure_zip_writable(&crate::testing::engine_path_text(&path), ReadOnlySide::Destination).expect_err(name);
         assert!(
             matches!(err, WriteOperationError::ReadOnlyDevice { .. }),
             "{name}: {err:?}"
@@ -108,7 +109,7 @@ fn ensure_zip_writable_refuses_every_document_container() {
     ] {
         let path = format!("/x/{name}");
         for side in [ReadOnlySide::Destination, ReadOnlySide::Source] {
-            let err = ensure_zip_writable(Path::new(&path), side).expect_err(name);
+            let err = ensure_zip_writable(&crate::testing::engine_path_text(&path), side).expect_err(name);
             assert!(
                 matches!(err, WriteOperationError::ReadOnlyDevice { .. }),
                 "{name} ({side:?}): {err:?}"

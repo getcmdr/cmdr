@@ -661,7 +661,7 @@ async fn a_landing_kept_aside_on_a_drive_raises_the_notice() {
         home: ItemHome::Mount {
             volume_id: drive.volume_id.clone(),
         },
-        path: PathBuf::from(&temp_name),
+        path: cmdr_fs::native_text::os_path_buf(&temp_name),
     });
 
     assert_eq!(settle(&drive.sweep.host, &record).await, Outcome::Recovered);

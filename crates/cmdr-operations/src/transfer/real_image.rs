@@ -619,7 +619,7 @@ async fn a_volume_move_of_a_folder_that_holds_a_mounted_drive_refuses_and_moves_
             "op-volume-move-nested-mount",
             &state,
             Arc::clone(&source),
-            &crate::testing::app_paths_of(&[std::path::PathBuf::from(source_path)]),
+            &crate::testing::app_paths_of(&[cmdr_fs::native_text::os_path_buf(source_path)]),
             Arc::clone(&dest),
             &crate::testing::app_path_of(std::path::Path::new("/")),
             &VolumeCopyConfig::default(),
@@ -674,7 +674,7 @@ async fn a_move_into_a_zip_of_a_folder_that_holds_a_mounted_drive_refuses_and_mo
             .route_archive_copy_into(
                 Arc::clone(&events) as Arc<dyn OperationEventSink>,
                 Arc::clone(&source),
-                vec![std::path::PathBuf::from(source_path)],
+                vec![cmdr_fs::native_text::os_path_buf(source_path)],
                 archive.clone(),
                 format!("lane-{}", uuid::Uuid::new_v4()),
                 ConflictResolution::Overwrite,

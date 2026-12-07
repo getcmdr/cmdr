@@ -571,7 +571,7 @@ fn a_reply_refused_for_its_signature_stops_with_its_own_reason() {
 fn lost_at(path: &str) -> PathedVolumeError {
     PathedVolumeError::new(
         PathRole::Destination,
-        Path::new(path),
+        AppPath::from_normalized(path).expect("a canonical path"),
         VolumeError::DeviceDisconnected("session lost".into()),
     )
 }

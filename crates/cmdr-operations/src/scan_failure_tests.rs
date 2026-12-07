@@ -9,11 +9,12 @@
 
 use crate::Operations;
 use crate::testing::TestOperations;
+use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::entry::FileEntry;
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -165,7 +166,7 @@ async fn a_local_walk_that_finds_its_source_gone_names_it() {
 
     let error = the_operations_error(&events).await;
     assert!(
-        matches!(&error, WriteOperationError::SourceNotFound { path } if Path::new(path) == missing),
+        matches!(&error, WriteOperationError::SourceNotFound { path } if cmdr_fs::native_text::os_path(path) == missing),
         "the operation must fail naming the item the walk couldn't find, got {error:?}"
     );
 }
@@ -176,8 +177,8 @@ async fn a_local_walk_that_finds_its_source_gone_names_it() {
 async fn a_volume_walk_that_finds_its_source_gone_names_it() {
     let engine = TestOperations::new();
     let (events, _op_id, preview_id, _dir) = start_copy_awaiting_preview(&engine, "scanfail-volume").await;
-    let missing = PathBuf::from("/share/fotók/retusált.jpg");
-    let sources = vec![missing.clone()];
+    let missing = app_path!("/share/fotók/retusált.jpg");
+    let sources = vec![crate::testing::engine_path_of(missing)];
     let watchdog = start_watchdog(&engine, &preview_id, &sources, Duration::from_secs(600));
 
     run_volume_scan_preview(
@@ -197,7 +198,7 @@ async fn a_volume_walk_that_finds_its_source_gone_names_it() {
 
     let error = the_operations_error(&events).await;
     assert!(
-        matches!(&error, WriteOperationError::SourceNotFound { path } if Path::new(path) == missing),
+        matches!(&error, WriteOperationError::SourceNotFound { path } if AppPath::from_normalized(path).is_ok_and(|path| path == missing)),
         "the backend's typed miss must reach the operation with its path, got {error:?}"
     );
 }
@@ -208,8 +209,8 @@ async fn a_volume_walk_that_finds_its_source_gone_names_it() {
 async fn a_walk_that_stops_answering_names_what_it_was_walking() {
     let engine = TestOperations::new();
     let (events, _op_id, preview_id, _dir) = start_copy_awaiting_preview(&engine, "scanfail-wedged").await;
-    let source = PathBuf::from("/share/folder");
-    let sources = vec![source.clone()];
+    let source = app_path!("/share/folder");
+    let sources = vec![crate::testing::engine_path_of(source)];
     let state = fresh_state();
     let sink: Arc<dyn ScanPreviewEventSink> = Arc::new(CollectorScanPreviewSink::new());
     let watchdog = ScanWatchdog::start(
@@ -235,7 +236,7 @@ async fn a_walk_that_stops_answering_names_what_it_was_walking() {
     let error = the_operations_error(&events).await;
     walk.abort();
     assert!(
-        matches!(&error, WriteOperationError::IoError { path, .. } if Path::new(path) == source),
+        matches!(&error, WriteOperationError::IoError { path, .. } if AppPath::from_normalized(path).is_ok_and(|path| path == source)),
         "a timed-out walk must name what it was walking, got {error:?}"
     );
 }

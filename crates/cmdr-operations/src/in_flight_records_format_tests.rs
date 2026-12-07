@@ -11,7 +11,7 @@ fn item(kind: ItemKind, home: ItemHome, path: &str) -> Record {
     Record::Tracked(TrackedItem {
         kind,
         home,
-        path: PathBuf::from(path),
+        path: cmdr_fs::native_text::os_path_buf(path),
     })
 }
 

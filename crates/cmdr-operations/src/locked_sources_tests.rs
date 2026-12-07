@@ -16,8 +16,14 @@ fn state(engine: &TestOperations) -> Arc<WriteOperationState> {
 
 fn scan(locked: &[&str], system_locked: &[&str]) -> LockedScan {
     LockedScan {
-        locked: locked.iter().map(PathBuf::from).collect(),
-        system_locked: system_locked.iter().map(PathBuf::from).collect(),
+        locked: locked
+            .iter()
+            .map(|path| cmdr_fs::native_text::os_path_buf(*path))
+            .collect(),
+        system_locked: system_locked
+            .iter()
+            .map(|path| cmdr_fs::native_text::os_path_buf(*path))
+            .collect(),
     }
 }
 

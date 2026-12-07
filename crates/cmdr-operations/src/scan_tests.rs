@@ -19,8 +19,8 @@ use std::time::Instant;
 
 fn make_file_info(path: &str, source_root: &str) -> FileInfo {
     FileInfo {
-        path: PathBuf::from(path),
-        source_root: PathBuf::from(source_root),
+        path: cmdr_fs::native_text::os_path_buf(path),
+        source_root: cmdr_fs::native_text::os_path_buf(source_root),
         size: 100,
         progress_bytes: 100,
         is_symlink: false,

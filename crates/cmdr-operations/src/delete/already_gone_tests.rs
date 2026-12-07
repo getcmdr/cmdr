@@ -310,7 +310,7 @@ impl ProbeCountingVolume {
     fn probes_of(&self, path: &str) -> usize {
         self.probes
             .lock_ignore_poison()
-            .get(Path::new(path))
+            .get(&crate::testing::engine_path_text(path))
             .copied()
             .unwrap_or(0)
     }
@@ -655,8 +655,8 @@ impl Volume for RacingVolume {
 async fn racing_folder(vanishes: Option<&str>, answers_not_found: Option<&str>) -> Arc<RacingVolume> {
     let volume = Arc::new(RacingVolume {
         inner: InMemoryVolume::new("testshare"),
-        vanishes_after_listing: vanishes.map(PathBuf::from),
-        delete_answers_not_found: answers_not_found.map(PathBuf::from),
+        vanishes_after_listing: vanishes.map(crate::testing::engine_path_text),
+        delete_answers_not_found: answers_not_found.map(crate::testing::engine_path_text),
     });
     volume
         .inner
@@ -666,7 +666,7 @@ async fn racing_folder(vanishes: Option<&str>, answers_not_found: Option<&str>) 
     for name in ["/folder/a.txt", "/folder/b.txt"] {
         volume
             .inner
-            .create_file(&AppPath::legacy_unchecked(Path::new(name)), b"x")
+            .create_file(AppPath::from_normalized(name).expect("a canonical path"), b"x")
             .await
             .expect("file");
     }

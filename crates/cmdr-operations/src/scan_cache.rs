@@ -455,8 +455,8 @@ mod tests {
 
     fn make_file_info(path: &str, source_root: &str) -> FileInfo {
         FileInfo {
-            path: PathBuf::from(path),
-            source_root: PathBuf::from(source_root),
+            path: crate::testing::engine_path_text(path),
+            source_root: crate::testing::engine_path_text(source_root),
             size: 0,
             progress_bytes: 0,
             is_symlink: false,

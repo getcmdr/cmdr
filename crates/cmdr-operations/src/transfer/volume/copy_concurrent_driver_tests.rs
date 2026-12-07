@@ -793,11 +793,14 @@ async fn misbehaving_batch(misbehave_for: Option<&str>, panics: bool) -> (Arc<Mi
     }
     let source = Arc::new(MisbehaveOnOpenVolume {
         inner,
-        misbehave_for: misbehave_for.map(PathBuf::from),
+        misbehave_for: misbehave_for.map(crate::testing::engine_path_text),
         panics,
         parked: Arc::new(()),
     });
-    let sources = ["/a.txt", "/b.txt", "/c.txt"].into_iter().map(PathBuf::from).collect();
+    let sources = ["/a.txt", "/b.txt", "/c.txt"]
+        .into_iter()
+        .map(crate::testing::engine_path_text)
+        .collect();
     (source, sources)
 }
 
