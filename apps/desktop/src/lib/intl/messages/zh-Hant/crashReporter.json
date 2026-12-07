@@ -63,6 +63,10 @@
   "@crashReporter.dialog.notSent": {
     "sourceHash": "56fe2bc"
   },
+  "crashReporter.keptUnsentToast": "這個版本的 Cmdr 不會傳送報告，所以上次的報告留在這台電腦上，放在 Cmdr 存放資料的資料夾裡。",
+  "@crashReporter.keptUnsentToast": {
+    "sourceHash": "5d0a777"
+  },
   "crashReporter.sentToast.message.crash": "當機報告已傳送。謝謝你幫忙改進 Cmdr。",
   "@crashReporter.sentToast.message.crash": {
     "sourceHash": "734d62a"

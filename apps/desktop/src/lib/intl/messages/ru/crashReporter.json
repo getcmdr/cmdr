@@ -63,6 +63,10 @@
   "@crashReporter.dialog.notSent": {
     "sourceHash": "56fe2bc"
   },
+  "crashReporter.keptUnsentToast": "Эта сборка Cmdr не отправляет отчеты, поэтому прошлый отчет остался на этом компьютере, в папке данных Cmdr.",
+  "@crashReporter.keptUnsentToast": {
+    "sourceHash": "5d0a777"
+  },
   "crashReporter.sentToast.message.crash": "Отчет о сбое отправлен. Спасибо за помощь в улучшении Cmdr.",
   "@crashReporter.sentToast.message.crash": {
     "sourceHash": "734d62a"

@@ -63,6 +63,10 @@
   "@crashReporter.dialog.notSent": {
     "sourceHash": "56fe2bc"
   },
+  "crashReporter.keptUnsentToast": "A Cmdr ezen változata nem küld jelentést, ezért a legutóbbi jelentés ezen a számítógépen maradt, a Cmdr adatmappájában.",
+  "@crashReporter.keptUnsentToast": {
+    "sourceHash": "5d0a777"
+  },
   "crashReporter.sentToast.message.crash": "Az összeomlási jelentést elküldtük. Köszönjük, hogy segítesz jobbá tenni a Cmdrt.",
   "@crashReporter.sentToast.message.crash": {
     "sourceHash": "734d62a"

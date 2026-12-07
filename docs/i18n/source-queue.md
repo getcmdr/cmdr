@@ -114,6 +114,12 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
 
 ## Process feedback
 
+- Eject refusal + kept-unsent toast batch (`--lang all`): the brief's "Regional overlays" block names `ordenador`-style
+  forms but not `informe` → `reporte`, so the first es-419 fork failed `i18n-es-overlay.test.ts`; listing every fork
+  pair from `docs/i18n/es-419/style.md` in the brief would save the round trip. `pnpm i18n:*` only runs from
+  `apps/desktop` (`--dir apps/desktop` from the root). No concept exists for "build" (a test or dev build); each
+  language took the Microsoft TBX form in prose, unrecorded. (all)
+
 - Archive Enter batch (`--lang all`): `i18n:check-locale` stays red on the sync batch's known `term-consistency` splits,
   so no locale outside that run can finish green; a `--keys-file` scope for `term-consistency` would fix it. The
   87k-token brief took four ranged reads plus a heading grep; the es-419 forks need their own values file, which the run

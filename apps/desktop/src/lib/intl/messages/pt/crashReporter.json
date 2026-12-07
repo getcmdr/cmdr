@@ -63,6 +63,10 @@
   "@crashReporter.dialog.notSent": {
     "sourceHash": "56fe2bc"
   },
+  "crashReporter.keptUnsentToast": "Esta compilação do Cmdr não envia relatórios, então o relatório da última vez ficou neste computador, na pasta de dados do Cmdr.",
+  "@crashReporter.keptUnsentToast": {
+    "sourceHash": "5d0a777"
+  },
   "crashReporter.sentToast.message.crash": "Relatório de falha enviado. Valeu por ajudar a melhorar o Cmdr.",
   "@crashReporter.sentToast.message.crash": {
     "sourceHash": "734d62a"
