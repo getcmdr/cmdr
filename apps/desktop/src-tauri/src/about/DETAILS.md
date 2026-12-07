@@ -186,7 +186,8 @@ lookup's deadline) a sub-job a worker picks up afterwards skips its work, so a c
 `history.rs`. The row says which Cmdr operation put the item where it is ("Copied from Naspolya on …"), and only when
 the log recorded THIS node landing there.
 
-- **The node comes from the probe's `lstat`** (`Probe::node`, inode + birth time), and `cmdr_operation_log::query::landed_at`
+- **The node comes from the probe's `lstat`** (`Probe::node`, inode + birth time, `NodeIdentity::of_at`: on Windows
+  the id is read through a handle, since `Metadata` carries none, #1445), and `cmdr_operation_log::query::landed_at`
   matches it against the row's recorded `dest_inode` + `dest_birth_ns`. A file saved over since, by a temp and a
   rename as most apps save, is a new node: `Unknown(NodeChangedSince)` (Notable), ❌ never the operation. No row, a row
   with no node (written before nodes were kept, a remote destination), or a pruned op is `Unknown(NoRecord)`

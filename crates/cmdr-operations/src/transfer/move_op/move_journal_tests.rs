@@ -457,7 +457,7 @@ async fn a_cross_fs_move_records_the_node_that_ends_up_at_the_final_path() {
         .find(|unit| unit.dest_path.as_ref().map(|p| p.as_str()) == Some(app_text(&landed).as_str()))
         .expect("the file's row names its final path");
     let expected = crate::local_disk::keeps_node_identity(&landed)
-        .then(|| NodeIdentity::of(&std::fs::symlink_metadata(&landed).expect("landed")))
+        .then(|| NodeIdentity::of_at(&std::fs::symlink_metadata(&landed).expect("landed"), &landed))
         .flatten();
     assert_eq!(unit.dest_identity, expected);
 }

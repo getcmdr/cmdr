@@ -186,7 +186,61 @@ pub(crate) fn validate_destination_not_inside_source(
             }
         }
     }
+    // Windows: `canonicalize` leaves a loopback or mapped share (`\\?\UNC\localhost\D$\x`)
+    // apart from the drive path it shows, so the prefix check above can't see `D:/x` →
+    // `//localhost/D$/x/sub`. File identity can (#1639). POSIX `canonicalize` resolves
+    // every alias a path can take, so there the prefix check is the whole answer.
+    if crate::local_disk::CANONICAL_PATHS_MISS_ALIASES
+        && let Some(source) =
+            source_at_or_above_by_identity(sources, &canonical_dest).map_err(|e| WriteOperationError::IoError {
+                path: destination.display().to_string(),
+                message: format!("Couldn't resolve destination path: {e}").into(),
+            })?
+    {
+        return Err(WriteOperationError::DestinationInsideSource {
+            source: source.display().to_string(),
+            destination: destination.display().to_string(),
+        });
+    }
     Ok(())
+}
+
+/// The source folder that `destination`, or a folder above it, IS by file identity (volume
+/// serial plus file id, links followed): the one answer that sees through every spelling a
+/// folder has on Windows, a loopback, mapped, or DFS share included. `destination` is the
+/// canonical one, so a `..` never reaches a verbatim open.
+///
+/// A level that doesn't exist yet is skipped (the destination's missing tail), and so is
+/// one, or a source, whose filesystem gives no usable id (a server answering zero): those
+/// can't be told apart, and the prefix check already spoke for them. A level that exists
+/// but can't be opened is the `Err`, so the guard fails closed like its `canonicalize`.
+fn source_at_or_above_by_identity<'a>(
+    sources: &'a [PathBuf],
+    destination: &Path,
+) -> std::io::Result<Option<&'a PathBuf>> {
+    let folders: Vec<(FileId, &PathBuf)> = sources
+        .iter()
+        .filter(|source| source.is_dir())
+        .filter_map(|source| Some((FileId::at(source, Follow::Links)?, source)))
+        .collect();
+    if folders.is_empty() {
+        return Ok(None);
+    }
+    for level in destination.ancestors() {
+        if level.as_os_str().is_empty() {
+            break;
+        }
+        let id = match FileId::read_at(level, Follow::Links) {
+            Ok(Some(id)) => id,
+            Ok(None) => continue,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
+        if let Some((_, source)) = folders.iter().find(|(folder, _)| *folder == id) {
+            return Ok(Some(source));
+        }
+    }
+    Ok(None)
 }
 
 /// Canonicalizes `path`. When the path doesn't exist yet (the legitimate case for
@@ -491,6 +545,10 @@ pub(crate) fn is_same_filesystem(source: &Path, destination: &Path) -> std::io::
     };
     Ok(sameness == Sameness::Same)
 }
+
+#[cfg(test)]
+#[path = "validation_identity_tests.rs"]
+mod identity_tests;
 
 #[cfg(all(test, unix))] // POSIX permission bits lock the folder
 mod refusing_folder_tests {

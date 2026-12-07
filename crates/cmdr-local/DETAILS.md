@@ -466,8 +466,9 @@ nearly every method and hide which answers are real.
 - **Decision**: `CreateOrReplace` writes in place on Windows too, ❌ no temp inside the backend. **Why**: the trait's
   contract (`WriteMode::CreateOrReplace`): the engine always stages a user's file under a temp and lands it with the
   atomic replacing rename, so a second stage here would cost a rename per file and protect nothing.
-- **Node identity** (`node_identity`) is `FileId::read_at` (the link itself) plus the creation time, as
-  `NodeIdentity::of` builds it from an `lstat`: NTFS's 64-bit file reference fits, a ReFS 128-bit id answers `None`.
+- **Node identity** (`node_identity`) is `FileId::read_at` (the link itself) plus the creation time
+  (`NodeIdentity::from_parts`), the same read the journal's `NodeIdentity::of_at` makes: NTFS's 64-bit file reference
+  fits, a ReFS 128-bit id answers `None`.
 - **Metadata** (`apply_metadata`, `folder_metadata`, `metadata_caps`) is the POSIX volume's own body, shared:
   `src/item_metadata.rs`, over `cmdr_fs::metadata`'s Windows arm. The caps claim the creation date and the flags on
   files and folders: a FILE's read-only attribute is Locked and the hidden attribute is Hidden, read off the source's

@@ -779,10 +779,13 @@ one an operation put there (§ "Where an item landed").
   if empty"); a folder MERGED into one that was already there (the node at the destination is the old folder's); a
   rename, a create, a compress; anything a stopped or failed volume source left (it reads nothing back).
 - **Only on a filesystem that keeps the pair for good** (`local_disk::keeps_node_identity`: APFS, HFS+, ext4, Btrfs,
-  XFS, ZFS), decided once per operation (`OpScope::records_landed_nodes`). FAT32 and exFAT derive the inode from a
-  file's first cluster (`FilesystemKind::has_stable_inodes`), a network or FUSE mount's numbers are the server's or the
-  driver's to change, and a wrong "yes" would make an undo refuse everything it landed there. A destination that isn't a
-  local disk (`Volume::mount_class`) is never asked: ❌ no call per file on a share, a server, or a phone.
+  XFS, ZFS, and NTFS on Windows only), decided once per operation (`OpScope::records_landed_nodes`). FAT32 and exFAT
+  derive the inode from a file's first cluster (`FilesystemKind::has_stable_inodes`), a network or FUSE mount's numbers
+  are the server's or the driver's to change, NTFS through a Mac's or Linux's driver differs per driver, and a wrong
+  "yes" would make an undo refuse everything it landed there. Windows' `Metadata` carries no file id, so there the row's
+  node is read through a handle (`NodeIdentity::of_at`, #1445), the same read `LocalWindowsVolume::node_identity` makes
+  when an undo or About checks it back. A destination that isn't a local disk (`Volume::mount_class`) is never asked: ❌
+  no call per file on a share, a server, or a phone.
 - **A staged move records the node while the file sits in staging**, and the rename into place keeps it. When phase 3
   resolves a conflict and the file lands elsewhere (§ "A staged write records where the file will LIVE"), the row names
   a path whose node isn't the recorded one, so the node check is a second guard behind the not-rollbackable flag.
@@ -825,9 +828,10 @@ So the trash records WHICH node landed, and the restore moves back only that nod
 above; the Trash is where it was first needed):
 
 - **Recording.** `journal::record_trashed` (`cmdr-operations`) reads one `lstat` of the in-Trash path right after
-  `trashItemAtURL` returns it, and stores `NodeIdentity::of` that on the row (`dest_identity`). Both trash paths (the
-  batch and `trash_single_journaled`) go through it. Never the source: the Trash, or a File Provider behind it, may land
-  a different node than the one trashed, and the in-Trash node is what the undo will find.
+  `trashItemAtURL` (or the Recycle Bin) returns it, and stores `NodeIdentity::of_at` that on the row (on Windows the id
+  comes through a handle) (`dest_identity`). Both trash paths (the batch and `trash_single_journaled`) go through it.
+  Never the source: the Trash, or a File Provider behind it, may land a different node than the one trashed, and the
+  in-Trash node is what the undo will find.
 - **Restoring.** `restore_move` asks `landed_node_holds` before the snapshot check, for files and folders alike. A
   different node ⇒ `Drift`, and the stranger stays in the Trash. Only the top-level item, never a walk.
 - **No filesystem allowlist here**: `record_trashed` records on any disk that reports a birth time. ⚠️ Unverified
@@ -835,7 +839,7 @@ above; the Trash is where it was first needed):
   (safe, but it restores nothing).
 - **Rows from before v4 carry no identity** and keep the old checks (folders: existence; files: size + mtime), so the
   stranger case stays open for them. Refusing them would make every older trash un-undoable. Same for a row whose
-  `lstat` failed at record time, or a filesystem with no birth time (`NodeIdentity::of` answers `None`).
+  `lstat` failed at record time, or a filesystem with no birth time (`NodeIdentity::of_at` answers `None`).
 
 Pinned by `crates/cmdr-operations/src/rollback/planner_tests/trash_identity_tests.rs` (the stranger folder and file, the
 matching folder, a pre-v4 row, a volume that can't say),

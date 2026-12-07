@@ -75,6 +75,19 @@ impl FileId {
         Some(id)
     }
 
+    /// The node at `path` (the link itself when it's one), whose `lstat` the caller
+    /// already holds as `metadata`: read off it where it carries an id (Unix, no further
+    /// syscall), else through a handle on `path` (Windows, #1445). `None` where neither
+    /// gives a usable id.
+    pub fn of_lstat(metadata: &Metadata, path: &Path) -> Option<Self> {
+        let id = platform::file_id_of_lstat(metadata, path)?;
+        #[cfg(any(test, feature = "testing"))]
+        if hidden::hides(id) {
+            return None;
+        }
+        Some(id)
+    }
+
     /// The node at `path`, read by path: the one reader that answers on Windows, where it
     /// opens a handle (`DETAILS.md` § "File identity"). `None` when `path` can't be read or
     /// the filesystem gives no usable id (a network redirector answering zero).

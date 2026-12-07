@@ -240,8 +240,8 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     `apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Windows listing watches"). Decided against: owner names (no
     consumer, a SID per entry) and, for now, ADS-backed xattrs (#1375). Left:
     - The engine's Windows `symlink` stub in `cmdr-operations` (#1376): ❗ no link lands on Windows until it's real.
-    - The `Metadata` identity readers (`device_of`, `link_count`, walk dedup, the journal's `NodeIdentity`; the ledger
-      records `Unverifiable`), and the app's `live_volume_space`, `mount_identity_at`, and `network_mount_under` arms.
+    - The `Metadata` identity readers (`device_of`, `link_count`, walk dedup; the ledger records `Unverifiable`), and
+      the app's `live_volume_space`, `mount_identity_at`, and `network_mount_under` arms.
     - An open watch blocks renaming an ANCESTOR of the watched folder and likely vetoes a removable drive's eject, so
       the watch has to let go on demand (#1340, partly task 39); a deleted folder on a drive other than `C:` re-lands on
       itself (#1341).

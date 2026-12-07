@@ -605,11 +605,16 @@ folder, and app-path `Eq` keeps them apart on purpose (`crates/cmdr-fs/DETAILS.m
 on"). So "inside the source?" is never an app-path question: the local guard compares native `canonicalize` results on
 both sides (`to_native`, then `canonicalize`; ❌ never one canonical native path against an app path). `canonicalize`
 folds `subst`, junctions, symlinks, and 8.3 into the drive path, but leaves a loopback or mapped share as
-`\\?\UNC\localhost\D$\x` (verified on Windows 10 22H2, the builder, by hand, 2026-11-18), so copying `D:/x` into
-`//localhost/D$/x/sub` passes the guard and recurses until the disk fills. The fix is `file_identity` (volume serial
-plus 128-bit file id, an ancestor walk by identity); until then a move asks `same_device` (copy then delete when it
+`\\?\UNC\localhost\D$\x` (verified on Windows 10 22H2, the builder, by hand, 2026-11-18), so the prefix check alone let
+`D:/x` copy into `//localhost/D$/x/sub` and recurse until the disk filled (#1639). So on Windows the guard also walks
+the canonical destination's ancestors by file identity (`validation.rs::source_at_or_above_by_identity`: volume serial
+plus 128-bit file id, links followed, which a share shows as the disk under it) and refuses when one IS a source folder.
+A level not there yet, or an id the filesystem won't give (zero), is skipped, since the prefix check already spoke for
+it; a level that exists but won't open fails closed like `canonicalize`. POSIX keeps the prefix check alone:
+`canonicalize` folds every alias there. Pinned by `validation_identity_tests.rs` (its `windows` cells go through
+`\\localhost\<drive>$`, skipping without an administrator token). A move asks `same_device` (copy then delete when it
 can't tell), and a selection deduped by app path keeps two aliases as two items, whose second op meets an already-gone
-source, never a different file. Open: [#1639](https://github.com/getcmdr/cmdr/issues/1639).
+source, never a different file.
 
 **Self-collision: a source that would land on ITSELF duplicates, and never prompts.** The rule, why it isn't a conflict,
 and why no policy answer is acceptable for it: `../DETAILS.md` § "Self-collision (duplicating in place)". What's

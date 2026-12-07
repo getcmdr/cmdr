@@ -82,7 +82,7 @@ pub(crate) fn probe(path: &str, home: Option<&str>) -> Result<Probe, AboutUnavai
         contents_local: !extras.online_only,
         on_local_disk,
         identity: Fact::Known(identity(fs_path, &name, &metadata, extras)),
-        node: NodeIdentity::of(&metadata),
+        node: NodeIdentity::of_at(&metadata, fs_path),
         // Git's discovery stats `<folder>/.git` and walks up: inside a container, that's
         // a look at another app's data.
         repo: if on_local_disk && !sealed {

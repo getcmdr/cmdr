@@ -16,6 +16,7 @@ mod imp;
 
 const _: fn(&Metadata) -> Option<FileId> = file_id;
 const _: fn(&Path, Follow) -> std::io::Result<Option<FileId>> = file_id_at;
+const _: fn(&Metadata, &Path) -> Option<FileId> = file_id_of_lstat;
 const _: fn(&std::fs::File) -> Option<FileId> = file_id_of_open;
 const _: fn(&Metadata) -> Option<DeviceId> = device_of;
 const _: fn(&Path) -> Option<DeviceId> = device_at;
@@ -27,6 +28,10 @@ pub(super) use imp::file_id;
 /// The node at a path, read by path: `Err` when the path can't be opened or read (its kind
 /// tells a missing path apart), `Ok(None)` when it can but carries no usable id.
 pub(super) use imp::file_id_at;
+
+/// The node at a path whose `lstat` the caller holds: read off that `lstat` where it
+/// carries one (Unix, no syscall), else by path with links not followed (Windows).
+pub(super) use imp::file_id_of_lstat;
 
 /// The node an open file names, read through its handle (no open by path), or `None` where
 /// it gives no usable id.

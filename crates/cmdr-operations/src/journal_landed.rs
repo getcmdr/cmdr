@@ -24,7 +24,9 @@ use super::scope::OpScope;
 ///
 /// `metadata` is an `lstat` the caller already holds of the landed entry, or of the
 /// source of a same-filesystem rename, which carries the node across: ❌ never a
-/// stat made for this. `None` (the stat failed) records no identity, as does a
+/// stat made for this. Windows' `Metadata` carries no file id, so there the id is
+/// read through a handle at `landed_at` (`NodeIdentity::of_at`, #1445), one open per
+/// landed item. `None` (the stat failed) records no identity, as does a
 /// destination whose filesystem keeps no lasting one
 /// (`local_disk::keeps_node_identity`, asked once per operation with `landed_at`,
 /// a path on the destination that exists). Either way the row keeps the checks a
@@ -33,7 +35,7 @@ pub(crate) fn landed_node(scope: &OpScope, landed_at: &Path, metadata: Option<&M
     let metadata = metadata?;
     scope
         .records_landed_nodes(|| crate::local_disk::keeps_node_identity(landed_at))
-        .then(|| NodeIdentity::of(metadata))
+        .then(|| NodeIdentity::of_at(metadata, landed_at))
         .flatten()
 }
 

@@ -55,6 +55,12 @@ pub(crate) fn locked_against_removal(_path: &Path) -> bool {
 
 pub(crate) const ASKS_ABOUT_LOCKS: bool = false;
 
+/// No local disk here.
+pub(crate) const NTFS_KEEPS_NODE_IDENTITY: bool = false;
+
+/// No local disk here.
+pub(crate) const CANONICAL_PATHS_MISS_ALIASES: bool = false;
+
 /// Unreachable there (archive edits refuse on a host with no local disk); an
 /// empty in-memory folder is the honest stand-in for "no disk here".
 pub(crate) fn folder_volume(name: &str, root: PathBuf, _host: VolumeHost) -> Arc<dyn Volume> {

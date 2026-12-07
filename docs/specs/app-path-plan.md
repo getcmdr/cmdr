@@ -57,9 +57,8 @@ These hold for every remaining step.
 ## One file, several app paths (Windows)
 
 App path `Eq` keeps a file's Windows aliases (`D:/x`, `//localhost/D$/x`, `subst`, junctions, 8.3) apart on purpose, so
-nothing may decide "same file" or "inside" by app path. The rules and the loopback-share recursion gap live in
-`crates/cmdr-operations/src/transfer/volume/DETAILS.md`; the fix (`file_identity` by volume serial plus file id) is
-[#1639](https://github.com/getcmdr/cmdr/issues/1639).
+nothing may decide "same file" or "inside" by app path. The rules, and the identity walk that closes the loopback-share
+recursion (#1639), live in `crates/cmdr-operations/src/transfer/volume/DETAILS.md`.
 
 ## Keeping it that way
 

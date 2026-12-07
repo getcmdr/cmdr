@@ -44,6 +44,12 @@ pub(crate) fn file_id_at(path: &Path, follow: Follow) -> std::io::Result<Option<
     Ok(file_id_of_open(&file))
 }
 
+/// `Metadata` carries no id here, so the id comes through a handle on `path` (the link
+/// itself, as the caller's `lstat` describes it).
+pub(crate) fn file_id_of_lstat(_metadata: &Metadata, path: &Path) -> Option<FileId> {
+    file_id_at(path, Follow::NotLinks).ok().flatten()
+}
+
 /// The node an open handle names, with no second open by path (so nothing swapped in at the
 /// name between the caller's open and this read can answer for it).
 pub(crate) fn file_id_of_open(file: &std::fs::File) -> Option<FileId> {

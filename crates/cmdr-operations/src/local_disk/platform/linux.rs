@@ -18,6 +18,12 @@ pub(crate) fn locked_against_removal(_path: &Path) -> bool {
 
 pub(crate) const ASKS_ABOUT_LOCKS: bool = false;
 
+/// NTFS reaches this OS through drivers that differ on the inode and the birth time.
+pub(crate) const NTFS_KEEPS_NODE_IDENTITY: bool = false;
+
+/// `canonicalize` folds every alias a path can take here.
+pub(crate) const CANONICAL_PATHS_MISS_ALIASES: bool = false;
+
 /// Linux has no purgeable space, so `statvfs` is the whole answer.
 pub(crate) fn important_free_bytes(_path: &Path) -> Option<u64> {
     None

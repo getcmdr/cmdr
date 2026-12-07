@@ -46,11 +46,20 @@ const _: fn(&Path) -> Option<u64> = important_free_bytes;
 const _: fn(&Path) -> bool = is_locked_item;
 const _: fn(&Path) -> bool = locked_against_removal;
 const _: bool = ASKS_ABOUT_LOCKS;
+const _: bool = NTFS_KEEPS_NODE_IDENTITY;
+const _: bool = CANONICAL_PATHS_MISS_ALIASES;
 const _: fn(&str, PathBuf, VolumeHost) -> Arc<dyn Volume> = folder_volume;
 
 /// Whether [`locked_against_removal`] can ever answer `true` here, so a caller off the
 /// worker thread (the volume delete) skips the per-file hop where it never would.
 pub(crate) use imp::ASKS_ABOUT_LOCKS;
+/// Whether `canonicalize` can leave one folder under two spellings (a share beside the
+/// drive it shows), so "inside a source?" must also ask file identity
+/// (`validation::validate_destination_not_inside_source`, #1639).
+pub(crate) use imp::CANONICAL_PATHS_MISS_ALIASES;
+/// Whether an NTFS disk keeps a node's id and birth time for good here, as this OS's own
+/// driver does (`super::keeps_node_identity`).
+pub(crate) use imp::NTFS_KEEPS_NODE_IDENTITY;
 /// `mkdir(dir, mode)`; off POSIX the mode is dropped.
 pub(crate) use imp::create_dir_with_mode;
 /// A volume over the local folder `root`, for a working copy or a spool.

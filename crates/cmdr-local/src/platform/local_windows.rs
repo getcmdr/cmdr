@@ -159,16 +159,10 @@ impl LocalWindowsVolume {
     }
 }
 
-/// The [`NodeIdentity`] a file id and a creation time make, as `NodeIdentity::of` builds one
-/// from an `lstat` on POSIX: `None` without either, for an id past 64 bits, or for a time
-/// before 1970.
+/// The [`NodeIdentity`] a file id and a creation time make (`NodeIdentity::from_parts`):
+/// `None` without either.
 fn node_identity_of(id: Option<FileId>, born: Option<std::time::SystemTime>) -> Option<NodeIdentity> {
-    let inode = id?.node_u64()?;
-    let born = born?.duration_since(std::time::UNIX_EPOCH).ok()?;
-    Some(NodeIdentity {
-        inode,
-        birth_nanos: i64::try_from(born.as_nanos()).ok()?,
-    })
+    NodeIdentity::from_parts(id?, born?)
 }
 
 /// An entry below a scanned path, named for the recorder in the app spelling: the caller's

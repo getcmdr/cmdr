@@ -212,8 +212,8 @@ pub(super) fn record_trashed(
     mtime: Option<i64>,
 ) {
     let dest_identity = in_trash
-        .and_then(|path| std::fs::symlink_metadata(path).ok())
-        .and_then(|metadata| NodeIdentity::of(&metadata));
+        .and_then(|path| Some((path, std::fs::symlink_metadata(path).ok()?)))
+        .and_then(|(path, metadata)| NodeIdentity::of_at(&metadata, path));
     // Under the op's own volume, as the header names it: `root` on a Mac, the drive on
     // Windows' `D:` (#1433). An undo reads each row's volume id.
     record_row(

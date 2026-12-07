@@ -22,7 +22,7 @@ use cmdr_fs::volume::{MutationEvent, Volume, VolumeError};
 /// below.
 pub(crate) mod platform;
 
-pub(crate) use platform::{ASKS_ABOUT_LOCKS, locked_against_removal};
+pub(crate) use platform::{ASKS_ABOUT_LOCKS, CANONICAL_PATHS_MISS_ALIASES, locked_against_removal};
 #[cfg(target_os = "macos")]
 pub(crate) use platform::{BsdFlags, bsd_flags, read_xattr};
 pub(crate) use platform::{
@@ -117,22 +117,24 @@ pub(crate) fn filesystem_at(path: &Path) -> Option<cmdr_fs::filesystem_kind::Fil
 /// An allowlist of the disk formats that store both. Not FAT32 or exFAT, which
 /// derive the inode from the file's first cluster
 /// (`FilesystemKind::has_stable_inodes`); not a network or FUSE mount, whose
-/// numbers are the server's or the driver's to change; not NTFS, which reaches a
-/// Mac or a Linux box through drivers that differ on both. A wrong "no" costs a
-/// row its node check and nothing else; a wrong "yes" would make an undo refuse
-/// every item it landed there.
+/// numbers are the server's or the driver's to change; and NTFS only on Windows,
+/// whose own driver keeps the file reference (record number plus a sequence number
+/// that moves on reuse) and the creation time, while a Mac or a Linux box reaches
+/// NTFS through drivers that differ on both. (A mapped or loopback share reads as
+/// `Other` on Windows, so it never lands here.) A wrong "no" costs a row its node
+/// check and nothing else; a wrong "yes" would make an undo refuse every item it
+/// landed there.
 pub(crate) fn keeps_node_identity(path: &Path) -> bool {
     use cmdr_fs::filesystem_kind::FilesystemKind;
-    filesystem_at(path).is_some_and(|filesystem| {
-        matches!(
-            filesystem.kind,
-            FilesystemKind::Apfs
-                | FilesystemKind::HfsPlus
-                | FilesystemKind::Ext4
-                | FilesystemKind::Btrfs
-                | FilesystemKind::Xfs
-                | FilesystemKind::Zfs
-        )
+    filesystem_at(path).is_some_and(|filesystem| match filesystem.kind {
+        FilesystemKind::Apfs
+        | FilesystemKind::HfsPlus
+        | FilesystemKind::Ext4
+        | FilesystemKind::Btrfs
+        | FilesystemKind::Xfs
+        | FilesystemKind::Zfs => true,
+        FilesystemKind::Ntfs => platform::NTFS_KEEPS_NODE_IDENTITY,
+        _ => false,
     })
 }
 

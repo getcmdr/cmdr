@@ -55,7 +55,8 @@ fn write_old(path: &Path, bytes: &[u8]) {
 }
 
 fn node_at(path: &Path) -> NodeIdentity {
-    NodeIdentity::of(&std::fs::symlink_metadata(path).expect("the item is there")).expect("the disk keeps a birth time")
+    NodeIdentity::of_at(&std::fs::symlink_metadata(path).expect("the item is there"), path)
+        .expect("the disk keeps a birth time")
 }
 
 /// What the row of an item now at `path` should carry: its node where the scratch
@@ -71,6 +72,27 @@ fn expected_at(path: &Path) -> Option<NodeIdentity> {
 fn the_scratch_disk_on_a_mac_keeps_a_lasting_identity() {
     let work = tempfile::tempdir().expect("work");
     assert!(crate::local_disk::keeps_node_identity(work.path()));
+}
+
+/// Windows' scratch folder is on NTFS, so there too these cells record a node: before
+/// #1445 every row on Windows recorded none, and About never named the operation.
+#[cfg(windows)]
+#[test]
+fn the_scratch_disk_on_windows_keeps_a_lasting_identity() {
+    let work = tempfile::tempdir().expect("work");
+    assert!(crate::local_disk::keeps_node_identity(work.path()));
+    let file = work.path().join("a.txt");
+    std::fs::write(&file, b"a").expect("write");
+    let metadata = std::fs::symlink_metadata(&file).expect("stat");
+    assert_eq!(
+        NodeIdentity::of(&metadata),
+        None,
+        "std's Metadata carries no file id here"
+    );
+    assert!(
+        NodeIdentity::of_at(&metadata, &file).is_some(),
+        "the handle read answers"
+    );
 }
 
 fn units(log: &TestOperationLog, op_id: &str) -> Vec<RollbackUnit> {
