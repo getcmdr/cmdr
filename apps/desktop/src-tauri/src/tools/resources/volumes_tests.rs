@@ -155,6 +155,7 @@ async fn a_linux_cifs_mount_reads_as_smb() {
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     };
     let volumes = snapshot_volumes_from(std::slice::from_ref(&row)).await;
     let summary = volumes.iter().find(|v| v.id == row.id).expect("the CIFS row");
@@ -216,6 +217,7 @@ async fn a_mapped_drive_reads_its_own_index_status_and_not_the_system_drives() {
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     };
     let volumes = snapshot_volumes_from(std::slice::from_ref(&row)).await;
 
@@ -267,6 +269,7 @@ async fn a_saved_share_never_reads_roots_freshness_off_its_dead_mount_path() {
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     };
     let volumes = snapshot_volumes_from(std::slice::from_ref(&saved)).await;
     let _ = index().forget_volume(cmdr_index::ROOT_VOLUME_ID);
@@ -305,6 +308,7 @@ async fn a_favorite_never_appears_in_volumes_and_every_other_row_renders_as_befo
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     };
     let share = row(
         "smb-192-0-2-53-445-share-test_user_1",

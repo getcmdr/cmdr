@@ -194,6 +194,7 @@ async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -> (Option<V
                 favorite_target: None,
                 root_label: None,
                 mount_account: None,
+                alias_roots: Vec::new(),
             }),
             false,
         );

@@ -410,6 +410,12 @@ export interface VolumeInfo {
   /** The account a mounted SMB share is signed in as NOW (`GUEST` for guest), off the mount table. */
   mountAccount?: string | null
   /**
+   * Other spellings of `path`, each naming the very same folder (a mapped drive's UNC root, a second letter on the
+   * share, a share's second macOS mount). Minted in Rust (`LocationInfo::alias_roots`); `volume-holding.ts` homes a
+   * path below one on this row (#1391).
+   */
+  aliasRoots?: readonly string[]
+  /**
    * Whether the DEVICE behind this row is reachable, a different question from how live a session is. Set by the
    * device providers only: a phone waiting for its "Allow USB debugging?" tap is present, and must never start a
    * reconnect backoff.

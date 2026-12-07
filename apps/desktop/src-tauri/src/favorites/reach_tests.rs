@@ -31,6 +31,7 @@ fn volume_row(id: &str, path: &str, category: LocationCategory) -> LocationInfo 
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     }
 }
 

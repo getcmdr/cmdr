@@ -241,6 +241,7 @@ pub(crate) fn location_from_place(place: ServerPlace) -> LocationInfo {
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     }
 }
 
@@ -303,6 +304,7 @@ fn fold_saved_smb_shares(
             name,
             root_label: Some(share.share_name.clone()),
             mount_account: None,
+            alias_roots: Vec::new(),
             id,
             path: mount_path,
             category: LocationCategory::Network,

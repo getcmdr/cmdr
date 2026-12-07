@@ -181,9 +181,11 @@ prefills empty, the target resolves to none, and a skipped dialog (`confirmation
 **Decision/Why the frontend picks the volume**: the picker, the probes, and the conflict scan re-run per keystroke
 against a volume id, and the volume list (`listedOsVolumeHolding`, shared with navigation) answers synchronously; the
 backend still has the last word, since `anchor_at_root` refuses every drive, share, or scheme path off the volume it's
-sent with. What only the backend knows (a share's UNC spelling is its mapped drive's volume, a macOS share's second
-mount) is #1391. Empty leaves and final `.` / `..` components cannot confirm. A folder copy names the copied or moved
-folder itself. Multiple selections still target a directory, preserving each selected item's name.
+sent with. What only the backend knows (a share's UNC spelling or a second letter is its mapped drive's volume, a macOS
+share's second mount is the share's) rides on the row as `aliasRoots`, so the lookup stays synchronous: a path below an
+alias root lands on that row, rebased onto its root (`//nas/media/x` reads `Z:/x`, #1391). Empty leaves and final `.` /
+`..` components cannot confirm. A folder copy names the copied or moved folder itself. Multiple selections still target
+a directory, preserving each selected item's name.
 
 **A trailing slash means "into this folder"**: `/Users/me/Documents/` keeps the item's own name inside `Documents`.
 Without it the last segment is always the new name, so a pasted folder path would rename the item after that folder: a

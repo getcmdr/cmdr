@@ -84,6 +84,7 @@ fn cloud_volume_info(id: String, name: String, root: &Path) -> LocationInfo {
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     }
 }
 

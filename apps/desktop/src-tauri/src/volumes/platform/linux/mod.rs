@@ -148,6 +148,7 @@ fn favorite_location(
         favorite_target: Some(FavoriteTarget::discovered(favorite.volume, on_disk)),
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     }
 }
 
@@ -179,6 +180,7 @@ fn get_main_volume(mounts: &[MountEntry]) -> Option<LocationInfo> {
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     })
 }
 
@@ -225,6 +227,7 @@ pub fn resolve_path_volume_fast(path: &str) -> Option<VolumeInfo> {
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     })
 }
 

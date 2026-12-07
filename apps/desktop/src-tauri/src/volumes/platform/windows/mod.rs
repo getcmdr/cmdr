@@ -25,7 +25,7 @@ use crate::ignore_poison::IgnorePoison;
 use crate::volumes::{DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, NetworkMount, SmbMountInfo, VolumeInfo};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::path_grammar::{self, PathFlavor, PathKind, app_spelling};
-use cmdr_fs::volume::windows_volume_ids::{WindowsDrive, WindowsDriveKind, covering_drive};
+use cmdr_fs::volume::windows_volume_ids::{WindowsDrive, WindowsDriveKind, alias_roots_of, covering_drive};
 use cmdr_fs::volume::{MountClass, SpaceInfo, Volume, path_volume_id};
 use cmdr_local::LocalVolume;
 
@@ -128,7 +128,10 @@ pub(crate) fn list_locations() -> Vec<LocationInfo> {
             LocationCategory::MainVolume,
         ));
     }
-    locations.extend(drives.iter().filter(|drive| !drive.is_alias).map(drive_row));
+    locations.extend(drives.iter().filter(|drive| !drive.is_alias).map(|drive| LocationInfo {
+        alias_roots: alias_roots_of(&drives, drive),
+        ..drive_row(drive)
+    }));
     // Icons only here, the switcher's list: `resolve_path_volume_fast` runs per navigation.
     let kinds = drives
         .iter()
@@ -250,6 +253,7 @@ fn row(id: &str, name: &str, path: &Path, category: LocationCategory) -> Locatio
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     }
 }
 

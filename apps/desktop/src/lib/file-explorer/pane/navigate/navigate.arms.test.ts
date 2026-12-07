@@ -378,6 +378,24 @@ describe('{ location } arm — self-routing by volume', () => {
     expect(h.tab('left').volumeId).toBe('root')
   })
 
+  // #1391: a share's second mount is its row's alias root, so a path below it goes on the
+  // share's own volume, rebased onto the row's root, from the boot disk as from the share.
+  it('a path below a row alias root goes on that row, spelled on its root', () => {
+    h = makeHarness({ left: { path: '/Users/me', volumeId: 'root' } })
+    navigate(
+      { pane: 'left', to: { goTo: { volumeId: 'root', path: '/Volumes/testshare-1/docs' } }, source: 'user' },
+      h.deps,
+    )
+    expect(h.tab('left')).toMatchObject({ volumeId: 'smb-testshare', path: '/Volumes/testshare/docs' })
+
+    h = makeHarness({ left: { path: '/Users/me', volumeId: 'root' } })
+    navigate(
+      { pane: 'left', to: { goTo: { volumeId: 'smb-testshare', path: '/Volumes/testshare-1' } }, source: 'user' },
+      h.deps,
+    )
+    expect(h.tab('left')).toMatchObject({ volumeId: 'smb-testshare', path: '/Volumes/testshare' })
+  })
+
   it('keeps a volume no row names as asked (a share nobody mapped)', () => {
     h = makeHarness({ left: { path: '/Users/me', volumeId: 'root' } })
     navigate(
