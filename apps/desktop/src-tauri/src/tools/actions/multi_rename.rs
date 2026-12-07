@@ -29,7 +29,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use super::{ToolError, ToolResult, fit_to_result_budget, resolve_pane_target_paths, target_pane_state};
 use crate::agent::AgentDb;
 use crate::agent::store::proposals::{GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot};
-use crate::commands::wire_path::{as_sent_std_path, read_on_volume};
+use crate::commands::wire_path::read_on_volume;
 use crate::ignore_poison::IgnorePoison;
 use crate::multi_rename::app_host::{app_multi_rename, volume_loader};
 use crate::multi_rename::media::{FileJob, Loader, MediaRead, SessionMedia};
@@ -482,7 +482,7 @@ async fn read_media(
 ) -> Result<Arc<SessionMedia>, ToolError> {
     let media = Arc::new(SessionMedia::seed(
         "mcp-multi-rename",
-        as_sent_std_path(folder.as_str()),
+        cmdr_multi_rename::session::session_dir(folder),
         names,
         siblings,
     ));
@@ -556,9 +556,9 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
     let paths = resolve_pane_target_paths(&state, request.names.as_deref())?;
     let folder = read_on_volume(&state.path)
         .map_err(|why| ToolError::internal(format!("The pane's folder isn't a place Cmdr can name: {why}")))?;
-    // The listing engine, the sheet's sessions, and the name rules still key a folder by its
-    // `std::path` text (`cmdr-listing`'s typed locations, the write engine's starts).
-    let std_folder = as_sent_std_path(folder.as_str());
+    // The sheet's sessions and its preview still hold a folder as `std::path`: crossed as the
+    // sheet crosses its own, so `media_over` finds the sessions open over it.
+    let std_folder = cmdr_multi_rename::session::session_dir(&folder);
     let names: Vec<String> = paths
         .iter()
         .map(|p| {
@@ -593,8 +593,8 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
     // The folder's filesystem judges each new name, as in the sheet's session.
     let rules = match crate::operations_host::operations() {
         Ok(engine) => {
-            let (engine, volume_id, folder) = (engine.clone(), volume_id.clone(), std_folder.clone());
-            tokio::task::spawn_blocking(move || engine.name_rules_at(&volume_id, &folder))
+            let (engine, volume_id, folder) = (engine.clone(), volume_id.clone(), folder.clone());
+            tokio::task::spawn_blocking(move || engine.name_rules_in_folder(&volume_id, Some(&folder)))
                 .await
                 .unwrap_or(NameRules::POSIX)
         }

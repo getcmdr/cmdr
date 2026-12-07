@@ -24,7 +24,7 @@ use cmdr_operation_log::types::{Initiator, OperationId};
 
 use super::expand_tilde;
 use crate::commands::wire_path;
-use crate::file_system::volume::manager::path_routes_over_its_parent;
+use crate::file_system::volume::manager::app_path_routes_over_its_parent;
 
 /// Picks the source volume for a scan preview.
 ///
@@ -35,7 +35,7 @@ use crate::file_system::volume::manager::path_routes_over_its_parent;
 /// finds 0 files because those paths have no inode, caches a 0-file preview, and
 /// the copy reuses it: the extract-out "cancelled after 0 files" stall, and the
 /// copy-out-of-a-snapshot dialog stuck forever on "Verifying before copy".
-/// `path_routes_over_its_parent` is pure string work, so ordinary local/remote
+/// `app_path_routes_over_its_parent` is pure string work, so ordinary local/remote
 /// scans pay nothing.
 ///
 /// `None` means "scan the local filesystem directly" (the `std::fs` fast path);
@@ -44,13 +44,11 @@ use crate::file_system::volume::manager::path_routes_over_its_parent;
 /// `adb://…` path on the Mac and fails behind a Retry that can't help.
 async fn scan_preview_source_volume(
     volume_id: &str,
-    first_source: Option<&PathBuf>,
+    first_source: Option<&AppPathBuf>,
 ) -> Result<Option<Arc<dyn Volume>>, ScanPreviewRefusal> {
     // The `.zip` file itself is scanned as a plain file (one entry), never its contents, which is why the gate
-    // asks about a path INSIDE a route. The route reads the text's app path (no app path: the parent).
-    let routed_path = first_source
-        .filter(|f| path_routes_over_its_parent(f))
-        .and_then(|f| wire_path::app_path(f.to_str()?).ok()?);
+    // asks about a path INSIDE a route.
+    let routed_path = first_source.filter(|f| app_path_routes_over_its_parent(f)).cloned();
     let routed_source = if let Some(owned_source) = routed_path {
         // Bounded, because confirming a REMOTE archive boundary is real network
         // I/O and this runs BEFORE the preview exists — so the scan watchdog,
@@ -472,7 +470,11 @@ pub async fn start_scan_preview(
     let volume_id = source_volume_id.unwrap_or_else(|| "root".to_string());
     let is_local = volume_id == "root";
 
-    let sources = wire_path::pre_check_rows(&sources, is_local);
+    // A `..` row (logged as the sender bug it is) has nothing to preview; the start refuses it.
+    let sources: Vec<AppPathBuf> = sources
+        .iter()
+        .filter_map(|row| wire_path::pre_check_path(row, is_local).ok())
+        .collect();
 
     let source_volume = scan_preview_source_volume(&volume_id, sources.first()).await?;
 
@@ -659,7 +661,7 @@ mod tests {
         // An archive-inner source resolves to the ArchiveVolume (its root() is the
         // `.zip`), so the preview scans INSIDE the zip instead of via `std::fs`
         // (which would find 0 files and stall extract-out).
-        let inner = PathBuf::from(sent("bundle.zip/inner.txt"));
+        let inner = wire_path::start_path(&sent("bundle.zip/inner.txt")).expect("a row's path");
         let source = scan_preview_source_volume("root", Some(&inner))
             .await
             .expect("an archive source is never refused")
@@ -667,7 +669,7 @@ mod tests {
         assert_eq!(source.root().as_str(), sent("bundle.zip"));
 
         // A plain local source stays `None` — the `std::fs` fast path.
-        let plain = PathBuf::from(sent("plain.txt"));
+        let plain = wire_path::start_path(&sent("plain.txt")).expect("a row's path");
         assert!(matches!(
             scan_preview_source_volume("root", Some(&plain)).await,
             Ok(None)
@@ -788,7 +790,7 @@ mod tests {
     /// dialog would offer a Retry that never works.
     #[tokio::test]
     async fn scan_preview_refuses_a_source_volume_nothing_answers_for() {
-        let source = PathBuf::from("/sdcard/DCIM/Camera/a.jpg");
+        let source = app_path!("/sdcard/DCIM/Camera/a.jpg").to_owned();
         let refused = scan_preview_source_volume("an-unplugged-phone", Some(&source)).await;
         assert!(
             matches!(&refused, Err(ScanPreviewRefusal::SourceNotConnected { volume_id }) if volume_id == "an-unplugged-phone"),

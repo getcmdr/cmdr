@@ -64,18 +64,6 @@ impl Operations {
         sources.iter().find_map(|source| typed_home_hit(home, source))
     }
 
-    /// [`Self::home_folder_hit`] for sources the scan preview still holds as sent, as
-    /// `std::path` text: the lexical and file-identity checks over them as they are. Goes when
-    /// the preview's start takes app paths.
-    pub(crate) fn home_folder_hit_as_sent(&self, volume_id: &str, sources: &[PathBuf]) -> Option<HomeFolderHit> {
-        if volume_id != cmdr_fs::volume::DEFAULT_VOLUME_ID {
-            return None;
-        }
-        let home = self.host().home_folder()?;
-        let on_disk = self.host().volumes().local_disk(volume_id).is_some();
-        home_folder_hit(home, sources, on_disk)
-    }
-
     /// The typed refusal `action` on `sources` (on `volume_id`) would meet for the
     /// home folder's sake, or `None` when it may go ahead. Cheap: a lexical
     /// compare, plus an `lstat` per source and a `stat` per folder above the home

@@ -153,36 +153,28 @@ pub(crate) fn as_sent_std_path(text: &str) -> PathBuf {
     crate::app_text::as_std_path_text(text)
 }
 
-/// The scan preview's rows as its engine call takes them: [`as_sent_std_path`], `~` expanded
-/// on the local volume only (a phone's or a share's path is volume-relative,
-/// `commands/CLAUDE.md`).
-pub(crate) fn pre_check_rows(rows: &[String], is_local: bool) -> Vec<PathBuf> {
-    let as_sent = |row: &String| {
-        if is_local {
-            as_sent_std_path(&cmdr_fs::tilde::expand_tilde(row))
-        } else {
-            as_sent_std_path(row)
-        }
-    };
-    rows.iter().map(as_sent).collect()
+/// A pre-check's row (the home-folder guard, the scan preview) as an app path: read as
+/// [`start_path`] reads it, `~` expanded on the local volume only (a phone's or a share's
+/// path is volume-relative, `commands/CLAUDE.md`).
+///
+/// # Errors
+///
+/// As [`start_path`].
+pub(crate) fn pre_check_path(row: &str, is_local: bool) -> Result<AppPathBuf, WirePathRefused> {
+    if is_local {
+        start_path(&cmdr_fs::tilde::expand_tilde(row))
+    } else {
+        start_path(row)
+    }
 }
 
-/// [`pre_check_rows`] as app paths, for a pre-check that takes them (the home-folder guard):
-/// each row read as [`start_path`] reads it, `~` expanded on the local volume only.
+/// [`pre_check_path`] over a pre-check's rows.
 ///
 /// # Errors
 ///
 /// As [`start_path`], refusing the set on the first refusal.
 pub(crate) fn pre_check_paths(rows: &[String], is_local: bool) -> Result<Vec<AppPathBuf>, WirePathRefused> {
-    rows.iter()
-        .map(|row| {
-            if is_local {
-                start_path(&cmdr_fs::tilde::expand_tilde(row))
-            } else {
-                start_path(row)
-            }
-        })
-        .collect()
+    rows.iter().map(|row| pre_check_path(row, is_local)).collect()
 }
 
 /// A write start's path (copy, move, delete, trash, rename, compress), as the engine's

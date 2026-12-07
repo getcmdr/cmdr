@@ -30,7 +30,7 @@ fn node(inode: u64) -> NodeIdentity {
 }
 
 fn split(path: &str) -> (String, String) {
-    let path = cmdr_fs::native_text::os_path(path);
+    let path = Path::new(path);
     (
         path.parent().expect("a folder").to_string_lossy().into_owned(),
         path.file_name().expect("a name").to_string_lossy().into_owned(),
@@ -119,7 +119,8 @@ fn copied_from_the_nas(writer: &OperationLogWriter, op_id: &str, started_at: i64
 }
 
 fn ask(conn: &Connection, path: &str, node: NodeIdentity) -> LandedAt {
-    landed_at(conn, "root", cmdr_fs::native_text::os_path(path), node).expect("the read")
+    let path = AppPath::from_normalized(path).expect("a canonical literal");
+    landed_at(conn, "root", path, node).expect("the read")
 }
 
 #[test]
@@ -237,7 +238,13 @@ fn the_same_name_elsewhere_is_no_record() {
     assert_eq!(ask(conn, "/Users/me/report.pdf", node(7)), LandedAt::NoRecord);
     assert_eq!(ask(conn, "/Users/me/Elsewhere/report.pdf", node(7)), LandedAt::NoRecord);
     assert_eq!(
-        landed_at(conn, "usb", Path::new(LANDED), node(7)).expect("the read"),
+        landed_at(
+            conn,
+            "usb",
+            cmdr_fs::app_path!("/Users/me/Documents/report.pdf"),
+            node(7)
+        )
+        .expect("the read"),
         LandedAt::NoRecord
     );
     assert_eq!(ask(conn, "/", node(7)), LandedAt::NoRecord);

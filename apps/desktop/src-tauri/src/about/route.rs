@@ -659,7 +659,7 @@ pub(crate) fn through_gathered(
         index: index_covers.then(|| index_place(resolved, &path)),
         image: images.then(|| image_place(resolved, &path)).flatten(),
         snapshot: (way == Way::GitHistory)
-            .then(|| through::snapshot_of(&crate::app_text::as_std_path_text(item.as_str())))
+            .then(|| through::snapshot_of(&crate::file_system::volume::manager::lexical_spelling(item)))
             .flatten(),
     };
     let caps = VolumeCaps {

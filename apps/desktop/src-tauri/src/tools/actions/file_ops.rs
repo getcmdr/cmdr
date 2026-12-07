@@ -294,10 +294,12 @@ fn renamed_path(from: &str, new_name: &str) -> Option<String> {
 /// git's real `worktrees/` and `branches/` folders at the same path. The engine
 /// refuses these too; this answers first, in the agent's terms.
 pub(super) fn refuse_portal_rename(from: &str, to: &str) -> Result<(), ToolError> {
-    use crate::commands::wire_path::as_sent_std_path;
-    use crate::file_system::git::wiring::portal_serves;
+    use crate::commands::wire_path::read_on_volume;
+    use crate::file_system::git::wiring::app_path_portal_serves;
 
-    if portal_serves(&as_sent_std_path(from)) || portal_serves(&as_sent_std_path(to)) {
+    // Text that names no place has no portal row to stand in for.
+    let served = |text: &str| read_on_volume(text).is_ok_and(|path| app_path_portal_serves(&path));
+    if served(from) || served(to) {
         return Err(ToolError::invalid_params(format!(
             "Can't rename '{from}': it's in the read-only git portal (branches, tags, commits, stash, worktrees, and submodules are snapshots, and a person can't rename them either)"
         )));

@@ -116,8 +116,8 @@ frontend-only rule would let MCP through.
   (`routing.rs`); `rename_managed` (`rename.rs`) and its pre-flight `check_rename_permission_for_volume`
   (`rename/preflight.rs`); `start_renames` (`rename/bulk/by_move.rs`); and `start_scan_preview` for a `Delete` purpose
   (`ScanPreviewRefusal::HomeFolder`, a backstop the delete dialog renders). The guard takes app paths: on the local disk
-  each crosses `to_native` once for the lexical and identity checks; with no disk (the demo) it compares app paths. Only
-  the scan preview, which still holds its sources as sent, asks `home_folder_hit_as_sent`.
+  each crosses `to_native` once for the lexical and identity checks; with no disk (the demo) it compares app paths. The
+  scan preview takes app paths too, and crosses them to its walks after the guard (`engine_paths`).
 - **The frontend asks first** through `Operations::home_folder_guard` (the `check_home_folder_guard` command, on the
   desktop and in the demo), before a delete or move dialog or a folder's rename editor renders, so no confirm UI ever
   shows for a refused one: `apps/desktop/src/lib/file-operations/delete/DETAILS.md` § "The home folder refuses up

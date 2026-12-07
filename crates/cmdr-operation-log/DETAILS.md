@@ -1290,7 +1290,8 @@ same off the MCP task.
 
 `landed_at(conn, volume_id, path, node)` answers which operation put the node now at a path there: the read behind the
 "Cmdr copied this from …" row of "Tell me about this" (`apps/desktop/src-tauri/src/about/`). Name search can't answer
-it: it matches SOURCE names, and where an item came from isn't where it is.
+it: it matches SOURCE names, and where an item came from isn't where it is. `path` is an `AppPath`, split by its own
+arithmetic and looked up by its folder's and name's TEXT (`to_text`), the spelling the journal stores.
 
 - **A row speaks only for the node it recorded.** A path proves nothing: the file Cmdr copied to `Documents/report.pdf`
   last month may have been replaced since by a download of the same name, and naming the copy there is a false statement

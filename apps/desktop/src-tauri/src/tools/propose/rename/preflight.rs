@@ -29,7 +29,7 @@ use super::store::{
 };
 use crate::agent::AgentDb;
 use crate::agent::store::proposals::AcceptanceOutcome;
-use crate::commands::wire_path::{as_sent_std_path, read_on_volume};
+use crate::commands::wire_path::read_on_volume;
 use cmdr_operations::same_local_file;
 
 /// A row's user-action-time validation result. It deliberately contains no
@@ -212,22 +212,16 @@ fn spawn_scan(
 const NAME_RULES_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// The name rules of the folder every row renames in, the same answer every other rename
-/// meets (`Operations::name_rules_at`).
+/// meets (`Operations::name_rules_in_folder`).
 async fn folder_name_rules(proposal: &RenameProposal) -> NameRules {
     let (Ok(engine), Some(row)) = (crate::operations_host::operations(), proposal.rows.first()) else {
         return NameRules::POSIX;
     };
+    let folder = row_source(row).and_then(|source| source.parent().map(AppPath::to_owned));
     let engine = engine.clone();
     let volume_id = proposal.volume_id.clone();
-    // The write engine's name rules still take the folder as `std::path` text (10d's starts).
-    let folder = as_sent_std_path(
-        row_source(row)
-            .as_deref()
-            .and_then(PathArithmetic::parent)
-            .map_or("", AppPath::as_str),
-    );
     cmdr_fs::deadline::blocking_with_timeout(NAME_RULES_TIMEOUT, NameRules::POSIX, move || {
-        engine.name_rules_at(&volume_id, &folder)
+        engine.name_rules_in_folder(&volume_id, folder.as_deref())
     })
     .await
 }

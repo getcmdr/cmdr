@@ -1168,10 +1168,10 @@ format, with the host's path API limit and, on Windows, never weaker than Win32'
   demo, and a cell (`testing::rename_target`) all meet it. The bulk run's typed rows can't end in `.` (the typed read
   drops it, and a producer's typed join refuses `.` and `..`), and `name_rules::ends_in_dot_name` still refuses a bridge
   value's `..` (#1229).
-- **One resolver for every hint.** `Operations::name_rules_at` (blocking) is the host's door: the `get_name_rules` IPC
-  command for the rename editor's, New folder's, and the transfer dialog's checks, Multi-Rename's session at open, Ask
-  Cmdr's rename review (its preflight blocks `nameNotAllowed` and warns `notPortable`), and the MCP `multi_rename` tool.
-  A second copy app-side would let the field read a name fine that Enter refuses.
+- **One resolver for every hint.** `Operations::name_rules_in_folder` (blocking) is the host's door: the
+  `get_name_rules` IPC command for the rename editor's, New folder's, and the transfer dialog's checks, Multi-Rename's
+  session at open, Ask Cmdr's rename review (its preflight blocks `nameNotAllowed` and warns `notPortable`), and the MCP
+  `multi_rename` tool. A second copy app-side would let the field read a name fine that Enter refuses.
 - **A transfer keeps its sources' names, and warns about them upfront.** The scan preview's walk counts the names
   Windows can't use (`src/scan_preview/name_tally.rs`: three counters and a few examples per class, ❌ never a list, so
   a million names cost three counters; the local walk counts over the file list it already holds after the walk, the

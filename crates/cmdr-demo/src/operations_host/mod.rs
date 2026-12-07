@@ -103,9 +103,6 @@ impl DemoOperations {
             if let Ok(typed) = crate::invoke::demo_path(home) {
                 builder = builder.home_folder_on_volume(typed);
             }
-            // The scan preview's as-sent guard still reads it as `std::path` text; it goes when
-            // the preview's start takes app paths.
-            builder = builder.home_folder(PathBuf::from(home));
         }
         let home_text = home;
         let engine = builder.build();

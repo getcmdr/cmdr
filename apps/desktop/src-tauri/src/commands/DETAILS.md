@@ -558,8 +558,9 @@ The rules at this edge:
   every route check (`write_ops_destination_test.rs`).
   The rename pre-flight and the home-folder pre-check take app paths too (`start_path`, `pre_check_paths`). The
   OS-only single trash and trash-folder lookup cross down once at the edge (`local`: `app_path`, then `to_native`;
-  text naming no file here is nothing there to trash). Only the scan preview still gets the text as sent
-  (`pre_check_rows`), and drops a trailing `/` itself (`crates/cmdr-operations/src/wire_paths.rs`).
+  text naming no file here is nothing there to trash). The scan preview reads its rows the same way
+  (`pre_check_path`), leaving out a refused row (the start refuses it), and crosses them to its walks after the
+  home-folder guard (`crates/cmdr-operations/src/wire_paths.rs`).
 - **A volume call takes the typed path** (`on_volume`), a POSIX `/x` on Windows read as volume-relative; text that names
   no place is refused like a `..`. `read_on_volume` is the same without the bug report, for an agent's stored text.
   The unlock commands (and the MCP `unlock` tool) read their container path through `on_volume` before the route;
