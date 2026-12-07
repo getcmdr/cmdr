@@ -251,8 +251,8 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   name that isn't Unicode text (no literal text names it). One text can't serve both readings: `caf\u{10FEFF}`'s escaped
   spelling is also the literal text of a name made of those four code points, so the pair, ❌ not a smarter door, is the
   fix. Once escapes are live both are the value's spelling and every name round-trips. Pinned by
-  `src/app_path/text_test.rs` in both modes (`text_in` / `from_text_in` take the mode), any bytes included. `Serialize`
-  still writes `as_str`.
+  `src/app_path/text_test.rs` in both modes (`text_in` / `from_text_in` take the mode), any bytes included. The serde
+  pair is the same pair (Wire, below).
 - **Canonical form**: no empty, `.`, or `..` name, no trailing `/` except the root's own; every root ends in `/` (`/`,
   `C:/`, `//server/share/`, `scheme://authority/`). The drive letter is uppercased; nothing else is folded, and the
   Unicode form is never touched (NFC and NFD `café` are two values). `parse` normalizes into it, `from_normalized` takes
@@ -394,9 +394,13 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
 - **Cost**: `join` is one `String` sized exactly; `parent`, `file_name`, `names`, `starts_with`, `strip_prefix`, the
   comparisons, and the bridge over UTF-8 text allocate nothing (`tests/app_path_allocations.rs`, a counting allocator).
   The listing's row path today, `PathBuf::join` then `to_string_lossy().into_owned()`, is three allocations.
-- **Wire**: `Serialize` and `specta::Type` as a plain `string` (byte-identical for every valid-UTF-8 path, so
-  `bindings.ts` doesn't change); `Deserialize` through `from_wire`, for in-process formats only (persisted DTOs keep
-  `String`).
+- **Wire**: `Serialize` writes `to_text` and `Deserialize` reads `from_text` (#1524 follow-up), so a path crossing to
+  the frontend and back meets the app's literal doors as the same value; `specta::Type` is a plain `string`
+  (byte-identical for every path holding no plane-16 private-use code point, so `bindings.ts` doesn't change). A name
+  `to_text` refuses (not Unicode, only a bridge value while escapes are off) writes its own escaped spelling, ❌ never a
+  U+FFFD look-alike; read back before escapes are live it names no file, a miss rather than a wrong hit
+  (`serde_impls.rs`, pinned by `text_test.rs::the_wire_writes_and_reads_the_text_pair`). In-process formats only:
+  persisted DTOs keep `String`.
 - **The shared case table**, `src/volume/path_grammar_cases.json`: the grammar rows run against both the text helpers
   and the type (both flavors, every OS); the `escapes` rows run in Rust and in the frontend
   (`apps/desktop/src/lib/path/escape.test.ts`).

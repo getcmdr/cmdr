@@ -84,6 +84,40 @@ fn a_name_that_isnt_unicode_has_text_only_once_escapes_are_live() {
     assert_eq!(from_text_in(&text, true).expect("reads back"), app);
 }
 
+/// The wire is the text pair (#1524 follow-up): a name literally holding an escape-range code
+/// point writes that code point and reads back as the same path, so a row the frontend sends
+/// back names the file it came from. Before, `Serialize` wrote the escaped spelling, which the
+/// app's literal doors read back as a path naming no file.
+#[test]
+fn the_wire_writes_and_reads_the_text_pair() {
+    for name in tricky_names() {
+        let app = AppPathBuf::from_native(&native_with(&name)).expect("an absolute native path");
+        let json = serde_json::to_string(&app).expect("serializes");
+        let text = app.to_text().expect("a Unicode name has text");
+        assert_eq!(json, serde_json::to_string(&*text).expect("serializes"), "{name:?}");
+        let back: AppPathBuf = serde_json::from_str(&json).expect("its own text reads back");
+        assert_eq!(back, app, "{name:?}");
+        assert_eq!(
+            AppPathBuf::from_text(&text).expect("the door reads it too"),
+            back,
+            "{name:?}"
+        );
+    }
+}
+
+/// A name with no literal text (not Unicode) writes its own escaped spelling, ❌ never a
+/// U+FFFD look-alike that could name another file.
+#[cfg(unix)]
+#[test]
+fn a_name_that_isnt_unicode_crosses_the_wire_as_its_escaped_spelling() {
+    use std::os::unix::ffi::OsStrExt;
+    let native = PathBuf::from(std::ffi::OsStr::from_bytes(b"/scratch/caf\xff.txt"));
+    let app = AppPathBuf::from_native(&native).expect("an absolute native path");
+    let json = serde_json::to_string(&app).expect("serializes");
+    assert_eq!(json, serde_json::to_string(app.as_str()).expect("serializes"));
+    assert!(!json.contains('\u{FFFD}'), "{json}");
+}
+
 #[cfg(unix)]
 mod any_bytes {
     use std::os::unix::ffi::OsStrExt;
