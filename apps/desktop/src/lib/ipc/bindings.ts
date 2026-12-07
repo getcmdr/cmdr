@@ -3507,13 +3507,14 @@ export const commands = {
    *  Sends the crash report to the ingestion server, then deletes the local file.
    *  Skipped in debug builds, E2E builds (`playwright-e2e`), and CI to avoid polluting production
    *  data. The E2E skip mirrors `error_reporter::upload`: an E2E build is a release build, so without
-   *  it a crash during a test run would reach the live channel looking like a real user's.
+   *  it a crash during a test run would reach the live channel looking like a real user's. A skip
+   *  answers `KeptUnsent` and keeps the file aside, ❌ never "sent".
    *
    *  A failed send keeps the file, so the report is offered again next launch; the frontend words the
    *  typed [`ServerRequestError`] and decides its log level.
    */
   sendCrashReport: (reportId: string, email: string | null) =>
-    typedError<null, ServerRequestError>(__TAURI_INVOKE('send_crash_report', { reportId, email })),
+    typedError<CrashSendOutcome, ServerRequestError>(__TAURI_INVOKE('send_crash_report', { reportId, email })),
   /**
    *  Re-build the bundle and upload it. Returns the report's ID.
    *
@@ -10615,6 +10616,19 @@ export type CrashReport = {
    */
   osFrames?: string[]
 }
+
+/**
+ *  What a send did with the report. ❗ Only `Sent` means it left the machine; the frontend words
+ *  each, and ❌ never says "sent" for `KeptUnsent`.
+ */
+export type CrashSendOutcome =
+  // Cmdr's server accepted the report, and the local file is gone.
+  | 'sent'
+  /**
+   *  This build doesn't send reports (a debug build, an E2E build, or a run under `CI`), so
+   *  nothing went out and the report stays on disk as `crash-report.unsent.<id>.json`.
+   */
+  | 'keptUnsent'
 
 // Where the credentials a listing signs in with came from.
 export type CredentialSource =

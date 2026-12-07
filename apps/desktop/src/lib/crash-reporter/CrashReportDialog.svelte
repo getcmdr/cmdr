@@ -15,6 +15,7 @@
         serverRequestLogLevel,
     } from '#lib/error-messages/server-request.js'
     import { crashDialogBodyKey, crashDialogTitleKey } from './crash-copy'
+    import { sayKeptUnsent } from './kept-unsent-toast'
 
     const log = getAppLogger('crashReportDialog')
 
@@ -56,11 +57,16 @@
                 setSetting('updates.crashReports', true)
             }
             const email = attachEmail.emailToAttach
-            await sendCrashReport(report.shortId ?? '', email)
+            const outcome = await sendCrashReport(report.shortId ?? '', email)
             // Sticky choice and a newly typed address are remembered only now: a
             // half-typed one shouldn't become the reply channel for every report.
             attachEmail.persist()
-            log.info('Crash report sent')
+            if (outcome === 'keptUnsent') {
+                sayKeptUnsent()
+                log.info('Crash report kept unsent: this build doesn’t send reports')
+            } else {
+                log.info('Crash report sent')
+            }
         } catch (e) {
             // The dialog stays open and Send is the retry. No network, a timeout, or a server having a
             // bad moment stays at warn: an error line would try to auto-report through the server that

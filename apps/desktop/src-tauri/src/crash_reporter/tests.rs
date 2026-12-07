@@ -679,6 +679,58 @@ async fn a_stale_report_id_cannot_send_or_delete_a_replacement() {
 }
 
 #[tokio::test]
+async fn a_build_that_doesnt_send_keeps_the_report_and_never_says_sent() {
+    // Regression anchor (real-Windows check 2026-12-07): a dev build answered a skipped send like a
+    // landed one, so the toast said "Crash report sent" and the report was deleted.
+    let dir = crate::test_support::TestDir::new("crash-send-skipped");
+    let path = dir.join(CRASH_FILE_NAME);
+    write_report_with_id(&path, "CRASH-A2345");
+    let upload_called = std::sync::Arc::new(AtomicBool::new(false));
+    let called = upload_called.clone();
+
+    let outcome = send_pending_crash_report_from_path(&path, "CRASH-A2345", None, true, move |_| async move {
+        called.store(true, Ordering::SeqCst);
+        Ok(())
+    })
+    .await
+    .expect("a skipped send isn't a refusal");
+
+    assert_eq!(outcome, CrashSendOutcome::KeptUnsent);
+    assert!(
+        !upload_called.load(Ordering::SeqCst),
+        "a build that doesn't send uploads nothing"
+    );
+    let kept = pending_delivery::kept_crash_path(&path, "CRASH-A2345");
+    assert_eq!(
+        pending_report_id(&kept).as_deref(),
+        Some("CRASH-A2345"),
+        "the report stays on disk"
+    );
+    assert!(
+        !path.exists(),
+        "out of the pending slot, so it isn't offered on every launch"
+    );
+    assert!(!claimed_crash_path(&path, "CRASH-A2345").exists());
+
+    pending_delivery::restore_unfinished_sends(&path);
+    assert!(!path.exists(), "a kept report is never mistaken for an unfinished send");
+}
+
+#[tokio::test]
+async fn only_a_landed_upload_answers_sent() {
+    let dir = crate::test_support::TestDir::new("crash-send-landed");
+    let path = dir.join(CRASH_FILE_NAME);
+    write_report_with_id(&path, "CRASH-A2345");
+
+    let outcome = send_pending_crash_report_from_path(&path, "CRASH-A2345", None, false, |_| async { Ok(()) })
+        .await
+        .expect("the upload landed");
+
+    assert_eq!(outcome, CrashSendOutcome::Sent);
+    assert!(!path.exists());
+}
+
+#[tokio::test]
 async fn a_failed_upload_retains_the_pending_file() {
     let dir = crate::test_support::TestDir::new("crash-send-failure");
     let path = dir.join(CRASH_FILE_NAME);

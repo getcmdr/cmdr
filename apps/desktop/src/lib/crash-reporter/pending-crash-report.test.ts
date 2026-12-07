@@ -12,7 +12,7 @@ import { ServerRequestFailure } from '#lib/error-messages/server-request.js'
 const { api, getSetting, addToast, logger } = vi.hoisted(() => ({
   api: {
     checkPendingCrashReport: vi.fn<() => Promise<CrashReport | null>>(),
-    sendCrashReport: vi.fn<(reportId: string) => Promise<void>>(),
+    sendCrashReport: vi.fn<(reportId: string) => Promise<'sent' | 'keptUnsent'>>(),
   },
   getSetting: vi.fn<(id: string) => unknown>(),
   addToast: vi.fn(),
@@ -37,7 +37,7 @@ describe('checkForPendingCrashReport', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     getSetting.mockReturnValue(true)
-    api.sendCrashReport.mockResolvedValue(undefined)
+    api.sendCrashReport.mockResolvedValue('sent')
   })
 
   it('does nothing on a clean launch', async () => {
@@ -54,6 +54,19 @@ describe('checkForPendingCrashReport', () => {
     expect(api.sendCrashReport).toHaveBeenCalledWith('CRASH-A2345')
     expect(addToast).toHaveBeenCalledOnce()
     expect(showDialog).not.toHaveBeenCalled()
+  })
+
+  it('says the report stayed on disk, never "sent", when this build doesn’t send', async () => {
+    // Regression anchor (real-Windows check 2026-12-07): a dev build's skipped send read as
+    // "Crash report sent".
+    api.checkPendingCrashReport.mockResolvedValue(aReport())
+    api.sendCrashReport.mockResolvedValue('keptUnsent')
+    await checkForPendingCrashReport(showDialog)
+    expect(addToast).toHaveBeenCalledOnce()
+    const [content] = addToast.mock.calls[0] as [unknown]
+    expect(content).toBe(
+      'This build of Cmdr doesn’t send reports, so last session’s report stayed on this computer, in Cmdr’s data folder.',
+    )
   })
 
   it('asks instead of sending when the app looks stuck in a crash loop', async () => {

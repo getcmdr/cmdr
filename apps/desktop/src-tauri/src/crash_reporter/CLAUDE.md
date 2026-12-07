@@ -30,7 +30,7 @@ reporter's Flow B. Everything else: `error_reporter/`.
   crash in the slot survives. DETAILS § One delivery transform.
 - ❌ **The hook and handler never read the managed policy** (locks, XPC); only delivery does, and a managed
   `DisableCrashAndErrorReports` discards the pending file unoffered.
-- **Dev mode: capture only, never send.** **Crash-loop guard**: a crash file under 5 s old sets `possible_crash_loop`;
+- **Dev mode: capture only, never send** (`KeptUnsent`). **Crash-loop guard**: a crash file under 5 s old sets `possible_crash_loop`;
   the frontend asks.
 - **`survival.rs` makes two one-way amendments.** ❌ `app_fate` is not a `bool`: `false` would misclassify old files.
   ❌ `reported_in_session` means DELIVERED, so stamp it only after `auto_dispatcher::flush` uploads.

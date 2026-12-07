@@ -86,6 +86,12 @@
     "screenshot": "error-report.png",
     "screenshotNote": "The crash-report dialog (shown on the next launch after Cmdr hit a problem) uses the same report-form layout as the error-report dialog pictured here: an intro, a privacy note, a copyable report ID, and Send/Cancel buttons."
   },
+  "crashReporter.keptUnsentToast": "This build of Cmdr doesn’t send reports, so last session’s report stayed on this computer, in Cmdr’s data folder.",
+  "@crashReporter.keptUnsentToast": {
+    "description": "Toast on launch, in a test or development build of Cmdr that never sends reports, after Cmdr ran into a problem in the previous session. Nothing was sent; the report file was kept on this computer in Cmdr's own data folder. It must NOT say the report was sent, and must NOT say \"crash\" (the problem may not have been a crash). \"Cmdr\" is the product name (do not translate). Plain text, one sentence.",
+    "screenshot": "error-report.png",
+    "screenshotNote": "The crash-report dialog (shown on the next launch after Cmdr hit a problem) uses the same report-form layout as the error-report dialog pictured here: an intro, a privacy note, a copyable report ID, and Send/Cancel buttons."
+  },
   "crashReporter.sentToast.message.crash": "Crash report sent. Thanks for helping improve Cmdr.",
   "@crashReporter.sentToast.message.crash": {
     "description": "Toast confirming the report was sent, thanking the user. This is the wording for a report about a crash Cmdr went down with. \"Cmdr\" is the product name (do not translate).",
