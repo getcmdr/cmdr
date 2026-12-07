@@ -34,6 +34,9 @@ fn every_refusal() -> Vec<EjectError> {
         EjectError::NeedsAdministrator {
             detail: "DetachVirtualDisk: error 5".to_string(),
         },
+        EjectError::OsDeclined {
+            detail: "Windows named no image file behind the volume".to_string(),
+        },
         EjectError::TimedOut,
         EjectError::NotResponding {
             step: EjectStep::IndexStop,

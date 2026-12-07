@@ -11624,6 +11624,17 @@ export type EjectError =
       detail: string
     }
   /**
+   *  Windows turned the eject down, or Cmdr couldn't ask, for no holder's sake and with no
+   *  rights missing (a volume it couldn't open, a dismount or detach it refused, no image file
+   *  it could name). Nothing was taken away. Worded as "try again, or eject it from File
+   *  Explorer", ❌ never "close what's using it".
+   */
+  | {
+      type: 'osDeclined'
+      // What Windows answered, for the log and the details line.
+      detail: string
+    }
+  /**
    *  The `diskutil` / `umount` subprocess (or a device provider's eject) didn't
    *  finish within the timeout. ❗ The unmount was NOT cancelled; it may still land.
    */

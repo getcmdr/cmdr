@@ -48,6 +48,8 @@ const EJECT_CASES: EjectError[] = [
     detail: 'Unmount failed for /Volumes/Trip: in use by process 1234 (mds)',
   },
   { type: 'heldBeforeEject', holders: NOBODY_NAMED },
+  { type: 'needsAdministrator', detail: 'DetachVirtualDisk: error 5' },
+  { type: 'osDeclined', detail: 'Windows named no image file behind the volume' },
   { type: 'timedOut' },
   { type: 'notResponding', step: 'indexStop' },
   { type: 'unexpected', detail: 'the eject task panicked' },
@@ -94,6 +96,15 @@ describe('renderEjectError', () => {
     })
     expect(rendered).not.toContain('mds')
     expect(rendered).not.toContain('/Volumes/Trip')
+  })
+
+  it('words a Windows refusal as something to try, apart from the catch-all and from a holder', () => {
+    // Regression anchor (real-Windows check 2026-12-07): a VHD Windows wouldn't detach read as
+    // the catch-all, which names nothing a person can do.
+    const rendered = renderEjectError({ type: 'osDeclined', detail: 'x' })
+    expect(rendered).not.toBe(renderEjectError({ type: 'unexpected', detail: 'x' }))
+    expect(rendered).not.toBe(renderEjectError({ type: 'unmountRefused', holders: NOBODY_NAMED, detail: 'x' }))
+    expect(rendered).toContain('File Explorer')
   })
 
   it('tells a busy drive apart from a drive the OS refused, which used to read the same', () => {

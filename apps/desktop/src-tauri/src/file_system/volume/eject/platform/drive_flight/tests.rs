@@ -227,8 +227,10 @@ fn a_refusal_of_a_drive_with_no_index_takes_the_watches_back_and_starts_nothing(
     let end = run(gate, &index, &side, &[]);
 
     assert!(
-        matches!(end.answer, Err(EjectError::Unexpected { .. })),
-        "no holder, so ❌ not 'something is in use': got {:?}",
+        // Regression anchor (real-Windows check 2026-12-07): a VHD whose image Cmdr couldn't name
+        // answered `Unexpected`, whose words say nothing a person can act on.
+        matches!(end.answer, Err(EjectError::OsDeclined { .. })),
+        "no holder and no rights missing, so ❌ not 'something is in use' and ❌ not the catch-all: got {:?}",
         end.answer
     );
     assert_eq!(side.steps(), ["let go", "request", "take back"]);

@@ -868,7 +868,12 @@ request takes down with it (no `disk_reach`, no Eject all).
    device or a module, never a process Cmdr could word, and the Restart Manager scan that could isn't wired up. A denied
    open, lock, or detach (a VHD's volume opens for writing, an administrator's right) and `CR_ACCESS_DENIED` /
    `PNP_VetoInsufficientRights` → `NeedsAdministrator` (`errors.eject.needsAdministrator`), ❌ never a veto's "close
-   your files". Anything else (no removable ancestor) → `Unexpected`. On every non-eject the watcher takes back and each
+   your files". Anything else Windows turns down or Cmdr can't ask (no removable ancestor, a dismount refused, no image
+   file named) → `OsDeclined` (`errors.eject.osDeclined`: try again, or eject it from File Explorer), ❌ never the
+   catch-all `Unexpected`, whose words name nothing to do. A VHD's image file comes from
+   `GetStorageDependencyInformation` with `HOST_VOLUMES`, asked after the lock and BEFORE the dismount
+   (`windows.rs::BACKING_FILE_QUERY`; without the flag Windows lists the images stored ON the volume, which is how
+   the real-Windows check of 2026-12-07 found the eject never detaching). On every non-eject the watcher takes back and each
    index the flight stopped resumes through the gate (`DriveResume`), its epoch read at hand-back, ❌ not at the stop: a
    removal query reaching an untracked drive's watcher may have released it again. ❌ Never forced.
 5. **A timeout answers `TimedOut` at once, but the unit LINGERS in the ejecting set** (the ownership
