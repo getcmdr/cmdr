@@ -149,9 +149,10 @@ function fakeGitHub(options: {
         })),
       )
     }
-    const issueRead = new RegExp(`^${REPO_URL}/issues/(\\d+)$`).exec(url)
-    if (issueRead) {
-      const number = Number(issueRead[1])
+    const issuePrefix = `${REPO_URL}/issues/`
+    const issueNumber = url.startsWith(issuePrefix) ? url.slice(issuePrefix.length) : ''
+    if (/^\d+$/.test(issueNumber)) {
+      const number = Number(issueNumber)
       issueReads.push(number)
       return json({ number, state: options.issueStates?.[number] ?? 'open' })
     }
