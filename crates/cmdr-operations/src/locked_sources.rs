@@ -146,6 +146,7 @@ impl LockedScan {
         for source in sources {
             scan.note(source);
             let Some(leaf) = leaves.leaf_of(source) else { continue };
+            // allowed-std-join: the local move's native renames
             scan.note_merge(source, &destination.join(leaf));
         }
         scan
@@ -165,6 +166,7 @@ impl LockedScan {
             };
             self.note(&child);
             let Some(name) = child.file_name() else { continue };
+            // allowed-std-join: the local move's native renames
             let child_dest = level.dest_dir.join(name);
             inside.extend(MergeLevel::of(&child, &child_dest));
         }

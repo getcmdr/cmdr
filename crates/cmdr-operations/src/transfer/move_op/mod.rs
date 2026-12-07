@@ -414,6 +414,7 @@ pub(crate) fn move_files_with_progress_inner(
         config
             .leaves
             .leaf_of(source)
+            // allowed-std-join: the local move engine's native paths
             .is_some_and(|leaf| may_be_same_file(source, &destination.join(leaf)))
     });
     for source in &already_in_place {
@@ -593,6 +594,7 @@ impl LocalMerge<'_, '_> {
                 Some(n) => n.to_owned(),
                 None => continue,
             };
+            // allowed-std-join: the local move engine's native paths
             let dest_child = dir.dest_dir.join(&file_name);
 
             // The cooperative boundary, like every other loop in the engine. A

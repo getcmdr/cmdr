@@ -272,6 +272,7 @@ async fn materialize_sources(
 
     if let Some(root) = src_local_root {
         return Ok(MaterializedSources {
+            // allowed-std-join: the source volume's native local root, walked by the native engine
             absolute: source_paths.iter().map(|p| root.join(p)).collect(),
             source_volume: Arc::clone(source_volume),
             carried,

@@ -72,6 +72,7 @@ impl Ledger {
     /// sweep running on `host`. Only a claim calls this (and the tests'
     /// `launch_in`, on a ledger of their own).
     pub(super) fn init_and_sweep(&self, data_dir: &Path, host: &Arc<EngineHost>) -> SweepHandle {
+        // allowed-std-join: the app's own data dir
         let path = data_dir.join(STORE_FILENAME);
         let recorded = read_recorded(&path);
         // Before the open: a log that won't open is a ledger that couldn't

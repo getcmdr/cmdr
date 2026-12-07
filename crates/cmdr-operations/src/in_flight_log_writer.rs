@@ -188,7 +188,7 @@ fn write_all_queued(mut log: File, path: &Path, ops: &mpsc::Receiver<Op>) {
 fn swap_in(path: &Path, contents: &[u8]) -> std::io::Result<File> {
     let mut scratch_name = path.as_os_str().to_owned();
     scratch_name.push(".compacting");
-    let scratch = PathBuf::from(scratch_name);
+    let scratch = cmdr_fs::native_text::os_path_buf(scratch_name);
     let swapped = File::create(&scratch)
         .and_then(|mut fresh| fresh.write_all(contents).map(|()| fresh))
         .and_then(|fresh| std::fs::rename(&scratch, path).map(|()| fresh));

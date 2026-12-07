@@ -146,6 +146,7 @@ fn recycle_record_of(item: &Path) -> Option<PathBuf> {
     if !bin.eq_ignore_ascii_case("$Recycle.Bin") {
         return None;
     }
+    // allowed-std-join: the Recycle Bin's native folder
     Some(sid_folder.join(format!("$I{suffix}")))
 }
 

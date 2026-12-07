@@ -427,6 +427,7 @@ fn local_file(root: &Path, path: &Path) -> PathBuf {
     if path.is_absolute() {
         path.to_path_buf()
     } else {
+        // allowed-std-join: under a volume's native local root
         root.join(path)
     }
 }
@@ -580,6 +581,7 @@ pub(super) async fn validate_aliases(
                 if path.is_absolute() {
                     path.clone()
                 } else {
+                    // allowed-std-join: under a volume's native local root
                     root.as_std_legacy().join(path)
                 }
             })
@@ -587,6 +589,7 @@ pub(super) async fn validate_aliases(
         let absolute_dest = if archive_path.is_absolute() {
             archive_path.to_path_buf()
         } else {
+            // allowed-std-join: under a volume's native local root
             dest_root.as_std_legacy().join(archive_path)
         };
         return runtime

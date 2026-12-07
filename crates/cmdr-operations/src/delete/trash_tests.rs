@@ -361,6 +361,7 @@ fn a_refused_batch_summary_marks_each_path() {
     use cmdr_fs::log_error::LogError;
 
     let item = |path: &str, message: &str| TrashItemError {
+        // allowed-native-text: trash runs on the local `root` disk only, so its records are native paths
         path: PathBuf::from(path),
         message: message.into(),
         reason: TrashRefusalKind::NotPermitted,

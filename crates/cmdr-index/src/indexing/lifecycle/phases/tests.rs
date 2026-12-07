@@ -204,9 +204,8 @@ impl Tree {
 /// and indexer on the machine a tree the size of the repo many times over. ⚠️ Point
 /// it at a path with no symlink in it (`/private/tmp`, ❌ not `/tmp`).
 fn tree_parent() -> PathBuf {
-    std::env::var("CMDR_PHASES_TEST_TREE_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+    cmdr_fs::native_text::env_path("CMDR_PHASES_TEST_TREE_DIR")
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
 }
 
 /// A fresh volume id per fixture, so parallel tests never look like each other's

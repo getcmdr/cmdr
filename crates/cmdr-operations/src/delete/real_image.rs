@@ -70,6 +70,7 @@ fn a_permanent_delete_of_a_folder_holding_a_mounted_drive_refuses_and_deletes_no
     let nested = NestedMount::mount();
     let engine = TestOperations::new();
 
+    // allowed-std-join: a real disk image's native mount
     for source in [nested.folder(), nested.folder().join("mnt")] {
         let result = delete_files_with_progress_inner(
             &CollectorEventSink::new(),
@@ -161,11 +162,13 @@ fn an_item_whose_trash_takes_no_writes_refuses_as_trash_not_writable() {
     let session = DiskImageSession::acquire();
     let image = DiskImage::attach(&session, ImageSpec::Apfs).expect("attach the image");
     let root = image.volumes()[0].mount_point.clone();
+    // allowed-std-join: a real disk image's native mount
     let first = root.join("first.txt");
     std::fs::write(&first, b"first").expect("a file on the image");
     move_to_trash_sync(&first).expect("the first trash makes the drive's trash folder");
     let trash = trash_dir_for_path(&root).expect("the drive has a trash folder now");
 
+    // allowed-std-join: a real disk image's native mount
     let file = root.join("report.txt");
     std::fs::write(&file, b"report").expect("a second file");
     std::fs::set_permissions(&trash, std::fs::Permissions::from_mode(0o500)).expect("close the trash");

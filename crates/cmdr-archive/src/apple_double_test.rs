@@ -19,6 +19,7 @@ fn ditto_zip_member(name: &str) -> Vec<u8> {
 
 fn xattr(name: &str, value: &[u8]) -> Xattr {
     Xattr {
+        // allowed-native-text: an xattr key, not a path
         name: OsString::from(name),
         value: value.to_vec(),
     }

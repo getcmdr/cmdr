@@ -795,6 +795,7 @@ pub(super) fn calculate_dest_path(
             path: path.display().to_string(),
             message: "Invalid source path".into(),
         })?;
+        // allowed-std-join: the local dry run's native roots
         return Ok(dest_root.join(file_name));
     }
 
@@ -807,6 +808,7 @@ pub(super) fn calculate_dest_path(
             message: "Failed to calculate relative path".into(),
         })?;
 
+    // allowed-std-join: the local dry run's native roots
     Ok(dest_root.join(relative))
 }
 

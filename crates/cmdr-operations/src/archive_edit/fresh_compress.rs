@@ -514,6 +514,7 @@ async fn produce_via_spool(
     let seven_z = runs.format() == CompressFormat::SevenZ;
     let scratch = ScratchDir::new("cmdr-fresh-zip").map_err(|error| io_write_error(archive_path, error))?;
     let spool_path = PathBuf::from(if seven_z { "archive.7z" } else { "archive.zip" });
+    // allowed-std-join: the local scratch dir
     let spool_full = scratch.path().join(&spool_path);
     let spool_volume: Arc<dyn Volume> = crate::local_disk::folder_volume(
         "fresh-zip-spool",

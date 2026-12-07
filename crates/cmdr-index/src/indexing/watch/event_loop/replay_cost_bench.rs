@@ -55,7 +55,7 @@ mod bench {
     }
 
     fn env_db() -> Option<PathBuf> {
-        std::env::var("CMDR_REPLAY_BENCH_DB").ok().map(PathBuf::from)
+        cmdr_fs::native_text::env_path("CMDR_REPLAY_BENCH_DB")
     }
 
     fn per(total: Duration, n: u64) -> f64 {

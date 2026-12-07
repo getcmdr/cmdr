@@ -302,9 +302,11 @@ impl FileInfo {
     pub(crate) fn dest_path(&self, destination: &Path) -> PathBuf {
         // Strip source_root from path to get relative path, then join with destination
         if let Ok(relative) = self.path.strip_prefix(&self.source_root) {
+            // allowed-std-join: a native transfer's destination (only `named_destination` asks)
             destination.join(relative)
         } else {
             // Fallback: just use the filename
+            // allowed-std-join: a native transfer's destination (only `named_destination` asks)
             destination.join(self.path.file_name().unwrap_or_default())
         }
     }

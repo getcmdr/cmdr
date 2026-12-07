@@ -2544,27 +2544,30 @@ Checks by app and tech:
   either is above zero, ❗ not a sound gate (no lexical rule sees app text arrive through a `let`, a closure, `.into()`,
   an `impl AsRef<Path>` parameter, or a `format!` join, so a zero proves nothing; the sound gate is the type's: no
   app-path type converts to `std::path` or its text, compile-asserted, plus a type-resolved `clippy.toml` ban on the
-  text exits before escapes go live), and a zero-tolerance refusal of OS text handed to an app-spelling door;
-  `crates/cmdr-fs/DETAILS.md` § "App paths"), platform-cfg-placement (negated OS cfgs, and OS cfgs outside a `platform/`
-  seam, on a per-file ratchet; § "Platform cfg placement"), os-test-gate-reason (an OS-gated test file or test module
-  with no reason comment, on a shrink-only allowlist; § "OS-gated tests say why"), log-private-values (an unmarked path,
-  name, or identity in a log macro, strict with no allowlist, and a marked value made into a `String`; § "The
-  log-private-values check"), test-sleep (flags a fixed `thread::sleep` / `tokio::time::sleep` in test code, where a
-  condition-based `wait_until` belongs; opt out a genuine sleep-is-the-subject site with
-  `// allowed-test-sleep: <reason>`), fixed-temp-dir (flags a test fixture built on `std::env::temp_dir()`, where every
-  process on the machine shares the path and two suite runs delete each other's live fixtures; the sanctioned fixture is
-  `crate::test_support::TestDir`, and a site where the temp root is load bearing opts out with
-  `// allowed-fixed-temp-dir: <reason>`), no-hand-rolled-fixture (bans a struct literal of `CachedScanResult` /
-  `SourceHint` / `VolumePreflight` / `WrittenFile` in test code, so a fixture can only be one of the shapes a named
-  constructor actually builds; it ships with ZERO findings on purpose and is a regression fence rather than a finder —
-  the shapes are already clean, and the point is that the next test author can't undo that by copy-pasting an old
-  literal), derive-default-justified (every `#[derive(..., Default, ...)]` under `file_system/`, `cmdr-fs`,
-  `cmdr-local`, `cmdr-operations`, and the IPC twins of `cmdr-fs` file types listed in `deriveDefaultTrees` carries a
-  `// DEFAULT-OK: <why>` line, because a zero value on a fact-carrying type isn't "no information", it's a claim about
-  the disk that nobody made; it and probe-unwrap fail when a governed member scans no file, `minScannedPerGovernedRoot`,
-  so a tree moving out from under them reads red), probe-unwrap-justified (flags `\.is_directory(…).await.unwrap_or(…)`
-  in production `file_system/`, `cmdr-local`, and `cmdr-operations` code, where a probe that COULDN'T answer gets
-  collapsed into a confident "no" and picks the branch that deletes; opt out with
+  text exits before escapes go live; a line whose text is native or no path at all, an xattr key, an upstream API's
+  `OsStr` node name, or a local-only trash record, leaves both text budgets with `// allowed-native-text: <reason>` on
+  it or the line above, an unused one failing, while a native PATH arriving as text, an env var, a tool's output, or the
+  app's own file, crosses through `cmdr_fs::native_text` instead, which the scan doesn't match), and a zero-tolerance
+  refusal of OS text handed to an app-spelling door; `crates/cmdr-fs/DETAILS.md` § "App paths"), platform-cfg-placement
+  (negated OS cfgs, and OS cfgs outside a `platform/` seam, on a per-file ratchet; § "Platform cfg placement"),
+  os-test-gate-reason (an OS-gated test file or test module with no reason comment, on a shrink-only allowlist; §
+  "OS-gated tests say why"), log-private-values (an unmarked path, name, or identity in a log macro, strict with no
+  allowlist, and a marked value made into a `String`; § "The log-private-values check"), test-sleep (flags a fixed
+  `thread::sleep` / `tokio::time::sleep` in test code, where a condition-based `wait_until` belongs; opt out a genuine
+  sleep-is-the-subject site with `// allowed-test-sleep: <reason>`), fixed-temp-dir (flags a test fixture built on
+  `std::env::temp_dir()`, where every process on the machine shares the path and two suite runs delete each other's live
+  fixtures; the sanctioned fixture is `crate::test_support::TestDir`, and a site where the temp root is load bearing
+  opts out with `// allowed-fixed-temp-dir: <reason>`), no-hand-rolled-fixture (bans a struct literal of
+  `CachedScanResult` / `SourceHint` / `VolumePreflight` / `WrittenFile` in test code, so a fixture can only be one of
+  the shapes a named constructor actually builds; it ships with ZERO findings on purpose and is a regression fence
+  rather than a finder — the shapes are already clean, and the point is that the next test author can't undo that by
+  copy-pasting an old literal), derive-default-justified (every `#[derive(..., Default, ...)]` under `file_system/`,
+  `cmdr-fs`, `cmdr-local`, `cmdr-operations`, and the IPC twins of `cmdr-fs` file types listed in `deriveDefaultTrees`
+  carries a `// DEFAULT-OK: <why>` line, because a zero value on a fact-carrying type isn't "no information", it's a
+  claim about the disk that nobody made; it and probe-unwrap fail when a governed member scans no file,
+  `minScannedPerGovernedRoot`, so a tree moving out from under them reads red), probe-unwrap-justified (flags
+  `\.is_directory(…).await.unwrap_or(…)` in production `file_system/`, `cmdr-local`, and `cmdr-operations` code, where a
+  probe that COULDN'T answer gets collapsed into a confident "no" and picks the branch that deletes; opt out with
   `// allowed-probe-unwrap: <why the guess is truthful>`), discarded-outcome (a function that returns NOTHING while
   dropping a typed answer from the free function it delegates to; three of these shipped before it existed, and each
   ended as an IPC command or MCP tool inventing a success. `Result` and `Option` returns are deliberately out of scope:

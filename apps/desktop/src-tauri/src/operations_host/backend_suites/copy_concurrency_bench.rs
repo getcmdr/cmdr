@@ -375,13 +375,16 @@ fn build_corpus(shape: Shape, source_concurrency: usize) -> Corpus {
     // FOLDER, so everything below is byte-identical except who walks it.
     let folder = (shape == Shape::Subtree).then(|| SUBTREE_FOLDER.to_owned());
     if let Some(folder) = folder.as_ref() {
+        // allowed-std-join: a bench's local tempdir
         std::fs::create_dir(dir.path().join(folder)).expect("create the corpus subtree folder");
     }
     let mut file_names = Vec::with_capacity(count);
     for index in 0..count {
         let name = format!("b-{index:04}.bin");
         let on_disk = match folder.as_ref() {
+            // allowed-std-join: a bench's local tempdir
             Some(folder) => dir.path().join(folder).join(&name),
+            // allowed-std-join: a bench's local tempdir
             None => dir.path().join(&name),
         };
         std::fs::write(on_disk, bench_content(index, len)).expect("write a corpus file");

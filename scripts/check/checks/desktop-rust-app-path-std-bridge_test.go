@@ -216,3 +216,39 @@ func TestAppPathStdBridge_RefusesOsTextIntoAnAppSpellingDoor(t *testing.T) {
 		})
 	}
 }
+
+// An xattr key or an upstream API's `OsStr` name isn't a path: `allowed-native-text` takes the
+// line off the two text tripwires, on the line or the one above, and only there.
+func TestAppPathStdBridge_ANativeTextDirectiveExcusesItsLineOnly(t *testing.T) {
+	empty := &appPathStdBridgeAllowlist{Files: map[string]int{}}
+	for name, body := range map[string]string{
+		"above":    "fn f(name: &str) {\n    // allowed-native-text: an xattr key, not a path\n    let k = OsString::from(name);\n}\n",
+		"trailing": "fn f(name: &str) { let k = OsString::from(name); } // allowed-native-text: an xattr key\n",
+		"app_text": "fn f(e: &FileEntry) {\n    // allowed-native-text: a local-only record\n    let p = PathBuf::from(&e.path);\n}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			res, _, err := runAppPathStdBridgeWith(t, map[string]string{"volume/x.rs": body}, empty)
+			if err != nil || res.Code != ResultSuccess {
+				t.Fatalf("an excused site passes with no budget, got %v / %+v", err, res)
+			}
+		})
+	}
+	twoLines := "fn f(name: &str) {\n    // allowed-native-text: an xattr key\n    let k = OsString::from(name);\n    let p = PathBuf::from(&path);\n}\n"
+	if _, _, err := runAppPathStdBridgeWith(t, map[string]string{"volume/x.rs": twoLines}, empty); err == nil ||
+		!strings.Contains(err.Error(), "volume/x.rs:4") {
+		t.Fatalf("the directive excuses only the line below it, got %v", err)
+	}
+	bridge := "fn f(p: &Path) {\n    // allowed-native-text: not the bridge's business\n    let a = AppPath::legacy_unchecked(p);\n}\n"
+	if _, _, err := runAppPathStdBridgeWith(t, map[string]string{"volume/x.rs": bridge}, empty); err == nil ||
+		!strings.Contains(err.Error(), "app-path bridge") {
+		t.Fatalf("the directive leaves the bridge budget alone, got %v", err)
+	}
+}
+
+func TestAppPathStdBridge_AnUnusedNativeTextDirectiveIsStale(t *testing.T) {
+	body := "fn f() {\n    // allowed-native-text: nothing here\n    let n = 1;\n}\n"
+	_, _, err := runAppPathStdBridgeWith(t, map[string]string{"volume/x.rs": body}, &appPathStdBridgeAllowlist{Files: map[string]int{}})
+	if err == nil || !strings.Contains(err.Error(), "unused `// allowed-native-text:`") {
+		t.Fatalf("expected the orphan reported, got %v", err)
+	}
+}

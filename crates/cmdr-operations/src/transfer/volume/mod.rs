@@ -96,6 +96,7 @@ pub(crate) use transfer_error::{
 /// The one rule the both-local facades and the routed start's leaf validation
 /// share, so the leaves' keys and the sources can't be re-rooted two ways.
 pub(crate) fn on_local_root(src_root: &std::path::Path, source: &std::path::Path) -> std::path::PathBuf {
+    // allowed-std-join: a both-local transfer's native root
     src_root.join(source)
 }
 

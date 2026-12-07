@@ -133,6 +133,7 @@ where
     // A private local scratch dir; its `Drop` removes the working copy however we
     // leave this function (success, error, or cancel).
     let scratch = ScratchDir::new("cmdr-remote-archive-edit").map_err(|e| io_op("scratch dir", &e.to_string()))?;
+    // allowed-std-join: the local scratch dir
     let working = scratch.path().join("archive.zip");
 
     // 1) Pull the remote `.zip` to the local working copy (streamed, cancelable).

@@ -50,7 +50,7 @@ fn collect_images() -> Vec<String> {
     });
     let exts = ["jpg", "jpeg", "png", "heic", "heif", "tiff", "tif", "webp", "gif"];
     let mut out = Vec::new();
-    collect_into(PathBuf::from(&dir), 0, &exts, &mut out);
+    collect_into(cmdr_fs::native_text::os_path_buf(&dir), 0, &exts, &mut out);
     out.truncate(MAX_IMAGES);
     out
 }

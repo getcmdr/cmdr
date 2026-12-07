@@ -86,10 +86,12 @@ type appPathScan struct {
 	wrapperCalls []appPathStdBridgeSite
 	stdJoins     []appPathStdBridgeSite
 	joinOrphans  []orphanDirective
-	textToPath   []appPathStdBridgeSite
-	bareText     []appPathStdBridgeSite
-	producers    []appPathStdBridgeSite
-	osTextHops   []appPathStdBridgeSite
+	// nativeTextOrphans are [nativeTextDirective]s excusing no tripwire site.
+	nativeTextOrphans []orphanDirective
+	textToPath        []appPathStdBridgeSite
+	bareText          []appPathStdBridgeSite
+	producers         []appPathStdBridgeSite
+	osTextHops        []appPathStdBridgeSite
 }
 
 type appPathStdBridgeSite struct {
@@ -119,6 +121,7 @@ func RunAppPathStdBridge(ctx *CheckContext) (CheckResult, error) {
 		scan.wrapperCalls = append(scan.wrapperCalls, rootScan.wrapperCalls...)
 		scan.stdJoins = append(scan.stdJoins, rootScan.stdJoins...)
 		scan.joinOrphans = append(scan.joinOrphans, rootScan.joinOrphans...)
+		scan.nativeTextOrphans = append(scan.nativeTextOrphans, rootScan.nativeTextOrphans...)
 		scan.textToPath = append(scan.textToPath, rootScan.textToPath...)
 		scan.bareText = append(scan.bareText, rootScan.bareText...)
 		scan.producers = append(scan.producers, rootScan.producers...)
@@ -167,31 +170,56 @@ func RunAppPathStdBridge(ctx *CheckContext) (CheckResult, error) {
 	return Success(okMsg), nil
 }
 
+// nativeTextDirective opts a line out of the two text tripwires (`appTextToPath`,
+// `pathFromBareText`) where the text is native or isn't a path at all (an xattr key, an upstream
+// API's `OsStr` node name, a local-only trash record), on the site's line or the line above. A
+// native PATH that arrives as text (an env var, a tool's output, the app's own file) goes
+// through a named door instead (`cmdr_fs::native_text`), which the scanner doesn't match.
+const nativeTextDirective = "// allowed-native-text:"
+
+// textSiteKind is which text tripwire a line trips, if any.
+type textSiteKind int
+
+const (
+	noTextSite textSiteKind = iota
+	appTextSite
+	bareTextSite
+)
+
+// textSiteOf says which text tripwire the line trips: app text first, then bare text.
+func textSiteOf(line string) textSiteKind {
+	for _, pattern := range appTextToPathPatterns {
+		if pattern.MatchString(line) {
+			return appTextSite
+		}
+	}
+	for _, pattern := range bareTextToPathPatterns {
+		if pattern.MatchString(line) {
+			return bareTextSite
+		}
+	}
+	return noTextSite
+}
+
 // classify files one line under each of the scan's lists it belongs to. The bridge list gets
 // one site per CALL, so two calls on a line count two and rustfmt splitting that line never
-// moves the count (#1317); the two tripwires stay per line.
-func (scan *appPathScan) classify(line string, site appPathStdBridgeSite, testFile bool) {
+// moves the count (#1317); the two tripwires stay per line. `excused` (a
+// [nativeTextDirective] on the line or above) takes the line off the two tripwires only. It
+// returns whether the line trips a tripwire, so the caller marks the directive used.
+func (scan *appPathScan) classify(line string, site appPathStdBridgeSite, testFile, excused bool) bool {
 	for range appPathStdBridgePattern.FindAllStringSubmatchIndex(line, -1) {
 		scan.bridge = append(scan.bridge, site)
 	}
 	for range wrapperCallCount(line, site.relPath) {
 		scan.wrapperCalls = append(scan.wrapperCalls, site)
 	}
-	member := false
-	for _, pattern := range appTextToPathPatterns {
-		if pattern.MatchString(line) {
-			scan.textToPath = append(scan.textToPath, site)
-			member = true
-			break
-		}
-	}
-	if !member {
-		for _, pattern := range bareTextToPathPatterns {
-			if pattern.MatchString(line) {
-				scan.bareText = append(scan.bareText, site)
-				break
-			}
-		}
+	kind := textSiteOf(line)
+	switch {
+	case excused:
+	case kind == appTextSite:
+		scan.textToPath = append(scan.textToPath, site)
+	case kind == bareTextSite:
+		scan.bareText = append(scan.bareText, site)
 	}
 	if osTextIntoAppDoorPattern.MatchString(line) {
 		scan.osTextHops = append(scan.osTextHops, site)
@@ -199,6 +227,7 @@ func (scan *appPathScan) classify(line string, site appPathStdBridgeSite, testFi
 	if !testFile && escapeProducerPattern.MatchString(line) {
 		scan.producers = append(scan.producers, site)
 	}
+	return kind != noTextSite
 }
 
 func budgetTotal(budget map[string]int) int {
@@ -310,15 +339,32 @@ func scanForAppPathStdBridge(rootDir, srcDir string) (appPathScan, int, error) {
 			scan.stdJoins = append(scan.stdJoins, joins...)
 			scan.joinOrphans = append(scan.joinOrphans, orphans...)
 		}
-		for idx, line := range lines {
-			if strings.HasPrefix(strings.TrimLeft(line, " \t"), "//") {
-				continue
-			}
-			scan.classify(line, appPathStdBridgeSite{relPath: relPath, line: idx + 1, text: strings.TrimSpace(line)}, testFile)
-		}
+		scan.classifyLines(relPath, lines, testFile)
 		return nil
 	})
 	return scan, scanned, err
+}
+
+// classifyLines files every code line of one file, honoring and tracking its
+// [nativeTextDirective]s, and records the file's unused ones.
+func (scan *appPathScan) classifyLines(relPath string, lines []string, testFile bool) {
+	tracker := newDirectiveTracker(nativeTextDirective, "//")
+	for idx, line := range lines {
+		tracker.observe(idx+1, line)
+		if strings.HasPrefix(strings.TrimLeft(line, " \t"), "//") {
+			continue
+		}
+		prev := ""
+		if idx > 0 {
+			prev = lines[idx-1]
+		}
+		excused := strings.Contains(line, nativeTextDirective) || strings.Contains(prev, nativeTextDirective)
+		site := appPathStdBridgeSite{relPath: relPath, line: idx + 1, text: strings.TrimSpace(line)}
+		if scan.classify(line, site, testFile, excused) && excused {
+			tracker.markUsed(idx+1, line, prev)
+		}
+	}
+	scan.nativeTextOrphans = append(scan.nativeTextOrphans, tracker.orphans(relPath)...)
 }
 
 // failures lists every way the scan breaks its budgets or its rules, and the text budgets'
@@ -345,6 +391,9 @@ func (scan *appPathScan) failures(allowlist appPathStdBridgeAllowlist) ([]string
 	}
 	if len(scan.joinOrphans) > 0 {
 		failures = append(failures, formatOrphanDirectives(stdJoinDirective, scan.joinOrphans))
+	}
+	if len(scan.nativeTextOrphans) > 0 {
+		failures = append(failures, formatOrphanDirectives(nativeTextDirective, scan.nativeTextOrphans))
 	}
 	if over := overBudget(scan.textToPath, siteCounts(scan.textToPath), allowlist.AppTextToPath); len(over) > 0 {
 		failures = append(failures, fmt.Sprintf(
