@@ -13,6 +13,8 @@ ONE typed-path resolver, `AppHost::resolve_typed`, for every text a person or an
   folder, each `..`) and `cmdr_fs::go_to_path` (classify), shared with the browser demo
   (`crates/cmdr-demo/src/go_to.rs`). Cells: `tests.rs`, `wire_shape_tests.rs` (the symlink pins).
 - **`long_names.rs`**: a typed path's Windows 8.3 short names spelled long (#1337), inside the resolve's deadline.
+  `enters_archive` splits the APP path (`confirm_archive_boundary_at`): the `std::path` form splits at `/` only, so a
+  Windows native path never entered a zip.
 - **`history.rs`**: the `RecentPathEntry` shape and `RECENT_PATHS`, a `crate::recents` list keyed on the resolved path
   with a fixed cap
 
