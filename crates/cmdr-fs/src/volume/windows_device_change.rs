@@ -267,13 +267,14 @@ pub struct Leaving {
     pub kept_shares: Vec<WindowsDrive>,
 }
 
-/// Sorts `left` ([`diff_drives`]): an alias root that `still_answers` stays as its share, the
-/// rest are gone. Only an alias is asked, so a dead server costs no probe of a letter.
+/// Sorts `left` ([`diff_drives`]): a share's UNC alias that `still_answers` stays as its share,
+/// the rest are gone. Only a UNC alias is asked, so a dead server costs no probe of a letter,
+/// and a second letter on a share (an alias too, #1495) that left is gone with no probe.
 pub fn sort_leaving(left: &[WindowsDrive], still_answers: impl Fn(&WindowsDrive) -> bool) -> Leaving {
     let (kept_shares, gone) = left
         .iter()
         .cloned()
-        .partition(|drive| drive.is_alias && still_answers(drive));
+        .partition(|drive| drive.is_alias && drive.letter().is_none() && still_answers(drive));
     Leaving { gone, kept_shares }
 }
 
@@ -395,6 +396,36 @@ mod tests {
         });
         assert_eq!(letter_only.gone, [mapped]);
         assert_eq!(asked.get(), 0, "a letter is never probed");
+    }
+
+    /// #1495: a second letter on one share is an alias too, but a letter that left is gone: only
+    /// a UNC alias is probed and kept, so the letter's leave drops it from the volume.
+    #[test]
+    fn a_second_letter_leaving_is_gone_and_never_probed() {
+        let v = crate::volume::windows_volume_ids::mapped_drive("V:/", Some(r"\\testnas.local\media"), "C:/");
+        let w = WindowsDrive {
+            is_alias: true,
+            share_root: None,
+            ..crate::volume::windows_volume_ids::mapped_drive("W:/", Some(r"\\testnas.local\media"), "C:/")
+        };
+        let asked = std::cell::Cell::new(0);
+        let leaving = sort_leaving(std::slice::from_ref(&w), |_| {
+            asked.set(asked.get() + 1);
+            true
+        });
+        assert_eq!(leaving.gone, std::slice::from_ref(&w));
+        assert!(leaving.kept_shares.is_empty());
+        assert_eq!(asked.get(), 0, "a letter is never probed");
+
+        // The canonical letter leaving while the alias letter stays: the alias becomes the
+        // share's row at the same root and id, which is no change for that root.
+        let w_now = WindowsDrive {
+            is_alias: false,
+            ..w.clone()
+        };
+        let changes = diff_drives(&[v.clone(), w], &[w_now]);
+        assert_eq!(changes.left, [v]);
+        assert!(changes.arrived.is_empty());
     }
 
     /// #1481: a drive mapped to a folder below a share arrives as its own volume at its letter,
