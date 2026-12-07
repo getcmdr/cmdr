@@ -37,7 +37,7 @@ use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
 use super::super::image_to_data_url;
 use super::PathIcons;
 use crate::config::ICON_SIZE;
-pub(crate) use overlay::{StockDriveIcon, stock_drive_icon};
+pub(crate) use overlay::{StockDriveIcon, known_folder_icon, stock_drive_icon};
 
 /// Stack for the system drive's icon lookup: a Shell handler runs inside it, as on the icon
 /// threads.

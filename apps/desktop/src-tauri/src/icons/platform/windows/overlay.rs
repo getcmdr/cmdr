@@ -1,5 +1,6 @@
 //! The system's stock icons (`SHGetStockIconInfo`): the shortcut arrow composited onto a link's
-//! icon, and the drive icons a volume row shows when its drive mustn't be asked.
+//! icon, and the drive icons a volume row shows when its drive mustn't be asked. Plus the
+//! standard special-folder icons out of `imageres.dll`, for a favorite whose folder mustn't be.
 //!
 //! A stock icon is read from the icon location the Shell names (`imageres.dll` and friends, or
 //! the override a user set under `Shell Icons`), at exactly the asked size. That location is
@@ -16,7 +17,7 @@ use image::RgbaImage;
 use windows::Win32::Graphics::Gdi::{DeleteObject, HGDIOBJ};
 use windows::Win32::UI::Shell::{
     SHDefExtractIconW, SHGSI_ICONLOCATION, SHGetStockIconInfo, SHSTOCKICONID, SHSTOCKICONINFO, SIID_DRIVECD,
-    SIID_DRIVEFIXED, SIID_DRIVENET, SIID_DRIVERAM, SIID_DRIVEREMOVE, SIID_LINK,
+    SIID_DRIVEFIXED, SIID_DRIVENET, SIID_DRIVERAM, SIID_DRIVEREMOVE, SIID_FOLDER, SIID_LINK,
 };
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 use windows::core::PCWSTR;
@@ -63,6 +64,48 @@ fn stock_icon(id: SHSTOCKICONID) -> Option<RgbaImage> {
 /// `kind`'s stock drive icon as a data URL, with no call to the drive.
 pub(crate) fn stock_drive_icon(kind: StockDriveIcon) -> Option<String> {
     let img = stock_icon(kind.id())?;
+    super::super::super::image_to_data_url(&image::DynamicImage::ImageRgba8(img))
+}
+
+/// The `imageres.dll` resource id Windows draws the special folder `name` (a `special:` key's
+/// name) with: the `IconResource=` a fresh profile's `desktop.ini` names for it (unverified on
+/// hardware as of 2026-12-07: the real-Windows QA pass for #1489 compares each against
+/// Explorer). `None` for a folder drawn as the stock folder here (`home`, `public`).
+pub(super) fn known_folder_resource(name: &str) -> Option<i32> {
+    match name {
+        "desktop" => Some(-183),
+        "documents" => Some(-112),
+        "downloads" => Some(-184),
+        "music" => Some(-108),
+        "pictures" => Some(-113),
+        "movies" => Some(-189),
+        _ => None,
+    }
+}
+
+/// Each known-folder icon read so far, by its `imageres.dll` resource id.
+static KNOWN_FOLDER: LazyLock<Mutex<HashMap<i32, RgbaImage>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// The standard icon of the special folder `name` as a data URL, read from the system's own
+/// `imageres.dll` with no call to where the folder lives: for a favorite off the system drive
+/// (a Desktop redirected to `D:` or a share), which Cmdr never asks the Shell about. A name with
+/// no icon of its own gets the stock folder.
+pub(crate) fn known_folder_icon(name: &str) -> Option<String> {
+    let img = match known_folder_resource(name) {
+        Some(resource) => {
+            let cached = KNOWN_FOLDER.lock_ignore_poison().get(&resource).cloned();
+            match cached {
+                Some(img) => img,
+                None => {
+                    let imageres = crate::platform::files::system_dir()?.join("imageres.dll");
+                    let img = extract_icon(&imageres, resource, ICON_SIZE)?;
+                    KNOWN_FOLDER.lock_ignore_poison().insert(resource, img.clone());
+                    img
+                }
+            }
+        }
+        None => stock_icon(SIID_FOLDER)?,
+    };
     super::super::super::image_to_data_url(&image::DynamicImage::ImageRgba8(img))
 }
 

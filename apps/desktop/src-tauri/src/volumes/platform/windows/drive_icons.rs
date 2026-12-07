@@ -41,15 +41,14 @@ pub(super) fn stock_icon_for(kind: WindowsDriveKind) -> StockDriveIcon {
 /// Fills each row's `icon`. `kinds` holds each drive row's kind by its root.
 pub(super) fn fill_icons(rows: &mut [LocationInfo], kinds: &HashMap<String, WindowsDriveKind>) {
     let system_root = cmdr_fs::mount_layout::boot_volume_root();
-    let favorite_ids: Vec<Option<String>> = rows
+    let favorite_ids: Vec<Option<FavoriteIcon>> = rows.iter().map(|row| favorite_icon(row, &system_root)).collect();
+    let wanted: Vec<String> = favorite_ids
         .iter()
-        .map(|row| {
-            (row.category == LocationCategory::Favorite && is_under_root(&row.path, &system_root))
-                .then(|| crate::icons::special_folders::icon_id_for_path(crate::volumes::os_mount_path(&row.path)))
-                .flatten()
+        .filter_map(|favorite| match favorite {
+            Some(FavoriteIcon::Shell(id)) => Some(id.clone()),
+            _ => None,
         })
         .collect();
-    let wanted: Vec<String> = favorite_ids.iter().flatten().cloned().collect();
     let favorites = if wanted.is_empty() {
         HashMap::new()
     } else {
@@ -63,9 +62,37 @@ pub(super) fn fill_icons(rows: &mut [LocationInfo], kinds: &HashMap<String, Wind
         } else if let Some(stock) = stock {
             crate::icons::platform::stock_drive_icon(stock)
         } else {
-            favorite.and_then(|id| favorites.get(&id).cloned())
+            match favorite {
+                Some(FavoriteIcon::Shell(id)) => favorites.get(&id).cloned(),
+                Some(FavoriteIcon::Standard(name)) => crate::icons::platform::known_folder_icon(name),
+                None => None,
+            }
         };
     }
+}
+
+/// Where a favorite row's icon comes from.
+#[derive(Debug, PartialEq, Eq)]
+enum FavoriteIcon {
+    /// On the system drive: the Shell's icon for its `special:` id, from the folder itself.
+    Shell(String),
+    /// Off it (a Desktop redirected to `D:` or a share): the standard icon of its kind, from the
+    /// system's own `imageres.dll`, with no call to the folder's drive.
+    Standard(&'static str),
+}
+
+/// A favorite row's icon source, or `None` for a row that isn't a special-folder favorite.
+/// Pure: the special folder is matched by path text (`special_folders::classify`).
+fn favorite_icon(row: &LocationInfo, system_root: &str) -> Option<FavoriteIcon> {
+    if row.category != LocationCategory::Favorite {
+        return None;
+    }
+    let name = crate::icons::special_folders::classify(crate::volumes::os_mount_path(&row.path))?;
+    Some(if is_under_root(&row.path, system_root) {
+        FavoriteIcon::Shell(format!("{}{name}", crate::icons::special_folders::SPECIAL_KEY_PREFIX))
+    } else {
+        FavoriteIcon::Standard(name)
+    })
 }
 
 /// Whether app path `path` lies on the drive rooted at `root` (`C:/`).
@@ -168,6 +195,38 @@ mod tests {
             .find(|l| l.id == DEFAULT_VOLUME_ID)
             .expect("the system drive is listed");
         assert_eq!(system.icon.as_ref(), Some(&shells));
+    }
+
+    /// A special-folder favorite on the system drive asks the Shell for its `special:` icon; the
+    /// same folder off it (here: a system root it isn't under, as a Desktop redirected to `D:`
+    /// is) takes its kind's standard icon, which draws with no call to the folder (#1489).
+    #[test]
+    fn a_favorite_off_the_system_drive_takes_its_kinds_standard_icon() {
+        let desktop = dirs::desktop_dir().expect("a desktop folder");
+        let row = super::super::row("desktop", "Desktop", &desktop, LocationCategory::Favorite);
+        let system_root = cmdr_fs::mount_layout::boot_volume_root();
+        assert_eq!(
+            favorite_icon(&row, &system_root),
+            Some(FavoriteIcon::Shell("special:desktop".to_string()))
+        );
+        assert_eq!(favorite_icon(&row, "Z:/"), Some(FavoriteIcon::Standard("desktop")));
+
+        let icon = crate::icons::platform::known_folder_icon("desktop").expect("the standard Desktop icon");
+        assert_ne!(
+            Some(&icon),
+            crate::icons::platform::known_folder_icon("public").as_ref(),
+            "Desktop has its own icon, not the stock folder"
+        );
+    }
+
+    #[test]
+    fn a_non_favorite_or_a_plain_folder_has_no_favorite_icon() {
+        let desktop = dirs::desktop_dir().expect("a desktop folder");
+        let drive = super::super::row("desktop", "Desktop", &desktop, LocationCategory::AttachedVolume);
+        assert_eq!(favorite_icon(&drive, "Z:/"), None);
+        let plain = desktop.join("cmdr-not-special");
+        let plain = super::super::row("plain", "plain", &plain, LocationCategory::Favorite);
+        assert_eq!(favorite_icon(&plain, "Z:/"), None);
     }
 
     #[test]

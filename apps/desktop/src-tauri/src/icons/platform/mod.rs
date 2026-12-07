@@ -44,9 +44,10 @@ pub(super) use imp::draws_own_folder_icon;
 /// cache's staleness token. `None` when that can't be read (gone, a dead mount).
 pub(super) use imp::icon_source_modified;
 
-/// A drive kind's stock icon, for a volume row whose drive mustn't be asked (Windows only).
+/// A drive kind's stock icon, for a volume row whose drive mustn't be asked, and a special
+/// folder's standard icon, for a favorite whose folder mustn't be (Windows only).
 #[cfg(target_os = "windows")]
-pub(crate) use imp::{PLACE_LOOKUP_STACK, StockDriveIcon, stock_drive_icon, system_drive_icon};
+pub(crate) use imp::{PLACE_LOOKUP_STACK, StockDriveIcon, known_folder_icon, stock_drive_icon, system_drive_icon};
 
 /// Whether the place at app path `path` may be asked for its OWN icon: the ask stays on this
 /// machine and leaves the file as it is (no network round trip, no cloud download, no place

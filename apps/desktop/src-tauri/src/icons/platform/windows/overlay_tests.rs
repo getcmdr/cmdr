@@ -105,3 +105,21 @@ fn an_icon_without_alpha_takes_it_from_its_mask() {
     let straight = overlay::icon_bgra_to_rgba(vec![1, 2, 3, 128], None);
     assert_eq!(straight, vec![3, 2, 1, 128]);
 }
+
+/// Every special folder with a standard icon of its own draws it out of `imageres.dll` at the
+/// list's size, each a different picture; the rest take the stock folder (#1489).
+#[test]
+fn each_known_folder_draws_its_own_standard_icon() {
+    let named = ["desktop", "documents", "downloads", "music", "pictures", "movies"];
+    let mut seen = std::collections::HashSet::new();
+    for name in named {
+        assert!(overlay::known_folder_resource(name).is_some(), "{name}");
+        let icon = super::known_folder_icon(name).unwrap_or_else(|| panic!("no icon for {name}"));
+        assert!(seen.insert(icon), "{name} has a picture of its own");
+    }
+    for name in ["home", "public"] {
+        assert_eq!(overlay::known_folder_resource(name), None, "{name}");
+        let stock = super::known_folder_icon(name).unwrap_or_else(|| panic!("no stock folder for {name}"));
+        assert!(!seen.contains(&stock), "{name} isn't one of the named pictures");
+    }
+}

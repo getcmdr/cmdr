@@ -65,7 +65,7 @@ Decision/Why: this replaced the `file_icon_provider` crate, which did the same d
 - A removable drive: its `autorun.inf` icon is a file off a stick anyone could hand over.
 - A `subst` letter and a folder mount.
 
-A favorite row asks for its `special:` id (through `get_icons_within`) only when it lies on the system drive, so a Desktop redirected to `D:` or a share is never touched; it shows no icon there. Only `list_locations` fills icons, never `resolve_path_volume_fast` (per navigation).
+A favorite row asks for its `special:` id (through `get_icons_within`) only when it lies on the system drive, so a Desktop redirected to `D:` or a share is never touched. Off it, the row shows its kind's standard icon (`drive_icons::favorite_icon` → `overlay::known_folder_icon`): the `imageres.dll` resource a fresh profile's `desktop.ini` names (Desktop -183, Documents -112, Downloads -184, Music -108, Pictures -113, Videos -189), read from the system folder and cached per run; home and Public take the stock folder (`SIID_FOLDER`). The resource ids are unverified against Explorer on hardware (#1489's QA). Only `list_locations` fills icons, never `resolve_path_volume_fast` (per navigation).
 
 **What the new keys do to the caches.** A `desktop.ini` folder is one `path:` entry per customized folder seen, bounded by `PATH_KEY_CAP` in memory and `MAX_ENTRIES` on disk. The system drive's icon is one value kept for the run; stock icons live in a per-run map of at most six entries; neither touches the disk tier.
 
