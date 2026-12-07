@@ -469,9 +469,7 @@ pub async fn start_scan_preview(
 ) -> Result<ScanPreviewStartResult, ScanPreviewRefusal> {
     let volume_id = source_volume_id.unwrap_or_else(|| "root".to_string());
     let is_local = volume_id == "root";
-
-    // A `..` row (logged as the sender bug it is) has nothing to preview; the start refuses it.
-    let sources: Vec<AppPathBuf> = sources
+    let sources: Vec<AppPathBuf> = sources // a `..` row (a logged sender bug) has nothing to preview
         .iter()
         .filter_map(|row| wire_path::pre_check_path(row, is_local).ok())
         .collect();
