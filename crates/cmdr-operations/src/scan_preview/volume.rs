@@ -618,7 +618,7 @@ pub(crate) fn entry_in_parent_listing(
     let name = source.file_name()?;
     entries
         .iter()
-        .find(|entry| on_volume(Path::new(&entry.path)).file_name() == Some(name))
+        .find(|entry| listed_path(entry).is_ok_and(|path| path.file_name() == Some(name)))
         .filter(|entry| !crate::hidden_links::listed_folder_may_be_a_link(volume, entry))
         .cloned()
 }

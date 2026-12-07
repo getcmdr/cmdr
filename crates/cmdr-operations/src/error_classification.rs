@@ -70,7 +70,9 @@ pub(super) fn classify_io_error(e: &std::io::Error, path: String) -> WriteOperat
         // they're opposite advice), and the probe asks the OS which folder actually
         // said no rather than letting the copy guess from the operation's shape.
         std::io::ErrorKind::PermissionDenied => {
-            let refused_folder = super::validation::refusing_folder(Path::new(&path));
+            // `path` is the local call's own native path, displayed: the probe reads it back
+            // natively.
+            let refused_folder = super::validation::refusing_folder(cmdr_fs::native_text::os_path(&path));
             // No side: a `rename(2)` needs both parents, and its errno can't say which
             // one refused.
             WriteOperationError::permission_denied(path, e.to_string(), e.raw_os_error(), refused_folder, None)

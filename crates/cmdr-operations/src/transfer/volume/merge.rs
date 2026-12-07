@@ -38,7 +38,7 @@ use super::super::transfer_probe::{TaskPhase, set_task_phase};
 use super::super::volume_outage::through_outages;
 use super::conflict::{ResolvedConflict, resolve_volume_conflict};
 use super::folder_metadata::SourceFolderDates;
-use super::landing::{DestFolder, NewName, where_it_lands};
+use super::landing::{DestFolder, NewName, destination_refuses_name, where_it_lands};
 use super::link_cycle::{Descending, RootLinks, WalkPath, descend_into, skip_link_back_up, walk_root};
 use super::listed_name::{ListedName, into_std, listed_path, shown_under, std_of};
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx};
@@ -648,7 +648,7 @@ impl<'a> Walk<'a, '_> {
             // for it: a driver that strips it (vfat's trailing period) would land it
             // on a sibling, or merge a folder into one
             // (`crate::name_rules::DestinationNames`). Asked like a landing's refusal.
-            if state.destination_names.refuses(std::ffi::OsStr::new(&entry.name)) {
+            if destination_refuses_name(state, &name.app) {
                 let refused = RefusedChild {
                     entry,
                     source: child_source,

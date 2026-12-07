@@ -159,9 +159,18 @@ async fn name_at_destination(
 /// one name it is, read as the native text it spells: a name that isn't UTF-8 has
 /// no Windows class to check, as its `std::path` name had none.
 pub(super) fn destination_refuses(state: &WriteOperationState, dest: &AppPath) -> bool {
-    dest.file_name()
-        .and_then(native_text)
-        .is_some_and(|name| state.destination_names.refuses(std::ffi::OsStr::new(&*name)))
+    dest.file_name().is_some_and(|name| refuses_spelled(state, name))
+}
+
+/// [`destination_refuses`] for one name: a listed child's, before anything is written for
+/// it (`merge.rs`).
+pub(super) fn destination_refuses_name(state: &WriteOperationState, name: &AppName) -> bool {
+    refuses_spelled(state, name.as_str())
+}
+
+/// Whether the destination refuses the name `app` spells, read as the native text it spells.
+fn refuses_spelled(state: &WriteOperationState, app: &str) -> bool {
+    native_text(app).is_some_and(|text| state.destination_names.refuses(std::ffi::OsStr::new(&*text)))
 }
 
 /// Where a TOP-LEVEL destination path the driver hands in lands: its last name
