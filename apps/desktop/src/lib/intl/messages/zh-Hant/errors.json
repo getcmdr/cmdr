@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "這可能就是你正在移動的項目",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {這個磁碟機無法說明 {path} 是不是你正在移動的同一個項目，只是從另一條路徑存取到。如果取代或合併，可能會讓你失去原項目，所以 Cmdr 在這裡停止了移動，那個項目維持原樣。} other {這個磁碟機無法說明 {path} 是不是你正在移動的同一個項目，只是從另一條路徑存取到。如果取代或合併，可能會讓你失去原項目，所以 Cmdr 在這裡停止了移動，那個項目維持原樣。}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "如果你確定這是兩個不同的項目，先刪掉目標位置的那個，再重新移動。也可以移到別的資料夾，或用不同的名稱保留兩個項目。",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "這個封存檔可能就是你正在壓縮的其中一個檔案",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {這個磁碟機無法說明封存檔 {path} 是不是你正在壓縮的其中一個檔案，只是從另一條路徑存取到。如果取代，可能會抹掉那個檔案，所以 Cmdr 沒有開始壓縮。} other {這個磁碟機無法說明封存檔 {path} 是不是你正在壓縮的其中一個檔案，只是從另一條路徑存取到。如果取代，可能會抹掉那個檔案，所以 Cmdr 沒有開始壓縮。}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "幫封存檔換個名稱，或儲存到別的資料夾。如果你確定它是另一個檔案，先把它刪掉，再重新壓縮。",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "有個已裝載的磁碟機擋著",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

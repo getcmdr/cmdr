@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "Lehet, hogy ez az az elem, amit éppen áthelyezel",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {Ez a meghajtó nem árulja el, hogy ez az elem ugyanaz-e, amit éppen áthelyezel, csak más úton elérve: {path}. Lecseréléssel vagy egyesítéssel elveszhetett volna az eredeti elemed, ezért a Cmdr itt leállította az áthelyezést, és az elemet úgy hagyta, ahogy volt.} other {Ez a meghajtó nem árulja el, hogy ez az elem ugyanaz-e, amit éppen áthelyezel, csak más úton elérve: {path}. Lecseréléssel vagy egyesítéssel elveszhetett volna az eredeti elemed, ezért a Cmdr itt leállította az áthelyezést, és az elemet úgy hagyta, ahogy volt.}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "Ha biztosan tudod, hogy két különböző elemről van szó, töröld a célhelyen lévőt, és helyezd át újra. Áthelyezhetsz másik mappába is, vagy megtarthatod mindkét elemet különböző néven.",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "Lehet, hogy ez az archívum az egyik fájl, amit éppen tömörítesz",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {Ez a meghajtó nem árulja el, hogy ez az archívum azonos-e valamelyik fájllal, amit éppen tömörítesz, csak más úton elérve: {path}. Ha a Cmdr lecserélte volna, törölhette volna azt a fájlt, ezért el sem indította a tömörítést.} other {Ez a meghajtó nem árulja el, hogy ez az archívum azonos-e valamelyik fájllal, amit éppen tömörítesz, csak más úton elérve: {path}. Ha a Cmdr lecserélte volna, törölhette volna azt a fájlt, ezért el sem indította a tömörítést.}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "Adj más nevet az archívumnak, vagy mentsd másik mappába. Ha biztosan tudod, hogy egy másik fájlról van szó, előbb töröld, és tömöríts újra.",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "Útban van egy csatolt meghajtó",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

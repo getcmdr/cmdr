@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "Можливо, це той самий елемент, який ви переміщуєте",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {Цей диск не повідомляє, чи збігається елемент {path} з тим елементом, який ви переміщуєте, просто доступним іншим шляхом. Заміна або обʼєднання могли позбавити вас оригіналу, тому Cmdr зупинив переміщення на цьому місці й не чіпав цей елемент.} other {Цей диск не повідомляє, чи збігається елемент {path} з тим елементом, який ви переміщуєте, просто доступним іншим шляхом. Заміна або обʼєднання могли позбавити вас оригіналу, тому Cmdr зупинив переміщення на цьому місці й не чіпав цей елемент.}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "Якщо ви точно знаєте, що це два різні елементи, видаліть той, що в місці призначення, і перемістіть ще раз. Або перемістіть в іншу папку чи залиште обидва елементи під різними назвами.",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "Можливо, цей архів і є одним із файлів, які ви архівуєте",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {Цей диск не повідомляє, чи збігається архів {path} з одним із файлів, які ви архівуєте, просто доступним іншим шляхом. Заміна могла знищити цей файл, тому Cmdr не почав архівування.} other {Цей диск не повідомляє, чи збігається архів {path} з одним із файлів, які ви архівуєте, просто доступним іншим шляхом. Заміна могла знищити цей файл, тому Cmdr не почав архівування.}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "Дайте архіву іншу назву або збережіть його в іншій папці. Якщо ви точно знаєте, що це інший файл, спершу видаліть архів і створіть архів ще раз.",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "Заважає змонтований диск",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

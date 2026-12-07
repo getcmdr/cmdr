@@ -100,6 +100,8 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
 - `settings.archives.ooxml.enterDescription` says "app package" (.apk, .ipa) right beside the "App bundles" row; in de,
   fr, hu, nl, pt, ru, sv, uk it collides with the app-bundle word, so they wrote the row's bare package word. Say
   "document or package", matching the row label. (all; `app` concept now has a `notMatch` for "app package")
+- `errors.write.cantTellIfArchiveIsASource.message` ends "Cmdr didn’t start the compress": "compress" as a noun reads
+  odd; "didn’t start compressing" is plainer. Translations used each locale's compress noun or verb. (all)
 
 ## For the next translator pass
 
@@ -197,6 +199,9 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
 - Stem accepts and spelling alternations: fr `replace` accepted `remplace`/`remplacé` but not the imperfect `remplaçait`
   (c → ç before a/o), so the first imperfect in the catalog drifted; added `remplaç`. The matcher could fold `ç`/`c`
   (and similar orthographic alternations) when matching a ruling's stems. (fr, #881 batch)
+- Stem accepts, again: plain inflections of a ruled verb drifted on first use and needed an `apply-terms` accept each:
+  de `komprimierst`, fr `compressez`, ru `сожм` (сожмите), uk `почав` (`start`). Seeding each verb ruling with its
+  second-person and imperative stems would save the round trip. (de, fr, ru, uk; 2026-12-07 cantTell move/archive batch)
 - Parallel runs: say whether `i18n-term-consistency-allowlist.json` is shared (pt edited its own section, es avoided
   it), and tell translators to check sibling locales' `concepts-proposed.json` for IDs first. No tool appends a
   `decisions.md` or `review-queue.md` entry (hu, vi used `printf >>`, es hand-wrapped). (pt, es, de, hu, vi; compare

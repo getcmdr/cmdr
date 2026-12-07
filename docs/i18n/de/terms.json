@@ -792,7 +792,7 @@
     "sources": "macOS Finder (Der Vorgang kann nicht abgeschlossen werden., LA33 … beschädigt oder unvollständig ist.)"
   },
   "compress": {
-    "accept": ["komprimiert", "Komprimierung", "Kompression", "komprimiere"],
+    "accept": ["komprimiert", "Komprimierung", "Kompression", "komprimiere", "komprimierst"],
     "chosen": "komprimieren",
     "confidence": "high",
     "decision": "Archive-password dialog",

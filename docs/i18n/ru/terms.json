@@ -1029,7 +1029,7 @@
   },
   "compress": {
     "chosen": "Сжать",
-    "accept": ["сжа", "сжим"],
+    "accept": ["сжа", "сжим", "сожм"],
     "forms": "command Сжать / Сжать…; progress Сжатие; Compression level → Уровень сжатия",
     "confidence": "high",
     "sources": "macOS Finder MenuBar 300782.title and N168_V1 (Compress → Сжать), AXICON3 (compression → сжатие); MS (compress → сжать); Nautilus (Сжать «%s», Сжатие «%s»)"

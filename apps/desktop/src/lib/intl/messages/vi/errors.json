@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "Đây có thể chính là mục bạn đang di chuyển",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {Ổ đĩa này không cho biết {path} có phải chính là mục bạn đang di chuyển hay không, chỉ là được truy cập theo một đường khác. Nếu thay thế hoặc hòa trộn, bản gốc của bạn có thể đã bị mất, nên Cmdr đã dừng di chuyển tại đây và để nguyên mục đó.} other {Ổ đĩa này không cho biết {path} có phải chính là mục bạn đang di chuyển hay không, chỉ là được truy cập theo một đường khác. Nếu thay thế hoặc hòa trộn, bản gốc của bạn có thể đã bị mất, nên Cmdr đã dừng di chuyển tại đây và để nguyên mục đó.}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "Nếu bạn chắc chắn đó là hai mục khác nhau, hãy xóa mục ở đích rồi di chuyển lại. Hoặc di chuyển vào một thư mục khác, hoặc giữ cả hai mục với tên khác nhau.",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "Tệp nén này có thể là một tệp bạn đang nén",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {Ổ đĩa này không cho biết tệp nén {path} có phải là một trong các tệp bạn đang nén hay không, chỉ là được truy cập theo một đường khác. Nếu thay thế, tệp đó có thể đã bị xóa mất, nên Cmdr chưa bắt đầu nén.} other {Ổ đĩa này không cho biết tệp nén {path} có phải là một trong các tệp bạn đang nén hay không, chỉ là được truy cập theo một đường khác. Nếu thay thế, tệp đó có thể đã bị xóa mất, nên Cmdr chưa bắt đầu nén.}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "Hãy đặt tên khác cho tệp nén, hoặc lưu tệp nén vào một thư mục khác. Nếu bạn chắc chắn đó là một tệp khác, hãy xóa tệp nén trước rồi nén lại.",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "Một ổ đĩa đã gắn kết đang chắn đường",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

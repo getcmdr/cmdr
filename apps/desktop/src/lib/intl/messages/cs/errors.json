@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "Může jít o položku, kterou právě přesouváte",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {Tato jednotka neumí říct, jestli je položka {path} ta samá položka, kterou přesouváte, jen dostupná jinou cestou. Nahrazení nebo sloučení by vás mohlo připravit o původní položku, a proto Cmdr přesun tady zastavil a tu položku nechal tak, jak byla.} other {Tento disk neumí říct, jestli je položka {path} ta samá položka, kterou přesouváte, jen dostupná jinou cestou. Nahrazení nebo sloučení by vás mohlo připravit o původní položku, a proto Cmdr přesun tady zastavil a tu položku nechal tak, jak byla.}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "Pokud víte jistě, že jde o dvě různé položky, smažte položku v cíli a spusťte přesun znovu. Nebo přesuňte do jiné složky, případně si ponechte obě položky pod různými názvy.",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "Tento archiv může být jedním ze souborů, které komprimujete",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {Tato jednotka neumí říct, jestli je archiv {path} jedním ze souborů, které komprimujete, jen dostupný jinou cestou. Nahrazení by mohlo ten soubor smazat, a proto Cmdr komprimování nespustil.} other {Tento disk neumí říct, jestli je archiv {path} jedním ze souborů, které komprimujete, jen dostupný jinou cestou. Nahrazení by mohlo ten soubor smazat, a proto Cmdr komprimování nespustil.}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "Dejte archivu jiný název, nebo ho uložte do jiné složky. Pokud víte jistě, že jde o jiný soubor, nejdřív ho smažte a spusťte komprimování znovu.",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "V cestě je připojený disk",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

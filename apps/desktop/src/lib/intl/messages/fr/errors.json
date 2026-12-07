@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "Il s’agit peut-être de l’élément que vous déplacez",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {Ce lecteur n’indique pas si {path} est l’élément même que vous déplacez, atteint par un autre chemin. Un remplacement ou une fusion aurait pu vous faire perdre votre original, donc Cmdr a arrêté le déplacement ici et n’a pas touché à cet élément.} other {Ce disque n’indique pas si {path} est l’élément même que vous déplacez, atteint par un autre chemin. Un remplacement ou une fusion aurait pu vous faire perdre votre original, donc Cmdr a arrêté le déplacement ici et n’a pas touché à cet élément.}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "Si vous savez qu’il s’agit bien de deux éléments différents, supprimez celui qui se trouve à destination et relancez le déplacement. Vous pouvez aussi déplacer vers un autre dossier ou garder les deux éléments sous des noms différents.",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "Cette archive est peut-être un fichier que vous compressez",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {Ce lecteur n’indique pas si l’archive {path} est l’un des fichiers que vous compressez, atteint par un autre chemin. La remplacer aurait pu faire disparaître ce fichier, donc Cmdr n’a pas lancé la compression.} other {Ce disque n’indique pas si l’archive {path} est l’un des fichiers que vous compressez, atteint par un autre chemin. La remplacer aurait pu faire disparaître ce fichier, donc Cmdr n’a pas lancé la compression.}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "Donnez un autre nom à l’archive ou enregistrez-la dans un autre dossier. Si vous savez qu’il s’agit d’un autre fichier, supprimez l’archive d’abord et relancez la compression.",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "Un disque monté fait obstacle",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

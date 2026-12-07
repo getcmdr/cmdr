@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "Возможно, это тот же объект, который вы перемещаете",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {Этот диск не сообщает, тот же ли это объект, что вы перемещаете, только доступный другим путем: {path}. Замена или объединение могли лишить вас оригинала, поэтому Cmdr остановил перемещение здесь и не тронул этот объект.} other {Этот диск не сообщает, тот же ли это объект, что вы перемещаете, только доступный другим путем: {path}. Замена или объединение могли лишить вас оригинала, поэтому Cmdr остановил перемещение здесь и не тронул этот объект.}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "Если вы точно знаете, что это два разных объекта, удалите объект в месте назначения и переместите снова. Или переместите в другую папку либо сохраните оба объекта под разными именами.",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "Возможно, этот архив и есть один из файлов, которые вы сжимаете",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {Этот диск не сообщает, совпадает ли архив {path} с одним из файлов, которые вы сжимаете, только доступным другим путем. Замена могла уничтожить этот файл, поэтому Cmdr не стал запускать сжатие.} other {Этот диск не сообщает, совпадает ли архив {path} с одним из файлов, которые вы сжимаете, только доступным другим путем. Замена могла уничтожить этот файл, поэтому Cmdr не стал запускать сжатие.}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "Дайте архиву другое имя или сохраните его в другой папке. Если вы точно знаете, что это другой файл, сначала удалите архив и сожмите снова.",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "Мешает подключенный диск",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

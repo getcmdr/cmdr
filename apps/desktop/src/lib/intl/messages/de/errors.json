@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "Das könnte das Objekt sein, das du gerade bewegst",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {Dieses Laufwerk verrät nicht, ob {path} genau das Objekt ist, das du bewegst, nur über einen anderen Weg erreicht. Beim Ersetzen oder Zusammenführen hättest du dein Original verlieren können, deshalb hat Cmdr das Bewegen hier gestoppt und das Objekt so gelassen, wie es war.} other {Dieses Laufwerk verrät nicht, ob {path} genau das Objekt ist, das du bewegst, nur über einen anderen Weg erreicht. Beim Ersetzen oder Zusammenführen hättest du dein Original verlieren können, deshalb hat Cmdr das Bewegen hier gestoppt und das Objekt so gelassen, wie es war.}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "Wenn du sicher bist, dass es zwei verschiedene Objekte sind, lösche das Objekt am Ziel und bewege erneut. Du kannst auch in einen anderen Ordner bewegen oder beide Objekte unter verschiedenen Namen behalten.",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "Dieses Archiv könnte eine Datei sein, die du gerade komprimierst",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {Dieses Laufwerk verrät nicht, ob das Archiv {path} eine der Dateien ist, die du komprimierst, nur über einen anderen Weg erreicht. Beim Ersetzen hätte diese Datei gelöscht werden können, deshalb hat Cmdr das Komprimieren nicht gestartet.} other {Dieses Laufwerk verrät nicht, ob das Archiv {path} eine der Dateien ist, die du komprimierst, nur über einen anderen Weg erreicht. Beim Ersetzen hätte diese Datei gelöscht werden können, deshalb hat Cmdr das Komprimieren nicht gestartet.}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "Gib dem Archiv einen anderen Namen oder speichere es in einem anderen Ordner. Wenn du sicher bist, dass es eine andere Datei ist, lösche das Archiv zuerst und komprimiere erneut.",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "Ein eingebundenes Laufwerk ist im Weg",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

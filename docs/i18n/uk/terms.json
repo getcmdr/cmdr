@@ -4236,7 +4236,7 @@
   },
   "start": {
     "chosen": "запустити",
-    "accept": ["запуст", "запуск", "почн", "почат", "розпоч", "запущ"],
+    "accept": ["запуст", "запуск", "почн", "почат", "розпоч", "запущ", "почав"],
     "forms": "«Не вдалося запустити»; «Індексування почнеться, щойно…»; status «Не розпочато»; done «запущено»",
     "confidence": "high",
     "sources": "macOS live Sharing Start → «Запустити», ControlCenter FaceTime Start → «Почати»; Finder The application could not be launched → «Не вдалося запустити»"

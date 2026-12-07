@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "Dit is misschien het onderdeel dat je verplaatst",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {Deze schijf laat niet weten of {path} precies het onderdeel is dat je verplaatst, alleen via een andere weg bereikt. Bij vervangen of samenvoegen had je je origineel kwijt kunnen raken, dus Cmdr is hier gestopt met verplaatsen en heeft dat onderdeel gelaten zoals het was.} other {Deze schijf laat niet weten of {path} precies het onderdeel is dat je verplaatst, alleen via een andere weg bereikt. Bij vervangen of samenvoegen had je je origineel kwijt kunnen raken, dus Cmdr is hier gestopt met verplaatsen en heeft dat onderdeel gelaten zoals het was.}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "Weet je zeker dat het twee verschillende onderdelen zijn? Verwijder dan het onderdeel op de bestemming en verplaats opnieuw. Of verplaats naar een andere map, of houd beide onderdelen onder verschillende namen.",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "Dit archief is misschien een bestand dat je comprimeert",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {Deze schijf laat niet weten of het archief {path} een van de bestanden is die je comprimeert, alleen via een andere weg bereikt. Bij vervangen had dat bestand gewist kunnen worden, dus Cmdr heeft het comprimeren niet gestart.} other {Deze schijf laat niet weten of het archief {path} een van de bestanden is die je comprimeert, alleen via een andere weg bereikt. Bij vervangen had dat bestand gewist kunnen worden, dus Cmdr heeft het comprimeren niet gestart.}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "Geef het archief een andere naam of bewaar het in een andere map. Weet je zeker dat het een ander bestand is? Verwijder het archief dan eerst en comprimeer opnieuw.",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "Een gekoppelde schijf staat in de weg",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

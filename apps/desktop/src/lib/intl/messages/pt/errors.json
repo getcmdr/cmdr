@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "Este pode ser o item que você está movendo",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {Esta unidade não informa se {path} é o mesmo item que você está movendo, acessado por outro caminho. Substituir ou mesclar esse item poderia ter feito você perder o seu original, então o Cmdr parou a movimentação aqui e deixou o item como estava.} other {Este disco não informa se {path} é o mesmo item que você está movendo, acessado por outro caminho. Substituir ou mesclar esse item poderia ter feito você perder o seu original, então o Cmdr parou a movimentação aqui e deixou o item como estava.}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "Se tiver certeza de que são dois itens diferentes, apague o que está no destino e mova de novo. Ou mova para outra pasta, ou mantenha os dois itens com nomes diferentes.",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "Este arquivo compactado pode ser um arquivo que você está comprimindo",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {Esta unidade não informa se o arquivo compactado {path} é um dos arquivos que você está comprimindo, acessado por outro caminho. Substituí-lo poderia ter apagado esse arquivo, então o Cmdr não começou a comprimir.} other {Este disco não informa se o arquivo compactado {path} é um dos arquivos que você está comprimindo, acessado por outro caminho. Substituí-lo poderia ter apagado esse arquivo, então o Cmdr não começou a comprimir.}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "Dê outro nome ao arquivo compactado ou salve-o em outra pasta. Se tiver certeza de que é um arquivo diferente, apague-o primeiro e comprima de novo.",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "Há um disco montado no caminho",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

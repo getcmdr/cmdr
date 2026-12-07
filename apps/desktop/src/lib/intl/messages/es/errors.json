@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "Puede que sea el elemento que estás moviendo",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {Esta unidad no indica si {path} es el mismo elemento que estás moviendo, solo que accesible por otra ruta. Reemplazar ese elemento o fusionarlo podría haberte hecho perder tu original, así que Cmdr ha detenido el movimiento aquí y ha dejado ese elemento como estaba.} other {Esta unidad no indica si {path} es el mismo elemento que estás moviendo, solo que accesible por otra ruta. Reemplazar ese elemento o fusionarlo podría haberte hecho perder tu original, así que Cmdr ha detenido el movimiento aquí y ha dejado ese elemento como estaba.}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "Si sabes con certeza que son dos elementos distintos, elimina el que está en el destino y vuelve a mover. También puedes mover a otra carpeta o conservar ambos elementos con nombres distintos.",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "Puede que este archivo comprimido sea uno de los archivos que estás comprimiendo",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {Esta unidad no indica si el archivo comprimido {path} es uno de los archivos que estás comprimiendo, solo que accesible por otra ruta. Reemplazarlo podría haber eliminado ese archivo, así que Cmdr no ha empezado a comprimir.} other {Esta unidad no indica si el archivo comprimido {path} es uno de los archivos que estás comprimiendo, solo que accesible por otra ruta. Reemplazarlo podría haber eliminado ese archivo, así que Cmdr no ha empezado a comprimir.}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "Ponle otro nombre al archivo comprimido o guárdalo en otra carpeta. Si sabes con certeza que es otro archivo, elimínalo primero y vuelve a comprimir.",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "Hay una unidad montada de por medio",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

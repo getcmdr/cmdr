@@ -2076,6 +2076,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "这可能就是你正在移动的项目",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {这个驱动器没法说明 {path} 是不是你正在移动的同一个项目，只是从另一条路径访问到的。如果替换或合并，可能会让你丢失原始项目，所以 Cmdr 在这里停止了移动，那个项目保持原样。} other {这个驱动器没法说明 {path} 是不是你正在移动的同一个项目，只是从另一条路径访问到的。如果替换或合并，可能会让你丢失原始项目，所以 Cmdr 在这里停止了移动，那个项目保持原样。}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "如果你确定这是两个不同的项目，先删掉目标位置的那个，再重新移动。也可以移动到另一个文件夹，或者用不同的名称保留两个项目。",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "这个压缩文件可能就是你正在压缩的某个文件",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {这个驱动器没法说明压缩文件 {path} 是不是你正在压缩的文件之一，只是从另一条路径访问到的。如果替换，可能会抹掉那个文件，所以 Cmdr 没有开始压缩。} other {这个驱动器没法说明压缩文件 {path} 是不是你正在压缩的文件之一，只是从另一条路径访问到的。如果替换，可能会抹掉那个文件，所以 Cmdr 没有开始压缩。}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "给压缩文件换个名字，或者保存到另一个文件夹。如果你确定它是另一个文件，先把它删掉，再重新压缩。",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "有个已装载的驱动器挡着",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"

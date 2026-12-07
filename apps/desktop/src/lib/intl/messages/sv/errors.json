@@ -2077,6 +2077,30 @@
   "@errors.write.cantTellIfSameFile.suggestion": {
     "sourceHash": "c5c76a7"
   },
+  "errors.write.cantTellIfMovingOntoItself.title": "Det här kan vara objektet du flyttar",
+  "@errors.write.cantTellIfMovingOntoItself.title": {
+    "sourceHash": "f6df2de"
+  },
+  "errors.write.cantTellIfMovingOntoItself.message": "{platform, select, windows {Den här enheten talar inte om ifall {path} är just det objekt du flyttar, fast nått via en annan väg. Att ersätta objektet eller slå samman med det kunde ha kostat dig ditt original, så Cmdr stoppade flytten här och lät objektet vara som det var.} other {Den här enheten talar inte om ifall {path} är just det objekt du flyttar, fast nått via en annan väg. Att ersätta objektet eller slå samman med det kunde ha kostat dig ditt original, så Cmdr stoppade flytten här och lät objektet vara som det var.}}",
+  "@errors.write.cantTellIfMovingOntoItself.message": {
+    "sourceHash": "139fdc1"
+  },
+  "errors.write.cantTellIfMovingOntoItself.suggestion": "Är du säker på att det är två olika objekt kan du radera det som ligger på målet och flytta igen. Du kan också flytta till en annan mapp eller behålla båda objekten med olika namn.",
+  "@errors.write.cantTellIfMovingOntoItself.suggestion": {
+    "sourceHash": "048de4e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.title": "Det här arkivet kan vara en fil du komprimerar",
+  "@errors.write.cantTellIfArchiveIsASource.title": {
+    "sourceHash": "ffb371e"
+  },
+  "errors.write.cantTellIfArchiveIsASource.message": "{platform, select, windows {Den här enheten talar inte om ifall arkivet {path} är en av filerna du komprimerar, fast nådd via en annan väg. Att ersätta arkivet kunde ha raderat den filen, så Cmdr startade inte komprimeringen.} other {Den här enheten talar inte om ifall arkivet {path} är en av filerna du komprimerar, fast nådd via en annan väg. Att ersätta arkivet kunde ha raderat den filen, så Cmdr startade inte komprimeringen.}}",
+  "@errors.write.cantTellIfArchiveIsASource.message": {
+    "sourceHash": "18bc482"
+  },
+  "errors.write.cantTellIfArchiveIsASource.suggestion": "Ge arkivet ett annat namn eller spara det i en annan mapp. Är du säker på att det är en annan fil kan du radera arkivet först och komprimera igen.",
+  "@errors.write.cantTellIfArchiveIsASource.suggestion": {
+    "sourceHash": "2945bff"
+  },
   "errors.write.mountedVolumeInside.title": "En monterad enhet är i vägen",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"
