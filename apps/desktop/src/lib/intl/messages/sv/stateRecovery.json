@@ -138,5 +138,77 @@
   "stateRecovery.smbLinkConsents.title": "Cmdr kunde inte läsa alla servrar du lät SMB-länkar logga in på, så den kan fråga om några av dem igen",
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr kunde inte spara din ändring i dina favoriter",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr kunde inte spara din ändring i dina förinställningar för Massbyt namn",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "sourceHash": "46216c4"
+  },
+  "stateRecovery.unsaved.syncPresets.title": "Cmdr kunde inte spara din ändring i dina förinställningar för Synkronisera mappar",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "sourceHash": "4b80fd8"
+  },
+  "stateRecovery.unsaved.s3Places.title": "Cmdr kunde inte spara din ändring i dina S3-platser",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "sourceHash": "70dbf6f"
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr kunde inte spara din ändring i dina NFS-servrar",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "sourceHash": "bc2fa8b"
+  },
+  "stateRecovery.unsaved.sftpServers.title": "Cmdr kunde inte spara din ändring i dina SFTP-servrar",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "sourceHash": "61adce9"
+  },
+  "stateRecovery.unsaved.webdavServers.title": "Cmdr kunde inte spara din ändring i dina WebDAV-servrar",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "sourceHash": "a322508"
+  },
+  "stateRecovery.unsaved.smbShares.title": "Cmdr kunde inte spara din ändring i dina delade SMB-mappar",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "sourceHash": "b478f35"
+  },
+  "stateRecovery.unsaved.smbServers.title": "Cmdr kunde inte spara din ändring i servrarna som du har lagt till med adress",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "sourceHash": "0dc1967"
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr kunde inte spara din ändring i SFTP-servrarna som du litar på",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "sourceHash": "43213e9"
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr kunde inte spara din ändring i servrarna du lät SMB-länkar logga in på",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "sourceHash": "eb8d1d8"
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr kunde inte spara din ändring i servercertifikaten som du litar på",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "sourceHash": "284ca09"
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {En annan app, till exempel ett antivirusprogram eller ett verktyg för säkerhetskopiering, kanske använde filen just då. Ändringen gäller tills du stänger Cmdr. Försök igen om en stund för att behålla den.} other {Cmdr får inte skriva till filen. Ändringen gäller tills du avslutar Cmdr. Försök igen för att behålla den.}}",
+  "@stateRecovery.unsaved.blocked": {
+    "sourceHash": "fd91d97"
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {Disken är full. Ändringen gäller tills du stänger Cmdr. Frigör lite utrymme och försök sedan igen för att behålla den.} other {Disken är full. Ändringen gäller tills du avslutar Cmdr. Frigör lite utrymme och försök sedan igen för att behålla den.}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "sourceHash": "9edd739"
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {Cmdr kunde inte läsa den här listan vid start, så filen får vara som den är. Ändringen gäller tills du stänger Cmdr.} other {Cmdr kunde inte läsa den här listan vid start, så filen får vara som den är. Ändringen gäller tills du avslutar Cmdr.}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "sourceHash": "5ef1bd4"
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {Ändringen gäller tills du stänger Cmdr. Försök igen för att behålla den.} other {Ändringen gäller tills du avslutar Cmdr. Försök igen för att behålla den.}}",
+  "@stateRecovery.unsaved.other": {
+    "sourceHash": "34649d2"
+  },
+  "stateRecovery.unsaved.tryAgain": "Försök igen",
+  "@stateRecovery.unsaved.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "stateRecovery.unsaved.savedNow": "Ändringen är sparad nu.",
+  "@stateRecovery.unsaved.savedNow": {
+    "sourceHash": "a4f7d8d"
   }
 }

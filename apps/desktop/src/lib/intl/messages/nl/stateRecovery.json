@@ -138,5 +138,77 @@
   "stateRecovery.smbLinkConsents.title": "Cmdr kon niet alle servers lezen waar je SMB-links liet inloggen, dus het kan over sommige opnieuw vragen",
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr kon je wijziging aan je favorieten niet bewaren",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr kon je wijziging aan je voorinstellingen van ‘Wijzig meerdere namen’ niet bewaren",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "sourceHash": "46216c4"
+  },
+  "stateRecovery.unsaved.syncPresets.title": "Cmdr kon je wijziging aan je voorinstellingen van ‘Synchroniseer mappen’ niet bewaren",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "sourceHash": "4b80fd8"
+  },
+  "stateRecovery.unsaved.s3Places.title": "Cmdr kon je wijziging aan je S3-locaties niet bewaren",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "sourceHash": "70dbf6f"
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr kon je wijziging aan je NFS-servers niet bewaren",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "sourceHash": "bc2fa8b"
+  },
+  "stateRecovery.unsaved.sftpServers.title": "Cmdr kon je wijziging aan je SFTP-servers niet bewaren",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "sourceHash": "61adce9"
+  },
+  "stateRecovery.unsaved.webdavServers.title": "Cmdr kon je wijziging aan je WebDAV-servers niet bewaren",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "sourceHash": "a322508"
+  },
+  "stateRecovery.unsaved.smbShares.title": "Cmdr kon je wijziging aan je SMB-shares niet bewaren",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "sourceHash": "b478f35"
+  },
+  "stateRecovery.unsaved.smbServers.title": "Cmdr kon je wijziging niet bewaren aan de servers die je via hun adres hebt toegevoegd",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "sourceHash": "0dc1967"
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr kon je wijziging niet bewaren aan de SFTP-servers die je vertrouwt",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "sourceHash": "43213e9"
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr kon je wijziging niet bewaren aan de servers waar je SMB-links liet inloggen",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "sourceHash": "eb8d1d8"
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr kon je wijziging niet bewaren aan de servercertificaten die je vertrouwt",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "sourceHash": "284ca09"
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {Misschien gebruikte een andere app, zoals een virusscanner of back-uptool, het bestand net. Je wijziging blijft gelden tot je Cmdr afsluit. Probeer het zo meteen opnieuw om die te bewaren.} other {Cmdr mag niet naar het bestand schrijven. Je wijziging blijft gelden tot je Cmdr stopt. Probeer het opnieuw om die te bewaren.}}",
+  "@stateRecovery.unsaved.blocked": {
+    "sourceHash": "fd91d97"
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {Je schijf is vol. Je wijziging blijft gelden tot je Cmdr afsluit. Maak wat ruimte vrij en probeer het dan opnieuw om die te bewaren.} other {Je schijf is vol. Je wijziging blijft gelden tot je Cmdr stopt. Maak wat ruimte vrij en probeer het dan opnieuw om die te bewaren.}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "sourceHash": "9edd739"
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {Cmdr kon deze lijst bij het starten niet lezen, dus Cmdr laat het bestand ongemoeid. Je wijziging blijft gelden tot je Cmdr afsluit.} other {Cmdr kon deze lijst bij het starten niet lezen, dus Cmdr laat het bestand ongemoeid. Je wijziging blijft gelden tot je Cmdr stopt.}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "sourceHash": "5ef1bd4"
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {Je wijziging blijft gelden tot je Cmdr afsluit. Probeer het opnieuw om die te bewaren.} other {Je wijziging blijft gelden tot je Cmdr stopt. Probeer het opnieuw om die te bewaren.}}",
+  "@stateRecovery.unsaved.other": {
+    "sourceHash": "34649d2"
+  },
+  "stateRecovery.unsaved.tryAgain": "Probeer opnieuw",
+  "@stateRecovery.unsaved.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "stateRecovery.unsaved.savedNow": "Je wijziging is nu bewaard.",
+  "@stateRecovery.unsaved.savedNow": {
+    "sourceHash": "a4f7d8d"
   }
 }

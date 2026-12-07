@@ -138,5 +138,77 @@
   "stateRecovery.smbLinkConsents.title": "Cmdr n’a pas pu lire tous les serveurs sur lesquels vous avez autorisé les liens SMB à s’identifier, et pourrait donc redemander pour certains",
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr n’a pas pu enregistrer la modification apportée à vos favoris",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr n’a pas pu enregistrer la modification apportée à vos présélections de renommage par lot",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "sourceHash": "46216c4"
+  },
+  "stateRecovery.unsaved.syncPresets.title": "Cmdr n’a pas pu enregistrer la modification apportée à vos présélections de synchronisation",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "sourceHash": "4b80fd8"
+  },
+  "stateRecovery.unsaved.s3Places.title": "Cmdr n’a pas pu enregistrer la modification apportée à vos emplacements S3",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "sourceHash": "70dbf6f"
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr n’a pas pu enregistrer la modification apportée à vos serveurs NFS",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "sourceHash": "bc2fa8b"
+  },
+  "stateRecovery.unsaved.sftpServers.title": "Cmdr n’a pas pu enregistrer la modification apportée à vos serveurs SFTP",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "sourceHash": "61adce9"
+  },
+  "stateRecovery.unsaved.webdavServers.title": "Cmdr n’a pas pu enregistrer la modification apportée à vos serveurs WebDAV",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "sourceHash": "a322508"
+  },
+  "stateRecovery.unsaved.smbShares.title": "Cmdr n’a pas pu enregistrer la modification apportée à vos partages SMB",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "sourceHash": "b478f35"
+  },
+  "stateRecovery.unsaved.smbServers.title": "Cmdr n’a pas pu enregistrer la modification apportée aux serveurs que vous avez ajoutés par leur adresse",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "sourceHash": "0dc1967"
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr n’a pas pu enregistrer la modification apportée aux serveurs SFTP que vous avez approuvés",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "sourceHash": "43213e9"
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr n’a pas pu enregistrer la modification apportée aux serveurs sur lesquels vous avez autorisé les liens SMB à s’identifier",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "sourceHash": "eb8d1d8"
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr n’a pas pu enregistrer la modification apportée aux certificats de serveur que vous avez approuvés",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "sourceHash": "284ca09"
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {Une autre app, comme un antivirus ou un outil de sauvegarde, utilisait peut-être le fichier. Votre modification s’applique jusqu’à ce que vous fermiez Cmdr. Réessayez dans un instant pour la conserver.} other {Cmdr n’a pas l’autorisation d’écrire dans le fichier. Votre modification s’applique jusqu’à ce que vous quittiez Cmdr. Réessayez pour la conserver.}}",
+  "@stateRecovery.unsaved.blocked": {
+    "sourceHash": "fd91d97"
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {Votre lecteur est plein. Votre modification s’applique jusqu’à ce que vous fermiez Cmdr. Libérez de l’espace, puis réessayez pour la conserver.} other {Votre disque est plein. Votre modification s’applique jusqu’à ce que vous quittiez Cmdr. Libérez de l’espace, puis réessayez pour la conserver.}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "sourceHash": "9edd739"
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {Cmdr n’a pas pu lire cette liste au démarrage, il laisse donc le fichier tel quel. Votre modification s’applique jusqu’à ce que vous fermiez Cmdr.} other {Cmdr n’a pas pu lire cette liste au démarrage, il laisse donc le fichier tel quel. Votre modification s’applique jusqu’à ce que vous quittiez Cmdr.}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "sourceHash": "5ef1bd4"
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {Votre modification s’applique jusqu’à ce que vous fermiez Cmdr. Réessayez pour la conserver.} other {Votre modification s’applique jusqu’à ce que vous quittiez Cmdr. Réessayez pour la conserver.}}",
+  "@stateRecovery.unsaved.other": {
+    "sourceHash": "34649d2"
+  },
+  "stateRecovery.unsaved.tryAgain": "Réessayer",
+  "@stateRecovery.unsaved.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "stateRecovery.unsaved.savedNow": "Votre modification est maintenant enregistrée.",
+  "@stateRecovery.unsaved.savedNow": {
+    "sourceHash": "a4f7d8d"
   }
 }

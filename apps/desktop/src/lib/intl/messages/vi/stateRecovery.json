@@ -138,5 +138,77 @@
   "stateRecovery.smbLinkConsents.title": "Cmdr không đọc được tất cả máy chủ mà bạn cho phép liên kết SMB đăng nhập, nên có thể sẽ hỏi lại về một số máy chủ",
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr không lưu được thay đổi bạn vừa làm với mục ưa thích",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr không lưu được thay đổi bạn vừa làm với giá trị đặt trước cho đổi tên hàng loạt",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "sourceHash": "46216c4"
+  },
+  "stateRecovery.unsaved.syncPresets.title": "Cmdr không lưu được thay đổi bạn vừa làm với giá trị đặt trước cho đồng bộ hóa thư mục",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "sourceHash": "4b80fd8"
+  },
+  "stateRecovery.unsaved.s3Places.title": "Cmdr không lưu được thay đổi bạn vừa làm với vị trí S3",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "sourceHash": "70dbf6f"
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr không lưu được thay đổi bạn vừa làm với máy chủ NFS",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "sourceHash": "bc2fa8b"
+  },
+  "stateRecovery.unsaved.sftpServers.title": "Cmdr không lưu được thay đổi bạn vừa làm với máy chủ SFTP",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "sourceHash": "61adce9"
+  },
+  "stateRecovery.unsaved.webdavServers.title": "Cmdr không lưu được thay đổi bạn vừa làm với máy chủ WebDAV",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "sourceHash": "a322508"
+  },
+  "stateRecovery.unsaved.smbShares.title": "Cmdr không lưu được thay đổi bạn vừa làm với mục chia sẻ SMB",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "sourceHash": "b478f35"
+  },
+  "stateRecovery.unsaved.smbServers.title": "Cmdr không lưu được thay đổi bạn vừa làm với các máy chủ bạn đã thêm bằng địa chỉ",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "sourceHash": "0dc1967"
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr không lưu được thay đổi bạn vừa làm với các máy chủ SFTP bạn đã tin cậy",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "sourceHash": "43213e9"
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr không lưu được thay đổi bạn vừa làm với các máy chủ mà bạn cho phép liên kết SMB đăng nhập",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "sourceHash": "eb8d1d8"
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr không lưu được thay đổi bạn vừa làm với các chứng nhận máy chủ bạn đã tin cậy",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "sourceHash": "284ca09"
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {Có thể lúc đó một ứng dụng khác, như phần mềm diệt virus hoặc công cụ sao lưu, đang dùng tệp này. Thay đổi của bạn vẫn có hiệu lực cho đến khi bạn đóng Cmdr. Hãy thử lại sau giây lát để giữ thay đổi.} other {Cmdr không được phép ghi vào tệp này. Thay đổi của bạn vẫn có hiệu lực cho đến khi bạn thoát Cmdr. Hãy thử lại để giữ thay đổi.}}",
+  "@stateRecovery.unsaved.blocked": {
+    "sourceHash": "fd91d97"
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {Ổ đĩa của bạn đã đầy. Thay đổi của bạn vẫn có hiệu lực cho đến khi bạn đóng Cmdr. Hãy giải phóng bớt dung lượng, rồi thử lại để giữ thay đổi.} other {Ổ đĩa của bạn đã đầy. Thay đổi của bạn vẫn có hiệu lực cho đến khi bạn thoát Cmdr. Hãy giải phóng bớt dung lượng, rồi thử lại để giữ thay đổi.}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "sourceHash": "9edd739"
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {Cmdr không đọc được danh sách này khi khởi động, nên sẽ để nguyên tệp. Thay đổi của bạn vẫn có hiệu lực cho đến khi bạn đóng Cmdr.} other {Cmdr không đọc được danh sách này khi khởi động, nên sẽ để nguyên tệp. Thay đổi của bạn vẫn có hiệu lực cho đến khi bạn thoát Cmdr.}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "sourceHash": "5ef1bd4"
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {Thay đổi của bạn vẫn có hiệu lực cho đến khi bạn đóng Cmdr. Hãy thử lại để giữ thay đổi.} other {Thay đổi của bạn vẫn có hiệu lực cho đến khi bạn thoát Cmdr. Hãy thử lại để giữ thay đổi.}}",
+  "@stateRecovery.unsaved.other": {
+    "sourceHash": "34649d2"
+  },
+  "stateRecovery.unsaved.tryAgain": "Thử lại",
+  "@stateRecovery.unsaved.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "stateRecovery.unsaved.savedNow": "Đã lưu thay đổi của bạn.",
+  "@stateRecovery.unsaved.savedNow": {
+    "sourceHash": "a4f7d8d"
   }
 }

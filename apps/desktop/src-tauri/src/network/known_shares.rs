@@ -9,7 +9,7 @@ use crate::network::server_guid::GuidProof;
 use crate::network::server_identity::SmbServer;
 use crate::network::share_choices::fold_name;
 use crate::network::share_choices::{ParentRowOverride, ShareRef, carry_parent_row, names_share};
-use crate::state_recovery::StateFile;
+use crate::state_recovery::{StateFile, unsaved::SavedList};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -188,10 +188,9 @@ fn read_store_from_path(path: &Path) -> KnownSharesStore {
     super::server_list_file::read(path, StateFile::SmbShares)
 }
 
-/// Writes the store to `path`, durably (temp + rename).
+/// Writes the store to `path`, durably; a save that doesn't land reaches the unsaved-list notice.
 fn write_store_to_path(path: &Path, store: &KnownSharesStore) {
-    let _announced_to_the_person =
-        super::server_list_file::save(path, super::server_list_file::SavedList::SmbShares, store);
+    let _ = super::server_list_file::save(path, SavedList::SmbShares, store);
 }
 
 /// Saves known shares from memory to disk.

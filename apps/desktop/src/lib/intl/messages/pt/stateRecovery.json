@@ -138,5 +138,77 @@
   "stateRecovery.smbLinkConsents.title": "O Cmdr não conseguiu ler todos os servidores em que você deixou links SMB iniciarem sessão, então pode perguntar de novo sobre alguns",
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
+  },
+  "stateRecovery.unsaved.favorites.title": "O Cmdr não conseguiu salvar sua mudança nos seus favoritos",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "O Cmdr não conseguiu salvar sua mudança nos seus pré-ajustes de renomeação em lote",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "sourceHash": "46216c4"
+  },
+  "stateRecovery.unsaved.syncPresets.title": "O Cmdr não conseguiu salvar sua mudança nos seus pré-ajustes de sincronização",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "sourceHash": "4b80fd8"
+  },
+  "stateRecovery.unsaved.s3Places.title": "O Cmdr não conseguiu salvar sua mudança nos seus locais S3",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "sourceHash": "70dbf6f"
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "O Cmdr não conseguiu salvar sua mudança nos seus servidores NFS",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "sourceHash": "bc2fa8b"
+  },
+  "stateRecovery.unsaved.sftpServers.title": "O Cmdr não conseguiu salvar sua mudança nos seus servidores SFTP",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "sourceHash": "61adce9"
+  },
+  "stateRecovery.unsaved.webdavServers.title": "O Cmdr não conseguiu salvar sua mudança nos seus servidores WebDAV",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "sourceHash": "a322508"
+  },
+  "stateRecovery.unsaved.smbShares.title": "O Cmdr não conseguiu salvar sua mudança nos seus compartilhamentos SMB",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "sourceHash": "b478f35"
+  },
+  "stateRecovery.unsaved.smbServers.title": "O Cmdr não conseguiu salvar sua mudança nos servidores que você adicionou pelo endereço",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "sourceHash": "0dc1967"
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "O Cmdr não conseguiu salvar sua mudança nos servidores SFTP em que você confiou",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "sourceHash": "43213e9"
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "O Cmdr não conseguiu salvar sua mudança nos servidores em que você deixou links SMB iniciarem sessão",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "sourceHash": "eb8d1d8"
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "O Cmdr não conseguiu salvar sua mudança nos certificados de servidor em que você confiou",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "sourceHash": "284ca09"
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {Talvez outro app, como um antivírus ou uma ferramenta de backup, estivesse usando o arquivo. Sua mudança vale até você fechar o Cmdr. Tente de novo em instantes para mantê-la.} other {O Cmdr não tem permissão para gravar no arquivo. Sua mudança vale até você encerrar o Cmdr. Tente de novo para mantê-la.}}",
+  "@stateRecovery.unsaved.blocked": {
+    "sourceHash": "fd91d97"
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {Sua unidade está cheia. Sua mudança vale até você fechar o Cmdr. Libere um pouco de espaço e tente de novo para mantê-la.} other {Seu disco está cheio. Sua mudança vale até você encerrar o Cmdr. Libere um pouco de espaço e tente de novo para mantê-la.}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "sourceHash": "9edd739"
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {O Cmdr não conseguiu ler esta lista ao iniciar, então vai deixar o arquivo como está. Sua mudança vale até você fechar o Cmdr.} other {O Cmdr não conseguiu ler esta lista ao iniciar, então vai deixar o arquivo como está. Sua mudança vale até você encerrar o Cmdr.}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "sourceHash": "5ef1bd4"
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {Sua mudança vale até você fechar o Cmdr. Tente de novo para mantê-la.} other {Sua mudança vale até você encerrar o Cmdr. Tente de novo para mantê-la.}}",
+  "@stateRecovery.unsaved.other": {
+    "sourceHash": "34649d2"
+  },
+  "stateRecovery.unsaved.tryAgain": "Tentar novamente",
+  "@stateRecovery.unsaved.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "stateRecovery.unsaved.savedNow": "Agora sua mudança está salva.",
+  "@stateRecovery.unsaved.savedNow": {
+    "sourceHash": "a4f7d8d"
   }
 }

@@ -138,5 +138,77 @@
   "stateRecovery.smbLinkConsents.title": "Cmdr 无法读取你允许 SMB 链接登录的所有服务器，所以可能会再次询问其中一些",
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr 无法保存你对个人收藏所做的更改",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr 无法保存你对批量重命名预置所做的更改",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "sourceHash": "46216c4"
+  },
+  "stateRecovery.unsaved.syncPresets.title": "Cmdr 无法保存你对同步预置所做的更改",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "sourceHash": "4b80fd8"
+  },
+  "stateRecovery.unsaved.s3Places.title": "Cmdr 无法保存你对 S3 位置所做的更改",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "sourceHash": "70dbf6f"
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr 无法保存你对 NFS 服务器所做的更改",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "sourceHash": "bc2fa8b"
+  },
+  "stateRecovery.unsaved.sftpServers.title": "Cmdr 无法保存你对 SFTP 服务器所做的更改",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "sourceHash": "61adce9"
+  },
+  "stateRecovery.unsaved.webdavServers.title": "Cmdr 无法保存你对 WebDAV 服务器所做的更改",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "sourceHash": "a322508"
+  },
+  "stateRecovery.unsaved.smbShares.title": "Cmdr 无法保存你对 SMB 共享所做的更改",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "sourceHash": "b478f35"
+  },
+  "stateRecovery.unsaved.smbServers.title": "Cmdr 无法保存你对通过地址添加的服务器所做的更改",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "sourceHash": "0dc1967"
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr 无法保存你对信任过的 SFTP 服务器所做的更改",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "sourceHash": "43213e9"
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr 无法保存你对允许 SMB 链接登录的服务器所做的更改",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "sourceHash": "eb8d1d8"
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr 无法保存你对信任过的服务器证书所做的更改",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "sourceHash": "284ca09"
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {可能有其他 App（比如杀毒软件或备份工具）当时正在使用这个文件。在你关闭 Cmdr 之前，这项更改都有效。请稍后再试一次，把它保存下来。} other {Cmdr 没有写入这个文件的权限。在你退出 Cmdr 之前，这项更改都有效。请再试一次，把它保存下来。}}",
+  "@stateRecovery.unsaved.blocked": {
+    "sourceHash": "fd91d97"
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {磁盘已满。在你关闭 Cmdr 之前，这项更改都有效。请腾出一些空间，然后再试一次，把它保存下来。} other {磁盘已满。在你退出 Cmdr 之前，这项更改都有效。请腾出一些空间，然后再试一次，把它保存下来。}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "sourceHash": "9edd739"
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {Cmdr 启动时无法读取这个列表，所以不会改动这个文件。在你关闭 Cmdr 之前，这项更改都有效。} other {Cmdr 启动时无法读取这个列表，所以不会改动这个文件。在你退出 Cmdr 之前，这项更改都有效。}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "sourceHash": "5ef1bd4"
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {在你关闭 Cmdr 之前，这项更改都有效。请再试一次，把它保存下来。} other {在你退出 Cmdr 之前，这项更改都有效。请再试一次，把它保存下来。}}",
+  "@stateRecovery.unsaved.other": {
+    "sourceHash": "34649d2"
+  },
+  "stateRecovery.unsaved.tryAgain": "重试",
+  "@stateRecovery.unsaved.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "stateRecovery.unsaved.savedNow": "你的更改已保存。",
+  "@stateRecovery.unsaved.savedNow": {
+    "sourceHash": "a4f7d8d"
   }
 }

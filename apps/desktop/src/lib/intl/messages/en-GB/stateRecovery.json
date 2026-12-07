@@ -10,5 +10,9 @@
   "stateRecovery.favorites.title": "Cmdr couldn’t read your favourites, so the list starts empty",
   "@stateRecovery.favorites.title": {
     "sourceHash": "1048c2b"
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr couldn’t save your change to your favourites",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
   }
 }

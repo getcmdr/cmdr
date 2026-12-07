@@ -138,5 +138,77 @@
   "stateRecovery.smbLinkConsents.title": "Cmdr 無法讀取你允許 SMB 連結登入的所有伺服器，所以可能會再次詢問其中一些",
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr 無法儲存你對喜好項目所做的變更",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr 無法儲存你對多檔重新命名預設組所做的變更",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "sourceHash": "46216c4"
+  },
+  "stateRecovery.unsaved.syncPresets.title": "Cmdr 無法儲存你對同步預設組所做的變更",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "sourceHash": "4b80fd8"
+  },
+  "stateRecovery.unsaved.s3Places.title": "Cmdr 無法儲存你對 S3 位置所做的變更",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "sourceHash": "70dbf6f"
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr 無法儲存你對 NFS 伺服器所做的變更",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "sourceHash": "bc2fa8b"
+  },
+  "stateRecovery.unsaved.sftpServers.title": "Cmdr 無法儲存你對 SFTP 伺服器所做的變更",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "sourceHash": "61adce9"
+  },
+  "stateRecovery.unsaved.webdavServers.title": "Cmdr 無法儲存你對 WebDAV 伺服器所做的變更",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "sourceHash": "a322508"
+  },
+  "stateRecovery.unsaved.smbShares.title": "Cmdr 無法儲存你對 SMB 共享資料夾所做的變更",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "sourceHash": "b478f35"
+  },
+  "stateRecovery.unsaved.smbServers.title": "Cmdr 無法儲存你對用位址加入的伺服器所做的變更",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "sourceHash": "0dc1967"
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr 無法儲存你對信任的 SFTP 伺服器所做的變更",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "sourceHash": "43213e9"
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr 無法儲存你對允許 SMB 連結登入的伺服器所做的變更",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "sourceHash": "eb8d1d8"
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr 無法儲存你對信任的伺服器憑證所做的變更",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "sourceHash": "284ca09"
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {可能有其他 App（例如防毒軟體或備份工具）當時正在使用這個檔案。在你關閉 Cmdr 之前，這項變更都有效。請稍後再試一次，把它儲存下來。} other {Cmdr 沒有寫入這個檔案的權限。在你結束 Cmdr 之前，這項變更都有效。請再試一次，把它儲存下來。}}",
+  "@stateRecovery.unsaved.blocked": {
+    "sourceHash": "fd91d97"
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {磁碟已滿。在你關閉 Cmdr 之前，這項變更都有效。請騰出一些空間，然後再試一次，把它儲存下來。} other {磁碟已滿。在你結束 Cmdr 之前，這項變更都有效。請騰出一些空間，然後再試一次，把它儲存下來。}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "sourceHash": "9edd739"
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {Cmdr 啟動時無法讀取這個列表，所以不會更動這個檔案。在你關閉 Cmdr 之前，這項變更都有效。} other {Cmdr 啟動時無法讀取這個列表，所以不會更動這個檔案。在你結束 Cmdr 之前，這項變更都有效。}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "sourceHash": "5ef1bd4"
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {在你關閉 Cmdr 之前，這項變更都有效。請再試一次，把它儲存下來。} other {在你結束 Cmdr 之前，這項變更都有效。請再試一次，把它儲存下來。}}",
+  "@stateRecovery.unsaved.other": {
+    "sourceHash": "34649d2"
+  },
+  "stateRecovery.unsaved.tryAgain": "再試一次",
+  "@stateRecovery.unsaved.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "stateRecovery.unsaved.savedNow": "你的變更已儲存。",
+  "@stateRecovery.unsaved.savedNow": {
+    "sourceHash": "a4f7d8d"
   }
 }

@@ -138,5 +138,77 @@
   "stateRecovery.smbLinkConsents.title": "A Cmdr nem tudta beolvasni az összes szervert, ahová engedted az SMB-linkek bejelentkezését, ezért néhányról újra rákérdezhet",
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
+  },
+  "stateRecovery.unsaved.favorites.title": "A Cmdr nem tudta menteni a kedvenceidet érintő módosításodat",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "A Cmdr nem tudta menteni a csoportos átnevezés előbeállításait érintő módosításodat",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "sourceHash": "46216c4"
+  },
+  "stateRecovery.unsaved.syncPresets.title": "A Cmdr nem tudta menteni a szinkronizálás előbeállításait érintő módosításodat",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "sourceHash": "4b80fd8"
+  },
+  "stateRecovery.unsaved.s3Places.title": "A Cmdr nem tudta menteni az S3-helyeidet érintő módosításodat",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "sourceHash": "70dbf6f"
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "A Cmdr nem tudta menteni az NFS-szervereidet érintő módosításodat",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "sourceHash": "bc2fa8b"
+  },
+  "stateRecovery.unsaved.sftpServers.title": "A Cmdr nem tudta menteni az SFTP-szervereidet érintő módosításodat",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "sourceHash": "61adce9"
+  },
+  "stateRecovery.unsaved.webdavServers.title": "A Cmdr nem tudta menteni a WebDAV-szervereidet érintő módosításodat",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "sourceHash": "a322508"
+  },
+  "stateRecovery.unsaved.smbShares.title": "A Cmdr nem tudta menteni az SMB-megosztásaidat érintő módosításodat",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "sourceHash": "b478f35"
+  },
+  "stateRecovery.unsaved.smbServers.title": "A Cmdr nem tudta menteni a címük megadásával hozzáadott szervereket érintő módosításodat",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "sourceHash": "0dc1967"
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "A Cmdr nem tudta menteni a megbízhatóként jelölt SFTP-szervereket érintő módosításodat",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "sourceHash": "43213e9"
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "A Cmdr nem tudta menteni a módosításodat azoknál a szervereknél, ahová engedted az SMB-linkek bejelentkezését",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "sourceHash": "eb8d1d8"
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "A Cmdr nem tudta menteni a megbízhatóként jelölt szervertanúsítványokat érintő módosításodat",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "sourceHash": "284ca09"
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {Lehet, hogy egy másik app, például egy vírusirtó vagy egy biztonsági mentő eszköz épp használta a fájlt. A módosításod addig él, amíg be nem zárod a Cmdrt. Próbáld újra egy pillanat múlva, hogy megmaradjon.} other {A Cmdr nem írhat a fájlba. A módosításod addig él, amíg ki nem lépsz a Cmdrből. Próbáld újra, hogy megmaradjon.}}",
+  "@stateRecovery.unsaved.blocked": {
+    "sourceHash": "fd91d97"
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {A lemez megtelt. A módosításod addig él, amíg be nem zárod a Cmdrt. Szabadíts fel egy kis helyet, aztán próbáld újra, hogy megmaradjon.} other {A lemez megtelt. A módosításod addig él, amíg ki nem lépsz a Cmdrből. Szabadíts fel egy kis helyet, aztán próbáld újra, hogy megmaradjon.}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "sourceHash": "9edd739"
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {A Cmdr induláskor nem tudta beolvasni ezt a listát, ezért érintetlenül hagyja a fájlt. A módosításod addig él, amíg be nem zárod a Cmdrt.} other {A Cmdr induláskor nem tudta beolvasni ezt a listát, ezért érintetlenül hagyja a fájlt. A módosításod addig él, amíg ki nem lépsz a Cmdrből.}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "sourceHash": "5ef1bd4"
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {A módosításod addig él, amíg be nem zárod a Cmdrt. Próbáld újra, hogy megmaradjon.} other {A módosításod addig él, amíg ki nem lépsz a Cmdrből. Próbáld újra, hogy megmaradjon.}}",
+  "@stateRecovery.unsaved.other": {
+    "sourceHash": "34649d2"
+  },
+  "stateRecovery.unsaved.tryAgain": "Próbáld újra",
+  "@stateRecovery.unsaved.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "stateRecovery.unsaved.savedNow": "Most már mentve van a módosításod.",
+  "@stateRecovery.unsaved.savedNow": {
+    "sourceHash": "a4f7d8d"
   }
 }

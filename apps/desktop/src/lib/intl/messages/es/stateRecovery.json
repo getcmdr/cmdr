@@ -138,5 +138,77 @@
   "stateRecovery.smbLinkConsents.title": "Cmdr no ha podido leer todos los servidores en los que permitiste iniciar sesión a los enlaces SMB, así que puede volver a preguntar por algunos",
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr no ha podido guardar tu cambio en tus favoritos",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr no ha podido guardar tu cambio en tus preajustes de renombrado múltiple",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "sourceHash": "46216c4"
+  },
+  "stateRecovery.unsaved.syncPresets.title": "Cmdr no ha podido guardar tu cambio en tus preajustes de sincronización",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "sourceHash": "4b80fd8"
+  },
+  "stateRecovery.unsaved.s3Places.title": "Cmdr no ha podido guardar tu cambio en tus ubicaciones S3",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "sourceHash": "70dbf6f"
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr no ha podido guardar tu cambio en tus servidores NFS",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "sourceHash": "bc2fa8b"
+  },
+  "stateRecovery.unsaved.sftpServers.title": "Cmdr no ha podido guardar tu cambio en tus servidores SFTP",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "sourceHash": "61adce9"
+  },
+  "stateRecovery.unsaved.webdavServers.title": "Cmdr no ha podido guardar tu cambio en tus servidores WebDAV",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "sourceHash": "a322508"
+  },
+  "stateRecovery.unsaved.smbShares.title": "Cmdr no ha podido guardar tu cambio en tus recursos compartidos SMB",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "sourceHash": "b478f35"
+  },
+  "stateRecovery.unsaved.smbServers.title": "Cmdr no ha podido guardar tu cambio en los servidores que añadiste por su dirección",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "sourceHash": "0dc1967"
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr no ha podido guardar tu cambio en los servidores SFTP en los que confiaste",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "sourceHash": "43213e9"
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr no ha podido guardar tu cambio en los servidores en los que permitiste iniciar sesión a los enlaces SMB",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "sourceHash": "eb8d1d8"
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr no ha podido guardar tu cambio en los certificados de servidor en los que confiaste",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "sourceHash": "284ca09"
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {Puede que otra app, como un antivirus o una herramienta de copias de seguridad, estuviera usando el archivo. Tu cambio se mantiene hasta que cierres Cmdr. Vuelve a intentarlo en un momento para conservarlo.} other {Cmdr no tiene permiso para escribir en el archivo. Tu cambio se mantiene hasta que salgas de Cmdr. Vuelve a intentarlo para conservarlo.}}",
+  "@stateRecovery.unsaved.blocked": {
+    "sourceHash": "fd91d97"
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {Tu disco está lleno. Tu cambio se mantiene hasta que cierres Cmdr. Libera algo de espacio y vuelve a intentarlo para conservarlo.} other {Tu disco está lleno. Tu cambio se mantiene hasta que salgas de Cmdr. Libera algo de espacio y vuelve a intentarlo para conservarlo.}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "sourceHash": "9edd739"
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {Cmdr no ha podido leer esta lista al iniciarse, así que deja el archivo como está. Tu cambio se mantiene hasta que cierres Cmdr.} other {Cmdr no ha podido leer esta lista al iniciarse, así que deja el archivo como está. Tu cambio se mantiene hasta que salgas de Cmdr.}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "sourceHash": "5ef1bd4"
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {Tu cambio se mantiene hasta que cierres Cmdr. Vuelve a intentarlo para conservarlo.} other {Tu cambio se mantiene hasta que salgas de Cmdr. Vuelve a intentarlo para conservarlo.}}",
+  "@stateRecovery.unsaved.other": {
+    "sourceHash": "34649d2"
+  },
+  "stateRecovery.unsaved.tryAgain": "Reintentar",
+  "@stateRecovery.unsaved.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "stateRecovery.unsaved.savedNow": "Tu cambio ya está guardado.",
+  "@stateRecovery.unsaved.savedNow": {
+    "sourceHash": "a4f7d8d"
   }
 }

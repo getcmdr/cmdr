@@ -138,5 +138,77 @@
   "stateRecovery.smbLinkConsents.title": "Cmdr не удалось прочитать все серверы, на которые вы разрешили входить по ссылкам SMB, поэтому он может снова спросить о некоторых из них",
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr не удалось сохранить ваше изменение в избранном",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr не удалось сохранить ваше изменение в наборах настроек для группового переименования",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "sourceHash": "46216c4"
+  },
+  "stateRecovery.unsaved.syncPresets.title": "Cmdr не удалось сохранить ваше изменение в наборах настроек для синхронизации",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "sourceHash": "4b80fd8"
+  },
+  "stateRecovery.unsaved.s3Places.title": "Cmdr не удалось сохранить ваше изменение в списке ваших мест S3",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "sourceHash": "70dbf6f"
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr не удалось сохранить ваше изменение в списке ваших серверов NFS",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "sourceHash": "bc2fa8b"
+  },
+  "stateRecovery.unsaved.sftpServers.title": "Cmdr не удалось сохранить ваше изменение в списке ваших серверов SFTP",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "sourceHash": "61adce9"
+  },
+  "stateRecovery.unsaved.webdavServers.title": "Cmdr не удалось сохранить ваше изменение в списке ваших серверов WebDAV",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "sourceHash": "a322508"
+  },
+  "stateRecovery.unsaved.smbShares.title": "Cmdr не удалось сохранить ваше изменение в списке ваших общих папок SMB",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "sourceHash": "b478f35"
+  },
+  "stateRecovery.unsaved.smbServers.title": "Cmdr не удалось сохранить ваше изменение в списке серверов, которые вы добавили по адресу",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "sourceHash": "0dc1967"
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr не удалось сохранить ваше изменение в списке серверов SFTP, которым вы доверяете",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "sourceHash": "43213e9"
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr не удалось сохранить ваше изменение в списке серверов, на которые вы разрешили входить по ссылкам SMB",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "sourceHash": "eb8d1d8"
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr не удалось сохранить ваше изменение в списке сертификатов серверов, которым вы доверяете",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "sourceHash": "284ca09"
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {Возможно, файл в этот момент использовало другое приложение, например антивирус или программа резервного копирования. Изменение действует, пока вы не закроете Cmdr. Повторите попытку чуть позже, чтобы сохранить его.} other {Cmdr не разрешено записывать в этот файл. Изменение действует, пока вы не завершите Cmdr. Повторите попытку, чтобы сохранить его.}}",
+  "@stateRecovery.unsaved.blocked": {
+    "sourceHash": "fd91d97"
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {Диск заполнен. Изменение действует, пока вы не закроете Cmdr. Освободите немного места и повторите попытку, чтобы сохранить его.} other {Диск заполнен. Изменение действует, пока вы не завершите Cmdr. Освободите немного места и повторите попытку, чтобы сохранить его.}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "sourceHash": "9edd739"
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {Cmdr не удалось прочитать этот список при запуске, поэтому он оставляет файл как есть. Изменение действует, пока вы не закроете Cmdr.} other {Cmdr не удалось прочитать этот список при запуске, поэтому он оставляет файл как есть. Изменение действует, пока вы не завершите Cmdr.}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "sourceHash": "5ef1bd4"
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {Изменение действует, пока вы не закроете Cmdr. Повторите попытку, чтобы сохранить его.} other {Изменение действует, пока вы не завершите Cmdr. Повторите попытку, чтобы сохранить его.}}",
+  "@stateRecovery.unsaved.other": {
+    "sourceHash": "34649d2"
+  },
+  "stateRecovery.unsaved.tryAgain": "Повторить попытку",
+  "@stateRecovery.unsaved.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "stateRecovery.unsaved.savedNow": "Теперь изменение сохранено.",
+  "@stateRecovery.unsaved.savedNow": {
+    "sourceHash": "a4f7d8d"
   }
 }

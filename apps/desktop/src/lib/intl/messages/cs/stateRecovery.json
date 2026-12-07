@@ -138,5 +138,77 @@
   "stateRecovery.smbLinkConsents.title": "Cmdr nemohl přečíst všechny servery, ke kterým se odkazy SMB smí přihlásit, takže se na některé může zeptat znovu",
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr nemohl uložit vaši změnu v oblíbených",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr nemohl uložit vaši změnu v předvolbách hromadného přejmenování",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "sourceHash": "46216c4"
+  },
+  "stateRecovery.unsaved.syncPresets.title": "Cmdr nemohl uložit vaši změnu v předvolbách synchronizace",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "sourceHash": "4b80fd8"
+  },
+  "stateRecovery.unsaved.s3Places.title": "Cmdr nemohl uložit vaši změnu v místech S3",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "sourceHash": "70dbf6f"
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr nemohl uložit vaši změnu v serverech NFS",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "sourceHash": "bc2fa8b"
+  },
+  "stateRecovery.unsaved.sftpServers.title": "Cmdr nemohl uložit vaši změnu v serverech SFTP",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "sourceHash": "61adce9"
+  },
+  "stateRecovery.unsaved.webdavServers.title": "Cmdr nemohl uložit vaši změnu v serverech WebDAV",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "sourceHash": "a322508"
+  },
+  "stateRecovery.unsaved.smbShares.title": "Cmdr nemohl uložit vaši změnu ve sdílených složkách SMB",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "sourceHash": "b478f35"
+  },
+  "stateRecovery.unsaved.smbServers.title": "Cmdr nemohl uložit vaši změnu v serverech přidaných podle adresy",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "sourceHash": "0dc1967"
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr nemohl uložit vaši změnu v serverech SFTP, kterým důvěřujete",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "sourceHash": "43213e9"
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr nemohl uložit vaši změnu v serverech, ke kterým se odkazy SMB smí přihlásit",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "sourceHash": "eb8d1d8"
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr nemohl uložit vaši změnu v certifikátech serverů, kterým důvěřujete",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "sourceHash": "284ca09"
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {Soubor možná zrovna používala jiná aplikace, třeba antivirus nebo zálohovací nástroj. Vaše změna platí, dokud Cmdr nezavřete. Pokud ji chcete zachovat, zkuste to za chvíli znovu.} other {Cmdr nemá povolení zapisovat do souboru. Vaše změna platí, dokud Cmdr neukončíte. Pokud ji chcete zachovat, zkuste to znovu.}}",
+  "@stateRecovery.unsaved.blocked": {
+    "sourceHash": "fd91d97"
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {Disk je plný. Vaše změna platí, dokud Cmdr nezavřete. Uvolněte trochu místa a pak to zkuste znovu, abyste změnu zachovali.} other {Disk je plný. Vaše změna platí, dokud Cmdr neukončíte. Uvolněte trochu místa a pak to zkuste znovu, abyste změnu zachovali.}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "sourceHash": "9edd739"
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {Cmdr nemohl při spuštění přečíst tento seznam, takže soubor nechává, jak je. Vaše změna platí, dokud Cmdr nezavřete.} other {Cmdr nemohl při spuštění přečíst tento seznam, takže soubor nechává, jak je. Vaše změna platí, dokud Cmdr neukončíte.}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "sourceHash": "5ef1bd4"
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {Vaše změna platí, dokud Cmdr nezavřete. Pokud ji chcete zachovat, zkuste to znovu.} other {Vaše změna platí, dokud Cmdr neukončíte. Pokud ji chcete zachovat, zkuste to znovu.}}",
+  "@stateRecovery.unsaved.other": {
+    "sourceHash": "34649d2"
+  },
+  "stateRecovery.unsaved.tryAgain": "Zkusit znovu",
+  "@stateRecovery.unsaved.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "stateRecovery.unsaved.savedNow": "Vaše změna je teď uložená.",
+  "@stateRecovery.unsaved.savedNow": {
+    "sourceHash": "a4f7d8d"
   }
 }
