@@ -30,9 +30,10 @@
 //! writer channel — hundreds of MB per normal volume).
 //!
 //! **Every OS with a footprint reader runs it** (`cmdr_fs::process_memory::current_footprint`):
-//! macOS's `phys_footprint`, Linux's anonymous resident memory plus swap. A trip's
-//! breakdown beyond the footprint is per OS (`platform/`); off macOS the footprint
-//! alone is reported. With no reader (Windows today) the watchdog doesn't start.
+//! macOS's `phys_footprint`, Linux's anonymous resident memory plus swap, Windows'
+//! `PrivateUsage` (committed private memory). A trip's breakdown beyond the footprint is
+//! per OS (`platform/`); off macOS the footprint alone is reported. On a target with no
+//! reader the watchdog doesn't start.
 
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::{AtomicU64, Ordering};
