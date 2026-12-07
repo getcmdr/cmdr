@@ -4531,5 +4531,10 @@
     "confidence": "high",
     "sources": "macOS Finder zh-CN LocalizableMerged AXBADGE4 正在等待上传; Microsoft terminology upload 上传",
     "note": "Upload times (S3 dates) → 上传时间."
+  },
+  "developer-mode": {
+    "chosen": "开发人员模式",
+    "confidence": "high",
+    "sources": "Microsoft terminology CHINESE (SIMPLIFIED).tbx: developer mode → 开发人员模式"
   }
 }

@@ -4973,5 +4973,11 @@
     "confidence": "tentative",
     "sources": "macOS Finder LocalizableMerged AXBADGE4 / NE88.4 Waiting to upload → Čekání na odeslání; Microsoft TBX upload → odeslání / nahrání",
     "note": "macOS outranks Microsoft's nahrání; nahrání stays accepted for prose."
+  },
+  "developer-mode": {
+    "chosen": "režim vývojáře",
+    "accept": ["režim vývojáře", "režimem vývojáře", "režimu vývojáře"],
+    "confidence": "high",
+    "sources": "Microsoft terminology CZECH.tbx: developer mode → režim vývojáře"
   }
 }

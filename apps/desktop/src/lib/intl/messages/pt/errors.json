@@ -2201,19 +2201,19 @@
   "@errors.write.linksNotSupported.message": {
     "sourceHash": "7453d01"
   },
-  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copie para um disco formatado como APFS ou Mac OS Expandido, ou deixe o link de fora do que você copia.} windows {O Cmdr ainda não consegue criar links no Windows. Deixe o link de fora do que você copia, ou copie o item para o qual o link aponta.} other {Copie para um disco com um sistema de arquivos do Linux, como ext4, ou deixe o link de fora do que você copia.}}",
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copie para um disco formatado como APFS ou Mac OS Expandido, ou deixe o link de fora do que você copia.} windows {Copie para uma unidade formatada como NTFS, ou deixe o link de fora do que você copia.} other {Copie para um disco com um sistema de arquivos do Linux, como ext4, ou deixe o link de fora do que você copia.}}",
   "@errors.write.linksNotSupported.suggestion": {
-    "sourceHash": "8e0a0f7"
+    "sourceHash": "1768b06"
   },
-  "errors.write.linksNeedDeveloperMode.title": "Turn on Developer Mode to copy links",
+  "errors.write.linksNeedDeveloperMode.title": "Ative o modo do desenvolvedor para copiar links",
   "@errors.write.linksNeedDeveloperMode.title": {
     "sourceHash": "0565e99"
   },
-  "errors.write.linksNeedDeveloperMode.message": "Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at {path}. Nothing there changed.",
+  "errors.write.linksNeedDeveloperMode.message": "O Windows só deixa os apps criarem links simbólicos com o modo do desenvolvedor ativado, então o Cmdr não colocou o link em {path}. Nada mudou ali.",
   "@errors.write.linksNeedDeveloperMode.message": {
     "sourceHash": "0896017"
   },
-  "errors.write.linksNeedDeveloperMode.suggestion": "Turn on Developer Mode in Windows Settings (search for “Developer settings”), then copy again. Or leave the link out of what you copy.",
+  "errors.write.linksNeedDeveloperMode.suggestion": "Ative o modo do desenvolvedor nas Configurações do Windows (busque “Configurações do desenvolvedor”) e copie de novo. Ou deixe o link de fora do que você copia.",
   "@errors.write.linksNeedDeveloperMode.suggestion": {
     "sourceHash": "4187707"
   },

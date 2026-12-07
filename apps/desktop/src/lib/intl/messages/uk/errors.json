@@ -2201,19 +2201,19 @@
   "@errors.write.linksNotSupported.message": {
     "sourceHash": "7453d01"
   },
-  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Скопіюйте на диск у форматі APFS чи Mac OS Extended або приберіть посилання з того, що копіюєте.} windows {У Windows Cmdr поки не вміє створювати посилання. Приберіть посилання з того, що копіюєте, або скопіюйте елемент, на який воно вказує.} other {Скопіюйте на диск із файловою системою Linux, як-от ext4, або приберіть посилання з того, що копіюєте.}}",
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Скопіюйте на диск у форматі APFS чи Mac OS Extended або приберіть посилання з того, що копіюєте.} windows {Скопіюйте на диск у форматі NTFS або приберіть посилання з того, що копіюєте.} other {Скопіюйте на диск із файловою системою Linux, як-от ext4, або приберіть посилання з того, що копіюєте.}}",
   "@errors.write.linksNotSupported.suggestion": {
-    "sourceHash": "8e0a0f7"
+    "sourceHash": "1768b06"
   },
-  "errors.write.linksNeedDeveloperMode.title": "Turn on Developer Mode to copy links",
+  "errors.write.linksNeedDeveloperMode.title": "Увімкніть режим розробника, щоб копіювати посилання",
   "@errors.write.linksNeedDeveloperMode.title": {
     "sourceHash": "0565e99"
   },
-  "errors.write.linksNeedDeveloperMode.message": "Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at {path}. Nothing there changed.",
+  "errors.write.linksNeedDeveloperMode.message": "Windows дозволяє програмам створювати символічні посилання, лише коли ввімкнено режим розробника, тож Cmdr не створив посилання за шляхом {path}. Там нічого не змінилося.",
   "@errors.write.linksNeedDeveloperMode.message": {
     "sourceHash": "0896017"
   },
-  "errors.write.linksNeedDeveloperMode.suggestion": "Turn on Developer Mode in Windows Settings (search for “Developer settings”), then copy again. Or leave the link out of what you copy.",
+  "errors.write.linksNeedDeveloperMode.suggestion": "Увімкніть режим розробника в Налаштуваннях Windows (знайдіть у пошуку «Для розробників»), потім скопіюйте знову. Або приберіть посилання з того, що копіюєте.",
   "@errors.write.linksNeedDeveloperMode.suggestion": {
     "sourceHash": "4187707"
   },

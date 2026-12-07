@@ -2201,19 +2201,19 @@
   "@errors.write.linksNotSupported.message": {
     "sourceHash": "7453d01"
   },
-  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {請複製到 APFS 或 Mac OS 擴充格式的磁碟機，或者複製時略過這個連結。} windows {Cmdr 目前還不能在 Windows 上建立連結。你可以在複製時略過這個連結，或者複製它指向的項目。} other {請複製到使用 Linux 檔案系統（例如 ext4）的磁碟機，或者複製時略過這個連結。}}",
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {請複製到 APFS 或 Mac OS 擴充格式的磁碟機，或者複製時略過這個連結。} windows {請複製到 NTFS 格式的磁碟機，或者複製時略過這個連結。} other {請複製到使用 Linux 檔案系統（例如 ext4）的磁碟機，或者複製時略過這個連結。}}",
   "@errors.write.linksNotSupported.suggestion": {
-    "sourceHash": "8e0a0f7"
+    "sourceHash": "1768b06"
   },
-  "errors.write.linksNeedDeveloperMode.title": "Turn on Developer Mode to copy links",
+  "errors.write.linksNeedDeveloperMode.title": "要複製連結，請開啟開發人員模式",
   "@errors.write.linksNeedDeveloperMode.title": {
     "sourceHash": "0565e99"
   },
-  "errors.write.linksNeedDeveloperMode.message": "Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at {path}. Nothing there changed.",
+  "errors.write.linksNeedDeveloperMode.message": "Windows 只允許 App 在開發人員模式開啟時建立符號連結，所以 Cmdr 沒有把連結放到 {path}。那裡什麼都沒變。",
   "@errors.write.linksNeedDeveloperMode.message": {
     "sourceHash": "0896017"
   },
-  "errors.write.linksNeedDeveloperMode.suggestion": "Turn on Developer Mode in Windows Settings (search for “Developer settings”), then copy again. Or leave the link out of what you copy.",
+  "errors.write.linksNeedDeveloperMode.suggestion": "請在 Windows 的「設定」中開啟開發人員模式（搜尋「開發人員設定」），然後重新複製。或者複製時略過這個連結。",
   "@errors.write.linksNeedDeveloperMode.suggestion": {
     "sourceHash": "4187707"
   },

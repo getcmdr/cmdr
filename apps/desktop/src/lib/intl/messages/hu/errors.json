@@ -2201,19 +2201,19 @@
   "@errors.write.linksNotSupported.message": {
     "sourceHash": "7453d01"
   },
-  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Másolj APFS vagy Mac OS kiterjesztett formátumú meghajtóra, vagy hagyd ki a linket abból, amit másolsz.} windows {Windowson a Cmdr egyelőre nem tud linkeket létrehozni. Hagyd ki a linket abból, amit másolsz, vagy másold azt az elemet, amelyre a link mutat.} other {Másolj olyan meghajtóra, amelyen linuxos fájlrendszer van (például ext4), vagy hagyd ki a linket abból, amit másolsz.}}",
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Másolj APFS vagy Mac OS kiterjesztett formátumú meghajtóra, vagy hagyd ki a linket abból, amit másolsz.} windows {Másolj NTFS formátumú meghajtóra, vagy hagyd ki a linket abból, amit másolsz.} other {Másolj olyan meghajtóra, amelyen linuxos fájlrendszer van (például ext4), vagy hagyd ki a linket abból, amit másolsz.}}",
   "@errors.write.linksNotSupported.suggestion": {
-    "sourceHash": "8e0a0f7"
+    "sourceHash": "1768b06"
   },
-  "errors.write.linksNeedDeveloperMode.title": "Turn on Developer Mode to copy links",
+  "errors.write.linksNeedDeveloperMode.title": "Kapcsold be a fejlesztői módot a linkek másolásához",
   "@errors.write.linksNeedDeveloperMode.title": {
     "sourceHash": "0565e99"
   },
-  "errors.write.linksNeedDeveloperMode.message": "Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at {path}. Nothing there changed.",
+  "errors.write.linksNeedDeveloperMode.message": "A Windows csak bekapcsolt fejlesztői módban engedi, hogy az appok szimbolikus linkeket hozzanak létre, ezért a Cmdr nem hozta létre a linket itt: {path}. Ott semmi sem változott.",
   "@errors.write.linksNeedDeveloperMode.message": {
     "sourceHash": "0896017"
   },
-  "errors.write.linksNeedDeveloperMode.suggestion": "Turn on Developer Mode in Windows Settings (search for “Developer settings”), then copy again. Or leave the link out of what you copy.",
+  "errors.write.linksNeedDeveloperMode.suggestion": "Kapcsold be a fejlesztői módot a Gépházban (keress rá: „Fejlesztői beállítások”), aztán másolj újra. Vagy hagyd ki a linket abból, amit másolsz.",
   "@errors.write.linksNeedDeveloperMode.suggestion": {
     "sourceHash": "4187707"
   },

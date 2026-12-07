@@ -4184,5 +4184,10 @@
     "confidence": "high",
     "forms": "upload times → thời điểm tải lên; Finder's badge Uploading → Đang tải lên; Waiting to upload → Đang chờ tải lên",
     "sources": "macOS Finder LocalizableMerged AXBADGE7 / NE88.6 Đang tải lên, AXBADGE4 Đang chờ tải lên; MS terminology vi TBX upload → tải lên"
+  },
+  "developer-mode": {
+    "chosen": "chế độ nhà phát triển",
+    "confidence": "high",
+    "sources": "Microsoft terminology VIETNAMESE.tbx: developer mode → chế độ nhà phát triển"
   }
 }

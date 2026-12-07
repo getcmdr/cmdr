@@ -2201,19 +2201,19 @@
   "@errors.write.linksNotSupported.message": {
     "sourceHash": "7453d01"
   },
-  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Kopiera till en enhet formaterad med APFS eller Mac OS Extended, eller lämna länken utanför det du kopierar.} windows {Cmdr kan inte skapa länkar i Windows än. Lämna länken utanför det du kopierar eller kopiera objektet som länken pekar på.} other {Kopiera till en enhet med ett Linux-filsystem som ext4, eller lämna länken utanför det du kopierar.}}",
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Kopiera till en enhet formaterad med APFS eller Mac OS Extended, eller lämna länken utanför det du kopierar.} windows {Kopiera till en enhet formaterad med NTFS, eller lämna länken utanför det du kopierar.} other {Kopiera till en enhet med ett Linux-filsystem som ext4, eller lämna länken utanför det du kopierar.}}",
   "@errors.write.linksNotSupported.suggestion": {
-    "sourceHash": "8e0a0f7"
+    "sourceHash": "1768b06"
   },
-  "errors.write.linksNeedDeveloperMode.title": "Turn on Developer Mode to copy links",
+  "errors.write.linksNeedDeveloperMode.title": "Slå på utvecklarläge för att kopiera länkar",
   "@errors.write.linksNeedDeveloperMode.title": {
     "sourceHash": "0565e99"
   },
-  "errors.write.linksNeedDeveloperMode.message": "Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at {path}. Nothing there changed.",
+  "errors.write.linksNeedDeveloperMode.message": "Windows låter bara appar skapa symboliska länkar när utvecklarläget är påslaget, så Cmdr placerade inte länken på {path}. Där har inget ändrats.",
   "@errors.write.linksNeedDeveloperMode.message": {
     "sourceHash": "0896017"
   },
-  "errors.write.linksNeedDeveloperMode.suggestion": "Turn on Developer Mode in Windows Settings (search for “Developer settings”), then copy again. Or leave the link out of what you copy.",
+  "errors.write.linksNeedDeveloperMode.suggestion": "Slå på utvecklarläget i Inställningar i Windows (sök efter ”Utvecklarinställningar”) och kopiera sedan igen. Eller lämna länken utanför det du kopierar.",
   "@errors.write.linksNeedDeveloperMode.suggestion": {
     "sourceHash": "4187707"
   },

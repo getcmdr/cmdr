@@ -2201,19 +2201,19 @@
   "@errors.write.linksNotSupported.message": {
     "sourceHash": "7453d01"
   },
-  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Скопируйте на диск в формате APFS или Mac OS Extended либо исключите ссылку из копирования.} windows {В Windows Cmdr пока не умеет создавать ссылки. Исключите ссылку из копирования или скопируйте объект, на который она указывает.} other {Скопируйте на диск с файловой системой Linux, например ext4, либо исключите ссылку из копирования.}}",
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Скопируйте на диск в формате APFS или Mac OS Extended либо исключите ссылку из копирования.} windows {Скопируйте на диск в формате NTFS либо исключите ссылку из копирования.} other {Скопируйте на диск с файловой системой Linux, например ext4, либо исключите ссылку из копирования.}}",
   "@errors.write.linksNotSupported.suggestion": {
-    "sourceHash": "8e0a0f7"
+    "sourceHash": "1768b06"
   },
-  "errors.write.linksNeedDeveloperMode.title": "Turn on Developer Mode to copy links",
+  "errors.write.linksNeedDeveloperMode.title": "Включите режим разработчика, чтобы копировать ссылки",
   "@errors.write.linksNeedDeveloperMode.title": {
     "sourceHash": "0565e99"
   },
-  "errors.write.linksNeedDeveloperMode.message": "Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at {path}. Nothing there changed.",
+  "errors.write.linksNeedDeveloperMode.message": "Windows разрешает приложениям создавать символические ссылки, только когда включен режим разработчика, поэтому Cmdr не стал создавать ссылку по пути {path}. Там ничего не изменилось.",
   "@errors.write.linksNeedDeveloperMode.message": {
     "sourceHash": "0896017"
   },
-  "errors.write.linksNeedDeveloperMode.suggestion": "Turn on Developer Mode in Windows Settings (search for “Developer settings”), then copy again. Or leave the link out of what you copy.",
+  "errors.write.linksNeedDeveloperMode.suggestion": "Включите режим разработчика в Параметрах Windows (введите в поиске «Параметры для разработчиков»), затем скопируйте снова. Или исключите ссылку из копирования.",
   "@errors.write.linksNeedDeveloperMode.suggestion": {
     "sourceHash": "4187707"
   },

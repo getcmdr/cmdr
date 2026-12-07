@@ -5099,5 +5099,10 @@
         "why": "MS's one Hong Kong-leaning variant; Finder and the rest of the TBX say 上傳"
       }
     ]
+  },
+  "developer-mode": {
+    "chosen": "開發人員模式",
+    "confidence": "high",
+    "sources": "Microsoft terminology CHINESE (TRADITIONAL).tbx: developer mode → 開發人員模式 (HKG, TWN)"
   }
 }

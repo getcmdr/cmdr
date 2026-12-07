@@ -2201,19 +2201,19 @@
   "@errors.write.linksNotSupported.message": {
     "sourceHash": "7453d01"
   },
-  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copiez vers un disque formaté en APFS ou Mac OS étendu, ou retirez le lien de ce que vous copiez.} windows {Cmdr ne peut pas encore créer de liens sous Windows. Retirez le lien de ce que vous copiez, ou copiez l’élément ciblé par le lien.} other {Copiez vers un disque doté d’un système de fichiers Linux comme ext4, ou retirez le lien de ce que vous copiez.}}",
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copiez vers un disque formaté en APFS ou Mac OS étendu, ou retirez le lien de ce que vous copiez.} windows {Copiez vers un lecteur formaté en NTFS, ou retirez le lien de ce que vous copiez.} other {Copiez vers un disque doté d’un système de fichiers Linux comme ext4, ou retirez le lien de ce que vous copiez.}}",
   "@errors.write.linksNotSupported.suggestion": {
-    "sourceHash": "8e0a0f7"
+    "sourceHash": "1768b06"
   },
-  "errors.write.linksNeedDeveloperMode.title": "Turn on Developer Mode to copy links",
+  "errors.write.linksNeedDeveloperMode.title": "Activez le mode développeur pour copier des liens",
   "@errors.write.linksNeedDeveloperMode.title": {
     "sourceHash": "0565e99"
   },
-  "errors.write.linksNeedDeveloperMode.message": "Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at {path}. Nothing there changed.",
+  "errors.write.linksNeedDeveloperMode.message": "Windows ne laisse les apps créer des liens symboliques que si le mode développeur est activé, donc Cmdr n’a pas créé le lien à l’emplacement {path}. Rien n’y a changé.",
   "@errors.write.linksNeedDeveloperMode.message": {
     "sourceHash": "0896017"
   },
-  "errors.write.linksNeedDeveloperMode.suggestion": "Turn on Developer Mode in Windows Settings (search for “Developer settings”), then copy again. Or leave the link out of what you copy.",
+  "errors.write.linksNeedDeveloperMode.suggestion": "Activez le mode développeur dans les Paramètres de Windows (recherchez « Paramètres développeur »), puis copiez à nouveau. Ou retirez le lien de ce que vous copiez.",
   "@errors.write.linksNeedDeveloperMode.suggestion": {
     "sourceHash": "4187707"
   },

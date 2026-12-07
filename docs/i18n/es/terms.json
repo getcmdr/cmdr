@@ -4497,5 +4497,10 @@
     "confidence": "tentative",
     "sources": "macOS Finder es AXBADGE4 / NE88.4 Esperando para cargar; MS terminology upload → cargar / subir (ESP)",
     "note": "Finder's badge wins for a label. In running prose about a cloud object's dates, subir is the everyday Spain word and doesn't collide with loading."
+  },
+  "developer-mode": {
+    "chosen": "modo para desarrolladores",
+    "confidence": "high",
+    "sources": "Microsoft terminology SPANISH.tbx: developer mode → modo para desarrolladores (all regions incl. ESP and 419)"
   }
 }

@@ -5220,5 +5220,11 @@
     "confidence": "high",
     "sources": "Cmdr catalog (commands.fileCompareByContent.label, menu.file.compareByContent, compare.window.heading, shortcuts.scope.compareWindow all «Порівняти за вмістом»); Double Commander doublecmd.po Compare → «Порівняти»; KDE dolphin.po Compare Files → «Порівняти файли»",
     "note": "The command and the window share one name; the trailing ellipsis stays on the command form (Порівняти за вмістом…)."
+  },
+  "developer-mode": {
+    "chosen": "режим розробника",
+    "accept": ["режим розробника"],
+    "confidence": "high",
+    "sources": "Microsoft terminology UKRAINIAN.tbx: developer mode → режим розробника"
   }
 }

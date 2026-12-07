@@ -4288,5 +4288,10 @@
     "confidence": "high",
     "sources": "macOS pt-BR Finder AXBADGE7 / NE88.6 Uploading → Enviando",
     "note": "upload times → horários de envio (sync.warning.s3DatesAreUploadTimes)."
+  },
+  "developer-mode": {
+    "chosen": "modo do desenvolvedor",
+    "confidence": "high",
+    "sources": "Microsoft terminology PORTUGUESE (BRAZIL).tbx: developer mode → modo do desenvolvedor"
   }
 }

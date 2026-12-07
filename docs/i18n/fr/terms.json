@@ -4621,5 +4621,10 @@
       }
     ],
     "note": "Collides with the load ruling (charger) in form; keep the noun chargement with a clear complement (heures, dates) so it reads as sending."
+  },
+  "developer-mode": {
+    "chosen": "mode développeur",
+    "confidence": "high",
+    "sources": "Microsoft terminology FRENCH.tbx: developer mode → mode développeur"
   }
 }

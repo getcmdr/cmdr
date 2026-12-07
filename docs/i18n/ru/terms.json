@@ -6660,5 +6660,11 @@
     ],
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged (AXBADGE7 Uploading → Выгрузка; AXBADGE4 Waiting to upload → Ожидание выгрузки)"
+  },
+  "developer-mode": {
+    "chosen": "режим разработчика",
+    "accept": ["режим разработчика"],
+    "confidence": "high",
+    "sources": "Microsoft terminology RUSSIAN.tbx: developer mode → режим разработчика"
   }
 }

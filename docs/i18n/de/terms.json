@@ -4807,5 +4807,10 @@
     "forms": "Nächste Änderung, Änderung 2 von 5; a difference is Unterschied (DC)",
     "confidence": "tentative",
     "sources": "DC de (Nächster/Voriger Unterschied) for difference; Änderung by analogy"
+  },
+  "developer-mode": {
+    "chosen": "Entwicklermodus",
+    "confidence": "high",
+    "sources": "Microsoft terminology GERMAN.tbx: developer mode → Entwicklermodus; learn.microsoft.com/de-de Einstellungen für Entwickler"
   }
 }

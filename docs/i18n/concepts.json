@@ -2240,6 +2240,14 @@
       {
         "key": "goToPath.dialog.throughLinkHint",
         "why": "\"a link\" here is the symbolic link the \"..\" follows (the symlink concept), shortened in prose"
+      },
+      {
+        "key": "errors.write.linksNeedDeveloperMode.title",
+        "why": "\"links\" here are symbolic links (the symlink concept), shortened in a title"
+      },
+      {
+        "key": "errors.write.linksNeedDeveloperMode.suggestion",
+        "why": "\"the link\" here is the symbolic link the message names (the symlink concept)"
       }
     ],
     "note": "The DFS sense (a folder in an SMB share that points to another server: `*.linkTargetUnreachable`, `*.linkNeedsConsent`, the SMB link sign-ins) shares the word: Windows and Samba call it a DFS link. A filesystem symlink is the `symlink` concept.",
@@ -3651,7 +3659,15 @@
     "distinct": ["system-settings", "preferences"],
     "en": "Settings",
     "match": ["settings", "setting"],
-    "notMatch": ["higher settings", "setting up", "setting it up", "desktop’s keyboard settings", "a higher setting"],
+    "notMatch": [
+      "higher settings",
+      "setting up",
+      "setting it up",
+      "desktop’s keyboard settings",
+      "a higher setting",
+      "windows settings",
+      "developer settings"
+    ],
     "sense": "Cmdr's Settings window and its sections."
   },
   "share-link": {
@@ -4734,5 +4750,11 @@
     "en": "change (in a comparison)",
     "match": ["next change", "previous change", "aligning changes", "align changes", "no more changes"],
     "sense": "One block of lines that differ between the two files in the compare window; the toolbar also calls it a difference."
+  },
+  "developer-mode": {
+    "en": "Developer Mode",
+    "match": ["developer mode"],
+    "sense": "The Windows setting that lets apps create symbolic links without administrator rights (Settings > System > For developers). Use Microsoft's name for it in the language.",
+    "note": "Windows only. The Settings search term \"Developer settings\" has no Microsoft terminology entry; each language uses a form that contains its developer word, so Settings search finds the page."
   }
 }

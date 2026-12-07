@@ -4371,5 +4371,10 @@
     "forms": "upload times → när filerna laddades upp; Finder's sync-status badge Uploading → Skickar (sync ruling)",
     "note": "Microsoft's upload → ladda upp / uppladdning (sv TBX). macOS has no plain verb: its Finder badges say Skickar (NE88.6) and Överför (AXBADGE7), and Överför would clash with the transfer ruling. Unlike download (hämta, never ladda ner), Swedish has no everyday alternative to ladda upp.",
     "sources": "MS terminology sv TBX (upload → ladda upp, uppladdning); macOS Finder LocalizableMerged NE88.6 Skickar, AXBADGE7 Överför"
+  },
+  "developer-mode": {
+    "chosen": "utvecklarläge",
+    "confidence": "high",
+    "sources": "Microsoft terminology SWEDISH.tbx: developer mode → utvecklarläge"
   }
 }

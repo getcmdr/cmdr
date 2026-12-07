@@ -4633,5 +4633,10 @@
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged AXBADGE7 / NE88.6: Uploading → Uploaden",
     "note": "Cloud-status badge Uploaden (Finder); compounds close up (uploadtijden)."
+  },
+  "developer-mode": {
+    "chosen": "ontwikkelaarsmodus",
+    "confidence": "high",
+    "sources": "Microsoft terminology DUTCH.tbx: developer mode → ontwikkelaarsmodus"
   }
 }

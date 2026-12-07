@@ -4817,5 +4817,11 @@
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged AXBADGE7 / NE88.6 (Uploading → Feltöltés), AXBADGE4 (Waiting to upload → Várakozás a feltöltésre); Microsoft terminology (upload → feltölt)",
     "note": "upload times → a feltöltés időpontjai (sync.warning.s3DatesAreUploadTimes)."
+  },
+  "developer-mode": {
+    "chosen": "fejlesztői mód",
+    "accept": ["fejlesztői mód"],
+    "confidence": "high",
+    "sources": "Microsoft terminology HUNGARIAN.tbx: developer mode → fejlesztői mód"
   }
 }
