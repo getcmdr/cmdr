@@ -57,7 +57,8 @@ pub fn get_default_volume_id() -> String {
     DEFAULT_VOLUME_ID.to_string()
 }
 
-/// Gets space information for a volume at the given path.
+/// Gets space information for the disk holding `path`, read at its nearest existing folder
+/// (`get_volume_space_at_nearest_folder`, #1392).
 ///
 /// A mounted filesystem and a device storage both have a size, so everything
 /// this command can answer is [`SpaceInfo::Bounded`]. Storage with no ceiling
@@ -75,7 +76,10 @@ pub async fn get_volume_space(path: String) -> TimedOut<Option<SpaceInfo>> {
             timed_out: false,
         };
     }
-    blocking_with_timeout_flag(VOLUME_TIMEOUT, None, move || crate::volumes::get_volume_space(&path)).await
+    blocking_with_timeout_flag(VOLUME_TIMEOUT, None, move || {
+        crate::volumes::get_volume_space_at_nearest_folder(&path)
+    })
+    .await
 }
 
 /// Where a restored tab recorded on volume `volume_id` at `path` opens: as stored, on the

@@ -76,8 +76,7 @@
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import Trans from '#lib/intl/Trans.svelte'
     import { t, tString } from '#lib/intl/messages.svelte.js'
-    import { isRenameInPlace, resolveTransferTarget } from './transfer-target'
-    import { dependOn } from '#lib/utils/reactivity.js'
+    import { isRenameInPlace, resolveTransferTarget, spaceFolderOf } from './transfer-target'
     import { joinPath } from '#lib/path/grammar.js'
 
     const log = getAppLogger('transferDialog')
@@ -577,17 +576,30 @@
         formatSpaceInfo(volumeSpace, formatByteSize),
     )
 
-    // Load volume space when volume changes
-    async function loadVolumeSpace() {
-        const volume = actualVolumes.find((v) => v.id === targetVolumeId)
-        if (volume) {
-            volumeSpace = (await getVolumeSpace(volume.path)).data
-        }
+    // The figure is the destination folder's disk, which below a mount inside the volume isn't
+    // the root's (#1392, `spaceFolderOf`). Re-read as the box changes, debounced, latest wins.
+    const targetVolumeRoot = $derived(actualVolumes.find((v) => v.id === targetVolumeId)?.path)
+    const spaceFolder = $derived(
+        targetVolumeRoot === undefined
+            ? undefined
+            : spaceFolderOf({ volumeRoot: targetVolumeRoot, target: namedTarget, targetPath }),
+    )
+    let spaceAsk = 0
+    async function loadVolumeSpace(folder: string, root: string, ask: number) {
+        let answer = (await getVolumeSpace(folder)).data
+        if (answer === null && folder !== root) answer = (await getVolumeSpace(root)).data
+        if (ask === spaceAsk) volumeSpace = answer
     }
 
     $effect(() => {
-        dependOn(targetVolumeId)
-        void loadVolumeSpace()
+        const folder = spaceFolder
+        const root = targetVolumeRoot
+        if (folder === undefined || root === undefined) return
+        const ask = ++spaceAsk
+        const timer = setTimeout(() => void loadVolumeSpace(folder, root, ask), untrack(() => volumeSpace) === null ? 0 : 250)
+        return () => {
+            clearTimeout(timer)
+        }
     })
 
     /**

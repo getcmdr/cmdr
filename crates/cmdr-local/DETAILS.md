@@ -263,14 +263,16 @@ Linux uses and macOS falls back to.
 (`space_info_at_nearest_folder`), ❌ never the root's figure. **Why (#1385)**: below a mount inside the volume (a folder
 mount of `D:` on `C:`, a share's second mount on macOS, which panes reach on the boot disk) the root's free space is
 another disk's, and the transfer pre-flight (`dest_space_if_known`) let a copy start that couldn't fit, or refused one
-that could. `GetDiskFreeSpaceExW` and `statvfs` both follow the mount. The pane's readout still reads the volume's
-figure (the space poller is per volume, #1392).
+that could. `GetDiskFreeSpaceExW` and `statvfs` both follow the mount. The pane's readout and the transfer dialog's
+figure read the folder's disk too (#1392): the space poller keys a pane's watch by the mount under its folder
+(`apps/desktop/src-tauri/src/space_poller/disk_key.rs`), and the IPC command reads the app's
+`volumes::get_volume_space_at_nearest_folder`.
 
-**Decision**: on Linux, `get_volume_space` is THE `statvfs` call: the app's `volumes` seam re-exports it for the IPC
-command, and the space poller's unregistered-path fallback calls it, so ❌ never write a second `statvfs` in the app.
-**Why**: the app once kept its own copy, which derived `used` as `total - available` (counting root-reserved blocks as
-used) while a `Volume`'s answer read `f_bfree`, so the switcher and a transfer's pre-flight could disagree on one disk
-(#465).
+**Decision**: on Linux, `get_volume_space` is THE `statvfs` call: the app's
+`volumes::get_volume_space_at_nearest_folder` reads it for the IPC command, and the space poller's unregistered-path
+fallback calls it, so ❌ never write a second `statvfs` in the app. **Why**: the app once kept its own copy, which
+derived `used` as `total - available` (counting root-reserved blocks as used) while a `Volume`'s answer read `f_bfree`,
+so the switcher and a transfer's pre-flight could disagree on one disk (#465).
 
 **Decision**: a test build answers from `statvfs` (`space::get_space_info_statvfs`), and only the NSURL tests in
 `space.rs` call the real `nsurl_volume_space`. **Why**: the first NSURL call in a process runs `CFBundleGetMainBundle`,

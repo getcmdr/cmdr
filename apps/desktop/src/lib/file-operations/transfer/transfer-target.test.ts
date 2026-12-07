@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, onTestFinished } from 'vitest'
 import type { VolumeInfo } from '#lib/file-explorer/types.js'
 import { withPlatform } from '#lib/platform/test-platform.js'
-import { resolveTransferTarget } from './transfer-target'
+import { resolveTransferTarget, spaceFolderOf } from './transfer-target'
 
 const volumes: VolumeInfo[] = [
   { id: 'root', name: 'Local Disk (C:)', path: 'C:/', category: 'main_volume', isEjectable: false },
@@ -212,5 +212,24 @@ describe('a destination below a row alias root', () => {
       path: '/dst',
       fullPath: '/Volumes/testshare/dst/notes.txt',
     })
+  })
+})
+
+/** #1392: the figure beside the picker reads the destination folder's disk, not the volume root's. */
+describe('the folder the free-space figure reads', () => {
+  it('is the destination folder on an OS-path volume, and the root elsewhere', () => {
+    onTestFinished(withPlatform('windows'))
+    const target = { fullPath: 'C:/x/dmount/a/notes.txt' }
+    expect(spaceFolderOf({ volumeRoot: 'C:/', target, targetPath: '/x' })).toBe('C:/x/dmount/a')
+    expect(spaceFolderOf({ volumeRoot: 'C:/', target: null, targetPath: '/x/dmount' })).toBe('C:/x/dmount')
+    const phone = spaceFolderOf({ volumeRoot: 'mtp://phone/65537', target: null, targetPath: '/DCIM' })
+    expect(phone).toBe('mtp://phone/65537')
+  })
+
+  it('joins a POSIX root without doubling its slash', () => {
+    onTestFinished(withPlatform('macos'))
+    const onBoot = spaceFolderOf({ volumeRoot: '/', target: null, targetPath: '/Volumes/testshare-1/x' })
+    expect(onBoot).toBe('/Volumes/testshare-1/x')
+    expect(spaceFolderOf({ volumeRoot: '/Volumes/USB', target: null, targetPath: '/' })).toBe('/Volumes/USB')
   })
 })

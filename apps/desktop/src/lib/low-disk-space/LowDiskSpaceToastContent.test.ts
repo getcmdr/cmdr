@@ -92,7 +92,7 @@ describe('LowDiskSpaceToastContent', () => {
 
     // A matching-volume update recomputes both the free bytes and the percent.
     getListener()({
-      volumeId: 'root',
+      key: 'root',
       space: {
         kind: 'bounded',
         totalBytes: 1_000_000_000_000,
@@ -106,7 +106,7 @@ describe('LowDiskSpaceToastContent', () => {
 
     // An update for a different volume is ignored.
     getListener()({
-      volumeId: 'other',
+      key: 'other',
       space: { kind: 'bounded', totalBytes: 500, availableBytes: 10, usedBytes: 490 },
     })
     await tick()
@@ -124,7 +124,7 @@ describe('LowDiskSpaceToastContent', () => {
     mount(LowDiskSpaceToastContent, { target, props: makeProps() })
     await tick()
 
-    getListener()({ volumeId: 'root', space: { kind: 'unbounded', usedBytes: 64_000_000 } })
+    getListener()({ key: 'root', space: { kind: 'unbounded', usedBytes: 64_000_000 } })
     await tick()
 
     expect(target.textContent).toContain('39 GiB')

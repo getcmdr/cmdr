@@ -3332,9 +3332,13 @@ export const commands = {
    *  Used by the frontend retry button when the initial listing timed out.
    */
   refreshVolumes: () => __TAURI_INVOKE<void>('refresh_volumes'),
-  // Registers a watcher for live space monitoring.
-  watchVolumeSpace: (watcherId: string, volumeId: string, path: string) =>
-    __TAURI_INVOKE<void>('watch_volume_space', { watcherId, volumeId, path }),
+  /**
+   *  Registers a watcher for live space monitoring of the disk under `folder`, a pane's folder
+   *  on `volume_id` (rooted at `volume_root`), and answers which disk that is. A pane re-asks on
+   *  every folder; within one disk that's one in-memory mount-table read and no new poll.
+   */
+  watchVolumeSpace: (watcherId: string, volumeId: string, volumeRoot: string, folder: string) =>
+    __TAURI_INVOKE<SpaceWatch>('watch_volume_space', { watcherId, volumeId, volumeRoot, folder }),
   // Stops monitoring for this watcher.
   unwatchVolumeSpace: (watcherId: string) => __TAURI_INVOKE<void>('unwatch_volume_space', { watcherId }),
   // Updates the change threshold at runtime (from settings).
@@ -5540,7 +5544,8 @@ export const commands = {
   // Gets the default volume ID (root filesystem).
   getDefaultVolumeId: () => __TAURI_INVOKE<string>('get_default_volume_id'),
   /**
-   *  Gets space information for a volume at the given path.
+   *  Gets space information for the disk holding `path`, read at its nearest existing folder
+   *  (`get_volume_space_at_nearest_folder`, #1392).
    *
    *  A mounted filesystem and a device storage both have a size, so everything
    *  this command can answer is [`SpaceInfo::Bounded`]. Storage with no ceiling
@@ -24484,6 +24489,17 @@ export type SpaceShortfall =
   // Skip the check: the person chose to copy anyway.
   | 'proceed'
 
+// What a pane's space watch is keyed by, and what to ask for its first figure.
+export type SpaceWatch = {
+  /**
+   *  The volume id, or `mount:<root>` for a mount inside the volume. `volume-space-changed`
+   *  carries the same key, so a pane takes only its own disk's figures.
+   */
+  key: string
+  // The path whose space this key reads: the volume's root, or the inner mount's root.
+  root: string
+}
+
 // Why the spec itself can't run (the sheet shows it under the field).
 export type SpecError =
   | { type: 'nameMask'; error: MaskError }
@@ -28706,7 +28722,11 @@ export type VolumeScanError =
  *  with no ceiling stays recognizable all the way to the pane's indicator.
  */
 export type VolumeSpaceChanged = {
-  volumeId: string
+  /**
+   *  The disk the figure is for: a volume id, or `mount:<root>` for a mount inside a volume
+   *  (`SpaceWatch::key`, what `watch_volume_space` answered the pane).
+   */
+  key: string
   space: SpaceInfo
 }
 
