@@ -211,16 +211,22 @@ nearest surviving parent of a deleted top-level folder (David's call, 2026-11-05
 **Which volume the walk asks.** Every parent probe goes to `volumeId`; `~` and `/` always go to the boot disk. Without
 an id the backend asks `root`, which says "gone" for every path on a phone or server, and the walk lands on the server
 root instead of the nearest parent still there. Callers that want to STAY on the pane's volume pass it:
-`listing-loader.ts`'s error branch (the id captured when the load started) and `edge-flow-handlers.ts`'s cancel walk-up.
-`path-navigation.ts::determineNavigationPath` asks the target volume about the other pane's path and the last-used path
-the same way. The rest pass none on purpose:
+`listing-loader.ts`'s error branch (the id captured when the load started), `edge-flow-handlers.ts`'s cancel walk-up,
+`deleted-dir-poll.ts` (on a direct SMB share the boot disk asks smbfs, which misses names the session listed, #1338),
+and `listing-diff-sync.svelte.ts`'s `directory-deleted` handler. `path-navigation.ts::determineNavigationPath` asks the
+target volume about the other pane's path and the last-used path the same way. The poll only runs on a folder the Mac
+mounts (`pane/volume/volume-capabilities.ts::paneFolderIsPolledForDeletion`), so a phone or server pane never reaches
+it. Only `smb-view-state.svelte.ts`'s cancel, disconnect, and place-disconnect handlers pass none on purpose: they walk
+to LEAVE a volume that stopped answering, and a server's walk then lands on its scheme root, a `saved` row that dials
+afresh.
 
-- `smb-view-state.svelte.ts`'s cancel, disconnect, and place-disconnect handlers walk to LEAVE a volume that stopped
-  answering; a server's walk then lands on its scheme root, a `saved` row that dials afresh.
-- `deleted-dir-poll.ts` and `listing-diff-sync.svelte.ts` ask about OS paths: the poll covers FSEvents' blind spot, and
-  `directory-deleted` comes only from the local notify watcher. The poll only runs on a folder the Mac mounts
-  (`pane/volume/volume-capabilities.ts::paneFolderIsPolledForDeletion`), so a phone or server pane never reaches it.
-  Giving it the id would turn a 2 s local stat into an smb2 round trip for a share the OS mount already answers for.
+**A folder the watcher said was deleted is never a rung** (`resolveParentOfDeleted`, the `directory-deleted` handler):
+the walk starts at its parent. On Windows a folder removed while a handle on it is open (the pane's own listing watch,
+on a drive the index doesn't watch) can linger "delete pending", and a `stat` still finds it, so the walk landed on the
+deleted folder and the pane showed "Path not found" (#1341, seen on a non-system drive; the delete-pending reading is
+inferred from the log, not proven on a desktop). **`navigateToFallback`'s volume switch is `exact`**: the walk's answer
+is the landing, ❌ never traded for the volume's remembered folder, which a root target would otherwise get and which
+can be the deleted one.
 
 **A probe that couldn't tell is skipped, never landed on.** The walk's answer is where a caller navigates, so only a
 "yes" ends it; a parent that didn't answer would re-fail its listing. The gate for "couldn't tell" sits BEFORE the walk:

@@ -19,7 +19,7 @@ const { pathExists, pathExistsChecked } = vi.hoisted(() => ({
 }))
 vi.mock('#lib/tauri-commands/index.js', () => ({ pathExists, pathExistsChecked }))
 
-import { resolveValidPath } from './path-resolution'
+import { resolveParentOfDeleted, resolveValidPath } from './path-resolution'
 
 /** A probe that says no to everything, the way a remote path always answers. */
 const nothingExists = vi.fn(() => Promise.resolve(false))
@@ -223,5 +223,36 @@ describe('resolveValidPath falling back off a deleted folder', () => {
       timeoutMs: 0,
     })
     expect(resolved).toBe('~')
+  })
+})
+
+describe('resolveParentOfDeleted', () => {
+  beforeEach(() => {
+    pathExists.mockReset()
+    pathExistsChecked.mockReset()
+  })
+
+  /**
+   * #1341: on Windows a folder deleted while a handle on it is open (the pane's own
+   * listing watch, on a drive the index doesn't watch) can linger as "delete pending",
+   * where a `stat` still finds it. The walk then landed on the deleted folder itself and
+   * the pane showed "Path not found" instead of its parent.
+   */
+  it('never lands on the folder the watcher said was deleted, though a probe still finds it', async () => {
+    pathExistsChecked.mockImplementation((path) =>
+      Promise.resolve({ data: path === '/Volumes/data/gone' || path === '/Volumes/data', timedOut: false }),
+    )
+    const resolved = await resolveParentOfDeleted('/Volumes/data/gone', {
+      volumeRoot: '/Volumes/data',
+      volumeId: 'vol-data',
+      timeoutMs: 0,
+    })
+    expect(resolved).toBe('/Volumes/data')
+    expect(pathExistsChecked.mock.calls).toEqual([['/Volumes/data', 'vol-data']])
+  })
+
+  it('answers a volume root that was "deleted" by walking it as is', async () => {
+    pathExists.mockResolvedValue(true)
+    expect(await resolveParentOfDeleted('/', { timeoutMs: 0 })).toBe('/')
   })
 })

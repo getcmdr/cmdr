@@ -8,7 +8,7 @@ import {
   onWriteSourceItemDone,
   type WriteSourceItemDoneEvent,
 } from '#lib/tauri-commands/index.js'
-import { resolveValidPath } from '../../navigation/path-resolution'
+import { resolveParentOfDeleted } from '../../navigation/path-resolution'
 import { movesByPreviousIndex, remapIndicesAcrossDiff } from '../../operations/adjust-selection-indices'
 import { buildFrontendIndices, extractFilename } from '../../operations/selection-adjustment'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -110,8 +110,9 @@ export interface ListingDiffSyncDeps {
   setCursorIndex: (index: number) => Promise<void>
   /** Direct cursor write (no scroll/fetch side effects), mirrors the inline assignment. */
   applyCursorIndex: (index: number) => void
-  getCurrentPath: () => string
   getVolumePath: () => string
+  /** The pane's volume, which the deleted-folder walk asks about each parent. */
+  getVolumeId: () => string
   getOperationSelectedNames: () => string[] | 'all' | null
   setTotalCount: (count: number) => void
   /** The hidden items an empty pane hides; a batch may carry only this (a dotfile came or went). */
@@ -344,7 +345,11 @@ export function initListingDiffSync(deps: ListingDiffSyncDeps): void {
         path: payload.path,
       })
 
-      void resolveValidPath(deps.getCurrentPath(), { volumeRoot: deps.getVolumePath() }).then((validPath) => {
+      // From the deleted folder's parent, asking the pane's own volume (#1341).
+      void resolveParentOfDeleted(payload.path, {
+        volumeRoot: deps.getVolumePath(),
+        volumeId: deps.getVolumeId(),
+      }).then((validPath) => {
         deps.navigateToFallback(validPath)
       })
     })
