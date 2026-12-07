@@ -1,9 +1,15 @@
 //! Live disk-space poller.
 //!
 //! Polls `Volume::get_live_space_info()` (on macOS, `volumes::live_volume_space`:
-//! Finder's free-space figure at mostly `statfs` cost) for volumes the frontend
+//! Finder's free-space figure at mostly `statfs` cost) for the disks the frontend
 //! is actively displaying in panes, and emits `volume-space-changed` only when the readout would draw a
 //! different figure (`readout.rs`) and the change passes the user's threshold.
+//!
+//! Keyed by DISK, not volume (#1392): a pane's watch names its folder, and below a mount inside a
+//! local volume (a folder mount of `D:` on `C:`, a share's second mount on the boot disk) the key
+//! is that mount's (`disk_key.rs`), read off the filesystem. Everywhere else the key is the volume
+//! id, so the common case polls exactly as a per-volume poller did: one poll per distinct disk,
+//! shared by every pane on it.
 //! While the main window is hidden (`main_window_visibility`), it polls only the
 //! boot volume, and only while the low-disk-space warning is on, and emits nothing,
 //! then catches up the moment the window shows. Warning off and window hidden: it
@@ -46,9 +52,11 @@ use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
 
 mod boot_reading;
+mod disk_key;
 mod low_space;
 mod readout;
 
+pub use disk_key::SpaceWatch;
 pub use low_space::LowDiskSpacePayload;
 pub(crate) use low_space::index_storage_low;
 pub use readout::FileSizeFormat;
@@ -56,11 +64,12 @@ pub use readout::FileSizeFormat;
 /// Global app handle for emitting events.
 static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 
-/// Watchers registered by the frontend: watcher_id → (volume_id, path).
+/// Watchers registered by the frontend: watcher_id → (disk key, volume, path).
 ///
-/// The key is the watcher_id (typically a pane ID like "left" or "right") so
-/// each pane has its own independent entry. The poller deduplicates by
-/// volume_id to avoid polling the same volume twice per tick.
+/// The map key is the watcher_id (typically a pane ID like "left" or "right") so
+/// each pane has its own independent entry. The poller deduplicates by DISK key
+/// (`disk_key.rs`: the volume id, or a mount inside the volume) to poll each disk
+/// once per tick, however many panes show it.
 static WATCHED: OnceLock<Mutex<HashMap<String, WatchEntry>>> = OnceLock::new();
 
 /// The freshest reading per volume, for [`cached_space`]. Updated on every successful poll.
@@ -99,9 +108,17 @@ const FETCH_TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Clone)]
 struct WatchEntry {
-    volume_id: String,
+    /// The disk key: what the caches, the emit gate, and `volume-space-changed` go by.
+    key: String,
+    /// The volume behind a volume key, asked through its `Volume`; `None` for a mount inside a
+    /// volume, read straight off the filesystem at `path`.
+    volume_id: Option<String>,
+    /// What the figure is read for when no `Volume` answers: the volume's root or the mount's.
     path: String,
 }
+
+/// How long resolving a pane folder's disk may take: an in-memory mount-table read.
+const WATCH_RESOLVE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The last polled space for a volume, if the poller has any.
 ///
@@ -134,7 +151,9 @@ pub(crate) fn cached_space(volume_id: &str) -> Option<SpaceInfo> {
 #[derive(Clone, Serialize, Deserialize, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 pub struct VolumeSpaceChanged {
-    pub volume_id: String,
+    /// The disk the figure is for: a volume id, or `mount:<root>` for a mount inside a volume
+    /// (`SpaceWatch::key`, what `watch_volume_space` answered the pane).
+    pub key: String,
     pub space: SpaceInfo,
 }
 
@@ -215,14 +234,55 @@ pub fn configure_low_disk_space(enabled: bool, threshold_percent: u64) {
 /// pane on a volume the first one already showed stayed blank until the free
 /// space moved.
 pub fn watch(watcher_id: String, volume_id: String, path: String) {
-    if let Some(map) = LAST_EMITTED.get() {
-        map.lock_ignore_poison().remove(&volume_id);
+    watch_entry(
+        watcher_id,
+        WatchEntry {
+            key: volume_id.clone(),
+            volume_id: Some(volume_id),
+            path,
+        },
+    );
+}
+
+/// Registers `entry` for `watcher_id`. Only a watcher whose disk CHANGED (or a new one) is due
+/// at once with its last emission forgotten: a pane navigating within one disk re-watches on
+/// every folder and has already seen that disk's figure.
+fn watch_entry(watcher_id: String, entry: WatchEntry) {
+    let mut watched = WATCHED.get_or_init(|| Mutex::new(HashMap::new())).lock_ignore_poison();
+    let same_disk = watched.get(&watcher_id).is_some_and(|old| old.key == entry.key);
+    if !same_disk {
+        if let Some(map) = LAST_EMITTED.get() {
+            map.lock_ignore_poison().remove(&entry.key);
+        }
+        DUE_NOW.lock_ignore_poison().insert(entry.key.clone());
     }
-    DUE_NOW.lock_ignore_poison().insert(volume_id.clone());
-    if let Some(w) = WATCHED.get() {
-        w.lock_ignore_poison()
-            .insert(watcher_id, WatchEntry { volume_id, path });
-    }
+    watched.insert(watcher_id, entry);
+}
+
+/// The watch for a pane showing `folder` on `volume_id` (rooted at `volume_root`): below a
+/// mount inside a LOCAL volume, that mount's disk; else the volume (`disk_key.rs`, #1392). A
+/// share, phone, or server keeps its volume key: its figure comes from its `Volume`, and a mount
+/// read here would be the OS's view of it.
+fn resolve_watch(volume_id: &str, volume_root: &str, folder: &str) -> SpaceWatch {
+    let local = get_volume_manager()
+        .get(volume_id)
+        .is_some_and(|volume| crate::volumes::is_local_volume(volume.as_ref()));
+    let mounts: Vec<String> = match local {
+        true => cmdr_local::mounts::list()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|native| cmdr_fs::app_path::AppPathBuf::from_native_unicode(native).ok())
+            .filter_map(|app| app.to_text().ok().map(|text| text.into_owned()))
+            .collect(),
+        false => Vec::new(),
+    };
+    disk_key::watch_for(
+        volume_id,
+        volume_root,
+        folder,
+        &mounts,
+        !crate::volumes::LOCAL_DISK_CASE_SENSITIVE,
+    )
 }
 
 /// Stops watching. Only removes this watcher's entry; other watchers on the
@@ -242,11 +302,35 @@ pub fn start() {
 
 // ── Tauri commands ──────────────────────────────────────────────────────
 
-/// Registers a watcher for live space monitoring.
+/// Registers a watcher for live space monitoring of the disk under `folder`, a pane's folder
+/// on `volume_id` (rooted at `volume_root`), and answers which disk that is. A pane re-asks on
+/// every folder; within one disk that's one in-memory mount-table read and no new poll.
 #[tauri::command]
 #[specta::specta]
-pub fn watch_volume_space(watcher_id: String, volume_id: String, path: String) {
-    watch(watcher_id, volume_id, path);
+pub async fn watch_volume_space(
+    watcher_id: String,
+    volume_id: String,
+    volume_root: String,
+    folder: String,
+) -> SpaceWatch {
+    let fallback = SpaceWatch {
+        key: volume_id.clone(),
+        root: volume_root.clone(),
+    };
+    let watch = cmdr_fs::deadline::blocking_with_timeout(WATCH_RESOLVE_TIMEOUT, fallback, move || {
+        resolve_watch(&volume_id, &volume_root, &folder)
+    })
+    .await;
+    let volume_id = (!disk_key::is_mount_key(&watch.key)).then(|| watch.key.clone());
+    watch_entry(
+        watcher_id,
+        WatchEntry {
+            key: watch.key.clone(),
+            volume_id,
+            path: watch.root.clone(),
+        },
+    );
+    watch
 }
 
 /// Stops monitoring for this watcher.
@@ -304,32 +388,35 @@ async fn poll_loop() {
         let catching_up = visible && !was_visible;
         was_visible = visible;
 
-        // Snapshot the watch list and deduplicate by volume_id.
-        // Multiple panes on the same volume produce one poll.
-        let unique_volumes: HashMap<String, String> = match WATCHED.get().map(|w| w.lock_ignore_poison()) {
-            Some(map) => {
-                let mut deduped = HashMap::new();
-                for entry in map.values() {
+        // Snapshot the watch list and deduplicate by disk key.
+        // Multiple panes on the same disk produce one poll.
+        let unique_disks: HashMap<String, (Option<String>, String)> =
+            match WATCHED.get().map(|w| w.lock_ignore_poison()) {
+                Some(map) => {
+                    let mut deduped = HashMap::new();
+                    for entry in map.values() {
+                        deduped
+                            .entry(entry.key.clone())
+                            .or_insert_with(|| (entry.volume_id.clone(), entry.path.clone()));
+                    }
                     deduped
-                        .entry(entry.volume_id.clone())
-                        .or_insert_with(|| entry.path.clone());
                 }
-                deduped
-            }
-            None => continue,
-        };
+                None => continue,
+            };
 
         let manager = get_volume_manager();
         let threshold = THRESHOLD_BYTES.load(Ordering::Relaxed);
         let format = size_format();
 
-        for (volume_id, path) in unique_volumes {
+        for (key, (volume_id, path)) in unique_disks {
             // Hidden: only the boot volume's low-space warning still has a reader (it's
             // watched only while the warning is on, so an off warning polls nothing).
-            if !visible && volume_id != DEFAULT_VOLUME_ID {
+            if !visible && key != DEFAULT_VOLUME_ID {
                 continue;
             }
-            let volume = manager.get(&volume_id);
+            // A mount inside a volume has no `Volume` of its own: it's read off the filesystem
+            // at the local cadence.
+            let volume = volume_id.and_then(|id| manager.get(&id));
 
             // Determine poll interval from the Volume trait (elegant per-type cadence).
             let interval = volume
@@ -338,13 +425,14 @@ async fn poll_loop() {
                 .unwrap_or(DEFAULT_POLL_INTERVAL);
 
             let interval_secs = interval.as_secs().max(1);
-            let due_now = take_due_now(&volume_id);
+            let due_now = take_due_now(&key);
             if !catching_up && !due_now && !tick.is_multiple_of(interval_secs) {
                 continue;
             }
 
-            // Fetch space on a blocking thread with a timeout so a hung mount
-            // doesn't stall the entire poll loop.
+            // Fetch space with a timeout so a hung mount doesn't stall the entire poll loop.
+            // The path read runs on a blocking thread: a `statfs` parked in the kernel inside
+            // this future would hold the loop past any timeout.
             let vol_clone = volume.clone();
             let path_clone = path.clone();
             let fetch = async move {
@@ -353,29 +441,32 @@ async fn poll_loop() {
                 {
                     return Some(info);
                 }
-                fetch_space_for_path(&path_clone)
+                tokio::task::spawn_blocking(move || fetch_space_for_path(&path_clone))
+                    .await
+                    .ok()
+                    .flatten()
             };
             let space = match tokio::time::timeout(FETCH_TIMEOUT, fetch).await {
                 Ok(Some(s)) => s,
                 _ => continue, // timeout or no data: skip this tick
             };
 
-            update_cache(&volume_id, &space);
+            update_cache(&key, &space);
 
             // The low-space check sees every fetch, not just the ones that
             // pass the emit gate below: a slow leak smaller than the readout's
             // last digit must still trip the warning. The index's on-demand check
             // reuses the reading instead of taking its own.
-            if volume_id == DEFAULT_VOLUME_ID {
+            if key == DEFAULT_VOLUME_ID {
                 boot_reading::BOOT_READING.record(space, std::time::Instant::now());
-                low_space::check_low_space(&volume_id, &space);
+                low_space::check_low_space(&key, &space);
             }
 
             // The toast shows the boot volume's free percent to a tenth while the warning is up.
-            let toast_up = volume_id == DEFAULT_VOLUME_ID && low_space::toast_up();
-            if visible && should_emit(last_emitted(&volume_id).as_ref(), &space, threshold, format, toast_up) {
-                record_emitted(&volume_id, &space);
-                emit(&volume_id, &space);
+            let toast_up = key == DEFAULT_VOLUME_ID && low_space::toast_up();
+            if visible && should_emit(last_emitted(&key).as_ref(), &space, threshold, format, toast_up) {
+                record_emitted(&key, &space);
+                emit(&key, &space);
             }
         }
     }
@@ -434,32 +525,32 @@ fn should_emit(
     (moving_figure(old) as i64 - moving_figure(new) as i64).unsigned_abs() >= threshold
 }
 
-/// The last reading that went out for `volume_id`.
-fn last_emitted(volume_id: &str) -> Option<SpaceInfo> {
-    LAST_EMITTED.get()?.lock_ignore_poison().get(volume_id).copied()
+/// The last reading that went out for `key`.
+fn last_emitted(key: &str) -> Option<SpaceInfo> {
+    LAST_EMITTED.get()?.lock_ignore_poison().get(key).copied()
 }
 
-/// Whether a reader is waiting on `volume_id`'s first figure, answered once.
-fn take_due_now(volume_id: &str) -> bool {
-    DUE_NOW.lock_ignore_poison().remove(volume_id)
+/// Whether a reader is waiting on `key`'s first figure, answered once.
+fn take_due_now(key: &str) -> bool {
+    DUE_NOW.lock_ignore_poison().remove(key)
 }
 
-fn record_emitted(volume_id: &str, space: &SpaceInfo) {
+fn record_emitted(key: &str, space: &SpaceInfo) {
     if let Some(map) = LAST_EMITTED.get() {
-        map.lock_ignore_poison().insert(volume_id.to_string(), *space);
+        map.lock_ignore_poison().insert(key.to_string(), *space);
     }
 }
 
-fn update_cache(volume_id: &str, space: &SpaceInfo) {
+fn update_cache(key: &str, space: &SpaceInfo) {
     if let Some(cache) = LAST_SPACE.get() {
-        cache.lock_ignore_poison().insert(volume_id.to_string(), *space);
+        cache.lock_ignore_poison().insert(key.to_string(), *space);
     }
 }
 
-fn emit(volume_id: &str, space: &SpaceInfo) {
+fn emit(key: &str, space: &SpaceInfo) {
     let Some(app) = APP_HANDLE.get() else { return };
     let payload = VolumeSpaceChanged {
-        volume_id: volume_id.to_string(),
+        key: key.to_string(),
         space: *space,
     };
     // A machine that's building writes past the 1 MB threshold on most 2 s ticks,
@@ -469,6 +560,12 @@ fn emit(volume_id: &str, space: &SpaceInfo) {
     // this line is that the stream is flowing and roughly how fast, and the rolled
     // up form says both.
     let moved = log_figure(space);
+    // A mount key holds a folder path, which stays out of the log.
+    let volume_id = if disk_key::is_mount_key(key) {
+        "a mount inside a volume"
+    } else {
+        key
+    };
     if let Some(batch) = SPACE_EMIT_LOG.record(volume_id) {
         if batch.is_rolled_up() {
             debug!(
@@ -552,6 +649,29 @@ mod emit_tests {
 
     fn emits(last: Option<&SpaceInfo>, new: &SpaceInfo, threshold: u64) -> bool {
         should_emit(last, new, threshold, FileSizeFormat::Binary, false)
+    }
+
+    /// #1392: a pane re-watches on every folder. Within one disk it has seen the figure, so no
+    /// re-poll and no re-emit; moving to another disk is a new watch.
+    #[test]
+    fn a_rewatch_on_the_same_disk_is_not_a_new_watcher() {
+        LAST_EMITTED.get_or_init(|| Mutex::new(HashMap::new()));
+        let entry = |key: &str| WatchEntry {
+            key: key.to_string(),
+            volume_id: None,
+            path: "/x".to_string(),
+        };
+        let pane = "test:rewatch-pane".to_string();
+        watch_entry(pane.clone(), entry("mount:/test-rewatch-a"));
+        assert!(take_due_now("mount:/test-rewatch-a"));
+        record_emitted("mount:/test-rewatch-a", &free(100 * GIB));
+
+        watch_entry(pane.clone(), entry("mount:/test-rewatch-a"));
+        assert!(!take_due_now("mount:/test-rewatch-a"), "same disk: its own cadence");
+        assert!(last_emitted("mount:/test-rewatch-a").is_some());
+
+        watch_entry(pane, entry("mount:/test-rewatch-b"));
+        assert!(take_due_now("mount:/test-rewatch-b"), "another disk: polled at once");
     }
 
     #[test]

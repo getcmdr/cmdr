@@ -754,15 +754,16 @@
         getCurrentPath: () => currentPath,
     })
 
-    // Live per-pane disk space, keyed by the volume the pane is on and following it
-    // by any route (`volume-space.svelte.ts`).
+    // Live per-pane disk space, keyed by the disk under the pane's folder and following
+    // it by any route (`volume-space.svelte.ts`).
     const diskSpace = createVolumeSpace({
         paneId,
         getSpaceVolume: () => {
             const volume = paneVolume.volume
             if (!volume) return null
             const isLive = answersNow(volume)
-            return { id: volume.id, path: volume.path, isDiskImage: volume.isDiskImage === true, isLive }
+            const folder = currentPath
+            return { id: volume.id, path: volume.path, folder, isDiskImage: volume.isDiskImage === true, isLive }
         },
     })
 

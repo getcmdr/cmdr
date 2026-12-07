@@ -16,10 +16,19 @@ pub(crate) use model::{
 };
 pub(crate) use mount_text::os_mount_path;
 
-/// Free and total space for the filesystem at `path`, `None` when it can't be read. The local
-/// backend's reading, the same one on every OS (`crates/cmdr-local/DETAILS.md` § "Local volume
-/// space").
-pub use cmdr_local::space::get_volume_space;
+/// Free and total space for the filesystem holding app path `path`, read at the nearest folder at
+/// or above it that exists, `None` when none can be read. A destination the copy will create
+/// reads its parent's disk, and below a mount inside a volume that's the mount's (#1392). The
+/// local backend's reading, the same one on every OS (`crates/cmdr-local/DETAILS.md` § "Local
+/// volume space").
+pub fn get_volume_space_at_nearest_folder(path: &str) -> Option<cmdr_fs::volume::SpaceInfo> {
+    let native = cmdr_fs::app_path::AppPathBuf::from_wire(path)
+        .ok()?
+        .to_native_plain()
+        .ok()?;
+    let folder = native.ancestors().find(|ancestor| ancestor.is_dir())?;
+    cmdr_local::space::get_volume_space(folder.to_str()?)
+}
 
 // The seam's whole surface, OS-only extras included: `platform/mod.rs` lists and documents it.
 pub(crate) use platform::*;

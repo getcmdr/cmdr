@@ -91,6 +91,25 @@ export function resolveTransferTarget(args: {
 }
 
 /**
+ * The folder whose disk the free-space figure beside the picker reads: the destination folder
+ * on an OS-path volume, since below a mount inside the volume (a folder mount of `D:` on `C:`,
+ * a share's second mount) the volume's root is another disk (#1392). The backend answers for
+ * the nearest folder that exists, so a folder the copy will create reads its parent's disk.
+ * Any other volume reads its root, as its space has nothing to do with a folder.
+ */
+export function spaceFolderOf(args: {
+  volumeRoot: string
+  target: { fullPath: string } | null
+  targetPath: string
+}): string {
+  const { volumeRoot, target, targetPath } = args
+  if (!isLocalPath(volumeRoot)) return volumeRoot
+  if (target) return containingFolder(target.fullPath) ?? volumeRoot
+  if (!targetPath.startsWith('/')) return volumeRoot
+  return volumeRoot === '/' ? targetPath : `${volumeRoot.replace(/\/+$/, '')}${targetPath === '/' ? '' : targetPath}`
+}
+
+/**
  * A single-item Move whose target stays in the item's own folder on the same volume
  * is a rename, so the pane's rename flow runs it (`dialog-state.svelte.ts`): the
  * same conflict and extension asks as F2, a case-only change on a case-folding

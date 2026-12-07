@@ -34,8 +34,14 @@ import { createVolumeSpace, type SpaceVolume, type VolumeSpace } from './volume-
 const bootDisk: SpaceInfo = { kind: 'bounded', totalBytes: 926, availableBytes: 253, usedBytes: 673 }
 const share: SpaceInfo = { kind: 'bounded', totalBytes: 328, availableBytes: 232, usedBytes: 96 }
 
-const root: SpaceVolume = { id: 'root', path: '/', isDiskImage: false, isLive: true }
-const smb: SpaceVolume = { id: 'smb-p', path: '/Volumes/private', isDiskImage: false, isLive: true }
+const root: SpaceVolume = { id: 'root', path: '/', folder: '/Users/me', isDiskImage: false, isLive: true }
+const smb: SpaceVolume = {
+  id: 'smb-p',
+  path: '/Volumes/private',
+  folder: '/Volumes/private',
+  isDiskImage: false,
+  isLive: true,
+}
 
 describe('createVolumeSpace', () => {
   let dispose: (() => void) | undefined
@@ -73,7 +79,7 @@ describe('createVolumeSpace', () => {
       expect(ctl.volumeSpace).toEqual(bootDisk)
     })
     expect(ipc.getVolumeSpace).toHaveBeenCalledWith('/')
-    expect(ipc.watchVolumeSpace).toHaveBeenCalledWith('left', 'root', '/')
+    expect(ipc.watchVolumeSpace).toHaveBeenCalledWith('left', 'root', '/', '/Users/me')
   })
 
   /** ❗ An eject walked the pane to the boot disk and it kept the share's 232 of 328. */
@@ -91,7 +97,7 @@ describe('createVolumeSpace', () => {
       expect(ctl.volumeSpace).toEqual(bootDisk)
     })
     expect(ipc.unwatchVolumeSpace).toHaveBeenCalledWith('left')
-    expect(ipc.watchVolumeSpace).toHaveBeenLastCalledWith('left', 'root', '/')
+    expect(ipc.watchVolumeSpace).toHaveBeenLastCalledWith('left', 'root', '/', '/Users/me')
   })
 
   it('stays put, with no new fetch, while the pane stays on one volume', async () => {
@@ -123,7 +129,7 @@ describe('createVolumeSpace', () => {
     await vi.waitFor(() => {
       expect(ctl.volumeSpace).toEqual(share)
     })
-    expect(ipc.watchVolumeSpace).toHaveBeenCalledWith('left', 'smb-p', '/Volumes/private')
+    expect(ipc.watchVolumeSpace).toHaveBeenCalledWith('left', 'smb-p', '/Volumes/private', '/Volumes/private')
   })
 
   it('drops an answer for a volume the pane has since left', async () => {
@@ -145,7 +151,7 @@ describe('createVolumeSpace', () => {
   })
 
   it('shows nothing, and watches nothing, on a disk image or a view with no volume', () => {
-    volume = { id: 'dmg', path: '/Volumes/Installer', isDiskImage: true, isLive: true }
+    volume = { id: 'dmg', path: '/Volumes/Installer', folder: '/Volumes/Installer', isDiskImage: true, isLive: true }
     const ctl = setup()
     expect(ctl.volumeSpace).toBeNull()
     expect(ipc.getVolumeSpace).not.toHaveBeenCalled()
@@ -192,10 +198,10 @@ describe('createVolumeSpace', () => {
     await vi.waitFor(() => {
       expect(ctl.volumeSpace).toEqual(bootDisk)
     })
-    cb?.({ volumeId: 'smb-p', space: share })
+    cb?.({ key: 'smb-p', space: share })
     expect(ctl.volumeSpace).toEqual(bootDisk)
     const fresher: SpaceInfo = { kind: 'bounded', totalBytes: 926, availableBytes: 250, usedBytes: 676 }
-    cb?.({ volumeId: 'root', space: fresher })
+    cb?.({ key: 'root', space: fresher })
     expect(ctl.volumeSpace).toEqual(fresher)
   })
 
@@ -217,17 +223,74 @@ describe('createVolumeSpace', () => {
           answerNull = resolve
         }),
     )
-    volume = { id: 'sftp-nas', path: 'sftp://test_user_1@nas:22/srv', isDiskImage: false, isLive: true }
+    volume = {
+      id: 'sftp-nas',
+      path: 'sftp://test_user_1@nas:22/srv',
+      folder: 'sftp://test_user_1@nas:22/srv',
+      isDiskImage: false,
+      isLive: true,
+    }
     const ctl = setup()
     ctl.startListening()
     await vi.waitFor(() => {
       expect(cb).toBeDefined()
     })
-    cb?.({ volumeId: 'sftp-nas', space: share })
+    cb?.({ key: 'sftp-nas', space: share })
     answerNull({ data: null })
     await Promise.resolve()
     await Promise.resolve()
     expect(ctl.volumeSpace).toEqual(share)
+  })
+
+  /**
+   * #1392: below a mount inside the volume (a folder mount of `D:` on `C:`, a share's second
+   * mount on the boot disk), the readout is that mount's disk, keyed by the backend's answer.
+   */
+  it('follows the disk under the folder, not the volume, and takes only that disk’s events', async () => {
+    const dmount: SpaceInfo = { kind: 'bounded', totalBytes: 100, availableBytes: 3, usedBytes: 97 }
+    ipc.getVolumeSpace.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/mnt/d' ? dmount : bootDisk }),
+    )
+    ipc.watchVolumeSpace.mockImplementation((_pane: string, id: string, root: string, folder: string) =>
+      Promise.resolve(folder.startsWith('/mnt/d') ? { key: 'mount:/mnt/d', root: '/mnt/d' } : { key: id, root }),
+    )
+    let cb: ((p: VolumeSpaceChanged) => void) | undefined
+    ipc.onVolumeSpaceChanged.mockImplementation((fn: typeof cb) => {
+      cb = fn
+      return Promise.resolve(vi.fn())
+    })
+    const ctl = setup()
+    ctl.startListening()
+    await vi.waitFor(() => {
+      expect(ctl.volumeSpace).toEqual(bootDisk)
+    })
+
+    volume = { ...root, folder: '/mnt/d/photos' }
+    flushSync()
+    await vi.waitFor(() => {
+      expect(ctl.volumeSpace).toEqual(dmount)
+    })
+    expect(ipc.watchVolumeSpace).toHaveBeenLastCalledWith('left', 'root', '/', '/mnt/d/photos')
+    cb?.({ key: 'root', space: bootDisk })
+    expect(ctl.volumeSpace, 'the volume’s own figure is another disk’s here').toEqual(dmount)
+
+    // Deeper on the same disk: no new fetch, the readout stays.
+    const fetches = ipc.getVolumeSpace.mock.calls.length
+    volume = { ...root, folder: '/mnt/d/photos/2026' }
+    flushSync()
+    await vi.waitFor(() => {
+      expect(ipc.watchVolumeSpace).toHaveBeenLastCalledWith('left', 'root', '/', '/mnt/d/photos/2026')
+    })
+    await Promise.resolve()
+    expect(ipc.getVolumeSpace.mock.calls.length).toBe(fetches)
+    expect(ctl.volumeSpace).toEqual(dmount)
+
+    // Back out onto the volume's own disk.
+    volume = { ...root, folder: '/Users/me' }
+    flushSync()
+    await vi.waitFor(() => {
+      expect(ctl.volumeSpace).toEqual(bootDisk)
+    })
   })
 
   it('cleanup drops the listener and unwatches this pane', async () => {
