@@ -357,11 +357,11 @@ async fn an_outside_change_in_an_accented_directory_names_the_path_the_pane_open
 
     let heard = heard.expect("the watcher must report an outside file creation within 20 s, inside nextest's 30 s cap");
     assert_eq!(
-        heard.as_os_str().as_encoded_bytes(),
+        heard.as_str().as_bytes(),
         pane_path.as_str().as_bytes(),
         "the change must name {} byte-for-byte; it named {}",
         pane_path,
-        heard.display()
+        heard
     );
 }
 

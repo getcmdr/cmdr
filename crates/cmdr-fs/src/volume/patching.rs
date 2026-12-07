@@ -58,8 +58,6 @@ pub async fn patch_mutation(source: &dyn PatchSource, parent_path: &Path, mutati
 pub async fn patch_mutation_at(source: &dyn PatchSource, parent_path: &AppPath, mutation: MutationEvent) {
     let listings = source.patch_listings();
     let volume_id = source.patch_volume_id();
-    // The listing host still files listings by `std::path`: its one crossing.
-    let parent_std = std_of(parent_path);
     match mutation {
         MutationEvent::Created(ref name) | MutationEvent::Modified(ref name) => {
             // One stat, and a failure is simply no patch: the pane re-lists
@@ -75,10 +73,10 @@ pub async fn patch_mutation_at(source: &dyn PatchSource, parent_path: &AppPath, 
             } else {
                 DirectoryChange::Modified(entry)
             };
-            listings.directory_changed(volume_id, &parent_std, change);
+            listings.directory_changed(volume_id, parent_path, change);
         }
         MutationEvent::Deleted(name) => {
-            listings.directory_changed(volume_id, &parent_std, DirectoryChange::Removed(name));
+            listings.directory_changed(volume_id, parent_path, DirectoryChange::Removed(name));
         }
         MutationEvent::Renamed { from, to } => {
             let Some(child) = child_path(parent_path, &to) else {
@@ -89,7 +87,7 @@ pub async fn patch_mutation_at(source: &dyn PatchSource, parent_path: &AppPath, 
             };
             listings.directory_changed(
                 volume_id,
-                &parent_std,
+                parent_path,
                 DirectoryChange::Renamed {
                     old_name: from,
                     new_entry: entry,
@@ -194,9 +192,8 @@ fn bridged(path: &Path) -> Cow<'_, AppPath> {
     AppPath::legacy_unchecked(path)
 }
 
-/// The way out: the `std::path` value the listing host and
-/// [`PatchSource::patch_display_path`] still take, the exact bytes. ❗ The one
-/// `as_std_legacy` here.
+/// The way out: the `std::path` value [`PatchSource::patch_display_path`] still
+/// takes, the exact bytes. ❗ The one `as_std_legacy` here.
 fn std_of(path: &AppPath) -> Cow<'_, Path> {
     path.as_std_legacy()
 }

@@ -37,9 +37,13 @@ impl HostPolicy for AppHostPolicy {
         crate::listing_host::listings()
             .summaries()
             .into_iter()
-            .map(|listing| OpenListing {
-                volume_id: listing.volume_id,
-                path: listing.path,
+            // The index reads a hot folder as the native path it walks: a listing with
+            // none (a scheme path) is no folder on a local index.
+            .filter_map(|listing| {
+                Some(OpenListing {
+                    path: listing.path.to_native().ok()?,
+                    volume_id: listing.volume_id,
+                })
             })
             .collect()
     }

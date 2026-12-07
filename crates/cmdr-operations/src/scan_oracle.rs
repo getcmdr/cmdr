@@ -186,16 +186,15 @@ impl OracleScan<'_> {
         }
         // Load entries from oracle or the volume itself. The listing's own
         // progress reports stand on the baseline too.
-        let entries: Vec<FileEntry> = match self.listings.authoritative_listing(self.volume_id, path) {
+        let app = AppPath::legacy_unchecked(path);
+        let entries: Vec<FileEntry> = match self.listings.authoritative_listing(self.volume_id, &app) {
             Some(e) => e,
             None => {
                 let listing_progress = |p: ListingProgress| self.report(baseline, p);
                 let on_progress = self
                     .on_progress
                     .map(|_| &listing_progress as &(dyn Fn(ListingProgress) + Sync));
-                self.volume
-                    .list_directory(&AppPath::legacy_unchecked(path), on_progress)
-                    .await?
+                self.volume.list_directory(&app, on_progress).await?
             }
         };
         Ok(ScanLevel {

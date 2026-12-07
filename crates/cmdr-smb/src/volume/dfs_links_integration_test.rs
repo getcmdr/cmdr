@@ -778,7 +778,8 @@ async fn smb_dfs_a_shown_folder_behind_a_link_hears_another_clients_change() {
         "another client's file reaches the pane",
         || {
             listings.changes().iter().any(|(_, parent, change)| {
-                matches!(change, DirectoryChange::Added(entry) if entry.name == name) && *parent == pane_path
+                matches!(change, DirectoryChange::Added(entry) if entry.name == name)
+                    && parent.as_str() == pane_path.to_str().expect("a Unicode test path")
             })
         },
     )

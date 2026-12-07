@@ -7,7 +7,6 @@ use super::SmbVolume;
 use super::dfs_links::link_stat;
 use super::links::stat_through_link;
 use super::mapping::{filetime_to_unix_secs, map_smb_error};
-use super::mutation::listing_key;
 use super::session::SessionLease;
 use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, ListedFolder, Namer, PathArithmetic, is_escape};
 use cmdr_fs::entry::{FileEntry, ListedNode};
@@ -271,14 +270,18 @@ impl SmbVolume {
                 // Cache oracle lookups so two paths sharing a parent only pay
                 // one cache scan + clone. Value: indexed-by-name view over the
                 // cached entries, or None if the oracle missed for this parent.
-                let mut parent_cache: HashMap<Cow<'_, Path>, Option<Vec<FileEntry>>> = HashMap::new();
+                let mut parent_cache: HashMap<&AppPath, Option<Vec<FileEntry>>> = HashMap::new();
                 for (idx, path) in paths.iter().enumerate() {
-                    let original_parent = path.parent().map_or(Cow::Borrowed(Path::new("")), listing_key);
-                    let entries = parent_cache.entry(original_parent.clone()).or_insert_with(|| {
+                    // A path with no parent has no listing a pane could show.
+                    let Some(original_parent) = path.parent() else {
+                        leftover_indices.push(idx);
+                        continue;
+                    };
+                    let entries = parent_cache.entry(original_parent).or_insert_with(|| {
                         self.inner
                             .host()
                             .listings()
-                            .authoritative_listing(&self.inner.volume_id, &original_parent)
+                            .authoritative_listing(&self.inner.volume_id, original_parent)
                     });
 
                     let Some(cached_entries) = entries.as_ref() else {

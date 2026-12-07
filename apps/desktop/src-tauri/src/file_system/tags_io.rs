@@ -19,7 +19,6 @@ use super::tags::{
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::log_error::LogError;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::deadline::{BlockingBudget, TimedOut, io_budget, timeout_detached_typed};
@@ -221,15 +220,32 @@ pub async fn enrich_listing(listing_id: String, paths: Vec<String>) -> TimedOut<
 
 /// A watcher saw `paths` change on `volume_id` (`ListingHost::row_xattrs_may_have_changed`).
 /// Reads them again for the panes showing `parent`, and costs nothing when none does.
-pub fn refresh_rows(volume_id: &str, parent: &Path, paths: Vec<PathBuf>) {
+///
+/// Each path goes on as the text a row carries (`AppPath::to_text`, the exact inverse of the
+/// door [`read_and_apply`] reads it back through), ❌ never a lossy spelling, which could name
+/// a sibling. A name no text spells yet (not Unicode, while escapes aren't live) has no row
+/// to refresh: it's left out and counted.
+pub fn refresh_rows(volume_id: &str, parent: &AppPath, paths: Vec<AppPathBuf>) {
     let showing = crate::listing_host::listings().listings_for_path_on_volume(volume_id, parent);
     if showing.is_empty() {
         return;
     }
     let volume_id = volume_id.to_string();
     // A batch names one file per event, and one stream write is several events.
-    let paths: std::collections::BTreeSet<String> =
-        paths.iter().map(|path| path.to_string_lossy().into_owned()).collect();
+    let mut unspelled = 0_usize;
+    let paths: std::collections::BTreeSet<String> = paths
+        .iter()
+        .filter_map(|path| match path.to_text() {
+            Ok(text) => Some(text.into_owned()),
+            Err(_) => {
+                unspelled += 1;
+                None
+            }
+        })
+        .collect();
+    if unspelled > 0 {
+        log::debug!(target: "tags", "{unspelled} retagged path(s) with no row text to refresh");
+    }
     let paths = paths.into_iter().collect();
     tauri::async_runtime::spawn(read_and_apply(Some(volume_id), paths, showing));
 }

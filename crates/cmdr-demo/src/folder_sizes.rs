@@ -10,11 +10,13 @@
 //! entry's subtree and its ancestors, so a copy recounts the folders it touched
 //! and nothing else.
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::{FileEntry, ShownSizes};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{DirectoryChange, HeldAt, InMemoryVolume, SubtreeTotals};
@@ -34,7 +36,7 @@ pub struct FolderSizes {
     /// How many changes the volume has reported: the search's rebuild trigger.
     changes: AtomicU64,
     /// The parents of the changes since the last `publish_moved`.
-    moved: Mutex<BTreeSet<PathBuf>>,
+    moved: Mutex<BTreeSet<AppPathBuf>>,
 }
 
 impl FolderSizes {
@@ -84,24 +86,44 @@ impl FolderSizes {
     /// own subtree and every folder from `parent` up to the root. Called BEFORE
     /// the panes hear the change, so their enrich reads fresh totals (the app's
     /// composer feeds its index first for the same reason).
-    pub fn changed(&self, parent: &Path, change: &DirectoryChange) {
+    ///
+    /// The memo's keys are the app text its askers hold in a `std::path` value
+    /// (`InMemoryVolume::subtree_totals` takes one), so they're matched by the app
+    /// path's own arithmetic: a key that's no app path is no folder a change moved.
+    pub fn changed(&self, parent: &AppPath, change: &DirectoryChange) {
         self.changes.fetch_add(1, Ordering::AcqRel);
         let mut memo = self.memo.lock_ignore_poison();
-        let mut forget_subtree = |root: &Path| memo.retain(|path, _| !path.starts_with(root));
+        let mut forget_subtree =
+            |root: &AppPath| memo.retain(|path, _| !memo_key(path).is_some_and(|key| key.starts_with(root)));
+        let child = |name: &str| {
+            AppName::from_app_spelling(name)
+                .ok()
+                .and_then(|name| parent.join(name).ok())
+        };
+        let row = |text: &str| AppPath::from_listed_row(text).ok().map(Cow::into_owned);
         match change {
             DirectoryChange::Added(entry) | DirectoryChange::Modified(entry) => {
-                forget_subtree(Path::new(&entry.path));
+                if let Some(at) = row(&entry.path) {
+                    forget_subtree(&at);
+                }
             }
-            DirectoryChange::Removed(name) => forget_subtree(&child_of(parent, name)),
+            DirectoryChange::Removed(name) => {
+                if let Some(at) = child(name) {
+                    forget_subtree(&at);
+                }
+            }
             DirectoryChange::Renamed { old_name, new_entry } => {
-                forget_subtree(&child_of(parent, old_name));
-                forget_subtree(Path::new(&new_entry.path));
+                if let Some(at) = child(old_name) {
+                    forget_subtree(&at);
+                }
+                if let Some(at) = row(&new_entry.path) {
+                    forget_subtree(&at);
+                }
             }
             DirectoryChange::Replaced { .. } | DirectoryChange::FullRefresh => forget_subtree(parent),
         }
-        for ancestor in parent.ancestors() {
-            memo.remove(ancestor);
-        }
+        // Every folder from `parent` up to the root.
+        memo.retain(|path, _| !memo_key(path).is_some_and(|key| parent.starts_with(&key)));
     }
 
     /// The `get_dir_stats_batch` answer for `paths`: a folder's totals, `null`
@@ -125,10 +147,10 @@ impl FolderSizes {
     /// note since the last publish: the caller schedules that publish then,
     /// so a burst of changes (a long delete's one per file) goes out as one
     /// event per pane, not one per change.
-    pub fn note_moved(&self, parent: &Path) -> bool {
+    pub fn note_moved(&self, parent: &AppPath) -> bool {
         let mut moved = self.moved.lock_ignore_poison();
         let first = moved.is_empty();
-        moved.insert(parent.to_path_buf());
+        moved.insert(parent.to_owned());
         first
     }
 
@@ -148,20 +170,25 @@ impl FolderSizes {
             let mut touched = false;
             let mut rows = BTreeSet::new();
             for parent in &parents {
-                let Ok(below) = parent.strip_prefix(&open) else {
+                let Some(below) = parent.strip_prefix(&open) else {
                     continue;
                 };
                 touched = true;
-                if let Some(first) = below.components().next() {
-                    rows.insert(child_of(&open, first));
+                if let Some(row) = below
+                    .names()
+                    .next()
+                    .and_then(|first| AppName::from_app_spelling(first).ok())
+                    .and_then(|first| open.join(first).ok())
+                {
+                    rows.insert(row);
                 }
             }
             if !touched {
                 continue;
             }
-            let rows: Vec<PathBuf> = rows.into_iter().collect();
-            let mut asked = vec![open.to_string_lossy().into_owned()];
-            asked.extend(rows.iter().map(|row| row.to_string_lossy().into_owned()));
+            let rows: Vec<AppPathBuf> = rows.into_iter().collect();
+            let mut asked = vec![open.as_str().to_owned()];
+            asked.extend(rows.iter().map(|row| row.as_str().to_owned()));
             let mut stats = self.dir_stats(&asked).into_iter();
             let current_dir = stats.next().flatten();
             // A row gone with the change (a deleted folder) reads `None`: the
@@ -171,7 +198,7 @@ impl FolderSizes {
                 .zip(stats)
                 .filter_map(|(path, stats)| {
                     Some(FolderReading {
-                        path: path.to_string_lossy().into_owned(),
+                        path: path.as_str().to_owned(),
                         stats: Some(stats?),
                     })
                 })
@@ -180,8 +207,7 @@ impl FolderSizes {
                 .iter()
                 .filter_map(|f| Some((f.path.clone(), f.stats.as_ref()?.index_sizes())))
                 .collect();
-            // The panes at `open` on THIS volume, asked through the engine's `std::path`
-            // edge, which `open_listing_paths` answers on too.
+            // The panes at `open` on THIS volume.
             let on_volume = listings
                 .listings_for_local_path(&open)
                 .into_iter()
@@ -306,7 +332,7 @@ impl ListingIndex for FolderSizes {
     }
 
     /// Nothing to verify: the fold is the store.
-    fn verify_directory(&self, _volume_id: &str, _path: &cmdr_fs::app_path::AppPath) {}
+    fn verify_directory(&self, _volume_id: &str, _path: &AppPath) {}
 }
 
 impl OperationIndex for FolderSizes {
@@ -338,14 +364,7 @@ impl OperationIndex for FolderSizes {
     }
 }
 
-/// `name` in the demo volume's folder `parent`, `/`-joined: the in-memory volume's paths are
-/// POSIX in every host's test build, and a Windows `Path::join` made `/Users/you\Documents`,
-/// a row no pane holds.
-fn child_of(parent: &Path, name: impl AsRef<std::ffi::OsStr>) -> PathBuf {
-    let mut joined = parent.as_os_str().to_os_string();
-    if !joined.as_encoded_bytes().ends_with(b"/") {
-        joined.push("/");
-    }
-    joined.push(name);
-    PathBuf::from(joined)
+/// A memo key's app path: the app text the asker held in it.
+fn memo_key(path: &Path) -> Option<Cow<'_, AppPath>> {
+    AppPath::from_listed_row(path.to_str()?).ok()
 }

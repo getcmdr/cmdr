@@ -213,9 +213,12 @@ impl<'v> ListedFolders<'v> {
     /// question about `dir`.
     pub(crate) async fn entries_in(&mut self, dir: &Path) -> Result<&[FileEntry], VolumeError> {
         if !self.listed.contains_key(dir) {
-            let entries = match self.pane_listing(dir) {
+            // The folder the engine holds as a `std::path` value, as the app path the
+            // pane listings and the volume both take: one crossing for both reads.
+            let app = AppPath::legacy_unchecked(dir);
+            let entries = match self.pane_listing(&app) {
                 Some(entries) => entries,
-                None => self.read(dir).await?,
+                None => self.read(&app).await?,
             };
             self.listed.insert(dir.to_path_buf(), entries);
         }
@@ -228,13 +231,13 @@ impl<'v> ListedFolders<'v> {
     /// A watch's debounce can leave it a moment behind another client, which
     /// risks only a missed twin: a second, look-alike entry, never an
     /// overwrite, since the volume holds the two spellings as two names.
-    fn pane_listing(&self, dir: &Path) -> Option<Vec<FileEntry>> {
+    fn pane_listing(&self, dir: &AppPath) -> Option<Vec<FileEntry>> {
         let (listings, volume_id) = self.pane_listings_of?;
         let entries = listings.authoritative_listing(volume_id, dir)?;
         log::debug!(
             target: "look_alike",
             "answered from a pane's listing of {} ({} entries)",
-            LogPrivate::dir_path(dir),
+            LogPrivate::dir_path(dir.as_str()),
             entries.len()
         );
         Some(entries)
@@ -242,9 +245,9 @@ impl<'v> ListedFolders<'v> {
 
     /// `dir`'s entries, read off the volume. A `dir` that isn't there holds
     /// nothing.
-    async fn read(&self, dir: &Path) -> Result<Vec<FileEntry>, VolumeError> {
+    async fn read(&self, dir: &AppPath) -> Result<Vec<FileEntry>, VolumeError> {
         let start = crate::rt::now();
-        let entries = match self.volume.list_directory(&AppPath::legacy_unchecked(dir), None).await {
+        let entries = match self.volume.list_directory(dir, None).await {
             Ok(entries) => entries,
             Err(VolumeError::NotFound(_)) => Vec::new(),
             Err(e) => return Err(e),
@@ -252,7 +255,7 @@ impl<'v> ListedFolders<'v> {
         log::debug!(
             target: "look_alike",
             "listed {} ({} entries) in {} ms",
-            LogPrivate::dir_path(dir),
+            LogPrivate::dir_path(dir.as_str()),
             entries.len(),
             crate::rt::since(start).as_millis()
         );

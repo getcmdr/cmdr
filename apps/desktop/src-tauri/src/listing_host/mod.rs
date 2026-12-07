@@ -37,7 +37,7 @@ pub(crate) mod mounts;
 pub(crate) mod tests;
 pub(crate) mod volumes;
 
-use std::path::Path;
+use cmdr_fs::app_path::AppPath;
 use std::sync::{Arc, OnceLock};
 
 use cmdr_fs::volume::DirectoryChange;
@@ -181,12 +181,16 @@ pub(crate) fn engine_reporting_to(events: Arc<dyn ListingEvents>) -> Listings {
 /// 4. The panes (`Listings::directory_changed`).
 ///
 /// The coupling is one-directional: listing → indexer, never the reverse.
-pub(crate) fn directory_changed(volume_id: &str, parent_path: &Path, change: DirectoryChange) {
+pub(crate) fn directory_changed(volume_id: &str, parent_path: &AppPath, change: DirectoryChange) {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     crate::index_host::index().apply_directory_change(volume_id, parent_path, &change);
 
+    // The badges cache local folders by their native path; a folder with none (a
+    // scheme path) holds no badge.
     #[cfg(target_os = "macos")]
-    crate::file_system::sync_status::invalidate_dir(parent_path);
+    if let Some(native) = parent_path.native_if_any() {
+        crate::file_system::sync_status::invalidate_dir(&native);
+    }
 
     crate::file_system::restic::snapshot_watch::directory_changed(volume_id, parent_path, &change);
 

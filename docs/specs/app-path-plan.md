@@ -134,21 +134,22 @@ recursion (#1639), live in `crates/cmdr-operations/src/transfer/volume/DETAILS.m
   `delete/volume_walker.rs`, `delete/already_gone.rs`, `summary.rs`, `types/leftovers.rs`, `left_in_source.rs`, and
   `transfer_tree/model.rs`' `components()` attribution, all `Path::file_name` of a `std::path` value, so a POSIX
   `a\b.txt` reads as `b.txt` there on Windows; each goes with its engine's values going typed, since a per-site crossing
-  would raise the bridge budgets. `rollback.rs`'s tag-undo refresh files panes by the `std::path` parent on purpose (the
-  listings seam keys by it), so it goes with the listing host seam below. `validation::first_shared_name` was listed
-  here as refusing remote `x\a.txt` and `y\a.txt`; it runs only between two native roots (`check_own_names`), where `\`
-  separates on Windows, so no remote name reaches it.
+  would raise the bridge budgets. `validation::first_shared_name` was listed here as refusing remote `x\a.txt` and
+  `y\a.txt`; it runs only between two native roots (`check_own_names`), where `\` separates on Windows, so no remote
+  name reaches it.
 
 ### The listing host seam (10c and 10d's remainder)
 
-`cmdr_fs`'s `ListingHost` and the `Listings` methods behind it (`directory_changed`, `authoritative_listing`,
-`cached_entries`, `listings_for_path_on_volume`, `location`, `open_listing_paths`, `refresh_archive_listings`) keep
-`std::path` at one crossing (`cached_listing.rs::{from_host_seam, to_host_seam}`). Typing them puts a crossing in each
-of `cmdr-operations`' oracle callers (`scan_walker`, `scan_oracle`, `conflict_preflight`, `look_alike`,
-`scan_preview/volume`, `delete/volume_scan`, `archive_edit/engine`) and in multi-rename's `name_rules_at`, so it lands
-with the write engine's typed starts. `CoveredEntry.path`, `rename_dir_as_app_path`, `counted_dir_as_app_path`, and
-`routing::lexical_spelling` (until `cmdr_git::portal_route` takes an app path, as `cmdr_fs::restic_view` does since
-#1308; `cmdr-git`'s surface is capped, David's call) wait on the same step.
+- **Done**: `cmdr_fs`'s `ListingHost` and the `Listings` methods behind it take and answer app paths, and each caller
+  crosses once at its own edge (`crates/cmdr-listing/DETAILS.md` § "App paths at the engine's edge"). The index's change
+  intake (`Index::apply_directory_change`) takes the app path too.
+- **Left**: Multi-Rename's session still holds its folder as `std::path` (crossed once in `session.rs`), because
+  `cmdr_operations::BulkRenameRow` and `name_rules_at` take it; with it go `multi_rename/app_host.rs`'s
+  `rename_dir_as_app_path`. `CoveredEntry.path` (the index's search walk) and `routing::lexical_spelling` (until
+  `cmdr_git::portal_route` takes an app path, as `cmdr_fs::restic_view` does since #1308; `cmdr-git`'s surface is
+  capped, David's call) aren't on this seam. Still `std::path`-shaped on the caller side, each crossing once:
+  `look_alike`'s and `scan_oracle`'s walks, `archive_edit/engine`'s archive path, the demo's fold memo, and the restic
+  snapshot watch's native `notify` folder.
 
 ### The escape on the wire and in the frontend (10f's scope)
 

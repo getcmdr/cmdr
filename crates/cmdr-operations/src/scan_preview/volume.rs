@@ -15,7 +15,7 @@ use super::super::scan_cache::ScanOutcome;
 use super::super::scan_oracle::{SubtreeTotals, scan_subtree_with_oracle};
 use super::super::scan_watchdog::{ScanTally, ScanWatchdog};
 use super::super::state::{CachedScanResult, ScanPreviewState};
-use super::super::transfer::volume::{PathRole, label_of, listed_path, map_volume_error, on_volume, std_of};
+use super::super::transfer::volume::{PathRole, label_of, listed_path, map_volume_error, on_volume};
 use super::super::transfer_tree::{TreeOrder, TreeRecorder};
 use super::super::types::{
     ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewProgressEvent, ScanPreviewPurpose,
@@ -318,16 +318,16 @@ pub(crate) async fn run_oracle_aware_batch_scan(
         .iter()
         .map(|source| AppPath::legacy_unchecked(source).into_owned())
         .collect();
-    let mut groups: HashMap<PathBuf, Vec<usize>> = HashMap::new();
-    let mut group_order: Vec<PathBuf> = Vec::new();
+    let mut groups: HashMap<AppPathBuf, Vec<usize>> = HashMap::new();
+    let mut group_order: Vec<AppPathBuf> = Vec::new();
     // Grouped by the app path's parent: on Windows `Path` read a POSIX volume's
     // `/share/a\b.txt` as `b.txt` in `/share/a`, so a pane showing `/share/a`
     // answered for it with `/share/a/b.txt`, another entry's kind and size.
     for (index, source_app) in sources_app.iter().enumerate() {
-        let parent = source_app
-            .parent()
-            .map(|p| std_of(p).into_owned())
-            .unwrap_or_else(|| PathBuf::from("/"));
+        let parent = source_app.parent().map_or_else(
+            || AppPath::from_normalized("/").expect("`/` is canonical").to_owned(),
+            AppPath::to_owned,
+        );
         if !groups.contains_key(&parent) {
             group_order.push(parent.clone());
         }
@@ -376,7 +376,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
             files = None;
             log::debug!(
                 "scan-preview: oracle hit for parent {} ({} cached entries, {} selected children)",
-                LogPrivate::dir_path(parent),
+                LogPrivate::dir_path(parent.as_str()),
                 cached_entries.len(),
                 paths_in_group.len()
             );
@@ -614,7 +614,7 @@ pub(crate) fn entry_in_parent_listing(
     // The app path's split: on Windows `Path` read a POSIX volume's `/share/a\b.txt` as
     // `b.txt` in `/share/a`, and a listed `/share/x\b.txt` as `b.txt` too.
     let source = on_volume(source);
-    let entries = listings.authoritative_listing(volume_id, &std_of(source.parent()?))?;
+    let entries = listings.authoritative_listing(volume_id, source.parent()?)?;
     let name = source.file_name()?;
     entries
         .iter()

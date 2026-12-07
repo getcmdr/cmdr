@@ -1584,16 +1584,17 @@ and reads a `C:` name as a drive, so a share path went to the wrong place there.
 - A listing row's `path` keeps `to_display_path`'s text (the mount root as the OS spells it), so panes see the same
   bytes as before. The listing-cache patches are typed: `display_path_for` / `app_path_of` join the share path's names
   onto the mount root by the app path's own join (empty and `.` names drop, a `..` is no patch), the name is the row's
-  text (`paths::row_name`, `patching`'s rule), and the listing host, which keys listings by `std::path`, is crossed once
-  (`mutation::listing_key`).
+  text (`paths::row_name`, `patching`'s rule), and the listing host takes the app path as is. The watcher's paths are
+  app paths too (`watcher::to_display_path`: the mount root crossed once, then the app path's own join name by name, so
+  a `\` in an SMB name stays one name on Windows).
 - The copy-scan walk reports to its `ScanBoundary` under typed caller paths joined by `ListedFolder`, the shared walk's
   rule, crossing once (`scan::for_boundary`); a listed name that isn't one plain name fails it as `InvalidName`.
 - What still bridges: the mount root (`MountAnchor.mount_path` is a native OS mount point, held as a `BridgedPath` and
-  answered by `root()`), `rerooted` (the registry promotes between native mount points), the watcher (its paths are
-  listing-host keys, until the host speaks app paths), and `testing`'s `std::path` forms the app's suites call
-  (`hash_volume_file`, `cleanup_test_prefix`; tests here use `testing::app_at` and `hash_volume_file_at`). The UNC root
-  fold the plan names (`strip_volume_prefix`) waits for Windows direct sessions, which don't exist yet: on Windows a
-  mapped drive stays on the OS mount.
+  answered by `root()`), `rerooted` (the registry promotes between native mount points), the watcher's mount root
+  (`MountAnchor.mount_path`, crossed once in `watcher::to_display_path`), and `testing`'s `std::path` forms the app's
+  suites call (`hash_volume_file`, `cleanup_test_prefix`; tests here use `testing::app_at` and `hash_volume_file_at`).
+  The UNC root fold the plan names (`strip_volume_prefix`) waits for Windows direct sessions, which don't exist yet: on
+  Windows a mapped drive stays on the OS mount.
 
 **Decision**: `map_smb_error` maps `ErrorKind::InvalidName` to its own `VolumeError::InvalidName`, never the `IoError`
 catch-all **Why**: `STATUS_OBJECT_NAME_INVALID` means the server refused the NAME, so it never looked for the file and

@@ -56,11 +56,14 @@ async fn a_mutation_reports_exactly_one_change_naming_its_parent() {
         "one change per mutation: three deletes are three calls, not three per entry in the directory"
     );
     let changes = listings.changes();
-    let addressing: Vec<(&str, &PathBuf)> = changes.iter().map(|(id, path, _)| (id.as_str(), path)).collect();
+    let addressing: Vec<(&str, &str)> = changes
+        .iter()
+        .map(|(id, path, _)| (id.as_str(), path.as_str()))
+        .collect();
     assert!(
         addressing
             .iter()
-            .all(|(volume_id, path)| *volume_id == "volumestestshare" && *path == &parent),
+            .all(|(volume_id, path)| *volume_id == "volumestestshare" && Some(*path) == parent.to_str()),
         "every change names the volume id and parent the listing cache keys on: {addressing:?}"
     );
     assert!(

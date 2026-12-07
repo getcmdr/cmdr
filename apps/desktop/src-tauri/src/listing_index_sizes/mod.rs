@@ -392,7 +392,7 @@ fn rows_to_read(listing_id: &str, touched: &Touched) -> Option<(String, Vec<(Str
     let listings = crate::listing_host::listings();
     let id = ListingId::new(listing_id);
     let (_, dir) = listings.location(&id)?;
-    let dir_path = dir.to_string_lossy().into_owned();
+    let dir_path = dir.into_string();
     let rows = match touched {
         // Whole reads nothing per row: the full re-enrich covers them.
         Touched::Whole => Vec::new(),

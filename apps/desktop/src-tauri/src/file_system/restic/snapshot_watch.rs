@@ -26,11 +26,11 @@
 //! when it closes; the last hold stops the stream.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppPath, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::restic_view::{VIRTUAL_ENTRY_NAME, restic_route_candidates};
 use cmdr_fs::volume::{BackendKind, DirectoryChange, Volume};
 use cmdr_listing::ListingId;
@@ -39,7 +39,7 @@ use notify_debouncer_full::notify::{self, RecommendedWatcher, RecursiveMode, eve
 use notify_debouncer_full::{DebounceEventResult, Debouncer, NoCache, new_debouncer_opt};
 
 use super::wiring;
-use crate::file_system::volume::manager::{get_volume_manager, lexical_spelling};
+use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
 use crate::listing_host::listings;
 
@@ -53,12 +53,21 @@ const DEBOUNCE: Duration = Duration::from_millis(300);
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 struct RepoKey {
     volume_id: String,
-    repo_root: PathBuf,
+    /// The repo folder's app path, as the listings key it.
+    repo_root: AppPathBuf,
 }
 
 impl RepoKey {
-    fn snapshots_dir(&self) -> PathBuf {
-        self.repo_root.join("snapshots")
+    /// The repo's `snapshots/`, by the app path's own join.
+    fn snapshots_dir(&self) -> Option<AppPathBuf> {
+        let name = AppName::from_app_spelling("snapshots").ok()?;
+        self.repo_root.join(name).ok()
+    }
+
+    /// [`Self::snapshots_dir`] as the OS path `notify` watches: the one way down. A repo
+    /// on a parent with no native path (a scheme path) has none to watch.
+    fn native_snapshots_dir(&self) -> Option<PathBuf> {
+        self.snapshots_dir()?.native_if_any()
     }
 }
 
@@ -150,14 +159,14 @@ impl ListingObserver for SnapshotWatch {
 /// The repo is the first candidate the hub has confirmed, the same boundary the
 /// route took, so a folder named `Browse snapshots` backed up INSIDE a snapshot
 /// isn't read as a repo of its own.
-pub(crate) fn repo_a_listing_watches(volume_id: &str, volume: &dyn Volume, path: &AppPath) -> Option<PathBuf> {
+pub(crate) fn repo_a_listing_watches(volume_id: &str, volume: &dyn Volume, path: &AppPath) -> Option<AppPathBuf> {
     if volume.backend_kind() != BackendKind::Restic {
         return None;
     }
     let repo_root = restic_route_candidates(path)
         .find(|candidate| wiring::repos().serves_confirmed_at(volume_id, candidate) == Some(true))?;
     let at_the_view_root = path.parent() == Some(repo_root) && path.file_name() == Some(VIRTUAL_ENTRY_NAME);
-    at_the_view_root.then(|| lexical_spelling(repo_root).into_owned())
+    at_the_view_root.then(|| repo_root.to_owned())
 }
 
 /// The host's composer heard a change on `volume_id`: re-list the snapshots
@@ -169,7 +178,7 @@ pub(crate) fn repo_a_listing_watches(volume_id: &str, volume: &dyn Volume, path:
 /// SMB share reports every change on the share, so counting changes beside the
 /// repo (restic's own `data/` and `index/` writes, a busy folder next door)
 /// would re-read `snapshots/` back to back: polling at network speed.
-pub(crate) fn directory_changed(volume_id: &str, parent_path: &Path, change: &DirectoryChange) {
+pub(crate) fn directory_changed(volume_id: &str, parent_path: &AppPath, change: &DirectoryChange) {
     let overflow = matches!(change, DirectoryChange::FullRefresh);
     let key = {
         let state = STATE.lock_ignore_poison();
@@ -181,11 +190,13 @@ pub(crate) fn directory_changed(volume_id: &str, parent_path: &Path, change: &Di
             .keys()
             .find(|key| {
                 key.volume_id == volume_id
-                    && if overflow {
-                        key.snapshots_dir().starts_with(parent_path)
-                    } else {
-                        key.snapshots_dir() == parent_path
-                    }
+                    && key.snapshots_dir().is_some_and(|snapshots| {
+                        if overflow {
+                            snapshots.starts_with(parent_path)
+                        } else {
+                            snapshots == *parent_path
+                        }
+                    })
             })
             .cloned()
     };
@@ -295,7 +306,9 @@ fn arm_detached(key: RepoKey, epoch: u64) {
 fn arm_stream(key: &RepoKey) -> Option<Stream> {
     #[cfg(test)]
     {
-        key.snapshots_dir().is_dir().then_some(Stream::Scripted)
+        key.native_snapshots_dir()
+            .is_some_and(|dir| dir.is_dir())
+            .then_some(Stream::Scripted)
     }
     #[cfg(not(test))]
     {
@@ -331,7 +344,7 @@ fn arm_notify_stream(key: &RepoKey) -> Option<Debouncer<RecommendedWatcher, NoCa
     )
     .map_err(|e| log::warn!(target: "restic", "snapshot watch: no debouncer: {e}"))
     .ok()?;
-    let dir = key.snapshots_dir();
+    let dir = key.native_snapshots_dir()?;
     debouncer
         .watch(&dir, RecursiveMode::NonRecursive)
         .map_err(|e| {
@@ -403,7 +416,12 @@ fn snapshots_changed(key: &RepoKey) {
 /// re-reads `snapshots/` in the hub, which is where the new backup lands and
 /// `latest` may move; a pane inside a snapshot is left alone.
 async fn relist_roots(key: &RepoKey) {
-    let root = key.repo_root.join(VIRTUAL_ENTRY_NAME);
+    let Some(root) = AppName::from_app_spelling(VIRTUAL_ENTRY_NAME)
+        .ok()
+        .and_then(|name| key.repo_root.join(name).ok())
+    else {
+        return;
+    };
     for id in listings().listings_for_path_on_volume(&key.volume_id, &root) {
         // A failed re-read keeps the pane's rows (a locked repo, a parent gone),
         // and the pane words it on its next own read. A background re-list has
@@ -414,40 +432,40 @@ async fn relist_roots(key: &RepoKey) {
 
 /// Whether a pane keeps `repo_root` on `volume_id` watched.
 #[cfg(test)]
-pub(crate) fn is_watching(volume_id: &str, repo_root: &Path) -> bool {
+pub(crate) fn is_watching(volume_id: &str, repo_root: &AppPath) -> bool {
     read_watch(volume_id, repo_root, |_| ()).is_some()
 }
 
 /// Whether `repo_root`'s watch has its stream armed (the arm is detached, so it
 /// lands a moment after the watch itself).
 #[cfg(test)]
-pub(crate) fn has_stream(volume_id: &str, repo_root: &Path) -> bool {
+pub(crate) fn has_stream(volume_id: &str, repo_root: &AppPath) -> bool {
     read_watch(volume_id, repo_root, |watch| watch.stream.is_some()).unwrap_or(false)
 }
 
 /// How many changes `repo_root`'s watch acted on.
 #[cfg(test)]
-pub(crate) fn changes_heard(volume_id: &str, repo_root: &Path) -> usize {
+pub(crate) fn changes_heard(volume_id: &str, repo_root: &AppPath) -> usize {
     read_watch(volume_id, repo_root, |watch| watch.heard).unwrap_or(0)
 }
 
 /// How many re-lists `repo_root`'s watch ran.
 #[cfg(test)]
-pub(crate) fn relists(volume_id: &str, repo_root: &Path) -> usize {
+pub(crate) fn relists(volume_id: &str, repo_root: &AppPath) -> usize {
     read_watch(volume_id, repo_root, |watch| watch.relists).unwrap_or(0)
 }
 
 /// Whether `repo_root`'s watch has a re-list running or waiting.
 #[cfg(test)]
-pub(crate) fn is_relisting(volume_id: &str, repo_root: &Path) -> bool {
+pub(crate) fn is_relisting(volume_id: &str, repo_root: &AppPath) -> bool {
     read_watch(volume_id, repo_root, |watch| watch.refreshing).unwrap_or(false)
 }
 
 #[cfg(test)]
-fn read_watch<T>(volume_id: &str, repo_root: &Path, read: impl FnOnce(&Watch) -> T) -> Option<T> {
+fn read_watch<T>(volume_id: &str, repo_root: &AppPath, read: impl FnOnce(&Watch) -> T) -> Option<T> {
     let key = RepoKey {
         volume_id: volume_id.to_string(),
-        repo_root: repo_root.to_path_buf(),
+        repo_root: repo_root.to_owned(),
     };
     STATE.lock_ignore_poison().watches.get(&key).map(read)
 }
@@ -455,10 +473,10 @@ fn read_watch<T>(volume_id: &str, repo_root: &Path, read: impl FnOnce(&Watch) ->
 /// Fires the scripted stream of `repo_root`'s watch, as a new snapshot file
 /// would. `false` when no watch of ours is armed there.
 #[cfg(test)]
-pub(crate) fn fire(volume_id: &str, repo_root: &Path) -> bool {
+pub(crate) fn fire(volume_id: &str, repo_root: &AppPath) -> bool {
     let key = RepoKey {
         volume_id: volume_id.to_string(),
-        repo_root: repo_root.to_path_buf(),
+        repo_root: repo_root.to_owned(),
     };
     let armed = STATE
         .lock_ignore_poison()

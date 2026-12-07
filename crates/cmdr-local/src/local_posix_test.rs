@@ -308,7 +308,7 @@ async fn a_local_mutation_reports_one_change_to_its_host() {
     assert_eq!(changes.len(), 2, "one change per mutation");
     assert!(
         matches!(&changes[0], (id, parent, DirectoryChange::Added(entry))
-            if id == "vol" && parent == &*dir && entry.name == "landed.txt" && entry.size == Some(1)),
+            if id == "vol" && parent == volume.root() && entry.name == "landed.txt" && entry.size == Some(1)),
         "a create is reported with the entry it stat'ed"
     );
     assert!(
@@ -325,8 +325,8 @@ fn a_local_volume_asks_its_host_about_the_absolute_path() {
     use std::sync::Arc;
 
     let dir = TestDir::new("local_posix_coverage_host");
-    let listings =
-        RecordingListings::new().with_local_watch_coverage(dir.join("shown"), WatchCoverage::ThisMachineOnly);
+    let shown = app_path::AppPathBuf::from_native_unicode(&dir.join("shown")).expect("a Unicode test dir");
+    let listings = RecordingListings::new().with_local_watch_coverage(&shown, WatchCoverage::ThisMachineOnly);
     let host = VolumeHost::builder().listings(Arc::new(listings)).build();
     let volume = LocalPosixVolume::local_folder("Test", &*dir, host);
 

@@ -168,7 +168,7 @@ async fn a_walk_over_a_directory_reports_nothing_however_many_entries_it_holds()
         changes
             .iter()
             .skip(1)
-            .all(|(id, path, _)| *id == volume.volume_id && *path == parent_url),
+            .all(|(id, path, _)| *id == volume.volume_id && Some(path.as_str()) == parent_url.to_str()),
         "every change inside the walked directory names it by its canonical URL: {:?}",
         changes.iter().map(|(id, path, _)| (id, path)).collect::<Vec<_>>()
     );

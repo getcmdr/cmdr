@@ -33,8 +33,13 @@ impl FakeBackend {
         self
     }
 
-    fn changes(&self) -> Vec<(String, PathBuf, DirectoryChange)> {
-        self.listings.changes()
+    /// Every change, its folder as app text.
+    fn changes(&self) -> Vec<(String, String, DirectoryChange)> {
+        self.listings
+            .changes()
+            .into_iter()
+            .map(|(volume_id, folder, change)| (volume_id, folder.as_str().to_owned(), change))
+            .collect()
     }
 }
 
@@ -75,7 +80,7 @@ async fn a_new_file_is_added_to_its_parents_listing() {
     let changes = backend.changes();
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0].0, "test-volume");
-    assert_eq!(changes[0].1, PathBuf::from("/dir"));
+    assert_eq!(changes[0].1, "/dir");
     assert!(matches!(&changes[0].2, DirectoryChange::Added(entry) if entry.name == "new.txt"));
 }
 
@@ -115,9 +120,9 @@ async fn a_rename_across_directories_is_a_loss_here_and_a_gain_there() {
 
     let changes = backend.changes();
     assert_eq!(changes.len(), 2);
-    assert_eq!(changes[0].1, PathBuf::from("/from"));
+    assert_eq!(changes[0].1, "/from");
     assert!(matches!(&changes[0].2, DirectoryChange::Removed(name) if name == "moved.txt"));
-    assert_eq!(changes[1].1, PathBuf::from("/to"));
+    assert_eq!(changes[1].1, "/to");
     assert!(matches!(&changes[1].2, DirectoryChange::Added(entry) if entry.name == "moved.txt"));
 }
 
@@ -163,7 +168,7 @@ async fn a_rename_between_two_spellings_of_one_folder_is_a_single_renamed_change
 
     let changes = backend.changes();
     assert_eq!(changes.len(), 1, "one folder, two spellings, one change");
-    assert_eq!(changes[0].1.as_os_str(), "/dir");
+    assert_eq!(changes[0].1, "/dir");
     assert!(matches!(
         &changes[0].2,
         DirectoryChange::Renamed { old_name, new_entry } if old_name == "before.txt" && new_entry.name == "after.txt"
@@ -179,7 +184,7 @@ async fn a_scheme_paths_change_is_filed_under_its_folder() {
 
     let changes = backend.changes();
     assert_eq!(changes.len(), 1);
-    assert_eq!(changes[0].1.as_os_str(), "sftp://test_user_1@nas:22/srv");
+    assert_eq!(changes[0].1, "sftp://test_user_1@nas:22/srv");
 }
 
 /// ❗ A remote name holding `\` or `:` is one name on every host: the patch is filed under
@@ -194,7 +199,7 @@ async fn a_remote_name_with_a_backslash_stays_one_name() {
 
         let changes = backend.changes();
         assert_eq!(changes.len(), 1, "{name:?}");
-        assert_eq!(changes[0].1.as_os_str(), "sftp://test_user_1@nas:22/srv", "{name:?}");
+        assert_eq!(changes[0].1, "sftp://test_user_1@nas:22/srv", "{name:?}");
         assert!(
             matches!(&changes[0].2, DirectoryChange::Added(entry) if entry.name == name),
             "{name:?}"

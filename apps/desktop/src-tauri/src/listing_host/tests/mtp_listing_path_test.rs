@@ -14,7 +14,6 @@
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::file_system::volume::manager::get_volume_manager;
@@ -62,7 +61,9 @@ async fn a_pane_entered_with_enter_is_found_at_the_url_changes_are_reported_unde
         .insert(listings(), "mtp-entered-with-enter");
 
     // Where `MtpVolume::notify_mutation` and the event loop report a change in it.
-    let reported = PathBuf::from(format!("mtp://{}/{}/Documents", device.id, device.storage_id));
+    let reported = AppPath::from_normalized(&format!("mtp://{}/{}/Documents", device.id, device.storage_id))
+        .expect("a canonical MTP URL")
+        .to_owned();
     let found: Vec<String> = listings()
         .listings_for_path_on_volume(&volume_id, &reported)
         .iter()
@@ -103,7 +104,8 @@ async fn a_pane_opened_at_the_url_answers_the_oracle_at_the_inner_path() {
         .entries(rows)
         .insert(listings(), "mtp-opened-at-url");
 
-    let answer = listings().authoritative_listing(&volume_id, Path::new("/Documents"));
+    let answer =
+        listings().authoritative_listing(&volume_id, AppPath::from_normalized("/Documents").expect("canonical"));
     assert!(
         answer.is_some_and(|entries| entries.iter().any(|entry| entry.name == "report.txt")),
         "a walker asking at the inner path must be served the pane opened at the URL"

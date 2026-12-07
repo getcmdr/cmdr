@@ -1,7 +1,7 @@
 //! Tauri commands for directory listing and virtual-scroll API.
 
 use crate::listing_host::listings;
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::entry::FileEntry;
 use cmdr_listing::{
     CompareDirectoriesError, CompareDirectoriesMode, CompareDirectoriesResult, DirectorySortMode, FuzzyJumpError,
@@ -9,7 +9,6 @@ use cmdr_listing::{
     RowBeside, RowSpan, SelectionSnapshot, SortColumn, SortOrder,
 };
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 use tokio::time::Duration;
 
 use crate::file_system::volume::manager::get_volume_manager;
@@ -510,13 +509,9 @@ pub async fn set_listing_name_filter(
 /// writer of it, so an unforced [`refresh_listing`] can skip the re-read. `None`
 /// whenever the re-read has to happen: local volume, unregistered volume, no
 /// cache entry, or a watcher that admits it misses writes.
-async fn watcher_backed_listing_path(listing_id: &str) -> Option<PathBuf> {
+async fn watcher_backed_listing_path(listing_id: &str) -> Option<AppPathBuf> {
     let (volume_id, path) = listings().location(&ListingId::new(listing_id))?;
-    // The engine hands a listing's location as a `PathBuf` (`Listings::location`):
-    // crossed once, for the route and the watch question both.
-    let resolved = get_volume_manager()
-        .resolve(&volume_id, &AppPath::legacy_unchecked(&path))
-        .await;
+    let resolved = get_volume_manager().resolve(&volume_id, &path).await;
     let volume = resolved.volume?;
     let watcher_sees_every_writer =
         volume.local_path().is_none() && volume.listing_watch_coverage(&resolved.path) == WatchCoverage::EveryWriter;
@@ -580,7 +575,7 @@ async fn refresh_listing_within(listing_id: String, force: bool, wait: Duration)
             target: "refresh_listing",
             "refresh_listing: short-circuit, watcher-backed non-local listing (listing_id={}, path={})",
             listing_id,
-            cmdr_fs::log_private::LogPrivate::dir_path(&path),
+            cmdr_fs::log_private::LogPrivate::dir_path(path.as_str()),
         );
         return TimedOut {
             data: (),

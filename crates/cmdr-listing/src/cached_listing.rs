@@ -8,9 +8,7 @@
 
 use crate::rt::Instant;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::borrow::Cow;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLockReadGuard};
 
@@ -99,21 +97,6 @@ impl ListingPath {
     pub(crate) fn as_path(&self) -> &AppPath {
         &self.0
     }
-}
-
-/// A path the backends' listing seam (`cmdr_fs::volume::host::ListingHost`) hands
-/// the engine as `std::path`, as the app path the engine keys listings on, byte
-/// for byte. ❗ The engine's one way in from that seam: it speaks `std::path`
-/// until the write engine's oracle callers (`cmdr-operations`) hold app paths, and
-/// every `&Path` entry point (`directory_changed`, `authoritative_listing`,
-/// `refresh_archive_listings`, `listings_for_local_path`) crosses here.
-pub(crate) fn from_host_seam(path: &Path) -> Cow<'_, AppPath> {
-    AppPath::legacy_unchecked(path)
-}
-
-/// [`from_host_seam`]'s way back out, for `open_listing_paths`' answer.
-pub(crate) fn to_host_seam(path: &AppPath) -> PathBuf {
-    path.as_std_legacy().into_owned()
 }
 
 /// Cached directory listing for on-demand virtual scrolling.

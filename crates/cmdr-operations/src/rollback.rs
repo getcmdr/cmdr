@@ -268,15 +268,13 @@ impl RollbackRunner for ReversalRunner {
                     value,
                 } => {
                     volume.write_xattr(path, name, value).await?;
-                    // The listings seam files panes by `std::path`, so the folder is the
-                    // `Path` parent it always was (`sftp://h` for `sftp://h/a`, where the
-                    // app path's own parent is the root `sftp://h/`).
-                    let path = std_seam_path(path);
+                    // The panes showing the file's folder, by its app path, as the listings
+                    // key them.
                     if let Some(parent) = path.parent() {
                         self.state.scope().host().listings().row_xattrs_may_have_changed(
                             volume_id,
                             parent,
-                            vec![path.to_path_buf()],
+                            vec![path.to_owned()],
                         );
                     }
                     Ok(())

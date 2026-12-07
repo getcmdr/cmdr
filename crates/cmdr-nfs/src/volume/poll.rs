@@ -28,10 +28,11 @@
 //! and goes inside one tick, so it can't vouch for a pre-flight.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::http_session::{HttpBackend, HttpConnectionState};
 use cmdr_fs::volume::remote_paths::RemoteRoot;
@@ -71,7 +72,7 @@ struct Remembered {
 /// One folder the store shows, with its server path (`None` off this volume).
 struct Shown {
     /// The store's own spelling, what a change is reported under.
-    path: PathBuf,
+    path: AppPathBuf,
     remote: Option<String>,
 }
 
@@ -165,7 +166,7 @@ impl NfsVolumeInner {
             .open_listing_paths(&self.volume_id)
             .into_iter()
             .map(|path| Shown {
-                remote: volume.root.to_remote_path(&path),
+                remote: volume.root.to_remote(&path),
                 path,
             })
             .collect();
@@ -241,7 +242,7 @@ impl NfsVolumeInner {
                 }
             }
         }
-        let moved: Vec<PathBuf> = shown
+        let moved: Vec<AppPathBuf> = shown
             .iter()
             .filter(|one| {
                 one.remote

@@ -248,7 +248,7 @@ impl ArchiveVolume {
         };
         *watch = super::watch::start_watch(
             native,
-            std_view(&self.archive_path).into_owned(),
+            self.archive_path.clone(),
             parent_volume_id.to_string(),
             Arc::clone(&self.cache),
             self.host.clone(),

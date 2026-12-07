@@ -21,8 +21,10 @@ the panes' name order, plus space, macOS metadata, and the mount probes. The fir
 (`directory_changed`, `local_watch_coverage`, `sort_listing`; the app answers them in
 `apps/desktop/src-tauri/src/listing_host/backends.rs`), and the rest is OS-probe code that lives here, so the backend
 names nothing in the app. `patch_listing_after_local_mutation` stays the backend's own: it `std::fs`-stats the changed
-entry, which no backend on a protocol can do. The host is a required argument, ❗ never a default: a production volume
-on `VolumeHost::detached()` would silently turn off the scan oracle's fast path and leave panes stale after every local
+entry, which no backend on a protocol can do, and names the folder to the host by its app path (POSIX: the native path
+through `from_native_unicode`; a folder that would need an escape keys no pane while escapes aren't live, so its patch
+is skipped and logged). The host is a required argument, ❗ never a default: a production volume on
+`VolumeHost::detached()` would silently turn off the scan oracle's fast path and leave panes stale after every local
 copy. The git portal is ❌ not a coupling: it reaches a repo's virtual trees through a route plus a listing overlay, and
 `local_posix.rs` names git nowhere (`apps/desktop/src-tauri/src/file_system/git/DETAILS.md` § "Two seams, no hooks").
 Seam rationale: `crates/cmdr-fs/src/volume/host/DETAILS.md`.

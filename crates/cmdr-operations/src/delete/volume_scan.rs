@@ -341,7 +341,12 @@ impl DeleteScan<'_> {
         // Falls through to `volume.list_directory` on miss, preserving the
         // per-entry progress callback for slow MTP listings.
         Ok(
-            match state.scope().host().listings().authoritative_listing(volume_id, path) {
+            match state
+                .scope()
+                .host()
+                .listings()
+                .authoritative_listing(volume_id, path_app)
+            {
                 Some(cached) => {
                     // The cached listing is already complete, so synthesize a
                     // single end-of-listing progress tick (with the tally we'd

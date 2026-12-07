@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
@@ -400,10 +401,15 @@ impl<E> Walk<'_, '_, E> {
             // Oracle short-circuit: if a watcher-backed listing exists for this
             // dir, walk it from cache instead of hitting the disk. Each child
             // folder is visited like any other, which re-applies the oracle.
-            let children = match self
-                .volume_id
-                .and_then(|vid| ctx.listings.authoritative_listing(vid, path))
-            {
+            //
+            // The walk's path is native, so it crosses to the app path the listings
+            // key on as plain Unicode text. A folder whose name would need an escape
+            // has no pane listing (escapes aren't live), so it reads the disk: its
+            // native path walks on, nothing is dropped.
+            let children = match self.volume_id.and_then(|vid| {
+                let app = AppPathBuf::from_native_unicode(path).ok()?;
+                ctx.listings.authoritative_listing(vid, &app)
+            }) {
                 Some(cached) => Children::Cached(cached.into_iter()),
                 None => {
                     let entries = cmdr_fs::dir_read::read_dir(path).map_err(|e| (ctx.on_io_error)(path, e))?;

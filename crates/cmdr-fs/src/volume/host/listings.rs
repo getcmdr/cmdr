@@ -11,9 +11,9 @@
 //! [`FullRefresh`](DirectoryChange::FullRefresh), not 250 000 calls.
 
 use std::future::Future;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
+use crate::app_path::{AppPath, AppPathBuf};
 use crate::entry::FileEntry;
 use crate::volume::{DirectoryChange, DirectoryRead, WatchCoverage};
 
@@ -33,7 +33,7 @@ pub trait ListingHost: Send + Sync {
     /// writes that came in through `Volume::write_from_stream`. Watchers on
     /// network and device protocols are lossy under load, so a pane that waited
     /// for the watcher event would show a stale directory after a copy.
-    fn directory_changed(&self, volume_id: &str, parent_path: &Path, change: DirectoryChange);
+    fn directory_changed(&self, volume_id: &str, parent_path: &AppPath, change: DirectoryChange);
 
     /// The backend is about to re-read `parent_path` on `volume_id` itself, to
     /// report it as [`DirectoryChange::Replaced`]: call right before the read,
@@ -43,7 +43,7 @@ pub trait ListingHost: Send + Sync {
     /// isn't undone by the older entries. One call per re-read, ❌ never per
     /// entry. The default dates nothing ([`DirectoryRead::undated`]), the right
     /// answer for a host with no panes.
-    fn begin_directory_read(&self, _volume_id: &str, _parent_path: &Path) -> DirectoryRead {
+    fn begin_directory_read(&self, _volume_id: &str, _parent_path: &AppPath) -> DirectoryRead {
         DirectoryRead::undated()
     }
 
@@ -60,7 +60,7 @@ pub trait ListingHost: Send + Sync {
     /// watch can silently miss changes says so by reporting anything other than
     /// [`WatchCoverage::EveryWriter`] from `Volume::listing_watch_coverage`, and
     /// the oracle then declines for it.
-    fn authoritative_listing(&self, volume_id: &str, path: &Path) -> Option<Vec<FileEntry>>;
+    fn authoritative_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>>;
 
     /// The volume ids under `volume_id_prefix` that a pane is currently showing,
     /// each listed once.
@@ -88,7 +88,7 @@ pub trait ListingHost: Send + Sync {
     /// unspecified.
     ///
     /// The default answers nothing, the right answer for a host with no panes.
-    fn open_listing_paths(&self, _volume_id: &str) -> Vec<PathBuf> {
+    fn open_listing_paths(&self, _volume_id: &str) -> Vec<AppPathBuf> {
         Vec::new()
     }
 
@@ -99,7 +99,7 @@ pub trait ListingHost: Send + Sync {
     /// Apart from [`directory_changed`](Self::directory_changed) because a re-stat
     /// can't see it: a tag lands with no new size, and on a QNAP no new date either.
     /// The default does nothing, the right answer for a host with no panes.
-    fn row_xattrs_may_have_changed(&self, _volume_id: &str, _parent_path: &Path, _paths: Vec<PathBuf>) {}
+    fn row_xattrs_may_have_changed(&self, _volume_id: &str, _parent_path: &AppPath, _paths: Vec<AppPathBuf>) {}
 
     /// The archive file at `archive_path` on `volume_id` changed, so re-read
     /// every open pane at or INSIDE it.
@@ -119,19 +119,19 @@ pub trait ListingHost: Send + Sync {
     fn refresh_archive_listings<'a>(
         &'a self,
         volume_id: &'a str,
-        archive_path: &'a Path,
+        archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
 
-    /// What the live watch on a pane showing the LOCAL directory `abs_path`
-    /// covers, or [`WatchCoverage::None`] when no pane shows it or its watch
-    /// isn't armed yet.
+    /// What the live watch on a pane showing the LOCAL directory `abs_path` (its
+    /// absolute app path, the spelling the listings key on) covers, or
+    /// [`WatchCoverage::None`] when no pane shows it or its watch isn't armed yet.
     ///
     /// For the local backend's `Volume::listing_watch_coverage`: a local volume
     /// doesn't know its own id, so it asks by absolute path. A pure in-memory
     /// read, called once per directory a walker visits, which the dispatch rule
     /// allows; ❌ never a `statfs` here, since the coverage was decided when the
     /// watch was armed.
-    fn local_watch_coverage(&self, _abs_path: &Path) -> WatchCoverage {
+    fn local_watch_coverage(&self, _abs_path: &AppPath) -> WatchCoverage {
         WatchCoverage::None
     }
 
@@ -155,9 +155,9 @@ pub trait ListingHost: Send + Sync {
 pub(super) struct NoListings;
 
 impl ListingHost for NoListings {
-    fn directory_changed(&self, _volume_id: &str, _parent_path: &Path, _change: DirectoryChange) {}
+    fn directory_changed(&self, _volume_id: &str, _parent_path: &AppPath, _change: DirectoryChange) {}
 
-    fn authoritative_listing(&self, _volume_id: &str, _path: &Path) -> Option<Vec<FileEntry>> {
+    fn authoritative_listing(&self, _volume_id: &str, _path: &AppPath) -> Option<Vec<FileEntry>> {
         None
     }
 
@@ -168,7 +168,7 @@ impl ListingHost for NoListings {
     fn refresh_archive_listings<'a>(
         &'a self,
         _volume_id: &'a str,
-        _archive_path: &'a Path,
+        _archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async {})
     }
@@ -179,11 +179,10 @@ pub use recording::RecordingListings;
 
 #[cfg(any(test, feature = "testing"))]
 mod recording {
-    use std::path::PathBuf;
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use super::{DirectoryChange, FileEntry, Future, ListingHost, Path, Pin, WatchCoverage};
+    use super::{AppPath, AppPathBuf, DirectoryChange, FileEntry, Future, ListingHost, Pin, WatchCoverage};
     use crate::ignore_poison::IgnorePoison;
 
     /// A [`ListingHost`] that remembers what it was told, so
@@ -196,14 +195,14 @@ mod recording {
     /// call landed in a per-entry loop.
     #[derive(Default)]
     pub struct RecordingListings {
-        changes: Mutex<Vec<(String, PathBuf, DirectoryChange)>>,
-        watched: Mutex<Vec<(String, PathBuf, Vec<FileEntry>)>>,
+        changes: Mutex<Vec<(String, AppPathBuf, DirectoryChange)>>,
+        watched: Mutex<Vec<(String, AppPathBuf, Vec<FileEntry>)>>,
         open_volumes: Mutex<Vec<String>>,
-        open_paths: Mutex<Vec<(String, PathBuf)>>,
+        open_paths: Mutex<Vec<(String, AppPathBuf)>>,
         authoritative_lookups: AtomicUsize,
-        archive_refreshes: Mutex<Vec<(String, PathBuf)>>,
-        retagged: Mutex<Vec<PathBuf>>,
-        local_coverage: Mutex<Vec<(PathBuf, WatchCoverage)>>,
+        archive_refreshes: Mutex<Vec<(String, AppPathBuf)>>,
+        retagged: Mutex<Vec<AppPathBuf>>,
+        local_coverage: Mutex<Vec<(AppPathBuf, WatchCoverage)>>,
     }
 
     impl RecordingListings {
@@ -217,15 +216,10 @@ mod recording {
         /// a pane were showing that directory with a live watcher on it.
         /// A listing the oracle can answer for is one a pane is showing, so this
         /// registers the volume as open too.
-        pub fn with_authoritative_listing(
-            self,
-            volume_id: &str,
-            path: impl Into<PathBuf>,
-            entries: Vec<FileEntry>,
-        ) -> Self {
+        pub fn with_authoritative_listing(self, volume_id: &str, path: &AppPath, entries: Vec<FileEntry>) -> Self {
             self.watched
                 .lock_ignore_poison()
-                .push((volume_id.to_string(), path.into(), entries));
+                .push((volume_id.to_string(), path.to_owned(), entries));
             self.with_open_listing(volume_id)
         }
 
@@ -247,10 +241,10 @@ mod recording {
         /// [`local_watch_coverage`](super::ListingHost::local_watch_coverage)
         /// lookup, as if a pane were showing the local directory `abs_path` under
         /// a watch that covers that much. Every other path answers `None`.
-        pub fn with_local_watch_coverage(self, abs_path: impl Into<PathBuf>, coverage: WatchCoverage) -> Self {
+        pub fn with_local_watch_coverage(self, abs_path: &AppPath, coverage: WatchCoverage) -> Self {
             self.local_coverage
                 .lock_ignore_poison()
-                .push((abs_path.into(), coverage));
+                .push((abs_path.to_owned(), coverage));
             self
         }
 
@@ -258,8 +252,8 @@ mod recording {
         /// [`open_listing_paths`](super::ListingHost::open_listing_paths) from
         /// now on. Takes `&self` so a cell can open and close panes while a
         /// backend runs.
-        pub fn open_path(&self, volume_id: &str, path: impl Into<PathBuf>) {
-            let path = path.into();
+        pub fn open_path(&self, volume_id: &str, path: &AppPath) {
+            let path = path.to_owned();
             let mut open = self.open_paths.lock_ignore_poison();
             if !open.iter().any(|(vid, shown)| vid == volume_id && *shown == path) {
                 open.push((volume_id.to_string(), path));
@@ -267,14 +261,14 @@ mod recording {
         }
 
         /// The pane on `path` on `volume_id` closes, or moves elsewhere.
-        pub fn close_path(&self, volume_id: &str, path: &Path) {
+        pub fn close_path(&self, volume_id: &str, path: &AppPath) {
             self.open_paths
                 .lock_ignore_poison()
                 .retain(|(vid, shown)| !(vid == volume_id && shown == path));
         }
 
         /// Every change reported so far, in order.
-        pub fn changes(&self) -> Vec<(String, PathBuf, DirectoryChange)> {
+        pub fn changes(&self) -> Vec<(String, AppPathBuf, DirectoryChange)> {
             self.changes.lock_ignore_poison().clone()
         }
 
@@ -290,28 +284,28 @@ mod recording {
         }
 
         /// Every row a re-read of its tags was asked for.
-        pub fn retagged(&self) -> Vec<PathBuf> {
+        pub fn retagged(&self) -> Vec<AppPathBuf> {
             self.retagged.lock_ignore_poison().clone()
         }
 
         /// Every `(volume_id, archive_path)` an archive refresh was asked for.
-        pub fn archive_refreshes(&self) -> Vec<(String, PathBuf)> {
+        pub fn archive_refreshes(&self) -> Vec<(String, AppPathBuf)> {
             self.archive_refreshes.lock_ignore_poison().clone()
         }
     }
 
     impl ListingHost for RecordingListings {
-        fn row_xattrs_may_have_changed(&self, _volume_id: &str, _parent_path: &Path, paths: Vec<PathBuf>) {
+        fn row_xattrs_may_have_changed(&self, _volume_id: &str, _parent_path: &AppPath, paths: Vec<AppPathBuf>) {
             self.retagged.lock_ignore_poison().extend(paths);
         }
 
-        fn directory_changed(&self, volume_id: &str, parent_path: &Path, change: DirectoryChange) {
+        fn directory_changed(&self, volume_id: &str, parent_path: &AppPath, change: DirectoryChange) {
             self.changes
                 .lock_ignore_poison()
-                .push((volume_id.to_string(), parent_path.to_path_buf(), change));
+                .push((volume_id.to_string(), parent_path.to_owned(), change));
         }
 
-        fn authoritative_listing(&self, volume_id: &str, path: &Path) -> Option<Vec<FileEntry>> {
+        fn authoritative_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>> {
             self.authoritative_lookups.fetch_add(1, Ordering::Relaxed);
             self.watched
                 .lock_ignore_poison()
@@ -329,7 +323,7 @@ mod recording {
                 .collect()
         }
 
-        fn open_listing_paths(&self, volume_id: &str) -> Vec<PathBuf> {
+        fn open_listing_paths(&self, volume_id: &str) -> Vec<AppPathBuf> {
             self.open_paths
                 .lock_ignore_poison()
                 .iter()
@@ -341,15 +335,15 @@ mod recording {
         fn refresh_archive_listings<'a>(
             &'a self,
             volume_id: &'a str,
-            archive_path: &'a Path,
+            archive_path: &'a AppPath,
         ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
             self.archive_refreshes
                 .lock_ignore_poison()
-                .push((volume_id.to_string(), archive_path.to_path_buf()));
+                .push((volume_id.to_string(), archive_path.to_owned()));
             Box::pin(async {})
         }
 
-        fn local_watch_coverage(&self, abs_path: &Path) -> WatchCoverage {
+        fn local_watch_coverage(&self, abs_path: &AppPath) -> WatchCoverage {
             self.local_coverage
                 .lock_ignore_poison()
                 .iter()

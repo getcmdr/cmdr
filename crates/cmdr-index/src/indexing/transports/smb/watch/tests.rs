@@ -496,7 +496,11 @@ fn buffer_accumulates_then_discard_clears_it() {
 
     for i in 0..3 {
         let change = DirectoryChange::Added(file_entry(&format!("f{i}.txt"), &format!("/Volumes/share/f{i}.txt"), 1));
-        buffer_change_during_scan(vid, Path::new("/Volumes/share"), &change);
+        buffer_change_during_scan(
+            vid,
+            AppPath::from_normalized("/Volumes/share").expect("canonical"),
+            &change,
+        );
     }
     {
         let buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
@@ -523,15 +527,22 @@ fn buffer_overflow_sets_the_flag_and_stops_growing() {
         let entry = buf.entry(vid.to_string()).or_default();
         entry.changes.reserve(MAX_BUFFERED_CHANGES);
         for _ in 0..MAX_BUFFERED_CHANGES {
-            entry
-                .changes
-                .push((std::path::PathBuf::from("/Volumes/share"), DirectoryChange::FullRefresh));
+            entry.changes.push((
+                AppPath::from_normalized("/Volumes/share")
+                    .expect("canonical")
+                    .to_owned(),
+                DirectoryChange::FullRefresh,
+            ));
         }
     }
 
     // One more push must trip overflow and NOT grow the buffer past the cap.
     let change = DirectoryChange::Added(file_entry("x.txt", "/Volumes/share/x.txt", 1));
-    buffer_change_during_scan(vid, Path::new("/Volumes/share"), &change);
+    buffer_change_during_scan(
+        vid,
+        AppPath::from_normalized("/Volumes/share").expect("canonical"),
+        &change,
+    );
     {
         let buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
         let b = buf.get(vid).expect("buffer present");

@@ -402,8 +402,7 @@ fn stats_from_watched_panes(
 
     let mut answered = Vec::new();
     for (parent, children) in by_parent {
-        // The listing oracle still keys by `std::path`: the bridge's spelling of the folder.
-        let listing = listings.authoritative_listing(source_volume_id, &parent.as_std_legacy());
+        let listing = listings.authoritative_listing(source_volume_id, parent);
         let by_name: HashMap<&str, &FileEntry> = listing
             .iter()
             .flatten()

@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use super::Listings;
-use super::testing::{TestEngine, TestListing, TestListingGuard, WatchCoverageVolume, app};
+use super::testing::{TestEngine, TestListing, TestListingGuard, WatchCoverageVolume, app, app_text};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::{Volume, WatchCoverage};
@@ -212,7 +212,7 @@ fn open_listing_paths_answers_each_shown_directory_on_the_volume_once() {
 
     assert_eq!(
         engine.open_listing_paths(&vid),
-        [std::path::Path::new("/shown/a"), std::path::Path::new("/shown/b")],
+        [app_text("/shown/a"), app_text("/shown/b")],
         "two panes on one directory answer once, and another volume's pane not at all"
     );
 

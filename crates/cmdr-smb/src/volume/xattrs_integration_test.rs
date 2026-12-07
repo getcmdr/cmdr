@@ -186,7 +186,10 @@ async fn smb_integration_another_clients_tag_reaches_the_listing_host() {
         })
     };
     wait_until_async(Duration::from_secs(20), "a re-read of the row is asked for", || {
-        recording.retagged().iter().any(|path| path == &expected)
+        recording
+            .retagged()
+            .iter()
+            .any(|path| Some(path.as_str()) == expected.to_str())
     })
     .await;
     tagger.abort();

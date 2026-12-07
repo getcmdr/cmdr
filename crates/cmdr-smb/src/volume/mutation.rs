@@ -19,8 +19,6 @@ use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{MutationEvent, Volume, VolumeError};
 use log::{debug, warn};
-use std::borrow::Cow;
-use std::path::Path;
 
 impl SmbVolume {
     /// Writes `content` to a file that must not already exist, then tells the
@@ -416,7 +414,7 @@ impl SmbVolume {
         // listing on the volume, so a per-entry caller turns one directory into
         // a quadratic sweep.
         let listings = self.inner.host().listings();
-        let listing = listing_key(parent_path);
+        let listing = parent_path;
 
         match mutation {
             MutationEvent::Created(ref name) | MutationEvent::Modified(ref name) => {
@@ -430,7 +428,7 @@ impl SmbVolume {
                         } else {
                             DirectoryChange::Modified(entry)
                         };
-                        listings.directory_changed(&self.inner.volume_id, &listing, change);
+                        listings.directory_changed(&self.inner.volume_id, listing, change);
                     }
                     Err(e) => {
                         warn!(
@@ -442,7 +440,7 @@ impl SmbVolume {
                 }
             }
             MutationEvent::Deleted(name) => {
-                listings.directory_changed(&self.inner.volume_id, &listing, DirectoryChange::Removed(name));
+                listings.directory_changed(&self.inner.volume_id, listing, DirectoryChange::Removed(name));
             }
             MutationEvent::Renamed { from, to } => {
                 let Some(new_path) = child_of(parent_path, &to) else {
@@ -452,7 +450,7 @@ impl SmbVolume {
                     Ok(entry) => {
                         listings.directory_changed(
                             &self.inner.volume_id,
-                            &listing,
+                            listing,
                             DirectoryChange::Renamed {
                                 old_name: from,
                                 new_entry: entry,
@@ -479,13 +477,6 @@ impl SmbVolume {
 fn child_of(parent: &AppPath, name: &str) -> Option<cmdr_fs::app_path::AppPathBuf> {
     let name = AppNameBuf::from_typed(name, Namer::HOST).ok()?;
     ListedFolder::new(parent).join(&name).ok()
-}
-
-/// The `std::path` value the app's listing host files a listing under. ❗ This
-/// crate's one crossing to it: the host keys listings by `std::path` until it
-/// speaks app paths, and the bridge hands back the exact native bytes.
-pub(super) fn listing_key(path: &AppPath) -> Cow<'_, Path> {
-    path.as_std_legacy()
 }
 
 /// Whether two share paths name the same entry on a case-insensitive share.

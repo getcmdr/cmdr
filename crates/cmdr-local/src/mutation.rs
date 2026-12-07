@@ -11,6 +11,7 @@ use std::borrow::Cow;
 use std::path::Path;
 
 use super::reading::{ListingDir, located, single_entry};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::{DirectoryChange, MutationEvent};
@@ -27,36 +28,56 @@ use cmdr_fs::volume::{DirectoryChange, MutationEvent};
 /// own entry and calls its `ListingHost::directory_changed` directly instead.
 ///
 /// `parent_path` is a native path (on Windows either spelling, `C:\x` or the app path's
-/// `C:/x`). Fire-and-forget: a failed stat logs and drops the patch, because the mutation
-/// it follows has already succeeded and a watcher event may still land.
+/// `C:/x`). The listing host hears of it by its app path: the one `located` reads it as, or on
+/// macOS and Linux, where the OS path's text is the app path's, the path itself read through
+/// `from_native_unicode`. A name that would need an escape has no listing to patch (no pane
+/// keys on an escape while `ESCAPES_LIVE` is off), so that patch is skipped and logged.
+/// Fire-and-forget: a failed stat logs and drops the patch, because the mutation it follows
+/// has already succeeded and a watcher event may still land.
 pub fn patch_listing_after_local_mutation(
     listings: &dyn ListingHost,
     volume_id: &str,
     parent_path: &Path,
     mutation: MutationEvent,
 ) {
-    match located(parent_path) {
-        Ok((os, app)) => patch_after_local_mutation(
-            listings,
-            volume_id,
-            parent_path,
-            &ListingDir::new(os, app.map(Cow::Owned)),
-            mutation,
-        ),
-        Err(e) => log::warn!(
-            "notify_mutation: no local path for {}: {e}",
-            LogPrivate::path(parent_path)
-        ),
-    }
+    let (os, app) = match located(parent_path) {
+        Ok(found) => found,
+        Err(e) => {
+            log::warn!(
+                "notify_mutation: no local path for {}: {e}",
+                LogPrivate::path(parent_path)
+            );
+            return;
+        }
+    };
+    let host_path = match &app {
+        Some(app) => Cow::Borrowed(app.as_app_path()),
+        None => match AppPathBuf::from_native_unicode(parent_path) {
+            Ok(app) => Cow::Owned(app),
+            Err(e) => {
+                log::debug!(
+                    "notify_mutation: {} isn't an app path yet, no pane patch: {e}",
+                    LogPrivate::path(parent_path)
+                );
+                return;
+            }
+        },
+    };
+    patch_after_local_mutation(
+        listings,
+        volume_id,
+        &host_path,
+        &ListingDir::new(os, app.as_deref().map(Cow::Borrowed)),
+        mutation,
+    );
 }
 
 /// [`patch_listing_after_local_mutation`] for the folder `parent`, which the listing host
-/// hears of as `parent_path`: `ListingHost` still takes `std::path` for an app path, and goes
-/// typed with the app's listing host (plan milestone 10c).
+/// hears of as its app path `parent_path`.
 pub(crate) fn patch_after_local_mutation(
     listings: &dyn ListingHost,
     volume_id: &str,
-    parent_path: &Path,
+    parent_path: &AppPath,
     parent: &ListingDir<'_>,
     mutation: MutationEvent,
 ) {
@@ -68,7 +89,7 @@ pub(crate) fn patch_after_local_mutation(
             log::warn!(
                 "notify_mutation: no local path for the name {} in {}",
                 LogPrivate::name(name),
-                LogPrivate::path(parent_path)
+                LogPrivate::path(parent_path.as_str())
             );
             Err(())
         }

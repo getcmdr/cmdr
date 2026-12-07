@@ -158,12 +158,15 @@ mod tests {
         let host = host();
         host.listings().directory_changed(
             "test://volume-host/detached",
-            std::path::Path::new("/nowhere"),
+            cmdr_fs::app_path::AppPath::from_normalized("/nowhere").expect("canonical"),
             cmdr_fs::volume::DirectoryChange::FullRefresh,
         );
         assert!(
             host.listings()
-                .authoritative_listing("test://volume-host/detached", std::path::Path::new("/nowhere"))
+                .authoritative_listing(
+                    "test://volume-host/detached",
+                    cmdr_fs::app_path::AppPath::from_normalized("/nowhere").expect("canonical"),
+                )
                 .is_none()
         );
         assert!(

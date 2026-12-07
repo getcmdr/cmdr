@@ -520,7 +520,7 @@ async fn a_deep_destination_is_created_whole_and_reported_as_created() {
             // ❗ The APP spelling, prefix and all: `display_path_for` answers what a
             // pane holds, so a patch keyed on the bare server path would never
             // reach the pane it is for.
-            .filter(|(_, parent, _)| parent.to_str() == Some(app_at(&volume, &dir).as_str()))
+            .filter(|(_, parent, _)| parent.as_str() == app_at(&volume, &dir).as_str())
             .count(),
         1,
         "the SHALLOWEST new directory is the one a pane could be showing the parent of; \

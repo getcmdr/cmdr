@@ -14,11 +14,11 @@
 //! A discovery storm is one re-list per quiet window, ❌ never one per event.
 
 use std::future::Future;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::{DirectoryChange, DirectoryRead};
 
 use crate::network::share_list_path::NetworkPath;
@@ -78,17 +78,15 @@ pub(crate) struct AppServersList {
 impl AppServersList {
     /// Every spelling of `smb://` and of a share list a listing on the volume is open at,
     /// as the listing host seam hands it back: what a change is reported under.
-    fn shown_at(&self) -> Vec<PathBuf> {
-        let mut paths: Vec<PathBuf> = crate::listing_host::listings()
+    fn shown_at(&self) -> Vec<AppPathBuf> {
+        let mut paths: Vec<AppPathBuf> = crate::listing_host::listings()
             .open_listing_paths(&self.volume_id)
             .into_iter()
             .filter(|path| {
-                path.to_str().is_some_and(|text| {
-                    matches!(
-                        NetworkPath::of(text),
-                        NetworkPath::ServersList | NetworkPath::ShareList(_)
-                    )
-                })
+                matches!(
+                    NetworkPath::of(path.as_str()),
+                    NetworkPath::ServersList | NetworkPath::ShareList(_)
+                )
             })
             .collect();
         paths.sort();
@@ -114,7 +112,7 @@ impl ServersList for AppServersList {
         };
         let mut server_entries = None;
         for path in self.shown_at() {
-            let Some(text) = path.to_str() else { continue };
+            let text = path.as_str();
             let entries = match NetworkPath::of(text) {
                 NetworkPath::ServersList => server_entries.get_or_insert_with(|| servers.server_entries()).clone(),
                 _ => match servers.cached_share_list_entries(text) {

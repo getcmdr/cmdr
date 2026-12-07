@@ -32,7 +32,7 @@
 //! every call site is written against the shape that survives de-globalization,
 //! so moving the state inside costs no call-site churn.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use cmdr_fs::entry::FileEntry;
@@ -760,7 +760,12 @@ impl Index {
     ///
     /// Cheap and non-blocking. During a walk of that volume the change is
     /// buffered and replayed afterwards, so a live stream can't race the walk.
-    pub fn apply_directory_change(&self, volume_id: &str, parent_path: &Path, change: &DirectoryChange) {
+    pub fn apply_directory_change(
+        &self,
+        volume_id: &str,
+        parent_path: &cmdr_fs::app_path::AppPath,
+        change: &DirectoryChange,
+    ) {
         crate::indexing::transports::smb::watch::apply_smb_change(volume_id, parent_path, change);
     }
 

@@ -605,18 +605,18 @@ impl Volume for LocalPosixVolume {
         mutation: cmdr_fs::volume::MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
-            // The listing host is told the folder as the caller named it, as before app
-            // paths: a bridge value's own text, unresolved, until its crate sends typed ones.
+            // The listing host is told the folder as the caller named it: its app path, a
+            // bridge value's own text unresolved, until its crate sends typed ones.
             let listings = self.host.listings();
             match self.located(parent_path) {
                 (os, Some(app)) => {
                     let parent = ListingDir::new(Cow::Borrowed(os.as_path()), Some(Cow::Borrowed(app)));
-                    crate::mutation::patch_after_local_mutation(listings, volume_id, &os, &parent, mutation);
+                    crate::mutation::patch_after_local_mutation(listings, volume_id, app, &parent, mutation);
                 }
                 (_, None) => {
                     let given = parent_path.as_std_legacy();
                     let parent = ListingDir::new(Cow::Borrowed(&*given), None);
-                    crate::mutation::patch_after_local_mutation(listings, volume_id, &given, &parent, mutation);
+                    crate::mutation::patch_after_local_mutation(listings, volume_id, parent_path, &parent, mutation);
                 }
             }
         })
@@ -628,10 +628,17 @@ impl Volume for LocalPosixVolume {
 
     fn listing_watch_coverage(&self, path: &AppPath) -> WatchCoverage {
         // Resolve relative-to-volume paths to their absolute form so the comparison
-        // against the listing cache (which stores absolute paths) lines up.
-        let abs_path = self.os_path(path);
-        // By path: this volume doesn't know its own id (the registry assigns it).
-        self.host.listings().local_watch_coverage(&abs_path)
+        // against the listing cache (which stores absolute app paths) lines up. By path:
+        // this volume doesn't know its own id (the registry assigns it).
+        match self.located(path) {
+            (_, Some(app)) => self.host.listings().local_watch_coverage(app),
+            // A bridge value, anchored at the root: its OS path's text is its app path. One
+            // that would need an escape keys no listing (escapes aren't live), so no watch.
+            (abs_path, None) => match AppPathBuf::from_native_unicode(&abs_path) {
+                Ok(app) => self.host.listings().local_watch_coverage(&app),
+                Err(_) => WatchCoverage::None,
+            },
+        }
     }
 
     fn local_path(&self) -> Option<AppPathBuf> {

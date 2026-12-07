@@ -309,17 +309,17 @@ async fn a_change_under_another_phones_path_never_lands_in_this_phones_index() {
     let index_host = crate::index_host::index();
     index_host.apply_directory_change(
         &phone.volume_id,
-        Path::new(&other_sdcard),
+        cmdr_fs::app_path::AppPath::from_normalized(&other_sdcard).expect("a canonical adb path"),
         &DirectoryChange::Added(a_file(&other_sdcard, "from-another-phone.txt")),
     );
     index_host.apply_directory_change(
         &phone.volume_id,
-        Path::new(&lookalike_sdcard),
+        cmdr_fs::app_path::AppPath::from_normalized(&lookalike_sdcard).expect("a canonical adb path"),
         &DirectoryChange::Added(a_file(&lookalike_sdcard, "from-a-lookalike-serial.txt")),
     );
     index_host.apply_directory_change(
         &phone.volume_id,
-        Path::new(&own_sdcard),
+        cmdr_fs::app_path::AppPath::from_normalized(&own_sdcard).expect("a canonical adb path"),
         &DirectoryChange::Added(a_file(&own_sdcard, "from-this-phone.txt")),
     );
 
@@ -439,12 +439,12 @@ async fn a_change_under_a_tree_the_walk_keeps_out_never_lands() {
     let index_host = crate::index_host::index();
     index_host.apply_directory_change(
         &volume_id,
-        Path::new(&data_dir),
+        cmdr_fs::app_path::AppPath::from_normalized(&data_dir).expect("a canonical adb path"),
         &DirectoryChange::Added(a_file(&data_dir, "pushed.bin")),
     );
     index_host.apply_directory_change(
         &volume_id,
-        Path::new(&download),
+        cmdr_fs::app_path::AppPath::from_normalized(&download).expect("a canonical adb path"),
         &DirectoryChange::Added(a_file(&download, "copied.txt")),
     );
 

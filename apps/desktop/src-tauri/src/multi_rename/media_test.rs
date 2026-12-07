@@ -51,9 +51,11 @@ fn change_file(listing: &TestListingGuard, dir: &Path, name: &str, bytes: &[u8])
         .into_iter()
         .find(|e| e.name == name)
         .expect("the file lists");
-    listing
-        .engine()
-        .directory_changed("root", dir, DirectoryChange::Modified(entry));
+    listing.engine().directory_changed(
+        "root",
+        &crate::test_support::native_app_path(dir),
+        DirectoryChange::Modified(entry),
+    );
 }
 
 fn titled(title: &str) -> MediaFacts {

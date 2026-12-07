@@ -397,9 +397,9 @@ impl PaneOrderListings {
 }
 
 impl ListingHost for PaneOrderListings {
-    fn directory_changed(&self, _volume_id: &str, _parent_path: &Path, _change: DirectoryChange) {}
+    fn directory_changed(&self, _volume_id: &str, _parent_path: &AppPath, _change: DirectoryChange) {}
 
-    fn authoritative_listing(&self, _volume_id: &str, _path: &Path) -> Option<Vec<FileEntry>> {
+    fn authoritative_listing(&self, _volume_id: &str, _path: &AppPath) -> Option<Vec<FileEntry>> {
         None
     }
 
@@ -410,7 +410,7 @@ impl ListingHost for PaneOrderListings {
     fn refresh_archive_listings<'a>(
         &'a self,
         _volume_id: &'a str,
-        _archive_path: &'a Path,
+        _archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async {})
     }
@@ -474,11 +474,11 @@ impl PaneListings {
 }
 
 impl ListingHost for PaneListings {
-    fn directory_changed(&self, volume_id: &str, parent_path: &Path, change: DirectoryChange) {
+    fn directory_changed(&self, volume_id: &str, parent_path: &AppPath, change: DirectoryChange) {
         self.panes.directory_changed(volume_id, parent_path, change);
     }
 
-    fn authoritative_listing(&self, volume_id: &str, path: &Path) -> Option<Vec<FileEntry>> {
+    fn authoritative_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>> {
         self.panes.authoritative_listing(volume_id, path)
     }
 
@@ -489,7 +489,7 @@ impl ListingHost for PaneListings {
     fn refresh_archive_listings<'a>(
         &'a self,
         volume_id: &'a str,
-        archive_path: &'a Path,
+        archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move { self.panes.refresh_archive_listings(volume_id, archive_path).await })
     }

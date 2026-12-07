@@ -28,7 +28,6 @@ mod measure;
 mod measure_test;
 mod publish;
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -38,6 +37,7 @@ use serde::{Deserialize, Serialize};
 use tokio::time::MissedTickBehavior;
 
 use crate::file_system::volume::Volume;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_listing::ListingId;
 
 use super::refresh::RowSizes;
@@ -82,7 +82,7 @@ pub struct FolderSizeCountOutcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CountPlan {
     pub volume_id: String,
-    pub dir: PathBuf,
+    pub dir: AppPathBuf,
     pub folders: Vec<PlannedFolder>,
 }
 
@@ -122,7 +122,7 @@ pub(crate) fn plan(
                 .filter(|entry| entry.is_directory && !entry.is_symlink)
                 .filter(|entry| match only {
                     Some(paths) => paths.contains(&entry.path),
-                    None => !is_a_view_row(&dir, &crate::app_text::as_std_path_text(&entry.path)),
+                    None => !is_a_view_row(&dir, &entry.path),
                 })
                 .filter(|entry| {
                     let exact = entry.recursive_size.is_some() && entry.recursive_size_complete == Some(true);
@@ -157,18 +157,16 @@ pub(crate) fn plan(
 ///
 /// Lexical on purpose: the plan runs synchronously over cached rows. Inside a
 /// view (`dir` routed too) every row is real to that view and counts.
-fn is_a_view_row(dir: &Path, row: &Path) -> bool {
+///
+/// `row` is the row's own path text; the git portal reads both places as `std::path`
+/// text (`cmdr_git`'s surface is capped).
+fn is_a_view_row(dir: &AppPath, row: &str) -> bool {
     use crate::file_system::git::wiring::portal_serves;
+    use crate::file_system::volume::manager::lexical_spelling;
     use cmdr_fs::restic_view::runs_through_view;
-    let in_a_view = |path: &Path| runs_through_view(&counted_dir_as_app_path(path));
-    (portal_serves(row) && !portal_serves(dir)) || (in_a_view(row) && !in_a_view(dir))
-}
-
-/// A counted folder (the listing's `PathBuf` location) as the routing seam reads
-/// it, crossed through the bridge byte for byte. Goes when the listing engine's
-/// locations are app paths.
-fn counted_dir_as_app_path(dir: &Path) -> cmdr_fs::app_path::AppPathBuf {
-    cmdr_fs::app_path::AppPath::legacy_unchecked(dir).into_owned()
+    let row_in_a_view = AppPath::from_listed_row(row).is_ok_and(|row| runs_through_view(&row));
+    (portal_serves(&crate::app_text::as_std_path_text(row)) && !portal_serves(&lexical_spelling(dir)))
+        || (row_in_a_view && !runs_through_view(dir))
 }
 
 /// Counts the folders [`plan`] picks, resolving the listing's volume the way a
@@ -191,7 +189,7 @@ pub(crate) async fn count(
         plan,
         async move {
             crate::file_system::volume::manager::get_volume_manager()
-                .resolve(&volume_id, &counted_dir_as_app_path(&dir))
+                .resolve(&volume_id, &dir)
                 .await
                 .volume
         },

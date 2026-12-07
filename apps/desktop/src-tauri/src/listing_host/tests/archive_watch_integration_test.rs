@@ -127,7 +127,7 @@ async fn refresh_reflects_a_new_entry_and_leaves_outside_listings_alone() {
     // reliance on FSEvents timing).
     fixture.rewrite(&[stored("a.txt", b"a".to_vec()), stored("b.txt", b"bb".to_vec())]);
     AppListings
-        .refresh_archive_listings(&volume_id, &fixture.zip_path)
+        .refresh_archive_listings(&volume_id, &crate::test_support::native_app_path(&fixture.zip_path))
         .await;
 
     let mut inner = inner_listing.entry_names();
@@ -174,7 +174,7 @@ async fn a_truncated_midwrite_archive_keeps_the_previous_listing() {
     // directory / EOCD yet — an unreadable archive.
     std::fs::write(&fixture.zip_path, b"PK\x03\x04half-written-no-central-directory").expect("truncate");
     AppListings
-        .refresh_archive_listings(&volume_id, &fixture.zip_path)
+        .refresh_archive_listings(&volume_id, &crate::test_support::native_app_path(&fixture.zip_path))
         .await;
 
     let mut names = listing.entry_names();

@@ -436,10 +436,9 @@ async fn recorded_phone(serial: &str, tree: FakeTree) -> RecordedPhone {
 impl RecordedPhone {
     /// Whether the pane showing `dir` was told `matches` about it.
     fn was_told(&self, dir: &Path, matches: impl Fn(&DirectoryChange) -> bool) -> bool {
-        self.listings
-            .changes()
-            .iter()
-            .any(|(volume_id, parent, change)| *volume_id == self.volume_id && parent == dir && matches(change))
+        self.listings.changes().iter().any(|(volume_id, parent, change)| {
+            *volume_id == self.volume_id && Some(parent.as_str()) == dir.to_str() && matches(change)
+        })
     }
 
     fn device_node(&self, device_path: &str) -> Option<FakeNode> {
@@ -453,7 +452,7 @@ impl RecordedPhone {
             .changes()
             .iter()
             .map(|(_, parent, change)| {
-                let parent = parent.display();
+                let parent = parent.as_str();
                 match change {
                     DirectoryChange::Added(entry) => format!("added {parent}/{}", entry.name),
                     DirectoryChange::Removed(name) => format!("removed {parent}/{name}"),

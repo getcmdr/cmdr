@@ -85,13 +85,15 @@ where
 /// re-entered, getcmdr/cmdr-reports#55), and a remote parent has no watch at all.
 /// The parsed index goes first, since the cache key can miss the change.
 async fn show_the_edit(host: &EngineHost, parent_volume_id: &str, archive_path: &Path) {
-    host.volumes().forget_archive_index(&archive_app_path(archive_path));
+    let archive = archive_app_path(archive_path);
+    host.volumes().forget_archive_index(&archive);
     host.listings()
-        .refresh_archive_listings(parent_volume_id, archive_path)
+        .refresh_archive_listings(parent_volume_id, &archive)
         .await;
 }
 
-/// The edited archive as the registry names it (`OperationVolumes::forget_archive_index`):
+/// The edited archive as the registry and the listings name it
+/// (`OperationVolumes::forget_archive_index`, `ListingHost::refresh_archive_listings`):
 /// a path on the local disk as the OS spells it (Windows' `C:\…` is the app's `C:/…`, which
 /// the routed archive's id hashes from its native file), anything else (a scheme path on a
 /// remote parent, a name that isn't Unicode text) through the bridge, its text as held.

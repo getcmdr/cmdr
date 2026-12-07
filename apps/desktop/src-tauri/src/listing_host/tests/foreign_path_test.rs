@@ -6,7 +6,6 @@
 
 use cmdr_fs::app_path::AppPath;
 use std::future::Future;
-use std::path::Path;
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
@@ -129,7 +128,7 @@ async fn a_listing_read_while_the_backend_is_replaced_lands_on_the_stored_spelli
         listing
             .engine()
             .location(&listing.listing_id())
-            .is_some_and(|(_, path)| path == Path::new(STORED))
+            .is_some_and(|(_, path)| path.as_str() == STORED)
     };
     wait_until_async(
         std::time::Duration::from_secs(5),

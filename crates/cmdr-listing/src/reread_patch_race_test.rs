@@ -22,7 +22,6 @@ use tokio::sync::Notify;
 
 use super::Listings;
 use super::RefreshOutcome;
-use super::cached_listing::to_host_seam;
 use super::patch_log::MAX_TRACKED_PATCHES;
 use super::read_generation_test::{
     GatedListVolume, Read, entry, names, register, register_on_this_runtime, spawn_full_refresh,
@@ -691,9 +690,7 @@ async fn a_file_added_while_a_backend_read_the_directory_stays_after_its_replace
     let (engine, volume_id, dir, volume) = register("race-replaced", Vec::new());
     volume.put(entry(&dir, "alpha"));
     let listing = listing(&engine, &volume_id, &dir, vec![entry(&dir, "alpha")], "race-replaced");
-    let host_dir = to_host_seam(&dir);
-
-    let read = engine.begin_directory_read(&volume_id, &host_dir);
+    let read = engine.begin_directory_read(&volume_id, &dir);
     volume.put(entry(&dir, "bravo"));
     engine.observe_children(
         &listing.listing_id(),
@@ -704,7 +701,7 @@ async fn a_file_added_while_a_backend_read_the_directory_stays_after_its_replace
     // The backend read before bravo existed.
     engine.directory_changed(
         &volume_id,
-        &host_dir,
+        &dir,
         DirectoryChange::Replaced {
             entries: vec![entry(&dir, "alpha")],
             read,
@@ -737,7 +734,7 @@ fn an_undated_replaced_lands_as_of_its_arrival() {
 
     engine.directory_changed(
         &volume_id,
-        &to_host_seam(&dir),
+        &dir,
         DirectoryChange::Replaced {
             entries: vec![entry(&dir, "alpha"), entry(&dir, "bravo")],
             read: DirectoryRead::undated(),

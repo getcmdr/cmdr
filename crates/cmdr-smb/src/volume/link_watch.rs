@@ -26,7 +26,7 @@
 //!   so the fresh-listing oracle reads again. A listing that opens later starts
 //!   a watch that gave up again.
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};

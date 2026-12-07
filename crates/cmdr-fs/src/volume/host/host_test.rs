@@ -11,6 +11,7 @@ use super::credentials::{InMemoryCredentials, StoredCredentials};
 use super::events::{RecordingVolumeEvents, VolumeConnection};
 use super::indexing::{RecordingIndexNotifier, WatchGap};
 use super::listings::{ListingHost, RecordingListings};
+use crate::app_path::AppPath;
 use crate::entry::FileEntry;
 use crate::volume::DirectoryChange;
 
@@ -21,7 +22,7 @@ use crate::volume::DirectoryChange;
 #[test]
 fn a_detached_host_answers_every_seam() {
     let host = VolumeHost::detached();
-    let path = Path::new("/somewhere/else");
+    let path = app("/somewhere/else");
 
     host.listings()
         .directory_changed("vol", path, DirectoryChange::Removed("gone.txt".to_string()));
@@ -106,7 +107,8 @@ fn thread_name() -> Option<String> {
 /// nothing crosses wires on the way.
 #[test]
 fn what_a_backend_reports_reaches_the_installed_seam() {
-    let listings = Arc::new(RecordingListings::new().with_authoritative_listing("share", "/share/open", Vec::new()));
+    let listings =
+        Arc::new(RecordingListings::new().with_authoritative_listing("share", app("/share/open"), Vec::new()));
     let events = Arc::new(RecordingVolumeEvents::new());
     let indexing = Arc::new(RecordingIndexNotifier::new());
     let analytics = Arc::new(RecordingAnalytics::new());
@@ -123,7 +125,7 @@ fn what_a_backend_reports_reaches_the_installed_seam() {
         .build();
 
     host.listings()
-        .directory_changed("share", Path::new("/share/open"), DirectoryChange::FullRefresh);
+        .directory_changed("share", app("/share/open"), DirectoryChange::FullRefresh);
     host.events()
         .connection_changed("share", VolumeConnection::NeedsCredentials);
     host.indexing().watch_gap("share", WatchGap::EventsOverflowed);
@@ -134,13 +136,13 @@ fn what_a_backend_reports_reaches_the_installed_seam() {
     assert_eq!(listings.changes()[0].0, "share");
     assert!(
         host.listings()
-            .authoritative_listing("share", Path::new("/share/open"))
+            .authoritative_listing("share", app("/share/open"))
             .is_some_and(|entries| entries.is_empty()),
         "a pane IS showing this directory, so the oracle hits"
     );
     assert!(
         host.listings()
-            .authoritative_listing("share", Path::new("/share/elsewhere"))
+            .authoritative_listing("share", app("/share/elsewhere"))
             .is_none(),
         "a directory no pane is showing has to miss, so the caller asks the protocol"
     );
@@ -171,7 +173,7 @@ fn what_a_backend_reports_reaches_the_installed_seam() {
 #[test]
 fn the_change_counter_separates_per_mutation_from_per_entry() {
     let listings = RecordingListings::new();
-    let dir = Path::new("/share/big");
+    let dir = app("/share/big");
 
     let entries: Vec<String> = (0..250).map(|i| format!("file-{i}.txt")).collect();
 
@@ -197,7 +199,7 @@ fn the_change_counter_separates_per_mutation_from_per_entry() {
 #[test]
 fn a_replaced_directory_is_one_change_however_many_entries_it_carries() {
     let listings = RecordingListings::new();
-    let dir = Path::new("/share/big");
+    let dir = app("/share/big");
 
     let entries: Vec<FileEntry> = (0..250)
         .map(|i| {
@@ -222,7 +224,7 @@ fn a_replaced_directory_is_one_change_however_many_entries_it_carries() {
     assert_eq!(listings.change_count(), 1, "250 entries, one change");
     let (volume_id, path, change) = listings.changes().remove(0);
     assert_eq!(volume_id, "share");
-    assert_eq!(path, dir);
+    assert_eq!(path.as_app_path(), dir);
     match change {
         DirectoryChange::Replaced { entries, .. } => assert_eq!(entries.len(), 250),
         _ => panic!("the recorder has to keep the contents, or a backend test can't assert on them"),
@@ -238,7 +240,7 @@ fn open_listings_are_answered_by_volume_id_prefix() {
     let listings = RecordingListings::new()
         .with_open_listing("mtp-0-1:65537")
         .with_open_listing("mtp-0-1:131073")
-        .with_authoritative_listing("mtp-0-2:65537", "/DCIM", Vec::new());
+        .with_authoritative_listing("mtp-0-2:65537", app("/DCIM"), Vec::new());
 
     let mut open = listings.volumes_with_open_listings("mtp-0-1");
     open.sort();
@@ -260,18 +262,16 @@ fn local_watch_coverage_is_none_unless_a_pane_watches_that_exact_path() {
     use crate::volume::WatchCoverage;
 
     assert_eq!(
-        VolumeHost::detached()
-            .listings()
-            .local_watch_coverage(Path::new("/shown")),
+        VolumeHost::detached().listings().local_watch_coverage(app("/shown")),
         WatchCoverage::None
     );
-    let listings = RecordingListings::new().with_local_watch_coverage("/shown", WatchCoverage::ThisMachineOnly);
+    let listings = RecordingListings::new().with_local_watch_coverage(app("/shown"), WatchCoverage::ThisMachineOnly);
     assert_eq!(
-        listings.local_watch_coverage(Path::new("/shown")),
+        listings.local_watch_coverage(app("/shown")),
         WatchCoverage::ThisMachineOnly
     );
     assert_eq!(
-        listings.local_watch_coverage(Path::new("/shown/child")),
+        listings.local_watch_coverage(app("/shown/child")),
         WatchCoverage::None,
         "a watch covers the directory a pane shows, not the tree under it"
     );
@@ -347,4 +347,9 @@ fn the_state_dir_is_the_backends_own_under_the_hosts_root() {
         host.state_dir("s3"),
         Some(Path::new("/data/backend-state/s3").to_path_buf())
     );
+}
+
+/// Canonical app text, for a seam call's path.
+fn app(text: &str) -> &AppPath {
+    AppPath::from_normalized(text).expect("canonical app text")
 }

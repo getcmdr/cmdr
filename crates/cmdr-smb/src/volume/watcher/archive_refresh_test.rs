@@ -19,9 +19,9 @@
 //! deliberately independent of that stat.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::SelfHandle;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::listings::RecordingListings;
@@ -51,22 +51,31 @@ fn no_live_share() -> SelfHandle<super::SmbVolumeInner> {
 
 /// One event naming `filename` under the mount root, ready for
 /// `process_event_batch`.
-fn batch(action: FileNotifyAction, filename: &str) -> HashMap<PathBuf, Vec<(FileNotifyAction, String)>> {
-    HashMap::from([(PathBuf::from(MOUNT), vec![(action, filename.to_string())])])
+fn batch(action: FileNotifyAction, filename: &str) -> HashMap<AppPathBuf, Vec<(FileNotifyAction, String)>> {
+    HashMap::from([(app(MOUNT), vec![(action, filename.to_string())])])
 }
 
 /// Drives one event through the batch processor and answers every archive
 /// refresh it asked for.
-async fn archive_refreshes_for(action: FileNotifyAction, filename: &str) -> Vec<(String, PathBuf)> {
+async fn archive_refreshes_for(action: FileNotifyAction, filename: &str) -> Vec<(String, String)> {
     refreshes_through(MountAnchor::at_share_root(MOUNT), action, filename).await
 }
 
 /// Same, for a mount anchored inside the share: the filename the server sends is
 /// SHARE-relative, so it carries the anchor.
-async fn refreshes_through(anchor: MountAnchor, action: FileNotifyAction, filename: &str) -> Vec<(String, PathBuf)> {
+async fn refreshes_through(anchor: MountAnchor, action: FileNotifyAction, filename: &str) -> Vec<(String, String)> {
     let (host, listings) = recording_host();
     process_event_batch(&host, batch(action, filename), VOLUME_ID, &no_live_share(), &anchor).await;
-    listings.archive_refreshes()
+    listings
+        .archive_refreshes()
+        .into_iter()
+        .map(|(volume_id, archive)| (volume_id, archive.as_str().to_owned()))
+        .collect()
+}
+
+/// Canonical app text, for the batch's folder.
+fn app(text: &str) -> AppPathBuf {
+    AppPath::from_normalized(text).expect("canonical app text").to_owned()
 }
 
 /// A `Modified` event for a backing `.zip` (an in-place rewrite) asks for the
@@ -75,7 +84,7 @@ async fn refreshes_through(anchor: MountAnchor, action: FileNotifyAction, filena
 async fn a_modified_archive_event_asks_for_the_inner_refresh() {
     assert_eq!(
         archive_refreshes_for(FileNotifyAction::Modified, "bundle.zip").await,
-        vec![(VOLUME_ID.to_string(), PathBuf::from(MOUNT).join("bundle.zip"))],
+        vec![(VOLUME_ID.to_string(), format!("{MOUNT}/{}", "bundle.zip"))],
         "a Modified event for a supported archive must reach the archive-refresh seam"
     );
 }
@@ -86,7 +95,7 @@ async fn a_modified_archive_event_asks_for_the_inner_refresh() {
 async fn a_renamed_archive_event_asks_for_the_inner_refresh() {
     assert_eq!(
         archive_refreshes_for(FileNotifyAction::RenamedNewName, "bundle.zip").await,
-        vec![(VOLUME_ID.to_string(), PathBuf::from(MOUNT).join("bundle.zip"))],
+        vec![(VOLUME_ID.to_string(), format!("{MOUNT}/{}", "bundle.zip"))],
         "a rename onto a supported archive must reach the archive-refresh seam"
     );
 }
@@ -125,7 +134,7 @@ async fn the_refreshed_path_keeps_the_servers_own_bytes() {
     for name in ["caf\u{00e9}.zip", "cafe\u{0301}.zip"] {
         assert_eq!(
             archive_refreshes_for(FileNotifyAction::Modified, name).await,
-            vec![(VOLUME_ID.to_string(), PathBuf::from(MOUNT).join(name))],
+            vec![(VOLUME_ID.to_string(), format!("{MOUNT}/{name}"))],
             "{name:?} must reach the listing cache byte-for-byte"
         );
     }
@@ -151,7 +160,7 @@ async fn an_event_inside_the_anchor_is_reported_under_this_mount() {
     .await;
     assert_eq!(
         refreshes,
-        vec![(VOLUME_ID.to_string(), PathBuf::from(MOUNT).join("bundle.zip"))]
+        vec![(VOLUME_ID.to_string(), format!("{MOUNT}/{}", "bundle.zip"))]
     );
 }
 
@@ -188,7 +197,7 @@ async fn an_accented_anchor_still_matches_what_the_server_sends() {
     .await;
     assert_eq!(
         refreshes,
-        vec![(VOLUME_ID.to_string(), PathBuf::from(MOUNT).join("bundle.zip"))],
+        vec![(VOLUME_ID.to_string(), format!("{MOUNT}/{}", "bundle.zip"))],
         "MountAnchor::new folds the anchor to NFC, which is what the event path is in"
     );
 }

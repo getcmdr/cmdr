@@ -365,14 +365,12 @@ impl Volume for LocalWindowsVolume {
         Box::pin(async move {
             match self.locate(parent_path) {
                 Ok(at) => {
-                    // The listing host hears of the folder by its app path; it still takes
-                    // `std::path` for one, until the app's listing host goes typed (10c).
-                    let host_path = host_spelling(&at.app);
+                    // The listing host hears of the folder by its app path.
                     crate::mutation::patch_after_local_mutation(
                         self.host.listings(),
                         volume_id,
-                        &host_path,
-                        &ListingDir::new(Cow::Owned(at.os), Some(Cow::Owned(at.app))),
+                        &at.app,
+                        &ListingDir::new(Cow::Owned(at.os), Some(Cow::Borrowed(&at.app))),
                         mutation,
                     );
                 }
@@ -395,7 +393,7 @@ impl Volume for LocalWindowsVolume {
     /// (`C:/x`), as `notify_mutation` patches it. A path this volume can't place has no watch.
     fn listing_watch_coverage(&self, path: &AppPath) -> WatchCoverage {
         match self.locate(path) {
-            Ok(at) => self.host.listings().local_watch_coverage(&host_spelling(&at.app)),
+            Ok(at) => self.host.listings().local_watch_coverage(&at.app),
             Err(_) => WatchCoverage::None,
         }
     }

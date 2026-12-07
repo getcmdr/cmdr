@@ -6,9 +6,9 @@
 //! in six minutes, and it rotated the evidence out of ERR-BGEKC's bundle.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::listings::RecordingListings;
@@ -32,12 +32,14 @@ async fn stats_that_find_nothing_are_counted_once_per_batch() {
         })
         .collect();
     events.push((FileNotifyAction::Added, "landed.mov".to_string()));
-    let batch = HashMap::from([(PathBuf::from(MOUNT), events)]);
+    let batch = HashMap::from([(
+        AppPath::from_normalized(MOUNT).expect("canonical app text").to_owned(),
+        events,
+    )]);
     // The temps were renamed away before their stat; the landed file is there.
-    let stat = |path: PathBuf| async move {
-        let name = path.file_name()?.to_string_lossy().to_string();
-        (!name.starts_with(".cmdr-tmp-"))
-            .then(|| FileEntry::new(name, path.to_string_lossy().to_string(), false, false))
+    let stat = |path: AppPathBuf| async move {
+        let name = path.file_name()?.to_string();
+        (!name.starts_with(".cmdr-tmp-")).then(|| FileEntry::new(name, path.as_str().to_string(), false, false))
     };
 
     let misses = process_event_batch_with(
@@ -51,8 +53,8 @@ async fn stats_that_find_nothing_are_counted_once_per_batch() {
 
     assert_eq!(misses.count, 40);
     assert_eq!(
-        misses.first.as_deref(),
-        Some(std::path::Path::new("/Volumes/fixture-share/.cmdr-tmp-0"))
+        misses.first.as_ref().map(|first| first.as_str()),
+        Some("/Volumes/fixture-share/.cmdr-tmp-0")
     );
     assert_eq!(listings.changes().len(), 1, "only the landed file reached the listing");
 }

@@ -66,9 +66,11 @@ fn land_file_on_top(listing: &TestListingGuard, dir: &Path, name: &str) {
         .into_iter()
         .find(|e| e.name == name)
         .expect("the new file lists");
-    listing
-        .engine()
-        .directory_changed("root", dir, DirectoryChange::Added(entry));
+    listing.engine().directory_changed(
+        "root",
+        &crate::test_support::native_app_path(dir),
+        DirectoryChange::Added(entry),
+    );
     assert_eq!(
         listing.entry_names().first().map(String::as_str),
         Some(name),
@@ -79,9 +81,11 @@ fn land_file_on_top(listing: &TestListingGuard, dir: &Path, name: &str) {
 /// Takes `name` off disk and out of the cached listing.
 fn remove_file(listing: &TestListingGuard, dir: &Path, name: &str) {
     std::fs::remove_file(dir.join(name)).expect("the file removes");
-    listing
-        .engine()
-        .directory_changed("root", dir, DirectoryChange::Removed(name.to_string()));
+    listing.engine().directory_changed(
+        "root",
+        &crate::test_support::native_app_path(dir),
+        DirectoryChange::Removed(name.to_string()),
+    );
 }
 
 pub(super) async fn settled(events: &CollectorEventSink) {

@@ -24,7 +24,6 @@ use cmdr_fs::volume::VolumeError;
 use log::debug;
 use smb2::types::status::NtStatus;
 use std::collections::{HashMap, VecDeque};
-use std::path::Path;
 use std::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
@@ -312,13 +311,12 @@ impl SmbVolume {
     /// The names in share-relative directory `parent`: from a pane already
     /// showing it when a live watch keeps that view exact, else from the server.
     async fn entry_names(&self, parent: &str) -> Result<Vec<String>, VolumeError> {
-        let display = self.to_display_path(parent);
-        if let Some(entries) = self
-            .inner
-            .host()
-            .listings()
-            .authoritative_listing(&self.inner.volume_id, Path::new(&display))
-        {
+        if let Some(entries) = self.app_path_of(parent).and_then(|shown| {
+            self.inner
+                .host()
+                .listings()
+                .authoritative_listing(&self.inner.volume_id, &shown)
+        }) {
             return Ok(entries.into_iter().map(|e| e.name).collect());
         }
         let SessionLease {

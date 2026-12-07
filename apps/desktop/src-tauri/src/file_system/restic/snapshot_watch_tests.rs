@@ -85,6 +85,11 @@ impl Repo {
         built
     }
 
+    /// The repo folder as the app path the watch keys it by.
+    fn repo_app(&self) -> AppPathBuf {
+        crate::test_support::native_app_path(self.repo.clone())
+    }
+
     fn view_root(&self) -> PathBuf {
         self.repo.join(VIRTUAL_ENTRY_NAME)
     }
@@ -135,8 +140,8 @@ impl Repo {
         // Watching means its stream is armed too: the arm is detached, and a
         // scripted event before it lands would reach nothing.
         wait_until_async(Duration::from_secs(5), "the repo's snapshot watch settles", || {
-            snapshot_watch::is_watching(&self.volume_id, &self.repo) == watching
-                && snapshot_watch::has_stream(&self.volume_id, &self.repo) == watching
+            snapshot_watch::is_watching(&self.volume_id, &self.repo_app()) == watching
+                && snapshot_watch::has_stream(&self.volume_id, &self.repo_app()) == watching
         })
         .await;
     }
@@ -185,7 +190,7 @@ async fn a_new_backup_appears_in_an_open_snapshots_pane() {
 
     repo.back_up_again().await;
     assert!(
-        snapshot_watch::fire(&repo.volume_id, &repo.repo),
+        snapshot_watch::fire(&repo.volume_id, &repo.repo_app()),
         "the pane keeps the repo's snapshots watched"
     );
 
@@ -218,7 +223,7 @@ async fn a_new_backup_during_a_read_under_latest_leaves_latest_alone() {
     assert!(matches!(first, Some(Ok(_))), "the copy reads its first chunk");
 
     repo.back_up_again().await;
-    assert!(snapshot_watch::fire(&repo.volume_id, &repo.repo));
+    assert!(snapshot_watch::fire(&repo.volume_id, &repo.repo_app()));
 
     shows_dated_folders(&pane, 2).await;
     assert_eq!(
@@ -245,13 +250,16 @@ async fn the_watch_goes_when_the_last_snapshots_pane_closes() {
     listings().end(&left);
     repo.watch_settles_at(true).await;
     assert!(
-        snapshot_watch::fire(&repo.volume_id, &repo.repo),
+        snapshot_watch::fire(&repo.volume_id, &repo.repo_app()),
         "the right pane still holds it"
     );
 
     listings().end(&right);
     repo.watch_settles_at(false).await;
-    assert!(!snapshot_watch::fire(&repo.volume_id, &repo.repo), "no pane, no watch");
+    assert!(
+        !snapshot_watch::fire(&repo.volume_id, &repo.repo_app()),
+        "no pane, no watch"
+    );
     repo.drop_it();
 }
 
@@ -267,7 +275,7 @@ async fn a_parents_own_change_report_relists_the_pane() {
     repo.back_up_again().await;
     crate::listing_host::directory_changed(
         &repo.volume_id,
-        &repo.repo.join("snapshots"),
+        &crate::test_support::native_app_path(repo.repo.join("snapshots")),
         DirectoryChange::FullRefresh,
     );
 
@@ -291,7 +299,7 @@ async fn only_a_pane_on_the_snapshots_root_arms_a_watch() {
             view.as_ref(),
             &crate::test_support::native_app_path(repo.view_root())
         ),
-        Some(repo.repo.clone()),
+        Some(repo.repo_app()),
         "the snapshots root is the one listing a new backup changes"
     );
     assert_eq!(
@@ -319,7 +327,7 @@ async fn only_a_pane_on_the_snapshots_root_arms_a_watch() {
 
 /// A change reported through the composer, as a share's own watcher reports it.
 fn report(volume_id: &str, parent: &Path, change: DirectoryChange) {
-    crate::listing_host::directory_changed(volume_id, parent, change);
+    crate::listing_host::directory_changed(volume_id, &crate::test_support::native_app_path(parent), change);
 }
 
 fn entry_in(parent: &Path, name: &str, is_dir: bool) -> FileEntry {
@@ -364,14 +372,14 @@ async fn only_a_change_in_snapshots_or_an_overflow_above_it_counts() {
         report(&repo.volume_id, beside, DirectoryChange::Removed(note));
     }
     assert_eq!(
-        snapshot_watch::changes_heard(&repo.volume_id, &repo.repo),
+        snapshot_watch::changes_heard(&repo.volume_id, &repo.repo_app()),
         0,
         "nothing in `snapshots/` changed"
     );
 
     report(&repo.volume_id, beside, DirectoryChange::FullRefresh);
     assert_eq!(
-        snapshot_watch::changes_heard(&repo.volume_id, &repo.repo),
+        snapshot_watch::changes_heard(&repo.volume_id, &repo.repo_app()),
         1,
         "an overflow above the repo may hide a new snapshot"
     );
@@ -381,7 +389,7 @@ async fn only_a_change_in_snapshots_or_an_overflow_above_it_counts() {
         &snapshots,
         DirectoryChange::Added(entry_in(&snapshots, "f00d", false)),
     );
-    assert_eq!(snapshot_watch::changes_heard(&repo.volume_id, &repo.repo), 2);
+    assert_eq!(snapshot_watch::changes_heard(&repo.volume_id, &repo.repo_app()), 2);
 
     listings().end(&pane);
     repo.watch_settles_at(false).await;
@@ -409,10 +417,10 @@ async fn a_burst_in_snapshots_relists_once() {
 
     shows_dated_folders(&pane, 2).await;
     wait_until_async(Duration::from_secs(5), "the re-list settles", || {
-        !snapshot_watch::is_relisting(&repo.volume_id, &repo.repo)
+        !snapshot_watch::is_relisting(&repo.volume_id, &repo.repo_app())
     })
     .await;
-    assert_eq!(snapshot_watch::relists(&repo.volume_id, &repo.repo), 1);
+    assert_eq!(snapshot_watch::relists(&repo.volume_id, &repo.repo_app()), 1);
 
     listings().end(&pane);
     repo.watch_settles_at(false).await;

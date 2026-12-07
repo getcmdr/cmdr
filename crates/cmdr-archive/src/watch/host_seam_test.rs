@@ -135,7 +135,7 @@ impl WatchedArchive {
 
         let (drive, archive) = &self.listings.archive_refreshes()[0];
         assert_eq!(
-            (drive.as_str(), archive.to_string_lossy().as_ref()),
+            (drive.as_str(), archive.as_str()),
             (PARENT_DRIVE, self.zip_app.as_str()),
             "the refresh must name the parent drive and the archive path, not the archive's own volume id"
         );

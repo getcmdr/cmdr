@@ -104,7 +104,7 @@ fn a_count_walks_every_folder_row_without_an_exact_size() {
         vec!["/data/partial", "/data/new"],
         "in the pane's row order"
     );
-    assert_eq!(plan.dir.to_string_lossy(), DIR);
+    assert_eq!(plan.dir.as_str(), DIR);
 }
 
 #[test]

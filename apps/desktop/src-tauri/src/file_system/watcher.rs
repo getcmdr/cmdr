@@ -582,7 +582,12 @@ pub(super) fn handle_directory_change_incremental(listing_id: &str, changes: Vec
     }
 
     // The watched directory's path, from the cache (without cloning its entries).
-    let Some((_, dir_path)) = crate::listing_host::listings().location(&ListingId::new(listing_id)) else {
+    let Some((_, listed_at)) = crate::listing_host::listings().location(&ListingId::new(listing_id)) else {
+        return;
+    };
+    // The OS watcher reports native paths, so the folder crosses down once: a listing
+    // the OS watches is local, and every local folder has a native path.
+    let Ok(dir_path) = listed_at.to_native() else {
         return;
     };
 

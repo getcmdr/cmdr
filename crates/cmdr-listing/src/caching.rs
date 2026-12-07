@@ -21,7 +21,7 @@ pub struct ListingSummary {
     /// The volume it reads through.
     pub volume_id: String,
     /// The directory, in the volume's spelling.
-    pub path: std::path::PathBuf,
+    pub path: AppPathBuf,
     /// How many entries it holds, hidden ones included.
     pub entry_count: usize,
     /// How long ago it was opened.
@@ -41,7 +41,7 @@ impl Inner {
             .map(|(id, listing)| ListingSummary {
                 listing_id: ListingId::new(id.clone()),
                 volume_id: listing.volume_id.clone(),
-                path: crate::cached_listing::to_host_seam(listing.path.as_path()),
+                path: listing.path.as_path().to_owned(),
                 entry_count: listing.entries().len(),
                 age_ms: now.saturating_duration_since(listing.created_at).as_millis(),
             })

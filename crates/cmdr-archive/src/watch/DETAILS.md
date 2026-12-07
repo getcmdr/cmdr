@@ -32,9 +32,9 @@ does NOT go through the app's `listing_host::directory_changed`: that runs the d
 front, and an archive-inner path isn't a real filesystem path, so feeding it to the index would be meaningless.
 
 **Two spellings of one file.** `start_watch` takes the backing file's NATIVE path (what `notify` watches, what its
-events carry, and what `watch_for_real` keys on) and its APP path in the `std::path` spelling the listing seam still
-takes (`shown_at`, made by the volume's `std_view`), which the refresh names. On macOS and Linux they're the same text;
-on Windows the native one is `\\?\C:\…` while listings key on `C:/…`. The second goes when the seam takes app paths.
+events carry, and what `watch_for_real` keys on) and its APP path (`shown_at`, the volume's own `archive_path`), which
+the refresh names. On macOS and Linux they're the same text; on Windows the native one is `\\?\C:\…` while listings key
+on `C:/…`.
 
 ## Cache invalidation
 

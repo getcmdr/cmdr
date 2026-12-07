@@ -260,10 +260,9 @@ fn a_report_selects_every_open_virtual_listing_for_the_repo() {
     let selected = super::wiring::listings_a_repo_change_re_reads(&root);
     for path in [&branches, &commits, &dot_git] {
         assert!(
-            // The engine hands a listing's location as its app text in a `PathBuf`.
             selected
                 .iter()
-                .any(|(_, listed)| listed.to_str() == Some(crate::test_support::native_app_path(path).as_str())),
+                .any(|(_, listed)| *listed == crate::test_support::native_app_path(path)),
             "{} is what a ref change re-reads: {selected:?}",
             path.display()
         );
@@ -316,7 +315,9 @@ fn a_listing_reached_through_a_symlink_is_still_the_repos() {
 
     let selected = super::wiring::listings_a_repo_change_re_reads(&root);
     assert!(
-        selected.iter().any(|(_, listed)| *listed == through_link),
+        selected
+            .iter()
+            .any(|(_, listed)| *listed == crate::test_support::native_app_path(&through_link)),
         "the pane's own spelling is what gets re-read: {selected:?}"
     );
 

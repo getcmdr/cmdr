@@ -219,7 +219,11 @@ impl MultiRename {
                     listing_id: listing_id.to_string(),
                 },
             })?;
-        let (volume_id, dir) = listings.location(&id).ok_or_else(gone)?;
+        let (volume_id, listed) = listings.location(&id).ok_or_else(gone)?;
+        // The session holds its folder as `std::path`, which the bulk rename's rows
+        // (`run.rs`'s `BulkRenameRow`) and `name_rules_at` still take: the folder's one
+        // crossing, byte for byte, until those take app paths (#1225).
+        let dir = listed.as_std_legacy().into_owned();
         let entries = listings.entries(&id).map_err(|_| gone())?;
         let count = names.len();
         let session_id = format!(

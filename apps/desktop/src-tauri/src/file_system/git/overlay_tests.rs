@@ -8,7 +8,7 @@
 #![cfg(unix)]
 #![cfg(test)]
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 
 use crate::test_support::native_app_path;
 use std::path::{Path, PathBuf};
@@ -141,15 +141,18 @@ fn the_toggle_refresh_reaches_a_dot_git_pane_with_no_repo_subscription() {
         .insert(crate::listing_host::listings(), "git-toggle-elsewhere");
 
     let targeted = super::wiring::listings_inside_a_dot_git();
-    let paths: Vec<&PathBuf> = targeted.iter().map(|(_, path)| path).collect();
+    let paths: Vec<&AppPathBuf> = targeted.iter().map(|(_, path)| path).collect();
 
-    assert!(paths.contains(&&dot_git), "the `.git/` pane itself: {paths:?}");
     assert!(
-        paths.contains(&&dot_git.join("branches")),
+        paths.contains(&&native_app_path(&dot_git)),
+        "the `.git/` pane itself: {paths:?}"
+    );
+    assert!(
+        paths.contains(&&native_app_path(dot_git.join("branches"))),
         "and one inside it: {paths:?}"
     );
     assert!(
-        !paths.iter().any(|p| p.ends_with("src")),
+        !paths.iter().any(|p| p.file_name() == Some("src")),
         "a listing outside any `.git` is left alone: {paths:?}"
     );
 
@@ -179,14 +182,14 @@ fn the_refresh_reaches_a_portal_listing_on_a_non_default_volume() {
         .insert(crate::listing_host::listings(), "git-refresh-elsewhere");
 
     let targeted = super::wiring::listings_a_repo_change_re_reads(&root);
-    let paths: Vec<&PathBuf> = targeted.iter().map(|(_, path)| path).collect();
+    let paths: Vec<&AppPathBuf> = targeted.iter().map(|(_, path)| path).collect();
 
     assert!(
-        paths.contains(&&dot_git.join("branches")),
+        paths.contains(&&native_app_path(dot_git.join("branches"))),
         "the portal listing on the external disk is refreshed: {paths:?}"
     );
     assert!(
-        !paths.iter().any(|p| p.ends_with("src")),
+        !paths.iter().any(|p| p.file_name() == Some("src")),
         "an unrelated listing is left alone: {paths:?}"
     );
 

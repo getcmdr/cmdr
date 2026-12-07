@@ -159,8 +159,9 @@ pub async fn execute_list_pane_files<R: Runtime>(app: &AppHandle<R>, _params: &V
         .volume_id
         .as_deref()
         .ok_or_else(|| ToolError::internal("The focused pane's volume isn't available yet"))?;
-    let entries = crate::listing_host::listings()
-        .cached_entries(volume_id, &crate::commands::wire_path::as_sent_std_path(&state.path))
+    let entries = crate::app_text::parse_on_volume(&state.path)
+        .ok()
+        .and_then(|folder| crate::listing_host::listings().cached_entries(volume_id, &folder))
         .ok_or_else(|| ToolError::internal("The focused pane's listing isn't available yet"))?
         .into_iter()
         .map(PaneListingSource::from)

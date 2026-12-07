@@ -12,14 +12,13 @@ use tokio::sync::{Mutex, broadcast};
 
 use mtp_rs::ObjectHandle;
 
+use super::MtpConnectionManager;
 use super::cache::{EVENT_DEBOUNCE_MS, EventDebouncer};
 use super::storage_path::{folder_or_root, url_of};
-use super::{MtpConnectionManager, std_path_for_host};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::DirectoryChange;
-use std::path::PathBuf;
 
 impl MtpConnectionManager {
     /// Starts the event polling loop for a connected device.
@@ -303,7 +302,7 @@ impl MtpConnectionManager {
         if self
             .host()
             .listings()
-            .authoritative_listing(&volume_id, &std_path_for_host(&listing_path))
+            .authoritative_listing(&volume_id, &listing_path)
             .is_none()
         {
             return false;
@@ -373,10 +372,10 @@ impl MtpConnectionManager {
         };
 
         let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id);
-        let host_path = std_path_for_host(&listing_path);
+        let host_path = &listing_path;
         // Dated before anything this read waits on, so a pane patch that lands
         // while the device answers isn't undone by the older entries (#1415).
-        let read = self.host().listings().begin_directory_read(&volume_id, &host_path);
+        let read = self.host().listings().begin_directory_read(&volume_id, host_path);
 
         // ❗ Before the re-read, or the 5-second listing cache answers with
         // exactly the entries the event says are out of date. It keys on the
@@ -393,7 +392,7 @@ impl MtpConnectionManager {
 
         self.host()
             .listings()
-            .directory_changed(&volume_id, &host_path, DirectoryChange::Replaced { entries, read });
+            .directory_changed(&volume_id, host_path, DirectoryChange::Replaced { entries, read });
     }
 
     /// The device says something changed and can't say where, so every pane on
@@ -463,7 +462,12 @@ impl MtpConnectionManager {
             // whole cache goes.
             manager.clear_listing_caches_for_device(&device_id_owned).await;
 
-            let device_path = PathBuf::from(format!("mtp://{device_id_owned}"));
+            // The whole-device key is host text the listings match as spelled (no
+            // trailing `/`), so it goes in through the listed-text door, verbatim.
+            let device_text = format!("mtp://{device_id_owned}");
+            let Ok(device_path) = AppPath::from_listed_row(&device_text) else {
+                return;
+            };
             for volume_id in open_volumes {
                 manager
                     .host()
@@ -476,7 +480,6 @@ impl MtpConnectionManager {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
     use std::sync::Arc;
     use std::time::Duration;
 
@@ -574,8 +577,8 @@ mod tests {
         );
         for (volume_id, path, change) in &reported {
             assert_eq!(
-                path,
-                &PathBuf::from("mtp://mtp-fanout"),
+                path.as_str(),
+                "mtp://mtp-fanout",
                 "{volume_id} must be refreshed at the DEVICE path, or the host refreshes one directory instead of the volume"
             );
             assert!(
@@ -630,7 +633,7 @@ mod tests {
 /// contents.
 #[cfg(all(test, feature = "virtual-device"))]
 mod device_tests {
-    use std::path::PathBuf;
+    use cmdr_fs::app_path::AppPath;
     use std::sync::Arc;
     use std::time::Duration;
 
@@ -689,12 +692,14 @@ mod device_tests {
         // than built with `listing_path_for`: the point is that the loop reports
         // at the representation the pane holds, and a test that derived both
         // sides from one function would pass however that function drifted.
-        let documents = PathBuf::from(format!("mtp://{device_id}/{storage_id}/Documents"));
+        let documents = AppPath::from_normalized(&format!("mtp://{device_id}/{storage_id}/Documents"))
+            .expect("a canonical MTP URL")
+            .to_owned();
 
         // A pane on `/Documents`, watched: that is what makes the loop refresh
         // this directory instead of falling back to the whole device.
         let listings =
-            Arc::new(RecordingListings::new().with_authoritative_listing(&volume_id, documents.clone(), Vec::new()));
+            Arc::new(RecordingListings::new().with_authoritative_listing(&volume_id, &documents, Vec::new()));
         let manager = MtpConnectionManager::new(
             VolumeHost::builder()
                 .listings(Arc::clone(&listings) as Arc<dyn cmdr_fs::volume::host::listings::ListingHost>)

@@ -9,11 +9,11 @@
 //! which this engine knows about.
 
 use std::future::Future;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::rt::{Runtime, time};
 use cmdr_fs::volume::host::listings::ListingHost;
@@ -66,14 +66,14 @@ impl BackendListings {
 }
 
 impl ListingHost for BackendListings {
-    fn begin_directory_read(&self, volume_id: &str, parent_path: &Path) -> DirectoryRead {
+    fn begin_directory_read(&self, volume_id: &str, parent_path: &AppPath) -> DirectoryRead {
         match self.listings.get() {
             Some(listings) => listings.begin_directory_read(volume_id, parent_path),
             None => DirectoryRead::undated(),
         }
     }
 
-    fn directory_changed(&self, volume_id: &str, parent_path: &Path, change: DirectoryChange) {
+    fn directory_changed(&self, volume_id: &str, parent_path: &AppPath, change: DirectoryChange) {
         let feed = self.sizes.get();
         if let Some(feed) = feed {
             feed.sizes.changed(parent_path, &change);
@@ -96,7 +96,7 @@ impl ListingHost for BackendListings {
         }
     }
 
-    fn authoritative_listing(&self, volume_id: &str, path: &Path) -> Option<Vec<FileEntry>> {
+    fn authoritative_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>> {
         self.listings.get()?.authoritative_listing(volume_id, path)
     }
 
@@ -107,7 +107,7 @@ impl ListingHost for BackendListings {
             .unwrap_or_default()
     }
 
-    fn open_listing_paths(&self, volume_id: &str) -> Vec<PathBuf> {
+    fn open_listing_paths(&self, volume_id: &str) -> Vec<AppPathBuf> {
         self.listings
             .get()
             .map(|l| l.open_listing_paths(volume_id))
@@ -117,7 +117,7 @@ impl ListingHost for BackendListings {
     fn refresh_archive_listings<'a>(
         &'a self,
         volume_id: &'a str,
-        archive_path: &'a Path,
+        archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
             if let Some(listings) = self.listings.get() {

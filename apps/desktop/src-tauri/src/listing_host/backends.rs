@@ -14,11 +14,11 @@
 //! into a quadratic sweep.
 
 use std::future::Future;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
 use cmdr_fs::volume::host::listings::ListingHost;
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::SupportedDates;
 use cmdr_fs::volume::{DirectoryChange, DirectoryRead, WatchCoverage};
@@ -28,15 +28,15 @@ use cmdr_listing::{DirectorySortMode, EffectiveSort, SortColumn, SortOrder, sort
 pub struct AppListings;
 
 impl ListingHost for AppListings {
-    fn directory_changed(&self, volume_id: &str, parent_path: &Path, change: DirectoryChange) {
+    fn directory_changed(&self, volume_id: &str, parent_path: &AppPath, change: DirectoryChange) {
         super::directory_changed(volume_id, parent_path, change);
     }
 
-    fn begin_directory_read(&self, volume_id: &str, parent_path: &Path) -> DirectoryRead {
+    fn begin_directory_read(&self, volume_id: &str, parent_path: &AppPath) -> DirectoryRead {
         super::listings().begin_directory_read(volume_id, parent_path)
     }
 
-    fn authoritative_listing(&self, volume_id: &str, path: &Path) -> Option<Vec<FileEntry>> {
+    fn authoritative_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>> {
         super::listings().authoritative_listing(volume_id, path)
     }
 
@@ -44,18 +44,18 @@ impl ListingHost for AppListings {
         super::listings().volume_ids_with_listings(volume_id_prefix)
     }
 
-    fn open_listing_paths(&self, volume_id: &str) -> Vec<PathBuf> {
+    fn open_listing_paths(&self, volume_id: &str) -> Vec<AppPathBuf> {
         super::listings().open_listing_paths(volume_id)
     }
 
-    fn row_xattrs_may_have_changed(&self, volume_id: &str, parent_path: &Path, paths: Vec<PathBuf>) {
+    fn row_xattrs_may_have_changed(&self, volume_id: &str, parent_path: &AppPath, paths: Vec<AppPathBuf>) {
         crate::file_system::tags_io::refresh_rows(volume_id, parent_path, paths);
     }
 
     fn refresh_archive_listings<'a>(
         &'a self,
         volume_id: &'a str,
-        archive_path: &'a Path,
+        archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
             super::listings()
@@ -64,7 +64,7 @@ impl ListingHost for AppListings {
         })
     }
 
-    fn local_watch_coverage(&self, abs_path: &Path) -> WatchCoverage {
+    fn local_watch_coverage(&self, abs_path: &AppPath) -> WatchCoverage {
         // Volume-agnostic: the listing cache is keyed by listing id and tagged
         // with a volume id, but a local volume doesn't know its own id (the
         // registry assigns it), so this asks by path.
@@ -102,14 +102,13 @@ impl ListingHost for AppListings {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
     use std::sync::Arc;
 
     use super::*;
     use crate::file_system::volume::manager::get_volume_manager;
     use cmdr_fs::testing::unique_test_id;
     use cmdr_fs::volume::{InMemoryVolume, Volume, WatchCoverage};
-    use cmdr_listing::testing::{TestListing, WatchCoverageVolume};
+    use cmdr_listing::testing::{TestListing, WatchCoverageVolume, app_text};
 
     fn entry_at(dir: &str, name: &str) -> FileEntry {
         FileEntry {
@@ -135,7 +134,7 @@ mod tests {
             .insert(crate::listing_host::listings(), "listing-host-watched");
 
         let answer = AppListings
-            .authoritative_listing(&volume_id, Path::new(path))
+            .authoritative_listing(&volume_id, &app_text(path))
             .expect("a watched listing is the whole point of the oracle");
         assert_eq!(
             answer.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
@@ -164,7 +163,7 @@ mod tests {
             .insert(crate::listing_host::listings(), "listing-host-unwatched");
 
         assert!(
-            AppListings.authoritative_listing(&volume_id, Path::new(path)).is_none(),
+            AppListings.authoritative_listing(&volume_id, &app_text(path)).is_none(),
             "an unwatched listing must send the caller to the protocol"
         );
 
@@ -187,7 +186,7 @@ mod tests {
 
         AppListings.directory_changed(
             &volume_id,
-            Path::new("/host/quiet/elsewhere"),
+            &app_text("/host/quiet/elsewhere"),
             DirectoryChange::Added(entry_at("/host/quiet/elsewhere", "new.txt")),
         );
 
@@ -258,7 +257,7 @@ mod tests {
         open.sort();
         assert_eq!(
             open,
-            [PathBuf::from("/host/paths/a"), PathBuf::from("/host/paths/b")],
+            [app_text("/host/paths/a"), app_text("/host/paths/b")],
             "two panes on one directory answer once, and another volume's pane not at all"
         );
 
@@ -294,7 +293,7 @@ mod tests {
         // The shared fallback runtime, the one the test binary's engine spawns on.
         cmdr_fs::volume::host::VolumeHost::detached()
             .runtime()
-            .block_on(AppListings.refresh_archive_listings(&volume_id, &PathBuf::from(root)));
+            .block_on(AppListings.refresh_archive_listings(&volume_id, &app_text(root)));
 
         assert_eq!(
             listing.entry_names(),

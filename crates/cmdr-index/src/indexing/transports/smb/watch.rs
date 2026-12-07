@@ -49,13 +49,13 @@
 //!   cheap, DOES stat-verify; SMB intentionally doesn't.)
 
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
 use crate::indexing::lifecycle::state;
 use crate::indexing::network_scanner::is_recursion_excluded_dir;
 use crate::indexing::store::{self, IndexStore};
 use crate::indexing::writer::{IndexWriter, WriteMessage};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
@@ -87,7 +87,7 @@ const MAX_BUFFERED_CHANGES: usize = 50_000;
 /// One volume's mid-scan change buffer plus its overflow flag.
 #[derive(Default)]
 struct BufferedVolume {
-    changes: Vec<(std::path::PathBuf, DirectoryChange)>,
+    changes: Vec<(AppPathBuf, DirectoryChange)>,
     overflowed: bool,
 }
 
@@ -244,7 +244,7 @@ impl ResolvedWrite {
 /// composer (the app's `listing_host::directory_changed`). No-op (cheap early return) when the volume isn't a
 /// live non-`root` index, so wiring this in costs one `Arc`-clone check for
 /// non-indexed shares and for every `root` (local-disk) change.
-pub(crate) fn apply_smb_change(volume_id: &str, parent_path: &Path, change: &DirectoryChange) {
+pub(crate) fn apply_smb_change(volume_id: &str, parent_path: &AppPath, change: &DirectoryChange) {
     // `root` (local disk) feeds its index from FSEvents, not from this listing
     // hook; never double-index it here.
     if volume_id == crate::ROOT_VOLUME_ID {
@@ -271,7 +271,7 @@ pub(crate) fn apply_smb_change(volume_id: &str, parent_path: &Path, change: &Dir
 /// Stash a change that arrived during a full scan for post-scan replay. Bounded:
 /// past `MAX_BUFFERED_CHANGES` we stop stashing and flag overflow (replay then
 /// forces Stale).
-fn buffer_change_during_scan(volume_id: &str, parent_path: &Path, change: &DirectoryChange) {
+fn buffer_change_during_scan(volume_id: &str, parent_path: &AppPath, change: &DirectoryChange) {
     let mut buf = SCAN_CHANGE_BUFFER.lock_ignore_poison();
     let entry = buf.entry(volume_id.to_string()).or_default();
     if entry.overflowed {
@@ -285,7 +285,7 @@ fn buffer_change_during_scan(volume_id: &str, parent_path: &Path, change: &Direc
         );
         return;
     }
-    entry.changes.push((parent_path.to_path_buf(), change.clone()));
+    entry.changes.push((parent_path.to_owned(), change.clone()));
 }
 
 /// Replay the changes buffered during a volume's full scan, then clear the
@@ -331,16 +331,16 @@ pub(crate) fn replay_buffered_changes(volume_id: &str) -> bool {
 /// non-buffering path: used live (not scanning) and during replay. The writer
 /// resolves its ids when it gets to it (`send_change`), so nothing here takes
 /// the registry lock or a connection.
-fn apply_one_change(volume_id: &str, writer: &IndexWriter, parent_path: &Path, change: &DirectoryChange) {
+fn apply_one_change(volume_id: &str, writer: &IndexWriter, parent_path: &AppPath, change: &DirectoryChange) {
     let Some(volume) = crate::indexing::host::volumes::current().get(volume_id) else {
         return; // share unmounted; the freshness layer will flip it Stale
     };
     // A tree the volume keeps out of its index walks (a phone's `/data`) takes no
     // live patch either, or a write there would put back rows no walk produces:
     // the same rule the NAS system-dir gate in `resolve_change` keeps.
-    // The watcher hands the folder over as a `std::path` carrying the share's app text
-    // (its listing-host key), so its text is what names it to the volume.
-    let parent_abs = parent_path.to_string_lossy();
+    // The folder's text as the index stores it (its listing-host key's), which is what
+    // names it to the volume.
+    let parent_abs = crate::indexing::paths::app_text::stored_text(parent_path);
     if crate::indexing::paths::app_text::app_path_of(&parent_abs)
         .is_some_and(|parent| volume.index_walk(&parent, false) == cmdr_fs::volume::IndexWalk::RowOnly)
     {

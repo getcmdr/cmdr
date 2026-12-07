@@ -34,6 +34,7 @@ use notify_debouncer_full::{
 };
 
 use super::ArchiveIndexCache;
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::firmlinks;
 #[cfg(any(test, feature = "testing"))]
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -105,8 +106,8 @@ impl Drop for ArchiveContentWatch {
 /// reporting `None`, so a listing never claims freshness it can't back.
 ///
 /// `archive_path` is the backing file's NATIVE path (what `notify` watches and
-/// its events carry); `shown_at` is the same file's APP path in the `std::path`
-/// spelling the listing seam still takes, the one the refresh names.
+/// its events carry); `shown_at` is the same file's APP path, the one the refresh
+/// names.
 ///
 /// `parent_volume_id` is the archive's PARENT DRIVE id (the id the listing cache
 /// keys on); the refresh re-resolves `(parent_volume_id, inner_path)` back to this
@@ -115,7 +116,7 @@ impl Drop for ArchiveContentWatch {
 /// spawns onto and the listing seam the refresh goes through.
 pub(crate) fn start_watch(
     archive_path: PathBuf,
-    shown_at: PathBuf,
+    shown_at: AppPathBuf,
     parent_volume_id: String,
     cache: Arc<ArchiveIndexCache>,
     host: VolumeHost,
@@ -131,7 +132,7 @@ pub(crate) fn start_watch(
 /// `testing`, so rustdoc can't always resolve a link.)
 fn arm_stream(
     archive_path: PathBuf,
-    shown_at: PathBuf,
+    shown_at: AppPathBuf,
     parent_volume_id: String,
     cache: Arc<ArchiveIndexCache>,
     host: VolumeHost,
@@ -163,7 +164,7 @@ pub fn watch_for_real(archive_path: &Path) {
 /// archive's listings whenever a batch touches the archive file.
 fn arm_notify_stream(
     archive_path: PathBuf,
-    shown_at: PathBuf,
+    shown_at: AppPathBuf,
     parent_volume_id: String,
     cache: Arc<ArchiveIndexCache>,
     host: VolumeHost,

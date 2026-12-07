@@ -4,7 +4,6 @@
 //! is down, and nothing for a directory no pane shows any more.
 
 use cmdr_fs::app_path::AppPathBuf;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -48,14 +47,13 @@ fn at(volume: &NfsVolume, remote: &str) -> AppPathBuf {
     crate::volume::testing::app_path(volume, remote)
 }
 
-/// Where the store files a pane on `remote`: the listing host still keys
-/// listings by `std::path`, spelled as the text the pane holds.
-fn filed(volume: &NfsVolume, remote: &str) -> PathBuf {
-    PathBuf::from(at(volume, remote).into_string())
+/// Where the store files a pane on `remote`: the app path the pane holds.
+fn filed(volume: &NfsVolume, remote: &str) -> AppPathBuf {
+    at(volume, remote)
 }
 
 /// A pane opens on `remote`: the volume lists it, and the store files it.
-async fn open_pane(volume: &NfsVolume, panes: &RecordingListings, remote: &str) -> PathBuf {
+async fn open_pane(volume: &NfsVolume, panes: &RecordingListings, remote: &str) -> AppPathBuf {
     volume
         .list_directory(&at(volume, remote), None)
         .await
@@ -72,7 +70,7 @@ async fn a_tick() {
 }
 
 /// The full refreshes reported, by path.
-fn refreshed(panes: &RecordingListings) -> Vec<PathBuf> {
+fn refreshed(panes: &RecordingListings) -> Vec<AppPathBuf> {
     panes
         .changes()
         .into_iter()

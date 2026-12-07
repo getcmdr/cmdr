@@ -71,7 +71,7 @@ async fn smb_integration_a_pane_in_an_accented_folder_survives_the_upgrade_to_a_
         listing
             .engine()
             .location(&listing.listing_id())
-            .is_some_and(|(_, path)| path == Path::new(&album))
+            .is_some_and(|(_, path)| path.as_str() == album)
     };
     wait_until_async(Duration::from_secs(5), "the open listing to be respelled", respelled).await;
     let entry_paths: Vec<String> = listing.entries().into_iter().map(|e| e.path).collect();

@@ -182,7 +182,7 @@ async fn the_listing_oracle_declines_a_decorated_repo_listing() {
 
     assert!(
         crate::listing_host::listings()
-            .authoritative_listing(crate::file_system::volume::DEFAULT_VOLUME_ID, &repo)
+            .authoritative_listing(crate::file_system::volume::DEFAULT_VOLUME_ID, &app(&repo))
             .is_none()
     );
 }
@@ -217,7 +217,7 @@ async fn the_listing_oracle_declines_an_unrouted_path_under_the_row() {
 
     assert!(
         crate::listing_host::listings()
-            .authoritative_listing(volume_id, &inside)
+            .authoritative_listing(volume_id, &app(&inside))
             .is_none(),
         "an unconfirmed view path is never answered from the cache"
     );

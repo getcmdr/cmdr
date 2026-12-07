@@ -518,8 +518,10 @@ fn a_local_drive_watches_its_listings_and_asks_the_host_in_the_app_spelling() {
     use std::sync::Arc;
 
     let test_dir = AppTestDir::new("win_watch_coverage");
-    let shown = std::path::PathBuf::from(format!("{}/shown", test_dir.app_path().as_str()));
-    let listings = RecordingListings::new().with_local_watch_coverage(shown, WatchCoverage::EveryWriter);
+    let shown = cmdr_fs::app_path::AppPath::from_normalized(&format!("{}/shown", test_dir.app_path().as_str()))
+        .expect("the test dir's app path")
+        .to_owned();
+    let listings = RecordingListings::new().with_local_watch_coverage(&shown, WatchCoverage::EveryWriter);
     let host = VolumeHost::builder().listings(Arc::new(listings)).build();
     let volume = crate::LocalWindowsVolume::local_folder_at("Test", test_dir.app_path().to_owned(), host);
 

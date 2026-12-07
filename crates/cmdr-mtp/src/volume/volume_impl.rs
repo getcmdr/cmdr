@@ -7,7 +7,7 @@ use super::mapping::map_mtp_error;
 use super::streams::{MtpReadStream, mtp_read_pacing, volume_read_stream_to_chunk_stream};
 use super::{MtpVolume, app_spelling_of, device_name, device_spelling, device_text};
 use crate::connection::storage_path::{folder_or_root, storage_path};
-use crate::connection::{MtpConnectionError, UploadedFile, std_path_for_host, twins};
+use crate::connection::{MtpConnectionError, UploadedFile, twins};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
@@ -260,11 +260,7 @@ impl Volume for MtpVolume {
             // the folder is re-read instead.
             if let Some(folder) = twins::picked_folder(parent_path) {
                 if let Some(folder_url) = self.to_url_path(folder) {
-                    listings.directory_changed(
-                        &self.volume_id,
-                        &std_path_for_host(&folder_url),
-                        DirectoryChange::FullRefresh,
-                    );
+                    listings.directory_changed(&self.volume_id, &folder_url, DirectoryChange::FullRefresh);
                 }
                 return;
             }
@@ -274,7 +270,7 @@ impl Volume for MtpVolume {
             let Some(parent_url) = self.to_url_path(parent_path) else {
                 return;
             };
-            let parent_ref = &std_path_for_host(&parent_url);
+            let parent_ref = &parent_url;
             // A child joins as the folder joins (`ListedFolder`): typed under a canonical
             // one, so a name holding `\` stays one name on Windows. Every name here is LISTED
             // row text (`MutationEvent`'s spelling), so it crosses the listed-name door into
