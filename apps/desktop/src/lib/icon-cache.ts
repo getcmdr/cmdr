@@ -178,8 +178,13 @@ function setCacheEntry(id: string, url: string): void {
   }
 }
 
-/** Pending retry timer for timed-out prefetchIcons calls */
-let prefetchRetryTimer: ReturnType<typeof setTimeout> | undefined
+/**
+ * Pending retries of `prefetchIcons` batches, one per batch. Per batch on purpose: a single shared
+ * timer that every later batch cancelled let the custom-folder prefetch, which follows every
+ * post-flush refetch, cancel the special folders' retry, leaving them blank until a relaunch
+ * (#1479). Only a flush (`startNewEpoch`) cancels them.
+ */
+const prefetchRetryTimers = new Set<ReturnType<typeof setTimeout>>()
 
 /** Pending retry timer for timed-out refreshDirectoryIcons calls */
 let refreshRetryTimer: ReturnType<typeof setTimeout> | undefined
@@ -276,7 +281,11 @@ function applyIconsToCache(icons: Record<string, string>, epoch: number): boolea
  * Prefetches icons for the given IDs.
  * Fetches only those not already cached.
  * Increments iconCacheVersion when new icons are loaded, triggering re-renders.
- * If the backend times out, schedules a single silent retry after ~5 seconds.
+ *
+ * Asks once more, after ~5 seconds, for what didn't come back: the whole batch when the backend
+ * timed out, else its real places (`special:` / `path:` / `pkg:`). The backend waits only so long
+ * for a real place and caches it when it lands later, but nothing on screen asks again, so this
+ * retry is that next ask.
  *
  * @param iconIds - Array of icon IDs to prefetch
  * @param useAppIconsForDocuments - Whether to use app icons as fallback for documents
@@ -290,10 +299,6 @@ export async function prefetchIcons(iconIds: string[], useAppIconsForDocuments: 
     .filter((id) => !memoryCache.has(id))
   if (uncached.length === 0) return
 
-  // Cancel any pending retry: a new fetch supersedes it
-  clearTimeout(prefetchRetryTimer)
-  prefetchRetryTimer = undefined
-
   // Deduplicate
   const unique = [...new Set(uncached)]
   const epoch = cacheEpoch
@@ -301,16 +306,29 @@ export async function prefetchIcons(iconIds: string[], useAppIconsForDocuments: 
 
   applyIconsToCache(icons, epoch)
 
-  if (timedOut && epoch === cacheEpoch) {
-    prefetchRetryTimer = setTimeout(() => {
-      prefetchRetryTimer = undefined
-      void getIcons(unique, useAppIconsForDocuments)
-        .then(({ data: retryIcons }) => applyIconsToCache(retryIcons, epoch))
-        .catch(() => {
-          // Give up silently on retry failure
-        })
-    }, retryDelayMs)
-  }
+  if (epoch !== cacheEpoch) return
+  const unanswered = timedOut ? unique : unique.filter((id) => !(id in icons) && isRealPlaceKey(id))
+  if (unanswered.length > 0) schedulePrefetchRetry(unanswered, useAppIconsForDocuments, epoch)
+}
+
+/** True for the ids the backend fetches from a real place, with a bounded wait (`per_place_fetch.rs`). */
+function isRealPlaceKey(id: string): boolean {
+  return isPerPathKey(id) || id.startsWith(SPECIAL_KEY_PREFIX)
+}
+
+/** Asks once more for `iconIds` (those still uncached by then), unless the cache is flushed first. */
+function schedulePrefetchRetry(iconIds: string[], useAppIconsForDocuments: boolean, epoch: number): void {
+  const timer = setTimeout(() => {
+    prefetchRetryTimers.delete(timer)
+    const stillMissing = iconIds.filter((id) => !memoryCache.has(id))
+    if (stillMissing.length === 0) return
+    void getIcons(stillMissing, useAppIconsForDocuments)
+      .then(({ data: retryIcons }) => applyIconsToCache(retryIcons, epoch))
+      .catch(() => {
+        // Give up silently on retry failure
+      })
+  }, retryDelayMs)
+  prefetchRetryTimers.add(timer)
 }
 
 /**
@@ -525,8 +543,8 @@ export async function clearDirectoryIconCache(): Promise<void> {
  */
 function startNewEpoch(): void {
   cacheEpoch++
-  clearTimeout(prefetchRetryTimer)
-  prefetchRetryTimer = undefined
+  for (const timer of prefetchRetryTimers) clearTimeout(timer)
+  prefetchRetryTimers.clear()
   clearTimeout(refreshRetryTimer)
   refreshRetryTimer = undefined
 }
@@ -585,6 +603,7 @@ export function cleanupIconDisplayVariant(): void {
 
 /** Test-only: clears the in-memory cache so each test starts from a known state, drawn under the standard look. */
 export function _resetIconCacheForTests(): void {
+  startNewEpoch()
   clearMemoryCache()
   activeVariant = 'standard'
 }

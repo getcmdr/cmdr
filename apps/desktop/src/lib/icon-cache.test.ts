@@ -225,6 +225,69 @@ describe('prefetchIcons: stacked ids', () => {
   })
 })
 
+// #1479: after an App color switch, the special folders' refetch timed out (or came back without
+// their real-place lookups, still running in the backend), and the custom-folder prefetch that
+// follows every refetch cancelled the one shared retry, so they stayed blank until a relaunch.
+describe('prefetchIcons: asking again for what didn’t come back', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    _resetIconCacheForTests()
+    localStorage.clear()
+    vi.mocked(getIcons).mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('keeps a timed-out batch’s retry when a later batch asks for other ids', async () => {
+    vi.mocked(getIcons)
+      .mockResolvedValueOnce({ data: {}, timedOut: true })
+      .mockResolvedValueOnce({ data: { 'path:C:/Users/test_user_1/Links': 'links-url' }, timedOut: false })
+      .mockResolvedValueOnce({ data: { 'special:desktop': 'desktop-url' }, timedOut: false })
+
+    await prefetchIcons(['special:desktop', 'dir'], false)
+    await prefetchIcons(['path:C:/Users/test_user_1/Links'], false)
+    await vi.runAllTimersAsync()
+
+    expect(getIcons).toHaveBeenLastCalledWith(['special:desktop', 'dir'], false)
+    expect(getCachedIcon('special:desktop')).toBe('desktop-url')
+  })
+
+  it('asks once more for a real place the answer left out, which may still be landing', async () => {
+    vi.mocked(getIcons)
+      .mockResolvedValueOnce({ data: { dir: 'dir-url' }, timedOut: false })
+      .mockResolvedValueOnce({ data: { 'special:desktop': 'desktop-url' }, timedOut: false })
+
+    await prefetchIcons(['special:desktop', 'dir'], false)
+    expect(getCachedIcon('special:desktop')).toBeUndefined()
+    await vi.runAllTimersAsync()
+
+    expect(getIcons).toHaveBeenCalledTimes(2)
+    expect(getIcons).toHaveBeenLastCalledWith(['special:desktop'], false)
+    expect(getCachedIcon('special:desktop')).toBe('desktop-url')
+  })
+
+  it('never asks again for a type icon the OS has none for', async () => {
+    vi.mocked(getIcons).mockResolvedValue({ data: {}, timedOut: false })
+
+    await prefetchIcons(['ext:unknowntype'], false)
+    await vi.runAllTimersAsync()
+
+    expect(getIcons).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops a pending retry when the cache is flushed', async () => {
+    vi.mocked(getIcons).mockResolvedValueOnce({ data: {}, timedOut: true })
+
+    await prefetchIcons(['special:desktop'], false)
+    await clearDirectoryIconCache()
+    await vi.runAllTimersAsync()
+
+    expect(getIcons).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('prefetchCustomFolderIcons', () => {
   beforeEach(() => {
     _resetIconCacheForTests()

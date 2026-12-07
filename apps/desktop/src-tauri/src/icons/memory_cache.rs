@@ -56,6 +56,13 @@ pub(super) struct CacheEpoch {
     pub(super) variant: IconVariant,
 }
 
+impl CacheEpoch {
+    /// The flush count this epoch was taken at: a fetch from an older one can't be cached.
+    pub(super) fn generation(self) -> u64 {
+        self.generation
+    }
+}
+
 impl IconCache {
     fn new() -> Self {
         Self {

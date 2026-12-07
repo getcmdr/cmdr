@@ -70,7 +70,7 @@ A favorite row asks for its `special:` id (through `get_icons_within`) only when
 **What the new keys do to the caches.** A `desktop.ini` folder is one `path:` entry per customized folder seen, bounded by `PATH_KEY_CAP` in memory and `MAX_ENTRIES` on disk. The system drive's icon is one value kept for the run; stock icons live in a per-run map of at most six entries; neither touches the disk tier.
 
 
-**One slow place costs only its own icon (`per_place_fetch.rs`).** `get_icons` runs under the IPC command's 2 s deadline, and a timed-out call answers NOTHING, so a real-place lookup stuck on a dead share used to blank the whole batch (types included), and the frontend retries only once. So `get_icons` resolves the type ids first, then hands real places to `per_place_fetch`, which runs each on its own detached thread and waits only for what's left of a 1.5 s budget (`PER_PLACE_BUDGET`). A lookup that outlives the wait keeps running and caches its icon (memory, plus disk where allowed) when it lands, so the next request hits it. At most `MAX_IN_FLIGHT` (16) run at once, and a place already in flight isn't asked again, so stuck threads can't pile up with every visit. Pinned by `per_place_fetch_test.rs`.
+**One slow place costs only its own icon (`per_place_fetch.rs`).** `get_icons` runs under the IPC command's 2 s deadline, and a timed-out call answers NOTHING, so a real-place lookup stuck on a dead share used to blank the whole batch (types included), and the frontend retries only once. So `get_icons` resolves the type ids first, then hands real places to `per_place_fetch`, which runs each on its own detached thread and waits only for what's left of a 1.5 s budget (`PER_PLACE_BUDGET`). A lookup that outlives the wait keeps running and caches its icon (memory, plus disk where allowed) when it lands, so the next request hits it. At most `MAX_IN_FLIGHT` (16) run at once, and a place already in flight isn't asked again, so stuck threads can't pile up with every visit. "In flight" counts per cache generation: a lookup started before a flush can't be cached, so it doesn't block the refetch after it (#1479: it did, and Desktop and friends stayed blank after an App color switch until a relaunch). Nothing on screen asks again on its own, so the FE's `prefetchIcons` asks once more, ~5 s later, for every real place an answer left out, each batch on its own timer (a single shared one, cancelled by the custom-folder prefetch that follows every post-flush refetch, was the other half of #1479). Pinned by `per_place_fetch_test.rs` and the FE `asking again` tests.
 
 ## Cache tiers and persistence
 
@@ -137,8 +137,12 @@ lookup with no disk I/O (no `canonicalize`, which would block on a dead mount), 
 
 `get_icons` re-keys each uncached `special:*` id to its real path, fetches via the 8 MB `fetch_path_icons` thread (the
 real folder can be iCloud-synced and descend into `fileproviderd`; see `file_system/CLAUDE.md` § Gotchas), then caches
-under the bounded `special:{name}` key. The FE renders the fetched icon and falls back to the generic `dir` glyph while
-the fetch is pending, FDA-gated, or timed out: purely additive.
+under the bounded `special:{name}` key. The FE renders the fetched icon and falls back to the generic folder placeholder
+while the fetch is pending, FDA-gated, or timed out: purely additive. A folder placeholder on every OS, even where
+`special:*` skips the gold recolor (Windows drew a blank page there, #1479).
+
+The table is read once per run (`dirs`, which on Windows asks `SHGetKnownFolderPath`), so a known folder moved while Cmdr
+runs is seen at the next launch.
 
 Symlinks to a special location keep `symlink-dir` (the link badge is the salient signal; following the link to classify
 would cost a syscall per entry).

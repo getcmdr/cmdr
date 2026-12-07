@@ -99,11 +99,13 @@
     // Deliberately EXCLUDED: `pkg:*` (full-color `.app`/bundle icons the filter
     // would destroy). Custom-icon folders are decided per folder below.
     const tintsStandardFolders = convention('standardFolderIcons') === 'accentTinted'
-    const isFolderIcon = $derived(
-        baseIconId === 'dir' ||
-            baseIconId === 'symlink-dir' ||
-            (tintsStandardFolders && baseIconId.startsWith('special:')),
+    // Every folder id, tinted or not: what a cache miss draws (the folder placeholder, never the
+    // file one). A special folder is a folder on every OS, even where its pixels aren't recolored;
+    // on Windows a miss drew Desktop and friends as a blank page (#1479).
+    const isFolderKind = $derived(
+        baseIconId === 'dir' || baseIconId === 'symlink-dir' || baseIconId.startsWith('special:'),
     )
+    const isFolderIcon = $derived(isFolderKind && (tintsStandardFolders || !baseIconId.startsWith('special:')))
     // A custom-icon folder keeps the `dir` iconId, so `isFolderIcon` is true for it
     // too. Its icon gets the filter only when it's a macOS Customize Folder symbol or
     // emoji that macOS tinted with the system accent (issue #110); pasted artwork and
@@ -171,7 +173,7 @@
              Decorative like every row icon (the name says what it is). A cold cache draws the
              bundled default the same way until the live icon lands. -->
         {@const layerUrl =
-            displayedIconUrl ?? asset(isFolderIcon ? 'icons/default-folder.png' : 'icons/default-file.png')}
+            displayedIconUrl ?? asset(isFolderKind ? 'icons/default-folder.png' : 'icons/default-file.png')}
         <img class="icon stacked-back" class:gold-folder={recolorToGold} src={layerUrl} alt="" width="16" height="16" />
         <img
             class="icon stacked-front"
@@ -192,7 +194,7 @@
         <img
             class="icon"
             class:gold-folder={recolorToGold}
-            src={asset(isFolderIcon ? 'icons/default-folder.png' : 'icons/default-file.png')}
+            src={asset(isFolderKind ? 'icons/default-folder.png' : 'icons/default-file.png')}
             alt=""
             width="16"
             height="16"

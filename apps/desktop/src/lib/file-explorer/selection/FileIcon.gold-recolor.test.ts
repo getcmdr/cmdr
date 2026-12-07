@@ -14,11 +14,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount, unmount, flushSync } from 'svelte'
 
-// Every id resolves to a data URL so the live `<img>` (not the fallback) renders.
+// Every id resolves to a data URL so the live `<img>` (not the fallback) renders, unless a test
+// empties the cache to see the fallback.
+const cache = vi.hoisted(() => ({ empty: false }))
 vi.mock('#lib/icon-cache.js', async () => {
   const { writable } = await import('svelte/store')
   return {
-    getCachedIcon: () => '/icons/stub.svg',
+    getCachedIcon: () => (cache.empty ? undefined : '/icons/stub.svg'),
     // No folder here carries a Finder custom icon, so the recolor gate depends
     // solely on iconId. The custom-icon case is pinned in
     // `FileIcon.custom-folder-icon.test.ts`.
@@ -103,5 +105,27 @@ describe('FileIcon gold recolor where standard folders keep their own colors', (
   it.each(['dir', 'symlink-dir'])('still recolors the generic folder %s on Windows', (iconId) => {
     undo = withConventions('windows')
     expect(renderWithIconId(iconId).classList.contains('gold-folder')).toBe(true)
+  })
+})
+
+// #1479: a cache miss (right after an App color switch flushes the folder icons) drew Windows'
+// Desktop and friends as the blank file placeholder, since they skip the recolor.
+describe('FileIcon cache-miss placeholder', () => {
+  let undo: (() => void) | undefined
+  afterEach(() => {
+    undo?.()
+    undo = undefined
+    cache.empty = false
+  })
+
+  it.each(['macos', 'windows'] as const)('draws a special folder as a folder on %s', (os) => {
+    undo = withConventions(os)
+    cache.empty = true
+    expect(renderWithIconId('special:desktop').getAttribute('src')).toContain('default-folder.png')
+  })
+
+  it('still draws a file as a file', () => {
+    cache.empty = true
+    expect(renderWithIconId('ext:md').getAttribute('src')).toContain('default-file.png')
   })
 })
