@@ -271,7 +271,6 @@
     "crates/cmdr-operations/src/types/errors.rs": 1
   },
   "pathFromBareText": {
-    "apps/desktop/src-tauri/src/agent/store/migrations.rs": 1,
     "crates/cmdr-demo/src/commands.rs": 1,
     "crates/cmdr-demo/src/folder_sizes.rs": 1,
     "crates/cmdr-demo/src/operations_host/commands/transfers.rs": 1,
