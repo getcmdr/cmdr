@@ -93,7 +93,7 @@ pub(super) struct LandedOriginal {
 /// What the sweep may remove under one top-level source.
 pub(super) struct SweptSource {
     /// The source files this move staged and landed. Removed with
-    /// `remove_file`, which unlinks a symlink rather than following it, unless
+    /// `local_disk::remove_leaf`, which removes a link itself rather than following it, unless
     /// the original changed after its copy started.
     landed_files: Vec<LandedOriginal>,
     /// The scanned directories under this source, deepest first, the source
@@ -459,8 +459,10 @@ fn changed_since_copy(original: &LandedOriginal) -> Result<bool, WriteOperationE
     }
 }
 
-/// Unlinks one landed source file. `remove_file` acts on a symlink itself, so a
-/// link goes as a link and whatever it points at is left alone. A file already
+/// Removes one landed source file or link, itself (`local_disk::remove_leaf`): a
+/// link goes as a link and whatever it points at is left alone. On Windows a
+/// folder link (a junction, a folder symlink) takes `RemoveDirectoryW`, which
+/// `remove_file`'s `DeleteFileW` refuses as access denied (#1394). A file already
 /// gone is a success: something else removed it, and the destination has it —
 /// unless the drive holding it has left, where the same `NotFound` means the
 /// mount is gone and the file is fine.
@@ -476,7 +478,7 @@ fn remove_landed_file(path: &Path, drive: &SourceDrive<'_>) -> Result<(), WriteO
             path: path.display().to_string(),
         });
     }
-    match fs::remove_file(path) {
+    match crate::local_disk::remove_leaf(path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => match drive.left(path) {
             Some(vanished) => Err(vanished),
