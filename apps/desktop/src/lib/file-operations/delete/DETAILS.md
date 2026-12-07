@@ -88,7 +88,8 @@ Deleting, trashing, moving, or renaming the person's own home folder, or a folde
 
 ## Scan-preview detail
 
-`data-scan-state` on `.scan-stats` (`counting` | `done`) is the only "counting done" signal; tests and MCP wait on it.
+`data-scan-state` on `.scan-stats` (`counting` | `done`) is the only "counting done" signal; tests and MCP wait on it. A
+walk that stopped with nothing counted renders no `.scan-stats` (below).
 
 The confirmation dialog starts a scan preview for deep file/dir/byte counts and shows running tallies, the current
 scanning directory, and a throughput readout from `ScanThroughput` (`../scan-throughput.ts`). For trash, the scan is
@@ -106,6 +107,14 @@ await. A null `previewId` gives the operation nothing to claim, so it re-walks t
 preview's `startScan` already began; that orphan has no owner and nothing to cancel it, because teardown's cleanup is
 gated on `!confirmed`. The IPC itself only mints an id and spawns the walk, so it answers promptly even on a wedged
 share, which is what makes awaiting it safe.
+
+**A walk that stopped says so** (`countStopped`, #1358). A scan error (the watchdog's timeout included) or a refusal
+other than the home folder's leaves the tallies short of the selection. With nothing counted, the dialog shows
+`countStoppedNothing` in place of `.scan-stats` (so no `data-scan-state` either); with some counted, it keeps the tally
+and adds `countStoppedPartway` under it. A cancel isn't a stop: it only follows a close. _Why:_ on a Windows `subst`
+drive and on `\\localhost\C$` the dialog read "0 bytes / 0 files", which reads as "nothing to delete". Why that walk
+stopped there is still open (the issue is unreproduced; the walk's `scan_preview` / `scan_watchdog` log lines around the
+confirm say which).
 
 **A dismiss can land before the scan is under way.** The start is async (four listener registrations, then the IPC), so
 `startScan` reads its props before the first await, and a dialog that closed keeps no listener and no preview it
