@@ -7,7 +7,12 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as commands from '#lib/tauri-commands/index.js'
-import type { ScanPreviewCompleteEvent, ScanPreviewProgressEvent } from '#lib/ipc/bindings.js'
+import type {
+  ScanPreviewCancelledEvent,
+  ScanPreviewCompleteEvent,
+  ScanPreviewErrorEvent,
+  ScanPreviewProgressEvent,
+} from '#lib/ipc/bindings.js'
 import { holdOperationStartReply } from '../transfer/transfer-dispatch'
 import { createDeleteScanState } from './delete-scan-state.svelte'
 
@@ -65,6 +70,8 @@ function complete(previewId: string, onlineOnlyFound: boolean): ScanPreviewCompl
 describe('createDeleteScanState', () => {
   let onProgress: Handler<ScanPreviewProgressEvent>
   let onComplete: Handler<ScanPreviewCompleteEvent>
+  let onError: Handler<ScanPreviewErrorEvent>
+  let onCancelled: Handler<ScanPreviewCancelledEvent>
   let destroyed: boolean
 
   beforeEach(() => {
@@ -79,8 +86,14 @@ describe('createDeleteScanState', () => {
       onComplete = handler
       return Promise.resolve(vi.fn())
     })
-    vi.mocked(commands.onScanPreviewError).mockResolvedValue(vi.fn())
-    vi.mocked(commands.onScanPreviewCancelled).mockResolvedValue(vi.fn())
+    vi.mocked(commands.onScanPreviewError).mockImplementation((handler) => {
+      onError = handler
+      return Promise.resolve(vi.fn())
+    })
+    vi.mocked(commands.onScanPreviewCancelled).mockImplementation((handler) => {
+      onCancelled = handler
+      return Promise.resolve(vi.fn())
+    })
   })
 
   function create() {
@@ -178,5 +191,60 @@ describe('createDeleteScanState', () => {
     scan.settleOnlineOnlyAnswer()
 
     expect(await hasSettled(answer)).toBe(true)
+  })
+
+  /**
+   * #1358: a walk that stopped (an error, the watchdog's timeout, or a refusal before it began)
+   * left "0 bytes / 0 files" with nothing saying so, which reads as "nothing to delete".
+   */
+  describe('a walk that stopped says so', () => {
+    it('answers `nothingCounted` for a refusal before anything walked', async () => {
+      vi.mocked(commands.startScanPreview).mockResolvedValue({
+        refusal: { type: 'source_not_connected', volumeId: 'vol-x' },
+      } as never)
+      const scan = create()
+      scan.start()
+      await scan.scanStarted
+
+      expect(scan.countStopped).toBe('nothingCounted')
+    })
+
+    it('answers `nothingCounted` for an error before any tick, and `partlyCounted` after one', async () => {
+      const early = create()
+      early.start()
+      await early.scanStarted
+      onError({ previewId: 'preview-1', message: 'x', timedOut: false } as ScanPreviewErrorEvent)
+      expect(early.countStopped).toBe('nothingCounted')
+
+      const late = create()
+      late.start()
+      await late.scanStarted
+      onProgress(progress('preview-1', false))
+      onError({ previewId: 'preview-1', message: 'x', timedOut: true } as ScanPreviewErrorEvent)
+      expect(late.countStopped).toBe('partlyCounted')
+      expect(late.filesFound).toBe(3)
+    })
+
+    it('stays `null` for a walk that finished, was cancelled, or met the home folder', async () => {
+      const done = create()
+      done.start()
+      await done.scanStarted
+      onComplete(complete('preview-1', false))
+      expect(done.countStopped).toBeNull()
+
+      const cancelled = create()
+      cancelled.start()
+      await cancelled.scanStarted
+      onCancelled({ previewId: 'preview-1' } as ScanPreviewCancelledEvent)
+      expect(cancelled.countStopped).toBeNull()
+
+      vi.mocked(commands.startScanPreview).mockResolvedValue({
+        refusal: { type: 'home_folder', path: '/Users/test_user_1', relation: 'is' },
+      } as never)
+      const home = create()
+      home.start()
+      await home.scanStarted
+      expect(home.countStopped).toBeNull()
+    })
   })
 })

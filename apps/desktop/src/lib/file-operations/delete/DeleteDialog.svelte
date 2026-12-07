@@ -486,31 +486,42 @@
 
         <!-- Scan stats (live counting). `data-scan-state` is the race-free
              "counting done" marker for E2E; there's no visual completion badge. -->
-        <div class="scan-stats type-small" data-scan-state={scan.scanComplete ? 'done' : 'counting'}>
-            <div class="scan-stat">
-                <span class="scan-value"><Size bytes={scan.bytesFound} /></span>
+        {#if scan.countStopped === 'nothingCounted'}
+            <p class="scan-stopped type-small" role="status" data-test="delete-count-stopped">
+                {tString('fileOperations.delete.countStoppedNothing')}
+            </p>
+        {:else}
+            <div class="scan-stats type-small" data-scan-state={scan.scanComplete ? 'done' : 'counting'}>
+                <div class="scan-stat">
+                    <span class="scan-value"><Size bytes={scan.bytesFound} /></span>
+                </div>
+                <span class="scan-divider">/</span>
+                <div class="scan-stat">
+                    <span class="scan-value">{formatNumber(scan.filesFound)}</span>
+                    <span class="scan-label">{t('fileOperations.delete.scanFile', { count: scan.filesFound })}</span>
+                </div>
+                <span class="scan-divider">/</span>
+                <div class="scan-stat">
+                    <span class="scan-value">{formatNumber(scan.dirsFound)}</span>
+                    <span class="scan-label">{t('fileOperations.delete.scanDir', { count: scan.dirsFound })}</span>
+                </div>
+                {#if scan.isScanning}
+                    <span
+                        class="scan-status"
+                        role="img"
+                        aria-label={tString('fileOperations.shared.scanningTooltip')}
+                        use:tooltip={{ text: tString('fileOperations.shared.scanningTooltip') }}
+                    >
+                        <Spinner size="sm" />
+                    </span>
+                {/if}
             </div>
-            <span class="scan-divider">/</span>
-            <div class="scan-stat">
-                <span class="scan-value">{formatNumber(scan.filesFound)}</span>
-                <span class="scan-label">{t('fileOperations.delete.scanFile', { count: scan.filesFound })}</span>
-            </div>
-            <span class="scan-divider">/</span>
-            <div class="scan-stat">
-                <span class="scan-value">{formatNumber(scan.dirsFound)}</span>
-                <span class="scan-label">{t('fileOperations.delete.scanDir', { count: scan.dirsFound })}</span>
-            </div>
-            {#if scan.isScanning}
-                <span
-                    class="scan-status"
-                    role="img"
-                    aria-label={tString('fileOperations.shared.scanningTooltip')}
-                    use:tooltip={{ text: tString('fileOperations.shared.scanningTooltip') }}
-                >
-                    <Spinner size="sm" />
-                </span>
-            {/if}
-        </div>
+        {/if}
+        {#if scan.countStopped === 'partlyCounted'}
+            <p class="scan-stopped type-fine-print" role="status" data-test="delete-count-stopped">
+                {tString('fileOperations.delete.countStoppedPartway')}
+            </p>
+        {/if}
         <S3CostLine request={costRequest} />
 
         <!-- Throughput -->
@@ -744,6 +755,13 @@
     .handed-back {
         margin: 0;
         color: var(--color-warning);
+    }
+
+    /* A walk that stopped short (#1358): said in words, so zeros never read as "nothing here". */
+    .scan-stopped {
+        margin: 0;
+        text-align: end;
+        color: var(--color-text-secondary);
     }
 
     /* Rides inside the confirm button while a cloud folder's walk is still

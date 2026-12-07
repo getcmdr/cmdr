@@ -43,6 +43,11 @@ export interface HomeFolderRefusal {
  *  giving up early would run exactly the download we're trying to avoid. */
 const ONLINE_ONLY_ANSWER_TIMEOUT_MS = 90_000
 
+/** How a walk that stopped (an error, the watchdog's timeout, or a refusal before it began)
+ *  leaves the tallies: nothing counted, or part of the selection. `null` while it counts, once it
+ *  finished, or after a cancel. */
+export type CountStopped = 'nothingCounted' | 'partlyCounted'
+
 export interface DeleteScanStateDeps {
   getSourcePaths: () => string[]
   /** Routes the walk through the Volume trait for non-local volumes (MTP, SMB). */
@@ -90,6 +95,9 @@ export function createDeleteScanState(deps: DeleteScanStateDeps) {
    *  home folder, or holds it. The dialog shows why in place of the confirm UI. */
   let homeFolderRefusal = $state<HomeFolderRefusal | null>(null)
   let scanComplete = $state(false)
+  /** The walk stopped short, so the tallies aren't the selection's size (#1358): "0 bytes /
+   *  0 files" from a walk that never ran read as "nothing to delete". */
+  let countStopped = $state<CountStopped | null>(null)
   let currentDir = $state<string | null>(null)
   const throughput = new ScanThroughput()
   let filesPerSec = $state<number | null>(null)
@@ -167,8 +175,9 @@ export function createDeleteScanState(deps: DeleteScanStateDeps) {
       await onScanPreviewError((event) => {
         if (!isOurScanEvent(event.previewId)) return
         isScanning = false
-        // Keep showing whatever stats we have. A walk that stopped can't
-        // answer, so confirm falls back to the trash.
+        // Keep showing whatever stats we have, and say they're short. A walk
+        // that stopped can't answer, so confirm falls back to the trash.
+        countStopped = filesFound + dirsFound + bytesFound === 0 ? 'nothingCounted' : 'partlyCounted'
         settleOnlineOnlyAnswer()
       }),
     )
@@ -193,6 +202,8 @@ export function createDeleteScanState(deps: DeleteScanStateDeps) {
       // is refused typed if it's confirmed.
       if (result.refusal.type === 'home_folder') {
         homeFolderRefusal = { path: result.refusal.path, relation: result.refusal.relation }
+      } else {
+        countStopped = 'nothingCounted'
       }
       isScanning = false
       settleOnlineOnlyAnswer()
@@ -273,6 +284,10 @@ export function createDeleteScanState(deps: DeleteScanStateDeps) {
     },
     get scanComplete() {
       return scanComplete
+    },
+    /** Set once the walk stopped short of the whole selection, else `null`. */
+    get countStopped() {
+      return countStopped
     },
     get currentDir() {
       return currentDir
