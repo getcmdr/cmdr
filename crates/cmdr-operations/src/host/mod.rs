@@ -89,6 +89,8 @@ pub struct EngineHost {
     /// The person's own home folder on the default volume, which no delete or
     /// trash may remove (`home_folder.rs`). `None` guards nothing.
     home_folder: Option<PathBuf>,
+    /// The same folder as an app path, for a host with no local disk (the browser demo).
+    home_on_volume: Option<cmdr_fs::app_path::AppPathBuf>,
     /// Test seam: the interval every operation's device barriers (and a
     /// cross-volume move's held-source sweep, which runs on their cadence) use
     /// instead of `cmdr_fs::durable::BARRIER_INTERVAL`'s real-clock two seconds.
@@ -115,6 +117,7 @@ impl EngineHost {
             pacing: Arc::new(NoPacing),
             name_order: Arc::new(EnglishNameOrder::new()),
             home_folder: None,
+            home_on_volume: None,
             #[cfg(any(test, feature = "testing"))]
             barrier_interval: None,
         }
@@ -157,6 +160,12 @@ impl EngineHost {
         self
     }
 
+    /// Guards `home`, an app path on the default volume of a host with no local disk.
+    pub(crate) fn with_home_on_volume(mut self, home: cmdr_fs::app_path::AppPathBuf) -> Self {
+        self.home_on_volume = Some(home);
+        self
+    }
+
     /// Builds every operation's device barriers on `interval`. Test seam.
     #[cfg(any(test, feature = "testing"))]
     pub(crate) fn with_barrier_interval(mut self, interval: std::time::Duration) -> Self {
@@ -176,6 +185,11 @@ impl EngineHost {
     /// The person's own home folder, as the host gave it.
     pub(crate) fn home_folder(&self) -> Option<&Path> {
         self.home_folder.as_deref()
+    }
+
+    /// The person's own home folder as an app path, on a host with no local disk.
+    pub(crate) fn home_on_volume(&self) -> Option<&AppPath> {
+        self.home_on_volume.as_deref()
     }
 
     /// A host that answers nothing: no volumes, no events, and `cmdr-fs`'s shared fallback

@@ -738,8 +738,10 @@ impl WriteOperationError {
         refused_folder: Option<String>,
         side: Option<PermissionSide>,
     ) -> Self {
-        let native = cmdr_fs::app_path::AppPathBuf::from_text(&path).map(|app| app.to_native());
-        let server_refused = matches!(native, Ok(Ok(at)) if cmdr_fs::tcc_paths::mounted_share_refused(&at));
+        let native = cmdr_fs::app_path::AppPathBuf::from_text(&path)
+            .ok()
+            .and_then(|app| app.native_if_any());
+        let server_refused = native.is_some_and(|at| cmdr_fs::tcc_paths::mounted_share_refused(&at));
         Self::permission_denied_on(path, message, errno, refused_folder, side, server_refused)
     }
 
