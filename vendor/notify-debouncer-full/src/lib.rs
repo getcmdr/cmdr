@@ -577,7 +577,8 @@ impl<T: Watcher, C: FileIdCache> Debouncer<T, C> {
     fn set_stop(&self) {
         // CMDR-PATCH: under the lock, so the idle thread can't miss the wake between its
         // stop check and its wait.
-        let _lock = self.data.lock().unwrap();
+        // A poisoned lock still guards the wake: a drop must never panic on it.
+        let _lock = self.data.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         self.stop.store(true, Ordering::Relaxed);
         self.changed.notify_all();
     }

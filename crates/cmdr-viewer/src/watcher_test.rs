@@ -216,3 +216,54 @@ fn idle_debounced_watches_do_not_wake_and_still_deliver() {
     rx.recv_timeout(EVENT_WAIT)
         .expect("an idle debouncer still delivers an event");
 }
+
+/// A debouncer whose thread sleeps until an event (#1345) still stops at once: the
+/// stop wakes the idle thread, so `stop()` (which joins it) returns, and so does a
+/// plain drop, idle or with an event still waiting. A thread that slept through
+/// its stop would hang every pane navigation, viewer close, and quit.
+#[test]
+fn an_idle_debouncer_stops_and_drops_at_once() {
+    use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
+    use notify_debouncer_full::{DebounceEventResult, NoCache, new_debouncer_opt};
+
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let arm = || {
+        let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
+            Duration::from_millis(200),
+            None,
+            |_: DebounceEventResult| {},
+            NoCache,
+            notify_debouncer_full::notify::Config::default(),
+        )
+        .expect("debouncer");
+        debouncer.watch(tmp.path(), RecursiveMode::NonRecursive).expect("watch");
+        debouncer
+    };
+    let within = |what: &str, act: Box<dyn FnOnce() + Send>| {
+        let (done, finished) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            act();
+            let _ = done.send(());
+        });
+        finished
+            .recv_timeout(Duration::from_secs(1))
+            .unwrap_or_else(|_| panic!("{what} didn't return within 1 s"));
+    };
+
+    let idle = arm();
+    // allowed-test-sleep: the thread must have parked on its idle wait first.
+    std::thread::sleep(Duration::from_millis(100));
+    within("stopping an idle debouncer", Box::new(move || idle.stop()));
+
+    let idle = arm();
+    // allowed-test-sleep: as above.
+    std::thread::sleep(Duration::from_millis(100));
+    within("dropping an idle debouncer", Box::new(move || drop(idle)));
+
+    let busy = arm();
+    fs::write(tmp.path().join("pending.txt"), b"x").expect("write");
+    within(
+        "stopping a debouncer with an event waiting",
+        Box::new(move || busy.stop()),
+    );
+}
