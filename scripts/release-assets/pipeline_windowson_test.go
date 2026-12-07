@@ -23,11 +23,11 @@ import (
 // windowsLeg is the Windows files on a release that carries the leg whole, signatures included.
 var windowsLeg = []string{
 	"Cmdr_0.61.0_x64-setup.exe", "Cmdr_0.61.0_x64-setup.exe.sig", "Cmdr_0.61.0_x64.msix",
-	"cmdr-group-policy-0.61.0.zip", "Cmdr_0.61.0_security-advisories.json", "Cmdr_0.61.0_security-advisories.json.sig",
+	"cmdr-group-policy-0.61.0.zip", "Cmdr_0.61.0_x64.pdb", "Cmdr_0.61.0_security-advisories.json", "Cmdr_0.61.0_security-advisories.json.sig",
 }
 
 // windowsBuild is what `windows-build` hands `windows-publish`.
-var windowsBuild = []string{"Cmdr_0.61.0_x64-setup.exe", "Cmdr_0.61.0_x64.msix", "cmdr-group-policy-0.61.0.zip"}
+var windowsBuild = []string{"Cmdr_0.61.0_x64-setup.exe", "Cmdr_0.61.0_x64.msix", "cmdr-group-policy-0.61.0.zip", "Cmdr_0.61.0_x64.pdb"}
 
 var noLatest = []string{"latest.json"}
 

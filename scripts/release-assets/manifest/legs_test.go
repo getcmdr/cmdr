@@ -18,15 +18,15 @@ func TestTheCoreIsWhatAMacOSOnlyReleaseShips(t *testing.T) {
 	}
 }
 
-// The Windows leg is all or nothing: the installer, the MSIX, the policy zip, the advisory list,
+// The Windows leg is all or nothing: the installer, the MSIX, the policy zip, the PDB, the advisory list,
 // and (once signed) both signatures. The SBOM isn't part of it: `attest` uploads it later.
 func TestALegCountsOnlyWhenAllOfItIsThere(t *testing.T) {
 	r, _ := windowsRelease(t)
 	core := Names(r.Core().Files)
-	leg := []string{"Cmdr_0.70.0_x64-setup.exe", "Cmdr_0.70.0_x64.msix", "cmdr-group-policy-0.70.0.zip", "Cmdr_0.70.0_security-advisories.json"}
+	leg := []string{"Cmdr_0.70.0_x64-setup.exe", "Cmdr_0.70.0_x64.msix", "cmdr-group-policy-0.70.0.zip", "Cmdr_0.70.0_x64.pdb", "Cmdr_0.70.0_security-advisories.json"}
 	sigs := []string{"Cmdr_0.70.0_x64-setup.exe.sig", "Cmdr_0.70.0_security-advisories.json.sig"}
 
-	if got := r.LegNeeds(Windows, true); !slices.Equal(got, []string{leg[0], sigs[0], leg[1], leg[2], leg[3], sigs[1]}) {
+	if got := r.LegNeeds(Windows, true); !slices.Equal(got, []string{leg[0], sigs[0], leg[1], leg[2], leg[3], leg[4], sigs[1]}) {
 		t.Fatalf("the Windows leg needs %v", got)
 	}
 	complete, lacking := r.CompleteLegs(slices.Concat(core, leg, sigs), true)

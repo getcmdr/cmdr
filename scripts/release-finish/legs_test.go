@@ -25,7 +25,7 @@ func TestTheLaptopSignsTheCoreAndEachWholeLeg(t *testing.T) {
 		t.Fatalf("a draft without Windows files: legs %v, lines %q", legs, lines)
 	}
 	whole := core
-	for _, name := range []string{"Cmdr_0.70.0_x64-setup.exe", "Cmdr_0.70.0_x64.msix", "cmdr-group-policy-0.70.0.zip", "Cmdr_0.70.0_security-advisories.json"} {
+	for _, name := range []string{"Cmdr_0.70.0_x64-setup.exe", "Cmdr_0.70.0_x64.msix", "cmdr-group-policy-0.70.0.zip", "Cmdr_0.70.0_x64.pdb", "Cmdr_0.70.0_security-advisories.json"} {
 		whole.Assets = append(whole.Assets, releaseAsset{Name: name, State: "uploaded"})
 	}
 	if legs, lines := legsOnDraft(windowsOn, whole); !slices.Equal(legs, []manifest.OS{manifest.Windows}) || len(lines) != 0 {

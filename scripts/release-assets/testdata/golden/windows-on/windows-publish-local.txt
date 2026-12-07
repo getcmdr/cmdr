@@ -15,6 +15,7 @@ pnpm install --frozen-lockfile --ignore-scripts --filter @cmdr/desktop
 gh release upload Cmdr_0.61.0_x64-setup.exe
 gh release upload Cmdr_0.61.0_x64.msix
 gh release upload cmdr-group-policy-0.61.0.zip
+gh release upload Cmdr_0.61.0_x64.pdb
 gh release upload Cmdr_0.61.0_security-advisories.json
 
 # uploads
@@ -24,5 +25,7 @@ gh release upload Cmdr_0.61.0_security-advisories.json
 ## Cmdr_0.61.0_x64-setup.exe 38b0ab48f6b47ef018d56d79758e14cc5fa18be089fd50e1edc3d8aa0fb27e7b
 
 ## Cmdr_0.61.0_x64.msix 1672a9ffeb7487e11739ca9e2e7f908210becb117e2323bc437e99f5d28a3806
+
+## Cmdr_0.61.0_x64.pdb e198895bf8f93fabe4219c9f9725efb840396db26d623b92871458ebdbf4276a
 
 ## cmdr-group-policy-0.61.0.zip 80632ea5b75e296d02dc0c75bf1e97f294796c717b2a3bbe733dca86fb015b79

@@ -141,6 +141,25 @@ func TestTheWindowsReleasesExtraFiles(t *testing.T) {
 	}
 }
 
+// The exe's PDB rides in the Windows leg, so a release with Windows always keeps the symbols its
+// crash frames resolve against (#1474), and stays out of everything a person or the updater gets.
+func TestTheWindowsPDBIsKeptButNeverShipped(t *testing.T) {
+	r, byName := windowsRelease(t)
+	pdb, ok := byName["Cmdr_0.70.0_x64.pdb"]
+	if !ok || pdb.Kind != Symbols || pdb.Leg() != Windows || pdb.Optional {
+		t.Fatalf("a Windows release keeps the exe's PDB in its leg: %+v, %v", pdb, ok)
+	}
+	if pdb.Download() || pdb.Binary() || pdb.Signed() || pdb.Update() {
+		t.Fatalf("the PDB is no download, build, or signed file: %+v", pdb)
+	}
+	if !slices.Contains(r.LegNeeds(Windows, false), pdb.Name) {
+		t.Fatalf("the Windows leg must need the PDB: %v", r.LegNeeds(Windows, false))
+	}
+	if slices.Contains(Names(ForOSes("0.70.0", MacOS).Files), pdb.Name) {
+		t.Fatal("a macOS-only release carries no PDB")
+	}
+}
+
 // Off macOS the updater reads the version only from the signature (`--app-version`), and only
 // under the keys `install_kind.rs` asks for, so the rows pin both: a Windows or Linux update
 // payload signs its version under `windows-x86_64` / `linux-x86_64`, and macOS's archives don't.

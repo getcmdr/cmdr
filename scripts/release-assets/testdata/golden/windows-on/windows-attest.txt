@@ -7,6 +7,7 @@ subject-path:
   windows-assets/Cmdr_0.61.0_security-advisories.json
   windows-assets/Cmdr_0.61.0_x64-setup.exe
   windows-assets/Cmdr_0.61.0_x64.msix
+  windows-assets/Cmdr_0.61.0_x64.pdb
   windows-assets/cmdr-group-policy-0.61.0.zip
 
 # uploads
@@ -20,5 +21,7 @@ subject-path:
 ## Cmdr_0.61.0_x64-setup.exe.sig 60618f35e4d695d6b9b366c381eb150ab06d48577332d0ed9ebefe5bb2a384f1
 
 ## Cmdr_0.61.0_x64.msix 1672a9ffeb7487e11739ca9e2e7f908210becb117e2323bc437e99f5d28a3806
+
+## Cmdr_0.61.0_x64.pdb e198895bf8f93fabe4219c9f9725efb840396db26d623b92871458ebdbf4276a
 
 ## cmdr-group-policy-0.61.0.zip 80632ea5b75e296d02dc0c75bf1e97f294796c717b2a3bbe733dca86fb015b79

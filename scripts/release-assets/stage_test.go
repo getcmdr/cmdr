@@ -10,7 +10,7 @@ import (
 	"cmdr/scripts/release-assets/manifest"
 )
 
-var windowsLegFiles = []string{"Cmdr_0.70.0_x64-setup.exe", "Cmdr_0.70.0_x64.msix", "cmdr-group-policy-0.70.0.zip"}
+var windowsLegFiles = []string{"Cmdr_0.70.0_x64-setup.exe", "Cmdr_0.70.0_x64.msix", "cmdr-group-policy-0.70.0.zip", "Cmdr_0.70.0_x64.pdb"}
 
 // stageFixture is a build artifact holding names, each a small file, and the checkout's
 // advisory list.

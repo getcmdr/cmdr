@@ -28,6 +28,7 @@ subject-path:
   release-assets/Cmdr_0.61.0_x64.app.tar.gz.sig
   release-assets/Cmdr_0.61.0_x64.dmg
   release-assets/Cmdr_0.61.0_x64.msix
+  release-assets/Cmdr_0.61.0_x64.pdb
   release-assets/Cmdr_0.61.0_x64.rust.cdx.json
   release-assets/checksums.txt
   release-assets/cmdr-group-policy-0.61.0.zip

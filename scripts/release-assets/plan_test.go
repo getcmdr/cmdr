@@ -90,7 +90,7 @@ func TestPlanForAWindowsRelease(t *testing.T) {
 	core := "Cmdr_0.70.0_universal.app.tar.gz Cmdr_0.70.0_aarch64.app.tar.gz Cmdr_0.70.0_x64.app.tar.gz"
 	want := map[string]string{
 		"ships-windows":                "true",
-		"uploads-windows":              "Cmdr_0.70.0_x64-setup.exe Cmdr_0.70.0_x64.msix cmdr-group-policy-0.70.0.zip",
+		"uploads-windows":              "Cmdr_0.70.0_x64-setup.exe Cmdr_0.70.0_x64.msix cmdr-group-policy-0.70.0.zip Cmdr_0.70.0_x64.pdb",
 		"update-archives-windows":      "Cmdr_0.70.0_x64-setup.exe",
 		"update-archives":              core,
 		"signed-files":                 core,

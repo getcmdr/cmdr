@@ -9,7 +9,7 @@
 ## Publish the draft release: skipped
 
 ## Generate latest.json: ok
-::warning::0.61.0 ships without its windows files: the release lacks Cmdr_0.61.0_x64-setup.exe, Cmdr_0.61.0_x64-setup.exe.sig, Cmdr_0.61.0_x64.msix, cmdr-group-policy-0.61.0.zip, Cmdr_0.61.0_security-advisories.json, Cmdr_0.61.0_security-advisories.json.sig. windows installs stay on their version until a release carries them (docs/guides/releasing.md § Windows releases)
+::warning::0.61.0 ships without its windows files: the release lacks Cmdr_0.61.0_x64-setup.exe, Cmdr_0.61.0_x64-setup.exe.sig, Cmdr_0.61.0_x64.msix, cmdr-group-policy-0.61.0.zip, Cmdr_0.61.0_x64.pdb, Cmdr_0.61.0_security-advisories.json, Cmdr_0.61.0_security-advisories.json.sig. windows installs stay on their version until a release carries them (docs/guides/releasing.md § Windows releases)
 
 ## Check every shipped Cmdr can read latest.json: ok
 cmdr-check-update-manifest latest.json

@@ -1051,6 +1051,10 @@ jobs:
           OUT="$RUNNER_TEMP/windows-x86_64"
           mkdir -p "$OUT"
           cp "target/x86_64-pc-windows-msvc/release/bundle/nsis/Cmdr_${VERSION}_x64-setup.exe" "$OUT/"
+          # The one compile's PDB (public symbols), which the installer never carries: crash and
+          # panic frames (`Cmdr.exe+0x…`) resolve against it, for the NSIS and the Store copy alike,
+          # since both hold this same link (`crash_reporter/DETAILS.md` § Image base).
+          cp target/x86_64-pc-windows-msvc/release/Cmdr.pdb "$OUT/Cmdr_${VERSION}_x64.pdb"
           MSIX="Cmdr_${VERSION}_x64.msix"
           # shellcheck disable=SC2086 # the plan's space-separated names
           if printf '%s\n' $UPLOADS | grep -qxF "$MSIX"; then

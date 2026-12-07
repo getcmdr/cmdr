@@ -65,13 +65,18 @@ const (
 	// payload: the installs that can't open their update before running it (Windows, Linux) read
 	// it through `latest.json`'s `securityAdvisories` (`File.Signed`).
 	AdvisoryList Kind = "advisory-list"
+	// Symbols is a build's debug symbols, kept on the release so a crash report's frames resolve
+	// (`apps/desktop/src-tauri/src/crash_reporter/DETAILS.md` § Image base): the Windows exe's PDB,
+	// which no installer carries. Not a download, a build, or signed: nothing runs it, so it's
+	// outside the mirror, the checksums, and provenance.
+	Symbols Kind = "symbols"
 )
 
 // downloadKinds are the kinds people download from the website (and an MDM fetches): each is in
 // `checksums.txt`, on the EU mirror, and in `latest.json`'s `downloads` block.
 var downloadKinds = []Kind{DMG, Pkg, AppImage, Deb, NSIS, MSIX, GroupPolicy}
 
-var knownKinds = []Kind{DMG, Pkg, AppArchive, RustSBOM, FrontendSBOM, AppImage, Deb, NSIS, MSIX, GroupPolicy, AdvisoryList}
+var knownKinds = []Kind{DMG, Pkg, AppArchive, RustSBOM, FrontendSBOM, AppImage, Deb, NSIS, MSIX, GroupPolicy, AdvisoryList, Symbols}
 
 // Asset is one row: a file every release carries (or, if Optional, may carry).
 type Asset struct {
@@ -117,6 +122,8 @@ var Assets = []Asset{
 	{OS: Windows, Arch: X86_64, Kind: MSIX, File: "Cmdr_{version}_x64.msix", Targets: []string{winX64}},
 	{OS: Windows, Arch: X86_64, Kind: RustSBOM, File: "Cmdr_{version}_windows_x64.rust.cdx.json", Targets: []string{winX64}},
 	{OS: Windows, Kind: GroupPolicy, File: "cmdr-group-policy-{version}.zip"},
+	// One PDB serves the NSIS and the Store copy: both are the same link, only stamped or signed.
+	{OS: Windows, Arch: X86_64, Kind: Symbols, File: "Cmdr_{version}_x64.pdb", Targets: []string{winX64}},
 	{Kind: AdvisoryList, File: "Cmdr_{version}_security-advisories.json"},
 }
 

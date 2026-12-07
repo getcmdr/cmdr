@@ -1327,6 +1327,10 @@ What a Windows release adds (rows in the manifest):
   (`apps/desktop/packaging/msix/DETAILS.md`). Only from Windows' `StorePackageSince` in `ShippedOSes`
   (`scripts/release-assets/manifest/shipping.go`): before it, the leg ships without the MSIX.
 - `cmdr-group-policy-<version>.zip`: the ADMX and en-US ADML files (`apps/desktop/packaging/group-policy/`), for admins.
+- `Cmdr_<version>_x64.pdb`: the exe's PDB (public symbols), which no installer carries, kept so a Windows crash or panic
+  report's `Cmdr.exe+0x…` frames resolve (`apps/desktop/src-tauri/src/crash_reporter/DETAILS.md` § Image base). One PDB
+  serves the NSIS and the Store copy: both are the one link, stamped or signed after. Part of the leg (a release with
+  Windows always keeps its symbols), but no download: off the mirror and `checksums.txt`.
 - `Cmdr_<version>_windows_x64.rust.cdx.json`: the Rust SBOM of the Windows build, attested against the installer and the
   MSIX.
 - `Cmdr_<version>_security-advisories.json` plus its `.sig`: the signed advisory list, named in `latest.json`'s

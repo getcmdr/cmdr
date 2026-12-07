@@ -544,17 +544,18 @@ linker args and std's backtrace printer; **unverified on a shipped build**, chec
 
 So the panic hook, when std named none of our code (`prefer_named_frames`: no `cmdr_lib::` / `cmdr::` frame), takes
 the same `module+0xoffset` walk instead (`platform::module_backtrace_frames`). Dev and test builds have the PDB and keep
-std's names. To resolve a release's frames: **archive that release's `cmdr.pdb` with its build** (#1474, a release-pipeline
-step for task 52, tens of MB per release, nothing added to the installer), then `cdb`/`llvm-symbolizer` against the
-offsets. The server's `topFunction` is the first `cmdr.exe+0x…` frame (`apps/api-server/src/telemetry/DETAILS.md`).
+std's names. Each Windows release keeps its PDB as the asset `Cmdr_<version>_x64.pdb` (the `Symbols` row of the
+release asset manifest, `windows-build` copies it; nothing goes into an installer); resolving: § Image base. The
+server's `topFunction` is the first `cmdr.exe+0x…` frame (`apps/api-server/src/telemetry/DETAILS.md`).
 
 ### Microsoft Store (MSIX) builds
 
 Nothing here is Store-specific, and the capture works the same in a packaged app (the data dir moves under the
 package's virtualized `LocalAppData`, which `config::resolved_app_data_dir` already answers). Two differences to know
 when the `StorePackage` install kind lands (#1461): the Store collects Windows Error Reporting crashes for packaged apps
-into Partner Center's health reports, which then overlap ours (our filter hands on, so WER still sees each crash); and
-the Store build's PDB is the one to archive, since its binary differs from the NSIS one.
+into Partner Center's health reports, which then overlap ours (our filter hands on, so WER still sees each crash). The
+release's one PDB serves the Store copy too: the MSIX packs the unbundled exe and the NSIS a stamped copy of the same
+link, and neither stamping nor the Store's signature moves code, so `Cmdr.exe+0x…` offsets match.
 
 ## A dead mapped page is recovered before anything is recorded
 
@@ -630,6 +631,16 @@ their own they can't be compared between two launches, let alone two users. `ima
   `atos -arch <x86_64|arm64> -o Cmdr.app/Contents/MacOS/Cmdr -l <imageBase> <frame…>`. For a `Cmdr+0x…` offset, pass
   `-l 0x100000000` and the offset plus `0x100000000` (`-l 0` with the bare offset resolves nothing). Turning on `debug = true` for real dSYMs costs longer builds, hundreds of MB per release to retain, and a
   change to the signed/notarized release pipeline, all to add line numbers.
+- **Windows: resolve against the release's PDB.** A Windows report's `osFrames` (native crash) and `backtraceFrames`
+  (a panic std couldn't name) are `Cmdr.exe+0x<offset>`, the offset an RVA. Put the release's exe and PDB in one
+  folder, the PDB renamed `Cmdr.pdb`: `gh release download v<version> -R getcmdr/cmdr -p 'Cmdr_<version>_x64.pdb' -p
+  'Cmdr_<version>_x64-setup.exe'`, then `7z x Cmdr_<version>_x64-setup.exe Cmdr.exe`. Then
+  `llvm-symbolizer --obj=Cmdr.exe --relative-address 0x<offset>…`, or in `cdb -z Cmdr.exe -y .`: `ln Cmdr+0x<offset>`.
+  Function names only, no lines (public symbols). Unverified on a shipped build (no Windows release yet, 2026-12-07):
+  whether the NSIS-stamped exe's CodeView record still matches the PDB (it should: stamping patches data bytes, not
+  the debug directory), and whether `llvm-symbolizer` finds a PDB beside the exe when the recorded CI path is absent
+  (`cdb -y` does). `ntdll.dll+0x…` and other Windows frames resolve against Microsoft's symbol server for the report's
+  `osVersion` build.
 - **Scope check before investing in any of that.** The panic path already carries real function names (the hook captures
   `std::backtrace`, or reads the running image's own symbol table when the file is stale: § Stale binary on disk), so
   symbols only matter for the SIGSEGV/SIGBUS/SIGABRT path, and only for frames in our own compiled

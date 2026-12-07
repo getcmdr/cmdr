@@ -13,12 +13,13 @@ pnpm exec tauri signer sign $RUNNER_TEMP/windows-x86_64/Cmdr_0.61.0_security-adv
 
 ## Verify the new signatures against the app's trusted keys: ok
 release-finish.sh -verify-dir $RUNNER_TEMP/windows-x86_64 -leg windows 0.61.0
-  $RUNNER_TEMP/windows-x86_64: Cmdr_0.61.0_security-advisories.json Cmdr_0.61.0_security-advisories.json.sig Cmdr_0.61.0_x64-setup.exe Cmdr_0.61.0_x64-setup.exe.sig Cmdr_0.61.0_x64.msix cmdr-group-policy-0.61.0.zip 
+  $RUNNER_TEMP/windows-x86_64: Cmdr_0.61.0_security-advisories.json Cmdr_0.61.0_security-advisories.json.sig Cmdr_0.61.0_x64-setup.exe Cmdr_0.61.0_x64-setup.exe.sig Cmdr_0.61.0_x64.msix Cmdr_0.61.0_x64.pdb cmdr-group-policy-0.61.0.zip 
 
 ## Upload the Windows packages to the release: ok
 gh release upload Cmdr_0.61.0_x64-setup.exe
 gh release upload Cmdr_0.61.0_x64.msix
 gh release upload cmdr-group-policy-0.61.0.zip
+gh release upload Cmdr_0.61.0_x64.pdb
 gh release upload Cmdr_0.61.0_security-advisories.json
 gh release upload Cmdr_0.61.0_x64-setup.exe.sig
 gh release upload Cmdr_0.61.0_security-advisories.json.sig
@@ -34,5 +35,7 @@ gh release upload Cmdr_0.61.0_security-advisories.json.sig
 ## Cmdr_0.61.0_x64-setup.exe.sig 60618f35e4d695d6b9b366c381eb150ab06d48577332d0ed9ebefe5bb2a384f1
 
 ## Cmdr_0.61.0_x64.msix 1672a9ffeb7487e11739ca9e2e7f908210becb117e2323bc437e99f5d28a3806
+
+## Cmdr_0.61.0_x64.pdb e198895bf8f93fabe4219c9f9725efb840396db26d623b92871458ebdbf4276a
 
 ## cmdr-group-policy-0.61.0.zip 80632ea5b75e296d02dc0c75bf1e97f294796c717b2a3bbe733dca86fb015b79
