@@ -996,11 +996,10 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
   pane two files short (#1342), and a deleted folder on `D:` re-lands on itself instead of its parent (#1341).
   ❗ `cmdr://state`'s rows don't refresh on a same-count change (#1343): check a rename by screenshot.
 - **Idle cost**: one directory handle and one pending overlapped read per watch, completed by the kernel, so nothing
-  polls the disk. Two threads per watch still wake on a timer: notify 8.2.2's server loop every 100 ms (to drain its
-  command queue; 9.0 waits with no timeout, which needed a reworked semaphore lifetime, too big to backport) and
-  `notify-debouncer-full`'s tick every quarter of the debounce window (50 ms at the default 200 ms). So 30 wake-ups a
-  second per open watch on Windows, 20 on Linux (inotify itself blocks with no timeout), none on macOS (FSEvents); two
-  panes make it 60 on Windows. The debouncer's share predates the Windows port.
+  polls the disk. The debouncer thread waits with no timeout while nothing is pending and ticks (a quarter of the
+  window) only while events wait (`vendor/notify-debouncer-full/CMDR-PATCH.md`, #1345), so an idle watch on Linux
+  wakes nothing (inotify blocks with no timeout too). On Windows, notify's server thread also waits with no timeout,
+  where 8.2.2 woke every 100 ms (`vendor/notify/CMDR-PATCH.md`, a backport of 9.0's shared wakeup semaphore).
 
 ## Tag analytics
 

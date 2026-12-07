@@ -145,6 +145,10 @@ Rules canonical elsewhere are one line here plus the pointer; the rest are canon
   on open with no rescan: `dir-children-index-2026-09-27.md`.
 - **Space poll**: `statfs` moves an occasional important-usage reading, cutting the main process from ~0.77% to ~0.14%
   of a core at idle: `space-poll-cost-2026-09-27.md`.
+- **Idle debounced watches**: `notify-debouncer-full`'s thread and notify's Windows server thread wait with no timeout
+  while nothing is pending, so an idle watch (pane listings off macOS, Downloads, `.git`, the viewer) wakes nothing,
+  where each woke 20 times a second (30 on Windows). Eight idle watches: 142 context switches a second before, 1 after
+  (macOS, debug build, 2026-12-07): `vendor/notify-debouncer-full/CMDR-PATCH.md`, `vendor/notify/CMDR-PATCH.md`.
 - **mDNS browse gating**: the browse runs only while something needs it, saving two threads and ~0.055% of a core at
   idle: `mdns-browse-gating-2026-09-27.md`.
 - **Search loop allocations**: the scan no longer allocates per row, every query is 2–10× faster, and the system

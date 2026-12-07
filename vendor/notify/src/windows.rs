@@ -86,6 +86,39 @@ pub enum MetaEvent {
     WatcherAwakened,
 }
 
+// CMDR-PATCH: the server's wakeup semaphore, shared by the server and the watcher and closed
+// when the last of them drops, as in notify 9.0. 8.2.2's server closed the raw handle itself on
+// `Stop`, so the watcher had to release it BEFORE sending `Stop`, and only a timed wait (100 ms)
+// rescued a server that woke between the two: 10 idle wake-ups a second per watcher (#1345).
+// With the handle outliving both sides, every action is sent first and released after, and the
+// server waits with no timeout.
+#[derive(Debug)]
+struct WakeupSemaphore(HANDLE);
+
+// SAFETY: a semaphore handle may be released and waited on from any thread; the wrapper only
+// closes it once, on the last drop.
+unsafe impl Send for WakeupSemaphore {}
+// SAFETY: as above; `release` takes `&self` and `ReleaseSemaphore` is thread-safe.
+unsafe impl Sync for WakeupSemaphore {}
+
+impl WakeupSemaphore {
+    fn release(&self) {
+        // A count already at its maximum (1) refuses the post, which is fine: the server
+        // drains every queued action on each wake.
+        unsafe {
+            ReleaseSemaphore(self.0, 1, ptr::null_mut());
+        }
+    }
+}
+
+impl Drop for WakeupSemaphore {
+    fn drop(&mut self) {
+        unsafe {
+            CloseHandle(self.0);
+        }
+    }
+}
+
 struct WatchState {
     dir_handle: HANDLE,
     complete_sem: HANDLE,
@@ -99,7 +132,7 @@ struct ReadDirectoryChangesServer {
     meta_tx: Sender<MetaEvent>,
     cmd_tx: Sender<Result<PathBuf>>,
     watches: HashMap<PathBuf, WatchState>,
-    wakeup_sem: HANDLE,
+    wakeup_sem: Arc<WakeupSemaphore>,
 }
 
 impl ReadDirectoryChangesServer {
@@ -107,17 +140,14 @@ impl ReadDirectoryChangesServer {
         event_handler: Arc<Mutex<dyn EventHandler>>,
         meta_tx: Sender<MetaEvent>,
         cmd_tx: Sender<Result<PathBuf>>,
-        wakeup_sem: HANDLE,
+        wakeup_sem: Arc<WakeupSemaphore>,
     ) -> Sender<Action> {
         let (action_tx, action_rx) = unbounded();
-        // it is, in fact, ok to send the semaphore across threads
-        let sem_temp = wakeup_sem as u64;
         let _ = thread::Builder::new()
             .name("notify-rs windows loop".to_string())
             .spawn({
                 let tx = action_tx.clone();
                 move || {
-                    let wakeup_sem = sem_temp as HANDLE;
                     let server = ReadDirectoryChangesServer {
                         tx,
                         rx: action_rx,
@@ -164,17 +194,17 @@ impl ReadDirectoryChangesServer {
 
             unsafe {
                 // wait with alertable flag so that the completion routine fires
-                let waitres = WaitForSingleObjectEx(self.wakeup_sem, 100, 1);
+                // CMDR-PATCH: no timeout (8.2.2 waited 100 ms); see `WakeupSemaphore`. A
+                // completion routine returns the wait as `WAIT_IO_COMPLETION`, and an action it
+                // queued (a watch's own `Unwatch`) is drained on this same pass.
+                let waitres = WaitForSingleObjectEx(self.wakeup_sem.0, INFINITE, 1);
                 if waitres == WAIT_OBJECT_0 {
                     let _ = self.meta_tx.send(MetaEvent::WatcherAwakened);
                 }
             }
         }
 
-        // we have to clean this up, since the watcher may be long gone
-        unsafe {
-            CloseHandle(self.wakeup_sem);
-        }
+        // CMDR-PATCH: `wakeup_sem` closes when its last holder drops.
     }
 
     fn add_watch(&mut self, path: PathBuf, is_recursive: bool) -> Result<PathBuf> {
@@ -580,7 +610,7 @@ unsafe extern "system" fn handle_event(
 pub struct ReadDirectoryChangesWatcher {
     tx: Sender<Action>,
     cmd_rx: Receiver<Result<PathBuf>>,
-    wakeup_sem: HANDLE,
+    wakeup_sem: Arc<WakeupSemaphore>,
 }
 
 impl ReadDirectoryChangesWatcher {
@@ -594,9 +624,14 @@ impl ReadDirectoryChangesWatcher {
         if wakeup_sem.is_null() || wakeup_sem == INVALID_HANDLE_VALUE {
             return Err(Error::generic("Failed to create wakeup semaphore."));
         }
+        let wakeup_sem = Arc::new(WakeupSemaphore(wakeup_sem));
 
-        let action_tx =
-            ReadDirectoryChangesServer::start(event_handler, meta_tx, cmd_tx, wakeup_sem);
+        let action_tx = ReadDirectoryChangesServer::start(
+            event_handler,
+            meta_tx,
+            cmd_tx,
+            wakeup_sem.clone(),
+        );
 
         Ok(ReadDirectoryChangesWatcher {
             tx: action_tx,
@@ -609,9 +644,9 @@ impl ReadDirectoryChangesWatcher {
         // breaks the server out of its wait state.  right now this is really just an optimization,
         // so that if you add a watch you don't block for 100ms in watch() while the
         // server sleeps.
-        unsafe {
-            ReleaseSemaphore(self.wakeup_sem, 1, ptr::null_mut());
-        }
+        // CMDR-PATCH: and now that the server waits with no timeout, it's what wakes it at all:
+        // every action is sent first and released after.
+        self.wakeup_sem.release();
     }
 
     fn send_action_require_ack(&mut self, action: Action, pb: &PathBuf) -> Result<()> {
@@ -691,6 +726,8 @@ impl Watcher for ReadDirectoryChangesWatcher {
     fn configure(&mut self, config: Config) -> Result<bool> {
         let (tx, rx) = bounded(1);
         self.tx.send(Action::Configure(config, tx))?;
+        // CMDR-PATCH: 8.2.2 left this to the server's 100 ms timeout.
+        self.wakeup_server();
         rx.recv()?
     }
 
@@ -701,9 +738,10 @@ impl Watcher for ReadDirectoryChangesWatcher {
 
 impl Drop for ReadDirectoryChangesWatcher {
     fn drop(&mut self) {
-        // The server closes `wakeup_sem` once it has handled `Stop`, so release it first.
-        self.wakeup_server();
+        // CMDR-PATCH: send first, then wake; the shared `wakeup_sem` outlives the server's
+        // `Stop`, so the release can't reach a closed handle.
         let _ = self.tx.send(Action::Stop);
+        self.wakeup_server();
     }
 }
 

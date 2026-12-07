@@ -46,6 +46,16 @@ so inotify and FSEvents builds are the release's code.
   its own: in the app, with a drive-index walk holding both cores, the same 3,827-file burst overflowed 64 KiB three
   times in 2 s (the index merged them into one rescan round, #1364).
 
+- **The server thread waits with no timeout** (#1345). 8.2.2's server waited 100 ms at a time to drain its command
+  queue, 10 wake-ups a second per watcher while idle. The timeout covered a race: the server closed its wakeup
+  semaphore on `Stop`, so the watcher released it before sending `Stop`, and a server woken between the two went back
+  to sleep with `Stop` unread; `configure` never released it at all. As in 9.0, the semaphore is now shared
+  (`WakeupSemaphore`, closed by whichever side drops last), every action is sent first and released after (`configure`
+  included), and the server waits with `INFINITE`. A completion routine still runs during that alertable wait and
+  returns it as `WAIT_IO_COMPLETION`, so a watch's own `Unwatch` drains on the same pass. Compiled and linted
+  (`clippy-windows`); not yet run on real Windows, so the next builder pass checks a watch, an unwatch, `close_now`'s
+  `configure` barrier, and a dropped watcher's thread exit.
+
 Verified on Windows 10 22H2 (NTFS, the builder, 2026-11-21) with a standalone program that arms a
 `notify-debouncer-full` watch the way the app does: a flood of 20,000 files from four threads reported `Rescan` twice
 on this copy and nothing at all on the crates.io 8.2.2; deleting the watched folder reported `Remove(Folder)` on it.

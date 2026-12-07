@@ -132,9 +132,9 @@ Writing them:
   `maintenance.md`.
 - `tools/`: dev tooling outside every workspace and check: `tools/intellij-plugin/` and `tools/demo-video/CLAUDE.md`
   (Remotion videos).
-- `vendor/`: third-party crates we patch (`notify`, `rc-zip`, `rfd`, `tauri-plugin-store`), swapped in via
-  `[patch.crates-io]` and identical to upstream apart from the fix its `CMDR-PATCH.md` lists. Tooling skips it;
-  `desktop-rust-vendor-patch-applied` guards the patch.
+- `vendor/`: third-party crates we patch (`notify`, `notify-debouncer-full`, `rc-zip`, `rfd`, `tauri-plugin-store`),
+  swapped in via `[patch.crates-io]` and identical to upstream apart from the fix its `CMDR-PATCH.md` lists. Tooling
+  skips it; `desktop-rust-vendor-patch-applied` guards the patch.
 - `scripts/check/`: the Go check runner. `.github/workflows/`: CI.
 
 ## Dependencies

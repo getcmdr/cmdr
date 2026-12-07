@@ -22,6 +22,7 @@ rc-zip = { path = "../vendor/rc-zip" }
 # `cmdr-archive` and `cmdr-operations` link `notify` (through its debouncer); the
 # vendored copy carries the Windows overflow fix the app ships (root `Cargo.toml`).
 notify = { path = "../vendor/notify" }
+notify-debouncer-full = { path = "../vendor/notify-debouncer-full" }
 
 [dependencies]
 libfuzzer-sys = "=0.4.13"

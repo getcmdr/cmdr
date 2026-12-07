@@ -247,7 +247,7 @@
       "groupName": "windows-rs"
     },
     {
-      "description": "`notify-debouncer-full` re-exports the `notify` it's built on, so the two move together: 0.8.0 pulls `notify` 9 next to our vendored 8.2.2 (`vendor/notify/CMDR-PATCH.md`), which leaves two `notify`s and the debouncer's events typed by the wrong one. The `notify` 9 move is also where the vendored patch can drop (#1727, 2026-12-07).",
+      "description": "`notify-debouncer-full` re-exports the `notify` it's built on, so the two move together: 0.8.0 pulls `notify` 9 next to our vendored 8.2.2 (`vendor/notify/CMDR-PATCH.md`), which leaves two `notify`s and the debouncer's events typed by the wrong one. The `notify` 9 move (#1618) is also where both vendored patches (`notify`, `notify-debouncer-full`) can drop (#1727, 2026-12-07).",
       "matchPackageNames": ["notify", "notify-debouncer-full", "notify-types"],
       "groupName": "notify"
     }
