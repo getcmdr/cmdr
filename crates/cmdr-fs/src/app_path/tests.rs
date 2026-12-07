@@ -760,6 +760,22 @@ fn to_native_posix_is_the_text_with_its_escapes_decoded() {
     assert_eq!(posix("sftp://h/x").to_native_posix(), Err(NativeRefusal::NotLocal));
 }
 
+/// One name crosses down as a whole path does: each escape of the target's alphabet decoded,
+/// the other alphabet's refused, and a name Win32 can't store refused for Windows.
+#[test]
+fn a_name_crosses_to_native_with_its_escapes_decoded() {
+    let name = |text: &'static str| AppName::from_app_spelling(text).unwrap();
+    assert_eq!(name("caf\u{10FEE9}").to_native_posix().as_deref(), Ok(&b"caf\xe9"[..]));
+    assert_eq!(name("a\\b").to_native_posix().as_deref(), Ok(&b"a\\b"[..]));
+    assert_eq!(name("a\u{10E800}").to_native_posix(), Err(NativeRefusal::ForeignEscape));
+    assert_eq!(name("a\u{10E800}b").to_native_windows(), Ok(vec![0x61, 0xD800, 0x62]));
+    assert_eq!(name("a:b").to_native_windows(), Err(NativeRefusal::ForbiddenCharacter));
+    assert_eq!(
+        name("caf\u{10FEE9}").to_native_windows(),
+        Err(NativeRefusal::ForeignEscape)
+    );
+}
+
 #[test]
 fn to_native_windows_is_the_verbatim_form() {
     for (app, native) in [

@@ -175,7 +175,7 @@ async fn renames_and_new_entries_in_the_view_refuse() {
         let numbered = engine
             .create_numbered_file(
                 Some(id.clone()),
-                Path::new(IN_VIEW),
+                &cmdr_operations::testing::app_path_of(Path::new(IN_VIEW)),
                 "pasted",
                 "txt",
                 b"x",

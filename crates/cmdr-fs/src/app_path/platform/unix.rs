@@ -6,7 +6,7 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use super::super::escape::{self, Namer};
-use super::super::{AppPath, AppPathBuf, NativeRefusal, NotAnAppPath, PathFlavor};
+use super::super::{AppName, AppPath, AppPathBuf, NativeRefusal, NotAnAppPath, PathFlavor};
 
 pub(crate) const HOST_FLAVOR: PathFlavor = PathFlavor::Posix;
 pub(crate) const HOST_NAMER: Namer = Namer::Bytes;
@@ -47,6 +47,18 @@ impl AppPath {
     /// that also builds for the browser, where no path has one.
     pub fn native_if_any(&self) -> Option<PathBuf> {
         self.to_native().ok()
+    }
+}
+
+impl AppName {
+    /// The name this OS's file APIs take: its POSIX bytes, each byte escape decoded. The one
+    /// way down for a single name (a listed row's name joined under a native folder).
+    ///
+    /// # Errors
+    ///
+    /// As [`AppName::to_native_posix`]: a NUL, a unit escape.
+    pub fn to_native(&self) -> Result<OsString, NativeRefusal> {
+        Ok(OsString::from_vec(self.to_native_posix()?.into_owned()))
     }
 }
 

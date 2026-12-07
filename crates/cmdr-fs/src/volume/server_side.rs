@@ -9,13 +9,12 @@
 //! [`RenameWork::CopyThenDelete`] sends the entry through the transfer engine as
 //! a move, with progress, pause, cancel, and journaling.
 
-use crate::app_path::AppPath;
+use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder};
 use std::future::Future;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
-use super::{FileEntry, ScannedFile, Volume, VolumeError};
+use super::{FileEntry, NotAChildName, ScannedFile, Volume, VolumeError};
 
 /// How renaming one entry runs on its volume
 /// ([`Volume::rename_work`]).
@@ -69,12 +68,18 @@ pub trait ServerCopyProgress: Sync {
 /// Counts the files under `path` by listing each folder in turn, stopping once
 /// more than `cap` are found: the body of the trait's default
 /// [`tally_subtree`](super::Volume::tally_subtree).
+///
+/// A listed folder joins under its parent by its listed NAME ([`ListedFolder`]), the app path
+/// the listing protocols address a row by, ❌ never its row text turned into a `std::path`
+/// value (which would hand a live escape back to the volume as literal text). A name that
+/// isn't one plain name fails the tally as the typed `InvalidName`, ❌ never a join that lands
+/// somewhere else.
 pub async fn tally_by_listing<V: Volume + ?Sized>(
     volume: &V,
-    path: &Path,
+    path: &AppPath,
     cap: u64,
 ) -> Result<SubtreeTally, VolumeError> {
-    let entry = volume.get_metadata(&AppPath::legacy_unchecked(path)).await?;
+    let entry = volume.get_metadata(path).await?;
     if !entry.is_directory {
         let file = scanned(&entry);
         return Ok(SubtreeTally {
@@ -92,16 +97,20 @@ pub async fn tally_by_listing<V: Volume + ?Sized>(
         per_file: Vec::new(),
         complete: true,
     };
-    let mut pending: Vec<PathBuf> = vec![path.to_path_buf()];
+    let mut pending: Vec<AppPathBuf> = vec![path.to_owned()];
     while let Some(dir) = pending.pop() {
         tally.folders += 1;
-        for child in volume.list_directory(&AppPath::legacy_unchecked(&dir), None).await? {
+        let folder = ListedFolder::new(&dir);
+        for child in volume.list_directory(&dir, None).await? {
             // A link is counted as the one entry it is, ❌ never walked: a
             // rename moves it as itself.
             if child.is_directory && !child.is_symlink {
-                pending.push(PathBuf::from(&child.path));
+                let refused = || VolumeError::from(NotAChildName(child.name.clone()));
+                let name = AppName::from_listed_text(&child.name).map_err(|_| refused())?;
+                pending.push(folder.join(&name).map_err(|_| refused())?);
                 continue;
             }
+
             if tally.files >= cap {
                 tally.complete = false;
                 return Ok(tally);

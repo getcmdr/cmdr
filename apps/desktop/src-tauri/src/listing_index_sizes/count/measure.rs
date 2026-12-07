@@ -11,9 +11,10 @@
 //! scan the transfer dialog uses, through `ScanBoundary`, which bumps the totals
 //! as it goes.
 
-use cmdr_fs::app_path::{AppPathBuf, Namer, PathFlavor};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathFlavor, RelativeAppPath};
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
@@ -77,18 +78,36 @@ pub(super) fn start(
 ) -> tokio::task::JoinHandle<Result<Measured, MeasureError>> {
     match volume.local_path() {
         Some(root) => {
-            // The walk is `std::fs`'s, so the root crosses to the OS here, plain: the spelling a row's
-            // text (`C:/…`, not `\\?\C:\…`) anchors against.
-            let native_root = match root.to_native_plain() {
-                Ok(native_root) => native_root,
-                Err(why) => return tokio::spawn(async move { Err(MeasureError::Unreadable(why.to_string())) }),
+            let path = match local_folder(&root, &folder) {
+                Ok(path) => path,
+                Err(why) => return tokio::spawn(async move { Err(why) }),
             };
-            let path = cmdr_fs::volume::root_anchored(&native_root, Path::new(&folder));
             // No async task retained waiting for an uninterruptible syscall.
             tokio::task::spawn_blocking(move || walk_local(&path, &job, &live))
         }
         None => tokio::spawn(async move { measure_through_volume(&volume, &folder, &job, &live).await }),
     }
+}
+
+/// `folder`, a row of the local volume rooted at `root`, as the native folder the `std::fs`
+/// walk opens: read as the app path its volume takes ([`folder_on_volume`]), a volume-relative
+/// row hung off `root` (as `root_anchored` hung it), and crossed down ONCE at `to_native`, ❌
+/// never its text through `Path::new`, which would open a folder literally named with a live
+/// escape. The plain form where it names the same folder (`C:\…`), else the verbatim one.
+fn local_folder(root: &AppPath, folder: &str) -> Result<PathBuf, MeasureError> {
+    let unreadable = |why: String| MeasureError::Unreadable(why);
+    let typed = folder_on_volume(folder)?;
+    let anchored = if typed.is_on_volume(root) {
+        typed
+    } else {
+        let rel =
+            RelativeAppPath::new(typed.as_str().trim_start_matches('/')).map_err(|why| unreadable(why.to_string()))?;
+        root.join_relative(rel).map_err(|why| unreadable(why.to_string()))?
+    };
+    anchored
+        .to_native_plain()
+        .or_else(|_| anchored.to_native())
+        .map_err(|why| unreadable(why.to_string()))
 }
 
 /// A listed row's folder text as the app path its volume takes: this host's flavor, or a

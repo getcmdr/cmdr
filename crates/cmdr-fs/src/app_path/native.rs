@@ -290,6 +290,36 @@ impl AppPathBuf {
     }
 }
 
+impl super::AppName {
+    /// The bytes a POSIX OS call takes for this one name: each byte escape decoded.
+    /// Borrowed when there's none.
+    ///
+    /// # Errors
+    ///
+    /// [`NativeRefusal::ForbiddenCharacter`] for a NUL (an MTP pick), `ForeignEscape` for a
+    /// unit escape.
+    pub fn to_native_posix(&self) -> Result<Cow<'_, [u8]>, NativeRefusal> {
+        if self.as_str().contains('\0') {
+            return Err(NativeRefusal::ForbiddenCharacter);
+        }
+        Ok(escape::unescape_bytes(self.as_str())?)
+    }
+
+    /// The UTF-16 units Win32 takes for this one name: each unit escape decoded.
+    ///
+    /// # Errors
+    ///
+    /// [`NativeRefusal::ForbiddenCharacter`] for a character Win32 can't store in a name (❗ a
+    /// `:` would write an alternate data stream of another file), `ForeignEscape` for a byte
+    /// escape.
+    pub fn to_native_windows(&self) -> Result<Vec<u16>, NativeRefusal> {
+        if self.as_str().chars().any(forbidden_on_windows) {
+            return Err(NativeRefusal::ForbiddenCharacter);
+        }
+        Ok(escape::unescape_units(self.as_str())?)
+    }
+}
+
 impl super::AppNameBuf {
     /// [`Self::from_native_os`] for a name that is plain Unicode text, the crossing that makes
     /// no escape ([`AppPathBuf::from_native_unicode`]'s twin).

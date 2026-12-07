@@ -244,7 +244,7 @@ async fn a_numbered_create_inside_an_archive_or_dot_git_refuses() {
         let result = engine
             .create_numbered_file(
                 Some(volume_id.clone()),
-                Path::new(dir),
+                AppPath::from_normalized(dir).unwrap(),
                 "pasted",
                 "txt",
                 b"x",

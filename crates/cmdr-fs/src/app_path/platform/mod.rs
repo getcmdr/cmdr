@@ -22,6 +22,8 @@ const _: fn(&super::AppPath) -> Result<std::path::PathBuf, super::NativeRefusal>
 #[cfg(cmdr_host)]
 const _: fn(&super::AppPath) -> Result<std::path::PathBuf, super::NativeRefusal> = super::AppPath::to_native_plain;
 #[cfg(cmdr_host)]
+const _: fn(&super::AppName) -> Result<std::ffi::OsString, super::NativeRefusal> = super::AppName::to_native;
+#[cfg(cmdr_host)]
 const _: fn(&std::path::Path) -> Result<super::AppPathBuf, super::NotAnAppPath> = super::AppPathBuf::from_native;
 #[cfg(cmdr_host)]
 const _: fn(&std::path::Path, PathFlavor) -> Result<super::AppPathBuf, super::NotAnAppPath> =

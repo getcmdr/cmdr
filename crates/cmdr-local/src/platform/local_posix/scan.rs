@@ -13,8 +13,8 @@ use cmdr_fs::file_identity::device_of;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::{ScanConflict, SourceItemInfo, VolumeError};
-use std::ffi::OsStr;
 use std::future::Future;
+
 use std::pin::Pin;
 use tokio::task::spawn_blocking;
 
@@ -52,9 +52,17 @@ impl LocalPosixVolume {
                 let Ok(dir_meta) = std::fs::symlink_metadata(&abs_dir) else {
                     return entries;
                 };
+                // Each row's name crosses down as the native name it spells (`AppName::to_native`),
+                // ❌ never its text handed to `OsStr`, which would stat a file literally named with
+                // a live escape. A name with no native spelling here is no sidecar: kept.
                 entries
                     .into_iter()
-                    .filter(|entry| !sidecars.is_sidecar(&abs_dir, device_of(&dir_meta), OsStr::new(&entry.name)))
+                    .filter(|entry| {
+                        let native = AppName::from_listed_text(&entry.name)
+                            .ok()
+                            .and_then(|name| name.to_native().ok());
+                        native.is_none_or(|name| !sidecars.is_sidecar(&abs_dir, device_of(&dir_meta), &name))
+                    })
                     .collect()
             })
             .await

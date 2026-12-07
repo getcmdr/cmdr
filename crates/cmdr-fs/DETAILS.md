@@ -210,16 +210,20 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
 - **Two name worlds, one door each** (Decision/Why): `AppName::from_app_spelling(&str)` takes a BACKEND-spelled name (a
   `FileEntry.name`, its escapes live); `AppNameBuf::from_native_os(&OsStr)` (and `from_native_bytes` /
   `from_native_units`) takes a name a native API holds, escaping what isn't valid text and a literal escape code point
-  as literal; `from_typed(text, namer)` takes typed text; `into_string` hands a listing its row name with no copy.
-  `AppName::from_listed_text(&str)` is the walks' door while escapes aren't live (`ESCAPES_LIVE`): a row's name with any
-  escape-range code point read as literal, exactly the spelling the bridge gave the same name inside a joined `Path`
-  (pinned by `bridge_test.rs::a_listed_name_joins_as_the_bridge_spelled_the_path_join`), and `from_app_spelling` once
-  they are. `AppPath::from_listed_row(&str)` is the same door for a row's own PATH (`FileEntry.path`, which a walk
-  descends into: an MTP twin's path isn't its folder joined with its name): for canonical text the bridge's value byte
-  for byte, borrowed when plain, and `from_normalized`'s once escapes are live; any other row (an archive's relative
-  `dir/a.txt`, a Windows archive's native `C:\x\a.zip\dir`, a loose `//x`) is the bridge value it always was, and an
-  empty or `..` row is refused, `\` separating only in a Windows host's native rows (`from_listed_row_as` takes the
-  flavor); an absolute row outside the listed folder passes (#1444) (pinned by
+  as literal; `from_typed(text, namer)` takes typed text; `into_string` hands a listing its row name with no copy. The
+  way back down for ONE name is `AppName::to_native` (an `OsString`, its host's escapes decoded; the pure
+  `to_native_posix` / `to_native_windows` beside it): a listed row's name joined under a NATIVE folder (a Finder drop's
+  destination, a local walk's cached level, a sidecar probe), ❌ never `OsStr::new(&entry.name)`, which stats a file
+  literally named with a live escape. `AppName::from_listed_text(&str)` is the walks' door while escapes aren't live
+  (`ESCAPES_LIVE`): a row's name with any escape-range code point read as literal, exactly the spelling the bridge gave
+  the same name inside a joined `Path` (pinned by
+  `bridge_test.rs::a_listed_name_joins_as_the_bridge_spelled_the_path_join`), and `from_app_spelling` once they are.
+  `AppPath::from_listed_row(&str)` is the same door for a row's own PATH (`FileEntry.path`, which a walk descends into:
+  an MTP twin's path isn't its folder joined with its name): for canonical text the bridge's value byte for byte,
+  borrowed when plain, and `from_normalized`'s once escapes are live; any other row (an archive's relative `dir/a.txt`,
+  a Windows archive's native `C:\x\a.zip\dir`, a loose `//x`) is the bridge value it always was, and an empty or `..`
+  row is refused, `\` separating only in a Windows host's native rows (`from_listed_row_as` takes the flavor); an
+  absolute row outside the listed folder passes (#1444) (pinned by
   `bridge_test.rs::a_listed_row_reads_as_the_bridge_reads_it_and_refuses_a_climb`). `volume::ChildName` (over `&OsStr`)
   is the `std::path` world's name and has NO app-path join: reading its text as app spelling respells nothing today but
   would, once escapes exist, turn a live escape into a literal one and land a copy of `caf\xE9.txt` under a different

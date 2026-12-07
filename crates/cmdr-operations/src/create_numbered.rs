@@ -10,7 +10,7 @@
 //! volume (local or network).
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use cmdr_fs::volume::VolumeError;
 use cmdr_operation_log::types::{EntryType, Initiator, OpKind};
@@ -22,7 +22,10 @@ use super::unique_name::numbered_name;
 
 impl super::Operations {
     /// Writes `bytes` into `dir` as `<stem>.<ext>` (numbered on collision) and
-    /// returns the name it took. `dir` is already tilde-expanded by the caller.
+    /// returns the name it took. `dir` is already tilde-expanded by the caller, and each
+    /// candidate joins under it the app path's way (`wire_paths::app_child`): on Windows a
+    /// `Path::join` put a `\` between a POSIX volume's folder and the name (`/share\pasted.png`,
+    /// one name in `/`).
     ///
     /// The write loops candidate names from `unique_name::numbered_name`, calling
     /// `Volume::create_file` (atomic O_EXCL create+write) and retrying on the typed
@@ -31,7 +34,7 @@ impl super::Operations {
     pub async fn create_numbered_file(
         &self,
         volume_id: Option<String>,
-        dir: &Path,
+        dir: &AppPath,
         stem: &str,
         ext: &str,
         bytes: &[u8],
@@ -40,11 +43,8 @@ impl super::Operations {
         let volume_id_str = volume_id.clone().unwrap_or_else(|| "root".to_string());
         // A route (inside a `.zip`, or a repo's `.git/<category>/` trees) serves `dir`
         // read-only; the drive underneath would take a real file there.
-        // Joined the app path's way: on Windows `Path::join` put a `\` between a POSIX
-        // volume's folder and the name (`/share\pasted.png`, one name in `/`).
-        let first_candidate = crate::wire_paths::seam_child(dir, &numbered_name(stem, Some(ext), 0))
+        let first_candidate = crate::wire_paths::app_child(dir, &numbered_name(stem, Some(ext), 0))
             .map_err(|reason| MutationError::NameNotAllowed { reason })?;
-        let first_candidate = crate::wire_paths::seam_path(&first_candidate);
         if route_serving(self.host(), &volume_id_str, &first_candidate)
             .await
             .is_some()
@@ -56,7 +56,7 @@ impl super::Operations {
             return Err(super::mutation_error::unregistered_volume_refusal(
                 self.host().volumes(),
                 volume_id_str,
-                dir.display().to_string(),
+                crate::transfer::volume::failed_path_text(dir),
             )
             .await);
         };
@@ -91,13 +91,14 @@ impl super::Operations {
             let mut counter: u32 = 0;
             loop {
                 let name = numbered_name(stem, Some(ext), counter);
-                let path = crate::wire_paths::seam_child(dir, &name)
+                // The volume call's and the journal's app path, made once.
+                let path_app = crate::wire_paths::app_child(dir, &name)
                     .map_err(|reason| MutationError::NameNotAllowed { reason })?;
+                // The `std::path` value the downloads watcher and the pane patch take.
+                let path = crate::wire_paths::engine_path(&path_app);
                 // Register the destination with the downloads watcher's ignore set
                 // before the syscall (no-op outside ~/Downloads).
                 self.host().announce(&path);
-                // The volume call's and the journal's app path, made once.
-                let path_app = AppPath::legacy_unchecked(&path).into_owned();
                 match volume.create_file(&path_app, bytes).await {
                     Ok(()) => break Ok::<(PathBuf, AppPathBuf, String), MutationError>((path, path_app, name)),
                     Err(VolumeError::AlreadyExists(_)) => {
@@ -124,8 +125,11 @@ impl super::Operations {
 
         // Synthetic listing diff so the new file appears and the FE cursor-lands
         // (mirrors create_file). Local-FS volumes only.
-        if super::create::should_emit_synthetic_diff(self.host(), volume_id.as_deref()) {
-            super::create::patch_listings_after_create(self.host(), volume_id.as_deref(), &new_path, dir);
+        // Under its own folder, as `create`'s `CreatedEntry` files it.
+        if super::create::should_emit_synthetic_diff(self.host(), volume_id.as_deref())
+            && let Some(parent) = new_path.parent()
+        {
+            super::create::patch_listings_after_create(self.host(), volume_id.as_deref(), &new_path, parent);
         }
 
         Ok(final_name)

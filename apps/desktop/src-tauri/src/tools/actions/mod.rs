@@ -417,10 +417,12 @@ async fn validate_path_exists(path: &str) -> Result<(), ToolError> {
     if is_virtual_path(path) || routed {
         return Ok(());
     }
-    let owned = path.to_string();
+    // Crossed down once (`app_text::native`); text with no native place names nothing that exists.
+    let native = crate::app_text::native(path)
+        .ok_or_else(|| ToolError::invalid_params(format!("Path does not exist: {path}")))?;
     let exists = tokio::time::timeout(
         std::time::Duration::from_secs(2),
-        tokio::task::spawn_blocking(move || std::path::Path::new(&owned).exists()),
+        tokio::task::spawn_blocking(move || native.exists()),
     )
     .await;
     match exists {

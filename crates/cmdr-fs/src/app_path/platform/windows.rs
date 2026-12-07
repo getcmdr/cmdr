@@ -7,7 +7,7 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use super::super::escape::{self, Namer};
-use super::super::{AppPath, AppPathBuf, NativeRefusal, NotAnAppPath, PathFlavor};
+use super::super::{AppName, AppPath, AppPathBuf, NativeRefusal, NotAnAppPath, PathFlavor};
 
 pub(crate) const HOST_FLAVOR: PathFlavor = PathFlavor::Windows;
 pub(crate) const HOST_NAMER: Namer = Namer::Units;
@@ -55,6 +55,18 @@ impl AppPath {
     /// that also builds for the browser, where no path has one.
     pub fn native_if_any(&self) -> Option<PathBuf> {
         self.to_native().ok()
+    }
+}
+
+impl AppName {
+    /// The name this OS's file APIs take: its UTF-16 units, each unit escape decoded. The one
+    /// way down for a single name (a listed row's name joined under a native folder).
+    ///
+    /// # Errors
+    ///
+    /// As [`AppName::to_native_windows`]: a character Win32 can't store, a byte escape.
+    pub fn to_native(&self) -> Result<OsString, NativeRefusal> {
+        Ok(OsString::from_wide(&self.to_native_windows()?))
     }
 }
 

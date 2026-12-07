@@ -253,8 +253,11 @@ pub(crate) fn materialize_for_viewer(
 ///
 /// Reads the registry with `get`, not `resolve`: a path that doesn't route is served
 /// by `volume_id`'s own volume, and `resolve` may confirm a route with I/O.
-pub(crate) fn open_may_materialize(requested: &Path, volume_id: &str) -> bool {
-    path_routes_over_its_parent(requested)
+///
+/// `requested` is the path as the frontend sent it, app text, asked of its app path
+/// (`app_text::routes_over_its_parent`).
+pub(crate) fn open_may_materialize(requested: &str, volume_id: &str) -> bool {
+    crate::app_text::routes_over_its_parent(requested)
         || get_volume_manager()
             .get(volume_id)
             .is_some_and(|volume| !volume.paths_are_os_visible())

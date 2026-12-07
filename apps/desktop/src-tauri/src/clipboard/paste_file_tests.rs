@@ -18,6 +18,11 @@ use tempfile::TempDir;
 /// Registers a real local-FS "root" volume so `write_payload_to_dir` with
 /// `volume_id = None` (→ "root") exercises the timed `Volume::create_file` path.
 /// Idempotent via `register_if_absent`. Mirrors `create/tests.rs`.
+/// A test folder's native path as the app path the paste takes.
+fn app(dir: &Path) -> app_path::AppPathBuf {
+    cmdr_operations::testing::app_path_of(dir)
+}
+
 fn ensure_root_volume() {
     use crate::file_system::volume::manager::get_volume_manager;
     use cmdr_local::LocalPosixVolume;
@@ -33,7 +38,7 @@ fn ensure_root_volume() {
 }
 
 async fn write_text(dir: &Path, text: &str) -> Option<crate::clipboard::PastedClipboardFile> {
-    write_payload_to_dir(None, dir, ClipboardPayload::Text(text.to_string()))
+    write_payload_to_dir(None, &app(dir), ClipboardPayload::Text(text.to_string()))
         .await
         .expect("write should succeed")
 }
@@ -65,7 +70,7 @@ async fn png_payload_writes_pasted_png_verbatim() {
     ensure_root_volume();
     let tmp = TempDir::new().unwrap();
     let bytes = b"\x89PNG\r\n\x1a\nfake-but-verbatim".to_vec();
-    let file = write_payload_to_dir(None, tmp.path(), ClipboardPayload::Png(bytes.clone()))
+    let file = write_payload_to_dir(None, &app(tmp.path()), ClipboardPayload::Png(bytes.clone()))
         .await
         .unwrap()
         .expect("Some file");
@@ -96,7 +101,7 @@ async fn paste_journals_a_create_file_operation() {
 
     let tmp = TempDir::new().unwrap();
     let content = payload_to_content(ClipboardPayload::Text("journaled paste".to_string())).expect("text pastes");
-    let file = write_content_on(&engine, None, tmp.path(), content)
+    let file = write_content_on(&engine, None, &app(tmp.path()), content)
         .await
         .expect("write should succeed");
     assert_eq!(file.name, "pasted.txt");
@@ -120,7 +125,7 @@ async fn jpeg_payload_writes_pasted_jpg_verbatim_no_recompression() {
     ensure_root_volume();
     let tmp = TempDir::new().unwrap();
     let bytes = b"\xff\xd8\xff\xe0jpeg-bytes-as-is".to_vec();
-    let file = write_payload_to_dir(None, tmp.path(), ClipboardPayload::Jpeg(bytes.clone()))
+    let file = write_payload_to_dir(None, &app(tmp.path()), ClipboardPayload::Jpeg(bytes.clone()))
         .await
         .unwrap()
         .expect("Some file");
@@ -138,7 +143,7 @@ async fn pdf_payload_writes_pasted_pdf_verbatim() {
     ensure_root_volume();
     let tmp = TempDir::new().unwrap();
     let bytes = b"%PDF-1.7\n...raw pdf...".to_vec();
-    let file = write_payload_to_dir(None, tmp.path(), ClipboardPayload::Pdf(bytes.clone()))
+    let file = write_payload_to_dir(None, &app(tmp.path()), ClipboardPayload::Pdf(bytes.clone()))
         .await
         .unwrap()
         .expect("Some file");
@@ -151,7 +156,7 @@ async fn pdf_payload_writes_pasted_pdf_verbatim() {
 async fn nothing_payload_writes_no_file_and_returns_none() {
     ensure_root_volume();
     let tmp = TempDir::new().unwrap();
-    let result = write_payload_to_dir(None, tmp.path(), ClipboardPayload::Nothing)
+    let result = write_payload_to_dir(None, &app(tmp.path()), ClipboardPayload::Nothing)
         .await
         .unwrap();
     assert!(result.is_none(), "Nothing is a no-op returning Ok(None)");
@@ -190,7 +195,7 @@ async fn read_only_directory_fails_closed_without_writing() {
     // Make the directory read + execute only (no write) so create_file can't land.
     fs::set_permissions(tmp.path(), fs::Permissions::from_mode(0o555)).unwrap();
 
-    let result = write_payload_to_dir(None, tmp.path(), ClipboardPayload::Text("blocked".to_string())).await;
+    let result = write_payload_to_dir(None, &app(tmp.path()), ClipboardPayload::Text("blocked".to_string())).await;
 
     // Restore write perms before the TempDir drops so cleanup can remove it.
     fs::set_permissions(tmp.path(), fs::Permissions::from_mode(0o755)).unwrap();
@@ -230,7 +235,7 @@ async fn a_slow_paste_replies_still_running_then_settles_with_the_file() {
 
     let reply = write_payload_replying(
         Some(volume_id.to_string()),
-        "/docs".into(),
+        app_path!("/docs").to_owned(),
         ClipboardPayload::Text("hello".to_string()),
         move |settled| {
             let _ = tx.send(settled);
@@ -257,7 +262,7 @@ async fn a_quick_paste_replies_done_with_the_file() {
 
     let reply = write_payload_replying(
         Some(volume_id.to_string()),
-        "/docs".into(),
+        app_path!("/docs").to_owned(),
         ClipboardPayload::Text("hi".to_string()),
         |_| {},
     )

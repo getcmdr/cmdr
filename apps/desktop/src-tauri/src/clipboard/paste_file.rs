@@ -10,7 +10,7 @@
 //! (`Operations::create_numbered_file`): `pasted.<ext>`, `pasted (1).<ext>`,
 //! … as one managed, journaled create.
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use crate::operations_host::{operations, refuse_instant_not_installed};
 use cmdr_operation_log::types::Initiator;
@@ -28,7 +28,7 @@ use super::{
 /// write is never dropped mid-flight (`crates/cmdr-operations/src/mutation_reply.rs`).
 pub(crate) async fn write_payload_replying(
     volume_id: Option<String>,
-    dir: PathBuf,
+    dir: AppPathBuf,
     payload: ClipboardPayload,
     on_settled: impl FnOnce(ClipboardPasteSettled) + Send + 'static,
 ) -> Result<PasteClipboardReply, MutationError> {
@@ -52,11 +52,12 @@ pub(crate) async fn write_payload_replying(
 
 /// Writes the clipboard `payload` into `dir` as `pasted.<ext>` (unique-named on
 /// collision), returning the created file's name + kind. `payload` resolving to
-/// nothing pasteable → `Ok(None)`. `dir` is already tilde-expanded by the caller.
-/// Paste is always user-initiated (no MCP path), so it journals as `User`.
+/// nothing pasteable → `Ok(None)`. `dir` is already tilde-expanded by the caller and read
+/// as the app path its volume takes (`wire_path::on_volume`). Paste is always
+/// user-initiated (no MCP path), so it journals as `User`.
 pub(crate) async fn write_payload_to_dir(
     volume_id: Option<String>,
-    dir: &Path,
+    dir: &AppPath,
     payload: ClipboardPayload,
 ) -> Result<Option<PastedClipboardFile>, MutationError> {
     let Some(content) = payload_to_content(payload) else {
@@ -71,7 +72,8 @@ pub(crate) async fn write_payload_to_dir(
 pub(crate) async fn write_content_on(
     engine: &Operations,
     volume_id: Option<String>,
-    dir: &Path,
+    dir: &AppPath,
+
     content: PastedContent,
 ) -> Result<PastedClipboardFile, MutationError> {
     let name = engine

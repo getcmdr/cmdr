@@ -101,8 +101,7 @@ async fn open_viewer(app_handle: tauri::AppHandle, request: OpenRequest) -> Resu
     let window_label = request.window_label.clone();
     let open = file_viewer::app_viewer().begin_pending_open(&window_label);
     let expanded = crate::commands::file_system::expand_tilde(&request.path);
-    let result = if file_viewer::materialize::open_may_materialize(std::path::Path::new(&expanded), &request.volume_id)
-    {
+    let result = if file_viewer::materialize::open_may_materialize(&expanded, &request.volume_id) {
         let target = window_label.clone();
         let emit = move |progress: ViewerPullProgress| {
             if !target.is_empty() {

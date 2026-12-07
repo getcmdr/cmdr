@@ -880,10 +880,7 @@ pub trait Volume: Send + Sync {
         path: &'a AppPath,
         cap: u64,
     ) -> Pin<Box<dyn Future<Output = Result<SubtreeTally, VolumeError>> + Send + 'a>> {
-        Box::pin(async move {
-            let path_std = path.as_std_legacy();
-            server_side::tally_by_listing(self, &path_std, cap).await
-        })
+        Box::pin(server_side::tally_by_listing(self, path, cap))
     }
 
     /// Deletes several FILES, answering one result per path, in order.

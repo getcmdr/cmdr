@@ -176,7 +176,7 @@ fn resolve_with(selection: &ServicesSelection, resolve_rows: impl Fn(&SelectedRo
     if selection.cursor_path.is_empty() {
         return Vec::new();
     }
-    vec![PathBuf::from(&selection.cursor_path)]
+    native_rows(std::slice::from_ref(&selection.cursor_path))
 }
 
 #[cfg(test)]

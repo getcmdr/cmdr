@@ -285,7 +285,7 @@ async fn create_on_an_opaque_backend_takes_posix_names() {
 }
 
 /// Paste-as-file onto a server lands IN its folder, numbered on a clash, joined the app
-/// path's way (`seam_child`, ❌ never `Path::join`, which on Windows makes `/home\pasted.txt`).
+/// path's way (`wire_paths::app_child`, ❌ never `Path::join`, which on Windows makes `/home\pasted.txt`).
 // macOS only: `create_numbered` is, as its one caller (the clipboard's paste) is.
 #[cfg(target_os = "macos")]
 #[tokio::test]
@@ -301,7 +301,7 @@ async fn a_numbered_create_on_a_server_lands_in_its_folder() {
         let name = engine
             .create_numbered_file(
                 Some("sftp-numbered".into()),
-                Path::new("/home"),
+                cmdr_fs::app_path!("/home"),
                 "pasted",
                 "txt",
                 b"x",

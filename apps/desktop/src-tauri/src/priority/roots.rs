@@ -442,8 +442,10 @@ fn local_path(path: Option<&serde_json::Value>, volume_id: Option<&serde_json::V
     if let Some(rest) = raw.strip_prefix("~/") {
         return Some(home.join(rest));
     }
-    let path = PathBuf::from(raw);
-    path.is_absolute().then_some(path)
+    // App text, crossed down once (`app_text::native_plain`, the plain spelling the other
+    // roots compare with), ❌ never through `PathBuf::from`, which would name a folder literally
+    // called with a live escape.
+    crate::app_text::native_plain(raw)
 }
 
 mod platform;

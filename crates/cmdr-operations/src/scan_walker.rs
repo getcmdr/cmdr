@@ -312,6 +312,23 @@ enum Children {
     Cached(std::vec::IntoIter<FileEntry>),
 }
 
+/// The native name a cached row of a LOCAL folder spells: its listed name read as an app name
+/// and crossed down at `AppName::to_native`, so a name holding an escape names its own file,
+/// ❌ never its text handed to `OsStr` or its row path to `PathBuf` (a file literally named
+/// with the escape). The walk joins it under its own native folder, which keeps every child
+/// under the source root it started from.
+///
+/// # Errors
+///
+/// `InvalidData` for a name that isn't one plain name or has no native spelling here, which a
+/// local listing never holds: the walk fails on it, as on an unreadable folder, ❌ never a
+/// skip that would count the folder whole.
+fn cached_native_name(name: &str) -> std::io::Result<std::ffi::OsString> {
+    let invalid = || std::io::Error::from(std::io::ErrorKind::InvalidData);
+    let app = cmdr_fs::app_path::AppName::from_listed_text(name).map_err(|_| invalid())?;
+    app.to_native().map_err(|_| invalid())
+}
+
 impl<E> Walk<'_, '_, E> {
     /// What each path costs before anything below it: the cancel check, the
     /// `lstat`, and the record of a file or link. A folder passes its guards,
@@ -425,16 +442,18 @@ impl<E> Walk<'_, '_, E> {
                         return Err((ctx.on_cancelled)());
                     }
                     (ctx.park_while_paused)();
+                    let native_name = cached_native_name(&entry.name).map_err(|e| (ctx.on_io_error)(&dir.path, e))?;
                     if is_left_out(
                         ctx,
                         &dir.path,
                         dir.device,
-                        OsStr::new(&entry.name),
+                        &native_name,
                         entry.is_directory && !entry.is_symlink,
                     ) {
                         continue;
                     }
-                    let child_path = PathBuf::from(&entry.path);
+                    // allowed-std-join: a local walk's native folder and the native name its cached row spells
+                    let child_path = dir.path.join(&native_name);
                     if entry.is_directory && !entry.is_symlink {
                         return Ok(Some(child_path));
                     }
