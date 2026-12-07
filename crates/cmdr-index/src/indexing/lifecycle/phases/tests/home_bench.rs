@@ -19,9 +19,8 @@ use crate::indexing::paths::app_text::native_text;
 #[test]
 #[ignore = "walks a real home folder; run it explicitly"]
 fn how_long_home_takes() {
-    let home = std::env::var("CMDR_PHASE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| dirs::home_dir().expect("a home directory"));
+    let home = cmdr_fs::native_text::env_path("CMDR_PHASE_HOME")
+        .unwrap_or_else(|| dirs::home_dir().expect("a home directory"));
 
     let _serialized = crate::indexing::handle::test_lock();
     let data = tempfile::tempdir().expect("index data dir");

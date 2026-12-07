@@ -106,6 +106,7 @@ pub(super) fn move_with_rename(
                 message: "Invalid source path".into(),
             })?;
             let leaf = config.leaves.chosen_for(source).unwrap_or(file_name);
+            // allowed-std-join: the local move engine's native paths
             let dest_path = destination.join(leaf);
 
             // Locked, and the person said to leave it (or the system locked it):

@@ -542,6 +542,7 @@ fn is_left_out<E>(
     if sidecar {
         log::trace!(
             "scan: leaving out AppleDouble sidecar {}",
+            // allowed-std-join: the local walk's native folder, as a log value
             LogPrivate::file_path(&dir.join(name))
         );
     }

@@ -540,7 +540,7 @@ pub fn database_files(db_path: &Path) -> [PathBuf; 3] {
     let sidecar = |suffix: &str| {
         let mut name = db_path.as_os_str().to_owned();
         name.push(suffix);
-        PathBuf::from(name)
+        crate::native_text::os_path_buf(name)
     };
     [db_path.to_path_buf(), sidecar("-wal"), sidecar("-shm")]
 }

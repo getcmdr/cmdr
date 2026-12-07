@@ -41,6 +41,7 @@ async fn xattr_names(index: &ArchiveIndex, inner: &str, source: &Arc<dyn Archive
 
 fn sidecar(name: &str, value: &[u8]) -> Vec<u8> {
     apple_double::build(&[Xattr {
+        // allowed-native-text: an xattr key, not a path
         name: OsString::from(name),
         value: value.to_vec(),
     }])

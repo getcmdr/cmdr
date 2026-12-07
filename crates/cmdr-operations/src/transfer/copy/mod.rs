@@ -79,6 +79,7 @@ pub(super) fn apply_dir_remap(dest: &Path, dir_remap: &HashMap<PathBuf, PathBuf>
             if suffix.as_os_str().is_empty() {
                 to.clone()
             } else {
+                // allowed-std-join: the local copy engine's native paths
                 to.join(suffix)
             }
         }

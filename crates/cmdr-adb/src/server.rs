@@ -241,7 +241,7 @@ pub fn locate_adb_binary() -> Option<PathBuf> {
     if let Some(configured) = configured {
         return Some(configured);
     }
-    if let Some(explicit) = std::env::var_os("ADB").map(PathBuf::from).filter(|p| is_executable(p)) {
+    if let Some(explicit) = cmdr_fs::native_text::env_path("ADB").filter(|p| is_executable(p)) {
         return Some(explicit);
     }
     binary_search::candidates(&platform::HOST_SEARCH, &binary_search::SearchEnv::of_process())

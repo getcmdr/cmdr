@@ -57,6 +57,7 @@ fn at(secs: u64) -> std::time::SystemTime {
 
 fn xattr(name: &str) -> Xattr {
     Xattr {
+        // allowed-native-text: an xattr key, not a path
         name: OsString::from(name),
         value: Vec::new(),
     }

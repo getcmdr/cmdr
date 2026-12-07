@@ -50,7 +50,7 @@ const PARK_AFTER: u64 = 2 * 1024 * 1024;
 /// A Mac-side source folder holding one multi-chunk file.
 fn mac_source(name: &str) -> (TestDir, std::path::PathBuf) {
     let dir = TestDir::new(name);
-    let file = dir.join("footage.mov");
+    let file = dir.join("footage.mov"); // allowed-std-join: a disk image's native mount
     std::fs::write(&file, vec![7u8; SOURCE_SIZE]).expect("write the source file");
     (dir, file)
 }
@@ -293,7 +293,7 @@ async fn an_original_set_aside_when_the_drive_was_pulled_is_still_there_when_it_
     let ledger = Ledger::recording_in(&ledger_dir);
 
     // The file the user already has on the drive, which the copy will replace.
-    let original = volume.mount_point.join("footage.mov");
+    let original = volume.mount_point.join("footage.mov"); // allowed-std-join: a disk image's native mount
     std::fs::write(&original, ORIGINAL_BYTES).expect("the user's file is on the drive");
 
     let events = Arc::new(CollectorEventSink::new());
@@ -368,8 +368,8 @@ async fn an_original_set_aside_when_the_drive_was_pulled_is_still_there_when_it_
     // The bytes are the point, not the name: the sweep puts them back at
     // `footage.mov` when that name is free and beside it when something else
     // took it. ❌ What it may never do is remove them.
-    let landed = back.mount_point.join("footage.mov");
-    let recovered = back.mount_point.join("footage (recovered).mov");
+    let landed = back.mount_point.join("footage.mov"); // allowed-std-join: a disk image's native mount
+    let recovered = back.mount_point.join("footage (recovered).mov"); // allowed-std-join: a disk image's native mount
     let found = [landed, recovered]
         .into_iter()
         .filter_map(|path| std::fs::read(&path).ok())
@@ -473,10 +473,10 @@ async fn a_copy_onto_another_volume_keeps_birth_time_and_locked() {
     );
     assert!(result.is_ok(), "the copy lands: {result:?}");
 
-    let landed = volume.mount_point.join("f.txt");
+    let landed = volume.mount_point.join("f.txt"); // allowed-std-join: a disk image's native mount
     assert_eq!(modified_secs(&landed), MODIFIED_SECS, "mtime is kept");
     assert_eq!(birth_secs(&landed), BIRTH_SECS, "and birth");
-    let landed_locked = volume.mount_point.join("locked.txt");
+    let landed_locked = volume.mount_point.join("locked.txt"); // allowed-std-join: a disk image's native mount
     assert_eq!(flags(&landed_locked) & LOCKED_FLAG, LOCKED_FLAG, "the copy is Locked");
     assert_eq!(birth_secs(&landed_locked), BIRTH_SECS);
     // The image detaches with the Locked copy on it, which `hdiutil` doesn't mind.
@@ -576,6 +576,7 @@ async fn a_move_onto_another_drive_of_a_folder_that_holds_a_mounted_drive_refuse
     let destination = image.volumes()[0].mount_point.clone();
     let state = Arc::new(TestOperations::new().new_operation_state(Duration::from_millis(50)));
 
+    // allowed-std-join: a disk image's native mount
     for source in [nested.folder(), nested.folder().join("mnt")] {
         let result = move_files_with_progress_inner(
             &CollectorEventSink::new(),
@@ -588,7 +589,7 @@ async fn a_move_onto_another_drive_of_a_folder_that_holds_a_mounted_drive_refuse
 
         assert_refused_at_the_mount(result);
         nested.assert_untouched();
-        let landed = destination.join(source.file_name().expect("a named source"));
+        let landed = destination.join(source.file_name().expect("a named source")); // allowed-std-join: a disk image's native mount
         assert!(!landed.exists(), "nothing was copied: {}", landed.display());
     }
 }
@@ -651,7 +652,7 @@ async fn a_move_into_a_zip_of_a_folder_that_holds_a_mounted_drive_refuses_and_mo
 
     let nested = NestedMount::mount();
     let archive_dir = TestDir::new("nested_mount_into_zip");
-    let archive = archive_dir.join("a.zip");
+    let archive = archive_dir.join("a.zip"); // allowed-std-join: a disk image's native mount
     let mut writer = zip::ZipWriter::new(std::fs::File::create(&archive).expect("create the zip"));
     writer
         .start_file("placeholder.txt", zip::write::SimpleFileOptions::default())
@@ -734,10 +735,10 @@ async fn undoing_a_move_onto_another_drive_puts_every_item_back() {
     );
 
     let (mac, report) = mac_source("cross_device_undo");
-    let folder = mac.join("photos");
-    std::fs::create_dir_all(folder.join("sub")).expect("a source folder");
-    std::fs::write(folder.join("sub/a.jpg"), b"a").expect("a file in it");
-    let dest = drive.join("dst");
+    let folder = mac.join("photos"); // allowed-std-join: a disk image's native mount
+    std::fs::create_dir_all(folder.join("sub")).expect("a source folder"); // allowed-std-join: a disk image's native mount
+    std::fs::write(folder.join("sub/a.jpg"), b"a").expect("a file in it"); // allowed-std-join: a disk image's native mount
+    let dest = drive.join("dst"); // allowed-std-join: a disk image's native mount
     std::fs::create_dir_all(&dest).expect("the destination folder");
 
     let events = Arc::new(CollectorEventSink::new());
@@ -763,7 +764,7 @@ async fn undoing_a_move_onto_another_drive_puts_every_item_back() {
     .await;
     assert!(events.errors.lock_ignore_poison().is_empty(), "{:?}", events.errors);
     assert!(
-        !report.exists() && dest.join("photos/sub/a.jpg").exists(),
+        !report.exists() && dest.join("photos/sub/a.jpg").exists(), // allowed-std-join: a disk image's native mount
         "the move landed"
     );
 
@@ -784,11 +785,11 @@ async fn undoing_a_move_onto_another_drive_puts_every_item_back() {
     assert_eq!(undone.skipped, 0, "nothing skipped: {undone:?}");
     assert_eq!(std::fs::read(&report).expect("the file is back").len(), SOURCE_SIZE);
     assert_eq!(
-        std::fs::read(folder.join("sub/a.jpg")).expect("the folder's file is back"),
+        std::fs::read(folder.join("sub/a.jpg")).expect("the folder's file is back"), // allowed-std-join: a disk image's native mount
         b"a"
     );
-    assert!(!dest.join("footage.mov").exists(), "nothing stays on the drive");
-    assert!(!dest.join("photos/sub/a.jpg").exists(), "nothing stays on the drive");
+    assert!(!dest.join("footage.mov").exists(), "nothing stays on the drive"); // allowed-std-join: a disk image's native mount
+    assert!(!dest.join("photos/sub/a.jpg").exists(), "nothing stays on the drive"); // allowed-std-join: a disk image's native mount
 }
 
 /// The many-small-file barrier cells (#1145), a child so the disk-image lane runs them.

@@ -275,6 +275,7 @@ fn resolve_through_symlinks(path: &Path) -> Option<PathBuf> {
         tail.push(cursor.file_name()?.to_os_string());
         let parent = cursor.parent()?.to_path_buf();
         if let Ok(resolved) = std::fs::canonicalize(&parent) {
+            // allowed-std-join: trash runs on the local `root` disk only
             return Some(tail.iter().rev().fold(resolved, |acc, name| acc.join(name)));
         }
         cursor = parent;
@@ -300,6 +301,7 @@ mod tests {
     fn facts_from(table: &[(&str, ItemFacts)]) -> impl Fn(&Path) -> Option<ItemFacts> + use<> {
         let table: HashMap<PathBuf, ItemFacts> = table
             .iter()
+            // allowed-native-text: trash runs on the local `root` disk only, so its records are native paths
             .map(|(path, facts)| (PathBuf::from(path), *facts))
             .collect();
         move |path: &Path| {
@@ -320,6 +322,7 @@ mod tests {
     };
 
     fn routing(paths: &[&str], table: &[(&str, ItemFacts)]) -> TrashRoutingAnswer {
+        // allowed-native-text: trash runs on the local `root` disk only, so its records are native paths
         let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
         routing_with(&home(), &paths, &facts_from(table))
     }

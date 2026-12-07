@@ -404,7 +404,9 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
             // where they belong.
             Located::At {
                 surface: Surface::Local,
+                // allowed-std-join: a local drive's ledger record, rebased on its native root
                 path: root.join(&item.path),
+                // allowed-std-join: a local drive's ledger record, rebased on its native root
                 destination: destination.map(|d| root.join(d)),
                 drive_name: Some(volume.name().to_string()),
             }

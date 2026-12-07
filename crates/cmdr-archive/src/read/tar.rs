@@ -215,6 +215,7 @@ fn pax_xattrs<R: Read>(entry: &mut tar::Entry<'_, R>) -> Vec<Xattr> {
             let value = record.value_bytes();
             (apple_double::admissible_xattr_name(name) && value.len() as u64 <= apple_double::MAX_SIDECAR_BYTES).then(
                 || Xattr {
+                    // allowed-native-text: a PAX record's xattr key, not a path
                     name: OsString::from(name),
                     value: value.to_vec(),
                 },

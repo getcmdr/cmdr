@@ -19,6 +19,7 @@ fn node(name: &OsStr, node_type: NodeType, meta: Metadata) -> Node {
 
 fn file(name: &str, size: u64) -> Node {
     node(
+        // allowed-native-text: `rustic_core` takes a node's name as an `OsStr` (its API), not an app path
         OsStr::new(name),
         NodeType::File,
         Metadata {

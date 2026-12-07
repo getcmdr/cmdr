@@ -113,6 +113,7 @@ async fn phase4_bench_baseline_smb_to_local_100_tiny_files() {
 
     // Verify all 100 files landed at the destination.
     for i in 0..FILE_COUNT {
+        // allowed-std-join: a bench's local tempdir
         let p = tmpdir.path().join(format!("f_{:03}.bin", i));
         let md = std::fs::metadata(&p).unwrap_or_else(|e| panic!("missing dest file {p:?}: {e:?}"));
         assert_eq!(md.len(), 10 * 1024, "wrong size for {p:?}");
@@ -142,6 +143,7 @@ fn nas_password_from_env() -> Option<String> {
         .and_then(|p| p.parent()) // desktop -> apps
         .and_then(|p| p.parent()) // apps -> cmdr
         .and_then(|p| p.parent()) // cmdr -> projects-git/vdavid
+        // allowed-std-join: a bench's local tempdir
         .map(|p| p.join("smb2").join(".env"))?;
     let contents = std::fs::read_to_string(&smb2_env_path).ok()?;
     for line in contents.lines() {

@@ -140,6 +140,7 @@ pub(super) async fn source_xattrs(
             for (name, value) in tree.get_xattrs(conn, smb_path, &streams).await {
                 match value {
                     Ok(value) => xattrs.push(Xattr {
+                        // allowed-native-text: a named stream's name used as an xattr key, not a path
                         name: OsString::from(name),
                         value,
                     }),

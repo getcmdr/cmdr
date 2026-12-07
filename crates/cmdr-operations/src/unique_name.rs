@@ -470,6 +470,7 @@ fn sibling_in_native(parent: &Path, name: &OsStr) -> PathBuf {
             joined.push(name);
             PathBuf::from(joined)
         }
+        // allowed-std-join: a native parent the text join can't spell (a `\` in it, or not UTF-8)
         _ => parent.join(name),
     }
 }

@@ -70,6 +70,7 @@ pub(crate) fn mount_at_or_under<'a>(dirs: impl IntoIterator<Item = &'a Path>) ->
     dirs.iter().find_map(|(dir, resolved)| {
         mount_points
             .iter()
+            // allowed-std-join: a native mount point
             .find_map(|mount| mount.strip_prefix(resolved).ok().map(|below| dir.join(below)))
     })
 }

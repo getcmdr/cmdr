@@ -29,6 +29,7 @@ impl Landings {
             .iter()
             .filter_map(|source| {
                 let leaf = leaves.leaf_of(source)?;
+                // allowed-std-join: a native transfer's landing
                 Some((source.clone(), destination.join(leaf)))
             })
             .collect();
@@ -104,6 +105,7 @@ impl Landings {
         Some(if rest.as_os_str().is_empty() {
             landing.clone()
         } else {
+            // allowed-std-join: a native transfer's landing
             landing.join(rest)
         })
     }

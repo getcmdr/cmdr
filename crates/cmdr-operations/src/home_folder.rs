@@ -115,6 +115,7 @@ fn expand_tilde(path: &Path, home: &Path) -> PathBuf {
     match components.next() {
         Some(Component::Normal(first)) if first == "~" => match components.as_path() {
             rest if rest.as_os_str().is_empty() => home.to_path_buf(),
+            // allowed-std-join: the home folder's native path
             rest => home.join(rest),
         },
         _ => path.to_path_buf(),
@@ -193,6 +194,7 @@ fn data_volume_twin(canonical: &Path) -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
     {
         let relative = canonical.strip_prefix("/").ok()?;
+        // allowed-std-join: the home folder's native path
         Some(Path::new("/System/Volumes/Data").join(relative))
     }
     #[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]

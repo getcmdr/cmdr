@@ -203,6 +203,7 @@ fn push_unique(out: &mut Vec<Xattr>, name: &str, value: &[u8]) {
         return;
     }
     out.push(Xattr {
+        // allowed-native-text: an xattr key, not a path
         name: OsString::from(name),
         value: value.to_vec(),
     });

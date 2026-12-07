@@ -99,6 +99,7 @@ pub(super) fn move_with_staging(
     };
 
     // Where the copy phase stages everything before Phase 3 renames it out.
+    // allowed-std-join: the local move's native paths
     let staging_dir = destination.join(format!("{}{}", cmdr_fs::staging::STAGING_DIR_PREFIX, operation_id));
     state.transfer_tree.install(
         scan_result.order_by_transfer_tree(sources, &TreeOrder::active(state.scope().host())),
@@ -413,8 +414,8 @@ pub(super) fn move_with_staging(
             // Where the copy staged it (`Landings::apart`).
             let staged_path = staged_at
                 .root_of(source)
-                .map_or_else(|| staging_dir.join(leaf), Path::to_path_buf);
-            let final_path = destination.join(leaf);
+                .map_or_else(|| staging_dir.join(leaf), Path::to_path_buf); // allowed-std-join: the local move's native paths
+            let final_path = destination.join(leaf); // allowed-std-join: the local move's native paths
 
             // Kept out of the copy on a Locked skip: nothing was staged to land.
             if locked.skips(source) {
@@ -449,7 +450,7 @@ pub(super) fn move_with_staging(
                 )?;
                 for staged_skip in &staged_skips {
                     if let Ok(rel) = staged_skip.strip_prefix(&staged_path) {
-                        skipped_source_paths.insert(source.join(rel));
+                        skipped_source_paths.insert(source.join(rel)); // allowed-std-join: the local move's native paths
                     }
                 }
                 discarded_staged.extend(staged_skips);
@@ -568,7 +569,7 @@ pub(super) fn move_with_staging(
         // An apart folder (`Landings::apart`) stands in for the destination too.
         let under = apart_folders.iter().find(|f| p.starts_with(f)).unwrap_or(&staging_dir);
         match p.strip_prefix(under) {
-            Ok(rel) => destination.join(rel),
+            Ok(rel) => destination.join(rel), // allowed-std-join: the local move's native paths
             // Shouldn't happen (every staging dest is under staging_dir), but
             // fall back to the original path rather than dropping it.
             Err(_) => p.to_path_buf(),
@@ -581,7 +582,7 @@ pub(super) fn move_with_staging(
             }
             if let Some(landed) = landings.get(ancestor) {
                 return Some(match p.strip_prefix(ancestor) {
-                    Ok(rest) if !rest.as_os_str().is_empty() => landed.join(rest),
+                    Ok(rest) if !rest.as_os_str().is_empty() => landed.join(rest), // allowed-std-join: the local move's native paths
                     _ => landed.clone(),
                 });
             }

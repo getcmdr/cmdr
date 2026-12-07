@@ -193,6 +193,7 @@ impl JournalDestUnder<'_> {
     /// The destination to record for a write that landed at `written`.
     fn rebase(&self, written: &Path) -> PathBuf {
         match written.strip_prefix(self.write_root) {
+            // allowed-std-join: the local copy engine's native paths
             Ok(rel) => self.final_root.join(rel),
             // Can't happen (every write lands under `write_root`), and recording
             // the written path beats dropping the row.

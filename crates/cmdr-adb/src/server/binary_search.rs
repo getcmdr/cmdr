@@ -96,9 +96,10 @@ impl SearchEnv {
     }
 }
 
-/// A folder the environment names: native text, as the OS handed it over.
+/// A folder the environment names: native text, as the OS handed it over. An empty variable
+/// names none, so it can't turn into a relative `platform-tools/adb` under the working folder.
 fn env_dir(name: &str) -> Option<PathBuf> {
-    std::env::var_os(name).map(PathBuf::from)
+    cmdr_fs::native_text::env_path(name)
 }
 
 /// Every place `search` says `adb` might be, in the order they're tried: `$PATH`,
@@ -127,7 +128,7 @@ pub(crate) fn candidates(search: &AdbSearch, env: &SearchEnv) -> Vec<PathBuf> {
 /// `path` under `base`, or `None` when the process doesn't name that base.
 fn resolve(env: &SearchEnv, base: DirBase, path: &str) -> Option<PathBuf> {
     let base_dir = match base {
-        DirBase::Root => return Some(PathBuf::from(path)),
+        DirBase::Root => return Some(cmdr_fs::native_text::os_path(path).to_path_buf()),
         DirBase::Home => env.home.as_ref(),
         DirBase::LocalAppData => env.local_app_data.as_ref(),
     }?;

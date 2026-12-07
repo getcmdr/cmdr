@@ -606,14 +606,14 @@ mod tests {
 
     fn image_named(path: &str, entities: &[(&str, Option<&str>)]) -> AttachedImage {
         AttachedImage {
-            image_path: PathBuf::from(path),
+            image_path: crate::native_text::os_path_buf(path),
             hdid_pid: None,
             diskimages2: false,
             entities: entities
                 .iter()
                 .map(|(dev_entry, mount_point)| SystemEntity {
                     dev_entry: (*dev_entry).to_string(),
-                    mount_point: mount_point.map(PathBuf::from),
+                    mount_point: mount_point.map(crate::native_text::os_path_buf),
                 })
                 .collect(),
         }

@@ -6,7 +6,6 @@
 //! when the journal has a gap. `resume_or_scan` in `manager.rs` picks between
 //! them; everything after either one starts is the same live-event machinery.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -458,10 +457,7 @@ impl IndexManager {
         // In E2E mode, scope the watcher to the fixture directory instead of `/`.
         // On Linux, inotify's RecursiveMode::Recursive adds a watch per subdirectory,
         // so watching `/` blocks for minutes on a container with thousands of dirs.
-        let watcher_root = std::env::var("CMDR_E2E_START_PATH")
-            .ok()
-            .map(PathBuf::from)
-            .unwrap_or_else(|| local_root.clone());
+        let watcher_root = cmdr_fs::native_text::env_path("CMDR_E2E_START_PATH").unwrap_or_else(|| local_root.clone());
         let scan_start_event_id = watcher::current_event_id(&watcher_root);
 
         // Both flags are None if the watcher failed to start (non-fatal).
