@@ -591,7 +591,7 @@ impl ExtensionGroup {
 /// fast path is gated on `is_ascii`, where the two agree by definition).
 pub(super) fn lowercased_extension_into(name: &str, out: &mut String) {
     out.clear();
-    let Some(extension) = std::path::Path::new(name).extension().and_then(|e| e.to_str()) else {
+    let Some(extension) = cmdr_fs::file_extension::os_extension(name) else {
         return;
     };
     if extension.is_ascii() {

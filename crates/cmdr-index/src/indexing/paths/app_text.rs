@@ -220,6 +220,20 @@ fn plain_drive_text(text: &str) -> Option<Cow<'_, str>> {
     })
 }
 
+/// Stored `text`'s folder and last name, for a test that builds an index tree from fixture
+/// paths: the app path's own arithmetic through the listed-row door, which keeps the text as
+/// the bridge read it, so the answers are `Path`'s (`/a` sits in `/`, a relative `a` in the
+/// empty folder, and the empty or a climbing text has no folder and an empty name).
+#[cfg(test)]
+pub(crate) fn parent_and_name(text: &str) -> (Option<String>, String) {
+    use cmdr_fs::app_path::PathArithmetic;
+    let Ok(path) = AppPath::from_listed_row(text) else {
+        return (None, String::new());
+    };
+    let parent = path.parent().map(|parent| parent.as_str().to_owned());
+    (parent, path.file_name().unwrap_or_default().to_owned())
+}
+
 /// Whether `text` holds an escape-range code point. Every one is in plane 16, whose UTF-8
 /// starts with `0xF4`, so nearly every path answers from one byte scan.
 fn holds_escape(text: &str) -> bool {

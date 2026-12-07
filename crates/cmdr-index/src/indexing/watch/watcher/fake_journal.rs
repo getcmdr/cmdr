@@ -86,11 +86,9 @@ pub(super) fn watcher(
         // recorded meanwhile arrives exactly once, and after the `HistoryDone`.
         let mut journal = JOURNAL.lock_ignore_poison();
         if since_when != 0 {
-            for event in journal
-                .recorded
-                .iter()
-                .filter(|event| event.event_id > since_when && Path::new(&event.path).starts_with(root))
-            {
+            for event in journal.recorded.iter().filter(|event| {
+                event.event_id > since_when && cmdr_fs::native_text::os_path(&event.path).starts_with(root)
+            }) {
                 let _ = journal_tx.send(event.clone());
                 last_event_id.store(event.event_id, Ordering::Relaxed);
             }

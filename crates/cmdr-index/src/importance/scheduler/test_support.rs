@@ -16,6 +16,7 @@ pub(super) use crate::ROOT_VOLUME_ID;
 pub(super) use crate::importance::signals::OptionalSignals;
 pub(super) use crate::importance::store::{ImportanceStore, importance_db_path};
 pub(super) use crate::importance::writer::WeightRow;
+pub(super) use crate::indexing::paths::app_text::parent_and_name;
 
 /// The stop signal for a test with no volume behind it: one that never fires.
 /// ❌ Never cancel it; a test about stopping builds its own token.
@@ -154,17 +155,11 @@ pub(super) fn build_index_from_home(index_path: &std::path::Path, home: &crate::
         if let Some(&id) = path_to_id.get(path) {
             return id;
         }
-        let parent = std::path::Path::new(path)
-            .parent()
-            .map(|p| p.to_string_lossy().to_string());
+        let (parent, name) = parent_and_name(path);
         let parent_id = match parent.as_deref() {
             Some("") | Some("/") | None => ROOT_ID,
             Some(pp) => ensure_dir(conn, pp, None, path_to_id, next_id),
         };
-        let name = std::path::Path::new(path)
-            .file_name()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_default();
         let id = *next_id;
         *next_id += 1;
         IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, modified_at, None)
@@ -180,10 +175,7 @@ pub(super) fn build_index_from_home(index_path: &std::path::Path, home: &crate::
         if e.is_directory {
             ensure_dir(conn, &e.path, e.modified_at, &mut path_to_id, &mut next_id);
         } else {
-            let parent_path = std::path::Path::new(&e.path)
-                .parent()
-                .map(|p| p.to_string_lossy().to_string())
-                .unwrap_or_default();
+            let parent_path = parent_and_name(&e.path).0.unwrap_or_default();
             let parent_id = ensure_dir(conn, &parent_path, None, &mut path_to_id, &mut next_id);
             let id = next_id;
             next_id += 1;

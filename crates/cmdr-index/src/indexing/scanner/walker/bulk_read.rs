@@ -630,8 +630,9 @@ mod tests {
     fn bulk_vs_std_walk_bench() {
         use std::time::Instant;
 
-        let root = std::env::var("CMDR_BENCH_DIR").unwrap_or_else(|_| "/usr".to_string());
-        let root = Path::new(&root);
+        let root = cmdr_fs::native_text::env_path("CMDR_BENCH_DIR")
+            .unwrap_or_else(|| cmdr_fs::native_text::os_path_buf("/usr"));
+        let root = root.as_path();
 
         // (A) getattrlistbulk: name + type + sizes inline, no per-entry stat.
         let walk_bulk = |root: &Path| -> u64 {

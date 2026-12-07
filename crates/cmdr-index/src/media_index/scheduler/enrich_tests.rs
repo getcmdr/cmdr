@@ -40,15 +40,8 @@ pub(super) fn build_index(path: &std::path::Path, files: &[(&str, &str, u64, u64
         if let Some(&id) = path_to_id.get(dir) {
             return id;
         }
-        let parent = std::path::Path::new(dir)
-            .parent()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_default();
-        let parent_id = ensure_dir(conn, &parent, path_to_id, next_id);
-        let name = std::path::Path::new(dir)
-            .file_name()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_default();
+        let (parent, name) = crate::indexing::paths::app_text::parent_and_name(dir);
+        let parent_id = ensure_dir(conn, &parent.unwrap_or_default(), path_to_id, next_id);
         let id = *next_id;
         *next_id += 1;
         IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, None, None)

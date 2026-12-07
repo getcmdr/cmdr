@@ -192,17 +192,11 @@ fn descendants_of_a_floored_folder_floor_too() {
         let mut next_id: i64 = ROOT_ID + 1;
         let mkdir =
             |conn: &rusqlite::Connection, path: &str, path_to_id: &mut HashMap<String, i64>, next_id: &mut i64| {
-                let parent = std::path::Path::new(path)
-                    .parent()
-                    .map(|p| p.to_string_lossy().to_string());
+                let (parent, name) = parent_and_name(path);
                 let parent_id = match parent.as_deref() {
                     Some("") | Some("/") | None => ROOT_ID,
                     Some(pp) => *path_to_id.get(pp).unwrap_or(&ROOT_ID),
                 };
-                let name = std::path::Path::new(path)
-                    .file_name()
-                    .map(|s| s.to_string_lossy().to_string())
-                    .unwrap_or_default();
                 let id = *next_id;
                 *next_id += 1;
                 IndexStore::insert_entry_v2_with_id(

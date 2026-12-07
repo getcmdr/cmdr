@@ -103,16 +103,14 @@ const VIDEO_EXTS: &[&str] = &["mov", "mp4", "m4v", "avi", "mkv", "webm", "hevc"]
 
 /// The lowercased extension of a filename, or `None` when it has none.
 fn ext_of(name: &str) -> Option<String> {
-    std::path::Path::new(name)
-        .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
+    cmdr_fs::file_extension::os_extension(name).map(str::to_lowercase)
 }
 
 /// The lowercased stem (name without its final extension) used to pair siblings.
 /// A dotfile with no real extension keeps its whole name as the stem.
 fn stem_of(name: &str) -> String {
-    match std::path::Path::new(name).file_stem() {
-        Some(s) => s.to_string_lossy().to_lowercase(),
+    match cmdr_fs::file_extension::os_file_stem(name) {
+        Some(s) => s.to_lowercase(),
         None => name.to_lowercase(),
     }
 }

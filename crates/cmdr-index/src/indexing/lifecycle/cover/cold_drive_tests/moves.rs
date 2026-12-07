@@ -227,7 +227,7 @@ fn a_first_index_finishing_after_a_rename_leaves_no_branch_at_the_old_mount_poin
     let at_the_old_root: Vec<String> = crate::indexing::watch::branches::live_for(drive.volume_id)
         .branch_paths()
         .into_iter()
-        .filter(|path| Path::new(path).starts_with(&old_root))
+        .filter(|path| crate::indexing::paths::app_text::local_path(path).is_some_and(|at| at.starts_with(&old_root)))
         .collect();
     assert!(
         at_the_old_root.is_empty(),

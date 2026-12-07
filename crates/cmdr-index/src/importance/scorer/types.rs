@@ -301,9 +301,8 @@ pub fn extension_count<'a>(file_names: impl IntoIterator<Item = &'a str>) -> u32
     use std::collections::HashSet;
     let mut seen: HashSet<String> = HashSet::new();
     for name in file_names {
-        let ext = std::path::Path::new(name)
-            .extension()
-            .map(|e| e.to_string_lossy().to_lowercase())
+        let ext = cmdr_fs::file_extension::os_extension(name)
+            .map(str::to_lowercase)
             .unwrap_or_default();
         seen.insert(ext);
     }
