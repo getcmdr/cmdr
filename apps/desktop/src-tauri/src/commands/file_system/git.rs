@@ -26,11 +26,11 @@ const GIT_STATUS_TIMEOUT: Duration = Duration::from_secs(5);
 const GIT_SUBSCRIBE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// A `repo_root` the frontend hands back: the NATIVE text [`RepoInfo::repo_root`] reported (gix's
-/// canonical work dir, `\\?\C:\…` on Windows), ❌ never app text, so it goes back as sent. Read
-/// through `wire_path::native`, a Windows root would be no app path and the chip's live channel
-/// and status column would go dark. It types with `RepoInfo` (milestone 10f's text exits).
+/// canonical work dir, `\\?\C:\…` on Windows), ❌ never app text, so it crosses back through the
+/// native-text door as sent. Read through `wire_path::native`, a Windows root would be no app
+/// path and the chip's live channel and status column would go dark.
 fn reported_root(text: &str) -> std::path::PathBuf {
-    crate::commands::wire_path::as_sent_std_path(text)
+    crate::native_text::os_path_buf(text)
 }
 
 /// Returns the repo info for any path inside a worktree, or `None` if there's

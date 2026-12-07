@@ -173,6 +173,15 @@ impl MultiRenameBuilder {
     }
 }
 
+/// A folder as a session holds it: `std::path`, which the bulk rename's rows (`run.rs`'s
+/// `BulkRenameRow`), the preview, and the media reads still take. The folder's one crossing,
+/// byte for byte, for the sheet's own sessions and for a host asking after them
+/// ([`MultiRename::media_over`], the MCP tool's preview), so both spell one folder alike.
+/// Goes when those take app paths (#1225).
+pub fn session_dir(folder: &cmdr_fs::app_path::AppPath) -> PathBuf {
+    folder.as_std_legacy().into_owned()
+}
+
 impl MultiRename {
     /// An engine over `listings` (where a session's files come from), running its
     /// background work (media reads, apply's blocking steps) on `runtime`, and asking
@@ -198,7 +207,7 @@ impl MultiRename {
     /// rename order; `None` for every row the pane shows), read at
     /// `expected_sequence`. Refuses with `SelectionChanged` when the pane's rows
     /// aren't the listing's state any more, rather than reading them in a newer one.
-    /// ❗ Blocks for one local mount probe (`Operations::name_rules_at`): call it off the async workers.
+    /// ❗ Blocks for one local mount probe (`Operations::name_rules_in_folder`): call it off the async workers.
     pub fn open(
         &self,
         listing_id: &str,
@@ -220,10 +229,7 @@ impl MultiRename {
                 },
             })?;
         let (volume_id, listed) = listings.location(&id).ok_or_else(gone)?;
-        // The session holds its folder as `std::path`, which the bulk rename's rows
-        // (`run.rs`'s `BulkRenameRow`) and `name_rules_at` still take: the folder's one
-        // crossing, byte for byte, until those take app paths (#1225).
-        let dir = listed.as_std_legacy().into_owned();
+        let dir = session_dir(&listed);
         let entries = listings.entries(&id).map_err(|_| gone())?;
         let count = names.len();
         let session_id = format!(
@@ -232,10 +238,9 @@ impl MultiRename {
         );
         let media = Arc::new(SessionMedia::seed(&session_id, dir.clone(), &names, &entries));
         // Before the sessions lock: a local folder's answer is one mount probe.
-        let name_rules = self
-            .host()
-            .operations()
-            .map_or(NameRules::POSIX, |engine| engine.name_rules_at(&volume_id, &dir));
+        let name_rules = self.host().operations().map_or(NameRules::POSIX, |engine| {
+            engine.name_rules_in_folder(&volume_id, Some(&listed))
+        });
         let mut sessions = self.inner.sessions.lock_ignore_poison();
         evict_to(&mut sessions, rt::now(), self.inner.max_sessions);
         sessions.insert(

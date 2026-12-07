@@ -247,8 +247,8 @@
     "crates/cmdr-fs/src/volume/in_memory.rs": 1
   },
   "pathFromBareText": {
-    "crates/cmdr-demo/src/operations_host/commands/transfers.rs": 1,
     "crates/cmdr-fs/src/volume/in_memory_test.rs": 1,
+    "crates/cmdr-operation-log/src/query/landed/tests.rs": 1,
     "crates/cmdr-operations/src/transfer/volume/transfer_error_tests.rs": 1,
     "crates/cmdr-operations/src/transfer_tree/report.rs": 1
   },

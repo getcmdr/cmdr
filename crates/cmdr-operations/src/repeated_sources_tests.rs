@@ -150,7 +150,7 @@ async fn the_preview_counts_a_repeated_path_once() {
     let started = engine
         .start_scan_preview(
             Arc::clone(&sink) as Arc<dyn ScanPreviewEventSink>,
-            repeated(&files),
+            app_paths_of(repeated(&files)),
             None,
             "root".into(),
             50,

@@ -146,6 +146,13 @@ pub fn portal_serves(path: &Path) -> bool {
     is_virtual_portal_enabled() && cmdr_git::portal_route(path).is_some()
 }
 
+/// [`portal_serves`] for an app path (a row, a pane's place, an agent's path read typed at
+/// its edge), asked of the `std::path` spelling the portal reads: [`lexical_spelling`], the
+/// one door app paths take into `cmdr_git`, whose surface is capped.
+pub(crate) fn app_path_portal_serves(path: &AppPath) -> bool {
+    portal_serves(&lexical_spelling(path))
+}
+
 /// Whether `volume`'s paths are ones `gix` can open: a local disk or an
 /// OS-mounted share, never a protocol-only backend (direct SMB, MTP, ADB) or
 /// another routed volume.

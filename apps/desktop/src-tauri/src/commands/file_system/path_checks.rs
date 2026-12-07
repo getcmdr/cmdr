@@ -45,7 +45,7 @@ pub fn get_home_folder() -> Option<String> {
 }
 
 /// Which names the filesystem holding `dir` on `volume_id` takes
-/// (`cmdr_operations::Operations::name_rules_at`), for the rename editor's and the
+/// (`cmdr_operations::Operations::name_rules_in_folder`), for the rename editor's and the
 /// New folder dialog's keystroke checks (asked once per editor), and the transfer
 /// dialog's destination (asked as the typed path settles). The create, rename, or
 /// transfer itself meets the destination's refusals again, so a slow answer (2 s, a
@@ -64,18 +64,20 @@ pub async fn get_name_rules(volume_id: Option<String>, dir: String) -> NameRules
     // (`resolve_dest_path`), the boot volume's too: on Windows its root is `C:/`, and the
     // dialog's `/Users/x` is `C:/Users/x` there.
     let dir = match get_volume_manager().get(&volume_id) {
-        // A local volume's folder the OS probes, so it crosses down through `to_native`;
-        // text the anchor refuses (a `..`, another volume's path) is asked as sent.
-        Some(volume) if volume.local_path().is_some() => cmdr_operations::resolve_dest_path(&volume, &dir)
-            .ok()
-            .and_then(|anchored| anchored.to_native().ok())
-            .unwrap_or_else(|| crate::commands::wire_path::as_sent_std_path(&dir)),
-        _ if volume_id == "root" => crate::commands::wire_path::as_sent_std_path(&expand_tilde(&dir)),
-        _ => crate::commands::wire_path::as_sent_std_path(&dir),
+        // A local volume's folder, anchored on its root; a `..` in typed text resolves on the
+        // volume, as the transfer's own destination does (`wire_path::destination`).
+        Some(volume) if volume.local_path().is_some() => match cmdr_operations::resolve_dest_path(&volume, &dir) {
+            Ok(anchored) => Some(anchored),
+            Err(_) => crate::commands::wire_path::destination(&volume, &dir).await.ok(),
+        },
+        _ if volume_id == "root" => crate::commands::wire_path::read_on_volume(&expand_tilde(&dir)).ok(),
+        // A volume serving its own I/O answers by its backend, whatever the folder.
+        _ => crate::commands::wire_path::read_on_volume(&dir).ok(),
     };
     let engine = engine.clone();
+    // The engine probes a local folder at its native spelling (`to_native`).
     blocking_with_timeout(NAME_RULES_TIMEOUT, NameRules::POSIX, move || {
-        engine.name_rules_at(&volume_id, &dir)
+        engine.name_rules_in_folder(&volume_id, dir.as_deref())
     })
     .await
 }

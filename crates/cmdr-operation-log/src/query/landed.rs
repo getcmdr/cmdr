@@ -7,8 +7,7 @@
 //! where a file came from. So a row answers only for the node it recorded landing
 //! (`dest_inode` + `dest_birth_ns`), and a row that recorded none answers nothing.
 
-use std::path::Path;
-
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::volume::NodeIdentity;
 use rusqlite::Connection;
 
@@ -61,13 +60,13 @@ pub enum LandedAt {
 pub fn landed_at(
     conn: &Connection,
     volume_id: &str,
-    path: &Path,
+    path: &AppPath,
     node: NodeIdentity,
 ) -> Result<LandedAt, OperationLogStoreError> {
-    let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+    let Some((folder, name)) = stored_split(path) else {
         return Ok(LandedAt::NoRecord);
     };
-    let Some(dir_id) = find_dir(conn, volume_id, &folder.to_string_lossy())? else {
+    let Some(dir_id) = find_dir(conn, volume_id, &folder)? else {
         return Ok(LandedAt::NoRecord);
     };
 
@@ -75,7 +74,7 @@ pub fn landed_at(
     let landed = {
         let mut stmt = conn.prepare_cached(LANDED_AT_SQL)?;
         let mut rows = stmt.query(rusqlite::params![
-            fold_name(&name.to_string_lossy()),
+            fold_name(&name),
             dir_id,
             NEWEST_ROWS_READ,
             ItemOutcome::RolledBack.as_token()
@@ -143,6 +142,23 @@ struct Landing {
     initiator: Initiator,
     at: i64,
     dates_changed: bool,
+}
+
+/// `path`'s folder and name as the journal stores them: each one's TEXT (`AppPath::to_text`,
+/// the name's literal text while escapes aren't live, the spelling every store holds), split
+/// at the app path's own last `/`. `None` for a root, which names no item, and for a name no
+/// text spells (not Unicode), which no row records.
+fn stored_split(path: &AppPath) -> Option<(String, String)> {
+    let folder = path.parent()?;
+    let name = path.file_name()?;
+    let whole = path.to_text().ok()?;
+    let folder = folder.to_text().ok()?;
+    // Literal text decodes name by name, so the folder's text leads the whole path's.
+    let name = match whole.strip_prefix(&*folder) {
+        Some(rest) => rest.trim_start_matches('/').to_owned(),
+        None => name.to_owned(),
+    };
+    Some((folder.into_owned(), name))
 }
 
 #[cfg(test)]

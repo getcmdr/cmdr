@@ -39,7 +39,6 @@
 //! (with the compress-estimate sampler), and `volume` scans through a `Volume`
 //! with the fresh-listing oracle in front.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -55,6 +54,7 @@ use super::types::{
     ScanPreviewErrorEvent, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanPreviewTotals,
     WriteOperationError,
 };
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::Volume;
 
 #[cfg(not(target_family = "wasm"))]
@@ -98,7 +98,7 @@ impl Operations {
     pub fn start_scan_preview(
         &self,
         events: Arc<dyn ScanPreviewEventSink>,
-        sources: Vec<PathBuf>,
+        sources: Vec<AppPathBuf>,
         source_volume: Option<Arc<dyn Volume>>,
         source_volume_id: String,
         progress_interval_ms: u64,
@@ -107,18 +107,20 @@ impl Operations {
     ) -> Result<ScanPreviewStartResult, ScanPreviewRefusal> {
         // A path the list names twice is one item, as the operation it previews
         // reads it (`wire_paths::distinct_sources`), so the totals match.
-        let sources = crate::wire_paths::distinct_std_sources(sources);
+        let sources = crate::wire_paths::distinct_sources(sources);
         // A delete of the person's own home folder, or a folder holding it, is
         // refused at its start (`home_folder.rs`); refusing here too lets the
         // dialog say so up front, without sizing up the whole disk first.
         if purpose == ScanPreviewPurpose::Delete
-            && let Some(hit) = self.home_folder_hit_as_sent(&source_volume_id, &sources)
+            && let Some(hit) = self.home_folder_hit(&source_volume_id, &sources)
         {
             return Err(ScanPreviewRefusal::HomeFolder {
                 path: hit.path,
                 relation: hit.relation,
             });
         }
+        // The walks still speak `std::path`: the sources cross once, as every start's do.
+        let sources = crate::wire_paths::engine_paths(&sources);
         let preview_id = Uuid::new_v4().to_string();
         let preview_id_clone = preview_id.clone();
         // `None` means "walk the local disk". A host with no local disk (the browser

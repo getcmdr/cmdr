@@ -160,16 +160,6 @@ pub(crate) fn distinct_sources(sources: Vec<AppPathBuf>) -> Vec<AppPathBuf> {
     distinct_sources_with::<()>(sources, None).0
 }
 
-/// [`distinct_sources`] for a list the start holds as `std::path` (the scan preview's).
-#[must_use]
-pub(crate) fn distinct_std_sources(sources: Vec<PathBuf>) -> Vec<PathBuf> {
-    let positions = first_appearances(sources.iter().map(|source| without_trailing_separators(source)));
-    if positions.len() == sources.len() {
-        return sources;
-    }
-    at_positions(sources, &positions)
-}
-
 /// [`distinct_sources`] for a start that carries a second list indexed against the
 /// same order (trash's `item_sizes`): both halves keep the same positions, so a dropped
 /// repeat takes its size with it.

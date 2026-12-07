@@ -5,11 +5,12 @@
 //! file replaced since reads `NodeChangedSince` and one with no record reads
 //! `NoRecord`: the card never credits an item with another file's history.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use cmdr_about::fact::{Fact, UnknownWhy};
 use cmdr_about::provenance::{CmdrOperation, LandedBy, StartedBy};
 use cmdr_about::text::ItemText;
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, NodeIdentity};
 use cmdr_operation_log::query::{LandedAt, landed_at};
 use cmdr_operation_log::store::{OperationLogStoreError, open_read_connection};
@@ -65,7 +66,12 @@ pub(crate) fn cmdr_operation_naming(
     if !history.db.exists() {
         return Fact::unknown(UnknownWhy::NoRecord);
     }
-    match read(history, &crate::app_text::as_std_path_text(path), node) {
+    // The log holds app paths' text, so the card's text reads as one (any volume's: a phone's
+    // `/DCIM/x` too). Text that's no app path has no row.
+    let Ok(path) = crate::app_text::parse_on_volume(path) else {
+        return Fact::unknown(UnknownWhy::NoRecord);
+    };
+    match read(history, &path, node) {
         Ok(Some((landed_on, landed))) => fact_of(landed, &landed_on, volume_name),
         Ok(None) => Fact::unknown(UnknownWhy::NoRecord),
         Err(error) => {
@@ -85,7 +91,7 @@ pub(crate) fn cmdr_operation_naming(
 /// asked about under both.
 fn read(
     history: &History,
-    path: &Path,
+    path: &AppPath,
     node: NodeIdentity,
 ) -> Result<Option<(String, LandedAt)>, OperationLogStoreError> {
     let conn = open_read_connection(&history.db)?;

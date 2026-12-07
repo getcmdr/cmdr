@@ -205,7 +205,7 @@ async fn a_delete_preview_over_the_home_folder_refuses_without_walking() {
 
     let refused = engine.start_scan_preview(
         Arc::new(CollectorScanPreviewSink::new()),
-        vec![PathBuf::from(&home)],
+        vec![typed(&home)],
         None,
         "root".into(),
         50,
@@ -229,7 +229,7 @@ async fn a_copy_preview_of_the_home_folder_still_walks() {
     let engine = engine_guarding(&home);
     let started = engine.start_scan_preview(
         Arc::new(CollectorScanPreviewSink::new()),
-        vec![PathBuf::from(&home)],
+        vec![typed(&home)],
         None,
         "root".into(),
         50,

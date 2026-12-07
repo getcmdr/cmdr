@@ -2,7 +2,6 @@
 //! transfer asks (`commands/file_system/{write_ops,volume_copy}.rs` and
 //! `commands/volumes.rs`'s `get_volume_space` in the app).
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use cmdr_fs::deadline::{Deadline, TimedOut};
@@ -170,7 +169,8 @@ impl DemoOperations {
                     Arc::new(DemoScanPreviewSink {
                         sink: Arc::clone(&self.sink),
                     }),
-                    a.sources.iter().map(PathBuf::from).collect(),
+                    // A row the page can't have sent has nothing to preview; the start refuses it.
+                    a.sources.iter().filter_map(|text| self.wire_path(text).ok()).collect(),
                     None,
                     volume_id,
                     a.progress_interval_ms.unwrap_or(500),

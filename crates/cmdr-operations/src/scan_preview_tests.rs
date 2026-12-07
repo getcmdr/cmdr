@@ -92,7 +92,7 @@ async fn a_transfer_scan_counts_the_names_windows_cant_use() {
     let started = engine
         .start_scan_preview(
             Arc::clone(&sink) as Arc<dyn super::event_sinks::ScanPreviewEventSink>,
-            vec![source],
+            vec![crate::testing::app_path_of(&source)],
             None,
             "root".into(),
             50,

@@ -103,12 +103,11 @@ pub(crate) fn gate_local(target: &LiveTarget, policy: &GatePolicy) -> Result<Str
         }
     };
     // The resolver walks the text's components itself, a `..` included, the way the OS would
-    // (`app_text::native` refuses a `..`), so the text crosses as sent. It walks from the path's
-    // own root (`/`, or a drive's or a share's on Windows) and answers app text, which the
-    // roots below compare in.
-    use crate::commands::wire_path::as_sent_std_path;
-    let root = physical_string(&as_sent_std_path(&target.root), &check, policy)?;
-    let physical = physical_string(&as_sent_std_path(&target.path), &check, policy)?;
+    // (`app_text::native` refuses a `..`), so the text crosses name by name ([`native_walk`]).
+    // It walks from the path's own root (`/`, or a drive's or a share's on Windows) and
+    // answers app text, which the roots below compare in.
+    let root = physical_string(&target.root, &check, policy)?;
+    let physical = physical_string(&target.path, &check, policy)?;
     let ours = depth(&root);
     // A deeper live root holding the target is another volume's ground (a link
     // from the boot disk onto a share, or out of one share into another).
@@ -158,11 +157,12 @@ fn skipped_by_the_index(target: &LiveTarget, path: &str) -> Result<(), LiveMiss>
 }
 
 fn physical_string(
-    path: &Path,
+    text: &str,
     check: &dyn Fn(&Path) -> Result<(), LiveMiss>,
     policy: &GatePolicy,
 ) -> Result<String, LiveMiss> {
-    let physical = resolve_physical(path, check, policy)?;
+    let (start, steps) = native_walk(text).ok_or(LiveMiss::NotFound)?;
+    let physical = resolve_physical(start, steps, check, policy)?;
     // Back as app text, the spelling the volume root and the others' roots compare in:
     // `C:/Users/x` on Windows, ❌ never the walk's native `C:\Users\x` (#1411). A
     // resolution that leaves Unicode left through a link nothing else could name either.
@@ -183,18 +183,46 @@ fn steps_of(path: &Path) -> impl Iterator<Item = Step> + '_ {
     })
 }
 
-/// Resolve `path` to the folder it physically is, one component at a time,
-/// asking `check` about each place before `lstat` touches it.
+/// App text `text` as the walk's native start and steps, crossed typed: the part before its
+/// first `..` name read as an app path (`app_text::parse`, a trailing `/` and `.` names
+/// dropped) and crossed at `to_native`, then each later name crossed alone
+/// (`AppName::to_native`) and each `..` kept as a step up, for the walk to resolve through
+/// any link the OS would. `None` for text that's no absolute app path, or a name this OS can't
+/// spell: there's nothing to walk to.
+fn native_walk(text: &str) -> Option<(PathBuf, VecDeque<Step>)> {
+    use cmdr_fs::app_path::AppName;
+    let names: Vec<&str> = text.split('/').collect();
+    let first_up = names.iter().position(|name| *name == "..").unwrap_or(names.len());
+    let head = match names[..first_up].join("/") {
+        // `/..` starts at the root, as the OS reads it; relative text starts nowhere.
+        head if head.is_empty() && text.starts_with('/') => "/".to_owned(),
+        head => head,
+    };
+    let head = crate::app_text::parse(&head).ok()?.to_native().ok()?;
+    if !head.is_absolute() {
+        return None;
+    }
+    let mut steps: VecDeque<Step> = steps_of(&head).collect();
+    for name in &names[first_up..] {
+        match *name {
+            "" | "." => {}
+            ".." => steps.push_back(Step::Up),
+            name => steps.push_back(Step::Name(AppName::from_listed_text(name).ok()?.to_native().ok()?)),
+        }
+    }
+    Some((root_of(&head), steps))
+}
+
+/// Resolve the walk from `start` through `steps` to the folder it physically is, one
+/// component at a time, asking `check` about each place before `lstat` touches it.
 fn resolve_physical(
-    path: &Path,
+    start: PathBuf,
+    steps: VecDeque<Step>,
     check: &dyn Fn(&Path) -> Result<(), LiveMiss>,
     policy: &GatePolicy,
 ) -> Result<PathBuf, LiveMiss> {
-    if !path.is_absolute() {
-        return Err(LiveMiss::NotFound);
-    }
-    let mut pending: VecDeque<Step> = steps_of(path).collect();
-    let mut resolved = root_of(path);
+    let mut pending = steps;
+    let mut resolved = start;
     let mut hops = 0;
     while let Some(step) = pending.pop_front() {
         let name = match step {

@@ -399,7 +399,7 @@ pub(crate) fn local_time_in(unix_seconds: u64, zone: &TimeZone) -> Option<DateTi
 /// entry, hidden ones included, is in `siblings`. A row the user named by hand in
 /// Results (`edits`) takes that name instead of the computed one, and every check.
 /// `media` answers each row's media facts. A new name is judged by `rules`, the
-/// folder's filesystem's (`Operations::name_rules_at`).
+/// folder's filesystem's (`Operations::name_rules_in_folder`).
 pub(crate) fn preview(
     compiled: &Compiled,
     dir: &Path,

@@ -158,15 +158,16 @@ pub(crate) fn plan(
 /// Lexical on purpose: the plan runs synchronously over cached rows. Inside a
 /// view (`dir` routed too) every row is real to that view and counts.
 ///
-/// `row` is the row's own path text; the git portal reads both places as `std::path`
-/// text (`cmdr_git`'s surface is capped).
+/// `row` is the row's own path text, read as the listed row it is; a row no app path
+/// spells (empty, a `..`) is no doorway.
 fn is_a_view_row(dir: &AppPath, row: &str) -> bool {
-    use crate::file_system::git::wiring::portal_serves;
-    use crate::file_system::volume::manager::lexical_spelling;
+    use crate::file_system::git::wiring::app_path_portal_serves;
     use cmdr_fs::restic_view::runs_through_view;
-    let row_in_a_view = AppPath::from_listed_row(row).is_ok_and(|row| runs_through_view(&row));
-    (portal_serves(&crate::app_text::as_std_path_text(row)) && !portal_serves(&lexical_spelling(dir)))
-        || (row_in_a_view && !runs_through_view(dir))
+    let Ok(row) = AppPath::from_listed_row(row) else {
+        return false;
+    };
+    (app_path_portal_serves(&row) && !app_path_portal_serves(dir))
+        || (runs_through_view(&row) && !runs_through_view(dir))
 }
 
 /// Counts the folders [`plan`] picks, resolving the listing's volume the way a
