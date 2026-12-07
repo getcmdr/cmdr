@@ -20,8 +20,9 @@ Shipped, each after an adversarial review: the type (`crates/cmdr-fs/src/app_pat
 the virtual volumes and leaf crates, `cmdr-local` (#1293), `cmdr-index` (#1232), `cmdr-multi-rename` and
 `cmdr-listing-wasm`, most of the app (listings, file system, tools, the write engine's starts, #1406), and 10f's
 groundwork (#1310's listed-text door, the per-volume namer, `to_text` / `from_text` #1524, the operation log's escape
-mark), and the listed hazards, the listing host seam, and the bulk rename's typed rows (#1225 part 3, #1766). Left: §
-"What's left" below.
+mark), and the listed hazards, the listing host seam, and the bulk rename's typed rows (#1225 part 3, #1766), and the
+text budgets nearly emptied, the serde pair, the viewer core, the suggestion binding, and most off-list hazards (#1768).
+Left: § "What's left" below.
 
 The durable design lives beside the code; this spec holds only what's still open:
 
@@ -246,11 +247,11 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
 - **First, the type-level gate** (§ "Keeping it that way"), two commits before any producer: `FileEntry.path` and
   `.name` become typed (the last untyped carriers; IPC parameters went typed in 10c), then `as_str`, `into_string`, and
   the `Display` replacement go into `clippy.toml`'s `disallowed-methods` with a reasoned `expect` at each IPC, store,
-  and log exit. The JSON exits too (#1524 follow-up): `AppPathBuf`'s `Serialize` still writes `as_str` and its
-  `Deserialize` reads through `from_wire`, while the app's literal-reading doors read text through `from_text`, so while
-  escapes aren't live a name literally holding an escape-range code point that crosses to the frontend and back can name
-  another file. Make the serde pair `to_text` / `from_text` (`crates/cmdr-fs/DETAILS.md` § App paths, the `to_text`
-  bullet), with a lossless fallback for a name that isn't Unicode, which `to_text` refuses.
+  and log exit. Neither commit is in yet. Their size, measured 2026-12-07: `FileEntry` has about 1,200 Rust callers in
+  about 290 files, and the files that name an app-path type hold about 1,100 `.as_str()` / `.into_string()` calls (an
+  upper bound: many are `String`'s), so each is a multi-session effort of its own. The JSON exits are done (#1768): the
+  serde pair is `to_text` / `from_text`, and a name `to_text` refuses writes its own escaped spelling
+  (`crates/cmdr-fs/DETAILS.md` § "App paths", the Wire bullet).
 - **Scope**: every escape producer, each in its own commit: every `from_native_unicode` / `from_native_os_unicode` that
   9, 10a, and 10b left becomes `from_native` / `from_native_os`; `cmdr-local`'s readers and walks spell a non-UTF-8 name
   (Linux bytes, Windows unpaired surrogates) losslessly, `FileEntry.name == path.file_name()`, with the frontend's name
@@ -261,7 +262,8 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
   their own listings, so one door must make the two spellings one before any producer goes live.
 - **Gate**: the type-level gate's two commits are in and clippy is green with them; `app-path-std-bridge`'s
   `appTextToPath` and `pathFromBareText` budgets are empty (the tripwire refuses a production escape producer
-  otherwise); and 10a–10e are landed.
+  otherwise); and 10a–10e are landed. **Where it stands** (2026-12-07, #1768): the budgets hold 5 sites (227 before
+  #1768), each named in the per-site list below; the type-level gate's two commits aren't started (sized above).
 - **DONE**: #1236 closes; the escape gate's budget stays empty for good (the check keeps refusing a new site).
 - **Left from the groundwork**: `tools/sensitive.rs` (#1371), `tags_io`, and `native_drag/fulfillment.rs` (#1310) cross
   typed since #1225 part 3 (`AppName::to_native` is the one-name door down). #1355 closed the trait-walk and MTP holes:
@@ -272,16 +274,18 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
   text, so a frontier root or a pane path under a folder named with an escape-range code point still misses; 10f decides
   the index's spelling.
 - **10f retires every `app_text::as_std_path_text` use first** (app text byte for byte into an engine keyed by
-  `std::path` text; the escape gate can't see these, so they're listed here, and none may hand its value to the OS):
-  `file_system/git/commit_counts.rs` (two: the portal's rows), `listing_index_sizes/count/mod.rs` (the view-row check),
-  `about/route.rs` (the snapshot's portal read), `about/history.rs` (the operation log's lookup),
-  `tools/read/inspect/mod.rs` (the routed and materialize seams; its plain read crosses through `app_text::native`),
-  `tools/read/inspect/archive.rs` (two: the archive seam, whose `std::fs::metadata` of the archive file is that seam's
-  own crossing), `commands/wire_path.rs` (`as_sent_std_path`, which `commands/file_system/drag/platform/macos.rs` uses
-  for a promise drag's rows, #1310), and the cells `tools/read/inspect/archive_tests.rs`,
-  `file_viewer/materialize_test.rs` (three), `search/live/tests.rs`, and `search/live/walked_tests.rs`. The review on
-  #1379 moved Open with, Services, a local drag's file URLs, the inspect tool's plain read, and a favorite's icon off
-  these and the mount door onto `app_text::native`, and `open_mock` records text with no crossing at all.
+  `std::path` text; the escape gate can't see these, so they're listed here, and none may hand its value to the OS).
+  #1768 took the git portal's (commit counts, `app_path_portal_serves`), the folder-size row check, the About card's
+  snapshot and the operation log's lookup (`landed_at` takes an app path), the listing gate, the agent's rename and
+  multi-rename tools and `file_ops`, `path_checks`, the git chip, and the scan preview (`start_scan_preview` takes app
+  paths; `pre_check_rows` is gone). Left: Quick Look's fallback (`quick_look/platform/macos/mod.rs`), the inspect tool's
+  seams (`tools/read/inspect/mod.rs`, `one_pass.rs` (two), `archive.rs` (two): `archive_boundary_candidate` and the
+  materializer take `std::path`), `commands/wire_path.rs::as_sent_std_path` for the promise drag's rows
+  (`drag/platform/macos.rs`, `windows/mod.rs`, #1310) and `volume_copy.rs`'s `root_echo_at`, and the cells
+  `preview_target_test.rs`, `archive_tests.rs`, `materialize_test.rs`, `search/live/tests.rs`, `walked_tests.rs`, and
+  `mtp_twins_test.rs` (two). The review on #1379 moved Open with, Services, a local drag's file URLs, the inspect tool's
+  plain read, and a favorite's icon off these and the mount door onto `app_text::native`, and `open_mock` records text
+  with no crossing at all.
 - **If `ESCAPES_LIVE` went on and then back off** (answered 2026-11-23, from the code; the one-way switch accepted by
   David, 2026-12-07): the switch is one-way in practice; ❌ never ship an off build after an on build without first
   making every store below carry its own mark.
@@ -310,15 +314,25 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
   sites are off the list below. **Now** (2026-12-07, #1225 part 3 and its follow-up #1766, on top of the engine batch
   #1743): `appTextToPath` 25 and `pathFromBareText` 202 (227; 242 before #1766, 277 before part 3, whose exemptions and
   `cmdr-index` sites took 35), `stdJoin` 8 (74 before part 3: 66 native joins took a per-site `allowed-std-join`), and
-  the bridge meter `files` 787 and `wrapperCalls` 174 (805 and 179 before #1766). Each line names the site, its budget,
-  its class, and whether it's a HAZARD (app text that can carry a live escape and reaches the OS or a volume as
-  `std::path` bytes, so it opens a file literally named with the escape), then why it's still there, what removes it,
-  and whether it needs an exemption.
+  the bridge meter `files` 787 and `wrapperCalls` 174 (805 and 179 before #1766). **After #1768** (2026-12-07):
+  `appTextToPath` 1 and `pathFromBareText` 4 (5 sites), `stdJoin` 8, `files` 738, `wrapperCalls` 170. Each line names
+  the site, its budget, its class, and whether it's a HAZARD (app text that can carry a live escape and reaches the OS
+  or a volume as `std::path` bytes, so it opens a file literally named with the escape), then why it's still there, what
+  removes it, and whether it needs an exemption.
   - **Classes**: 178 `test-fixture` (a cell or suite helper hands literal or app text to a `PathBuf`-taking helper; no
     hazard with ASCII literals, but the gate counts them), 45 `name-arith` (`extension`, `file_stem`, `parent`, a
     compare; nothing opened), 43 `engine-body` (production code keyed by `PathBuf`), 28 `native` (env vars, xattr keys,
     a DB or log file, mount tables, `hdiutil` output: not app text), 12 `demo` (`cmdr-listing-wasm` calling an engine
     API still keyed by `PathBuf`; no OS in a browser), 8 `pin` (`std::path` pins that go at milestone 11).
+  - **The 5 sites left** (#1768; none a hazard): `cmdr-fs` `in_memory.rs::with_entries`' fallback key for an empty or
+    climbing row (a test builder; no text door reads such a row but the bridge); `in_memory_test.rs`, a `..` handed to
+    `canonicalize`, which takes `std::path` on purpose; `transfer_tree/report.rs::fail_at`, a failure's item text looked
+    up in the tree model, keyed by `std::path` (goes with the model's typed sources and landing, the display labels'
+    work in § "The write engine"); `transfer_error_tests.rs`, a relative path that has no app path (goes with
+    `hard_abort_error` typed); `cmdr-operation-log`'s `landed/tests.rs`, a cell's literal. #1768 also gave reasoned
+    `allowed-native-text` directives (for David's per-site review) to the agent store's shipped v12 migration (a frozen
+    `Path::parent` rule), the two `std::path` pin files, a `Path::extension` oracle cell, `root_anchored_path_test`,
+    `remote_paths_test`, `os_junk_files_test`, and `apple_double_test`.
   - **The HAZARD sites are 10f's real blockers**, all `engine-body`: 37 at the snapshot, 26 left after 10a's seventh
     pass (2026-11-23, which took the 11 walker and destination sites, listed there); **none on the list now** (#1766
     took the last 6, below). The preflight's sources, `leaf_validation`, `target_names`, and `transfer_leaves` went
@@ -338,20 +352,20 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
     `PathBuf::from` / `OsStr::new` / `OsString::from` on a variable (2026-11-23, 173 sites off the list, read one by
     one; most are native: mount tables, env, CLI args, settings naming a binary, server roots) adds 27 hazards, plus 12
     `seam_path` crossings:
-    - **Off the list, app or stored text reaching the OS or a volume** (4 now, re-derived 2026-12-07; 27 at the sweep):
-      `agent/suggested_ops/bridge/mod.rs`'s approval sources and leaf keys (`stored_spellings`, `transfer_names`, typed
-      values crossed to the preflight's `std::path` binding; its rename rows and the reviewed rename's rows went typed
-      with `BulkRenameRow`); `commands/wire_path.rs::checked` (the single trash, the trash-folder lookup, and the rename
-      pre-flight, whose engine entry points still take `std::path`: goes as they take app paths, ❗ minding that the
-      single trash journals the path's text); `app_text.rs::as_std_path_text` (10f's own list, below). The viewer core
-      went typed (#1225 part 3): a host reads its wire text as an `AppPath` and the core crosses at `to_native` only
-      where a local file is opened (`crates/cmdr-viewer/DETAILS.md` § "App paths in, native paths only at the OS").
-      #1766 took the paste's target (typed through `create_numbered_file`), the viewer's materialize hint, a persisted
-      pane path as an index priority root, the Services cursor row, the agent's `exists` probe, and the folder-size
-      measure; `quick_look` had gone already. Re-read and not hazards: `cmdr-fs` `archive_format.rs`' boundary split (it
-      splits whatever `std::path` value its caller hands it; the caller is the crossing) and `twin_path.rs`
-      (`shown_path` is display, the join a test cell). `cmdr-index`'s three (`paths/app_text.rs`'s own door,
-      `lifecycle/phases/stitch.rs`, `watch/event_loop/live.rs`) went escape-aware with the 8 on the list (#1225 part 3).
+    - **Off the list, app or stored text reaching the OS or a volume** (1 now, re-derived 2026-12-07; 27 at the sweep):
+      `app_text.rs::as_std_path_text`'s remaining uses (10f's own list, above). #1768 took the rest: the suggestion
+      bridge's sources and leaf keys (`ExpectedSources` and `TransferLeaves::per_source` key by app path through
+      `cmdr-operations`' `source_keys.rs`, and the fingerprint read crosses `to_native` only for a local volume);
+      `wire_path::checked` (the single trash and the trash-folder lookup cross down once at the edge,
+      `wire_path::local`; the rename pre-flight and the home-folder guard take app paths); and the viewer core (a host
+      reads its wire text as an `AppPath`, and the core crosses at `to_native` only where a local file is opened,
+      `crates/cmdr-viewer/DETAILS.md` § "App paths in, native paths only at the OS"). #1766 took the paste's target
+      (typed through `create_numbered_file`), the viewer's materialize hint, a persisted pane path as an index priority
+      root, the Services cursor row, the agent's `exists` probe, and the folder-size measure; `quick_look` had gone
+      already. Re-read and not hazards: `cmdr-fs` `archive_format.rs`' boundary split (it splits whatever `std::path`
+      value its caller hands it; the caller is the crossing) and `twin_path.rs` (`shown_path` is display, the join a
+      test cell). `cmdr-index`'s three (`paths/app_text.rs`'s own door, `lifecycle/phases/stitch.rs`,
+      `watch/event_loop/live.rs`) went escape-aware with the 8 on the list (#1225 part 3).
     - **The `seam_path` crossings** (a named helper over `legacy_unchecked`, counted once in `wire_paths.rs`), 14 at the
       snapshot, 5 left of the listed ones: `in_flight_sweep.rs` (the temp's and the item's route, 298 and 417),
       `archive_edit/engine.rs:106` (the engine's archive path is still `std::path`), `rename/bulk.rs`'s
@@ -364,21 +378,23 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
       round-trips losslessly on macOS and Linux, but on Windows a POSIX volume's byte escape has no OS spelling, so
       `as_std_legacy` keeps its code point as text and `seam_path` re-escapes it as literal: a mangled name. Each is off
       the list (`create.rs:55` is on it).
-    - **Corrected hazard count: 11** after #1766 (2026-12-07): 0 on the list, 6 off it, 5 listed `seam_path` crossings
-      (plus the never-listed seam-shaped ones above). **45** after #1225 part 3: the 56 below less `cmdr-index`'s 11 (8
-      on the
-
-      list, 3 off it), with the engine batch #1743 not re-tallied. A re-read of the list now finds 6 sites on it (the
-      app's three, `server_side`, `local_posix/scan`, `scan_walker`'s cached walk), so the eleventh pass's 22 likely ran
-      high. **56** after 10a's eleventh pass (22 on the list, 25 off it, 9 `seam_path`: the preflight's sources,
-      `leaf_validation`'s leaf join, `target_names`, and `transfer_leaves`' two went typed). **62** after 10a's ninth
-      pass, milestone 1 (26 on the list, 26 off it, 10 `seam_path`: the two driver roots
-      `journal.rs::record_volume_transfer_source` read are typed now); 64 after the eighth (26, 26, 12, those two new
-      there); 62 before it (26, 26, 10); 76 at the snapshot (37, 27, 12), 15 gone with 10a's seventh pass:
-      `resolve_dest_path` (off the list), the 11 walker and destination sites, and the `seam_path` crossings at
-      `conflict_preflight.rs:142`, `routing.rs:686`, and `routing/destination.rs:41`, one new (the anchor's fallback).
-      The demo's off-list sites (`cmdr-listing-wasm`'s `paths.rs:41`, `search.rs:263`, `tree.rs:129`) reach no OS, so no
-      hazard. A regex can't make this list complete; the type-level gate (§ "Keeping it that way") is what can.
+    - **Corrected hazard count: 6** after #1768 (2026-12-07): 0 on the list, 1 off it (the `as_std_path_text` uses
+      left), 5 listed `seam_path` crossings (plus the never-listed seam-shaped ones above). The ledger's half of the
+      `in_flight_sweep.rs` crossings has a WIP on branch `worktree-agent-aeae442227bf5d288` (`29bd22e1da`: volume-space
+      records typed in memory, the log's format pinned byte for byte first; it still owes `log-private-values` on its
+      surface trait's `S::log`, two file-length trims, and docs). **11** after #1766: 0 on the list, 6 off it, 5
+      `seam_path`. **45** after #1225 part 3: the 56 below less `cmdr-index`'s 11 (8 on the list, 3 off it), with the
+      engine batch #1743 not re-tallied. A re-read of the list now finds 6 sites on it (the app's three, `server_side`,
+      `local_posix/scan`, `scan_walker`'s cached walk), so the eleventh pass's 22 likely ran high. **56** after 10a's
+      eleventh pass (22 on the list, 25 off it, 9 `seam_path`: the preflight's sources, `leaf_validation`'s leaf join,
+      `target_names`, and `transfer_leaves`' two went typed). **62** after 10a's ninth pass, milestone 1 (26 on the
+      list, 26 off it, 10 `seam_path`: the two driver roots `journal.rs::record_volume_transfer_source` read are typed
+      now); 64 after the eighth (26, 26, 12, those two new there); 62 before it (26, 26, 10); 76 at the snapshot (37,
+      27, 12), 15 gone with 10a's seventh pass: `resolve_dest_path` (off the list), the 11 walker and destination sites,
+      and the `seam_path` crossings at `conflict_preflight.rs:142`, `routing.rs:686`, and `routing/destination.rs:41`,
+      one new (the anchor's fallback). The demo's off-list sites (`cmdr-listing-wasm`'s `paths.rs:41`, `search.rs:263`,
+      `tree.rs:129`) reach no OS, so no hazard. A regex can't make this list complete; the type-level gate (§ "Keeping
+      it that way") is what can.
   - **The exemptions** (decided by David, 2026-12-07: all 17 picks as proposed; landed in #1225 part 3). The doors are
     `cmdr_fs::native_text` (`os_path`, `os_path_buf`, `env_path`, which also drops an EMPTY variable, so an empty
     `ANDROID_HOME` no longer makes a relative `platform-tools/adb` candidate); the directive is
@@ -398,8 +414,8 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
        `fresh_plan.rs:486` (an archive's conflict event text, on any volume), `journal.rs:327` and `journal_search.rs`
        (two; a volume op's journal leaves), `wire_paths.rs:52` (the non-UTF-8 trim fallback on any engine path), and the
        app's `operations_host/index.rs:127` (index names, which cover shares too).
-  - **The per-site list's HAZARD entries are empty** (2026-12-07, #1766): every row left is a test fixture, name
-    arithmetic, native text, or the demo. Re-derive it with the check's regexes before acting; line numbers drift.
+  - **The per-site list's HAZARD entries are empty** (2026-12-07, #1766; 5 sites left after #1768, above). Re-derive it
+    with the check's regexes before acting; line numbers drift.
 
 ### 11. Close
 
