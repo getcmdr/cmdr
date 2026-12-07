@@ -253,7 +253,8 @@ are deferred, and `list_directory_core` never reads them: `crates/cmdr-listing/D
 
 `get_volume_space(path)` uses `NSURLVolumeTotalCapacityKey` and `NSURLVolumeAvailableCapacityForImportantUsageKey`
 (falls back to `NSURLVolumeAvailableCapacityKey`) on macOS, and `statvfs` on Linux. Returns `None` for non-existent
-paths.
+paths. Its `path` is app text (what the IPC command and the poller hand it), crossed once with `from_wire` then
+`to_native_plain`; `get_space_info_for_path` takes the native `Path` and asks the same two readers directly.
 
 `space.rs` holds it, beside `get_space_info_for_path` (what `Volume::get_space_info` returns) and the `statvfs` reading
 Linux uses and macOS falls back to.
@@ -276,10 +277,11 @@ used) while a `Volume`'s answer read `f_bfree`, so the switcher and a transfer's
 which `readdir`s the test binary's own directory. On a bloated `target/debug/deps` (457k entries) with ~16 nextest
 processes doing that at once, transfer, archive move-out, and ADB tests reaching the copy pre-flight or
 `LocalPosixVolume::get_space_info` blew their 5 s waits (#357). Every space path (`get_space_info_for_path`,
-`live_volume_space`, the copy pre-flight, the IPC command) funnels through `get_volume_space`, so that one function is
-the seam. "A test build" means this crate's own and the app's (through `testing`, § "A consumer's test build is a test
-build here too"). `space::tests::a_test_build_answers_a_space_query_without_nsurl` pins it. Verified 2026-10-14 with a
-tripwire on every NSURL resource lookup: none of the 54 tests in the five suites #357 named reaches one.
+`live_volume_space`, the copy pre-flight, the IPC command) funnels through `get_volume_space` or
+`get_space_info_for_path`, which both read `TEST_FAST_PATHS`, so those two are the seam. "A test build" means this
+crate's own and the app's (through `testing`, § "A consumer's test build is a test build here too").
+`space::tests::a_test_build_answers_a_space_query_without_nsurl` pins it. Verified 2026-10-14 with a tripwire on every
+NSURL resource lookup: none of the 54 tests in the five suites #357 named reaches one.
 
 ### Live volume space
 

@@ -275,9 +275,15 @@ fn check_names(fx: &Fixture, lister: Lister) {
     expected.sort_unstable();
     assert_eq!(names, expected, "{lister:?} lists exactly the fixture");
     for entry in &listed {
+        // The row's path is its folder's app path joined with its row name, ❌ never a
+        // `Path` built from the row's text.
+        let folder = cmdr_fs::app_path::AppPathBuf::from_native(&fx.root).expect("an app path");
+        let name = cmdr_fs::app_path::AppName::from_app_spelling(&entry.name).expect("a plain name");
         assert_eq!(
-            Path::new(&entry.path),
-            fx.root.join(&entry.name),
+            entry.path,
+            cmdr_fs::app_path::PathArithmetic::join(folder.as_app_path(), name)
+                .expect("joins")
+                .as_str(),
             "{lister:?}: {}'s path",
             entry.name
         );
