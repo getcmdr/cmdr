@@ -122,6 +122,7 @@ impl TreeReporter {
         let Some(path) = on_item.item_path() else { return };
         let failure = error.clone();
         tree.mutate(|model| {
+            // allowed-native-text: a lookup key into the tree model, which keys both engines' sources by their `std::path` spelling; reaches no OS and marks a row only (goes when the model's sources go typed, app-path plan § "The write engine")
             if let Some(node) = model.node_at_path(Path::new(path)) {
                 model.fail(node, failure);
             }

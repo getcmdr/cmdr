@@ -652,13 +652,13 @@ fn a_hard_abort_marks_the_path_it_stopped_waiting_for() {
     use cmdr_fs::log_error::LogError;
     use cmdr_fs::log_private::LogPrivate;
 
-    let path = "Trips/Lake House/IMG 0001.jpg";
-    let error = hard_abort_error(Path::new(path));
+    let path = Path::new("Trips/Lake House/IMG 0001.jpg");
+    let error = hard_abort_error(path);
     let logged = LogError(&error).to_string();
     assert!(logged.contains(&LogPrivate::path(path).to_string()), "{logged:?}");
     assert_eq!(
         error.to_string(),
-        format!("Cancelled: stopped waiting for {path} so the app can quit")
+        format!("Cancelled: stopped waiting for {} so the app can quit", path.display())
     );
 }
 

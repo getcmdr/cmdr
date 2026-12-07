@@ -1015,7 +1015,7 @@ fn canonicalize_resolves_links_like_realpath() {
     .with_link_target(Path::new("/loop-a"), Path::new("/loop-b"))
     .with_link_target(Path::new("/loop-b"), Path::new("/loop-a"));
 
-    let resolved = |path: &str| volume.canonicalize(Path::new(path));
+    let resolved = |path: &str| volume.canonicalize(crate::native_text::os_path(path));
     assert_eq!(resolved("/real/inner"), Some(PathBuf::from("/real/inner")));
     assert_eq!(resolved("/abs/inner"), Some(PathBuf::from("/real/inner")));
     assert_eq!(resolved("/real/rel"), Some(PathBuf::from("/other")));

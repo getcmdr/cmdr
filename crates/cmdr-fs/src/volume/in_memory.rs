@@ -837,12 +837,12 @@ impl InMemoryVolume {
         {
             let mut map = volume.entries.write_ignore_poison();
             for entry in entries {
-                // A row's own path, through the listed-row door; an empty or climbing
-                // row (no plain row path) keys as the bridge reads its text.
-                let path = match AppPath::from_listed_row(&entry.path) {
-                    Ok(path) => path.into_owned(),
-                    Err(_) => app_of(Path::new(&entry.path)).into_owned(),
+                // A row's own path, through the listed-row door. An empty or climbing
+                // row names no place on a volume, so it has no key to live under.
+                let Ok(path) = AppPath::from_listed_row(&entry.path) else {
+                    continue;
                 };
+                let path = path.into_owned();
                 map.insert(path, InMemoryEntry::new(entry, None));
             }
         }
