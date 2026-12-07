@@ -163,7 +163,7 @@ group stays `approved` (the save runs on, detached, through `timeout_detached_ty
 written goes back to `pending`: a second click would write twice.
 
 **There is no "partial" save.** The contact-free SMB add writes the host and then its share row with no failure point it
-reports between them (both stores' file writes log rather than answer), so `ServerSaveNote` has no producer. The spine
+reports between them (a file write that doesn't land reaches the person through the unsaved-list notice, `../../state_recovery/unsaved.rs`, not this answer), so `ServerSaveNote` has no producer. The spine
 still stores one (`mark_server_group_completed`), ready for a core that grows a real partial outcome.
 
 **What each save is, and why it can't contact or move anything:**

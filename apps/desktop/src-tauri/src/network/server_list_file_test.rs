@@ -70,11 +70,11 @@ fn read_then_save(dir: &TestDir, prepare: impl Fn(&Path)) {
     }
 
     let sftp_store: KnownSftpServersStore = read(&sftp, StateFile::SftpServers);
-    save(&sftp, "the known SFTP servers", &sftp_store);
+    save(&sftp, SavedList::SftpServers, &sftp_store).expect("the save lands");
     let webdav_store: KnownWebdavServersStore = read(&webdav, StateFile::WebdavServers);
-    save(&webdav, "the known WebDAV servers", &webdav_store);
+    save(&webdav, SavedList::WebdavServers, &webdav_store).expect("the save lands");
     let (s3_store, _) = migrate(read::<StoredS3PlacesFile>(&s3, StateFile::S3Places));
-    save(&s3, "the known S3 places", &s3_store);
+    save(&s3, SavedList::S3Places, &s3_store).expect("the save lands");
 
     assert_eq!(the_copy(&sftp), SFTP.as_bytes());
     assert_eq!(the_copy(&webdav), WEBDAV.as_bytes());
@@ -108,7 +108,7 @@ fn a_list_that_doesnt_parse_survives_the_next_save() {
 
     let store: KnownSftpServersStore = read(&sftp, StateFile::SftpServers);
     assert!(store.known_sftp_servers.is_empty());
-    save(&sftp, "the known SFTP servers", &store);
+    save(&sftp, SavedList::SftpServers, &store).expect("the save lands");
 
     assert_eq!(the_copy(&sftp), b"{\"knownSftpServers\": [{\"trunc");
 }

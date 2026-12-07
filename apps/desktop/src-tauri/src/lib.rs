@@ -365,6 +365,9 @@ pub fn run() {
             // security log (each recovery is recorded), before the policy and crash reporter
             // below read `settings.json`. The notice waits in a queue until the main window asks.
             state_recovery::init(app.handle());
+            // A list whose save doesn't land nudges the main window from here on;
+            // one before waits in the queue.
+            state_recovery::unsaved::init(app.handle());
             state_recovery::recover_plugin_stores(app.handle());
 
             // The organization's managed policy, before anything that might send: the crash

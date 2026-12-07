@@ -60,17 +60,34 @@ Issue #461. Must-knows in `CLAUDE.md`.
 `write_state_file` and every direct caller write through `crate::config::durable_write_json`, whose rename retries for
 about 300 ms while Windows refuses it because another program holds the file open without delete sharing (an indexer,
 a backup tool, an antivirus scanner; #1502). A hold that outlasts it comes back as the rename's `Err`. Where that `Err`
-goes today (audited 2026-12-07):
+goes (audited 2026-12-07):
 
-- **Returned to the caller**: `favorites/store.rs`, `usage/ledger.rs`, `recents/persistence.rs`, both preset stores,
-  and `agent/memory/store.rs`.
-- **Logged and dropped**: `network/server_list_file.rs` `save` (all ten saved-server and trust lists; it returns `()`,
-  so the add, rename, or removal still reads as saved), the window-state stores, `location/last_roots.rs`,
-  `install_id.rs`, `update_schedule.rs`, `after_update.rs`, `ai/state.rs`, `plugin_stores.rs`'s fresh `settings.json`,
-  and the analytics spool and heartbeat. Only the server lists hold something the person built; the rest lose a cache,
-  a timestamp, or a default.
+- **To the person, through the unsaved-list notice** (`unsaved.rs` `save_list`): favorites, the multi-rename and sync
+  presets, and the nine saved-server and trust lists (`../network/server_list_file.rs` `save`, typed by `SavedList`).
+  These hold what the person built, and each keeps its change in memory for the session, so the notice says the
+  change works until they quit, and why it didn't save (`UnsavedReason`, classified by `OsErrorClass`: `Blocked`,
+  `DiskFull`, `NotLoaded`, `Other`). Its "Try again" rewrites the list's pending JSON.
+- **To the caller as a typed refusal**: `agent/memory/store.rs` (`MemoryRefusal::Unwritable`, to the agent's tool).
+- **Logged and dropped, on purpose**: the six recents lists (history the next use rebuilds), `usage/ledger.rs`, the
+  window-state stores, `location/last_roots.rs`, `install_id.rs`, `update_schedule.rs`, `after_update.rs`,
+  `ai/state.rs`, `plugin_stores.rs`'s fresh `settings.json`, and the analytics spool and heartbeat. Each loses a
+  history entry, a cache, a timestamp, or a default, nothing the person built.
 - **Not this path**: the plugin stores' ordinary saves (`settings.json`, `shortcuts.json`) go through the patched
   `tauri-plugin-store` (`vendor/`), which has no retry.
+
+### The unsaved-list notice
+
+- **Pending, not lost.** A save that doesn't land keeps `(path, json)` as the list's pending save; one that lands at the
+  same path clears it, since each save writes the whole list. `retry` rewrites the pending JSON under the same lock
+  every `save_list` takes (`WRITES`), so it can't land an older list over a newer one that landed meanwhile.
+  `manual-servers.json` has no in-memory mirror, so for it the pending JSON is the only copy of the change.
+- **One notice per list.** The queue keeps the latest reason per `SavedList`, and the toast's id is per list, so ten
+  failed pin toggles are one toast. A retry that still doesn't land answers its caller (the toast) and queues nothing.
+- **Same drain-on-nudge shape as recoveries** (`unsaved-list-queued`, `take_unsaved_lists`), since a save can fail
+  before the main window listens. `NotLoaded` offers no "Try again": the path is held until a later read succeeds.
+- **Why a notice and not each command's answer**: about 50 mutators (`remember`, `set_pinned`, `forget`, a preset's
+  save) write these lists, most from flows that already closed their dialog, some from background work (a reconnect, a
+  trust prompt). One channel covers every caller, and none can forget it.
 
 ## Decisions
 

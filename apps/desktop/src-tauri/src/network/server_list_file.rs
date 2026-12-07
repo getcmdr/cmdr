@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::state_recovery::StateFile;
+pub use crate::state_recovery::unsaved::{SavedList, UnsavedReason};
 
 /// Reads `file_name` out of the app data dir into `T`, and hands back the path
 /// to write it to.
@@ -57,23 +58,14 @@ pub fn read<T: Default + DeserializeOwned>(path: &Path, file: StateFile) -> T {
     .unwrap_or_default()
 }
 
-/// Writes `store` back to `path`, durably (temp + rename).
+/// Writes `store` back to `path` as `list`, durably (temp + rename).
 ///
-/// `list` names the list in the warning a failure logs, so two backends' lines
-/// can't be read as one another's.
-pub fn save<T: Serialize>(path: &Path, list: &str, store: &T) {
-    let Ok(json) = serde_json::to_string_pretty(store) else {
-        return;
-    };
-    match crate::state_recovery::write_state_file(path, &json) {
-        Ok(()) => {}
-        Err(crate::state_recovery::StateWriteError::NotLoaded) => {
-            log::warn!(target: "volume", "didn't write server list: list_kind={list}, reason=not_loaded");
-        }
-        Err(crate::state_recovery::StateWriteError::Io(e)) => {
-            log::warn!(target: "volume", "couldn't write server list: source=os, error_kind={:?}, code={:?}, list_kind={list}, detail={:?}", e.kind(), e.raw_os_error(), cmdr_fs::log_detail::LogDetail(&e.to_string()));
-        }
-    }
+/// A write that doesn't land reaches the person: it's kept as `list`'s pending
+/// save and the main window shows the unsaved-change notice with "Try again"
+/// (`crate::state_recovery::unsaved`). The answer is for a caller whose own
+/// logic depends on the write; ❌ never show it to the person a second time.
+pub fn save<T: Serialize>(path: &Path, list: SavedList, store: &T) -> Result<(), UnsavedReason> {
+    crate::state_recovery::unsaved::save_list(path, list, store)
 }
 
 #[cfg(test)]

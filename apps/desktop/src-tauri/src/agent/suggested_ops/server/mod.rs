@@ -83,8 +83,8 @@ pub(crate) enum ServerSave {
 ///
 /// ❗ No "partial": every core here either refuses before writing or writes all of it. The
 /// contact-free SMB add writes the host and then its share row with no failure point it
-/// reports between them (both stores' file writes log rather than answer), so a
-/// `ServerSaveNote` has no producer yet. A core that grows one answers a variant here, and the
+/// reports between them (a file write that doesn't land reaches the person through the
+/// unsaved-list notice, not this answer), so a `ServerSaveNote` has no producer yet. A core that grows one answers a variant here, and the
 /// group completes with that note (`mark_server_group_completed` already stores it).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SaveResult {

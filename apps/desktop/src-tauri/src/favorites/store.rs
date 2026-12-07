@@ -325,9 +325,10 @@ fn read_store_from_path(path: &Path) -> Option<FavoritesStore> {
     }
 }
 
-fn write_store_to_path(path: &Path, store: &FavoritesStore) -> Result<(), state_recovery::StateWriteError> {
-    let json = serde_json::to_string_pretty(store).map_err(std::io::Error::other)?;
-    state_recovery::write_state_file(path, &json)
+/// A write that doesn't land is logged and reaches the person through the unsaved-list notice,
+/// with "Try again" (`state_recovery::unsaved`).
+fn write_store_to_path(path: &Path, store: &FavoritesStore) -> Result<(), state_recovery::unsaved::UnsavedReason> {
+    state_recovery::unsaved::save_list(path, state_recovery::unsaved::SavedList::Favorites, store)
 }
 
 // ---------------------------------------------------------------------------
@@ -373,7 +374,7 @@ fn load_or_seed() -> Vec<Favorite> {
     if seeded || lettered {
         match write_store_to_path(&path, &store) {
             Err(e) => {
-                log::warn!(target: "favorites::store", "Couldn't write the seeded favorites or default letters: {e}")
+                log::warn!(target: "favorites::store", "Couldn't write the seeded favorites or default letters: {e:?}")
             }
             Ok(()) if seeded => {
                 log::info!(target: "favorites::store", "Seeded {} default favorites", store.favorites.len());
@@ -474,7 +475,7 @@ where
     let path = favorites_path();
     let _disk_guard = disk_lock().lock_ignore_poison();
     if let Err(e) = write_store_to_path(&path, &snapshot) {
-        log::warn!(target: "favorites::store", "Couldn't write favorites: {e}");
+        log::warn!(target: "favorites::store", "Couldn't write favorites: {e:?}");
     }
 }
 

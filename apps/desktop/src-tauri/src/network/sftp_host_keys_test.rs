@@ -179,7 +179,7 @@ fn one_approval_that_doesnt_read_keeps_the_rest_and_a_copy() {
     std::fs::write(&path, original).expect("write");
 
     let store: TrustedHostKeysStore = server_list_file::read(&path, StateFile::SftpHostKeys);
-    server_list_file::save(&path, "the trusted SSH host keys", &store);
+    server_list_file::save(&path, server_list_file::SavedList::SftpHostKeys, &store).expect("the save lands");
 
     assert_eq!(store.trusted_host_keys.len(), 1);
     assert_eq!(store.trusted_host_keys[0].host, "testnas.local");

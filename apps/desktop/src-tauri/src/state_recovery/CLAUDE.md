@@ -13,6 +13,9 @@ the typed record; this module owns the copy and the notice.
   `app-status.json`, and `license.json`, plus the fresh `settings.json` with the consent settings off.
 - `state_file.rs`: `read_state_file` / `write_state_file`, the pair Cmdr's own JSON stores read and write through, and
   `lenient_entries`, the per-entry reader for lists of independent entries.
+- `unsaved.rs`: `save_list`, the write a list the person built goes through (favorites, both preset stores, every
+  saved-server and trust list); a save that doesn't land stays pending, queues one `UnsavedList` per list, and the
+  toast's "Try again" calls `retry` (#1502).
 - IPC: `../commands/state_recovery.rs`. Frontend: `apps/desktop/src/lib/state-recovery/CLAUDE.md`.
 
 ## Must-knows
@@ -26,6 +29,9 @@ the typed record; this module owns the copy and the notice.
   with `write_state_file`, ❌ never `fs::read` + `unwrap_or_default` + `durable_write_json`: unreadable (mode 000,
   `EIO`, non-UTF-8) counts as broken, and when the set-aside fails the path is held and every write refuses
   (`StateWriteError::NotLoaded`) until a read succeeds.
+- **A list the person built writes through `unsaved::save_list`**, ❌ never `write_state_file` plus a log line: that
+  let an add or a rename vanish at the next launch with nobody told. The notice is the ONE place the failure reaches
+  the person, so ❌ don't also surface the answer from an IPC command.
 - **A single invalid VALUE isn't a recovery.** Only a file that doesn't parse at all (or carries an unknown schema
   version) is; a wrong value inside a good file stays the store's to drop with a log warning.
 - **`recover_plugin_stores` runs in `setup()` after the instance lock and `security_log::init`, before anything loads a

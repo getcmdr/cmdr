@@ -190,7 +190,8 @@ fn read_store_from_path(path: &Path) -> KnownSharesStore {
 
 /// Writes the store to `path`, durably (temp + rename).
 fn write_store_to_path(path: &Path, store: &KnownSharesStore) {
-    super::server_list_file::save(path, "the known SMB shares", store);
+    let _announced_to_the_person =
+        super::server_list_file::save(path, super::server_list_file::SavedList::SmbShares, store);
 }
 
 /// Saves known shares from memory to disk.

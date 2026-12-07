@@ -112,7 +112,8 @@ impl PresetStore {
         if changed && let Some(path) = path {
             let _disk = self.disk.lock_ignore_poison();
             if let Err(e) = write(path, &snapshot) {
-                log::warn!(target: LOG_TARGET, "Couldn't write the multi-rename presets after {op}: {e}");
+                // The person hears it through the unsaved-list notice, with "Try again".
+                log::warn!(target: LOG_TARGET, "Couldn't write the multi-rename presets after {op}: {e:?}");
             }
         }
         snapshot.entries
@@ -187,12 +188,15 @@ fn read(path: &Path) -> PresetList {
     }
 }
 
-fn write(path: &Path, list: &PresetList) -> Result<(), crate::state_recovery::StateWriteError> {
+fn write(path: &Path, list: &PresetList) -> Result<(), crate::state_recovery::unsaved::UnsavedReason> {
     let envelope = Envelope {
         schema_version: SCHEMA_VERSION,
         seeded: list.seeded,
         entries: &list.entries,
     };
-    let json = serde_json::to_string_pretty(&envelope).map_err(std::io::Error::other)?;
-    crate::state_recovery::write_state_file(path, &json)
+    crate::state_recovery::unsaved::save_list(
+        path,
+        crate::state_recovery::unsaved::SavedList::MultiRenamePresets,
+        &envelope,
+    )
 }

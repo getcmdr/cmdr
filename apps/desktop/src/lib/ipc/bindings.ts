@@ -3919,6 +3919,17 @@ export const commands = {
    */
   takeStateRecoveries: () => __TAURI_INVOKE<StateRecovery[]>('take_state_recoveries'),
   /**
+   *  Every list whose save didn't land since the last call, one per list. The main
+   *  window calls it at start and on each `unsaved-list-queued` nudge; the queue drains.
+   */
+  takeUnsavedLists: () => __TAURI_INVOKE<UnsavedList[]>('take_unsaved_lists'),
+  /**
+   *  Writes `list`'s pending change again: the unsaved-list notice's "Try again". The write can
+   *  wait out the rename's retry, so it runs off the IPC thread; a write still going at the
+   *  deadline answers `Unsaved`, and a later "Try again" finds it landed (`NothingPending`).
+   */
+  retryUnsavedList: (list: SavedList) => __TAURI_INVOKE<SaveRetry>('retry_unsaved_list', { list }),
+  /**
    *  Settings snapshot for windows without `tauri-plugin-store` capability (the
    *  viewer). The viewer can't load `settings.json` itself by security design
    *  (see `capabilities/CLAUDE.md` § viewer); this returns the typed read
@@ -7150,6 +7161,7 @@ export const events = {
   tagsSkipped: makeEvent<TagsSkipped>('tags-skipped'),
   toolAskDismissed: makeEvent<ToolAskDismissed>('tool-ask-dismissed'),
   toolAskRequested: makeEvent<ToolAskRequested>('tool-ask-requested'),
+  unsavedListQueued: makeEvent<UnsavedListQueued>('unsaved-list-queued'),
   viewModeChanged: makeEvent<ViewModeChanged>('view-mode-changed'),
   viewerContextMenuAction: makeEvent<ViewerContextMenuAction>('viewer-context-menu-action'),
   viewerEditAction: makeEvent<ViewerEditAction>('viewer-edit-action'),
@@ -21469,6 +21481,15 @@ export type SaveCustomHeadersOutcome =
   | { kind: 'saved'; status: CustomHeadersStatus }
   | { kind: 'refused'; issues: CustomHeaderIssue[] }
 
+// What "Try again" did.
+export type SaveRetry =
+  // The pending change is on disk now.
+  | { kind: 'saved' }
+  // It still didn't land.
+  | { kind: 'unsaved'; reason: UnsavedReason }
+  // Nothing was pending: a later save of the list already landed it.
+  | { kind: 'nothing_pending' }
+
 /**
  *  What a finished save wrote, so the viewer can say so when it isn't the UTF-8 text
  *  the user would expect.
@@ -21484,6 +21505,24 @@ export type SavedAs =
    *  characters in the range couldn't be decoded and UTF-8 would have replaced them.
    */
   | { kind: 'sourceEncoding'; encoding: FileEncoding }
+
+/**
+ *  One list the person built, as the unsaved-change notice names it. Each is one file in the
+ *  app data dir, the same one a `StateFile` of the same name names in the recovery notice.
+ */
+export type SavedList =
+  | 'favorites'
+  | 'multi_rename_presets'
+  | 'sync_presets'
+  | 's3_places'
+  | 'nfs_places'
+  | 'sftp_servers'
+  | 'webdav_servers'
+  | 'smb_shares'
+  | 'smb_servers'
+  | 'sftp_host_keys'
+  | 'smb_link_consents'
+  | 'webdav_certificates'
 
 /**
  *  One saved NFS place as the edit sheet reads it: the stored entry plus the
@@ -26784,6 +26823,36 @@ export type UnreachableHint =
    */
   'local_network_permission'
 
+// One list whose latest save didn't land, as the person hears about it.
+export type UnsavedList = {
+  list: SavedList
+  reason: UnsavedReason
+}
+
+/**
+ *  Typed `unsaved-list-queued` event: an [`UnsavedList`] is waiting in the queue. Carries
+ *  nothing on purpose, like `StateRecoveryQueued`: the main window drains the queue.
+ */
+export type UnsavedListQueued = null
+
+// Why a list's save didn't land, as much as the person can act on.
+export type UnsavedReason =
+  /**
+   *  The file didn't read when this session loaded it and couldn't be set aside, so Cmdr
+   *  doesn't write over it (`StateWriteError::NotLoaded`). Trying again changes nothing.
+   */
+  | 'not_loaded'
+  /**
+   *  The OS kept Cmdr from replacing the file past the rename's retry: on Windows, most often
+   *  another program holding it (an antivirus scanner, a backup tool, an indexer), which a
+   *  sharing violation or a refused replace both mean; elsewhere, the file's permissions.
+   */
+  | 'blocked'
+  // The disk or the account's quota is full.
+  | 'disk_full'
+  // Anything else the OS refused.
+  | 'other'
+
 /**
  *  Why a folder takes no writes ([`WriteAccess::Unwritable`]).
  *
@@ -28482,13 +28551,13 @@ export type VolumeUnmounted = {
   // The volume path (like "/Volumes/MyDrive").
   volumePath: string
   /**
-   *  The volume's id, when the emitter knows it.
+   *  The volume's id, set only when the volume itself is gone: every pane on it
+   *  moves. `None` says only `volume_path` went, so only a pane under it moves:
+   *  a promoted volume keeps serving from another mount, and a Windows share
+   *  whose mapped letter went keeps its UNC root (#1492).
    *
-   *  ❗ What the consumer acts on, because a "Forget server" takes the row out
-   *  of the store and a path lookup would then find nothing. The mount
-   *  watchers leave it `None`: they speak in paths, and the id they resolve
-   *  doesn't always mean "gone" (a promoted volume keeps serving from another
-   *  mount).
+   *  ❗ The id is what the consumer acts on when set, because a "Forget server"
+   *  takes the row out of the store and a path lookup would then find nothing.
    */
   volumeId: string | null
 }

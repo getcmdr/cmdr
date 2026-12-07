@@ -94,7 +94,8 @@ fn save() {
         return;
     };
     let store = trusted().lock_ignore_poison().clone();
-    server_list_file::save(path, "the trusted SSH host keys", &store);
+    // A save that doesn't land reaches the person through the unsaved-list notice.
+    let _ = server_list_file::save(path, server_list_file::SavedList::SftpHostKeys, &store);
 }
 
 /// Every key the user has approved, newest write last.

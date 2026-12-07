@@ -69,7 +69,8 @@ fn save() {
         return; // Before the load there's nowhere to write. Tests land here.
     };
     let store = STORE.lock_ignore_poison().clone();
-    server_list_file::save(path, "the servers SMB links may sign in to", &store);
+    // A save that doesn't land reaches the person through the unsaved-list notice.
+    let _ = server_list_file::save(path, server_list_file::SavedList::SmbLinkConsents, &store);
 }
 
 /// Remembers that links on `server` may sign in to `target`. ❗ Only a person's

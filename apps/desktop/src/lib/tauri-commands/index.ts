@@ -582,7 +582,13 @@ export {
   onAgentWakeStaged,
 } from './ask-cmdr'
 export { onSecurityNoticeRaised } from './security-notices'
-export { onStateRecoveryQueued, takeStateRecoveries } from './state-recovery'
+export {
+  onStateRecoveryQueued,
+  onUnsavedListQueued,
+  retryUnsavedList,
+  takeStateRecoveries,
+  takeUnsavedLists,
+} from './state-recovery'
 export type {
   BulkRenameCheckProgress,
   BulkRenameError,

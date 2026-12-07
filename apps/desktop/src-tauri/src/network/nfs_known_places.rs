@@ -191,7 +191,8 @@ fn save() {
         return;
     };
     let store = known().lock_ignore_poison().clone();
-    server_list_file::save(path, "the known NFS places", &store);
+    // A save that doesn't land reaches the person through the unsaved-list notice.
+    let _ = server_list_file::save(path, server_list_file::SavedList::NfsPlaces, &store);
 }
 
 /// Every place the user has connected to.

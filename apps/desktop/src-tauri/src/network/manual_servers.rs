@@ -474,7 +474,9 @@ fn read_store_from_path(path: &Path) -> ManualServersStore {
 /// user-entered SMB servers that aren't rediscoverable via mDNS, so a torn or
 /// zero-length write here loses real config.
 fn write_store_to_path(path: &Path, store: &ManualServersStore) {
-    super::server_list_file::save(path, "the manual SMB servers", store);
+    // A save that doesn't land reaches the person through the unsaved-list notice, whose
+    // "Try again" writes this exact store: with no in-memory mirror, it's the only copy.
+    let _ = super::server_list_file::save(path, super::server_list_file::SavedList::SmbServers, store);
     names::mirror(path, &store.servers);
 }
 

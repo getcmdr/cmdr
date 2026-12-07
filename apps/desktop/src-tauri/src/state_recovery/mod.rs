@@ -13,6 +13,7 @@
 
 mod plugin_stores;
 mod state_file;
+pub mod unsaved;
 
 use std::fs;
 use std::path::{Path, PathBuf};

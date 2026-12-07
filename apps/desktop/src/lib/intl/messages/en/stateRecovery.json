@@ -153,5 +153,77 @@
   "stateRecovery.smbLinkConsents.title": "Cmdr couldn’t read all the servers you let SMB links sign in to, so it may ask about some of them again",
   "@stateRecovery.smbLinkConsents.title": {
     "description": "Headline of a notice shown once: Cmdr remembers which other servers the person let links in SMB shares sign in to, and that file couldn’t be read. \"SMB\" is a protocol name; \"Cmdr\" the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast)."
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr couldn’t save your change to your favorites",
+  "@stateRecovery.unsaved.favorites.title": {
+    "description": "Headline of a notice shown right after the person changed their favorite folders (added, renamed, reordered, or removed one, or changed a favorite's shortcut letter) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"Cmdr\" is the product name. Use the same word for \"favorites\" as the app's favorites menu. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.multiRenamePresets.title": "Cmdr couldn’t save your change to your multi-rename presets",
+  "@stateRecovery.unsaved.multiRenamePresets.title": {
+    "description": "Headline of a notice shown right after the person changed their saved presets in the multi-rename tool (renaming many files at once by a pattern): saved, renamed, updated, or deleted one. Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. Use the same words for \"multi-rename\" and \"presets\" as that tool's own labels. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.syncPresets.title": "Cmdr couldn’t save your change to your sync presets",
+  "@stateRecovery.unsaved.syncPresets.title": {
+    "description": "Headline of a notice shown right after the person changed their saved presets in the Synchronize folders dialog (saved, renamed, reordered, or deleted one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. Use the same words for \"sync\" and \"presets\" as that dialog's own labels. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.s3Places.title": "Cmdr couldn’t save your change to your S3 places",
+  "@stateRecovery.unsaved.s3Places.title": {
+    "description": "Headline of a notice shown right after the person changed their saved S3 cloud storage accounts or buckets (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"S3\" is a storage service name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.nfsPlaces.title": "Cmdr couldn’t save your change to your NFS servers",
+  "@stateRecovery.unsaved.nfsPlaces.title": {
+    "description": "Headline of a notice shown right after the person changed their saved NFS servers or shared folders (exports) (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"NFS\" is a technical name for this kind of network file sharing and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.sftpServers.title": "Cmdr couldn’t save your change to your SFTP servers",
+  "@stateRecovery.unsaved.sftpServers.title": {
+    "description": "Headline of a notice shown right after the person changed their saved SFTP servers (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"SFTP\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.webdavServers.title": "Cmdr couldn’t save your change to your WebDAV servers",
+  "@stateRecovery.unsaved.webdavServers.title": {
+    "description": "Headline of a notice shown right after the person changed their saved WebDAV servers (added, renamed, pinned, or removed one) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"WebDAV\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.smbShares.title": "Cmdr couldn’t save your change to your SMB shares",
+  "@stateRecovery.unsaved.smbShares.title": {
+    "description": "Headline of a notice shown right after the person's saved SMB network shares (shared folders on other computers or a NAS) or a per-share choice changed (a share added, pinned, or removed) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"SMB\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.smbServers.title": "Cmdr couldn’t save your change to the servers you added by address",
+  "@stateRecovery.unsaved.smbServers.title": {
+    "description": "Headline of a notice shown right after the person changed the network servers they added by typing their address (rather than ones Cmdr found on the network by itself): added, renamed, or removed one. Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.sftpHostKeys.title": "Cmdr couldn’t save your change to the SFTP servers you trusted",
+  "@stateRecovery.unsaved.sftpHostKeys.title": {
+    "description": "Headline of a notice shown right after the person approved an SFTP server the first time they connected (by its security fingerprint, its \"host key\"), or removed such an approval, and Cmdr couldn't write that to its file on disk. It holds for now, but after quitting Cmdr would ask about that server again unless saved. \"SFTP\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.smbLinkConsents.title": "Cmdr couldn’t save your change to the servers you let SMB links sign in to",
+  "@stateRecovery.unsaved.smbLinkConsents.title": {
+    "description": "Headline of a notice shown right after the person allowed (or stopped allowing) links inside an SMB share to sign in to another server, and Cmdr couldn't write that choice to its file on disk. It holds for now, but after quitting Cmdr would ask again unless saved. \"SMB\" is a protocol name and stays as is. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.webdavCertificates.title": "Cmdr couldn’t save your change to the server certificates you trusted",
+  "@stateRecovery.unsaved.webdavCertificates.title": {
+    "description": "Headline of a notice shown right after the person chose to trust a WebDAV server's HTTPS certificate although the system didn't (usually a home NAS that made its own certificate), or removed that trust, and Cmdr couldn't write that to its file on disk. It holds for now, but after quitting Cmdr would ask about that server again unless saved. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.blocked": "{platform, select, windows {Another app, like an antivirus or backup tool, may have been using the file. Your change works until you close Cmdr. Try again in a moment to keep it.} other {Cmdr isn’t allowed to write to the file. Your change works until you quit Cmdr. Try again to keep it.}}",
+  "@stateRecovery.unsaved.blocked": {
+    "description": "Body under any of the \"couldn't save your change\" headlines above, when the system kept Cmdr from replacing the file. On Windows that's usually another program briefly holding the file open (an antivirus scanner, a backup tool); elsewhere it's the file's permissions. Says the change still applies while Cmdr runs, and that the \"Try again\" button on the notice saves it. \"Cmdr\" is the product name. Avoid the words \"error\" and \"failed\". Plain text. Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.diskFull": "{platform, select, windows {Your disk is full. Your change works until you close Cmdr. Free up some space, then try again to keep it.} other {Your disk is full. Your change works until you quit Cmdr. Free up some space, then try again to keep it.}}",
+  "@stateRecovery.unsaved.diskFull": {
+    "description": "Body under any of the \"couldn't save your change\" headlines above, when the disk (or the account's storage quota) is full. Says the change still applies while Cmdr runs, and that after freeing space the \"Try again\" button on the notice saves it. \"Cmdr\" is the product name. Avoid the words \"error\" and \"failed\". Plain text. Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.notLoaded": "{platform, select, windows {Cmdr couldn’t read this list when it started, so it’s leaving the file as it is. Your change works until you close Cmdr.} other {Cmdr couldn’t read this list when it started, so it’s leaving the file as it is. Your change works until you quit Cmdr.}}",
+  "@stateRecovery.unsaved.notLoaded": {
+    "description": "Body under any of the \"couldn't save your change\" headlines above, when Cmdr couldn't read the list's file at startup and couldn't move it aside either, so it deliberately doesn't write over it (that would lose what's in it). The change still applies while Cmdr runs but won't be saved this session. There is no \"Try again\" button in this case. \"Cmdr\" is the product name. Avoid the words \"error\" and \"failed\". Plain text. Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.other": "{platform, select, windows {Your change works until you close Cmdr. Try again to keep it.} other {Your change works until you quit Cmdr. Try again to keep it.}}",
+  "@stateRecovery.unsaved.other": {
+    "description": "Body under any of the \"couldn't save your change\" headlines above, when the reason is something else. Says the change still applies while Cmdr runs, and that the \"Try again\" button on the notice saves it. \"Cmdr\" is the product name. Avoid the words \"error\" and \"failed\". Plain text. Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.tryAgain": "Try again",
+  "@stateRecovery.unsaved.tryAgain": {
+    "description": "Button on the \"couldn't save your change\" notices above that writes the change to disk once more. VERB, imperative, short control label. Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
+  "stateRecovery.unsaved.savedNow": "Your change is saved now.",
+  "@stateRecovery.unsaved.savedNow": {
+    "description": "Short pop-up message shown after the person pressed \"Try again\" on a \"couldn't save your change\" notice and the change landed on disk this time. Plain text, full stop. Pop-up notice (toast) in the corner of Cmdr's main window that goes away by itself."
   }
 }

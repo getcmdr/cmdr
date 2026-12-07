@@ -14,3 +14,20 @@ export const takeStateRecoveries = forwardIpc(() => commands.takeStateRecoveries
  * ⚠️ It reaches EVERY window. Subscribe from the main window only.
  */
 export const onStateRecoveryQueued = listenVoidEvent(() => events.stateRecoveryQueued)
+
+/**
+ * Every saved-server list whose save didn't land since the last call, one per list. Draining, so
+ * each comes back once.
+ */
+export const takeUnsavedLists = forwardIpc(() => commands.takeUnsavedLists)
+
+/** Writes a list's pending change again: the unsaved-list notice's "Try again". */
+export const retryUnsavedList = forwardIpc(() => commands.retryUnsavedList)
+
+/**
+ * Subscribe to `unsaved-list-queued`, the nudge that a list's save didn't land. It carries nothing:
+ * call `takeUnsavedLists` to get it.
+ *
+ * ⚠️ It reaches EVERY window. Subscribe from the main window only.
+ */
+export const onUnsavedListQueued = listenVoidEvent(() => events.unsavedListQueued)

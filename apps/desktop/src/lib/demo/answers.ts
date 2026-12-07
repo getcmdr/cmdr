@@ -152,6 +152,9 @@ export const appAnswers = {
     lockedSettings: [],
   }),
   takeStateRecoveries: empty,
+  // Nothing in the demo writes a list to disk, so nothing is ever left unsaved.
+  takeUnsavedLists: empty,
+  retryUnsavedList: () => ({ kind: 'nothing_pending' }),
   checkPendingCrashReport: none,
   getRestrictedPaths: empty,
 
