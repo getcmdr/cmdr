@@ -79,7 +79,7 @@ fn mount_table_lists(mounts: &[MountEntry], path: &str) -> Option<bool> {
     if mounts.is_empty() {
         return None;
     }
-    let path = Path::new(path);
+    let path = cmdr_fs::native_text::os_path(path);
     Some(mounts.iter().any(|entry| Path::new(&entry.mountpoint) == path))
 }
 
@@ -197,7 +197,7 @@ pub fn device_is_mounted(device: u64) -> Option<bool> {
 }
 
 fn device_mounted_at(mounts: &[MountDevice], path: &str) -> Option<u64> {
-    let path = Path::new(path);
+    let path = cmdr_fs::native_text::os_path(path);
     mounts
         .iter()
         .rev()

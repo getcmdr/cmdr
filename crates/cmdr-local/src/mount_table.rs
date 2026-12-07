@@ -127,7 +127,7 @@ fn packed_fsid(stat: &libc::statfs) -> u64 {
 /// it. `None` when the table couldn't be read (a live system always lists `/`).
 pub fn is_mount_point(path: &str) -> Option<bool> {
     let mounts = enumerate_mounts()?;
-    let path = Path::new(path);
+    let path = cmdr_fs::native_text::os_path(path);
     Some(mounts.iter().any(|m| Path::new(&m.mount_point) == path))
 }
 

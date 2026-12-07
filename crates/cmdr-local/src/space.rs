@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::{SpaceInfo, VolumeError};
 
 mod platform;
@@ -16,11 +17,12 @@ mod platform;
 /// if the NSURL query fails. On Linux, uses `statvfs` directly (no purgeable space concept).
 pub fn get_space_info_for_path(path: &Path) -> Result<SpaceInfo, VolumeError> {
     // On macOS, prefer the NSURL API that accounts for purgeable space.
+    // A test build answers from `statvfs` (#357), as `get_volume_space` does.
     #[cfg(target_os = "macos")]
+    if !crate::TEST_FAST_PATHS
+        && let Some(space) = nsurl_volume_space(&path.to_string_lossy())
     {
-        if let Some(space) = get_volume_space(&path.to_string_lossy()) {
-            return Ok(space);
-        }
+        return Ok(space);
     }
 
     // Fallback (and Linux primary path): statvfs
@@ -73,12 +75,18 @@ pub(crate) fn get_space_info_statvfs(path: &Path) -> Result<SpaceInfo, VolumeErr
 /// same figure minus purgeable space): the first NSURL call in a process `readdir`s the
 /// test binary's own directory, which stalled parallel tests for seconds on a bloated
 /// `target/debug/deps` (#357). Tests of NSURL itself call `nsurl_volume_space`.
+///
+/// `path` is app text (the switcher's and the poller's volume path, as the frontend
+/// sent it), crossed to the OS once through `to_native_plain`: on macOS and Linux the
+/// same bytes, on Windows the plain `C:\` form `GetDiskFreeSpaceExW` took before. Text
+/// naming no local path (relative, a `..`, a scheme) has no space to ask.
 pub fn get_volume_space(path: &str) -> Option<SpaceInfo> {
+    let native = AppPathBuf::from_wire(path).ok()?.to_native_plain().ok()?;
     #[cfg(target_os = "macos")]
     if !crate::TEST_FAST_PATHS {
-        return nsurl_volume_space(path);
+        return nsurl_volume_space(&native.to_string_lossy());
     }
-    get_space_info_statvfs(Path::new(path)).ok()
+    get_space_info_statvfs(&native).ok()
 }
 
 /// [`get_volume_space`]'s real answer, from NSURL.

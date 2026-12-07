@@ -117,7 +117,8 @@ fn a_trusted_record_builds_its_entry_from_its_attributes() {
     let dir = TestDir::new("bulk_trusted");
     let entry = decode(&file_record(b"not_on_disk.txt"), &dir).expect("a trusted record decodes");
     assert_eq!(entry.name, "not_on_disk.txt");
-    assert_eq!(Path::new(&entry.path), dir.join("not_on_disk.txt"));
+    let expected = AppPathBuf::from_native(&dir.join("not_on_disk.txt")).expect("an app path");
+    assert_eq!(entry.path, expected.as_str());
     assert!(!entry.is_directory && !entry.is_symlink);
     assert_eq!(entry.size, Some(9_999));
     assert_eq!(entry.physical_size, Some(12_288));
