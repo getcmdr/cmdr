@@ -374,26 +374,14 @@ Ported from PR #386 (Jiri Slovacek), where it lived in `presets.rs`.
   pool the IPC commands' blocking work always ran on; the MCP tool passes its own `Handle::current()`.
 - **IPC-level deadlines stay in the hosts**: the desktop wraps each method in its `blocking_*` / `timeout_detached_*`
   budgets and the previews' `BlockingBudget`; a browser host calls the methods inline.
-- **The session's folder is a `std::path` value, and no bridge call here**: `dir` comes from the listing host's
-  `location` and feeds the write engine's `SourceFingerprint::capture_remote` / `capture_local` and `rename_place`, all
-  `std::path` seams. The typed `BulkRenameRow` is built through `BulkRenameRow::in_folder` (`run.rs::bulk_row`), where
-  the folder crosses once per row inside the engine and both names join it typed; a name that can't join is the worker's
-  `Internal` failure, ❌ never a dropped row. `dir` types when `location` does, ❌ never alone (typing it alone adds a
-  crossing per row at the fingerprints). The Results file's path is the host's native `PathBuf` (`results_path`), so
-  `names_file.rs` holds no app path and crosses nothing.
-
-## The public surface
-
-Capped by `index-crate-isolation` (`index-crate-isolation-ceilings.go`, measured exactly when the sessions joined): ten
-public modules plus `MultiRename`, `MultiRenameHost`, and `RenamePlace` at the root; 18 methods on `MultiRename` (one
-per thing the sheet asks a session, plus `builder` and the MCP tool's `media_over`); 110 module items. The modules stay
-public because the wire types keep their paths for `bindings.ts` and the desktop names them by module. `SessionMedia`
-exposes only what the MCP tool shares (`seed`, `adopt_where`, `read_all`, `progress`, `lookup`, `cancel`); everything
-the engine alone calls is `pub(crate)`. `start_media_with` and `is_open` are behind the `testing` feature. A new `pub`
-item is argued here first.
-
-## The browser build
-
+- **A session holds its folder twice: typed for the rows, `std::path` for the rest**: `folder` is the app path the
+  listing host's `location` names, and the rename rows join their names onto it typed (`BulkRenameRow::in_folder`,
+  `run.rs::bulk_row`), as does a remote row's fingerprint read (`BulkRenameRow::source_in`, then
+  `SourceFingerprint::read_remote_at`), so a POSIX volume's `a\b.txt` stays one name on Windows. `dir` (`session_dir`,
+  the bridge's one crossing) feeds what still takes `std::path`: the preview, the media reads, the local disk's
+  `capture_local`, and the host's `rename_place`. A name that can't join is the worker's `Internal` failure, ❌ never a
+  dropped row. The Results file's path is the host's native `PathBuf` (`results_path`), so `names_file.rs` holds no app
+  path and crosses nothing.
 - The browser demo links it (`crates/cmdr-demo/src/multi_rename.rs`, its host: no media reader, no Results).
   `cmdr-media-meta` comes with its default features, readers included: they compile for wasm32, and fat LTO drops them
   since nothing there calls them (measured, and the `read` feature decided against, in `crates/cmdr-demo/DETAILS.md` §

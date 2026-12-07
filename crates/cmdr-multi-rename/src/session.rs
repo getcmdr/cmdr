@@ -100,6 +100,8 @@ struct Session {
     listing_id: String,
     volume_id: String,
     dir: PathBuf,
+    /// The folder as its listing names it: what the rename rows join their names onto.
+    folder: cmdr_fs::app_path::AppPathBuf,
     /// Which names the folder's filesystem takes, read once at open, for every preview and the apply.
     name_rules: NameRules,
     /// The files, in rename order. A row's `row` is its index here.
@@ -173,8 +175,9 @@ impl MultiRenameBuilder {
     }
 }
 
-/// A folder as a session holds it: `std::path`, which the bulk rename's rows (`run.rs`'s
-/// `BulkRenameRow`), the preview, and the media reads still take. The folder's one crossing,
+/// A folder as a session's `std::path` side holds it, which the preview, the media reads,
+/// and the host's `rename_place` still take (the rename rows join onto the session's typed
+/// `folder`). The folder's one crossing,
 /// byte for byte, for the sheet's own sessions and for a host asking after them
 /// ([`MultiRename::media_over`], the MCP tool's preview), so both spell one folder alike.
 /// Goes when those take app paths (#1225).
@@ -249,6 +252,7 @@ impl MultiRename {
                 listing_id: listing_id.to_string(),
                 volume_id,
                 dir,
+                folder: listed.clone(),
                 name_rules,
                 names: names.into(),
                 edits: Arc::default(),
@@ -540,6 +544,7 @@ impl MultiRename {
         Ok(Prepared {
             volume_id: inputs.volume_id,
             dir: inputs.dir,
+            folder: inputs.folder,
             ready,
         })
     }
@@ -637,6 +642,7 @@ struct Inputs {
     listing_id: String,
     volume_id: String,
     dir: PathBuf,
+    folder: cmdr_fs::app_path::AppPathBuf,
     name_rules: NameRules,
     names: Arc<[String]>,
     edits: Arc<NameEdits>,
@@ -648,6 +654,7 @@ fn inputs_of(s: &Session) -> Inputs {
         listing_id: s.listing_id.clone(),
         volume_id: s.volume_id.clone(),
         dir: s.dir.clone(),
+        folder: s.folder.clone(),
         name_rules: s.name_rules,
         names: Arc::clone(&s.names),
         edits: Arc::clone(&s.edits),
@@ -660,6 +667,7 @@ fn inputs_of(s: &Session) -> Inputs {
 pub(crate) struct Prepared {
     pub volume_id: String,
     pub dir: PathBuf,
+    pub folder: cmdr_fs::app_path::AppPathBuf,
     pub ready: Vec<PreviewRow>,
 }
 
@@ -705,6 +713,7 @@ mod tests {
             listing_id: String::new(),
             volume_id: "root".to_string(),
             dir: PathBuf::new(),
+            folder: cmdr_fs::app_path!("/").to_owned(),
             name_rules: NameRules::POSIX,
             names: Vec::new().into(),
             edits: Arc::default(),

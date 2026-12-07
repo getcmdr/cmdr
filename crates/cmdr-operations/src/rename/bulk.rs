@@ -9,7 +9,7 @@ use super::super::state::IntentCell;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::future::Future;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -59,10 +59,9 @@ pub struct BulkRenameRow {
 }
 
 impl BulkRenameRow {
-    /// The row renaming `old_name` to `new_name` in `dir`, for a host whose folder is still a
-    /// `std::path` value (Multi-Rename's session folder, from the listing host's `location`):
-    /// the folder crosses here, once per row, and each name joins it typed, so a POSIX
-    /// volume's `a\b.txt` stays one name on Windows. Goes when that seam hands out app paths.
+    /// The row renaming `old_name` to `new_name` in the folder `dir` (Multi-Rename's session
+    /// folder, as its listing names it), each name joined typed, so a POSIX volume's
+    /// `a\b.txt` stays one name on Windows.
     ///
     /// # Errors
     ///
@@ -70,17 +69,26 @@ impl BulkRenameRow {
     /// `..`, a `/` or NUL, or a `\` under a drive or UNC folder).
     pub fn in_folder(
         row_id: String,
-        dir: &Path,
+        dir: &AppPath,
         (old_name, new_name): (&str, &str),
         expected_fingerprint: SourceFingerprint,
     ) -> Result<Self, cmdr_fs::validation::ValidationError> {
-        let dir = crate::wire_paths::seam_path(dir);
         Ok(Self {
             row_id,
-            source: crate::wire_paths::app_child(&dir, old_name)?,
-            destination: crate::wire_paths::app_child(&dir, new_name)?,
+            source: Self::source_in(dir, old_name)?,
+            destination: Self::source_in(dir, new_name)?,
             expected_fingerprint,
         })
+    }
+
+    /// `name` in the folder `dir`, joined as [`Self::in_folder`] joins a row's names: what a
+    /// host reads a row's source by before it has the fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::in_folder`].
+    pub fn source_in(dir: &AppPath, name: &str) -> Result<AppPathBuf, cmdr_fs::validation::ValidationError> {
+        crate::wire_paths::app_child(dir, name)
     }
 }
 
