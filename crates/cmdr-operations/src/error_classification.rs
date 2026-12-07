@@ -96,7 +96,16 @@ pub(super) fn classify_io_error(e: &std::io::Error, path: String) -> WriteOperat
 /// (verified on macOS 27.0.1, `symlink(2)` on `hdiutil` images and a `chflags
 /// uchg` folder, 2026-11-19). Either way the link was staged, so the file it
 /// would have replaced survives.
+///
+/// Windows' `ERROR_PRIVILEGE_NOT_HELD` (a symlink without Developer Mode or an
+/// elevated Cmdr) is [`LinksNeedDeveloperMode`](WriteOperationError::LinksNeedDeveloperMode):
+/// the drive holds links fine, and the person can allow Cmdr to make them (#1376).
 pub(super) fn classify_link_creation_error(e: &std::io::Error, link: &Path) -> WriteOperationError {
+    if crate::local_disk::platform::link_needs_privilege(e) {
+        return WriteOperationError::LinksNeedDeveloperMode {
+            path: link.display().to_string(),
+        };
+    }
     let holds_no_links = e.kind() == std::io::ErrorKind::Unsupported
         || matches!(
             OsErrorClass::of_io(e),
@@ -274,6 +283,7 @@ impl WriteOperationError {
             | Self::NewDataKeptAt { .. }
             | Self::LandingNotRecorded { .. }
             | Self::LinksNotSupported { .. }
+            | Self::LinksNeedDeveloperMode { .. }
             | Self::TrashRefused { .. } => true,
         }
     }
@@ -393,8 +403,9 @@ mod tests {
     }
 
     /// A file system with no link operation answers `symlink(2)` with `ENOTSUP`,
-    /// `EOPNOTSUPP`, or `ENOSYS`, and Windows' link creation with `Unsupported`:
-    /// the typed refusal. `EPERM` (an immutable folder as readily as Linux's
+    /// `EOPNOTSUPP`, or `ENOSYS`, and Windows' link creation with
+    /// `ERROR_INVALID_FUNCTION` (FAT, exFAT) or `ERROR_NOT_SUPPORTED`: the typed
+    /// refusal. `EPERM` (an immutable folder as readily as Linux's
     /// exFAT) and `EACCES` stay permission refusals.
     #[test]
     fn a_link_the_file_system_cant_hold_is_links_not_supported() {
@@ -402,7 +413,7 @@ mod tests {
         #[cfg(unix)]
         let errnos = vec![libc::ENOTSUP, libc::EOPNOTSUPP, libc::ENOSYS];
         #[cfg(windows)]
-        let errnos: Vec<i32> = Vec::new();
+        let errnos = vec![1, 50];
         let refusals = std::iter::once(std::io::Error::from(std::io::ErrorKind::Unsupported))
             .chain(errnos.into_iter().map(std::io::Error::from_raw_os_error));
         for e in refusals {
@@ -421,6 +432,31 @@ mod tests {
                 "{errno}: got {err:?}"
             );
         }
+    }
+
+    /// A symlink without Developer Mode or an elevated Cmdr (`ERROR_PRIVILEGE_NOT_HELD`)
+    /// is something the person can allow, ❌ never "this drive can't hold links": NTFS
+    /// holds them fine (#1376).
+    #[cfg(windows)]
+    #[test]
+    fn a_windows_link_without_the_privilege_needs_developer_mode() {
+        let err = classify_link_creation_error(&std::io::Error::from_raw_os_error(1314), Path::new("C:/x/link"));
+        assert!(
+            matches!(&err, WriteOperationError::LinksNeedDeveloperMode { path } if path == "C:/x/link"),
+            "got {err:?}"
+        );
+        assert!(err.is_expected_refusal());
+    }
+
+    /// No POSIX errno reads as a missing privilege: `EPERM` keeps its meaning.
+    #[cfg(unix)]
+    #[test]
+    fn no_posix_errno_reads_as_a_missing_link_privilege() {
+        let err = classify_link_creation_error(&std::io::Error::from_raw_os_error(libc::EPERM), Path::new("/x/link"));
+        assert!(
+            !matches!(err, WriteOperationError::LinksNeedDeveloperMode { .. }),
+            "got {err:?}"
+        );
     }
 
     /// A local file another app holds open (Windows' `ERROR_SHARING_VIOLATION` and

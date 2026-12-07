@@ -127,16 +127,171 @@ fn carried_spelling(target: PathBuf) -> PathBuf {
     PathBuf::from(std::ffi::OsString::from_wide(&wide))
 }
 
-/// The Windows arm of `crate::remove_leaf`: the entry at `path` itself, by its own attributes
-/// (`remove_leaf_of`). `path` in either spelling (`C:\x`, `C:/x`); it goes through its verbatim
-/// form, so a path past `MAX_PATH` removes too. A path with no app spelling (a name that isn't
-/// Unicode text) is removed as given, the way the walker's `remove_file` always took it: a
-/// leaf the walk found is never refused for its spelling.
-pub fn remove_leaf(path: &Path) -> io::Result<()> {
-    let os = super::paths::app_of(path)
+/// `path` (either spelling, `C:\x` or `C:/x`) in its verbatim form, so a path past `MAX_PATH`
+/// opens too. A path with no app spelling (a name that isn't Unicode text) stays as given: an
+/// entry a walk found is never refused for its spelling.
+fn os_spelling(path: &Path) -> PathBuf {
+    super::paths::app_of(path)
         .and_then(|app| super::paths::native_of(&app))
-        .unwrap_or_else(|_| path.to_path_buf());
+        .unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// The Windows arm of `crate::remove_leaf`: the entry at `path` itself, by its own attributes
+/// (`remove_leaf_of`), through [`os_spelling`].
+pub fn remove_leaf(path: &Path) -> io::Result<()> {
+    let os = os_spelling(path);
     remove_leaf_of(&os, &std::fs::symlink_metadata(&os)?)
+}
+
+/// A link on the local disk as a local copy carries it to another name: a junction stays a
+/// junction, and a symlink keeps its file or folder kind and its stored target, whatever that
+/// target is (or isn't) beside the new name (#1376). The engine's copy reads one at the source
+/// and makes it at the destination, so a copied link is never quietly turned into something
+/// else. (The volume's `create_symlink` gets only a target, so it picks the kind by what the
+/// target is: [`create_symlink_at`].)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalLink(Carried);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Carried {
+    /// A symlink's target as `std::fs::read_link` reads it (an absolute one without its NT
+    /// `\??\` prefix), and whether it's a folder link (`FILE_ATTRIBUTE_DIRECTORY` on the link
+    /// itself, never its target's kind).
+    Symlink { target: PathBuf, folder: bool },
+    /// A junction's whole reparse data buffer (`FSCTL_GET_REPARSE_POINT`), written back as is,
+    /// so its substitute and print names land byte for byte.
+    Junction(Vec<u8>),
+}
+
+impl LocalLink {
+    /// Reads the link at `path` (either spelling), never following it.
+    ///
+    /// # Errors
+    ///
+    /// What the OS answers; `InvalidInput` for an entry that's no symlink or junction, and
+    /// `Unsupported` for a link Win32 can't read (a WSL symlink).
+    pub fn read(path: &Path) -> io::Result<Self> {
+        use std::os::windows::fs::MetadataExt as _;
+        use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
+
+        let os = os_spelling(path);
+        match reparse_kind_at(&os)? {
+            ReparseKind::Symlink => {
+                let folder = std::fs::symlink_metadata(&os)?.file_attributes() & FILE_ATTRIBUTE_DIRECTORY != 0;
+                Ok(Self(Carried::Symlink {
+                    target: std::fs::read_link(&os)?,
+                    folder,
+                }))
+            }
+            ReparseKind::Junction => Ok(Self(Carried::Junction(reparse_data_at(&os)?))),
+            ReparseKind::OtherLink(_) => Err(io::Error::from(io::ErrorKind::Unsupported)),
+            ReparseKind::None | ReparseKind::NotALink(_) => Err(io::Error::from(io::ErrorKind::InvalidInput)),
+        }
+    }
+
+    /// Makes this link at `link` (either spelling), which must be free.
+    ///
+    /// ❗ A symlink takes Developer Mode or an elevated token (`ERROR_PRIVILEGE_NOT_HELD`
+    /// without either); a junction takes neither. A file system with no reparse points (FAT,
+    /// exFAT) refuses both with a code [`holds_no_links`] reads. A junction is made as an empty
+    /// folder that then takes the reparse data, and a refusal removes that folder again, so a
+    /// refused link leaves nothing behind.
+    ///
+    /// # Errors
+    ///
+    /// What the OS answers, its Win32 code kept.
+    pub fn make_at(&self, link: &Path) -> io::Result<()> {
+        let os = os_spelling(link);
+        match &self.0 {
+            Carried::Symlink { target, folder: true } => std::os::windows::fs::symlink_dir(target, &os),
+            Carried::Symlink { target, folder: false } => std::os::windows::fs::symlink_file(target, &os),
+            Carried::Junction(data) => {
+                std::fs::create_dir(&os)?;
+                set_reparse_data_at(&os, data).inspect_err(|_| {
+                    if let Err(e) = std::fs::remove_dir(&os) {
+                        log::warn!(target: "local_windows", "a refused junction left its empty folder: {e}");
+                    }
+                })
+            }
+        }
+    }
+}
+
+/// `MAXIMUM_REPARSE_DATA_BUFFER_SIZE`: no reparse point holds more.
+const MAX_REPARSE_DATA: usize = 16 * 1024;
+
+/// Opens the reparse point at `os` itself (backup semantics, so a folder opens) with `access`.
+fn open_reparse_point(os: &Path, access: u32) -> io::Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+    std::fs::OpenOptions::new()
+        .access_mode(access)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(os)
+}
+
+/// The reparse data buffer at `os` (`FSCTL_GET_REPARSE_POINT`), header included.
+fn reparse_data_at(os: &Path) -> io::Result<Vec<u8>> {
+    use std::os::windows::io::AsRawHandle as _;
+    use windows_sys::Win32::System::IO::DeviceIoControl;
+    use windows_sys::Win32::System::Ioctl::FSCTL_GET_REPARSE_POINT;
+
+    // Access 0 is enough to read a reparse point, the way `std::fs::read_link` opens one.
+    let handle = open_reparse_point(os, 0)?;
+    let mut data = vec![0u8; MAX_REPARSE_DATA];
+    let mut returned = 0u32;
+    // SAFETY: `handle` is open for the call's duration; the output buffer is `data`, passed
+    // with its exact length, and `returned` receives how much of it was filled.
+    let ok = unsafe {
+        DeviceIoControl(
+            handle.as_raw_handle(),
+            FSCTL_GET_REPARSE_POINT,
+            std::ptr::null(),
+            0,
+            data.as_mut_ptr().cast(),
+            u32::try_from(data.len()).expect("16 KiB fits a u32"),
+            &raw mut returned,
+            std::ptr::null_mut(),
+        )
+    };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    data.truncate(returned as usize);
+    Ok(data)
+}
+
+/// Writes `data`, a whole reparse data buffer, onto the empty folder at `os`
+/// (`FSCTL_SET_REPARSE_POINT`).
+fn set_reparse_data_at(os: &Path, data: &[u8]) -> io::Result<()> {
+    use std::os::windows::io::AsRawHandle as _;
+    use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE};
+    use windows_sys::Win32::System::IO::DeviceIoControl;
+    use windows_sys::Win32::System::Ioctl::FSCTL_SET_REPARSE_POINT;
+
+    let handle = open_reparse_point(os, GENERIC_READ | GENERIC_WRITE)?;
+    let mut returned = 0u32;
+    // SAFETY: `handle` is open for the call's duration; the input buffer is `data`, passed
+    // with its exact length, and there's no output buffer.
+    let ok = unsafe {
+        DeviceIoControl(
+            handle.as_raw_handle(),
+            FSCTL_SET_REPARSE_POINT,
+            data.as_ptr().cast(),
+            u32::try_from(data.len()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?,
+            std::ptr::null_mut(),
+            0,
+            &raw mut returned,
+            std::ptr::null_mut(),
+        )
+    };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 /// Removes the entry at the OS path `os` itself, never what it points at. A folder link (a

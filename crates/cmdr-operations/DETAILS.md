@@ -3165,7 +3165,7 @@ module, which links it. The boundary is enforced: `operations-local-disk-boundar
 `#[cfg(test)]` modules are exempt), and any listed tree whose `mod` line lacks the browser gate. A new host-disk
 question goes into `local_disk/`, each with its browser answer. One whose answer differs per OS goes behind
 `local_disk/platform/` (`docs/guides/platform-seams.md`): an arm per OS plus `wasm.rs`, POSIX code macOS and Linux share
-in `unix.rs`, and a `const _` pin per function in its `mod.rs` (modes, `symlink`, the write probe, free space, lock
+in `unix.rs`, and a `const _` pin per function in its `mod.rs` (modes, `copy_link`, the write probe, free space, lock
 flags, the folder volume; BSD flags and xattrs are macOS-only extras). Desktop-or-browser splits (the rename, the mount
 table, the home folder) stay in `local_disk/mod.rs`.
 

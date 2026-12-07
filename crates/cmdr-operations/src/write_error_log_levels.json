@@ -258,6 +258,13 @@
     {
       "level": "warn",
       "error": {
+        "type": "links_need_developer_mode",
+        "path": "C:/Users/test_user_1/projects/current"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "landing_not_recorded",
         "path": "/Volumes/archive/documents/reports/2026-annual-report.pdf"
       }

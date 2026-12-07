@@ -89,6 +89,9 @@ mod named_leaves_engine_tests;
 pub(crate) mod outage_volume_test_support;
 #[cfg(test)]
 mod self_collision_tests;
+/// A local copy or move carries a Windows link as the same kind of link (#1376, #1394).
+#[cfg(all(test, windows))]
+mod windows_link_carry_tests;
 // The real-detach pins (macOS, `#[ignore]`d, run by `pnpm check disk-images`). ❗ The
 // `macos` gate is load-bearing: the harness it uses (`cmdr_fs::testing::disk_images`)
 // is macOS-only, so without it the Linux test build doesn't compile.

@@ -3327,9 +3327,9 @@
   },
   "errors.write.linksNotSupported.title": "This drive can’t hold links",
   "errors.write.linksNotSupported.message": "The destination’s file system can’t hold symbolic links, so Cmdr didn’t put the link at {path}. Nothing there changed.",
-  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copy to a drive formatted as APFS or Mac OS Extended, or leave the link out of what you copy.} windows {Cmdr can’t make links on Windows yet. Leave the link out of what you copy, or copy the item it points to.} other {Copy to a drive with a Linux file system like ext4, or leave the link out of what you copy.}}",
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copy to a drive formatted as APFS or Mac OS Extended, or leave the link out of what you copy.} windows {Copy to a drive formatted as NTFS, or leave the link out of what you copy.} other {Copy to a drive with a Linux file system like ext4, or leave the link out of what you copy.}}",
   "@errors.write.linksNotSupported.title": {
-    "description": "Title of the copy/move error dialog when the destination (some network shares, or any drive on Windows, where Cmdr makes no links yet) can’t store a symbolic link that was part of the copy. \"Links\" means symbolic links (shortcuts that point to another file or folder). Plain text.",
+    "description": "Title of the copy/move error dialog when the destination (some network shares, a FAT or exFAT drive) can’t store a symbolic link that was part of the copy. \"Links\" means symbolic links (shortcuts that point to another file or folder). Plain text.",
     "screenshot": "transfer-error-links_not_supported.png"
   },
   "@errors.write.linksNotSupported.message": {
@@ -3342,8 +3342,31 @@
     "screenshot": "transfer-error-links_not_supported.png"
   },
   "@errors.write.linksNotSupported.suggestion": {
-    "description": "Recovery suggestion when the destination can't store a symbolic link: copy to a drive whose file system holds links (APFS or Mac OS Extended on a Mac, a Linux file system like ext4 elsewhere), or leave the link out. On Windows, Cmdr can't create links at all yet, so it suggests leaving the link out or copying the item it points to. \"APFS\" and \"ext4\" are file system names; keep them. \"Mac OS Extended\" is a format Apple localizes in Disk Utility (the `mac-os-extended` concept holds each language's name): use Apple's name in your language. \"Cmdr\" is the product name. Plain text.",
+    "description": "Recovery suggestion when the destination can't store a symbolic link: copy to a drive whose file system holds links (APFS or Mac OS Extended on a Mac, a Linux file system like ext4 elsewhere), or leave the link out. On Windows the destination is a FAT or exFAT drive or a share, so it suggests an NTFS drive. \"APFS\", \"ext4\", and \"NTFS\" are file system names; keep them. \"Mac OS Extended\" is a format Apple localizes in Disk Utility (the `mac-os-extended` concept holds each language's name): use Apple's name in your language. \"Cmdr\" is the product name. Plain text.",
     "screenshot": "transfer-error-links_not_supported.png"
+  },
+  "errors.write.linksNeedDeveloperMode.title": "Turn on Developer Mode to copy links",
+  "errors.write.linksNeedDeveloperMode.message": "Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at {path}. Nothing there changed.",
+  "errors.write.linksNeedDeveloperMode.suggestion": "Turn on Developer Mode in Windows Settings (search for “Developer settings”), then copy again. Or leave the link out of what you copy.",
+  "@errors.write.linksNeedDeveloperMode.title": {
+    "description": "Windows only. Title of the copy/move error dialog when Windows refused to let Cmdr create a symbolic link the copy carries, because Developer Mode is off (and Cmdr isn't running as administrator). The drive itself can hold links. \"Developer Mode\" is the Windows setting's name: use Microsoft's name for it in your language, as Windows Settings shows it. \"Links\" means symbolic links (shortcuts that point to another file or folder). Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.linksNeedDeveloperMode.message": {
+    "description": "Windows only. Body of the copy/move error dialog when Windows refused a symbolic link because Developer Mode is off. \"Developer Mode\" is the Windows setting's name: use Microsoft's name in your language. \"Symbolic links\" are shortcuts that point to another file or folder; use Windows' usual term. \"Nothing there changed\" reassures that whatever already sat at that path (a file the copy was going to replace) is untouched. \"Cmdr\" is the product name. Plain text. {path} is where the link would have gone, not where it points.",
+    "placeholders": {
+      "path": {
+        "description": "The full path where the link would have been copied, inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.linksNeedDeveloperMode.suggestion": {
+    "description": "Windows only. Recovery suggestion when Windows refused a symbolic link because Developer Mode is off: turn Developer Mode on and copy again, or leave the link out. \"Developer Mode\" and \"Developer settings\" are Windows Settings names (\"Developer settings\" is the page you find by searching Settings): use Microsoft's names in your language, exactly as Windows Settings shows them, since the person types the second into the search box. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.newDataKeptAt.title": "Your new file is under a different name",
   "errors.write.newDataKeptAt.message": "The new {path} is written and complete, but the destination wouldn’t let it take that name, and the file it was replacing is already gone. The new one is at {keptAt}.",

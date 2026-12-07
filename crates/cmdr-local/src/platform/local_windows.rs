@@ -41,7 +41,7 @@ use crate::reading::{
     ListingDir, ListingTally, Named, Pick, Row, list_reporting_progress, single_entry, supported_dates_of,
 };
 use crate::space::{get_space_info_for_path, live_space_info_for_path, space_info_at_nearest_folder};
-pub use links::remove_leaf;
+pub use links::{LocalLink, remove_leaf};
 use paths::{app_of, native_of, not_an_app_path};
 use rename::rename_native_exclusive;
 pub use rename::{rename_local_exclusive, rename_local_exclusive_at};

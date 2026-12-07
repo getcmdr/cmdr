@@ -17,6 +17,7 @@ const pathOnlyTypes = new Set<WriteOperationError['type']>([
   'destination_exists',
   'symlink_loop',
   'links_not_supported',
+  'links_need_developer_mode',
   'file_locked',
   'trash_not_supported',
   'connection_interrupted',

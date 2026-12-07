@@ -1,7 +1,6 @@
-//! Windows: NTFS has no POSIX mode and no symlink a process may always create, so
-//! those refuse as unsupported (windows-port plan, tasks 35 and 36). The write
-//! probe, space, and the folder volume are real, the last two through
-//! `cmdr-local`'s Windows arms.
+//! Windows: NTFS has no POSIX mode, so setting one refuses as unsupported. A copied
+//! link, the write probe, space, and the folder volume are real, all but the probe
+//! through `cmdr-local`'s Windows arms.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -10,6 +9,7 @@ use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
 
 use super::super::WriteProbe;
+use super::LinkCopyFailure;
 
 /// The read-only attribute is the only mode-like fact a Windows file carries.
 pub(crate) fn mode_of(permissions: &std::fs::Permissions) -> u32 {
@@ -30,11 +30,21 @@ pub(crate) fn with_mode(options: &mut std::fs::OpenOptions, _mode: u32) -> &mut 
     options
 }
 
-/// Windows tells file links from folder links and needs a privilege (or
-/// Developer Mode) to create either; until task 35's link support lands, a copied
-/// link is refused rather than turned into something else.
-pub(crate) fn symlink(_target: &Path, _link: &Path) -> std::io::Result<()> {
-    Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
+/// The link at `source` made again at `link` as the same kind of link
+/// (`cmdr_local::LocalLink`): a junction as a junction, a symlink as a file or folder
+/// symlink by its own kind, never by what its target is now. A symlink needs Developer
+/// Mode or an elevated Cmdr; without either the make refuses with
+/// `ERROR_PRIVILEGE_NOT_HELD` ([`link_needs_privilege`]).
+pub(crate) fn copy_link(source: &Path, link: &Path) -> Result<(), LinkCopyFailure> {
+    let carried = cmdr_local::LocalLink::read(source).map_err(LinkCopyFailure::Read)?;
+    carried.make_at(link).map_err(LinkCopyFailure::Make)
+}
+
+/// `ERROR_PRIVILEGE_NOT_HELD`: no Developer Mode and no elevated token. A junction never
+/// needs it; a symlink does.
+pub(crate) fn link_needs_privilege(e: &std::io::Error) -> bool {
+    use windows_sys::Win32::Foundation::ERROR_PRIVILEGE_NOT_HELD;
+    e.raw_os_error() == i32::try_from(ERROR_PRIVILEGE_NOT_HELD).ok()
 }
 
 /// A folder link (a junction, a folder symlink) goes through `RemoveDirectoryW`, as the link

@@ -26,6 +26,22 @@ pub(crate) enum WriteProbe {
     Unknown,
 }
 
+/// Why [`copy_link`] didn't carry a link: reading the source, or making the copy. They name
+/// different paths and classify differently (a refused make can mean the destination holds
+/// no links), so they never fold into one `io::Error`.
+#[derive(Debug)]
+#[cfg_attr(
+    target_os = "macos",
+    expect(dead_code, reason = "macOS copies a link through `macos_copy::copy_symlink`")
+)]
+pub(crate) enum LinkCopyFailure {
+    /// The source link couldn't be read.
+    Read(std::io::Error),
+    /// The link couldn't be made at the destination; the OS's code is kept for
+    /// `error_classification::classify_link_creation_error`.
+    Make(std::io::Error),
+}
+
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
@@ -38,7 +54,8 @@ const _: fn(&std::fs::Permissions) -> u32 = mode_of;
 const _: fn(&Path, u32) -> std::io::Result<()> = set_mode;
 const _: fn(&Path, u32) -> std::io::Result<()> = create_dir_with_mode;
 const _: fn(&mut std::fs::OpenOptions, u32) -> &mut std::fs::OpenOptions = with_mode;
-const _: fn(&Path, &Path) -> std::io::Result<()> = symlink;
+const _: fn(&Path, &Path) -> Result<(), LinkCopyFailure> = copy_link;
+const _: fn(&std::io::Error) -> bool = link_needs_privilege;
 const _: fn(&Path) -> std::io::Result<()> = remove_leaf;
 const _: fn(&Path) -> WriteProbe = write_probe;
 const _: fn(&Path) -> Option<u64> = free_bytes;
@@ -51,6 +68,11 @@ const _: fn(&str, PathBuf, VolumeHost) -> Arc<dyn Volume> = folder_volume;
 /// Whether [`locked_against_removal`] can ever answer `true` here, so a caller off the
 /// worker thread (the volume delete) skips the per-file hop where it never would.
 pub(crate) use imp::ASKS_ABOUT_LOCKS;
+/// Copies the link at `source` to the free name `link`, never following it: `read_link` plus
+/// `symlink(2)` on POSIX; on Windows a junction stays a junction and a symlink keeps its file
+/// or folder kind (`cmdr_local::LocalLink`, #1376). macOS's copy carries a link through
+/// `transfer::macos_copy::copy_symlink` instead, which also carries its metadata.
+pub(crate) use imp::copy_link;
 /// `mkdir(dir, mode)`; off POSIX the mode is dropped.
 pub(crate) use imp::create_dir_with_mode;
 /// A volume over the local folder `root`, for a working copy or a spool.
@@ -64,6 +86,10 @@ pub(crate) use imp::important_free_bytes;
 /// Whether `path` itself carries a lock flag: a fact about the item, never a guess
 /// from a path or a message.
 pub(crate) use imp::is_locked_item;
+/// Whether a refused link creation means this process lacks the right to make links, which
+/// the person can grant (Windows' Developer Mode), rather than a destination that holds no
+/// links. Always `false` off Windows.
+pub(crate) use imp::link_needs_privilege;
 /// Whether `path` wears a lock the OS would otherwise walk past, so a permanent delete
 /// or an Overwrite refuses it up front as `FileLocked` (the Locked advice): Windows'
 /// read-only attribute on a FILE, which `std::fs::remove_file` deletes through and a
@@ -78,8 +104,6 @@ pub(crate) use imp::mode_of;
 pub(crate) use imp::remove_leaf;
 /// `chmod(path, mode)`.
 pub(crate) use imp::set_mode;
-/// `symlink(target, link)`.
-pub(crate) use imp::symlink;
 /// `options` opening a new file with `mode`; off POSIX the mode is dropped.
 pub(crate) use imp::with_mode;
 /// Whether this process may write `path`, asked of the OS. ❗ A syscall: on a hung

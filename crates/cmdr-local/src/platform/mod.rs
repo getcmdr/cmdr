@@ -35,6 +35,11 @@ mod write_verdict;
 
 #[cfg(unix)]
 pub use local_posix::LocalPosixVolume;
+/// A Windows link as a local copy carries it, a junction as a junction and a symlink with its
+/// file or folder kind (`local_windows/links.rs`); macOS and Linux copy a link with
+/// `read_link` plus `symlink(2)`.
+#[cfg(target_os = "windows")]
+pub use local_windows::LocalLink;
 #[cfg(target_os = "windows")]
 pub use local_windows::LocalWindowsVolume;
 /// Whether a Windows drive keeps a Recycle Bin: the one answer the volume's `has_trash`, the

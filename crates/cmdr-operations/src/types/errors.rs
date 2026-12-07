@@ -252,15 +252,18 @@ pub enum WriteOperationError {
     SymlinkLoop {
         path: String,
     },
-    /// The destination's file system refused to hold a symlink the copy carries
-    /// (a share or file system with no link operation: `ENOTSUP`, `ENOSYS`; Windows, which makes none yet).
-    /// The link is made under a temp name first, so whatever held `path` is still
-    /// there, untouched; `path` is the name the link was meant to take.
-    ///
+    /// The destination's file system refused to hold a symlink the copy carries (no link
+    /// operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
+    /// temp name, so whatever held `path`, the name the link was meant to take, is untouched.
     /// ❗ Built from the errno at the link's creation
-    /// (`error_classification::classify_link_creation_error`), ❌ never from a
-    /// message.
+    /// (`error_classification::classify_link_creation_error`), ❌ never from a message.
     LinksNotSupported {
+        path: String,
+    },
+    /// Windows refused a symlink because Cmdr may not make one (`ERROR_PRIVILEGE_NOT_HELD`: no
+    /// Developer Mode, no elevated token), though the drive holds links. Staged and built like
+    /// [`LinksNotSupported`](Self::LinksNotSupported).
+    LinksNeedDeveloperMode {
         path: String,
     },
     Cancelled {
@@ -670,6 +673,7 @@ macro_rules! item_path_of {
             | WriteOperationError::SourceChanged { path }
             | WriteOperationError::LandingNotRecorded { path }
             | WriteOperationError::LinksNotSupported { path }
+            | WriteOperationError::LinksNeedDeveloperMode { path }
             | WriteOperationError::SymlinkLoop { path } => Some(path),
             _ => None,
         }

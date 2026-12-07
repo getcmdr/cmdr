@@ -246,6 +246,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // No Retry: the same drive refuses the same link. The way out is another
   // destination, or leaving the link out.
   links_not_supported: { category: 'needs_action', retryHint: false },
+  // No Retry: the same refusal until Developer Mode is on, which the suggestion says.
+  links_need_developer_mode: { category: 'needs_action', retryHint: false },
   source_not_found: { category: 'needs_action', retryHint: false },
   // No Retry: there's nothing left to move, and the identical request meets the same.
   source_already_at_destination: { category: 'needs_action', retryHint: false },
@@ -670,6 +672,9 @@ const NAMED_ITEM_FAMILY: Partial<Record<WriteOperationError['type'], string>> = 
   // A drive that holds no links refused one the copy carries. It says the file
   // that was there stays, because an Overwrite put that at stake.
   links_not_supported: 'linksNotSupported',
+  // Windows without Developer Mode refused a symlink the copy carries. It says the
+  // drive is fine and what to turn on, since the refusal is Windows', not the drive's.
+  links_need_developer_mode: 'linksNeedDeveloperMode',
 }
 
 /** A `NAMED_ITEM_FAMILY` variant's message, or `null` for any other variant. */
