@@ -3960,9 +3960,9 @@ dependencies = [
 
 [[package]]
 name = "genai"
-version = "0.7.6"
+version = "0.7.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "801ee54c9d1f5bb59576c9b9e883a86d37b38026a4ce75dd5ae2c08b18561296"
+checksum = "c0a2a54dbcfb826da78eaf41d7d741108bac31a685755cc1d849b6d89cc40c70"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -9219,9 +9219,9 @@ dependencies = [
 
 [[package]]
 name = "rmcp"
-version = "3.12.0"
+version = "3.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc4fa9a7558c480e1817c0f02e9a73782001ac1f47fb9d26cc073915963282ea"
+checksum = "cd5a841e76c67fd1268613d8117baaf6b021019b07bc152b2dca77865865fc2d"
 dependencies = [
  "async-trait",
  "base64 0.23.1",

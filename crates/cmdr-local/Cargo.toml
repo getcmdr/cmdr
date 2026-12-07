@@ -52,7 +52,7 @@ libc = "0.2"
 # this drive keep a Recycle Bin" (`recycle_bin.rs`). The version `cmdr-fs` already uses, so
 # no second copy enters the graph.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101", features = [
+windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_Security",
   "Win32_Storage_FileSystem",

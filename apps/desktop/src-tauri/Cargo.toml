@@ -223,7 +223,7 @@ rayon = "1.11.0"
 regex = "1"
 uuid = { version = "1.29.3", features = ["v4", "v7"] }
 tauri-plugin-clipboard-manager = "2"
-notify-debouncer-full = "0.8.0"
+notify-debouncer-full = "0.7.0"
 bincode2 = "2"
 tauri-plugin-fs = "2.4.4"
 # Time: instants, zones, and the exact RFC 3339 bytes we write (`src/timestamps.rs`).
@@ -374,7 +374,7 @@ arboard = { version = "3.7", default-features = false }
 # `file_system/volume/eject/platform/windows.rs`: storage IOCTLs, cfgmgr32's device tree and
 # `CM_Request_Device_EjectW`, and virtdisk's detach). Already in the lockfile through the
 # workspace crates.
-windows-sys = { version = "0.101", features = [
+windows-sys = { version = "0.61", features = [
     "Wdk_Storage_FileSystem",
     "Wdk_System_SystemServices",
     "Win32_Devices_DeviceAndDriverInstallation",
@@ -415,7 +415,7 @@ windows-sys = { version = "0.101", features = [
 # features wry turns on, so no new crate. And "Open with" and F4's editors
 # (`platform/windows/assoc.rs`): `IAssocHandler` invoked on an item array's data object (ID lists
 # are `Win32_UI_Shell_Common`'s), its icon drawn from an `HICON` (`Win32_UI_WindowsAndMessaging`).
-windows = { version = "0.101", features = [
+windows = { version = "0.62", features = [
     "UI_ViewManagement",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
@@ -442,7 +442,7 @@ windows-native-keyring-store = "1.1"
 # the COM bindings and the `Interface::cast` they need. Pinned to the versions wry links, so the
 # controller Tauri hands over is this crate's type; both already in the lockfile through wry.
 webview2-com = "=0.39.1"
-windows-core = "0.101"
+windows-core = "0.62"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The custom updater's trust check: unpacking the release tarball and requiring Cmdr's Developer

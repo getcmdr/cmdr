@@ -60,7 +60,7 @@ getrandom = { version = "0.4.3", features = ["wasm_js"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 # Tail mode's watcher (`watcher.rs`), native only: a browser session is never watched.
-notify-debouncer-full = "0.8.0"
+notify-debouncer-full = "0.7.0"
 # Compare by content's line and word diff (`compare/diff.rs`, `compare/inline.rs`), native only:
 # the compare window is a desktop feature.
 similar = { version = "3.2.1", default-features = false, features = ["std"] }
