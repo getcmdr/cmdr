@@ -147,7 +147,7 @@ impl DeferredMedia for RemoteImage {
                 .inspect_err(|e| debug!(target: "cmdr_lib::file_viewer", "remote markdown image not fetched: {e}"))
                 .ok()?;
             let name = format!("image.{}", downloaded.ext);
-            let temp = write_preview_temp(&name, &downloaded.bytes, Path::new(&self.url)).ok()?;
+            let temp = write_preview_temp(&name, &downloaded.bytes).ok()?;
             let entry = image_entry(&temp.temp_file, Some(&downloaded.ext))?;
             Some(Fetched {
                 entry,

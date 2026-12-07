@@ -10,9 +10,7 @@
 //! (`markdown_images.rs`). The open stays as quick as any other; the render is its own
 //! call, and the images load after it.
 
-use std::path::{Path, PathBuf};
-
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor, PathKind};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic, PathFlavor, PathKind};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -48,8 +46,8 @@ pub struct MarkdownRender {
 
 /// Whether the file `opened` from `requested` opens in the rendered Markdown view. Reads
 /// the head only for a file with a Markdown name: every open passes through here.
-pub(super) fn is_markdown(requested: &Path, opened: &OpenedFile) -> bool {
-    let ext = requested.extension().and_then(|e| e.to_str());
+pub(super) fn is_markdown(requested: &AppPath, opened: &OpenedFile) -> bool {
+    let ext = requested.extension();
     if !is_markdown_extension(ext) {
         return false;
     }
@@ -59,12 +57,9 @@ pub(super) fn is_markdown(requested: &Path, opened: &OpenedFile) -> bool {
 
 /// What a Markdown open hands over: the file as the text path would have opened it.
 pub(super) struct MarkdownOpen {
-    /// The path the viewer was asked for, on `volume_id`, as an app path (`None` when the
-    /// type refuses its text).
-    pub(super) requested: Option<AppPathBuf>,
+    /// The path the viewer was asked for, on `volume_id`.
+    pub(super) requested: AppPathBuf,
     pub(super) volume_id: String,
-    /// What the session reads: `requested`, or the temp copy of it.
-    pub(super) file_path: PathBuf,
     pub(super) origin: SourceOrigin,
     pub(super) opened: OpenedFile,
     pub(super) temp: Option<Arc<PreviewTemp>>,
@@ -86,7 +81,6 @@ pub(super) fn open_markdown_session(viewer: &Viewer, open: MarkdownOpen) -> View
         encoding: FileEncoding::Utf8,
         detected_encoding: FileEncoding::Utf8,
         watcher_stop: Arc::new(AtomicBool::new(false)),
-        path: open.file_path,
         origin: open.origin,
         file: Some(open.opened),
         media_token: None,
@@ -94,7 +88,7 @@ pub(super) fn open_markdown_session(viewer: &Viewer, open: MarkdownOpen) -> View
         markdown: Some(Arc::new(MarkdownDocument::new(
             viewer.tokens(),
             viewer.host(),
-            open.requested,
+            Some(open.requested),
             open.volume_id,
         ))),
         rows: RowView::raw(),

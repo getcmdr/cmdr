@@ -428,6 +428,17 @@ fn locked_noun(container: LockedContainer) -> &'static str {
     }
 }
 
+impl ViewerError {
+    /// A host's answer for wire `text` its door refused as no app path (`why`): the generic
+    /// I/O answer, whose technical details name the text. No pane or row sends such text,
+    /// so it has no copy of its own.
+    pub fn not_an_app_path(text: &str, why: cmdr_fs::app_path::NotAnAppPath) -> Self {
+        Self::Io {
+            message: ErrorDetail::path_then(text, format!(": {why}, which the viewer doesn't open")),
+        }
+    }
+}
+
 impl From<std::io::Error> for ViewerError {
     fn from(e: std::io::Error) -> Self {
         // A local file another app holds open (Windows' sharing and lock violations,

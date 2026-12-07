@@ -67,21 +67,17 @@ fn pin(actual: impl Serialize, expected: &str) {
 }
 
 /// The wire carries app paths (`C:/…` on Windows), so a fixture's native tempdir path
-/// crosses once here. Native text (`C:\…`) leaves a document with no app path, and its
-/// relative pictures then resolve nowhere.
-fn wire_text(path: &Path) -> String {
-    AppPathBuf::from_native_unicode(path)
-        .expect("a scratch file is an app path")
-        .as_str()
-        .to_owned()
+/// crosses once here, as the app path a host hands the viewer.
+fn wire_path(path: &Path) -> AppPathBuf {
+    AppPathBuf::from_native_unicode(path).expect("a scratch file is an app path")
 }
 
 fn open(path: &Path) -> ViewerOpenResult {
-    viewer().open_session(&wire_text(path), "root").expect("opens")
+    viewer().open_session(&wire_path(path), "root").expect("opens")
 }
 
 fn open_as_text(path: &Path) -> ViewerOpenResult {
-    viewer().open_session_as_text(&wire_text(path), "root").expect("opens")
+    viewer().open_session_as_text(&wire_path(path), "root").expect("opens")
 }
 
 fn write_bytes(dir: &Path, name: &str, bytes: &[u8]) -> std::path::PathBuf {
@@ -168,7 +164,7 @@ fn the_log_view_opens_with_this_answer() {
     let file = write_test_file(&dir, "cmdr.log", "INFO plain line\n");
     let result = viewer()
         .open_for_window(
-            &wire_text(&file),
+            &wire_path(&file),
             "root",
             "",
             false,
@@ -428,9 +424,9 @@ fn saves_and_progress_facts_cross_in_these_shapes() {
 fn compare_request(left: &Path, right: &Path, mode: CompareMode) -> CompareRequest {
     CompareRequest {
         window_label: String::new(),
-        left_path: wire_text(left),
+        left_path: wire_path(left),
         left_volume_id: "root".into(),
-        right_path: wire_text(right),
+        right_path: wire_path(right),
         right_volume_id: "root".into(),
         mode,
         view: compare_view(),

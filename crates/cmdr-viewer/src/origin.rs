@@ -2,6 +2,7 @@
 //! volume's positioned reads ([`super::volume_source`]). Sits above both readers, which
 //! know nothing of each other. `DETAILS.md` § "Byte sources".
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -12,8 +13,8 @@ use super::host::ViewerHost;
 use super::replacement::ReplacementHook;
 use super::source::{OpenedFile, open_local};
 use super::volume_error::map_volume_error;
-use super::volume_source::{PositionedRead, app_path_of, open_on_volume, size_on_volume};
-use cmdr_fs::app_path::AppPathBuf;
+use super::volume_source::{PositionedRead, open_on_volume, size_on_volume};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::{Volume, VolumeError};
 
@@ -96,7 +97,7 @@ pub(super) struct VolumeOpen {
 pub(super) fn open_for_viewer(
     host: &ViewerHost,
     runtime: &Runtime,
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
 ) -> Result<Option<VolumeOpen>, ViewerError> {
     match open_through_volume(host, runtime, requested, volume_id, PositionedRead::Held)? {
@@ -107,32 +108,43 @@ pub(super) fn open_for_viewer(
     }
 }
 
-/// Opens `file_path` (the requested path, or the temp a pull made of it) through `std::fs`,
-/// the last step of a text session's open and a compare side's alike. `path` is what the
-/// person asked for, for the `NotFound` answer. A host with no local files (the browser,
-/// where `exists()` is always false) answers `NotSupported`, never a false `NotFound`.
+/// Opens the file through `std::fs`, the last step of a text session's open and a compare
+/// side's alike: `temp`, the copy a pull made of `requested`, else `requested` itself,
+/// crossed down to the OS here, the one place a local file is really opened. An app path
+/// with no native form (a scheme path, and every path in the browser) is the `NotFound`
+/// a missing file gets. A host with no local files (the browser) answers `NotSupported`,
+/// never a false `NotFound`.
 pub(super) fn open_local_for_viewer(
     host: &ViewerHost,
-    requested: &Path,
-    file_path: &Path,
-    path: &str,
+    requested: &AppPath,
+    temp: Option<&Path>,
 ) -> Result<(SourceOrigin, OpenedFile), ViewerError> {
     if !host.local_files {
-        return Err(map_volume_error(
-            VolumeError::NotSupported,
-            None,
-            &app_path_of(requested),
-        ));
+        return Err(map_volume_error(VolumeError::NotSupported, None, requested));
     }
+    // A pulled temp is native already; only the requested file crosses.
+    let Some(file_path) = temp.map(Path::to_path_buf).or_else(|| requested.native_if_any()) else {
+        return Err(not_found(requested));
+    };
     if !file_path.exists() {
-        return Err(ViewerError::NotFound { path: path.to_string() });
+        return Err(not_found(requested));
     }
     if file_path.is_dir() {
         return Err(ViewerError::IsDirectory);
     }
-    let origin = SourceOrigin::Local(file_path.to_path_buf());
+    let origin = SourceOrigin::Local(file_path);
     let opened = origin.open()?;
     Ok((origin, opened))
+}
+
+/// The `NotFound` for `requested`: the path as the frontend sent it, written back as text
+/// (`to_text`, the wire door's inverse).
+fn not_found(requested: &AppPath) -> ViewerError {
+    ViewerError::NotFound {
+        path: requested
+            .to_text()
+            .map_or_else(|_| requested.shown().into_owned(), Cow::into_owned),
+    }
 }
 
 /// Opens `requested` through `read_range`, for a volume the OS can't open and that holds
@@ -143,7 +155,7 @@ pub(super) fn open_local_for_viewer(
 pub(super) fn open_ranged_for_media(
     host: &ViewerHost,
     runtime: &Runtime,
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
 ) -> Result<Option<VolumeOpen>, ViewerError> {
     let os_visible = host
@@ -159,7 +171,7 @@ pub(super) fn open_ranged_for_media(
 fn open_through_volume(
     host: &ViewerHost,
     runtime: &Runtime,
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
     way: PositionedRead,
 ) -> Result<Option<VolumeOpen>, ViewerError> {
@@ -170,10 +182,9 @@ fn open_through_volume(
         return Ok(None);
     };
     let os_visible = volume.paths_are_os_visible();
-    let app_path = app_path_of(requested);
     let origin = SourceOrigin::Volume {
         volume,
-        path: app_path.clone(),
+        path: requested.to_owned(),
         way,
         runtime: runtime.clone(),
         replaced: ReplacementHook::default(),
@@ -189,14 +200,14 @@ fn open_through_volume(
         // a mount's open meets the same holder, and a pull's answer is a generic read failure.
         Err(
             e @ (VolumeError::LinkTargetUnreachable(_) | VolumeError::LinkNeedsConsent(_) | VolumeError::FileInUse(_)),
-        ) => Err(map_volume_error(e, None, &app_path)),
+        ) => Err(map_volume_error(e, None, requested)),
         // A host with no local files has no usual way: its volume's answer is the answer, so a read
         // error never turns into the `NotFound` an absent local file would give.
-        Err(e) if !host.local_files => Err(map_volume_error(e, None, &app_path)),
+        Err(e) if !host.local_files => Err(map_volume_error(e, None, requested)),
         Err(e) => {
             debug!(
                 "viewer: {} doesn't open through its volume ({e}); opening it the usual way",
-                cmdr_fs::log_private::LogPrivate::file_path(requested),
+                cmdr_fs::log_private::LogPrivate::file_path(requested.as_str()),
                 e = cmdr_fs::log_error::LogError(&e)
             );
             Ok(None)

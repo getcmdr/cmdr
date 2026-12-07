@@ -31,9 +31,9 @@ async fn a_phone_sending_slowly(id: &str, len: usize, delay: Duration) -> String
 fn request(left_path: String, left_volume_id: &str, right_path: String) -> CompareRequest {
     CompareRequest {
         window_label: String::new(),
-        left_path,
+        left_path: crate::commands::file_viewer::sent_path(&left_path).expect("an app path"),
         left_volume_id: left_volume_id.to_string(),
-        right_path,
+        right_path: crate::commands::file_viewer::sent_path(&right_path).expect("an app path"),
         right_volume_id: "root".to_string(),
         mode: CompareMode::Auto,
         view: CompareView {

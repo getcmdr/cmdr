@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::file_viewer::host::pulls::PreviewTemp;
-use crate::file_viewer::materialize::{MaterializedFile, preview_temp};
+use crate::file_viewer::materialize::{MaterializedFile, unkeyed_preview_temp};
 use crate::file_viewer::{PendingOpen, ViewerError};
 use crate::ignore_poison::IgnorePoison;
 
@@ -91,7 +91,7 @@ fn decide(
     os_visible: impl FnOnce() -> bool,
 ) -> PreviewTarget {
     match pulled {
-        Ok(Some(file)) => PreviewTarget::Copy(preview_temp(file, path.to_path_buf(), volume_id)),
+        Ok(Some(file)) => PreviewTarget::Copy(unkeyed_preview_temp(file)),
         Ok(None) if os_visible() => PreviewTarget::Path(path.to_path_buf()),
         // The pull copies every file the OS can't open, so this is only a race: the
         // volume went from OS-visible to not between the pull's read and this one.

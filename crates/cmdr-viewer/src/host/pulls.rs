@@ -5,7 +5,9 @@
 //! viewer only holds the [`PreviewTemp`] for as long as a session needs it.
 
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use super::super::ViewerError;
 use super::super::pending_open::PendingOpen;
@@ -19,33 +21,55 @@ pub trait TempRemoval: Send + Sync + fmt::Debug {}
 /// A view switch ("View as text", or back to the image) opens a second session for the
 /// same window before the first one closes, so both hold this through an `Arc`, and the
 /// copy goes when the LAST of them drops it. It remembers which file it copies, so a
-/// switch reuses it only for the same path on the same volume.
+/// switch reuses it only for the same app path on the same volume.
 #[derive(Debug)]
 pub struct PreviewTemp {
     /// The copy on local disk, named with the source's basename so the viewer shows the
-    /// right title and classifies media by the right extension.
+    /// right title and classifies media by the right extension. Native: the host made it.
     pub temp_file: PathBuf,
-    source_path: PathBuf,
-    volume_id: String,
+    /// What it's a copy of; `None` for a copy no view switch reuses ([`Self::unkeyed`]).
+    source: Option<TempSource>,
     /// Removes the copy on drop.
     _removal: Box<dyn TempRemoval>,
+}
+
+/// The file a keyed temp copies: its app path, on its volume.
+#[derive(Debug)]
+struct TempSource {
+    path: AppPathBuf,
+    volume_id: String,
 }
 
 impl PreviewTemp {
     /// The copy `temp_file` of `source_path` on `volume_id`, removed by `removal` once the
     /// last holder drops it.
-    pub fn new(temp_file: PathBuf, source_path: PathBuf, volume_id: &str, removal: Box<dyn TempRemoval>) -> Self {
+    pub fn new(temp_file: PathBuf, source_path: AppPathBuf, volume_id: &str, removal: Box<dyn TempRemoval>) -> Self {
         Self {
             temp_file,
-            source_path,
-            volume_id: volume_id.to_string(),
+            source: Some(TempSource {
+                path: source_path,
+                volume_id: volume_id.to_string(),
+            }),
+            _removal: removal,
+        }
+    }
+
+    /// A copy no session's view switch reuses (Quick Look's, a document's picture,
+    /// downloaded bytes), so [`Self::is_copy_of`] never matches it.
+    pub fn unkeyed(temp_file: PathBuf, removal: Box<dyn TempRemoval>) -> Self {
+        Self {
+            temp_file,
+            source: None,
             _removal: removal,
         }
     }
 
     /// Whether this is a copy of `source_path` on `volume_id`, still on disk.
-    pub fn is_copy_of(&self, source_path: &Path, volume_id: &str) -> bool {
-        self.source_path == source_path && self.volume_id == volume_id && self.temp_file.exists()
+    pub fn is_copy_of(&self, source_path: &AppPath, volume_id: &str) -> bool {
+        self.source
+            .as_ref()
+            .is_some_and(|source| source.path == *source_path && source.volume_id == volume_id)
+            && self.temp_file.exists()
     }
 }
 
@@ -59,7 +83,7 @@ pub trait ViewerPulls: Send + Sync {
     /// abandoned. Blocking.
     fn pull_for_viewer(
         &self,
-        requested: &Path,
+        requested: &AppPath,
         volume_id: &str,
         open: &PendingOpen,
     ) -> Result<Option<PreviewTemp>, ViewerError>;
@@ -71,7 +95,7 @@ pub struct NoPulls;
 impl ViewerPulls for NoPulls {
     fn pull_for_viewer(
         &self,
-        _requested: &Path,
+        _requested: &AppPath,
         _volume_id: &str,
         _open: &PendingOpen,
     ) -> Result<Option<PreviewTemp>, ViewerError> {

@@ -8,10 +8,10 @@
 //! every call runs inline on the page's one thread and the volume answers at once
 //! (`DETAILS.md` § "Where the demo differs from the app").
 
-use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::Volume;
 use cmdr_viewer::host::ViewerHost;
@@ -28,7 +28,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::events::EventSink;
-use crate::invoke::{answer, ok, parse};
+use crate::invoke::{answer, demo_path, ok, parse};
 
 /// Every viewer command [`DemoViewer::invoke`] answers, by its Tauri name.
 pub const VIEWER_COMMANDS: &[&str] = &[
@@ -196,7 +196,9 @@ impl DemoViewer {
         }
     }
 
-    /// One open, registered as the window's pending open for its run, as the app's is.
+    /// One open, registered as the window's pending open for its run, as the app's is. The
+    /// page's text is read once here as the app path it names (`demo_path`), refused typed
+    /// when it names none.
     fn open(
         &self,
         path: &str,
@@ -205,10 +207,11 @@ impl DemoViewer {
         force_text: bool,
         rows: RowText,
     ) -> Result<cmdr_viewer::ViewerOpenResult, ViewerError> {
+        let path = demo_path(path).map_err(|why| ViewerError::not_an_app_path(path, why))?;
         let pending = self.viewer.begin_pending_open(window_label);
         let result = self
             .viewer
-            .open_for_window(path, volume_id, window_label, force_text, rows, &pending);
+            .open_for_window(&path, volume_id, window_label, force_text, rows, &pending);
         self.viewer.end_pending_open(window_label, &pending);
         result
     }
@@ -257,7 +260,7 @@ impl ViewerVolumes for OneVolume {
         (volume_id == self.volume_id).then(|| Arc::clone(&self.volume))
     }
 
-    fn routes_over_its_parent(&self, _path: &Path) -> bool {
+    fn routes_over_its_parent(&self, _path: &AppPath) -> bool {
         false
     }
 }

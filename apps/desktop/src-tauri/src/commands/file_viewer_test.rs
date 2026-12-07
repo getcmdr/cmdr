@@ -46,7 +46,7 @@ async fn a_phone_sending_slowly(id: &str, len: usize, delay: Duration) -> String
 /// An ordinary open of `path` on the phone `volume_id`, with no window.
 fn pull_request(path: String, volume_id: &str) -> OpenRequest {
     OpenRequest {
-        path,
+        path: sent_path(&path).expect("an app path"),
         volume_id: volume_id.to_string(),
         window_label: String::new(),
         force_text: false,
@@ -423,4 +423,25 @@ async fn saving_into_a_repos_history_is_refused_the_way_saving_into_a_zip_is() {
     );
 
     cleanup(&dir);
+}
+
+/// The viewer opens `~/x` as the home folder's `x`, as it always has: the command edge
+/// expands it before reading the text as an app path.
+#[test]
+fn a_sent_tilde_path_opens_under_the_home_folder() {
+    let home = cmdr_fs::tilde::home_folder().expect("a test run has a home folder");
+    let read = sent_path("~/nonexistent_file_tilde_test.txt").expect("an app path");
+    let expected = AppPathBuf::from_text(&format!("{home}/nonexistent_file_tilde_test.txt")).expect("an app path");
+    assert_eq!(read, expected);
+    assert!(matches!(
+        file_viewer::app_viewer().open_session(&read, "root"),
+        Err(ViewerError::NotFound { .. })
+    ));
+}
+
+/// Text that names no place (relative) is refused at the edge, typed, ❌ never opened
+/// against the process's working folder.
+#[test]
+fn a_sent_relative_path_is_refused_typed() {
+    assert!(matches!(sent_path("notes.txt"), Err(ViewerError::Io { .. })));
 }

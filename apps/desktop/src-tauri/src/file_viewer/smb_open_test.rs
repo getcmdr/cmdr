@@ -2,6 +2,7 @@
 //! the Docker SMB containers). The share-double version of the same paths is the crate's
 //! `volume_source_test.rs`.
 
+use cmdr_fs::testing::app_path_of_wire;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -59,7 +60,7 @@ fn smb_integration_viewer_jumps_in_a_big_file_on_a_share() {
     get_volume_manager().register(&id, Arc::clone(&volume) as Arc<dyn Volume>);
 
     let opened = viewer()
-        .open_session(&share_path(&relative), &id)
+        .open_session(&app_path_of_wire(&share_path(&relative)), &id)
         .expect("opens through smb2");
     assert_eq!(opened.total_bytes, size);
     let last_row = size / ROW_BYTES - 1;

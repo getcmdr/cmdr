@@ -43,6 +43,8 @@ model. A host builds one `Viewer` over its `host::ViewerHost`: the desktop app
 - **Cancellation is per-read / per-search, never session-wide**, checked inside the per-row loop.
 - **`write_range_to_file` streams; `read_range` buffers** (1 MiB chunks under a stall watch, ❌ never `read_range` +
   `fs::write`).
+- **A session opens by `AppPath`**, read by the host at its edge; ❌ never app text as `std::path` here. It crosses to
+  the OS only in `origin::open_local_for_viewer`. `DETAILS.md` § "App paths in, native paths only at the OS".
 - **Never `std::fs`-open a path the OS can't open** (routed, or `paths_are_os_visible()` false): `open_session` asks the
   host's `pulls` after `volume_source`. **Media classifies through the session's `OpenedFile`**, ❌ never a backend
   check.

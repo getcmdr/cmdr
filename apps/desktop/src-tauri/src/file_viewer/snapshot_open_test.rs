@@ -5,6 +5,7 @@
 
 use super::app_viewer as viewer;
 use super::{ViewerContentKind, ViewerError};
+use cmdr_fs::testing::app_path_of_native;
 
 /// The viewer opens a file that lives in a repo's `.git` snapshot: the portal
 /// volume streams the blob to a bounded temp and the viewer opens THAT, exactly
@@ -35,7 +36,7 @@ fn opens_a_file_out_of_a_git_snapshot_and_reads_its_lines() {
 
     let snapshot = dir.join(".git/branches/main/notes.txt");
     let opened = viewer()
-        .open_session(snapshot.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&snapshot), "root")
         .expect("the snapshot file opens");
     assert_eq!(opened.initial_lines.rows[0].text, "first line");
     assert_eq!(opened.initial_lines.rows[1].text, "second line");
@@ -46,12 +47,12 @@ fn opens_a_file_out_of_a_git_snapshot_and_reads_its_lines() {
 
     // A directory in the snapshot is a directory, ❌ never an empty preview.
     assert!(matches!(
-        viewer().open_session(dir.join(".git/branches/main").to_str().unwrap(), "root"),
+        viewer().open_session(&app_path_of_native(&dir.join(".git/branches/main")), "root"),
         Err(ViewerError::IsDirectory)
     ));
     // And a path that isn't in the snapshot is honestly missing.
     assert!(matches!(
-        viewer().open_session(dir.join(".git/branches/main/nope.txt").to_str().unwrap(), "root"),
+        viewer().open_session(&app_path_of_native(&dir.join(".git/branches/main/nope.txt")), "root"),
         Err(ViewerError::NotFound { .. })
     ));
 
@@ -84,7 +85,7 @@ fn a_picture_in_a_restic_snapshot_renders_from_its_temp() {
 
     let file = drive.backed_up.join("photo.heic");
     let opened = viewer()
-        .open_session(file.to_str().unwrap(), &drive.volume_id)
+        .open_session(&app_path_of_native(&file), &drive.volume_id)
         .expect("the backed-up file opens");
     assert_eq!(opened.kind, ViewerContentKind::Image);
     assert!(!opened.media_from_volume, "a temp is a local file");
@@ -117,7 +118,7 @@ fn opens_a_file_out_of_a_restic_snapshot_and_reads_its_lines() {
 
     let file = drive.backed_up.join("notes.txt");
     let opened = viewer()
-        .open_session(file.to_str().unwrap(), &drive.volume_id)
+        .open_session(&app_path_of_native(&file), &drive.volume_id)
         .expect("the backed-up file opens");
     assert_eq!(opened.initial_lines.rows[0].text, "first line");
     assert_eq!(opened.initial_lines.rows[1].text, "second line");
@@ -125,11 +126,11 @@ fn opens_a_file_out_of_a_restic_snapshot_and_reads_its_lines() {
     viewer().close_session(&opened.session_id).expect("close");
 
     assert!(matches!(
-        viewer().open_session(drive.backed_up.to_str().unwrap(), &drive.volume_id),
+        viewer().open_session(&app_path_of_native(&drive.backed_up), &drive.volume_id),
         Err(ViewerError::IsDirectory)
     ));
     assert!(matches!(
-        viewer().open_session(drive.backed_up.join("nope.txt").to_str().unwrap(), &drive.volume_id),
+        viewer().open_session(&app_path_of_native(&drive.backed_up.join("nope.txt")), &drive.volume_id),
         Err(ViewerError::NotFound { .. })
     ));
 }

@@ -59,9 +59,9 @@ fn two_entries_of_one_zip_compare_and_closing_the_window_frees_both_temps() {
 
     let request = CompareRequest {
         window_label: "compare-zip-test".to_string(),
-        left_path: zip.join("old.txt").to_string_lossy().into_owned(),
+        left_path: cmdr_fs::testing::app_path_of_native(&zip.join("old.txt")),
         left_volume_id: "root".to_string(),
-        right_path: zip.join("new.txt").to_string_lossy().into_owned(),
+        right_path: cmdr_fs::testing::app_path_of_native(&zip.join("new.txt")),
         right_volume_id: "root".to_string(),
         mode: CompareMode::Auto,
         view: CompareView {

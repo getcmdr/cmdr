@@ -544,6 +544,9 @@ The rules at this edge:
   path; text a person or an agent types resolves first (go-to-path's typed-path resolver). A write start answers the
   generic `IoError` ("Couldn't delete the file", the path in the technical details), a volume call `VolumeError::IoError`,
   and the drag-and-drop stat an unknown kind. No new copy: it's a bug-class event.
+- **A viewer or compare open takes an app path** (`file_viewer.rs::sent_path`: `~` expanded on every volume, as the
+  viewer core always did, then `on_volume`); a refusal is the generic `ViewerError::Io` (`not_an_app_path`), or a
+  compare's `Side` around it.
 - **A write start takes app paths** (`start_path` / `start_paths`, which are `on_volume`): copy, move, delete, trash,
   rename, rename-by-move, compress, new folder and new file (their parent), and the rename validity check (its
   folder), plus the suggested-ops approval's sources. Text that names no place (relative,

@@ -3,6 +3,7 @@
 //! The scenario is backend-blind; the cells stay per backend because the integration lane
 //! selects them by name prefix. `file_viewer/DETAILS.md` § "Media on a volume".
 
+use cmdr_fs::testing::app_path_of_native;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -37,7 +38,7 @@ fn a_png() -> Vec<u8> {
 /// Opens `path` the way F3 does, and asks for it the way the webview does.
 fn renders(id: &str, path: &Path, bytes: &[u8], kind: ViewerContentKind, mime: &str) {
     let opened = viewer()
-        .open_session(&path.display().to_string(), id)
+        .open_session(&app_path_of_native(path), id)
         .expect("the file opens");
     assert_eq!(opened.kind, kind, "{}", path.display());
     assert!(opened.media_from_volume, "served from the volume, not a temp");
