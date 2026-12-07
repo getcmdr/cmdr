@@ -45,6 +45,6 @@ search-generation bump. Other areas point here.
 - **`flush_blocking` ≠ settled**: it replies from inside the handler, before the end-of-iteration hourglass clear and
   `settle_the_ledger`. A test reading `dir_stats` back needs `tests::settle_the_writer`; ❌ never move the reply.
 - **The subtree handler QUEUES its ancestor roll-up** (`pending_rollups.rs`), drained when caught up, deepest first,
-  each dir ONCE, yielding to a waiting message. ❌ Never walk each chain alone: a shared wide ancestor goes `O(width²)`.
+  each dir once, yielding; ❌ never one chain alone (`O(width²)`). A huge subtree is a stepped job (`subtree_jobs.rs`).
 
 Depth, the caught-up point, the heal, and maintenance: `DETAILS.md`; read it before non-trivial work here.

@@ -136,9 +136,10 @@ fn volume_is_covered_now(machine: &Machine) -> bool {
 /// writer MESSAGES; the collapse is in-process state. The read the whole ordering
 /// protects (`local_rescan_reconciles` asking `get_index_status()` inside
 /// `start_scan`) goes through a read connection, so it sees the stamp only once
-/// the writer has committed it — and `PayLedgerIfUnpaid` runs a full
-/// `ComputeAllAggregates` over a complete index, minutes of writer-thread work
-/// sitting between the stamp being queued and being visible.
+/// the writer has committed it — and `PayLedgerIfUnpaid` can run a full
+/// `ComputeAllAggregates` over a complete index (one that held rows at launch),
+/// minutes of writer-thread work sitting between the stamp being queued and
+/// being visible.
 ///
 /// ⚠️ Collapse the branch set before the stamp is visible and there is a window
 /// where the volume is neither branch-confined nor marked complete, and one
@@ -172,7 +173,9 @@ fn run_the_completion_sequence(machine: &Machine) {
     // 3. The one-shot `dir_stats` ledger heal. `ArmLedgerHealLatch` is disarmed by
     //    a full `ComputeAllAggregates`, and cover walks only ever send
     //    `ComputeSubtreeAggregates` — so without this the latch stays armed, re-arms
-    //    every launch, and the heal never happens. A no-op when it isn't armed.
+    //    every launch, and the heal never happens. A no-op when it isn't armed. On
+    //    an index that started empty this session it rebuilds nothing: the marker
+    //    lands once the roll-ups settle (`writer/DETAILS.md`, #1499).
     let _ = machine.writer.send(WriteMessage::PayLedgerIfUnpaid);
 
     // 4. Anything the walks left without stats.

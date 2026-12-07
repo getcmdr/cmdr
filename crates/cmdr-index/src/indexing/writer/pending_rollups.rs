@@ -49,7 +49,7 @@
 //! mutability needs no locking.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeSet, BinaryHeap, HashMap, HashSet};
+use std::collections::{BTreeSet, BinaryHeap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -62,6 +62,10 @@ use crate::indexing::store::{IndexStore, IndexStoreError, ROOT_ID};
 
 use super::delta::ChainSteps;
 use super::repair::{DeferredRepairs, LevelRepair, repair_one_level};
+
+mod subtree_jobs;
+pub(super) use subtree_jobs::INLINE_DIRS;
+use subtree_jobs::SubtreeJob;
 
 /// How long a roll-up drain recomputes before it checks whether a message is
 /// waiting. Matches the implicit batch's cap (`batch.rs`): a live change waits
@@ -83,6 +87,8 @@ pub(crate) struct RollupGauges {
     /// `get_parent_id` reads the drains made. Linear in the directories owed, or a
     /// yield is re-reading what it already knew.
     pub(crate) parent_reads: AtomicU64,
+    /// Sliced subtree aggregate steps run so far (`subtree_jobs.rs`).
+    pub(crate) subtree_steps: AtomicU64,
     /// Drains that gave the writer back with roll-ups still owed.
     pub(crate) yields: AtomicU64,
     /// Directories owed right now (queued, in the heap, or waiting on a parent
@@ -156,6 +162,22 @@ pub(super) struct PendingRollups {
     owed_since: Cell<Option<Instant>>,
     last_owed_warning: Cell<Option<Instant>>,
     drains_this_stretch: Cell<u64>,
+    /// Subtree aggregates too big for one message, run a step at a time before the
+    /// roll-ups (`subtree_jobs.rs`), oldest first.
+    jobs: RefCell<VecDeque<SubtreeJob>>,
+    /// Jobs a settle finished whose transaction hasn't committed yet, so a failed
+    /// commit can put them back.
+    finished_jobs: RefCell<Vec<SubtreeJob>>,
+    /// A `BackfillMissingDirStats` arrived while jobs were owed. It waits for them:
+    /// every directory a job hasn't reached yet reads as missing, and backfilling
+    /// them would be the job's whole cost in one message.
+    backfill_owed: Cell<bool>,
+    /// The ledger-heal latch was armed for an index that held no rows at launch
+    /// (`WriteMessage::ArmLedgerHealLatch`), so paying it needs no full rebuild.
+    latch_for_empty_index: Cell<bool>,
+    /// Such a latch was paid while work was still owed: the healed marker lands
+    /// once the settle finds nothing left.
+    paid_when_settled: Cell<bool>,
     /// A test's injected `get_parent_id` failure for one id.
     #[cfg(test)]
     fail_parent_read_of: Cell<Option<i64>>,
@@ -201,6 +223,11 @@ impl PendingRollups {
             owed_since: Cell::new(None),
             last_owed_warning: Cell::new(None),
             drains_this_stretch: Cell::new(0),
+            jobs: RefCell::new(VecDeque::new()),
+            finished_jobs: RefCell::new(Vec::new()),
+            backfill_owed: Cell::new(false),
+            latch_for_empty_index: Cell::new(false),
+            paid_when_settled: Cell::new(false),
             #[cfg(test)]
             fail_parent_read_of: Cell::new(None),
         }
@@ -219,17 +246,147 @@ impl PendingRollups {
     pub(super) fn clear(&self) {
         self.queued.borrow_mut().clear();
         *self.work.borrow_mut() = Work::default();
+        self.jobs.borrow_mut().clear();
+        self.finished_jobs.borrow_mut().clear();
+        self.backfill_owed.set(false);
         self.publish_owed();
     }
 
-    /// Whether any roll-up is still owed.
+    /// Owe the subtree under `root_id` a sliced aggregate (`subtree_jobs.rs`): the
+    /// `ComputeSubtreeAggregates` handler's answer to a subtree past
+    /// [`INLINE_DIRS`]. Its root's parent joins the roll-ups once it's done.
+    pub(super) fn queue_subtree(&self, root_id: i64) {
+        self.jobs.borrow_mut().push_back(SubtreeJob::new(root_id));
+        self.publish_owed();
+    }
+
+    /// Whether a sliced subtree aggregate is still owed.
+    pub(super) fn has_subtree_jobs(&self) -> bool {
+        !self.jobs.borrow().is_empty()
+    }
+
+    /// Hold a `BackfillMissingDirStats` until the jobs are done.
+    pub(super) fn defer_backfill(&self) {
+        self.backfill_owed.set(true);
+    }
+
+    /// Arm (or, for a bulk window's real debt, disarm) the empty-index pay.
+    pub(super) fn set_latch_for_empty_index(&self, empty_index: bool) {
+        self.latch_for_empty_index.set(empty_index);
+    }
+
+    /// Whether the armed ledger-heal latch is an empty index's.
+    pub(super) fn latch_is_for_empty_index(&self) -> bool {
+        self.latch_for_empty_index.get()
+    }
+
+    /// Pay an empty index's ledger: mark it healed now if nothing is owed, else
+    /// once the settle finds nothing left. Its rows are this session's own exact
+    /// work, so they're right as soon as the roll-ups land; a crash before that
+    /// leaves the marker unset, and the next launch heals in full.
+    pub(super) fn mark_paid_when_settled(&self, conn: &rusqlite::Connection, signal: &IndexFailureSignal) {
+        self.latch_for_empty_index.set(false);
+        if self.is_empty() {
+            mark_paid(conn, signal);
+        } else {
+            self.paid_when_settled.set(true);
+        }
+    }
+
+    /// Whether any roll-up, job, or held backfill is still owed.
     pub(super) fn is_empty(&self) -> bool {
-        self.queued.borrow().is_empty() && self.work.borrow().is_empty()
+        self.queued.borrow().is_empty()
+            && self.work.borrow().is_empty()
+            && self.jobs.borrow().is_empty()
+            && !self.backfill_owed.get()
     }
 
     fn owed_count(&self) -> usize {
         let work = self.work.borrow();
-        self.queued.borrow().len() + work.heap.len() + work.owes_parent.len()
+        let jobs: usize = self.jobs.borrow().iter().map(SubtreeJob::dirs_left).sum();
+        self.queued.borrow().len() + work.heap.len() + work.owes_parent.len() + jobs
+    }
+
+    /// Run the sliced subtree aggregates, oldest first, a step at a time, until none
+    /// is left or a message has waited past a slice. Every directory a step says
+    /// owes a roll-up joins the queue the drain reads next. A step that fails goes
+    /// through `signal` (a dead disk stops the writer) and ends this settle; the
+    /// step runs again at the next one.
+    fn run_subtree_jobs(
+        &self,
+        conn: &rusqlite::Connection,
+        signal: &IndexFailureSignal,
+        wants_the_writer: &dyn Fn() -> bool,
+    ) -> Drained {
+        let started = Instant::now();
+        let slice = self.gauges.slice();
+        let mut result = Drained::default();
+        let mut steps = 0u64;
+        for job in self.jobs.borrow_mut().iter_mut() {
+            job.checkpoint();
+        }
+        loop {
+            let mut jobs = self.jobs.borrow_mut();
+            let Some(job) = jobs.front_mut() else { break };
+            steps += 1;
+            self.gauges.subtree_steps.fetch_add(1, Ordering::Relaxed);
+            match job.step(conn) {
+                Ok(outcome) => {
+                    result.moved |= outcome.moved;
+                    self.queued.borrow_mut().extend(outcome.owe);
+                    if outcome.finished {
+                        let job = jobs.pop_front().expect("the front job was just stepped");
+                        log::debug!(
+                            target: "indexing::writer",
+                            "Sliced subtree aggregate: done under id={}",
+                            job.root_id()
+                        );
+                        self.finished_jobs.borrow_mut().push(job);
+                    }
+                }
+                Err(e) => {
+                    signal.note(&e, &format!("sliced subtree aggregate (id={})", job.root_id()));
+                    result.owes_more = true;
+                    break;
+                }
+            }
+            if !jobs.is_empty() && started.elapsed() >= slice && (wants_the_writer() || self.gauges.yields_always()) {
+                result.owes_more = true;
+                break;
+            }
+        }
+        if result.owes_more {
+            self.gauges.yields.fetch_add(1, Ordering::Relaxed);
+        }
+        self.publish_owed();
+        log::debug!(
+            target: "indexing::writer",
+            "Sliced subtree aggregate: {} in {}ms, {} left",
+            pluralize(steps, "step"),
+            started.elapsed().as_millis(),
+            pluralize(self.jobs.borrow().iter().map(SubtreeJob::dirs_left).sum::<usize>() as u64, "directory"),
+        );
+        result
+    }
+
+    /// The settle's transaction committed: the jobs it finished are done for good.
+    fn jobs_committed(&self) {
+        self.finished_jobs.borrow_mut().clear();
+    }
+
+    /// The settle's transaction didn't commit: rewind every job to where the settle
+    /// found it, and take back the ones it finished.
+    fn rewind_jobs(&self) {
+        let mut jobs = self.jobs.borrow_mut();
+        for job in jobs.iter_mut() {
+            job.rewind();
+        }
+        for mut job in self.finished_jobs.borrow_mut().drain(..).rev() {
+            job.rewind();
+            jobs.push_front(job);
+        }
+        drop(jobs);
+        self.publish_owed();
     }
 
     fn publish_owed(&self) {
@@ -334,7 +491,7 @@ impl PendingRollups {
         repairs: &DeferredRepairs,
         wants_the_writer: &dyn Fn() -> bool,
     ) -> Drained {
-        if self.is_empty() {
+        if self.queued.borrow().is_empty() && self.work.borrow().is_empty() {
             return Drained::default();
         }
         let started = Instant::now();
@@ -485,14 +642,38 @@ pub(super) fn settle_the_ledger(
     let mut drained = Drained::default();
     if !rollups.is_empty() {
         let in_transaction = conn.execute_batch("BEGIN IMMEDIATE").is_ok();
-        drained = rollups.drain(conn, repairs, wants_the_writer);
+        // The sliced subtree aggregates first: their roots' parents join the
+        // roll-ups, and a roll-up over a half-aggregated subtree would only be
+        // redone. The roll-ups wait while a job does.
+        if rollups.has_subtree_jobs() {
+            drained = rollups.run_subtree_jobs(conn, signal, wants_the_writer);
+        }
+        if !drained.owes_more {
+            let rolled = rollups.drain(conn, repairs, wants_the_writer);
+            drained = Drained {
+                moved: drained.moved || rolled.moved,
+                owes_more: rolled.owes_more,
+            };
+        }
         if in_transaction && let Err(e) = commit_the_drain(conn, &rollups.gauges) {
             signal.note(&e, "ancestor roll-up commit");
             rollups.owe_last_drain_again();
+            rollups.rewind_jobs();
             drained = Drained {
                 moved: false,
                 owes_more: true,
             };
+        } else {
+            rollups.jobs_committed();
+        }
+        // A backfill held for the jobs runs once they're done, outside the
+        // transaction like any message's.
+        if !drained.owes_more && !rollups.has_subtree_jobs() && rollups.backfill_owed.replace(false) {
+            super::aggregation::handle_backfill_missing_dir_stats(conn, repairs, rollups, signal);
+            drained.moved = true;
+        }
+        if rollups.is_empty() && rollups.paid_when_settled.replace(false) {
+            mark_paid(conn, signal);
         }
         rollups.note_stretch();
     }
@@ -500,6 +681,17 @@ pub(super) fn settle_the_ledger(
         repairs.drain(conn);
     }
     drained
+}
+
+/// Persist the ledger-heal marker for an empty index whose work has settled. A
+/// failed write leaves it unset, which only costs the next launch a full heal.
+fn mark_paid(conn: &rusqlite::Connection, signal: &IndexFailureSignal) {
+    match IndexStore::mark_ledger_heal_done(conn) {
+        Ok(()) => log::info!("Ledger heal: this index started empty and has settled, so it's marked healed"),
+        Err(e) => {
+            signal.note(&e, "mark_ledger_heal_done");
+        }
+    }
 }
 
 /// Commit the drain's transaction. A fatal error mid-drain can roll it back on

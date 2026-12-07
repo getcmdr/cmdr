@@ -10,6 +10,9 @@ Computes each directory's recursive `dir_stats` (size, counts, `recursive_has_sy
 - **mod.rs**: the `compute_*` entry points, `compute_and_write`, `compute_bottom_up`, `topological_sort_bottom_up`,
   `absorbing_min_epoch`, `depth_of`, `backfill_missing_dir_stats`, `compute_partial_aggregates`(`_sql`), the
   `AggregationPhase` / `AggregationProgress` types.
+- **sliced.rs**: the two bounded steps of a sliced subtree aggregate (`read_child_dirs`, `recompute_dirs`, each from
+  committed rows) plus the `LIMIT`ed size probe; the writer drives them (`../writer/DETAILS.md` § "A huge subtree is
+  aggregated in steps").
 - **readers.rs**: the `bulk_*` / `scoped_*` / `load_*` / `get_listed_epochs_for_ids` SQL readers. One-directional seam:
   compute → readers, never the reverse.
 

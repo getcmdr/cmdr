@@ -472,7 +472,13 @@ pub enum WriteMessage {
     /// every existing install self-heals its drifted aggregates exactly once. A
     /// failed aggregate leaves the latch armed (re-heals next launch). Like
     /// `SetDeltaPropagation`, a control message: no `MutationTracker::bump()`.
-    ArmLedgerHealLatch,
+    ///
+    /// `empty_index`: the DB held no rows at launch, so it has no drift from
+    /// before the ledger, only this session's own work. `PayLedgerIfUnpaid` then
+    /// marks it paid once the roll-ups settle instead of rebuilding every row
+    /// (#1499: 51 s on a first `C:` index). `MarkLedgerUnpaid` drops that, since a
+    /// bulk window's suppressed propagation is real debt.
+    ArmLedgerHealLatch { empty_index: bool },
     /// Declare the `dir_stats` ledger UNPAID for the duration of a bulk walk:
     /// clear `LEDGER_HEAL_KEY` on disk and arm the heal latch. Sent by
     /// `reconciler::BulkReconcileGuard::begin`, BEFORE any suppressed write, so
@@ -543,7 +549,7 @@ impl WriteMessage {
             WriteMessage::BeginTransaction(_) => "BeginTransaction",
             WriteMessage::CommitTransaction(_) => "CommitTransaction",
             WriteMessage::BackfillMissingDirStats => "BackfillMissingDirStats",
-            WriteMessage::ArmLedgerHealLatch => "ArmLedgerHealLatch",
+            WriteMessage::ArmLedgerHealLatch { .. } => "ArmLedgerHealLatch",
             WriteMessage::MarkLedgerUnpaid => "MarkLedgerUnpaid",
             WriteMessage::PayLedgerIfUnpaid => "PayLedgerIfUnpaid",
             WriteMessage::IncrementalVacuum => "IncrementalVacuum",
@@ -1908,15 +1914,16 @@ fn process_message(
             run_deferred_wal_checkpoint(conn, signal, deferred_checkpoint);
         }
         WriteMessage::BackfillMissingDirStats => {
-            handle_backfill_missing_dir_stats(conn, repairs, signal);
+            handle_backfill_missing_dir_stats(conn, repairs, rollups, signal);
         }
-        WriteMessage::ArmLedgerHealLatch => {
+        WriteMessage::ArmLedgerHealLatch { empty_index } => {
             // A control message, not a mutation (no `MutationTracker::bump()`):
             // it only arms ambient writer state. The next successful full
             // aggregate consumes it. Idempotent — re-arming an already-armed
             // latch is a no-op.
-            log::debug!("Writer: ArmLedgerHealLatch");
+            log::debug!("Writer: ArmLedgerHealLatch (empty index: {empty_index})");
             *heal_latch = true;
+            rollups.set_latch_for_empty_index(empty_index);
         }
         WriteMessage::MarkLedgerUnpaid => {
             // Durable first, latch second: if the process dies between them the
@@ -1926,12 +1933,21 @@ fn process_message(
                 signal.note(&e, "clear_ledger_heal_done");
             }
             *heal_latch = true;
+            rollups.set_latch_for_empty_index(false);
         }
         WriteMessage::PayLedgerIfUnpaid => {
             // The bulk walk ended, finished or not; its own aggregate (or this one)
             // closes any rebuild the vacuum was waiting on.
             vacuum.rebuild_settled();
-            if *heal_latch {
+            if *heal_latch && rollups.latch_is_for_empty_index() {
+                // Nothing predates this session's own exact work, so the rows are
+                // right once the roll-ups (and any sliced aggregate) settle: no
+                // full rebuild. The key lands then, so a crash before it leaves the
+                // next launch a full heal.
+                log::debug!("Writer: the index started empty, so it's paid once the roll-ups settle");
+                *heal_latch = false;
+                rollups.mark_paid_when_settled(conn, signal);
+            } else if *heal_latch {
                 log::debug!("Writer: bulk window closed unpaid, rebuilding aggregates");
                 handle_compute_all_aggregates(
                     conn,

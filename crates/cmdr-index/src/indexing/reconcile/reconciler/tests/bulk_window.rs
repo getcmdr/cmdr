@@ -43,7 +43,9 @@ fn seed_listed_tree(db_path: &Path, writer: &IndexWriter) -> (i64, i64) {
         .unwrap();
     // Arm the latch so this seeding aggregate marks the ledger PAID, the state a
     // real index is in before a bulk walk opens a window.
-    writer.send(WriteMessage::ArmLedgerHealLatch).unwrap();
+    writer
+        .send(WriteMessage::ArmLedgerHealLatch { empty_index: false })
+        .unwrap();
     writer
         .send(WriteMessage::ComputeAllAggregates { source: AggSource::Sql })
         .unwrap();
@@ -151,7 +153,9 @@ fn a_bulk_window_that_dies_mid_walk_leaves_the_ledger_unpaid_for_the_next_launch
     // Relaunch: the manager arms the latch for an unpaid ledger, and the launch
     // flow's aggregate consumes it.
     let writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).unwrap();
-    writer.send(WriteMessage::ArmLedgerHealLatch).unwrap();
+    writer
+        .send(WriteMessage::ArmLedgerHealLatch { empty_index: false })
+        .unwrap();
     writer
         .send(WriteMessage::ComputeAllAggregates { source: AggSource::Sql })
         .unwrap();

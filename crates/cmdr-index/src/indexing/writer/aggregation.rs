@@ -9,12 +9,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use crate::indexing::IndexFailureSignal;
-use crate::indexing::aggregator::{self, AggregationProgress};
+use crate::indexing::aggregator::{self, AggregationProgress, sliced};
 use crate::indexing::events::{EventSink, IndexEvent};
 use crate::indexing::store::IndexStore;
 use cmdr_fs::pluralize::{pluralize, pluralize_with};
 
-use super::pending_rollups::PendingRollups;
+use super::pending_rollups::{INLINE_DIRS, PendingRollups};
 use super::repair::{DeferredRepairs, repair_dir_stats_upward};
 
 use super::{AccumulatorMaps, AggSource};
@@ -298,6 +298,24 @@ pub(super) fn handle_compute_subtree_aggregates(
     signal: &IndexFailureSignal,
 ) {
     let t = Instant::now();
+    // A subtree too big for one message becomes a sliced job the ledger settle
+    // runs between messages (`pending_rollups/subtree_jobs.rs`, #1499): in one go,
+    // a whole-volume walk's root held a Windows writer for 42 s.
+    match sliced::subtree_has_more_dirs_than(conn, root_id, INLINE_DIRS) {
+        Ok(true) => {
+            log::debug!(
+                "Index writer: subtree under id={root_id} has over {} dirs, aggregating it in slices",
+                INLINE_DIRS
+            );
+            rollups.queue_subtree(root_id);
+            return;
+        }
+        Ok(false) => {}
+        Err(e) => {
+            signal.note(&e, &format!("compute_subtree_aggregates(id={root_id}) size probe"));
+            return;
+        }
+    }
     match aggregator::compute_subtree_aggregates(conn, root_id) {
         Ok(count) => {
             log::debug!(
@@ -334,8 +352,16 @@ pub(super) fn handle_compute_subtree_aggregates(
 pub(super) fn handle_backfill_missing_dir_stats(
     conn: &rusqlite::Connection,
     repairs: &DeferredRepairs,
+    rollups: &PendingRollups,
     signal: &IndexFailureSignal,
 ) {
+    // Every directory a sliced subtree aggregate hasn't reached yet has no row,
+    // so backfilling now would be the job's whole cost in one message. The settle
+    // runs this once the jobs are done.
+    if rollups.has_subtree_jobs() {
+        rollups.defer_backfill();
+        return;
+    }
     let t = Instant::now();
     match aggregator::backfill_missing_dir_stats(conn) {
         Ok(outcome) if outcome.backfilled == 0 => {
@@ -381,5 +407,7 @@ fn build_progress_callback<'a>(events: &'a dyn EventSink, volume_id: &'a str) ->
 mod partial_tests;
 #[cfg(test)]
 mod rollup_tests;
+#[cfg(test)]
+mod sliced_tests;
 #[cfg(test)]
 mod tests;

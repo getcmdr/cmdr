@@ -514,6 +514,44 @@ Its time goes to the heartbeat's `time_in_settle_ms`, not `time_in_processing_ms
 `rollups_owed`, so an idle-looking writer with work owed still beats. Roll-ups owed for over 60 s (live work keeps
 taking the writer) warn once a minute with how much is left and how many drains it took.
 
+### A huge subtree is aggregated in steps (`pending_rollups/subtree_jobs.rs`)
+
+**Why.** A whole-volume walk's frontier root can hold most of the drive: on a Windows `C:` (2-core i3, debug build) one
+`ComputeSubtreeAggregates` over 237,830 directories held the writer 42 s, and live changes and flushes waited the whole
+time (#1499). So past `INLINE_DIRS` (2,000 directories, probed with a `LIMIT`ed directory-only CTE that stops reading at
+2,001) the handler queues a `SubtreeJob` on `PendingRollups` instead, and `settle_the_ledger` runs it before the
+roll-ups, in steps of `STEP_DIRS` (1,000), yielding to a waiting message past the slice like the drain does: first
+listing the directory tree breadth-first (`aggregator/sliced.rs::read_child_dirs`, through `idx_child_dirs`), then
+recomputing it deepest first (`recompute_dirs`). The root's fresh parent joins the roll-ups when the job finishes.
+Measured on a synthetic 200,212-folder subtree (release, M-series, 2026-12-07): the inline aggregate took 2.49 s in one
+go; the steps took 0.64 s in all, the longest 192 ms, because four recursive CTEs over every entry cost more than
+batched `IN (…)` reads over directories.
+
+**Why live work between steps can't skew it.** Each step reads the committed rows and writes absolute values, children
+before parents, so the "why deferring is race-free" argument above holds step by step. The one extra case is a directory
+MOVED after the listing: it's recomputed under the parent the listing saw, so a step that finds a different parent owes
+the fresh one a roll-up (the move credited it with the stale row the directory had then).
+`sliced_tests.rs::live_changes_between_the_steps_and_failed_commits_still_end_exact` drives that, a move out of the
+subtree, a reaped subtree, adds, a delete, and two failed commits through the real loop, and fails without the owe.
+
+**Rules that keep it whole.** The steps run inside the settle's transaction, so a failed commit rewinds every job to its
+checkpoint, finished ones included (listing writes nothing and never rewinds). `TruncateData` drops the jobs with the
+roll-ups. A `BackfillMissingDirStats` that arrives while a job is owed waits for it (every folder the job hasn't reached
+reads as missing, so backfilling then would be the whole job in one message), and the settle runs it once the jobs are
+done. A job's folders count in `rollups_owed`. Under `INLINE_DIRS` the handler stays inline, so a navigation's verifier
+pass, which a pane waits on through a flush, still lands its rows before the flush answers.
+
+### The empty index's ledger pay
+
+The one-shot heal rebuilds every row because a DB from before the ledger carries drift. A DB with no rows at launch
+carries none, so `resume_or_scan` arms the latch with `empty_index: true`, and `PayLedgerIfUnpaid` (the phased first
+index's completion) then disarms it with no full aggregate: the healed marker lands once the settle finds nothing owed,
+so a crash before that leaves the next launch a full heal. On the Windows `C:` above, the full aggregate it replaces
+held the writer 51 s. `MarkLedgerUnpaid` clears `empty_index`: a bulk window's suppressed propagation is real debt. A
+classic full scan's own `ComputeAllAggregates` consumes the latch as before. Pinned by
+`sliced_tests.rs::an_empty_index_is_paid_without_a_full_aggregate` and
+`a_bulk_window_on_an_empty_index_still_pays_in_full`.
+
 ### Measuring a first index on the real machine
 
 What to capture when checking a stopped first index on slow hardware (Windows, a two-core debug build), with
@@ -647,7 +685,8 @@ leaves the key unset (the latch stays armed, re-heals next launch), and `force_r
 (arm + maybe enqueue) lives in `resume_or_scan` / `resume_or_scan_network`: `start_scan`/`start_volume_scan` branches
 arm ONLY (their own final aggregate consumes the latch), while the journal-REPLAY branch and the SMB/MTP completed-index
 branch arm AND enqueue the heal's own `ComputeAllAggregates { source: Sql }`. A DB rebuild is the wrong tool: `entries`
-is fine, only `dir_stats` drifted.
+is fine, only `dir_stats` drifted. A DB with no rows at launch has nothing to heal and pays without a rebuild (§ "The
+empty index's ledger pay").
 
 **Accepted drift window (not fixed here).** A CANCELLED full local reconcile exits with no marks and no final aggregate
 while its walk ran under `SetDeltaPropagation(false)`, so entries it already diffed have no ancestor propagation until

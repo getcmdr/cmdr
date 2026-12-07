@@ -129,7 +129,7 @@ pub(super) fn role(msg: &WriteMessage) -> BatchRole {
         WriteMessage::InsertEntriesV2(_) | WriteMessage::InsertSubtreeEntries(_) => BatchRole::Neutral,
 
         // Pure control messages: no DB write to batch either way.
-        WriteMessage::SetDeltaPropagation(_) | WriteMessage::ArmLedgerHealLatch => BatchRole::Neutral,
+        WriteMessage::SetDeltaPropagation(_) | WriteMessage::ArmLedgerHealLatch { .. } => BatchRole::Neutral,
     }
 }
 

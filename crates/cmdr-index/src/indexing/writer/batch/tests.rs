@@ -77,7 +77,7 @@ fn every_message() -> Vec<WriteMessage> {
         WriteMessage::BeginTransaction(crate::indexing::writer::TransactionToken(())),
         WriteMessage::CommitTransaction(crate::indexing::writer::TransactionToken(())),
         WriteMessage::BackfillMissingDirStats,
-        WriteMessage::ArmLedgerHealLatch,
+        WriteMessage::ArmLedgerHealLatch { empty_index: false },
         WriteMessage::MarkLedgerUnpaid,
         WriteMessage::PayLedgerIfUnpaid,
         WriteMessage::IncrementalVacuum,

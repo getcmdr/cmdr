@@ -39,12 +39,15 @@ pub(crate) fn wait_for_writer_to_settle(writer: &IndexWriter, before: u64) {
 #[track_caller]
 pub(crate) fn flush_and_wait_for_a_drain_slice(writer: &IndexWriter) {
     let gauges = writer.rollup_gauges();
-    let before = gauges.recomputes.load(Ordering::SeqCst);
+    let before = gauges.recomputes.load(Ordering::SeqCst) + gauges.subtree_steps.load(Ordering::SeqCst);
     writer.flush_blocking().expect("flush what the test sent");
     wait_until(
         WRITER_SETTLES_WITHIN,
-        "the writer's next roll-up slice: a recompute, or nothing left owed",
-        || gauges.recomputes.load(Ordering::SeqCst) > before || gauges.owed.load(Ordering::SeqCst) == 0,
+        "the writer's next roll-up slice: a recompute or a subtree step, or nothing left owed",
+        || {
+            gauges.recomputes.load(Ordering::SeqCst) + gauges.subtree_steps.load(Ordering::SeqCst) > before
+                || gauges.owed.load(Ordering::SeqCst) == 0
+        },
     );
 }
 

@@ -149,6 +149,11 @@ Rules canonical elsewhere are one line here plus the pointer; the rest are canon
   while nothing is pending, so an idle watch (pane listings off macOS, Downloads, `.git`, the viewer) wakes nothing,
   where each woke 20 times a second (30 on Windows). Eight idle watches: 142 context switches a second before, 1 after
   (macOS, debug build, 2026-12-07): `vendor/notify-debouncer-full/CMDR-PATCH.md`, `vendor/notify/CMDR-PATCH.md`.
+- **The index writer's longest holds on a first index**: a subtree past 2,000 folders aggregates in steps between
+  messages, and an index that started empty pays its ledger without a full rebuild, where a Windows `C:` held the writer
+  42 s and 51 s in one message each (#1499). A 200,212-folder subtree: 2.49 s in one go before, 0.64 s in steps of at
+  most 192 ms after (release, synthetic): `crates/cmdr-index/src/indexing/writer/DETAILS.md` § "A huge subtree is
+  aggregated in steps".
 - **mDNS browse gating**: the browse runs only while something needs it, saving two threads and ~0.055% of a core at
   idle: `mdns-browse-gating-2026-09-27.md`.
 - **Search loop allocations**: the scan no longer allocates per row, every query is 2–10× faster, and the system

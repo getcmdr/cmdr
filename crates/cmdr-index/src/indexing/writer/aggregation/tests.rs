@@ -359,7 +359,9 @@ fn armed_sql_aggregate_heals_drift_and_sets_key() {
     }
 
     // The launch heal: arm the latch, then the heal's own Sql aggregate.
-    writer.send(WriteMessage::ArmLedgerHealLatch).unwrap();
+    writer
+        .send(WriteMessage::ArmLedgerHealLatch { empty_index: false })
+        .unwrap();
     writer
         .send(WriteMessage::ComputeAllAggregates { source: AggSource::Sql })
         .unwrap();
@@ -387,7 +389,9 @@ fn armed_maps_aggregate_from_scan_flow_sets_key() {
     let writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).unwrap();
 
     // Arm at launch, THEN the scan's own final Maps aggregate.
-    writer.send(WriteMessage::ArmLedgerHealLatch).unwrap();
+    writer
+        .send(WriteMessage::ArmLedgerHealLatch { empty_index: false })
+        .unwrap();
     writer
         .send(WriteMessage::InsertEntriesV2(vec![
             dir_row(10, ROOT_ID, "A"),

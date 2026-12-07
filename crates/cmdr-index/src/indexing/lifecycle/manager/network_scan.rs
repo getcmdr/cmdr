@@ -99,10 +99,14 @@ impl IndexManager {
         // ledger"). Arm the writer latch on a never-healed DB so the next full
         // aggregate rebuilds and marks it. The scan branch below lets its own
         // aggregate consume the latch; the completed-index branch runs no scan,
-        // so it ALSO enqueues the heal's own `Sql` aggregate.
+        // so it ALSO enqueues the heal's own `Sql` aggregate. A network index is
+        // built by one full scan, whose own aggregate pays it, so it's never armed
+        // as an empty index.
         let heal_pending = IndexStore::ledger_heal_done(self.store.read_conn()).is_ok_and(|done| !done);
         if heal_pending {
-            let _ = self.writer.send(WriteMessage::ArmLedgerHealLatch);
+            let _ = self
+                .writer
+                .send(WriteMessage::ArmLedgerHealLatch { empty_index: false });
         }
 
         // One-time rebuild for an index built under an older NAS system-dir

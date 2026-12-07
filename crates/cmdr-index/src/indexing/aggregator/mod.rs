@@ -17,6 +17,7 @@ use cmdr_fs::pluralize::pluralize_with;
 
 mod readers;
 use readers::*;
+pub(crate) mod sliced;
 #[cfg(test)]
 mod tests;
 

@@ -415,17 +415,6 @@ impl IndexManager {
             .unwrap_or(0);
         reconciler::seed_from_meta(&self.volume_id, sweep_at.max(completed_at), coalesced);
 
-        // One-shot ledger heal (see `indexing/DETAILS.md` § "The dir_stats ledger").
-        // A DB that has never healed still carries pre-ledger drift; arm the
-        // writer latch so the next full aggregate rebuilds and marks it. EVERY
-        // branch below arms (any flow's own aggregate then consumes it); the
-        // replay branch, which runs no full aggregate of its own, ALSO enqueues
-        // the heal's own `Sql` aggregate (below, `heal_pending` into `start_replay`).
-        let heal_pending = IndexStore::ledger_heal_done(self.store.read_conn()).is_ok_and(|done| !done);
-        if heal_pending {
-            let _ = self.writer.send(WriteMessage::ArmLedgerHealLatch);
-        }
-
         // Journal replay is gated on the KIND, never on a stored event id (see
         // `should_replay_journal` for the load-bearing why). ❌ No gap pre-check on
         // the id distance: FSEvents ids count every write on the machine, so an
@@ -451,6 +440,17 @@ impl IndexManager {
         // replay's cost budget.
         let entry_count = IndexStore::get_entry_count(read_conn).ok();
         let has_rows = entry_count.is_some_and(|count| count > 1);
+
+        // One-shot ledger heal (`indexing/DETAILS.md` § "The dir_stats ledger"): a
+        // never-healed DB carries pre-ledger drift, so arm the latch for the next full
+        // aggregate (none for an empty index, #1499). EVERY branch below arms; replay
+        // ALSO enqueues the heal's `Sql` aggregate (`heal_pending` into `start_replay`).
+        let heal_pending = IndexStore::ledger_heal_done(read_conn).is_ok_and(|done| !done);
+        if heal_pending {
+            let _ = self
+                .writer
+                .send(WriteMessage::ArmLedgerHealLatch { empty_index: !has_rows });
+        }
         let rescan_in_place_interrupted =
             status.scan_completed_at.is_some() && IndexStore::rescan_in_place_noted(read_conn).is_ok_and(|noted| noted);
         let route = launch_route::launch_route(&launch_route::IndexOnDisk {
