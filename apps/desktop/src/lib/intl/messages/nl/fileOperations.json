@@ -104,6 +104,14 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.delete.countStoppedNothing": "Het tellen van deze onderdelen lukte niet, dus de grootte is onbekend.",
+  "@fileOperations.delete.countStoppedNothing": {
+    "sourceHash": "0ed41ec"
+  },
+  "fileOperations.delete.countStoppedPartway": "Het tellen stopte voortijdig, dus er kan meer zijn dan dit.",
+  "@fileOperations.delete.countStoppedPartway": {
+    "sourceHash": "99d0f45"
+  },
   "fileOperations.delete.confirmDelete": "{platform, select, windows {Verwijder definitief} other {Verwijder}}",
   "@fileOperations.delete.confirmDelete": {
     "sourceHash": "45efa80"
