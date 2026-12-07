@@ -59,7 +59,7 @@ const BASE_ENTRY: FileEntry = {
 
 /** The backend's shown sizes for a row whose content and on-disk sizes agree. */
 function shownAll(size: number | undefined): FileEntry['shownSize'] {
-  return size === undefined ? undefined : { logical: size, physical: size, smart: size }
+  return size === undefined ? undefined : { logical: size, physical: size, smart: size, onDiskDiffers: false }
 }
 
 /** A file row. `path` defaults to `/root/<name>`. Shown sizes follow `size` unless given. */

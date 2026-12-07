@@ -33,7 +33,7 @@ function makeEntry(name: string): SearchResultEntry {
     size: 1,
     modifiedAt: null,
     iconId: 'ext:txt',
-    shownSize: { logical: null, physical: null, smart: null },
+    shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
   }
 }
 

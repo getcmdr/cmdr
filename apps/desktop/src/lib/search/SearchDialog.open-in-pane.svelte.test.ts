@@ -110,7 +110,7 @@ describe('SearchDialog "Open in pane"', () => {
       size: 2048,
       modifiedAt: 1_700_000_000,
       iconId: 'ext:jpg',
-      shownSize: { logical: null, physical: null, smart: null },
+      shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
     }))
     searchFilesMock.mockResolvedValueOnce({ entries: everyHit, totalCount: 112 })
 

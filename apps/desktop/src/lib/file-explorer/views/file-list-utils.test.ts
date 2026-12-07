@@ -114,7 +114,7 @@ describe('createParentEntry', () => {
       recursiveFileCount: 3,
       recursiveDirCount: 1,
       recursiveHasSymlinks: false,
-      shownSize: { logical: 1024, physical: 2048, smart: 1024 },
+      shownSize: { logical: 1024, physical: 2048, smart: 1024, onDiskDiffers: false },
     })
     expect(entry.recursiveSize).toBe(1024)
     expect(entry.recursivePhysicalSize).toBe(2048)
@@ -544,7 +544,7 @@ describe('updateIndexSizesInPlace', () => {
         recursiveFileCount: 5,
         recursiveDirCount: 2,
         recursiveHasSymlinks: false,
-        shownSize: { logical: 1024, physical: 2048, smart: 1024 },
+        shownSize: { logical: 1024, physical: 2048, smart: 1024, onDiskDiffers: false },
       },
     ])
 
@@ -620,7 +620,7 @@ describe('updateIndexSizesInPlace', () => {
         recursiveFileCount: 1,
         recursiveDirCount: 0,
         recursiveHasSymlinks: false,
-        shownSize: { logical: 100, physical: 200, smart: 100 },
+        shownSize: { logical: 100, physical: 200, smart: 100, onDiskDiffers: false },
       },
       {
         path: '/dir',
@@ -629,7 +629,7 @@ describe('updateIndexSizesInPlace', () => {
         recursiveFileCount: 42,
         recursiveDirCount: 3,
         recursiveHasSymlinks: false,
-        shownSize: { logical: 5000, physical: 6000, smart: 5000 },
+        shownSize: { logical: 5000, physical: 6000, smart: 5000, onDiskDiffers: false },
       },
     ])
 
@@ -650,7 +650,7 @@ describe('updateIndexSizesInPlace', () => {
         recursiveFileCount: 7,
         recursiveDirCount: 1,
         recursiveHasSymlinks: false,
-        shownSize: { logical: 999, physical: 1000, smart: 999 },
+        shownSize: { logical: 999, physical: 1000, smart: 999, onDiskDiffers: false },
       },
     ])
 
@@ -789,7 +789,7 @@ describe('applyFolderSizes', () => {
       recursiveFileCount: 3,
       recursiveDirCount: 1,
       recursiveHasSymlinks: false,
-      shownSize: { logical: recursiveSize, physical: recursiveSize, smart: recursiveSize },
+      shownSize: { logical: recursiveSize, physical: recursiveSize, smart: recursiveSize, onDiskDiffers: false },
       recursiveSizePending,
       recursiveSizeComplete: true,
       recursiveSizeStale: false,

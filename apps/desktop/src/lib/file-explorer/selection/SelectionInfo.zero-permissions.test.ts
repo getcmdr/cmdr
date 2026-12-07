@@ -84,7 +84,7 @@ describe('SelectionInfo Brief file-info for entries with no reported permissions
       makeRemoteDir({
         recursiveSize: 1024,
         recursivePhysicalSize: 1024,
-        shownSize: { logical: 1024, physical: 1024, smart: 1024 },
+        shownSize: { logical: 1024, physical: 1024, smart: 1024, onDiskDiffers: false },
         recursiveFileCount: 3,
         recursiveDirCount: 1,
         recursiveSizeComplete: true,

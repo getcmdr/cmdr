@@ -49,8 +49,9 @@ owns — how many paths the menu will act on — and this module supplies every 
 `apps/desktop/src-tauri/src/menu/context_menu_header.rs`, which also carries the IPC struct `ContextMenuTarget` this
 fills.
 
-- `contextMenuSizeBytes(rows)`: the byte total for rows the caller HAS. `null` for no rows, for any folder among them,
-  or for any row whose size hasn't arrived — see the decision below.
+- `contextMenuSizeBytes(rows)`: the byte total for rows the caller HAS, each counting its backend `shownSize` under the
+  size setting (what its Size cell shows). `null` for no rows, for any folder among them, or for any row whose size
+  hasn't arrived — see the decision below.
 - `contextMenuSelectionSizeBytes(stats)`: the same answer for a right-click inside a normal pane's selection, off the
   `ListingStats` the status bar already reads. A pane can't hand over its rows (a 500k-row listing lives outside
   reactivity by design), so the backend's totals stand in, under the same folder rule. Honours

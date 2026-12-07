@@ -169,7 +169,7 @@ export function snapshotEntry(
     size: 42,
     modifiedAt: null,
     iconId: 'ext:txt',
-    shownSize: { logical: null, physical: null, smart: null },
+    shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
     ...overrides,
   }
 }

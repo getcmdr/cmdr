@@ -40,7 +40,7 @@ function entry(path: string, name: string): SearchResultEntry {
     size: 1,
     modifiedAt: null,
     iconId: 'file',
-    shownSize: { logical: 1, physical: 1, smart: 1 },
+    shownSize: { logical: 1, physical: 1, smart: 1, onDiskDiffers: false },
   }
 }
 

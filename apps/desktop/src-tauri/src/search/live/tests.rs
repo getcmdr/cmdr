@@ -68,6 +68,7 @@ fn indexed_row(path: &str) -> SearchResultEntry {
         modified_at: Some(1),
         icon_id: "file".to_string(),
         entry_id: 7,
+        shown_size: Default::default(),
     }
 }
 

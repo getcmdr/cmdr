@@ -1,6 +1,6 @@
-//! [`FileEntry`] as it crosses IPC: every stored field plus `shownSize`, which
-//! is derived at serialization from the sizes the entry holds right then, so no
-//! writer of `size`, `physical_size`, or the `recursive_*` sizes can leave it stale.
+//! [`FileEntry`] as it crosses IPC: every field, with `shownSize` derived at
+//! serialization from the sizes the entry holds right then, so no writer of
+//! `size`, `physical_size`, or the `recursive_*` sizes can leave it stale.
 //!
 //! The mirror borrows, so serializing clones nothing. Adding a field to
 //! `FileEntry` means adding it here too; the exhaustive destructure in
@@ -9,10 +9,12 @@
 use super::{FileEntry, ShownSizes, TagRef};
 use serde::Serialize;
 
-/// The wire shape of [`FileEntry`]. Exported to `bindings.ts` as `FileEntry`.
-#[derive(Serialize, specta::Type)]
-#[serde(rename = "FileEntry", rename_all = "camelCase")]
-pub(super) struct FileEntryWire<'a> {
+/// The wire shape of [`FileEntry`]. `bindings.ts` describes it from `FileEntry`'s
+/// own derive (whose `shown_size` field carries `#[specta(type = ShownSizes)]`),
+/// so the field docs live there, once.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FileEntryWire<'a> {
     name: &'a str,
     path: &'a str,
     is_directory: bool,
@@ -86,6 +88,8 @@ impl Serialize for FileEntry {
             share_meta,
             server_meta,
             in_cold_storage,
+            // Holds nothing: filled below from the sizes as they are now.
+            shown_size: _,
         } = self;
         FileEntryWire {
             name,

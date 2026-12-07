@@ -11,7 +11,7 @@ function row(path: string): SearchResultEntry {
     size: null,
     modifiedAt: null,
     iconId: 'file',
-    shownSize: { logical: null, physical: null, smart: null },
+    shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
   }
 }
 

@@ -33,7 +33,6 @@ use std::sync::atomic::{AtomicI64, Ordering};
 mod connection;
 mod dir_stats;
 mod dir_stats_wire;
-use dir_stats_wire::DirStatsWire;
 mod entries;
 mod meta;
 
@@ -82,11 +81,10 @@ use schema::{SCHEMA_VERSION, apply_pragmas, create_tables};
 /// Dir stats keyed by path string. Used at the IPC boundary (the frontend expects
 /// path-keyed dir stats).
 ///
-/// `Serialize` is hand-written over [`DirStatsWire`] (`store/dir_stats_wire.rs`),
-/// which adds the derived `shownSize`; `bindings.ts` exports that wire shape.
+/// `Serialize` is hand-written over a borrowed mirror (`store/dir_stats_wire.rs`)
+/// that fills `shownSize` from [`DirStats::shown_sizes`] at that moment.
 #[derive(Debug, Clone, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-#[specta(type = DirStatsWire<'static>)]
 pub struct DirStats {
     /// The directory these totals describe, absolute.
     pub path: String,
@@ -125,6 +123,11 @@ pub struct DirStats {
     /// than the current one (accurate-but-stale). Only meaningful when
     /// `recursive_size_complete` is `true`; drives the muted "stale" treatment.
     pub recursive_size_stale: bool,
+    /// What the folder's Size cell shows under each "Size display" setting, plus
+    /// whether its two sizes differ enough to warn. Derived at serialization,
+    /// never stored: in Rust, read [`DirStats::shown_sizes`].
+    #[specta(type = cmdr_fs::entry::ShownSizes)]
+    pub shown_size: cmdr_fs::entry::ShownOnWire,
 }
 
 /// Dir stats keyed by entry ID. Used internally by the integer-keyed store.

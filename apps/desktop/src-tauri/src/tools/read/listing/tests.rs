@@ -18,6 +18,7 @@ fn dir_stats(size: u64, complete: bool, stale: bool, pending: bool) -> DirStats 
         recursive_size_pending_changes_in: None,
         recursive_size_complete: complete,
         recursive_size_stale: stale,
+        shown_size: Default::default(),
     }
 }
 

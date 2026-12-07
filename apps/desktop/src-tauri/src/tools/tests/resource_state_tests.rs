@@ -614,7 +614,7 @@ fn a_stale_recursive_size_is_marked() {
 
 /// On-disk size rides along ONLY when it diverges enough to change a decision
 /// (compression, sparse files, cloud placeholders). Same threshold as the UI's
-/// `hasSizeMismatch`, so the two surfaces never disagree about what's worth
+/// `shownSize.onDiskDiffers` (`cmdr_fs::entry::on_disk_differs`), so the two surfaces never disagree about what's worth
 /// mentioning; below it, the second number is pure tokens.
 #[test]
 fn on_disk_size_shows_only_when_it_diverges_enough_to_matter() {

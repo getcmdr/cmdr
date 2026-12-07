@@ -37,7 +37,7 @@ function entriesNamed(...names: string[]): SearchResultEntry[] {
     size: 10,
     modifiedAt: 1_700_000_000,
     iconId: 'ext:txt',
-    shownSize: { logical: null, physical: null, smart: null },
+    shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
   }))
 }
 

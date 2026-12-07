@@ -150,40 +150,182 @@ export const commands = {
   getFileAt: (listingId: string, index: number, includeHidden: boolean) =>
     typedError<
       {
+        // The entry's own filename (the last path component).
         name: string
+        // The entry's full path, in the namespace its volume reports.
         path: string
+        // `true` for a directory (and for a symlink the backend resolved to one).
         isDirectory: boolean
+        // `true` when the entry itself is a symlink.
         isSymlink: boolean
+        /**
+         *  `true` when a pane that isn't showing hidden files should leave this entry
+         *  out.
+         *
+         *  [`FileEntry::new`] defaults this to [`is_hidden_by_name`] (a leading dot),
+         *  which is the whole answer for every backend except local POSIX.
+         *  `LocalPosixVolume` additionally ORs in `UF_HIDDEN` (`st_flags`, what
+         *  `chflags hidden` sets; macOS only, always `false` on Linux) and, at a
+         *  volume root only, membership in that root's `/.hidden` file (Finder's
+         *  legacy per-volume hide list, which is why `~/Library`, `/usr`, `/bin`,
+         *  `/private`, and `/Volumes` are invisible in Finder despite carrying no
+         *  dot). Both cost no extra I/O: the flag rides on the `stat`/`lstat` the
+         *  listing already does, and `/.hidden` is read at most once per
+         *  root-directory listing. The `com.apple.FinderInfo` `kIsInvisible` bit is
+         *  deliberately excluded: it needs a `getxattr` per entry, too costly to run
+         *  inline over a 100k-entry directory.
+         */
         isHidden: boolean
+        /**
+         *  `true` when this entry is a file whose extension is a supported browsable
+         *  archive (zip today). Computed extension-only at listing time — no per-file
+         *  byte read, which would be a round-trip-per-file on a remote backend. It
+         *  drives the frontend's Enter fork (navigate INTO the archive); the actual
+         *  magic-byte confirmation happens once at navigation time in the routing
+         *  layer. A directory named `foo.zip` is NOT an archive (its `is_directory`
+         *  wins), so this is always `false` for directories.
+         */
         isArchive: boolean
+        /**
+         *  `true` for a macOS package (`Safari.app`, `Foo.bundle`, …): a directory
+         *  Finder presents as one item. The listing sets it from the name
+         *  ([`crate::file_extension::is_listed_package`], no I/O); for a dotted folder
+         *  the list doesn't know, the app asks macOS once the row is visible and
+         *  patches it in ([`FileEntry::set_package`]). It decides the row's extension
+         *  (`file_extension::NameKind`), its `pkg:` icon, and its accessible kind. The
+         *  frontend names the row a "package" for screen readers from this, ❌ never
+         *  from the `pkg:` prefix of `icon_id`. Always `false` for a file or a symlink.
+         */
         isPackage: boolean
+        // Logical size in bytes. `None` when the backend didn't stat it.
         size: number | null
+        // Physical size on disk in bytes (st_blocks * 512 on Unix, same as size on other platforms)
         physicalSize: number | null
+        /**
+         *  Inode number, when known. Populated by `LocalPosixVolume` from
+         *  `MetadataExt::ino()`; left `None` by MTP, SMB, and InMemory backends
+         *  because their protocols have no inode concept. Consumed by the
+         *  volume-aware delete / copy walkers to dedupe hardlinks the same way
+         *  the local-FS walker does (see `seen_inodes` in
+         *  `crates/cmdr-operations/src/scan.rs`). Non-local backends never produce
+         *  hardlinks, so `None` is the safe default — the dedup loop just treats
+         *  every entry as a unique inode.
+         */
         inode: number | null
+        // Last-modified time, Unix seconds.
         modifiedAt: number | null
+        /**
+         *  Creation time, Unix seconds. Filled only where the volume's
+         *  `Volume::supported_dates` claims it.
+         */
         createdAt: number | null
+        /**
+         *  When the entry was added to its current folder, Unix seconds (macOS
+         *  APFS and HFS+ only). Filled only where the volume's
+         *  `Volume::supported_dates` claims it.
+         */
         addedAt: number | null
+        // POSIX mode bits. `0` when the backend has no permission concept.
         permissions: number
+        // Owning user name, resolved from the uid. Empty when unknown.
         owner: string
+        // Owning group name, resolved from the gid. Empty when unknown.
         group: string
+        // The icon key the frontend resolves to a real image. See [`get_icon_id`].
         iconId: string
+        /**
+         *  macOS Finder tags (`com.apple.metadata:_kMDItemUserTags`). Empty in the
+         *  core listing; filled by the deferred, visible-range-first `enrich_tags`
+         *  pass (a `getxattr` per path, too costly to run inline over a 100k-dir).
+         *  Survives unrelated watcher re-stats via carry-forward (see `caching.rs`).
+         */
         tags: TagRef[]
+        // Recursive size in bytes (from drive index, None if not indexed)
         recursiveSize: number | null
+        // Recursive physical size on disk in bytes (from drive index, None if not indexed)
         recursivePhysicalSize: number | null
+        // Recursive file count (from drive index, None if not indexed)
         recursiveFileCount: number | null
+        // Recursive dir count (from drive index, None if not indexed)
         recursiveDirCount: number | null
+        /**
+         *  True when the subtree contains symlinks (whose content is omitted from the
+         *  recursive size). Drives the "size omits symlinked content" hint in the UI.
+         *  `None` when the directory isn't indexed yet.
+         */
         recursiveHasSymlinks: boolean | null
+        /**
+         *  Whether `recursive_size` is an exact total (`true`) or a lower bound
+         *  (`false`). Derived backend-side from the subtree's `min_subtree_epoch`
+         *  (`> 0` ⇒ fully covered ⇒ exact). The frontend never sees raw epochs: it
+         *  renders an exact size when `true`, a `≥` lower bound (or `—` when the
+         *  size is 0) when `false`. `None` when the directory isn't indexed yet. See
+         *  the "Honest sizes" model in `indexing/DETAILS.md`.
+         */
         recursiveSizeComplete: boolean | null
+        /**
+         *  Whether the (exact) `recursive_size` was computed at an older volume epoch
+         *  than the current one, so it's accurate-but-stale (the subtree hasn't been
+         *  re-listed since a continuity break). Only meaningful when
+         *  `recursive_size_complete` is `true`; drives the muted "stale" treatment.
+         *  `None` when the directory isn't indexed yet.
+         */
         recursiveSizeStale: boolean | null
+        /**
+         *  When set on a virtual entry, the frontend navigates to this path instead
+         *  of treating the entry as a normal directory listing. Currently set on
+         *  `worktrees/` and `submodules/` entries inside the git portal so they
+         *  open their working dir directly. The field lives on the base
+         *  `FileEntry` schema so every consumer (frontend list views, MCP
+         *  `cmdr://state`, drag-drop, copy preview, Brief/Full renderers) carries
+         *  it for free.
+         */
         redirectToPath: string | null
+        /**
+         *  What a virtual git entry's Size cell states, as a fact rather than a
+         *  sentence: an ahead/behind pair, a count, a pinned commit. The frontend
+         *  words it from the message catalog (cell text plus the tooltip that
+         *  doubles as the aria-label), so it reads in the user's own language.
+         *  `size` keeps the within-category numeric sort key (ahead-count for
+         *  branches, files-changed for commits, item count for category roots);
+         *  cross-category Size sorting is meaningless, and that's an honest
+         *  tradeoff. `None` on every non-portal entry.
+         */
         gitMeta: GitEntryMeta | null
+        /**
+         *  What a restic snapshot's folder row (a dated one, or `latest`) says about
+         *  its backup: the host it ran on, its tags, and the paths it saved. Facts
+         *  only; the frontend words them. `None` on every other entry.
+         */
         resticMeta: ResticSnapshotMeta | null
+        /**
+         *  What a share row on a server's share list (`smb://<server>`) says about its
+         *  share: the server's description of it, shown as the server set it. `None` on
+         *  every other entry.
+         */
         shareMeta: ShareMeta | null
+        /**
+         *  What a server's row on the Servers list (`smb://` on the `network` volume)
+         *  says about its server: protocol, address, status, account, and the row's own
+         *  id. Facts only; the frontend words them. `None` on every other entry.
+         */
         serverMeta: ServerMeta | null
+        /**
+         *  `true` for a file whose bytes sit in a cold storage class and can't be
+         *  read until someone restores them: S3 Glacier Flexible Retrieval or Deep
+         *  Archive, from the listing's `StorageClass`. The pane shows it as
+         *  "archived" (the internals say "cold storage" because `is_archive`
+         *  already means a zip), and a read answers `VolumeError::ColdStorage`.
+         *  A restored object still lists as archived: the listing can't tell.
+         *  `false` on every other backend.
+         */
         inColdStorage: boolean
         /**
-         *  What the row's Size cell shows under each "Size display" setting
-         *  ([`FileEntry::shown_sizes`]): the frontend picks one and decides nothing.
+         *  What the row's Size cell shows under each "Size display" setting (a
+         *  folder's from its recursive sizes), plus whether its two sizes differ
+         *  enough to warn. The frontend picks the field its setting names and
+         *  decides nothing. Derived at serialization, never stored: in Rust, read
+         *  [`FileEntry::shown_sizes`].
          */
         shownSize: ShownSizes
       } | null,
@@ -199,40 +341,182 @@ export const commands = {
   getFileBeside: (listingId: string, name: string, side: RowBeside, includeHidden: boolean) =>
     typedError<
       {
+        // The entry's own filename (the last path component).
         name: string
+        // The entry's full path, in the namespace its volume reports.
         path: string
+        // `true` for a directory (and for a symlink the backend resolved to one).
         isDirectory: boolean
+        // `true` when the entry itself is a symlink.
         isSymlink: boolean
+        /**
+         *  `true` when a pane that isn't showing hidden files should leave this entry
+         *  out.
+         *
+         *  [`FileEntry::new`] defaults this to [`is_hidden_by_name`] (a leading dot),
+         *  which is the whole answer for every backend except local POSIX.
+         *  `LocalPosixVolume` additionally ORs in `UF_HIDDEN` (`st_flags`, what
+         *  `chflags hidden` sets; macOS only, always `false` on Linux) and, at a
+         *  volume root only, membership in that root's `/.hidden` file (Finder's
+         *  legacy per-volume hide list, which is why `~/Library`, `/usr`, `/bin`,
+         *  `/private`, and `/Volumes` are invisible in Finder despite carrying no
+         *  dot). Both cost no extra I/O: the flag rides on the `stat`/`lstat` the
+         *  listing already does, and `/.hidden` is read at most once per
+         *  root-directory listing. The `com.apple.FinderInfo` `kIsInvisible` bit is
+         *  deliberately excluded: it needs a `getxattr` per entry, too costly to run
+         *  inline over a 100k-entry directory.
+         */
         isHidden: boolean
+        /**
+         *  `true` when this entry is a file whose extension is a supported browsable
+         *  archive (zip today). Computed extension-only at listing time — no per-file
+         *  byte read, which would be a round-trip-per-file on a remote backend. It
+         *  drives the frontend's Enter fork (navigate INTO the archive); the actual
+         *  magic-byte confirmation happens once at navigation time in the routing
+         *  layer. A directory named `foo.zip` is NOT an archive (its `is_directory`
+         *  wins), so this is always `false` for directories.
+         */
         isArchive: boolean
+        /**
+         *  `true` for a macOS package (`Safari.app`, `Foo.bundle`, …): a directory
+         *  Finder presents as one item. The listing sets it from the name
+         *  ([`crate::file_extension::is_listed_package`], no I/O); for a dotted folder
+         *  the list doesn't know, the app asks macOS once the row is visible and
+         *  patches it in ([`FileEntry::set_package`]). It decides the row's extension
+         *  (`file_extension::NameKind`), its `pkg:` icon, and its accessible kind. The
+         *  frontend names the row a "package" for screen readers from this, ❌ never
+         *  from the `pkg:` prefix of `icon_id`. Always `false` for a file or a symlink.
+         */
         isPackage: boolean
+        // Logical size in bytes. `None` when the backend didn't stat it.
         size: number | null
+        // Physical size on disk in bytes (st_blocks * 512 on Unix, same as size on other platforms)
         physicalSize: number | null
+        /**
+         *  Inode number, when known. Populated by `LocalPosixVolume` from
+         *  `MetadataExt::ino()`; left `None` by MTP, SMB, and InMemory backends
+         *  because their protocols have no inode concept. Consumed by the
+         *  volume-aware delete / copy walkers to dedupe hardlinks the same way
+         *  the local-FS walker does (see `seen_inodes` in
+         *  `crates/cmdr-operations/src/scan.rs`). Non-local backends never produce
+         *  hardlinks, so `None` is the safe default — the dedup loop just treats
+         *  every entry as a unique inode.
+         */
         inode: number | null
+        // Last-modified time, Unix seconds.
         modifiedAt: number | null
+        /**
+         *  Creation time, Unix seconds. Filled only where the volume's
+         *  `Volume::supported_dates` claims it.
+         */
         createdAt: number | null
+        /**
+         *  When the entry was added to its current folder, Unix seconds (macOS
+         *  APFS and HFS+ only). Filled only where the volume's
+         *  `Volume::supported_dates` claims it.
+         */
         addedAt: number | null
+        // POSIX mode bits. `0` when the backend has no permission concept.
         permissions: number
+        // Owning user name, resolved from the uid. Empty when unknown.
         owner: string
+        // Owning group name, resolved from the gid. Empty when unknown.
         group: string
+        // The icon key the frontend resolves to a real image. See [`get_icon_id`].
         iconId: string
+        /**
+         *  macOS Finder tags (`com.apple.metadata:_kMDItemUserTags`). Empty in the
+         *  core listing; filled by the deferred, visible-range-first `enrich_tags`
+         *  pass (a `getxattr` per path, too costly to run inline over a 100k-dir).
+         *  Survives unrelated watcher re-stats via carry-forward (see `caching.rs`).
+         */
         tags: TagRef[]
+        // Recursive size in bytes (from drive index, None if not indexed)
         recursiveSize: number | null
+        // Recursive physical size on disk in bytes (from drive index, None if not indexed)
         recursivePhysicalSize: number | null
+        // Recursive file count (from drive index, None if not indexed)
         recursiveFileCount: number | null
+        // Recursive dir count (from drive index, None if not indexed)
         recursiveDirCount: number | null
+        /**
+         *  True when the subtree contains symlinks (whose content is omitted from the
+         *  recursive size). Drives the "size omits symlinked content" hint in the UI.
+         *  `None` when the directory isn't indexed yet.
+         */
         recursiveHasSymlinks: boolean | null
+        /**
+         *  Whether `recursive_size` is an exact total (`true`) or a lower bound
+         *  (`false`). Derived backend-side from the subtree's `min_subtree_epoch`
+         *  (`> 0` ⇒ fully covered ⇒ exact). The frontend never sees raw epochs: it
+         *  renders an exact size when `true`, a `≥` lower bound (or `—` when the
+         *  size is 0) when `false`. `None` when the directory isn't indexed yet. See
+         *  the "Honest sizes" model in `indexing/DETAILS.md`.
+         */
         recursiveSizeComplete: boolean | null
+        /**
+         *  Whether the (exact) `recursive_size` was computed at an older volume epoch
+         *  than the current one, so it's accurate-but-stale (the subtree hasn't been
+         *  re-listed since a continuity break). Only meaningful when
+         *  `recursive_size_complete` is `true`; drives the muted "stale" treatment.
+         *  `None` when the directory isn't indexed yet.
+         */
         recursiveSizeStale: boolean | null
+        /**
+         *  When set on a virtual entry, the frontend navigates to this path instead
+         *  of treating the entry as a normal directory listing. Currently set on
+         *  `worktrees/` and `submodules/` entries inside the git portal so they
+         *  open their working dir directly. The field lives on the base
+         *  `FileEntry` schema so every consumer (frontend list views, MCP
+         *  `cmdr://state`, drag-drop, copy preview, Brief/Full renderers) carries
+         *  it for free.
+         */
         redirectToPath: string | null
+        /**
+         *  What a virtual git entry's Size cell states, as a fact rather than a
+         *  sentence: an ahead/behind pair, a count, a pinned commit. The frontend
+         *  words it from the message catalog (cell text plus the tooltip that
+         *  doubles as the aria-label), so it reads in the user's own language.
+         *  `size` keeps the within-category numeric sort key (ahead-count for
+         *  branches, files-changed for commits, item count for category roots);
+         *  cross-category Size sorting is meaningless, and that's an honest
+         *  tradeoff. `None` on every non-portal entry.
+         */
         gitMeta: GitEntryMeta | null
+        /**
+         *  What a restic snapshot's folder row (a dated one, or `latest`) says about
+         *  its backup: the host it ran on, its tags, and the paths it saved. Facts
+         *  only; the frontend words them. `None` on every other entry.
+         */
         resticMeta: ResticSnapshotMeta | null
+        /**
+         *  What a share row on a server's share list (`smb://<server>`) says about its
+         *  share: the server's description of it, shown as the server set it. `None` on
+         *  every other entry.
+         */
         shareMeta: ShareMeta | null
+        /**
+         *  What a server's row on the Servers list (`smb://` on the `network` volume)
+         *  says about its server: protocol, address, status, account, and the row's own
+         *  id. Facts only; the frontend words them. `None` on every other entry.
+         */
         serverMeta: ServerMeta | null
+        /**
+         *  `true` for a file whose bytes sit in a cold storage class and can't be
+         *  read until someone restores them: S3 Glacier Flexible Retrieval or Deep
+         *  Archive, from the listing's `StorageClass`. The pane shows it as
+         *  "archived" (the internals say "cold storage" because `is_archive`
+         *  already means a zip), and a read answers `VolumeError::ColdStorage`.
+         *  A restored object still lists as archived: the listing can't tell.
+         *  `false` on every other backend.
+         */
         inColdStorage: boolean
         /**
-         *  What the row's Size cell shows under each "Size display" setting
-         *  ([`FileEntry::shown_sizes`]): the frontend picks one and decides nothing.
+         *  What the row's Size cell shows under each "Size display" setting (a
+         *  folder's from its recursive sizes), plus whether its two sizes differ
+         *  enough to warn. The frontend picks the field its setting names and
+         *  decides nothing. Derived at serialization, never stored: in Rust, read
+         *  [`FileEntry::shown_sizes`].
          */
         shownSize: ShownSizes
       } | null,
@@ -249,40 +533,182 @@ export const commands = {
   getArchiveSetFirstPart: (listingId: string, name: string, includeHidden: boolean) =>
     typedError<
       {
+        // The entry's own filename (the last path component).
         name: string
+        // The entry's full path, in the namespace its volume reports.
         path: string
+        // `true` for a directory (and for a symlink the backend resolved to one).
         isDirectory: boolean
+        // `true` when the entry itself is a symlink.
         isSymlink: boolean
+        /**
+         *  `true` when a pane that isn't showing hidden files should leave this entry
+         *  out.
+         *
+         *  [`FileEntry::new`] defaults this to [`is_hidden_by_name`] (a leading dot),
+         *  which is the whole answer for every backend except local POSIX.
+         *  `LocalPosixVolume` additionally ORs in `UF_HIDDEN` (`st_flags`, what
+         *  `chflags hidden` sets; macOS only, always `false` on Linux) and, at a
+         *  volume root only, membership in that root's `/.hidden` file (Finder's
+         *  legacy per-volume hide list, which is why `~/Library`, `/usr`, `/bin`,
+         *  `/private`, and `/Volumes` are invisible in Finder despite carrying no
+         *  dot). Both cost no extra I/O: the flag rides on the `stat`/`lstat` the
+         *  listing already does, and `/.hidden` is read at most once per
+         *  root-directory listing. The `com.apple.FinderInfo` `kIsInvisible` bit is
+         *  deliberately excluded: it needs a `getxattr` per entry, too costly to run
+         *  inline over a 100k-entry directory.
+         */
         isHidden: boolean
+        /**
+         *  `true` when this entry is a file whose extension is a supported browsable
+         *  archive (zip today). Computed extension-only at listing time — no per-file
+         *  byte read, which would be a round-trip-per-file on a remote backend. It
+         *  drives the frontend's Enter fork (navigate INTO the archive); the actual
+         *  magic-byte confirmation happens once at navigation time in the routing
+         *  layer. A directory named `foo.zip` is NOT an archive (its `is_directory`
+         *  wins), so this is always `false` for directories.
+         */
         isArchive: boolean
+        /**
+         *  `true` for a macOS package (`Safari.app`, `Foo.bundle`, …): a directory
+         *  Finder presents as one item. The listing sets it from the name
+         *  ([`crate::file_extension::is_listed_package`], no I/O); for a dotted folder
+         *  the list doesn't know, the app asks macOS once the row is visible and
+         *  patches it in ([`FileEntry::set_package`]). It decides the row's extension
+         *  (`file_extension::NameKind`), its `pkg:` icon, and its accessible kind. The
+         *  frontend names the row a "package" for screen readers from this, ❌ never
+         *  from the `pkg:` prefix of `icon_id`. Always `false` for a file or a symlink.
+         */
         isPackage: boolean
+        // Logical size in bytes. `None` when the backend didn't stat it.
         size: number | null
+        // Physical size on disk in bytes (st_blocks * 512 on Unix, same as size on other platforms)
         physicalSize: number | null
+        /**
+         *  Inode number, when known. Populated by `LocalPosixVolume` from
+         *  `MetadataExt::ino()`; left `None` by MTP, SMB, and InMemory backends
+         *  because their protocols have no inode concept. Consumed by the
+         *  volume-aware delete / copy walkers to dedupe hardlinks the same way
+         *  the local-FS walker does (see `seen_inodes` in
+         *  `crates/cmdr-operations/src/scan.rs`). Non-local backends never produce
+         *  hardlinks, so `None` is the safe default — the dedup loop just treats
+         *  every entry as a unique inode.
+         */
         inode: number | null
+        // Last-modified time, Unix seconds.
         modifiedAt: number | null
+        /**
+         *  Creation time, Unix seconds. Filled only where the volume's
+         *  `Volume::supported_dates` claims it.
+         */
         createdAt: number | null
+        /**
+         *  When the entry was added to its current folder, Unix seconds (macOS
+         *  APFS and HFS+ only). Filled only where the volume's
+         *  `Volume::supported_dates` claims it.
+         */
         addedAt: number | null
+        // POSIX mode bits. `0` when the backend has no permission concept.
         permissions: number
+        // Owning user name, resolved from the uid. Empty when unknown.
         owner: string
+        // Owning group name, resolved from the gid. Empty when unknown.
         group: string
+        // The icon key the frontend resolves to a real image. See [`get_icon_id`].
         iconId: string
+        /**
+         *  macOS Finder tags (`com.apple.metadata:_kMDItemUserTags`). Empty in the
+         *  core listing; filled by the deferred, visible-range-first `enrich_tags`
+         *  pass (a `getxattr` per path, too costly to run inline over a 100k-dir).
+         *  Survives unrelated watcher re-stats via carry-forward (see `caching.rs`).
+         */
         tags: TagRef[]
+        // Recursive size in bytes (from drive index, None if not indexed)
         recursiveSize: number | null
+        // Recursive physical size on disk in bytes (from drive index, None if not indexed)
         recursivePhysicalSize: number | null
+        // Recursive file count (from drive index, None if not indexed)
         recursiveFileCount: number | null
+        // Recursive dir count (from drive index, None if not indexed)
         recursiveDirCount: number | null
+        /**
+         *  True when the subtree contains symlinks (whose content is omitted from the
+         *  recursive size). Drives the "size omits symlinked content" hint in the UI.
+         *  `None` when the directory isn't indexed yet.
+         */
         recursiveHasSymlinks: boolean | null
+        /**
+         *  Whether `recursive_size` is an exact total (`true`) or a lower bound
+         *  (`false`). Derived backend-side from the subtree's `min_subtree_epoch`
+         *  (`> 0` ⇒ fully covered ⇒ exact). The frontend never sees raw epochs: it
+         *  renders an exact size when `true`, a `≥` lower bound (or `—` when the
+         *  size is 0) when `false`. `None` when the directory isn't indexed yet. See
+         *  the "Honest sizes" model in `indexing/DETAILS.md`.
+         */
         recursiveSizeComplete: boolean | null
+        /**
+         *  Whether the (exact) `recursive_size` was computed at an older volume epoch
+         *  than the current one, so it's accurate-but-stale (the subtree hasn't been
+         *  re-listed since a continuity break). Only meaningful when
+         *  `recursive_size_complete` is `true`; drives the muted "stale" treatment.
+         *  `None` when the directory isn't indexed yet.
+         */
         recursiveSizeStale: boolean | null
+        /**
+         *  When set on a virtual entry, the frontend navigates to this path instead
+         *  of treating the entry as a normal directory listing. Currently set on
+         *  `worktrees/` and `submodules/` entries inside the git portal so they
+         *  open their working dir directly. The field lives on the base
+         *  `FileEntry` schema so every consumer (frontend list views, MCP
+         *  `cmdr://state`, drag-drop, copy preview, Brief/Full renderers) carries
+         *  it for free.
+         */
         redirectToPath: string | null
+        /**
+         *  What a virtual git entry's Size cell states, as a fact rather than a
+         *  sentence: an ahead/behind pair, a count, a pinned commit. The frontend
+         *  words it from the message catalog (cell text plus the tooltip that
+         *  doubles as the aria-label), so it reads in the user's own language.
+         *  `size` keeps the within-category numeric sort key (ahead-count for
+         *  branches, files-changed for commits, item count for category roots);
+         *  cross-category Size sorting is meaningless, and that's an honest
+         *  tradeoff. `None` on every non-portal entry.
+         */
         gitMeta: GitEntryMeta | null
+        /**
+         *  What a restic snapshot's folder row (a dated one, or `latest`) says about
+         *  its backup: the host it ran on, its tags, and the paths it saved. Facts
+         *  only; the frontend words them. `None` on every other entry.
+         */
         resticMeta: ResticSnapshotMeta | null
+        /**
+         *  What a share row on a server's share list (`smb://<server>`) says about its
+         *  share: the server's description of it, shown as the server set it. `None` on
+         *  every other entry.
+         */
         shareMeta: ShareMeta | null
+        /**
+         *  What a server's row on the Servers list (`smb://` on the `network` volume)
+         *  says about its server: protocol, address, status, account, and the row's own
+         *  id. Facts only; the frontend words them. `None` on every other entry.
+         */
         serverMeta: ServerMeta | null
+        /**
+         *  `true` for a file whose bytes sit in a cold storage class and can't be
+         *  read until someone restores them: S3 Glacier Flexible Retrieval or Deep
+         *  Archive, from the listing's `StorageClass`. The pane shows it as
+         *  "archived" (the internals say "cold storage" because `is_archive`
+         *  already means a zip), and a read answers `VolumeError::ColdStorage`.
+         *  A restored object still lists as archived: the listing can't tell.
+         *  `false` on every other backend.
+         */
         inColdStorage: boolean
         /**
-         *  What the row's Size cell shows under each "Size display" setting
-         *  ([`FileEntry::shown_sizes`]): the frontend picks one and decides nothing.
+         *  What the row's Size cell shows under each "Size display" setting (a
+         *  folder's from its recursive sizes), plus whether its two sizes differ
+         *  enough to warn. The frontend picks the field its setting names and
+         *  decides nothing. Derived at serialization, never stored: in Rust, read
+         *  [`FileEntry::shown_sizes`].
          */
         shownSize: ShownSizes
       } | null,
@@ -3624,16 +4050,52 @@ export const commands = {
   getDirStats: (path: string) =>
     typedError<
       {
+        // The directory these totals describe, absolute.
         path: string
+        // Logical bytes over the whole subtree (what the files claim to be).
         recursiveSize: number
+        /**
+         *  Physical bytes over the whole subtree (what they occupy on disk),
+         *  post-dedup for hard links and clones.
+         */
         recursivePhysicalSize: number
+        // Files anywhere under the directory.
         recursiveFileCount: number
+        // Directories anywhere under it, itself excluded.
         recursiveDirCount: number
+        /**
+         *  `true` if any descendant entry (or direct child) is a symlink.
+         *  Used by the UI to surface "size omits symlinked content" hints.
+         */
         recursiveHasSymlinks: boolean
+        /**
+         *  `true` while the indexer has been behind on this directory or a
+         *  descendant for at least two seconds (a big delete/copy in flight). The
+         *  frontend shows a "size updating" hourglass so the number isn't read as
+         *  settled; shorter blips don't count, or it would blink under background
+         *  churn. Sourced from the in-memory `pending_sizes` tracker at build time,
+         *  not the DB. See `indexing/read/pending_sizes.rs`.
+         */
         recursiveSizePending: boolean
+        /**
+         *  Whether `recursive_size` is an exact total (`true`) or a lower bound
+         *  (`false`), derived backend-side from the subtree's `min_subtree_epoch`
+         *  (`> 0` ⇒ exact). The FE renders an exact size when `true`, a `≥` lower
+         *  bound (or `—` when size is 0) when `false`. Raw epochs never cross IPC.
+         *  See the "Honest sizes" model in `indexing/DETAILS.md`.
+         */
         recursiveSizeComplete: boolean
+        /**
+         *  Whether the (exact) `recursive_size` was computed at an older volume epoch
+         *  than the current one (accurate-but-stale). Only meaningful when
+         *  `recursive_size_complete` is `true`; drives the muted "stale" treatment.
+         */
         recursiveSizeStale: boolean
-        // What the folder's Size cell shows under each "Size display" setting.
+        /**
+         *  What the folder's Size cell shows under each "Size display" setting, plus
+         *  whether its two sizes differ enough to warn. Derived at serialization,
+         *  never stored: in Rust, read [`DirStats::shown_sizes`].
+         */
         shownSize: ShownSizes
       } | null,
       string
@@ -10485,23 +10947,56 @@ export type DiffChangeType =
  *  Dir stats keyed by path string. Used at the IPC boundary (the frontend expects
  *  path-keyed dir stats).
  *
- *  `Serialize` is hand-written over [`DirStatsWire`] (`store/dir_stats_wire.rs`),
- *  which adds the derived `shownSize`; `bindings.ts` exports that wire shape.
+ *  `Serialize` is hand-written over a borrowed mirror (`store/dir_stats_wire.rs`)
+ *  that fills `shownSize` from [`DirStats::shown_sizes`] at that moment.
  */
-export type DirStats = DirStatsWire
-
-// The wire shape of [`DirStats`]. Exported to `bindings.ts` as `DirStats`.
-export type DirStatsWire = {
+export type DirStats = {
+  // The directory these totals describe, absolute.
   path: string
+  // Logical bytes over the whole subtree (what the files claim to be).
   recursiveSize: number
+  /**
+   *  Physical bytes over the whole subtree (what they occupy on disk),
+   *  post-dedup for hard links and clones.
+   */
   recursivePhysicalSize: number
+  // Files anywhere under the directory.
   recursiveFileCount: number
+  // Directories anywhere under it, itself excluded.
   recursiveDirCount: number
+  /**
+   *  `true` if any descendant entry (or direct child) is a symlink.
+   *  Used by the UI to surface "size omits symlinked content" hints.
+   */
   recursiveHasSymlinks: boolean
+  /**
+   *  `true` while the indexer has been behind on this directory or a
+   *  descendant for at least two seconds (a big delete/copy in flight). The
+   *  frontend shows a "size updating" hourglass so the number isn't read as
+   *  settled; shorter blips don't count, or it would blink under background
+   *  churn. Sourced from the in-memory `pending_sizes` tracker at build time,
+   *  not the DB. See `indexing/read/pending_sizes.rs`.
+   */
   recursiveSizePending: boolean
+  /**
+   *  Whether `recursive_size` is an exact total (`true`) or a lower bound
+   *  (`false`), derived backend-side from the subtree's `min_subtree_epoch`
+   *  (`> 0` ⇒ exact). The FE renders an exact size when `true`, a `≥` lower
+   *  bound (or `—` when size is 0) when `false`. Raw epochs never cross IPC.
+   *  See the "Honest sizes" model in `indexing/DETAILS.md`.
+   */
   recursiveSizeComplete: boolean
+  /**
+   *  Whether the (exact) `recursive_size` was computed at an older volume epoch
+   *  than the current one (accurate-but-stale). Only meaningful when
+   *  `recursive_size_complete` is `true`; drives the muted "stale" treatment.
+   */
   recursiveSizeStale: boolean
-  // What the folder's Size cell shows under each "Size display" setting.
+  /**
+   *  What the folder's Size cell shows under each "Size display" setting, plus
+   *  whether its two sizes differ enough to warn. Derived at serialization,
+   *  never stored: in Rust, read [`DirStats::shown_sizes`].
+   */
   shownSize: ShownSizes
 }
 
@@ -11658,48 +12153,186 @@ export type FileEncoding =
  *  `None`/empty fields serialize as explicit `null` (no `skip_serializing_if`) so
  *  specta's `validate_exported_command` accepts the type in Unified mode.
  *
- *  `Serialize` is hand-written over [`FileEntryWire`] (`entry/wire.rs`), which adds
- *  the derived `shownSize` ([`FileEntry::shown_sizes`]); `bindings.ts` exports
- *  that wire shape. Deserializing ignores `shownSize`: it's never stored.
+ *  `Serialize` is hand-written over a borrowed mirror (`entry/wire.rs`) that fills
+ *  `shownSize` from [`FileEntry::shown_sizes`] at that moment.
  */
-export type FileEntry = FileEntryWire
-
-// The wire shape of [`FileEntry`]. Exported to `bindings.ts` as `FileEntry`.
-export type FileEntryWire = {
+export type FileEntry = {
+  // The entry's own filename (the last path component).
   name: string
+  // The entry's full path, in the namespace its volume reports.
   path: string
+  // `true` for a directory (and for a symlink the backend resolved to one).
   isDirectory: boolean
+  // `true` when the entry itself is a symlink.
   isSymlink: boolean
+  /**
+   *  `true` when a pane that isn't showing hidden files should leave this entry
+   *  out.
+   *
+   *  [`FileEntry::new`] defaults this to [`is_hidden_by_name`] (a leading dot),
+   *  which is the whole answer for every backend except local POSIX.
+   *  `LocalPosixVolume` additionally ORs in `UF_HIDDEN` (`st_flags`, what
+   *  `chflags hidden` sets; macOS only, always `false` on Linux) and, at a
+   *  volume root only, membership in that root's `/.hidden` file (Finder's
+   *  legacy per-volume hide list, which is why `~/Library`, `/usr`, `/bin`,
+   *  `/private`, and `/Volumes` are invisible in Finder despite carrying no
+   *  dot). Both cost no extra I/O: the flag rides on the `stat`/`lstat` the
+   *  listing already does, and `/.hidden` is read at most once per
+   *  root-directory listing. The `com.apple.FinderInfo` `kIsInvisible` bit is
+   *  deliberately excluded: it needs a `getxattr` per entry, too costly to run
+   *  inline over a 100k-entry directory.
+   */
   isHidden: boolean
+  /**
+   *  `true` when this entry is a file whose extension is a supported browsable
+   *  archive (zip today). Computed extension-only at listing time — no per-file
+   *  byte read, which would be a round-trip-per-file on a remote backend. It
+   *  drives the frontend's Enter fork (navigate INTO the archive); the actual
+   *  magic-byte confirmation happens once at navigation time in the routing
+   *  layer. A directory named `foo.zip` is NOT an archive (its `is_directory`
+   *  wins), so this is always `false` for directories.
+   */
   isArchive: boolean
+  /**
+   *  `true` for a macOS package (`Safari.app`, `Foo.bundle`, …): a directory
+   *  Finder presents as one item. The listing sets it from the name
+   *  ([`crate::file_extension::is_listed_package`], no I/O); for a dotted folder
+   *  the list doesn't know, the app asks macOS once the row is visible and
+   *  patches it in ([`FileEntry::set_package`]). It decides the row's extension
+   *  (`file_extension::NameKind`), its `pkg:` icon, and its accessible kind. The
+   *  frontend names the row a "package" for screen readers from this, ❌ never
+   *  from the `pkg:` prefix of `icon_id`. Always `false` for a file or a symlink.
+   */
   isPackage: boolean
+  // Logical size in bytes. `None` when the backend didn't stat it.
   size: number | null
+  // Physical size on disk in bytes (st_blocks * 512 on Unix, same as size on other platforms)
   physicalSize: number | null
+  /**
+   *  Inode number, when known. Populated by `LocalPosixVolume` from
+   *  `MetadataExt::ino()`; left `None` by MTP, SMB, and InMemory backends
+   *  because their protocols have no inode concept. Consumed by the
+   *  volume-aware delete / copy walkers to dedupe hardlinks the same way
+   *  the local-FS walker does (see `seen_inodes` in
+   *  `crates/cmdr-operations/src/scan.rs`). Non-local backends never produce
+   *  hardlinks, so `None` is the safe default — the dedup loop just treats
+   *  every entry as a unique inode.
+   */
   inode: number | null
+  // Last-modified time, Unix seconds.
   modifiedAt: number | null
+  /**
+   *  Creation time, Unix seconds. Filled only where the volume's
+   *  `Volume::supported_dates` claims it.
+   */
   createdAt: number | null
+  /**
+   *  When the entry was added to its current folder, Unix seconds (macOS
+   *  APFS and HFS+ only). Filled only where the volume's
+   *  `Volume::supported_dates` claims it.
+   */
   addedAt: number | null
+  // POSIX mode bits. `0` when the backend has no permission concept.
   permissions: number
+  // Owning user name, resolved from the uid. Empty when unknown.
   owner: string
+  // Owning group name, resolved from the gid. Empty when unknown.
   group: string
+  // The icon key the frontend resolves to a real image. See [`get_icon_id`].
   iconId: string
+  /**
+   *  macOS Finder tags (`com.apple.metadata:_kMDItemUserTags`). Empty in the
+   *  core listing; filled by the deferred, visible-range-first `enrich_tags`
+   *  pass (a `getxattr` per path, too costly to run inline over a 100k-dir).
+   *  Survives unrelated watcher re-stats via carry-forward (see `caching.rs`).
+   */
   tags: TagRef[]
+  // Recursive size in bytes (from drive index, None if not indexed)
   recursiveSize: number | null
+  // Recursive physical size on disk in bytes (from drive index, None if not indexed)
   recursivePhysicalSize: number | null
+  // Recursive file count (from drive index, None if not indexed)
   recursiveFileCount: number | null
+  // Recursive dir count (from drive index, None if not indexed)
   recursiveDirCount: number | null
+  /**
+   *  True when the subtree contains symlinks (whose content is omitted from the
+   *  recursive size). Drives the "size omits symlinked content" hint in the UI.
+   *  `None` when the directory isn't indexed yet.
+   */
   recursiveHasSymlinks: boolean | null
+  /**
+   *  Whether `recursive_size` is an exact total (`true`) or a lower bound
+   *  (`false`). Derived backend-side from the subtree's `min_subtree_epoch`
+   *  (`> 0` ⇒ fully covered ⇒ exact). The frontend never sees raw epochs: it
+   *  renders an exact size when `true`, a `≥` lower bound (or `—` when the
+   *  size is 0) when `false`. `None` when the directory isn't indexed yet. See
+   *  the "Honest sizes" model in `indexing/DETAILS.md`.
+   */
   recursiveSizeComplete: boolean | null
+  /**
+   *  Whether the (exact) `recursive_size` was computed at an older volume epoch
+   *  than the current one, so it's accurate-but-stale (the subtree hasn't been
+   *  re-listed since a continuity break). Only meaningful when
+   *  `recursive_size_complete` is `true`; drives the muted "stale" treatment.
+   *  `None` when the directory isn't indexed yet.
+   */
   recursiveSizeStale: boolean | null
+  /**
+   *  When set on a virtual entry, the frontend navigates to this path instead
+   *  of treating the entry as a normal directory listing. Currently set on
+   *  `worktrees/` and `submodules/` entries inside the git portal so they
+   *  open their working dir directly. The field lives on the base
+   *  `FileEntry` schema so every consumer (frontend list views, MCP
+   *  `cmdr://state`, drag-drop, copy preview, Brief/Full renderers) carries
+   *  it for free.
+   */
   redirectToPath: string | null
+  /**
+   *  What a virtual git entry's Size cell states, as a fact rather than a
+   *  sentence: an ahead/behind pair, a count, a pinned commit. The frontend
+   *  words it from the message catalog (cell text plus the tooltip that
+   *  doubles as the aria-label), so it reads in the user's own language.
+   *  `size` keeps the within-category numeric sort key (ahead-count for
+   *  branches, files-changed for commits, item count for category roots);
+   *  cross-category Size sorting is meaningless, and that's an honest
+   *  tradeoff. `None` on every non-portal entry.
+   */
   gitMeta: GitEntryMeta | null
+  /**
+   *  What a restic snapshot's folder row (a dated one, or `latest`) says about
+   *  its backup: the host it ran on, its tags, and the paths it saved. Facts
+   *  only; the frontend words them. `None` on every other entry.
+   */
   resticMeta: ResticSnapshotMeta | null
+  /**
+   *  What a share row on a server's share list (`smb://<server>`) says about its
+   *  share: the server's description of it, shown as the server set it. `None` on
+   *  every other entry.
+   */
   shareMeta: ShareMeta | null
+  /**
+   *  What a server's row on the Servers list (`smb://` on the `network` volume)
+   *  says about its server: protocol, address, status, account, and the row's own
+   *  id. Facts only; the frontend words them. `None` on every other entry.
+   */
   serverMeta: ServerMeta | null
+  /**
+   *  `true` for a file whose bytes sit in a cold storage class and can't be
+   *  read until someone restores them: S3 Glacier Flexible Retrieval or Deep
+   *  Archive, from the listing's `StorageClass`. The pane shows it as
+   *  "archived" (the internals say "cold storage" because `is_archive`
+   *  already means a zip), and a read answers `VolumeError::ColdStorage`.
+   *  A restored object still lists as archived: the listing can't tell.
+   *  `false` on every other backend.
+   */
   inColdStorage: boolean
   /**
-   *  What the row's Size cell shows under each "Size display" setting
-   *  ([`FileEntry::shown_sizes`]): the frontend picks one and decides nothing.
+   *  What the row's Size cell shows under each "Size display" setting (a
+   *  folder's from its recursive sizes), plus whether its two sizes differ
+   *  enough to warn. The frontend picks the field its setting names and
+   *  decides nothing. Derived at serialization, never stored: in Rust, read
+   *  [`FileEntry::shown_sizes`].
    */
   shownSize: ShownSizes
 }
@@ -21733,16 +22366,10 @@ export type SearchResult = {
 /**
  *  One search hit.
  *
- *  `Serialize` is hand-written over [`SearchResultEntryWire`], which adds the
- *  derived `shownSize`; `bindings.ts` exports that wire shape.
+ *  `Serialize` is hand-written over a borrowed mirror that fills `shownSize`
+ *  from [`SearchResultEntry::shown_sizes`] at that moment.
  */
-export type SearchResultEntry = SearchResultEntryWire
-
-/**
- *  The wire shape of [`SearchResultEntry`]: its fields plus the derived
- *  `shownSize`. Exported to `bindings.ts` as `SearchResultEntry`.
- */
-export type SearchResultEntryWire = {
+export type SearchResultEntry = {
   name: string
   path: string
   parentPath: string
@@ -21750,6 +22377,10 @@ export type SearchResultEntryWire = {
   size: number | null
   modifiedAt: number | null
   iconId: string
+  /**
+   *  What the hit's Size cell shows under each "Size display" setting. Derived
+   *  at serialization, never stored: in Rust, read [`SearchResultEntry::shown_sizes`].
+   */
   shownSize: ShownSizes
 }
 
@@ -23101,6 +23732,12 @@ export type ShownSizes = {
    *  file is that big, it just isn't here yet.
    */
   smart: number | null
+  /**
+   *  Whether the content and on-disk sizes differ enough to change a decision
+   *  (compression, sparse files): see [`on_disk_differs`]. Drives the row's
+   *  "sizes differ" warning and `cmdr://state`'s `(N on disk)` marker.
+   */
+  onDiskDiffers: boolean
 }
 
 /**

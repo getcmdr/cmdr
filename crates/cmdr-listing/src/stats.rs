@@ -82,11 +82,16 @@ fn listing_stats(visible: VisibleRows<'_>, selected_indices: Option<&[usize]>) -
     }
 
     let selected = selected_indices.map(|indices| {
+        // A row counts once however often it's named, so the selection stays a subset of
+        // the total (#1357). A bitmap over the rows: one pass, no sort.
+        let mut seen = vec![false; visible.len()];
         let mut selected = Tally::default();
         for &idx in indices {
-            if let Some(entry) = visible.get(idx) {
-                selected.add(entry);
+            let Some(entry) = visible.get(idx) else { continue };
+            if std::mem::replace(&mut seen[idx], true) {
+                continue;
             }
+            selected.add(entry);
         }
         selected
     });

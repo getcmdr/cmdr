@@ -20,7 +20,8 @@ const fakeMeasure = (text: string): number => text.length * 7
 function entry(overrides: Partial<FileEntry>): FileEntry {
   const shown = overrides.isDirectory ? overrides.recursiveSize : (overrides.size ?? 0)
   return {
-    shownSize: shown === undefined ? undefined : { logical: shown, physical: shown, smart: shown },
+    shownSize:
+      shown === undefined ? undefined : { logical: shown, physical: shown, smart: shown, onDiskDiffers: false },
     name: 'file.txt',
     path: '/x/file.txt',
     isDirectory: false,
@@ -442,7 +443,12 @@ describe('computeFullListColumnWidths', () => {
         recursiveFileCount: 1,
         recursiveDirCount: 0,
         recursiveHasSymlinks: false,
-        shownSize: { logical: 999_999_999_999, physical: 999_999_999_999, smart: 999_999_999_999 },
+        shownSize: {
+          logical: 999_999_999_999,
+          physical: 999_999_999_999,
+          smart: 999_999_999_999,
+          onDiskDiffers: false,
+        },
       },
     })
     expect(withParent.size).toBeGreaterThan(without.size)

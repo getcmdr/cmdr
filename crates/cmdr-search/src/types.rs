@@ -1,6 +1,6 @@
 //! Pure data definitions for search queries and results.
 
-use cmdr_fs::entry::ShownSizes;
+use cmdr_fs::entry::{ShownOnWire, ShownSizes};
 use serde::{Deserialize, Serialize};
 
 // ── Query types ──────────────────────────────────────────────────────
@@ -146,11 +146,10 @@ pub struct SearchResult {
 
 /// One search hit.
 ///
-/// `Serialize` is hand-written over [`SearchResultEntryWire`], which adds the
-/// derived `shownSize`; `bindings.ts` exports that wire shape.
+/// `Serialize` is hand-written over a borrowed mirror that fills `shownSize`
+/// from [`SearchResultEntry::shown_sizes`] at that moment.
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-#[specta(type = SearchResultEntryWire<'static>)]
 pub struct SearchResultEntry {
     pub name: String,
     pub path: String,
@@ -162,6 +161,10 @@ pub struct SearchResultEntry {
     /// Internal entry ID for batch dir_stats lookup. Not sent to frontend.
     #[serde(skip)]
     pub entry_id: i64,
+    /// What the hit's Size cell shows under each "Size display" setting. Derived
+    /// at serialization, never stored: in Rust, read [`SearchResultEntry::shown_sizes`].
+    #[specta(type = ShownSizes)]
+    pub shown_size: ShownOnWire,
 }
 
 impl SearchResultEntry {
@@ -178,10 +181,10 @@ impl SearchResultEntry {
     }
 }
 
-/// The wire shape of [`SearchResultEntry`]: its fields plus the derived
-/// `shownSize`. Exported to `bindings.ts` as `SearchResultEntry`.
-#[derive(Serialize, specta::Type)]
-#[serde(rename = "SearchResultEntry", rename_all = "camelCase")]
+/// The wire shape of [`SearchResultEntry`], with `shownSize` filled in.
+/// `bindings.ts` describes it from `SearchResultEntry`'s own derive.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct SearchResultEntryWire<'a> {
     name: &'a str,
     path: &'a str,
@@ -205,6 +208,7 @@ impl Serialize for SearchResultEntry {
             modified_at,
             icon_id,
             entry_id: _,
+            shown_size: _,
         } = self;
         SearchResultEntryWire {
             name,
@@ -244,6 +248,7 @@ mod tests {
             modified_at: None,
             icon_id: "file".into(),
             entry_id: 7,
+            shown_size: Default::default(),
         }
     }
 
@@ -252,7 +257,7 @@ mod tests {
         let json = serde_json::to_value(hit(false, Some(400))).expect("serializes");
         assert_eq!(
             json["shownSize"],
-            serde_json::json!({ "logical": 400, "physical": 400, "smart": 400 })
+            serde_json::json!({ "logical": 400, "physical": 400, "smart": 400, "onDiskDiffers": false })
         );
         assert!(json.get("entryId").is_none());
     }
@@ -354,6 +359,7 @@ mod tests {
                 modified_at: Some(1000),
                 icon_id: "ext:pdf".to_string(),
                 entry_id: 42,
+                shown_size: Default::default(),
             }],
             total_count: 1,
             uncovered_scopes: Vec::new(),

@@ -23,7 +23,6 @@ import {
   LOWER_BOUND_GLYPH,
   extCellText,
   shownSize,
-  hasSizeMismatch,
   showsPausedSizeWarning,
   wordGitMeta,
 } from './full-list-utils'
@@ -299,11 +298,7 @@ function sizeIconSuffixForEntry(
     // wrong ones and clips the glyph on exactly the rows that show it.
     if (isUpdating) suffix += SIZE_ICON_WIDTH
   }
-  if (showSizeMismatchWarning) {
-    const logical = entry.isDirectory ? entry.recursiveSize : entry.size
-    const physical = entry.isDirectory ? entry.recursivePhysicalSize : entry.physicalSize
-    if (hasSizeMismatch(logical, physical)) suffix += SIZE_ICON_WIDTH
-  }
+  if (showSizeMismatchWarning && entry.shownSize?.onDiskDiffers === true) suffix += SIZE_ICON_WIDTH
   return suffix
 }
 

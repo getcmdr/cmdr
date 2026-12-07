@@ -1,4 +1,4 @@
-use super::{ShownSizes, ShownSums};
+use super::{ShownSizes, ShownSums, on_disk_differs};
 use proptest::prelude::*;
 
 #[test]
@@ -25,6 +25,7 @@ fn no_on_disk_size_falls_back_to_the_content_size() {
             logical: Some(7),
             physical: Some(7),
             smart: Some(7),
+            on_disk_differs: false,
         }
     );
 }
@@ -37,9 +38,32 @@ fn no_content_size_shows_the_on_disk_one_where_it_can() {
             logical: None,
             physical: Some(4_096),
             smart: Some(4_096),
+            on_disk_differs: false,
         }
     );
     assert_eq!(ShownSizes::of(None, None), ShownSizes::default());
+}
+
+#[test]
+fn on_disk_differs_needs_both_a_half_and_200_mb() {
+    // Both thresholds, either direction.
+    assert!(on_disk_differs(Some(600_000_000), Some(300_000_000)));
+    assert!(on_disk_differs(Some(300_000_000), Some(600_000_000)));
+    // Exactly at both boundaries: 200 MB apart, 50% of the smaller.
+    assert!(on_disk_differs(Some(600_000_000), Some(400_000_000)));
+    // Just under the absolute one.
+    assert!(!on_disk_differs(Some(599_999_999), Some(400_000_000)));
+    // Relative only (50 MB apart), absolute only (25%).
+    assert!(!on_disk_differs(Some(100_000_000), Some(50_000_000)));
+    assert!(!on_disk_differs(Some(1_000_000_000), Some(800_000_000)));
+    // Equal, a zero side (a dataless placeholder), or a missing side.
+    assert!(!on_disk_differs(Some(1_000_000_000), Some(1_000_000_000)));
+    assert!(!on_disk_differs(Some(500_000_000), Some(0)));
+    assert!(!on_disk_differs(Some(0), Some(500_000_000)));
+    assert!(!on_disk_differs(None, Some(500_000_000)));
+    assert!(!on_disk_differs(Some(500_000_000), None));
+    // And it rides on the row's shown sizes.
+    assert!(ShownSizes::of(Some(600_000_000), Some(300_000_000)).on_disk_differs);
 }
 
 #[test]
@@ -57,7 +81,11 @@ fn a_serialized_entry_carries_its_shown_sizes_and_reads_back() {
     assert_eq!(json["shownSize"]["smart"], 600_000);
     assert_eq!(json["shownSize"]["physical"], 0);
     assert!(json.get("nodeId").is_none());
+    let mut without = json.clone();
     let back: FileEntry = serde_json::from_value(json).expect("reads back, ignoring shownSize");
+    assert_eq!(back.size, Some(600_000));
+    without.as_object_mut().expect("an object").remove("shownSize");
+    let back: FileEntry = serde_json::from_value(without).expect("reads back without shownSize too");
     assert_eq!(back.size, Some(600_000));
 
     let mut folder = FileEntry::new("dir".into(), "/dir".into(), true, false);

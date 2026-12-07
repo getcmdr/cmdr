@@ -178,6 +178,7 @@ mod tests {
             recursive_size_pending_changes_in: None,
             recursive_size_complete: complete,
             recursive_size_stale: stale,
+            shown_size: Default::default(),
         }
     }
 

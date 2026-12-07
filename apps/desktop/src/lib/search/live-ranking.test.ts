@@ -20,7 +20,7 @@ function entry(name: string, modifiedAt: number | null = 1_700_000_000): SearchR
     size: 10,
     modifiedAt,
     iconId: 'ext:txt',
-    shownSize: { logical: null, physical: null, smart: null },
+    shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
   }
 }
 

@@ -255,7 +255,7 @@ const SAMPLE_RESULT: SearchResultEntry = {
   size: 1000,
   modifiedAt: 1_700_000_000,
   iconId: 'ext:jpg',
-  shownSize: { logical: null, physical: null, smart: null },
+  shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
 }
 
 describe('QueryDialog title bar', () => {

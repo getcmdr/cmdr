@@ -211,6 +211,7 @@ fn listing_entry(path: &str) -> FileEntry {
         share_meta: None,
         server_meta: None,
         in_cold_storage: false,
+        shown_size: Default::default(),
     }
 }
 

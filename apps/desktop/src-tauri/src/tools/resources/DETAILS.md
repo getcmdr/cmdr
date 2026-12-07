@@ -75,7 +75,7 @@ A directory's recursive size is a claim of varying strength, and `cmdr://state` 
 - **no size at all** — incomplete AND nothing known below yet. `≥0 B` would read as a measurement; the UI shows its `<dir>` placeholder for the same reason.
 - **`[size-unsettled]`** — the number can still move: a walk is on this dir, above it, or below it (the roll-up repairs ancestors), the volume is aggregating, or its own writes are in flight. The "size updating" hourglass, verbatim. A status, so it shows with or without details.
 - **`[size-stale]`** — exact, but computed at an older volume epoch.
-- **`(1 GB on disk)`** — the allocated-blocks total (`recursivePhysicalSize`), included only when it diverges from the logical total by BOTH ≥50% relative and ≥200 MB absolute. Same threshold as the UI's `hasSizeMismatch` (`full-list-utils.ts`), so the two surfaces never disagree about which folders are worth a second look; below it the second number is pure tokens.
+- **`(1 GB on disk)`** — the allocated-blocks total (`recursivePhysicalSize`), included only when it diverges from the logical total by BOTH ≥50% relative and ≥200 MB absolute. The threshold is `cmdr_fs::entry::on_disk_differs`, the same answer the UI reads off `shownSize.onDiskDiffers`, so the two surfaces never disagree about which folders are worth a second look; below it the second number is pure tokens.
 
 **Gotcha**: on-disk counts every hard link and every APFS clone in full, so it is NOT "what deleting this would free". A `target/` dir with rustc's hard-linked codegen objects, or an APFS-cloned worktree, reports the same bytes twice over. Deduplicating needs `DISTINCT inode` over the subtree, which doesn't roll up into `dir_stats` the way a sum does.
 

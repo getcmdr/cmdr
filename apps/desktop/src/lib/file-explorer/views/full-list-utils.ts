@@ -418,20 +418,6 @@ export function shownStatsSizes(
   }
 }
 
-/**
- * Whether content and on-disk sizes differ enough to warrant a warning icon.
- * Both conditions must be true: ≥50% relative difference AND ≥200 MB absolute difference.
- */
-// Group A wire-format: callers pass IPC-derived `number | null` values directly.
-// Use `== null` so both `null` and `undefined` count as "no value".
-export function hasSizeMismatch(logical: number | null | undefined, physical: number | null | undefined): boolean {
-  if (logical == null || physical == null) return false
-  if (logical === 0 || physical === 0) return false
-  const diff = Math.abs(logical - physical)
-  const smaller = Math.min(logical, physical)
-  return diff >= smaller * 0.5 && diff >= 200_000_000
-}
-
 /** Formats a byte count as colored HTML digit triads (same colors as the size column). */
 function formatBytesHtml(bytes: number): string {
   return formatSizeTriads(bytes)

@@ -500,7 +500,8 @@ describe('createPanePointer', () => {
     }
 
     it("sends the one row's own size when the click landed outside the selection", async () => {
-      await createPanePointer(deps).handleContextMenu(entryOf({ size: 2_100_000 }))
+      const shownSize = { logical: 2_100_000, physical: 2_101_248, smart: 2_100_000, onDiskDiffers: false }
+      await createPanePointer(deps).handleContextMenu(entryOf({ size: 2_100_000, shownSize }))
       expect(targetArg()).toEqual({ countText: undefined, sizeText: '2.10 MB' })
     })
 

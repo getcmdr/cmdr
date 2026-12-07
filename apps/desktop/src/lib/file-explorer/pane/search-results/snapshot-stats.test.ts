@@ -24,7 +24,7 @@ function row(overrides: Partial<SearchResultEntry> = {}): SearchResultEntry {
     size,
     modifiedAt: 1_700_000_000,
     iconId: 'file',
-    shownSize: { logical: shown, physical: shown, smart: shown },
+    shownSize: { logical: shown, physical: shown, smart: shown, onDiskDiffers: false },
     ...overrides,
   }
 }
@@ -47,7 +47,10 @@ describe('computeSnapshotStats', () => {
 
   it('sums the on-disk and smart sizes the backend gave each row', () => {
     const stats = computeSnapshotStats(
-      [row({ size: 100 }), row({ size: 50, shownSize: { logical: 50, physical: 4_096, smart: 50 } })],
+      [
+        row({ size: 100 }),
+        row({ size: 50, shownSize: { logical: 50, physical: 4_096, smart: 50, onDiskDiffers: false } }),
+      ],
       [0],
     )
     expect(stats.totalPhysicalSize).toBe(100 + 4_096)

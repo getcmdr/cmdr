@@ -20,7 +20,8 @@
  */
 
 import { formatSizeText } from './selection-info-utils'
-import { shownStatsSizes } from '../views/full-list-utils'
+import { shownSize, shownStatsSizes } from '../views/full-list-utils'
+import type { ShownSizes } from '#lib/ipc/bindings.js'
 import type { ListingStats } from '../types'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -30,15 +31,16 @@ import { getFileSizeFormat, getFileSizeUnit, getSizeDisplayMode } from '#lib/set
 export interface SizedRow {
   isDirectory: boolean
   /**
-   * Absent when the backend has no size for this row yet. Optional AND nullable,
-   * because `FileEntry.size` is optional while the search backend's is a serialized
-   * `Option` (`null`).
+   * The backend's per-row sizes under each "Size display" setting, so the header shows
+   * what the row's Size cell shows. Absent when the backend sent none (a synthetic row).
    */
-  size?: number | null
+  shownSize?: ShownSizes | null
 }
 
 /**
  * The byte count the header should show for these rows, or `null` for "show none".
+ * Each row counts the size its Size cell shows under the user's "Size display"
+ * setting (the backend's `shownSize`), so the header agrees with the row it names.
  *
  * `null` whenever the answer wouldn't be honest:
  * - **no rows** — nothing to total;
@@ -49,10 +51,12 @@ export interface SizedRow {
  */
 export function contextMenuSizeBytes(rows: readonly SizedRow[]): number | null {
   if (rows.length === 0) return null
+  const mode = getSizeDisplayMode()
   let total = 0
   for (const row of rows) {
-    if (row.isDirectory || row.size == null) return null
-    total += row.size
+    const size = row.isDirectory ? undefined : shownSize(row.shownSize, mode)
+    if (size === undefined) return null
+    total += size
   }
   return total
 }

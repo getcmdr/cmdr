@@ -87,6 +87,7 @@ fn rows(n: usize) -> Vec<SearchResultEntry> {
             modified_at: Some(1_735_689_600),
             icon_id: "pdf".to_string(),
             entry_id: i as i64,
+            shown_size: Default::default(),
         })
         .collect()
 }
@@ -148,6 +149,7 @@ fn a_hit_carries_both_the_raw_number_and_the_spoken_one() {
         modified_at: Some(1_735_689_600),
         icon_id: "pdf".to_string(),
         entry_id: 1,
+        shown_size: Default::default(),
     }];
     fabricated.match_count = 1;
 
@@ -183,6 +185,7 @@ fn a_size_the_index_has_no_number_for_stays_absent() {
         modified_at: None,
         icon_id: "dir".to_string(),
         entry_id: 2,
+        shown_size: Default::default(),
     }];
 
     let json = serde_json::to_value(shape_answer(fabricated, true)).expect("the result serializes");

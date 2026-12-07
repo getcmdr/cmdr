@@ -24,7 +24,7 @@ export const SAMPLE_ENTRY: SearchResultEntry = {
   size: 1000,
   modifiedAt: 1_700_000_000,
   iconId: 'ext:jpg',
-  shownSize: { logical: null, physical: null, smart: null },
+  shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
 }
 
 /** Builds `n` distinct result rows so cursor-index assertions can tell them apart. */

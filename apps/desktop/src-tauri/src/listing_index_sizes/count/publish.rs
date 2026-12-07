@@ -35,6 +35,7 @@ pub(super) fn reading(folder: &str, progress: ListingProgress, physical: u64, wa
         recursive_size_pending_changes_in: None,
         recursive_size_complete: walk == Walk::Done,
         recursive_size_stale: false,
+        shown_size: Default::default(),
     }
 }
 

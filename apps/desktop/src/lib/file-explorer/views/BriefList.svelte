@@ -51,7 +51,6 @@
     import { getDirStatsBatch } from '#lib/tauri-commands/index.js'
     import {
         buildDirSizeTooltip,
-        hasSizeMismatch,
         isDirSizeUpdating,
         isHiddenRowDimmed,
         wordResticSnapshot,
@@ -983,7 +982,7 @@
         if (!base) return undefined
 
         // Prepend mismatch warning when applicable
-        if (showSizeMismatchWarning && hasSizeMismatch(file.recursiveSize, file.recursivePhysicalSize)) {
+        if (showSizeMismatchWarning && file.shownSize?.onDiskDiffers === true) {
             const baseHtml = typeof base === 'object' ? base.html : base
             return { html: 'Content and on-disk sizes differ significantly.<br><br>' + baseHtml }
         }

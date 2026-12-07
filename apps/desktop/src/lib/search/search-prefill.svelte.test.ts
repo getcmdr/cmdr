@@ -31,7 +31,7 @@ describe('applySearchPrefill', () => {
         size: 10,
         modifiedAt: 0,
         iconId: 'ext:pdf',
-        shownSize: { logical: null, physical: null, smart: null },
+        shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
       },
     ])
     searchQueryState.setLastRunQuery('invoices')

@@ -31,18 +31,24 @@ function statsOf(over: Partial<ListingStats> = {}): ListingStats {
   }
 }
 
+/** A row whose shown sizes all equal `size` (or none, for `null`). */
+function row(isDirectory: boolean, size: number | null) {
+  return { isDirectory, shownSize: { logical: size, physical: size, smart: size, onDiskDiffers: false } }
+}
+
 describe('contextMenuSizeBytes', () => {
   it('totals the rows it is given', () => {
-    expect(
-      contextMenuSizeBytes([
-        { isDirectory: false, size: 100 },
-        { isDirectory: false, size: 23 },
-      ]),
-    ).toBe(123)
+    expect(contextMenuSizeBytes([row(false, 100), row(false, 23)])).toBe(123)
   })
 
   it('answers with the one size for one row', () => {
-    expect(contextMenuSizeBytes([{ isDirectory: false, size: 2_100_000 }])).toBe(2_100_000)
+    expect(contextMenuSizeBytes([row(false, 2_100_000)])).toBe(2_100_000)
+  })
+
+  it('counts the size the row shows under the size setting (smart by default)', () => {
+    // A tiny file in a 4 KiB block shows its content size; the header follows the row.
+    const tiny = { isDirectory: false, shownSize: { logical: 10, physical: 4_096, smart: 10, onDiskDiffers: false } }
+    expect(contextMenuSizeBytes([tiny])).toBe(10)
   })
 
   it('has no answer for no rows', () => {
@@ -52,23 +58,14 @@ describe('contextMenuSizeBytes', () => {
   it('has no answer once a folder is involved', () => {
     // A folder's size is its subtree's, which the index may still be walking; the pane
     // shows `<dir>` rather than a number, and the header must not disagree.
-    expect(contextMenuSizeBytes([{ isDirectory: true, size: 4096 }])).toBeNull()
-    expect(
-      contextMenuSizeBytes([
-        { isDirectory: false, size: 100 },
-        { isDirectory: true, size: 4096 },
-      ]),
-    ).toBeNull()
+    expect(contextMenuSizeBytes([row(true, 4096)])).toBeNull()
+    expect(contextMenuSizeBytes([row(false, 100), row(true, 4096)])).toBeNull()
   })
 
   it('has no answer when a row has no size yet', () => {
     // ❌ Not a partial sum: it would silently understate the pile.
-    expect(
-      contextMenuSizeBytes([
-        { isDirectory: false, size: 100 },
-        { isDirectory: false, size: null },
-      ]),
-    ).toBeNull()
+    expect(contextMenuSizeBytes([row(false, 100), row(false, null)])).toBeNull()
+    expect(contextMenuSizeBytes([row(false, 100), { isDirectory: false }])).toBeNull()
   })
 })
 

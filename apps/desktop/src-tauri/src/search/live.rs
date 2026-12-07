@@ -169,6 +169,7 @@ fn live_result_entry(entry: &CoveredEntry, path: &str, home_dir: Option<&str>) -
         size: entry.logical_size,
         modified_at: entry.modified_at,
         entry_id: 0,
+        shown_size: Default::default(),
     }
 }
 

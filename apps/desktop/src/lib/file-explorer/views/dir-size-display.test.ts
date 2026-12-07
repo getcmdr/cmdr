@@ -13,7 +13,6 @@ import {
   shownSize,
   shownStatsSizes,
   buildFileSizeTooltip,
-  hasSizeMismatch,
 } from './full-list-utils'
 
 // Mock settings store (required by full-list-utils)
@@ -279,7 +278,7 @@ describe('buildDirSizeTooltip', () => {
 
 // The rule itself is the backend's (`ShownSizes::of`, `cmdr-fs`); these pin only the pick.
 describe('shownSize', () => {
-  const sizes = { logical: 100, physical: 4_096, smart: 100 }
+  const sizes = { logical: 100, physical: 4_096, smart: 100, onDiskDiffers: false }
 
   it('picks the field the setting names', () => {
     expect(shownSize(sizes, 'logical')).toBe(100)
@@ -289,7 +288,7 @@ describe('shownSize', () => {
 
   it('returns undefined when the backend has no size to show', () => {
     expect(shownSize(undefined, 'smart')).toBeUndefined()
-    expect(shownSize({ logical: null, physical: null, smart: null }, 'physical')).toBeUndefined()
+    expect(shownSize({ logical: null, physical: null, smart: null, onDiskDiffers: false }, 'physical')).toBeUndefined()
   })
 })
 
@@ -311,66 +310,6 @@ describe('shownStatsSizes', () => {
     expect(shownStatsSizes(stats, 'logical')).toEqual({ total: 1_000_100, selected: 1_000_000 })
     expect(shownStatsSizes(stats, 'physical')).toEqual({ total: 4_096, selected: 0 })
     expect(shownStatsSizes(stats, 'smart')).toEqual({ total: 1_000_100, selected: 1_000_000 })
-  })
-})
-
-// ============================================================================
-// hasSizeMismatch
-// ============================================================================
-
-describe('hasSizeMismatch', () => {
-  it('returns false when logical is undefined', () => {
-    expect(hasSizeMismatch(undefined, 500_000_000)).toBe(false)
-  })
-
-  it('returns false when physical is undefined', () => {
-    expect(hasSizeMismatch(500_000_000, undefined)).toBe(false)
-  })
-
-  it('returns false when both are undefined', () => {
-    expect(hasSizeMismatch(undefined, undefined)).toBe(false)
-  })
-
-  it('returns false when logical is zero', () => {
-    expect(hasSizeMismatch(0, 500_000_000)).toBe(false)
-  })
-
-  it('returns false when physical is zero', () => {
-    expect(hasSizeMismatch(500_000_000, 0)).toBe(false)
-  })
-
-  it('returns false when sizes are equal', () => {
-    expect(hasSizeMismatch(1_000_000_000, 1_000_000_000)).toBe(false)
-  })
-
-  it('returns true when both thresholds are met (50% and 200 MB)', () => {
-    // 600 MB logical, 300 MB physical → diff = 300 MB (>200 MB), 300/300 = 100% (>50%)
-    expect(hasSizeMismatch(600_000_000, 300_000_000)).toBe(true)
-    expect(hasSizeMismatch(300_000_000, 600_000_000)).toBe(true)
-  })
-
-  it('returns false when only percentage threshold is met but not absolute', () => {
-    // 300 MB logical, 100 MB physical → diff = 200 MB, 200/100 = 200% (>50%)
-    // BUT diff = 200 MB which is exactly 200_000_000, need >= so this is true
-    // Use smaller values: 100 MB vs 50 MB → diff = 50 MB (<200 MB), 50/50 = 100% (>50%)
-    expect(hasSizeMismatch(100_000_000, 50_000_000)).toBe(false)
-  })
-
-  it('returns false when only absolute threshold is met but not percentage', () => {
-    // 1 GB logical, 800 MB physical → diff = 200 MB (>=200 MB), but 200/800 = 25% (<50%)
-    expect(hasSizeMismatch(1_000_000_000, 800_000_000)).toBe(false)
-  })
-
-  it('returns true at exact boundary (200 MB diff, 50% relative)', () => {
-    // 600 MB logical, 400 MB physical → diff = 200 MB (>=200 MB), 200/400 = 50% (>=50%)
-    expect(hasSizeMismatch(600_000_000, 400_000_000)).toBe(true)
-  })
-
-  it('returns false just under the absolute boundary', () => {
-    // 599_999_999 logical, 399_999_999 physical → diff = 200_000_000, 200M/400M = 50%
-    // Actually that's at boundary. Use: diff = 199_999_999
-    // 599_999_999 logical, 400_000_000 physical → diff = 199_999_999 (<200 MB)
-    expect(hasSizeMismatch(599_999_999, 400_000_000)).toBe(false)
   })
 })
 

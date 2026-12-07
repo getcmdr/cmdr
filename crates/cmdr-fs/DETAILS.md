@@ -73,7 +73,10 @@ the next section.
   `src/entry/wire.rs`: `FileEntry`'s hand-written `Serialize` over a borrowed mirror that adds `shownSize`, derived at
   serialization so none of the many writers of `size` / `physical_size` / `recursive_*` can leave it stale; `DirStats`
   (`cmdr-index`) and `SearchResultEntry` (`cmdr-search`) carry the same pattern. The mirrors destructure exhaustively,
-  so a new field won't compile until the wire carries it.
+  so a new field won't compile until the wire carries it. The struct's own `shown_size: ShownOnWire` field holds
+  nothing; its `#[specta(type = ShownSizes)]` lets `bindings.ts` come from the struct's derive, field docs included (a
+  `specta(type = Mirror)` on the container dropped every doc), and `ShownOnWire`'s `Deserialize` takes the field present
+  or absent without a `#[serde(default)]`, which would make it optional in the bindings.
 - `sqlite_util.rs`: the ONE process-wide page-cache slab, the connection factories every store opens through, the one
   way a database file is deleted, and freelist reclamation (`run_incremental_vacuum` drains to a cap;
   `run_incremental_vacuum_slice` also stops at a time budget, for a writer that must not hold its queue).

@@ -61,7 +61,6 @@
         isDirSizeUpdating,
         LOWER_BOUND_GLYPH,
         showsPausedSizeWarning,
-        hasSizeMismatch,
         extCellText,
         wordResticSnapshot,
         rowDescription,
@@ -1168,7 +1167,7 @@
                                             ><Icon name="triangle-alert" size={12} /></span
                                         >
                                     {/if}
-                                    {#if showSizeMismatchWarning && hasSizeMismatch(file.recursiveSize, file.recursivePhysicalSize)}
+                                    {#if showSizeMismatchWarning && file.shownSize?.onDiskDiffers === true}
                                         {@const dirTooltip = buildDirSizeTooltip(
                                             file.recursiveSize,
                                             file.recursivePhysicalSize,

@@ -79,6 +79,7 @@ impl RowSizes {
             recursive_size_pending_changes_in: None,
             recursive_size_complete: false,
             recursive_size_stale: false,
+            shown_size: Default::default(),
         }
     }
 
@@ -113,6 +114,7 @@ mod tests {
             recursive_size_pending_changes_in: None,
             recursive_size_complete: true,
             recursive_size_stale: false,
+            shown_size: Default::default(),
         }
     }
 

@@ -50,8 +50,7 @@ use platform::{group_name_of, user_name_of};
 
 mod shown_size;
 mod wire;
-pub use shown_size::{ShownSizes, ShownSums};
-use wire::FileEntryWire;
+pub use shown_size::{ShownOnWire, ShownSizes, ShownSums, on_disk_differs};
 
 /// Whether a name alone marks an entry hidden: a leading dot, the universal
 /// Unix convention every backend understands with no I/O at all.
@@ -151,12 +150,10 @@ impl ListedNode {
 /// `None`/empty fields serialize as explicit `null` (no `skip_serializing_if`) so
 /// specta's `validate_exported_command` accepts the type in Unified mode.
 ///
-/// `Serialize` is hand-written over [`FileEntryWire`] (`entry/wire.rs`), which adds
-/// the derived `shownSize` ([`FileEntry::shown_sizes`]); `bindings.ts` exports
-/// that wire shape. Deserializing ignores `shownSize`: it's never stored.
+/// `Serialize` is hand-written over a borrowed mirror (`entry/wire.rs`) that fills
+/// `shownSize` from [`FileEntry::shown_sizes`] at that moment.
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-#[specta(type = FileEntryWire<'static>)]
 pub struct FileEntry {
     /// The entry's own filename (the last path component).
     pub name: String,
@@ -307,6 +304,13 @@ pub struct FileEntry {
     /// A restored object still lists as archived: the listing can't tell.
     /// `false` on every other backend.
     pub in_cold_storage: bool,
+    /// What the row's Size cell shows under each "Size display" setting (a
+    /// folder's from its recursive sizes), plus whether its two sizes differ
+    /// enough to warn. The frontend picks the field its setting names and
+    /// decides nothing. Derived at serialization, never stored: in Rust, read
+    /// [`FileEntry::shown_sizes`].
+    #[specta(type = ShownSizes)]
+    pub shown_size: ShownOnWire,
 }
 
 impl FileEntry {
@@ -347,6 +351,7 @@ impl FileEntry {
             share_meta: None,
             server_meta: None,
             in_cold_storage: false,
+            shown_size: ShownOnWire,
         }
     }
 

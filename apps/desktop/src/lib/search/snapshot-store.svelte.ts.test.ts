@@ -28,7 +28,7 @@ function makeEntry(name: string): SearchResultEntry {
     size: 100,
     modifiedAt: 1_700_000_000,
     iconId: 'ext:txt',
-    shownSize: { logical: null, physical: null, smart: null },
+    shownSize: { logical: null, physical: null, smart: null, onDiskDiffers: false },
   }
 }
 

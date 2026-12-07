@@ -135,22 +135,12 @@ pub(crate) fn recursive_size_text(file: &PaneFileEntry) -> Option<String> {
 /// total enough to change a decision (compression, sparse files, cloud
 /// placeholders), else `None` so the common case costs nothing.
 ///
-/// Thresholds mirror the UI's `hasSizeMismatch` (`full-list-utils.ts`): BOTH a
-/// ≥50% relative gap AND a ≥200 MB absolute one. Keeping the two surfaces on
-/// one rule is what stops `cmdr://state` and the file list from disagreeing
-/// about which folders are worth a second look.
+/// The threshold is `cmdr_fs::entry::on_disk_differs`, the same answer the file
+/// list's warning reads off `shownSize.onDiskDiffers`, so `cmdr://state` and the
+/// list never disagree about which folders are worth a second look.
 pub(crate) fn on_disk_marker(logical: Option<u64>, physical: Option<u64>) -> Option<String> {
-    let (logical, physical) = (logical?, physical?);
-    // A zero on either side is "unknown", not "empty": cloud placeholders read
-    // physical 0 with a real logical size, and both are noise here.
-    if logical == 0 || physical == 0 {
-        return None;
-    }
-    let diff = logical.abs_diff(physical);
-    let smaller = logical.min(physical);
-    // `diff * 2 >= smaller` rather than `diff >= smaller / 2`: integer division
-    // would round the threshold down on odd byte counts.
-    (diff.saturating_mul(2) >= smaller && diff >= 200_000_000).then(|| format!("({} on disk)", format_size(physical)))
+    let physical_bytes = physical?;
+    cmdr_fs::entry::on_disk_differs(logical, physical).then(|| format!("({} on disk)", format_size(physical_bytes)))
 }
 
 /// The `[tags:...]` marker for a file's Finder tags, or `None` when it has none

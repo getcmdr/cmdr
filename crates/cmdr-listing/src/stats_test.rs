@@ -245,6 +245,26 @@ fn a_selection_of_dataless_files_stays_within_the_folders_smart_total() {
     assert!(stats.selected_smart_size.unwrap() <= stats.total_smart_size);
 }
 
+/// A row named twice counts once, so the selection can't pass the total.
+#[test]
+fn a_row_named_twice_in_the_selection_counts_once() {
+    let entries = vec![
+        make_entry("a.txt", false, Some(100), Some(4_096)),
+        make_entry("b.txt", false, Some(50), Some(4_096)),
+    ];
+    let listing = insert_test_listing("stats-duplicate-indices", entries);
+
+    let stats = listing
+        .engine()
+        .inner
+        .get_listing_stats(listing.id(), true, Some(&[0, 0, 0, 1]))
+        .unwrap();
+
+    assert_eq!(stats.selected_files, Some(2));
+    assert_eq!(stats.selected_size, Some(150));
+    assert_eq!(stats.selected_smart_size, Some(150));
+}
+
 #[test]
 fn test_stats_entries_without_sizes() {
     // Entries where size is None (e.g., network volumes that don't report sizes)
