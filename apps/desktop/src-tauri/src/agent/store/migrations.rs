@@ -565,6 +565,7 @@ fn migrate_v12_proposal_source_folder(tx: &Transaction<'_>) -> rusqlite::Result<
         let mut spans = false;
         while let Some(row) = rows.next()? {
             let path: String = row.get(0)?;
+            // allowed-native-text: a shipped migration step's frozen `Path::parent` rule over stored text; it opens nothing, and a shipped step never changes what it computes
             let parent = std::path::Path::new(&path).parent().and_then(|p| p.to_str());
             match (parent, &shared) {
                 (Some(parent), None) => shared = Some(parent.to_string()),
