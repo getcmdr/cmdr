@@ -75,7 +75,6 @@
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::app_path::AppPathBuf;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -92,6 +91,7 @@ use cmdr_local::LocalVolume;
 use cmdr_operations::testing::{CollectorEventSink, TestOperations, copy_volumes_with_progress};
 use cmdr_operations::{ConflictResolution, OperationEventSink, VolumeCopyConfig};
 use cmdr_smb::volume::MountAnchor;
+use cmdr_smb::volume::testing::app_at;
 use cmdr_smb::volume::{SmbConnectionParams, connect_smb_volume};
 use std::future::Future;
 use std::pin::Pin as StdPin;
@@ -341,7 +341,7 @@ struct Corpus {
     volume: Arc<dyn Volume>,
     /// What the copy is handed as its top-level sources: every file for the loose
     /// shapes, the single folder for `Subtree`.
-    paths: Vec<PathBuf>,
+    paths: Vec<AppPathBuf>,
     /// The leaf filenames, which is what the verification pass and every
     /// per-file number in the report are about. ❌ Not `paths.len()`: a subtree
     /// run has one source and hundreds of files.
@@ -390,14 +390,14 @@ fn build_corpus(shape: Shape, source_concurrency: usize) -> Corpus {
         std::fs::write(on_disk, bench_content(index, len)).expect("write a corpus file");
         file_names.push(name);
     }
-    let paths = match folder.as_ref() {
-        Some(folder) => vec![PathBuf::from(folder)],
-        None => file_names.iter().map(PathBuf::from).collect(),
-    };
     let volume: Arc<dyn Volume> = Arc::new(FixedConcurrencySource {
         inner: LocalVolume::local_folder("bench-src", dir.path().to_path_buf(), crate::volume_host::host()),
         concurrency: source_concurrency,
     });
+    let paths = match folder.as_ref() {
+        Some(folder) => vec![app_at(volume.root(), folder)],
+        None => file_names.iter().map(|name| app_at(volume.root(), name)).collect(),
+    };
     Corpus {
         _dir: dir,
         volume,
@@ -449,7 +449,7 @@ async fn timed_copy(corpus: &Corpus, dest: &Arc<dyn Volume>, dir: &str, window: 
     );
 
     if dest_mode == DestMode::Existing {
-        dest.create_directory(&cmdr_operations::testing::app_path_of(Path::new(dir)))
+        dest.create_directory(&app_at(dest.root(), dir))
             .await
             .expect("create the destination directory");
     }
@@ -473,16 +473,16 @@ async fn timed_copy(corpus: &Corpus, dest: &Arc<dyn Volume>, dir: &str, window: 
         let source_vol = Arc::clone(&corpus.volume);
         let source_paths = corpus.paths.clone();
         let dest_vol = Arc::clone(dest);
-        let dir = dir.to_owned();
+        let dir = app_at(dest.root(), dir);
         async move {
             copy_volumes_with_progress(
                 events,
                 operation_id.as_str(),
                 &state,
                 source_vol,
-                &cmdr_operations::testing::app_paths_of(&source_paths),
+                &source_paths,
                 dest_vol,
-                &cmdr_operations::testing::app_path_of(Path::new(&dir)),
+                &dir,
                 &config,
             )
             .await
@@ -522,7 +522,7 @@ async fn timed_copy(corpus: &Corpus, dest: &Arc<dyn Volume>, dir: &str, window: 
         None => dir.to_owned(),
     };
     let landed = dest
-        .list_directory(&cmdr_operations::testing::app_path_of(Path::new(&landing)), None)
+        .list_directory(&app_at(dest.root(), &landing), None)
         .await
         .expect("list the destination");
     let leftovers: Vec<&str> = landed
@@ -570,22 +570,17 @@ async fn empty_directory(vol: &Arc<dyn Volume>, dir: &str) {
         !dir.starts_with('/') && (dir.starts_with(NAS_BENCH_ROOT) || dir.starts_with("cmdr-bench-")),
         "refusing to clean {dir:?}: outside the bench scratch root"
     );
-    if let Ok(entries) = vol
-        .list_directory(&cmdr_operations::testing::app_path_of(Path::new(dir)), None)
-        .await
-    {
+    if let Ok(entries) = vol.list_directory(&app_at(vol.root(), dir), None).await {
         for entry in entries {
             let child = format!("{dir}/{}", entry.name);
             if entry.is_directory {
                 Box::pin(empty_directory(vol, &child)).await;
             } else {
-                let _ = vol
-                    .delete(&cmdr_operations::testing::app_path_of(Path::new(&child)))
-                    .await;
+                let _ = vol.delete(&app_at(vol.root(), &child)).await;
             }
         }
     }
-    let _ = vol.delete(&cmdr_operations::testing::app_path_of(Path::new(dir))).await;
+    let _ = vol.delete(&app_at(vol.root(), dir)).await;
 }
 
 /// Which server the sweep runs against, and where on it the scratch lives.
@@ -650,7 +645,7 @@ async fn connect_target() -> Target {
             // The scratch root is created once and left in place; only the
             // per-rep directories under it come and go.
             let _ = volume
-                .create_directory_all(&cmdr_operations::testing::app_path_of(Path::new(NAS_BENCH_ROOT)))
+                .create_directory_all(&app_at(volume.root(), NAS_BENCH_ROOT))
                 .await;
             Target {
                 label: format!("QNAP TS-464 (\"Testnas\", {host}/{share}, direct smb2)"),
@@ -690,9 +685,7 @@ async fn serial_precheck_floor(dest: &Arc<dyn Volume>, dir: &str, files: usize) 
         // aren't there, and a miss is the cheap answer. If anything, this
         // UNDERSTATES the floor.
         let probe = format!("{dir}/precheck-probe-{index:05}.missing");
-        let _ = dest
-            .get_metadata(&cmdr_operations::testing::app_path_of(Path::new(&probe)))
-            .await;
+        let _ = dest.get_metadata(&app_at(dest.root(), &probe)).await;
     }
     started.elapsed()
 }
@@ -841,7 +834,7 @@ async fn concurrency_bench_sweep_window_against_wall_clock() {
         };
         target
             .volume
-            .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&probe_dir)))
+            .create_directory(&app_at(target.volume.root(), &probe_dir))
             .await
             .expect("create the pre-check probe directory");
         let floor = serial_precheck_floor(&target.volume, &probe_dir, corpus.file_names.len()).await;

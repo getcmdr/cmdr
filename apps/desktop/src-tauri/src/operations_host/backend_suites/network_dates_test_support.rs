@@ -288,7 +288,7 @@ pub(super) async fn a_copy_off_the_server_keeps_the_date_it_lists(remote: Arc<dy
 
     // Local disk keeps nanoseconds, so only the server's own rounding of the
     // date it reports can put the two a second apart.
-    let landed = listed_date(local.as_ref(), Path::new(&name), "after the copy").await;
+    let landed = listed_date(local.as_ref(), &local_dir.join(&name), "after the copy").await;
     let off_by = landed.abs_diff(source_date);
     assert!(
         off_by <= 1,

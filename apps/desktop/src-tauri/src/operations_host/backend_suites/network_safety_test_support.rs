@@ -17,7 +17,7 @@
 //! scratch directory in, the directory gone afterwards, and the `#[tokio::test]`
 //! cells in the backend files the lane selects by name prefix.
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -571,7 +571,14 @@ pub(super) async fn a_failed_upload_takes_every_staging_sibling_away(remote: Arc
             self_describing_bytes(CANCEL_PAYLOAD_BYTES, name),
         )
     }));
-    let sources: Vec<PathBuf> = files.iter().map(|(path, _)| PathBuf::from(path)).collect();
+    let sources: Vec<AppPathBuf> = files
+        .iter()
+        .map(|(path, _)| {
+            AppPath::from_normalized(path)
+                .expect("a gated source's path is a canonical app path")
+                .to_owned()
+        })
+        .collect();
     let (source, cue) = gated_files_failing_at(files, "/drain/fail.bin").await;
 
     let running = start_copy(

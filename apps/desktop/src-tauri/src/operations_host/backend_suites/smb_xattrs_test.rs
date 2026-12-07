@@ -31,7 +31,7 @@ const STREAMED_BYTES: usize = 4 * 1024 * 1024;
 /// leaves them, and for a file a resource fork too (APFS refuses a folder one).
 /// Small: the fixture's file system keeps all of a file's xattrs in one 4 KiB
 /// block.
-fn finder_xattrs(path: &Path) -> Vec<(&'static str, Vec<u8>)> {
+fn finder_xattrs(for_a_file: bool) -> Vec<(&'static str, Vec<u8>)> {
     let mut finder_info = vec![0u8; 32];
     finder_info[..8].copy_from_slice(b"TEXTttxt");
     finder_info[8] = 0x04; // kHasCustomIcon
@@ -43,14 +43,14 @@ fn finder_xattrs(path: &Path) -> Vec<(&'static str, Vec<u8>)> {
         ),
         ("com.apple.FinderInfo", finder_info),
     ];
-    if path.extension().is_some() {
+    if for_a_file {
         xattrs.push(("com.apple.ResourceFork", vec![0x5A; 1_000]));
     }
     xattrs
 }
 
 fn decorate(path: &Path) {
-    for (name, value) in finder_xattrs(path) {
+    for (name, value) in finder_xattrs(path.is_file()) {
         xattr::set(path, name, &value).unwrap_or_else(|e| panic!("set {name} on {}: {e}", path.display()));
     }
 }
@@ -69,6 +69,12 @@ fn decorated_tree(label: &str) -> TestDir {
 }
 
 const COPIED: [&str; 3] = ["small.txt", "big.bin", "album"];
+
+/// Whether `name`, one of [`COPIED`], is a file: the two files carry an
+/// extension, the folder doesn't.
+fn is_copied_file(name: &str) -> bool {
+    name.contains('.')
+}
 
 fn local_volume(dir: &TestDir) -> Arc<dyn Volume> {
     Arc::new(LocalPosixVolume::local_folder(
@@ -106,7 +112,7 @@ async fn smb_integration_finder_metadata_survives_local_to_share_to_local() {
     let onto = run_copy(
         "xattrs-onto-share",
         local_volume(&source),
-        COPIED.iter().map(PathBuf::from).collect(),
+        COPIED.iter().map(|name| source.join(name)).collect(),
         Arc::clone(&remote),
         dir.clone(),
     )
@@ -114,7 +120,7 @@ async fn smb_integration_finder_metadata_survives_local_to_share_to_local() {
     assert_eq!(left_behind(&onto), None, "a share with streams keeps them all");
 
     for name in COPIED {
-        for (xattr, value) in finder_xattrs(Path::new(name)) {
+        for (xattr, value) in finder_xattrs(is_copied_file(name)) {
             let read = remote
                 .read_xattr_many(
                     &[cmdr_operations::testing::app_path_of(&dir.join(name))],
@@ -140,7 +146,7 @@ async fn smb_integration_finder_metadata_survives_local_to_share_to_local() {
     .await;
     assert_eq!(left_behind(&off), None, "local disk keeps them all");
     for name in COPIED {
-        for (xattr, value) in finder_xattrs(Path::new(name)) {
+        for (xattr, value) in finder_xattrs(is_copied_file(name)) {
             assert_eq!(
                 xattr::get(back.join(name), xattr).unwrap_or_else(|e| panic!("{xattr} on {name}: {e}")),
                 Some(value),
@@ -211,7 +217,7 @@ async fn smb_integration_a_rollback_takes_back_tagged_copies_on_the_share() {
         &engine,
         "smb-xattrs-rollback",
         local,
-        COPIED.iter().map(PathBuf::from).collect(),
+        COPIED.iter().map(|name| source.join(name)).collect(),
         Arc::clone(&remote),
         dir.clone(),
     )

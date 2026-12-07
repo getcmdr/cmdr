@@ -338,7 +338,7 @@ async fn a_copy_mixing_a_snapshot_with_real_git_files_refuses_whole() {
         .await;
 
     assert!(
-        matches!(&answer, Err(cmdr_operations::WriteOperationError::SourcesSpanVolumes { path }) if Path::new(path) == snapshot),
+        matches!(&answer, Err(cmdr_operations::WriteOperationError::SourcesSpanVolumes { path }) if crate::native_text::os_path(path) == snapshot),
         "{answer:?}"
     );
     cleanup(&dir);

@@ -39,7 +39,7 @@ async fn counted() -> (RefusingProxy, Arc<dyn Volume>, PathBuf) {
 /// insists it succeeded.
 async fn copy_up(
     local: Arc<dyn Volume>,
-    sources: &[&str],
+    sources: &[PathBuf],
     remote: &Arc<dyn Volume>,
     dir: &Path,
     policy: ConflictResolution,
@@ -50,7 +50,7 @@ async fn copy_up(
         label,
         &Arc::new(new_operation_state(app_engine(), Duration::from_millis(200))),
         local,
-        &cmdr_operations::testing::app_paths_of(sources.iter().map(PathBuf::from).collect::<Vec<_>>()),
+        &cmdr_operations::testing::app_paths_of(sources),
         Arc::clone(remote),
         &cmdr_operations::testing::app_path_of(dir),
         &VolumeCopyConfig {
@@ -76,12 +76,12 @@ async fn clean_up_past_the_proxy(dir: &Path) {
 async fn webdav_integration_a_new_file_costs_one_put_and_one_move() {
     let (proxy, remote, dir) = counted().await;
     let files: [(&str, &[u8]); 3] = [("a.txt", b"SRC-a"), ("b.txt", b"SRC-b"), ("c.txt", b"SRC-c")];
-    let (_local_dir, local) = local_volume("wire-cost-new");
+    let (local_dir, local) = local_volume("wire-cost-new");
     seed(local.as_ref(), Path::new("album"), &files).await;
 
     copy_up(
         local,
-        &["album"],
+        &[local_dir.join("album")],
         &remote,
         &dir,
         ConflictResolution::Skip,
@@ -117,7 +117,7 @@ async fn webdav_integration_a_new_file_costs_one_put_and_one_move() {
 async fn webdav_integration_an_overwrite_costs_one_put_two_moves_and_one_delete() {
     let (proxy, remote, dir) = counted().await;
     seed(remote.as_ref(), &dir, &[("report.txt", b"DEST-old-report")]).await;
-    let (_local_dir, local) = local_volume("wire-cost-overwrite");
+    let (local_dir, local) = local_volume("wire-cost-overwrite");
     seed(
         local.as_ref(),
         Path::new(""),
@@ -129,7 +129,7 @@ async fn webdav_integration_an_overwrite_costs_one_put_two_moves_and_one_delete(
 
     copy_up(
         local,
-        &["report.txt"],
+        &[local_dir.join("report.txt")],
         &remote,
         &dir,
         ConflictResolution::Overwrite,

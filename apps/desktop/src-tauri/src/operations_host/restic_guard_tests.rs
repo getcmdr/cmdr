@@ -339,7 +339,7 @@ async fn a_transfer_whose_sources_span_the_drive_and_the_view_refuses_whole() {
             )
             .await;
         assert!(
-            matches!(&copy, Err(WriteOperationError::SourcesSpanVolumes { path }) if Path::new(path) == odd_one.as_path()),
+            matches!(&copy, Err(WriteOperationError::SourcesSpanVolumes { path }) if crate::native_text::os_path(path) == odd_one.as_path()),
             "{copy:?}"
         );
         let moved = engine
