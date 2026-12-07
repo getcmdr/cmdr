@@ -45,7 +45,7 @@ pub(crate) fn validate_transfer_leaves(
     identity: LeafIdentity,
 ) -> Result<(), WriteOperationError> {
     if let Some(names) = leaves.per_source_names() {
-        return validate_per_source_leaves(names, sources, destination, identity);
+        return validate_per_source_leaves(&names, sources, destination, identity);
     }
     let Some(name) = leaves.single_leaf() else {
         return Ok(());
@@ -75,7 +75,7 @@ pub(crate) fn validate_transfer_leaves(
 /// sources sharing an ORIGINAL name but named apart pass: every engine keys
 /// each landing on its source.
 fn validate_per_source_leaves(
-    names: &HashMap<PathBuf, String>,
+    names: &HashMap<PathBuf, &str>,
     sources: &[PathBuf],
     destination: &Path,
     identity: LeafIdentity,
@@ -95,7 +95,7 @@ fn validate_per_source_leaves(
 
     let items: Vec<(&Path, Option<&str>)> = sources
         .iter()
-        .map(|source| (source.as_path(), names.get(source).map(String::as_str)))
+        .map(|source| (source.as_path(), names.get(source).copied()))
         .collect();
     landing_clash(&items, destination, identity).map_err(|clash| match clash {
         LandingClash::NotPlain { leaf, refusal } => WriteOperationError::InvalidName {

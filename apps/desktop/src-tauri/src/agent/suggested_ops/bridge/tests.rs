@@ -37,6 +37,20 @@ fn stored_text(path: &std::path::Path) -> String {
         .into_owned()
 }
 
+/// A scratch path as the start path the bridge reads a stored op into.
+fn typed(path: &std::path::Path) -> AppPathBuf {
+    AppPathBuf::from_native(path).expect("a scratch path is an app path")
+}
+
+/// Start paths as a start hands them to the engine's `std::path` bodies, for a cell driving
+/// one of those bodies with the binding directly.
+fn as_started(paths: &[AppPathBuf]) -> Vec<std::path::PathBuf> {
+    paths
+        .iter()
+        .map(|path| cmdr_operations::testing::engine_path_of(path))
+        .collect()
+}
+
 /// A trash group over two sources on a real file DB, plus a second connection for the
 /// decorator to own.
 fn fixture(dir: &TestDir) -> (Connection, Connection, i64, Vec<ProposalOp>) {
@@ -339,7 +353,7 @@ async fn the_binding_holds_what_preflight_saw_not_what_the_agent_saw() {
     std::fs::write(&reviewed, b"as reviewed").expect("seed");
 
     let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
-    let sources = vec![reviewed.clone()];
+    let sources = vec![typed(&reviewed)];
     let expected = super::capture_expected_sources(&volume, &sources).await.expected;
 
     // Somebody rewrites it between the review and the operation getting its turn.
@@ -352,7 +366,7 @@ async fn the_binding_holds_what_preflight_saw_not_what_the_agent_saw() {
         WriteOperationType::Trash,
         &cmdr_operations::testing::new_operation_state(app_engine(), std::time::Duration::ZERO),
         Some(&expected),
-        sources,
+        as_started(&sources),
     );
 
     assert!(kept.is_none(), "the file the user approved is not the file on disk now");
@@ -367,7 +381,7 @@ async fn an_untouched_source_survives_its_own_binding() {
     std::fs::write(&reviewed, b"as reviewed").expect("seed");
 
     let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
-    let sources = vec![reviewed.clone()];
+    let sources = vec![typed(&reviewed)];
     let expected = super::capture_expected_sources(&volume, &sources).await.expected;
 
     let sink = CollectorEventSink::new();
@@ -377,10 +391,10 @@ async fn an_untouched_source_survives_its_own_binding() {
         WriteOperationType::Trash,
         &cmdr_operations::testing::new_operation_state(app_engine(), std::time::Duration::ZERO),
         Some(&expected),
-        sources.clone(),
+        as_started(&sources),
     );
 
-    assert_eq!(kept, Some(sources));
+    assert_eq!(kept, Some(as_started(&sources)));
 }
 
 /// A source that vanished between the proposal and the review gets no fingerprint, and the
@@ -392,7 +406,7 @@ async fn a_source_that_vanished_before_preflight_is_left_out_of_the_binding() {
     let gone = dir.join("gone.dmg");
 
     let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
-    let preflight = super::capture_expected_sources(&volume, std::slice::from_ref(&gone)).await;
+    let preflight = super::capture_expected_sources(&volume, &[typed(&gone)]).await;
     assert_eq!(preflight.nothing_left(), Some(super::NothingLeft::Gone));
 
     let sink = CollectorEventSink::new();
@@ -402,7 +416,7 @@ async fn a_source_that_vanished_before_preflight_is_left_out_of_the_binding() {
         WriteOperationType::Trash,
         &cmdr_operations::testing::new_operation_state(app_engine(), std::time::Duration::ZERO),
         Some(&preflight.expected),
-        vec![gone],
+        as_started(&[typed(&gone)]),
     );
 
     assert!(kept.is_none());
@@ -426,7 +440,7 @@ async fn a_source_that_refuses_its_stat_reads_as_unreadable_not_gone() {
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).expect("lock");
 
     let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
-    let preflight = super::capture_expected_sources(&volume, std::slice::from_ref(&inside)).await;
+    let preflight = super::capture_expected_sources(&volume, &[typed(&inside)]).await;
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("unlock");
 
     assert_eq!(preflight.nothing_left(), Some(super::NothingLeft::Unreadable));
@@ -440,14 +454,14 @@ async fn one_present_file_leaves_something_to_run() {
     std::fs::write(&here, b"here").expect("seed");
 
     let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
-    let preflight = super::capture_expected_sources(&volume, &[here, dir.join("gone.dmg")]).await;
+    let preflight = super::capture_expected_sources(&volume, &[typed(&here), typed(&dir.join("gone.dmg"))]).await;
 
     assert_eq!(preflight.nothing_left(), None);
 }
 
 /// #1524's item-4 twin: preflight stats the path the review's live facts stat, the stored text
-/// decoded through the app path (`wire_path::read_on_volume`, then the engine's own crossing),
-/// ❌ never the text as a `PathBuf`. The cases are where the two could part: a name holding an
+/// decoded through the app path (`wire_path::read_on_volume`, then crossed at `to_native`), ❌
+/// never the text as a `PathBuf`. The cases are where the two could part: a name holding an
 /// escape-range code point (stored literally while escapes aren't live, as escapes once they
 /// are: `stored_text` writes the text either way), and a trailing `/`, which the app path drops
 /// and a stat of a file refuses.
@@ -464,15 +478,16 @@ async fn preflight_stats_the_path_the_live_facts_stat() {
         let live = crate::commands::wire_path::read_on_volume(&stored).expect("the live facts' app path");
         let typed = crate::commands::wire_path::start_paths([stored.as_str()]).expect("the start's app path");
 
-        let spelled = super::stored_spellings(&typed);
-        let preflight = super::capture_expected_sources(&volume, &spelled).await;
+        let preflight = super::capture_expected_sources(&volume, &typed).await;
+        // What preflight stats: the start path, crossed at `to_native` (`read_local_at`).
+        let statted = typed[0].to_native().expect("a local path");
 
         assert_eq!(
-            spelled[0],
+            statted,
             live.to_native().expect("a local path"),
             "{stored:?}: the file the live facts stat"
         );
-        assert_eq!(spelled[0], file, "{stored:?}: the file on disk");
+        assert_eq!(statted, file, "{stored:?}: the file on disk");
         assert_eq!(
             preflight.nothing_left(),
             None,
@@ -901,15 +916,12 @@ async fn a_rename_the_review_started_settles_its_group_and_its_thread_line() {
     let ops = page_ops(&conn, group_id, 10, 0).expect("ops");
     let typed =
         crate::commands::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())).expect("app paths");
-    let sources = super::stored_spellings(&typed);
     let volume = crate::file_system::volume::manager::get_volume_manager()
         .get("root")
         .expect("root volume");
-    let expected = super::capture_expected_sources(volume.as_ref(), &sources)
-        .await
-        .expected;
+    let expected = super::capture_expected_sources(volume.as_ref(), &typed).await.expected;
     let parent = crate::commands::wire_path::start_path(&parent).expect("the parent's app path");
-    let rows = super::rename_rows(&parent, &ops, &typed, &sources, &expected).expect("rows");
+    let rows = super::rename_rows(&parent, &ops, &typed, &expected).expect("rows");
     let ClaimOutcome::Claimed(claimed) = crate::agent::suggested_ops::approve(&conn, group_id, 200).expect("approve")
     else {
         panic!("the claim is refused");
@@ -971,7 +983,7 @@ async fn the_names_a_move_carries_are_keyed_by_the_sources_the_binding_keeps() {
     std::fs::write(&kept, b"receipt").expect("seed");
 
     let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
-    let sources = vec![renamed.clone(), kept.clone(), gone.clone()];
+    let sources = vec![typed(&renamed), typed(&kept), typed(&gone)];
     let expected = super::capture_expected_sources(&volume, &sources).await.expected;
     let op = |id: i64, path: &std::path::Path, name: Option<&str>| ProposalOp {
         id,
@@ -992,7 +1004,7 @@ async fn the_names_a_move_carries_are_keyed_by_the_sources_the_binding_keeps() {
 
     assert_eq!(
         super::transfer_names(&ops, &sources, &expected),
-        vec![(renamed, "2026 OpenAI.pdf".to_string())]
+        vec![(typed(&renamed), "2026 OpenAI.pdf".to_string())]
     );
 }
 

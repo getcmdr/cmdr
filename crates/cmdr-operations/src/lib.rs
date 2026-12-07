@@ -172,6 +172,7 @@ mod scratch_dir;
 #[cfg(all(test, feature = "shuttle"))]
 mod shuttle_support;
 mod source_binding;
+mod source_keys;
 mod sources_gone_slot;
 mod state;
 mod status_cache;

@@ -139,8 +139,6 @@ impl StartAgain for RetryRecipe {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use cmdr_fs::app_path;
 
     use super::*;
@@ -180,8 +178,8 @@ mod tests {
     #[test]
     fn a_retry_keeps_the_name_of_each_item() {
         let leaves = crate::types::TransferLeaves::per_source([
-            (PathBuf::from("/a.pdf"), "alpha.pdf".to_string()),
-            (PathBuf::from("/b.pdf"), "beta.pdf".to_string()),
+            (crate::testing::app_path_buf("/a.pdf"), "alpha.pdf".to_string()),
+            (crate::testing::app_path_buf("/b.pdf"), "beta.pdf".to_string()),
         ]);
         let recipe = RetryRecipe {
             start: RetryStart::Move,

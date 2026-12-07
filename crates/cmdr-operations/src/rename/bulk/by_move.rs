@@ -158,13 +158,11 @@ impl crate::Operations {
                 LogPrivate::path(rows[index].source.as_str())
             );
         }
-        // Keyed as the move's drivers look each source up: its `engine_path`.
-        let expected = ExpectedSources::new(rows.iter().map(|row| {
-            (
-                crate::wire_paths::engine_path(&row.source),
-                row.expected_fingerprint.clone(),
-            )
-        }));
+        // Keyed by each row's typed source, the path the move's start is given.
+        let expected = ExpectedSources::new(
+            rows.iter()
+                .map(|row| (row.source.clone(), row.expected_fingerprint.clone())),
+        );
         let config = VolumeCopyConfig {
             // A name something outside the batch holds keeps its owner.
             conflict_resolution: ConflictResolution::Skip,

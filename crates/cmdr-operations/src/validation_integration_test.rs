@@ -160,7 +160,7 @@ fn two_sources_landing_under_one_name_are_refused() {
     let third = PathBuf::from("/c/receipts");
     assert!(shared(validate_landings_are_distinct(
         &[first, third.clone()],
-        &TransferLeaves::per_source([(third, "invoices".to_string())])
+        &TransferLeaves::per_source([(testing::app_path_of(&third), "invoices".to_string())])
     )));
 }
 
@@ -169,7 +169,7 @@ fn two_sources_landing_under_one_name_are_refused() {
 fn sources_sharing_a_name_named_apart_are_allowed() {
     let first = PathBuf::from("/a/invoices");
     let second = PathBuf::from("/b/invoices");
-    let leaves = TransferLeaves::per_source([(first.clone(), "2026-01 invoices".to_string())]);
+    let leaves = TransferLeaves::per_source([(testing::app_path_of(&first), "2026-01 invoices".to_string())]);
     assert!(validate_landings_are_distinct(&[first, second], &leaves).is_ok());
 }
 

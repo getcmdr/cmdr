@@ -1437,9 +1437,9 @@ pub(super) fn at_or_under(dest: &AppPath, source: &AppPath) -> bool {
 }
 
 /// The name `source` lands as when its caller chose one (`TransferLeaves`, keyed by the
-/// start's `std::path` spelling), for the volume engines, which hold their sources typed.
+/// start's app paths), for the volume engines, which hold their sources typed.
 pub(super) fn chosen_leaf<'a>(leaves: &'a crate::types::TransferLeaves, source: &AppPath) -> Option<&'a str> {
-    leaves.chosen_name(&std_of(source))
+    leaves.chosen_name_at(source)
 }
 
 #[cfg(test)]

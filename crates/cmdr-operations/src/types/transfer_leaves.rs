@@ -1,8 +1,11 @@
 //! Where each top-level source of a copy or move lands, by name.
 
+use crate::source_keys;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use serde::{Deserialize, Serialize, Serializer};
 
@@ -37,8 +40,9 @@ enum Form {
     /// The ONE source lands as this leaf.
     Single(String),
     /// Each keyed source lands as its leaf; any other keeps its own name. Keyed
-    /// by the source path exactly as the engine walks it ([`TransferLeaves::rebased`]).
-    PerSource(HashMap<PathBuf, String>),
+    /// by the source's app path by the per-source key rule (`source_keys.rs`),
+    /// re-keyed where the engine re-roots its sources ([`TransferLeaves::rebased`]).
+    PerSource(HashMap<AppPathBuf, String>),
 }
 
 impl TransferLeaves {
@@ -50,11 +54,14 @@ impl TransferLeaves {
     }
 
     /// Each source in `names` lands as its leaf, and every other source keeps
-    /// its own name. Keys are source paths exactly as the transfer is given
-    /// them; a key that names no source refuses at the start, typed. No names
-    /// at all is the same as [`Self::default`].
-    pub fn per_source(names: impl IntoIterator<Item = (PathBuf, String)>) -> Self {
-        let names: HashMap<PathBuf, String> = names.into_iter().collect();
+    /// its own name. Keys are the app paths the transfer's start is given; a key
+    /// that names no source refuses at the start, typed. No names at all is the
+    /// same as [`Self::default`].
+    pub fn per_source(names: impl IntoIterator<Item = (AppPathBuf, String)>) -> Self {
+        let names: HashMap<AppPathBuf, String> = names
+            .into_iter()
+            .map(|(source, leaf)| (source_keys::key(&source), leaf))
+            .collect();
         if names.is_empty() {
             return Self::default();
         }
@@ -71,11 +78,16 @@ impl TransferLeaves {
         }
     }
 
-    /// The per-source names, for the validation that checks them; `None` for
-    /// the other two forms.
-    pub(crate) fn per_source_names(&self) -> Option<&HashMap<PathBuf, String>> {
+    /// The per-source names keyed in the start's `std::path` spelling, the frame of the
+    /// sources the validation checks them against; `None` for the other two forms.
+    pub(crate) fn per_source_names(&self) -> Option<HashMap<PathBuf, &str>> {
         match &self.form {
-            Form::PerSource(names) => Some(names),
+            Form::PerSource(names) => Some(
+                names
+                    .iter()
+                    .map(|(source, leaf)| (source_keys::native_of(source), leaf.as_str()))
+                    .collect(),
+            ),
             Form::Own | Form::Single(_) => None,
         }
     }
@@ -90,25 +102,48 @@ impl TransferLeaves {
     /// maps each source path, exactly as it maps the sources themselves. The
     /// both-local facades re-root sources onto their volume (`src_root.join(p)`)
     /// and call this in the same step, so a key can't drift from its source.
+    /// Each key crosses to the start's `std::path` spelling, is mapped there, and comes
+    /// back typed, so the native bodies' lookups ([`Self::chosen_name`]) find it.
     #[must_use]
     pub(crate) fn rebased(self, to: impl Fn(&Path) -> PathBuf) -> Self {
         match self.form {
             Form::PerSource(names) => Self {
-                form: Form::PerSource(names.into_iter().map(|(source, leaf)| (to(&source), leaf)).collect()),
+                form: Form::PerSource(
+                    names
+                        .into_iter()
+                        .map(|(source, leaf)| {
+                            (
+                                source_keys::native_key(&to(&source_keys::native_of(&source))).into_owned(),
+                                leaf,
+                            )
+                        })
+                        .collect(),
+                ),
             },
             form @ (Form::Own | Form::Single(_)) => Self { form },
         }
     }
 
     /// The name `source` lands as when its caller chose one, as the app text it
-    /// was sent; `None` when it keeps its own. The volume engine reads it by the
-    /// app path's rules (`transfer/volume/listed_name.rs::top_level`), so a POSIX
-    /// server's `a\b.txt` stays one name on Windows.
+    /// was sent; `None` when it keeps its own. For a body holding the source in
+    /// the start's `std::path` spelling; [`Self::chosen_name_at`] is the typed one.
     pub(crate) fn chosen_name(&self, source: &Path) -> Option<&str> {
         match &self.form {
             Form::Own => None,
             Form::Single(leaf) => Some(leaf),
-            Form::PerSource(names) => names.get(source).map(String::as_str),
+            Form::PerSource(names) => names.get(&*source_keys::native_key(source)).map(String::as_str),
+        }
+    }
+
+    /// [`Self::chosen_name`] for a body holding the source typed (the volume engines),
+    /// looked up as the start filed it. The volume engine reads the name by the app
+    /// path's rules (`transfer/volume/listed_name.rs::top_level`), so a POSIX server's
+    /// `a\b.txt` stays one name on Windows.
+    pub(crate) fn chosen_name_at(&self, source: &AppPath) -> Option<&str> {
+        match &self.form {
+            Form::Own => None,
+            Form::Single(leaf) => Some(leaf),
+            Form::PerSource(names) => names.get(&source_keys::key(source)).map(String::as_str),
         }
     }
 

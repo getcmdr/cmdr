@@ -178,7 +178,11 @@ fn write(path: &Path, bytes: &[u8]) -> PathBuf {
 }
 
 fn names(pairs: &[(&Path, &str)]) -> TransferLeaves {
-    TransferLeaves::per_source(pairs.iter().map(|(p, n)| (p.to_path_buf(), (*n).to_string())))
+    TransferLeaves::per_source(
+        pairs
+            .iter()
+            .map(|(p, n)| (crate::testing::app_path_of(p), (*n).to_string())),
+    )
 }
 
 fn assert_refused(result: Result<WriteOperationStartResult, WriteOperationError>, want: NamedLeavesRefusal, ctx: &str) {

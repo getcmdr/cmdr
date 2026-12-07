@@ -87,7 +87,7 @@ fn a_clash_at_a_renamed_leaf_meets_the_policy_at_the_renamed_path() {
             write(&dst.join("named.txt"), b"old");
             write(&dst.join("a.txt"), b"bystander");
             let config = WriteOperationConfig {
-                leaves: TransferLeaves::per_source([(a.clone(), "named.txt".to_string())]),
+                leaves: TransferLeaves::per_source([(crate::testing::app_path_of(&a), "named.txt".to_string())]),
                 conflict_resolution: policy,
                 ..WriteOperationConfig::default()
             };
@@ -202,8 +202,8 @@ fn an_interrupted_named_run_leaves_nothing_half_named() {
             std::fs::create_dir_all(&dst).expect("dst");
             let config = WriteOperationConfig {
                 leaves: TransferLeaves::per_source([
-                    (items[0].0.clone(), "alpha.txt".to_string()),
-                    (items[1].0.clone(), "beta.txt".to_string()),
+                    (crate::testing::app_path_of(&items[0].0), "alpha.txt".to_string()),
+                    (crate::testing::app_path_of(&items[1].0), "beta.txt".to_string()),
                 ]),
                 ..WriteOperationConfig::default()
             };
@@ -304,10 +304,10 @@ fn same_named_pairs(tmp: &TestDir) -> (Vec<PathBuf>, WriteOperationConfig, Vec<L
     let (one_scans, two_scans) = (tmp.join("src/one/scans"), tmp.join("src/two/scans"));
     let config = WriteOperationConfig {
         leaves: TransferLeaves::per_source([
-            (one.clone(), "2026-01 scan.pdf".to_string()),
-            (two.clone(), "2026-02 scan.pdf".to_string()),
-            (one_scans.clone(), "2026-01 scans".to_string()),
-            (two_scans.clone(), "2026-02 scans".to_string()),
+            (crate::testing::app_path_of(&one), "2026-01 scan.pdf".to_string()),
+            (crate::testing::app_path_of(&two), "2026-02 scan.pdf".to_string()),
+            (crate::testing::app_path_of(&one_scans), "2026-01 scans".to_string()),
+            (crate::testing::app_path_of(&two_scans), "2026-02 scans".to_string()),
         ]),
         ..WriteOperationConfig::default()
     };
