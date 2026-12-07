@@ -392,8 +392,8 @@ async fn a_bulk_rename_announces_both_ends_of_every_hop() {
         BulkRenameRow {
             row_id: id.to_string(),
             expected_fingerprint: SourceFingerprint::capture_local(&source).expect("fingerprint"),
-            source,
-            destination: rig.join("src").join(to),
+            source: crate::testing::app_path_of(&source),
+            destination: crate::testing::app_path_of(&rig.join("src").join(to)),
         }
     };
     let rows = vec![row("1", "a.txt", "x.txt"), row("2", "b.txt", "y.txt")];

@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 
 use rusqlite::Connection;
 
@@ -253,10 +253,11 @@ pub(crate) async fn start_reviewed_renames(
     now: i64,
 ) -> Result<RenamesStarted, RenameStartError> {
     let group_id = claimed.group.id;
-    // Each row's id IS its op id: the review's rows come straight off the group's ops.
+    // Each row's id IS its op id: the review's rows come straight off the group's ops, and
+    // each row's source is the op's text read as `op_key` reads it (`read_on_volume`).
     let op_ids: HashMap<AppPathBuf, i64> = rows
         .iter()
-        .filter_map(|row| Some((decorator::op_key(row.source.to_str()?)?, row.row_id.parse().ok()?)))
+        .filter_map(|row| Some((row.source.clone(), row.row_id.parse().ok()?)))
         .collect();
     let sink: Arc<dyn OperationEventSink> = Arc::new(ProposalReportingSink::new(
         events,
@@ -470,7 +471,7 @@ async fn start_for(
                 .destination
                 .clone()
                 .ok_or(ApprovalRefusal::TargetMissing { verb: group.verb })?;
-            let rows = rename_rows(&parent, ops, spellings, &expected)?;
+            let rows = rename_rows(&parent, ops, &sources, spellings, &expected)?;
             // Routed: where a rename copies (an S3 folder), the batch runs as one move.
             engine
                 .start_renames(events, group.source_volume_id.clone(), rows, Initiator::Agent)
@@ -490,31 +491,37 @@ async fn start_for(
 ///
 /// The stored `destination` is a NAME, not a path, because the executor refuses a row whose
 /// source and destination parents differ — so the group binds the shared parent and this
-/// rejoins the two. A row whose source went unfingerprinted at preflight is dropped, which is
-/// the same answer the binding gives every other verb: an unreadable source is not the source
-/// anybody reviewed.
+/// rejoins the two, typed (a POSIX volume's `a\b.txt` stays one name on Windows). A row whose
+/// source went unfingerprinted at preflight is dropped, which is the same answer the binding
+/// gives every other verb: an unreadable source is not the source anybody reviewed.
+///
+/// `typed` are the start paths and `spellings` their binding keys ([`stored_spellings`]), one
+/// per op, in op order. A stored name that isn't one name in `parent` has no destination, so
+/// it refuses as the missing target it is (a hand-edited row; the plan boundary checks it).
 fn rename_rows(
     parent: &AppPath,
     ops: &[ProposalOp],
-    sources: &[PathBuf],
+    typed: &[AppPathBuf],
+    spellings: &[PathBuf],
     expected: &ExpectedSources,
 ) -> Result<Vec<BulkRenameRow>, ApprovalRefusal> {
-    // Crossed as the sources are, so a row's source and destination parents agree.
-    let parent = engine_spelling(parent);
+    let missing = || ApprovalRefusal::TargetMissing {
+        verb: ProposalVerb::Rename,
+    };
     let mut rows = Vec::with_capacity(ops.len());
-    for (op, source) in ops.iter().zip(sources) {
+    for ((op, source), spelling) in ops.iter().zip(typed).zip(spellings) {
         let Some(new_name) = op.destination.as_deref() else {
-            return Err(ApprovalRefusal::TargetMissing {
-                verb: ProposalVerb::Rename,
-            });
+            return Err(missing());
         };
-        let Some(fingerprint) = expected.fingerprint_of(source) else {
+        let name = AppName::from_app_spelling(new_name).map_err(|_| missing())?;
+        let destination = parent.join(name).map_err(|_| missing())?;
+        let Some(fingerprint) = expected.fingerprint_of(spelling) else {
             continue;
         };
         rows.push(BulkRenameRow {
             row_id: op.id.to_string(),
             source: source.clone(),
-            destination: parent.join(new_name),
+            destination,
             expected_fingerprint: fingerprint.clone(),
         });
     }
@@ -546,8 +553,8 @@ fn transfer_names(ops: &[ProposalOp], sources: &[PathBuf], expected: &ExpectedSo
 }
 
 /// The `std::path` spelling of each op's source, one per op, in order: what preflight stats, what
-/// the binding keys by, and what the rename rows and transfer names carry. The ONE place it's
-/// derived, so every key agrees.
+/// the binding keys by (a rename row's fingerprint is looked up by it too), and what the transfer
+/// names carry. The ONE place it's derived, so every key agrees.
 ///
 /// `typed` are the start paths, read from the stored text through the door the review's live
 /// facts read it through (`wire_path::read_on_volume`), and each crosses as the engine's starts
@@ -560,7 +567,7 @@ fn stored_spellings(typed: &[AppPathBuf]) -> Vec<PathBuf> {
     typed.iter().map(|path| engine_spelling(path)).collect()
 }
 
-/// `path` as the engine's starts cross it to `std::path` (its sources and a rename's parent).
+/// `path` as the engine's starts cross it to `std::path` (its sources).
 fn engine_spelling(path: &AppPath) -> PathBuf {
     path.as_std_legacy().into_owned()
 }

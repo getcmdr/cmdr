@@ -29,8 +29,8 @@ fn local_row(row_id: &str, source: PathBuf, destination: PathBuf) -> BulkRenameR
     let expected_fingerprint = SourceFingerprint::capture_local(&source).expect("fingerprint fixture source");
     BulkRenameRow {
         row_id: row_id.to_string(),
-        source,
-        destination,
+        source: crate::testing::app_path_of(&source),
+        destination: crate::testing::app_path_of(&destination),
         expected_fingerprint,
     }
 }
@@ -53,8 +53,8 @@ fn assert_no_staging_paths(dir: &Path) {
 fn planning_row(source: &str, destination: &str) -> BulkRenameRow {
     BulkRenameRow {
         row_id: source.to_string(),
-        source: PathBuf::from(source),
-        destination: PathBuf::from(destination),
+        source: crate::testing::app_path_of(Path::new(source)),
+        destination: crate::testing::app_path_of(Path::new(destination)),
         expected_fingerprint: SourceFingerprint::Local {
             id: Some(cmdr_fs::file_identity::FileId::from_stored(0, 0)),
             content: super::super::super::source_binding::LocalContent::File {
@@ -85,7 +85,7 @@ fn an_applied_bulk_rename_journals_the_mtime_undo_verifies_on() {
     let op_id = "op-bulk-rename-mtime";
     let scope = Arc::new(engine.op_scope());
     super::super::super::journal::open_local_op(&scope, op_id, OpKind::Rename, Initiator::User, 1, Some("root"));
-    BulkRenameRecorder::new(Arc::clone(&scope), "root".to_string()).record_hop(&row, &source, &destination);
+    BulkRenameRecorder::new(Arc::clone(&scope), "root".to_string()).record_hop(&row, &row.source, &row.destination);
     super::super::super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Done);
 
     let conn = open_read_connection(log.db()).expect("read conn");
@@ -452,7 +452,7 @@ fn case_only_staging_recovers_the_source_when_the_destination_is_occupied() {
     let row = local_row("restore", source.clone(), destination.clone());
     let mut outcome = BulkRenameOutcome::Skipped;
 
-    rename_local_case_only(&row, &mut outcome, &test_recorder());
+    rename_local_case_only(&row, &StdEnds::of(&row), &mut outcome, &test_recorder());
 
     assert_eq!(outcome, BulkRenameOutcome::Skipped);
     assert_eq!(fs::read_to_string(&source).expect("read restored source"), "reviewed");
@@ -746,12 +746,17 @@ async fn the_batch_refuses_the_rows_whose_names_the_folder_refuses() {
         planning_row("/docs/a.txt", "/docs/CON"),
         planning_row("/docs/b.txt", &long),
         planning_row("/docs/c.txt", "/docs/.."),
-        planning_row("/docs/d.txt", "/docs/."),
     ];
 
     assert_eq!(
         refused_rows(engine.host(), "share", &rows).await,
-        vec![false, true, true, true]
+        vec![false, true, true]
+    );
+    // A `.` target can't be a row's destination at all: the typed read drops it, so
+    // `/docs/.` names `/docs`, another folder, which `NotInOneFolder` refuses first.
+    assert_eq!(
+        crate::testing::app_path_of(Path::new("/docs/.")),
+        crate::testing::app_path_of(Path::new("/docs"))
     );
 }
 

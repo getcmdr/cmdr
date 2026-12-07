@@ -236,15 +236,16 @@ pub(crate) async fn check_new_name(
     }
 }
 
-/// Whether `path`'s last segment, as spelled, is `.` or `..`. `Path::file_name`
-/// can't say: it reads `/docs/..` as no name and `/docs/.` as `docs`, so a
-/// rename to `dir.join("..")` would otherwise check the PARENT's name.
+/// Whether `path`'s last segment, as spelled, is `.` or `..`. A last-name read
+/// can't say: `Path` reads `/docs/..` as no name and `/docs/.` as `docs`, so a
+/// rename to `dir/..` would otherwise check the PARENT's name.
 ///
-/// A `\` separates only in a Windows drive or UNC spelling, where no name can hold
-/// one: a POSIX volume's or a scheme path's `foo\..` is the ONE name `foo\..`, which
-/// Windows' separator rule read as `..` and refused.
-pub(crate) fn ends_in_dot_name(path: &Path) -> bool {
-    let bytes = path.as_os_str().as_encoded_bytes();
+/// A `\` separates only in a Windows drive or UNC spelling (a bridge value such as
+/// `C:\docs\..`), where no name can hold one: a POSIX volume's or a scheme path's
+/// `foo\..` is the ONE name `foo\..`, which Windows' separator rule read as `..` and
+/// refused.
+pub(crate) fn ends_in_dot_name(path: &AppPath) -> bool {
+    let bytes = path.as_str().as_bytes();
     let posix_or_scheme = (bytes.first() == Some(&b'/') && !matches!(bytes.get(1), Some(b'/' | b'\\')))
         || bytes.windows(3).any(|w| w == b"://");
     let backslash_separates = std::path::MAIN_SEPARATOR == '\\' && !posix_or_scheme;

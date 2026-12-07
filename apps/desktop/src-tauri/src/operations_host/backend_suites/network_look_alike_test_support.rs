@@ -426,8 +426,8 @@ pub(super) async fn a_bulk_rename_skips_a_look_alike(remote: Arc<dyn Volume>, di
             expected_fingerprint: SourceFingerprint::capture_remote(remote.as_ref(), &source)
                 .await
                 .expect("fingerprint"),
-            source,
-            destination: dir.join(destination),
+            source: cmdr_operations::testing::app_path_of(&source),
+            destination: cmdr_operations::testing::app_path_of(&dir.join(destination)),
         });
     }
     let events = Arc::new(CollectorEventSink::new());

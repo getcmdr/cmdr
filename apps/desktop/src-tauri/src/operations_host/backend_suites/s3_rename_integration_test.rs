@@ -273,8 +273,8 @@ pub(super) async fn a_batch_with_a_folder_renames_as_one_move(target: &S3Target)
             .expect("a fingerprint");
         rows.push(BulkRenameRow {
             row_id: id.to_string(),
-            destination: source.with_file_name(to),
-            source,
+            destination: cmdr_operations::testing::app_path_of(&source.with_file_name(to)),
+            source: cmdr_operations::testing::app_path_of(&source),
             expected_fingerprint: fingerprint,
         });
     }

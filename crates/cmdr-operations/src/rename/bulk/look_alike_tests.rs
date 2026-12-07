@@ -68,8 +68,8 @@ async fn row(volume: &InMemoryVolume, source: &str, destination: &str) -> BulkRe
         .expect("fingerprint fixture source");
     BulkRenameRow {
         row_id: "1".to_string(),
-        source,
-        destination: PathBuf::from(format!("/dir/{destination}")),
+        source: crate::testing::app_path_of(&source),
+        destination: in_dir(destination),
         expected_fingerprint,
     }
 }

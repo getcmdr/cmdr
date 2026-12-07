@@ -131,13 +131,13 @@ recursion (#1639), live in `crates/cmdr-operations/src/transfer/volume/DETAILS.m
   remote name that isn't UTF-8 was skipped by the pull yet deleted by the move on every host; both are refused per item,
   counted, and kept. macOS and Linux still land `x\a.txt` as its own entry, as fresh compress pins.
 - **Found, not fixed** (display only, nothing written or refused): progress labels and summary names in
-  `rename/bulk.rs`, `delete/volume_walker.rs`, `delete/already_gone.rs`, `summary.rs`, `types/leftovers.rs`,
-  `left_in_source.rs`, and `transfer_tree/model.rs`' `components()` attribution, all `Path::file_name` of a `std::path`
-  value, so a POSIX `a\b.txt` reads as `b.txt` there on Windows; each goes with its engine's values going typed, since a
-  per-site crossing would raise the bridge budgets. `rollback.rs`'s tag-undo refresh files panes by the `std::path`
-  parent on purpose (the listings seam keys by it), so it goes with the listing host seam below.
-  `validation::first_shared_name` was listed here as refusing remote `x\a.txt` and `y\a.txt`; it runs only between two
-  native roots (`check_own_names`), where `\` separates on Windows, so no remote name reaches it.
+  `delete/volume_walker.rs`, `delete/already_gone.rs`, `summary.rs`, `types/leftovers.rs`, `left_in_source.rs`, and
+  `transfer_tree/model.rs`' `components()` attribution, all `Path::file_name` of a `std::path` value, so a POSIX
+  `a\b.txt` reads as `b.txt` there on Windows; each goes with its engine's values going typed, since a per-site crossing
+  would raise the bridge budgets. `rollback.rs`'s tag-undo refresh files panes by the `std::path` parent on purpose (the
+  listings seam keys by it), so it goes with the listing host seam below. `validation::first_shared_name` was listed
+  here as refusing remote `x\a.txt` and `y\a.txt`; it runs only between two native roots (`check_own_names`), where `\`
+  separates on Windows, so no remote name reaches it.
 
 ### The listing host seam (10c and 10d's remainder)
 
@@ -331,11 +331,12 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
     `PathBuf::from` / `OsStr::new` / `OsString::from` on a variable (2026-11-23, 173 sites off the list, read one by
     one; most are native: mount tables, env, CLI args, settings naming a binary, server roots) adds 27 hazards, plus 12
     `seam_path` crossings:
-    - **Off the list, app or stored text reaching the OS or a volume** (22 now; 27 at the sweep):
-      `agent/suggested_ops/bridge/mod.rs:146, 475, 482, 505` (the approval's sources, rename rows, and leaf keys);
-      `commands/agent/bulk_rename.rs:202, 203` (the reviewed rename's rows); `commands/wire_path.rs:139` (`checked`: the
-      single trash and the rename pre-flight); `app_text.rs:78` (`as_std_path_text`, whose engines answer the OS on some
-      seams, listed above); `commands/file_viewer.rs:116`; `clipboard/platform/macos.rs:98` (a paste's target);
+    - **Off the list, app or stored text reaching the OS or a volume** (18 now; 27 at the sweep):
+      `agent/suggested_ops/bridge/mod.rs`'s approval sources and leaf keys (`stored_spellings`, `transfer_names`; its
+      rename rows and the reviewed rename's rows in `commands/agent/bulk_rename.rs` went typed with `BulkRenameRow`,
+      each source read through `read_on_volume` and its new name joined typed); `commands/wire_path.rs:139` (`checked`:
+      the single trash and the rename pre-flight); `app_text.rs:78` (`as_std_path_text`, whose engines answer the OS on
+      some seams, listed above); `commands/file_viewer.rs:116`; `clipboard/platform/macos.rs:98` (a paste's target);
       `priority/roots.rs:444` (a favorite's text as an index priority root); `services_menu/selection.rs:179` and
       `quick_look/platform/macos.rs:40, 73` (OS exits); `tools/actions/mod.rs:417` (an agent path's `exists`);
       `listing_index_sizes/count/measure.rs:87`; in `cmdr-fs` `archive_format.rs:228` (the archive boundary split) and
@@ -343,12 +344,14 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
       (`paths/app_text.rs`'s own door, `lifecycle/phases/stitch.rs`, `watch/event_loop/live.rs`) went escape-aware with
       the 8 on the list (#1225 part 3).
     - **The `seam_path` crossings** (a named helper over `legacy_unchecked`, counted once in `wire_paths.rs`), 14 at the
-      snapshot, 11 left: `in_flight_sweep.rs:287, 404`, `archive_edit/engine.rs:104`, `create_numbered.rs:44`,
-      `conflict_preflight.rs:195` (the sources), `rename/bulk/by_move.rs:84, 85, 214`, and `routing/destination.rs`'s
-      fallback for a root or text the typed anchor has no reading for (Windows suites' native-rooted volumes). A
-      `std::path` value the engine made from a typed path round-trips losslessly on macOS and Linux, but on Windows a
-      POSIX volume's byte escape has no OS spelling, so `as_std_legacy` keeps its code point as text and `seam_path`
-      re-escapes it as literal: a mangled name. 10 of the 11 are new here (`create.rs:55` is on the list).
+      snapshot, 9 left: `in_flight_sweep.rs:287, 404`, `archive_edit/engine.rs:104`, `create_numbered.rs:44`,
+      `conflict_preflight.rs:195` (the sources), `rename/bulk.rs`'s `BulkRenameRow::in_folder` (Multi-Rename's folder, a
+      `std::path` value from the listing host's `location`, until that seam is typed), and `routing/destination.rs`'s
+      fallback for a root or text the typed anchor has no reading for (Windows suites' native-rooted volumes). The bulk
+      rename's own three (`by_move.rs`) went with its rows going typed. A `std::path` value the engine made from a typed
+      path round-trips losslessly on macOS and Linux, but on Windows a POSIX volume's byte escape has no OS spelling, so
+      `as_std_legacy` keeps its code point as text and `seam_path` re-escapes it as literal: a mangled name. Each is off
+      the list (`create.rs:55` is on it).
     - **Corrected hazard count: 45** after #1225 part 3 (2026-12-07): the 56 below less `cmdr-index`'s 11 (8 on the
       list, 3 off it), with the engine batch #1743 not re-tallied. A re-read of the list now finds 6 sites on it (the
       app's three, `server_side`, `local_posix/scan`, `scan_walker`'s cached walk), so the eleventh pass's 22 likely ran

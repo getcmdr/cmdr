@@ -127,8 +127,8 @@ async fn bulk_rename(volume: Arc<dyn Volume>, rows: Vec<(PathBuf, PathBuf)>) -> 
             expected_fingerprint: SourceFingerprint::capture_remote(volume.as_ref(), &source)
                 .await
                 .expect("a twin row fingerprints as its own file"),
-            source,
-            destination,
+            source: cmdr_operations::testing::app_path_of(&source),
+            destination: cmdr_operations::testing::app_path_of(&destination),
         });
     }
     let events = Arc::new(CollectorEventSink::new());

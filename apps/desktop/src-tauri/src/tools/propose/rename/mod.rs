@@ -44,6 +44,7 @@ pub use preflight::{
     BulkRenameBlockReason, BulkRenamePreflight, BulkRenamePreflightRow, BulkRenamePreflightStatus, BulkRenameRowStatus,
     BulkRenameWarning, PreflightStopped, preflight,
 };
+pub(crate) use preflight::{row_destination, row_source};
 pub use revise::{ReviseRefusal, revise_row};
 pub use store::{
     AcceptedPreflight, AcceptedRenamePreflights, RenameProposal, RenameProposalRow, RenameProposalRowSnapshot,

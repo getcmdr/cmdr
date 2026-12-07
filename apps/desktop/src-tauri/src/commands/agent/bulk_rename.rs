@@ -7,7 +7,6 @@
 //! It reports progress and stops on `cancel_bulk_rename_check` (`propose/rename/check.rs`).
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
@@ -186,14 +185,20 @@ pub async fn apply_bulk_rename(
         let Some(fingerprint) = fingerprints.get(row_id) else {
             return Err(review_again());
         };
+        // Read as the preflight read them (`read_on_volume`, the new name joined typed): a
+        // name the folder can't hold as one name has no destination, and the preflight that
+        // accepted this row saw one, so the plan changed under the review.
+        let (Some(source), Some(destination)) = (
+            crate::tools::propose::rename::row_source(proposal_row),
+            crate::tools::propose::rename::row_destination(proposal_row),
+        ) else {
+            return Err(review_again());
+        };
         applied_rows.push(proposal_row);
         rows.push(cmdr_operations::BulkRenameRow {
             row_id: row_id.clone(),
-            source: PathBuf::from(&proposal_row.source_path),
-            destination: Path::new(&proposal_row.source_path)
-                .parent()
-                .unwrap_or_else(|| Path::new(""))
-                .join(&proposal_row.destination_name),
+            source,
+            destination,
             expected_fingerprint: map_bulk_rename_fingerprint(fingerprint),
         });
     }

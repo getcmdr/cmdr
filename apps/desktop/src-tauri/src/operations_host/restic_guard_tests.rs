@@ -196,8 +196,8 @@ async fn a_bulk_rename_and_a_rename_as_move_in_the_view_refuse() {
     let (id, drive) = drive("restic-guard-bulk").await;
     let row = BulkRenameRow {
         row_id: "1".to_string(),
-        source: PathBuf::from(IN_VIEW_FILE),
-        destination: Path::new(IN_VIEW).join("b.txt"),
+        source: cmdr_operations::testing::app_path_of(Path::new(IN_VIEW_FILE)),
+        destination: cmdr_operations::testing::app_path_of(&Path::new(IN_VIEW).join("b.txt")),
         expected_fingerprint: SourceFingerprint::capture_remote(drive.as_ref(), Path::new(IN_VIEW_FILE))
             .await
             .expect("a fingerprint"),

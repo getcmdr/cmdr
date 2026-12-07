@@ -15,11 +15,12 @@
 //!   every other approved operation is (`source_binding.rs`).
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::twin_path;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::plan::{RenamePlanStep, build_execution_plan, spelled_destinations};
-use super::{BulkRenameRow, RenameStartError, folder_of};
+use super::{BulkRenameRow, RenameStartError};
 use crate::event_sinks::OperationEventSink;
 use crate::routed_writes::{first_routed, routed_transfer_refusal};
 use crate::source_binding::ExpectedSources;
@@ -58,12 +59,13 @@ impl crate::Operations {
         rows: Vec<BulkRenameRow>,
         initiator: Initiator,
     ) -> Result<RenamesStarted, RenameStartError> {
-        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
+        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): a typed row read
+        // from text has no trailing `/`, and a bridge value's goes here.
         let rows: Vec<BulkRenameRow> = rows
             .into_iter()
             .map(|row| BulkRenameRow {
-                source: crate::wire_paths::owned_without_trailing_separators(row.source),
-                destination: crate::wire_paths::owned_without_trailing_separators(row.destination),
+                source: crate::wire_paths::engine_twin(&row.source),
+                destination: crate::wire_paths::engine_twin(&row.destination),
                 ..row
             })
             .collect();
@@ -73,19 +75,15 @@ impl crate::Operations {
         // Collected, ❌ not a lazy `flat_map`: a closure held across the await makes the
         // future not general enough for a Tauri command to hold.
         // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
-        let sources: Vec<PathBuf> = rows.iter().map(|row| row.source.clone()).collect();
+        // The guard's one crossing: it compares `std::path` values against the home folder.
+        let sources: Vec<PathBuf> = rows
+            .iter()
+            .map(|row| crate::wire_paths::engine_path(&row.source))
+            .collect();
         if let Some(error) = self.home_folder_guard(&volume_id, &sources, HomeFolderAction::Rename) {
             return Err(RenameStartError::Engine { error });
         }
-        let touched: Vec<std::borrow::Cow<'_, AppPath>> = rows
-            .iter()
-            .flat_map(|row| {
-                [
-                    crate::wire_paths::seam_path(&row.source),
-                    crate::wire_paths::seam_path(&row.destination),
-                ]
-            })
-            .collect();
+        let touched: Vec<&AppPath> = rows.iter().flat_map(|row| [&*row.source, &*row.destination]).collect();
         if let Some((routed, _)) = first_routed(self.host(), &volume_id, &touched).await {
             return Err(RenameStartError::Engine {
                 error: routed_transfer_refusal(&routed, ReadOnlySide::Source),
@@ -96,10 +94,7 @@ impl crate::Operations {
             let Some(volume) = self.host().volumes().get(&volume_id) else {
                 // Asked before anything runs, so a phone or server nobody connected is worded the way
                 // a clicked copy off it would be, ❌ never as a volume that vanished.
-                let first = rows
-                    .first()
-                    .map(|row| row.source.display().to_string())
-                    .unwrap_or_default();
+                let first = rows.first().map(|row| row.source.to_string()).unwrap_or_default();
                 return Err(RenameStartError::Engine {
                     error: unregistered_volume_error(self.host(), &volume_id, &first, PathRole::Source).await,
                 });
@@ -123,8 +118,7 @@ impl crate::Operations {
 /// about is left to the executor, which refuses it on its own terms.
 async fn any_rename_copies(volume: &dyn Volume, rows: &[BulkRenameRow]) -> bool {
     for chunk in rows.chunks(RENAME_WORK_CONCURRENCY) {
-        let sources: Vec<_> = chunk.iter().map(|row| AppPath::legacy_unchecked(&row.source)).collect();
-        let answers = futures_util::future::join_all(sources.iter().map(|source| volume.rename_work(source))).await;
+        let answers = futures_util::future::join_all(chunk.iter().map(|row| volume.rename_work(&row.source))).await;
         if answers
             .iter()
             .any(|work| matches!(work, Ok(RenameWork::CopyThenDelete)))
@@ -148,12 +142,16 @@ impl crate::Operations {
     ) -> Result<RenamesStarted, RenameStartError> {
         if rows
             .iter()
-            .any(|row| folder_of(&row.source) != folder_of(&row.destination))
+            .any(|row| twin_path::folder_of_app(&row.source) != twin_path::folder_of_app(&row.destination))
         {
             return Err(RenameStartError::NotInOneFolder);
         }
         let rows = spelled_destinations(volume, rows);
-        let Some(parent) = rows.first().and_then(|row| folder_of(&row.source)) else {
+        let Some(parent) = rows
+            .first()
+            .and_then(|row| twin_path::folder_of_app(&row.source))
+            .map(AppPath::to_owned)
+        else {
             return Err(RenameStartError::NothingToRename);
         };
         let (renames, left_out) = move_order(&rows);
@@ -162,13 +160,16 @@ impl crate::Operations {
             log::warn!(
                 target: "volume",
                 "bulk rename on '{volume_id}': {} is part of a swap, which a move can't do without merging; it keeps its name",
-                LogPrivate::path(&rows[index].source)
+                LogPrivate::path(rows[index].source.as_str())
             );
         }
-        let expected = ExpectedSources::new(
-            rows.iter()
-                .map(|row| (row.source.clone(), row.expected_fingerprint.clone())),
-        );
+        // Keyed as the move's drivers look each source up: its `engine_path`.
+        let expected = ExpectedSources::new(rows.iter().map(|row| {
+            (
+                crate::wire_paths::engine_path(&row.source),
+                row.expected_fingerprint.clone(),
+            )
+        }));
         let config = VolumeCopyConfig {
             // A name something outside the batch holds keeps its owner.
             conflict_resolution: ConflictResolution::Skip,
@@ -178,7 +179,7 @@ impl crate::Operations {
             events,
             volume_id,
             renames,
-            parent.display().to_string(),
+            parent.to_string(),
             config,
             initiator,
             Some(expected),
@@ -204,13 +205,11 @@ fn move_order(rows: &[BulkRenameRow]) -> (Vec<(AppPathBuf, String)>, Vec<usize>)
                 let row = &rows[index];
                 // The app path's own last name: a POSIX volume's `a\b.txt` is one name on
                 // every host, where Windows' `Path` read it as `b.txt`.
-                let Some(name) = label_of(&crate::wire_paths::seam_path(&row.destination)) else {
+                let Some(name) = label_of(&row.destination) else {
                     left_out.push(index);
                     continue;
                 };
-                // The move start's one crossing for a row, until `BulkRenameRow` is typed.
-                let source = crate::wire_paths::seam_path(&row.source).into_owned();
-                moves.push((source, name));
+                moves.push((row.source.clone(), name));
             }
             RenamePlanStep::Cycle(indices) => left_out.extend(indices),
         }
@@ -228,13 +227,18 @@ mod tests {
     fn row(id: &str, from: &str, to: &str) -> BulkRenameRow {
         BulkRenameRow {
             row_id: id.to_string(),
-            source: PathBuf::from(from),
-            destination: PathBuf::from(to),
+            source: posix(from),
+            destination: posix(to),
             expected_fingerprint: SourceFingerprint::Remote {
                 normalized_path: from.to_string(),
                 content: RemoteContent::Directory,
             },
         }
+    }
+
+    /// A POSIX volume's path, read the POSIX way on every host.
+    fn posix(text: &str) -> AppPathBuf {
+        AppPathBuf::parse(text, app_path::PathFlavor::Posix).expect("a fixture path is a POSIX path")
     }
 
     #[test]
@@ -280,8 +284,12 @@ mod tests {
                 "{name:?}"
             );
             assert!(left_out.is_empty());
-            assert_eq!(folder_of(&rows[0].source), Some(PathBuf::from("/d")));
-            assert_eq!(folder_of(&rows[0].destination), Some(PathBuf::from("/d")), "{name:?}");
+            assert_eq!(twin_path::folder_of_app(&rows[0].source), Some(app_path!("/d")));
+            assert_eq!(
+                twin_path::folder_of_app(&rows[0].destination),
+                Some(app_path!("/d")),
+                "{name:?}"
+            );
         }
     }
 }

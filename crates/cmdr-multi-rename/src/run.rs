@@ -35,13 +35,24 @@ const FINGERPRINT_CONCURRENCY: usize = 8;
 /// The deadline of each of apply's blocking steps: the proof, and the local fingerprints.
 const BLOCKING_STEP_TIMEOUT: Duration = Duration::from_secs(5);
 
-fn bulk_row(dir: &Path, row: &PreviewRow, expected_fingerprint: SourceFingerprint) -> BulkRenameRow {
-    BulkRenameRow {
-        row_id: row.row.to_string(),
-        source: dir.join(&row.old_name),
-        destination: dir.join(&row.new_name),
+/// The executor's row for `row`, its two names joined onto `dir` typed
+/// (`BulkRenameRow::in_folder`). A name the folder can't hold as one name never gets
+/// here (the preview's status checks refuse it), so one that does is the worker's
+/// failure, ❌ never a dropped row.
+fn bulk_row(
+    dir: &Path,
+    row: &PreviewRow,
+    expected_fingerprint: SourceFingerprint,
+) -> Result<BulkRenameRow, MultiRenameError> {
+    BulkRenameRow::in_folder(
+        row.row.to_string(),
+        dir,
+        (&row.old_name, &row.new_name),
         expected_fingerprint,
-    }
+    )
+    .map_err(|why| MultiRenameError::Internal {
+        detail: format!("row {} isn't one name in its folder: {why:?}", row.row),
+    })
 }
 
 /// Each ready row's source, fingerprinted through `volume`, several at once
@@ -59,7 +70,7 @@ async fn remote_rows(
         || MultiRenameError::TimedOut,
         |detail| MultiRenameError::Internal { detail },
         async move {
-            let captured: Vec<Option<BulkRenameRow>> = stream::iter(ready)
+            let captured: Vec<Option<Result<BulkRenameRow, MultiRenameError>>> = stream::iter(ready)
                 .map(|row| {
                     let volume = Arc::clone(&volume);
                     let dir = dir.clone();
@@ -72,7 +83,7 @@ async fn remote_rows(
                 .buffered(FINGERPRINT_CONCURRENCY)
                 .collect()
                 .await;
-            Ok(captured.into_iter().flatten().collect())
+            captured.into_iter().flatten().collect()
         },
     )
     .await
@@ -138,13 +149,13 @@ impl MultiRename {
                     |detail| MultiRenameError::Internal { detail },
                     move || {
                         // A row whose file vanished since the preview is left out, not failed.
-                        Ok(ready
+                        ready
                             .iter()
                             .filter_map(|row| {
                                 SourceFingerprint::capture_local(&dir.join(&row.old_name))
                                     .map(|fingerprint| bulk_row(&dir, row, fingerprint))
                             })
-                            .collect())
+                            .collect()
                     },
                 )
                 .await?

@@ -442,6 +442,12 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   happens between components: a started cycle finishes or reverses before the driver observes cancellation again. It
   journals one header and one final outcome per row. The Ask Cmdr command is the only caller, and it never receives
   paths or names from the frontend. On a non-root volume its destinations are new names: § "Look-alike names".
+  `BulkRenameRow`'s two ends are app paths (every producer reads the source as an app path and joins the new name typed;
+  Multi-Rename, whose folder is still a `std::path` value, goes through `BulkRenameRow::in_folder`), so the plan, the
+  volume calls, the journal (`record_volume_leaf_app`), and the progress labels (`label_of`) read a POSIX volume's
+  `a\b.txt` as one name on every host. The seams still keyed by `std::path` (the local disk's calls, the fingerprints,
+  the announcements, the look-alike check, the listing notice, the home-folder guard, the source binding, the name-rules
+  probe) take each row's `StdEnds`, crossed once per row through `wire_paths::engine_path`.
 - **Paste-as-file (`clipboard/paste_file.rs::write_payload_to_dir` over `create_numbered.rs`) runs detached under the
   instant-mutation reply deadline** (`write_payload_replying`, § "A slow instant mutation says it is still running"),
   since the payload can be a large image landing on a slow network volume. ❌ Never a bare timeout around it: that DROPS
@@ -1158,8 +1164,9 @@ format, with the host's path API limit and, on Windows, never weaker than Win32'
   drops a `.` name (`/docs/.` reads as `/docs`), so a check on the typed target never fires, and a forced rename "to"
   `/docs/.` became a rename onto its own parent. `rename_managed` takes a `RenameTarget` (`src/rename/target.rs`), whose
   only constructor, `RenameTarget::read(text, host_reading)`, refuses the dot name first, so the desktop's command, the
-  demo, and a cell (`testing::rename_target`) all meet it. The bulk run's `PathBuf` rows keep their raw-path check
-  (`name_rules::ends_in_dot_name`) (#1229).
+  demo, and a cell (`testing::rename_target`) all meet it. The bulk run's typed rows can't end in `.` (the typed read
+  drops it, and a producer's typed join refuses `.` and `..`), and `name_rules::ends_in_dot_name` still refuses a bridge
+  value's `..` (#1229).
 - **One resolver for every hint.** `Operations::name_rules_at` (blocking) is the host's door: the `get_name_rules` IPC
   command for the rename editor's, New folder's, and the transfer dialog's checks, Multi-Rename's session at open, Ask
   Cmdr's rename review (its preflight blocks `nameNotAllowed` and warns `notPortable`), and the MCP `multi_rename` tool.
@@ -1268,28 +1275,29 @@ identical-looking twin beside the user's entry.
   composed spelling the folder holds exactly (the rename itself refuses that one with the backend's `AlreadyExists`).
   Every folder + name join on these paths goes typed or by text, never `Path::join`: a new name (the spelled path, a
   forced rename's look-alike, the validity check, a create) through `wire_paths::seam_child`, a listed or minted one (a
-  compress landing, a bulk rename's hop temp, the respell compare) through `unique_name::sibling_in`; on Windows
-  `Path::join` put a `\` into a remote `/share`, which a store keyed by app paths reads as ONE name in `/`. Every split
-  of such a path into folder and name goes by the app path too (`look_alike.rs::folder_and_name`,
-  `rename/bulk.rs::folder_of`, the bulk rows' names via `label_of`): on Windows `Path` read a POSIX volume's
-  `/share/a\b.txt` as `b.txt` in `/share/a`, so a rename or bulk rename to it landed in that other folder, a bulk row to
-  it was refused as changing folders, and a share that refuses `\` passed it. Local root renames skip all of it. A
-  target that matched the SOURCE in another case (Samba and a QNAP fold case) is settled from the same listing
-  (`ListedFolders::entries_in`): source's name listed, target's not, so it's a case-only rename of one file and F2 asks
-  nothing.
+  compress landing, the respell compare) through `unique_name::sibling_in`, and a bulk rename's hop temp through
+  `wire_paths::app_child`; on Windows `Path::join` put a `\` into a remote `/share`, which a store keyed by app paths
+  reads as ONE name in `/`. Every split of such a path into folder and name goes by the app path too
+  (`look_alike.rs::folder_and_name`, `twin_path::folder_of_app` for the bulk rows, their names via `label_of`): on
+  Windows `Path` read a POSIX volume's `/share/a\b.txt` as `b.txt` in `/share/a`, so a rename or bulk rename to it
+  landed in that other folder, a bulk row to it was refused as changing folders, and a share that refuses `\` passed it.
+  Local root renames skip all of it. A target that matched the SOURCE in another case (Samba and a QNAP fold case) is
+  settled from the same listing (`ListedFolders::entries_in`): source's name listed, target's not, so it's a case-only
+  rename of one file and F2 asks nothing.
 - **Respelling can land on an exact name.** `place_new_entry` answers `Free(spelled)` when the folder holds the SPELLED
   name byte for byte (`among` treats an exact entry as "no look-alike"); a create or rename then hears the backend's
   `AlreadyExists`. A write that would REPLACE silently instead must ask `look_alike_in` with the ASKED name, which finds
   that entry (compress does).
 - **Bulk rename (`rename/bulk/plan.rs`)** respells every destination once, in `start_bulk_rename`, before the plan, the
-  run, and the journal see it (non-root volumes only). `settle_remote_conflicts` then treats a destination held under
-  another spelling like an exact clash: the row is `Skipped` (`Ambiguous` too), a listing failure fails it, and a
-  look-alike that is the row's own source is a respell. It uses `ListedFolders`, so a batch lists each folder once.
-  Rotation safety: the check only runs for destinations no active row vacates (`rows_with_unclaimed_destination`, keyed
-  on `normalize_for_comparison`, which folds form on macOS), so a look-alike another row moves away is never a clash and
-  the planner orders the two rows. Off macOS that key is exact, the vacating row goes unseen, and the row is refused
-  rather than landing beside the entry it waits on. Rotation temporaries are `.cmdr-bulk-rename-<numeric id>-<uuid>`,
-  ASCII, so they have one spelling. Cells: `rename/bulk/look_alike_tests.rs`.
+  run, and the journal see it (non-root volumes only), typed (`plan.rs::spelled_new`, `spelled_new_path`'s answer for an
+  app path). `settle_remote_conflicts` then treats a destination held under another spelling like an exact clash: the
+  row is `Skipped` (`Ambiguous` too), a listing failure fails it, and a look-alike that is the row's own source is a
+  respell. It uses `ListedFolders`, so a batch lists each folder once. Rotation safety: the check only runs for
+  destinations no active row vacates (`rows_with_unclaimed_destination`, keyed on `normalize_for_comparison`, which
+  folds form on macOS), so a look-alike another row moves away is never a clash and the planner orders the two rows. Off
+  macOS that key is exact, the vacating row goes unseen, and the row is refused rather than landing beside the entry it
+  waits on. Rotation temporaries are `.cmdr-bulk-rename-<numeric id>-<uuid>`, ASCII, so they have one spelling. Cells:
+  `rename/bulk/look_alike_tests.rs`.
 - **Compress (`archive_edit/compress.rs::archive_landing`)**: on a remote parent, the exact stored spelling is
   overwritten; else ONE look-alike (either direction) is replaced in place, under its stored spelling, and counts as
   "existed" (not rollbackable, like any overwrite); else the target is a new name, spelled the parent's way. Two or more

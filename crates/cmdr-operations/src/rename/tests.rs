@@ -7,7 +7,7 @@ use cmdr_fs::app_path;
 use cmdr_fs::app_path::PathArithmetic;
 use std::fs;
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -554,8 +554,8 @@ async fn a_batch_where_a_rename_copies_runs_as_one_move() {
     for (id, from, to) in [("1", "/a/foo", "/a/bar"), ("2", "/a/note.txt", "/a/memo.txt")] {
         rows.push(BulkRenameRow {
             row_id: id.to_string(),
-            source: PathBuf::from(from),
-            destination: PathBuf::from(to),
+            source: crate::testing::app_path_of(Path::new(from)),
+            destination: crate::testing::app_path_of(Path::new(to)),
             expected_fingerprint: crate::SourceFingerprint::capture_remote(volume.as_ref(), Path::new(from))
                 .await
                 .expect("a fingerprint"),
@@ -607,8 +607,8 @@ async fn a_batch_as_a_move_reports_the_swaps_it_left_out() {
     ] {
         rows.push(BulkRenameRow {
             row_id: id.to_string(),
-            source: PathBuf::from(from),
-            destination: PathBuf::from(to),
+            source: crate::testing::app_path_of(Path::new(from)),
+            destination: crate::testing::app_path_of(Path::new(to)),
             expected_fingerprint: crate::SourceFingerprint::capture_remote(volume.as_ref(), Path::new(from))
                 .await
                 .expect("a fingerprint"),
@@ -637,8 +637,8 @@ async fn a_batch_the_executor_runs_leaves_no_swap_out() {
         rows.push(BulkRenameRow {
             row_id: id.to_string(),
             expected_fingerprint: crate::SourceFingerprint::capture_local(&source).expect("a fingerprint"),
-            source,
-            destination: tmp.join(to),
+            source: crate::testing::app_path_of(&source),
+            destination: crate::testing::app_path_of(&tmp.join(to)),
         });
     }
 

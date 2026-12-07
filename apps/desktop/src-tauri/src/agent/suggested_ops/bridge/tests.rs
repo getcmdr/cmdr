@@ -909,7 +909,7 @@ async fn a_rename_the_review_started_settles_its_group_and_its_thread_line() {
         .await
         .expected;
     let parent = crate::commands::wire_path::start_path(&parent).expect("the parent's app path");
-    let rows = super::rename_rows(&parent, &ops, &sources, &expected).expect("rows");
+    let rows = super::rename_rows(&parent, &ops, &typed, &sources, &expected).expect("rows");
     let ClaimOutcome::Claimed(claimed) = crate::agent::suggested_ops::approve(&conn, group_id, 200).expect("approve")
     else {
         panic!("the claim is refused");

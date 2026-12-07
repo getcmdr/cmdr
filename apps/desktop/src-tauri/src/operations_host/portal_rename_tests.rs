@@ -106,8 +106,8 @@ async fn a_bulk_rename_of_the_worktrees_row_refuses() {
     let worktrees = dir.join(".git/worktrees");
     let rows = vec![BulkRenameRow {
         row_id: "1".to_string(),
-        source: worktrees.clone(),
-        destination: dir.join(".git/worktrees-old"),
+        source: cmdr_operations::testing::app_path_of(&worktrees),
+        destination: cmdr_operations::testing::app_path_of(&dir.join(".git/worktrees-old")),
         expected_fingerprint: SourceFingerprint::capture_local(&worktrees).expect("a fingerprint"),
     }];
 

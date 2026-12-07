@@ -429,8 +429,8 @@ async fn a_batch_rename_or_a_rename_by_move_of_the_home_folder_refuses() {
     let events = Arc::new(CollectorEventSink::new());
     let row = BulkRenameRow {
         row_id: "row-1".into(),
-        source: home.clone(),
-        destination: home.with_file_name("renamed"),
+        source: super::super::testing::app_path_of(&home),
+        destination: super::super::testing::app_path_of(&home.with_file_name("renamed")),
         expected_fingerprint: SourceFingerprint::capture_local(&home).expect("fingerprint"),
     };
 

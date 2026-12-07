@@ -4,6 +4,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use cmdr_fs::app_path::AppPath;
+
 use super::super::super::scope::OpScope;
 use super::{BulkRenameOutcome, BulkRenameRow};
 use cmdr_operation_log::types::{EntryType, ItemOutcome};
@@ -27,13 +29,15 @@ impl BulkRenameRecorder {
         Self { scope, volume_id }
     }
 
-    /// Announces both ends of a hop before the rename that makes it.
+    /// Announces both ends of a hop before the rename that makes it, as the host's
+    /// `std::path` seam takes them (`StdEnds`).
     pub(super) fn note_write(&self, from: &Path, to: &Path) {
         self.scope.host().announce(from);
         self.scope.host().announce(to);
     }
 
-    /// One completed filesystem hop, recorded the moment it lands.
+    /// One completed filesystem hop, recorded the moment it lands, each end split by the
+    /// app path (a POSIX volume's `a\b.txt` is one name on Windows too, #1381).
     ///
     /// A rotation's temp hop is a hop like any other and gets its own row, so a crash
     /// mid-rotation leaves the file findable by name and reversible in the ordinary
@@ -43,9 +47,9 @@ impl BulkRenameRecorder {
     /// next-launch sweep DELETES what it holds, which is right for the half-written
     /// `.cmdr-tmp-*` partials it exists for and catastrophic here: a rotation temp
     /// holds a COMPLETE user file under a private name, so sweeping it destroys data.
-    pub(super) fn record_hop(&self, row: &BulkRenameRow, from: &Path, to: &Path) {
+    pub(super) fn record_hop(&self, row: &BulkRenameRow, from: &AppPath, to: &AppPath) {
         let (size, mtime) = row.expected_fingerprint.journal_snapshot();
-        super::super::super::journal::record_volume_leaf(
+        super::super::super::journal::record_volume_leaf_app(
             &self.scope,
             EntryType::File,
             &self.volume_id,
@@ -71,7 +75,7 @@ impl BulkRenameRecorder {
                 BulkRenameOutcome::Failed => ItemOutcome::Failed,
             };
             let (size, mtime) = row.expected_fingerprint.journal_snapshot();
-            super::super::super::journal::record_volume_leaf(
+            super::super::super::journal::record_volume_leaf_app(
                 &self.scope,
                 EntryType::File,
                 &self.volume_id,

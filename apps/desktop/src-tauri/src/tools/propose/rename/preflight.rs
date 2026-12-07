@@ -234,14 +234,14 @@ async fn folder_name_rules(proposal: &RenameProposal) -> NameRules {
 
 /// A stored row's source as the app path it names. Rows were plain app paths when the plan
 /// staged them (`rows.rs::is_plain_path`).
-fn row_source(row: &RenameProposalRow) -> Option<AppPathBuf> {
+pub(crate) fn row_source(row: &RenameProposalRow) -> Option<AppPathBuf> {
     read_on_volume(&row.source_path).ok()
 }
 
 /// Where a row renames its file to: its new name in the source's folder, by the app path's
 /// own join (a `Path` join gave `C:/x\b.jpg` on Windows, so a cycle or a swap went unseen).
 /// `None` when the name can't be one name there.
-fn row_destination(row: &RenameProposalRow) -> Option<AppPathBuf> {
+pub(crate) fn row_destination(row: &RenameProposalRow) -> Option<AppPathBuf> {
     let source = row_source(row)?;
     let name = AppName::from_app_spelling(&row.destination_name).ok()?;
     source.parent()?.join(name).ok()
