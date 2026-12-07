@@ -144,6 +144,28 @@
         onTrashInBackground: (previewId: string | null, origin?: ConfirmOrigin) => void
         onDeleteCancel: () => void
     } = $props()
+
+    // The transfer dialog's props as last shown, so they never read null. When a confirm
+    // clears the slot, Svelte (5.60+) can still re-check the closing dialog's deriveds in
+    // the same flush, before the `{#if}` tears it down, and a getter over the cleared slot
+    // throws into the boundary, which closes every pane dialog, the new progress dialog
+    // included. `../../../file-operations/DETAILS.md` § "A dialog's async start can outlive it".
+    let lastTransferDialogProps: TransferDialogPropsData | null = null
+    const shownTransferProps = $derived.by(() => {
+        if (transferDialogProps) lastTransferDialogProps = transferDialogProps
+        return lastTransferDialogProps
+    })
+    // Let go of it a tick after the slot clears, once the teardown has flushed: it can
+    // hold a 50k-path selection.
+    $effect(() => {
+        if (transferDialogProps) return
+        const release = setTimeout(() => {
+            lastTransferDialogProps = null
+        }, 0)
+        return () => {
+            clearTimeout(release)
+        }
+    })
 </script>
 
 <!--
@@ -159,24 +181,26 @@
 <DialogBoundary name="paneDialogs" onClose={onDismissAll}>
     {#if showTransferDialog && transferDialogProps}
         {#key transferDialogProps}
-            <TransferDialog
-                operationType={transferDialogProps.operationType}
-                sourcePaths={transferDialogProps.sourcePaths}
-                destinationPath={transferDialogProps.destinationPath}
-                currentVolumeId={transferDialogProps.currentVolumeId}
-                fileCount={transferDialogProps.fileCount}
-                folderCount={transferDialogProps.folderCount}
-                sourceFolderPath={transferDialogProps.sourceFolderPath}
-                sourceDisplay={transferDialogProps.sourceDisplay}
-                sourceVolumeId={transferDialogProps.sourceVolumeId}
-                destVolumeId={transferDialogProps.destVolumeId}
-                presetOnConflict={transferDialogProps.presetOnConflict}
-                startedBy={startedByWhenGuarded(transferDialogProps.initiator, transferDialogProps.guard)}
-                newName={transferDialogProps.newName}
-                onConfirm={onTransferConfirm}
-                registerConfirmer={registerTransferConfirmer}
-                onCancel={onTransferCancel}
-            />
+            {#if shownTransferProps}
+                <TransferDialog
+                    operationType={shownTransferProps.operationType}
+                    sourcePaths={shownTransferProps.sourcePaths}
+                    destinationPath={shownTransferProps.destinationPath}
+                    currentVolumeId={shownTransferProps.currentVolumeId}
+                    fileCount={shownTransferProps.fileCount}
+                    folderCount={shownTransferProps.folderCount}
+                    sourceFolderPath={shownTransferProps.sourceFolderPath}
+                    sourceDisplay={shownTransferProps.sourceDisplay}
+                    sourceVolumeId={shownTransferProps.sourceVolumeId}
+                    destVolumeId={shownTransferProps.destVolumeId}
+                    presetOnConflict={shownTransferProps.presetOnConflict}
+                    startedBy={startedByWhenGuarded(shownTransferProps.initiator, shownTransferProps.guard)}
+                    newName={shownTransferProps.newName}
+                    onConfirm={onTransferConfirm}
+                    registerConfirmer={registerTransferConfirmer}
+                    onCancel={onTransferCancel}
+                />
+            {/if}
         {/key}
     {/if}
 
