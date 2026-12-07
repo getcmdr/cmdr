@@ -90,7 +90,7 @@ describe('DeleteDialog when the count stops', () => {
     const target = await mountDialog()
 
     onProgress({ previewId: 'preview-1', filesFound: 4, dirsFound: 1, bytesFound: 40 } as ScanPreviewProgressEvent)
-    onError({ previewId: 'preview-1', message: 'x', timedOut: true } as ScanPreviewErrorEvent)
+    onError({ previewId: 'preview-1', message: 'x', timedOut: true })
     await tick()
 
     expect(target.querySelector('.scan-stats')).not.toBeNull()
