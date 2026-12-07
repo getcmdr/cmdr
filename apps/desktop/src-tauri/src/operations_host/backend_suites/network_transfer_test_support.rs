@@ -16,7 +16,7 @@
 //! length full of the wrong bytes is a data-loss bug that an `exists()`
 //! assertion reports as a pass.
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -269,11 +269,32 @@ impl RunningCopy {
     }
 }
 
+/// A copy's source as a cell holds it: a typed app path (a gated source's
+/// `/drain/a.bin`), or a `std::path` value (a file in a local `TestDir`, a
+/// fixture folder's relative spelling), which crosses through the test door
+/// (`cmdr_operations::testing::app_path_of`).
+pub(super) trait CopySource {
+    /// The source as the typed start takes it.
+    fn into_app_path(self) -> AppPathBuf;
+}
+
+impl CopySource for AppPathBuf {
+    fn into_app_path(self) -> AppPathBuf {
+        self
+    }
+}
+
+impl CopySource for PathBuf {
+    fn into_app_path(self) -> AppPathBuf {
+        cmdr_operations::testing::app_path_of(&self)
+    }
+}
+
 /// Starts one copy through the app's own entry point and hands back its handle.
-pub(super) async fn start_copy(
+pub(super) async fn start_copy<S: CopySource>(
     label: &str,
     source: Arc<dyn Volume>,
-    source_paths: Vec<PathBuf>,
+    source_paths: Vec<S>,
     dest: Arc<dyn Volume>,
     dest_path: PathBuf,
     config: VolumeCopyConfig,
@@ -283,11 +304,11 @@ pub(super) async fn start_copy(
 
 /// [`start_copy`] on `engine`, for a cell that runs its copy on an engine of
 /// its own (one journaling into a log it reads back).
-pub(super) async fn start_copy_on(
+pub(super) async fn start_copy_on<S: CopySource>(
     engine: &Operations,
     label: &str,
     source: Arc<dyn Volume>,
-    source_paths: Vec<PathBuf>,
+    source_paths: Vec<S>,
     dest: Arc<dyn Volume>,
     dest_path: PathBuf,
     config: VolumeCopyConfig,
@@ -300,10 +321,10 @@ pub(super) async fn start_copy_on(
         events,
         format!("{label}-source"),
         source,
-        source_paths,
+        source_paths.into_iter().map(CopySource::into_app_path).collect(),
         format!("{label}-dest"),
         dest,
-        dest_path,
+        cmdr_operations::testing::app_path_of(&dest_path),
         config,
         Initiator::User,
         None,
@@ -356,10 +377,10 @@ pub(super) async fn start_copy_by_id(
 }
 
 /// Starts one copy, waits it out, and insists it reported nothing.
-pub(super) async fn run_copy(
+pub(super) async fn run_copy<S: CopySource>(
     label: &str,
     source: Arc<dyn Volume>,
-    source_paths: Vec<PathBuf>,
+    source_paths: Vec<S>,
     dest: Arc<dyn Volume>,
     dest_path: PathBuf,
 ) -> RunningCopy {
@@ -367,11 +388,11 @@ pub(super) async fn run_copy(
 }
 
 /// [`run_copy`] on `engine`; see [`start_copy_on`].
-pub(super) async fn run_copy_on(
+pub(super) async fn run_copy_on<S: CopySource>(
     engine: &Operations,
     label: &str,
     source: Arc<dyn Volume>,
-    source_paths: Vec<PathBuf>,
+    source_paths: Vec<S>,
     dest: Arc<dyn Volume>,
     dest_path: PathBuf,
 ) -> RunningCopy {
@@ -722,7 +743,7 @@ pub(super) async fn a_pre_existing_destination_still_probes_each_name(remote: Ar
     let running = start_copy(
         "pre-existing-destination",
         Arc::clone(&local),
-        arriving.iter().map(|(name, _)| PathBuf::from(name)).collect(),
+        arriving.iter().map(|(name, _)| local_dir.join(name)).collect(),
         Arc::clone(&remote),
         landing.clone(),
         VolumeCopyConfig::default(),

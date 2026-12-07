@@ -14,6 +14,7 @@
 //! `MtpVolume`'s own `rename` / `delete`) runs against a device-shaped backend.
 
 use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -58,12 +59,12 @@ async fn connect_seeded_device(
 
 /// Lists each level top-down, so every path the cell names resolves from the
 /// path cache rather than through the resolver's heal listing.
-async fn prime_path_handles(volume: &Arc<dyn Volume>, dirs: &[&str]) {
+async fn prime_path_handles(volume: &Arc<dyn Volume>, dirs: &[&AppPath]) {
     for dir in dirs {
         volume
-            .list_directory(&cmdr_operations::testing::app_path_of(Path::new(dir)), None)
+            .list_directory(dir, None)
             .await
-            .unwrap_or_else(|e| panic!("priming listing for {dir}: {e:?}"));
+            .unwrap_or_else(|e| panic!("priming listing for {}: {e:?}", dir.shown()));
     }
 }
 
@@ -93,7 +94,17 @@ async fn same_volume_merge_move_keeps_a_skipped_child_on_mtp() {
     ])
     .await;
 
-    prime_path_handles(&volume, &["/", "/src", "/src/album", "/dst", "/dst/album"]).await;
+    prime_path_handles(
+        &volume,
+        &[
+            app_path!("/"),
+            app_path!("/src"),
+            app_path!("/src/album"),
+            app_path!("/dst"),
+            app_path!("/dst/album"),
+        ],
+    )
+    .await;
 
     let events = Arc::new(CollectorEventSink::new());
     let state = Arc::new(new_operation_state(app_engine(), Duration::from_millis(0)));

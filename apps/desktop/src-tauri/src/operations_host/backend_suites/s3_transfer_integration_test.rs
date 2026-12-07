@@ -17,7 +17,7 @@
 //! The scenarios take an `S3Target`, so `s3_live_engine_test.rs` runs the same
 //! bodies against real accounts.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use cmdr_fs::volume::Volume;
@@ -75,7 +75,7 @@ async fn copy_off_and_compare(label: &str, remote: Arc<dyn Volume>, source: Path
     )
     .await;
 
-    let landed = read_all(local.as_ref(), Path::new(&name)).await;
+    let landed = read_all(local.as_ref(), &local_dir.join(&name)).await;
     assert_eq!(
         landed.len(),
         expected_len,

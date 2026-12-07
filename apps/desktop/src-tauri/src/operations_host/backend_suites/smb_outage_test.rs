@@ -922,7 +922,7 @@ async fn hash_of(share: &SmbVolume, path: &Path) -> Result<[u8; 32], VolumeError
 /// The `.cmdr-tmp-*` names in `dir` on the share, read through `volume`.
 async fn temps_in(volume: &SmbVolume, dir: &str) -> Vec<String> {
     volume
-        .list_directory(&cmdr_operations::testing::app_path_of(Path::new(dir)), None)
+        .list_directory(&app_at(volume.root(), dir), None)
         .await
         .expect("the destination folder")
         .into_iter()

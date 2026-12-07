@@ -745,28 +745,31 @@ pub(super) async fn a_multi_megabyte_file_round_trips_byte_exact(remote: Arc<dyn
 /// right length full of another file's content.
 pub(super) async fn many_files_at_full_concurrency_land_intact(remote: Arc<dyn Volume>, dir: PathBuf) {
     const FILES: usize = 40;
-    let (_local_dir, local) = local_volume("many-files");
+    let (local_dir, local) = local_volume("many-files");
     let mut names = Vec::new();
+    let mut sources = Vec::new();
     for i in 0..FILES {
         let name = format!("file-{i:03}.bin");
         // Sizes from empty to a few read windows, so every path the writer has
         // runs at once.
         let len = (i * 7_919) % 180_000;
+        let source = local_dir.join(&name);
         local
             .create_file(
-                &AppPath::legacy_unchecked(Path::new(&name)),
+                &cmdr_operations::testing::app_path_of(&source),
                 &self_describing_bytes(len, &name),
             )
             .await
             .expect("seeding a local file");
-        names.push(PathBuf::from(name));
+        names.push(name);
+        sources.push(source);
     }
 
     transfer(
         "many-files",
         Transfer::Copy,
         &local,
-        &names,
+        &sources,
         &remote,
         &dir,
         ConflictResolution::Stop,
@@ -774,11 +777,10 @@ pub(super) async fn many_files_at_full_concurrency_land_intact(remote: Arc<dyn V
     .await;
 
     for name in &names {
-        let name = name.to_string_lossy();
         let len = (name[5..8].parse::<usize>().expect("index in the name") * 7_919) % 180_000;
         assert_eq!(
-            sha256(&read_all(remote.as_ref(), &dir.join(name.as_ref())).await),
-            sha256(&self_describing_bytes(len, &name)),
+            sha256(&read_all(remote.as_ref(), &dir.join(name)).await),
+            sha256(&self_describing_bytes(len, name)),
             "{name} must hold its own bytes"
         );
     }

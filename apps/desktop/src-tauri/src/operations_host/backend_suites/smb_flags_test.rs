@@ -99,7 +99,7 @@ async fn smb_integration_a_copy_onto_a_share_keeps_hidden_and_locked() {
     run_copy(
         "flags-onto-share",
         local,
-        COPIED.iter().map(PathBuf::from).collect(),
+        COPIED.iter().map(|name| tree.join(name)).collect(),
         Arc::clone(&remote),
         dir.clone(),
     )
@@ -241,7 +241,7 @@ async fn smb_integration_a_rollback_removes_a_locked_copy_on_the_share() {
         &engine,
         "smb-flags-rollback",
         local,
-        COPIED.iter().map(PathBuf::from).collect(),
+        COPIED.iter().map(|name| tree.join(name)).collect(),
         Arc::clone(&remote),
         dir.clone(),
     )

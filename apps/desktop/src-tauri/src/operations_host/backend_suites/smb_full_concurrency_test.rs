@@ -229,9 +229,7 @@ fn peak_in_flight(progress: &[WriteProgressEvent]) -> u32 {
 fn spawn_staging_probe(vol: Arc<SmbVolume>, dir: String, seen: Arc<AtomicBool>) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         loop {
-            if let Ok(entries) = vol
-                .list_directory(&cmdr_operations::testing::app_path_of(Path::new(&dir)), None)
-                .await
+            if let Ok(entries) = vol.list_directory(&app_at(vol.root(), &dir), None).await
                 && entries.iter().any(|entry| entry.name.contains(".cmdr-tmp-"))
             {
                 seen.store(true, Ordering::SeqCst);
@@ -245,10 +243,10 @@ fn spawn_staging_probe(vol: Arc<SmbVolume>, dir: String, seen: Arc<AtomicBool>) 
     })
 }
 
-/// Builds the local source tree and returns the relative paths plus the per-index
+/// Builds the local source tree and returns the file names plus the per-index
 /// byte length, so the verification pass knows what to expect without rebuilding
 /// the fixture.
-fn build_source_tree(dir: &Path, large_bytes: usize) -> (Vec<PathBuf>, Vec<usize>) {
+fn build_source_tree(dir: &Path, large_bytes: usize) -> (Vec<String>, Vec<usize>) {
     let mut paths = Vec::with_capacity(FILE_COUNT);
     let mut sizes = Vec::with_capacity(FILE_COUNT);
     for index in 0..FILE_COUNT {
@@ -259,7 +257,7 @@ fn build_source_tree(dir: &Path, large_bytes: usize) -> (Vec<PathBuf>, Vec<usize
         };
         let name = format!("f-{index:04}.bin");
         std::fs::write(dir.join(&name), expected_content(index, len)).expect("write source file");
-        paths.push(PathBuf::from(name));
+        paths.push(name);
         sizes.push(len);
     }
     (paths, sizes)
@@ -293,10 +291,7 @@ async fn smb_integration_many_files_at_full_concurrency_land_intact() {
     let smb_vol = Arc::new(make_docker_volume().await);
     let base = test_dir_name();
     ensure_clean(&smb_vol, &base).await;
-    smb_vol
-        .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&base)))
-        .await
-        .unwrap();
+    smb_vol.create_directory(&app_at(smb_vol.root(), &base)).await.unwrap();
     let dest_vol: Arc<dyn Volume> = smb_vol.clone();
 
     // Size the large files off what THIS server negotiated rather than a
@@ -323,12 +318,16 @@ async fn smb_integration_many_files_at_full_concurrency_land_intact() {
     );
 
     let local_dir = tempfile::TempDir::new().expect("create TempDir");
-    let (source_paths, source_sizes) = build_source_tree(local_dir.path(), large_bytes);
+    let (source_names, source_sizes) = build_source_tree(local_dir.path(), large_bytes);
     let source_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local_dir.path().to_path_buf(),
         crate::volume_host::host(),
     ));
+    let source_paths: Vec<_> = source_names
+        .iter()
+        .map(|name| app_at(source_vol.root(), name))
+        .collect();
     let total_bytes: usize = source_sizes.iter().sum();
     log::info!(
         // allowed-pluralize-noun: a diagnostic log line; the counts are compile-time constants and never 1.
@@ -355,16 +354,16 @@ async fn smb_integration_many_files_at_full_concurrency_land_intact() {
         let operation_id = operation_id.clone();
         let source_vol = Arc::clone(&source_vol);
         let dest_vol = Arc::clone(&dest_vol);
-        let dest = base.clone();
+        let dest = app_at(dest_vol.root(), &base);
         async move {
             copy_volumes_with_progress(
                 events,
                 operation_id.as_str(),
                 &state,
                 source_vol,
-                &cmdr_operations::testing::app_paths_of(&source_paths),
+                &source_paths,
                 dest_vol,
-                &cmdr_operations::testing::app_path_of(Path::new(&dest)),
+                &dest,
                 &VolumeCopyConfig::default(),
             )
             .await
@@ -416,7 +415,7 @@ async fn smb_integration_many_files_at_full_concurrency_land_intact() {
     }
 
     let landed = smb_vol
-        .list_directory(&cmdr_operations::testing::app_path_of(Path::new(&base)), None)
+        .list_directory(&app_at(smb_vol.root(), &base), None)
         .await
         .expect("list the destination");
     let leftovers: Vec<&str> = landed
@@ -456,7 +455,7 @@ async fn smb_integration_many_files_at_full_concurrency_land_intact() {
         let name = format!("f-{index:04}.bin");
         let path = format!("{base}/{name}");
         let expected = hash_bytes(&expected_content(index, len));
-        let actual = hash_volume_file(&*dest_vol, Path::new(&path)).await;
+        let actual = hash_volume_file_at(&*dest_vol, &app_at(dest_vol.root(), &path)).await;
         if actual != expected {
             // A short hash prefix plus the landed size is what tells the two
             // failure shapes apart at a glance: a truncated tail (size differs)
@@ -502,26 +501,27 @@ async fn smb_integration_a_wedged_copy_is_caught_and_names_its_phase() {
     let smb_vol = Arc::new(make_docker_volume().await);
     let base = test_dir_name();
     ensure_clean(&smb_vol, &base).await;
-    smb_vol
-        .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&base)))
-        .await
-        .unwrap();
+    smb_vol.create_directory(&app_at(smb_vol.root(), &base)).await.unwrap();
     let dest_vol: Arc<dyn Volume> = smb_vol.clone();
 
     // Enough sources to take the concurrent path and fill a window; they never
     // finish, so their size is irrelevant.
     let local_dir = tempfile::TempDir::new().expect("create TempDir");
-    let mut source_paths = Vec::new();
+    let mut source_names = Vec::new();
     for index in 0..32 {
         let name = format!("w-{index:03}.bin");
         std::fs::write(local_dir.path().join(&name), expected_content(index, SMALL_FILE_BYTES)).unwrap();
-        source_paths.push(PathBuf::from(name));
+        source_names.push(name);
     }
     let source_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local_dir.path().to_path_buf(),
         crate::volume_host::host(),
     ));
+    let source_paths: Vec<_> = source_names
+        .iter()
+        .map(|name| app_at(source_vol.root(), name))
+        .collect();
 
     // An engine of the cell's own: the copy runs on a state registered there,
     // and its probe table is the one the wedge dumps.
@@ -548,16 +548,16 @@ async fn smb_integration_a_wedged_copy_is_caught_and_names_its_phase() {
         let state = Arc::clone(&state);
         let source_vol = Arc::clone(&source_vol);
         let dest_vol = Arc::clone(&dest_vol);
-        let dest = base.clone();
+        let dest = app_at(dest_vol.root(), &base);
         async move {
             copy_volumes_with_progress(
                 events,
                 operation_id.as_str(),
                 &state,
                 source_vol,
-                &cmdr_operations::testing::app_paths_of(&source_paths),
+                &source_paths,
                 dest_vol,
-                &cmdr_operations::testing::app_path_of(Path::new(&dest)),
+                &dest,
                 &VolumeCopyConfig::default(),
             )
             .await

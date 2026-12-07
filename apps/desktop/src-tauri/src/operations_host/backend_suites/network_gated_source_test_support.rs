@@ -13,9 +13,8 @@
 //! is mostly trait signatures, and folding them in put that file over the
 //! `file-length` warn threshold.
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -78,14 +77,14 @@ impl VolumeReadStream for GatedChunks {
 /// `InMemoryVolume`'s answer.
 struct GatedUploadSource {
     inner: InMemoryVolume,
-    files: HashMap<PathBuf, Arc<Vec<u8>>>,
+    files: HashMap<AppPathBuf, Arc<Vec<u8>>>,
     gate: Arc<tokio::sync::Semaphore>,
     handed_out: Arc<AtomicU64>,
     /// The one file whose read fails, once its cue gets a permit. A source
     /// with one reads several files at once (`max_concurrent_ops`), so a copy
     /// runs its concurrent driver, the one that has siblings to stop; the
     /// others answer the trait's one-at-a-time default.
-    failing: Option<(PathBuf, Arc<tokio::sync::Semaphore>)>,
+    failing: Option<(AppPathBuf, Arc<tokio::sync::Semaphore>)>,
 }
 
 /// The stream of the file whose read fails on cue: nothing until the cue, then
@@ -172,9 +171,6 @@ impl Volume for GatedUploadSource {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
-        let path_app = path;
-        let path_std = path.as_std_legacy();
-        let path: &Path = &path_std;
         let bytes = self.files.get(path).map(Arc::clone);
         let gate = Arc::clone(&self.gate);
         let handed_out = Arc::clone(&self.handed_out);
@@ -184,9 +180,7 @@ impl Volume for GatedUploadSource {
             .filter(|(failing, _)| failing == path)
             .map(|(_, cue)| Arc::clone(cue));
         Box::pin(async move {
-            let path_std = path_app.as_std_legacy();
-            let path: &Path = &path_std;
-            let bytes = bytes.ok_or_else(|| VolumeError::NotFound(path.display().to_string()))?;
+            let bytes = bytes.ok_or_else(|| VolumeError::NotFound(path.shown().into_owned()))?;
             let stream: Box<dyn VolumeReadStream> = match cue {
                 Some(cue) => Box::new(FailsOnCue {
                     len: bytes.len() as u64,
@@ -236,26 +230,33 @@ pub(super) async fn gated_files_failing_at(
     failing: &str,
 ) -> (GatedUpload, Arc<tokio::sync::Semaphore>) {
     let cue = Arc::new(tokio::sync::Semaphore::new(0));
-    let upload = gated_files_failing(files, Some((PathBuf::from(failing), Arc::clone(&cue)))).await;
+    let upload = gated_files_failing(files, Some((gated_path(failing), Arc::clone(&cue)))).await;
     (upload, cue)
+}
+
+/// A gated source's file, `/tree/a.bin`, as the typed app path it is.
+fn gated_path(text: &str) -> AppPathBuf {
+    AppPath::from_normalized(text)
+        .unwrap_or_else(|why| panic!("{text:?} is no canonical app path: {why}"))
+        .to_owned()
 }
 
 async fn gated_files_failing(
     files: Vec<(String, Vec<u8>)>,
-    failing: Option<(PathBuf, Arc<tokio::sync::Semaphore>)>,
+    failing: Option<(AppPathBuf, Arc<tokio::sync::Semaphore>)>,
 ) -> GatedUpload {
     let inner = InMemoryVolume::new("Gated");
     let mut served = HashMap::new();
     for (path, bytes) in files {
-        let path = PathBuf::from(path);
-        if let Some(parent) = path.parent().filter(|parent| *parent != Path::new("/")) {
+        let path = gated_path(&path);
+        if let Some(parent) = path.parent().filter(|parent| !parent.is_root()) {
             inner
-                .create_directory_all(&AppPath::legacy_unchecked(parent))
+                .create_directory_all(parent)
                 .await
                 .expect("making the gated source's folders");
         }
         inner
-            .create_file(&AppPath::legacy_unchecked(&path), &bytes)
+            .create_file(&path, &bytes)
             .await
             .expect("seeding the gated source");
         served.insert(path, Arc::new(bytes));
