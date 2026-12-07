@@ -60,7 +60,7 @@ use super::host::pulls::{PreviewTemp, TempRemoval};
 use super::pending_open::PendingOpen;
 use super::volume_error::map_volume_error;
 use crate::file_system::volume::RoutedKind;
-use crate::file_system::volume::manager::{get_volume_manager, path_routes_over_its_parent};
+use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
 
 /// Max bytes to materialize for a single preview. Above this the open is refused
 /// (typed) before any extraction, which doubles as the zip-bomb guard.
@@ -99,11 +99,22 @@ pub(crate) struct MaterializedFile {
 /// The viewer's temp copy of `materialized`, a copy of `source_path` on `volume_id`,
 /// which takes ownership of the subdir: it goes when the last session holding the copy
 /// drops it.
-pub(crate) fn preview_temp(materialized: MaterializedFile, source_path: PathBuf, volume_id: &str) -> PreviewTemp {
+pub(crate) fn preview_temp(materialized: MaterializedFile, source_path: AppPathBuf, volume_id: &str) -> PreviewTemp {
     PreviewTemp::new(
         materialized.temp_file,
         source_path,
         volume_id,
+        Box::new(RemoveSubdir {
+            cleanup_dir: materialized.cleanup_dir,
+        }),
+    )
+}
+
+/// [`preview_temp`] for a copy no view switch reuses (Quick Look's, a document's picture,
+/// downloaded bytes): `PreviewTemp::unkeyed`.
+pub(crate) fn unkeyed_preview_temp(materialized: MaterializedFile) -> PreviewTemp {
+    PreviewTemp::unkeyed(
+        materialized.temp_file,
         Box::new(RemoveSubdir {
             cleanup_dir: materialized.cleanup_dir,
         }),
@@ -216,7 +227,7 @@ pub(super) fn extract_routed_into(
     spot: TempSpot<'_>,
     cap: u64,
 ) -> Result<Option<MaterializedFile>, RoutedPullFailure> {
-    let Some(route) = resolve_route(requested, volume_id) else {
+    let Some(route) = resolve_route(&requested_on_volume(requested), volume_id) else {
         return Ok(None);
     };
     let routed = route.kind;
@@ -240,7 +251,7 @@ pub(super) fn extract_routed_into(
 /// `open` watches the pull: it records progress there and stops once `open` is
 /// abandoned. Blocking: run it inside `spawn_blocking`, not on the IPC thread.
 pub(crate) fn materialize_for_viewer(
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
     open: &PendingOpen,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
@@ -254,10 +265,9 @@ pub(crate) fn materialize_for_viewer(
 /// Reads the registry with `get`, not `resolve`: a path that doesn't route is served
 /// by `volume_id`'s own volume, and `resolve` may confirm a route with I/O.
 ///
-/// `requested` is the path as the frontend sent it, app text, asked of its app path
-/// (`app_text::routes_over_its_parent`).
-pub(crate) fn open_may_materialize(requested: &str, volume_id: &str) -> bool {
-    crate::app_text::routes_over_its_parent(requested)
+/// `requested` is the path the frontend sent, read at the command edge.
+pub(crate) fn open_may_materialize(requested: &AppPath, volume_id: &str) -> bool {
+    app_path_routes_over_its_parent(requested)
         || get_volume_manager()
             .get(volume_id)
             .is_some_and(|volume| !volume.paths_are_os_visible())
@@ -275,14 +285,20 @@ pub(super) fn materialize_markdown_image(
     open: &PendingOpen,
     cancel: &AtomicBool,
 ) -> Result<Option<PreviewTemp>, ViewerError> {
-    let pulled = materialize_with(requested, volume_id, &materialize_dir(), cap, open, Some(cancel))?;
-    Ok(pulled.map(|file| preview_temp(file, requested.to_path_buf(), volume_id)))
+    let pulled = materialize_with(
+        &requested_on_volume(requested),
+        volume_id,
+        &materialize_dir(),
+        cap,
+        open,
+        Some(cancel),
+    )?;
+    Ok(pulled.map(unkeyed_preview_temp))
 }
 
 /// A temp holding `bytes` as `name`, for bytes no volume serves (a downloaded image):
-/// the same family, dir, reaper, and cleanup as a pull's temp. `source` is what the
-/// bytes are a copy of, for the logs.
-pub(super) fn write_preview_temp(name: &str, bytes: &[u8], source: &Path) -> Result<PreviewTemp, ViewerError> {
+/// the same family, dir, reaper, and cleanup as a pull's temp.
+pub(super) fn write_preview_temp(name: &str, bytes: &[u8]) -> Result<PreviewTemp, ViewerError> {
     let cleanup_dir = materialize_dir().join(format!("{TEMP_SUBDIR_PREFIX}{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&cleanup_dir)?;
     let temp_file = cleanup_dir.join(temp_basename(name));
@@ -290,16 +306,12 @@ pub(super) fn write_preview_temp(name: &str, bytes: &[u8], source: &Path) -> Res
         let _ = cmdr_fs::dir_read::remove_dir_all(&cleanup_dir);
         return Err(e.into());
     }
-    Ok(preview_temp(
-        MaterializedFile { temp_file, cleanup_dir },
-        source.to_path_buf(),
-        "",
-    ))
+    Ok(unkeyed_preview_temp(MaterializedFile { temp_file, cleanup_dir }))
 }
 
 /// [`materialize_for_viewer`] with an explicit dir + cap, for tests.
 pub(crate) fn materialize_for_viewer_with(
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
     dir: &Path,
     cap: u64,
@@ -345,11 +357,11 @@ pub(crate) fn materialize_cancellable_in(
     open: &PendingOpen,
     cancel: &AtomicBool,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
-    materialize_with(requested, volume_id, dir, cap, open, Some(cancel))
+    materialize_with(&requested_on_volume(requested), volume_id, dir, cap, open, Some(cancel))
 }
 
 fn materialize_with(
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
     dir: &Path,
     cap: u64,
@@ -362,8 +374,7 @@ fn materialize_with(
     // Locality is `paths_are_os_visible`, ❌ never `supports_local_fs_access`: a
     // direct SMB share answers `false` there, yet its mounted path opens with
     // `std::fs` and keeps tail mode, so it stays a direct open until its mount goes.
-    let resolved =
-        tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, &requested_on_volume(requested)));
+    let resolved = tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, requested));
     let Some(volume) = resolved.volume else {
         // Unregistered (an eject or unmount race): the caller's existence check answers.
         return Ok(None);
@@ -403,7 +414,7 @@ fn extract_routed_cancellable(
     cancel: &AtomicBool,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
     extract_routed(
-        requested,
+        &requested_on_volume(requested),
         volume_id,
         TempSpot::viewer(&materialize_dir()),
         cap,
@@ -421,7 +432,7 @@ pub(crate) fn extract_if_routed_with(
     cap: u64,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
     extract_routed(
-        requested,
+        &requested_on_volume(requested),
         volume_id,
         TempSpot::viewer(dir),
         cap,
@@ -432,7 +443,7 @@ pub(crate) fn extract_if_routed_with(
 
 /// The route half of [`materialize_for_viewer_with`], watched by `open`.
 fn extract_routed(
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
     spot: TempSpot<'_>,
     cap: u64,
@@ -463,18 +474,17 @@ struct Route {
 }
 
 /// The route serving `requested`, or `None` when it has a file of its own.
-fn resolve_route(requested: &Path, volume_id: &str) -> Option<Route> {
+fn resolve_route(requested: &AppPath, volume_id: &str) -> Option<Route> {
     // Only a path with no file of its own is materialized. The `.zip` file ITSELF
     // is a regular file: viewing it shows its raw bytes like any binary file
     // (extracting inner "" would address the archive ROOT — a directory — and
     // error). Pure string pre-filter (no I/O); `resolve` below does the
     // parent-aware confirm, so a mislabeled `.zip`, a remote-only archive, and a
     // `.git` that isn't a repository are all handled there.
-    if !path_routes_over_its_parent(requested) {
+    if !app_path_routes_over_its_parent(requested) {
         return None;
     }
-    let resolved =
-        tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, &requested_on_volume(requested)));
+    let resolved = tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, requested));
     let kind = resolved.routed?;
     // `None`: the route confirmed but the volume vanished (unmount / evict race). Treat
     // as unrouted; the caller's existence check surfaces NotFound.
@@ -486,11 +496,12 @@ fn resolve_route(requested: &Path, volume_id: &str) -> Option<Route> {
     })
 }
 
-/// `requested` as the routing seam and the pull's two volume calls read it: the
-/// viewer core and `inspect_file` hand a `std::path` value, crossed here once
-/// through the bridge, byte for byte (an escape-range code point decodes and
-/// re-escapes, as it always did). Goes when those callers hand app paths
-/// (`cmdr-viewer`'s `pulls` seam, 10d's `inspect_file`).
+/// `requested` as the routing seam and the pull's two volume calls read it, for the
+/// callers that still hand a `std::path` value (`inspect_file`, Quick Look, open-with,
+/// a Markdown document's picture), crossed here once through the bridge, byte for byte
+/// (an escape-range code point decodes and re-escapes, as it always did). The viewer
+/// core's `pulls` seam hands an app path and skips it. Goes when those callers hand app
+/// paths (10d's `inspect_file`).
 fn requested_on_volume(requested: &Path) -> AppPathBuf {
     AppPath::legacy_unchecked(requested).into_owned()
 }

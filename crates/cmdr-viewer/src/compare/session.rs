@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::rt::{self, Instant};
 
@@ -34,9 +35,9 @@ use super::{
 #[derive(Debug, Clone)]
 pub struct CompareRequest {
     pub window_label: String,
-    pub left_path: String,
+    pub left_path: AppPathBuf,
     pub left_volume_id: String,
-    pub right_path: String,
+    pub right_path: AppPathBuf,
     pub right_volume_id: String,
     pub mode: CompareMode,
     pub view: CompareView,
@@ -232,7 +233,7 @@ impl Viewer {
     fn open_compare_side(
         &self,
         side: CompareSide,
-        path: &str,
+        path: &AppPath,
         volume_id: &str,
         open: &PendingOpen,
         watch: &CompareOpenWatch,

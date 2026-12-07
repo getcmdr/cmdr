@@ -15,6 +15,8 @@
 //! spec's invariant I1 in test form.
 
 use std::fs;
+
+use cmdr_fs::testing::app_path_of_native;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
@@ -594,7 +596,7 @@ fn save_as_writes_exactly_the_range_that_was_asked_for() {
     let content = uniform_content();
     let file = fixture(&dir, "uniform.txt", content.as_bytes());
     let sid = viewer()
-        .open_session(file.to_str().expect("fixture path is utf-8"), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .expect("session opens")
         .session_id;
 
@@ -755,7 +757,7 @@ fn saving_a_newline_free_file_writes_it_back_byte_for_byte() {
     let content: String = (0..120_000).map(|i| char::from(b'0' + (i % 10) as u8)).collect();
     let file = fixture(&dir, "minified.json", content.as_bytes());
     let sid = viewer()
-        .open_session(file.to_str().expect("fixture path is utf-8"), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .expect("session opens")
         .session_id;
 

@@ -675,10 +675,8 @@ mod tests {
                 self.0.store(true, std::sync::atomic::Ordering::Relaxed);
             }
         }
-        PreviewTemp::new(
+        PreviewTemp::unkeyed(
             p("/tmp/copy/a.png"),
-            p("/tmp/a.zip/a.png"),
-            "root",
             Box::new(FlagOnDrop(std::sync::Arc::clone(removed))),
         )
     }

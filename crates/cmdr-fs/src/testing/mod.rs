@@ -39,6 +39,7 @@
 )]
 
 pub mod alloc_count;
+mod app_paths;
 #[cfg(target_os = "macos")]
 pub mod disk_images;
 #[cfg(target_os = "macos")]
@@ -50,6 +51,9 @@ pub mod tcp_proxy;
 mod wedged_volume;
 
 pub use crate::file_identity::{HiddenIdentities, hide_identity_of};
+#[cfg(cmdr_host)]
+pub use app_paths::app_path_of_native;
+pub use app_paths::app_path_of_wire;
 #[cfg(cmdr_host)]
 pub use platform::*;
 pub use wedged_volume::WedgedVolume;

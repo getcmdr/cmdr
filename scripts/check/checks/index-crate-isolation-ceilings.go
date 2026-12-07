@@ -494,13 +494,23 @@ var surfaceGuardedCrates = []struct {
 		//     a toggle, and `compare_byte_pair` (both sides plus a differs mask) replaces
 		//     the retired one-side byte read. Folding the row lookup into
 		//     `set_compare_view` was the alternative; it couples a read to a write.
+		//
+		// Raised on 2026-12-07 (approved for #1225 part 3 by the lead, per David's note that
+		// day) when a session started opening by app path:
+		//
+		//   - `SubsystemItems` 139 → 141: `ViewerError::not_an_app_path`, the one wording
+		//     both hosts (the app, the demo) answer a refused wire path with, and
+		//     `PreviewTemp::unkeyed`, a temp no view switch reuses (Quick Look's, a
+		//     document's picture), now that a keyed temp's key is a typed path. Folding
+		//     the first into each host repeats the wording; folding the second into `new`
+		//     makes every keyed caller pass an `Option`.
 		Name:       "cmdr-viewer",
 		HandleType: "Viewer",
 		Ceilings: surfaceCeilings{
 			RootPromises:   56,
 			HandleMethods:  35,
 			PublicModules:  22,
-			SubsystemItems: 139,
+			SubsystemItems: 141,
 		},
 	},
 	{

@@ -338,20 +338,20 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
     `PathBuf::from` / `OsStr::new` / `OsString::from` on a variable (2026-11-23, 173 sites off the list, read one by
     one; most are native: mount tables, env, CLI args, settings naming a binary, server roots) adds 27 hazards, plus 12
     `seam_path` crossings:
-    - **Off the list, app or stored text reaching the OS or a volume** (6 now, re-derived 2026-12-07; 27 at the sweep):
+    - **Off the list, app or stored text reaching the OS or a volume** (4 now, re-derived 2026-12-07; 27 at the sweep):
       `agent/suggested_ops/bridge/mod.rs`'s approval sources and leaf keys (`stored_spellings`, `transfer_names`, typed
       values crossed to the preflight's `std::path` binding; its rename rows and the reviewed rename's rows went typed
       with `BulkRenameRow`); `commands/wire_path.rs::checked` (the single trash, the trash-folder lookup, and the rename
       pre-flight, whose engine entry points still take `std::path`: goes as they take app paths, ❗ minding that the
-      single trash journals the path's text); `app_text.rs::as_std_path_text` (10f's own list, below); in `cmdr-viewer`
-      `session.rs` (`reusable_temp`, `open_session_core`: the viewer core keys a session by `PathBuf`; goes as it takes
-      app paths). #1766 took the paste's target (typed through `create_numbered_file`), the viewer's materialize hint, a
-      persisted pane path as an index priority root, the Services cursor row, the agent's `exists` probe, and the
-      folder-size measure; `quick_look` had gone already. Re-read and not hazards: `cmdr-fs` `archive_format.rs`'
-      boundary split (it splits whatever `std::path` value its caller hands it; the caller is the crossing) and
-      `twin_path.rs` (`shown_path` is display, the join a test cell). `cmdr-index`'s three (`paths/app_text.rs`'s own
-      door, `lifecycle/phases/stitch.rs`, `watch/event_loop/live.rs`) went escape-aware with the 8 on the list (#1225
-      part 3).
+      single trash journals the path's text); `app_text.rs::as_std_path_text` (10f's own list, below). The viewer core
+      went typed (#1225 part 3): a host reads its wire text as an `AppPath` and the core crosses at `to_native` only
+      where a local file is opened (`crates/cmdr-viewer/DETAILS.md` § "App paths in, native paths only at the OS").
+      #1766 took the paste's target (typed through `create_numbered_file`), the viewer's materialize hint, a persisted
+      pane path as an index priority root, the Services cursor row, the agent's `exists` probe, and the folder-size
+      measure; `quick_look` had gone already. Re-read and not hazards: `cmdr-fs` `archive_format.rs`' boundary split (it
+      splits whatever `std::path` value its caller hands it; the caller is the crossing) and `twin_path.rs`
+      (`shown_path` is display, the join a test cell). `cmdr-index`'s three (`paths/app_text.rs`'s own door,
+      `lifecycle/phases/stitch.rs`, `watch/event_loop/live.rs`) went escape-aware with the 8 on the list (#1225 part 3).
     - **The `seam_path` crossings** (a named helper over `legacy_unchecked`, counted once in `wire_paths.rs`), 14 at the
       snapshot, 5 left of the listed ones: `in_flight_sweep.rs` (the temp's and the item's route, 298 and 417),
       `archive_edit/engine.rs:106` (the engine's archive path is still `std::path`), `rename/bulk.rs`'s

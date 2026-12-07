@@ -50,11 +50,14 @@ pub async fn compare_open(
     mode: CompareMode,
     view: CompareView,
 ) -> Result<CompareOpenResult, CompareError> {
+    let side_path = |side: CompareSide, text: &str| {
+        crate::commands::file_viewer::sent_path(text).map_err(|error| CompareError::Side { side, error })
+    };
     let request = CompareRequest {
         window_label: window_label.clone(),
-        left_path,
+        left_path: side_path(CompareSide::Left, &left_path)?,
         left_volume_id,
-        right_path,
+        right_path: side_path(CompareSide::Right, &right_path)?,
         right_volume_id,
         mode,
         view,

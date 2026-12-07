@@ -7,7 +7,6 @@
 //! dispatcher in `session.rs` can call the media path without a module cycle.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
@@ -150,7 +149,6 @@ pub(super) struct ViewerSession {
     /// that's needed). Per-read (not session-wide) so a cancel for one read doesn't
     /// affect a follow-up read that started in the same gesture.
     pub(super) active_reads: Mutex<HashMap<u64, Arc<AtomicBool>>>,
-    pub(super) path: PathBuf,
     /// Where the file lives, for a fresh handle on reload. See `file_viewer::source`.
     pub(super) origin: SourceOrigin,
     /// The handle every backend of this session reads through, opened once. `None`
@@ -183,7 +181,6 @@ pub(super) struct ViewerSessionInit {
     pub(super) encoding: FileEncoding,
     pub(super) detected_encoding: FileEncoding,
     pub(super) watcher_stop: Arc<AtomicBool>,
-    pub(super) path: PathBuf,
     pub(super) origin: SourceOrigin,
     pub(super) file: Option<OpenedFile>,
     pub(super) media_token: Option<String>,
@@ -207,7 +204,6 @@ impl ViewerSession {
             tail_mode: AtomicBool::new(false),
             watcher_stop: init.watcher_stop,
             active_reads: Mutex::new(HashMap::new()),
-            path: init.path,
             origin: init.origin,
             file: Mutex::new(init.file),
             media_token: init.media_token,

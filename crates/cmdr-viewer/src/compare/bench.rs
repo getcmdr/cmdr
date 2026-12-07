@@ -321,9 +321,9 @@ fn measure(case: Case, ignore_whitespace: bool) -> Reading {
     // End to end first, before the stage runs leave allocator slack behind.
     let request = CompareRequest {
         window_label: String::new(),
-        left_path: left_path.to_string_lossy().into_owned(),
+        left_path: cmdr_fs::testing::app_path_of_native(&left_path),
         left_volume_id: "root".into(),
-        right_path: right_path.to_string_lossy().into_owned(),
+        right_path: cmdr_fs::testing::app_path_of_native(&right_path),
         right_volume_id: "root".into(),
         mode: CompareMode::Auto,
         view: view(ignore_whitespace),

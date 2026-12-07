@@ -5,9 +5,9 @@
 //! Gated on `any(test, feature = "testing")`, so a host's own tests reach the same viewer.
 
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex};
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
@@ -39,7 +39,7 @@ impl ViewerVolumes for TestVolumes {
         self.volumes.lock_ignore_poison().get(volume_id).cloned()
     }
 
-    fn routes_over_its_parent(&self, _path: &Path) -> bool {
+    fn routes_over_its_parent(&self, _path: &AppPath) -> bool {
         false
     }
 }

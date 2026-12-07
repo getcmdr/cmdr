@@ -4,10 +4,9 @@
 //! (an archive entry, a phone), else the local file itself, through the same
 //! `origin::open_local_for_viewer` step a text session ends with.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
-use cmdr_fs::tilde::expand_tilde;
+use cmdr_fs::app_path::AppPath;
 
 use crate::host::pulls::PreviewTemp;
 use crate::origin::{open_for_viewer, open_local_for_viewer};
@@ -22,16 +21,15 @@ pub(crate) struct OpenedSide {
     pub _temp: Option<Arc<PreviewTemp>>,
 }
 
-/// Opens `path` on `volume_id`. A pull records its progress on `open` and stops once
+/// Opens `requested` on `volume_id`. A pull records its progress on `open` and stops once
 /// `open` is abandoned.
 pub(crate) fn open_side(
     viewer: &Viewer,
-    path: &str,
+    requested: &AppPath,
     volume_id: &str,
     open: &PendingOpen,
 ) -> Result<OpenedSide, ViewerError> {
-    let requested = PathBuf::from(expand_tilde(path));
-    if let Some(found) = open_for_viewer(viewer.host(), viewer.runtime(), &requested, volume_id)? {
+    if let Some(found) = open_for_viewer(viewer.host(), viewer.runtime(), requested, volume_id)? {
         return Ok(OpenedSide {
             opened: found.opened,
             _temp: None,
@@ -40,11 +38,12 @@ pub(crate) fn open_side(
     let temp = viewer
         .host()
         .pulls
-        .pull_for_viewer(&requested, volume_id, open)?
+        .pull_for_viewer(requested, volume_id, open)?
         .map(Arc::new);
-    let file_path = temp
-        .as_ref()
-        .map_or_else(|| requested.clone(), |temp| temp.temp_file.clone());
-    let (_, opened) = open_local_for_viewer(viewer.host(), &requested, &file_path, path)?;
+    let (_, opened) = open_local_for_viewer(
+        viewer.host(),
+        requested,
+        temp.as_deref().map(|temp| temp.temp_file.as_path()),
+    )?;
     Ok(OpenedSide { opened, _temp: temp })
 }

@@ -21,8 +21,7 @@ use super::volume_source::host_path_of;
 /// A Markdown session's document: where it lives, and the image tokens its render minted.
 pub(super) struct MarkdownDocument {
     /// The document's path on its volume (never a temp copy's), which relative image
-    /// sources resolve against. `None` when the app path type refuses the requested text
-    /// (a `..` in it): no relative source or link resolves then.
+    /// sources resolve against. `None` resolves no relative source or link.
     path: Option<AppPathBuf>,
     volume_id: String,
     /// Set when the session closes, so an image pull still running stops.

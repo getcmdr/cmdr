@@ -4,6 +4,7 @@
 #![cfg(unix)] // Windows: #1225 milestone 10c, an archive entry path is joined natively (`docs.zip\docs/README.md`)
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::{app_path_of_native, app_path_of_wire};
 use std::io::Write as _;
 use std::path::Path;
 use std::sync::Arc;
@@ -54,7 +55,7 @@ fn a_markdown_file_opens_as_a_markdown_session_and_as_text_on_request() {
     let dir = TestDir::new("md_open");
     let path = a_local_document(&dir);
 
-    let rendered = viewer().open_session(&path, "root").expect("opens");
+    let rendered = viewer().open_session(&app_path_of_wire(&path), "root").expect("opens");
     assert_eq!(rendered.kind, ViewerContentKind::Markdown);
     assert!(
         rendered.initial_lines.rows.is_empty(),
@@ -62,7 +63,9 @@ fn a_markdown_file_opens_as_a_markdown_session_and_as_text_on_request() {
     );
     assert!(rendered.media_token.is_none());
 
-    let text = viewer().open_session_as_text(&path, "root").expect("opens as text");
+    let text = viewer()
+        .open_session_as_text(&app_path_of_wire(&path), "root")
+        .expect("opens as text");
     assert_eq!(text.kind, ViewerContentKind::Text);
     assert_eq!(text.initial_lines.rows[0].text, "# Notes");
 
@@ -81,7 +84,9 @@ fn a_markdown_file_over_the_cap_opens_as_text() {
     }
     drop(file);
 
-    let opened = viewer().open_session(path.to_str().unwrap(), "root").expect("opens");
+    let opened = viewer()
+        .open_session(&app_path_of_native(&path), "root")
+        .expect("opens");
     assert_eq!(opened.kind, ViewerContentKind::Text);
     viewer().close_session(&opened.session_id).unwrap();
 }
@@ -90,7 +95,7 @@ fn a_markdown_file_over_the_cap_opens_as_text() {
 fn rendering_serves_local_images_and_only_images_and_holds_remote_ones() {
     let dir = TestDir::new("md_render");
     let path = a_local_document(&dir);
-    let opened = viewer().open_session(&path, "root").expect("opens");
+    let opened = viewer().open_session(&app_path_of_wire(&path), "root").expect("opens");
 
     let render = viewer().render_markdown_session(&opened.session_id).expect("renders");
     assert!(render.html.contains(r#"<h1 id="md-notes">"#), "{}", render.html);
@@ -118,7 +123,7 @@ fn rendering_serves_local_images_and_only_images_and_holds_remote_ones() {
 fn a_second_render_replaces_the_first_ones_tokens() {
     let dir = TestDir::new("md_rerender");
     let path = a_local_document(&dir);
-    let opened = viewer().open_session(&path, "root").expect("opens");
+    let opened = viewer().open_session(&app_path_of_wire(&path), "root").expect("opens");
 
     let first = tokens(
         &viewer().render_markdown_session(&opened.session_id).unwrap().html,
@@ -139,7 +144,9 @@ fn markdown_calls_on_a_session_that_isnt_markdown_are_refused() {
     let dir = TestDir::new("md_not");
     let path = dir.join("plain.txt");
     std::fs::write(&path, "hello\n").unwrap();
-    let opened = viewer().open_session(path.to_str().unwrap(), "root").expect("opens");
+    let opened = viewer()
+        .open_session(&app_path_of_native(&path), "root")
+        .expect("opens");
 
     assert!(viewer().render_markdown_session(&opened.session_id).is_err());
     assert!(viewer().allow_remote_images(&opened.session_id).is_err());
@@ -181,7 +188,7 @@ fn a_document_on_a_phone_renders_and_pulls_its_pictures_off_the_phone() {
     let id = cmdr_fs::testing::unique_test_id("md-phone");
     let document = a_document_on_a_phone(&id);
 
-    let opened = viewer().open_session(&document, &id).expect("opens");
+    let opened = viewer().open_session(&app_path_of_wire(&document), &id).expect("opens");
     assert_eq!(opened.kind, ViewerContentKind::Markdown);
     let render = viewer().render_markdown_session(&opened.session_id).expect("renders");
     let local = tokens(&render.html, "local");
@@ -222,7 +229,7 @@ fn a_document_inside_a_zip_renders_with_the_pictures_beside_it() {
 
     let document = archive.join("docs/README.md");
     let opened = viewer()
-        .open_session(document.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&document), "root")
         .expect("opens");
     assert_eq!(opened.kind, ViewerContentKind::Markdown);
     let render = viewer().render_markdown_session(&opened.session_id).expect("renders");

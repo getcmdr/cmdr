@@ -53,7 +53,8 @@ Flow (in `open_session_inner`, before the media/text split):
    target can't disagree. An unrouted path returns `None` and the open flows through unchanged. `volume_id` is threaded
    from `viewer_open` (command → FE `viewerOpen` wrapper → the viewer window's `volume` URL param, sourced from the
    opening pane's DRIVE volume id), so a `.zip` on a REMOTE parent (direct SMB / MTP) is pulled through that parent's
-   `read_range`, not a hardcoded `"root"`. `volume::manager::path_routes_over_its_parent` gates the resolve; the
+   `read_range`, not a hardcoded `"root"`. `requested` is the app path `viewer_open` read at the command edge
+   (`commands::file_viewer::sent_path`), and `volume::manager::app_path_routes_over_its_parent` gates the resolve; the
    confirm inside `resolve` handles a mislabeled or remote-only archive and a `.git` that isn't a repository.
 2. For a routed path it reads the entry's `get_metadata` (from the archive's central directory or the portal's tree
    entry, never a decompression or a blob read). A directory entry → `ViewerError::IsDirectory`. A size over the cap →

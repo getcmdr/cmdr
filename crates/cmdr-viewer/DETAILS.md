@@ -88,7 +88,7 @@ one host: the desktop app (`apps/desktop/src-tauri/src/file_viewer/`) and the br
   a path routes over its parent), `pulls` (a bounded temp copy, as a `PreviewTemp` whose removal the host owns),
   `images` (a Markdown picture's `MediaSource`), `events` (a watched file changed, a media token dropped), `analytics`
   (`viewer_opened`), `opener` (a web or mail link). The log view's row transform is a plain `fn` field. `ViewerHost`
-  bundles them.
+  bundles them. A path crosses `volumes` and `pulls` as an `AppPath` (§ "App paths in, native paths only at the OS").
 - **The `Viewer` is a value** (`lib.rs`, § "Key decisions"): every session call is a method on it, and a background job
   holds a clone. The runtime it was handed is the only one the bridge uses.
 - **A host owns its event wire.** The core reports facts (`MediaLoad`, `PullProgress`, `FileChange`); the app turns them
@@ -157,11 +157,6 @@ alive. No temp, no `PREVIEW_CAP_BYTES`, no OS open: a 5 GiB log on a share opens
 volume answers `NotSupported` and the open goes on exactly as before (`std::fs`, or a pull into a temp). A routed path
 (`.zip` inner, `.git` portal) never asks: its route mints the volume that serves it.
 
-`VolumeSource`, `RangeReader`, and `SourceOrigin::Volume` hold the file as an `AppPathBuf`. The host's seams still hand
-the viewer `std::path` values (`open_session`'s wire text as a `PathBuf`, `DocumentImages::on_volume`), so each crosses
-once through `volume_source::app_path_of` / `host_path_of` (the transition bridge, lossless both ways). Both go when the
-app's viewer host hands typed paths, with its IPC edge.
-
 **Decision**: SMB reads through smb2 even while the mount is alive. **Why**: smbfs adds an OS open and its own 64 KiB
 reads per fetch, and depends on the mount's health; smb2 is already the connection Cmdr browses with, reconnects, and
 reports liveness on. The OS path stays the fallback: any `open_random_reader` error (session down, file missing) falls
@@ -194,6 +189,25 @@ bytes each, a 10-fetch drag 100 ms apart on a 200 ms-latency share all inside th
 reopen on growth, and the cache. The smb2 side is `cmdr-smb`'s
 `smb_integration_random_reader_serves_positioned_reads_over_one_handle`, and
 `smb_integration_viewer_jumps_in_a_big_file_on_a_share` runs the whole path against the Docker Samba share.
+
+### App paths in, native paths only at the OS
+
+A session is opened and keyed by app path: `open_session`, `open_session_as_text`, `open_for_window`, and a compare's
+`CompareRequest` take an `AppPath`, which each host reads ONCE from the wire text at its own edge (the app's
+`commands::file_viewer::sent_path`, `~` expanded as the viewer always did, then `wire_path::on_volume`; the demo's
+`invoke::demo_path`). Text that's no app path is the typed `ViewerError::not_an_app_path` there, never a `std::path`
+value here. The app path then rides every seam typed: `ViewerVolumes::routes_over_its_parent`,
+`ViewerPulls::pull_for_viewer`, `PreviewTemp::is_copy_of` (a view switch reuses a temp for the same app path on the same
+volume), `origin::open_for_viewer` / `open_ranged_for_media`, `MediaOpen`, `MarkdownOpen`, and the analytics' archive
+split (`archive_boundary_candidate_at`).
+
+- **One crossing down**: `origin::open_local_for_viewer`, the one place a local file is really opened, takes the pulled
+  temp (native already: the host made it) or crosses the requested path through `native_if_any`. A path with no native
+  form (a scheme path; every path in the browser build, where `native_if_any` is always `None`) is the `NotFound` a
+  missing file gets, as `exists()` answered for its text before. The watcher follows `SourceOrigin::Local`'s path, or
+  for a file read through a mounted share, the requested path's native form.
+- **What still crosses through the bridge**: `DocumentImages::on_volume` (`volume_source::host_path_of`) and a test
+  double's `app_path_of`; both go when the images seam takes app paths.
 
 ## Raw byte reads
 
@@ -415,13 +429,12 @@ answer is always waiting when the marker comes up (`PendingImage`).
   The path is the document's path on its VOLUME (the `requested` path, never a temp copy's), so a document in a zip or
   on a phone finds its pictures there too.
 - **It's app-path arithmetic, the same on every OS** (`markdown_links::resolve_relative`): the document is an `AppPath`
-  (`from_wire` of the requested text; `None` for text the type refuses, a `..` in it, and then nothing relative
-  resolves), the folder's names become `url` segments (`url` encodes them itself, so a `C:` segment keeps `url`'s
-  drive-letter rule), and the joined URL's decoded segments become names under the root again: an empty or `.` name
-  drops, and an escaped `/` splits a segment, as `Path` read the decoded text. A volume that's gone resolves under the
-  local root: `/`, or on Windows the document's own drive. Decision/Why: `std::path` read every document path with the
-  host's rules (`\` and `C:` on Windows, so every cell answered `Blocked` there) and `url`'s file-path conversions are
-  host-shaped too.
+  (the requested app path the host read at its edge; the resolvers' `None` resolves nothing relative), the folder's
+  names become `url` segments (`url` encodes them itself, so a `C:` segment keeps `url`'s drive-letter rule), and the
+  joined URL's decoded segments become names under the root again: an empty or `.` name drops, and an escaped `/` splits
+  a segment, as `Path` read the decoded text. A volume that's gone resolves under the local root: `/`, or on Windows the
+  document's own drive. Decision/Why: `std::path` read every document path with the host's rules (`\` and `C:` on
+  Windows, so every cell answered `Blocked` there) and `url`'s file-path conversions are host-shaped too.
 - **A decoded name that is no name resolves nowhere** (`Blocked`): `..` (an escaped `/` hid it from the URL's dot rule,
   so `a%2F..%2F..` climbed past the volume root once the OS resolved the text), bytes that aren't UTF-8 (a link named
   their U+FFFD sibling, an image read the raw bytes; an app path holds neither until escapes go live), a NUL, and

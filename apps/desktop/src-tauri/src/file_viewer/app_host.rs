@@ -3,7 +3,7 @@
 //! opener a viewer window hears through.
 
 use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, LazyLock, OnceLock};
 
@@ -11,7 +11,8 @@ use log::debug;
 use tauri::{AppHandle, Emitter};
 
 use crate::file_system::volume::Volume;
-use crate::file_system::volume::manager::{get_volume_manager, path_routes_over_its_parent};
+use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
+use cmdr_fs::app_path::AppPath;
 
 use super::Viewer;
 use super::host::ViewerHost;
@@ -80,8 +81,8 @@ impl ViewerVolumes for AppVolumes {
         get_volume_manager().get(volume_id)
     }
 
-    fn routes_over_its_parent(&self, path: &Path) -> bool {
-        path_routes_over_its_parent(path)
+    fn routes_over_its_parent(&self, path: &AppPath) -> bool {
+        app_path_routes_over_its_parent(path)
     }
 }
 
@@ -90,12 +91,12 @@ struct AppPulls;
 impl ViewerPulls for AppPulls {
     fn pull_for_viewer(
         &self,
-        requested: &Path,
+        requested: &AppPath,
         volume_id: &str,
         open: &PendingOpen,
     ) -> Result<Option<PreviewTemp>, ViewerError> {
         Ok(materialize::materialize_for_viewer(requested, volume_id, open)?
-            .map(|file| materialize::preview_temp(file, requested.to_path_buf(), volume_id)))
+            .map(|file| materialize::preview_temp(file, requested.to_owned(), volume_id)))
     }
 }
 

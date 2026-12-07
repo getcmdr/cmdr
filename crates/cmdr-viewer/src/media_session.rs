@@ -13,7 +13,7 @@
 //! the media session and returns the result; otherwise it returns `None` and the caller
 //! falls through to the text path.
 
-use std::path::Path;
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -35,9 +35,7 @@ use super::{FileViewerBackend, LineChunk, ViewerError};
 /// One file to classify, through the handle the session opened.
 pub(super) struct MediaOpen<'a> {
     /// The path the user asked for: its extension is what SVG's sniff reads.
-    pub requested: &'a Path,
-    /// Where the session sits: `requested`, or the temp copy of it.
-    pub file_path: &'a Path,
+    pub requested: &'a AppPath,
     pub origin: &'a SourceOrigin,
     pub opened: &'a OpenedFile,
     pub temp: Option<Arc<PreviewTemp>>,
@@ -52,7 +50,7 @@ pub(super) fn try_open_media(viewer: &Viewer, file: MediaOpen<'_>) -> Option<Res
         return None;
     }
     let head = read_head(file.opened.source.as_ref(), file.opened.total_bytes, CLASSIFY_HEAD_LEN).unwrap_or_default();
-    let ext = file.requested.extension().and_then(|e| e.to_str());
+    let ext = file.requested.extension();
     let kind = classify_viewer_content(&head, ext);
     matches!(kind, ViewerContentKind::Image | ViewerContentKind::Pdf)
         .then(|| open_media_session(viewer, file, &head, kind))
@@ -68,11 +66,7 @@ fn open_media_session(
     kind: ViewerContentKind,
 ) -> Result<ViewerOpenResult, ViewerError> {
     let MediaOpen {
-        file_path,
-        origin,
-        opened,
-        temp,
-        ..
+        origin, opened, temp, ..
     } = file;
     let file_name = opened.file_name.clone();
     let file_size = opened.total_bytes;
@@ -82,16 +76,19 @@ fn open_media_session(
 
     // Mint the capability token. The FE builds the URL from this; the scheme handler
     // resolves it back to a path it opens, or to the session's handle on a volume.
-    let media_token = if media_from_volume {
-        viewer
-            .tokens()
-            .mint_volume_token(Arc::new(VolumeMedia::new(Arc::clone(&opened.source), file_size, mime)))
-    } else {
-        viewer.tokens().mint_token(MediaEntry {
-            canonical_path: file_path.to_path_buf(),
+    // A local file is served from the path its origin opened (the requested file, or its
+    // temp copy), native already.
+    let media_token = match origin {
+        SourceOrigin::Volume { .. } => {
+            viewer
+                .tokens()
+                .mint_volume_token(Arc::new(VolumeMedia::new(Arc::clone(&opened.source), file_size, mime)))
+        }
+        SourceOrigin::Local(file_path) => viewer.tokens().mint_token(MediaEntry {
+            canonical_path: file_path.clone(),
             kind,
             mime,
-        })
+        }),
     };
 
     // Header-only, best-effort image dimensions. Must not extend the open past a quick
@@ -119,7 +116,6 @@ fn open_media_session(
         encoding: FileEncoding::Utf8,
         detected_encoding: FileEncoding::Utf8,
         watcher_stop: Arc::new(AtomicBool::new(false)),
-        path: file_path.to_path_buf(),
         origin: origin.clone(),
         // A volume's reader stays held for Binary / Hex, which would otherwise reopen it.
         file: media_from_volume.then(|| opened.clone()),

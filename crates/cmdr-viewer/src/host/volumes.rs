@@ -4,9 +4,9 @@
 //! and the routing check, and sharing a trait would couple two engines through methods
 //! neither needs.
 
-use std::path::Path;
 use std::sync::Arc;
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::Volume;
 
 /// Answers "which volume serves this?" for the viewer.
@@ -17,7 +17,7 @@ pub trait ViewerVolumes: Send + Sync {
     /// Whether a route serves `path` rather than its parent's volume: inside an archive,
     /// a repo's virtual `.git` trees, or a backup snapshot. A string check, no I/O. Such a
     /// path has no file of its own on any volume the viewer could read by position.
-    fn routes_over_its_parent(&self, path: &Path) -> bool;
+    fn routes_over_its_parent(&self, path: &AppPath) -> bool;
 }
 
 /// Nothing registered and nothing routed.
@@ -28,7 +28,7 @@ impl ViewerVolumes for NoVolumes {
         None
     }
 
-    fn routes_over_its_parent(&self, _path: &Path) -> bool {
+    fn routes_over_its_parent(&self, _path: &AppPath) -> bool {
         false
     }
 }

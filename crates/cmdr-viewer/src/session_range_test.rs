@@ -2,6 +2,8 @@
 //! `write_range_to_file` (Save as file), cancellation included.
 
 use std::fs;
+
+use cmdr_fs::testing::app_path_of_native;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -23,7 +25,7 @@ fn read_range_full_load_anchor_equals_focus_returns_empty() {
     let dir = create_test_dir("range_eq");
     let file = write_test_file(&dir, "test.txt", "hello\nworld\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -38,7 +40,7 @@ fn read_range_full_load_single_line_slice() {
     let dir = create_test_dir("range_single_line");
     let file = write_test_file(&dir, "test.txt", "hello world\nsecond line\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -54,7 +56,7 @@ fn read_range_full_load_multi_line_includes_newlines_between() {
     let dir = create_test_dir("range_multi_line");
     let file = write_test_file(&dir, "test.txt", "alpha\nbeta\ngamma\ndelta\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -70,7 +72,7 @@ fn read_range_full_load_reversed_inputs_normalised() {
     let dir = create_test_dir("range_reversed");
     let file = write_test_file(&dir, "test.txt", "hello world\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -87,7 +89,7 @@ fn read_range_full_load_out_of_range_returns_typed_error() {
     let dir = create_test_dir("range_oor");
     let file = write_test_file(&dir, "test.txt", "one line only\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -102,7 +104,7 @@ fn read_range_full_load_eof_selects_to_end() {
     let dir = create_test_dir("range_eof");
     let file = write_test_file(&dir, "test.txt", "first\nsecond\nthird\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -119,7 +121,7 @@ fn read_range_full_load_utf16_surrogate_clamps_down() {
     // "👋hi" has UTF-16 length 4 (emoji is 2 units, then h, i).
     let file = write_test_file(&dir, "test.txt", "👋hi\nnext\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -146,7 +148,7 @@ fn read_range_full_load_only_newlines_file() {
     // Three empty lines, and no fourth past the final newline.
     let file = write_test_file(&dir, "test.txt", "\n\n\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -168,7 +170,7 @@ fn read_range_byte_seek_eof_selects_whole_file() {
     let line_count = (FULL_LOAD_THRESHOLD as usize / line_str.len()) + 100;
     let content: String = line_str.repeat(line_count);
     let file = write_test_file(&dir, "big.txt", &content);
-    let open = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = open.session_id.clone();
 
     let out = viewer().read_range(&sid, 1, row(0, 0), RangeEnd::Eof).unwrap();
@@ -217,7 +219,7 @@ fn read_range_session_cancellation_returns_cancelled_and_cleans_up() {
     let content: String = line_str.repeat(4096);
     let file = write_test_file(&dir, "big.txt", &content);
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -261,7 +263,7 @@ fn read_range_full_load_crlf_preserves_carriage_returns() {
     let content = "alpha\r\nbeta\r\ngamma\r\n";
     let file = write_test_file(&dir, "crlf.txt", content);
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -285,7 +287,7 @@ fn read_range_cleans_up_active_reads_on_success() {
     let dir = create_test_dir("range_cleanup");
     let file = write_test_file(&dir, "test.txt", "small\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -308,7 +310,7 @@ fn cancel_read_unknown_id_is_no_op() {
     let dir = create_test_dir("cancel_unknown");
     let file = write_test_file(&dir, "test.txt", "small\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -323,7 +325,7 @@ fn write_range_to_file_writes_atomically() {
     let dir = create_test_dir("write_range");
     let file = write_test_file(&dir, "test.txt", "alpha\nbeta\ngamma\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -350,7 +352,7 @@ fn write_range_to_file_propagates_out_of_range_error() {
     let dir = create_test_dir("write_range_oor");
     let file = write_test_file(&dir, "test.txt", "one line\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -442,7 +444,7 @@ fn write_range_to_file_matches_the_source_across_chunks() {
     }
     let file = write_test_file(&dir, "big.txt", &content);
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -488,7 +490,7 @@ fn write_range_to_file_saves_a_utf16_source_as_utf8() {
     fs::write(&file, &bytes).unwrap();
 
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
     let dest = dir.join("out.txt");
@@ -592,7 +594,7 @@ fn write_range_to_file_keeps_the_source_bytes_a_utf8_decode_would_replace() {
     let dir = create_test_dir("write_range_lossy");
     let (file, bad_row) = utf8_head_then_a_latin1_byte(&dir);
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
     let dest = dir.join("out.txt");
@@ -631,7 +633,7 @@ fn a_utf8_save_that_kept_source_bytes_reports_utf8() {
     let dir = create_test_dir("write_range_lossy_outcome");
     let (file, bad_row) = utf8_head_then_a_latin1_byte(&dir);
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
     let dest = dir.join("out.txt");
@@ -683,7 +685,7 @@ fn a_lossy_utf16_range_saves_in_its_own_encoding_and_says_so() {
     // "alpha\n", then "beta" with a lone high surrogate before its "t", then "gamma\n".
     let file = utf16le_file(&dir, &utf16le("alpha\nbeta\ngamma\n", Some(8)));
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
     let dest = dir.join("out.txt");
@@ -730,7 +732,7 @@ fn a_utf16_range_beside_a_lost_character_still_saves_as_utf8() {
     let dir = create_test_dir("write_range_utf16_beside_lossy");
     let file = utf16le_file(&dir, &utf16le("alpha\nbeta\ngamma\n", Some(8)));
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
     let dest = dir.join("out.txt");
@@ -749,7 +751,7 @@ fn read_range_stitching_adjacent_ranges_equals_one_big_range() {
     let dir = create_test_dir("range_stitch");
     let file = write_test_file(&dir, "test.txt", "alpha\nbeta\ngamma\ndelta\nepsilon\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 

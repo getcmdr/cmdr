@@ -1,6 +1,7 @@
 //! The debug log's view (the app's log-marker reader under the viewer): rows, search, copy, and save all work on the text a person reads, while
 //! a plain open of the same file shows it as stored.
 
+use cmdr_fs::testing::app_path_of_native;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -25,9 +26,9 @@ const SHOWN: &str = "INFO  ·listing  opened /Users/me/Cafe\u{301}.pdf in 3ms";
 fn open(dir: &TestDir, rows: RowText) -> String {
     let file = dir.join("cmdr.log");
     std::fs::write(&file, marked_log()).expect("write the log");
-    let path = file.to_str().expect("utf-8 path");
+    let path = app_path_of_native(&file);
     viewer()
-        .open_for_window(path, "root", "", false, rows, &PendingOpen::new())
+        .open_for_window(&path, "root", "", false, rows, &PendingOpen::new())
         .expect("open")
         .session_id
 }
@@ -56,7 +57,7 @@ fn the_debug_log_view_shows_values_and_a_plain_open_shows_the_file() {
     let file = dir.join("cmdr.log");
     let opened = viewer()
         .open_for_window(
-            file.to_str().expect("utf-8 path"),
+            &app_path_of_native(&file),
             "root",
             "",
             false,

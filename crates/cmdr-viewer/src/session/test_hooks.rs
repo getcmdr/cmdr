@@ -265,7 +265,6 @@ impl Viewer {
             watcher_stop: Arc::new(AtomicBool::new(false)),
             origin: SourceOrigin::Local(path.clone()),
             file: None,
-            path,
             media_token: None,
             temp: None,
             markdown: None,

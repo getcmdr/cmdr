@@ -1,6 +1,8 @@
 //! Tests for ViewerSession orchestrator.
 
 use std::fs;
+
+use cmdr_fs::testing::{app_path_of_native, app_path_of_wire};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::thread;
@@ -72,7 +74,7 @@ fn open_small_file_uses_full_load() {
     let dir = create_test_dir("small");
     let file = write_test_file(&dir, "test.txt", "hello\nworld\n");
 
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     assert_eq!(result.file_name, "test.txt");
     assert_eq!(result.total_bytes, 12);
     assert_eq!(result.total_lines, Some(2));
@@ -93,7 +95,7 @@ fn raw_bytes_preserve_controls_and_high_bytes_across_offsets() {
     let dir = create_test_dir("raw_bytes");
     let file = dir.join("sample.bin");
     fs::write(&file, [0, b'\n', 0x80, 0xff, b'A']).unwrap();
-    let opened = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let opened = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
 
     assert_eq!(viewer().get_bytes(&opened.session_id, 0, 3).unwrap(), [0, b'\n', 0x80]);
     assert_eq!(viewer().get_bytes(&opened.session_id, 3, 10).unwrap(), [0xff, b'A']);
@@ -112,7 +114,7 @@ fn open_large_file_uses_byte_seek() {
     let content: String = line.repeat(line_count);
     let file = write_test_file(&dir, "big.txt", &content);
 
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     assert!(result.total_bytes > FULL_LOAD_THRESHOLD);
     assert!(matches!(result.backend_type, BackendType::ByteSeek));
     assert!(!result.capabilities.supports_line_seek);
@@ -126,14 +128,14 @@ fn open_large_file_uses_byte_seek() {
 
 #[test]
 fn open_not_found() {
-    let result = viewer().open_session("/nonexistent_session_test.txt", "root");
+    let result = viewer().open_session(&app_path_of_wire("/nonexistent_session_test.txt"), "root");
     assert!(result.is_err());
 }
 
 #[test]
 fn open_directory_fails() {
     let dir = create_test_dir("dir_fail");
-    let result = viewer().open_session(dir.to_str().unwrap(), "root");
+    let result = viewer().open_session(&app_path_of_native(&dir), "root");
     assert!(result.is_err());
 }
 
@@ -142,7 +144,7 @@ fn get_lines_after_open() {
     let dir = create_test_dir("get_lines");
     let file = write_test_file(&dir, "test.txt", "a\nb\nc\nd\ne\n");
 
-    let open_result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
 
     let chunk = viewer()
         .get_lines(
@@ -174,7 +176,7 @@ fn close_session_cleans_up() {
     let dir = create_test_dir("close");
     let file = write_test_file(&dir, "test.txt", "test\n");
 
-    let open_result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = open_result.session_id.clone();
 
     // Session should work
@@ -200,7 +202,7 @@ fn search_start_and_poll() {
     let dir = create_test_dir("search");
     let file = write_test_file(&dir, "test.txt", "hello world\nfoo bar\nhello again\n");
 
-    let open_result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
     // Start search
@@ -225,7 +227,7 @@ fn search_cancel_works() {
     let content = "hello world\n".repeat(100000);
     let file = write_test_file(&dir, "test.txt", &content);
 
-    let open_result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
     // Held before its scan, so the cancel below lands on a running search. ❌ Not
@@ -273,7 +275,7 @@ fn search_poll_after_cancel_surfaces_cancelled_then_idle_after_new_start() {
     let content = "hello world\n".repeat(200_000);
     let file = write_test_file(&dir, "test.txt", &content);
 
-    let open_result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
     viewer().search_start(sid, "hello".to_string(), literal_mode()).unwrap();
@@ -303,21 +305,13 @@ fn search_poll_no_active_search() {
     let dir = create_test_dir("poll_idle");
     let file = write_test_file(&dir, "test.txt", "test\n");
 
-    let open_result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
     let poll = viewer().search_poll(sid, 0).unwrap();
     assert!(matches!(poll.status, SearchStatus::Idle));
 
     viewer().close_session(sid).unwrap();
-}
-
-#[test]
-fn tilde_expansion() {
-    // open_session should handle ~ paths
-    let result = viewer().open_session("~/nonexistent_file_tilde_test.txt", "root");
-    // Should get NotFound rather than a panic/crash
-    assert!(result.is_err());
 }
 
 #[test]
@@ -332,7 +326,7 @@ fn large_file_upgrades_to_line_index() {
         .collect();
     let file = write_test_file(&dir, "upgrade.txt", &content);
 
-    let open_result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
     // Initially ByteSeek
@@ -361,8 +355,8 @@ fn multiple_sessions() {
     let file1 = write_test_file(&dir, "a.txt", "file a\n");
     let file2 = write_test_file(&dir, "b.txt", "file b\n");
 
-    let res1 = viewer().open_session(file1.to_str().unwrap(), "root").unwrap();
-    let res2 = viewer().open_session(file2.to_str().unwrap(), "root").unwrap();
+    let res1 = viewer().open_session(&app_path_of_native(&file1), "root").unwrap();
+    let res2 = viewer().open_session(&app_path_of_native(&file2), "root").unwrap();
 
     assert_ne!(res1.session_id, res2.session_id);
     assert_eq!(res1.file_name, "a.txt");
@@ -389,7 +383,7 @@ fn search_poll_reports_match_limit() {
     let content = "aa\n".repeat(MAX_SEARCH_MATCHES + 1000);
     let file = write_test_file(&dir, "test.txt", &content);
 
-    let open_result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
     viewer().search_start(sid, "a".to_string(), literal_mode()).unwrap();
@@ -415,7 +409,7 @@ fn search_poll_incremental_delivery() {
     let dir = create_test_dir("search_incremental");
     let file = write_test_file(&dir, "test.txt", "aaa\nbbb\naaa\nbbb\naaa\n");
 
-    let open_result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
     viewer().search_start(sid, "aaa".to_string(), literal_mode()).unwrap();
@@ -458,7 +452,7 @@ fn search_pre_cancelled_starts_and_finishes_quickly() {
     let content: String = line_with_a.repeat(50_000);
     let file = write_test_file(&dir, "test.txt", &content);
 
-    let open_result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
     viewer().search_start(sid, "a".to_string(), literal_mode()).unwrap();
@@ -601,7 +595,7 @@ fn test_new_search_after_watchdog_cancelled_starts_clean() {
     // After a Cancelled verdict, starting a fresh search must reset the status.
     let dir = create_test_dir("watchdog_reset");
     let file = write_test_file(&dir, "test.txt", "hello\nworld\n");
-    let open_result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
     viewer().search_start(sid, "hello".to_string(), literal_mode()).unwrap();
@@ -633,7 +627,7 @@ fn test_invalid_regex_surfaces_as_invalid_query_status() {
     let dir = create_test_dir("invalid_regex");
     let file = write_test_file(&dir, "test.txt", "hello\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -660,7 +654,7 @@ fn test_multiline_regex_surfaces_as_invalid_query_status() {
     let dir = create_test_dir("multiline_regex");
     let file = write_test_file(&dir, "test.txt", "hello\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -685,7 +679,7 @@ fn test_regex_search_returns_matches() {
     let dir = create_test_dir("regex_search");
     let file = write_test_file(&dir, "test.txt", "a123\nb456\nc789\n");
     let sid = viewer()
-        .open_session(file.to_str().unwrap(), "root")
+        .open_session(&app_path_of_native(&file), "root")
         .unwrap()
         .session_id;
 
@@ -724,7 +718,7 @@ fn get_encoding_options_returns_detected_and_all() {
     let file = dir.join("latin1.txt");
     fs::write(&file, b"caf\xE9\n").unwrap();
 
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let opts = viewer().get_encoding_options(&result.session_id).unwrap();
     assert_eq!(opts.detected, FileEncoding::Windows1252);
     assert_eq!(opts.current, FileEncoding::Windows1252);
@@ -741,7 +735,7 @@ fn set_encoding_full_load_swaps_decoder() {
     // 0xE9 = 'é' in Windows-1252 / 'í' in Mac Roman / lone 0xE9 in UTF-8 is U+FFFD.
     let file = dir.join("bytes.txt");
     fs::write(&file, b"caf\xE9\n").unwrap();
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     assert!(matches!(result.backend_type, BackendType::FullLoad));
 
     // Currently Windows-1252 (detected): line should decode as "café".
@@ -783,7 +777,7 @@ fn set_encoding_large_file_utf8_to_utf16_rebuilds_under_new_encoding() {
     let file = dir.join("big-utf16.txt");
     fs::write(&file, &bytes).unwrap();
 
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     // Detector should already pick UTF-16 LE via parity. Decode of line 0 = "hello world".
     let initial = result.initial_lines.texts();
     assert!(
@@ -826,7 +820,7 @@ fn test_append_during_encoding_rebuild_not_dropped() {
     fs::write(&file, &content).unwrap();
     let original_size = fs::metadata(&file).unwrap().len();
 
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     // Wait for the initial ByteSeek -> LineIndex upgrade to finish so the
     // pending_grew queue only exercises the rebuild's drain, not the
     // upgrade's. (Otherwise the upgrade could drain our queued EOF before
@@ -885,7 +879,7 @@ fn test_append_during_encoding_rebuild_not_dropped() {
 fn tail_mode_toggle_persists_on_session() {
     let dir = create_test_dir("tail_toggle");
     let file = write_test_file(&dir, "log.txt", "hello\n");
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
 
     assert!(!viewer().test_only_tail_mode(&sid));
@@ -901,7 +895,7 @@ fn tail_mode_toggle_persists_on_session() {
 fn reload_replaces_backend_against_current_disk_contents() {
     let dir = create_test_dir("reload");
     let file = write_test_file(&dir, "log.txt", "first\n");
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
 
     // Overwrite the file out of band: same path, fully replaced content.
@@ -924,7 +918,7 @@ fn reload_replaces_backend_against_current_disk_contents() {
 fn reload_of_a_deleted_file_answers_not_found() {
     let dir = create_test_dir("reload_deleted");
     let file = write_test_file(&dir, "log.txt", "first\n");
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
 
     fs::remove_file(&file).unwrap();
@@ -943,7 +937,7 @@ fn set_tail_mode_enabling_catches_up_existing_growth() {
     // updates total_bytes; the catch-up check still proves the path is wired.
     let initial: String = "a\n".repeat((FULL_LOAD_THRESHOLD as usize / 2) + 1);
     let file = write_test_file(&dir, "log.txt", &initial);
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
     let original_bytes = result.total_bytes;
 
@@ -983,7 +977,7 @@ fn set_tail_mode_enabling_catches_up_existing_growth() {
 fn set_tail_mode_returns_while_the_catch_up_check_is_still_waiting_on_the_file() {
     let dir = create_test_dir("tail_catchup_stalled");
     let file = write_test_file(&dir, "log.txt", "hello\n");
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
 
     session::test_gate::TAIL_CATCH_UP.arm();
@@ -1024,7 +1018,7 @@ fn tail_mode_on_extends_backend_when_watcher_reports_grew() {
     let initial: String = line.repeat(line_count);
     let path = write_test_file(&dir, "tail-int.log", &initial);
 
-    let result = viewer().open_session(path.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&path), "root").unwrap();
     let sid = result.session_id.clone();
     let original_bytes = result.total_bytes;
     // Sync on the background subscribe before mutating, so the catch-up re-stat
@@ -1079,7 +1073,7 @@ fn tail_mode_on_a_full_load_file_reopens_it_to_take_in_the_append() {
     let dir = create_test_dir("tail_full_load");
     let path = write_test_file(&dir, "small.log", "first line\nsecond line\n");
 
-    let result = viewer().open_session(path.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&path), "root").unwrap();
     let sid = result.session_id.clone();
     assert!(matches!(result.backend_type, BackendType::FullLoad));
     wait_for_watcher_subscribed();
@@ -1131,7 +1125,7 @@ fn test_tail_extend_during_encoding_rebuild_discards_stale_extend() {
     let dir = create_test_dir("tail_clobber_race");
     let initial: String = "x\n".repeat((FULL_LOAD_THRESHOLD as usize / 2) + 1);
     let file = write_test_file(&dir, "race.log", &initial);
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
 
     // Grow the file so apply_tail_extend has something to extend to.
@@ -1187,7 +1181,7 @@ fn test_append_during_upgrade_not_dropped() {
     let file = write_test_file(&dir, "upgrade.log", &content);
     let original_size = fs::metadata(&file).unwrap().len();
 
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
 
     // Block until the upgrade thread is parked with its scan complete.
@@ -1236,7 +1230,7 @@ fn test_append_between_drain_and_swap_not_dropped() {
     let content = line.repeat(line_count);
     let file = write_test_file(&dir, "race.log", &content);
 
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
 
     // Hold the upgrade at the gate so both EOFs are provably queued after the
@@ -1289,7 +1283,7 @@ fn test_session_emits_file_changed_on_append() {
     let line_count = (FULL_LOAD_THRESHOLD as usize / line.len()) + 100;
     let initial: String = line.repeat(line_count);
     let file = write_test_file(&dir, "emit.log", &initial);
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
     // Sync on the background subscribe before mutating the file, so the
     // catch-up re-stat stays a no-op and the explicit emit below is the driver.
@@ -1330,7 +1324,7 @@ fn test_session_tail_mode_off_does_not_extend_index() {
     let dir = create_test_dir("tail_off_no_extend");
     let initial = "a\nb\nc\n";
     let file = write_test_file(&dir, "tailoff.log", initial);
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
     wait_for_watcher_subscribed();
     assert!(!viewer().test_only_tail_mode(&sid));
@@ -1371,7 +1365,7 @@ fn test_session_rotation_reopens_backend() {
     let dir = create_test_dir("rotation");
     fs::write(dir.join("rot.log"), b"old content\n").unwrap();
     let file = dir.join("rot.log");
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
     let original_bytes = result.total_bytes;
     wait_for_watcher_subscribed();
@@ -1410,7 +1404,7 @@ fn test_session_close_stops_watcher() {
     // from the shared singleton.
     let dir = create_test_dir("close_stops_watcher");
     let file = write_test_file(&dir, "tmp.log", "hi\n");
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
 
     wait_for_watcher_subscribed();
@@ -1441,7 +1435,7 @@ fn test_set_encoding_during_rebuild_serialization() {
     let content = line.repeat(line_count);
     let file = write_test_file(&dir, "rebuild.txt", &content);
 
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
 
     // Wait for the initial upgrade so we test the rebuild path, not the
@@ -1510,7 +1504,7 @@ fn test_set_encoding_ascii_compatible_is_instant() {
     let content = line.repeat(line_count);
     let file = write_test_file(&dir, "instant.txt", &content);
 
-    let result = viewer().open_session(file.to_str().unwrap(), "root").unwrap();
+    let result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = result.session_id.clone();
 
     // Wait for the initial upgrade so we count from a stable baseline.

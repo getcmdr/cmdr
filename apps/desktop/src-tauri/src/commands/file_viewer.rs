@@ -12,10 +12,19 @@ use crate::file_viewer::{
     SearchPollResult, SeekTarget, SeekTargetKind, ViewerError, ViewerOpenResult, ViewerPullProgress,
     ViewerSessionStatus,
 };
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::deadline::{StallWatch, blocking_typed_result_until_stalled, blocking_typed_result_with_timeout};
 use log::debug;
 
 pub(crate) const VIEWER_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// A path the viewer was sent, read once at the edge as the app path it names, `~` expanded
+/// (as the viewer always has, on every volume). A refusal (a `..`, text that's no app path)
+/// is the typed [`ViewerError::not_an_app_path`], logged as the sender bug it is.
+pub(crate) fn sent_path(text: &str) -> Result<AppPathBuf, ViewerError> {
+    crate::commands::wire_path::on_volume(&crate::commands::file_system::expand_tilde(text))
+        .map_err(|refused| ViewerError::not_an_app_path(&refused.path, refused.why))
+}
 
 /// Maximum read timeout for `viewer_read_range`. The 100 MiB hard ceiling (enforced
 /// at the FE) means even on a slow disk we shouldn't blow this. The backend's per-read
@@ -69,7 +78,7 @@ pub async fn viewer_open(
     rows: RowText,
 ) -> Result<ViewerOpenResult, ViewerError> {
     let request = OpenRequest {
-        path,
+        path: sent_path(&path)?,
         volume_id,
         window_label,
         force_text: false,
@@ -80,7 +89,8 @@ pub async fn viewer_open(
 
 /// One viewer open, as the window asked for it.
 struct OpenRequest {
-    path: String,
+    /// The file, read at the command edge ([`sent_path`]).
+    path: AppPathBuf,
     volume_id: String,
     window_label: String,
     /// The "View as text" override.
@@ -100,8 +110,7 @@ struct OpenRequest {
 async fn open_viewer(app_handle: tauri::AppHandle, request: OpenRequest) -> Result<ViewerOpenResult, ViewerError> {
     let window_label = request.window_label.clone();
     let open = file_viewer::app_viewer().begin_pending_open(&window_label);
-    let expanded = crate::commands::file_system::expand_tilde(&request.path);
-    let result = if file_viewer::materialize::open_may_materialize(&expanded, &request.volume_id) {
+    let result = if file_viewer::materialize::open_may_materialize(&request.path, &request.volume_id) {
         let target = window_label.clone();
         let emit = move |progress: ViewerPullProgress| {
             if !target.is_empty() {
@@ -181,7 +190,7 @@ pub async fn viewer_open_as_text(
     window_label: String,
 ) -> Result<ViewerOpenResult, ViewerError> {
     let request = OpenRequest {
-        path,
+        path: sent_path(&path)?,
         volume_id,
         window_label,
         force_text: true,
