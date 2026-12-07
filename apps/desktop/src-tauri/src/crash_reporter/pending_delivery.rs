@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 /// pending file. See [`send_pending_crash_report_from_path`].
 const CLAIMED_CRASH_FILE_PREFIX: &str = "crash-report.sending.";
 const CLAIMED_CRASH_FILE_SUFFIX: &str = ".json";
+/// A report a build that doesn't send kept lives under `crash-report.unsent.<short id>.json`.
+const KEPT_CRASH_FILE_PREFIX: &str = "crash-report.unsent.";
 
 /// Crash-report ingestion endpoint. Debug builds keep their existing localhost target.
 #[cfg(debug_assertions)]
@@ -39,12 +41,13 @@ pub(super) fn discard_pending_at(crash_path: &Path) {
 /// The send then CLAIMS the file (renames it out of the pending slot) before uploading, so a crash
 /// written meanwhile gets a fresh file, and the delete after upload can only reach the claimed one.
 /// A request that doesn't land puts the report back, unless a newer crash took the slot meanwhile:
-/// then the claim waits for a later launch.
+/// then the claim waits for a later launch. A build that doesn't send keeps the report aside and
+/// answers [`CrashSendOutcome::KeptUnsent`].
 pub async fn send_pending_crash_report<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     report_id: &str,
     email: Option<crate::error_reporter::AttachedEmail>,
-) -> Result<(), ServerRequestError> {
+) -> Result<CrashSendOutcome, ServerRequestError> {
     let data_dir = config::resolved_app_data_dir(app)
         .map_err(|e| ServerRequestError::unexpected(format!("resolve crash-report directory: {e}")))?;
     let crash_path = data_dir.join(CRASH_FILE_NAME);
@@ -62,7 +65,7 @@ pub(super) async fn send_pending_crash_report_from_path<Upload, UploadFuture>(
     email: Option<crate::error_reporter::AttachedEmail>,
     should_skip: bool,
     upload: Upload,
-) -> Result<(), ServerRequestError>
+) -> Result<CrashSendOutcome, ServerRequestError>
 where
     Upload: FnOnce(CrashReport) -> UploadFuture,
     UploadFuture: Future<Output = Result<(), ServerRequestError>>,
@@ -92,14 +95,47 @@ where
     report.prepare_for_send(email);
 
     if should_skip {
-        log::info!("Crash reporter: skipping send (debug build, E2E build, or CI)");
-    } else if let Err(e) = upload(report).await {
+        // ❗ Nothing left the machine, so the report is neither "sent" nor deleted: it moves out of
+        // the pending slot (no re-offer every launch) to a name a person can find.
+        let kept = kept_crash_path(crash_path, report_id);
+        match std::fs::rename(&claimed, &kept) {
+            Ok(()) => log::info!(
+                "Crash reporter: this build doesn't send reports (debug build, E2E build, or CI), so the report stays in the data dir as {KEPT_CRASH_FILE_PREFIX}{report_id}{CLAIMED_CRASH_FILE_SUFFIX}"
+            ),
+            Err(e) => {
+                log::warn!("Crash reporter: this build doesn't send reports, and the report couldn't move aside: {e}");
+                release_claim(&claimed, crash_path);
+            }
+        }
+        return Ok(CrashSendOutcome::KeptUnsent);
+    }
+    if let Err(e) = upload(report).await {
         release_claim(&claimed, crash_path);
         return Err(e);
     }
 
     let _ = std::fs::remove_file(&claimed);
-    Ok(())
+    Ok(CrashSendOutcome::Sent)
+}
+
+/// What a send did with the report. ❗ Only `Sent` means it left the machine; the frontend words
+/// each, and ❌ never says "sent" for `KeptUnsent`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum CrashSendOutcome {
+    /// Cmdr's server accepted the report, and the local file is gone.
+    Sent,
+    /// This build doesn't send reports (a debug build, an E2E build, or a run under `CI`), so
+    /// nothing went out and the report stays on disk as `crash-report.unsent.<id>.json`.
+    KeptUnsent,
+}
+
+/// Where a build that doesn't send keeps the report `report_id`, beside `crash_path`. Outside the
+/// pending slot and the `sending.` claims, so it's never offered again.
+pub(super) fn kept_crash_path(crash_path: &Path, report_id: &str) -> PathBuf {
+    crash_path.with_file_name(format!(
+        "{KEPT_CRASH_FILE_PREFIX}{report_id}{CLAIMED_CRASH_FILE_SUFFIX}"
+    ))
 }
 
 /// Moves a claim back into the pending slot WITHOUT replacing whatever holds it: a hard link fails

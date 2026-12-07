@@ -2,7 +2,8 @@
  * The next-launch crash-report check, run by `routes/(main)/+layout.svelte` once settings load (the auto-send branch
  * reads `updates.crashReports`, so running earlier would read the registry default).
  *
- * With `updates.crashReports` on and no crash loop, the report goes out and a toast says so. Otherwise the dialog
+ * With `updates.crashReports` on and no crash loop, the report goes out and a toast says so (or, in a build that
+ * doesn't send, that it stayed on disk: `./kept-unsent-toast.ts`). Otherwise the dialog
  * decides, which is why the condition is an AND: an app crashing on launch would otherwise send a report every time.
  */
 import { checkPendingCrashReport, sendCrashReport, type CrashReport } from '#lib/tauri-commands/index.js'
@@ -11,6 +12,7 @@ import { addToast } from '#lib/ui/toast/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { serverRequestFailureOf, serverRequestLogLevel } from '#lib/error-messages/server-request.js'
 import CrashReportToastContent from './CrashReportToastContent.svelte'
+import { CRASH_SEND_TOAST_ID, sayKeptUnsent } from './kept-unsent-toast'
 
 const log = getAppLogger('crashReporter')
 
@@ -33,9 +35,14 @@ export async function checkForPendingCrashReport(showDialog: (report: CrashRepor
   }
 
   try {
-    await sendCrashReport(report.shortId ?? '')
+    const outcome = await sendCrashReport(report.shortId ?? '')
+    if (outcome === 'keptUnsent') {
+      sayKeptUnsent()
+      log.info('Crash report kept unsent: this build doesn’t send reports')
+      return
+    }
     addToast(CrashReportToastContent, {
-      id: 'crash-report-sent',
+      id: CRASH_SEND_TOAST_ID,
       level: 'info',
       dismissal: 'persistent',
       // The toast names the artifact, and "crash report" is only true when the app actually went

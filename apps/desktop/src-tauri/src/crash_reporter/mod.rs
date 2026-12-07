@@ -40,7 +40,7 @@ use crate::config;
 use crate::redact;
 use crate::settings;
 pub use contain::contain_panics;
-pub use pending_delivery::{dismiss_pending_crash_report, send_pending_crash_report};
+pub use pending_delivery::{CrashSendOutcome, dismiss_pending_crash_report, send_pending_crash_report};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};

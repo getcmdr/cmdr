@@ -232,7 +232,12 @@ The release workflow invokes Tauri's release build with the desktop crate's defa
 builds have `debug_assertions = false` and do not compile with `playwright-e2e`. On an ordinary installed launch they
 therefore use the production endpoint and can send, subject to the crash-report setting and crash-loop dialog gate; an
 explicit runtime `CI` variable still suppresses network. Debug builds capture and preview but skip crash upload, and E2E
-builds skip it too. Error reports intentionally differ: debug builds upload to localhost for developer testing, while CI
+builds skip it too. A skipped send answers `CrashSendOutcome::KeptUnsent`, ❌ never the `Sent` a landed upload
+answers: the report moves out of the pending slot to `crash-report.unsent.<id>.json` (kept, and not offered again), and
+the frontend says it stayed on this computer (`#lib/crash-reporter/kept-unsent-toast.ts`). Regression anchor: the
+real-Windows check of 2026-12-07 saw a dev build toast "Crash report sent" and delete the unsent file. A release build
+reaches the same answer only under `CI`; a failed upload there throws and puts the report back. Error reports
+intentionally differ: debug builds upload to localhost for developer testing, while CI
 and E2E skip network. Manual error-report preview and debug save use the same `build_bundle` privacy path as upload.
 These are reporter gates, not release-pipeline behavior.
 

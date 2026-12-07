@@ -11,6 +11,7 @@ and collects the user's choices.
   Dismiss / Send report).
 - `CrashReportToastContent.svelte`: the after-auto-send toast (one line, the "Attach logs" offer, and "Change in
   Settings", which opens Updates & privacy).
+- `kept-unsent-toast.ts`: both send paths' not-sent toast.
 - `crash-copy.ts`: maps the report's `appFate` to the body, title, and sent-toast keys that are true of it.
 - `pending-crash-report.ts`: the next-launch check `routes/(main)/+layout.svelte` runs after settings load. Auto-sends
   and toasts, or hands the report to the dialog.

@@ -1590,6 +1590,7 @@ export type MessageKey =
   | 'crashReporter.dialog.showDetails'
   | 'crashReporter.dialog.title.crash'
   | 'crashReporter.dialog.title.report'
+  | 'crashReporter.keptUnsentToast'
   | 'crashReporter.sentToast.changeSettings'
   | 'crashReporter.sentToast.logNotSent'
   | 'crashReporter.sentToast.logSent'
