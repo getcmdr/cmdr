@@ -5,6 +5,7 @@
 
 use std::path::PathBuf;
 
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic, listed_row_name};
 use serde::{Deserialize, Serialize};
 
 /// One group of Cmdr's own unfinished `.cmdr-tmp-*` writes that a stop's
@@ -73,16 +74,35 @@ impl StagedLeftoverFate {
 
 impl StagedLeftovers {
     /// One group of `paths` with `fate`, on `volume_name`. `None` for no paths.
-    pub fn of(fate: StagedLeftoverFate, paths: &[PathBuf], volume_name: &str) -> Option<Self> {
+    pub fn of<P: LeftoverPath>(fate: StagedLeftoverFate, paths: &[P], volume_name: &str) -> Option<Self> {
         let first = paths.first()?;
         Some(Self {
             fate,
             count: paths.len() as u32,
-            example_name: first
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+            example_name: first.shown_last_name().unwrap_or_default(),
             volume_name: volume_name.to_owned(),
         })
+    }
+}
+
+/// A leftover's path as its producer holds it, for the name a group shows: the
+/// local engine's native `PathBuf`, or a volume engine's app path, whose last
+/// name is split by the app path's own rules (a POSIX server's `a\b.txt` reads
+/// as itself on Windows).
+pub trait LeftoverPath {
+    /// The last name as text, lossy (what the group shows), or `None` at a root.
+    fn shown_last_name(&self) -> Option<String>;
+}
+
+impl LeftoverPath for PathBuf {
+    fn shown_last_name(&self) -> Option<String> {
+        self.file_name().map(|n| n.to_string_lossy().into_owned())
+    }
+}
+
+impl LeftoverPath for AppPathBuf {
+    /// The native name's lossy text, as its `std::path` value's `to_string_lossy` read it.
+    fn shown_last_name(&self) -> Option<String> {
+        self.file_name().map(|name| listed_row_name(name).into_owned())
     }
 }

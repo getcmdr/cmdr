@@ -59,14 +59,13 @@
 //! [`CleanupPolicy::retry_after`]: crate::outage_slot::CleanupPolicy::retry_after
 //! [`CleanupPolicy::late_landing_recheck`]: crate::outage_slot::CleanupPolicy::late_landing_recheck
 
-use cmdr_fs::app_path::AppPath;
-use std::path::PathBuf;
+use cmdr_fs::app_path::AppPathBuf;
 use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::super::in_flight_temps::{self, RecordHome};
+use super::super::in_flight_temps::{self, VolumeHome};
 use super::super::state::WriteOperationState;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -111,19 +110,19 @@ impl LeftoverCleanups {
 #[derive(Debug, Default)]
 pub(crate) struct LeftBehind {
     /// The destination was out, or a delete met a transport fault.
-    pub(crate) out: Vec<PathBuf>,
+    pub(crate) out: Vec<AppPathBuf>,
     /// The destination answered and refused.
-    pub(crate) refused: Vec<PathBuf>,
+    pub(crate) refused: Vec<AppPathBuf>,
     /// Gone at the delete, but a cut-off upload may still land there
     /// (`Volume::cut_off_write_may_land_late`): asked again once
     /// `CleanupPolicy::late_landing_recheck` has passed.
-    pub(crate) late: Vec<PathBuf>,
+    pub(crate) late: Vec<AppPathBuf>,
 }
 
 impl LeftBehind {
     /// A temp gone at its delete on a destination where the cut-off upload
     /// may still land, for the pass to ask about again.
-    pub(crate) fn landing_late(temp: PathBuf) -> Self {
+    pub(crate) fn landing_late(temp: AppPathBuf) -> Self {
         Self {
             late: vec![temp],
             ..Self::default()
@@ -147,7 +146,7 @@ impl LeftBehind {
 pub(crate) fn finish_in_background(
     volume: &Arc<dyn Volume>,
     state: &Arc<WriteOperationState>,
-    home: Option<RecordHome>,
+    home: Option<VolumeHome>,
     left: LeftBehind,
 ) {
     if left.is_empty() {
@@ -176,7 +175,7 @@ pub(crate) fn finish_in_background(
 struct Pass {
     volume: Arc<dyn Volume>,
     state: Arc<WriteOperationState>,
-    home: Option<RecordHome>,
+    home: Option<VolumeHome>,
 }
 
 async fn run(pass: Pass, left: LeftBehind, quit: CancellationToken) {
@@ -229,7 +228,7 @@ const REFUSAL_RETRIES: u32 = 3;
 /// the server notices that session is gone, which Samba does a moment after
 /// the new one is up, and seconds later when it's busy (`#578`). A named SMB
 /// login's reconnect ends that session up front (`#581`); a guest's can't.
-async fn take_away(pass: &Pass, left: LeftBehind) -> Vec<PathBuf> {
+async fn take_away(pass: &Pass, left: LeftBehind) -> Vec<AppPathBuf> {
     let (volume, state) = (&pass.volume, &pass.state);
     if !left.out.is_empty() || !reads_live(volume) {
         bring_back(volume, state).await;
@@ -267,13 +266,13 @@ async fn take_away(pass: &Pass, left: LeftBehind) -> Vec<PathBuf> {
 #[derive(Default)]
 struct Deletes {
     /// Not tried (the destination was out) or not answered in time.
-    remaining: Vec<PathBuf>,
+    remaining: Vec<AppPathBuf>,
     /// The destination answered and refused.
-    refused: Vec<PathBuf>,
+    refused: Vec<AppPathBuf>,
 }
 
 /// Deletes each of `temps` the destination takes, retiring its record.
-async fn delete_each(pass: &Pass, temps: Vec<PathBuf>) -> Deletes {
+async fn delete_each(pass: &Pass, temps: Vec<AppPathBuf>) -> Deletes {
     let (volume, state) = (&pass.volume, &pass.state);
     let mut round = Deletes::default();
     for temp in temps {
@@ -281,12 +280,7 @@ async fn delete_each(pass: &Pass, temps: Vec<PathBuf>) -> Deletes {
             round.remaining.push(temp);
             continue;
         }
-        match crate::rt::time::timeout(
-            state.outage_policy.attempt_timeout,
-            volume.delete(&AppPath::legacy_unchecked(&temp)),
-        )
-        .await
-        {
+        match crate::rt::time::timeout(state.outage_policy.attempt_timeout, volume.delete(&temp)).await {
             Ok(Ok(()) | Err(VolumeError::NotFound(_))) => {
                 in_flight_temps::retire_temp(state, pass.home.clone(), &temp);
             }
@@ -294,7 +288,7 @@ async fn delete_each(pass: &Pass, temps: Vec<PathBuf>) -> Deletes {
                 log::debug!(
                     target: "copy",
                     "leftover cleanup: {} is refused ({error})",
-                    LogPrivate::file_path(&temp), error = LogError(&error),
+                    LogPrivate::file_path(temp.as_str()), error = LogError(&error),
                 );
                 round.refused.push(temp);
             }

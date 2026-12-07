@@ -10,7 +10,7 @@
 
 use super::*;
 use crate::event_sinks::CollectorEventSink;
-use crate::in_flight_temps::{self, Ledger, RecordHome};
+use crate::in_flight_temps::{self, Ledger, VolumeHome};
 use crate::outage_slot::{CleanupPolicy, OutagePolicy};
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::OutageVolume;
@@ -18,6 +18,7 @@ use crate::types::{CancelRollback, CancelRollbackOutcome, StagedLeftoverFate, St
 use cmdr_fs::app_path;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::InMemoryVolume;
+use std::path::PathBuf;
 
 /// A stop's background cleanup at a test's pace: a dial that gives up fast, and
 /// a wait long enough for a cell to bring the share back inside it.
@@ -60,7 +61,11 @@ fn stopped_with_a_temp_on(
             .with_outage_policy(QUICK_OUTAGE)
             .with_cleanup_policy(QUICK_CLEANUP),
     );
-    in_flight_temps::track_temp(&state, Some(RecordHome::volume_space(volume_id)), temp);
+    in_flight_temps::track_temp(
+        &state,
+        Some(VolumeHome::new(volume_id)),
+        &crate::testing::app_path_of(temp),
+    );
     state
 }
 
@@ -502,8 +507,10 @@ async fn a_staged_partial_the_destination_keeps_comes_back_from_the_sweep() {
     let vol = Arc::new(InMemoryVolume::new("Dest").with_delete_failing());
     let volume: Arc<dyn Volume> = vol.clone();
     let state = make_state(&engine);
-    let temp = PathBuf::from("/album/holiday.jpg.cmdr-tmp-4d1f9c");
-    state.in_flight_temps.lock_ignore_poison().push(temp.clone());
+    state
+        .in_flight_volume_temps
+        .lock_ignore_poison()
+        .push(app_path!("/album/holiday.jpg.cmdr-tmp-4d1f9c").to_owned());
 
     let leftovers = clean_abandoned_staged_writes(&volume, &state, None).await;
 
@@ -535,24 +542,19 @@ async fn a_sweep_that_cleared_the_destination_reports_no_leftovers() {
     let engine = TestOperations::new();
     let vol = Arc::new(InMemoryVolume::new("Dest"));
     vol.create_directory(app_path!("/album")).await.unwrap();
-    let present = PathBuf::from("/album/holiday.jpg.cmdr-tmp-4d1f9c");
-    vol.create_file(&AppPath::legacy_unchecked(&present), b"half a photo")
-        .await
-        .unwrap();
+    let present = app_path!("/album/holiday.jpg.cmdr-tmp-4d1f9c");
+    vol.create_file(present, b"half a photo").await.unwrap();
     let volume: Arc<dyn Volume> = vol.clone();
     let state = make_state(&engine);
-    state.in_flight_temps.lock_ignore_poison().extend([
-        present.clone(),
-        PathBuf::from("/album/already-landed.jpg.cmdr-tmp-77aa10"),
+    state.in_flight_volume_temps.lock_ignore_poison().extend([
+        present.to_owned(),
+        app_path!("/album/already-landed.jpg.cmdr-tmp-77aa10").to_owned(),
     ]);
 
     let leftovers = clean_abandoned_staged_writes(&volume, &state, None).await;
 
     assert!(leftovers.is_empty(), "nothing was left, so there is nothing to report");
-    assert!(
-        !vol.exists(&AppPath::legacy_unchecked(&present)).await,
-        "the staged partial itself still goes"
-    );
+    assert!(!vol.exists(present).await, "the staged partial itself still goes");
 }
 
 /// ❗ **A stop never waits on a share that's out** (the lead's decision: a
@@ -792,7 +794,7 @@ async fn a_rollback_removes_a_locked_copy_and_a_locked_folder_it_made() {
 /// the same age is still reaped.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_stale_temp_reap_skips_what_the_ledger_records_however_old_it_looks() {
-    use crate::in_flight_temps::{self, Ledger, RecordHome};
+    use crate::in_flight_temps::{self, Ledger, VolumeHome};
     const VOLUME_ID: &str = "cleanup-test-reap-nas";
     let engine = TestOperations::new();
     let state = Arc::new(
@@ -813,13 +815,21 @@ async fn the_stale_temp_reap_skips_what_the_ledger_records_however_old_it_looks(
         // A year before the reap runs, the way a source's stamped date reads.
         volume.set_modified_at(temp, Some(1));
     }
-    in_flight_temps::track_temp(&state, Some(RecordHome::volume_space(VOLUME_ID)), &streaming);
-    in_flight_temps::track_temp(&state, Some(RecordHome::volume_space(VOLUME_ID)), &landing);
+    in_flight_temps::track_temp(
+        &state,
+        Some(VolumeHome::new(VOLUME_ID)),
+        &crate::testing::app_path_of(&streaming),
+    );
+    in_flight_temps::track_temp(
+        &state,
+        Some(VolumeHome::new(VOLUME_ID)),
+        &crate::testing::app_path_of(&landing),
+    );
     in_flight_temps::hold_for_landing(
         &state,
-        Some(RecordHome::volume_space(VOLUME_ID)),
-        &landing,
-        Path::new("/landing.mov"),
+        Some(VolumeHome::new(VOLUME_ID)),
+        &crate::testing::app_path_of(&landing),
+        &crate::testing::app_path_of(Path::new("/landing.mov")),
         5,
     )
     .await

@@ -22,7 +22,7 @@ use shuttle::thread;
 use super::super::shuttle_support::explore;
 use super::super::state::WriteOperationState;
 use super::super::testing::TestOperations;
-use super::{ItemKind, Ledger, Record, RecordHome, STORE_FILENAME, TrackedRecord, retire, track};
+use super::{ItemKind, Ledger, Record, STORE_FILENAME, TrackedRecord, VolumeHome, retire, track};
 use cmdr_fs::testing::TestDir;
 
 /// A scratch dir for one schedule, with the ledger's data dir inside it.
@@ -166,18 +166,22 @@ fn shuttle_racing_copies_and_a_quit_flush_leave_a_log_that_replays_to_the_ledger
 fn shuttle_each_waiting_record_is_claimed_by_exactly_one_arrival() {
     explore(|| {
         let ledger = Ledger::for_test();
-        let home = RecordHome::volume_space("nas");
+        let home = VolumeHome::new("nas");
         let waiting: Vec<Record> = (0..4)
             .map(|i| {
-                super::tracked_record(
+                super::volume_record(
                     &home,
                     ItemKind::Temp,
-                    Path::new(&format!("/share/f{i}.cmdr-tmp-{i:08}")),
+                    &crate::testing::app_path_buf(&format!("/share/f{i}.cmdr-tmp-{i:08}")),
                 )
             })
             .collect();
         ledger.defer(waiting.clone());
-        let late = super::tracked_record(&home, ItemKind::Temp, Path::new("/share/late.cmdr-tmp-00000009"));
+        let late = super::volume_record(
+            &home,
+            ItemKind::Temp,
+            cmdr_fs::app_path!("/share/late.cmdr-tmp-00000009"),
+        );
 
         let arrivals: Vec<_> = (0..2)
             .map(|_| {

@@ -133,8 +133,7 @@ impl Ledger {
         self.store()
             .pending
             .iter()
-            .map(Record::path)
-            .map(Path::to_path_buf)
+            .map(|record| record.path().to_path_buf())
             .collect()
     }
 
@@ -143,8 +142,7 @@ impl Ledger {
         self.store()
             .recorded
             .iter()
-            .map(Record::path)
-            .map(Path::to_path_buf)
+            .map(|record| record.path().to_path_buf())
             .collect()
     }
 }

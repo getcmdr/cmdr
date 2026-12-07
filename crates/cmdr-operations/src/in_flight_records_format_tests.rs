@@ -1,17 +1,37 @@
 //! The in-flight ledger's record lines, byte for byte, and how a record states and
-//! matches a path. The ledger keeps native `PathBuf`s on purpose (the local engine's
-//! own bookkeeping), so these pin that nothing about its format moves when the
-//! `Volume` trait takes typed app paths. #1225.
+//! matches a path. A local or mount record keeps native `PathBuf`s (the local
+//! engine's own bookkeeping) and a volume-space one the app path its producer
+//! addressed the volume with, so these pin that nothing about the log's format
+//! moves with either. #1225.
 
 use std::path::{Path, PathBuf};
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
+
 use super::*;
 
-fn item(kind: ItemKind, home: ItemHome, path: &str) -> Record {
+/// A POSIX volume's path text as the app path a volume engine holds for it.
+fn volume_path(text: &str) -> AppPathBuf {
+    AppPathBuf::from_listed_text(text, PathFlavor::Posix).expect("a POSIX volume path")
+}
+
+/// `text` as the unnormalized value a caller's bridge made of it (a trailing `/`, a `//`,
+/// a `.` or `..` kept), so the matching pins below ask exactly what they asked when
+/// `names` took `std::path` values.
+fn bridged(text: &str) -> std::borrow::Cow<'_, AppPath> {
+    AppPath::legacy_unchecked(Path::new(text))
+}
+
+/// A record of `kind` at `path` in `home`, every path in the space that home keeps.
+fn item(kind: ItemKind<PathBuf>, home: ItemHome, path: &str) -> Record {
+    let in_home = |text: &str| match home {
+        ItemHome::VolumeSpace { .. } => RecordPath::App(volume_path(text)),
+        ItemHome::Local | ItemHome::Mount { .. } => RecordPath::Native(cmdr_fs::native_text::os_path_buf(text)),
+    };
     Record::Tracked(TrackedItem {
-        kind,
-        home,
-        path: cmdr_fs::native_text::os_path_buf(path),
+        kind: kind.map_destination(|destination| in_home(destination.to_str().expect("text"))),
+        path: in_home(path),
+        home: home.clone(),
     })
 }
 
@@ -66,6 +86,80 @@ fn a_record_line_is_byte_identical_and_decodes_to_itself() {
     }
 }
 
+/// A volume's own records, line for line: the `+`-era volume partial, a volume-space aside
+/// with its destination, and a name holding an escape-range code point as literal text.
+/// Each decodes to itself.
+#[test]
+fn a_volume_record_line_is_byte_identical_and_decodes_to_itself() {
+    let cases = [
+        (
+            Record::Legacy(RecordedTemp::OnVolume(VolumeTemp {
+                volume_id: "smb-testnas".to_string(),
+                path: volume_path("/srv/x.cmdr-tmp-4"),
+            })),
+            r#"{"volume_id":"smb-testnas","path":"/srv/x.cmdr-tmp-4"}"#,
+        ),
+        (
+            item(
+                ItemKind::VolumeAside {
+                    destination: PathBuf::from("/srv/a b/c\u{0301}.txt"),
+                },
+                ItemHome::VolumeSpace {
+                    volume_id: "smb-testnas".to_string(),
+                },
+                "/srv/a b/.c\u{0301}.txt.cmdr-temp-5",
+            ),
+            "{\"kind\":\"volume_aside\",\"destination\":\"/srv/a b/c\u{0301}.txt\",\
+             \"home\":{\"volume_space\":{\"volume_id\":\"smb-testnas\"}},\
+             \"path\":\"/srv/a b/.c\u{0301}.txt.cmdr-temp-5\"}",
+        ),
+        (
+            item(
+                ItemKind::Landing {
+                    destination: PathBuf::from("/srv/caf\u{10FEE9}.txt"),
+                    expected_size: 9,
+                },
+                ItemHome::VolumeSpace {
+                    volume_id: "sftp-testnas".to_string(),
+                },
+                "/srv/caf\u{10FEE9}.txt.cmdr-tmp-6",
+            ),
+            "{\"kind\":\"landing\",\"destination\":\"/srv/caf\u{10FEE9}.txt\",\"expected_size\":9,\
+             \"home\":{\"volume_space\":{\"volume_id\":\"sftp-testnas\"}},\
+             \"path\":\"/srv/caf\u{10FEE9}.txt.cmdr-tmp-6\"}",
+        ),
+    ];
+    for (record, line) in cases {
+        assert_eq!(record.encode().as_deref(), Some(line));
+        let decoded = match &record {
+            Record::Tracked(_) => Record::Tracked(serde_json::from_str(line).expect("decodes")),
+            Record::Legacy(_) => Record::Legacy(serde_json::from_str(line).expect("decodes")),
+        };
+        assert_eq!(decoded, record);
+    }
+}
+
+/// A volume record whose name isn't Unicode text has no line: the log can't state it, so
+/// the record is `Missing` from it (`OnDisk::Missing`), ❌ never a lossy look-alike.
+#[test]
+#[cfg(unix)]
+fn a_volume_record_whose_name_is_not_text_has_no_line() {
+    let path = AppPathBuf::from_native_posix(b"/srv/caf\xE9.cmdr-tmp-7", PathFlavor::Posix).expect("a POSIX path");
+    let tracked = Record::Tracked(TrackedItem {
+        kind: ItemKind::Temp,
+        home: ItemHome::VolumeSpace {
+            volume_id: "smb-testnas".to_string(),
+        },
+        path: RecordPath::App(path.clone()),
+    });
+    assert_eq!(tracked.encode(), None);
+    let legacy = Record::Legacy(RecordedTemp::OnVolume(VolumeTemp {
+        volume_id: "smb-testnas".to_string(),
+        path,
+    }));
+    assert_eq!(legacy.encode(), None);
+}
+
 /// A mount-homed record states its path relative to the mount root through
 /// `Path::strip_prefix`, which matches by components, so a trailing `/` (or a `.`)
 /// on the absolute path vanishes from the record, and `names` matches either
@@ -89,15 +183,15 @@ fn a_mount_record_states_its_path_by_components() {
         },
         "a/b",
     );
-    let root = Path::new("/Volumes/USB");
-    assert!(record.names("usb-1", root, Path::new("/Volumes/USB/a/b")));
-    assert!(record.names("usb-1", root, Path::new("/Volumes/USB/a/b/")));
-    assert!(!record.names("usb-1", root, Path::new("/Volumes/USB/a/b/c")));
-    assert!(!record.names("usb-2", root, Path::new("/Volumes/USB/a/b")));
+    let root = &bridged("/Volumes/USB");
+    assert!(record.names("usb-1", root, &bridged("/Volumes/USB/a/b")));
+    assert!(record.names("usb-1", root, &bridged("/Volumes/USB/a/b/")));
+    assert!(!record.names("usb-1", root, &bridged("/Volumes/USB/a/b/c")));
+    assert!(!record.names("usb-2", root, &bridged("/Volumes/USB/a/b")));
 }
 
-/// A volume-space record keeps the path as given, and matches by `PathBuf`'s
-/// component equality, so `/a/b/` names the `/a/b` record. Today's answer. #1225.
+/// A volume-space record keeps the path as given, and matches by the app path's
+/// component equality (`PathBuf`'s, on this host), so `/a/b/` names the `/a/b` record. #1225.
 #[test]
 fn a_volume_space_record_matches_by_components() {
     let record = item(
@@ -107,9 +201,9 @@ fn a_volume_space_record_matches_by_components() {
         },
         "/srv/a/b",
     );
-    let unused_root = Path::new("/");
-    assert!(record.names("smb-testnas", unused_root, Path::new("/srv/a/b")));
-    assert!(record.names("smb-testnas", unused_root, Path::new("/srv/a/b/")));
-    assert!(record.names("smb-testnas", unused_root, Path::new("/srv//a/./b")));
-    assert!(!record.names("smb-testnas", unused_root, Path::new("/srv/a/../a/b")));
+    let unused_root = &bridged("/");
+    assert!(record.names("smb-testnas", unused_root, &bridged("/srv/a/b")));
+    assert!(record.names("smb-testnas", unused_root, &bridged("/srv/a/b/")));
+    assert!(record.names("smb-testnas", unused_root, &bridged("/srv//a/./b")));
+    assert!(!record.names("smb-testnas", unused_root, &bridged("/srv/a/../a/b")));
 }

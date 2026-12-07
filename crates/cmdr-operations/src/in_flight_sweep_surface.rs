@@ -1,27 +1,72 @@
 //! The four primitives the sweep's rules need, pointed at this machine's
 //! filesystem or at one volume's own namespace ([`Surface`]), and the answers
 //! they give. Split out of `in_flight_sweep.rs`, which holds the rules.
+//!
+//! Each surface takes its own path type ([`Surface::Path`]): the local one the OS's
+//! `Path`, a volume one the app path its records hold. So a rule can't hand a
+//! volume a native path or the local disk an app path, and a volume's names split
+//! and join by the app path on every host (on Windows `std::path` read a POSIX
+//! server's `a\b.txt` as `b.txt` in `a`).
 
-use cmdr_fs::app_path::AppPath;
-use std::borrow::Cow;
-use std::path::Path;
+use std::borrow::Borrow;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic, listed_row_name};
 
 use super::Outcome;
 use crate::local_disk::rename_exclusive as rename_local_exclusive;
+use crate::unique_name::{AppNameCandidates, NameCandidates, recovered_sibling, recovered_sibling_app};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{RemovalRefusal, remove_file_clearing_blockers};
 use cmdr_fs::volume::{Volume, VolumeError};
 
 /// Which filesystem answers a record's paths, and the four primitives the rules
-/// need from it.
-pub(super) enum Surface {
-    /// This machine's filesystem.
-    Local,
-    /// One volume's own namespace.
-    Volume(Arc<dyn Volume>),
+/// need from it, on the paths that filesystem speaks.
+pub(super) trait Surface {
+    /// The path this surface takes.
+    type Path: ?Sized;
+    /// [`Self::Path`]'s text, as a log line marks it.
+    type LogText: AsRef<std::ffi::OsStr> + ?Sized;
+    /// [`Self::Path`], owned.
+    type Owned: Borrow<Self::Path> + Clone;
+    /// The ` (N)` names a rescue tries after the bare ` (recovered)` one.
+    type Candidates<'a>: RescueNames<Self::Owned>
+    where
+        Self::Path: 'a;
+
+    async fn standing_at(&self, path: &Self::Path) -> Standing;
+    async fn remove_file(&self, path: &Self::Path) -> Removal;
+    /// Removes a staged partial the record has matched as OURS.
+    async fn remove_temp(&self, path: &Self::Path) -> Removal;
+    /// Removes a directory ONLY if it is empty.
+    async fn remove_empty_dir(&self, path: &Self::Path) -> Removal;
+    async fn rename_no_replace(&self, from: &Self::Path, to: &Self::Path) -> Renaming;
+
+    /// The last name, as a person reads it (lossy), for the kind check and the notices.
+    fn name_of(path: &Self::Path) -> Option<String>;
+    /// `path`'s text for a log line, which the caller marks (`LogPrivate::new`).
+    fn log_text(path: &Self::Path) -> &Self::LogText;
+    /// The bare ` (recovered)` sibling of `destination`, or `None` when it has none.
+    fn recovered(destination: &Self::Path) -> Option<Self::Owned>;
+    /// The ` (N)` variants of `recovered`.
+    fn candidates(recovered: &Self::Path) -> Self::Candidates<'_>;
 }
+
+/// The ` (N)` names a rescue tries, in order.
+pub(super) trait RescueNames<Owned> {
+    /// The next name, or `None` when there's no other one to try.
+    fn next_name(&mut self) -> Option<Owned>;
+    /// How many names were handed out.
+    fn attempts(&self) -> u32;
+}
+
+/// This machine's filesystem, on native paths.
+pub(super) struct LocalSurface;
+
+/// One volume's own namespace, on its app paths.
+pub(super) struct VolumeSurface(pub(super) Arc<dyn Volume>);
 
 /// What is standing at a path.
 ///
@@ -66,140 +111,202 @@ pub(super) enum Renaming {
     Refused,
 }
 
-/// A ledger path as the app path a volume surface takes. The ledger keeps the paths it
-/// recorded as `std::path` values (they're native on the local surface), so a volume
-/// surface reads each back here, losslessly: the module's one crossing.
-fn on_volume(path: &Path) -> Cow<'_, AppPath> {
-    AppPath::legacy_unchecked(path)
-}
+impl Surface for LocalSurface {
+    type Path = Path;
+    type LogText = Path;
+    type Owned = PathBuf;
+    type Candidates<'a> = NameCandidates<'a>;
 
-impl Surface {
-    pub(super) async fn standing_at(&self, path: &Path) -> Standing {
-        match self {
-            Self::Local => match std::fs::symlink_metadata(path) {
-                Ok(meta) if meta.is_file() => Standing::File { size: meta.len() },
-                Ok(_) => Standing::Other,
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Standing::Missing,
-                Err(e) => {
-                    log::debug!(target: "copy", "couldn't read what's at {}: {e}", LogPrivate::path(path));
-                    Standing::Unknown
-                }
-            },
-            Self::Volume(volume) => match volume.get_metadata(&on_volume(path)).await {
-                Ok(entry) if entry.is_directory || entry.is_symlink => Standing::Other,
-                // A backend that can't say how big a file is can't prove a
-                // replacement finished, so the aside is kept.
-                Ok(entry) => entry.size.map_or(Standing::Other, |size| Standing::File { size }),
-                Err(VolumeError::NotFound(_)) => Standing::Missing,
-                Err(e) => {
-                    log::debug!(target: "copy", "couldn't read what's at {}: {e}", LogPrivate::path(path), e = LogError(&e));
-                    Standing::Unknown
-                }
-            },
+    async fn standing_at(&self, path: &Path) -> Standing {
+        match std::fs::symlink_metadata(path) {
+            Ok(meta) if meta.is_file() => Standing::File { size: meta.len() },
+            Ok(_) => Standing::Other,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Standing::Missing,
+            Err(e) => {
+                log::debug!(target: "copy", "couldn't read what's at {}: {e}", LogPrivate::path(path));
+                Standing::Unknown
+            }
         }
     }
 
-    pub(super) async fn remove_file(&self, path: &Path) -> Removal {
-        match self {
-            Self::Local => match std::fs::remove_file(path) {
-                Ok(()) => Removal::Removed,
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Removal::AlreadyGone,
-                Err(e) => {
-                    log::debug!(target: "copy", "couldn't remove the leftover {}: {e}", LogPrivate::file_path(path));
-                    Removal::Refused
-                }
-            },
-            Self::Volume(volume) => match volume.delete(&on_volume(path)).await {
-                Ok(()) => Removal::Removed,
-                Err(VolumeError::NotFound(_)) => Removal::AlreadyGone,
-                Err(e) => {
-                    log::debug!(target: "copy", "couldn't remove the leftover {}: {e}", LogPrivate::file_path(path), e = LogError(&e));
-                    Removal::Refused
-                }
-            },
-        }
-    }
-
-    /// Removes a staged partial the record has matched as OURS.
-    ///
-    /// A local one that refuses is cleared and retried once: an APFS clone
-    /// copies the source's `uchg` and ACL onto the temp in the same call, so a
-    /// crash before the landing clears them leaves a temp `unlink` refuses
-    /// (`cmdr_fs::metadata::remove_file_clearing_blockers`). ❌ Only a temp: an
-    /// aside is the user's own file, and its flags are theirs.
-    pub(super) async fn remove_temp(&self, path: &Path) -> Removal {
-        match self {
-            Self::Local => match remove_file_clearing_blockers(path) {
-                Ok(()) => Removal::Removed,
-                Err(RemovalRefusal::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => Removal::AlreadyGone,
-                Err(refusal) => {
-                    log::debug!(target: "copy", "couldn't remove the leftover {}: {refusal:?}", LogPrivate::file_path(path));
-                    Removal::Refused
-                }
-            },
-            Self::Volume(_) => self.remove_file(path).await,
-        }
-    }
-
-    /// Removes a directory ONLY if it is empty.
-    ///
-    /// ❌ Never `remove_dir_all`, on any surface. `std::fs::remove_dir` gives
-    /// the empty-only promise in the kernel; a volume has no primitive that
-    /// does, so it refuses rather than listing and racing.
-    pub(super) async fn remove_empty_dir(&self, path: &Path) -> Removal {
-        match self {
-            Self::Local => match std::fs::remove_dir(path) {
-                Ok(()) => Removal::Removed,
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Removal::AlreadyGone,
-                Err(e) => {
-                    log::debug!(target: "copy", "leaving the staging folder {}: {e}", LogPrivate::dir_path(path));
-                    Removal::Refused
-                }
-            },
-            Self::Volume(_) => {
-                log::warn!(
-                    target: "copy",
-                    "leaving the staging folder {}: only the local filesystem can promise an empty-only removal",
-                    LogPrivate::dir_path(path)
-                );
+    async fn remove_file(&self, path: &Path) -> Removal {
+        match std::fs::remove_file(path) {
+            Ok(()) => Removal::Removed,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Removal::AlreadyGone,
+            Err(e) => {
+                log::debug!(target: "copy", "couldn't remove the leftover {}: {e}", LogPrivate::file_path(path));
                 Removal::Refused
             }
         }
     }
 
-    pub(super) async fn rename_no_replace(&self, from: &Path, to: &Path) -> Renaming {
-        match self {
-            // The primitive `overwrite::rename_no_replace` delegates to, named at
-            // its home: `overwrite` tracks through this ledger, so reaching back
-            // up into it would weld the two modules into a cycle.
-            Self::Local => match rename_local_exclusive(from, to) {
-                Ok(()) => Renaming::Renamed,
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Renaming::Occupied,
-                Err(e) => {
-                    log::debug!(
-                        target: "copy",
-                        "couldn't put {} at {}: {e}",
-                        LogPrivate::path(from),
-                        LogPrivate::path(to)
-                    );
-                    Renaming::Refused
-                }
-            },
-            // `force = false` is the backends' no-clobber rename, the same one
-            // `displaced_destination` leans on.
-            Self::Volume(volume) => match volume.rename(&on_volume(from), &on_volume(to), false).await {
-                Ok(()) => Renaming::Renamed,
-                Err(VolumeError::AlreadyExists(_)) => Renaming::Occupied,
-                Err(e) => {
-                    log::debug!(
-                        target: "copy",
-                        "couldn't put {} at {}: {e}",
-                        LogPrivate::path(from),
-                        LogPrivate::path(to), e = LogError(&e)
-                    );
-                    Renaming::Refused
-                }
-            },
+    /// One that refuses is cleared and retried once: an APFS clone copies the
+    /// source's `uchg` and ACL onto the temp in the same call, so a crash before
+    /// the landing clears them leaves a temp `unlink` refuses
+    /// (`cmdr_fs::metadata::remove_file_clearing_blockers`). ❌ Only a temp: an
+    /// aside is the user's own file, and its flags are theirs.
+    async fn remove_temp(&self, path: &Path) -> Removal {
+        match remove_file_clearing_blockers(path) {
+            Ok(()) => Removal::Removed,
+            Err(RemovalRefusal::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => Removal::AlreadyGone,
+            Err(refusal) => {
+                log::debug!(target: "copy", "couldn't remove the leftover {}: {refusal:?}", LogPrivate::file_path(path));
+                Removal::Refused
+            }
         }
+    }
+
+    /// ❌ Never `remove_dir_all`: `std::fs::remove_dir` gives the empty-only
+    /// promise in the kernel.
+    async fn remove_empty_dir(&self, path: &Path) -> Removal {
+        match std::fs::remove_dir(path) {
+            Ok(()) => Removal::Removed,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Removal::AlreadyGone,
+            Err(e) => {
+                log::debug!(target: "copy", "leaving the staging folder {}: {e}", LogPrivate::dir_path(path));
+                Removal::Refused
+            }
+        }
+    }
+
+    async fn rename_no_replace(&self, from: &Path, to: &Path) -> Renaming {
+        // The primitive `overwrite::rename_no_replace` delegates to, named at
+        // its home: `overwrite` tracks through this ledger, so reaching back
+        // up into it would weld the two modules into a cycle.
+        match rename_local_exclusive(from, to) {
+            Ok(()) => Renaming::Renamed,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Renaming::Occupied,
+            Err(e) => {
+                log::debug!(
+                    target: "copy",
+                    "couldn't put {} at {}: {e}",
+                    LogPrivate::path(from),
+                    LogPrivate::path(to)
+                );
+                Renaming::Refused
+            }
+        }
+    }
+
+    fn name_of(path: &Path) -> Option<String> {
+        path.file_name().map(|n| n.to_string_lossy().into_owned())
+    }
+
+    fn log_text(path: &Path) -> &Path {
+        path
+    }
+
+    fn recovered(destination: &Path) -> Option<PathBuf> {
+        Some(recovered_sibling(destination))
+    }
+
+    fn candidates(recovered: &Path) -> NameCandidates<'_> {
+        NameCandidates::for_file(recovered)
+    }
+}
+
+impl Surface for VolumeSurface {
+    type Path = AppPath;
+    type LogText = str;
+    type Owned = AppPathBuf;
+    type Candidates<'a> = AppNameCandidates<'a>;
+
+    async fn standing_at(&self, path: &AppPath) -> Standing {
+        match self.0.get_metadata(path).await {
+            Ok(entry) if entry.is_directory || entry.is_symlink => Standing::Other,
+            // A backend that can't say how big a file is can't prove a
+            // replacement finished, so the aside is kept.
+            Ok(entry) => entry.size.map_or(Standing::Other, |size| Standing::File { size }),
+            Err(VolumeError::NotFound(_)) => Standing::Missing,
+            Err(e) => {
+                log::debug!(target: "copy", "couldn't read what's at {}: {e}", LogPrivate::path(path.as_str()), e = LogError(&e));
+                Standing::Unknown
+            }
+        }
+    }
+
+    async fn remove_file(&self, path: &AppPath) -> Removal {
+        match self.0.delete(path).await {
+            Ok(()) => Removal::Removed,
+            Err(VolumeError::NotFound(_)) => Removal::AlreadyGone,
+            Err(e) => {
+                log::debug!(target: "copy", "couldn't remove the leftover {}: {e}", LogPrivate::file_path(path.as_str()), e = LogError(&e));
+                Removal::Refused
+            }
+        }
+    }
+
+    async fn remove_temp(&self, path: &AppPath) -> Removal {
+        self.remove_file(path).await
+    }
+
+    /// A volume has no primitive that promises an empty-only removal, so it
+    /// refuses rather than listing and racing.
+    async fn remove_empty_dir(&self, path: &AppPath) -> Removal {
+        log::warn!(
+            target: "copy",
+            "leaving the staging folder {}: only the local filesystem can promise an empty-only removal",
+            LogPrivate::dir_path(path.as_str())
+        );
+        Removal::Refused
+    }
+
+    async fn rename_no_replace(&self, from: &AppPath, to: &AppPath) -> Renaming {
+        // `force = false` is the backends' no-clobber rename, the same one
+        // `displaced_destination` leans on.
+        match self.0.rename(from, to, false).await {
+            Ok(()) => Renaming::Renamed,
+            Err(VolumeError::AlreadyExists(_)) => Renaming::Occupied,
+            Err(e) => {
+                log::debug!(
+                    target: "copy",
+                    "couldn't put {} at {}: {e}",
+                    LogPrivate::path(from.as_str()),
+                    LogPrivate::path(to.as_str()), e = LogError(&e)
+                );
+                Renaming::Refused
+            }
+        }
+    }
+
+    /// The name's native text, lossy, as its `std::path` value's `to_string_lossy` read it.
+    fn name_of(path: &AppPath) -> Option<String> {
+        path.file_name().map(|name| listed_row_name(name).into_owned())
+    }
+
+    fn log_text(path: &AppPath) -> &str {
+        path.as_str()
+    }
+
+    fn recovered(destination: &AppPath) -> Option<AppPathBuf> {
+        recovered_sibling_app(destination)
+    }
+
+    fn candidates(recovered: &AppPath) -> AppNameCandidates<'_> {
+        AppNameCandidates::for_file(recovered)
+    }
+}
+
+impl RescueNames<PathBuf> for NameCandidates<'_> {
+    fn next_name(&mut self) -> Option<PathBuf> {
+        let next = self.current();
+        self.advance();
+        Some(next)
+    }
+
+    fn attempts(&self) -> u32 {
+        NameCandidates::attempts(self)
+    }
+}
+
+impl RescueNames<AppPathBuf> for AppNameCandidates<'_> {
+    fn next_name(&mut self) -> Option<AppPathBuf> {
+        let next = self.current()?;
+        self.advance();
+        Some(next)
+    }
+
+    fn attempts(&self) -> u32 {
+        AppNameCandidates::attempts(self)
     }
 }

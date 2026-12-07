@@ -256,8 +256,19 @@ pub struct WriteOperationState {
     /// moved still holds. `Include` for everything but a copy, move, or
     /// compress the person asked to skip them.
     pub(crate) os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
-    /// Destination `.cmdr-tmp-*` paths this operation is CURRENTLY streaming
-    /// bytes into, so an abandoned transfer's litter can be found and removed.
+    /// The local engine's `.cmdr-tmp-*` paths this operation is CURRENTLY
+    /// streaming bytes into. Local copies register here synchronously, and only
+    /// the startup sweep answers for what they leave. A volume's are
+    /// [`Self::in_flight_volume_temps`].
+    ///
+    /// ❌ Don't push or retain here directly: go through
+    /// [`super::in_flight_temps`], which also keeps the persisted half that
+    /// outlives the process.
+    pub in_flight_temps: std::sync::Mutex<Vec<PathBuf>>,
+    /// Destination `.cmdr-tmp-*` app paths a volume engine is CURRENTLY
+    /// streaming bytes into, so an abandoned transfer's litter can be found and
+    /// removed, by the app path it was written under (a POSIX server's
+    /// `a\b.txt` stays one name on Windows).
     ///
     /// Every cross-volume file write stages on a temp sibling and lands it only
     /// after its last byte (`transfer/staged_write.rs`). An entry is added before
@@ -266,13 +277,11 @@ pub struct WriteOperationState {
     /// listed here is never swept. What remains after the driver's loop is a
     /// task the drain's deadline dropped mid-write, or an abandon whose delete
     /// the destination refused; `volume::cleanup::clean_abandoned_staged_writes`
-    /// takes those. Local copies register here synchronously, and only the
-    /// startup sweep answers for what they leave.
+    /// and an archive edit's `hand_off_temps` take those.
     ///
     /// ❌ Don't push or retain here directly: go through
-    /// [`super::in_flight_temps`], which also keeps the persisted half that
-    /// outlives the process.
-    pub in_flight_temps: std::sync::Mutex<Vec<PathBuf>>,
+    /// [`super::in_flight_temps`].
+    pub(crate) in_flight_volume_temps: std::sync::Mutex<Vec<cmdr_fs::app_path::AppPathBuf>>,
     /// Final names of landings left recorded for the destination's next arrival
     /// (`Landing::keep_landing`): complete files, ❌ never removable, that the
     /// stop's summary names.
@@ -387,6 +396,7 @@ impl WriteOperationState {
             conflict_policy: super::conflict_policy_cell::ConflictPolicyCell::default(),
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             in_flight_temps: std::sync::Mutex::new(Vec::new()),
+            in_flight_volume_temps: std::sync::Mutex::new(Vec::new()),
             kept_landings: std::sync::Mutex::new(Vec::new()),
             rescued_landings: std::sync::Mutex::new(Vec::new()),
             kept_originals: std::sync::Mutex::new(Vec::new()),

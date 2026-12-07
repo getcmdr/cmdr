@@ -10,6 +10,7 @@
 use super::*;
 use crate::testing::TestOperations;
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::staging::StagingTemp;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::testing::wait_until_async;
@@ -157,7 +158,7 @@ fn a_record_whose_volume_isnt_reachable_survives_for_the_next_launch() {
     assert!(
         read_recorded(&data_dir.join(STORE_FILENAME)).contains(&Record::Legacy(RecordedTemp::OnVolume(VolumeTemp {
             volume_id: volume_id.to_string(),
-            path: orphan,
+            path: app(&orphan).into_owned(),
         }))),
         "and it has to still be on disk, or the next launch has nothing to retry"
     );
@@ -230,7 +231,7 @@ async fn a_reconnect_in_place_settles_what_waits_on_that_volume_and_nothing_else
         engine
             .volumes()
             .register(volume_id, Arc::clone(&volume) as Arc<dyn Volume>);
-        let (record, _) = track_in(&state, RecordHome::volume_space(volume_id), ItemKind::Temp, &temp).await;
+        let (record, _) = track_in(&state, VolumeHome::new(volume_id), ItemKind::Temp, &app(&temp)).await;
         keep_for_arrival(&state, record);
         temps.push((volume_id, volume, temp));
     }
@@ -290,7 +291,7 @@ async fn a_delete_the_volume_refuses_leaves_the_record_to_retry() {
     assert!(
         read_recorded(&data_dir.join(STORE_FILENAME)).contains(&Record::Legacy(RecordedTemp::OnVolume(VolumeTemp {
             volume_id: volume_id.to_string(),
-            path: orphan,
+            path: app(&orphan).into_owned(),
         }))),
         "and it must still be on disk for the next launch"
     );
@@ -358,10 +359,13 @@ fn a_partial_with_no_named_path_space_is_kept_in_memory_but_not_persisted() {
 
     let state = state(&ledger);
     let temp = PathBuf::from("/photos/holiday.raw.cmdr-tmp-3333");
-    track_temp(&state, None, &temp);
+    track_temp(&state, None, &app(&temp));
 
     assert!(
-        state.in_flight_temps.lock_ignore_poison().contains(&temp),
+        state
+            .in_flight_volume_temps
+            .lock_ignore_poison()
+            .contains(&app(&temp).into_owned()),
         "the operation's own ledger still has to find it"
     );
     assert!(
@@ -412,17 +416,17 @@ fn compaction_shrinks_the_log_without_forgetting_what_is_still_in_flight() {
     let ledger = Ledger::recording_in(&data_dir);
 
     let state = state(&ledger);
-    let home = || Some(RecordHome::volume_space("in-flight-temps-test-nas-churn"));
+    let home = || Some(VolumeHome::new("in-flight-temps-test-nas-churn"));
     let long_lived = PathBuf::from("/a-big-download.iso.cmdr-tmp-0000");
-    track_temp(&state, home(), &long_lived);
+    track_temp(&state, home(), &app(&long_lived));
 
     // Enough churn to cross the compaction threshold several times over.
     let churned: Vec<PathBuf> = (0..400)
         .map(|i| PathBuf::from(format!("/small-file-{i:04}.txt.cmdr-tmp-{i:04}")))
         .collect();
     for churn in &churned {
-        track_temp(&state, home(), churn);
-        retire_temp(&state, home(), churn);
+        track_temp(&state, home(), &app(churn));
+        retire_temp(&state, home(), &app(churn));
     }
 
     ledger.flush_log();
@@ -465,16 +469,16 @@ fn compaction_swaps_in_a_whole_new_log_rather_than_emptying_the_old_one() {
     let original_log = std::fs::File::open(&log_path).unwrap();
 
     let state = state(&ledger);
-    let home = || Some(RecordHome::volume_space("in-flight-temps-test-nas-swap"));
+    let home = || Some(VolumeHome::new("in-flight-temps-test-nas-swap"));
     let long_lived = PathBuf::from("/a-big-download.iso.cmdr-tmp-0000");
-    track_temp(&state, home(), &long_lived);
+    track_temp(&state, home(), &app(&long_lived));
     for i in 0..400 {
         let churn = PathBuf::from(format!("/small-file-{i:04}.txt.cmdr-tmp-{i:04}"));
-        track_temp(&state, home(), &churn);
-        retire_temp(&state, home(), &churn);
+        track_temp(&state, home(), &app(&churn));
+        retire_temp(&state, home(), &app(&churn));
     }
     let after_compaction = PathBuf::from("/after.bin.cmdr-tmp-9999");
-    track_temp(&state, home(), &after_compaction);
+    track_temp(&state, home(), &app(&after_compaction));
     ledger.flush_log();
 
     assert_eq!(
@@ -546,7 +550,7 @@ fn compaction_keeps_the_records_waiting_for_a_volume() {
     assert!(
         read_recorded(&log_path).contains(&Record::Legacy(RecordedTemp::OnVolume(VolumeTemp {
             volume_id: volume_id.to_string(),
-            path: waiting,
+            path: app(&waiting).into_owned(),
         }))),
         "a compaction mid-session must not forget the orphan waiting for its volume"
     );
@@ -762,10 +766,10 @@ fn retiring_a_temp_clears_both_ledgers() {
     let ledger = Ledger::recording_in(&data_dir);
 
     let state = state(&ledger);
-    let home = || Some(RecordHome::volume_space("in-flight-temps-test-nas-both"));
+    let home = || Some(VolumeHome::new("in-flight-temps-test-nas-both"));
     let temp = PathBuf::from("/notes.txt.cmdr-tmp-1234");
-    track_temp(&state, home(), &temp);
-    assert_eq!(state.in_flight_temps.lock_ignore_poison().len(), 1);
+    track_temp(&state, home(), &app(&temp));
+    assert_eq!(state.in_flight_volume_temps.lock_ignore_poison().len(), 1);
     assert_eq!(ledger.live_paths(), vec![temp.clone()]);
     ledger.flush_log();
     let written = std::fs::read_to_string(data_dir.join(STORE_FILENAME)).unwrap();
@@ -774,8 +778,8 @@ fn retiring_a_temp_clears_both_ledgers() {
         "a staged write's temp is a kinded record, ❌ never the `+` line only a temp can be: {written}"
     );
 
-    retire_temp(&state, home(), &temp);
-    assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
+    retire_temp(&state, home(), &app(&temp));
+    assert!(state.in_flight_volume_temps.lock_ignore_poison().is_empty());
     assert!(ledger.live_paths().is_empty());
     ledger.flush_log();
     assert!(
@@ -885,7 +889,7 @@ fn a_leftover_on_a_removable_drive_waits_for_that_drive_rather_than_being_forgot
     let [kept] = replayed.as_slice() else {
         panic!("the record survives the launch, alone: {replayed:?}");
     };
-    assert_eq!(kept.path(), Path::new("footage.mov.cmdr-tmp-2468"));
+    assert_eq!(kept.path().to_path_buf(), PathBuf::from("footage.mov.cmdr-tmp-2468"));
     assert_eq!(
         kept.volume_id(),
         Some(volume_id),
@@ -915,7 +919,7 @@ fn a_leftover_on_the_mac_stays_local_homed() {
     let [recorded] = replayed.as_slice() else {
         panic!("the temp is recorded, alone: {replayed:?}");
     };
-    assert_eq!(recorded.path(), temp, "under its whole path");
+    assert_eq!(recorded.path().to_path_buf(), temp, "under its whole path");
     assert_eq!(recorded.volume_id(), None, "nothing to wait for");
 }
 
@@ -977,7 +981,7 @@ fn an_aside_is_on_disk_before_track_returns_while_a_temp_only_queues() {
         .expect("track to return once written");
     let on_disk = read_recorded(&log_path);
     assert!(
-        on_disk.iter().any(|record| record.path() == aside.as_path()),
+        on_disk.iter().any(|record| record.path().to_path_buf() == aside),
         "the aside's record was on disk when track returned, with no flush: {on_disk:?}"
     );
     drop(tracker.join().unwrap());
@@ -1052,12 +1056,12 @@ async fn an_orphaned_aside_on_a_connected_share(
         .register(volume_id, Arc::clone(&volume) as Arc<dyn Volume>);
     let (record, _) = track_in(
         &state,
-        RecordHome::volume_space(volume_id),
+        VolumeHome::new(volume_id),
         ItemKind::FileAside {
-            destination: PathBuf::from("/device/bundle.zip"),
+            destination: app(Path::new("/device/bundle.zip")).into_owned(),
             expected_size: 4096,
         },
-        &aside,
+        &app(&aside),
     )
     .await;
     keep_for_arrival(&state, record);
@@ -1145,12 +1149,12 @@ async fn listing_the_folder_finishes_a_waiting_landing_at_its_empty_name() {
         .register(volume_id, Arc::clone(&volume) as Arc<dyn Volume>);
     let (record, _) = track_in(
         &state,
-        RecordHome::volume_space(volume_id),
+        VolumeHome::new(volume_id),
         ItemKind::Landing {
-            destination: PathBuf::from("/device/bundle.zip"),
+            destination: app(Path::new("/device/bundle.zip")).into_owned(),
             expected_size: 8,
         },
-        &temp,
+        &app(&temp),
     )
     .await;
     keep_for_arrival(&state, record);

@@ -1,6 +1,6 @@
 //! The sweep's rules, one cell per arm.
 //!
-//! These drive [`super::settle_kind`] directly against a [`Surface::Local`]
+//! These drive [`super::settle_kind`] directly against a [`LocalSurface`]
 //! pointed at a `TestDir`, so each rule is pinned at the level it's decided
 //! rather than through a launch. The ledger's own behavior (what replays, what
 //! defers, what a producer records) lives in `in_flight_temps_tests.rs`.
@@ -15,6 +15,9 @@ use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::VolumeError;
 use cmdr_local::LocalVolume;
+use std::path::PathBuf;
+
+use super::super::RecordPath;
 
 /// The host a cell's sweep runs on: a registry holding only the drives the
 /// cell registers, and the engine-wide facts the sweep reports, read back.
@@ -59,10 +62,11 @@ fn displaced(name: &str, original: &[u8]) -> Displaced {
     }
 }
 
-async fn settle_aside(kind: ItemKind, fixture: &Displaced) -> Outcome {
+async fn settle_aside(kind: ItemKind<PathBuf>, fixture: &Displaced) -> Outcome {
+    let kind = kind.map_destination(RecordPath::Native);
     settle_kind(
         &sweep_host().host,
-        &Surface::Local,
+        &LocalSurface,
         &kind,
         &fixture.aside,
         kind.destination().map(|_| fixture.destination.as_path()),
@@ -170,9 +174,9 @@ async fn a_folder_set_aside_for_a_file_is_never_removed_recursively() {
 
     let outcome = settle_kind(
         &sweep_host().host,
-        &Surface::Local,
+        &LocalSurface,
         &ItemKind::FileAside {
-            destination: destination.clone(),
+            destination: RecordPath::Native(destination.clone()),
             expected_size,
         },
         &aside,
@@ -291,7 +295,7 @@ async fn a_staging_folder_with_files_in_it_is_never_removed() {
 
     let outcome = settle_kind(
         &sweep_host().host,
-        &Surface::Local,
+        &LocalSurface,
         &ItemKind::StagingDir,
         &staging,
         None,
@@ -316,7 +320,7 @@ async fn an_empty_staging_folder_is_removed() {
 
     let outcome = settle_kind(
         &sweep_host().host,
-        &Surface::Local,
+        &LocalSurface,
         &ItemKind::StagingDir,
         &staging,
         None,
@@ -378,7 +382,7 @@ fn staging_record(drive: &ReturnedDrive) -> Record {
             volume_id: drive.volume_id.clone(),
         },
         // Relative to the drive's root, the way `RecordHome` stores it.
-        path: PathBuf::from(&drive.staging_name),
+        path: RecordPath::Native(PathBuf::from(&drive.staging_name)),
     })
 }
 
@@ -458,7 +462,7 @@ async fn a_staging_folder_kept_on_the_mac_only_warns() {
     let record = Record::Tracked(TrackedItem {
         kind: ItemKind::StagingDir,
         home: ItemHome::Local,
-        path: staging.clone(),
+        path: RecordPath::Native(staging.clone()),
     });
 
     let sweep = sweep_host();
@@ -477,7 +481,7 @@ async fn a_record_whose_drive_isnt_here_decides_nothing() {
         home: ItemHome::Mount {
             volume_id: "in-flight-sweep-test-stick-absent".to_string(),
         },
-        path: PathBuf::from(".cmdr-staging-2a6f1f1e-0000-7000-8000-000000000000"),
+        path: RecordPath::Native(PathBuf::from(".cmdr-staging-2a6f1f1e-0000-7000-8000-000000000000")),
     });
 
     assert_eq!(settle(&sweep_host().host, &record).await, Outcome::Deferred);
@@ -490,9 +494,10 @@ async fn a_record_whose_drive_isnt_here_decides_nothing() {
 fn a_record_whose_name_isnt_its_kinds_shape_is_refused() {
     let real_id = uuid::Uuid::new_v4();
     let aside = ItemKind::FileAside {
-        destination: PathBuf::from("/dir/notes.txt"),
+        destination: RecordPath::Native(PathBuf::from("/dir/notes.txt")),
         expected_size: 4,
     };
+    let name_matches_kind = |kind: &ItemKind, path: &Path| name_matches_kind(kind, LocalSurface::name_of(path));
 
     assert!(!name_matches_kind(&ItemKind::Temp, Path::new("/dir/taxes.pdf")));
     assert!(
@@ -520,9 +525,13 @@ fn a_record_whose_name_isnt_its_kinds_shape_is_refused() {
 /// one path that could delete a user's original on sight.
 #[test]
 fn a_legacy_record_naming_an_aside_is_not_a_plain_removal() {
-    assert!(is_a_staged_partial(Path::new("/dir/notes.txt.cmdr-tmp-4242")));
-    assert!(!is_a_staged_partial(Path::new("/dir/notes.txt.cmdr-temp-4242")));
-    assert!(!is_a_staged_partial(Path::new("/dir/taxes.pdf")));
+    assert!(is_a_staged_partial::<LocalSurface>(Path::new(
+        "/dir/notes.txt.cmdr-tmp-4242"
+    )));
+    assert!(!is_a_staged_partial::<LocalSurface>(Path::new(
+        "/dir/notes.txt.cmdr-temp-4242"
+    )));
+    assert!(!is_a_staged_partial::<LocalSurface>(Path::new("/dir/taxes.pdf")));
 }
 
 /// A temp the sweep has matched to its record is Cmdr's own, so a Locked one
@@ -543,7 +552,7 @@ async fn a_locked_or_deny_delete_temp_is_cleared_and_swept() {
     add_deny_delete_acl(&acl);
 
     for temp in [&locked, &acl] {
-        let outcome = settle_kind(&sweep_host().host, &Surface::Local, &ItemKind::Temp, temp, None, None).await;
+        let outcome = settle_kind(&sweep_host().host, &LocalSurface, &ItemKind::Temp, temp, None, None).await;
         assert_eq!(outcome, Outcome::Swept, "{}", temp.display());
         assert!(!temp.exists());
     }
@@ -555,7 +564,7 @@ struct Landing {
     dir: TestDir,
     temp: PathBuf,
     destination: PathBuf,
-    kind: ItemKind,
+    kind: ItemKind<PathBuf>,
 }
 
 fn landing(name: &str, new_bytes: &[u8]) -> Landing {
@@ -578,8 +587,8 @@ fn landing(name: &str, new_bytes: &[u8]) -> Landing {
 async fn settle_landing(fixture: &Landing) -> Outcome {
     settle_kind(
         &sweep_host().host,
-        &Surface::Local,
-        &fixture.kind,
+        &LocalSurface,
+        &fixture.kind.clone().map_destination(RecordPath::Native),
         &fixture.temp,
         Some(&fixture.destination),
         None,
@@ -655,13 +664,13 @@ async fn a_landing_kept_aside_on_a_drive_raises_the_notice() {
     std::fs::write(root.join(&temp_name), b"a short temp").expect("write the temp");
     let record = Record::Tracked(TrackedItem {
         kind: ItemKind::Landing {
-            destination: PathBuf::from("notes.txt"),
+            destination: RecordPath::Native(PathBuf::from("notes.txt")),
             expected_size: 4096,
         },
         home: ItemHome::Mount {
             volume_id: drive.volume_id.clone(),
         },
-        path: cmdr_fs::native_text::os_path_buf(&temp_name),
+        path: RecordPath::Native(cmdr_fs::native_text::os_path_buf(&temp_name)),
     });
 
     assert_eq!(settle(&drive.sweep.host, &record).await, Outcome::Recovered);
@@ -750,14 +759,14 @@ async fn a_volume_rescue_of_a_backslash_name_stays_in_its_folder() {
         .expect("seed");
 
     let kept = keep_beside(
-        &Surface::Volume(Arc::clone(&volume) as Arc<dyn Volume>),
-        Path::new("/dst/.cmdr-tmp-x"),
-        Path::new("/dst/a\\b.txt"),
+        &VolumeSurface(Arc::clone(&volume) as Arc<dyn Volume>),
+        app_path!("/dst/.cmdr-tmp-x"),
+        app_path!("/dst/a\\b.txt"),
         Rescued::Landing,
     )
     .await;
 
-    assert_eq!(kept, Some(PathBuf::from("/dst/a\\b (recovered).txt")));
+    assert_eq!(kept.as_deref(), Some(app_path!("/dst/a\\b (recovered).txt")));
     assert!(volume.exists(app_path!("/dst/a\\b (recovered).txt")).await);
     assert!(!volume.exists(app_path!("/dst/a/b (recovered).txt")).await);
 }
@@ -844,13 +853,13 @@ async fn an_aside_whose_name_a_case_insensitive_server_holds_in_another_case_is_
 
     let outcome = settle_kind(
         &sweep_host().host,
-        &Surface::Volume(server),
+        &VolumeSurface(server),
         &ItemKind::FileAside {
-            destination: PathBuf::from("/dst/notes.txt"),
+            destination: RecordPath::App(app_path!("/dst/notes.txt").to_owned()),
             expected_size: 4096,
         },
-        Path::new("/dst/notes.txt.cmdr-temp-1234"),
-        Some(Path::new("/dst/notes.txt")),
+        app_path!("/dst/notes.txt.cmdr-temp-1234"),
+        Some(app_path!("/dst/notes.txt")),
         None,
     )
     .await;

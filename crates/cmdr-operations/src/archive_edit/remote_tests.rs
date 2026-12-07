@@ -24,7 +24,7 @@ use std::time::Duration;
 use super::super::super::state::{OperationIntent, WriteOperationState};
 use super::super::super::testing::TestOperations;
 use super::pull_apply_upload_swap;
-use crate::in_flight_temps::{RecordHome, track_temp};
+use crate::in_flight_temps::{VolumeHome, track_temp};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::WriteOperationError;
 use cmdr_archive::mutator::{self, AddEntry, AddSource, Changeset, MutationHooks};
@@ -400,7 +400,11 @@ async fn remote_edit_reap_spares_a_temp_the_ledger_records() {
     seed_temp(parent.as_ref(), &recorded_temp, now_secs() - 365 * 24 * 60 * 60).await;
     let engine = TestOperations::new();
     let earlier = engine.new_operation_state(Duration::from_millis(50));
-    track_temp(&earlier, Some(RecordHome::volume_space("remote")), &recorded_temp);
+    track_temp(
+        &earlier,
+        Some(VolumeHome::new("remote")),
+        &crate::testing::app_path_of(&recorded_temp),
+    );
 
     let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
     let result = pull_apply_upload_swap(

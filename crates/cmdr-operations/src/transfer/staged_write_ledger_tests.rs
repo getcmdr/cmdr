@@ -128,7 +128,7 @@ async fn a_claimed_name_landing_is_on_disk_as_a_landing_before_it_clears_the_way
         "the landing record was on disk when the delete went out: {on_disk:?}"
     );
     assert!(
-        fixture.state.in_flight_temps.lock_ignore_poison().is_empty(),
+        fixture.state.in_flight_volume_temps.lock_ignore_poison().is_empty(),
         "and the temp is no copy of ours to remove any more"
     );
     assert_eq!(
@@ -161,7 +161,7 @@ async fn a_landing_cut_off_after_clearing_the_way_is_finished_by_the_next_launch
         "the way was cleared"
     );
     assert!(
-        fixture.state.in_flight_temps.lock_ignore_poison().is_empty(),
+        fixture.state.in_flight_volume_temps.lock_ignore_poison().is_empty(),
         "❗ the only copy is no temp the abandoned-write sweep may delete"
     );
 

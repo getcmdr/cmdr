@@ -11,7 +11,7 @@
 //! scope. `DETAILS.md` § "Three ways to delete, and who may use each".
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -298,7 +298,7 @@ pub(super) async fn clean_abandoned_staged_writes(
         );
         return Vec::new();
     }
-    let temps: Vec<PathBuf> = std::mem::take(&mut *state.in_flight_temps.lock_ignore_poison());
+    let temps: Vec<AppPathBuf> = std::mem::take(&mut *state.in_flight_volume_temps.lock_ignore_poison());
     let left = remove_what_a_live_destination_takes(volume, state, temps).await;
     let leftovers = [
         (StagedLeftoverFate::Refused, &left.refused),
@@ -318,7 +318,7 @@ pub(super) async fn clean_abandoned_staged_writes(
 async fn remove_what_a_live_destination_takes(
     volume: &Arc<dyn Volume>,
     state: &Arc<WriteOperationState>,
-    temps: Vec<PathBuf>,
+    temps: Vec<AppPathBuf>,
 ) -> LeftBehind {
     let mut left = LeftBehind::default();
     if temps.is_empty() {
@@ -335,7 +335,7 @@ async fn remove_what_a_live_destination_takes(
             left.out.push(temp);
             continue;
         }
-        match crate::rt::time::timeout_at(deadline, volume.delete(&AppPath::legacy_unchecked(&temp))).await {
+        match crate::rt::time::timeout_at(deadline, volume.delete(&temp)).await {
             // Already gone counts as removed: the end state this wants already
             // holds, and reporting it would send the user hunting for a file
             // that isn't there.
@@ -347,7 +347,7 @@ async fn remove_what_a_live_destination_takes(
                 log::warn!(
                     target: "copy",
                     "clean_abandoned_staged_writes: {} was refused ({error}); trying again in the background",
-                    LogPrivate::file_path(&temp),
+                    LogPrivate::file_path(temp.as_str()),
                     error = LogError(&error),
                 );
                 left.refused.push(temp);
@@ -415,7 +415,7 @@ pub(super) async fn reap_stale_transfer_temps(
     let min_age_secs = STALE_TEMP_MIN_AGE.as_secs();
     // An operation that never named its destination volume can't ask: nothing
     // of its own was persisted, and its live temps are in its own state.
-    let recorded_by_the_ledger = |path: &Path| {
+    let recorded_by_the_ledger = |path: &AppPath| {
         state
             .dest_volume_id()
             .is_some_and(|volume_id| in_flight_temps::is_recorded_on(state, volume_id, volume.root(), path))
@@ -449,18 +449,17 @@ pub(super) async fn reap_stale_transfer_temps(
             survivors.push(entry);
             continue;
         };
-        let temp_path = std_of(&temp_app);
-        if recorded_by_the_ledger(&temp_path) {
+        if recorded_by_the_ledger(&temp_app) {
             survivors.push(entry);
             continue;
         }
         log::info!(
             target: "copy",
             "reap_stale_transfer_temps: removing a transfer partial left by an earlier run: {}",
-            LogPrivate::file_path(&*temp_path)
+            LogPrivate::file_path(temp_app.as_str())
         );
         if let Err(e) = volume.delete(&temp_app).await {
-            log::debug!(target: "copy", "couldn't reap stale temp {}: {e}", LogPrivate::file_path(&*temp_path), e = LogError(&e));
+            log::debug!(target: "copy", "couldn't reap stale temp {}: {e}", LogPrivate::file_path(temp_app.as_str()), e = LogError(&e));
         }
     }
     Some(survivors)

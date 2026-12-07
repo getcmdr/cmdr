@@ -159,12 +159,21 @@ impl SourceFingerprint {
     ///
     /// As [`Self::read_local`]; [`SourceUnread::Unreadable`] for a path with no native form.
     pub fn read_local_at(path: &AppPath) -> Result<Self, SourceUnread> {
-        let native = path
-            .to_canonical()
-            .ok()
-            .and_then(|canonical| canonical.to_native().ok())
-            .ok_or(SourceUnread::Unreadable)?;
-        Self::read_local(&native)
+        // A page in the browser has no OS to stat: no native form, so no fingerprint.
+        #[cfg(target_family = "wasm")]
+        {
+            let _ = path;
+            Err(SourceUnread::Unreadable)
+        }
+        #[cfg(not(target_family = "wasm"))]
+        {
+            let native = path
+                .to_canonical()
+                .ok()
+                .and_then(|canonical| canonical.to_native().ok())
+                .ok_or(SourceUnread::Unreadable)?;
+            Self::read_local(&native)
+        }
     }
 
     /// Reads a source's identity now by the capture rule [`ExpectedSources::matches_on`]

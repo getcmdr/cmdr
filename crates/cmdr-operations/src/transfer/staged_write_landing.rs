@@ -6,7 +6,7 @@
 //! `staged_write_landing_cut_off.rs`, and a swap's aside steps in
 //! `staged_write_landing_aside.rs`.
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -93,7 +93,7 @@ enum Recorded {
     /// On its way to a name that may be cleared: recorded as a landing (on
     /// disk before the clearing delete, `in_flight_temps::hold_for_landing`;
     /// `None` on a ledger that keeps nothing) and in no in-memory set.
-    Landing(Option<TrackedRecord>),
+    Landing(Option<TrackedRecord<AppPathBuf>>),
     /// Settled: nothing left to tell the ledgers.
     Settled,
 }
@@ -130,14 +130,14 @@ impl Landing {
         self.final_path.path()
     }
 
-    fn home(&self) -> Option<in_flight_temps::RecordHome> {
+    fn home(&self) -> Option<in_flight_temps::VolumeHome> {
         home_of(self.home_volume.as_deref())
     }
 
     /// The temp stopped being anything of ours: it landed, or it's gone.
     fn settled(&mut self) {
         match std::mem::replace(&mut self.recorded, Recorded::Settled) {
-            Recorded::Temp => in_flight_temps::retire_temp(&self.state, self.home(), self.temp.path()),
+            Recorded::Temp => in_flight_temps::retire_temp(&self.state, self.home(), self.temp.app()),
             Recorded::Landing(Some(record)) => in_flight_temps::retire(&self.state, &record),
             Recorded::Landing(None) | Recorded::Settled => {}
         }
@@ -150,9 +150,14 @@ impl Landing {
         if !matches!(self.recorded, Recorded::Temp) {
             return true;
         }
-        let held =
-            in_flight_temps::hold_for_landing(&self.state, self.home(), self.temp.path(), self.final_path(), self.size)
-                .await;
+        let held = in_flight_temps::hold_for_landing(
+            &self.state,
+            self.home(),
+            self.temp.app(),
+            self.final_path.app(),
+            self.size,
+        )
+        .await;
         match held {
             Ok(record) => {
                 self.recorded = Recorded::Landing(record);
@@ -195,7 +200,7 @@ impl Landing {
     /// landing record goes) for the sweeps to remove.
     fn landing_back_to_temp(&mut self) {
         if let Recorded::Landing(held) = std::mem::replace(&mut self.recorded, Recorded::Temp) {
-            in_flight_temps::back_to_temp(&self.state, self.home(), self.temp.path(), held);
+            in_flight_temps::back_to_temp(&self.state, self.home(), self.temp.app(), held);
         }
     }
 

@@ -2,11 +2,12 @@
 //! [`hold_for_landing`] makes it a landing, and [`back_to_temp`] undoes that.
 //! A `#[path]` child of `in_flight_temps.rs`, whose ledgers it writes.
 
-use std::path::Path;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use super::super::state::WriteOperationState;
-use super::{ItemKind, Ledger, OnDisk, RecordHome, TrackedRecord, track_in, track_temp, tracked_record};
-use cmdr_fs::ignore_poison::IgnorePoison;
+use super::{
+    ItemKind, Ledger, OnDisk, TrackedRecord, VolumeHome, track_in, track_temp, unlist_volume_temp, volume_record,
+};
 
 /// The temp [`track_temp`] recorded holds complete bytes, and the way to
 /// `destination` is about to be cleared: from here it may be the destination's
@@ -33,24 +34,24 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 /// (its dates are the source's, so it reads as old at once).
 pub(crate) async fn hold_for_landing(
     state: &WriteOperationState,
-    home: Option<RecordHome>,
-    temp: &Path,
-    destination: &Path,
+    home: Option<VolumeHome>,
+    temp: &AppPath,
+    destination: &AppPath,
     expected_size: u64,
-) -> Result<Option<TrackedRecord>, NotOnDisk> {
+) -> Result<Option<TrackedRecord<AppPathBuf>>, NotOnDisk> {
     let Some(home) = home else {
         if Ledger::of(state).store().keeps_a_log {
             return Err(NotOnDisk);
         }
-        state.in_flight_temps.lock_ignore_poison().retain(|p| p != temp);
+        unlist_volume_temp(state, temp);
         return Ok(None);
     };
-    let temp_record = tracked_record(&home, ItemKind::Temp, temp);
+    let temp_record = volume_record(&home, ItemKind::Temp, temp);
     let (landing, on_disk) = track_in(
         state,
         home,
         ItemKind::Landing {
-            destination: destination.to_path_buf(),
+            destination: destination.to_owned(),
             expected_size,
         },
         temp,
@@ -60,7 +61,7 @@ pub(crate) async fn hold_for_landing(
         Ledger::of(state).retire_record(&landing.record);
         return Err(NotOnDisk);
     }
-    state.in_flight_temps.lock_ignore_poison().retain(|p| p != temp);
+    unlist_volume_temp(state, temp);
     Ledger::of(state).retire_record(&temp_record);
     Ok(Some(landing))
 }
@@ -80,11 +81,11 @@ pub(crate) async fn hold_for_landing(
 /// of `None` on a ledger that keeps nothing on disk anyway.
 pub(crate) async fn hold_aside(
     state: &WriteOperationState,
-    home: Option<RecordHome>,
-    aside: &Path,
-    destination: &Path,
+    home: Option<VolumeHome>,
+    aside: &AppPath,
+    destination: &AppPath,
     expected_size: u64,
-) -> Result<Option<TrackedRecord>, NotOnDisk> {
+) -> Result<Option<TrackedRecord<AppPathBuf>>, NotOnDisk> {
     let Some(home) = home else {
         return if Ledger::of(state).store().keeps_a_log {
             Err(NotOnDisk)
@@ -93,7 +94,7 @@ pub(crate) async fn hold_aside(
         };
     };
     let kind = ItemKind::FileAside {
-        destination: destination.to_path_buf(),
+        destination: destination.to_owned(),
         expected_size,
     };
     let (record, on_disk) = track_in(state, home, kind, aside).await;
@@ -114,9 +115,9 @@ pub(crate) struct NotOnDisk;
 /// it's tracked as one (in memory too) BEFORE the landing record retires.
 pub(crate) fn back_to_temp(
     state: &WriteOperationState,
-    home: Option<RecordHome>,
-    temp: &Path,
-    landing: Option<TrackedRecord>,
+    home: Option<VolumeHome>,
+    temp: &AppPath,
+    landing: Option<TrackedRecord<AppPathBuf>>,
 ) {
     track_temp(state, home, temp);
     if let Some(landing) = landing {

@@ -506,12 +506,11 @@ async fn reap_remote_temps(
         let old_enough = entry
             .modified_at
             .is_some_and(|modified| now_secs.saturating_sub(modified) >= min_age_secs);
-        let temp_path = temp_app.as_std_legacy();
-        if !old_enough || in_flight_temps::is_recorded_on(state, parent_volume_id, parent.root(), &temp_path) {
+        if !old_enough || in_flight_temps::is_recorded_on(state, parent_volume_id, parent.root(), &temp_app) {
             continue;
         }
         if let Err(err) = parent.delete(&temp_app).await {
-            log::debug!(target: "archive_remote_edit", "couldn't reap remote temp {}: {err}", LogPrivate::file_path(&*temp_path), err = LogError(&err));
+            log::debug!(target: "archive_remote_edit", "couldn't reap remote temp {}: {err}", LogPrivate::file_path(temp_app.as_str()), err = LogError(&err));
         }
     }
 }

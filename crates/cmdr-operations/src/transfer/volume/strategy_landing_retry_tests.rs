@@ -183,7 +183,7 @@ async fn a_first_rename_that_blips_lands_on_the_retry() {
     assert_eq!(dest.renames_onto_the_name(), 2, "the blip, then the retry that landed");
     assert_eq!(dest.read("/a.txt").await.as_deref(), Some(PAYLOAD));
     assert_eq!(dest.names().await, vec!["a.txt".to_owned()], "no temp left beside it");
-    assert!(guard.state().in_flight_temps.lock_ignore_poison().is_empty());
+    assert!(guard.state().in_flight_volume_temps.lock_ignore_poison().is_empty());
 }
 
 /// ❗ The rename onto a name the landing already cleared: a blip there used to

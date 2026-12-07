@@ -921,7 +921,7 @@ async fn a_concurrent_task_dropped_mid_swap_keeps_the_original_for_the_sweep_to_
             kind: ItemKind::FileAside { destination, expected_size },
             path,
             ..
-        }) if *path == crate::testing::engine_path_of(aside) && destination == Path::new("/dest/notes.txt") && *expected_size == NEW.len() as u64)
+        }) if path.to_path_buf() == crate::testing::engine_path_of(aside) && destination.to_path_buf() == Path::new("/dest/notes.txt") && *expected_size == NEW.len() as u64)
     });
     assert!(
         aside_recorded,

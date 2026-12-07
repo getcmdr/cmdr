@@ -1791,6 +1791,16 @@ more than one volume names (`StagedWrite::begin_over_original`, a remote zip edi
 (`transfer_sides.rs`), ❌ never a prefix match against the mount table. The three homes and why the local-mount /
 volume-namespace split can't be derived: `crates/cmdr-operations/DETAILS.md` § "What the sweep does with each kind".
 
+**A volume-space record holds the app path, end to end** (#1225). `RecordPath` follows the home: `Native` for a local or
+mount home, `App` for a volume's own namespace, which is the app path the engine addressed the volume with. The log line
+is that path's `to_text`, read back through `from_text` (the serde pair; a line it refuses is skipped like a torn one),
+and the sweep runs on a `Surface` that takes its own path type (`LocalSurface` a `Path`, `VolumeSurface` an `AppPath`),
+so nothing round-trips a volume's name through `std::path`. In memory too: the volume engine's temps sit on
+`WriteOperationState::in_flight_volume_temps` (app paths), the local engine's on `in_flight_temps` (native), and a
+`TrackedRecord<A>` holds its producer's spelling (`in_flight_records.rs::Listed`). Why: on Windows a POSIX server's byte
+escape has no `std::path` spelling, so a bridge round trip came back as a different name. The format pins
+(`in_flight_records_format_tests.rs`) hold every line byte for byte.
+
 **A path on a removable drive is NOT local-homed**, even though it's an ordinary local path. A drive can be unplugged at
 the next launch, and a record resolved against its mount point then reads as already gone, so the ledger forgets the
 only trace of a leftover still sitting on the drive. Homed to the volume, it waits for the drive instead — and stores

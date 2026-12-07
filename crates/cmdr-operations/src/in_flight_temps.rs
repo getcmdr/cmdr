@@ -115,12 +115,13 @@
 //! touch.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use super::state::WriteOperationState;
 use super::sync_primitives::{self as primitives, Mutex, MutexGuard, Once, mpsc, thread};
-use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use log_writer::LogWriter;
 
@@ -276,17 +277,17 @@ struct Store {
 /// through the operation's own volume handle, so it needs no ID), but nothing
 /// is persisted: a path recorded without its path space is one the next launch
 /// could resolve against the wrong filesystem.
-pub(super) fn track_temp(state: &WriteOperationState, home: Option<RecordHome>, temp: &Path) {
+pub(super) fn track_temp(state: &WriteOperationState, home: Option<VolumeHome>, temp: &AppPath) {
     match home {
         Some(home) => {
-            record(state, home, ItemKind::Temp, temp);
+            record(state, volume_record(&home, ItemKind::Temp, temp), temp.to_owned(), true);
         }
         None => {
-            state.in_flight_temps.lock_ignore_poison().push(temp.to_path_buf());
+            temp.to_owned().list(state);
             log::debug!(
                 target: "copy",
                 "not persisting the in-flight temp {}: the operation didn't name the volume it writes to",
-                LogPrivate::file_path(temp)
+                LogPrivate::file_path(temp.as_str())
             );
         }
     }
@@ -294,10 +295,10 @@ pub(super) fn track_temp(state: &WriteOperationState, home: Option<RecordHome>, 
 
 /// Stops tracking a temp [`track_temp`] recorded: it landed under its real
 /// name, or it's gone. `home` must be the one `track_temp` was given.
-pub(super) fn retire_temp(state: &WriteOperationState, home: Option<RecordHome>, temp: &Path) {
-    state.in_flight_temps.lock_ignore_poison().retain(|p| p != temp);
+pub(super) fn retire_temp(state: &WriteOperationState, home: Option<VolumeHome>, temp: &AppPath) {
+    unlist_volume_temp(state, temp);
     if let Some(home) = home {
-        Ledger::of(state).retire_record(&tracked_record(&home, ItemKind::Temp, temp));
+        Ledger::of(state).retire_record(&volume_record(&home, ItemKind::Temp, temp));
     }
 }
 
@@ -325,21 +326,14 @@ pub(super) enum OnDisk {
 /// each record is compared in its own path space (`RecordHome::record_path`):
 /// as it is for a volume-space record, relative to `root` for a mount-homed one.
 ///
-/// `root` is the volume's own (`Volume::root`); it crosses to the records'
-/// `std::path` spelling here, once per ask, ❗ the ledger's one root crossing
-/// (lossless; the records stay native, app-path plan 10a).
-pub(super) fn is_recorded_on(
-    state: &WriteOperationState,
-    volume_id: &str,
-    root: &cmdr_fs::app_path::AppPath,
-    path: &Path,
-) -> bool {
-    let root = root.as_std_legacy();
+/// `root` is the volume's own (`Volume::root`); only a mount-homed record reads
+/// it, in its native spelling (`Record::names`).
+pub(super) fn is_recorded_on(state: &WriteOperationState, volume_id: &str, root: &AppPath, path: &AppPath) -> bool {
     Ledger::of(state)
         .store()
         .recorded
         .iter()
-        .any(|record| record.names(volume_id, &root, path))
+        .any(|record| record.names(volume_id, root, path))
 }
 
 /// Records `temp` as a partial in both ledgers, in the `+` line shape every
@@ -349,7 +343,7 @@ pub(super) fn is_recorded_on(
 /// `home: None` keeps the path in memory only, as [`track_temp`] does.
 #[cfg(test)]
 pub(super) fn register(state: &WriteOperationState, temp: &Path, home: Option<TempHome<'_>>) {
-    state.in_flight_temps.lock_ignore_poison().push(temp.to_path_buf());
+    temp.to_path_buf().list(state);
     let Some(record) = record_for(temp, home) else {
         log::debug!(
             target: "copy",
@@ -367,7 +361,7 @@ pub(super) fn register(state: &WriteOperationState, temp: &Path, home: Option<Te
 /// `home` must be the one `register` was given.
 #[cfg(test)]
 pub(super) fn deregister(state: &WriteOperationState, temp: &Path, home: Option<TempHome<'_>>) {
-    state.in_flight_temps.lock_ignore_poison().retain(|p| p != temp);
+    temp.to_path_buf().unlist(state);
     let Some(record) = record_for(temp, home) else {
         return;
     };
@@ -384,7 +378,7 @@ fn record_for(temp: &Path, home: Option<TempHome<'_>>) -> Option<Record> {
         TempHome::LocalFs => RecordedTemp::Local(temp.to_path_buf()),
         TempHome::Volume(volume_id) => RecordedTemp::OnVolume(VolumeTemp {
             volume_id: volume_id.to_string(),
-            path: temp.to_path_buf(),
+            path: AppPathBuf::from_text(temp.to_str().expect("a test's temp is text")).expect("a volume path"),
         }),
     };
     Some(Record::Legacy(temp))
@@ -408,13 +402,14 @@ fn record_for(temp: &Path, home: Option<TempHome<'_>>) -> Option<Record> {
 /// (every caller is the sync local engine); the async engine has
 /// [`track_in`]. Its callers act whether or not the line made it; the one that
 /// must not, a landing about to clear the way, asks [`hold_for_landing`].
-pub(super) fn track(state: &WriteOperationState, kind: ItemKind, absolute: &Path) -> TrackedRecord {
-    let home = home_for(state, absolute);
-    if matches!(kind, ItemKind::Temp) {
-        return record(state, home, kind, absolute);
+pub(super) fn track(state: &WriteOperationState, kind: ItemKind<PathBuf>, absolute: &Path) -> TrackedRecord {
+    let is_temp = matches!(kind, ItemKind::Temp);
+    let record = tracked_record(&home_for(state, absolute), kind, absolute);
+    if is_temp {
+        return self::record(state, record, absolute.to_path_buf(), true);
     }
     let (done, reached) = mpsc::sync_channel(1);
-    let (tracked, answered) = record_confirmed(state, home, kind, absolute, move |written| {
+    let (tracked, answered) = record_confirmed(state, record, absolute.to_path_buf(), move |written| {
         let _ = done.send(written);
     });
     if answered.is_none() {
@@ -427,18 +422,19 @@ pub(super) fn track(state: &WriteOperationState, kind: ItemKind, absolute: &Path
 /// [`track`], with the path space named outright rather than worked out from
 /// the operation's sides, and awaited rather than blocked on.
 ///
-/// For the cross-volume engine, whose paths are already in the destination
-/// volume's own namespace ([`RecordHome::volume_space`]). Every kind handed
+/// For the cross-volume engine, whose paths are the app paths it addresses the
+/// destination volume with ([`VolumeHome`]), recorded as such. Every kind handed
 /// here waits until the writer has tried its line (the engine records a temp
 /// with [`track_temp`]), and the answer says whether it's on disk.
 pub(super) async fn track_in(
     state: &WriteOperationState,
-    home: RecordHome,
-    kind: ItemKind,
-    path: &Path,
-) -> (TrackedRecord, OnDisk) {
+    home: VolumeHome,
+    kind: ItemKind<AppPathBuf>,
+    path: &AppPath,
+) -> (TrackedRecord<AppPathBuf>, OnDisk) {
     let (done, reached) = tokio::sync::oneshot::channel();
-    let (tracked, answered) = record_confirmed(state, home, kind, path, move |written| {
+    let record = volume_record(&home, kind, path);
+    let (tracked, answered) = record_confirmed(state, record, path.to_owned(), move |written| {
         let _ = done.send(written);
     });
     let on_disk = match answered {
@@ -452,26 +448,33 @@ pub(super) async fn track_in(
     (tracked, on_disk)
 }
 
-/// Records `kind` at `absolute` in both ledgers, its line queued and not
-/// waited for: a temp's.
-fn record(state: &WriteOperationState, home: RecordHome, kind: ItemKind, absolute: &Path) -> TrackedRecord {
-    let (tracked, mut store) = insert(state, home, kind, absolute);
+/// Records `record`, whose thing is at `absolute` on this machine, in both
+/// ledgers (the in-memory one only for a temp, `is_temp`), its line queued and
+/// not waited for: a temp's.
+fn record<A: Listed>(state: &WriteOperationState, record: Record, absolute: A, is_temp: bool) -> TrackedRecord<A> {
+    let (tracked, mut store) = insert(state, record, absolute, is_temp);
     append(&mut store, tracked.record.add_op(), &tracked.record);
     drop(store);
     tracked
 }
 
-/// [`record`], with the writer telling `written` whether the line reached the
-/// log. Answers at once instead (`Some`) when there's no line to wait for, and
-/// `written` never runs.
-fn record_confirmed(
+/// [`record`] for anything but a temp, with the writer telling `written`
+/// whether the line reached the log. Answers at once instead (`Some`) when
+/// there's no line to wait for, and `written` never runs.
+fn record_confirmed<A: Listed>(
     state: &WriteOperationState,
-    home: RecordHome,
-    kind: ItemKind,
-    absolute: &Path,
+    record: Record,
+    absolute: A,
     written: impl FnOnce(bool) + Send + 'static,
-) -> (TrackedRecord, Option<OnDisk>) {
-    let (tracked, mut store) = insert(state, home, kind, absolute);
+) -> (TrackedRecord<A>, Option<OnDisk>) {
+    let is_temp = matches!(
+        &record,
+        Record::Tracked(TrackedItem {
+            kind: ItemKind::Temp,
+            ..
+        })
+    );
+    let (tracked, mut store) = insert(state, record, absolute, is_temp);
     let answered = match (&store.log, encode_line(tracked.record.add_op(), &tracked.record)) {
         (None, _) if !store.keeps_a_log => Some(OnDisk::NotKept),
         (None, _) | (Some(_), None) => Some(OnDisk::Missing),
@@ -491,52 +494,47 @@ fn record_confirmed(
 
 /// [`record`] and [`record_confirmed`]'s shared body: the in-memory halves,
 /// with the store still held for the line.
-fn insert<'a>(
-    state: &'a WriteOperationState,
-    home: RecordHome,
-    kind: ItemKind,
-    absolute: &Path,
-) -> (TrackedRecord, MutexGuard<'a, Store>) {
-    let is_temp = matches!(kind, ItemKind::Temp);
-    let record = tracked_record(&home, kind, absolute);
-
+fn insert<A: Listed>(
+    state: &WriteOperationState,
+    record: Record,
+    absolute: A,
+    is_temp: bool,
+) -> (TrackedRecord<A>, MutexGuard<'_, Store>) {
     if is_temp {
-        state.in_flight_temps.lock_ignore_poison().push(absolute.to_path_buf());
+        absolute.clone().list(state);
     }
     let mut store = Ledger::of(state).store();
     store.recorded.insert(record.clone());
-    let tracked = TrackedRecord {
-        record,
-        absolute: absolute.to_path_buf(),
-    };
-    (tracked, store)
+    (TrackedRecord { record, absolute }, store)
 }
 
-/// The record `kind` at `absolute` gets in `home`, every path in it stated the
-/// way that home stores them. The same inputs always make the same record,
-/// which is what lets [`retire_temp`] retire one by its path.
-fn tracked_record(home: &RecordHome, kind: ItemKind, absolute: &Path) -> Record {
-    let kind = match kind.destination() {
-        Some(destination) => {
-            let stated = home.record_path(destination);
-            kind.with_destination(stated)
-        }
-        None => kind,
-    };
+/// The record the local engine's `kind` at `absolute` gets in `home`, every
+/// path in it stated the way that home stores them. The same inputs always make
+/// the same record, which is what lets a record be retired by its path.
+fn tracked_record(home: &RecordHome, kind: ItemKind<PathBuf>, absolute: &Path) -> Record {
     Record::Tracked(TrackedItem {
-        kind,
-        path: home.record_path(absolute),
+        kind: kind.map_destination(|destination| RecordPath::Native(home.record_path(&destination))),
+        path: RecordPath::Native(home.record_path(absolute)),
         home: home.home.clone(),
+    })
+}
+
+/// The record a volume engine's `kind` at `path` gets in `home`: its paths the
+/// app paths the engine addressed the volume with, as they are. The same inputs
+/// always make the same record, which is what lets [`retire_temp`] retire one by
+/// its path.
+fn volume_record(home: &VolumeHome, kind: ItemKind<AppPathBuf>, path: &AppPath) -> Record {
+    Record::Tracked(TrackedItem {
+        kind: kind.map_destination(RecordPath::App),
+        path: RecordPath::App(path.to_owned()),
+        home: home.home(),
     })
 }
 
 /// The thing this record names is settled — it landed under its real name, or
 /// it's provably gone — so stop claiming it exists.
-pub(super) fn retire(state: &WriteOperationState, record: &TrackedRecord) {
-    state
-        .in_flight_temps
-        .lock_ignore_poison()
-        .retain(|p| p != &record.absolute);
+pub(super) fn retire<A: Listed>(state: &WriteOperationState, record: &TrackedRecord<A>) {
+    record.absolute.unlist(state);
     Ledger::of(state).retire_record(&record.record);
 }
 
@@ -545,11 +543,8 @@ pub(super) fn retire(state: &WriteOperationState, record: &TrackedRecord) {
 ///
 /// A local-homed record just stays recorded: the next launch's sweep is what
 /// answers for it, since the boot volume never "arrives".
-pub(super) fn keep_for_arrival(state: &WriteOperationState, record: TrackedRecord) {
-    state
-        .in_flight_temps
-        .lock_ignore_poison()
-        .retain(|p| p != &record.absolute);
+pub(super) fn keep_for_arrival<A: Listed>(state: &WriteOperationState, record: TrackedRecord<A>) {
+    record.absolute.unlist(state);
     if record.record.volume_id().is_none() {
         return;
     }
@@ -562,13 +557,13 @@ pub(super) fn keep_for_arrival(state: &WriteOperationState, record: TrackedRecor
 /// record its writer no longer holds: a stopped operation's cleanup couldn't
 /// remove it (`transfer/leftover_cleanup.rs`). `home: None` was never
 /// persisted, so there's nothing to hold; the hour-gated reap is its backstop.
-pub(super) fn keep_temp_for_arrival(state: &WriteOperationState, home: Option<RecordHome>, temp: &Path) {
+pub(super) fn keep_temp_for_arrival(state: &WriteOperationState, home: Option<VolumeHome>, temp: &AppPath) {
     let Some(home) = home else {
         return;
     };
     let record = TrackedRecord {
-        record: tracked_record(&home, ItemKind::Temp, temp),
-        absolute: temp.to_path_buf(),
+        record: volume_record(&home, ItemKind::Temp, temp),
+        absolute: temp.to_owned(),
     };
     keep_for_arrival(state, record);
 }
@@ -743,8 +738,10 @@ pub(super) use landing::{NotOnDisk, back_to_temp, hold_aside, hold_for_landing};
 
 #[path = "in_flight_records.rs"]
 mod records;
-use records::{ItemHome, home_for};
-pub(super) use records::{ItemKind, Record, RecordHome, RecordedTemp, TrackedItem, TrackedRecord, dest_home};
+use records::{ItemHome, Listed, RecordPath, home_for, unlist_volume_temp};
+pub(super) use records::{
+    ItemKind, Record, RecordHome, RecordedTemp, TrackedItem, TrackedRecord, VolumeHome, dest_home,
+};
 #[cfg(test)]
 pub(super) use records::{TempHome, VolumeTemp};
 

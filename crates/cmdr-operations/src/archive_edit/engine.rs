@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use super::super::OperationEventSink;
 use super::super::host::EngineHost;
-use super::super::in_flight_temps::{self, RecordHome};
+use super::super::in_flight_temps::{self, VolumeHome};
 use super::super::state::WriteOperationState;
 use super::super::transfer::leftover_cleanup::{LeftBehind, finish_in_background};
 use super::super::transfer::recovered_name::{KeptNewData, take_kept_originals, with_originals_kept};
@@ -276,11 +276,11 @@ fn hand_off_temps(
     if state.backend_abort.is_cancelled() {
         return Vec::new();
     }
-    let temps = std::mem::take(&mut *state.in_flight_temps.lock_ignore_poison());
+    let temps = std::mem::take(&mut *state.in_flight_volume_temps.lock_ignore_poison());
     if temps.is_empty() {
         return Vec::new();
     }
-    let home = RecordHome::volume_space(parent_volume_id);
+    let home = VolumeHome::new(parent_volume_id);
     let Some(volume) = volume else {
         // The drive left: its next arrival's sweep removes them.
         for temp in &temps {

@@ -18,7 +18,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use super::super::super::in_flight_temps::{self, ItemKind, NotOnDisk, RecordHome, TrackedRecord};
+use super::super::super::in_flight_temps::{self, ItemKind, NotOnDisk, TrackedRecord, VolumeHome};
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{KeptAsideReason, RecoveredOriginal};
 use super::super::recovered_name::{rescue_out_of_temp_space, take_kept_originals};
@@ -65,7 +65,7 @@ pub(crate) struct DisplacedDestination {
     /// the rename that replaces it doesn't leave the user's file wearing a
     /// scratch name with nothing that knows what it is. `None` for an operation
     /// that never named its destination volume, which production always does.
-    record: Option<TrackedRecord>,
+    record: Option<TrackedRecord<AppPathBuf>>,
     state: Arc<WriteOperationState>,
 }
 
@@ -89,7 +89,7 @@ impl std::fmt::Debug for DisplacedDestination {
 ///
 /// ❗ The record is VOLUME-SPACE homed, ❌ never worked out from the path: these
 /// paths are the destination volume's own, and a direct SMB session's `/photos`
-/// is not this Mac's. `RecordHome::volume_space` is what keeps the sweep's
+/// is not this Mac's. `VolumeHome` is what keeps the sweep's
 /// `std::fs` off them.
 ///
 /// ❗ **Classify before acting.** A rename that fails on the transport
@@ -106,7 +106,7 @@ pub(crate) async fn displace_destination(
     original_app: &AppPath,
     is_directory: bool,
 ) -> Result<Option<DisplacedDestination>, PathedVolumeError> {
-    // The record, the mount check, and the logs read the `std::path` spelling.
+    // The mount check and the logs read the `std::path` spelling.
     let original_std = native_spelling(original_app);
     let original: &Path = &original_std;
     // A folder aside goes as a tree once its replacement lands
@@ -124,11 +124,11 @@ pub(crate) async fn displace_destination(
         Some(volume_id) => Some(
             in_flight_temps::track_in(
                 state,
-                RecordHome::volume_space(volume_id),
+                VolumeHome::new(volume_id),
                 ItemKind::VolumeAside {
-                    destination: original.to_path_buf(),
+                    destination: original_app.to_owned(),
                 },
-                aside.path(),
+                &aside_app,
             )
             .await
             .0,
@@ -217,7 +217,7 @@ async fn settle_unfinished_aside(displaced: DisplacedDestination, volume: &Arc<d
 
 /// Drops a record for a rename that never happened, so nothing is claimed to be
 /// on disk that isn't.
-fn retire(state: &Arc<WriteOperationState>, record: Option<&TrackedRecord>) {
+fn retire(state: &Arc<WriteOperationState>, record: Option<&TrackedRecord<AppPathBuf>>) {
     if let Some(record) = record {
         in_flight_temps::retire(state, record);
     }
@@ -267,7 +267,7 @@ impl DisplacedDestination {
         aside_app: AppPathBuf,
         original_app: &AppPath,
         is_directory: bool,
-        record: Option<TrackedRecord>,
+        record: Option<TrackedRecord<AppPathBuf>>,
         state: &Arc<WriteOperationState>,
     ) -> Self {
         Self {
@@ -294,13 +294,12 @@ impl DisplacedDestination {
     /// must ❌ not be renamed.
     pub(crate) async fn hold_for_swap(
         state: &Arc<WriteOperationState>,
-        home: Option<RecordHome>,
+        home: Option<VolumeHome>,
         original_app: &AppPath,
         replacement_size: u64,
     ) -> Result<Self, NotOnDisk> {
         let (aside, aside_app) = mint_aside(original_app, state);
-        let original = native_spelling(original_app);
-        let record = in_flight_temps::hold_aside(state, home, aside.path(), &original, replacement_size).await?;
+        let record = in_flight_temps::hold_aside(state, home, &aside_app, original_app, replacement_size).await?;
         Ok(Self::new(aside, aside_app, original_app, false, record, state))
     }
 

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use super::*;
-use crate::in_flight_temps::{Ledger, RecordHome};
+use crate::in_flight_temps::{Ledger, VolumeHome};
 use crate::outage_slot::{CleanupPolicy, OutagePolicy};
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::OutageVolume;
@@ -48,7 +48,11 @@ async fn an_outage_the_operation_gave_up_on_gets_one_look_and_no_wait() {
                 late_landing_recheck: Duration::from_millis(20),
             }),
     );
-    in_flight_temps::track_temp(&state, Some(RecordHome::volume_space(VOLUME_ID)), &temp);
+    in_flight_temps::track_temp(
+        &state,
+        Some(VolumeHome::new(VOLUME_ID)),
+        &crate::testing::app_path_of(&temp),
+    );
     nas.go_away();
     let ended = wait_while_out(&state, &[&volume], None).await;
     assert!(
@@ -62,7 +66,7 @@ async fn an_outage_the_operation_gave_up_on_gets_one_look_and_no_wait() {
         &state,
         in_flight_temps::dest_home(&state),
         LeftBehind {
-            out: vec![temp.clone()],
+            out: vec![temp_app.to_owned()],
             refused: Vec::new(),
             late: Vec::new(),
         },
@@ -120,7 +124,11 @@ async fn a_temp_the_share_refuses_the_moment_it_is_back_goes_on_the_retries() {
                 late_landing_recheck: Duration::from_millis(20),
             }),
     );
-    in_flight_temps::track_temp(&state, Some(RecordHome::volume_space(VOLUME_ID)), &temp);
+    in_flight_temps::track_temp(
+        &state,
+        Some(VolumeHome::new(VOLUME_ID)),
+        &crate::testing::app_path_of(&temp),
+    );
     nas.go_away();
     // Refused the moment it's back, and on the first retry too.
     nas.refuse_deletes_of(&temp, 2);
@@ -130,7 +138,7 @@ async fn a_temp_the_share_refuses_the_moment_it_is_back_goes_on_the_retries() {
         &state,
         in_flight_temps::dest_home(&state),
         LeftBehind {
-            out: vec![temp.clone()],
+            out: vec![temp_app.to_owned()],
             refused: Vec::new(),
             late: Vec::new(),
         },

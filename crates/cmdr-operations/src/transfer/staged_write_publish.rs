@@ -164,7 +164,7 @@ impl Publish {
         super::super::super::in_flight_temps::retire_temp(
             &self.state,
             home_of(self.home_volume.as_deref()),
-            self.temp.path(),
+            self.temp.app(),
         );
         if let Replacing::SetAside(Some(displaced)) = self.replacing {
             displaced.discard(dest_volume).await;
@@ -186,7 +186,7 @@ impl Publish {
             Ok(()) | Err(VolumeError::NotFound(_)) => super::super::super::in_flight_temps::retire_temp(
                 &self.state,
                 home_of(self.home_volume.as_deref()),
-                self.temp.path(),
+                self.temp.app(),
             ),
             Err(e) => log::debug!(
                 target: "copy",

@@ -23,7 +23,6 @@
 //! background ([`sweep::settle_in_background`]), so a listing never waits on the
 //! share.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use super::{Ledger, Record, Store, sweep};
@@ -39,9 +38,7 @@ fn on_folder_listed(ledger: &Ledger, host: &Arc<EngineHost>, volume_id: &str, fo
     let Some(volume) = host.volumes().get(volume_id) else {
         return;
     };
-    let root = sweep::in_ledger(volume.root());
-    let folder = sweep::in_ledger(folder);
-    let claimed = ledger.claim_listed(volume_id, &root, &folder);
+    let claimed = ledger.claim_listed(volume_id, volume.root(), folder);
     sweep::settle_in_background(ledger, host, volume_id, claimed);
 }
 
@@ -76,7 +73,7 @@ impl Ledger {
     /// and that no listing has tried yet this session, in one lock, as
     /// `claim_pending` takes an arrival's. `root` is the volume's own, which a
     /// mount-homed record is stated relative to.
-    fn claim_listed(&self, volume_id: &str, root: &Path, folder: &Path) -> Vec<Record> {
+    fn claim_listed(&self, volume_id: &str, root: &AppPath, folder: &AppPath) -> Vec<Record> {
         let mut store = self.store();
         let Store {
             pending,

@@ -231,7 +231,11 @@ async fn a_temp_a_stopped_edit_left_on_a_share_that_is_out_waits_for_the_drives_
                 late_landing_recheck: Duration::from_millis(20),
             }),
     );
-    in_flight_temps::track_temp(&state, Some(RecordHome::volume_space(NAS_ID)), &temp);
+    in_flight_temps::track_temp(
+        &state,
+        Some(VolumeHome::new(NAS_ID)),
+        &crate::testing::app_path_of(&temp),
+    );
     nas.go_away();
     let events = CollectorEventSink::new();
 
