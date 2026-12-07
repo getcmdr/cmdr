@@ -8,8 +8,7 @@ mod imp;
 #[cfg(unix)]
 mod unix;
 
-// Windows has no CPU census reader yet (`windows.rs`, windows-port plan task 13): nothing to read live.
-#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+#[cfg(all(test, cmdr_host))] // A real kernel to read; the browser build has none.
 mod live_tests;
 
 const _: fn() -> Option<super::CpuSnapshot> = take_snapshot;

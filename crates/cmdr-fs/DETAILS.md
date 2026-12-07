@@ -888,7 +888,11 @@ through a local helper, a fully-qualified call inline in an expression, a `use` 
   - **Linux**: `/proc/self/task/<tid>/stat` for the name (`comm`, cut to 15 bytes; an unnamed thread carries the
     process's name) and the user/system tick counts, `schedstat` for the exact nanosecond runtime, `getrusage` for
     context switches and faults. No wakeups and no syscall counts (`None`, so the census says `null`, never 0).
-  - **Windows**: none yet (`GetThreadTimes` over a Toolhelp thread walk, task 13 of `docs/specs/windows-port-plan.md`).
+  - **Windows**: a `CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD)` walk filtered to this process, then per thread
+    `OpenThread` (`THREAD_QUERY_LIMITED_INFORMATION`), `GetThreadTimes`, and `GetThreadDescription` (what Rust's
+    `Builder::name` sets); `GetProcessTimes` for the total. No wakeups and no task counters (`None`): Windows keeps
+    context switches per thread in the kernel only. Thread IDs are 32-bit and reused at once, so a reused ID inside a
+    window reads as the old thread running on; the census clamps it.
   - **Decision/Why: on Linux the thread total is `schedstat`, split by the tick ratio.** Without `VIRT_CPU_ACCOUNTING`
     the kernel only knows user against system from the timer tick; `stat` scales the ticks to the exact runtime
     (`cputime_adjust`) and then hands them out cut to whole ticks, 10 ms at `CLK_TCK` 100. Summed over ~50 threads that
@@ -2064,9 +2068,11 @@ mimalloc again means making it that build's default (the rule in `build.rs`), wh
 
 **`current_footprint` is the one reading every OS answers** (`process_memory/platform/`): macOS's `phys_footprint` from
 `task_info`, Linux's `RssAnon` + `VmSwap` from `/proc/self/status` (anonymous memory in RAM and in swap; file-backed
-pages stay out, as `phys_footprint` leaves them out), and `None` on Windows until `K32GetProcessMemoryInfo`'s
-`PrivateUsage` is wired. The index's memory watchdog keys on it (verified on Linux 6.18, a touched 256 MiB block shows
-in the reading, `the_real_reading_sees_a_touched_allocation`, 2026-11-11). Everything below is macOS detail.
+pages stay out, as `phys_footprint` leaves them out), and Windows' `PrivateUsage` from `K32GetProcessMemoryInfo`
+(committed private memory, Task Manager's "Commit size": it leaves out file-backed and shared pages, and unlike the
+working set it doesn't drop when Windows trims the process). The index's memory watchdog keys on it (verified on Linux
+6.18, a touched 256 MiB block shows in the reading, `the_real_reading_sees_a_touched_allocation`, 2026-11-11).
+Everything below is macOS detail.
 
 Under **mimalloc**, `query_rust_heap` reads `mi_process_info` (committed bytes), and mimalloc is not a registered malloc
 zone, so `query_system_malloc_zones` sees every zone and none of the Rust heap. Under the **system allocator**, the Rust
