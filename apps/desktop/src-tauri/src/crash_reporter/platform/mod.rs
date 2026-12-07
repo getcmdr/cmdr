@@ -98,6 +98,12 @@ pub(super) use imp::interrupted_pc;
 #[cfg(unix)]
 pub(super) use imp::on_main_thread;
 
+/// Extra `sa_flags` for the crash signals: `SA_ONSTACK` where std's alternate signal stack is big
+/// enough for the handler (macOS), so a stack overflow is recorded; 0 elsewhere. DETAILS.md §
+/// Signal-handler limits we accept.
+#[cfg(unix)]
+pub(super) use imp::SIGNAL_STACK_FLAG;
+
 /// How many threads this process has right now, or 0 when the OS can't say.
 pub(super) use imp::current_thread_count;
 

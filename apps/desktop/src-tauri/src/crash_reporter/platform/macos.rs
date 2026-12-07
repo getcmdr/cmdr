@@ -45,6 +45,12 @@ pub(crate) fn main_image_size() -> u64 {
     if start as u64 == header as u64 { size as u64 } else { 0 }
 }
 
+/// `SA_ONSTACK`: a stack overflow's fault can only be handled on another stack, and std gives the
+/// main thread and every thread it spawns an alternate signal stack (`SIGSTKSZ`, 128 KiB here).
+/// Without it the record stayed empty (verified with `CMDR_DEV_CRASH=stack-overflow`, macOS 27.2,
+/// 2026-12-07). A thread with no alternate stack (a GCD worker) runs the handler on its own.
+pub(crate) const SIGNAL_STACK_FLAG: libc::c_int = libc::SA_ONSTACK;
+
 /// `uc_mcontext->__ss`'s program counter: `__rip` on Intel, `__pc` on Apple silicon.
 ///
 /// # Safety

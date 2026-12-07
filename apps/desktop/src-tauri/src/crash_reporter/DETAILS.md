@@ -335,7 +335,7 @@ report for the same crash to `~/Library/Logs/DiagnosticReports/`, and `os_crash_
   are macOS's, so on Linux every parser and renderer in it is unreachable and the build fails on dead code (it did,
   after this shipped). `next_launch::attach_os_crash_report` has a non-macOS twin that returns `false`. ❌ Don't gate
   item-by-item and leave the parser compiled everywhere.
-- **It exists because the handler re-raises.** `install()` registers with `SA_RESETHAND` and the handler ends in
+- **It exists because the handler re-raises.** The handler's crash path restores the default action and ends in
   `raise(sig)`, so the default disposition runs and `ReportCrash` does its work. ❌ Don't change either without
   understanding that this whole section depends on them.
 - **Allowlist, never denylist**: the `exception` block and the faulting thread's frames, rendered against the report's
@@ -351,7 +351,10 @@ report for the same crash to `~/Library/Logs/DiagnosticReports/`, and `os_crash_
   than the load-bearing defense. ❌ Don't let that tempt anyone into widening the allowlist: the fields above are not
   path-shaped and the redactor would pass them straight through.
 - **Matching is by the raw crash file's mtime**, which is when the handler wrote it, so the report's `timestamp` is the
-  moment the app DIED rather than when this launch assembled the report. The closest `.ips` within 120 s wins.
+  moment the app DIED rather than when this launch assembled the report. The closest `.ips` within 120 s AFTER it wins
+  (2 s slack before): `ReportCrash` writes after the handler (the handler runs, then re-raises, then macOS reports), so
+  an earlier `.ips` is the previous crash's. A two-sided window gave a stack overflow, relaunched before `ReportCrash`
+  finished, the abort stack from 66 s earlier (`CMDR_DEV_CRASH`, macOS 27.2, 2026-12-07).
   ❌ Never fall back to "the newest report for this process": a wrong stack costs more than a missing one, and the same
   rule is why an absent `faultingThread` yields no frames instead of thread 0.
 - **A miss is normal, not a failure.** A panic that unwinds leaves macOS nothing to report; `ReportCrash` may not have
@@ -569,10 +572,35 @@ so the load runs again and the app lives. What qualifies, why a page of a loaded
 
 ## Signal-handler limits we accept
 
+- **A stack overflow is recorded on macOS only.** The handler can't run on the overflowed stack, so it registers with
+  `SA_ONSTACK` and runs on the alternate signal stack std gives the main thread and every `std` thread (128 KiB on
+  macOS). Without it the record stayed empty (verified with `CMDR_DEV_CRASH=stack-overflow`, macOS 27.2, 2026-12-07);
+  with it the record holds the recursion. Not on Linux: std's alternate stack there is 8 KB, and the handler's 2 KB
+  frame buffer plus glibc's unwinder might outgrow it, trading ordinary segfault records for overflow ones. A thread
+  with no alternate stack (a GCD worker) runs the handler on its own stack either way.
 - **The pre-opened fd goes stale if the data dir is deleted while the app runs.** Acceptable: it takes deliberate user
   action and loses at most one report.
 - **`backtrace()` from `execinfo.h` is async-signal-safe on macOS.** On Linux, glibc's is safe in practice but not
   POSIX-guaranteed; the Linux E2E container is the only place we run it.
+
+## Crashing a dev build on purpose
+
+`CMDR_DEV_CRASH=<kind>[@<seconds>]` in the backend's environment crashes a dev build that many seconds (default 3)
+after `init` armed every capture path, on a `dev-crash` thread (`dev_crash.rs`). It's how a person checks native crash
+capture end to end on a real desktop, Windows included: crash, relaunch without the variable, and read the
+`crash-report.json` the next launch assembles in the data dir.
+
+- **Kinds**: `access-violation` (alias `segfault`): a read at `0x10`. `stack-overflow`: unbounded recursion.
+  `abort`: the C runtime's `abort()`, which raises SIGABRT (Rust's `std::process::abort` is a `__fastfail` on Windows,
+  which nothing catches: § What it can't catch). `panic`: a panic on that background thread, which the app survives
+  (the hook and Flow B).
+- **Dev builds only, by construction**: `mod dev_crash` and its call are `#[cfg(debug_assertions)]`, so a release
+  build, E2E builds included, has no code that reads the variable. A value that doesn't parse logs a `warn` and does
+  nothing.
+- **Relaunch after `ReportCrash` finishes** (about 10 s) to see macOS's `.ips` attached; a faster relaunch falls back to
+  our own fault record, which is also worth checking.
+- On Windows: `set CMDR_DEV_CRASH=stack-overflow` (or `$env:CMDR_DEV_CRASH = '…'`) before starting `cmdr.exe`, and
+  point `CMDR_DATA_DIR` at a scratch folder so the record lands somewhere you know (else `%APPDATA%\<identifier>`).
 
 ## Image base
 

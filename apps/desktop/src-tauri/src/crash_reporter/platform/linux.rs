@@ -46,6 +46,11 @@ pub(crate) fn on_main_thread() -> Option<bool> {
     Some(tid == libc::c_long::from(pid))
 }
 
+/// No `SA_ONSTACK`: std's alternate signal stack here is 8 KB (`SIGSTKSZ`), which the handler's
+/// 2 KB frame buffer plus glibc's unwinder might outgrow, losing ordinary segfault records to win
+/// a stack overflow's.
+pub(crate) const SIGNAL_STACK_FLAG: libc::c_int = 0;
+
 /// Signal handlers only: Linux has no second exception channel to catch.
 pub(crate) fn install_native_crash_hooks(raw_crash_path: &Path, _data_dir: &Path) {
     super::unix::install_signal_handlers(raw_crash_path);

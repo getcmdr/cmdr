@@ -100,7 +100,9 @@ pub fn install(raw_crash_path: &Path) {
         unsafe {
             let mut action: libc::sigaction = std::mem::zeroed();
             action.sa_sigaction = signal_handler as *const () as usize;
-            action.sa_flags = libc::SA_SIGINFO;
+            // `SIGNAL_STACK_FLAG` is `SA_ONSTACK` on macOS, so a stack overflow's fault is
+            // handled on std's alternate stack instead of the overflowed one.
+            action.sa_flags = libc::SA_SIGINFO | super::platform::SIGNAL_STACK_FLAG;
             libc::sigemptyset(&mut action.sa_mask);
             libc::sigaction(sig, &action, std::ptr::null_mut());
         }

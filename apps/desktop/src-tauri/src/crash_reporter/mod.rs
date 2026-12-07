@@ -6,6 +6,8 @@
 //!   addresses to a pre-opened file
 
 mod contain;
+#[cfg(debug_assertions)] // Dev builds only: no release build can crash itself on purpose.
+mod dev_crash;
 mod next_launch;
 #[cfg(target_os = "macos")]
 mod objc_exception;
@@ -358,10 +360,8 @@ pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     let crash_path = data_dir.join(CRASH_FILE_NAME);
     let raw_crash_path = data_dir.join(RAW_CRASH_FILE_NAME);
 
-    // Cache active settings for crash reports, using the same loader as the rest of the app
     cache_active_settings(app);
 
-    // Process any pending crash file from a previous session
     next_launch::process_pending_crash(&crash_path, &raw_crash_path);
 
     // Only now: arming the hook's disk write before the previous session's report has been
@@ -370,11 +370,12 @@ pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 
     // After `process_pending_crash` read the previous session's raw file and sidecar, never before.
     platform::install_native_crash_hooks(&platform::session_raw_crash_path(&raw_crash_path), &data_dir);
+    #[cfg(debug_assertions)] // Last, so every capture path is armed when it fires.
+    dev_crash::arm_from_env();
 }
 
 /// Returns the pending crash report from a previous session, if any.
 /// Returns `None` if the file doesn't exist, is corrupt, or can't be parsed.
-/// Used by milestone 2 (crash report dialog) to check for pending reports.
 pub fn take_pending_crash_report<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<CrashReport> {
     let data_dir = config::resolved_app_data_dir(app).ok()?;
     take_pending_crash_report_at(&data_dir.join(CRASH_FILE_NAME))

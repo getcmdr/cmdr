@@ -37,6 +37,12 @@ use std::time::{Duration, SystemTime};
 /// wider risks attaching the previous crash's stack to this report, which is worse than no stack.
 const MATCH_WINDOW: Duration = Duration::from_secs(120);
 
+/// How far BEFORE the crash time a report may sit: clock granularity between two writers only.
+/// A report written earlier than that is the previous crash's, which a relaunch that beats
+/// `ReportCrash` would otherwise get (seen 2026-12-07: a stack overflow got an abort's stack from
+/// 66 s before, both from `CMDR_DEV_CRASH`).
+const WRITE_ORDER_SLACK: Duration = Duration::from_secs(2);
+
 /// Frames kept from the faulting thread. Deep enough for the whole run-loop path in a WebKit crash
 /// (the real ones run around 20 to 35), shallow enough that the report stays far inside the
 /// server's 64 KB payload cap.
@@ -113,10 +119,13 @@ fn find_report(dir: &Path, process_name: &str, crash_time: SystemTime) -> Option
         let Ok(modified) = entry.metadata().and_then(|m| m.modified()) else {
             continue;
         };
-        let distance = modified
-            .duration_since(crash_time)
-            .or_else(|_| crash_time.duration_since(modified))
-            .unwrap_or(Duration::MAX);
+        // One-sided: `ReportCrash` writes after the crash time (the handler's raw-file write, or
+        // the panic hook's timestamp, both precede the re-raise it reports), so a report from
+        // before it is an earlier crash's, however close.
+        if modified + WRITE_ORDER_SLACK < crash_time {
+            continue;
+        }
+        let distance = modified.duration_since(crash_time).unwrap_or(Duration::ZERO);
         if distance > MATCH_WINDOW {
             continue;
         }

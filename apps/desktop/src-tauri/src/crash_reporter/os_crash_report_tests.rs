@@ -243,6 +243,28 @@ mod finding_the_file {
     }
 
     #[test]
+    fn a_report_written_before_the_crash_is_an_earlier_crashs() {
+        // `ReportCrash` writes after the handler's raw file, so a report older than the crash
+        // belongs to the crash before it. A relaunch that beat `ReportCrash` used to get that
+        // one's stack (`CMDR_DEV_CRASH=stack-overflow` 66 s after `=abort`, 2026-12-07).
+        let dir = tempfile::tempdir().expect("temp dir");
+        let crash_time = SystemTime::now();
+        write_report(dir.path(), "Cmdr-earlier.ips", crash_time - Duration::from_secs(66));
+
+        assert_eq!(find_report(dir.path(), "Cmdr", crash_time), None);
+    }
+
+    #[test]
+    fn a_report_a_moment_before_the_crash_time_still_matches() {
+        // Slack for clock granularity between the two writers.
+        let dir = tempfile::tempdir().expect("temp dir");
+        let crash_time = SystemTime::now();
+        write_report(dir.path(), "Cmdr-same.ips", crash_time - Duration::from_millis(500));
+
+        assert!(find_report(dir.path(), "Cmdr", crash_time).is_some());
+    }
+
+    #[test]
     fn a_helper_processs_report_is_not_ours() {
         // macOS files `cmdr_lib-<hash>-….ips` for helper processes; that stack is a different crash.
         let dir = tempfile::tempdir().expect("temp dir");
