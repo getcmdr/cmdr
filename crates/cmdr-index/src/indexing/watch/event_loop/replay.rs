@@ -6,7 +6,7 @@
 //! (`process_live_batch`, `mark_pending_and_drain`) and the shared primitives
 //! (`merge_fs_events`, `open_read_conn_with_retry`) from the parent module.
 
-use crate::indexing::paths::app_text::native_text;
+use crate::indexing::paths::app_text::{self, native_text};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -531,8 +531,8 @@ pub(in crate::indexing) async fn run_replay_event_loop(
     // per-subtree-throttles them at background QoS, so a churn-heavy gap catches up
     // subtree by subtree. The genuine full-scan fallbacks (journal purge, the
     // cost budget, the RAM guard, watcher overflow) remain.
-    for path in pending_rescans {
-        reconciler.route_must_scan_sub_dirs(std::path::PathBuf::from(path), &writer);
+    for native in pending_rescans.iter().filter_map(|text| app_text::local_path(text)) {
+        reconciler.route_must_scan_sub_dirs(native.into_owned(), &writer);
     }
 
     let mut live_count = 0u64;

@@ -6,7 +6,7 @@
 //! shared primitives (`merge_fs_events`, `open_read_conn_with_retry`, the
 //! flush-interval constants) live in the parent `event_loop` module.
 
-use crate::indexing::paths::app_text::native_text;
+use crate::indexing::paths::app_text::{self, native_text};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -136,8 +136,8 @@ pub(in crate::indexing) fn drain_promoted(
     for event in promoted.events {
         queue_admitted(event, pending_events);
     }
-    for branch in promoted.relist {
-        reconciler.queue_must_scan_sub_dirs(std::path::PathBuf::from(branch), writer);
+    for native in promoted.relist.iter().filter_map(|branch| app_text::local_path(branch)) {
+        reconciler.queue_must_scan_sub_dirs(native.into_owned(), writer);
     }
 }
 

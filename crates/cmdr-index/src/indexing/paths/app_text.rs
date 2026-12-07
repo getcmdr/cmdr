@@ -82,11 +82,38 @@ pub(crate) fn app_path_of(text: &str) -> Option<Cow<'_, AppPath>> {
 }
 
 /// Stored `text` on a LOCAL volume (the boot disk, a local drive) as the native path the
-/// local walker opens: the one crossing for text the local pipeline put in the index, which
-/// it spelled from the OS's own names (lossy where a name isn't Unicode text, as the index
-/// always has), so on macOS and Linux it opens what it names.
-pub(crate) fn local_path(text: &str) -> &Path {
-    Path::new(text)
+/// local pipeline opens, stats, rescans, or hands the OS watcher: the one crossing down for
+/// text the local pipeline put in the index ([`native_text`], [`native_name`]), and for a
+/// frontier or branch root the index got from a pane. ❌ Never `Path::new` on stored text
+/// anywhere else: this is where an escape decodes.
+///
+/// While `cmdr_fs::app_path::ESCAPES_LIVE` is off it's the text itself, borrowed: the local
+/// pipeline spelled it from the OS's own names (lossy where a name isn't Unicode text, as
+/// the index always has), and a code point in the escape range is a LITERAL character of a
+/// real name, so on macOS and Linux it opens what it names, byte for byte as before. Once
+/// they're live, text holding an escape crosses through `AppPath::to_native`, which decodes
+/// each escape back to its byte (POSIX) or unit (Windows), so the OS gets the name the
+/// walk met, ❌ never the escape's own UTF-8.
+///
+/// `None` only for live escaped text no OS path spells here: not canonical (an escape
+/// can't be canonicalized faithfully, `app_path_of`'s rule), or escaped by the other OS's
+/// alphabet, which the local pipeline never writes. A caller treats it as a path it can't
+/// read, ❌ never as the literal text.
+pub(crate) fn local_path(text: &str) -> Option<Cow<'_, Path>> {
+    if !cmdr_fs::app_path::ESCAPES_LIVE || !holds_escape(text) {
+        return Some(Cow::Borrowed(Path::new(text)));
+    }
+    let path = AppPath::from_normalized(text).ok()?;
+    path.to_native().ok().map(Cow::Owned)
+}
+
+/// What a discovered entry carries in `CoveredEntry.path` for stored `text` on a volume the
+/// index reaches only through its `Volume` (a share, a phone): the app text itself, held in
+/// a `PathBuf` the way every row of that walk carries it (`network_scanner::cover_scan`).
+/// Text in a carrier, ❌ never opened: no OS path names a trait-scanned row. It goes when
+/// `CoveredEntry.path` turns typed with the listing host seam (`docs/specs/app-path-plan.md`).
+pub(crate) fn carried_path(text: &str) -> PathBuf {
+    PathBuf::from(text)
 }
 
 /// The text the index stores and compares for a NATIVE path its local pipeline holds (a

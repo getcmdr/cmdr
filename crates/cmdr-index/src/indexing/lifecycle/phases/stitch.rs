@@ -91,7 +91,9 @@ pub(super) fn directory(space: &IndexPathSpace, writer: &IndexWriter, dir: &Path
     let db_children = IndexStore::list_children_on(id, &conn).unwrap_or_default();
     drop(conn);
 
-    let Some(listing) = reconciler::read_fs_children(Path::new(&absolute), space) else {
+    let listing = crate::indexing::paths::app_text::local_path(&absolute)
+        .and_then(|native| reconciler::read_fs_children(&native, space));
+    let Some(listing) = listing else {
         log::debug!("Phases: couldn't read {absolute} while stitching, so it stays unlisted");
         return Some(id);
     };

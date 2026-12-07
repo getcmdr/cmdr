@@ -20,6 +20,7 @@ use crate::indexing::read::enrichment::{
 use crate::indexing::store::{DirStatsById, EntryRow, ROOT_ID};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use std::fs;
+use std::path::Path;
 use std::sync::Arc;
 
 /// Temp dir inside the crate root, not `/tmp/`: on Linux `/tmp/` is an

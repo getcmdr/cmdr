@@ -320,7 +320,11 @@ fn home_dir() -> PathBuf {
 /// `CMDR_PHASE_BENCH_ROOTS` overrides it with a colon-separated list.
 fn priority_roots() -> Vec<PathBuf> {
     if let Ok(raw) = std::env::var("CMDR_PHASE_BENCH_ROOTS") {
-        return raw.split(':').filter(|p| !p.is_empty()).map(PathBuf::from).collect();
+        return raw
+            .split(':')
+            .filter(|p| !p.is_empty())
+            .map(cmdr_fs::native_text::os_path_buf)
+            .collect();
     }
     let home = home_dir();
     ["Downloads", "Documents", "Desktop", "Pictures", "Movies", "Music"]
@@ -572,8 +576,11 @@ impl Bench {
         let width = self.concurrent_roots.load(Ordering::Relaxed).max(1) as usize;
         for group in frontier.chunks(width) {
             std::thread::scope(|scope| {
-                for frontier_root in group {
-                    scope.spawn(|| self.cover_frontier_root(Path::new(frontier_root)));
+                for native in group
+                    .iter()
+                    .filter_map(|text| crate::indexing::paths::app_text::local_path(text))
+                {
+                    scope.spawn(move || self.cover_frontier_root(&native));
                 }
             });
         }
