@@ -361,13 +361,15 @@ this: `volume/move.rs` copies and deletes PER FILE, so its bar already covers th
 
 **The cross-FS source sweep deletes a LEDGER, never a tree** (`move_op/source_sweep.rs`). Phase 2 records every source
 file it actually staged; Phase 4 removes exactly that list, then the scanned directories under each source, deepest
-first, each with `fs::remove_dir`. A directory still holding anything answers `ENOTEMPTY`, which the sweep treats as
-success: the directory stays and so does whatever kept it alive. ❌ `remove_dir_all` has no place here — it acts on what
-is on disk NOW, and the gap between the scan (taken when the transfer dialog opened, possibly a queue wait ago) and the
-sweep is long enough for a download to finish, a sync client to land a file, or an editor to save. Removing the tree by
-identity destroys those files without ever copying them; deleting the ledger is what makes the move invariant ("never
-delete the source if the destination isn't fully in place") true of the whole source rather than only of the scanned
-set.
+first, each with `fs::remove_dir`. A landed file or link goes through `local_disk::remove_leaf`, so a link goes as the
+link, and on Windows a folder link (a junction, a folder symlink) takes `RemoveDirectoryW`, which `remove_file`'s
+`DeleteFileW` refuses as access denied (#1394). A directory still holding anything answers `ENOTEMPTY`, which the sweep
+treats as success: the directory stays and so does whatever kept it alive. ❌ `remove_dir_all` has no place here — it
+acts on what is on disk NOW, and the gap between the scan (taken when the transfer dialog opened, possibly a queue wait
+ago) and the sweep is long enough for a download to finish, a sync client to land a file, or an editor to save. Removing
+the tree by identity destroys those files without ever copying them; deleting the ledger is what makes the move
+invariant ("never delete the source if the destination isn't fully in place") true of the whole source rather than only
+of the scanned set.
 
 Three kinds of original stay behind, and the sweep tells them apart. A **Skip** takes its original out of the ledger, in
 either phase: `copy_single_item` records nothing for a leaf it walked past (a clash inside the staging area, a
