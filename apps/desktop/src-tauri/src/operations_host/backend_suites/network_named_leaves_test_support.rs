@@ -250,8 +250,14 @@ pub(super) async fn local_items_land_named_on_the_server_and_undo_restores_them(
     let invoice = PathBuf::from("downloads/Invoice-X.pdf");
     let scans = PathBuf::from("downloads/scans");
     let leaves = TransferLeaves::per_source([
-        (invoice.clone(), "2026-09-27 OpenAI invoice Testco.pdf".to_string()),
-        (scans.clone(), "2026-09 scans".to_string()),
+        (
+            cmdr_operations::testing::app_path_of(&invoice),
+            "2026-09-27 OpenAI invoice Testco.pdf".to_string(),
+        ),
+        (
+            cmdr_operations::testing::app_path_of(&scans),
+            "2026-09 scans".to_string(),
+        ),
     ]);
     let sources = vec![invoice, PathBuf::from("downloads/receipt.pdf"), scans];
     let op_id = rig.run(verb, (&ids.0, &ids.1), sources, &dest, leaves).await;
@@ -319,8 +325,14 @@ pub(super) async fn items_move_named_within_the_server_and_undo_restores_them(re
     let id = rig.register("remote", &remote);
 
     let leaves = TransferLeaves::per_source([
-        (src.join("Invoice-X.pdf"), "2026-09-27 invoice.pdf".to_string()),
-        (src.join("scans"), "2026-09 scans".to_string()),
+        (
+            cmdr_operations::testing::app_path_of(&src.join("Invoice-X.pdf")),
+            "2026-09-27 invoice.pdf".to_string(),
+        ),
+        (
+            cmdr_operations::testing::app_path_of(&src.join("scans")),
+            "2026-09 scans".to_string(),
+        ),
     ]);
     let sources = vec![src.join("Invoice-X.pdf"), src.join("scans")];
     let op_id = rig.run(Verb::Move, (&id, &id), sources, &dest, leaves).await;

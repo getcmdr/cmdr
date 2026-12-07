@@ -185,7 +185,7 @@ async fn a_volume_relative_destination_still_routes_into_its_zip() {
 
     for moves in [false, true] {
         let config = VolumeCopyConfig {
-            leaves: TransferLeaves::per_source([(source.clone(), "renamed.txt".to_string())]),
+            leaves: TransferLeaves::per_source([(crate::testing::app_path_of(&source), "renamed.txt".to_string())]),
             ..VolumeCopyConfig::default()
         };
         let events: Arc<dyn OperationEventSink> = Arc::new(CollectorEventSink::new());

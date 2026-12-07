@@ -693,8 +693,14 @@ async fn a_move_naming_each_item_reverses_every_item_to_its_original_name() {
         fixture.write("dst/scans", b"bystander");
         let config = WriteOperationConfig {
             leaves: crate::types::TransferLeaves::per_source([
-                (invoice.clone(), "2026-09-27 invoice.pdf".to_string()),
-                (fixture.path("src/scans"), "2026-09 scans".to_string()),
+                (
+                    crate::testing::app_path_of(&invoice),
+                    "2026-09-27 invoice.pdf".to_string(),
+                ),
+                (
+                    crate::testing::app_path_of(&fixture.path("src/scans")),
+                    "2026-09 scans".to_string(),
+                ),
             ]),
             ..Default::default()
         };

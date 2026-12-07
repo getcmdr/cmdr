@@ -21,8 +21,8 @@ mod decorator;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
@@ -146,9 +146,12 @@ pub async fn approve_and_execute(
         .iter()
         .filter_map(|op| Some((decorator::op_key(&op.source_path)?, op.id)))
         .collect();
-    // The starts take app paths; the binding (`ExpectedSources`) keys the engine's own
-    // `std::path` spelling of each ([`stored_spellings`]).
-    let typed_sources = match crate::commands::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())) {
+    // One typed path per op, in op order: what the starts take, what preflight reads, and what
+    // the binding and the transfer names key by, so every key agrees. Read from the stored text
+    // through the door the review's live facts read it through (`wire_path::read_on_volume`), so
+    // preflight reads the very file the review showed
+    // (`tests.rs::preflight_stats_the_path_the_live_facts_stat`).
+    let sources = match crate::commands::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())) {
         Ok(typed) => typed,
         Err(refused) => {
             return Ok(ApprovalOutcome::Refused(ApprovalRefusal::SourceUnavailable(
@@ -156,7 +159,6 @@ pub async fn approve_and_execute(
             )));
         }
     };
-    let sources = stored_spellings(&typed_sources);
 
     let volume_id = source_volume_of(conn, group_id)?;
     // Before `install` no source volume resolves, and the start refusal says why.
@@ -168,12 +170,16 @@ pub async fn approve_and_execute(
         }
     };
     let Some((source_volume, _)) = engine
-        .resolve_source_volume(&volume_id, typed_sources.first().map(|path| &**path))
+        .resolve_source_volume(&volume_id, sources.first().map(|path| &**path))
         .await
     else {
+        // The path's text, as the refusal words a clicked copy's source.
         let first = sources
             .first()
-            .map(|path| path.display().to_string())
+            .map(|path| {
+                path.to_text()
+                    .map_or_else(|_| path.shown().into_owned(), Cow::into_owned)
+            })
             .unwrap_or_default();
         let refusal = engine.unregistered_source_error(&volume_id, &first).await;
         return Ok(ApprovalOutcome::Refused(ApprovalRefusal::SourceUnavailable(refusal)));
@@ -202,10 +208,9 @@ pub async fn approve_and_execute(
     let runs = approved_runs_as(shown_runs_as, runs_as(claimed.group.verb, Some(source_volume.as_ref())));
     let bound = BoundOps {
         ops: &ops,
-        sources: &sources,
         expected: preflight.expected,
     };
-    match start_for(engine, &claimed.group, runs, typed_sources, bound, sink).await {
+    match start_for(engine, &claimed.group, runs, sources, bound, sink).await {
         Ok(operation) => {
             super::started(&claimed);
             // The thread says "running" now, and the decorator's settle rewrites that line.
@@ -365,11 +370,7 @@ async fn start_for(
     bound: BoundOps<'_>,
     events: Arc<dyn OperationEventSink>,
 ) -> Result<WriteOperationStartResult, ApprovalRefusal> {
-    let BoundOps {
-        ops,
-        sources: spellings,
-        expected,
-    } = bound;
+    let BoundOps { ops, expected } = bound;
     // A trash group on a drive with no Trash, approved as the permanent delete the review
     // offered: the same delete a user gets there, through the same entry point as `Delete`.
     if runs == Some(RunsAs::PermanentDelete) {
@@ -388,7 +389,7 @@ async fn start_for(
     match group.verb {
         ProposalVerb::Move => {
             let (path, volume) = target_of(group)?;
-            let config = named_config(ops, spellings, &expected);
+            let config = named_config(ops, &sources, &expected);
             engine
                 .start_volume_move(
                     events,
@@ -407,7 +408,7 @@ async fn start_for(
             let (path, volume) = target_of(group)?;
             // An extract's ops never carry a name (`GroupIntent::Extract` can't hold one), so
             // this is the default config there.
-            let config = named_config(ops, spellings, &expected);
+            let config = named_config(ops, &sources, &expected);
             engine
                 .start_volume_copy(
                     events,
@@ -471,7 +472,7 @@ async fn start_for(
                 .destination
                 .clone()
                 .ok_or(ApprovalRefusal::TargetMissing { verb: group.verb })?;
-            let rows = rename_rows(&parent, ops, &sources, spellings, &expected)?;
+            let rows = rename_rows(&parent, ops, &sources, &expected)?;
             // Routed: where a rename copies (an S3 folder), the batch runs as one move.
             engine
                 .start_renames(events, group.source_volume_id.clone(), rows, Initiator::Agent)
@@ -495,27 +496,26 @@ async fn start_for(
 /// source went unfingerprinted at preflight is dropped, which is the same answer the binding
 /// gives every other verb: an unreadable source is not the source anybody reviewed.
 ///
-/// `typed` are the start paths and `spellings` their binding keys ([`stored_spellings`]), one
-/// per op, in op order. A stored name that isn't one name in `parent` has no destination, so
-/// it refuses as the missing target it is (a hand-edited row; the plan boundary checks it).
+/// `typed` are the start paths, one per op, in op order, which the binding keys by too. A
+/// stored name that isn't one name in `parent` has no destination, so it refuses as the
+/// missing target it is (a hand-edited row; the plan boundary checks it).
 fn rename_rows(
     parent: &AppPath,
     ops: &[ProposalOp],
     typed: &[AppPathBuf],
-    spellings: &[PathBuf],
     expected: &ExpectedSources,
 ) -> Result<Vec<BulkRenameRow>, ApprovalRefusal> {
     let missing = || ApprovalRefusal::TargetMissing {
         verb: ProposalVerb::Rename,
     };
     let mut rows = Vec::with_capacity(ops.len());
-    for ((op, source), spelling) in ops.iter().zip(typed).zip(spellings) {
+    for (op, source) in ops.iter().zip(typed) {
         let Some(new_name) = op.destination.as_deref() else {
             return Err(missing());
         };
         let name = AppName::from_app_spelling(new_name).map_err(|_| missing())?;
         let destination = parent.join(name).map_err(|_| missing())?;
-        let Some(fingerprint) = expected.fingerprint_of(spelling) else {
+        let Some(fingerprint) = expected.fingerprint_of(source) else {
             continue;
         };
         rows.push(BulkRenameRow {
@@ -530,7 +530,7 @@ fn rename_rows(
 
 /// The default config a clicked transfer gets, plus the name each op lands under: the ONE
 /// thing a proposal adds, and the user saw every one in the review. No name means the default.
-fn named_config(ops: &[ProposalOp], sources: &[PathBuf], expected: &ExpectedSources) -> VolumeCopyConfig {
+fn named_config(ops: &[ProposalOp], sources: &[AppPathBuf], expected: &ExpectedSources) -> VolumeCopyConfig {
     VolumeCopyConfig {
         leaves: TransferLeaves::per_source(transfer_names(ops, sources, expected)),
         ..VolumeCopyConfig::default()
@@ -538,10 +538,10 @@ fn named_config(ops: &[ProposalOp], sources: &[PathBuf], expected: &ExpectedSour
 }
 
 /// The names a move's or copy's ops land under, as the engine's per-source leaves take them:
-/// keyed by EXACTLY the sources the binding keeps (`sources`, one per op, the engine's own
-/// spelling), so a source preflight couldn't read (which the binding drops) takes its name with
-/// it. An op keeping its own name sends none.
-fn transfer_names(ops: &[ProposalOp], sources: &[PathBuf], expected: &ExpectedSources) -> Vec<(PathBuf, String)> {
+/// keyed by EXACTLY the sources the binding keeps (`sources`, the start paths, one per op), so a
+/// source preflight couldn't read (which the binding drops) takes its name with it. An op
+/// keeping its own name sends none.
+fn transfer_names(ops: &[ProposalOp], sources: &[AppPathBuf], expected: &ExpectedSources) -> Vec<(AppPathBuf, String)> {
     ops.iter()
         .zip(sources)
         .filter_map(|(op, source)| {
@@ -552,31 +552,9 @@ fn transfer_names(ops: &[ProposalOp], sources: &[PathBuf], expected: &ExpectedSo
         .collect()
 }
 
-/// The `std::path` spelling of each op's source, one per op, in order: what preflight stats, what
-/// the binding keys by (a rename row's fingerprint is looked up by it too), and what the transfer
-/// names carry. The ONE place it's derived, so every key agrees.
-///
-/// `typed` are the start paths, read from the stored text through the door the review's live
-/// facts read it through (`wire_path::read_on_volume`), and each crosses as the engine's starts
-/// cross it ([`engine_spelling`]), so preflight stats the very file the review showed and the
-/// engine looks its binding up by the same key. ❌ Never the stored text as a `PathBuf`: it keeps a
-/// trailing `/` the app path drops (a file's stat refuses it), and once escapes go live it holds
-/// escapes only the crossing decodes to the name's bytes
-/// (`tests.rs::preflight_stats_the_path_the_live_facts_stat`).
-fn stored_spellings(typed: &[AppPathBuf]) -> Vec<PathBuf> {
-    typed.iter().map(|path| engine_spelling(path)).collect()
-}
-
-/// `path` as the engine's starts cross it to `std::path` (its sources).
-fn engine_spelling(path: &AppPath) -> PathBuf {
-    path.as_std_legacy().into_owned()
-}
-
-/// A group's live ops beside what preflight made of them: each source's spelling (one per op, in
-/// op order, [`stored_spellings`]) and the binding over those.
+/// A group's live ops beside the binding preflight made over their start paths.
 struct BoundOps<'a> {
     ops: &'a [ProposalOp],
-    sources: &'a [PathBuf],
     expected: ExpectedSources,
 }
 
@@ -624,20 +602,15 @@ impl Preflight {
 /// than acted on. Each miss is counted by its typed reason (`SourceUnread`), so a batch left
 /// with nothing says whether its files are gone or only didn't answer.
 ///
-/// `sources` are [`stored_spellings`], the same keys the engine looks its binding up by.
-async fn capture_expected_sources(volume: &dyn Volume, sources: &[PathBuf]) -> Preflight {
-    // The rule the binding itself documents: a local-FS volume answers with the identity the
-    // kernel maintains, anything else answers through its own backend.
-    let local = volume.local_path().is_some();
+/// `sources` are the start paths, the keys the engine looks its binding up by. Each is read by
+/// the rule the binding itself documents (`SourceFingerprint::read_on`): a local-FS volume
+/// answers with the identity the kernel maintains (the path crossed to the OS at `to_native`),
+/// anything else through its own backend, which takes the path as is.
+async fn capture_expected_sources(volume: &dyn Volume, sources: &[AppPathBuf]) -> Preflight {
     let mut entries = Vec::with_capacity(sources.len());
     let (mut gone, mut unreadable) = (0, 0);
     for source in sources {
-        let captured = if local {
-            SourceFingerprint::read_local(source)
-        } else {
-            SourceFingerprint::read_remote(volume, source).await
-        };
-        match captured {
+        match SourceFingerprint::read_on(volume, source).await {
             Ok(fingerprint) => entries.push((source.clone(), fingerprint)),
             Err(why) => {
                 match why {
@@ -647,7 +620,7 @@ async fn capture_expected_sources(volume: &dyn Volume, sources: &[PathBuf]) -> P
                 log::info!(
                     target: "agent::suggested_ops",
                     "{} couldn't be read at preflight ({why:?}), so the operation won't touch it",
-                    cmdr_fs::log_private::LogPrivate::path(source)
+                    cmdr_fs::log_private::LogPrivate::path(source.as_str())
                 );
             }
         }

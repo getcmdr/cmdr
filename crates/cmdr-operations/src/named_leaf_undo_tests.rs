@@ -152,8 +152,11 @@ async fn undoing_a_copy_naming_each_item_deletes_exactly_its_copies() {
     journal::open_local_op(state.scope(), op_id, OpKind::Copy, Initiator::User, 3, Some("root"));
     let config = WriteOperationConfig {
         leaves: crate::types::TransferLeaves::per_source([
-            (sources[0].clone(), "2026-09-27 invoice.pdf".to_string()),
-            (sources[1].clone(), "2026-09 scans".to_string()),
+            (
+                crate::testing::app_path_of(&sources[0]),
+                "2026-09-27 invoice.pdf".to_string(),
+            ),
+            (crate::testing::app_path_of(&sources[1]), "2026-09 scans".to_string()),
         ]),
         ..Default::default()
     };
