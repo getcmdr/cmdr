@@ -117,6 +117,55 @@ fn a_mapped_drive_records_what_it_maps_and_only_a_share_root_has_an_alias() {
     assert_eq!(unknown.id, path_volume_id("Y:/"));
 }
 
+/// #1495: two letters on one share (or one folder of it) are one volume, so the drive table
+/// holds ONE canonical root per id (the first letter by name) and the other letter as an alias,
+/// like the share's UNC spelling, which it lists once.
+#[test]
+fn two_letters_on_one_share_list_one_row_and_the_other_letter_as_an_alias() {
+    let w = mapped_drive("W:/", Some(r"\\testnas.local\media"), "C:/");
+    let v = mapped_drive("V:/", Some(r"\\testnas.local\media"), "C:/");
+    let d = drive("D:/", WindowsDriveKind::Fixed, Some("build"));
+    let table = with_aliases(vec![d.clone(), w.clone(), v.clone()]);
+
+    let rows: Vec<(&str, bool)> = table.iter().map(|x| (x.root.as_str(), x.is_alias)).collect();
+    assert_eq!(
+        rows,
+        [
+            ("D:/", false),
+            ("//testnas.local/media/", true),
+            ("W:/", true),
+            ("V:/", false),
+        ],
+        "one UNC alias, and V: (first by name) is the share's row"
+    );
+    let canonical: Vec<&WindowsDrive> = table.iter().filter(|x| x.id == v.id && !x.is_alias).collect();
+    assert_eq!(canonical.len(), 1, "one row per id");
+    let w_alias = table.iter().find(|x| x.root == "W:/").expect("W: stays in the table");
+    assert_eq!(w_alias.share_root, None, "an alias records no alias of its own");
+    assert_eq!(
+        covering_drive(&table, "w:/x").map(|x| x.root.as_str()),
+        Some("W:/"),
+        "a path on W: lands on W:'s own spelling"
+    );
+
+    // Two letters on one folder below a share: one id, one row, no UNC alias.
+    let f1 = mapped_drive("Y:/", Some(r"\\testnas.local\media\photos"), "C:/");
+    let f2 = mapped_drive("X:/", Some(r"\\testnas.local\media\photos"), "C:/");
+    let table = with_aliases(vec![f1, f2]);
+    let rows: Vec<(&str, bool)> = table.iter().map(|x| (x.root.as_str(), x.is_alias)).collect();
+    assert_eq!(rows, [("Y:/", true), ("X:/", false)]);
+
+    // One letter alone keeps today's shape: its UNC alias, then itself.
+    let rows: Vec<(String, bool)> = with_aliases(vec![w.clone()])
+        .into_iter()
+        .map(|x| (x.root, x.is_alias))
+        .collect();
+    assert_eq!(
+        rows,
+        [("//testnas.local/media/".to_string(), true), ("W:/".to_string(), false)]
+    );
+}
+
 #[test]
 fn a_subst_drive_or_an_unreadable_guid_keys_on_its_path() {
     assert_eq!(

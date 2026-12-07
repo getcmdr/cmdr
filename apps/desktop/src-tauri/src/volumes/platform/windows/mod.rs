@@ -7,8 +7,9 @@
 //!
 //! The drive table is read at startup, on every switcher refresh (`list_locations`), when a
 //! path names a root it doesn't hold, and whenever Windows says a drive came or went
-//! (`watcher/`, task 39). A mapped drive's UNC spelling registers as an alias root of the same
-//! volume, so `Z:/x` and `//server/share/x` land on one id.
+//! (`watcher/`, task 39). A mapped drive's UNC spelling, and a second letter mapped to the same
+//! place, register as alias roots of the same volume, so `Z:/x` and `//server/share/x` land on
+//! one id with one switcher row.
 
 pub(crate) mod device_tree;
 mod drive_icons;

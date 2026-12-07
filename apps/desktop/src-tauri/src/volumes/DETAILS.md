@@ -96,6 +96,12 @@ only the index (fixes the cheapest store and leaves every store holding user int
   `resolve_path_volume_fast` answers a UNC path with the alias row: the same id, rooted at the spelling the path uses,
   so a pane on `//server/share/x` stays consistent with its root. A share nobody mapped answers as an `smb-` volume of
   its own.
+- **Two letters on one share or one folder of it** (`net use V: …` and `net use W: …` to the same place) are one id, so
+  `windows_volume_ids::with_aliases` keeps the first letter by name as the row and makes the other an alias too, the
+  UNC root listed once (#1495): one row per id, and `W:/x` still resolves to a row rooted at `W:/`. In the registry `W:/`
+  is a fallback root of `V:/`'s volume, like the UNC root. Its leave is gone at once (`sort_leaving` probes and keeps
+  only a UNC alias), and `V:/` leaving promotes `W:/`, which the next read lists as the row (same root and id, so no
+  arrival).
 - **A drive mapped to a folder below a share** (`net use W: \\server\share\sub`) is a volume of its own, keyed on the
   folder too (`cmdr_fs::volume::smb_folder_volume_id`), with no alias root, and named the way Explorer's This PC names
   it: `sub (\\server\share) (W:)` (`cmdr_fs::volume::windows_volume_ids::mapped_drive`). **Decision/Why (#1481):** keyed

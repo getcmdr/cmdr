@@ -33,7 +33,7 @@ use std::os::windows::ffi::OsStrExt;
 
 use cmdr_fs::volume::windows_volume_ids::{
     VolumeMountPath, WindowsDrive, WindowsDriveKind, WindowsVolumeIdentity, is_volume_root, mapped_drive, subst_target,
-    unc_app_root, unc_server_share, windows_volume_id,
+    unc_app_root, unc_server_share, windows_volume_id, with_aliases,
 };
 use windows_sys::Win32::Foundation::{ERROR_MORE_DATA, NO_ERROR};
 use windows_sys::Win32::NetworkManagement::WNet::WNetGetConnectionW;
@@ -66,20 +66,12 @@ pub(super) fn enumerate(system_root: &str) -> Vec<WindowsDrive> {
 /// where ❌ an empty table would read as every drive gone.
 pub(super) fn enumerate_listed(system_root: &str) -> Option<Vec<WindowsDrive>> {
     let points = mount_points()?;
-    let mut drives: Vec<WindowsDrive> = Vec::new();
-    for letter in points.iter().filter_map(|point| letter_of_root(point)) {
-        if let Some(drive) = letter_drive(letter, system_root) {
-            if let Some(share_root) = drive.share_root.clone() {
-                drives.push(WindowsDrive {
-                    root: share_root,
-                    is_alias: true,
-                    share_root: None,
-                    ..drive.clone()
-                });
-            }
-            drives.push(drive);
-        }
-    }
+    let letters = points
+        .iter()
+        .filter_map(|point| letter_of_root(point))
+        .filter_map(|letter| letter_drive(letter, system_root))
+        .collect();
+    let mut drives = with_aliases(letters);
     drives.extend(folder_mounts(&points, system_root));
     Some(drives)
 }
