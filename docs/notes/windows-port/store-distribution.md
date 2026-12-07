@@ -62,11 +62,11 @@ Every source below was read on 2026-11-24 unless it says otherwise; "updated" is
   Learn, "Understanding how packaged desktop apps run on Windows", updated 2026-09-30,
   <https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes>). Consequences for Cmdr:
   - Good: Store installs uninstall cleanly (policy 10.2.7 asks for that).
-  - To fix before the Store alpha (task 57 already names it): anything that hands a data-dir path to another process
-    sees the real `%LOCALAPPDATA%\com.veszelovszki.cmdr`, which on a fresh Store install doesn't exist there. "Show in
-    File Explorer" on the logs folder, a log path pasted into a bug report, and an outside tool reading Cmdr's data all
-    miss. The redirected copy lives under `%LOCALAPPDATA%\Packages\<PackageFamilyName>\LocalCache\Local\…` (to verify on
-    a real Store install).
+  - Anything that hands a data-dir path to another process sees the real `%LOCALAPPDATA%\com.veszelovszki.cmdr`, which
+    on a fresh Store install doesn't exist there. Every reveal goes through the Windows reveal, which shows an AppData
+    item at the package's private copy when that exists (#1467, `commands/file_actions/platform/msix_appdata.rs`):
+    `%LOCALAPPDATA%\Packages\<PackageFamilyName>\LocalCache\Local\…` and `…\LocalCache\Roaming\…` (to verify on a real
+    Store install). Still missing it: a log path pasted into a bug report, and an outside tool reading Cmdr's data.
   - An NSIS install's folder that already exists is edited in place by the Store build (seen on the dev package,
     2026-11-18, `apps/desktop/packaging/msix/DETAILS.md`). So someone moving from the test build to the Store keeps
     their settings, and the Store's uninstall leaves that folder.

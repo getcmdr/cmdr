@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { open, save } from '@tauri-apps/plugin-dialog'
-import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
 import { addToast } from '#lib/ui/toast/index.js'
 import { browserDialogAnswers } from './browser-dialogs.js'
@@ -27,11 +26,5 @@ describe('the browser dialogs', () => {
     await expect(open({ directory: true })).resolves.toBeNull()
     await expect(save({ defaultPath: 'notes.md' })).resolves.toBeNull()
     expect(vi.mocked(addToast)).toHaveBeenCalledTimes(2)
-  })
-
-  it('says the same for a reveal in the file manager', async () => {
-    wire()
-    await expect(revealItemInDir('/Users/you/logs')).resolves.toBeNull()
-    expect(vi.mocked(addToast)).toHaveBeenCalledTimes(1)
   })
 })

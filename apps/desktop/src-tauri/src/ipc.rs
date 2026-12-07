@@ -437,6 +437,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::settings::set_image_index_enabled,
                     crate::commands::settings::set_operation_log_enabled,
                     crate::commands::settings::set_max_log_storage_mb,
+                    crate::commands::settings::reveal_log_file,
                     crate::commands::settings::set_error_reports_enabled,
                     crate::commands::security_log::set_security_log_enabled,
                     crate::commands::security_log::reveal_security_log,

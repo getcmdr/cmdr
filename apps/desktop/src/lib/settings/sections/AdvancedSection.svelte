@@ -31,8 +31,7 @@
     import { confirmDialog } from '#lib/utils/confirm-dialog.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { getAppLogger } from '#lib/logging/logger.js'
-    import { revealItemInDir } from '@tauri-apps/plugin-opener'
-    import { appLogDir } from '@tauri-apps/api/path'
+    import { revealLogFile } from '#lib/tauri-commands/index.js'
     import { getVersion } from '@tauri-apps/api/app'
 
     interface Props {
@@ -146,13 +145,12 @@
 
     let copyFeedback = $state(false)
 
+    // The backend's own log folder, through its reveal: Tauri's `appLogDir()` names another folder
+    // in dev (`CMDR_DATA_DIR`) and one Explorer can't see in a Store install (#1467).
     async function openLogFile() {
-        const log = getAppLogger('settings')
-        try {
-            const logDir = await appLogDir()
-            await revealItemInDir(logDir)
-        } catch (error) {
-            log.error('Failed to open log directory: {error}', { error })
+        const refusal = await revealLogFile()
+        if (refusal !== null) {
+            getAppLogger('settings').warn('Couldn’t show the log file: {kind}', { kind: refusal.kind })
         }
     }
 

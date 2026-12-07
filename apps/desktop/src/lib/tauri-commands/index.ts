@@ -919,6 +919,7 @@ export {
   setSecurityLogEnabled,
   setRequireSmbEncryption,
   revealSecurityLog,
+  revealLogFile,
   setShowVirtualGitPortal,
   setIndexingEnabled,
   setImageIndexEnabled,

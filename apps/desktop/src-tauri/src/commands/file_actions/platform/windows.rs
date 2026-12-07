@@ -105,6 +105,73 @@ fn open_recycle_bin_in_apartment() -> Result<(), i32> {
     }
 }
 
+/// `path` where File Explorer finds it: in a packaged (MSIX) Cmdr, an item it created under
+/// AppData lives in the package's private copy, which Explorer, outside the package, only sees at
+/// that copy's own path (#1467, `super::msix_appdata`). The copy wins when it exists; an item that
+/// existed before the install stays at its real path, where the package edits it in place. An
+/// unpackaged process, or any path outside AppData, goes as is (and the one `stat` is local).
+fn as_explorer_sees_it(path: cmdr_fs::app_path::AppPathBuf) -> cmdr_fs::app_path::AppPathBuf {
+    let Some(local_cache) = package_local_cache() else {
+        return path;
+    };
+    let (Some(local), Some(roaming), Ok(native)) = (dirs::data_local_dir(), dirs::data_dir(), path.to_native_plain())
+    else {
+        return path;
+    };
+    let Some(copy) = super::msix_appdata::redirected(
+        &native.to_string_lossy(),
+        &local.to_string_lossy(),
+        &roaming.to_string_lossy(),
+        &local_cache.to_string_lossy(),
+    ) else {
+        return path;
+    };
+    let copy = std::path::PathBuf::from(copy);
+    if !copy.exists() {
+        return path;
+    }
+    match cmdr_fs::app_path::AppPathBuf::from_native_unicode(&copy) {
+        Ok(copy) => copy,
+        Err(_) => path,
+    }
+}
+
+/// `%LOCALAPPDATA%\Packages\<family name>\LocalCache` when this process runs as a package, else
+/// `None`. Asked once (`GetCurrentPackageFamilyName`, `appmodel.h`, Win32 since Windows 8).
+fn package_local_cache() -> Option<std::path::PathBuf> {
+    static CACHE: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            let family = package_family_name()?;
+            Some(dirs::data_local_dir()?.join("Packages").join(family).join("LocalCache"))
+        })
+        .clone()
+}
+
+/// This process's package family name, or `None` when it has no package identity.
+fn package_family_name() -> Option<String> {
+    use windows_sys::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS};
+    use windows_sys::Win32::Storage::Packaging::Appx::GetCurrentPackageFamilyName;
+
+    let mut length: u32 = 0;
+    // SAFETY: a zero length with a null buffer is the documented size query: the call writes only
+    // into `length`, a live local, and reads nothing through the null name pointer.
+    let status = unsafe { GetCurrentPackageFamilyName(&mut length, std::ptr::null_mut()) };
+    if status != ERROR_INSUFFICIENT_BUFFER {
+        // `APPMODEL_ERROR_NO_PACKAGE`: a plain process (NSIS, a dev build).
+        return None;
+    }
+    let mut name = vec![0u16; length.max(1) as usize];
+    // SAFETY: `name` holds `length` u16s (at least one), the size the call was told, and lives
+    // past the call; the call writes at most that many, NUL included.
+    let status = unsafe { GetCurrentPackageFamilyName(&mut length, name.as_mut_ptr()) };
+    if status != ERROR_SUCCESS {
+        return None;
+    }
+    let end = name.iter().position(|&unit| unit == 0).unwrap_or(name.len());
+    String::from_utf16(&name[..end]).ok()
+}
+
 /// How long a reveal waits for the Shell's answer. Finding the item is one parse, fast on a
 /// healthy disk; a dead share holds it far longer, and then the wait ends quietly (logged): the
 /// window may still open.
@@ -127,6 +194,7 @@ pub(crate) async fn reveal_in_file_manager(path: String) -> Result<(), RevealErr
         .ok()
         .flatten()
         .ok_or(RevealError::NoPath)?;
+    let app_path = as_explorer_sees_it(app_path);
     let wide = crate::platform::windows_shell_path::shell_path(&app_path).map_err(|why| match why {
         NativeRefusal::NotPlainSafe(_) => RevealError::NoPlainPath,
         _ => RevealError::NoPath,

@@ -11,6 +11,11 @@ use crate::file_system::text_editor::{EditorOpenReport, OpenInEditorError};
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
+/// Where Explorer finds what a packaged Cmdr wrote under AppData (#1467). Pure, so it's compiled
+/// (and tested) on every host; only Windows' reveal calls it.
+#[cfg(any(target_os = "windows", test))]
+mod msix_appdata;
+
 const _: fn(&cmdr_fs::app_path::AppPath) -> Result<TrashView, cmdr_operations::MutationError> = open_trash_view;
 
 /// What [`open_trash_view`] did.

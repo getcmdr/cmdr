@@ -3905,6 +3905,13 @@ export const commands = {
    */
   setMaxLogStorageMb: (value: number) => typedError<null, string>(__TAURI_INVOKE('set_max_log_storage_mb', { value })),
   /**
+   *  Shows this session's live `cmdr.log` in the file manager, or its folder while there's no
+   *  file (logging off, or nothing written yet). The backend's own log folder, which moves with
+   *  `CMDR_DATA_DIR` / `CMDR_LOG_DIR`, and through `reveal_in_file_manager`, which on a Store
+   *  install shows the package's private copy that Explorer can see (#1467).
+   */
+  revealLogFile: () => typedError<null, RevealLogError>(__TAURI_INVOKE('reveal_log_file')),
+  /**
    *  Enable or disable the Flow B error-report auto-dispatcher.
    *  Pushed live from the frontend whenever `updates.errorReports` changes.
    */
@@ -20874,6 +20881,13 @@ export type RevealHandlerStatus = {
   // Why the switch won't take a yes, or `None` when the user may operate it.
   blockedBy: RevealHandlerBlocker | null
 }
+
+// Why the log couldn't be shown.
+export type RevealLogError =
+  // The logger never started, so there's no log folder to show.
+  | { kind: 'noLogDir' }
+  // The file manager didn't open, or the check didn't finish in time.
+  | { kind: 'unavailable' }
 
 /**
  *  Typed `reveal-not-shown` Tauri event: a reveal raised the window but couldn't show what

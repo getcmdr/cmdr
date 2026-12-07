@@ -472,14 +472,12 @@ export const TAURI_API_CALLS: Readonly<Record<string, readonly string[]>> = {
   'api/app#getVersion': ['plugin:app|version'],
   'api/app#setTheme': [SET_APP_THEME],
   'api/path#tempDir': ['plugin:path|resolve_directory'],
-  'api/path#appLogDir': ['plugin:path|resolve_directory'],
   'api/path#join': ['plugin:path|join'],
   // `load` hands back a `Store`, whose methods send the rest.
   'plugin-store#load': STORE.map((command) => `plugin:store|${command}`),
   'plugin-fs#writeFile': ['plugin:fs|write_file'],
   'plugin-fs#remove': ['plugin:fs|remove'],
   'plugin-opener#openUrl': ['plugin:opener|open_url'],
-  'plugin-opener#revealItemInDir': ['plugin:opener|reveal_item_in_dir'],
   // `ask` is a `message` with two buttons.
   'plugin-dialog#ask': ['plugin:dialog|message'],
   'plugin-dialog#open': ['plugin:dialog|open'],

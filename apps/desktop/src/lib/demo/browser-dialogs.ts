@@ -1,6 +1,6 @@
 /**
- * The dialog plugin's pickers and the opener's folder reveal, answered as a page can: they have no
- * page equivalent over the demo's pretend files, so the visitor gets the demo's notice and the app
+ * The dialog plugin's pickers, answered as a page can: they have no page equivalent over the
+ * demo's pretend files, so the visitor gets the demo's notice and the app
  * gets a picker's cancel. A question (`plugin:dialog|message`) is the asking frame's own
  * (`question-dialog.ts`, through `own-window.ts`). See `DETAILS.md` § Dialogs.
  */
@@ -21,5 +21,4 @@ export function sayDesktopOnly(
 export const browserDialogAnswers: Partial<Record<string, (payload: Record<string, unknown>) => unknown>> = {
   'plugin:dialog|open': () => sayDesktopOnly('ui.demoDesktopOnly.filePicker'),
   'plugin:dialog|save': () => sayDesktopOnly('ui.demoDesktopOnly.filePicker'),
-  'plugin:opener|reveal_item_in_dir': () => sayDesktopOnly('ui.demoDesktopOnly.revealFolder'),
 }

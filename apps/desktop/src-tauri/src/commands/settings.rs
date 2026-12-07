@@ -241,6 +241,37 @@ pub fn set_max_log_storage_mb(value: u64) -> Result<(), String> {
     Ok(())
 }
 
+/// Why the log couldn't be shown.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum RevealLogError {
+    /// The logger never started, so there's no log folder to show.
+    NoLogDir,
+    /// The file manager didn't open, or the check didn't finish in time.
+    Unavailable,
+}
+
+/// Shows this session's live `cmdr.log` in the file manager, or its folder while there's no
+/// file (logging off, or nothing written yet). The backend's own log folder, which moves with
+/// `CMDR_DATA_DIR` / `CMDR_LOG_DIR`, and through `reveal_in_file_manager`, which on a Store
+/// install shows the package's private copy that Explorer can see (#1467).
+#[tauri::command]
+#[specta::specta]
+pub async fn reveal_log_file() -> Result<(), RevealLogError> {
+    let dir = crate::logging::log_dir().ok_or(RevealLogError::NoLogDir)?.to_path_buf();
+    let live = crate::logging::debug_log_path();
+    let target = cmdr_fs::deadline::blocking_with_timeout(std::time::Duration::from_secs(2), None, move || {
+        let target = live.filter(|file| file.exists()).unwrap_or(dir);
+        // Crossed up once: the reveal takes an app path, as every sender's.
+        cmdr_fs::app_path::AppPathBuf::from_native_unicode(&target).ok()
+    })
+    .await
+    .ok_or(RevealLogError::Unavailable)?;
+    crate::commands::file_actions::reveal_in_file_manager(target.into_string())
+        .await
+        .map_err(|_| RevealLogError::Unavailable)
+}
+
 /// Enable or disable the Flow B error-report auto-dispatcher.
 /// Pushed live from the frontend whenever `updates.errorReports` changes.
 #[tauri::command]

@@ -197,9 +197,11 @@ RUST_LOG=trace pnpm dev
   storage entirely. Error reports cannot be sent without logs. Every change applies right away, off and on included;
   lowering the cap eagerly prunes excess files.
 - Open the current file read-only from **Help > View debug log** or **View debug log** in the command palette.
-- Accessible from **Settings > Advanced > "Logging and diagnostics" > "Open log file"**, which reveals the log FOLDER in
-  Finder rather than opening a file. Also bundled into error reports sent via **Help > Send error report…** (passes
-  through the shared redactor first)
+- Accessible from **Settings > Advanced > "Logging and diagnostics" > "Open log file"**, which shows the live `cmdr.log`
+  selected in the file manager (its folder while there's none) rather than opening it: the backend's own log folder
+  (`reveal_log_file`), so it follows `CMDR_DATA_DIR` in dev, and on a Store install the package's private copy that File
+  Explorer can see (#1467). Also bundled into error reports sent via **Help > Send error report…** (passes through the
+  shared redactor first)
 
 ## Ask Cmdr chats (reading a past conversation)
 

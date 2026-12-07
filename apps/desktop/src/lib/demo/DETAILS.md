@@ -578,9 +578,9 @@ What a visitor reaches that the desktop hands to the OS, answered the way a page
   - **Decision: not the browser's `confirm` / `alert`.** **Why**: they block the whole page (the demo's other windows
     and its timers), offer two buttons only (a Yes/No/Cancel lost its No), show OK and Cancel whatever the app's words,
     and a `sandbox` on the hero's iframe without `allow-modals` would make every one answer Cancel silently.
-- **File and folder pickers** (`plugin:dialog|open`, `save`) and **a reveal in the file manager**
-  (`plugin:opener|reveal_item_in_dir`): no page equivalent over the demo's pretend files. The visitor gets an info toast
-  (`ui.demoDesktopOnly.*`), the app a picker's cancel (`null`).
+- **File and folder pickers** (`plugin:dialog|open`, `save`) and **Settings' "Open log file"** (`revealLogFile`, in
+  `answers.ts`): no page equivalent over the demo's pretend files. The visitor gets an info toast
+  (`ui.demoDesktopOnly.*`), the app a picker's cancel (`null`) or the reveal's success.
 - **Copy path** and the other text copies (`copy_to_clipboard`): `navigator.clipboard.writeText`, inside the click's
   gesture. A browser refusal rejects with a string, as Tauri does. Reading the clipboard stays out
   (`readClipboardText`): a page reads it only behind a permission prompt, so Go to path opens without its prefill.

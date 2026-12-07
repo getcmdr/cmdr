@@ -1,7 +1,7 @@
 // Settings commands and AI-related commands
 
 import { Channel, invoke } from '@tauri-apps/api/core'
-import type { AiApiKeyError, RevealSecurityLogError } from '#lib/ipc/bindings.js'
+import type { AiApiKeyError, RevealLogError, RevealSecurityLogError } from '#lib/ipc/bindings.js'
 import { commands, events, type AutomatedRun } from '#lib/ipc/bindings.js'
 import { forwardIpc, listenEvent, listenVoidEvent, throwIpcError, unwrapIpc, unwrapVoidIpc } from './ipc-types'
 import { throwAiSecretError } from '#lib/settings/sections/ai-secret-error.js'
@@ -167,6 +167,16 @@ export const setRequireSmbEncryption = forwardIpc(() => commands.setRequireSmbEn
 /** Shows the security event log in Finder (its folder while there's no file yet). `null` when it worked. */
 export async function revealSecurityLog(): Promise<RevealSecurityLogError | null> {
   const res = await commands.revealSecurityLog()
+  return res.status === 'ok' ? null : res.error
+}
+
+/**
+ * Shows this session's `cmdr.log` in the file manager (its folder while there's no file). The
+ * backend's own log folder, which Tauri's `appLogDir()` isn't in dev or in a Store install.
+ * `null` when it worked.
+ */
+export async function revealLogFile(): Promise<RevealLogError | null> {
+  const res = await commands.revealLogFile()
   return res.status === 'ok' ? null : res.error
 }
 
