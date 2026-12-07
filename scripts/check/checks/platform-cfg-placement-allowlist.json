@@ -243,10 +243,6 @@
     "apps/desktop/src-tauri/src/network/smb_share_label.rs": {
       "outsideSeam": 1
     },
-    "apps/desktop/src-tauri/src/network/smb_upgrade.rs": {
-      "negated": 1,
-      "outsideSeam": 2
-    },
     "apps/desktop/src-tauri/src/notifications.rs": {
       "negated": 1,
       "outsideSeam": 4

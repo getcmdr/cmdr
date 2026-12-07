@@ -105,6 +105,8 @@ mod smb_cache;
 pub(crate) mod smb_account_ladder;
 pub(crate) mod smb_server_address;
 pub(crate) mod smb_upgrade;
+// Which volume an SMB mount is and where it sits in its share, read off the mount (a seam).
+mod smb_mount_identity;
 // "Connect directly": the upgrade someone asked for, answered with where it left
 // the volume. The auto-upgrade paths stay in `smb_upgrade`.
 pub(crate) mod smb_connect_directly;

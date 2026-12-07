@@ -37,6 +37,8 @@ const CASES: { [K in MountError['type']]: Extract<MountError, { type: K }> } = {
   mount_refused: { type: 'mount_refused', server: ADDRESS, share: SHARE },
   mount_missing: { type: 'mount_missing', server: ADDRESS, share: SHARE },
   gvfs_missing: { type: 'gvfs_missing' },
+  signed_in_as_another: { type: 'signed_in_as_another', server: ADDRESS },
+  port_not_supported: { type: 'port_not_supported', server: ADDRESS, port: 11481 },
   unexpected: { type: 'unexpected', server: ADDRESS, share: SHARE, detail: 'NetFS answered -1234' },
 }
 
@@ -97,6 +99,11 @@ describe('renderMountError', () => {
     expect(adminShare).toContain('Sign in with a domain account, or allow it on the Windows PC.')
     expect(renderMountError(CASES.permission_denied)).not.toContain('Windows')
     expect(renderMountError({ ...CASES.share_not_found, share: 'C$' })).not.toContain('Windows')
+  })
+
+  /** A port is an address, ❌ never a count: no thousands separator. */
+  it('names the server’s port as plain digits', () => {
+    expect(renderMountError(CASES.port_not_supported)).toContain('11481')
   })
 
   it('never shows the diagnostic detail', () => {

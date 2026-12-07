@@ -5,6 +5,9 @@ use crate::network::NetworkHost;
 use crate::network::keychain::SmbCredentials;
 use crate::secrets::system_keychain_smb;
 
+/// The password is a data read, behind macOS's consent dialog.
+pub(crate) const READS_PASSWORD: bool = true;
+
 pub(crate) fn candidates(host: &NetworkHost) -> Vec<String> {
     let hostname = host
         .hostname

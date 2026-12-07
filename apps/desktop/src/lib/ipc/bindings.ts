@@ -5865,7 +5865,8 @@ export const commands = {
       username: string
       /**
        *  ❗ `false` once this run asked macOS and got nothing usable (no password, a denial, or
-       *  one the server turned down): the button would do nothing, so it isn't offered.
+       *  one the server turned down): the button would do nothing, so it isn't offered. Always
+       *  `false` on Windows, where only the account is readable (`platform::READS_PASSWORD`).
        */
       canTry: boolean
     } | null>('system_saved_smb_account', { host }),
@@ -16756,6 +16757,18 @@ export type MountError =
   | { type: 'mount_missing'; server: string; share: string }
   // Linux only: `gio` isn't installed, so there's nothing to mount with.
   | { type: 'gvfs_missing' }
+  /**
+   *  Windows only: Windows already has a connection to this server under another account,
+   *  and its SMB client signs in to one server as one account at a time
+   *  (`ERROR_SESSION_CREDENTIAL_CONFLICT`, 1219). ❌ Not a sign-in question: another
+   *  password meets the same refusal until the other connection goes.
+   */
+  | { type: 'signed_in_as_another'; server: string }
+  /**
+   *  Windows only: the server listens on a port other than 445, and Windows' own SMB
+   *  client (what a mapped drive goes through) dials 445 only.
+   */
+  | { type: 'port_not_supported'; server: string; port: number }
   // Anything the variants above don't describe.
   | {
       type: 'unexpected'
@@ -25557,7 +25570,8 @@ export type SystemSavedAccount = {
   username: string
   /**
    *  ❗ `false` once this run asked macOS and got nothing usable (no password, a denial, or
-   *  one the server turned down): the button would do nothing, so it isn't offered.
+   *  one the server turned down): the button would do nothing, so it isn't offered. Always
+   *  `false` on Windows, where only the account is readable (`platform::READS_PASSWORD`).
    */
   canTry: boolean
 }

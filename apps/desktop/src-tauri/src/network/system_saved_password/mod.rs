@@ -30,7 +30,7 @@ use crate::network::keychain::SmbCredentials;
 use crate::network::keychain_session::ReadOnce;
 
 mod platform;
-use platform::{candidates, saved_account, saved_password};
+use platform::{READS_PASSWORD, candidates, saved_account, saved_password};
 
 /// The one consent-gated read each server gets this run, hit or miss.
 static SYSTEM_READS: LazyLock<ReadOnce> = LazyLock::new(ReadOnce::default);
@@ -46,7 +46,8 @@ pub struct SystemSavedAccount {
     /// The account macOS saved the password under. Pre-fills the sheet.
     pub username: String,
     /// ❗ `false` once this run asked macOS and got nothing usable (no password, a denial, or
-    /// one the server turned down): the button would do nothing, so it isn't offered.
+    /// one the server turned down): the button would do nothing, so it isn't offered. Always
+    /// `false` on Windows, where only the account is readable (`platform::READS_PASSWORD`).
     pub can_try: bool,
 }
 
@@ -64,7 +65,7 @@ pub(crate) async fn account_for(host: &NetworkHost) -> Option<SystemSavedAccount
         .ok()
         .flatten()?;
     let key = memo_key(host);
-    let can_try = !SYSTEM_READS.is_spent(&key) || HITS.read_ignore_poison().contains_key(&key);
+    let can_try = READS_PASSWORD && (!SYSTEM_READS.is_spent(&key) || HITS.read_ignore_poison().contains_key(&key));
     Some(SystemSavedAccount { username, can_try })
 }
 
