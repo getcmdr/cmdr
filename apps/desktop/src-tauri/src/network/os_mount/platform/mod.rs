@@ -11,13 +11,18 @@ use crate::network::server_identity::SmbServer;
 
 #[cfg_attr(target_os = "macos", path = "macos/mod.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
-#[cfg_attr(target_os = "windows", path = "windows.rs")]
+#[cfg_attr(target_os = "windows", path = "windows/mod.rs")]
 mod imp;
 
 /// What `smbutil view` printed, read into shares. The macOS arm runs the command; the tests
 /// read its output on every OS.
 #[cfg(any(target_os = "macos", test))]
 mod smbutil_output;
+
+/// Windows' mapped-drive rules (letters, UNC and Credential Manager names, Win32 answers). The
+/// Windows arm calls them; the tests pin them on every OS.
+#[cfg(any(target_os = "windows", test))]
+mod wnet_rules;
 
 type ShareList = Result<ShareListResult, ShareListError>;
 type MountAnswer = Result<MountResult, MountError>;
@@ -27,6 +32,9 @@ const _: fn(&[SmbServer]) -> Vec<String> = unmount_smb_shares_from_host;
 const _: fn() -> Option<u32> = sign_in_helper_pid;
 const _: bool = CAN_WEDGE;
 const _: MountLogWords = MOUNT_LOG_WORDS;
+const _: fn(&str, &str, &str) = remember_os_sign_in;
+const _: fn(&str) = forget_os_sign_in;
+const _: fn(&str) -> Option<String> = os_saved_account;
 // An `async fn` doesn't coerce to a fn pointer, so these pins name each one's arguments and the
 // output its future resolves to.
 const _: fn() = || {
@@ -43,6 +51,19 @@ pub(crate) use imp::mount_share_sync;
 /// Unmounts every SMB share the OS has mounted from `targets`, answering the mount paths that
 /// went.
 pub(crate) use imp::unmount_smb_shares_from_host;
+
+/// Hands a server-wide SMB sign-in Cmdr was told to remember to the OS's own store, where its
+/// mounts and file manager read it: Credential Manager on Windows, shared with Explorer. A
+/// no-op where the OS mount takes Cmdr's credentials each time (macOS, Linux).
+pub(crate) use imp::remember_os_sign_in;
+
+/// Forgets what [`remember_os_sign_in`] handed over for `server`. A no-op where it's one.
+pub(crate) use imp::forget_os_sign_in;
+
+/// The account the OS saved an SMB sign-in under for a server, read with no prompt: Credential
+/// Manager on Windows. `None` where the OS keeps none of its own (macOS's Finder item is
+/// `system_saved_password`'s, Linux has none).
+pub(crate) use imp::os_saved_account;
 
 /// Whether this OS's mount can wedge in a sign-in helper (macOS's `NetAuthSysAgent`).
 pub(crate) use imp::CAN_WEDGE;

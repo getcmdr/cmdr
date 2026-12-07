@@ -45,8 +45,9 @@ use super::drive_flight::{DriveSide, RequestAnswer};
 use crate::volumes::UnitKey;
 use crate::volumes::storage::{ioctl, open_volume, volume_device};
 
-/// Cmdr makes no OS SMB mount on Windows yet (`WNetAddConnection2W` is the SMB mounts task), so a
-/// disconnect drops the direct session, as on Linux.
+/// A disconnect drops the direct session, as on Linux, and leaves a mapped drive mapped: taking
+/// the letter away (`WNetCancelConnection2W`) through this seam is the mapped drive's eject, not
+/// built yet. A server's Disconnect does cancel its letters (`network::os_mount`'s Windows arm).
 pub(crate) const SMB_DISCONNECT_UNMOUNTS: bool = false;
 
 pub(crate) fn tool_command(_verb: UnmountVerb) -> &'static str {

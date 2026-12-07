@@ -151,9 +151,9 @@ owns its real body. Remove a line when its body lands.
 - The drive table on Windows (`volumes/platform/windows/`), task 39a: read at startup, on each switcher refresh, and
   whenever the drive watcher (`volumes/platform/windows/watcher/`) hears a drive come or go, which also lets go of a
   drive's handles on Windows' removal query (`volumes/DETAILS.md` § "Windows: drive arrival and removal"). A mapped
-  share carries no `SmbMountInfo`, so nothing upgrades it to a direct session (task 45). `live_volume_space`,
-  `mount_identity_at`, and `network_mount_under` answer nothing (task 35; the mount table they'd read is
-  `cmdr_local::mounts`, real since 2026-11-21).
+  share carries no `SmbMountInfo`, so only a share Cmdr maps itself upgrades to a direct session (on its mount, task
+  45); one Explorer mapped stays on the redirector. `live_volume_space`, `mount_identity_at`, and `network_mount_under`
+  answer nothing (task 35; the mount table they'd read is `cmdr_local::mounts`, real since 2026-11-21).
 - The app's eject on Windows (`file_system/volume/eject/platform/windows.rs`), task 39b: a stick, a hot-plug disk, a
   disc, and a mounted VHD or ISO eject through `drive_flight` (`file_system/volume/DETAILS.md` § "Windows: the drive
   flight"); a mapped drive offers no eject until task 45; a tool run (an SMB share's unmount, "Eject and save") answers
@@ -303,7 +303,13 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     through `arboard` (the in-page text-field Paste needs it); the file arms stay `unsupported.rs`'s.
 43. [M] Windows. Drag-out of virtual files (MTP, SMB, archives) via `CFSTR_FILEDESCRIPTORW` / `FILECONTENTS`. Needs 42.
 44. [S] Windows. Open with, default app, text editors, terminal (`SHAssocEnumHandlers`, `wt -d`). Needs 18.
-45. [S] Windows. SMB OS mounts via `WNetAddConnection2W` and Credential Manager SMB credentials. Needs 22.
+45. [S] Windows. SMB OS mounts via `WNetAddConnection2W` and Credential Manager SMB credentials. Needs 22. **Built**
+    (2026-12-07), unverified on a real desktop: a share mounts as a mapped drive on the highest free letter, Disconnect
+    cancels the server's mapped letters, refusals are typed by Win32 code (1219 is `SignedInAsAnother`, off-445 is
+    `PortNotSupported`), and Remember and Forget share Windows' own Credential Manager entry with Explorer
+    (`apps/desktop/src-tauri/src/network/DETAILS.md` § "Windows mounting via mapped drives"). Left: `SmbMountInfo` for a
+    drive Explorer mapped (so the adopter and pane-open passes upgrade it too), and the mapped drive's Eject row
+    (`WNetCancelConnection2W` through the eject seam).
 46. [S] Windows. Small backend arms: `cmdr-nfs` identity (`GetComputerNameExW`, configurable uid/gid), `cmdr-adb`
     `adb.exe` discovery, special folders (`SHGetKnownFolderPath`), thread QoS (EcoQoS, not background mode), WinHTTP
     system proxy. Needs 8, 16. **Done** (2026-11-19), each arm behind its seam:

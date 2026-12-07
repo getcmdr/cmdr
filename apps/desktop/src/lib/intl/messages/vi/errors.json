@@ -2709,6 +2709,14 @@
   "@errors.mount.gvfsMissing": {
     "sourceHash": "b67831e"
   },
+  "errors.mount.signedInAsAnother": "Windows đã kết nối tới “{server}” bằng một tài khoản khác, và mỗi máy chủ chỉ dùng được một tài khoản. Hãy ngắt kết nối các mục chia sẻ khác của “{server}”, rồi thử lại.",
+  "@errors.mount.signedInAsAnother": {
+    "sourceHash": "b9f96c9"
+  },
+  "errors.mount.portNotSupported": "Windows chỉ mở thư mục chia sẻ qua cổng 445, còn “{server}” dùng cổng {port}. Hãy đặt máy chủ chia sẻ qua cổng 445, rồi thử lại.",
+  "@errors.mount.portNotSupported": {
+    "sourceHash": "5e66901"
+  },
   "errors.mount.unexpected": "Có gì đó không ổn khi kết nối tới “{share}” trên “{server}”. Hãy thử lại sau giây lát.",
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"

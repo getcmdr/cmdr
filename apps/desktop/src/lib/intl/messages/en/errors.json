@@ -4292,6 +4292,25 @@
     "screenshot": "servers-hub.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the one sentence under the \"Couldn't mount share\" title that replaces a server's list of shares when a share doesn't open. That list opens from the servers list pictured here."
   },
+  "errors.mount.signedInAsAnother": "Windows is already connected to “{server}” as another account, and it uses one account per server. Disconnect its other shares from “{server}”, then try again.",
+  "@errors.mount.signedInAsAnother": {
+    "description": "Windows only. Shown when Windows already has an open connection to this server under a different account (for example a drive mapped in File Explorer as another user), and Windows allows only one account per server at a time. Typing another password won't help; closing the other connection (disconnecting that server's other shared folders or mapped drives) will. \"Windows\" is the operating system's name; keep it as is. Surface: the network pane, after someone opens a shared folder on a network server (SMB) and it doesn't open. The pane replaces the server's list of shares with a \"Couldn't mount share\" title, this sentence under it, and Try again and Back buttons. Plain text, one or two short sentences, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "placeholders": {
+      "server": "the server's name as the pane shows it (like Testnas), or its network address (like 192.168.1.20) when it has no name"
+    },
+    "screenshot": "servers-hub.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the one sentence under the \"Couldn't mount share\" title that replaces a server's list of shares when a share doesn't open. That list opens from the servers list pictured here."
+  },
+  "errors.mount.portNotSupported": "Windows opens shared folders on port 445 only, and “{server}” uses port {port}. Set the server to share on port 445, then try again.",
+  "@errors.mount.portNotSupported": {
+    "description": "Windows only. Shown when the server shares its folders on a network port other than the standard one (445), and Windows' own file sharing, which Cmdr goes through here, can only connect on 445. The fix is on the server's side: its file-sharing settings. Keep the number 445 as is, and keep \"port\" as the networking term your language uses for it. Surface: the network pane, after someone opens a shared folder on a network server (SMB) and it doesn't open. The pane replaces the server's list of shares with a \"Couldn't mount share\" title, this sentence under it, and Try again and Back buttons. Plain text, one or two short sentences, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "placeholders": {
+      "server": "the server's name as the pane shows it (like Testnas), or its network address (like 192.168.1.20) when it has no name",
+      "port": "the port number the server uses, as plain digits with no thousands separator (like 11481)"
+    },
+    "screenshot": "servers-hub.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the one sentence under the \"Couldn't mount share\" title that replaces a server's list of shares when a share doesn't open. That list opens from the servers list pictured here."
+  },
   "errors.mount.unexpected": "Something went wrong while connecting to “{share}” on “{server}”. Try again in a moment.",
   "@errors.mount.unexpected": {
     "description": "The catch-all shown when nothing more specific applies. Keep it short and general rather than guessing at a reason; the technical reason is written to the log. Surface: the network pane, after someone opens a shared folder on a network server (SMB) and it doesn't open. The pane replaces the server's list of shares with a \"Couldn't mount share\" title, this sentence under it, and Try again and Back buttons. Plain text, one or two short sentences, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",

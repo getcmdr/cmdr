@@ -3,6 +3,9 @@
 use crate::network::NetworkHost;
 use crate::network::keychain::SmbCredentials;
 
+/// Nothing saved to read.
+pub(crate) const READS_PASSWORD: bool = false;
+
 pub(crate) fn candidates(_host: &NetworkHost) -> Vec<String> {
     Vec::new()
 }

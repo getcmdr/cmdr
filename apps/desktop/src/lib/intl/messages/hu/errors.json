@@ -2709,6 +2709,14 @@
   "@errors.mount.gvfsMissing": {
     "sourceHash": "b67831e"
   },
+  "errors.mount.signedInAsAnother": "A Windows már egy másik fiókkal kapcsolódik ehhez a szerverhez: „{server}”, és szerverenként csak egy fiókot használ. Válaszd le a többi megosztást erről a szerverről: „{server}”, aztán próbáld újra.",
+  "@errors.mount.signedInAsAnother": {
+    "sourceHash": "b9f96c9"
+  },
+  "errors.mount.portNotSupported": "A Windows csak a 445-ös porton nyitja meg a megosztott mappákat, „{server}” viszont ezt a portot használja: {port}. Állítsd át a szerver megosztásait a 445-ös portra, aztán próbáld újra.",
+  "@errors.mount.portNotSupported": {
+    "sourceHash": "5e66901"
+  },
   "errors.mount.unexpected": "Valami nem sikerült, miközben a Cmdr ehhez a megosztáshoz csatlakozott: „{share}” (szerver: „{server}”). Próbáld újra egy pillanat múlva.",
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"

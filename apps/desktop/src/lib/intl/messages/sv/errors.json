@@ -2709,6 +2709,14 @@
   "@errors.mount.gvfsMissing": {
     "sourceHash": "b67831e"
   },
+  "errors.mount.signedInAsAnother": "Windows är redan anslutet till ”{server}” med ett annat konto och använder bara ett konto per server. Koppla från de andra delade mapparna på ”{server}” och försök sedan igen.",
+  "@errors.mount.signedInAsAnother": {
+    "sourceHash": "b9f96c9"
+  },
+  "errors.mount.portNotSupported": "Windows öppnar delade mappar bara på port 445, och ”{server}” använder port {port}. Ställ in servern så att den delar på port 445 och försök sedan igen.",
+  "@errors.mount.portNotSupported": {
+    "sourceHash": "5e66901"
+  },
   "errors.mount.unexpected": "Något gick fel vid anslutningen till ”{share}” på ”{server}”. Försök igen om en stund.",
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"

@@ -383,6 +383,8 @@ pub(crate) fn outcome_of(error: &MountError) -> ServerConnectOutcome {
         | MountError::MountRefused { .. }
         | MountError::MountMissing { .. }
         | MountError::GvfsMissing
+        | MountError::SignedInAsAnother { .. }
+        | MountError::PortNotSupported { .. }
         | MountError::Unexpected { .. } => {
             log::info!("A saved share didn't mount: {error:?}");
             ServerConnectOutcome::Unreachable

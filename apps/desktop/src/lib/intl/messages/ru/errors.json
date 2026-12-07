@@ -2709,6 +2709,14 @@
   "@errors.mount.gvfsMissing": {
     "sourceHash": "b67831e"
   },
+  "errors.mount.signedInAsAnother": "У Windows уже есть подключение к серверу «{server}» под другой учетной записью, а к одному серверу можно подключиться только под одной учетной записью. Отключите другие общие папки сервера «{server}» и повторите попытку.",
+  "@errors.mount.signedInAsAnother": {
+    "sourceHash": "b9f96c9"
+  },
+  "errors.mount.portNotSupported": "Windows открывает общие папки только через порт 445, а сервер «{server}» использует порт {port}. Настройте на сервере общий доступ через порт 445 и повторите попытку.",
+  "@errors.mount.portNotSupported": {
+    "sourceHash": "5e66901"
+  },
   "errors.mount.unexpected": "При подключении к «{share}» на сервере «{server}» что-то пошло не так. Попробуйте еще раз чуть позже.",
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"

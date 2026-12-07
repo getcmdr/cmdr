@@ -2709,6 +2709,14 @@
   "@errors.mount.gvfsMissing": {
     "sourceHash": "b67831e"
   },
+  "errors.mount.signedInAsAnother": "Windows 已經用另一個帳號連線到「{server}」，而且每個伺服器只能用一個帳號。請中斷「{server}」上其他共享資料夾的連線，然後再試一次。",
+  "@errors.mount.signedInAsAnother": {
+    "sourceHash": "b9f96c9"
+  },
+  "errors.mount.portNotSupported": "Windows 只會透過連接埠 445 開啟共享資料夾，但「{server}」用的是連接埠 {port}。請把伺服器設定成透過連接埠 445 共享，然後再試一次。",
+  "@errors.mount.portNotSupported": {
+    "sourceHash": "5e66901"
+  },
   "errors.mount.unexpected": "連線到「{server}」上的「{share}」時出了點狀況。請稍後再試一次。",
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"

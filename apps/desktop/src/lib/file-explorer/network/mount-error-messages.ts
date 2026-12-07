@@ -57,6 +57,8 @@ const MOUNT_MESSAGE: {
   mount_refused: (e, server) => raw('errors.mount.mountRefused', { server, share: e.share }),
   mount_missing: (e, server) => raw('errors.mount.mountMissing', { server, share: e.share }),
   gvfs_missing: () => raw('errors.mount.gvfsMissing'),
+  signed_in_as_another: (_e, server) => raw('errors.mount.signedInAsAnother', { server }),
+  port_not_supported: (e, server) => raw('errors.mount.portNotSupported', { server, port: String(e.port) }),
   unexpected: (e, server) => raw('errors.mount.unexpected', { server, share: e.share }),
 }
 

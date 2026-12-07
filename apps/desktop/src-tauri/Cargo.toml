@@ -384,6 +384,8 @@ windows-sys = { version = "0.61", features = [
     "Win32_Graphics_Gdi",
     "Win32_NetworkManagement_WNet",
     "Win32_Security",
+    # SMB OS mounts' Credential Manager entries (`network/os_mount/platform/windows/`).
+    "Win32_Security_Credentials",
     "Win32_Storage_FileSystem",
     "Win32_Storage_Packaging_Appx",
     "Win32_Storage_Vhd",

@@ -2709,6 +2709,14 @@
   "@errors.mount.gvfsMissing": {
     "sourceHash": "b67831e"
   },
+  "errors.mount.signedInAsAnother": "Windows ya está conectado a “{server}” con otra cuenta y solo usa una cuenta por servidor. Desconecta los demás recursos compartidos de “{server}” y vuelve a intentarlo.",
+  "@errors.mount.signedInAsAnother": {
+    "sourceHash": "b9f96c9"
+  },
+  "errors.mount.portNotSupported": "Windows solo abre carpetas compartidas en el puerto 445, y “{server}” usa el puerto {port}. Configura el servidor para que comparta en el puerto 445 y vuelve a intentarlo.",
+  "@errors.mount.portNotSupported": {
+    "sourceHash": "5e66901"
+  },
   "errors.mount.unexpected": "Algo ha ido mal al conectar con “{share}” en “{server}”. Vuelve a intentarlo en un momento.",
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"

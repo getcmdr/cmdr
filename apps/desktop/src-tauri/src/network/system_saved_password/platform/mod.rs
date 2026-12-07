@@ -12,6 +12,11 @@ mod imp;
 const _: fn(&NetworkHost) -> Vec<String> = candidates;
 const _: fn(&[String]) -> Option<String> = saved_account;
 const _: fn(&[String]) -> Option<SmbCredentials> = saved_password;
+const _: bool = READS_PASSWORD;
+
+/// Whether Cmdr can read the password the OS saved (macOS, behind a consent dialog), or only its
+/// account (Windows: Credential Manager keeps the password for its own sign-in).
+pub(crate) use imp::READS_PASSWORD;
 
 /// Every name the saving app may have keyed `host`'s item by: where it's dialed, its `.local`
 /// hostname, its discovery name, and that name's `_smb._tcp.local` service form, plus what

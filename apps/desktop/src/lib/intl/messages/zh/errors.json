@@ -2708,6 +2708,14 @@
   "@errors.mount.gvfsMissing": {
     "sourceHash": "b67831e"
   },
+  "errors.mount.signedInAsAnother": "Windows 已经用另一个账户连接到“{server}”，而它对每台服务器只用一个账户。请断开“{server}”上的其他共享，然后重试。",
+  "@errors.mount.signedInAsAnother": {
+    "sourceHash": "b9f96c9"
+  },
+  "errors.mount.portNotSupported": "Windows 只能通过端口 445 打开共享文件夹，而“{server}”使用的是端口 {port}。请把服务器设置为通过端口 445 共享，然后重试。",
+  "@errors.mount.portNotSupported": {
+    "sourceHash": "5e66901"
+  },
   "errors.mount.unexpected": "连接“{server}”上的“{share}”时出了点问题。请稍后重试。",
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"

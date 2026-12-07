@@ -2709,6 +2709,14 @@
   "@errors.mount.gvfsMissing": {
     "sourceHash": "b67831e"
   },
+  "errors.mount.signedInAsAnother": "O Windows já está conectado a “{server}” com outra conta e usa só uma conta por servidor. Desconecte os outros compartilhamentos de “{server}” e tente novamente.",
+  "@errors.mount.signedInAsAnother": {
+    "sourceHash": "b9f96c9"
+  },
+  "errors.mount.portNotSupported": "O Windows só abre pastas compartilhadas na porta 445, e “{server}” usa a porta {port}. Configure o compartilhamento no servidor para usar a porta 445 e tente novamente.",
+  "@errors.mount.portNotSupported": {
+    "sourceHash": "5e66901"
+  },
   "errors.mount.unexpected": "Algo deu errado ao conectar a “{share}” em “{server}”. Tente novamente em instantes.",
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"

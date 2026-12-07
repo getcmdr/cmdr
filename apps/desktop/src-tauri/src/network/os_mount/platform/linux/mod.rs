@@ -20,6 +20,17 @@ pub(crate) const MOUNT_LOG_WORDS: super::MountLogWords = super::MountLogWords {
     route_blockers: "a firewall rule",
 };
 
+/// Nothing to hand over: `gio mount` takes Cmdr's credentials on stdin each time.
+pub(crate) fn remember_os_sign_in(_server: &str, _username: &str, _password: &str) {}
+
+/// Nothing was handed over.
+pub(crate) fn forget_os_sign_in(_server: &str) {}
+
+/// GVFS keeps no sign-in Cmdr reads.
+pub(crate) fn os_saved_account(_server: &str) -> Option<String> {
+    None
+}
+
 /// No sign-in helper.
 pub(crate) fn sign_in_helper_pid() -> Option<u32> {
     None

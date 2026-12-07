@@ -25,7 +25,7 @@ of the app build.
   - `smb_cache.rs`: in-memory cache for share lists, keyed by server address, plus the listing budget a caller that names none gets: the person's `network.timeout` (default 15 s) and `network.shareCacheDuration` (default 30 s), read from `settings.json` at launch and pushed live by `settings-applier.ts`
   - The OS's share-list tools, one per arm of `os_mount/platform/`: `macos/smbutil.rs` (`smbutil view -G`, for older Samba/NAS servers; its output parser is `smbutil_output.rs`, compiled for the tests everywhere), `linux/smbclient.rs` (`smbclient -L`, needs the `samba-client` package; `linux/distro.rs` turns `crate::platform::LinuxDistro` into its install hint), and none on Windows yet. Only Linux's takes a password (`list_shares_cli_with_password` answers `None` on macOS)
   - The protocol layer under all of them is the `cmdr-smb` crate: the addr builder, the guest / authenticated `smb2::SmbClient` listing calls, the `classify_*` / `is_auth_error` classification, and the `ShareInfo` / `AuthMode` / `ShareListResult` / `ShareListError` vocabulary. `crates/cmdr-smb/DETAILS.md` says what belongs there and what stays here
-  - `smb_upgrade.rs`: Upgrade OS-mounted SMB volumes to direct smb2 connections. Shared by four upgrade paths (startup, mount-time watcher, pane-open, manual "Connect directly"). Contains `shares_to_adopt` (the adopter pass's pick from the kernel mount table), `AdopterTries` (one try per share per run from that pass), `register_smb_volume`, `resolve_and_register_smb_volume` (the shared resolve+creds+register used by all three fire-and-forget auto-upgrade paths), `try_smb_upgrade`, the per-volume upgrade lock, and the bounded mount-identity read.
+  - `smb_upgrade.rs`: Upgrade OS-mounted SMB volumes to direct smb2 connections. Shared by four upgrade paths (startup, mount-time watcher, pane-open, manual "Connect directly"). Contains `shares_to_adopt` (the adopter pass's pick from the kernel mount table), `AdopterTries` (one try per share per run from that pass), `register_smb_volume`, `resolve_and_register_smb_volume` (the shared resolve+creds+register used by all three fire-and-forget auto-upgrade paths), `try_smb_upgrade`, the per-volume upgrade lock, and the bounded mount-identity read (`smb_mount_identity.rs`, a seam: each OS reads which share a mount is its own way).
   - `smb_pane_upgrade.rs`: the pane-open upgrade. A pane landing on an OS-mounted share Cmdr hasn't upgraded tries the direct connection for that one share, behind a per-share cooldown (§ "A pane on an OS-mounted share tries the direct connection").
   - `smb_server_address.rs`: who a `statfs` server string is: what to dial (`resolve_server_address`, § "A server nothing has discovered is not dialed"), what to call it (`friendly_server_name`, `resolve_ip_to_hostname*`), and which saved credentials go with it (`get_keychain_password`, `system_keychain_aliases`). Shared by `smb_upgrade.rs` and `smb_connect_directly.rs`, so the auto and manual upgrade paths can't disagree about which server a mount is.
   - `smb_share_label.rs`: what the UI calls a share ("private on Home NAS"), the one builder every surface calls (§ "Mount path disambiguation for same-name shares").
@@ -37,7 +37,7 @@ of the app build.
 - **Mounting** (`os_mount/`, a platform seam: `os_mount/platform/mod.rs` pins each arm's fns; `MountResult` and `MountError` are defined once in `os_mount/mod.rs`):
   - `os_mount/platform/macos/mount.rs`: macOS `NetFSMountURLSync` for native `/Volumes/` mounts, each success confirmed against `statfs` (§ "A reported mount counts once it's there"); also `unmount_smb_shares_from_host` (iterates `/Volumes/`, matches via `statfs`, unmounts via `diskutil`)
   - `os_mount/platform/linux/mount.rs`: Linux `gio mount` for GVFS-based user-space mounts, confirmed the same way
-  - `os_mount/platform/windows.rs`: no OS mount yet; a mount answers `MountError::Unexpected`
+  - `os_mount/platform/windows/`: a mapped drive through `WNetAddConnection2W` (`wnet.rs`), Windows' saved sign-ins in Credential Manager (`credential_manager.rs`); the pure rules (letters, UNC and target names, Win32 codes) are `os_mount/platform/wnet_rules.rs`, compiled for the tests everywhere (§ "Windows mounting via mapped drives")
   - `os_mount/share_access.rs`: every OS's second opinion on a mount's "not found", asked of the server itself through
     `os_mount::mount_share`, the one async mount entry point every arm shares (§ "A share that says not found")
   - `os_mount/mount_watch.rs`: the `warn` while a mount call is stuck in the system's mount service. `mount_share` moves a
@@ -60,9 +60,10 @@ of the app build.
 - **mDNS discovery**: `mdns-sd` (pure Rust) on both platforms.
 - **SMB share listing**: the `smb2` crate on both platforms.
 - **CLI fallback**: `smbutil view -G` on macOS, `smbclient -L` (from `samba-client`) on Linux.
-- **Credential storage**: the `secrets` module on both: Keychain on macOS, Secret Service with an encrypted-file
-  fallback on Linux.
-- **Mounting**: `NetFSMountURLSync` → `/Volumes/` on macOS, `gio mount` → `/run/user/<uid>/gvfs/` on Linux.
+- **Credential storage**: the `secrets` module everywhere: Keychain on macOS, Secret Service with an encrypted-file
+  fallback on Linux, Credential Manager on Windows (plus Windows' own SMB entry, shared with Explorer).
+- **Mounting**: `NetFSMountURLSync` → `/Volumes/` on macOS, `gio mount` → `/run/user/<uid>/gvfs/` on Linux,
+  `WNetAddConnection2W` → a drive letter on Windows.
 
 ## Key decisions
 
@@ -241,8 +242,9 @@ share list:
   exactly where a sheet's answer goes, so the re-list and the mounts after it sign in with it. ❌ It isn't copied into
   Cmdr's store: nobody ticked Remember, and macOS keeps it (its "Always Allow" silences the next run's ask).
 
-Pinned by `system_saved_password/tests.rs` (the one ask, a miss remembered, another account never read). Off macOS both
-answer nothing. The Finder read in `smb_connect_directly` (the "Connect directly" upgrade) is a separate door with its
+Pinned by `system_saved_password/tests.rs` (the one ask, a miss remembered, another account never read). On Windows the account comes from
+Credential Manager (`saved_account`) and `can_try` is always `false` (`READS_PASSWORD`): Windows keeps the password for
+its own sign-in. On Linux both answer nothing. The Finder read in `smb_connect_directly` (the "Connect directly" upgrade) is a separate door with its
 own priming dialog.
 
 ### smbutil / smbclient fallback
@@ -355,6 +357,37 @@ Every `NSWorkspaceDidMountNotification` on an SMB share triggers a fresh `regist
 **A replace is not a disconnect, and the predecessor's session must survive it.** The full lifecycle contract, the in-flight holders it protects, and the id-scoped parts that do retire live in `file_system/volume/backends/DETAILS.md` § "Supersede vs. unmount", the canonical doc, next to the `SmbVolume` code that implements it.
 
 **Gotcha**: the `Volume::on_superseded` DEFAULT delegates to `on_unmount`, which uses `blocking_write()` / `blocking_lock()` because its FSEvents-thread call site (`volumes::lifecycle::handle_volume_unmounted`) is sync. Inside `register_replacing_predecessor` we're in an async context, so a direct call would panic ("cannot block_on within a runtime") for any backend that hasn't overridden the hook. The helper wraps the call in `tokio::task::spawn_blocking(...).await` so the lock acquisition runs on the blocking-thread pool. Don't switch back to a direct call.
+
+### Windows mounting via mapped drives
+
+`os_mount/platform/windows/` mounts a share the way Explorer's "Map network drive" does: `WNetAddConnection2W` maps
+`\\host\share` to a drive letter, and the drive watcher brings the drive in like any other (`volumes/DETAILS.md` §
+"Windows: drive arrival and removal"). The mount path is the drive's app root (`Z:/`); `register_smb_volume` then tries
+the direct smb2 session on top, keyed by the drive table's id (`smb_mount_identity/platform/windows.rs`).
+
+- **Decision/Why: a free letter, ❌ not a letterless connection** (David's brief, task 45 of
+  `docs/specs/windows-port-plan.md`). A mount should be what it is on macOS: visible to every app, a switcher row, and an
+  arrival the watcher hears. A deviceless `\\server\share` connection is none of those. Letters go from `Z:` down to
+  `D:`, as Explorer and `net use *` pick; a taken or remembered letter (`ERROR_ALREADY_ASSIGNED`,
+  `ERROR_DEVICE_ALREADY_REMEMBERED`) moves to the next.
+- **Not remembered, no dialog**: flags `0`, so the mapping ends at sign-out like a macOS mount ends at restart, and
+  Windows shows nothing of its own (the `NoUI` rule's twin); every refusal is a Win32 code read by number
+  (`wnet_rules::read_connect_code`): 1219 is `SignedInAsAnother`, 1272 (guests blocked by default) is `AuthRequired`,
+  access denied is `PermissionDenied` for an account. A server off 445 is `PortNotSupported`: Windows' SMB client dials
+  445 only.
+- **Already mapped**: a letter mapped to the same whole share (server by identity, share folded) answers
+  `already_mounted`, whoever mapped it. Disconnect (`unmount_smb_shares_from_host`) takes every letter mapped to the
+  server's shares through `WNetCancelConnection2W`, unforced, as macOS unmounts Finder's mounts too.
+- **Credential Manager, shared with Explorer**: Remember on a server-wide sign-in (`keychain::save_credentials` with no
+  share) also writes Windows' own entry, a `CRED_TYPE_DOMAIN_PASSWORD` credential whose target is the host as a UNC path
+  names it (`wnet_rules::credential_target`, what `cmdkey /add:<host>` writes), and Forget deletes it
+  (`os_mount::{remember_os_sign_in, forget_os_sign_in}`, no-ops elsewhere). A mount that names no account signs in with
+  that entry, so a password saved in Explorer opens the share in Cmdr too. ❗ A domain credential's password is readable
+  only by Windows' authentication packages (learn.microsoft.com `CREDENTIALW`, read 2026-12-07): Cmdr reads its ACCOUNT
+  (the sign-in sheet's pre-fill, `system_saved_password`) and keeps its own copy for smb2. A test build writes nothing
+  through the hooks (`cfg!(test)`); `credential_manager.rs`'s own test uses a `cmdr-test-…invalid` target.
+- **Unverified on a real desktop** (2026-12-07): the whole arm is pinned by `wnet_rules_test.rs` on every OS and
+  `credential_manager.rs` on the Windows lane; the end-to-end flow waits on the real-Windows QA pass.
 
 ### Linux mounting via GVFS
 
@@ -649,7 +682,7 @@ Every one of these folds NFC, and a new use of a name has to join them:
 
 ## A mount's identity comes off the mount, not the request
 
-`smb_upgrade::identity_from_statfs` answers with a `MountIdentity`: the volume ID and the mount's anchor inside the
+`smb_mount_identity::identity_from_statfs` answers with a `MountIdentity`: the volume ID and the mount's anchor inside the
 share, both read from one `statfs` row (one `/proc/mounts` row on Linux). They belong together because the caller and
 the OS know different halves of the question. The caller knows which share it ASKED for; only the mount knows where the
 OS actually put it, since macOS follows a DFS referral by making a second mount a directory inside the namespace root.

@@ -199,6 +199,7 @@ fn sheet_answer_stands<T>(outcome: &Result<T, MountError>) -> bool {
             MountError::AuthRequired { .. }
             | MountError::AuthFailed { .. }
             | MountError::PermissionDenied { .. }
+            | MountError::SignedInAsAnother { .. }
             | MountError::Cancelled { .. },
         ) => false,
         Err(
@@ -210,6 +211,7 @@ fn sheet_answer_stands<T>(outcome: &Result<T, MountError>) -> bool {
             | MountError::MountRefused { .. }
             | MountError::MountMissing { .. }
             | MountError::GvfsMissing
+            | MountError::PortNotSupported { .. }
             | MountError::Unexpected { .. },
         ) => true,
     }

@@ -9,15 +9,16 @@
 
 mod mount_watch;
 pub(crate) mod netfs_wedge;
-mod platform;
+// `pub(crate)` for `os_saved_account`, which only Windows' `system_saved_password` arm calls.
+pub(crate) mod platform;
 // Asks the server itself why a mount found no share; `mount_share` below asks it for every OS.
 mod share_access;
 
 use serde::{Deserialize, Serialize};
 
 pub(crate) use platform::{
-    MOUNT_LOG_WORDS, list_shares_cli_as_guest, list_shares_cli_on_open_session, list_shares_cli_with_password,
-    unmount_smb_shares_from_host,
+    MOUNT_LOG_WORDS, forget_os_sign_in, list_shares_cli_as_guest, list_shares_cli_on_open_session,
+    list_shares_cli_with_password, remember_os_sign_in, unmount_smb_shares_from_host,
 };
 
 /// Result of a successful mount operation.
@@ -69,6 +70,14 @@ pub enum MountError {
     MountMissing { server: String, share: String },
     /// Linux only: `gio` isn't installed, so there's nothing to mount with.
     GvfsMissing,
+    /// Windows only: Windows already has a connection to this server under another account,
+    /// and its SMB client signs in to one server as one account at a time
+    /// (`ERROR_SESSION_CREDENTIAL_CONFLICT`, 1219). ❌ Not a sign-in question: another
+    /// password meets the same refusal until the other connection goes.
+    SignedInAsAnother { server: String },
+    /// Windows only: the server listens on a port other than 445, and Windows' own SMB
+    /// client (what a mapped drive goes through) dials 445 only.
+    PortNotSupported { server: String, port: u16 },
     /// Anything the variants above don't describe.
     Unexpected {
         server: String,

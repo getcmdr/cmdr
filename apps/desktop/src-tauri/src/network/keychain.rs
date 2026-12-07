@@ -143,6 +143,11 @@ pub fn save_credentials(
     );
 
     crate::secrets::store().set(&account, &entry)?;
+    // A server-wide sign-in (every SMB caller saves one under `share: None`) is the one the
+    // OS client shares too: Windows keeps it in Credential Manager for Explorer and its mounts.
+    if share.is_none() {
+        super::os_mount::remember_os_sign_in(server, username, password);
+    }
 
     // Update the in-memory cache
     CREDENTIAL_CACHE.write_ignore_poison().insert(
@@ -200,6 +205,8 @@ pub fn delete_credentials(server: &str, share: Option<&str>) -> Result<(), Keych
     CREDENTIAL_CACHE.write_ignore_poison().remove(&account);
     if share.is_none() {
         forget_session_credentials(&[server.to_string()]);
+        // Windows keeps its own copy of a server-wide sign-in (Credential Manager); it goes too.
+        super::os_mount::forget_os_sign_in(server);
     }
 
     crate::secrets::store().delete(&account)?;
@@ -236,6 +243,10 @@ pub fn note_found_under_portless(server: &str, portless: &str) {
 /// An entry that isn't there is not a failure; a store that refuses a delete is.
 pub fn forget_server_credentials(servers: &[String], shares: &[String]) -> Result<usize, KeychainError> {
     forget_session_credentials(servers);
+    // Windows' copy, under each name on 445 (`credential_target` skips the rest).
+    for server in servers {
+        super::os_mount::forget_os_sign_in(server);
+    }
     let mut names: Vec<String> = servers.to_vec();
     {
         let found = FOUND_UNDER_PORTLESS.read_ignore_poison();

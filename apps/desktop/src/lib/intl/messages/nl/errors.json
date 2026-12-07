@@ -2709,6 +2709,14 @@
   "@errors.mount.gvfsMissing": {
     "sourceHash": "b67831e"
   },
+  "errors.mount.signedInAsAnother": "Windows is al met ‘{server}’ verbonden via een ander account en gebruikt maar één account per server. Verbreek de verbinding met de andere gedeelde mappen van ‘{server}’ en probeer het dan opnieuw.",
+  "@errors.mount.signedInAsAnother": {
+    "sourceHash": "b9f96c9"
+  },
+  "errors.mount.portNotSupported": "Windows opent gedeelde mappen alleen via poort 445, en ‘{server}’ gebruikt poort {port}. Stel de server in om te delen via poort 445 en probeer het dan opnieuw.",
+  "@errors.mount.portNotSupported": {
+    "sourceHash": "5e66901"
+  },
   "errors.mount.unexpected": "Er ging iets mis bij het verbinden met ‘{share}’ op ‘{server}’. Probeer het zo meteen opnieuw.",
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"

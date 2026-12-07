@@ -25,94 +25,10 @@ use crate::network::smb_server_address::{
 use crate::volumes::SmbMountInfo;
 use cmdr_fs::log_private::LogPrivate;
 
-/// What a mount is, as the OS records it: which volume it belongs to, and where
-/// it sits inside that volume's share.
-///
-/// The two travel together because they come from the same `statfs` row and are
-/// answers to the same question. Deriving them apart is how a mount ends up
-/// keyed as one share and addressed as another.
-#[derive(Debug)]
-struct MountIdentity {
-    /// From `smb_volume_id(server, port, share)`: the SHARE's identity, so a mount
-    /// anchored inside a share is the same volume as the share itself.
-    volume_id: String,
-    /// Where the mount sits inside the share (`SmbVolume`'s `share_root`), empty
-    /// for the ordinary mount at the share root.
-    share_root: String,
-}
-
-/// Reads a mount's identity from `statfs(mount_path)` (macOS), or `/proc/mounts` and
-/// a GVFS share folder's name (Linux). Returns `None` if the path isn't an SMB mount.
-///
-/// Used so the mount-time `register_smb_volume` derives the same canonical ID
-/// as the OS-event watcher (which only has the mount path to work with). The
-/// caller passed `server` may be an mDNS service name or display string that
-/// statfs would normalize to an IP, so deriving from statfs is what makes the
-/// two sites agree. The anchor rides along for the same reason: the caller knows
-/// which share it ASKED for, only the mount knows where the OS put it (a DFS
-/// referral lands a second mount a directory inside the namespace root).
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-fn identity_from_statfs(mount_path: &str) -> Option<MountIdentity> {
-    let info = crate::volumes::get_smb_mount_info(mount_path)?;
-    Some(MountIdentity {
-        volume_id: crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share),
-        share_root: info.subpath.unwrap_or_default(),
-    })
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn identity_from_statfs(_mount_path: &str) -> Option<MountIdentity> {
-    None
-}
-
-/// How long reading the mount behind a volume may take before an upgrade stops
-/// waiting on it: "Connect directly" answers `MountNotResponding`, and the auto
-/// paths leave the share on the kernel mount.
-///
-/// Above the 2 s read tier (`commands/CLAUDE.md`), because a 2 s bound on a
-/// sub-millisecond mount-table read has tripped on a CPU-saturated machine before
-/// the blocking task was even scheduled (`commands/volumes.rs::resolve_location_inner`).
-/// Still short enough that a hung mount answers while someone watches the toast.
-pub(crate) const MOUNT_READ_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
-
-/// What reading a mount's identity came back with.
-#[derive(Debug)]
-enum IdentityRead {
-    /// The mount answered, with its identity or with `None` (see [`identity_from_statfs`]).
-    Answered(Option<MountIdentity>),
-    /// The mount didn't answer within the limit.
-    NotResponding,
-}
-
-/// Reads a mount's identity with `read`, giving up after `limit`.
-///
-/// `read` is [`identity_from_statfs`] outside tests: a `statfs` that waits 30-120 s on
-/// a mount whose server went quiet, on an async path that would otherwise hold a
-/// tokio worker for all of it.
-async fn read_identity_within(
-    mount_path: &str,
-    limit: std::time::Duration,
-    read: impl FnOnce(&str) -> Option<MountIdentity> + Send + 'static,
-) -> IdentityRead {
-    let path = mount_path.to_string();
-    cmdr_fs::deadline::blocking_with_timeout(limit, IdentityRead::NotResponding, move || {
-        IdentityRead::Answered(read(&path))
-    })
-    .await
-}
-
-/// The volume id of the SMB mount at `mount_path`, read off the mount under
-/// [`MOUNT_READ_LIMIT`], or `None` when it isn't an SMB mount or didn't answer.
-///
-/// The same id `register_smb_volume` keys the volume by, so a saved share place
-/// (`smb_saved_shares`) and the live mount can't disagree about which volume is
-/// which.
-pub(crate) async fn mounted_volume_id(mount_path: &str) -> Option<String> {
-    match read_identity_within(mount_path, MOUNT_READ_LIMIT, identity_from_statfs).await {
-        IdentityRead::Answered(identity) => identity.map(|identity| identity.volume_id),
-        IdentityRead::NotResponding => None,
-    }
-}
+#[cfg(test)]
+use crate::network::smb_mount_identity::MountIdentity;
+use crate::network::smb_mount_identity::{IdentityRead, identity_from_statfs, read_identity_within};
+pub(crate) use crate::network::smb_mount_identity::{MOUNT_READ_LIMIT, mounted_volume_id};
 
 /// Delays between direct-connect attempts.
 ///
