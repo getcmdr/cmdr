@@ -45,7 +45,7 @@ objc2-cf-network = { version = "0.3.2", default-features = false, features = ["s
 # network-change notification that keys their caches (`IpHelper`, whose address row needs
 # `Ndis` and `WinSock`: `system/platform/windows_network.rs`). Already in the graph through
 # `tokio`, `mio`, and friends, at this version.
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_Networking_WinHttp",
   "Win32_NetworkManagement_IpHelper",

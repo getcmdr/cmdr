@@ -61,7 +61,7 @@ gix = { version = "0.91", default-features = false, features = [
 # `git checkout`'s burst of ref writes into one report. Same pair the app's own
 # watchers use, at the versions it pins.
 notify = "8"
-notify-debouncer-full = "0.7.0"
+notify-debouncer-full = "0.8.0"
 serde = { version = "1", features = ["derive"] }
 # Type export for the Rust↔TS bindings: `RepoInfo` and `EntryStatus` cross IPC.
 # Pinned to the EXACT same version the app uses, for the reason `cmdr-fs` gives:

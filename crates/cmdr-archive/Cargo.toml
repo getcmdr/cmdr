@@ -38,7 +38,7 @@ tokio = { version = "1", features = ["rt"] }
 # The live content watch on the backing archive: a debounced, non-recursive watch
 # on the archive's PARENT directory, so a safe-overwrite's inode swap can't
 # silence it.
-notify-debouncer-full = "0.7.0"
+notify-debouncer-full = "0.8.0"
 # The unique suffix a mutation's same-directory temp ends in.
 uuid = { version = "1.29.3", features = ["v4"] }
 # The zip WRITE side (temp+rename mutation), plus the read side's decrypt path:

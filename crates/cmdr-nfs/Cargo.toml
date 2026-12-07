@@ -64,7 +64,7 @@ libc = "0.2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # `GetComputerNameExW`, for the machine name `AUTH_SYS` carries (`dial/platform/windows.rs`).
-windows-sys = { version = "0.61", features = ["Win32_System_SystemInformation"] }
+windows-sys = { version = "0.101", features = ["Win32_System_SystemInformation"] }
 
 [dev-dependencies]
 # Depending on ourselves turns `fuzzing` on for every DEV target and leaves it
