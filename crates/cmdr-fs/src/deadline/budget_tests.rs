@@ -5,7 +5,7 @@
 //! [`Deadline`]: a command with several legs answers within ONE wall clock, not
 //! within the sum of whatever timeouts its legs happen to carry.
 
-use super::{BlockingBudget, Deadline, DeadlineError, timeout_detached_within};
+use super::{BlockingBudget, Deadline, DeadlineError, Raced, race_detached, timeout_detached_within};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
@@ -146,6 +146,21 @@ fn a_held_permit_refuses_the_next_caller_at_once_and_comes_back_when_dropped() {
         ONE_AT_A_TIME.try_hold().is_some(),
         "a dropped hold gives its permit back"
     );
+}
+
+/// A zero budget means the caller won't wait at all, so the answer is
+/// `StillRunning` however fast the work is. Regression anchor: tokio rounds a
+/// zero timer up to its next 1 ms tick, so work that ended inside that tick came
+/// back `Answered` (`compare_folders`'s zero-budget cell failed about two runs in
+/// three, 2026-12-07).
+#[tokio::test]
+async fn a_zero_budget_hands_back_the_task_even_when_the_work_is_instant() {
+    for _ in 0..50 {
+        match race_detached(Duration::ZERO, async { 7 }).await {
+            Raced::StillRunning(handle) => assert_eq!(handle.await.expect("the work ends"), 7),
+            Raced::Answered(_) => panic!("a zero budget answered as if it had waited"),
+        }
+    }
 }
 
 /// `DeadlineError` is distinguishable BY VARIANT once it crosses the wire: one

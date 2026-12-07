@@ -449,11 +449,18 @@ pub enum Raced<T> {
 /// For a write that will still LAND. Answering "timed out" there tells the user
 /// it didn't happen, and then it does; the handle lets the caller report the
 /// real outcome once there is one (`cmdr_operations::mutation_reply`).
+///
+/// A zero budget is `StillRunning` at once, without polling: tokio rounds a zero
+/// timer up to its next 1 ms tick, so racing it let fast work come back
+/// `Answered` some of the time.
 pub async fn race_detached<T: Send + 'static>(
     timeout_duration: Duration,
     fut: impl Future<Output = T> + Send + 'static,
 ) -> Raced<T> {
     let mut handle = crate::rt::spawn_ambient(fut);
+    if timeout_duration.is_zero() {
+        return Raced::StillRunning(handle);
+    }
     match crate::rt::time::timeout(timeout_duration, &mut handle).await {
         Ok(joined) => Raced::Answered(joined),
         Err(_) => Raced::StillRunning(handle),
