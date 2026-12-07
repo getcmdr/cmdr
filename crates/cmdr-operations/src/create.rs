@@ -502,7 +502,12 @@ async fn create_entry_core_on(
     // of falling back to an untimed synchronous `std::fs::create_dir` or
     // `File::create_new` on the async executor, which would violate this module's
     // "every FS-touching command is timed" contract on a hung mount.
-    Err(super::mutation_error::unregistered_volume_refusal(host.volumes(), volume_id, parent).await)
+    Err(super::mutation_error::unregistered_volume_refusal(
+        host.volumes(),
+        volume_id,
+        crate::transfer::volume::failed_path_text(parent),
+    )
+    .await)
 }
 
 /// Where the new folder or file `name` goes in `parent`: spelled the way the

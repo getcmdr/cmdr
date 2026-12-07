@@ -53,9 +53,12 @@ impl super::Operations {
         }
         // Plain `get`: the route gate above sent an in-zip or `.git` folder away.
         let Some(volume) = self.host().volumes().get(&volume_id_str) else {
-            return Err(
-                super::mutation_error::unregistered_volume_refusal(self.host().volumes(), volume_id_str, dir).await,
-            );
+            return Err(super::mutation_error::unregistered_volume_refusal(
+                self.host().volumes(),
+                volume_id_str,
+                dir.display().to_string(),
+            )
+            .await);
         };
 
         // Route through the managed `CreateFile` instant op (David-approved bypass routing): the

@@ -363,7 +363,9 @@ async fn rename_and_mkdir(world: &impl World) -> Value {
     let made = engine
         .create_directory_managed(
             Some(volume_id.clone()),
-            crate::testing::app_path_of(Path::new(&world.folder())),
+            AppPath::from_normalized(&world.folder())
+                .expect("a canonical folder")
+                .to_owned(),
             "New folder".into(),
             Initiator::User,
         )
@@ -371,7 +373,9 @@ async fn rename_and_mkdir(world: &impl World) -> Value {
     let taken = engine
         .create_directory_managed(
             Some(volume_id),
-            crate::testing::app_path_of(Path::new(&world.folder())),
+            AppPath::from_normalized(&world.folder())
+                .expect("a canonical folder")
+                .to_owned(),
             "New folder".into(),
             Initiator::User,
         )

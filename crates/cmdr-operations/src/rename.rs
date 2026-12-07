@@ -300,7 +300,7 @@ async fn rename_managed_inner(
                     return Err(super::mutation_error::unregistered_volume_refusal(
                         host.volumes(),
                         volume_id.clone(),
-                        &from,
+                        from.display().to_string(),
                     )
                     .await);
                 };
