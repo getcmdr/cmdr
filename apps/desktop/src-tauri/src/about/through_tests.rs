@@ -28,7 +28,9 @@ use super::route::{Way, action_caps, caps_for, hinted_target, through_plan};
 use super::session::{Timing, Watch};
 use super::tests::{LONG, assert_well_formed, gather};
 use super::through::snapshot_of;
-use super::through::{ArchiveRecord, Asked, DownloadFrom, MAX_STUCK_PER_VOLUME, STUCK, Through, category_segment};
+use super::through::{
+    ArchiveRecord, Asked, DownloadFrom, MAX_STUCK_PER_VOLUME, STUCK, Through, asks_the_volume, category_segment,
+};
 use crate::test_support::{TestDir, wait_until};
 
 /// A volume whose every call waits until the test opens the gate: a share whose
@@ -206,14 +208,22 @@ async fn a_share_that_stopped_answering_gets_its_card_at_once_and_says_so_once()
     let stuck_id = "smb-test-silent-share";
     let via = asked(Arc::clone(&silent) as Arc<dyn Volume>, stuck_id);
     let caps = caps_for(Way::OsMountedShare, ItemText::new("Naspolya"), false, true);
-    let gathered = through_plan(
-        Way::OsMountedShare,
-        "report.pdf",
-        false,
-        &caps,
-        through(via.clone(), "/Volumes/naspi/report.pdf", Some(DownloadFrom::Volume)),
-    );
+    let card = || {
+        through_plan(
+            Way::OsMountedShare,
+            "report.pdf",
+            false,
+            &caps,
+            through(via.clone(), "/Volumes/naspi/report.pdf", Some(DownloadFrom::Volume)),
+        )
+    };
+    // One call per row that asks the share: identity, plus the download record
+    // where the OS keeps one (macOS and Linux; not Windows, #1423).
+    let calls_of =
+        |gathered: &super::session::Gathered| gathered.jobs.iter().filter(|(kind, _)| asks_the_volume(*kind)).count();
+    let gathered = card();
     assert_eq!(gathered.reach, Watch::TheVolume);
+    let mut calls_sent = calls_of(&gathered);
 
     let started = Instant::now();
     let recorder = gather(gathered, on_milliseconds()).await;
@@ -258,17 +268,20 @@ async fn a_share_that_stopped_answering_gets_its_card_at_once_and_says_so_once()
         "a silent share is no evidence the file is the person's own"
     );
 
-    // Both calls are still out on the share. The next card asks it nothing: the
-    // rows land at once and the note says it stopped.
-    wait_until(LONG, "both calls are out", || STUCK.is_full(stuck_id));
+    // The card's calls are still out on the share; more cards fill it to the cap
+    // where one card asks it less. The next card asks it nothing: the rows land at
+    // once and the note says it stopped.
     assert_eq!(MAX_STUCK_PER_VOLUME, 2);
-    let again = through_plan(
-        Way::OsMountedShare,
-        "report.pdf",
-        false,
-        &caps,
-        through(via, "/Volumes/naspi/report.pdf", Some(DownloadFrom::Volume)),
-    );
+    wait_until(LONG, "the card's calls are out", || {
+        STUCK.calls_out(stuck_id) >= calls_sent
+    });
+    while !STUCK.is_full(stuck_id) {
+        let another = card();
+        calls_sent += calls_of(&another);
+        gather(another, on_milliseconds()).await;
+        wait_until(LONG, "its calls are out", || STUCK.calls_out(stuck_id) >= calls_sent);
+    }
+    let again = card();
     assert!(
         again.jobs.iter().all(|(kind, _)| *kind == FactKind::RealType),
         "no call to a share that's holding two already: only the name's kind runs"
