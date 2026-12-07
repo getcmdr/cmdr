@@ -55,6 +55,23 @@ Issue #461. Must-knows in `CLAUDE.md`.
   resets analytics continuity, and holding it would mint a new in-memory id every launch instead). The agent's
   `outcomes.md` isn't JSON: `MemoryStore::record_outcome` skips a decision when the log is there but unreadable.
 
+## A save that doesn't land
+
+`write_state_file` and every direct caller write through `crate::config::durable_write_json`, whose rename retries for
+about 300 ms while Windows refuses it because another program holds the file open without delete sharing (an indexer,
+a backup tool, an antivirus scanner; #1502). A hold that outlasts it comes back as the rename's `Err`. Where that `Err`
+goes today (audited 2026-12-07):
+
+- **Returned to the caller**: `favorites/store.rs`, `usage/ledger.rs`, `recents/persistence.rs`, both preset stores,
+  and `agent/memory/store.rs`.
+- **Logged and dropped**: `network/server_list_file.rs` `save` (all ten saved-server and trust lists; it returns `()`,
+  so the add, rename, or removal still reads as saved), the window-state stores, `location/last_roots.rs`,
+  `install_id.rs`, `update_schedule.rs`, `after_update.rs`, `ai/state.rs`, `plugin_stores.rs`'s fresh `settings.json`,
+  and the analytics spool and heartbeat. Only the server lists hold something the person built; the rest lose a cache,
+  a timestamp, or a default.
+- **Not this path**: the plugin stores' ordinary saves (`settings.json`, `shortcuts.json`) go through the patched
+  `tauri-plugin-store` (`vendor/`), which has no retry.
+
 ## Decisions
 
 - **Consent settings fail toward privacy.** A damaged `settings.json` may have held a "no" to usage stats or crash
