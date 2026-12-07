@@ -217,6 +217,8 @@ pins (`crash_reporter/platform`, `drag/platform`, `updater/platform`, …) still
   `//server/share/` leaves the table too, but while the share answers a stat (2 s at most, on a thread of its own) the
   worker announces no leave for it and adopts it again first (`windows_device_change::sort_leaving`), so `W:/`'s leave
   promotes the share's root and a pane on `//server/share/…` stays. A share that doesn't answer leaves with its letter.
+  The `volume-unmounted` event then names only `W:/` (no id: the volume lives on), so the frontend moves only panes
+  under it (`file-explorer/navigation/DETAILS.md`, the eject section).
 - **A share dropping isn't a drive leaving**: `ERROR_DEV_NOT_EXIST` on a mapped drive or UNC path is the link going away
   (`OsErrorClass::of_io_at`, the transfer engine's retry and outage wait), and on a local drive the drive leaving.
 - **Cmdr's own eject** (task 39b, `file_system/volume/DETAILS.md` § "Windows: the drive flight") lets go through this

@@ -92,8 +92,13 @@ pub(crate) fn handle_volume_unmounted(volume_path: &str) {
     // path-derived ID would miss the SMB volume we care about. See
     // `VolumeManager::remove_root`.
     let manager = crate::file_system::volume::manager::get_volume_manager();
+    // Named on the event only when the volume itself is gone: then every pane on it moves. With
+    // the path alone, only a pane under that path moves, since the volume may still serve from
+    // another root (#1492).
+    let mut gone_id = None;
     match manager.remove_root(crate::volumes::os_mount_path(volume_path)) {
         RootRemoval::Unregistered { id, volume } => {
+            gone_id = Some(id.clone());
             // The last mount of this filesystem is gone, so the volume really is
             // leaving. `on_unmount` lets an `SmbVolume` disconnect its session.
             volume.on_unmount();
@@ -154,10 +159,7 @@ pub(crate) fn handle_volume_unmounted(volume_path: &str) {
     if let Some(app) = APP_HANDLE.get() {
         let payload = VolumeUnmounted {
             volume_path: volume_path.to_string(),
-            // A mount watcher speaks in paths: the id it resolved doesn't always
-            // mean "gone" (a promoted volume keeps serving from another mount),
-            // so the consumer looks the row up as it always has.
-            volume_id: None,
+            volume_id: gone_id,
         };
         if let Err(e) = payload.emit(app) {
             error!("Failed to emit volume-unmounted event: {}", e);

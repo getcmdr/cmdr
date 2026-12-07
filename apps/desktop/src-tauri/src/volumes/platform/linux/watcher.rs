@@ -415,15 +415,12 @@ fn emit_volume_mounted(volume_path: &str) {
 
 /// Emit a volume-unmounted event and unregister from VolumeManager.
 fn emit_volume_unmounted(volume_path: &str) {
-    unregister_volume_from_manager(volume_path);
+    let gone_id = unregister_volume_from_manager(volume_path);
 
     if let Some(app) = APP_HANDLE.get() {
         let payload = VolumeUnmounted {
             volume_path: volume_path.to_string(),
-            // A mount watcher speaks in paths: the id it resolved doesn't always
-            // mean "gone" (a promoted volume keeps serving from another mount),
-            // so the consumer looks the row up as it always has.
-            volume_id: None,
+            volume_id: gone_id,
         };
         if let Err(e) = payload.emit(app) {
             error!("Failed to emit volume-unmounted event: {}", e);
@@ -470,7 +467,10 @@ fn register_volume_with_manager(volume_path: &str) {
 /// it unregisters only when that was the volume's LAST mount: one CIFS share can
 /// be mounted at two paths and both derive one ID. Falls back to deriving the ID
 /// from the path if no entry claims the root.
-fn unregister_volume_from_manager(volume_path: &str) {
+///
+/// Answers the volume's id only when the volume itself is gone, for `volume-unmounted` to name:
+/// with the path alone, only a pane under it moves (the volume may still serve from another root).
+fn unregister_volume_from_manager(volume_path: &str) -> Option<String> {
     use crate::file_system::volume::manager::{RootRemoval, get_volume_manager};
 
     let manager = get_volume_manager();
@@ -481,6 +481,7 @@ fn unregister_volume_from_manager(volume_path: &str) {
             // its server's next genuine fallback has to be news again.
             crate::network::os_mount_notice::forget_unmounted_volume(&id);
             debug!("Unregistered volume: {} ({})", id, LogPrivate::dir_path(volume_path));
+            return Some(id);
         }
         RootRemoval::Promoted { id, new_root } => {
             info!(
@@ -511,6 +512,7 @@ fn unregister_volume_from_manager(volume_path: &str) {
             );
         }
     }
+    None
 }
 
 #[cfg(test)]
