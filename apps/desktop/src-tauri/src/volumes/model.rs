@@ -135,6 +135,18 @@ pub struct LocationInfo {
     /// row's account is for the next connect, and showing it read "Connected … as
     /// otheruser" over a mount signed in as testuser.
     pub mount_account: Option<String>,
+    /// Other spellings of this row's root, as app paths: each names the very folder `path`
+    /// names, so `<alias>/x` is `<path>/x`. A mapped drive's UNC root and a second letter on the
+    /// same share or folder (Windows, `windows_volume_ids::alias_roots_of`), a share's second
+    /// mount (macOS, `/Volumes/testshare-1`, `mounts.rs::attached_volumes_in`). Empty on most
+    /// rows. The frontend homes a path typed or navigated below one onto this row, synchronously
+    /// (`volume-holding.ts`, #1391).
+    ///
+    /// ❌ Never a folder where a lettered volume is mounted again (`C:/x/dmount` for `D:`): that's
+    /// a folder of the drive holding it (`DETAILS.md` § "Windows: a volume per drive", #1385).
+    /// ❌ Never a mount that sits at another depth of the same filesystem (a share mounted at a
+    /// subfolder): its `x` isn't the row's `x`.
+    pub alias_roots: Vec<String>,
 }
 
 /// Lets discovery collapse a doubly-mounted filesystem down to one published

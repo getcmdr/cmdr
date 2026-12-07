@@ -66,10 +66,16 @@ export function resolveTransferTarget(args: {
     ? sourceIsLocal
     : entered.startsWith('~/') || onThisMachine || capabilitiesForPane(selectedVolumeId, selectedRoot).kind === 'local'
   let volumeId = relative ? sourceVolumeId : selectedVolumeId
-  if (localTarget)
-    volumeId = listedOsVolumeHolding(named.parent, volumes)?.id ?? fallbackVolume(named.parent, volumeId, volumes)
+  let parent = named.parent
+  if (localTarget) {
+    // A path below a row's alias root (`\\nas\media\x` for `Z:`, a share's second mount)
+    // comes back spelled on that row's root, so it anchors on the row (#1391).
+    const held = listedOsVolumeHolding(named.parent, volumes)
+    volumeId = held?.volume.id ?? fallbackVolume(named.parent, volumeId, volumes)
+    if (held) parent = held.path
+  }
   const root = volumeRoot(volumes, volumeId)
-  const path = parentForVolume(named.parent, root, localTarget)
+  const path = parentForVolume(parent, root, localTarget)
   // No place on the volume (`toVolumeRelativePath`): no target, so the box refuses to
   // confirm. ❌ Never sent on: the backend anchors an empty path at the volume's root.
   if (path === '') return null

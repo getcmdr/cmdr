@@ -397,6 +397,7 @@ fn build_attached_location(
         // An SMB share is called by its own name, whatever `/Volumes` dir it got.
         root_label: smb_info(mount).map(|info| info.share),
         mount_account: smb_info(mount).and_then(|info| info.username),
+        alias_roots: Vec::new(),
     })
 }
 
@@ -420,10 +421,10 @@ pub(super) fn attached_volumes_in(mounts: &[MountEntry]) -> Vec<LocationInfo> {
     // Drain autoreleased ObjC objects from the per-local-mount NSURL enrichment.
     // Called from spawn_blocking / helper threads that lack AppKit's pool.
     autoreleasepool(|_| {
-        let discovered: Vec<LocationInfo> = mounts
+        let discovered: Vec<(&MountEntry, LocationInfo)> = mounts
             .iter()
             .filter_map(|mount| {
-                build_attached_location(mount, |path| {
+                let row = build_attached_location(mount, |path| {
                     let url = NSURL::fileURLWithPath(&NSString::from_str(path));
                     LocalVolumeMeta {
                         name: get_volume_name(&url, path),
@@ -432,15 +433,56 @@ pub(super) fn attached_volumes_in(mounts: &[MountEntry]) -> Vec<LocationInfo> {
                         is_disk_image: disk_image::is_disk_image_mount(path),
                         uuid: get_volume_uuid(&url),
                     }
-                })
+                })?;
+                Some((mount, row))
             })
             .collect();
 
-        let mut volumes = collapse_by_volume_id(discovered);
+        let mut volumes = collapse_with_alias_roots(discovered);
         // Sort alphabetically
         volumes.sort_by_key(|a| a.name.to_lowercase());
         volumes
     })
+}
+
+/// One discovered row and where its mount sits inside its filesystem, for the collapse.
+struct Discovered {
+    row: LocationInfo,
+    /// The share folder an SMB mount is anchored at (`""` at the share's root); `None` for
+    /// every other mount, so a local disk's or an NFS export's double mount stays alias-free.
+    anchor: Option<String>,
+}
+
+impl cmdr_fs::volume::canonical_root::MountRootCandidate for Discovered {
+    fn volume_id(&self) -> &str {
+        &self.row.id
+    }
+    fn mount_root(&self) -> &str {
+        &self.row.path
+    }
+    fn content_anchor(&self) -> Option<&str> {
+        self.anchor.as_deref()
+    }
+    fn add_alias_root(&mut self, root: &str) {
+        self.row.alias_roots.push(root.to_string());
+    }
+}
+
+/// [`collapse_by_volume_id`] over the rows, a share's second mount at the same share folder
+/// (`/Volumes/testshare-1`) kept as the surviving row's alias root (#1391), so the frontend
+/// homes a path below it on the share's row.
+fn collapse_with_alias_roots(discovered: Vec<(&MountEntry, LocationInfo)>) -> Vec<LocationInfo> {
+    let candidates = discovered
+        .into_iter()
+        .map(|(mount, row)| Discovered {
+            anchor: smb_info(mount).map(|info| info.subpath.unwrap_or_default()),
+            row,
+        })
+        .collect();
+    collapse_by_volume_id(candidates)
+        .into_iter()
+        .map(|discovered| discovered.row)
+        .collect()
 }
 
 #[cfg(test)]

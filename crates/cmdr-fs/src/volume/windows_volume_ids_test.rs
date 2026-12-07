@@ -166,6 +166,35 @@ fn two_letters_on_one_share_list_one_row_and_the_other_letter_as_an_alias() {
     );
 }
 
+/// #1391: the switcher row carries every other spelling of its root, so the frontend homes a
+/// typed `\\server\share\x` (or `W:/x`) on `V:`'s row; a folder mapping's second letter too.
+#[test]
+fn a_row_publishes_its_share_root_and_other_letters_as_alias_roots() {
+    let w = mapped_drive("W:/", Some(r"\\testnas.local\media"), "C:/");
+    let v = mapped_drive("V:/", Some(r"\\testnas.local\media"), "C:/");
+    let d = drive("D:/", WindowsDriveKind::Fixed, Some("build"));
+    let table = with_aliases(vec![d.clone(), w, v]);
+    let row = |root: &str| table.iter().find(|x| x.root == root).expect("in the table").clone();
+
+    assert_eq!(alias_roots_of(&table, &row("V:/")), ["//testnas.local/media/", "W:/"]);
+    assert!(alias_roots_of(&table, &row("D:/")).is_empty(), "a local drive has none");
+    assert!(
+        alias_roots_of(&table, &row("W:/")).is_empty(),
+        "an alias has none of its own"
+    );
+
+    let alone = with_aliases(vec![mapped_drive("Z:/", Some(r"\\testnas.local\media"), "C:/")]);
+    assert_eq!(alias_roots_of(&alone, &alone[1]), ["//testnas.local/media/"]);
+
+    // A folder mapping has no UNC alias (the UNC path stays the share's own volume, #1481).
+    let folder = with_aliases(vec![
+        mapped_drive("Y:/", Some(r"\\testnas.local\media\photos"), "C:/"),
+        mapped_drive("X:/", Some(r"\\testnas.local\media\photos"), "C:/"),
+    ]);
+    let x = folder.iter().find(|f| f.root == "X:/").expect("X: is the row");
+    assert_eq!(alias_roots_of(&folder, x), ["Y:/"]);
+}
+
 #[test]
 fn a_subst_drive_or_an_unreadable_guid_keys_on_its_path() {
     assert_eq!(

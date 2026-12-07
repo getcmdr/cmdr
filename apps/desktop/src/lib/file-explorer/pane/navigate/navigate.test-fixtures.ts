@@ -15,12 +15,18 @@ import { createInitialTabState } from '../../tabs/tab-operations'
 import type { FilePaneAPI } from '../types'
 import type { ConnectionState } from '../../types'
 import type { DetermineNavigationPathArgs } from '../../navigation/path-navigation'
-import { isPathOnVolume } from '#lib/path/canonical.js'
+import type { VolumeInfo } from '../../types'
+import { listedOsVolumeHolding } from '../volume/volume-holding'
 
 /** A live volume map the fake deps resolve paths/names against (a Map so misses are `undefined`). */
-const VOLUMES = new Map<string, { id: string; name: string; path: string }>([
+const VOLUMES = new Map<string, { id: string; name: string; path: string; aliasRoots?: string[] }>([
   ['root', { id: 'root', name: 'Macintosh HD', path: '/' }],
   ['ext', { id: 'ext', name: 'Ext', path: '/Volumes/Ext' }],
+  // A share mounted twice: the row reads the shortest root, the second mount is its alias (#1391).
+  [
+    'smb-testshare',
+    { id: 'smb-testshare', name: 'testshare', path: '/Volumes/testshare', aliasRoots: ['/Volumes/testshare-1'] },
+  ],
   ['network', { id: 'network', name: 'Network', path: 'smb://' }],
   ['mtp-dev:65537', { id: 'mtp-dev:65537', name: 'Phone', path: 'mtp://dev/65537' }],
   [
@@ -28,6 +34,19 @@ const VOLUMES = new Map<string, { id: string; name: string; path: string }>([
     { id: 'sftp-nas-local-22-test_user_1', name: 'Testnas', path: 'sftp://test_user_1@testnas.local:22/srv/data' },
   ],
 ])
+
+/** `VOLUMES` as the volume list publishes them, for the real holding rule (`volume-holding.ts`). */
+const LISTED: VolumeInfo[] = [...VOLUMES.values()].map(
+  (v) =>
+    ({
+      ...v,
+      category: v.id === 'root' ? 'main_volume' : 'attached_volume',
+      fsType: v.id === 'smb-testshare' ? 'smbfs' : 'apfs',
+      caseSensitive: false,
+      isEjectable: false,
+      aliasRoots: v.aliasRoots ?? [],
+    }) as VolumeInfo,
+)
 
 /** A FilePane stub: every method a no-op, `navigateToPath` returns a resolvable promise we can track. */
 function makePaneRefStub(): {
@@ -150,10 +169,10 @@ export function makeHarness(opts?: HarnessOpts): Harness {
     ...makeStoreDeps(managers, paneState, tab),
     setFocusedPane,
     getVolumePathById: (volumeId) => VOLUMES.get(volumeId)?.path,
-    getVolumeIdHolding: (path) =>
-      [...VOLUMES.values()]
-        .filter((v) => !v.path.includes('://') && isPathOnVolume(path, v.path))
-        .sort((a, b) => b.path.length - a.path.length)[0]?.id,
+    getVolumeHolding: (path) => {
+      const held = listedOsVolumeHolding(path, LISTED)
+      return held && { volumeId: held.volume.id, path: held.path }
+    },
     getVolumeLandingById: (volumeId) => LANDINGS.get(volumeId),
     getVolumeConnectionStateById: (volumeId) => CONNECTION_STATES.get(volumeId),
     determineNavigationPath,

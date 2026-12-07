@@ -69,6 +69,7 @@ function location(
         : null,
     rootLabel: null,
     mountAccount: null,
+    aliasRoots: [],
   }
 }
 

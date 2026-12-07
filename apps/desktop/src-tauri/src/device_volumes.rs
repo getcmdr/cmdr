@@ -175,6 +175,7 @@ fn location_from_entry(entry: DeviceVolumeEntry) -> LocationInfo {
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     }
 }
 

@@ -56,6 +56,7 @@ export const SYNTHETIC_VOLUME_DEFAULTS: Omit<LocationInfo, 'id' | 'name' | 'path
   favoriteTarget: null,
   rootLabel: null,
   mountAccount: null,
+  aliasRoots: [],
 }
 
 /** Re-broadcasts the real volume list with `rows` appended. */

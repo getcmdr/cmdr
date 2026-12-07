@@ -49,6 +49,7 @@ pub(super) fn get_cloud_drives(mounts: &[MountEntry]) -> Vec<LocationInfo> {
                 favorite_target: None,
                 root_label: None,
                 mount_account: None,
+                alias_roots: Vec::new(),
             });
         }
     }

@@ -399,7 +399,10 @@
         },
         getPaneRef,
         getVolumePathById: (volumeId) => volumes.find((v) => v.id === volumeId)?.path,
-        getVolumeIdHolding: (path) => listedOsVolumeHolding(path, volumes)?.id,
+        getVolumeHolding: (path) => {
+            const held = listedOsVolumeHolding(path, volumes)
+            return held && { volumeId: held.volume.id, path: held.path }
+        },
         getVolumeLandingById: (volumeId) => volumes.find((v) => v.id === volumeId)?.landingPath,
         getVolumeConnectionStateById: (volumeId) => volumes.find((v) => v.id === volumeId)?.connectionState,
         determineNavigationPath: (args) => determineNavigationPath(args),

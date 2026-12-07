@@ -100,7 +100,9 @@ only the index (fixes the cheapest store and leaves every store holding user int
   the same volume, and the switcher publishes one row (the mapped drive, `canonical_root`'s shortest root).
   `resolve_path_volume_fast` answers a UNC path with the alias row: the same id, rooted at the spelling the path uses,
   so a pane on `//server/share/x` stays consistent with its root. A share nobody mapped answers as an `smb-` volume of
-  its own.
+  its own. The row publishes its aliases as `LocationInfo::alias_roots` (`windows_volume_ids::alias_roots_of`: the UNC
+  root and any second letter), so the frontend homes a typed `\\server\share\x` on `Z:`'s row with no IPC (#1391).
+  ❌ A folder where a lettered volume is mounted again is never an alias (it's a folder of the drive holding it, above).
 - **Two letters on one share or one folder of it** (`net use V: …` and `net use W: …` to the same place) are one id, so
   `windows_volume_ids::with_aliases` keeps the first letter by name as the row and makes the other an alias too, the
   UNC root listed once (#1495): one row per id, and `W:/x` still resolves to a row rooted at `W:/`. In the registry `W:/`
@@ -490,6 +492,13 @@ The shortest path wins because macOS suffixes the LATER mount, so the shortest i
 path, favorite, and index row already refers to. The choice is pure and order-independent, so discovery order can't
 decide identity. Registration keeps the incumbent on a conflict too (`file_system/volume/DETAILS.md` § "Key
 decisions"), so no single source has to get this right alone.
+
+**A dropped mount that provably names the survivor's own folder becomes its alias root** (`LocationInfo::alias_roots`,
+#1391). On macOS that's an SMB mount at the same share folder (`mounts.rs::collapse_with_alias_roots` feeds the anchor,
+`SmbMountInfo::subpath`, as `MountRootCandidate::content_anchor`), so `/Volumes/testshare-1` rides on the
+`/Volumes/testshare` row and the frontend homes a path below it on the share. A mount at another folder of the share,
+and every non-SMB double mount (whose anchor nobody reads), stays alias-free: rebasing would name another folder. Linux
+keeps the trait's default (`None`, no aliases), since a bind mount of a subfolder carries its disk's id.
 
 **Publishing one location is not the same as forgetting the others.** The registry keeps every mount root that carries
 an ID and promotes a survivor when the active one dies, so the shortest-path rule here is the tie-break among live

@@ -655,9 +655,12 @@ export function commitPathFromListing(deps: NavigateDeps, pane: 'left' | 'right'
  * `/Volumes/testshare-1`, carries the share's id while the row reads `/Volumes/testshare`),
  * and a tab holding that pair splits: every operation reads the path against the row's
  * root, so `toVolumeRelativePath` and the backend's `anchor_at_root` aimed a copy at the
- * wrong folder (#1385). Such a path goes on the listed volume holding it (the boot disk
- * reaches the second mount as a folder), and stays as asked when no listed root holds it
- * or its volume has no row (a share nobody mapped, whose root the list doesn't know).
+ * wrong folder (#1385). Such a path goes on the listed volume holding it, and stays as asked
+ * when no listed root holds it or its volume has no row (a share nobody mapped, whose root
+ * the list doesn't know). A path below a row's alias root (`VolumeInfo.aliasRoots`: the
+ * share's second mount, a mapped drive's UNC spelling) goes on that row, rebased onto its
+ * root (`/Volumes/testshare-1/x` reads `/Volumes/testshare/x`), even when the boot disk's
+ * root holds it as text (#1391).
  * ❌ Never weaken this to trust the pair: the drop policy and the transfer target both
  * read a tab's path against its row's root.
  */
@@ -666,15 +669,21 @@ function homedOnItsRow(deps: NavigateDeps, location: Location): Location {
   const root = deps.getVolumePathById(volumeId)
   // OS paths on an OS-path volume only: a server's or a phone's mismatched pair is a caller's
   // mix-up the refusals below answer (`validateServerNavigation`), ❌ never re-homed.
-  if (root === undefined || !isLocalPath(root) || !isLocalPath(path) || isPathOnVolume(path, root)) return location
-  const holder = deps.getVolumeIdHolding(path)
+  if (root === undefined || !isLocalPath(root) || !isLocalPath(path)) return location
+  const holder = deps.getVolumeHolding(path)
   if (holder === undefined) return location
-  log.info('A path off its volume row goes on the volume holding it: {path} on {holder}, not {volumeId}', {
+  // A path its own row holds stays, unless it's spelled on another row's alias root (a share's
+  // second mount reached on the boot disk, #1391): then it's that row's folder, on its backend.
+  const viaAlias = holder.path !== path
+  if (isPathOnVolume(path, root) && !(viaAlias && holder.volumeId !== volumeId)) return location
+  if (holder.volumeId === volumeId && !viaAlias) return location
+  log.info('A path off its volume row goes on the volume holding it: {path} on {holder} at {homed}, not {volumeId}', {
     path,
-    holder,
+    holder: holder.volumeId,
+    homed: holder.path,
     volumeId,
   })
-  return { ...location, volumeId: holder }
+  return { ...location, volumeId: holder.volumeId, path: holder.path }
 }
 
 /**

@@ -33,6 +33,7 @@ pub(super) fn gvfs_share_location(path: String, share: String) -> LocationInfo {
         favorite_target: None,
         root_label: Some(share),
         mount_account: None,
+        alias_roots: Vec::new(),
     }
 }
 

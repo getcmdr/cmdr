@@ -1502,13 +1502,16 @@ read the path against the row's root and aimed a copy at the wrong folder (`toVo
 `anchor_at_root` hanging a POSIX path off the root). So a `{ goTo }` whose OS path is off its OS-path volume's row goes
 on the listed volume holding it (`volume-holding.ts`: the boot disk reaches the second mount as a folder), and stays as
 asked only when its volume has no row (a share nobody mapped) or no listed root holds it; a server's or a phone's
-mismatched pair is left to the refusals. Two backstops stay: the in-place arm hands an off-root path to the switch arm
-(a no-row volume), and a dropped landing the FilePane is SHOWING on the tab's own volume (`sendBackFromForeignLanding`)
-sends the pane back to its tab's folder. ❌ Never a send-back while the FilePane still shows another volume: in the
-stale-listing-after-volume-switch race its props haven't caught up, and the switch's own load brings it to the tab. ❌
-Both backstops act on an OS-path root only (`onPaneRoot`): a phone keeps two spellings of one folder, and Enter on a
-folder row lands on its inner path (`/Documents` under `mtp://…/65537`), which `isPathOnVolume` calls foreign. A
-send-back there undid every Enter on a phone (`mtp-rename.spec.ts`, Linux E2E on PR #1389).
+mismatched pair is left to the refusals. A row's alias roots (`VolumeInfo.aliasRoots`, the backend's other spellings of
+its root) hold paths too: a path below one goes on that row, rebased onto its root, even when the boot disk's root holds
+it as text, so `/Volumes/testshare-1/x` opens as `/Volumes/testshare/x` on the share's own backend (#1391). Two
+backstops stay: the in-place arm hands an off-root path to the switch arm (a no-row volume), and a dropped landing the
+FilePane is SHOWING on the tab's own volume (`sendBackFromForeignLanding`) sends the pane back to its tab's folder. ❌
+Never a send-back while the FilePane still shows another volume: in the stale-listing-after-volume-switch race its props
+haven't caught up, and the switch's own load brings it to the tab. ❌ Both backstops act on an OS-path root only
+(`onPaneRoot`): a phone keeps two spellings of one folder, and Enter on a folder row lands on its inner path
+(`/Documents` under `mtp://…/65537`), which `isPathOnVolume` calls foreign. A send-back there undid every Enter on a
+phone (`mtp-rename.spec.ts`, Linux E2E on PR #1389).
 
 **Don't add `cd`-style heuristics in `commitPathFromListing`.** Stale `onPathChange` from a slow listing is dropped by
 the drop-foreign-listings policy in `navigate.ts::commitPathFromListing` (`smb://` prefix for `network`,

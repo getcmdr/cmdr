@@ -187,6 +187,22 @@ pub fn with_aliases(letters: Vec<WindowsDrive>) -> Vec<WindowsDrive> {
     table
 }
 
+/// The other spellings of `row`'s root in a drive table built by [`with_aliases`]: its share's
+/// UNC root and every other letter on the same id, each naming the very folder `row.root` names
+/// (a folder mapping keys on its folder, so two letters on one id map one folder). What the
+/// switcher row publishes as its alias roots, so a typed `\\server\share\x` homes on `Z:`'s row
+/// (#1391). Empty for an alias itself.
+pub fn alias_roots_of(table: &[WindowsDrive], row: &WindowsDrive) -> Vec<String> {
+    if row.is_alias {
+        return Vec::new();
+    }
+    table
+        .iter()
+        .filter(|drive| drive.is_alias && drive.id == row.id && !same_root(&drive.root, &row.root))
+        .map(|drive| drive.root.clone())
+        .collect()
+}
+
 /// The folder a `subst` drive points at, from its `QueryDosDeviceW` target (`\??\C:\Windows`),
 /// as an app path (`C:/Windows`). `None` for a target that isn't a `subst` (a real drive names
 /// a device, `\Device\HarddiskVolume4`).

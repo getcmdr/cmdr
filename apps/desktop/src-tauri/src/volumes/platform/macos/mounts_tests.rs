@@ -381,22 +381,43 @@ fn two_mount_roots_for_one_share_collapse_to_the_shortest_path() {
         false,
     );
     let nfs = mount("/Volumes/export", "nfs", "server:/export", true);
-    let locations: Vec<LocationInfo> = [&second, &first, &nfs]
-        .iter()
-        .filter_map(|m| build_attached_location(m, forbidden_resolver))
+    // A third mount of the same share at its `photos` folder: same id, other folder.
+    let photos = mount(
+        "/Volumes/photos",
+        "smbfs",
+        "//test_user_3@192.168.50.10/testshare/photos",
+        false,
+    );
+    let locations: Vec<(&MountEntry, LocationInfo)> = [&second, &first, &nfs, &photos]
+        .into_iter()
+        .filter_map(|m| Some((m, build_attached_location(m, forbidden_resolver)?)))
         .collect();
-    assert_eq!(locations.len(), 3, "every mount starts out as its own location");
+    assert_eq!(locations.len(), 4, "every mount starts out as its own location");
 
-    let collapsed = collapse_by_volume_id(locations);
+    let collapsed = collapse_with_alias_roots(locations);
     assert_eq!(collapsed.len(), 2, "one volume ID publishes one location");
     assert_eq!(
-        collapsed[0].path, "/Volumes/testshare",
-        "the canonical root is the original mount, whatever order they arrive in"
+        collapsed[0].path, "/Volumes/photos",
+        "the canonical root is the shortest mount, whatever order they arrive in"
+    );
+    assert!(
+        collapsed[0].alias_roots.is_empty(),
+        "the share's root mounts name another folder than `photos`, so neither is its alias"
     );
     assert_eq!(
         collapsed[1].path, "/Volumes/export",
         "a different volume stays separate"
     );
+
+    // #1391: without the subfolder mount, the second mount is the share row's alias root.
+    let locations: Vec<(&MountEntry, LocationInfo)> = [&second, &first]
+        .into_iter()
+        .filter_map(|m| Some((m, build_attached_location(m, forbidden_resolver)?)))
+        .collect();
+    let collapsed = collapse_with_alias_roots(locations);
+    assert_eq!(collapsed.len(), 1);
+    assert_eq!(collapsed[0].path, "/Volumes/testshare");
+    assert_eq!(collapsed[0].alias_roots, ["/Volumes/testshare-1"]);
 }
 
 #[test]

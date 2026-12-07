@@ -34,36 +34,73 @@ pub trait MountRootCandidate {
 
     /// The mount root this candidate would publish, as an absolute path.
     fn mount_root(&self) -> &str;
+
+    /// Where inside its filesystem this mount's root sits (`""` at the filesystem's own root,
+    /// `sub` for a share mounted at its `sub` folder), when the caller can PROVE it. Two mounts
+    /// of one volume name the same folder only when both answer and the answers match. The
+    /// default `None` ("can't tell") never makes an alias: a Linux bind mount of a subfolder
+    /// carries its disk's id, and rebasing `/mnt/bind/x` onto `/data/x` would name another folder.
+    fn content_anchor(&self) -> Option<&str> {
+        None
+    }
+
+    /// Records `root`, a mount the collapse dropped that names this candidate's very root, as
+    /// another spelling of it. The default keeps nothing.
+    fn add_alias_root(&mut self, _root: &str) {}
 }
 
 /// Collapse candidates that share a volume ID down to one, at a canonical root.
 ///
 /// The survivor is the one [`is_more_canonical_root`] prefers; everything else
-/// with that ID is dropped. Candidates that hold the only copy of their ID pass
-/// through untouched, and the surviving order is first-seen, so a caller's own
-/// sort still decides presentation.
+/// with that ID is dropped, and a dropped mount at the survivor's own
+/// [`MountRootCandidate::content_anchor`] is handed to it as an alias root
+/// (#1391: a share's second mount, `/Volumes/testshare-1`). Candidates that hold
+/// the only copy of their ID pass through untouched, and the surviving order is
+/// first-seen, so a caller's own sort still decides presentation.
 ///
-/// Pure and order-independent: which root wins can't depend on the order the
-/// kernel happened to list the mounts in.
+/// Pure and order-independent: which root wins, and which aliases it carries,
+/// can't depend on the order the kernel happened to list the mounts in.
 pub fn collapse_by_volume_id<T: MountRootCandidate>(candidates: Vec<T>) -> Vec<T> {
-    let mut canonical: Vec<T> = Vec::with_capacity(candidates.len());
-    let mut index_of_id: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-
-    for candidate in candidates {
-        match index_of_id.get(candidate.volume_id()) {
-            Some(&at) => {
-                if is_more_canonical_root(candidate.mount_root(), canonical[at].mount_root()) {
-                    canonical[at] = candidate;
-                }
+    let mut winner_of_id: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut first_seen: Vec<String> = Vec::new();
+    for (at, candidate) in candidates.iter().enumerate() {
+        match winner_of_id.get(candidate.volume_id()) {
+            Some(&winner) if !is_more_canonical_root(candidate.mount_root(), candidates[winner].mount_root()) => {}
+            Some(_) => {
+                winner_of_id.insert(candidate.volume_id().to_string(), at);
             }
             None => {
-                index_of_id.insert(candidate.volume_id().to_string(), canonical.len());
-                canonical.push(candidate);
+                winner_of_id.insert(candidate.volume_id().to_string(), at);
+                first_seen.push(candidate.volume_id().to_string());
             }
         }
     }
 
-    canonical
+    // Every dropped mount that provably names the winner's own folder, in root order.
+    let mut aliases: Vec<(usize, String)> = candidates
+        .iter()
+        .enumerate()
+        .filter_map(|(at, candidate)| {
+            let winner = *winner_of_id.get(candidate.volume_id())?;
+            let same_folder = at != winner
+                && candidate
+                    .content_anchor()
+                    .is_some_and(|anchor| Some(anchor) == candidates[winner].content_anchor());
+            same_folder.then(|| (winner, candidate.mount_root().to_string()))
+        })
+        .collect();
+    aliases.sort_by(|a, b| a.1.cmp(&b.1));
+
+    let mut slots: Vec<Option<T>> = candidates.into_iter().map(Some).collect();
+    for (winner, root) in aliases {
+        if let Some(survivor) = slots[winner].as_mut() {
+            survivor.add_alias_root(&root);
+        }
+    }
+    first_seen
+        .iter()
+        .filter_map(|id| slots[*winner_of_id.get(id)?].take())
+        .collect()
 }
 
 /// Whether `candidate` should win over `current` as a volume's published root:
@@ -159,6 +196,73 @@ mod tests {
             mount("vol-other", "/mnt/other"),
         ]);
         assert_eq!(roots(&collapsed), ["/mnt/data", "/mnt/other"]);
+    }
+
+    /// A candidate that knows where its mount sits in its filesystem, and keeps aliases.
+    #[derive(Debug)]
+    struct Anchored {
+        id: &'static str,
+        root: &'static str,
+        anchor: Option<&'static str>,
+        aliases: Vec<String>,
+    }
+
+    impl MountRootCandidate for Anchored {
+        fn volume_id(&self) -> &str {
+            self.id
+        }
+        fn mount_root(&self) -> &str {
+            self.root
+        }
+        fn content_anchor(&self) -> Option<&str> {
+            self.anchor
+        }
+        fn add_alias_root(&mut self, root: &str) {
+            self.aliases.push(root.to_string());
+        }
+    }
+
+    fn anchored(root: &'static str, anchor: Option<&'static str>) -> Anchored {
+        Anchored {
+            id: "smb-testshare",
+            root,
+            anchor,
+            aliases: Vec::new(),
+        }
+    }
+
+    /// #1391: a share's second mount names the same folder, so the survivor carries it as an
+    /// alias, whichever order the mounts arrive in.
+    #[test]
+    fn a_dropped_mount_at_the_same_anchor_becomes_the_survivors_alias() {
+        for order in [
+            vec![
+                anchored("/Volumes/testshare-1", Some("")),
+                anchored("/Volumes/testshare", Some("")),
+            ],
+            vec![
+                anchored("/Volumes/testshare", Some("")),
+                anchored("/Volumes/testshare-1", Some("")),
+            ],
+        ] {
+            let collapsed = collapse_by_volume_id(order);
+            assert_eq!(collapsed.len(), 1);
+            assert_eq!(collapsed[0].root, "/Volumes/testshare");
+            assert_eq!(collapsed[0].aliases, ["/Volumes/testshare-1"]);
+        }
+    }
+
+    /// A mount at another folder of the share (`mount_smbfs //server/share/sub`), or one whose
+    /// anchor nobody can prove (a Linux bind mount), names other folders: no alias.
+    #[test]
+    fn a_dropped_mount_at_another_or_an_unknown_anchor_is_no_alias() {
+        let collapsed = collapse_by_volume_id(vec![
+            anchored("/Volumes/testshare", Some("")),
+            anchored("/Volumes/sub", Some("sub")),
+            anchored("/Volumes/unknown", None),
+        ]);
+        assert_eq!(collapsed[0].root, "/Volumes/sub", "shortest wins as before");
+        assert!(collapsed[0].aliases.is_empty());
     }
 
     #[test]

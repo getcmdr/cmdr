@@ -156,6 +156,7 @@ fn get_mounted_volumes_with(mounts: &[MountEntry], volume_id: impl Fn(&str) -> S
             favorite_target: None,
             root_label: None,
             mount_account: None,
+            alias_roots: Vec::new(),
         });
     }
 

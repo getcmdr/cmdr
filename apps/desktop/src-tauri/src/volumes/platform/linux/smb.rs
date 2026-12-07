@@ -219,6 +219,7 @@ mod enrichment_tests {
             favorite_target: None,
             root_label: None,
             mount_account: None,
+            alias_roots: Vec::new(),
         }];
         enrich_from_volume_registry(&mut locations);
 

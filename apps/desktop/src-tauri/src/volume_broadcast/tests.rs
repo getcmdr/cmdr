@@ -44,6 +44,7 @@ fn volume(id: &str) -> LocationInfo {
         favorite_target: None,
         root_label: None,
         mount_account: None,
+        alias_roots: Vec::new(),
     }
 }
 
@@ -360,6 +361,7 @@ fn volumes_changed_round_trips_through_json() {
                 landing_path: Some("/srv/test_dir".to_string()),
                 root_label: Some("test_share".to_string()),
                 mount_account: Some("test_user_1".to_string()),
+                alias_roots: Vec::new(),
                 ..server("/test_dir")
             },
         ],
