@@ -34,7 +34,6 @@ use cmdr_fs::volume::{
     StreamWritten, VolumeReadStream,
 };
 use std::ops::ControlFlow;
-use std::path::Path;
 use unicode_normalization::UnicodeNormalization;
 
 /// How a case- and normalization-insensitive backend compares two names.
@@ -308,11 +307,11 @@ impl Volume for RecordingDest {
 
 /// Five sources, enough to take the concurrent path (`>= 3` and a window above
 /// 1), each with distinguishable content.
-async fn five_sources() -> (Arc<InMemoryVolume>, Vec<PathBuf>) {
+async fn five_sources() -> (Arc<InMemoryVolume>, Vec<AppPathBuf>) {
     sources_named(&["doc-0.txt", "doc-1.txt", "doc-2.txt", "doc-3.txt", "doc-4.txt"]).await
 }
 
-async fn sources_named(names: &[&str]) -> (Arc<InMemoryVolume>, Vec<PathBuf>) {
+async fn sources_named(names: &[&str]) -> (Arc<InMemoryVolume>, Vec<AppPathBuf>) {
     let source = Arc::new(InMemoryVolume::new("source").with_space_info(10_000_000, 10_000_000));
     let mut paths = Vec::new();
     for name in names {
@@ -324,7 +323,7 @@ async fn sources_named(names: &[&str]) -> (Arc<InMemoryVolume>, Vec<PathBuf>) {
             )
             .await
             .expect("seed a source file");
-        paths.push(PathBuf::from(path));
+        paths.push(crate::testing::app_path_buf(&path));
     }
     (source, paths)
 }
@@ -332,7 +331,7 @@ async fn sources_named(names: &[&str]) -> (Arc<InMemoryVolume>, Vec<PathBuf>) {
 async fn run_copy(
     engine: &TestOperations,
     source: &Arc<InMemoryVolume>,
-    paths: &[PathBuf],
+    paths: &[AppPathBuf],
     dest: &Arc<RecordingDest>,
     dest_dir: &str,
     conflict_resolution: ConflictResolution,
@@ -349,9 +348,9 @@ async fn run_copy(
         guard.id().as_str(),
         &state,
         Arc::clone(source) as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(paths),
+        paths,
         Arc::clone(dest) as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new(dest_dir)),
+        &crate::testing::app_path_buf(dest_dir),
         &config,
     )
     .await
@@ -694,11 +693,7 @@ async fn a_directory_source_still_merges_and_keeps_destination_only_files() {
         .create_file(app_path!("/photos/new.jpg"), b"new photo")
         .await
         .expect("seed a file inside the source directory");
-    let paths = vec![
-        PathBuf::from("/loose-a.txt"),
-        PathBuf::from("/loose-b.txt"),
-        PathBuf::from("/photos"),
-    ];
+    let paths = crate::testing::app_path_bufs(["/loose-a.txt", "/loose-b.txt", "/photos"]);
 
     let dest = RecordingDest::new();
     dest.inner

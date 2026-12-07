@@ -69,15 +69,14 @@ async fn copy(
     dest: &Arc<dyn Volume>,
     config: &VolumeCopyConfig,
 ) -> Result<(), WriteFailure> {
-    let sources: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
     copy_volumes_with_progress(
         Arc::clone(events) as Arc<dyn OperationEventSink>,
         "op-tree-rows",
         state,
         Arc::clone(source),
-        &crate::testing::app_paths_of(&sources),
+        &crate::testing::app_path_bufs(sources),
         Arc::clone(dest),
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         config,
     )
     .await
@@ -394,7 +393,7 @@ async fn a_same_volume_move_shows_one_row_per_item_and_reports_each_rename() {
         &state,
         Arc::clone(&volume),
         &crate::testing::app_paths_of(&[PathBuf::from("/src/file.txt"), PathBuf::from("/src/folder")]),
-        &crate::testing::app_path_of(Path::new("/dest")),
+        app_path!("/dest"),
         &VolumeCopyConfig::default(),
     )
     .await
@@ -469,7 +468,7 @@ async fn a_same_volume_merge_that_kept_its_source_never_reports_it_removed_on_a_
         &state,
         volume,
         &crate::testing::app_paths_of(&[PathBuf::from("/src/keep")]),
-        &crate::testing::app_path_of(Path::new("/dest")),
+        app_path!("/dest"),
         &config,
     )
     .await
@@ -508,7 +507,7 @@ async fn a_cross_volume_move_reports_each_source_twice_and_the_sweep_has_the_las
         Arc::clone(&source),
         &crate::testing::app_paths_of(&[PathBuf::from("/src/keep"), PathBuf::from("/src/solo.txt")]),
         Arc::clone(&dest),
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &config,
     )
     .await
@@ -548,7 +547,7 @@ async fn a_one_folder_transfer_completes_counting_its_files_not_its_sources() {
             conflict_resolution: ConflictResolution::Skip,
             ..VolumeCopyConfig::default()
         };
-        let sources = [PathBuf::from("/src/folder"), PathBuf::from("/src/clash.txt")];
+        let sources = ["/src/folder", "/src/clash.txt"];
         let sink = Arc::clone(&events) as Arc<dyn OperationEventSink>;
         let result = if kind == "copy" {
             copy_volumes_with_progress(
@@ -556,9 +555,9 @@ async fn a_one_folder_transfer_completes_counting_its_files_not_its_sources() {
                 "op-leaf-count",
                 &state,
                 Arc::clone(&source),
-                &crate::testing::app_paths_of(&sources),
+                &crate::testing::app_path_bufs(sources),
                 Arc::clone(&dest),
-                &crate::testing::app_path_of(Path::new("/")),
+                app_path!("/"),
                 &config,
             )
             .await
@@ -568,9 +567,9 @@ async fn a_one_folder_transfer_completes_counting_its_files_not_its_sources() {
                 "op-leaf-count",
                 &state,
                 Arc::clone(&source),
-                &crate::testing::app_paths_of(&sources),
+                &crate::testing::app_path_bufs(sources),
                 Arc::clone(&dest),
-                &crate::testing::app_path_of(Path::new("/")),
+                app_path!("/"),
                 &config,
             )
             .await
@@ -607,7 +606,7 @@ async fn a_skipped_top_level_file_never_steps_the_file_bar_back() {
             progress_interval_ms: 0,
             ..VolumeCopyConfig::default()
         };
-        let sources = [PathBuf::from("/src/a folder"), PathBuf::from("/src/z clash.txt")];
+        let sources = ["/src/a folder", "/src/z clash.txt"];
         let sink = Arc::clone(&events) as Arc<dyn OperationEventSink>;
         let result = if kind == "copy" {
             copy_volumes_with_progress(
@@ -615,9 +614,9 @@ async fn a_skipped_top_level_file_never_steps_the_file_bar_back() {
                 "op-skip-tick",
                 &state,
                 Arc::clone(&source),
-                &crate::testing::app_paths_of(&sources),
+                &crate::testing::app_path_bufs(sources),
                 Arc::clone(&dest),
-                &crate::testing::app_path_of(Path::new("/")),
+                app_path!("/"),
                 &config,
             )
             .await
@@ -627,9 +626,9 @@ async fn a_skipped_top_level_file_never_steps_the_file_bar_back() {
                 "op-skip-tick",
                 &state,
                 Arc::clone(&source),
-                &crate::testing::app_paths_of(&sources),
+                &crate::testing::app_path_bufs(sources),
                 Arc::clone(&dest),
-                &crate::testing::app_path_of(Path::new("/")),
+                app_path!("/"),
                 &config,
             )
             .await

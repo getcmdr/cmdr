@@ -24,7 +24,6 @@
 use super::test_support::{SlowSource, TierOneWitnessDest, WedgedOpenSource, WedgedThenWorkingDest, make_state};
 use super::*;
 use cmdr_fs::app_path;
-use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -64,11 +63,11 @@ async fn copy_one(
 ) -> Result<u64, VolumeError> {
     copy_single_path(
         source,
-        &crate::testing::app_path_of(Path::new(source_path)),
+        &crate::testing::app_path_buf(source_path),
         Some(false),
         SourceFileFacts::default(),
         dest,
-        &crate::testing::app_path_of(Path::new("/a.txt")),
+        app_path!("/a.txt"),
         state,
         &CreatedPaths::default(),
         progress,

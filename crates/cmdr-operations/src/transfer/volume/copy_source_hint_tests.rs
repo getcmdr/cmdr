@@ -38,7 +38,10 @@ fn seed_preview_without_per_path(
 ) {
     engine.stores().previews().seed_incoherent_scan_result_for_test(
         preview_id.to_string(),
-        sources.iter().map(PathBuf::from).collect(),
+        sources
+            .iter()
+            .map(|text| crate::testing::engine_path_text(text))
+            .collect(),
         file_count,
         total_bytes,
     );
@@ -207,7 +210,7 @@ async fn directory_source_copies_when_preview_carries_no_per_path_serial() {
         Arc::clone(&source),
         &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &config,
     )
     .await;
@@ -260,7 +263,7 @@ async fn directory_source_copies_when_preview_carries_no_per_path_concurrent() {
             PathBuf::from("/loose_b.bin"),
         ]),
         Arc::clone(&dest),
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &config,
     )
     .await;
@@ -319,7 +322,7 @@ async fn failed_directory_copy_spares_preexisting_dest_dir_serial() {
         Arc::clone(&source),
         &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &config,
     )
     .await;
@@ -367,7 +370,7 @@ async fn failed_directory_copy_spares_preexisting_dest_dir_concurrent() {
             PathBuf::from("/loose_b.bin"),
         ]),
         Arc::clone(&dest),
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &config,
     )
     .await;

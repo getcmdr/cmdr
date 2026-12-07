@@ -54,7 +54,10 @@ async fn source_with(count: usize) -> Arc<dyn Volume> {
                 )
                 .await
                 .unwrap();
-            source.set_modified_at(Path::new(&path), Some(SOURCE_MODIFIED));
+            source.set_modified_at(
+                AppPath::from_normalized(&path).expect("a canonical path"),
+                Some(SOURCE_MODIFIED),
+            );
         }
     }
     source

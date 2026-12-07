@@ -436,8 +436,8 @@ async fn assert_new_data_survives(dest_inner: &Arc<InMemoryVolume>, expected_new
     // Find any path whose content equals the new bytes.
     let mut found = false;
     for e in &entries {
-        let p = PathBuf::from(&e.path);
-        if let Ok(mut stream) = dest_inner.open_read_stream(&AppPath::legacy_unchecked(&p)).await {
+        let p = AppPath::from_listed_row(&e.path).expect("a listed row");
+        if let Ok(mut stream) = dest_inner.open_read_stream(&p).await {
             let mut buf = Vec::new();
             while let Some(Ok(chunk)) = stream.next_chunk().await {
                 buf.extend_from_slice(&chunk);

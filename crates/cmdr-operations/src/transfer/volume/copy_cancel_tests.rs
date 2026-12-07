@@ -35,7 +35,7 @@ const TEST_DRAIN: Duration = Duration::from_millis(150);
 
 /// Three wedged sources plus (optionally) one that lands immediately, so the
 /// driver fills its window, parks on `in_flight.next()`, and stays there.
-async fn wedged_fixture(with_a_landed_file: bool) -> (Fixture, Vec<PathBuf>) {
+async fn wedged_fixture(with_a_landed_file: bool) -> (Fixture, Vec<AppPathBuf>) {
     let fx = fixture(CHUNK as u64 * 4);
     let mut sources = Vec::new();
     if with_a_landed_file {
@@ -45,7 +45,7 @@ async fn wedged_fixture(with_a_landed_file: bool) -> (Fixture, Vec<PathBuf>) {
             .create_file(app_path!("/landed.txt"), b"")
             .await
             .unwrap();
-        sources.push(PathBuf::from("/landed.txt"));
+        sources.push(app_path!("/landed.txt").to_owned());
     }
     for name in ["/wedge-a.bin", "/wedge-b.bin", "/wedge-c.bin"] {
         fx.source_inner
@@ -55,7 +55,7 @@ async fn wedged_fixture(with_a_landed_file: bool) -> (Fixture, Vec<PathBuf>) {
             )
             .await
             .unwrap();
-        sources.push(PathBuf::from(name));
+        sources.push(crate::testing::app_path_buf(name));
     }
     (fx, sources)
 }
@@ -83,7 +83,7 @@ async fn cancel_reaches_a_driver_parked_on_its_in_flight_tasks() {
     let config = VolumeCopyConfig::default();
 
     let typed_dest = crate::testing::app_path_of(Path::new("/"));
-    let typed_sources = crate::testing::app_paths_of(&sources);
+    let typed_sources = sources.clone();
     let copy = copy_volumes_with_progress(
         events.clone(),
         op.id().as_str(),
@@ -135,7 +135,7 @@ async fn rollback_reaches_a_parked_driver_and_undoes_what_landed() {
     let config = VolumeCopyConfig::default();
 
     let typed_dest = crate::testing::app_path_of(Path::new("/"));
-    let typed_sources = crate::testing::app_paths_of(&sources);
+    let typed_sources = sources.clone();
     let copy = copy_volumes_with_progress(
         events.clone(),
         op.id().as_str(),
@@ -197,7 +197,7 @@ async fn a_task_that_never_winds_down_is_abandoned_at_the_deadline() {
     let config = VolumeCopyConfig::default();
 
     let typed_dest = crate::testing::app_path_of(Path::new("/"));
-    let typed_sources = crate::testing::app_paths_of(&sources);
+    let typed_sources = sources.clone();
     let copy = copy_volumes_with_progress(
         events.clone(),
         op.id().as_str(),
@@ -270,7 +270,7 @@ async fn an_abort_shortens_the_drain_window_a_cancel_already_armed() {
             )
             .await
             .unwrap();
-        sources.push(PathBuf::from(name));
+        sources.push(crate::testing::app_path_buf(name));
     }
 
     let events = Arc::new(CollectorEventSink::new());
@@ -278,7 +278,7 @@ async fn an_abort_shortens_the_drain_window_a_cancel_already_armed() {
     let config = VolumeCopyConfig::default();
 
     let typed_dest = crate::testing::app_path_of(Path::new("/"));
-    let typed_sources = crate::testing::app_paths_of(&sources);
+    let typed_sources = sources.clone();
     let copy = copy_volumes_with_progress(
         events.clone(),
         op.id().as_str(),
@@ -354,19 +354,19 @@ async fn refusing_a_conflict_prompt_mid_copy_sweeps_the_partials_and_reports_can
             )
             .await
             .unwrap();
-        sources.push(PathBuf::from(name));
+        sources.push(crate::testing::app_path_buf(&name));
     }
     // Empty ⇒ lands without a permit, freeing the eighth slot for the clash.
     fx.source_inner
         .create_file(app_path!("/b-landed.txt"), b"")
         .await
         .unwrap();
-    sources.push(PathBuf::from("/b-landed.txt"));
+    sources.push(app_path!("/b-landed.txt").to_owned());
     fx.source_inner
         .create_file(app_path!("/c-clash.bin"), &vec![0xAB; CHUNK * 16])
         .await
         .unwrap();
-    sources.push(PathBuf::from("/c-clash.bin"));
+    sources.push(app_path!("/c-clash.bin").to_owned());
     fx.dest_inner
         .create_file(app_path!("/c-clash.bin"), b"the user's own file")
         .await
@@ -399,7 +399,7 @@ async fn refusing_a_conflict_prompt_mid_copy_sweeps_the_partials_and_reports_can
             op.id().as_str(),
             op.state(),
             Arc::clone(&fx.source),
-            &crate::testing::app_paths_of(&sources),
+            &sources.clone(),
             Arc::clone(&fx.dest),
             &crate::testing::app_path_of(Path::new("/")),
             &config,
@@ -475,16 +475,16 @@ async fn rollback_undoes_what_an_abandoned_folder_task_already_landed() {
             .unwrap();
     }
     let sources = vec![
-        PathBuf::from("/folder"),
-        PathBuf::from("/wedge-b.bin"),
-        PathBuf::from("/wedge-c.bin"),
+        app_path!("/folder").to_owned(),
+        app_path!("/wedge-b.bin").to_owned(),
+        app_path!("/wedge-c.bin").to_owned(),
     ];
     let events = Arc::new(CollectorEventSink::new());
     let op = engine.register_state("rollback-abandoned-folder-task", make_state(&engine));
     let config = VolumeCopyConfig::default();
 
     let typed_dest = crate::testing::app_path_of(Path::new("/"));
-    let typed_sources = crate::testing::app_paths_of(&sources);
+    let typed_sources = sources.clone();
     let copy = copy_volumes_with_progress(
         events.clone(),
         op.id().as_str(),

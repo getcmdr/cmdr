@@ -78,14 +78,13 @@ async fn run_move(
 ) -> (Result<(), WriteOperationError>, Arc<CollectorEventSink>) {
     let events = Arc::new(CollectorEventSink::new());
     let as_volume: Arc<dyn Volume> = volume.clone();
-    let sources: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
     let result = move_within_same_volume_with_progress(
         events.clone(),
         "op-move-by-copy",
         state,
         as_volume,
-        &crate::testing::app_paths_of(&sources),
-        &crate::testing::app_path_of(Path::new(dest)),
+        &crate::testing::app_path_bufs(sources),
+        &crate::testing::app_path_buf(dest),
         &VolumeCopyConfig {
             progress_interval_ms: 0,
             ..VolumeCopyConfig::default()

@@ -367,8 +367,10 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   Windows host, so on macOS and Linux `C:/x` keys as `/C:/x`, as `Path` read it), and parent, name, subtree, and rename
   re-keying are the app path's own arithmetic, so `/a\b.txt` is one name in `/` on every host and `foo\..` a name. What
   a test sees stays `Path`'s text: a listing's `name` and `path` and an error's path decode an escaped name and spell it
-  lossily (`keys.rs::lossy`). The `std::path` test helpers (`set_modified_at`, `plant_symlink`, the builders) cross once
-  through `in_memory.rs::app_of`, and `canonicalize` and the scan recorder back through `std_of`. Pinned by
+  lossily (`keys.rs::lossy`). The per-entry test helpers (`set_modified_at`, `set_carried_metadata`, the
+  `set_reported_*` and `set_*_failing` hooks) take a `FixturePath`, an app path as is or a `std::path` value, so a typed
+  cell needs no `std::path` value to point at an entry; a `std::path` argument (and `plant_symlink`, the builders)
+  crosses once through `in_memory.rs::app_of`, and `canonicalize` and the scan recorder back through `std_of`. Pinned by
   `in_memory_test.rs::a_backslash_is_part_of_a_name_on_every_host`.
 - **`ChildName` refuses by the host's flavor** (`is_plain_name`): on Windows also `\` (a separator) and `:` (a stream,
   or a drive-relative path), since a native join would land the item in a subfolder or a stream. Reserved names and

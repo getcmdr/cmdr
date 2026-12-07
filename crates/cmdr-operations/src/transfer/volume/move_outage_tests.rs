@@ -110,7 +110,7 @@ async fn move_from(
         source,
         &crate::testing::app_paths_of(&[PathBuf::from(path)]),
         Arc::clone(dest) as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &VolumeCopyConfig::default(),
     )
     .await

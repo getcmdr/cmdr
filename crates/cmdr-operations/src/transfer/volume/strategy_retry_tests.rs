@@ -24,7 +24,6 @@ use super::test_support::{FlakyDest, make_state};
 use super::*;
 use crate::transfer::transfer_driver::LeafProgressLedger;
 use cmdr_fs::app_path;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -54,11 +53,11 @@ async fn copy_one(
     // (they copy one known file), so drop the path the engine attaches.
     copy_single_path(
         source,
-        &crate::testing::app_path_of(Path::new("/a.txt")),
+        app_path!("/a.txt"),
         Some(false),
         SourceFileFacts::default(),
         dest,
-        &crate::testing::app_path_of(Path::new(dest_path)),
+        &crate::testing::app_path_buf(dest_path),
         state,
         &CreatedPaths::default(),
         &LeafProgressLedger::silent_source(Arc::clone(state)),
@@ -392,11 +391,11 @@ async fn a_retried_child_is_recorded_in_the_rollback_ledger_exactly_once() {
     let created = CreatedPaths::default();
     copy_single_path(
         &source,
-        &crate::testing::app_path_of(Path::new("/tree")),
+        app_path!("/tree"),
         Some(true),
         SourceFileFacts::default(),
         &dest,
-        &crate::testing::app_path_of(Path::new("/tree")),
+        app_path!("/tree"),
         guard.state(),
         &created,
         &LeafProgressLedger::silent_source(Arc::clone(guard.state())),
