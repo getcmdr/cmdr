@@ -37,8 +37,15 @@ pub(crate) fn ts_type_of_event(event: &str) -> &'static str {
 }
 
 /// The top-level keys of `export type <name> = { ... }`; none for a fieldless fact, which
-/// specta writes as `Record<string, never>`.
+/// specta writes as `Record<string, never>`. Follows an alias (`export type DirStats =
+/// DirStatsWire`, a type serialized through a wire mirror) to the object it names.
 pub(crate) fn ts_keys(name: &str) -> BTreeSet<String> {
+    let alias_prefix = format!("export type {name} = ");
+    if let Some(target) = BINDINGS.lines().find_map(|l| l.strip_prefix(alias_prefix.as_str()))
+        && target.chars().all(|c| c.is_ascii_alphanumeric())
+    {
+        return ts_keys(target);
+    }
     if BINDINGS
         .lines()
         .any(|l| l == format!("export type {name} = Record<string, never>"))

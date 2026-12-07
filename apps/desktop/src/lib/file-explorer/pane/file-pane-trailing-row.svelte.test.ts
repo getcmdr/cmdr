@@ -64,10 +64,12 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => {
       totalDirs: 3,
       totalSize: 0,
       totalPhysicalSize: 0,
+      totalSmartSize: 0,
       selectedFiles: null,
       selectedDirs: null,
       selectedSize: null,
       selectedPhysicalSize: null,
+      selectedSmartSize: null,
     }),
     setListingIncludeHidden: vi
       .fn()

@@ -142,6 +142,7 @@ describe('FullList a11y', () => {
         recursiveFileCount: 7,
         recursiveDirCount: 1,
         recursiveHasSymlinks: false,
+        shownSize: { logical: 36_860, physical: 40_960, smart: 36_860 },
         recursiveSizeComplete: true,
       },
     ])

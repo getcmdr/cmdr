@@ -222,6 +222,29 @@ fn an_entry_without_an_on_disk_size_counts_its_content_size_toward_the_physical_
     assert_eq!(stats.selected_physical_size, Some(7 + 9));
 }
 
+/// #1357: the "smart" sums add each row's smart size, so selecting only dataless iCloud files
+/// (on disk 0, so each shows its content size) can't pass a total whose on-disk sum is small.
+/// Applying the rule to the aggregates instead read "1 MB of 4 KB" here.
+#[test]
+fn a_selection_of_dataless_files_stays_within_the_folders_smart_total() {
+    let entries = vec![
+        make_entry("normal.txt", false, Some(100), Some(4_096)),
+        make_entry("cloud-a.mov", false, Some(600_000), Some(0)),
+        make_entry("cloud-b.mov", false, Some(400_000), Some(0)),
+    ];
+    let listing = insert_test_listing("stats-dataless", entries);
+
+    let stats = listing
+        .engine()
+        .inner
+        .get_listing_stats(listing.id(), true, Some(&[1, 2]))
+        .unwrap();
+
+    assert_eq!(stats.selected_smart_size, Some(1_000_000));
+    assert_eq!(stats.total_smart_size, 100 + 1_000_000);
+    assert!(stats.selected_smart_size.unwrap() <= stats.total_smart_size);
+}
+
 #[test]
 fn test_stats_entries_without_sizes() {
     // Entries where size is None (e.g., network volumes that don't report sizes)

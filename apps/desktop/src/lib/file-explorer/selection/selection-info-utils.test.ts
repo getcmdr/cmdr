@@ -271,7 +271,7 @@ describe('getSizeDisplay', () => {
 
   it('returns formatted triads for file with size', () => {
     const entry = createFileEntry({ size: 1234567 })
-    const result = getSizeDisplay(entry, false)
+    const result = getSizeDisplay(entry, false, 1234567)
     expect(result).not.toBe('DIR')
     expect(result).not.toBeNull()
     expect(Array.isArray(result)).toBe(true)

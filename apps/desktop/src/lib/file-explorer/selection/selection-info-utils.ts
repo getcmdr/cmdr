@@ -175,12 +175,11 @@ export function getSizeDisplay(
 ): { value: string; tierClass: string }[] | 'DIR' | null {
   if (!entry || isBrokenSymlink) return null
   const opts = formatOpts ?? { unit: 'bytes' as const, format: 'binary' as const }
-  // `!= null` because the Rust wire format serializes Optional fields as `null`
-  // (see Group A migration in `getDisplaySize` doc).
+  // `displaySize` is the backend's per-row shown size (`shownSize`), so a missing one means
+  // there's no size to show; ❌ never fall back to `entry.size`, which skips the setting.
   if (entry.isDirectory) return displaySize != null ? formatSizeForDisplay(displaySize, opts) : 'DIR'
-  const size = displaySize ?? entry.size
-  if (size == null) return null
-  return formatSizeForDisplay(size, opts)
+  if (displaySize == null) return null
+  return formatSizeForDisplay(displaySize, opts)
 }
 
 /** Checks if entry is a broken symlink */

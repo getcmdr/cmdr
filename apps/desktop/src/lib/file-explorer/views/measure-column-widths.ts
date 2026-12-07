@@ -22,7 +22,7 @@ import {
   getDirSizeDisplayState,
   LOWER_BOUND_GLYPH,
   extCellText,
-  getDisplaySize,
+  shownSize,
   hasSizeMismatch,
   showsPausedSizeWarning,
   wordGitMeta,
@@ -243,7 +243,7 @@ function sizeTextForEntry(
     return wordGitMeta(entry.gitMeta).override ?? ''
   }
   if (entry.isDirectory) {
-    const s = getDisplaySize(entry.recursiveSize, entry.recursivePhysicalSize, sizeDisplayMode)
+    const s = shownSize(entry.shownSize, sizeDisplayMode)
     // Mirror FullList's honest-size render decision (same `getDirSizeDisplayState`):
     // `'dir'`/`'scanning'` (size unknown — not enriched yet, or an incomplete subtree
     // with nothing known below) → the `<dir>` placeholder; lower-bound → `≥` prefix +
@@ -257,7 +257,7 @@ function sizeTextForEntry(
     const prefix = state === 'lower-bound' ? LOWER_BOUND_GLYPH : ''
     return prefix + sizeCellText(s ?? 0, sizeFormatOpts)
   }
-  const s = getDisplaySize(entry.size, entry.physicalSize, sizeDisplayMode)
+  const s = shownSize(entry.shownSize, sizeDisplayMode)
   return s !== undefined ? sizeCellText(s, sizeFormatOpts) : ''
 }
 
@@ -273,7 +273,7 @@ function pausedWarningForEntry(
   isUpdating: boolean,
 ): boolean {
   if (!ctx.sizesPaused || !entry.isDirectory || isRestricted || entry.gitMeta != null) return false
-  const s = getDisplaySize(entry.recursiveSize, entry.recursivePhysicalSize, ctx.sizeDisplayMode)
+  const s = shownSize(entry.shownSize, ctx.sizeDisplayMode)
   const state = getDirSizeDisplayState(s, entry.recursiveSizeComplete, entry.recursiveSizeStale, isUpdating)
   return showsPausedSizeWarning(state, true)
 }
@@ -431,7 +431,7 @@ export function computeFullListColumnWidths(args: {
   // The ".." row borrows the current folder's recursive size, often the largest
   // number in the listing, so fold it in or the column snaps wider the moment it loads.
   if (parentDirStats) {
-    const s = getDisplaySize(parentDirStats.recursiveSize, parentDirStats.recursivePhysicalSize, sizeDisplayMode)
+    const s = shownSize(parentDirStats.shownSize, sizeDisplayMode)
     if (s !== undefined) {
       const w = measureNum(sizeCellText(s, sizeFormatOpts)) + sizeIconSuffixMax
       if (w > sizeMax) sizeMax = w

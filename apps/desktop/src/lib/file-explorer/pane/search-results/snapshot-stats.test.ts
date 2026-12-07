@@ -11,15 +11,20 @@ import { describe, it, expect } from 'vitest'
 import type { SearchResultEntry } from '#lib/ipc/bindings.js'
 import { computeSnapshotStats } from './snapshot-stats'
 
+/** A hit as the backend sends it: a file's shown sizes are its content size; a folder's are none. */
 function row(overrides: Partial<SearchResultEntry> = {}): SearchResultEntry {
+  const isDirectory = overrides.isDirectory ?? false
+  const size = overrides.size === undefined ? 100 : overrides.size
+  const shown = isDirectory ? null : size
   return {
     name: 'a.jpg',
     path: '/Users/test/Downloads/a.jpg',
     parentPath: '/Users/test/Downloads',
-    isDirectory: false,
-    size: 100,
+    isDirectory,
+    size,
     modifiedAt: 1_700_000_000,
     iconId: 'file',
+    shownSize: { logical: shown, physical: shown, smart: shown },
     ...overrides,
   }
 }
@@ -40,10 +45,15 @@ describe('computeSnapshotStats', () => {
     expect(stats.totalSize).toBe(40)
   })
 
-  it('mirrors the logical total into the on-disk total, so the "on disk" setting still shows a figure', () => {
-    const stats = computeSnapshotStats([row({ size: 100 })], [0])
-    expect(stats.totalPhysicalSize).toBe(stats.totalSize)
-    expect(stats.selectedPhysicalSize).toBe(stats.selectedSize)
+  it('sums the on-disk and smart sizes the backend gave each row', () => {
+    const stats = computeSnapshotStats(
+      [row({ size: 100 }), row({ size: 50, shownSize: { logical: 50, physical: 4_096, smart: 50 } })],
+      [0],
+    )
+    expect(stats.totalPhysicalSize).toBe(100 + 4_096)
+    expect(stats.totalSmartSize).toBe(150)
+    expect(stats.selectedPhysicalSize).toBe(100)
+    expect(stats.selectedSmartSize).toBe(100)
   })
 
   it('reports null selection fields when nothing is selected', () => {
@@ -52,6 +62,7 @@ describe('computeSnapshotStats', () => {
     expect(stats.selectedDirs).toBeNull()
     expect(stats.selectedSize).toBeNull()
     expect(stats.selectedPhysicalSize).toBeNull()
+    expect(stats.selectedSmartSize).toBeNull()
   })
 
   it('folds only the rows the selection names', () => {

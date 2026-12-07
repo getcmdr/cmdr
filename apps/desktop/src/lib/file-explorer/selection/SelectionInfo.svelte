@@ -22,7 +22,8 @@
     } from '#lib/settings/reactive-settings.svelte.js'
     import DateLabel from '#lib/ui/DateLabel.svelte'
     import {
-        getDisplaySize,
+        shownSize,
+        shownStatsSizes,
         getDirSizeDisplayState,
         isDirSizeUpdating,
         LOWER_BOUND_GLYPH,
@@ -196,15 +197,7 @@
     const displayName = $derived(entry?.name ?? '')
     const isDirectory = $derived(entry?.isDirectory ?? false)
     const isBrokenSymlink = $derived(checkBrokenSymlink(entry))
-    const displaySize = $derived(
-        entry
-            ? getDisplaySize(
-                  isDirectory ? entry.recursiveSize : entry.size,
-                  isDirectory ? entry.recursivePhysicalSize : entry.physicalSize,
-                  sizeDisplayMode,
-              )
-            : undefined,
-    )
+    const displaySize = $derived(shownSize(entry?.shownSize, sizeDisplayMode))
     const sizeDisplay = $derived(getSizeDisplay(entry, isBrokenSymlink, displaySize, sizeFormatOpts))
     // Per-folder size-column state, shared with FullList via getDirSizeDisplayState.
     // `dirActive` = the folder's size is unsettled: a full scan/aggregation is
@@ -307,11 +300,11 @@
     const totalLogicalSize = $derived(stats?.totalSize ?? 0)
     const totalPhysicalSize = $derived(stats?.totalPhysicalSize ?? 0)
 
-    // Apply the user's size display preference to selection totals
-    const selectedSize = $derived(
-        getDisplaySize(selectedLogicalSize, selectedPhysicalSize, sizeDisplayMode) ?? selectedLogicalSize,
-    )
-    const totalSize = $derived(getDisplaySize(totalLogicalSize, totalPhysicalSize, sizeDisplayMode) ?? totalLogicalSize)
+    // The user's size display setting picks which of the backend's sums to show; each sums the
+    // rows' own shown sizes, so the selection never passes the total (#1357).
+    const shownSizes = $derived(stats ? shownStatsSizes(stats, sizeDisplayMode) : null)
+    const selectedSize = $derived(shownSizes?.selected ?? 0)
+    const totalSize = $derived(shownSizes?.total ?? 0)
 
     const hasFiles = $derived(totalFiles > 0)
     const hasDirs = $derived(totalDirs > 0)

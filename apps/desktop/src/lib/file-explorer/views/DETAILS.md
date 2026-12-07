@@ -59,9 +59,13 @@ two flags that happen to agree. `foldEntries` calls it ONCE per row and feeds th
 cell: the icon suffix, and `getDirSizeDisplayState` for the text, which needs it because an in-flux row drops its `≥`.
 Measure the text without the flag and the column reserves a character the cell never draws.
 
-**A file's size cell is dual-valued (logical vs physical on disk).** `full-list-utils.ts::getDisplaySize()` picks
-between them per the `listing.sizeDisplay` setting (logical / physical / smart), `hasSizeMismatch()` decides whether the
-two disagree enough to warn, and a `circle-alert` `<Icon>` marks the row when they do, gated by
+**A file's size cell is dual-valued (logical vs physical on disk).** Which one a row shows under each
+`listing.sizeDisplay` setting (logical / physical / smart) is the BACKEND's call: `ShownSizes::of` in
+`crates/cmdr-fs/src/entry/shown_size.rs` is the one copy of the rule, serialized per row as `shownSize` (on `FileEntry`,
+`DirStats`, and `SearchResultEntry`) and summed for the status bar in `ListingStats` (#1357: summing each row's smart
+size keeps a selection within its folder's total). `full-list-utils.ts::shownSize()` / `shownStatsSizes()` only pick the
+field the setting names; ❌ never re-derive a shown size from `size` / `physicalSize`. `hasSizeMismatch()` decides
+whether the two disagree enough to warn, and a `circle-alert` `<Icon>` marks the row when they do, gated by
 `listing.sizeMismatchWarning`. `buildFileSizeTooltip()` / `buildDirSizeTooltip()` / `buildSelectionSizeTooltip()` spell
 the pair out on hover. `measure-column-widths.ts` takes the SAME options, so the column shrink-wraps the text actually
 rendered.

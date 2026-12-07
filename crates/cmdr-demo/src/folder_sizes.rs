@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::entry::{FileEntry, ShownSizes};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{DirectoryChange, HeldAt, InMemoryVolume, SubtreeTotals};
 use cmdr_listing::host::ListingIndex;
@@ -244,6 +244,9 @@ pub struct DirStats {
     recursive_size_complete: bool,
     /// Never: every change recounts its folders.
     recursive_size_stale: bool,
+    /// What the folder's Size cell shows under each "Size display" setting; fixed
+    /// at [`Self::of`], since a reading never changes after it.
+    shown_size: ShownSizes,
 }
 
 impl DirStats {
@@ -271,6 +274,7 @@ impl DirStats {
             recursive_size_pending: false,
             recursive_size_complete: true,
             recursive_size_stale: false,
+            shown_size: ShownSizes::of(Some(totals.size), Some(totals.physical_size)),
         }
     }
 }

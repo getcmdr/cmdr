@@ -52,10 +52,12 @@ const STATS = {
   totalDirs: 5,
   totalSize: 1_000_000,
   totalPhysicalSize: 1_000_000,
+  totalSmartSize: 1_000_000,
   selectedFiles: null,
   selectedDirs: null,
   selectedSize: null,
   selectedPhysicalSize: null,
+  selectedSmartSize: null,
 }
 
 function mountFileInfo(entry: ReturnType<typeof makeRemoteDir>): HTMLElement {
@@ -82,6 +84,7 @@ describe('SelectionInfo Brief file-info for entries with no reported permissions
       makeRemoteDir({
         recursiveSize: 1024,
         recursivePhysicalSize: 1024,
+        shownSize: { logical: 1024, physical: 1024, smart: 1024 },
         recursiveFileCount: 3,
         recursiveDirCount: 1,
         recursiveSizeComplete: true,

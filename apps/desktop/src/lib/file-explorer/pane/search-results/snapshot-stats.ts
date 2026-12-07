@@ -11,72 +11,60 @@
  * It runs on up to `SNAPSHOT_ENTRIES_CAP` (10,000) rows per selection change,
  * which measures in the tens of microseconds — nothing worth caching.
  *
- * Two honesty notes:
- * - A `SearchResultEntry` carries no PHYSICAL size, so the on-disk totals mirror
- *   the logical ones. Leaving them at 0 would make the "on disk" size setting
- *   render `0 bytes` for a real selection, which is a worse lie than being a few
- *   blocks off.
- * - A folder row has no recursive size either, so it counts toward the row
- *   counts and contributes 0 bytes. A search hit is almost always a file, and a
- *   folder's subtree isn't part of what the user selected here anyway.
+ * It only adds up each row's `shownSize`, which the backend decides
+ * (`SearchResultEntry::shown_sizes`): a hit carries no on-disk size, so its
+ * on-disk and "smart" sizes are its content size, and a folder hit (no
+ * recursive size) shows none and adds 0 bytes, as its row shows.
  */
 
 import type { SearchResultEntry } from '#lib/ipc/bindings.js'
 import type { ListingStats } from '../../types'
+
+interface Fold {
+  files: number
+  dirs: number
+  logical: number
+  physical: number
+  smart: number
+}
+
+function fold(entries: Iterable<SearchResultEntry | undefined>): Fold {
+  const out: Fold = { files: 0, dirs: 0, logical: 0, physical: 0, smart: 0 }
+  for (const entry of entries) {
+    if (!entry) continue
+    if (entry.isDirectory) out.dirs += 1
+    else out.files += 1
+    out.logical += entry.shownSize.logical ?? 0
+    out.physical += entry.shownSize.physical ?? 0
+    out.smart += entry.shownSize.smart ?? 0
+  }
+  return out
+}
 
 /**
  * Folds `entries` (and the rows `selectedIndices` names) into the stats shape the
  * pane footer reads. An index past the end is ignored: a delete-sync can shrink the
  * snapshot a frame before the selection catches up.
  *
- * The four `selected*` fields are `null` for an empty selection, matching what the
+ * The `selected*` fields are `null` for an empty selection, matching what the
  * backend returns when a stats call names no indices.
  */
 export function computeSnapshotStats(
   entries: readonly SearchResultEntry[],
   selectedIndices: readonly number[],
 ): ListingStats {
-  let totalFiles = 0
-  let totalDirs = 0
-  let totalSize = 0
-  for (const entry of entries) {
-    if (entry.isDirectory) totalDirs += 1
-    else totalFiles += 1
-    totalSize += entry.size ?? 0
-  }
-
-  if (selectedIndices.length === 0) {
-    return {
-      totalFiles,
-      totalDirs,
-      totalSize,
-      totalPhysicalSize: totalSize,
-      selectedFiles: null,
-      selectedDirs: null,
-      selectedSize: null,
-      selectedPhysicalSize: null,
-    }
-  }
-
-  let selectedFiles = 0
-  let selectedDirs = 0
-  let selectedSize = 0
-  for (const index of selectedIndices) {
-    const entry = entries[index] as SearchResultEntry | undefined
-    if (!entry) continue
-    if (entry.isDirectory) selectedDirs += 1
-    else selectedFiles += 1
-    selectedSize += entry.size ?? 0
-  }
-
+  const total = fold(entries)
+  const selected = selectedIndices.length === 0 ? null : fold(selectedIndices.map((index) => entries[index]))
   return {
-    totalFiles,
-    totalDirs,
-    totalSize,
-    totalPhysicalSize: totalSize,
-    selectedFiles,
-    selectedDirs,
-    selectedSize,
-    selectedPhysicalSize: selectedSize,
+    totalFiles: total.files,
+    totalDirs: total.dirs,
+    totalSize: total.logical,
+    totalPhysicalSize: total.physical,
+    totalSmartSize: total.smart,
+    selectedFiles: selected?.files ?? null,
+    selectedDirs: selected?.dirs ?? null,
+    selectedSize: selected?.logical ?? null,
+    selectedPhysicalSize: selected?.physical ?? null,
+    selectedSmartSize: selected?.smart ?? null,
   }
 }

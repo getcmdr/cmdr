@@ -31,10 +31,12 @@ function stats(overrides: Partial<ListingStats> = {}): ListingStats {
     totalDirs: 5,
     totalSize: 0,
     totalPhysicalSize: 0,
+    totalSmartSize: 0,
     selectedFiles: null,
     selectedDirs: null,
     selectedSize: null,
     selectedPhysicalSize: null,
+    selectedSmartSize: null,
     ...overrides,
   }
 }

@@ -57,9 +57,15 @@ const BASE_ENTRY: FileEntry = {
   group: 'staff',
 }
 
-/** A file row. `path` defaults to `/root/<name>`. */
+/** The backend's shown sizes for a row whose content and on-disk sizes agree. */
+function shownAll(size: number | undefined): FileEntry['shownSize'] {
+  return size === undefined ? undefined : { logical: size, physical: size, smart: size }
+}
+
+/** A file row. `path` defaults to `/root/<name>`. Shown sizes follow `size` unless given. */
 export function fileEntry(overrides: Partial<FileEntry> & { name: string }): FileEntry {
-  return { ...BASE_ENTRY, path: `/root/${overrides.name}`, ...overrides }
+  const size = 'size' in overrides ? overrides.size : BASE_ENTRY.size
+  return { ...BASE_ENTRY, path: `/root/${overrides.name}`, shownSize: shownAll(size), ...overrides }
 }
 
 /**
@@ -68,7 +74,9 @@ export function fileEntry(overrides: Partial<FileEntry> & { name: string }): Fil
  * the hourglass on top is decided purely by whether that number is in flux.
  */
 export function dirEntry(overrides: Partial<FileEntry> & { name: string }): FileEntry {
+  const recursiveSize = 'recursiveSize' in overrides ? overrides.recursiveSize : 4096
   return {
+    shownSize: shownAll(recursiveSize),
     ...BASE_ENTRY,
     isDirectory: true,
     iconId: 'folder',

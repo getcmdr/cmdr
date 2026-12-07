@@ -114,6 +114,7 @@ describe('createParentEntry', () => {
       recursiveFileCount: 3,
       recursiveDirCount: 1,
       recursiveHasSymlinks: false,
+      shownSize: { logical: 1024, physical: 2048, smart: 1024 },
     })
     expect(entry.recursiveSize).toBe(1024)
     expect(entry.recursivePhysicalSize).toBe(2048)
@@ -543,6 +544,7 @@ describe('updateIndexSizesInPlace', () => {
         recursiveFileCount: 5,
         recursiveDirCount: 2,
         recursiveHasSymlinks: false,
+        shownSize: { logical: 1024, physical: 2048, smart: 1024 },
       },
     ])
 
@@ -618,6 +620,7 @@ describe('updateIndexSizesInPlace', () => {
         recursiveFileCount: 1,
         recursiveDirCount: 0,
         recursiveHasSymlinks: false,
+        shownSize: { logical: 100, physical: 200, smart: 100 },
       },
       {
         path: '/dir',
@@ -626,6 +629,7 @@ describe('updateIndexSizesInPlace', () => {
         recursiveFileCount: 42,
         recursiveDirCount: 3,
         recursiveHasSymlinks: false,
+        shownSize: { logical: 5000, physical: 6000, smart: 5000 },
       },
     ])
 
@@ -646,6 +650,7 @@ describe('updateIndexSizesInPlace', () => {
         recursiveFileCount: 7,
         recursiveDirCount: 1,
         recursiveHasSymlinks: false,
+        shownSize: { logical: 999, physical: 1000, smart: 999 },
       },
     ])
 
@@ -784,6 +789,7 @@ describe('applyFolderSizes', () => {
       recursiveFileCount: 3,
       recursiveDirCount: 1,
       recursiveHasSymlinks: false,
+      shownSize: { logical: recursiveSize, physical: recursiveSize, smart: recursiveSize },
       recursiveSizePending,
       recursiveSizeComplete: true,
       recursiveSizeStale: false,

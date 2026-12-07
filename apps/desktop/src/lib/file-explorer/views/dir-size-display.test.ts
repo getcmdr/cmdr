@@ -10,7 +10,8 @@ import {
   getDirSizeDisplayState,
   isDirSizeUpdating,
   buildDirSizeTooltip,
-  getDisplaySize,
+  shownSize,
+  shownStatsSizes,
   buildFileSizeTooltip,
   hasSizeMismatch,
 } from './full-list-utils'
@@ -273,39 +274,43 @@ describe('buildDirSizeTooltip', () => {
 })
 
 // ============================================================================
-// getDisplaySize
+// shownSize, shownStatsSizes
 // ============================================================================
 
-describe('getDisplaySize', () => {
-  it('returns logical in logical mode', () => {
-    expect(getDisplaySize(100, 200, 'logical')).toBe(100)
+// The rule itself is the backend's (`ShownSizes::of`, `cmdr-fs`); these pin only the pick.
+describe('shownSize', () => {
+  const sizes = { logical: 100, physical: 4_096, smart: 100 }
+
+  it('picks the field the setting names', () => {
+    expect(shownSize(sizes, 'logical')).toBe(100)
+    expect(shownSize(sizes, 'physical')).toBe(4_096)
+    expect(shownSize(sizes, 'smart')).toBe(100)
   })
 
-  it('returns physical in physical mode', () => {
-    expect(getDisplaySize(100, 200, 'physical')).toBe(200)
+  it('returns undefined when the backend has no size to show', () => {
+    expect(shownSize(undefined, 'smart')).toBeUndefined()
+    expect(shownSize({ logical: null, physical: null, smart: null }, 'physical')).toBeUndefined()
   })
+})
 
-  it('returns min in smart mode when both available', () => {
-    expect(getDisplaySize(100, 200, 'smart')).toBe(100)
-    expect(getDisplaySize(200, 100, 'smart')).toBe(100)
-  })
+describe('shownStatsSizes', () => {
+  const stats = {
+    totalFiles: 3,
+    totalDirs: 0,
+    totalSize: 1_000_100,
+    totalPhysicalSize: 4_096,
+    totalSmartSize: 1_000_100,
+    selectedFiles: 2,
+    selectedDirs: 0,
+    selectedSize: 1_000_000,
+    selectedPhysicalSize: 0,
+    selectedSmartSize: 1_000_000,
+  }
 
-  it('returns logical when physical is undefined in smart mode', () => {
-    expect(getDisplaySize(100, undefined, 'smart')).toBe(100)
-  })
-
-  it('returns physical when logical is undefined in smart mode', () => {
-    expect(getDisplaySize(undefined, 200, 'smart')).toBe(200)
-  })
-
-  it('falls back to logical when physical is undefined in physical mode', () => {
-    expect(getDisplaySize(100, undefined, 'physical')).toBe(100)
-  })
-
-  it('returns undefined when both are undefined', () => {
-    expect(getDisplaySize(undefined, undefined, 'smart')).toBeUndefined()
-    expect(getDisplaySize(undefined, undefined, 'logical')).toBeUndefined()
-    expect(getDisplaySize(undefined, undefined, 'physical')).toBeUndefined()
+  it('picks the sums the setting names', () => {
+    expect(shownStatsSizes(stats, 'logical')).toEqual({ total: 1_000_100, selected: 1_000_000 })
+    expect(shownStatsSizes(stats, 'physical')).toEqual({ total: 4_096, selected: 0 })
+    expect(shownStatsSizes(stats, 'smart')).toEqual({ total: 1_000_100, selected: 1_000_000 })
   })
 })
 

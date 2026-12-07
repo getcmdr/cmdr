@@ -365,6 +365,11 @@ fn golden_live_trace(
 fn row_json(entry: &SearchResultEntry) -> Value {
     let mut value = serde_json::to_value(entry).expect("a result row serializes");
     value["entryId"] = json!(entry.entry_id);
+    // Derived from `size` and `isDirectory` alone (`SearchResultEntry::shown_sizes`, pinned
+    // in `cmdr-search`), so it says nothing about which rows a search answers.
+    if let Some(row) = value.as_object_mut() {
+        row.remove("shownSize");
+    }
     value
 }
 

@@ -1,4 +1,5 @@
 import type { UnlistenFn } from '@tauri-apps/api/event'
+import type { ShownSizes } from '#lib/ipc/bindings.js'
 
 // Shared IPC types and wrapper helpers for backend communication.
 //
@@ -148,6 +149,8 @@ export interface SearchResultEntry {
   size: number | null
   modifiedAt: number | null
   iconId: string
+  /** What the hit's Size cell shows under each "Size display" setting, decided by the backend. */
+  shownSize: ShownSizes
 }
 
 export interface PrepareResult {

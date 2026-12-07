@@ -148,6 +148,7 @@
             isDirectory: e.isDirectory,
             isSymlink: false,
             size: e.size ?? undefined,
+            shownSize: e.shownSize,
             modifiedAt: e.modifiedAt ?? undefined,
             permissions: 0o644,
             owner: '',

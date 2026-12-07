@@ -81,6 +81,7 @@ function entry(name: string, dir: string): SearchResultEntry {
     size: 1,
     modifiedAt: 0,
     iconId: 'ext:txt',
+    shownSize: { logical: null, physical: null, smart: null },
   }
 }
 

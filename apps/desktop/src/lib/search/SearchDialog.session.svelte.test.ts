@@ -177,6 +177,7 @@ describe('SearchDialog reopen re-runs so results show', () => {
           size: 10,
           modifiedAt: 0,
           iconId: 'file',
+          shownSize: { logical: null, physical: null, smart: null },
         },
         {
           name: 'b.png',
@@ -186,6 +187,7 @@ describe('SearchDialog reopen re-runs so results show', () => {
           size: 20,
           modifiedAt: 0,
           iconId: 'file',
+          shownSize: { logical: null, physical: null, smart: null },
         },
       ] satisfies SearchResultEntry[],
       totalCount: 2,

@@ -1,7 +1,7 @@
 // Settings commands and AI-related commands
 
 import { Channel, invoke } from '@tauri-apps/api/core'
-import type { AiApiKeyError, RevealSecurityLogError } from '#lib/ipc/bindings.js'
+import type { AiApiKeyError, RevealSecurityLogError, ShownSizes } from '#lib/ipc/bindings.js'
 import { commands, events, type AutomatedRun } from '#lib/ipc/bindings.js'
 import { forwardIpc, listenEvent, listenVoidEvent, throwIpcError, unwrapIpc, unwrapVoidIpc } from './ipc-types'
 import { throwAiSecretError } from '#lib/settings/sections/ai-secret-error.js'
@@ -275,6 +275,8 @@ export interface DirStats {
   recursiveDirCount: number
   /** `true` if the subtree contains any symlinks (whose content is omitted from the recursive size). */
   recursiveHasSymlinks: boolean
+  /** What the folder's Size cell shows under each "Size display" setting, decided by the backend. */
+  shownSize: ShownSizes
   /**
    * `true` while the indexer still has unprocessed writes affecting this
    * directory or a descendant (a big delete/copy in flight), so its recursive

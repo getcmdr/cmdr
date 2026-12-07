@@ -6,12 +6,13 @@
 import { getSetting } from '#lib/settings/settings-store.js'
 import { getEffectiveScale, onDebouncedScaleChange } from '#lib/text-size.svelte.js'
 import { paneFontFamily, paneFontPx } from '#lib/font-metrics/pane-font-size.js'
-import type { FileEntry } from '../types'
+import type { FileEntry, ListingStats } from '../types'
+import type { SizeDisplayMode } from '#lib/settings/types.js'
 import { colorizeSize, formatNumber, formatSizeTriads } from '../selection/selection-info-utils'
 import { bytesLabel, type TieredSize } from '#lib/units/byte-size.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
-import type { GitCountKind, GitEntryMeta, ResticSnapshotMeta } from '#lib/ipc/bindings.js'
+import type { GitCountKind, GitEntryMeta, ResticSnapshotMeta, ShownSizes } from '#lib/ipc/bindings.js'
 import { formatUnitList } from '#lib/intl/list-format.js'
 import { wordServerDetails } from '../network/server-row-words'
 import { fileExtension, nameKindOf, nameWithoutExtension, type NameKind } from '#lib/utils/file-extension.js'
@@ -388,27 +389,33 @@ export function isArchivePartRow(entry: Pick<FileEntry, 'name' | 'isDirectory'>)
 // ============================================================================
 
 /**
- * Picks the display size based on the user's size display preference.
- *
- * Accepts both `null` and `undefined` for missing values. The wire format from
- * the Rust backend serializes Optional fields as `null` after the typed-IPC
- * migration (Group A: `skip_serializing_if` was removed so specta accepts the
- * types in Unified mode), but legacy callers and tests still pass `undefined`.
- * Internal checks use `!= null` to handle both cleanly.
+ * The size a row shows under the user's "Size display" setting. The backend
+ * decides each setting's value per row (`ShownSizes::of` in `cmdr-fs`, the one
+ * copy of the "smart" rule); this only picks the field the setting names.
+ * `undefined` means "no size to show".
  */
-export function getDisplaySize(
-  logical: number | null | undefined,
-  physical: number | null | undefined,
-  mode: 'smart' | 'logical' | 'physical',
-): number | undefined {
-  // Coerce null → undefined at the boundary so the return type matches what
-  // downstream consumers (`!= null` in render guards) expect.
-  if (mode === 'logical') return logical ?? undefined
-  // Fall back to logical when physical is unavailable; a visible size is better than blank.
-  if (mode === 'physical') return physical ?? logical ?? undefined
-  // smart: min of available values, but show logical for cloud/dataless files (physical=0, logical>0)
-  if (logical != null && physical != null) return physical > 0 ? Math.min(logical, physical) : logical
-  return logical ?? physical ?? undefined
+export function shownSize(sizes: ShownSizes | null | undefined, mode: SizeDisplayMode): number | undefined {
+  return sizes?.[mode] ?? undefined
+}
+
+/**
+ * The pane's total and the selection's size under the user's "Size display"
+ * setting, as the backend summed them (each sums the rows' own shown sizes, so
+ * the selection never passes the total). `selected` is `null` when the stats
+ * name no selection.
+ */
+export function shownStatsSizes(
+  stats: ListingStats,
+  mode: SizeDisplayMode,
+): { total: number; selected: number | null } {
+  switch (mode) {
+    case 'logical':
+      return { total: stats.totalSize, selected: stats.selectedSize }
+    case 'physical':
+      return { total: stats.totalPhysicalSize, selected: stats.selectedPhysicalSize }
+    case 'smart':
+      return { total: stats.totalSmartSize, selected: stats.selectedSmartSize }
+  }
 }
 
 /**

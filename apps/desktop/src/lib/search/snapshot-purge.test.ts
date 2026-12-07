@@ -32,7 +32,16 @@ const B = `${FOLDER}/b.jpg`
 let emit: (event: WriteSourceItemDoneEvent) => void
 
 function entry(path: string, name: string): SearchResultEntry {
-  return { name, path, parentPath: FOLDER, isDirectory: false, size: 1, modifiedAt: null, iconId: 'file' }
+  return {
+    name,
+    path,
+    parentPath: FOLDER,
+    isDirectory: false,
+    size: 1,
+    modifiedAt: null,
+    iconId: 'file',
+    shownSize: { logical: 1, physical: 1, smart: 1 },
+  }
 }
 
 function seedSnapshot(): void {

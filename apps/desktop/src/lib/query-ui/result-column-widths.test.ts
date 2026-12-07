@@ -34,6 +34,7 @@ const row: SearchResultEntry = {
   size: 12_000,
   modifiedAt: 0,
   iconId: 'ext:pdf',
+  shownSize: { logical: null, physical: null, smart: null },
 }
 
 describe('resultColumnWidths with a Path column (Search)', () => {

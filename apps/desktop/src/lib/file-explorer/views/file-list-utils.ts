@@ -162,6 +162,7 @@ export function createParentEntry(parentPath: string, stats?: DirStats): FileEnt
     iconId: 'dir',
     recursiveSize: stats?.recursiveSize,
     recursivePhysicalSize: stats?.recursivePhysicalSize,
+    shownSize: stats?.shownSize,
     recursiveFileCount: stats?.recursiveFileCount,
     recursiveDirCount: stats?.recursiveDirCount,
     // The ".." row shows the CURRENT folder's size — the exact dir the user
@@ -436,6 +437,7 @@ function writeFolderReading(entry: FileEntry, stat: DirStats | null | undefined)
   if (stat) {
     entry.recursiveSize = stat.recursiveSize
     entry.recursivePhysicalSize = stat.recursivePhysicalSize
+    entry.shownSize = stat.shownSize
     entry.recursiveFileCount = stat.recursiveFileCount
     entry.recursiveDirCount = stat.recursiveDirCount
     entry.recursiveHasSymlinks = stat.recursiveHasSymlinks

@@ -343,6 +343,7 @@ describe('SearchResults a11y', () => {
         size: 1_500_000,
         modifiedAt: 1_710_000_000,
         iconId: 'ext:jpg',
+        shownSize: { logical: null, physical: null, smart: null },
       },
     ]
     const target = document.createElement('div')
@@ -376,6 +377,7 @@ describe('SearchResults a11y', () => {
         size: 1_500_000,
         modifiedAt: 1_710_000_000,
         iconId: 'ext:jpg',
+        shownSize: { logical: null, physical: null, smart: null },
       },
       {
         name: 'vacation',
@@ -385,6 +387,7 @@ describe('SearchResults a11y', () => {
         size: null,
         modifiedAt: 1_700_000_000,
         iconId: 'dir',
+        shownSize: { logical: null, physical: null, smart: null },
       },
     ]
 
@@ -421,6 +424,7 @@ describe('SearchResults a11y: a live run', () => {
       size: 1_500_000,
       modifiedAt: 1_710_000_000,
       iconId: 'ext:jpg',
+      shownSize: { logical: null, physical: null, smart: null },
     },
   ]
 

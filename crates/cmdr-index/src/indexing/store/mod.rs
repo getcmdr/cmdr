@@ -32,6 +32,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 // The four leaf layers below it hold no `IndexStore` methods at all.
 mod connection;
 mod dir_stats;
+mod dir_stats_wire;
+use dir_stats_wire::DirStatsWire;
 mod entries;
 mod meta;
 
@@ -77,10 +79,14 @@ use schema::{SCHEMA_VERSION, apply_pragmas, create_tables};
 
 // ── Types ────────────────────────────────────────────────────────────
 
-/// Dir stats keyed by path string. Used at the IPC boundary and by
-/// the IPC boundary (frontend expects path-keyed dir stats).
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
+/// Dir stats keyed by path string. Used at the IPC boundary (the frontend expects
+/// path-keyed dir stats).
+///
+/// `Serialize` is hand-written over [`DirStatsWire`] (`store/dir_stats_wire.rs`),
+/// which adds the derived `shownSize`; `bindings.ts` exports that wire shape.
+#[derive(Debug, Clone, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
+#[specta(type = DirStatsWire<'static>)]
 pub struct DirStats {
     /// The directory these totals describe, absolute.
     pub path: String,

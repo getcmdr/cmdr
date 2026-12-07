@@ -304,6 +304,7 @@
             size: e.size ?? null,
             modifiedAt: e.modifiedAt ?? null,
             iconId: e.iconId,
+            shownSize: e.shownSize ?? { logical: null, physical: null, smart: null },
         }
     }
 

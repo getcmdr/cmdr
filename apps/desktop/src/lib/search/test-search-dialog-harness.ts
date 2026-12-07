@@ -393,6 +393,7 @@ export async function seedResults(volumeId = 'root'): Promise<void> {
       size: 1024,
       modifiedAt: 1_700_000_000,
       iconId: 'ext:pdf',
+      shownSize: { logical: null, physical: null, smart: null },
     },
   ])
   setTotalCount(1)

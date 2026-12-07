@@ -196,6 +196,7 @@ describe('SearchDialog ⌥← / ⌥→ pass through to the text field', () => {
           size: 1000,
           modifiedAt: 1_700_000_000,
           iconId: 'ext:jpg',
+          shownSize: { logical: null, physical: null, smart: null },
         },
       ],
       totalCount: 1,

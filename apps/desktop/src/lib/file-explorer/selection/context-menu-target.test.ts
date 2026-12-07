@@ -21,10 +21,12 @@ function statsOf(over: Partial<ListingStats> = {}): ListingStats {
     totalDirs: 2,
     totalSize: 10_000,
     totalPhysicalSize: 10_000,
+    totalSmartSize: 10_000,
     selectedFiles: 3,
     selectedDirs: 0,
     selectedSize: 3_355_443,
     selectedPhysicalSize: 3_355_443,
+    selectedSmartSize: 3_355_443,
     ...over,
   }
 }
@@ -80,7 +82,11 @@ describe('contextMenuSelectionSizeBytes', () => {
   })
 
   it('has no answer while the backend has sent no selected size', () => {
-    expect(contextMenuSelectionSizeBytes(statsOf({ selectedSize: null }))).toBeNull()
+    expect(
+      contextMenuSelectionSizeBytes(
+        statsOf({ selectedSize: null, selectedPhysicalSize: null, selectedSmartSize: null }),
+      ),
+    ).toBeNull()
   })
 
   it('has no answer once a folder is selected', () => {

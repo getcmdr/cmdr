@@ -67,7 +67,13 @@ the next section.
   text), `escape.rs` (the lossless escape), `native.rs` (the pure native conversions), `text.rs` (the text a path is
   stored and sent as, and its door back), `bridge.rs` (the transition bridge), `shape.rs` (root shapes and the compared
   components), `platform/` (the `OsStr` and `PathBuf` crossing per OS). § "App paths".
-- `entry.rs` + `icons/`: `FileEntry` and the classifiers behind `get_icon_id`.
+- `entry.rs` + `icons/`: `FileEntry` and the classifiers behind `get_icon_id`. `src/entry/shown_size.rs`:
+  `ShownSizes::of`, the ONE copy of the "Size display" rule (logical / physical with a content fallback / smart, where a
+  dataless file shows its content size), and `ShownSums`, whose subset-never-passes-the-whole property test pins #1357.
+  `src/entry/wire.rs`: `FileEntry`'s hand-written `Serialize` over a borrowed mirror that adds `shownSize`, derived at
+  serialization so none of the many writers of `size` / `physical_size` / `recursive_*` can leave it stale; `DirStats`
+  (`cmdr-index`) and `SearchResultEntry` (`cmdr-search`) carry the same pattern. The mirrors destructure exhaustively,
+  so a new field won't compile until the wire carries it.
 - `sqlite_util.rs`: the ONE process-wide page-cache slab, the connection factories every store opens through, the one
   way a database file is deleted, and freelist reclamation (`run_incremental_vacuum` drains to a cap;
   `run_incremental_vacuum_slice` also stops at a time budget, for a writer that must not hold its queue).

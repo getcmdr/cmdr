@@ -66,10 +66,12 @@ const STATS = {
   totalDirs: 5,
   totalSize: 1_000_000,
   totalPhysicalSize: 1_000_000,
+  totalSmartSize: 1_000_000,
   selectedFiles: null,
   selectedDirs: null,
   selectedSize: null,
   selectedPhysicalSize: null,
+  selectedSmartSize: null,
 }
 
 function mountFileInfo(entry: ReturnType<typeof makeDir>, volumeId = 'root'): HTMLElement {

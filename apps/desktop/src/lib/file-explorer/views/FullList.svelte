@@ -56,7 +56,7 @@
         getVirtualizationBufferRows,
         buildDirSizeTooltip,
         buildFileSizeTooltip,
-        getDisplaySize,
+        shownSize,
         getDirSizeDisplayState,
         isDirSizeUpdating,
         LOWER_BOUND_GLYPH,
@@ -965,11 +965,9 @@
                     {@const imageIndexBadge = file.isDirectory
                         ? getFolderCoverageBadge(folderCoverageMap[file.path], tString)
                         : getImageIndexBadge(indexStatusMap[file.path])}
-                    {@const dirDisplaySize = file.isDirectory
-                        ? getDisplaySize(file.recursiveSize, file.recursivePhysicalSize, sizeDisplayMode)
-                        : undefined}
+                    {@const dirDisplaySize = file.isDirectory ? shownSize(file.shownSize, sizeDisplayMode) : undefined}
                     {@const fileDisplaySize = !file.isDirectory
-                        ? getDisplaySize(file.size, file.physicalSize, sizeDisplayMode)
+                        ? shownSize(file.shownSize, sizeDisplayMode)
                         : undefined}
                     {@const fileIsRestricted = isRestricted(file.path)}
                     {@const sizeOverride = pickSizeDisplay(file, fileIsRestricted)}

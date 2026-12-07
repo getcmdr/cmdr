@@ -80,6 +80,7 @@ function snapshot(entries: { name: string; path: string }[]): SearchSnapshot {
       size: 12,
       modifiedAt: 1700,
       iconId: 'file',
+      shownSize: { logical: 12, physical: 12, smart: 12 },
     })),
   } as unknown as SearchSnapshot
 }

@@ -10,6 +10,7 @@ import type {
   ServerMeta,
   ShareListError,
   ShareMeta,
+  ShownSizes,
   TagRef,
 } from '#lib/ipc/bindings.js'
 
@@ -45,6 +46,14 @@ export interface FileEntry {
   isPackage?: boolean
   size?: number
   physicalSize?: number
+  /**
+   * What the row's Size cell shows under each "Size display" setting (a folder's
+   * from its recursive sizes), decided by the backend; read it through
+   * `shownSize(entry.shownSize, mode)`, ❌ never by re-deriving from `size` /
+   * `physicalSize`. A folder's in-place index refresh (`writeFolderReading`)
+   * copies it off the `DirStats`. Absent means no size to show.
+   */
+  shownSize?: ShownSizes
   modifiedAt?: number
   createdAt?: number
   /** When the entry was added to its current folder (macOS APFS and HFS+ only) */
@@ -509,8 +518,10 @@ export interface ListingStats {
   totalDirs: number
   /** Total logical size in bytes (files + directory recursive sizes) */
   totalSize: number
-  /** Total physical (on-disk) size in bytes */
+  /** Total physical (on-disk) size in bytes; a row with no on-disk size counts its content size */
   totalPhysicalSize: number
+  /** Total of each row's "smart" size (`shownSize.smart`) */
+  totalSmartSize: number
   /** Number of selected files (if selected_indices provided) */
   selectedFiles: number | null
   /** Number of selected directories (if selected_indices provided) */
@@ -519,6 +530,8 @@ export interface ListingStats {
   selectedSize: number | null
   /** Total physical size of selected entries in bytes (if selected_indices provided) */
   selectedPhysicalSize: number | null
+  /** Total "smart" size of selected entries in bytes (if selected_indices provided) */
+  selectedSmartSize: number | null
 }
 
 // ============================================================================

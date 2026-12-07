@@ -20,7 +20,7 @@
  */
 
 import { formatSizeText } from './selection-info-utils'
-import { getDisplaySize } from '../views/full-list-utils'
+import { shownStatsSizes } from '../views/full-list-utils'
 import type { ListingStats } from '../types'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -68,8 +68,8 @@ export function contextMenuSizeBytes(rows: readonly SizedRow[]): number | null {
  * header agrees with the selection summary beside it.
  */
 export function contextMenuSelectionSizeBytes(stats: ListingStats | null): number | null {
-  if (!stats || stats.selectedSize == null || (stats.selectedDirs ?? 0) > 0) return null
-  return getDisplaySize(stats.selectedSize, stats.selectedPhysicalSize, getSizeDisplayMode()) ?? stats.selectedSize
+  if (!stats || (stats.selectedDirs ?? 0) > 0) return null
+  return shownStatsSizes(stats, getSizeDisplayMode()).selected
 }
 
 /**

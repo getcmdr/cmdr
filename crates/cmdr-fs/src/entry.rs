@@ -48,6 +48,11 @@ pub fn get_group_name(gid: u32) -> String {
 mod platform;
 use platform::{group_name_of, user_name_of};
 
+mod shown_size;
+mod wire;
+pub use shown_size::{ShownSizes, ShownSums};
+use wire::FileEntryWire;
+
 /// Whether a name alone marks an entry hidden: a leading dot, the universal
 /// Unix convention every backend understands with no I/O at all.
 ///
@@ -145,8 +150,13 @@ impl ListedNode {
 /// Rust → frontend return type.
 /// `None`/empty fields serialize as explicit `null` (no `skip_serializing_if`) so
 /// specta's `validate_exported_command` accepts the type in Unified mode.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+///
+/// `Serialize` is hand-written over [`FileEntryWire`] (`entry/wire.rs`), which adds
+/// the derived `shownSize` ([`FileEntry::shown_sizes`]); `bindings.ts` exports
+/// that wire shape. Deserializing ignores `shownSize`: it's never stored.
+#[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
+#[specta(type = FileEntryWire<'static>)]
 pub struct FileEntry {
     /// The entry's own filename (the last path component).
     pub name: String,
@@ -337,6 +347,16 @@ impl FileEntry {
             share_meta: None,
             server_meta: None,
             in_cold_storage: false,
+        }
+    }
+
+    /// What this row's Size cell shows under each "Size display" setting: a
+    /// folder's recursive sizes, a file's own ([`ShownSizes::of`] is the rule).
+    pub fn shown_sizes(&self) -> ShownSizes {
+        if self.is_directory {
+            ShownSizes::of(self.recursive_size, self.recursive_physical_size)
+        } else {
+            ShownSizes::of(self.size, self.physical_size)
         }
     }
 

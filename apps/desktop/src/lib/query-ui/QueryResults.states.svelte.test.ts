@@ -89,6 +89,7 @@ describe('SearchResults round 2 states', () => {
         size: 1,
         modifiedAt: 0,
         iconId: 'ext:txt',
+        shownSize: { logical: null, physical: null, smart: null },
       },
     ]
     const target = mountWith({
@@ -139,6 +140,7 @@ describe('SearchResults round 2 states', () => {
         size: 1,
         modifiedAt: 0,
         iconId: 'ext:jpg',
+        shownSize: { logical: null, physical: null, smart: null },
       },
     ]
     const target = mountWith({
@@ -333,6 +335,7 @@ describe('SearchResults row rendering (font-bump sizing)', () => {
       size: i,
       modifiedAt: 0,
       iconId: 'ext:txt',
+      shownSize: { logical: null, physical: null, smart: null },
     }))
   }
 
@@ -379,6 +382,7 @@ describe('SearchResults column tracks', () => {
       size: 1,
       modifiedAt: 0,
       iconId: 'ext:jpg',
+      shownSize: { logical: null, physical: null, smart: null },
     },
   ]
 
@@ -489,6 +493,7 @@ describe('SearchResults column header visibility', () => {
       size: 1,
       modifiedAt: 0,
       iconId: 'ext:jpg',
+      shownSize: { logical: null, physical: null, smart: null },
     },
   ]
 
