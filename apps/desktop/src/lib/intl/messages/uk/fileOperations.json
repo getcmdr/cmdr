@@ -104,6 +104,14 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.delete.countStoppedNothing": "Не вдалося підрахувати ці елементи, тому їхній розмір невідомий.",
+  "@fileOperations.delete.countStoppedNothing": {
+    "sourceHash": "0ed41ec"
+  },
+  "fileOperations.delete.countStoppedPartway": "Підрахунок зупинився передчасно, тож насправді може бути більше.",
+  "@fileOperations.delete.countStoppedPartway": {
+    "sourceHash": "99d0f45"
+  },
   "fileOperations.delete.confirmDelete": "{platform, select, windows {Видалити остаточно} other {Видалити}}",
   "@fileOperations.delete.confirmDelete": {
     "sourceHash": "45efa80"

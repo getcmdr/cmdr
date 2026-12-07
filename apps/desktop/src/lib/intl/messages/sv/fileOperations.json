@@ -104,6 +104,14 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.delete.countStoppedNothing": "Det gick inte att räkna de här objekten, så storleken är okänd.",
+  "@fileOperations.delete.countStoppedNothing": {
+    "sourceHash": "0ed41ec"
+  },
+  "fileOperations.delete.countStoppedPartway": "Räkningen stannade i förtid, så det kan finnas mer än så här.",
+  "@fileOperations.delete.countStoppedPartway": {
+    "sourceHash": "99d0f45"
+  },
   "fileOperations.delete.confirmDelete": "{platform, select, windows {Radera permanent} other {Radera}}",
   "@fileOperations.delete.confirmDelete": {
     "sourceHash": "45efa80"

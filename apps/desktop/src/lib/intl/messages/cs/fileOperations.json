@@ -104,6 +104,14 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.delete.countStoppedNothing": "Tyto položky se nepodařilo spočítat, takže jejich velikost je neznámá.",
+  "@fileOperations.delete.countStoppedNothing": {
+    "sourceHash": "0ed41ec"
+  },
+  "fileOperations.delete.countStoppedPartway": "Počítání se předčasně zastavilo, takže ve skutečnosti může být víc.",
+  "@fileOperations.delete.countStoppedPartway": {
+    "sourceHash": "99d0f45"
+  },
   "fileOperations.delete.confirmDelete": "{platform, select, windows {Smazat trvale} other {Smazat}}",
   "@fileOperations.delete.confirmDelete": {
     "sourceHash": "45efa80"

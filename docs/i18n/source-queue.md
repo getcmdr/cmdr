@@ -137,8 +137,12 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   `es` values would need a fork for (including tense: `es-419` forks the compound perfect to the preterite), and flag a
   new key whose sibling is forked. A check could also flag an overlay fork with a branch byte-identical to English. (es,
   es-419; the 2026-12-04 damaged-archive batch hit the tense fork only when the es check failed, a second round)
-- `pnpm i18n:check-locale` takes one language per call, so a `--lang all` batch runs it 13 times; give it the
-  `--lang all` that `i18n:apply` has. (all, 2026-12-04 damaged-archive batch)
+- `pnpm i18n:check-locale` takes several tags positionally (`cs de es …`), but not the `--lang all` that `i18n:apply`
+  has, and a `--lang all` brief prints 13 separate check commands; print one. (all, 2026-12-07 count-stopped batch)
+- "count" / "counting" has no concept, and one matching the bare word would hit dozens of unrelated keys ("aren’t
+  counted", "exact count", plural selectors' prose), so the 2026-12-07 count-stopped batch settled it per key from the
+  pile (KDE Dolphin "Counting folders: %1", git "Counting objects") without a ruling. A narrow concept (the pre-delete
+  and pre-copy item count only) would need key-scoped `match`es. (all)
 - The `cut` concept matches "cut short" (a download cut off) and needed a key-scoped `notMatch` on
   `errors.write.archiveEntryDamaged.suggestion`; if the phrase recurs, a pattern-level `notMatch` on "cut short" beats
   one per key. (all)

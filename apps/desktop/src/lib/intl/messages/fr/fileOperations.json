@@ -104,6 +104,14 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.delete.countStoppedNothing": "Impossible de compter ces éléments, leur taille est donc inconnue.",
+  "@fileOperations.delete.countStoppedNothing": {
+    "sourceHash": "0ed41ec"
+  },
+  "fileOperations.delete.countStoppedPartway": "Le comptage s’est arrêté en cours de route, il peut donc y en avoir plus.",
+  "@fileOperations.delete.countStoppedPartway": {
+    "sourceHash": "99d0f45"
+  },
   "fileOperations.delete.confirmDelete": "{platform, select, windows {Supprimer définitivement} other {Supprimer}}",
   "@fileOperations.delete.confirmDelete": {
     "sourceHash": "45efa80"

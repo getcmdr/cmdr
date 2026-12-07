@@ -55,6 +55,14 @@
   "@fileOperations.delete.trashSwitch": {
     "sourceHash": "96e9c58"
   },
+  "fileOperations.delete.countStoppedNothing": "No se pudieron contar estos elementos, así que su tamaño es desconocido.",
+  "@fileOperations.delete.countStoppedNothing": {
+    "sourceHash": "0503113"
+  },
+  "fileOperations.delete.countStoppedPartway": "El conteo se detuvo antes de tiempo, así que puede haber más.",
+  "@fileOperations.delete.countStoppedPartway": {
+    "sourceHash": "919bc7e"
+  },
   "fileOperations.delete.confirmMoveToTrash": "{platform, select, windows {Eliminar} other {Mover al basurero}}",
   "@fileOperations.delete.confirmMoveToTrash": {
     "sourceHash": "b26bc7f"

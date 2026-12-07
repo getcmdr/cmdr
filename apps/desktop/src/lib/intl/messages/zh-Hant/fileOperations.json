@@ -103,6 +103,14 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.delete.countStoppedNothing": "無法計算這些項目的數量，所以大小未知。",
+  "@fileOperations.delete.countStoppedNothing": {
+    "sourceHash": "0ed41ec"
+  },
+  "fileOperations.delete.countStoppedPartway": "數量計算提早停下來了，所以實際可能還有更多。",
+  "@fileOperations.delete.countStoppedPartway": {
+    "sourceHash": "99d0f45"
+  },
   "fileOperations.delete.confirmDelete": "{platform, select, windows {永久刪除} other {刪除}}",
   "@fileOperations.delete.confirmDelete": {
     "sourceHash": "45efa80"

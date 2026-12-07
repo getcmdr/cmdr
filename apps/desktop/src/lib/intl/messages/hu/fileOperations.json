@@ -104,6 +104,14 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.delete.countStoppedNothing": "Nem sikerült megszámolni ezeket az elemeket, így a méretük ismeretlen.",
+  "@fileOperations.delete.countStoppedNothing": {
+    "sourceHash": "0ed41ec"
+  },
+  "fileOperations.delete.countStoppedPartway": "A számolás idő előtt leállt, így lehet, hogy ennél több van.",
+  "@fileOperations.delete.countStoppedPartway": {
+    "sourceHash": "99d0f45"
+  },
   "fileOperations.delete.confirmDelete": "{platform, select, windows {Végleges törlés} other {Törlés}}",
   "@fileOperations.delete.confirmDelete": {
     "sourceHash": "45efa80"
