@@ -167,8 +167,8 @@ async fn a_merge_child_whose_destination_cannot_be_stat_d_fails_and_touches_noth
         "op-merge-stat-fails",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("/src/album")],
-        Path::new("/dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/src/album")]),
+        &crate::testing::app_path_of(Path::new("/dst")),
         &config,
     )
     .await;
@@ -236,8 +236,8 @@ async fn a_hintless_directory_source_still_takes_the_rename_merge_path() {
         "op-hintless-merge",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("/src/album")],
-        Path::new("/dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/src/album")]),
+        &crate::testing::app_path_of(Path::new("/dst")),
         &config,
     )
     .await;

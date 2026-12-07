@@ -223,11 +223,11 @@ impl From<VolumeError> for MutationError {
 pub(crate) async fn unregistered_volume_refusal(
     volumes: &dyn host::OperationVolumes,
     volume_id: String,
-    path: &std::path::Path,
+    path: &(impl crate::transfer::volume::FailedAt + ?Sized),
 ) -> MutationError {
     match volumes.unregistered(&volume_id).await {
         UnregisteredVolume::NotConnected => MutationError::Volume {
-            error: VolumeError::NotConnected(path.display().to_string()),
+            error: VolumeError::NotConnected(crate::transfer::volume::failed_path_text(&path.failed_at())),
         },
         UnregisteredVolume::Gone => MutationError::VolumeGone { volume_id },
     }

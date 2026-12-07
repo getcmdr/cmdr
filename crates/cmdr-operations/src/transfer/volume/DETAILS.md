@@ -134,8 +134,9 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   root-anchoring its `O_EXCL` reservation needs) walks `unique_name::AppNameCandidates` (the shared ` (N)` sequence over
   an app path's own split and join, so a POSIX server's `a\b.txt` numbers as `a\b (1).txt` beside it on Windows too,
   #1470) and owns only HOW a pick is held on a volume; `conflict.rs` decides POLICY and asks it for a name. The resolver
-  takes and answers app paths (`ResolvedConflict::write_path`); the op's `ClaimedNames` ledger and a local placeholder
-  key by the `std::path` spelling, since a reservation only lands on a local disk. Its tests are `naming_tests.rs`.
+  takes and answers app paths (`ResolvedConflict::write_path`), and the op's `ClaimedNames` ledger keys the pick and its
+  placeholder by that app path (`claim_on_volume`, `hold_placeholder`, `release_placeholder`). Its tests are
+  `naming_tests.rs`.
 - **Duplicating in place is pinned once, for both engines**, in `self_collision_tests.rs` (declared from `mod.rs`, so
   `super::` is `volume`): it drives the real `copy_volumes_with_progress` and `move_within_same_volume_with_progress`
   over one `InMemoryVolume` used as BOTH sides, and pins the folding cases at the `resolve_volume_conflict` seam,
@@ -1009,13 +1010,18 @@ refusal is the typed `VolumeError::InvalidName`, which fails that item the way a
   spellings, the app one for every volume call), `server_side_copy`, the staged write (`staged_paths.rs::Temp::mint`
   names the temp by the app path's split), `CreatedPaths` and the drivers' op-wide ledgers (`WrittenFile<AppPathBuf>`),
   their rollback, the move sweep's `SourceLedger` and skipped set (keyed by app path: a Windows `PathBuf` key compares
-  `a\b` equal to `a/b`), and the journal rows (`journal_split.rs::journal_split_app`, `LandedReadBack`). So it lands
-  whole on a remote destination, and a local NTFS one refuses it by its rules, per item
-  (`name_rules::DestinationNames`). Pinned by `refused_class_tests.rs`' `run_remote_names_case` (both ways, every
-  driver) and `listed_row_tests.rs`' `a_backslash_name_copies_and_moves_as_one_name`, on every host (`InMemoryVolume`
-  keys its store by app path, so Windows holds `a\b.txt` beside `a/b.txt`). A drive or UNC folder takes no name holding
-  `\` (the typed join refuses it), so the walk refuses such a child per item BEFORE `where_it_lands`, ❌ never as the
-  level's failure, which would blame and, on a Skip, drop the whole folder.
+  `a\b` equal to `a/b`), the same-volume engine (`move_same.rs` and `rename_merge.rs` hold every item and child as an
+  app path, its hints, aside, and overwrite sets keyed by one; only the progress tree, the index's search leaves, and
+  the host's announce still take a `std::path` spelling, crossed once per item), the op's `ClaimedNames` picks, and the
+  journal rows (`journal_split.rs::journal_split_app`, `LandedReadBack`, `journal::record_volume_leaf_app` for a
+  same-volume move's, a volume rename's, and a create's row, #1381, pinned by
+  `journal_row_shape_tests.rs::a_same_volume_move_journals_a_backslash_name_as_one_name`). So it lands whole on a remote
+  destination, and a local NTFS one refuses it by its rules, per item (`name_rules::DestinationNames`). Pinned by
+  `refused_class_tests.rs`' `run_remote_names_case` (both ways, every driver) and `listed_row_tests.rs`'
+  `a_backslash_name_copies_and_moves_as_one_name`, on every host (`InMemoryVolume` keys its store by app path, so
+  Windows holds `a\b.txt` beside `a/b.txt`). A drive or UNC folder takes no name holding `\` (the typed join refuses
+  it), so the walk refuses such a child per item BEFORE `where_it_lands`, ❌ never as the level's failure, which would
+  blame and, on a Skip, drop the whole folder.
 - **A TOP-LEVEL source's name is the app path's own last name** (#1457): the drivers take their sources and destination
   as app paths, and `listed_name.rs::top_level` (its chosen name, else `own_name`, joined by `ListedFolder`) is where
   every volume driver's top-level destination comes from: the serial driver's loop (`transfer_driver/async_driver.rs`,

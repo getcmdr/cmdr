@@ -59,12 +59,22 @@ async fn a_new_folder_and_a_new_file_go_out_composed() {
     let engine = TestOperations::new();
     let (id, volume) = share(&engine, "new").await;
 
-    create_directory_core_on(engine.host(), Some(id.clone()), "/dir", FOTOK_NFD)
-        .await
-        .unwrap();
-    create_file_core_on(engine.host(), Some(id), "/dir", CAFE_NFD)
-        .await
-        .unwrap();
+    create_directory_core_on(
+        engine.host(),
+        Some(id.clone()),
+        &crate::testing::app_path_of(std::path::Path::new("/dir")),
+        FOTOK_NFD,
+    )
+    .await
+    .unwrap();
+    create_file_core_on(
+        engine.host(),
+        Some(id),
+        &crate::testing::app_path_of(std::path::Path::new("/dir")),
+        CAFE_NFD,
+    )
+    .await
+    .unwrap();
 
     let mut expected = vec![CAFE_NFC.to_string(), FOTOK_NFC.to_string()];
     expected.sort();
@@ -78,8 +88,20 @@ async fn a_new_folder_or_file_is_refused_beside_its_look_alike() {
     volume.create_file(&in_dir(CAFE_NFD), b"x").await.unwrap();
     volume.create_directory(&in_dir(FOTOK_NFD)).await.unwrap();
 
-    let file = create_file_core_on(engine.host(), Some(id.clone()), "/dir", CAFE_NFC).await;
-    let folder = create_directory_core_on(engine.host(), Some(id), "/dir", FOTOK_NFC).await;
+    let file = create_file_core_on(
+        engine.host(),
+        Some(id.clone()),
+        &crate::testing::app_path_of(std::path::Path::new("/dir")),
+        CAFE_NFC,
+    )
+    .await;
+    let folder = create_directory_core_on(
+        engine.host(),
+        Some(id),
+        &crate::testing::app_path_of(std::path::Path::new("/dir")),
+        FOTOK_NFC,
+    )
+    .await;
 
     assert!(matches!(file, Err(MutationError::AlreadyExists { .. })), "{file:?}");
     assert!(matches!(folder, Err(MutationError::AlreadyExists { .. })), "{folder:?}");
@@ -158,7 +180,12 @@ async fn respelling_a_name_is_not_a_clash_with_itself() {
     volume.create_file(&in_dir(CAFE_NFD), b"x").await.unwrap();
 
     let validity = engine
-        .check_rename_validity_impl("/dir".into(), CAFE_NFD.into(), CAFE_NFC.into(), id.clone())
+        .check_rename_validity_impl(
+            cmdr_fs::app_path!("/dir").to_owned(),
+            CAFE_NFD.into(),
+            CAFE_NFC.into(),
+            id.clone(),
+        )
         .await
         .priced(|_| false);
     assert!(!validity.has_conflict, "the only look-alike is the file itself");
@@ -186,7 +213,12 @@ async fn the_live_rename_check_reports_a_look_alike() {
     volume.create_file(&in_dir(CAFE_NFD), b"x").await.unwrap();
 
     let validity = engine
-        .check_rename_validity_impl("/dir".into(), "a.txt".into(), CAFE_NFC.into(), id)
+        .check_rename_validity_impl(
+            cmdr_fs::app_path!("/dir").to_owned(),
+            "a.txt".into(),
+            CAFE_NFC.into(),
+            id,
+        )
         .await
         .priced(|_| false);
 
@@ -205,7 +237,12 @@ async fn the_live_rename_check_reports_the_name_a_typed_one_composes_onto() {
     volume.create_file(&in_dir(CAFE_NFC), b"x").await.unwrap();
 
     let validity = engine
-        .check_rename_validity_impl("/dir".into(), "a.txt".into(), CAFE_NFD.into(), id)
+        .check_rename_validity_impl(
+            cmdr_fs::app_path!("/dir").to_owned(),
+            "a.txt".into(),
+            CAFE_NFD.into(),
+            id,
+        )
         .await
         .priced(|_| false);
 

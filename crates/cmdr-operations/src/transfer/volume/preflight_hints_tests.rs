@@ -11,7 +11,6 @@ use crate::types::VolumeCopyConfig;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
-use std::path::PathBuf;
 use std::sync::Arc;
 
 #[tokio::test]
@@ -25,7 +24,7 @@ async fn a_backslash_source_takes_its_own_entrys_hint() {
     memory.create_directory(app_path!("/src/sub")).await.unwrap();
     memory.create_directory(app_path!("/src/sub/a.txt")).await.unwrap();
     let volume: Arc<dyn Volume> = memory;
-    let source = PathBuf::from("/src/sub\\a.txt");
+    let source = app_path!("/src/sub\\a.txt").to_owned();
 
     let hints = top_level_move_hints(
         &state,
@@ -55,7 +54,7 @@ async fn hostile_backslash_and_colon_sources_list_their_own_folder() {
         let source = format!("/src/{name}");
         let app = AppPath::from_normalized(&source).expect("canonical");
         memory.create_file(app, b"x").await.unwrap();
-        sources.push(PathBuf::from(source));
+        sources.push(app.to_owned());
     }
     let volume: Arc<dyn Volume> = memory;
 

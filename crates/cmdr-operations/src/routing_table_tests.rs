@@ -237,7 +237,7 @@ async fn mkdir(volume_id: &str) -> Ran {
     rig.engine
         .create_directory_managed(
             Some(id(volume_id).into()),
-            base.display().to_string(),
+            crate::testing::app_path_of(Path::new(&base.display().to_string())),
             "New folder".into(),
             Initiator::User,
         )
@@ -252,7 +252,7 @@ async fn mkfile(volume_id: &str) -> Ran {
     rig.engine
         .create_file_managed(
             Some(id(volume_id).into()),
-            base.display().to_string(),
+            crate::testing::app_path_of(Path::new(&base.display().to_string())),
             "New file.txt".into(),
             Initiator::User,
         )

@@ -25,7 +25,7 @@ use super::super::recovered_name::{rescue_out_of_temp_space, take_kept_originals
 use super::super::staged_paths::{native_spelling, typed_aside};
 use super::super::volume_outage::{OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure};
 use super::cleanup::{TreeRemoval, remove_tree};
-use super::transfer_error::{PathRole, PathedVolumeError};
+use super::transfer_error::{FailedAt, PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -249,9 +249,14 @@ pub(crate) struct KeptAside {
 }
 
 impl KeptAside {
-    /// The original that was at `path`, as the failure names it.
-    pub(crate) fn of(&self, path: &Path) -> RecoveredOriginal {
-        RecoveredOriginal::new(path, &self.at, self.reason)
+    /// The original that was at `path`, as the failure names it (spelled as
+    /// `Path::display()` spelled it, through `failed_path_text`).
+    pub(crate) fn of(&self, path: &(impl FailedAt + ?Sized)) -> RecoveredOriginal {
+        RecoveredOriginal {
+            path: failed_path_text(&path.failed_at()),
+            kept_at: self.at.display().to_string(),
+            reason: self.reason,
+        }
     }
 }
 

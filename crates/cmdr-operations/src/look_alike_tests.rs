@@ -155,8 +155,20 @@ async fn a_new_folder_beside_a_watched_pane_is_placed_without_a_listing() {
     let engine = TestOperations::seeing(&panes);
     engine.volumes().register(&id, Arc::clone(&volume) as Arc<dyn Volume>);
 
-    let refused = create_directory_core_on(engine.host(), Some(id.clone()), "/dir", CAFE_NFD).await;
-    let created = create_directory_core_on(engine.host(), Some(id.clone()), "/dir", "\u{f6}k\u{f6}r").await;
+    let refused = create_directory_core_on(
+        engine.host(),
+        Some(id.clone()),
+        &crate::testing::app_path_of(Path::new("/dir")),
+        CAFE_NFD,
+    )
+    .await;
+    let created = create_directory_core_on(
+        engine.host(),
+        Some(id.clone()),
+        &crate::testing::app_path_of(Path::new("/dir")),
+        "\u{f6}k\u{f6}r",
+    )
+    .await;
 
     assert!(
         matches!(refused, Err(MutationError::AlreadyExists { .. })),

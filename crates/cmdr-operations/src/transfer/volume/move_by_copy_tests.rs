@@ -84,8 +84,8 @@ async fn run_move(
         "op-move-by-copy",
         state,
         as_volume,
-        &sources,
-        Path::new(dest),
+        &crate::testing::app_paths_of(&sources),
+        &crate::testing::app_path_of(Path::new(dest)),
         &VolumeCopyConfig {
             progress_interval_ms: 0,
             ..VolumeCopyConfig::default()

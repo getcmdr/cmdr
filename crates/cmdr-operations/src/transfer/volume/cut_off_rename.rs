@@ -35,7 +35,6 @@
 //! [`name_an_item_already_moved`]), ❌ never "source not found".
 
 use cmdr_fs::app_path::AppPath;
-use std::path::Path;
 use std::sync::Arc;
 
 use super::super::super::state::WriteOperationState;
@@ -142,16 +141,14 @@ pub(super) async fn name_an_item_already_moved(
 
 /// `preflight::source_merges_as_a_directory` for a move of `source` onto
 /// `dest`, whose missing source reads through [`name_an_item_already_moved`].
-/// `source_std` is `source` in the engine's `std::path` spelling, which the
-/// probe takes.
 pub(super) async fn moved_source_is_a_folder(
     state: &Arc<WriteOperationState>,
     volume: &Arc<dyn Volume>,
-    (source, source_std): (&AppPath, &Path),
+    source: &AppPath,
     dest: &AppPath,
     hint: Option<SourceHint>,
 ) -> Result<bool, WriteOperationError> {
-    match source_merges_as_a_directory(state, volume, source_std, hint).await {
+    match source_merges_as_a_directory(state, volume, source, hint).await {
         Err(error) => Err(name_an_item_already_moved(volume.as_ref(), source, dest, error).await),
         answered => answered,
     }

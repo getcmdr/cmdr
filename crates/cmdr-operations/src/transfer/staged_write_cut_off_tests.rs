@@ -4,6 +4,7 @@
 
 use super::*;
 use cmdr_fs::app_path;
+use std::path::PathBuf;
 
 /// A destination whose rename onto `/notes.txt` goes through and then loses
 /// its reply on the transport.

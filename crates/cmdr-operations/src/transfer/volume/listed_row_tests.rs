@@ -239,7 +239,7 @@ async fn hidden_links_refuses_a_climbing_folder_row() {
     let inner = album().await;
     inner.create_directory(app_path!("/album/sub")).await.unwrap();
     let volume = LyingRows::new(inner, "/album", "/album/sub", "/album/../elsewhere");
-    let result = crate::hidden_links::list_marking_hidden_links(&volume, Path::new("/album")).await;
+    let result = crate::hidden_links::list_marking_hidden_links(&volume, app_path!("/album")).await;
     assert!(matches!(result, Err(VolumeError::InvalidName(_))), "{result:?}");
 }
 

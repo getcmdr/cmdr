@@ -8,7 +8,7 @@
 //! counted ([`RenameValidityCheck`]), and the host prices it before the editor
 //! hears the answer.
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::path::Path;
 
 use super::super::ScanCostFacts;
@@ -18,7 +18,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::name_fold::fold_name;
 
 use super::super::look_alike::{ListedFolders, NewEntry, place_new_entry};
-use super::super::name_rules::name_rules_at;
+use super::super::name_rules::name_rules_in;
 use cmdr_fs::volume::{RenameWork, SubtreeTally, Volume};
 
 /// Result of a rename validity check.
@@ -144,7 +144,7 @@ impl crate::Operations {
     /// ([`RenameValidityCheck::priced`]).
     pub async fn check_rename_validity_impl(
         &self,
-        dir: String,
+        dir: AppPathBuf,
         old_name: String,
         new_name: String,
         volume_id: String,
@@ -156,7 +156,7 @@ impl crate::Operations {
         // Validate the name against the folder's filesystem, ❌ never the host OS's.
         // A name it takes but won't keep portable is valid: the editor's
         // keystroke mirror shows that warning, and the rename goes ahead.
-        let rules = name_rules_at(self.host(), &volume_id, Path::new(&dir)).await;
+        let rules = name_rules_in(self.host(), &volume_id, &dir).await;
         if let Err(error) = validate_filename(trimmed, rules) {
             return RenameValidityCheck::unpriced(RenameValidityResult {
                 valid: false,
@@ -168,12 +168,11 @@ impl crate::Operations {
             });
         }
 
-        // Both ends joined typed (`seam_child`): on Windows `Path::join` would ask a POSIX
+        // Both ends joined typed (`app_child`): on Windows `Path::join` would ask a POSIX
         // volume about `/docs\new`, one name in `/`. A name the join refuses is no valid name.
-        let dir = Path::new(&dir);
-        let joined = crate::wire_paths::seam_child(dir, trimmed)
-            .and_then(|new| Ok((new, crate::wire_paths::seam_child(dir, &old_name)?)));
-        let (new_path, old_path) = match joined {
+        let joined = crate::wire_paths::app_child(&dir, trimmed)
+            .and_then(|new| Ok((new, crate::wire_paths::app_child(&dir, &old_name)?)));
+        let (new_app, old_app) = match joined {
             Ok(ends) => ends,
             Err(error) => {
                 return RenameValidityCheck::unpriced(RenameValidityResult {
@@ -186,6 +185,12 @@ impl crate::Operations {
                 });
             }
         };
+
+        // The look-alike check, the local disk's stats, and the length rule still take
+        // `std::path` values: the start's crossing, made once (`wire_paths::engine_paths`).
+        let [dir_path, new_path, old_path] = crate::wire_paths::engine_paths(&[dir, new_app.clone(), old_app.clone()])
+            .try_into()
+            .expect("three paths in, three out");
 
         // Validate resulting path length
         if let Err(error) = validate_path_length(&new_path, rules) {
@@ -202,8 +207,13 @@ impl crate::Operations {
         // Check for conflict: does a sibling with this name already exist?
         if self.host().volumes().local_disk(&volume_id).is_none() {
             // Not the local disk: use Volume trait for conflict detection
-            let conflict_info = check_sibling_conflict_via_volume(self.host(), &volume_id, &old_path, &new_path).await;
-            let (by_move, move_to_price) = match rename_by_move(self.host(), &volume_id, &old_path).await {
+            let ends = RenameEnds {
+                old: (&old_app, &old_path),
+                new: (&new_app, &new_path),
+                dir: &dir_path,
+            };
+            let conflict_info = check_sibling_conflict_via_volume(self.host(), &volume_id, &ends).await;
+            let (by_move, move_to_price) = match rename_by_move(self.host(), &volume_id, &old_app).await {
                 Some((by_move, facts)) => (Some(by_move), facts),
                 None => (None, None),
             };
@@ -244,19 +254,18 @@ impl crate::Operations {
 async fn rename_by_move(
     host: &EngineHost,
     volume_id: &str,
-    old_path: &Path,
+    old_path: &AppPath,
 ) -> Option<(RenameByMove, Option<ScanCostFacts>)> {
     // Plain `get`: the drive's own rename cost (an in-zip rename is an archive edit).
     let volume = host.volumes().get(volume_id)?;
-    let old_path_app = AppPath::legacy_unchecked(old_path);
-    match volume.rename_work(&old_path_app).await {
+    match volume.rename_work(old_path).await {
         Ok(RenameWork::CopyThenDelete) => {}
         Ok(RenameWork::OneCall) | Err(_) => return None,
     }
-    let tally = match volume.tally_subtree(&old_path_app, SMALL_RENAME_FILES).await {
+    let tally = match volume.tally_subtree(old_path, SMALL_RENAME_FILES).await {
         Ok(tally) => Some(tally),
         Err(e) => {
-            log::debug!(target: "volume", "couldn't count what renaming {} carries: {e}", LogPrivate::path(old_path), e = LogError(&e));
+            log::debug!(target: "volume", "couldn't count what renaming {} carries: {e}", LogPrivate::path(old_path.as_str()), e = LogError(&e));
             None
         }
     };
@@ -311,6 +320,15 @@ fn check_sibling_conflict(old_path: &Path, new_path: &Path) -> (bool, bool, Opti
     (true, is_same_inode, Some(conflict))
 }
 
+/// The two ends a rename's validity check asks about, each as the app path the volume
+/// calls take and the `std::path` value the look-alike check and the local disk's stats
+/// take, and the folder holding both.
+struct RenameEnds<'a> {
+    old: (&'a AppPath, &'a Path),
+    new: (&'a AppPath, &'a Path),
+    dir: &'a Path,
+}
+
 /// Whether two `symlink_metadata` results name one local file (same device and
 /// inode), which is how a case-only rename on a case-insensitive volume shows up.
 ///
@@ -328,9 +346,9 @@ pub fn same_local_file(left: &std::fs::Metadata, right: &std::fs::Metadata) -> b
 async fn check_sibling_conflict_via_volume(
     host: &EngineHost,
     volume_id: &str,
-    old_path: &Path,
-    new_path: &Path,
+    ends: &RenameEnds<'_>,
 ) -> (bool, bool, Option<ConflictFileInfo>) {
+    let ((new_app, new_path), old_path) = (ends.new, ends.old.1);
     // Plain `get`, not `resolve`: renaming INTO an archive is rejected upstream, so
     // the target is always a normal sibling (incl. a `.zip` file), checked on its
     // own volume — routing to the ArchiveVolume would mis-consult the zip's index.
@@ -339,7 +357,7 @@ async fn check_sibling_conflict_via_volume(
         None => return (false, false, None),
     };
 
-    let entry = match volume.get_metadata(&AppPath::legacy_unchecked(new_path)).await {
+    let entry = match volume.get_metadata(new_app).await {
         Ok(e) => e,
         Err(cmdr_fs::volume::VolumeError::NotFound(_)) => {
             match place_new_entry(host.listings(), volume.as_ref(), volume_id, new_path, Some(old_path)).await {
@@ -360,7 +378,7 @@ async fn check_sibling_conflict_via_volume(
         Err(_) => return (false, false, None), // Couldn't tell; the rename answers for itself
     };
 
-    let is_case_only_rename = found_the_source_itself(host, volume.as_ref(), volume_id, old_path, new_path).await;
+    let is_case_only_rename = found_the_source_itself(host, volume.as_ref(), volume_id, ends).await;
 
     let conflict = ConflictFileInfo {
         name: entry.name,
@@ -388,17 +406,18 @@ async fn found_the_source_itself(
     host: &EngineHost,
     volume: &dyn Volume,
     volume_id: &str,
-    old_path: &Path,
-    new_path: &Path,
+    ends: &RenameEnds<'_>,
 ) -> bool {
-    let (Some(dir), Some(old_name), Some(new_name)) = (
-        new_path.parent(),
-        old_path.file_name().and_then(|n| n.to_str()),
-        new_path.file_name().and_then(|n| n.to_str()),
+    // Split by the app path: a POSIX server's `a\b.txt` is one name on every host.
+    let ((old_app, _), (new_app, _), dir) = (ends.old, ends.new, ends.dir);
+    let (Some(old_name), Some(new_name)) = (
+        old_app.file_name().and_then(crate::transfer::volume::native_text),
+        new_app.file_name().and_then(crate::transfer::volume::native_text),
     ) else {
         return false;
     };
-    if old_path.parent() != Some(dir) || old_name == new_name || fold_name(old_name) != fold_name(new_name) {
+    let (old_name, new_name) = (old_name.as_ref(), new_name.as_ref());
+    if old_name == new_name || fold_name(old_name) != fold_name(new_name) {
         return false;
     }
     match ListedFolders::with_pane_listings(host.listings(), volume, volume_id)

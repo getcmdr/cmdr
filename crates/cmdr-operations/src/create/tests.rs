@@ -90,7 +90,7 @@ async fn create_directory_managed_journals_a_create_folder_op() {
     let created = engine
         .create_directory_managed(
             None,
-            parent,
+            crate::testing::app_path_of(Path::new(&parent)),
             "made-folder".to_string(),
             cmdr_operation_log::types::Initiator::User,
         )
@@ -119,9 +119,15 @@ async fn create_directory_success() {
     engine.register_local_root();
     let tmp = create_test_dir("create_success");
     let parent = tmp.path().to_string_lossy().to_string();
-    let result = create_directory_core_on(engine.host(), None, &parent, "new-folder").await;
+    let result = create_directory_core_on(
+        engine.host(),
+        None,
+        &crate::testing::app_path_of(Path::new(&parent)),
+        "new-folder",
+    )
+    .await;
     assert!(result.is_ok());
-    let (created_path, _) = result.unwrap();
+    let created_path = result.unwrap();
     assert!(created_path.is_dir());
     assert!(created_path.to_string_lossy().ends_with("new-folder"));
 }
@@ -133,7 +139,13 @@ async fn create_directory_already_exists() {
     let tmp = create_test_dir("create_exists");
     let parent = tmp.path().to_string_lossy().to_string();
     fs::create_dir(tmp.path().join("existing")).unwrap();
-    let result = create_directory_core_on(engine.host(), None, &parent, "existing").await;
+    let result = create_directory_core_on(
+        engine.host(),
+        None,
+        &crate::testing::app_path_of(Path::new(&parent)),
+        "existing",
+    )
+    .await;
     assert!(result.is_err());
     assert!(matches!(result.unwrap_err(), MutationError::AlreadyExists { .. }));
 }
@@ -143,7 +155,13 @@ async fn create_directory_empty_name() {
     let engine = TestOperations::new();
     let tmp = create_test_dir("create_empty");
     let parent = tmp.path().to_string_lossy().to_string();
-    let result = create_directory_core_on(engine.host(), None, &parent, "").await;
+    let result = create_directory_core_on(
+        engine.host(),
+        None,
+        &crate::testing::app_path_of(Path::new(&parent)),
+        "",
+    )
+    .await;
     assert!(result.is_err());
     assert!(matches!(result.unwrap_err(), MutationError::NameEmpty));
 }
@@ -154,7 +172,13 @@ async fn create_directory_invalid_chars() {
     let tmp = create_test_dir("create_invalid");
     let parent = tmp.path().to_string_lossy().to_string();
     for (name, character) in [("foo/bar", "/"), ("foo\0bar", "NUL")] {
-        let result = create_directory_core_on(engine.host(), None, &parent, name).await;
+        let result = create_directory_core_on(
+            engine.host(),
+            None,
+            &crate::testing::app_path_of(Path::new(&parent)),
+            name,
+        )
+        .await;
         assert!(
             matches!(
                 result,
@@ -182,10 +206,22 @@ async fn create_on_a_share_takes_a_reserved_name_and_refuses_what_it_cant_store(
         .register("smb-share", Arc::clone(&share) as Arc<dyn Volume>);
 
     for name in ["CON", "nul.txt"] {
-        let result = create_file_core_on(engine.host(), Some("smb-share".into()), "/docs", name).await;
+        let result = create_file_core_on(
+            engine.host(),
+            Some("smb-share".into()),
+            &crate::testing::app_path_of(Path::new("/docs")),
+            name,
+        )
+        .await;
         assert!(result.is_ok(), "{name:?}: {result:?}");
     }
-    let made = create_directory_core_on(engine.host(), Some("smb-share".into()), "/docs", "12:30").await;
+    let made = create_directory_core_on(
+        engine.host(),
+        Some("smb-share".into()),
+        &crate::testing::app_path_of(Path::new("/docs")),
+        "12:30",
+    )
+    .await;
     assert!(made.is_ok(), "{made:?}");
 
     let long = "é".repeat(128);
@@ -201,7 +237,13 @@ async fn create_on_a_share_takes_a_reserved_name_and_refuses_what_it_cant_store(
             },
         ),
     ] {
-        let result = create_directory_core_on(engine.host(), Some("smb-share".into()), "/docs", name).await;
+        let result = create_directory_core_on(
+            engine.host(),
+            Some("smb-share".into()),
+            &crate::testing::app_path_of(Path::new("/docs")),
+            name,
+        )
+        .await;
         assert!(
             matches!(&result, Err(MutationError::NameNotAllowed { reason }) if *reason == refusal),
             "{name:?}: {result:?}"
@@ -231,7 +273,13 @@ async fn create_on_an_opaque_backend_takes_posix_names() {
         .register("sftp-server", Arc::new(server) as Arc<dyn Volume>);
 
     for name in ["CON", "a:b", "trail."] {
-        let made = create_file_core_on(engine.host(), Some("sftp-server".into()), "/home", name).await;
+        let made = create_file_core_on(
+            engine.host(),
+            Some("sftp-server".into()),
+            &crate::testing::app_path_of(Path::new("/home")),
+            name,
+        )
+        .await;
         assert!(made.is_ok(), "{name:?}: {made:?}");
     }
 }
@@ -272,7 +320,13 @@ async fn a_numbered_create_on_a_server_lands_in_its_folder() {
 async fn create_directory_nonexistent_parent() {
     let engine = TestOperations::new();
     engine.register_local_root();
-    let result = create_directory_core_on(engine.host(), None, "/nonexistent_path_12345", "test").await;
+    let result = create_directory_core_on(
+        engine.host(),
+        None,
+        &crate::testing::app_path_of(Path::new("/nonexistent_path_12345")),
+        "test",
+    )
+    .await;
     assert!(result.is_err());
 }
 
@@ -287,7 +341,7 @@ async fn create_directory_unregistered_volume_errors_without_fs_write() {
     let result = create_directory_core_on(
         engine.host(),
         Some("no-such-volume-xyz".to_string()),
-        &parent,
+        &crate::testing::app_path_of(Path::new(&parent)),
         "would-be-folder",
     )
     .await;
@@ -313,7 +367,7 @@ async fn create_file_unregistered_volume_errors_without_fs_write() {
     let result = create_file_core_on(
         engine.host(),
         Some("no-such-volume-xyz".to_string()),
-        &parent,
+        &crate::testing::app_path_of(Path::new(&parent)),
         "would-be-file.txt",
     )
     .await;
@@ -331,9 +385,15 @@ async fn create_file_success() {
     engine.register_local_root();
     let tmp = create_test_dir("create_file_success");
     let parent = tmp.path().to_string_lossy().to_string();
-    let result = create_file_core_on(engine.host(), None, &parent, "new-file.txt").await;
+    let result = create_file_core_on(
+        engine.host(),
+        None,
+        &crate::testing::app_path_of(Path::new(&parent)),
+        "new-file.txt",
+    )
+    .await;
     assert!(result.is_ok());
-    let (created_path, _) = result.unwrap();
+    let created_path = result.unwrap();
     assert!(created_path.is_file());
     assert!(created_path.to_string_lossy().ends_with("new-file.txt"));
     assert_eq!(fs::read(&created_path).unwrap(), b"");
@@ -346,7 +406,13 @@ async fn create_file_already_exists() {
     let tmp = create_test_dir("create_file_exists");
     let parent = tmp.path().to_string_lossy().to_string();
     fs::write(tmp.path().join("existing.txt"), b"hello").unwrap();
-    let result = create_file_core_on(engine.host(), None, &parent, "existing.txt").await;
+    let result = create_file_core_on(
+        engine.host(),
+        None,
+        &crate::testing::app_path_of(Path::new(&parent)),
+        "existing.txt",
+    )
+    .await;
     assert!(result.is_err());
     assert!(matches!(result.unwrap_err(), MutationError::AlreadyExists { .. }));
 }
@@ -356,7 +422,13 @@ async fn create_file_empty_name() {
     let engine = TestOperations::new();
     let tmp = create_test_dir("create_file_empty");
     let parent = tmp.path().to_string_lossy().to_string();
-    let result = create_file_core_on(engine.host(), None, &parent, "").await;
+    let result = create_file_core_on(
+        engine.host(),
+        None,
+        &crate::testing::app_path_of(Path::new(&parent)),
+        "",
+    )
+    .await;
     assert!(result.is_err());
     assert!(matches!(result.unwrap_err(), MutationError::NameEmpty));
 }
@@ -367,7 +439,13 @@ async fn create_file_invalid_chars() {
     let tmp = create_test_dir("create_file_invalid");
     let parent = tmp.path().to_string_lossy().to_string();
     for (name, character) in [("foo/bar.txt", "/"), ("foo\0bar.txt", "NUL")] {
-        let result = create_file_core_on(engine.host(), None, &parent, name).await;
+        let result = create_file_core_on(
+            engine.host(),
+            None,
+            &crate::testing::app_path_of(Path::new(&parent)),
+            name,
+        )
+        .await;
         assert!(
             matches!(
                 result,
@@ -393,7 +471,7 @@ async fn create_directory_managed_creates_folder_and_cleans_up_record() {
     let result = engine
         .create_directory_managed(
             None,
-            parent,
+            crate::testing::app_path_of(Path::new(&parent)),
             "made".to_string(),
             cmdr_operation_log::types::Initiator::User,
         )
@@ -429,11 +507,21 @@ async fn a_create_under_a_drive_folder_answers_the_path_the_listing_spells() {
     let parent = AppPathBuf::from_native(tmp.path()).expect("a drive folder's app path");
     let user = cmdr_operation_log::types::Initiator::User;
     let folder = engine
-        .create_directory_managed(None, parent.as_str().to_owned(), "new".to_owned(), user)
+        .create_directory_managed(
+            None,
+            crate::testing::app_path_of(Path::new(&parent.as_str().to_owned())),
+            "new".to_owned(),
+            user,
+        )
         .await
         .expect("the folder lands");
     let file = engine
-        .create_file_managed(None, parent.as_str().to_owned(), "new.txt".to_owned(), user)
+        .create_file_managed(
+            None,
+            crate::testing::app_path_of(Path::new(&parent.as_str().to_owned())),
+            "new.txt".to_owned(),
+            user,
+        )
         .await
         .expect("the file lands");
 
@@ -530,7 +618,13 @@ async fn create_directory_core_maps_permission_denied_to_friendly_message() {
     engine
         .volumes()
         .register(&vid, Arc::new(DeniedVolume { name: vid.clone() }));
-    let result = create_directory_core_on(engine.host(), Some(vid), "/somewhere", "folder").await;
+    let result = create_directory_core_on(
+        engine.host(),
+        Some(vid),
+        &crate::testing::app_path_of(Path::new("/somewhere")),
+        "folder",
+    )
+    .await;
     assert!(result.is_err());
     // The volume's own refusal rides through untouched, path and all, so the
     // frontend words it from the variant instead of parsing a sentence.
@@ -548,7 +642,13 @@ async fn create_file_core_maps_permission_denied_to_friendly_message() {
     engine
         .volumes()
         .register(&vid, Arc::new(DeniedVolume { name: vid.clone() }));
-    let result = create_file_core_on(engine.host(), Some(vid), "/somewhere", "file.txt").await;
+    let result = create_file_core_on(
+        engine.host(),
+        Some(vid),
+        &crate::testing::app_path_of(Path::new("/somewhere")),
+        "file.txt",
+    )
+    .await;
     assert!(result.is_err());
     let err = result.unwrap_err();
     assert!(
@@ -572,7 +672,7 @@ async fn create_directory_core_rejects_a_target_inside_an_archive() {
 
     // Parent is inside the archive → read-only until zip mutation lands.
     let parent = zip.join("sub");
-    let err = create_directory_core_on(engine.host(), None, &parent.to_string_lossy(), "newdir")
+    let err = create_directory_core_on(engine.host(), None, &crate::testing::app_path_of(&parent), "newdir")
         .await
         .expect_err("creating inside an archive must be refused");
     // The archive-specific variant is the signal that the FORK fired: a natural
@@ -592,7 +692,7 @@ async fn create_file_core_rejects_a_target_inside_an_archive() {
     write_zip_magic(&zip);
 
     // The archive root itself is also read-only.
-    let err = create_file_core_on(engine.host(), None, &zip.to_string_lossy(), "new.txt")
+    let err = create_file_core_on(engine.host(), None, &crate::testing::app_path_of(&zip), "new.txt")
         .await
         .expect_err("creating inside an archive must be refused");
     // See `create_directory_core_rejects_...`.
@@ -629,9 +729,15 @@ async fn route_archive_create_on_an_existing_inner_name_errors_without_building_
 
     // mkfile onto an existing name at the archive root.
     let root_parent = zip.to_string_lossy().to_string();
-    let err_file = route_archive_create(&engine, &root_parent, "existing.txt", ArchiveEntryKind::File, None)
-        .await
-        .expect_err("mkfile onto an existing inner name must be refused");
+    let err_file = route_archive_create(
+        &engine,
+        &crate::testing::app_path_of(Path::new(&root_parent)),
+        "existing.txt",
+        ArchiveEntryKind::File,
+        None,
+    )
+    .await
+    .expect_err("mkfile onto an existing inner name must be refused");
     assert!(
         matches!(&err_file, MutationError::AlreadyExists { name } if name == "existing.txt"),
         "got: {err_file:?}",
@@ -639,9 +745,15 @@ async fn route_archive_create_on_an_existing_inner_name_errors_without_building_
 
     // mkdir onto an existing name inside a subdirectory.
     let sub_parent = zip.join("sub").to_string_lossy().to_string();
-    let err_dir = route_archive_create(&engine, &sub_parent, "existing.txt", ArchiveEntryKind::Dir, None)
-        .await
-        .expect_err("mkdir onto an existing inner name must be refused");
+    let err_dir = route_archive_create(
+        &engine,
+        &crate::testing::app_path_of(Path::new(&sub_parent)),
+        "existing.txt",
+        ArchiveEntryKind::Dir,
+        None,
+    )
+    .await
+    .expect_err("mkdir onto an existing inner name must be refused");
     assert!(
         matches!(&err_dir, MutationError::AlreadyExists { name } if name == "existing.txt"),
         "got: {err_dir:?}",

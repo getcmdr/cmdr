@@ -220,8 +220,8 @@ fn a_four_hundred_level_same_volume_merge_runs_on_a_copy_workers_stack() {
             "op-deep-rename-merge",
             &state,
             volume,
-            &[PathBuf::from("src/deep")],
-            std::path::Path::new("dst"),
+            &crate::testing::app_paths_of(&[PathBuf::from("src/deep")]),
+            &crate::testing::app_path_of(std::path::Path::new("dst")),
             &VolumeCopyConfig::default(),
         )
         .await

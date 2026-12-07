@@ -280,7 +280,7 @@ async fn writes_into_the_zip_and_a_move_out_refuse_before_anything_moves() {
     let folder = engine
         .create_directory_managed(
             Some(drive.volume_id.clone()),
-            zip.join("docs").to_string_lossy().into_owned(),
+            cmdr_operations::testing::app_path_of(&zip.join("docs")),
             "new".to_string(),
             Initiator::User,
         )

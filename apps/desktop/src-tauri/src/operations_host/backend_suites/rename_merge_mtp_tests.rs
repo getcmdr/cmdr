@@ -110,8 +110,8 @@ async fn same_volume_merge_move_keeps_a_skipped_child_on_mtp() {
         "op-mtp-merge-skip",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("/src/album")],
-        Path::new("/dst"),
+        &cmdr_operations::testing::app_paths_of(&[PathBuf::from("/src/album")]),
+        &cmdr_operations::testing::app_path_of(Path::new("/dst")),
         &config,
     )
     .await;

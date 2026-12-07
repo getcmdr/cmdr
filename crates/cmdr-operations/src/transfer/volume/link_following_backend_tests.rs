@@ -254,8 +254,8 @@ async fn a_link_racing_into_a_freed_name_is_never_merged_into() {
         "op-follow-racing-link",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config(ConflictResolution::Stop),
     )
     .await;
@@ -401,8 +401,8 @@ async fn a_same_volume_move_onto_a_dir_link_never_lands_in_the_target() {
         "op-follow-same-dest-link",
         &make_state(&engine),
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config(ConflictResolution::Skip),
     )
     .await;

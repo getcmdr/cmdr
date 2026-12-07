@@ -65,8 +65,8 @@ async fn rename_merge_no_folder_prompt_dest_only_survives() {
         "op-merge-no-prompt",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;
@@ -118,8 +118,8 @@ async fn rename_merge_skip_child_leaves_source_dir_and_ancestors() {
         "op-merge-skip",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;
@@ -173,8 +173,8 @@ async fn rename_merge_overwrite_replaces_and_deletes_source_spine() {
         "op-merge-overwrite",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;
@@ -214,8 +214,8 @@ async fn rename_merge_stop_file_clash_prompts_and_resumes() {
         "op-merge-stop",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;
@@ -262,8 +262,8 @@ async fn rename_merge_all_rename_deletes_source_spine() {
         "op-merge-rename",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;
@@ -324,8 +324,8 @@ async fn rename_merge_errored_child_preserves_source_spine() {
         "op-merge-error",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;
@@ -376,8 +376,8 @@ async fn move_into_own_descendant_is_rejected() {
         "op-dest-inside",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("A")],
-        Path::new("A/sub"),
+        &crate::testing::app_paths_of(&[PathBuf::from("A")]),
+        &crate::testing::app_path_of(Path::new("A/sub")),
         &config,
     )
     .await;
@@ -424,8 +424,8 @@ async fn move_into_own_descendant_refuses_when_the_folder_probe_fails() {
             "op-dest-inside-probe-fails",
             &state,
             Arc::clone(&volume),
-            &[PathBuf::from("/A")],
-            Path::new("/A/sub"),
+            &crate::testing::app_paths_of(&[PathBuf::from("/A")]),
+            &crate::testing::app_path_of(Path::new("/A/sub")),
             &VolumeCopyConfig::default(),
         ),
     )
@@ -477,8 +477,8 @@ async fn rename_merge_moves_symlink_as_opaque_entry() {
         "op-merge-symlink",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;
@@ -529,9 +529,16 @@ async fn journaled_same_volume_move(
         sources.len() as u64,
     );
     let events = Arc::new(CollectorEventSink::new());
-    let result =
-        move_within_same_volume_with_progress(events, op_id, &state, Arc::clone(volume), sources, destination, config)
-            .await;
+    let result = move_within_same_volume_with_progress(
+        events,
+        op_id,
+        &state,
+        Arc::clone(volume),
+        &crate::testing::app_paths_of(sources),
+        &crate::testing::app_path_of(destination),
+        config,
+    )
+    .await;
     journal::finalize_op(state.scope(), OpKind::Move, ExecutionStatus::Done);
     assert!(result.is_ok(), "expected Ok, got {:?}", result);
 

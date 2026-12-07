@@ -161,10 +161,10 @@ async fn create_directory_replying(
     on_settled: impl FnOnce(MutationSettled) + Send + 'static,
 ) -> Result<MutationReply, MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
-    let expanded_parent = expand_parent(volume_id.as_deref(), &parent_path);
+    let parent = wire_path::start_path(&expand_parent(volume_id.as_deref(), &parent_path))?;
     reply_within(
         MUTATION_REPLY_DEADLINE,
-        engine.create_directory_managed(volume_id, expanded_parent, name, initiator),
+        engine.create_directory_managed(volume_id, parent, name, initiator),
         on_settled,
     )
     .await
@@ -199,10 +199,10 @@ async fn create_file_replying(
     on_settled: impl FnOnce(MutationSettled) + Send + 'static,
 ) -> Result<MutationReply, MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
-    let expanded_parent = expand_parent(volume_id.as_deref(), &parent_path);
+    let parent = wire_path::start_path(&expand_parent(volume_id.as_deref(), &parent_path))?;
     reply_within(
         MUTATION_REPLY_DEADLINE,
-        engine.create_file_managed(volume_id, expanded_parent, name, initiator),
+        engine.create_file_managed(volume_id, parent, name, initiator),
         on_settled,
     )
     .await

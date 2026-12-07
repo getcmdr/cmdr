@@ -318,8 +318,8 @@ async fn a_rename_merge_refuses_a_listed_name_that_isnt_one_plain_component() {
             "hostile-name-rename-merge",
             &make_state(&engine),
             volume,
-            &[PathBuf::from("src/album")],
-            Path::new("dst"),
+            &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+            &crate::testing::app_path_of(Path::new("dst")),
             &config(),
         )
         .await;

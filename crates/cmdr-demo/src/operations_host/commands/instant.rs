@@ -35,6 +35,10 @@ impl DemoOperations {
         match command {
             "create_directory" | "create_file" => {
                 let a: CreateArgs = parse(command, args)?;
+                let parent = match self.wire_mutation_path(&a.parent_path) {
+                    Ok(parent) => parent,
+                    Err(refused) => return answer(Err::<(), _>(refused)),
+                };
                 let engine = e.clone();
                 let make_dir = command == "create_directory";
                 answer(
@@ -43,11 +47,11 @@ impl DemoOperations {
                         async move {
                             if make_dir {
                                 engine
-                                    .create_directory_managed(a.volume_id, a.parent_path, a.name, a.initiator)
+                                    .create_directory_managed(a.volume_id, parent, a.name, a.initiator)
                                     .await
                             } else {
                                 engine
-                                    .create_file_managed(a.volume_id, a.parent_path, a.name, a.initiator)
+                                    .create_file_managed(a.volume_id, parent, a.name, a.initiator)
                                     .await
                             }
                         },
@@ -86,9 +90,13 @@ impl DemoOperations {
             }
             "check_rename_validity" => {
                 let a: RenameValidityArgs = parse(command, args)?;
+                let dir = match self.wire_mutation_path(&a.dir) {
+                    Ok(dir) => dir,
+                    Err(refused) => return answer(Err::<(), _>(refused)),
+                };
                 let volume_id = a.volume_id.unwrap_or_else(|| self.volume_id.clone());
                 let check = e
-                    .check_rename_validity_impl(a.dir, a.old_name, a.new_name, volume_id)
+                    .check_rename_validity_impl(dir, a.old_name, a.new_name, volume_id)
                     .await;
                 // No storage bill to warn about in a page (the desktop prices S3 moves).
                 ok(check.priced(|_| false))

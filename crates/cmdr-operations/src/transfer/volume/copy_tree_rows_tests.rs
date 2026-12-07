@@ -393,8 +393,8 @@ async fn a_same_volume_move_shows_one_row_per_item_and_reports_each_rename() {
         "op-tree-rows-rename",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("/src/file.txt"), PathBuf::from("/src/folder")],
-        Path::new("/dest"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/src/file.txt"), PathBuf::from("/src/folder")]),
+        &crate::testing::app_path_of(Path::new("/dest")),
         &VolumeCopyConfig::default(),
     )
     .await
@@ -468,8 +468,8 @@ async fn a_same_volume_merge_that_kept_its_source_never_reports_it_removed_on_a_
         "op-tree-rows-merge-stat",
         &state,
         volume,
-        &[PathBuf::from("/src/keep")],
-        Path::new("/dest"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/src/keep")]),
+        &crate::testing::app_path_of(Path::new("/dest")),
         &config,
     )
     .await

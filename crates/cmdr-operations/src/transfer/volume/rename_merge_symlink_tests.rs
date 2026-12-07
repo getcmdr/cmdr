@@ -60,8 +60,8 @@ async fn run_merge(
         op_id,
         &state,
         Arc::clone(volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;
@@ -91,8 +91,8 @@ async fn run_merge_answering(
         op_id,
         &state,
         Arc::clone(volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;
@@ -490,8 +490,8 @@ async fn a_top_level_dir_link_is_not_merged_when_a_preview_scanned_it_as_a_folde
         "op-top-symlink-dir-preview",
         &state,
         Arc::clone(&volume),
-        &sources,
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&sources),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;

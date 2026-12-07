@@ -317,8 +317,8 @@ async fn same_volume_move_folder_merge_never_loses_a_byte_under_every_policy() {
             &format!("op-same-merge-{policy:?}-{scripted:?}"),
             &state,
             Arc::clone(&volume),
-            &[PathBuf::from("/album")],
-            Path::new("/dest"),
+            &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
+            &crate::testing::app_path_of(Path::new("/dest")),
             &config,
         )
         .await;

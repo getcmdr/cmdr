@@ -378,7 +378,7 @@ async fn rename_check(d: &Path, old_name: &str, new_name: &str) -> (bool, bool, 
     engine.register_local_root();
     let result = engine
         .check_rename_validity_impl(
-            d.to_string_lossy().into_owned(),
+            crate::testing::app_path_of(d),
             old_name.to_string(),
             new_name.to_string(),
             DEFAULT_VOLUME_ID.to_string(),

@@ -62,8 +62,8 @@ async fn move_f0(
         op,
         state,
         Arc::clone(share) as Arc<dyn Volume>,
-        &[PathBuf::from("/batch/f0.txt")],
-        Path::new("/dest"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/batch/f0.txt")]),
+        &crate::testing::app_path_of(Path::new("/dest")),
         &VolumeCopyConfig::default(),
     )
     .await
@@ -172,8 +172,8 @@ async fn move_photos(
         op,
         state,
         Arc::clone(share) as Arc<dyn Volume>,
-        &[PathBuf::from("/batch/photos")],
-        Path::new("/dest"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/batch/photos")]),
+        &crate::testing::app_path_of(Path::new("/dest")),
         &VolumeCopyConfig::default(),
     )
     .await

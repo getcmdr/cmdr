@@ -54,9 +54,8 @@
 //! `name → MergeChildResolution` map so a late collision on an already-resolved
 //! child finalizes its stored decision instead of re-prompting.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::Mutex;
 
@@ -69,10 +68,10 @@ use super::super::volume_outage::{OutageFailure, through_outages};
 use super::conflict::{ResolvedConflict, resolve_volume_conflict};
 use super::cut_off_rename::rename_riding_out_drops;
 use super::displaced_destination::{DisplacedDestination, displace_destination};
-use super::listed_name::{ListedName, into_std, listed_path, on_volume, std_of};
+use super::listed_name::{ListedName, listed_path};
 use super::preflight::entry_kind_through_outages;
 use super::strategy::Replaces;
-use super::transfer_error::{PathRole, PathedVolumeError, map_volume_error};
+use super::transfer_error::{FailedAt, PathRole, PathedVolumeError, failed_path_text, map_volume_error};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
@@ -149,14 +148,14 @@ enum MergeChildResolution {
 /// opens it; a failure anywhere ends the whole merge, as `?` did.
 pub(super) async fn rename_merge_directory(
     ctx: &RenameMergeCtx<'_>,
-    source_dir: &Path,
-    dest_dir: &Path,
-    note_both_halves: &(dyn Fn(&Path, &Path) + Sync),
+    source_dir: &AppPath,
+    dest_dir: &AppPath,
+    note_both_halves: &NoteBothHalves<'_>,
 ) -> Result<(), WriteOperationError> {
     let mut inside: Vec<MergeLevel> = Vec::new();
     let mut opening = Some(MergeInto {
-        source: source_dir.to_path_buf(),
-        dest: dest_dir.to_path_buf(),
+        source: source_dir.to_owned(),
+        dest: dest_dir.to_owned(),
     });
     loop {
         if let Some(next) = opening.take() {
@@ -177,16 +176,19 @@ pub(super) async fn rename_merge_directory(
     }
 }
 
+/// What hears `(source, dest)` for every child rename: the downloads watcher's ignore set.
+pub(super) type NoteBothHalves<'a> = dyn Fn(&AppPath, &AppPath) + Sync + 'a;
+
 /// A source folder to merge into a destination folder that exists already.
 struct MergeInto {
-    source: PathBuf,
-    dest: PathBuf,
+    source: AppPathBuf,
+    dest: AppPathBuf,
 }
 
 /// One level the merge is inside: both listings, how far through the source's
 /// it is, and what it decided for its children.
 struct MergeLevel {
-    source_dir: PathBuf,
+    source_dir: AppPathBuf,
     /// The dest level in the volume's spelling, its canonical twin looked up
     /// once for every child's join (a bridge value would be re-read per child).
     dest_dir_app: AppPathBuf,
@@ -217,10 +219,9 @@ impl MergeLevel {
         // call, caught late below if it refuses.
         let dest_index = DestNameIndex::build(volume_list(ctx, &dest).await?);
         let source_entries = volume_list(ctx, &source).await?;
-        let dest_dir_bridged = on_volume(&dest);
-        let dest_dir_app = match dest_dir_bridged.to_canonical() {
+        let dest_dir_app = match dest.to_canonical() {
             Ok(canonical) => canonical.into_owned(),
-            Err(_) => dest_dir_bridged.into_owned(),
+            Err(_) => dest,
         };
         Ok(Self {
             source_dir: source,
@@ -238,7 +239,7 @@ impl MergeLevel {
     async fn advance(
         &mut self,
         ctx: &RenameMergeCtx<'_>,
-        note_both_halves: &(dyn Fn(&Path, &Path) + Sync),
+        note_both_halves: &NoteBothHalves<'_>,
     ) -> Result<Option<MergeInto>, WriteOperationError> {
         let Self {
             ref source_dir,
@@ -260,10 +261,9 @@ impl MergeLevel {
                 });
             }
 
-            // The child as its listing row names it, typed (`listed_name.rs::listed_path`);
-            // the bodies past the walk take `std::path`, so they get the read's own buffer.
+            // The child as its listing row names it, typed (`listed_name.rs::listed_path`).
             let child_source = listed_path(entry)
-                .map(|listed| into_std(listed.into_owned()))
+                .map(std::borrow::Cow::into_owned)
                 .map_err(|e| map_rename_error(source_dir, e))?;
             // ❗ Listed names are the server's word: ❌ never join one raw, or `../x`
             // renames the entry out of the folder being merged.
@@ -282,38 +282,34 @@ impl MergeLevel {
                 DestLookup::LookAlike(hit) => (under(&hit.name)?, Some(*hit)),
                 DestLookup::Ambiguous => {
                     return Err(WriteOperationError::DestinationExists {
-                        path: std_of(&asked).display().to_string(),
+                        path: failed_path_text(&asked),
                     });
                 }
                 DestLookup::Absent | DestLookup::Unknown => (asked, None),
             };
             let dest_hit = dest_hit.as_ref();
-            // The same child for the bodies that still take `std::path`: a borrow for UTF-8.
-            let child_dest_app = child_dest;
-            let child_dest_std = std_of(&child_dest_app);
-            let child_dest: &Path = &child_dest_std;
 
             if merges_as_a_directory(entry) && dest_hit.is_some_and(merges_as_a_directory) {
                 // Real dir vs real dir: always merge, never prompt. A symlink on
                 // either side is a leaf and falls to the resolver below.
                 return Ok(Some(MergeInto {
                     source: child_source,
-                    dest: child_dest.to_path_buf(),
+                    dest: child_dest,
                 }));
             }
 
             let merges_into = if let Some(_hit) = dest_hit {
                 // File or cross-type clash: consult the file policy.
-                let (decision, aside) = resolve_child(ctx, &child_source, entry, child_dest).await?;
+                let (decision, aside) = resolve_child(ctx, &child_source, entry, &child_dest).await?;
                 resolved_children.insert(entry.name.clone(), decision.clone());
                 apply_child_decision(ctx, entry, &child_source, decision, aside, note_both_halves).await?
             } else {
                 // No exact-match hit: try a plain rename. A whole subtree (or symlink, or
                 // file) rides along on this one server-side call — never descended.
-                note_both_halves(&child_source, child_dest);
+                note_both_halves(&child_source, &child_dest);
                 // A dropped session's lost reply settles from both ends
                 // (`cut_off_rename.rs`).
-                match rename_riding_out_drops(ctx.state, ctx.volume, &on_volume(&child_source), &child_dest_app).await {
+                match rename_riding_out_drops(ctx.state, ctx.volume, &child_source, &child_dest).await {
                     Ok(()) => None,
                     // The exact-match map missed it, but the backend rejects the
                     // name — a case-folded (SMB/APFS) or TOCTOU collision. Treat it
@@ -323,7 +319,7 @@ impl MergeLevel {
                             ctx,
                             &child_source,
                             entry,
-                            child_dest,
+                            &child_dest,
                             resolved_children,
                             note_both_halves,
                         )
@@ -344,7 +340,7 @@ impl MergeLevel {
     /// its ancestors. Never deletes a source dir while content remains, and
     /// never a file of its name (`Volume::delete_directory`).
     async fn finish(self, ctx: &RenameMergeCtx<'_>) {
-        match ctx.volume.delete_directory(&on_volume(&self.source_dir), None).await {
+        match ctx.volume.delete_directory(&self.source_dir, None).await {
             Ok(()) | Err(VolumeError::NotFound(_)) => {}
             Err(_non_empty_or_other) => {
                 // Non-empty (children left behind) or a transient backend error:
@@ -369,11 +365,11 @@ impl MergeLevel {
 /// opens next.
 async fn late_detected_collision(
     ctx: &RenameMergeCtx<'_>,
-    child_source: &Path,
+    child_source: &AppPath,
     entry: &FileEntry,
-    child_dest: &Path,
+    child_dest: &AppPath,
     resolved_children: &mut HashMap<String, MergeChildResolution>,
-    note_both_halves: &(dyn Fn(&Path, &Path) + Sync),
+    note_both_halves: &NoteBothHalves<'_>,
 ) -> Result<Option<MergeInto>, WriteOperationError> {
     if let Some(stored) = resolved_children.get(&entry.name).cloned() {
         // We already prompted/decided for this child; its rename collided on the
@@ -383,8 +379,9 @@ async fn late_detected_collision(
     }
 
     // A genuinely new collision the exact-match map missed. Re-list the dest to
-    // locate the case-folded sibling and learn its type.
-    let dest_parent = child_dest.parent().unwrap_or(Path::new(""));
+    // locate the case-folded sibling and learn its type. The app path's own split:
+    // a POSIX server's `a\b` is one name on every host.
+    let dest_parent = child_dest.parent().unwrap_or(child_dest);
     let target_name = entry.name.to_lowercase();
     let dest_entry = volume_list(ctx, dest_parent)
         .await?
@@ -398,9 +395,9 @@ async fn late_detected_collision(
         let actual_dest = dest_entry
             .as_ref()
             .and_then(|d| sibling_named(dest_parent, &d.name))
-            .unwrap_or_else(|| child_dest.to_path_buf());
+            .unwrap_or_else(|| child_dest.to_owned());
         return Ok(Some(MergeInto {
-            source: child_source.to_path_buf(),
+            source: child_source.to_owned(),
             dest: actual_dest,
         }));
     }
@@ -410,7 +407,7 @@ async fn late_detected_collision(
     let actual_dest = dest_entry
         .as_ref()
         .and_then(|d| sibling_named(dest_parent, &d.name))
-        .unwrap_or_else(|| child_dest.to_path_buf());
+        .unwrap_or_else(|| child_dest.to_owned());
     let (decision, aside) = resolve_child(ctx, child_source, entry, &actual_dest).await?;
     resolved_children.insert(entry.name.clone(), decision.clone());
     apply_child_decision(ctx, entry, child_source, decision, aside, note_both_halves).await
@@ -421,9 +418,9 @@ async fn late_detected_collision(
 /// to free the name. Dir-vs-dir never reaches here — the caller merges that.
 async fn resolve_child(
     ctx: &RenameMergeCtx<'_>,
-    child_source: &Path,
+    child_source: &AppPath,
     entry: &FileEntry,
-    child_dest: &Path,
+    child_dest: &AppPath,
 ) -> Result<(MergeChildResolution, Option<DisplacedDestination>), WriteOperationError> {
     // The source listing entry already tells us the type and size, saving the
     // resolver a redundant `is_directory` probe. Deep children aren't top-level
@@ -433,13 +430,11 @@ async fn resolve_child(
     let source_is_directory_hint = Some(merges_as_a_directory(entry));
     let source_size_hint = if merges_as_a_directory(entry) { None } else { entry.size };
 
-    // This engine walks `std::path` values; the resolver takes them as the volume
-    // spells them.
     let resolved = resolve_volume_conflict(
         ctx.volume,
-        &on_volume(child_source),
+        child_source,
         ctx.volume,
-        &on_volume(child_dest),
+        child_dest,
         ctx.config,
         ctx.events,
         ctx.operation_id,
@@ -483,22 +478,19 @@ async fn resolve_child(
 async fn apply_child_decision(
     ctx: &RenameMergeCtx<'_>,
     entry: &FileEntry,
-    child_source: &Path,
+    child_source: &AppPath,
     decision: MergeChildResolution,
     // What the resolver set aside for a cross-type Overwrite, which the rename
     // below answers for like any other displaced entry.
     aside: Option<DisplacedDestination>,
-    note_both_halves: &(dyn Fn(&Path, &Path) + Sync),
+    note_both_halves: &NoteBothHalves<'_>,
 ) -> Result<Option<MergeInto>, WriteOperationError> {
-    // The resolved name in the volume's spelling, for whichever of its stat or its
-    // placeholder's delete this child takes, and in the `std::path` one the renames
-    // below still take.
-    let (write_app, write_path, replace) = match decision {
+    // The resolved name, and the file this write replaces there, if any.
+    let (write_path, replace) = match decision {
         MergeChildResolution::Skip => return Ok(None),
         MergeChildResolution::Proceed { write_path, replace } => {
-            let write_std = std_of(&write_path).into_owned();
-            let replace = replace.replaced_file(&write_std);
-            (write_path, write_std, replace)
+            let replace = replace.replaced_file(&write_path);
+            (write_path, replace)
         }
     };
     if merges_as_a_directory(entry) {
@@ -524,14 +516,14 @@ async fn apply_child_decision(
         // source's files into the link's target. The rename below refuses the
         // taken name instead.
         let write_path_is_dir =
-            match entry_kind_through_outages(ctx.state, ctx.volume, &write_app, PathRole::Source).await {
+            match entry_kind_through_outages(ctx.state, ctx.volume, &write_path, PathRole::Source).await {
                 Ok(kind) => kind == EntryKind::Directory,
                 Err(e) if matches!(e.volume_error(), VolumeError::NotFound(_)) => false,
                 Err(e) => return Err(e.into_write_error()),
             };
         if write_path_is_dir {
             return Ok(Some(MergeInto {
-                source: child_source.to_path_buf(),
+                source: child_source.to_owned(),
                 dest: write_path,
             }));
         }
@@ -542,7 +534,7 @@ async fn apply_child_decision(
         // same way.
         let displaced = match aside {
             Some(aside) => Some(aside),
-            None => displace_destination(ctx.state, ctx.volume, &write_app, false)
+            None => displace_destination(ctx.state, ctx.volume, &write_path, false)
                 .await
                 .map_err(|e| e.into_write_error())?,
         };
@@ -568,7 +560,7 @@ async fn apply_child_decision(
         // after a delete leaves the user with neither copy.
         Some(orig) => {
             // `orig` is the resolved name itself (`Replaces::replaced_file`), as the volume spells it.
-            let displaced = displace_destination(ctx.state, ctx.volume, &write_app, false)
+            let displaced = displace_destination(ctx.state, ctx.volume, &write_path, false)
                 .await
                 .map_err(|e| e.into_write_error())?;
             // A file→file safe-replace: mark the op as having overwritten (not
@@ -595,8 +587,8 @@ async fn apply_child_decision(
         None => {
             // Ours to clear, so no longer the post-loop's to take back.
             ctx.state.claimed_names.release_placeholder(&write_path);
-            if ctx.volume.exists(&write_app).await {
-                match ctx.volume.delete(&write_app).await {
+            if ctx.volume.exists(&write_path).await {
+                match ctx.volume.delete(&write_path).await {
                     Ok(()) | Err(VolumeError::NotFound(_)) => {}
                     Err(e) => return Err(map_rename_error(&write_path, e)),
                 }
@@ -618,18 +610,11 @@ async fn apply_child_decision(
 /// path is typed onto the failure, because it is the only place their file is.
 async fn rename_replacing(
     ctx: &RenameMergeCtx<'_>,
-    child_source: &Path,
-    target: &Path,
+    child_source: &AppPath,
+    target: &AppPath,
     displaced: Option<DisplacedDestination>,
 ) -> Result<(), WriteOperationError> {
-    match rename_riding_out_drops(
-        ctx.state,
-        ctx.volume,
-        &AppPath::legacy_unchecked(child_source),
-        &AppPath::legacy_unchecked(target),
-    )
-    .await
-    {
+    match rename_riding_out_drops(ctx.state, ctx.volume, child_source, target).await {
         Ok(()) => {
             if let Some(displaced) = displaced {
                 displaced.discard(ctx.volume).await;
@@ -658,7 +643,7 @@ async fn rename_replacing(
 /// a link the backend's listing called a folder is marked before
 /// [`merges_as_a_directory`] reads it (`crate::hidden_links`, #613). A listing
 /// is safe to run twice, so a dropped share is waited for (`through_outages`).
-async fn volume_list(ctx: &RenameMergeCtx<'_>, path: &Path) -> Result<Vec<FileEntry>, WriteOperationError> {
+async fn volume_list(ctx: &RenameMergeCtx<'_>, path: &AppPath) -> Result<Vec<FileEntry>, WriteOperationError> {
     through_outages(ctx.state, &[ctx.volume], || async {
         crate::hidden_links::list_marking_hidden_links(ctx.volume.as_ref(), path)
             .await
@@ -671,15 +656,14 @@ async fn volume_list(ctx: &RenameMergeCtx<'_>, path: &Path) -> Result<Vec<FileEn
 /// Maps a rename / list `VolumeError` into a `WriteOperationError` via the shared
 /// `map_volume_error`, which keeps `VolumeError::Cancelled` as the typed
 /// `WriteOperationError::Cancelled`.
-fn map_rename_error(path: &Path, e: VolumeError) -> WriteOperationError {
-    map_volume_error(&path.display().to_string(), PathRole::Source, e)
+fn map_rename_error(path: &(impl FailedAt + ?Sized), e: VolumeError) -> WriteOperationError {
+    map_volume_error(&failed_path_text(&path.failed_at()), PathRole::Source, e)
 }
 
 /// The destination's own entry `name` (its listing's word) in `parent`, by the
 /// typed join (`listed_name.rs::ListedName`): ❌ never a raw `Path::join`, which
 /// lands a listed `../x` outside the folder and, on Windows, puts a `\` into a
 /// POSIX volume's path. `None` for a name that isn't one plain name here.
-fn sibling_named(parent: &Path, name: &str) -> Option<PathBuf> {
-    let name = ListedName::new(name).ok()?;
-    name.under(&on_volume(parent)).ok().map(into_std)
+fn sibling_named(parent: &AppPath, name: &str) -> Option<AppPathBuf> {
+    ListedName::new(name).ok()?.under(parent).ok()
 }

@@ -162,8 +162,8 @@ async fn move_album_within(engine: &TestOperations, volume: &Arc<dyn Volume>, op
         op_id,
         &make_state(engine),
         Arc::clone(volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config(ConflictResolution::Skip),
     )
     .await;

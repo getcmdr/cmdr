@@ -363,13 +363,18 @@ async fn rename_and_mkdir(world: &impl World) -> Value {
     let made = engine
         .create_directory_managed(
             Some(volume_id.clone()),
-            world.folder(),
+            crate::testing::app_path_of(Path::new(&world.folder())),
             "New folder".into(),
             Initiator::User,
         )
         .await;
     let taken = engine
-        .create_directory_managed(Some(volume_id), world.folder(), "New folder".into(), Initiator::User)
+        .create_directory_managed(
+            Some(volume_id),
+            crate::testing::app_path_of(Path::new(&world.folder())),
+            "New folder".into(),
+            Initiator::User,
+        )
         .await;
     trace(
         world,

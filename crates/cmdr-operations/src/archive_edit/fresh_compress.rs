@@ -1,7 +1,8 @@
 //! Managed fresh-archive creation: plan source entries, stream one seedless ZIP
 //! producer into a tracked destination stage, validate it, then publish it.
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
+use std::borrow::Cow;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -252,23 +253,30 @@ pub(super) async fn start(
             let skipped = outcome.as_ref().map_or(0, |count| *count);
             let final_progress = hooks.latest_progress();
             if execution_status == ExecutionStatus::Done {
-                if let (Some(parent), Some(name)) = (archive_path.parent(), archive_path.file_name()) {
+                // Split by the app path: Windows' `Path` read a POSIX server's `a\\b.zip` as
+                // `b.zip` in a folder `a`. A root parent keeps the `std::path` spelling the
+                // panes were always told (`sftp://h`, where the app path's is `sftp://h/`).
+                let archive_app = AppPath::legacy_unchecked(&archive_path);
+                let parent = match archive_app.parent() {
+                    Some(parent) if !parent.is_root() => Some(Cow::Borrowed(parent)),
+                    _ => archive_path
+                        .parent()
+                        .map(|native| Cow::Owned(AppPath::legacy_unchecked(native).into_owned())),
+                };
+                if let (Some(parent), Some(name)) = (parent, crate::transfer::volume::label_of(&archive_app)) {
                     dest_volume
                         .notify_mutation(
                             &parent_volume_id,
-                            &AppPath::legacy_unchecked(parent),
+                            &parent,
                             if net_new {
-                                MutationEvent::Created(name.to_string_lossy().into_owned())
+                                MutationEvent::Created(name)
                             } else {
-                                MutationEvent::Modified(name.to_string_lossy().into_owned())
+                                MutationEvent::Modified(name)
                             },
                         )
                         .await;
                 }
-                let meta = dest_volume
-                    .get_metadata(&AppPath::legacy_unchecked(&archive_path))
-                    .await
-                    .ok();
+                let meta = dest_volume.get_metadata(&archive_app).await.ok();
                 super::super::journal::record_compress_archive(
                     state.scope(),
                     &parent_volume_id,

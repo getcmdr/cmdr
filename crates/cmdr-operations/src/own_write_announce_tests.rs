@@ -357,11 +357,21 @@ async fn a_new_folder_and_a_new_file_are_announced_before_they_exist() {
     let parent = rig.join("dst").to_string_lossy().into_owned();
 
     rig.engine
-        .create_directory_managed(None, parent.clone(), "new folder".to_string(), Initiator::User)
+        .create_directory_managed(
+            None,
+            crate::testing::app_path_of(Path::new(&parent.clone())),
+            "new folder".to_string(),
+            Initiator::User,
+        )
         .await
         .expect("mkdir");
     rig.engine
-        .create_file_managed(None, parent, "new.txt".to_string(), Initiator::User)
+        .create_file_managed(
+            None,
+            crate::testing::app_path_of(Path::new(&parent)),
+            "new.txt".to_string(),
+            Initiator::User,
+        )
         .await
         .expect("mkfile");
 
@@ -547,8 +557,8 @@ async fn a_same_volume_move_on_a_local_disk_announces_both_ends() {
         "announce-volume-move",
         &rig.state(),
         volume,
-        &[PathBuf::from("/src/a.txt")],
-        Path::new("/dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/src/a.txt")]),
+        &crate::testing::app_path_of(Path::new("/dst")),
         &VolumeCopyConfig::default(),
     )
     .await

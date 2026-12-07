@@ -153,7 +153,7 @@ async fn renames_and_new_entries_in_the_view_refuse() {
     let folder = engine
         .create_directory_managed(
             Some(id.clone()),
-            IN_VIEW.to_string(),
+            cmdr_operations::testing::app_path_of(Path::new(IN_VIEW)),
             "new".to_string(),
             Initiator::User,
         )
@@ -163,7 +163,7 @@ async fn renames_and_new_entries_in_the_view_refuse() {
     let file = engine
         .create_file_managed(
             Some(id.clone()),
-            IN_VIEW.to_string(),
+            cmdr_operations::testing::app_path_of(Path::new(IN_VIEW)),
             "new.txt".to_string(),
             Initiator::User,
         )
@@ -468,7 +468,12 @@ async fn a_write_refuses_when_the_route_cant_decide() {
     assert_eq!(resolved.unconfirmed, Some(RoutedKind::Restic));
 
     let folder = engine
-        .create_directory_managed(Some(id), IN_VIEW.to_string(), "new".to_string(), Initiator::User)
+        .create_directory_managed(
+            Some(id),
+            cmdr_operations::testing::app_path_of(Path::new(IN_VIEW)),
+            "new".to_string(),
+            Initiator::User,
+        )
         .await;
     assert!(refused_read_only(&folder), "{folder:?}");
     assert!(!inner.exists(&ap(&format!("{IN_VIEW}/new"))).await);

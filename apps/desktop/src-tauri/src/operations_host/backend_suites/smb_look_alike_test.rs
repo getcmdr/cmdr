@@ -110,7 +110,7 @@ async fn smb_integration_a_case_only_rename_asks_nothing_and_lands() {
 
     let check = app_engine()
         .check_rename_validity_impl(
-            dir.to_string_lossy().into_owned(),
+            cmdr_operations::testing::app_path_of(&dir),
             "c.txt".into(),
             "C.txt".into(),
             registered.id.clone(),

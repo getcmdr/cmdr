@@ -142,8 +142,8 @@ async fn rename_merge_cancel_keeps_moved_children_and_preserves_source() {
         op.id().as_str(),
         op.state(),
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;

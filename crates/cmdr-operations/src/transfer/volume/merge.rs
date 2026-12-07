@@ -471,7 +471,7 @@ impl<'a> Walk<'a, '_> {
                         // into it (`crate::hidden_links`); a source link is carried.
                         let dest_index = if level_pre_existed {
                             let listed =
-                                crate::hidden_links::list_marking_hidden_links(dest_volume.as_ref(), dest_path);
+                                crate::hidden_links::list_marking_hidden_links(dest_volume.as_ref(), dest_path_app);
                             Some(DestNameIndex::build(listed.await?))
                         } else {
                             None

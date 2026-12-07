@@ -140,8 +140,8 @@ async fn a_paused_rename_merge_stops_moving_children_until_it_resumes() {
             &op_id,
             &state_for_move,
             volume_for_move,
-            &[PathBuf::from("src/album")],
-            Path::new("dst"),
+            &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+            &crate::testing::app_path_of(Path::new("dst")),
             &config,
         )
         .await

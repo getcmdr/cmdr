@@ -183,8 +183,8 @@ pub(super) async fn transfer(
                 label,
                 &state,
                 Arc::clone(source),
-                source_paths,
-                dest_path,
+                &cmdr_operations::testing::app_paths_of(source_paths),
+                &cmdr_operations::testing::app_path_of(dest_path),
                 &config,
             )
             .await

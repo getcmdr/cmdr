@@ -41,46 +41,58 @@ use super::validation::path_exists_or_is_symlink;
 ///
 /// Interior-mutable and shareable, because the volume engine's concurrent driver
 /// resolves several top-level sources at once. Lives on the op state
-/// (`state::WriteOperationState::claimed_names`), so the ledger is per operation
-/// and both engines read the same one.
+/// (`state::WriteOperationState::claimed_names`), so the ledger is per operation.
+///
+/// Two key spaces, one per engine: the local engine claims NATIVE paths
+/// ([`Self::claim`]), the volume engine claims APP paths ([`Self::claim_on_volume`]),
+/// keyed by their text. ❌ Never a volume pick keyed by its `std::path` spelling:
+/// `Path`'s `Hash` and `Eq` read Windows separators, so a POSIX server's
+/// `a\b (1).txt` and `a/b (1).txt` were one key there, and one pick's claim (or
+/// its placeholder's release) shadowed the other's.
 ///
 // DEFAULT-OK: an empty ledger is the truth about a fresh operation, which has
 // handed out no names yet.
 #[derive(Debug, Default)]
 pub(crate) struct ClaimedNames {
-    names: Mutex<HashSet<PathBuf>>,
-    /// The subset whose claim PUT SOMETHING ON DISK: the volume namer's zero-byte
-    /// `O_EXCL` placeholders, held until a write lands on them. What's still here
-    /// when the operation ends is a reservation nothing filled, which the volume
-    /// engine's post-loop takes back
+    native: Mutex<HashSet<PathBuf>>,
+    on_volume: Mutex<HashSet<AppPathBuf>>,
+    /// The volume picks whose claim PUT SOMETHING ON DISK: the volume namer's
+    /// zero-byte `O_EXCL` placeholders, held until a write lands on them. What's
+    /// still here when the operation ends is a reservation nothing filled, which
+    /// the volume engine's post-loop takes back
     /// (`transfer/volume/naming.rs::take_back_unfilled_reservations`). Kept on the
     /// op rather than beside the write that would fill it, because that write can
     /// be ABANDONED at the cancel-drain deadline, or (a solid-archive extract)
     /// not have started yet.
-    placeholders: Mutex<HashSet<PathBuf>>,
+    placeholders: Mutex<HashSet<AppPathBuf>>,
 }
 
 impl ClaimedNames {
-    /// Records `path` as spoken for, answering whether it was still free. The
-    /// test and the record are one step, so two tasks racing on one name can't
-    /// both be told yes.
+    /// Records the native `path` as spoken for, answering whether it was still
+    /// free. The test and the record are one step, so two tasks racing on one
+    /// name can't both be told yes.
     pub(crate) fn claim(&self, path: &Path) -> bool {
-        self.names.lock_ignore_poison().insert(path.to_path_buf())
+        self.native.lock_ignore_poison().insert(path.to_path_buf())
+    }
+
+    /// [`Self::claim`] for a name on a volume, keyed by its app path's text.
+    pub(crate) fn claim_on_volume(&self, path: &AppPath) -> bool {
+        self.on_volume.lock_ignore_poison().insert(path.to_owned())
     }
 
     /// Records that claiming `path` left a zero-byte placeholder on disk.
-    pub(crate) fn hold_placeholder(&self, path: &Path) {
-        self.placeholders.lock_ignore_poison().insert(path.to_path_buf());
+    pub(crate) fn hold_placeholder(&self, path: &AppPath) {
+        self.placeholders.lock_ignore_poison().insert(path.to_owned());
     }
 
     /// The placeholder at `path` is no longer ours to take back: a write landed on
     /// it, or it's already been taken back. A no-op for a path that never had one.
-    pub(crate) fn release_placeholder(&self, path: &Path) {
+    pub(crate) fn release_placeholder(&self, path: &AppPath) {
         self.placeholders.lock_ignore_poison().remove(path);
     }
 
     /// Every placeholder no write has landed on, handed over for taking back.
-    pub(crate) fn take_unfilled_placeholders(&self) -> Vec<PathBuf> {
+    pub(crate) fn take_unfilled_placeholders(&self) -> Vec<AppPathBuf> {
         self.placeholders.lock_ignore_poison().drain().collect()
     }
 }

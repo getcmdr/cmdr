@@ -84,9 +84,9 @@ impl ClaimedName {
 ///
 /// The candidates are the app path's own split and join
 /// (`unique_name::AppNameCandidates`), so a POSIX server's `a\b.txt` numbers as
-/// `a\b (1).txt` beside it on every host (#1470). The op's ledger and a local
-/// placeholder key by the `std::path` spelling (`std_of`): a reservation only
-/// ever lands on a local disk, whose names never hold a POSIX server's `\`.
+/// `a\b (1).txt` beside it on every host (#1470). The op's ledger keys the pick by
+/// its app path (`ClaimedNames::claim_on_volume`), so `a\b (1).txt` and
+/// `a/b (1).txt` stay two picks on Windows too.
 pub(super) async fn find_unique_volume_name(
     dest_volume: &Arc<dyn Volume>,
     path: &AppPath,
@@ -115,9 +115,8 @@ pub(super) async fn find_unique_volume_name(
         // (`Volume::spell_new_name`), whatever the clashing name it counts up
         // from was spelled in.
         let new_path = spelled_for(dest_volume, candidate);
-        let new_native = std_of(&new_path).into_owned();
 
-        if !claimed.claim(&new_native) {
+        if !claimed.claim_on_volume(&new_path) {
             // Spoken for by another source of this same operation.
             candidates.advance();
             continue;
@@ -126,7 +125,7 @@ pub(super) async fn find_unique_volume_name(
         if let Some(root) = &local_root {
             // Local-FS dest: reserve the name with an O_CREAT|O_EXCL placeholder
             // so no concurrent writer can sneak a file in before our write lands.
-            let local_path = resolve_local_path(&root.as_std_legacy(), &new_native);
+            let local_path = resolve_local_path(&root.as_std_legacy(), &std_of(&new_path));
             match std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -135,7 +134,7 @@ pub(super) async fn find_unique_volume_name(
                 Ok(_) => {
                     // On the op's ledger until a write lands on it, so a write
                     // that never does can't leave it behind.
-                    claimed.hold_placeholder(&new_native);
+                    claimed.hold_placeholder(&new_path);
                     return ClaimedName {
                         path: new_path,
                         reserved_on_disk: true,
@@ -222,21 +221,24 @@ fn resolve_local_path(root: &Path, path: &Path) -> PathBuf {
 /// reservation is a worse bug than the litter. Best-effort otherwise: a
 /// destination that won't answer keeps the empty file, which is the same
 /// outcome as before and no worse.
-pub(super) async fn take_back_reservation(dest_volume: &Arc<dyn Volume>, path: &Path, claimed: &ClaimedNames) {
+pub(super) async fn take_back_reservation(
+    dest_volume: &Arc<dyn Volume>,
+    placeholder: &AppPath,
+    claimed: &ClaimedNames,
+) {
     // Released FIRST: once we've looked, a later sweep has no business looking
     // again, and the name may be someone else's by then.
-    claimed.release_placeholder(path);
-    let placeholder = AppPath::legacy_unchecked(path);
-    match dest_volume.get_metadata(&placeholder).await {
+    claimed.release_placeholder(placeholder);
+    match dest_volume.get_metadata(placeholder).await {
         Ok(entry) if !entry.is_directory && entry.size.unwrap_or(0) == 0 => {
-            if let Err(e) = dest_volume.delete(&placeholder).await {
-                log::debug!(target: "copy", "couldn't take back the reservation at {}: {e}", LogPrivate::file_path(path), e = LogError(&e));
+            if let Err(e) = dest_volume.delete(placeholder).await {
+                log::debug!(target: "copy", "couldn't take back the reservation at {}: {e}", LogPrivate::file_path(placeholder.as_str()), e = LogError(&e));
             }
         }
         Ok(_) => log::warn!(
             target: "copy",
             "the reservation at {} isn't an empty file any more, so it stays",
-            LogPrivate::path(path)
+            LogPrivate::path(placeholder.as_str())
         ),
         Err(_) => {}
     }

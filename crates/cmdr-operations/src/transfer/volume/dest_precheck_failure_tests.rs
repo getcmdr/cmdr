@@ -264,8 +264,8 @@ async fn a_same_volume_move_fails_the_item_whose_destination_stat_times_out() {
         "op-precheck-same-move",
         &state,
         Arc::clone(&volume) as Arc<dyn Volume>,
-        &[PathBuf::from("/doc.txt")],
-        Path::new("/inbox"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/doc.txt")]),
+        &crate::testing::app_path_of(Path::new("/inbox")),
         &config,
     )
     .await;

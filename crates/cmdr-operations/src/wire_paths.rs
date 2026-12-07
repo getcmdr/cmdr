@@ -107,6 +107,16 @@ pub(crate) fn engine_twin(path: &AppPath) -> AppPathBuf {
 /// The validation reason the name breaks when it's no plain name (empty, `.`, `..`, a `/`
 /// or NUL), or holds a `\` under a drive or UNC folder, where Windows would read a subfolder.
 pub(crate) fn seam_child(dir: &Path, name: &str) -> Result<PathBuf, cmdr_fs::validation::ValidationError> {
+    Ok(engine_path(&app_child(&seam_path(dir), name)?))
+}
+
+/// [`seam_child`] for a folder the caller holds typed (a create's parent): the NEW name
+/// `name` inside `dir`, joined the app path's way, as an app path.
+///
+/// # Errors
+///
+/// As [`seam_child`].
+pub(crate) fn app_child(dir: &AppPath, name: &str) -> Result<AppPathBuf, cmdr_fs::validation::ValidationError> {
     use cmdr_fs::app_path::{AppName, ListedFolder};
     use cmdr_fs::validation::ValidationError;
     let disallowed = |character: &str| ValidationError::DisallowedCharacter {
@@ -118,10 +128,8 @@ pub(crate) fn seam_child(dir: &Path, name: &str) -> Result<PathBuf, cmdr_fs::val
         _ if name.contains('/') => disallowed("/"),
         _ => disallowed("\0"),
     })?;
-    let dir = seam_path(dir);
     // A canonical folder's join refuses only a `\` under a drive or UNC root.
-    let child = ListedFolder::new(&dir).join(&app_name).map_err(|_| disallowed("\\"))?;
-    Ok(engine_path(&child))
+    ListedFolder::new(dir).join(&app_name).map_err(|_| disallowed("\\"))
 }
 
 /// [`engine_path`] over a start's sources.

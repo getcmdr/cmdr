@@ -537,9 +537,14 @@ async fn mkdir_on_a_phone_makes_the_folder_and_patches_the_pane_showing_its_pare
     let phone = recorded_phone("R58M-Mkdir", FakeTree::new()).await;
     let parent = phone.sdcard.to_string_lossy().into_owned();
 
-    let (made, _) = create_directory_core_on(app_engine().host(), Some(phone.volume_id.clone()), &parent, "album")
-        .await
-        .expect("mkdir on the phone");
+    let made = create_directory_core_on(
+        app_engine().host(),
+        Some(phone.volume_id.clone()),
+        &cmdr_operations::testing::app_path_of(Path::new(&parent)),
+        "album",
+    )
+    .await
+    .expect("mkdir on the phone");
 
     assert_eq!(
         made,
@@ -798,7 +803,7 @@ async fn mkdir_on_a_phone_nobody_dialed_is_refused_as_not_connected() {
     let refused = create_directory_core_on(
         app_engine().host(),
         Some(phone.volume_id.clone()),
-        &phone.sdcard.to_string_lossy(),
+        &cmdr_operations::testing::app_path_of(&phone.sdcard),
         "album",
     )
     .await

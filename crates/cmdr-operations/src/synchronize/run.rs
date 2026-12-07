@@ -47,7 +47,7 @@ use super::super::types::{
     WriteErrorEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationType,
     WriteSourceItemDoneEvent,
 };
-use super::super::wire_paths::engine_path;
+use super::super::wire_paths::{engine_path, engine_twin};
 use super::part_sink::{PartSink, Rebase};
 use super::parts::{PartKind, PartVolumes, Parts, policy};
 use super::{SyncRun, SyncSide};
@@ -464,7 +464,7 @@ impl Runner {
                 .await
             }
             DeleteVia::Trash => trash_one(&part, Arc::clone(&sink), &self.id, native.clone()).await,
-            DeleteVia::Aside { into } => self.set_aside(&volume, &part, &sink, &native, into).await,
+            DeleteVia::Aside { into } => self.set_aside(&volume, &part, &sink, &item.path, into).await,
         };
         self.rebase.lock_ignore_poison().end();
         self.tally.bytes += sink.bytes_completed();
@@ -527,7 +527,7 @@ impl Runner {
         volume: &Arc<dyn Volume>,
         part: &Arc<WriteOperationState>,
         sink: &Arc<PartSink>,
-        native: &Path,
+        source: &AppPath,
         into: &AppPath,
     ) -> Result<(), WriteOperationError> {
         volume.create_directory_all(into).await.map_err(|e| {
@@ -547,8 +547,8 @@ impl Runner {
             &self.id,
             part,
             Arc::clone(volume),
-            &[native.to_path_buf()],
-            &engine_path(into),
+            &[engine_twin(source)],
+            &engine_twin(into),
             &config,
         )
         .await

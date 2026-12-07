@@ -42,8 +42,8 @@
 //! single-shot-ness, ❌ NEVER by smallness: the destination is asked
 //! (`Volume::write_is_single_shot`), the caller never guesses from a size.
 
-use cmdr_fs::app_path::AppPath;
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use super::super::host::AnnouncedOnVolume;
@@ -546,8 +546,8 @@ impl Replaces {
     /// itself, which names the original under both replacing shapes. A
     /// same-volume move asks this, because it renames the SOURCE onto that name
     /// either way.
-    pub(crate) fn replaced_file(self, write_path: &Path) -> Option<PathBuf> {
-        self.overwrites().then(|| write_path.to_path_buf())
+    pub(crate) fn replaced_file(&self, write_path: &AppPath) -> Option<AppPathBuf> {
+        self.overwrites().then(|| write_path.to_owned())
     }
 }
 

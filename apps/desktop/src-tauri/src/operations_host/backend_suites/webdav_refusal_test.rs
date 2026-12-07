@@ -391,8 +391,8 @@ async fn webdav_integration_a_refused_server_side_move_leaves_both_ends_as_they_
         "server-move-refused",
         &state,
         Arc::clone(&remote),
-        &[dir.join("from/photo.jpg")],
-        &dir.join("to"),
+        &cmdr_operations::testing::app_paths_of(&[dir.join("from/photo.jpg")]),
+        &cmdr_operations::testing::app_path_of(&dir.join("to")),
         &config(ConflictResolution::Skip),
     )
     .await;

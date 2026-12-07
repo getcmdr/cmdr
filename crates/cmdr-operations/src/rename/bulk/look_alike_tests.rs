@@ -274,13 +274,13 @@ async fn a_backslash_name_renames_in_its_own_folder() {
     assert!(in_sub.is_empty(), "nothing landed in /dir/sub: {in_sub:?}");
 }
 
-/// `foo\..` is left out: on Windows `name_rules::ends_in_dot_name` reads its `..` as a
-/// dot name and refuses the row, as it refuses a typed `..`.
+/// `foo\..` included: on a POSIX volume it's one name on every host, ❌ never the dot name
+/// `..` (`name_rules::ends_in_dot_name`).
 #[tokio::test]
 async fn hostile_backslash_and_colon_names_rename_as_one_name() {
     let engine = TestOperations::new();
     let (id, volume) = volume(&engine, "hostile", false).await;
-    let names = ["..\\bar", "a:b", "trail.", "trail ", "C:\\x"];
+    let names = ["foo\\..", "..\\bar", "a:b", "trail.", "trail ", "C:\\x"];
     let mut rows = Vec::new();
     for (index, name) in names.iter().enumerate() {
         let source = format!("s{index}.txt");

@@ -185,8 +185,8 @@ async fn case_folded_file_collision_prompts_exactly_once() {
         "op-casefold-file",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;
@@ -235,8 +235,8 @@ async fn case_folded_overwrite_does_not_prompt_twice() {
         "op-casefold-overwrite",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;

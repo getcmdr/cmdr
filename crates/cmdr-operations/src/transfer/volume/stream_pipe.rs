@@ -220,7 +220,7 @@ pub(super) async fn stream_pipe_source(
     {
         ServerSideCopy::Landed(piped) => {
             // Landed, so a ` (N)` placeholder at the name is filled, not ours to take back.
-            state.claimed_names.release_placeholder(dest_path);
+            state.claimed_names.release_placeholder(dest_app);
             state.placed.note_app(dest_app);
             return Ok(piped);
         }

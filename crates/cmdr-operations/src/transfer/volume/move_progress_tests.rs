@@ -97,8 +97,8 @@ async fn same_volume_move_reports_zero_bytes_total() {
         "op-same-move-bytes-total",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("/a.txt"), PathBuf::from("/b.txt")],
-        Path::new("/dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/a.txt"), PathBuf::from("/b.txt")]),
+        &crate::testing::app_path_of(Path::new("/dst")),
         &config,
     )
     .await;

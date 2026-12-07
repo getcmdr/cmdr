@@ -150,7 +150,8 @@ async fn check_rename_validity_with(
             by_move: None,
         });
     };
-    let expanded_dir = expand_tilde(&dir);
+    // Read at the edge as an app path, like every start's: a `..` refuses.
+    let expanded_dir = crate::commands::wire_path::start_path(&expand_tilde(&dir))?;
     let volume_id_str = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&dir));
 
     // Detached: conflict detection on a non-local volume LISTS the directory, so

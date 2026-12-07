@@ -147,8 +147,8 @@ async fn non_conflicting_move_does_no_subtree_walk() {
         "op-perf-pin",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config,
     )
     .await;

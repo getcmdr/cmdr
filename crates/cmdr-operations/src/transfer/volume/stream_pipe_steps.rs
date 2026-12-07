@@ -153,7 +153,7 @@ impl FileRun<'_> {
             return Ok(None);
         };
         log::info!(target: "copy", "stream_pipe_file: {} was written whole before the reply was lost", LogPrivate::file_path(self.dest_path));
-        self.state.claimed_names.release_placeholder(self.dest_path);
+        self.state.claimed_names.release_placeholder(self.dest_app);
         // The write's own stamp may be what the drop cut off (SMB stamps a
         // compound write in a later request), so it goes on again by path,
         // idempotent. What still won't go on is counted, ❌ never dropped
@@ -759,7 +759,7 @@ impl FileRun<'_> {
     ) -> PipedFile {
         // Landed, so a ` (N)` placeholder at the name is filled, not ours to
         // take back (`naming.rs::take_back_unfilled_reservations`).
-        self.state.claimed_names.release_placeholder(self.dest_path);
+        self.state.claimed_names.release_placeholder(self.dest_app);
         self.state.metadata_losses.note_file(lost);
         landed_flags::put_on(self.dest_volume, self.dest_path, after_landing, self.state).await;
         piped

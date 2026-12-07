@@ -16,6 +16,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::filesystem_kind::FilesystemKind;
 use cmdr_fs::validation::{
     HOST_PATH_LIMIT, LengthLimit, NameRules, PortabilityWarning, ValidationError, validate_filename,
@@ -114,6 +115,23 @@ pub(crate) async fn name_rules_at(host: &EngineHost, volume_id: &str, dir: &Path
     }
 }
 
+/// [`name_rules_at`] for a folder the caller holds as an app path. A local disk's folder
+/// is probed at its native spelling (`AppPath::native_if_any`, the one way down to the
+/// OS); a volume serving its own I/O answers by its backend, so its folder needs none. A
+/// local folder with no native spelling (a bridge value, the browser build) gets the
+/// rules a probe that can't answer gets.
+pub(crate) async fn name_rules_in(host: &EngineHost, volume_id: &str, dir: &AppPath) -> NameRules {
+    if let Some(native) = dir.native_if_any() {
+        return name_rules_at(host, volume_id, &native).await;
+    }
+    match probe_for(host, volume_id, Path::new("")) {
+        Probe::Known(kind) => backend_rules(kind),
+        Probe::LocalPath(_) => NameRules::POSIX
+            .for_host_local_disk()
+            .with_path_limit(Some(HOST_PATH_LIMIT)),
+    }
+}
+
 /// The name rules of a local `dir`, as a local probe finds them: the local
 /// engine's door. ❗ Blocks for one mount probe.
 pub(crate) fn local_rules_at(dir: &Path) -> NameRules {
@@ -208,10 +226,10 @@ impl DestinationNames {
 pub(crate) async fn check_new_name(
     host: &EngineHost,
     volume_id: &str,
-    dir: &Path,
+    dir: &AppPath,
     name: &str,
 ) -> Result<Option<PortabilityWarning>, MutationError> {
-    match validate_filename(name, name_rules_at(host, volume_id, dir).await) {
+    match validate_filename(name, name_rules_in(host, volume_id, dir).await) {
         Ok(warning) => Ok(warning),
         Err(ValidationError::Empty) => Err(MutationError::NameEmpty),
         Err(reason) => Err(MutationError::NameNotAllowed { reason }),
@@ -221,10 +239,17 @@ pub(crate) async fn check_new_name(
 /// Whether `path`'s last segment, as spelled, is `.` or `..`. `Path::file_name`
 /// can't say: it reads `/docs/..` as no name and `/docs/.` as `docs`, so a
 /// rename to `dir.join("..")` would otherwise check the PARENT's name.
+///
+/// A `\` separates only in a Windows drive or UNC spelling, where no name can hold
+/// one: a POSIX volume's or a scheme path's `foo\..` is the ONE name `foo\..`, which
+/// Windows' separator rule read as `..` and refused.
 pub(crate) fn ends_in_dot_name(path: &Path) -> bool {
     let bytes = path.as_os_str().as_encoded_bytes();
+    let posix_or_scheme = (bytes.first() == Some(&b'/') && !matches!(bytes.get(1), Some(b'/' | b'\\')))
+        || bytes.windows(3).any(|w| w == b"://");
+    let backslash_separates = std::path::MAIN_SEPARATOR == '\\' && !posix_or_scheme;
     let last = bytes
-        .rsplit(|&byte| std::path::is_separator(char::from(byte)))
+        .rsplit(|&byte| byte == b'/' || (backslash_separates && byte == b'\\'))
         .next()
         .unwrap_or(bytes);
     last == b"." || last == b".."

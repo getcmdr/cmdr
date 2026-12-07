@@ -545,7 +545,8 @@ The rules at this edge:
   generic `IoError` ("Couldn't delete the file", the path in the technical details), a volume call `VolumeError::IoError`,
   and the drag-and-drop stat an unknown kind. No new copy: it's a bug-class event.
 - **A write start takes app paths** (`start_path` / `start_paths`, which are `on_volume`): copy, move, delete, trash,
-  rename, rename-by-move, and compress, plus the suggested-ops approval's sources. Text that names no place (relative,
+  rename, rename-by-move, compress, new folder and new file (their parent), and the rename validity check (its
+  folder), plus the suggested-ops approval's sources. Text that names no place (relative,
   empty) is refused with the `..`, as no row or pane sends it. The same-`root` move's destination anchors on the boot
   volume through the typed `anchor_at_root` (`start_destination`, after `transfer_destination` resolved a `..`).
   The local fast path's route guard (`write_ops.rs::reject_if_routed_over_a_parent`) then crosses each path at

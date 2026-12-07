@@ -20,7 +20,7 @@
 //! serves: it's the listing-cache half of "a new entry appeared", and keeping it
 //! next to the create keeps the command a pure pass-through.
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder};
 use std::path::{Path, PathBuf};
 
 use cmdr_operation_log::types::OperationId;
@@ -48,12 +48,9 @@ enum ArchiveEntryKind {
 /// volume means the local `"root"` drive. Uses `path_crosses` (not
 /// `path_is_inside`) because the parent can BE the `.zip` file itself (creating an
 /// entry at the archive root).
-async fn parent_crosses_archive_boundary(host: &EngineHost, volume_id: Option<&str>, parent_path: &str) -> bool {
+async fn parent_crosses_archive_boundary(host: &EngineHost, volume_id: Option<&str>, parent: &AppPath) -> bool {
     host.volumes()
-        .path_crosses_archive_boundary(
-            volume_id.unwrap_or("root"),
-            &crate::wire_paths::seam_path(Path::new(parent_path)),
-        )
+        .path_crosses_archive_boundary(volume_id.unwrap_or("root"), parent)
         .await
 }
 
@@ -64,16 +61,15 @@ async fn parent_crosses_archive_boundary(host: &EngineHost, volume_id: Option<&s
 async fn refuse_routed_create(
     host: &EngineHost,
     volume_id: Option<&str>,
-    parent_path: &str,
+    parent: &AppPath,
     name: &str,
 ) -> Option<MutationError> {
     // Joined the app path's way (#1491): on Windows `Path::join` put a `\` between a
     // POSIX volume's folder and the name (`/repo/.git\x`), one name the route gate
     // couldn't place. A name that's no plain name has no place to route: the name
     // check after this gate refuses it, typed.
-    let name = cmdr_fs::app_path::AppName::from_listed_text(name).ok()?;
-    let parent = crate::wire_paths::seam_path(Path::new(parent_path));
-    let new_path = cmdr_fs::app_path::ListedFolder::new(&parent).join(&name).ok()?;
+    let name = AppName::from_listed_text(name).ok()?;
+    let new_path = ListedFolder::new(parent).join(&name).ok()?;
     route_serving(host, volume_id.unwrap_or("root"), &new_path)
         .await
         .map(|_| routed_mutation_refusal(&new_path))
@@ -81,7 +77,8 @@ async fn refuse_routed_create(
 
 impl Operations {
     /// Creates a folder as a managed instant op and returns its new path.
-    /// `parent_path` is already tilde-expanded by the command layer.
+    /// `parent` is read at the caller's edge (`from_wire`, tilde-expanded on the
+    /// local disk), like every start's paths.
     ///
     /// Wraps `create_directory_core_on` in `manager::run_instant` (busy-marking the
     /// volume + registering a brief `Running` record) and emits the synthetic
@@ -89,14 +86,14 @@ impl Operations {
     pub async fn create_directory_managed(
         &self,
         volume_id: Option<String>,
-        parent_path: String,
+        parent: AppPathBuf,
         name: String,
         initiator: cmdr_operation_log::types::Initiator,
     ) -> Result<String, MutationError> {
         // Wrapped, not emitted per branch: the archive route is an early return and
         // the instant path has three `?`s after it, so any in-body emit would count a
         // biased subset. See `rename_managed`, which is wrapped for the same reason.
-        let (result, target) = create_directory_managed_inner(self, volume_id, parent_path, name, initiator).await;
+        let (result, target) = create_directory_managed_inner(self, volume_id, parent, name, initiator).await;
         let fact = InstantMutationFact::of(InstantOp::CreateFolder, initiator, target, &result);
         self.host().events().instant_mutation_settled(fact);
         result
@@ -107,14 +104,14 @@ impl Operations {
     pub async fn create_file_managed(
         &self,
         volume_id: Option<String>,
-        parent_path: String,
+        parent: AppPathBuf,
         name: String,
         initiator: cmdr_operation_log::types::Initiator,
     ) -> Result<String, MutationError> {
         // Wrapped, not emitted per branch: the archive route is an early return and
         // the instant path has three `?`s after it, so any in-body emit would count a
         // biased subset. See `rename_managed`, which is wrapped for the same reason.
-        let (result, target) = create_file_managed_inner(self, volume_id, parent_path, name, initiator).await;
+        let (result, target) = create_file_managed_inner(self, volume_id, parent, name, initiator).await;
         let fact = InstantMutationFact::of(InstantOp::CreateFile, initiator, target, &result);
         self.host().events().instant_mutation_settled(fact);
         result
@@ -126,7 +123,7 @@ impl Operations {
 async fn create_directory_managed_inner(
     engine: &Operations,
     volume_id: Option<String>,
-    parent_path: String,
+    parent: AppPathBuf,
     name: String,
     initiator: cmdr_operation_log::types::Initiator,
 ) -> (Result<String, MutationError>, InstantTarget) {
@@ -136,13 +133,13 @@ async fn create_directory_managed_inner(
     // (the FE queue window shows it), not a filesystem path. Parent-aware detection
     // (not the `std::fs`-only sync predicate) so creating inside a REMOTE zip
     // (direct SMB / MTP) routes too.
-    if parent_crosses_archive_boundary(engine.host(), volume_id.as_deref(), &parent_path).await {
+    if parent_crosses_archive_boundary(engine.host(), volume_id.as_deref(), &parent).await {
         return (
-            route_archive_create(engine, &parent_path, &name, ArchiveEntryKind::Dir, volume_id).await,
+            route_archive_create(engine, &parent, &name, ArchiveEntryKind::Dir, volume_id).await,
             InstantTarget::Archive,
         );
     }
-    if let Some(refusal) = refuse_routed_create(engine.host(), volume_id.as_deref(), &parent_path, &name).await {
+    if let Some(refusal) = refuse_routed_create(engine.host(), volume_id.as_deref(), &parent, &name).await {
         return (Err(refusal), InstantTarget::Volume);
     }
 
@@ -177,7 +174,7 @@ async fn create_directory_managed_inner(
         .manager()
         .run_instant(
             descriptor,
-            create_directory_core_on(engine.host(), volume_id, &parent_path, &name),
+            create_entry_core_on(engine.host(), volume_id, &parent, &name, CreatedKind::Folder),
         )
         .await;
     super::journal::journal_instant_create(
@@ -185,10 +182,10 @@ async fn create_directory_managed_inner(
         cmdr_operation_log::types::OpKind::CreateFolder,
         cmdr_operation_log::types::EntryType::Dir,
         &journal_volume_id,
-        result.as_ref().ok().map(|(new_path, _)| new_path.as_path()),
+        result.as_ref().ok().map(|created| &*created.app),
     );
-    let (new_path, expanded_path) = match result {
-        Ok(paths) => paths,
+    let created = match result {
+        Ok(created) => created,
         // A create that never landed is still a create the user asked for, so it
         // leaves through the same exit and the wrapper labels it `failed`.
         Err(e) => return (Err(e), InstantTarget::Volume),
@@ -197,14 +194,9 @@ async fn create_directory_managed_inner(
     // Synthetic diff only works for volumes backed by the local filesystem.
     // Protocol-only volumes (MTP) handle UI updates through their own event systems.
     if should_emit_synthetic_diff(engine.host(), volume_id_for_diff.as_deref()) {
-        patch_listings_after_create(
-            engine.host(),
-            volume_id_for_diff.as_deref(),
-            &new_path,
-            &PathBuf::from(&expanded_path),
-        );
+        created.patch_listings(engine.host(), volume_id_for_diff.as_deref());
     }
-    (Ok(new_path.to_string_lossy().to_string()), InstantTarget::Volume)
+    (Ok(created.native.to_string_lossy().to_string()), InstantTarget::Volume)
 }
 
 /// The create itself. Returns where the new entry landed alongside its result, so
@@ -212,20 +204,20 @@ async fn create_directory_managed_inner(
 async fn create_file_managed_inner(
     engine: &Operations,
     volume_id: Option<String>,
-    parent_path: String,
+    parent: AppPathBuf,
     name: String,
     initiator: cmdr_operation_log::types::Initiator,
 ) -> (Result<String, MutationError>, InstantTarget) {
     // See `create_directory_managed`: a `.zip`-crossing parent routes the new
     // (empty) file into the archive via the managed edit driver (parent-aware, so
     // a REMOTE zip routes too).
-    if parent_crosses_archive_boundary(engine.host(), volume_id.as_deref(), &parent_path).await {
+    if parent_crosses_archive_boundary(engine.host(), volume_id.as_deref(), &parent).await {
         return (
-            route_archive_create(engine, &parent_path, &name, ArchiveEntryKind::File, volume_id).await,
+            route_archive_create(engine, &parent, &name, ArchiveEntryKind::File, volume_id).await,
             InstantTarget::Archive,
         );
     }
-    if let Some(refusal) = refuse_routed_create(engine.host(), volume_id.as_deref(), &parent_path, &name).await {
+    if let Some(refusal) = refuse_routed_create(engine.host(), volume_id.as_deref(), &parent, &name).await {
         return (Err(refusal), InstantTarget::Volume);
     }
 
@@ -258,7 +250,7 @@ async fn create_file_managed_inner(
         .manager()
         .run_instant(
             descriptor,
-            create_file_core_on(engine.host(), volume_id, &parent_path, &name),
+            create_entry_core_on(engine.host(), volume_id, &parent, &name, CreatedKind::EmptyFile),
         )
         .await;
     super::journal::journal_instant_create(
@@ -266,22 +258,17 @@ async fn create_file_managed_inner(
         cmdr_operation_log::types::OpKind::CreateFile,
         cmdr_operation_log::types::EntryType::File,
         &journal_volume_id,
-        result.as_ref().ok().map(|(new_path, _)| new_path.as_path()),
+        result.as_ref().ok().map(|created| &*created.app),
     );
-    let (new_path, expanded_path) = match result {
-        Ok(paths) => paths,
+    let created = match result {
+        Ok(created) => created,
         Err(e) => return (Err(e), InstantTarget::Volume),
     };
 
     if should_emit_synthetic_diff(engine.host(), volume_id_for_diff.as_deref()) {
-        patch_listings_after_create(
-            engine.host(),
-            volume_id_for_diff.as_deref(),
-            &new_path,
-            &PathBuf::from(&expanded_path),
-        );
+        created.patch_listings(engine.host(), volume_id_for_diff.as_deref());
     }
-    (Ok(new_path.to_string_lossy().to_string()), InstantTarget::Volume)
+    (Ok(created.native.to_string_lossy().to_string()), InstantTarget::Volume)
 }
 
 /// Routes an in-archive mkdir/mkfile to the managed archive-edit driver. Builds
@@ -294,16 +281,18 @@ async fn create_file_managed_inner(
 /// creates and reads the id as an operation handle, not a cursor target.
 async fn route_archive_create(
     engine: &Operations,
-    parent_path: &str,
+    parent: &AppPath,
     name: &str,
     kind: ArchiveEntryKind,
     volume_id: Option<String>,
 ) -> Result<String, MutationError> {
     // Confirmation happened at the routing site (parent-aware
     // `path_crosses_archive_boundary`), so a pure string split suffices — and it
-    // works for a REMOTE zip, where the `std::fs` confirm would wrongly fail.
-    let (archive_path, inner_parent) = cmdr_fs::archive_format::archive_boundary_candidate(Path::new(parent_path))
-        .ok_or(MutationError::ArchiveNotEditable)?;
+    // works for a REMOTE zip, where the `std::fs` confirm would wrongly fail. The
+    // archive-edit driver takes the archive as a `std::path` value: the one crossing.
+    let (archive_path, inner_parent) =
+        cmdr_fs::archive_format::archive_boundary_candidate(&crate::wire_paths::engine_path(parent))
+            .ok_or(MutationError::ArchiveNotEditable)?;
     // Only zip archives are writable; tar and 7z are browse + extract only.
     archive_edit::ensure_zip_writable(&archive_path, ReadOnlySide::Destination)
         .map_err(|_| MutationError::ArchiveReadOnly)?;
@@ -410,33 +399,61 @@ pub(super) fn instant_descriptor(
 async fn refuse_unless_creatable(
     host: &EngineHost,
     volume_id: Option<String>,
-    parent_path: &str,
+    parent: &AppPath,
     name: &str,
 ) -> Result<String, MutationError> {
     if name.is_empty() {
         return Err(MutationError::NameEmpty);
     }
-    if cmdr_archive::path_crosses_archive_boundary(Path::new(parent_path)) {
+    // The `std::fs` predicate reads the local disk, so it asks the folder's native
+    // spelling: a remote volume's `/docs` on Windows has none (where `Path` read it as
+    // the current drive's root), and the browser build has no disk at all.
+    if parent
+        .native_if_any()
+        .is_some_and(|native| cmdr_archive::path_crosses_archive_boundary(&native))
+    {
         return Err(MutationError::ArchiveNotEditable);
     }
     let volume_id = volume_id.unwrap_or_else(|| "root".to_string());
-    crate::name_rules::check_new_name(host, &volume_id, Path::new(parent_path), name).await?;
+    crate::name_rules::check_new_name(host, &volume_id, parent, name).await?;
     Ok(volume_id)
 }
 
 /// Core mkdir logic: validates the name, resolves the volume, registers the
 /// downloads-watcher ignore, and issues the `create_directory` syscall. Returns
-/// `(new_path, parent_path)` (the parent is the already-expanded path passed in).
-/// Kept separate from the managed wrapper so it's testable without the operation
-/// manager, against `host`'s volumes and own-write seam. `parent_path` must
-/// already be tilde-expanded by the caller.
+/// the new entry's path. Kept separate from the managed wrapper so it's testable
+/// without the operation manager, against `host`'s volumes and own-write seam.
+/// `parent` must already be tilde-expanded by the caller. The managed wrapper runs
+/// the shared body (`create_entry_core_on`) itself, so this door is the tests'.
+#[cfg(any(test, feature = "testing"))]
 pub async fn create_directory_core_on(
     host: &EngineHost,
     volume_id: Option<String>,
-    parent_path: &str,
+    parent: &AppPath,
     name: &str,
-) -> Result<(PathBuf, String), MutationError> {
-    create_entry_core_on(host, volume_id, parent_path, name, CreatedKind::Folder).await
+) -> Result<PathBuf, MutationError> {
+    create_entry_core_on(host, volume_id, parent, name, CreatedKind::Folder)
+        .await
+        .map(|created| created.native)
+}
+
+/// A new entry where it landed: the `std::path` value the downloads watcher, the
+/// pane patch, and the reply take, and its app path, which the volume call and the
+/// journal take (split by the app path, so a POSIX server's `a\b` is one name on
+/// Windows too, #1381). Made once, from the one place the create resolved.
+pub(crate) struct CreatedEntry {
+    pub(crate) native: PathBuf,
+    pub(crate) app: AppPathBuf,
+}
+
+impl CreatedEntry {
+    /// Lands the new entry in the panes on its own volume (`patch_listings_after_create`),
+    /// under its own folder.
+    fn patch_listings(&self, host: &EngineHost, volume_id: Option<&str>) {
+        if let Some(parent) = self.native.parent() {
+            patch_listings_after_create(host, volume_id, &self.native, parent);
+        }
+    }
 }
 
 /// What a create makes.
@@ -451,30 +468,32 @@ enum CreatedKind {
 async fn create_entry_core_on(
     host: &EngineHost,
     volume_id: Option<String>,
-    parent_path: &str,
+    parent: &AppPath,
     name: &str,
     kind: CreatedKind,
-) -> Result<(PathBuf, String), MutationError> {
-    let volume_id = refuse_unless_creatable(host, volume_id, parent_path, name).await?;
-    let expanded_path = parent_path.to_string();
+) -> Result<CreatedEntry, MutationError> {
+    let volume_id = refuse_unless_creatable(host, volume_id, parent, name).await?;
 
     // Try to use Volume abstraction. Plain `get`: the archive gates above sent an
     // in-zip parent to the archive-edit driver.
     if let Some(volume) = host.volumes().get(&volume_id) {
-        let new_path = new_entry_path(host, volume.as_ref(), &volume_id, &expanded_path, name).await?;
+        let new_path = new_entry_path(host, volume.as_ref(), &volume_id, parent, name).await?;
 
         // Register the new path with the downloads watcher's ignore set; no-ops for paths
         // outside ~/Downloads.
         host.announce(&new_path);
 
-        let new_path_app = AppPath::legacy_unchecked(&new_path);
+        let new_path_app = AppPath::legacy_unchecked(&new_path).into_owned();
         let created = match kind {
             CreatedKind::Folder => volume.create_directory(&new_path_app).await,
             CreatedKind::EmptyFile => volume.create_file(&new_path_app, b"").await,
         };
         created.map_err(|e| named_conflict_or_volume(e, name))?;
 
-        return Ok((new_path, expanded_path));
+        return Ok(CreatedEntry {
+            native: new_path,
+            app: new_path_app,
+        });
     }
 
     // "root" and every mounted volume is always registered in `VolumeManager`,
@@ -483,7 +502,7 @@ async fn create_entry_core_on(
     // of falling back to an untimed synchronous `std::fs::create_dir` or
     // `File::create_new` on the async executor, which would violate this module's
     // "every FS-touching command is timed" contract on a hung mount.
-    Err(super::mutation_error::unregistered_volume_refusal(host.volumes(), volume_id, Path::new(parent_path)).await)
+    Err(super::mutation_error::unregistered_volume_refusal(host.volumes(), volume_id, parent).await)
 }
 
 /// Where the new folder or file `name` goes in `parent`: spelled the way the
@@ -495,14 +514,23 @@ async fn new_entry_path(
     host: &EngineHost,
     volume: &dyn Volume,
     volume_id: &str,
-    parent: &str,
+    parent: &AppPath,
     name: &str,
 ) -> Result<PathBuf, MutationError> {
     // Joined typed: on Windows `Path::join` would make `/docs` + `photos` the one name
-    // `docs\photos` in `/` of a POSIX volume.
-    let asked = crate::wire_paths::seam_child(Path::new(parent), name)
-        .map_err(|reason| MutationError::NameNotAllowed { reason })?;
-    match place_new_entry(host.listings(), volume, volume_id, &asked, None).await {
+    // `docs\photos` in `/` of a POSIX volume. The look-alike check takes the
+    // `std::path` spelling: the one crossing.
+    let asked =
+        crate::wire_paths::app_child(parent, name).map_err(|reason| MutationError::NameNotAllowed { reason })?;
+    match place_new_entry(
+        host.listings(),
+        volume,
+        volume_id,
+        &crate::wire_paths::engine_path(&asked),
+        None,
+    )
+    .await
+    {
         Ok(NewEntry::Free(path)) => Ok(path),
         Ok(NewEntry::Taken(_) | NewEntry::Ambiguous) => Err(MutationError::AlreadyExists { name: name.to_string() }),
         Err(error) => Err(MutationError::Volume { error }),
@@ -525,13 +553,16 @@ fn named_conflict_or_volume(e: cmdr_fs::volume::VolumeError, name: &str) -> Muta
 
 /// Core file-creation logic, against `host`'s volumes and own-write seam. Same
 /// shape as [`create_directory_core_on`].
+#[cfg(test)]
 pub(crate) async fn create_file_core_on(
     host: &EngineHost,
     volume_id: Option<String>,
-    parent_path: &str,
+    parent: &AppPath,
     name: &str,
-) -> Result<(PathBuf, String), MutationError> {
-    create_entry_core_on(host, volume_id, parent_path, name, CreatedKind::EmptyFile).await
+) -> Result<PathBuf, MutationError> {
+    create_entry_core_on(host, volume_id, parent, name, CreatedKind::EmptyFile)
+        .await
+        .map(|created| created.native)
 }
 
 /// Returns true if a synthetic entry diff should be emitted for this volume.

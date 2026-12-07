@@ -188,8 +188,8 @@ async fn same_volume_move_cancel_emits_cancelled_event() {
         "op-same-move-cancel",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("/a.txt"), PathBuf::from("/b.txt")],
-        Path::new("/dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/a.txt"), PathBuf::from("/b.txt")]),
+        &crate::testing::app_path_of(Path::new("/dst")),
         &VolumeCopyConfig::default(),
     )
     .await;
@@ -306,8 +306,8 @@ async fn same_volume_move_cancelled_at_a_conflict_prompt_emits_cancelled_event()
         op.id().as_str(),
         op.state(),
         Arc::clone(&volume),
-        &[PathBuf::from("/a.txt")],
-        Path::new("/dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/a.txt")]),
+        &crate::testing::app_path_of(Path::new("/dst")),
         &VolumeCopyConfig::default(),
     )
     .await;

@@ -17,7 +17,7 @@
 //!   entry whose rename copies (`Volume::rename_work`) starts a background move
 //!   instead (`start_rename_as_move`).
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::path::{Path, PathBuf};
 
 use super::archive_edit::{self, ArchiveEditRequest};
@@ -180,20 +180,20 @@ async fn rename_managed_inner(
     }
     // Inside a repo's `.git/<category>/` trees the portal serves the path read-only;
     // the drive underneath would rename a real entry in the repository's `.git`.
-    for path in [typed.from, typed.to] {
-        if route_serving(host, &volume_id, &path).await.is_some() {
-            return (Err(routed_mutation_refusal(&path)), InstantTarget::Volume);
+    for path in [&typed.from, &typed.to] {
+        if route_serving(host, &volume_id, path).await.is_some() {
+            return (Err(routed_mutation_refusal(path)), InstantTarget::Volume);
         }
     }
 
     // A name the destination doesn't take is refused here too, not only by the
     // editor's validity check: an agent's rename never asked that check. A `.` or
     // `..` new name never gets here: `RenameTarget::read` refused its text (#1229).
-    if let (Some(dir), Some(name)) = (to.parent(), to.file_name()) {
-        let name = name.to_string_lossy();
-        if let Err(refusal) = crate::name_rules::check_new_name(host, &volume_id, dir, &name).await {
-            return (Err(refusal), InstantTarget::Volume);
-        }
+    // Split by the app path: Windows' `Path` read a POSIX server's `c\d.txt` as `d.txt`.
+    if let (Some(dir), Some(name)) = (typed.to.parent(), crate::transfer::volume::label_of(&typed.to))
+        && let Err(refusal) = crate::name_rules::check_new_name(host, &volume_id, dir, &name).await
+    {
+        return (Err(refusal), InstantTarget::Volume);
     }
 
     // The `std::fs` rename runs only on the host's local disk (the capability
@@ -216,8 +216,9 @@ async fn rename_managed_inner(
             None => to,
         }
     };
-    // The volume calls' one crossing for `from`, until the rename's paths are typed.
+    // The volume calls' and the journal's one crossing for each end.
     let from_app = AppPath::legacy_unchecked(&from).into_owned();
+    let to_app = AppPath::legacy_unchecked(&to).into_owned();
     // ❗ An entry whose rename isn't one call here (an object store's folder or
     // big file) never reaches `Volume::rename`: it starts a background move,
     // with progress and cancel, and this answers once that has started, the
@@ -244,8 +245,7 @@ async fn rename_managed_inner(
     // and mtime. The planner verifies an undo against that size and mtime, so
     // without them every volume rename's undo skipped as unverifiable.
     let op_id = descriptor.operation_id.clone();
-    // Cloned so the record after the op (which moves `volume_id` into the closure)
-    // still has the id.
+    // Cloned: the closure takes `volume_id`, and the record after the op needs it.
     let journal_volume_id = volume_id.clone();
     let local_meta = if on_local_disk {
         std::fs::symlink_metadata(&from).ok()
@@ -279,7 +279,7 @@ async fn rename_managed_inner(
         None,
         1,
     );
-    let journal_snapshot = Some((from.clone(), to.clone(), local_meta, volume_snapshot));
+    let journal_snapshot = Some((from_app.clone(), to_app.clone(), local_meta, volume_snapshot));
 
     let result = engine
         .manager()
@@ -307,15 +307,12 @@ async fn rename_managed_inner(
                 // A taken name is reported by the NAME, matching the local branch and
                 // the live validation the user just saw; everything else rides as the
                 // volume's own typed answer.
-                volume
-                    .rename(&from_app, &AppPath::legacy_unchecked(&to), force)
-                    .await
-                    .map_err(|e| match e {
-                        cmdr_fs::volume::VolumeError::AlreadyExists(_) => {
-                            MutationError::AlreadyExists { name: name_of(&to) }
-                        }
-                        other => MutationError::Volume { error: other },
-                    })
+                volume.rename(&from_app, &to_app, force).await.map_err(|e| match e {
+                    cmdr_fs::volume::VolumeError::AlreadyExists(_) => {
+                        MutationError::AlreadyExists { name: name_of(&to) }
+                    }
+                    other => MutationError::Volume { error: other },
+                })
             } else {
                 // Local filesystem rename on the blocking pool.
                 let from_syscall = from.clone();
@@ -380,7 +377,8 @@ async fn rename_managed_inner(
                     (None, None) => (false, None, None),
                 };
                 let entry_type = if is_dir { EntryType::Dir } else { EntryType::File };
-                super::journal::record_volume_leaf(
+                // Split by the app path, so `a\b.txt` journals as one name on Windows (#1381).
+                super::journal::record_volume_leaf_app(
                     &scope,
                     entry_type,
                     &journal_volume_id,

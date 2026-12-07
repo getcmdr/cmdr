@@ -283,7 +283,7 @@ pub(super) async fn land_members(
         // Every one this pass never reaches (a failure, a cancel between members)
         // stays on the op's ledger for the post-loop to take back
         // (`naming.rs::take_back_unfilled_reservations`).
-        state.claimed_names.release_placeholder(&dest_std);
+        state.claimed_names.release_placeholder(&planned.dest_path);
         drop(dest_std);
         // What the destination refused on the way joins what its caps couldn't
         // hold.

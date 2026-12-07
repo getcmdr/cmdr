@@ -192,7 +192,7 @@ async fn a_new_folder_under_dot_git_refuses() {
     let result = engine
         .create_directory_managed(
             Some(volume_id),
-            "/repo/.git/branches/main".to_string(),
+            crate::testing::app_path_of(Path::new(&"/repo/.git/branches/main".to_string())),
             "new".to_string(),
             Initiator::User,
         )
@@ -217,7 +217,7 @@ async fn a_new_file_under_dot_git_refuses() {
     let result = engine
         .create_file_managed(
             Some(volume_id),
-            "/repo/.git/branches/main".to_string(),
+            crate::testing::app_path_of(Path::new(&"/repo/.git/branches/main".to_string())),
             "new.txt".to_string(),
             Initiator::User,
         )

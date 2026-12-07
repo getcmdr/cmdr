@@ -680,14 +680,11 @@ pub async fn copy_volumes_with_progress(
     // Cross-DEVICE copies can't hit it (different path spaces), so the guard
     // only runs when source and dest are the same volume.
     if Arc::ptr_eq(&source_volume, &dest_volume) {
-        // Compared as `Path` compares them: a guard refuses at least what it did.
-        let dest_std = std_of(dest_path);
         for source in source_paths {
-            let source_std = std_of(source);
             // The copied item lands under `dest_path` (e.g. `/A/sub/A` for
             // source `/A` into dest dir `/A/sub`), so an overlap means
             // `dest_path` is at or below the source.
-            if *dest_std == *source_std || dest_std.starts_with(&source_std) {
+            if at_or_under(dest_path, source) {
                 super::preflight::refuse_destination_inside_source(state, &dest_volume, source, dest_path).await?;
             }
         }
@@ -946,7 +943,7 @@ pub async fn copy_volumes_with_progress(
     // these to a free ` (N)` name instead of ever asking. Local twin:
     // `../copy/mod.rs`. `DETAILS.md` § "Self-collision (duplicating in place)".
     pre_skip_paths.retain(|source| {
-        let chosen = config.leaves.chosen_name(&std_of(source));
+        let chosen = chosen_leaf(&config.leaves, source);
         match top_level(dest_path, source, chosen) {
             TopLevel::At(lands_at) => !is_the_same_item(&source_volume, source, &dest_volume, &lands_at),
             TopLevel::Refused(_) => true,
@@ -1429,6 +1426,22 @@ mod tree_rows_tests;
 #[cfg(test)]
 #[path = "copy_wedge_test_support.rs"]
 pub(super) mod wedge_test_support;
+/// Whether `dest` is `source` or sits under it, for the same-volume
+/// dest-inside-source guard (`preflight::refuse_destination_inside_source`), shared by
+/// copy and the same-volume move. Compared as `Path` compares them: a guard refuses at
+/// least what it did, a volume-relative bridge value (a share suite's `A/sub`)
+/// included, which the app path's own `starts_with` places under nothing.
+pub(super) fn at_or_under(dest: &AppPath, source: &AppPath) -> bool {
+    let (dest, source) = (std_of(dest), std_of(source));
+    *dest == *source || dest.starts_with(&*source)
+}
+
+/// The name `source` lands as when its caller chose one (`TransferLeaves`, keyed by the
+/// start's `std::path` spelling), for the volume engines, which hold their sources typed.
+pub(super) fn chosen_leaf<'a>(leaves: &'a crate::types::TransferLeaves, source: &AppPath) -> Option<&'a str> {
+    leaves.chosen_name(&std_of(source))
+}
+
 #[cfg(test)]
 #[path = "copy_window_tests.rs"]
 mod window_tests;

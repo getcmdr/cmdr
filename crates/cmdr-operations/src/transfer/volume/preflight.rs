@@ -102,23 +102,6 @@ pub(super) fn sources_in_tree_order(
     ordered
 }
 
-/// [`sources_in_tree_order`] for the same-volume move, whose sources are still
-/// `std::path` values.
-pub(super) fn std_sources_in_tree_order(
-    sources: &[PathBuf],
-    hints: &HashMap<PathBuf, SourceHint>,
-    order: &TreeOrder,
-) -> Vec<PathBuf> {
-    let mut ordered = sources.to_vec();
-    sort_sources(
-        &mut ordered,
-        |source| std::borrow::Cow::Borrowed(source.as_path()),
-        |source| hints.get(source).is_some_and(|hint| hint.is_directory),
-        order,
-    );
-    ordered
-}
-
 /// What the caller already knows about ONE source FILE, from the listing or scan
 /// it did anyway.
 ///
@@ -544,7 +527,7 @@ fn note_carried_links(source_hints: &mut HashMap<AppPathBuf, SourceHint>, links:
 /// would list the link's TARGET and rename its children out of a folder the
 /// user never selected (#140).
 pub(super) struct TopLevelMoveHints {
-    pub source_hints: HashMap<PathBuf, SourceHint>,
+    pub source_hints: HashMap<AppPathBuf, SourceHint>,
 }
 
 impl TopLevelMoveHints {
@@ -554,7 +537,7 @@ impl TopLevelMoveHints {
         self.source_hints
             .iter()
             .filter(|&(_path, hint)| hint.is_directory)
-            .map(|(path, _hint)| on_volume(path).into_owned())
+            .map(|(path, _hint)| path.clone())
             .collect()
     }
 }
@@ -578,20 +561,29 @@ pub(super) async fn top_level_move_hints(
     state: &Arc<WriteOperationState>,
     previews: &ScanPreviews,
     volume: &Arc<dyn Volume>,
-    source_paths: &[PathBuf],
+    source_paths: &[AppPathBuf],
     config: &VolumeCopyConfig,
 ) -> Result<TopLevelMoveHints, WriteOperationError> {
     let mut source_hints = HashMap::with_capacity(source_paths.len());
-    let mut from_listing: Vec<&PathBuf> = source_paths.iter().collect();
+    let mut from_listing: Vec<&AppPathBuf> = source_paths.iter().collect();
+    // The preview store keys its scans by the `std::path` spelling the dialog's scan
+    // walked: asked in that spelling, and each answer filed back under the typed source
+    // it came from, by position, so no answer crosses back through the bridge.
+    let std_sources: Vec<PathBuf> = source_paths.iter().map(|path| std_of(path).into_owned()).collect();
     if let Some(cached) = config
         .preview_id
         .as_deref()
-        .and_then(|preview_id| previews.take_cached_transfer_scan(preview_id, source_paths, config.os_junk_files))
+        .and_then(|preview_id| previews.take_cached_transfer_scan(preview_id, &std_sources, config.os_junk_files))
     {
+        let typed_of: HashMap<&Path, &AppPathBuf> =
+            std_sources.iter().map(PathBuf::as_path).zip(source_paths).collect();
         for (path, scan) in cached.per_path {
+            let Some(&typed) = typed_of.get(path.as_path()) else {
+                continue;
+            };
             if !scan.top_level_is_directory {
                 source_hints.insert(
-                    path,
+                    typed.clone(),
                     SourceHint {
                         is_directory: false,
                         size: Some(scan.total_bytes),
@@ -609,12 +601,11 @@ pub(super) async fn top_level_move_hints(
     // `Path` read a POSIX volume's `/share/a\b.txt` as `b.txt` in `/share/a`,
     // so the move listed a folder that may not be there (failing the move) or
     // took the hint of `/share/a/b.txt`, another entry.
-    let mut by_parent: HashMap<AppPathBuf, Vec<(&PathBuf, String)>> = HashMap::new();
+    let mut by_parent: HashMap<AppPathBuf, Vec<(&AppPathBuf, String)>> = HashMap::new();
     for path in from_listing {
-        let app = on_volume(path);
         // A source with no listed name of its own (a root, a trailing `..`, a name
         // that isn't UTF-8) gets no hint: the move asks `entry_kind` of it.
-        let (Some(parent), Some(name)) = (app.parent(), app.file_name().and_then(native_text)) else {
+        let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(native_text)) else {
             continue;
         };
         by_parent
@@ -672,12 +663,12 @@ pub(super) async fn top_level_move_hints(
 pub(super) async fn source_merges_as_a_directory(
     state: &Arc<WriteOperationState>,
     volume: &Arc<dyn Volume>,
-    source: &Path,
+    source: &AppPath,
     hint: Option<SourceHint>,
 ) -> Result<bool, WriteOperationError> {
     match hint {
         Some(hint) => Ok(hint.is_directory),
-        None => entry_kind_through_outages(state, volume, &AppPath::legacy_unchecked(source), PathRole::Source)
+        None => entry_kind_through_outages(state, volume, source, PathRole::Source)
             .await
             .map(|kind| kind == EntryKind::Directory)
             .map_err(|failure| WriteFailure::from(failure).error),
