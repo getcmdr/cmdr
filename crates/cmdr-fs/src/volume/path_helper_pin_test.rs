@@ -17,6 +17,7 @@ use crate::entry::FileEntry;
 use crate::twin_path;
 
 fn anchor(root: &str, path: &str) -> PathBuf {
+    // allowed-native-text: pins the `std::path` helper on this very text (milestone 11 retires the pin)
     root_anchored(Path::new(root), Path::new(path))
 }
 
@@ -81,6 +82,7 @@ fn root_anchored_matches_the_root_component_wise() {
 const PREFIX: &str = "sftp://test_user_1@testnas.local:22";
 
 fn rooted_at(remote_root: &str) -> RemoteRoot {
+    // allowed-native-text: pins the `std::path` helper on this very text (milestone 11 retires the pin)
     RemoteRoot::new(PREFIX.to_string(), Path::new(remote_root))
 }
 
@@ -89,6 +91,7 @@ fn rooted_at(remote_root: &str) -> RemoteRoot {
 #[test]
 fn remote_path_drops_trailing_and_doubled_slashes_and_dots() {
     let root = rooted_at("/srv/data");
+    // allowed-native-text: pins the `std::path` helper on this very text (milestone 11 retires the pin)
     let remote = |path: &str| root.to_remote_path(Path::new(path));
     assert_eq!(
         remote(&format!("{PREFIX}/srv/data/photos/")).as_deref(),
@@ -228,6 +231,7 @@ fn child_name_takes_backslash_and_colon_and_refuses_dots_and_slashes() {
 /// the name after a `/`, and a `C:`-shaped name stays a name.
 #[test]
 fn child_name_under_joins_one_name_below_the_folder() {
+    // allowed-native-text: pins the `std::path` helper on this very text (milestone 11 retires the pin)
     let under = |dir: &str, name: &str| ChildName::new(name).expect("plain").under(Path::new(dir));
     assert_eq!(under("/x/", "a").as_os_str(), "/x/a");
     assert_eq!(under("/x", "a").as_os_str(), "/x/a");
@@ -284,6 +288,7 @@ fn canonicalize_takes_dot_dot_up_from_a_links_target() {
         vec![dir("/real"), dir("/real/inner"), dir("/other"), link("/other/l")],
     )
     .with_link_target(Path::new("/other/l"), Path::new("/real/inner"));
+    // allowed-native-text: pins the `std::path` helper on this very text (milestone 11 retires the pin)
     let resolved = |path: &str| volume.canonicalize(Path::new(path));
     assert_eq!(resolved("/other/l/.."), Some(PathBuf::from("/real")));
     assert_eq!(resolved("/other/l/../inner"), Some(PathBuf::from("/real/inner")));

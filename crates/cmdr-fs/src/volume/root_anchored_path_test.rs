@@ -5,6 +5,7 @@ use super::root_anchored;
 use std::path::{Path, PathBuf};
 
 fn anchor(root: &str, path: &str) -> PathBuf {
+    // allowed-native-text: tests the `std::path` form itself on its fixture text; its callers still hand it a `Path`
     root_anchored(Path::new(root), Path::new(path))
 }
 

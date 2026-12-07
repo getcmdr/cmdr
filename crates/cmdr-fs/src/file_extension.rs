@@ -118,6 +118,30 @@ pub fn extension_of(name: &str, kind: NameKind) -> Option<&str> {
     }
 }
 
+/// What the OS's own type lookups (an icon's `ext:` key) call `name`'s extension:
+/// whatever follows its last dot when a stem comes before it, which is
+/// `Path::extension`'s answer for one name on macOS and Linux, byte for byte (`..`
+/// has none, `file.` an empty one). Not the product's rule ([`extension_of`]): for
+/// a type lookup what the OS calls the extension is the truth (DETAILS § "What
+/// counts as an extension").
+pub fn os_extension(name: &str) -> Option<&str> {
+    if name == ".." {
+        return None;
+    }
+    last_segment(name)
+}
+
+/// [`os_extension`]'s stem: `name` up to its last dot when a stem comes before
+/// it, else the whole name, which is `Path::file_stem`'s answer for one name on
+/// macOS and Linux (`None` for the empty name, `.`, and `..`, the names `Path`
+/// has no file name for).
+pub fn os_file_stem(name: &str) -> Option<&str> {
+    match name {
+        "" | "." | ".." => None,
+        _ => Some(os_extension(name).map_or(name, |ext| &name[..name.len() - ext.len() - 1])),
+    }
+}
+
 /// `name` with its extension and the dot before it stripped, or the whole name
 /// when it has none.
 pub fn name_without_extension(name: &str, kind: NameKind) -> &str {

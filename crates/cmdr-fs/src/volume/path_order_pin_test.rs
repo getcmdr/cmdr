@@ -20,6 +20,7 @@ const PATHS: [&str; 9] = ["/a/b", "/a-b", "/a.b", "/a b", "/a", "/a/b/c", "/é",
 
 #[test]
 fn a_path_set_iterates_component_wise() {
+    // allowed-native-text: pins `std::path` itself on this very text (milestone 11 retires the pin)
     let set: BTreeSet<PathBuf> = PATHS.iter().map(PathBuf::from).collect();
     let order: Vec<&str> = set.iter().map(|p| p.to_str().expect("UTF-8")).collect();
     assert_eq!(
@@ -45,12 +46,14 @@ fn the_same_paths_as_strings_sort_bytewise() {
 fn a_path_set_holds_every_spelling_of_one_path_once() {
     let set: HashSet<PathBuf> = ["/a", "/a/", "/a//", "/./a", "//a", "/a/."]
         .into_iter()
+        // allowed-native-text: pins `std::path` itself on this very text (milestone 11 retires the pin)
         .map(PathBuf::from)
         .collect();
     assert_eq!(set.len(), 1, "one path, six spellings: {set:?}");
 
     let kept: HashSet<PathBuf> = ["/a/..", "/a/b/..", "/A", "/a b"]
         .into_iter()
+        // allowed-native-text: pins `std::path` itself on this very text (milestone 11 retires the pin)
         .map(PathBuf::from)
         .collect();
     assert_eq!(kept.len(), 4, "`..` is a name, and case and spaces are exact: {kept:?}");

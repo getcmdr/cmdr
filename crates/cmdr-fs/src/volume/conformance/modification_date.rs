@@ -7,7 +7,7 @@
 //! and a destination. The contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md`
 //! § "Copies keep the source's metadata".
 
-use crate::app_path::AppPath;
+use crate::app_path::{AppName, AppPath};
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
@@ -147,7 +147,7 @@ pub async fn assert_landed_time_agrees_with_get_metadata(volume: &dyn Volume, de
                 .await
                 .unwrap_or_else(|e| panic!("{} must be listable, got {e:?}", folder.display()))
                 .into_iter()
-                .find(|entry| std::ffi::OsStr::new(&entry.name) == name)
+                .find(|entry| listed_name_is(&entry.name, name))
                 .unwrap_or_else(|| panic!("the listing of {} must show {name:?}", folder.display()))
                 .modified_at;
             assert_eq!(
@@ -280,6 +280,15 @@ pub async fn assert_apply_metadata_dates_a_folder(volume: &dyn Volume, dir: &Pat
         "the folder {} must list the date it was given (Unix {SOURCE_DATE_SECS}); it lists {listed}, {off_by} s off",
         dir.display()
     );
+}
+
+/// Whether a listing's row name (app spelling) names the fixture's native `name`:
+/// the row crosses down through the walks' door, ❌ never `OsStr::new(&entry.name)`.
+fn listed_name_is(listed: &str, name: &std::ffi::OsStr) -> bool {
+    AppName::from_listed_text(listed)
+        .ok()
+        .and_then(|listed| listed.to_native().ok())
+        .is_some_and(|native| native == name)
 }
 
 /// A source stream over bytes in hand that reports [`SOURCE_DATE_SECS`] as its

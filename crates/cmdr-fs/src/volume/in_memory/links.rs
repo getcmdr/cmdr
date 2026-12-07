@@ -41,9 +41,14 @@ impl InMemoryVolume {
     /// The row keeps its listing (a link to a folder still lists as one). A path
     /// holding no symlink row is left alone.
     pub fn with_link_target(self, path: &Path, target: &Path) -> Self {
+        self.with_link_target_at(&app_of(path), target)
+    }
+
+    /// [`Self::with_link_target`] at an app path; the target stays the raw text
+    /// the link holds.
+    pub fn with_link_target_at(self, path: &AppPath, target: &Path) -> Self {
         {
-            let app = app_of(path);
-            let normalized = self.normalize(&app);
+            let normalized = self.normalize(path);
             let mut entries = self.entries.write_ignore_poison();
             if let Some(entry) = entries.get_mut(&*normalized).filter(|e| e.metadata.is_symlink) {
                 entry.link_target = Some(target.to_path_buf());

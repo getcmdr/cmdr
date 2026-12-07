@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{InMemoryContent, InMemoryVolume, Volume};
 use serde::Deserialize;
@@ -126,11 +127,15 @@ impl DemoTree {
             .filter(|e| e.kind == DemoKind::Dir)
             .map(|e| e.path.as_str())
             .collect();
+        // The page's paths are app text, read through the listed-row door: the bridge's
+        // value for them, so the arithmetic answers as `Path`'s did (an empty or climbing
+        // path is a bad one).
+        let app_root = AppPath::from_listed_row(&self.root).ok();
         let mut seen = HashSet::new();
         let mut entries = Vec::with_capacity(self.entries.len());
         for entry in &self.entries {
-            let path = Path::new(&entry.path);
-            let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+            let path = AppPath::from_listed_row(&entry.path).ok();
+            let name = path.as_deref().and_then(PathArithmetic::file_name).map(str::to_owned);
             // `starts_with('/')`, ❌ not `Path::is_absolute`: that's `false` for every
             // path on `wasm32-unknown-unknown`, which has no notion of a filesystem.
             let absolute = entry.path.starts_with('/');
@@ -140,8 +145,13 @@ impl DemoTree {
             if !seen.insert(entry.path.as_str()) {
                 return Err(TreeError::Duplicate(entry.path.clone()));
             }
-            let parent = path.parent().unwrap_or(&root);
-            if parent != root && !dirs.contains(parent.to_string_lossy().as_ref()) {
+            let parent = path.as_deref().and_then(PathArithmetic::parent);
+            let at_root = match (parent, app_root.as_deref()) {
+                (None, _) => true,
+                (Some(parent), Some(root)) => parent == root,
+                (Some(_), None) => false,
+            };
+            if !at_root && !parent.is_some_and(|parent| dirs.contains(parent.as_str())) {
                 return Err(TreeError::MissingParent(entry.path.clone()));
             }
             let stored = self.contents.get(&entry.path).map(|bytes| bytes.len() as u64);
@@ -157,8 +167,9 @@ impl DemoTree {
         // Each link knows where it points, so ⌘F resolves a scope through it as the
         // desktop's `realpath` does (`InMemoryVolume::canonicalize`).
         for entry in self.entries.iter().filter(|e| e.kind == DemoKind::Symlink) {
-            if let Some(target) = &entry.symlink_target {
-                volume = volume.with_link_target(Path::new(&entry.path), Path::new(target));
+            // Every path passed the checks above, so each reads through the door.
+            if let (Some(target), Ok(path)) = (&entry.symlink_target, AppPath::from_listed_row(&entry.path)) {
+                volume = volume.with_link_target_at(&path, Path::new(target));
             }
         }
         // Every file reads as many bytes as its listing says: its stored ones, or

@@ -54,9 +54,12 @@ impl OsJunkFiles {
         self == Self::Skip && !is_directory && is_os_junk_file_name(name)
     }
 
-    /// [`Self::leaves_out`] for a name a listing hands over as a `str`.
+    /// [`Self::leaves_out`] for a name a listing hands over as a `str` (app
+    /// spelling). The match reads bytes and every junk shape is ASCII, so the app
+    /// spelling's bytes answer as the native name's do: an escape is never ASCII,
+    /// and after `._` it's "one more byte" either way.
     pub fn leaves_out_str(self, name: &str, is_directory: bool) -> bool {
-        self.leaves_out(OsStr::new(name), is_directory)
+        self == Self::Skip && !is_directory && is_junk_bytes(name.as_bytes())
     }
 
     /// Whether a zip leaves out the `__MACOSX` `._` sidecars it would build from
@@ -86,7 +89,10 @@ pub const SAMPLE_JUNK_NAMES: [&str; 4] = ["._photo.jpg", "Thumbs.db", ".DS_Store
 
 /// Whether `name` is in the merged junk set. See the module docs for each part.
 pub fn is_os_junk_file_name(name: &OsStr) -> bool {
-    let bytes = name.as_encoded_bytes();
+    is_junk_bytes(name.as_encoded_bytes())
+}
+
+fn is_junk_bytes(bytes: &[u8]) -> bool {
     is_mac_junk(bytes) || is_windows_junk(bytes) || is_linux_junk(bytes)
 }
 

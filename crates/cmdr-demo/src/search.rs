@@ -12,10 +12,11 @@
 //! by `cmdr-recents`' rules over `cmdr_search::history`'s key.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{HeldAt, InMemoryVolume};
 use cmdr_listing::{DirectorySortMode, NameCollator, SearchSortRow, SortColumn, SortOrder, sort_search_rows};
@@ -77,7 +78,7 @@ struct Rows {
     changes: u64,
     source: MemorySource,
     /// Every folder's path by its id, the root's included: what the fold is asked.
-    folders: HashMap<i64, PathBuf>,
+    folders: HashMap<i64, AppPathBuf>,
 }
 
 impl DemoSearch {
@@ -316,11 +317,16 @@ impl DemoSearch {
             log::error!(target: "search", "demo search: the volume isn't a tree: {error}");
             MemorySource::new(Vec::new(), "", DEMO_NAME_RULES).expect("an empty tree is a tree")
         });
-        let mut folders: HashMap<i64, PathBuf> = dirs
+        let mut folders: HashMap<i64, AppPathBuf> = dirs
             .into_iter()
-            .filter_map(|path| Some((source.id_of(&path)?, PathBuf::from(path))))
+            .filter_map(|path| Some((source.id_of(&path)?, AppPath::from_listed_row(&path).ok()?.into_owned())))
             .collect();
-        folders.insert(ARENA_ROOT_ID, PathBuf::from("/"));
+        folders.insert(
+            ARENA_ROOT_ID,
+            AppPath::from_normalized_as("/", PathFlavor::Posix)
+                .expect("the store's root")
+                .to_owned(),
+        );
         Rows {
             changes,
             source,
@@ -347,7 +353,8 @@ impl FoldSizes<'_> {
 
 impl DirSizeSource for FoldSizes<'_> {
     fn in_range(&self, min: Option<u64>, max: Option<u64>) -> Result<HashMap<i64, u64>, SourceError> {
-        let (ids, paths): (Vec<i64>, Vec<PathBuf>) = self.rows.folders.iter().map(|(id, p)| (*id, p.clone())).unzip();
+        let (ids, paths): (Vec<i64>, Vec<AppPathBuf>) =
+            self.rows.folders.iter().map(|(id, p)| (*id, p.clone())).unzip();
         Ok(ids
             .into_iter()
             .zip(self.sizes.held_at(&paths))

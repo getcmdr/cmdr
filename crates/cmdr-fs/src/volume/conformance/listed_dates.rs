@@ -34,7 +34,7 @@ pub async fn assert_listing_dates_are_claimed(volume: &dyn Volume, dir: &Path) {
 
     for entry in &listed {
         let stat = volume
-            .get_metadata(&AppPath::legacy_unchecked(Path::new(&entry.path)))
+            .get_metadata(&AppPath::from_listed_row(&entry.path).expect("a listed row is no climb"))
             .await
             .unwrap_or_else(|e| panic!("{} must be stattable, got {e:?}", entry.path));
         for (read, entry) in [("its folder's listing", entry), ("get_metadata", &stat)] {

@@ -805,9 +805,12 @@ async fn test_concurrent_writes() {
         handles.push(tokio::spawn(async move {
             for j in 0..10 {
                 let path = format!("/file_{}_{}.txt", i, j);
-                vol.create_file(&AppPath::legacy_unchecked(Path::new(&path)), b"content")
-                    .await
-                    .unwrap();
+                vol.create_file(
+                    AppPath::from_normalized(&path).expect("a canonical app path"),
+                    b"content",
+                )
+                .await
+                .unwrap();
             }
         }));
     }
@@ -854,10 +857,10 @@ async fn test_concurrent_create_delete() {
         handles.push(tokio::spawn(async move {
             for j in 0..10 {
                 let path = format!("/temp_{}_{}.txt", i, j);
-                let p = Path::new(&path);
-                vol.create_file(&AppPath::legacy_unchecked(p), b"temp").await.unwrap();
+                let p = AppPath::from_normalized(&path).expect("a canonical app path");
+                vol.create_file(p, b"temp").await.unwrap();
                 tokio::task::yield_now().await;
-                let _ = vol.delete(&AppPath::legacy_unchecked(p)).await; // May fail if another task already deleted
+                let _ = vol.delete(p).await; // May fail if another task already deleted
             }
         }));
     }

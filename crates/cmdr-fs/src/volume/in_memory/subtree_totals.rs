@@ -3,7 +3,7 @@
 //! browser demo's folder sizes stand on it (`crates/cmdr-demo`'s
 //! `folder_sizes.rs`), so the demo shows real sizes without the drive index.
 
-use std::path::PathBuf;
+use crate::app_path::AppPathBuf;
 
 use crate::app_path::PathArithmetic;
 
@@ -62,13 +62,12 @@ impl InMemoryVolume {
     /// What the store holds at each of `paths`, in one read of the store:
     /// `None` for a path it doesn't hold. O(entries × paths), so a caller
     /// batches its questions and memoizes the answers.
-    pub fn subtree_totals(&self, paths: &[PathBuf]) -> Vec<Option<HeldAt>> {
+    pub fn subtree_totals(&self, paths: &[AppPathBuf]) -> Vec<Option<HeldAt>> {
         let entries = self.entries.read_ignore_poison();
         paths
             .iter()
             .map(|path| {
-                let app = super::app_of(path);
-                let path = self.normalize(&app);
+                let path = self.normalize(path);
                 let is_root = *path == *self.root || *path == *super::slash();
                 match entries.get(&*path) {
                     Some(held) if !held.metadata.is_directory || held.metadata.is_symlink => Some(HeldAt::Leaf {

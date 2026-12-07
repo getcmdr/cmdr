@@ -179,3 +179,45 @@ fn a_multibyte_tail_never_panics() {
     assert_eq!(extension_of("é.gz", NameKind::File), Some("gz"));
     assert_eq!(extension_of("Bündel.pâquet", NameKind::Package), Some("pâquet"));
 }
+
+/// `os_extension` and `os_file_stem` are `Path::extension`'s and `file_stem`'s
+/// answers for one name, so an icon's `ext:` key and the index's extension reads
+/// answer as they did when they split the name through `Path` (a listed name never
+/// holds `/`, so on POSIX the two read the same text).
+#[cfg(unix)]
+#[test]
+fn the_os_extension_and_stem_are_paths_for_one_name() {
+    for name in [
+        "",
+        ".",
+        "..",
+        "...",
+        "a",
+        "a.",
+        "a.b",
+        ".a",
+        ".a.b",
+        "a.b.c",
+        "a..b",
+        "photo.JPG",
+        "x.tar.gz",
+        "café.ü",
+        "x\u{10FEE9}.t\u{10FEE9}",
+        ". .",
+        "a b.c d",
+    ] {
+        // allowed-native-text: the oracle, `Path::extension` and `file_stem` themselves, on the very name under test
+        let oracle = std::path::Path::new(name);
+        let utf8 = |part: &std::ffi::OsStr| part.to_str().expect("UTF-8 in, UTF-8 out").to_owned();
+        assert_eq!(
+            os_extension(name).map(str::to_owned),
+            oracle.extension().map(utf8),
+            "{name:?}"
+        );
+        assert_eq!(
+            os_file_stem(name).map(str::to_owned),
+            oracle.file_stem().map(utf8),
+            "{name:?} stem"
+        );
+    }
+}

@@ -6,6 +6,7 @@ use super::*;
 const PREFIX: &str = "sftp://test_user_1@testnas.local:22";
 
 fn rooted_at(remote_root: &str) -> RemoteRoot {
+    // allowed-native-text: a server-side root in the server's own POSIX spelling, which `RemoteRoot::new` takes as a `Path`
     RemoteRoot::new(PREFIX.to_string(), Path::new(remote_root))
 }
 

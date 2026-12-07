@@ -32,7 +32,7 @@ use crate::events::EventSink;
 /// The fold over one in-memory volume, memoized per path.
 pub struct FolderSizes {
     volume: Arc<InMemoryVolume>,
-    memo: Mutex<HashMap<PathBuf, Option<HeldAt>>>,
+    memo: Mutex<HashMap<AppPathBuf, Option<HeldAt>>>,
     /// How many changes the volume has reported: the search's rebuild trigger.
     changes: AtomicU64,
     /// The parents of the changes since the last `publish_moved`.
@@ -58,8 +58,8 @@ impl FolderSizes {
 
     /// What the volume holds at each of `paths`, from the memo where it can,
     /// asking the volume once for the rest.
-    pub fn held_at(&self, paths: &[PathBuf]) -> Vec<Option<HeldAt>> {
-        let missing: Vec<PathBuf> = {
+    pub fn held_at(&self, paths: &[AppPathBuf]) -> Vec<Option<HeldAt>> {
+        let missing: Vec<AppPathBuf> = {
             let memo = self.memo.lock_ignore_poison();
             paths.iter().filter(|p| !memo.contains_key(*p)).cloned().collect()
         };
@@ -74,9 +74,19 @@ impl FolderSizes {
         paths.iter().map(|p| memo.get(p).copied().flatten()).collect()
     }
 
+    /// [`Self::held_at`] for paths that arrive as text: `None` (held nowhere) for
+    /// one that's no app path.
+    fn held_at_each(&self, keys: &[Option<AppPathBuf>]) -> Vec<Option<HeldAt>> {
+        let asked: Vec<AppPathBuf> = keys.iter().flatten().cloned().collect();
+        let mut answers = self.held_at(&asked).into_iter();
+        keys.iter()
+            .map(|key| key.as_ref().and_then(|_| answers.next().flatten()))
+            .collect()
+    }
+
     /// The folder totals at `path`, or `None` when it's no folder.
-    fn folder(&self, path: &Path) -> Option<SubtreeTotals> {
-        match self.held_at(&[path.to_path_buf()]).pop().flatten()? {
+    fn folder(&self, path: &AppPathBuf) -> Option<SubtreeTotals> {
+        match self.held_at(std::slice::from_ref(path)).pop().flatten()? {
             HeldAt::Folder(totals) => Some(totals),
             HeldAt::Leaf { .. } => None,
         }
@@ -87,14 +97,11 @@ impl FolderSizes {
     /// the panes hear the change, so their enrich reads fresh totals (the app's
     /// composer feeds its index first for the same reason).
     ///
-    /// The memo's keys are the app text its askers hold in a `std::path` value
-    /// (`InMemoryVolume::subtree_totals` takes one), so they're matched by the app
-    /// path's own arithmetic: a key that's no app path is no folder a change moved.
+    /// The memo's keys are app paths, matched by the app path's own arithmetic.
     pub fn changed(&self, parent: &AppPath, change: &DirectoryChange) {
         self.changes.fetch_add(1, Ordering::AcqRel);
         let mut memo = self.memo.lock_ignore_poison();
-        let mut forget_subtree =
-            |root: &AppPath| memo.retain(|path, _| !memo_key(path).is_some_and(|key| key.starts_with(root)));
+        let mut forget_subtree = |root: &AppPath| memo.retain(|path, _| !path.starts_with(root));
         let child = |name: &str| {
             AppName::from_app_spelling(name)
                 .ok()
@@ -123,14 +130,14 @@ impl FolderSizes {
             DirectoryChange::Replaced { .. } | DirectoryChange::FullRefresh => forget_subtree(parent),
         }
         // Every folder from `parent` up to the root.
-        memo.retain(|path, _| !memo_key(path).is_some_and(|key| parent.starts_with(&key)));
+        memo.retain(|path, _| !parent.starts_with(path));
     }
 
     /// The `get_dir_stats_batch` answer for `paths`: a folder's totals, `null`
     /// for anything else, as the app's index answers.
     pub fn dir_stats(&self, paths: &[String]) -> Vec<Option<DirStats>> {
-        let asked: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
-        self.held_at(&asked)
+        let keys: Vec<Option<AppPathBuf>> = paths.iter().map(|path| text_key(path)).collect();
+        self.held_at_each(&keys)
             .into_iter()
             .zip(paths)
             .map(|(held, path)| match held? {
@@ -315,8 +322,8 @@ impl ListingIndex for FolderSizes {
         if folders.is_empty() {
             return;
         }
-        let paths: Vec<PathBuf> = folders.iter().map(|&i| PathBuf::from(&entries[i].path)).collect();
-        for (i, held) in folders.into_iter().zip(self.held_at(&paths)) {
+        let keys: Vec<Option<AppPathBuf>> = folders.iter().map(|&i| text_key(&entries[i].path)).collect();
+        for (i, held) in folders.into_iter().zip(self.held_at_each(&keys)) {
             let Some(HeldAt::Folder(totals)) = held else {
                 continue;
             };
@@ -338,7 +345,8 @@ impl ListingIndex for FolderSizes {
 impl OperationIndex for FolderSizes {
     fn expected_totals(&self, sources: &[PathBuf]) -> Option<ExpectedTotals> {
         let mut sum = ExpectedTotals { files: 0, bytes: 0 };
-        for held in self.held_at(sources) {
+        let keys: Vec<Option<AppPathBuf>> = sources.iter().map(|source| engine_key(source)).collect();
+        for held in self.held_at_each(&keys) {
             match held? {
                 HeldAt::Folder(totals) => {
                     sum.files += totals.files;
@@ -354,7 +362,8 @@ impl OperationIndex for FolderSizes {
     }
 
     fn recursive_size(&self, path: &Path) -> Option<KnownSize> {
-        self.folder(path).map(|totals| KnownSize::Exact { bytes: totals.size })
+        self.folder(&engine_key(path)?)
+            .map(|totals| KnownSize::Exact { bytes: totals.size })
     }
 
     /// Downgraded: the fold counts, it keeps no leaf list a journal could
@@ -364,7 +373,16 @@ impl OperationIndex for FolderSizes {
     }
 }
 
-/// A memo key's app path: the app text the asker held in it.
-fn memo_key(path: &Path) -> Option<Cow<'_, AppPath>> {
-    AppPath::from_listed_row(path.to_str()?).ok()
+/// The memo key of a row's path, or of a path a command sent: app text, through
+/// the listed-row door (the bridge's value for it, byte for byte; an empty or
+/// climbing path is held nowhere).
+fn text_key(text: &str) -> Option<AppPathBuf> {
+    AppPath::from_listed_row(text).ok().map(Cow::into_owned)
+}
+
+/// The memo key of a path the write engine hands over in a `std::path` value
+/// (`OperationIndex` still speaks `std::path`), which carries app text: the
+/// demo's tree comes from JSON, so every name is UTF-8 and `to_str` loses nothing.
+fn engine_key(path: &Path) -> Option<AppPathBuf> {
+    text_key(path.to_str()?)
 }

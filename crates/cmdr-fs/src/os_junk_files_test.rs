@@ -3,7 +3,14 @@ use std::ffi::OsStr;
 use super::{OsJunkFiles, RUNNING_ON_MACOS, SAMPLE_JUNK_NAMES, is_os_junk_file_name};
 
 fn is_junk(name: &str) -> bool {
-    is_os_junk_file_name(OsStr::new(name))
+    // allowed-native-text: a fixture's native NAME (no path) for the `OsStr` predicate under test
+    let native = is_os_junk_file_name(OsStr::new(name));
+    assert_eq!(
+        OsJunkFiles::Skip.leaves_out_str(name, false),
+        native,
+        "{name:?}: the listed name answers as the native one"
+    );
+    native
 }
 
 #[test]

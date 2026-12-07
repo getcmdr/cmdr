@@ -221,7 +221,7 @@ mod tests {
     }
 
     fn provider_of(path: &str) -> Option<CloudProvider> {
-        locate(&home(), Path::new(path)).map(|found| found.provider)
+        locate(&home(), crate::native_text::os_path(path)).map(|found| found.provider)
     }
 
     #[test]

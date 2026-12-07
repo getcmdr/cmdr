@@ -19,16 +19,9 @@ fn store() -> InMemoryVolume {
 }
 
 async fn read_all(volume: &InMemoryVolume, path: &str) -> Vec<u8> {
-    let size = volume
-        .get_metadata(&AppPath::legacy_unchecked(Path::new(path)))
-        .await
-        .expect("held")
-        .size
-        .unwrap_or(0);
-    volume
-        .read_range(&AppPath::legacy_unchecked(Path::new(path)), 0, size as usize)
-        .await
-        .expect("readable")
+    let path = AppPath::from_normalized(path).expect("a canonical app path");
+    let size = volume.get_metadata(path).await.expect("held").size.unwrap_or(0);
+    volume.read_range(path, 0, size as usize).await.expect("readable")
 }
 
 #[tokio::test]

@@ -19,9 +19,8 @@
 //! Nothing here leaves the page: the bytes go from the browser's `File` into
 //! the volume's memory, gone on reload.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic as _, RelativeAppPath};
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _, RelativeAppPath};
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use cmdr_fs::rt::Runtime;
@@ -233,11 +232,12 @@ impl DemoImports {
         };
 
         let staging = staging_of(batch);
-        match self.volume.import_folder(Path::new(DROPS_ROOT), None).await {
+        let drops = demo_path(DROPS_ROOT).expect("`/.drops` is an app path");
+        match self.volume.import_folder_at(&drops, None).await {
             Ok(()) | Err(VolumeError::AlreadyExists(_)) => {}
             Err(error) => return Err(self.abandon(batch, error).await),
         }
-        if let Err(error) = self.volume.import_folder(on_store(&staging), None).await {
+        if let Err(error) = self.volume.import_folder_at(&staging, None).await {
             return Err(self.abandon(batch, error).await);
         }
 
@@ -252,7 +252,7 @@ impl DemoImports {
             let modified_secs = item.modified_ms.map(|ms| ms / 1000);
             match item.kind {
                 ImportKind::Folder => {
-                    if let Err(error) = self.volume.import_folder(on_store(&staged), modified_secs).await {
+                    if let Err(error) = self.volume.import_folder_at(&staged, modified_secs).await {
                         return Err(self.abandon(batch, error).await);
                     }
                 }
@@ -291,7 +291,7 @@ impl DemoImports {
             .ok_or(ImportError::UnknownItem)?;
         let landed = if bytes.len() as u64 == pending.size {
             self.volume
-                .import_file(on_store(&pending.path), bytes, pending.modified_secs)
+                .import_file_at(&pending.path, bytes, pending.modified_secs)
                 .await
                 .map_err(ImportError::from)
         } else {
@@ -534,11 +534,4 @@ fn relative_path(path: &str) -> Result<&RelativeAppPath, ImportError> {
         return Err(bad());
     }
     RelativeAppPath::new(path).map_err(|_| bad())
-}
-
-/// `path` as the in-memory store's own `std::path` helpers (`import_folder`,
-/// `import_file`) take it: the store's keys are `/`-separated app text on every host
-/// (`InMemoryVolume::canonicalize`), so its text is the key. The demo has no OS to cross to.
-fn on_store(path: &AppPath) -> &Path {
-    Path::new(path.as_str())
 }

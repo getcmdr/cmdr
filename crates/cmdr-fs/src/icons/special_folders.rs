@@ -19,6 +19,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+use crate::app_path::{AppPath, AppPathBuf};
+
 /// Prefix marking special-system-folder icon keys (`special:downloads`, …).
 /// Like `dir` / `ext:*` these are an inherently bounded set, so they're never
 /// LRU-capped and may persist across restarts.
@@ -113,6 +115,28 @@ static SPECIAL_BY_PATH: LazyLock<HashMap<PathBuf, &'static str>> = LazyLock::new
     map
 });
 
+/// [`SPECIAL_BY_PATH`] keyed by app path, for a listed row's path (app text): each
+/// resolved folder crossed in with `from_native_unicode`, so a row matches by the app
+/// path's component-wise `Eq` (the one `PathBuf` had for every POSIX path, a trailing
+/// `/` and a `.` name included) and ❌ never by turning the row's text into a `Path`.
+/// A folder whose path isn't plain Unicode text has no app spelling yet and stays out,
+/// as no row's text matched its bytes before. Empty in the browser build, which has
+/// no standard locations.
+static SPECIAL_BY_APP_PATH: LazyLock<HashMap<AppPathBuf, &'static str>> = LazyLock::new(|| {
+    #[cfg_attr(
+        not(cmdr_host),
+        expect(unused_mut, reason = "no native crossing in the browser build")
+    )]
+    let mut map = HashMap::new();
+    #[cfg(cmdr_host)]
+    for (path, name) in SPECIAL_BY_PATH.iter() {
+        if let Ok(app) = AppPathBuf::from_native_unicode(path) {
+            map.insert(app, *name);
+        }
+    }
+    map
+});
+
 /// Resolves a special-folder name back to its real path, built once. Used by
 /// `icons::get_icons` to fetch the icon from the folder's actual location.
 static PATH_BY_NAME: LazyLock<HashMap<&'static str, PathBuf>> = LazyLock::new(|| {
@@ -151,10 +175,13 @@ pub fn classify(path: &Path) -> Option<&'static str> {
     SPECIAL_BY_PATH.get(&clean_path(path)).copied()
 }
 
-/// Builds the `special:{name}` icon key for a special folder, or `None` when the
-/// path isn't special.
-pub fn icon_id_for_path(path: &Path) -> Option<String> {
-    classify(path).map(|name| format!("{SPECIAL_KEY_PREFIX}{name}"))
+/// Builds the `special:{name}` icon key for a listed row's path (`FileEntry.path`,
+/// app text), or `None` when it isn't a special folder. The row reads through the
+/// listed-row door, so an empty or climbing row is no special folder.
+pub fn icon_id_for_row_path(row_path: &str) -> Option<String> {
+    let path = AppPath::from_listed_row(row_path).ok()?;
+    let name = SPECIAL_BY_APP_PATH.get(path.as_ref())?;
+    Some(format!("{SPECIAL_KEY_PREFIX}{name}"))
 }
 
 /// Resolves a `special:{name}` icon id back to the real folder path the icon
@@ -224,12 +251,31 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn icon_id_for_path_builds_the_special_key() {
-        let downloads = dirs::download_dir().expect("download_dir resolves");
-        assert_eq!(icon_id_for_path(&downloads).as_deref(), Some("special:downloads"));
+    fn icon_id_for_row_path_builds_the_special_key() {
+        let downloads = AppPathBuf::from_native_unicode(&dirs::download_dir().expect("download_dir resolves"))
+            .expect("a Unicode Downloads path");
+        let row = downloads.as_str();
+        assert_eq!(icon_id_for_row_path(row).as_deref(), Some("special:downloads"));
+        // A row spelled as `Path` read it the same: a trailing `/`, a `.` name, a `//` root.
+        for spelled in [
+            format!("{row}/"),
+            row.replacen("/Downloads", "/./Downloads", 1),
+            format!("/{row}"),
+        ] {
+            assert_eq!(
+                icon_id_for_row_path(&spelled).as_deref(),
+                Some("special:downloads"),
+                "{spelled}"
+            );
+        }
 
-        let project = Path::new("/some/where/Projects/foo");
-        assert_eq!(icon_id_for_path(project), None);
+        assert_eq!(icon_id_for_row_path("/some/where/Projects/foo"), None);
+        assert_eq!(
+            icon_id_for_row_path(&format!("{row}/../Downloads")),
+            None,
+            "a climbing row"
+        );
+        assert_eq!(icon_id_for_row_path(""), None);
     }
 
     #[cfg(target_os = "macos")]
@@ -259,7 +305,7 @@ mod tests {
         let app = app_spelling(&downloads.to_string_lossy(), PathFlavor::HOST);
         assert!(app.contains('/') && !app.contains('\\'), "{app}");
         assert_eq!(classify(Path::new(&app)), Some("downloads"));
-        assert_eq!(icon_id_for_path(Path::new(&app)).as_deref(), Some("special:downloads"));
+        assert_eq!(icon_id_for_row_path(&app).as_deref(), Some("special:downloads"));
         assert_eq!(real_path_for_icon_id("special:downloads"), Some(downloads));
     }
 
