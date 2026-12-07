@@ -131,7 +131,7 @@ pub(super) fn bulk_get_children_stats_by_id(conn: &Connection) -> Result<Childre
 /// Run a children-stats statement (one `parent_id, logical_sum, physical_sum,
 /// file_count, dir_count, has_symlinks` row per parent) and key the rows by
 /// parent. The bulk and scoped readers differ only in their `SELECT`.
-fn collect_children_stats(
+pub(super) fn collect_children_stats(
     stmt: &mut rusqlite::Statement<'_>,
     params: impl rusqlite::Params,
 ) -> Result<ChildrenStatsMap, IndexStoreError> {

@@ -21,6 +21,7 @@ use std::collections::{HashMap, HashSet};
 
 use rusqlite::Connection;
 
+use super::readers::collect_children_stats;
 use super::{ChildrenStatsMap, compute_bottom_up, write_changed_rows};
 use crate::indexing::store::{DirStatsById, IndexStore, IndexStoreError};
 
@@ -138,20 +139,7 @@ pub fn recompute_dirs(conn: &Connection, ids: &[i64]) -> Result<Recomputed, Inde
             placeholders(chunk.len())
         );
         let mut stmt = conn.prepare_cached(&sql)?;
-        let rows = stmt.query_map(&*as_params(chunk), |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, u64>(1)?,
-                row.get::<_, u64>(2)?,
-                row.get::<_, u64>(3)?,
-                row.get::<_, u64>(4)?,
-                row.get::<_, i32>(5)? != 0,
-            ))
-        })?;
-        for row in rows {
-            let (parent, logical, physical, files, dirs, symlinks) = row?;
-            direct_stats.insert(parent, (logical, physical, files, dirs, symlinks));
-        }
+        direct_stats.extend(collect_children_stats(&mut stmt, &*as_params(chunk))?);
     }
 
     let mut child_dirs: HashMap<i64, Vec<i64>> = HashMap::new();
