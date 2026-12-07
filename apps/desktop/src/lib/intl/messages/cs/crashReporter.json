@@ -63,6 +63,10 @@
   "@crashReporter.dialog.notSent": {
     "sourceHash": "56fe2bc"
   },
+  "crashReporter.keptUnsentToast": "Toto sestavení Cmdru zprávy neodesílá, takže zpráva z minulého spuštění zůstala na tomto počítači ve složce s daty Cmdru.",
+  "@crashReporter.keptUnsentToast": {
+    "sourceHash": "5d0a777"
+  },
   "crashReporter.sentToast.message.crash": "Zpráva o havárii byla odeslána. Díky, že pomáháte vylepšovat Cmdr.",
   "@crashReporter.sentToast.message.crash": {
     "sourceHash": "734d62a"

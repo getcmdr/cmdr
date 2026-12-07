@@ -2653,6 +2653,10 @@
   "@errors.eject.notResponding": {
     "sourceHash": "a3d9d82"
   },
+  "errors.eject.osDeclined": "Lần này Windows không chịu nhả ổ đĩa. Hãy thử lại, hoặc tháo ổ đĩa trong File Explorer.",
+  "@errors.eject.osDeclined": {
+    "sourceHash": "1f00f07"
+  },
   "errors.eject.unexpected": "Có gì đó không ổn, và Cmdr không rõ là gì.",
   "@errors.eject.unexpected": {
     "sourceHash": "2978e2a"

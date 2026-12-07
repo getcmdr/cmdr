@@ -2653,6 +2653,10 @@
   "@errors.eject.notResponding": {
     "sourceHash": "a3d9d82"
   },
+  "errors.eject.osDeclined": "Windows wollte das Laufwerk diesmal nicht freigeben. Versuche es erneut oder wirf das Laufwerk im Datei-Explorer aus.",
+  "@errors.eject.osDeclined": {
+    "sourceHash": "1f00f07"
+  },
   "errors.eject.unexpected": "Etwas ist schiefgelaufen, und Cmdr konnte nicht erkennen, was genau.",
   "@errors.eject.unexpected": {
     "sourceHash": "2978e2a"

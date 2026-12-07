@@ -63,6 +63,10 @@
   "@crashReporter.dialog.notSent": {
     "sourceHash": "56fe2bc"
   },
+  "crashReporter.keptUnsentToast": "Deze build van Cmdr verstuurt geen rapporten, dus het rapport van de vorige keer is op deze computer gebleven, in de gegevensmap van Cmdr.",
+  "@crashReporter.keptUnsentToast": {
+    "sourceHash": "5d0a777"
+  },
   "crashReporter.sentToast.message.crash": "Crashrapport verstuurd. Bedankt dat je helpt Cmdr te verbeteren.",
   "@crashReporter.sentToast.message.crash": {
     "sourceHash": "734d62a"

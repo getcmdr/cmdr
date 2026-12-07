@@ -2653,6 +2653,10 @@
   "@errors.eject.notResponding": {
     "sourceHash": "a3d9d82"
   },
+  "errors.eject.osDeclined": "Windows no ha querido soltar el disco esta vez. Vuelve a intentarlo o expulsa el disco desde el Explorador de archivos.",
+  "@errors.eject.osDeclined": {
+    "sourceHash": "1f00f07"
+  },
   "errors.eject.unexpected": "Algo ha ido mal y Cmdr no ha podido saber qué.",
   "@errors.eject.unexpected": {
     "sourceHash": "2978e2a"

@@ -2653,6 +2653,10 @@
   "@errors.eject.notResponding": {
     "sourceHash": "a3d9d82"
   },
+  "errors.eject.osDeclined": "В этот раз система Windows не дала извлечь диск. Повторите попытку или извлеките диск в Проводнике.",
+  "@errors.eject.osDeclined": {
+    "sourceHash": "1f00f07"
+  },
   "errors.eject.unexpected": "Что-то пошло не так, и Cmdr не может понять, что именно.",
   "@errors.eject.unexpected": {
     "sourceHash": "2978e2a"

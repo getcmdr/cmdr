@@ -63,6 +63,10 @@
   "@crashReporter.dialog.notSent": {
     "sourceHash": "56fe2bc"
   },
+  "crashReporter.keptUnsentToast": "Den här versionen av Cmdr skickar inga rapporter, så rapporten från förra gången ligger kvar på den här datorn, i Cmdrs datamapp.",
+  "@crashReporter.keptUnsentToast": {
+    "sourceHash": "5d0a777"
+  },
   "crashReporter.sentToast.message.crash": "Kraschrapporten skickades. Tack för att du hjälper till att göra Cmdr bättre.",
   "@crashReporter.sentToast.message.crash": {
     "sourceHash": "734d62a"

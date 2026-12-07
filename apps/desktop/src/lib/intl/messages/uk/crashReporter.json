@@ -63,6 +63,10 @@
   "@crashReporter.dialog.notSent": {
     "sourceHash": "56fe2bc"
   },
+  "crashReporter.keptUnsentToast": "Ця збірка Cmdr не надсилає звітів, тому звіт із минулого разу залишився на цьому компʼютері, у папці даних Cmdr.",
+  "@crashReporter.keptUnsentToast": {
+    "sourceHash": "5d0a777"
+  },
   "crashReporter.sentToast.message.crash": "Звіт про аварію надіслано. Дякуємо, що допомагаєте покращувати Cmdr.",
   "@crashReporter.sentToast.message.crash": {
     "sourceHash": "734d62a"
