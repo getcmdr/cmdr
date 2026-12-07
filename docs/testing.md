@@ -261,6 +261,10 @@ let volume = LocalPosixVolume::new("Test", &dir);
 - **On Windows every scratch path is spelled long** (`cmdr_fs::testing::scratch_root`): `TestDir` creates under `TEMP`
   with its 8.3 short names expanded, and a load-time hook points a bare `tempfile::tempdir()` there too, so a fixture
   path matches what a Windows volume answers. A cell pinning how the product reads a short name types one on purpose.
+- **❌ Don't assume the scratch folder is on the boot volume.** The Windows CI lane keeps `TEMP` on `D:`, its own
+  volume. A cell that needs `root` itself (expects it from the resolver, registers it over its folder, or needs the
+  system drive's Recycle Bin) takes `TestDir::on_system_drive` (with `test_support::ensure_system_drive_root_volume`);
+  every other cell takes its expectations from wherever `TestDir::new` landed. `docs/tooling/ci.md` § Windows lane.
 
 ❌ **Never build a fixture path from a compile-time constant** (`std::env::temp_dir().join("cmdr_list_test")`). That
 path is shared by every process on the machine, and it costs three ways:

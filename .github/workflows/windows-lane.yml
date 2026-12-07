@@ -211,10 +211,16 @@ jobs:
       # runner pushes past its cap passes on a retry, which the ratchet names as flaky without
       # going red. The console names each failure on one line and prints no output: the known
       # failures' panics would fill GitHub's log limit, and the report holds every one whole.
+      # `TMP`/`TEMP` point at the runner's local `D:` (`runner.temp`): `C:` is network-attached and
+      # its flushes cost 12x or more, so flush-heavy cells near the 8 s cap pass there (#1503). A
+      # cell that needs the boot volume asks for `TestDir::on_system_drive`.
       - name: Run the tests
         id: run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
+        env:
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
         run: |
           mapfile -t args < <(./scripts/check/check.exe --print-host-cargo-args | tr -d '\r')
           filter="$(go -C scripts/windows-test-baseline run . ratchet -filter | tr -d '\r')"

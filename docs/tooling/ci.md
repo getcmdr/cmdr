@@ -772,15 +772,19 @@ later PR happened to fix it.
   or lists it `flaky`; it never blocks a landing. A `fails` entry that failed any try still counts as failing. Retries
   cost little: the 238 known failures took 67 s of test time in all (run 44941795618), and the slowest passing cells
   (7–8 s against the 8 s cap: the `cmdr-index` disconnect storms) are the ones a busy runner tips over.
-- **Flushes are slow where the tests write**: every `TestDir` and `tempfile` lands under `TEMP`, on the runner's C:, a
-  network-attached disk whose flushes cost 12x or more the local D:'s: a `sync_all` 4 ms against 0.33 ms, a fresh
-  operation-log database 70–190 ms against 6 ms (verified on `windows-latest`, timing cells in diagnostic runs
-  45557993954 and 45562348139, 2026-11-25). Defender's real-time scan is off, so it isn't the cost. A cell that flushes
-  per iteration (a fresh SQLite database, a durable copy, a safe-overwrite save) sits near the 8 s cap there and times
-  out on a busy runner (#1427); the fix is a cheaper fixture (`docs/testing.md` § "Waiting for background work (Rust)"),
-  ❌ never a longer cap. Moving `TEMP` to D: nearly halves the run (the `cmdr-operations` and `cmdr-index` suites: 135 s
-  against 226 s) but fails nine app cells that assume the scratch folder sits on the system drive (`commands::volumes`
-  expecting `root`, `commands::rename`, the recycle-bin trash cells; run 45564041810).
+- **The tests write on D:**: `Run the tests` sets `TMP`/`TEMP` to `runner.temp` (D:), so every `TestDir` and `tempfile`
+  lands on the runner's local disk. C: is network-attached and its flushes cost 12x or more: a `sync_all` 4 ms against
+  0.33 ms, a fresh operation-log database 70–190 ms against 6 ms (verified on `windows-latest`, timing cells in
+  diagnostic runs 45557993954 and 45562348139, 2026-11-25), and the move cut the `cmdr-operations` and `cmdr-index`
+  suites from 226 s to 135 s (run 45564041810). Defender's real-time scan is off, so it isn't the cost. A cell that
+  flushes per iteration (a fresh SQLite database, a durable copy, a safe-overwrite save) still sits near the 8 s cap on
+  a busy runner (#1427); the fix is a cheaper fixture (`docs/testing.md` § "Waiting for background work (Rust)"), ❌
+  never a longer cap.
+- **A cell that needs the boot volume asks for it**: `TestDir::on_system_drive`
+  (`cmdr_fs::testing::system_drive_scratch_root`, `%LOCALAPPDATA%\Temp` when `TEMP` is elsewhere) with
+  `test_support::ensure_system_drive_root_volume`, for a cell expecting `root` from the resolver (`commands::volumes`),
+  registering `root` over its folder (`commands::rename`), or reaching it through `\\localhost\C$` (the recycle-bin
+  refusal cells). Every other cell takes `TestDir::new` and whatever drive that is (#1503).
 - **The run must be whole**: nextest exiting with anything but 0 or 100 (some tests failed) turns the step red before
   the ratchet reads anything, since a binary nextest couldn't list or a bad filterset leaves a partial report. A build
   failure stops the job at `cargo test --no-run`, a missing report fails the upload, and a report where nothing ran, a
@@ -815,12 +819,15 @@ later PR happened to fix it.
   Since then (run 44944915665, 2026-11-21, after merging `main` at `ff908871f7`): 14,324 tests, 237 `fails` and one
   `flaky`, as task 36 turned `delete::trash::tests::test_move_to_trash_sync_nonexistent` green. The same day's runs saw
   `cmdr-operations` `scan_pause_tests::an_operations_own_scan_parks_too` pass on a retry (run 44944918371).
-- **Gotcha, the runner's TEMP is an 8.3 short path** (`C:\Users\RUNNER~1\AppData\Local\Temp`; the builder's `Admin` has
-  no short form): a cell that types a path it built from `TEMP` and compares the answer with `AppTestDir::app_path`
-  (long names) can fail here alone. So test scratch space is spelled long (`cmdr_fs::testing::scratch_root`, which
-  `TestDir` and a bare `tempfile::tempdir()` use); `std::env::temp_dir()` keeps the short form. It found a product gap:
-  typed text holding a short name opens under its short spelling (#1337; the five `go_to_path::tests` entries type the
-  TEMP spelling on purpose and point there). Any user whose name passes eight characters has that TEMP.
+- **Gotcha, the runner's own TEMP is an 8.3 short path** (`C:\Users\RUNNER~1\AppData\Local\Temp`, which the tests now
+  meet only through `on_system_drive`, since the lane moves `TEMP` to `D:\a\_temp`; the builder's `Admin` has no short
+  form). The `go_to_path` cell typing the TEMP spelling for #1337 no longer meets a short name on the lane, so its
+  `fails` entry may pass and drop out; the builder, or any user past eight characters, still has one: a cell that types
+  a path it built from `TEMP` and compares the answer with `AppTestDir::app_path` (long names) can fail here alone. So
+  test scratch space is spelled long (`cmdr_fs::testing::scratch_root`, which `TestDir` and a bare `tempfile::tempdir()`
+  use); `std::env::temp_dir()` keeps the short form. It found a product gap: typed text holding a short name opens under
+  its short spelling (#1337; the five `go_to_path::tests` entries type the TEMP spelling on purpose and point there).
+  Any user whose name passes eight characters has that TEMP.
 - **What stays the builder's**: anything a hosted runner can't hold (a real second drive, folder mounts, a desktop
   session for the GUI, `run-on-desktop.sh`), a `builder` entry once one exists, and every run on Windows 10 22H2 (hosted
   is Windows Server 2025).

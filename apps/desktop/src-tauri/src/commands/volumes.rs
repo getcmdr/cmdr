@@ -239,14 +239,14 @@ mod tests {
 
     #[tokio::test]
     async fn resolve_location_local_dir_returns_root_volume() {
-        let dir = tempfile::tempdir().expect("create temp dir");
-        let path = dir.path().to_string_lossy().to_string();
+        let dir = crate::test_support::TestDir::on_system_drive("resolve_location");
+        let path = dir.to_string_lossy().to_string();
 
         let result = resolve_location_inner(path.clone(), TEST_FS_TIMEOUT).await;
 
         assert!(!result.timed_out);
         let location = result.location.expect("local dir should resolve to a volume");
-        // The temp dir lives on the boot volume.
+        // A scratch folder on the system drive, which is the boot volume (`root`) on every OS.
         assert_eq!(location.volume_id, DEFAULT_VOLUME_ID);
         // The resolved path is the input path (the dir the caller wants to land on).
         assert_eq!(location.path, path);
@@ -254,8 +254,8 @@ mod tests {
 
     #[tokio::test]
     async fn resolve_location_local_file_returns_root_volume() {
-        let dir = tempfile::tempdir().expect("create temp dir");
-        let file_path = dir.path().join("file.txt");
+        let dir = crate::test_support::TestDir::on_system_drive("resolve_location");
+        let file_path = dir.join("file.txt");
         std::fs::write(&file_path, b"hi").expect("write temp file");
         let path = file_path.to_string_lossy().to_string();
 
@@ -274,8 +274,8 @@ mod tests {
         // macOS this only works by resolving the `.zip`'s real location first; Linux
         // reaches the same answer through its prefix-matched mount table. The test
         // runs on both so neither platform can lose the behavior on its own.
-        let dir = tempfile::tempdir().expect("create temp dir");
-        let zip = dir.path().join("bundle.zip");
+        let dir = crate::test_support::TestDir::on_system_drive("resolve_location");
+        let zip = dir.join("bundle.zip");
         std::fs::write(&zip, b"PK\x03\x04rest").expect("write zip magic");
         let inner = zip.join("docs/readme.txt");
         let path = inner.to_string_lossy().to_string();

@@ -392,6 +392,10 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   in any test binary linking `testing` reads long as well. Why: CI's `TEMP` is `C:\Users\RUNNER~1\…` while a Windows
   volume answers long, so a fixture path built from `TEMP` failed on the spelling alone. `std::env::temp_dir()` keeps
   the OS's spelling, so production code under test still meets a short `TEMP`.
+- **A cell that needs the boot volume** takes `TestDir::on_system_drive` (`testing::system_drive_scratch_root`): the
+  Windows lane keeps `TEMP` on the runner's `D:`, its own volume, so `scratch_root` isn't `root` there. On Windows it's
+  `scratch_root` when that's on `%SystemDrive%`, else `%LOCALAPPDATA%\Temp`; elsewhere `scratch_root`. The choice is the
+  pure `pick_system_drive_scratch`, tested on every OS (#1503).
 
 ### Typed `..`: the volume answers it
 

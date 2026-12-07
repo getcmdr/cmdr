@@ -17,6 +17,7 @@ const _: fn() -> bool = is_root;
 const _: fn() -> bool = can_create_symlinks;
 const _: fn(&Path) -> io::Result<std::path::PathBuf> = long_path;
 const _: fn() -> std::path::PathBuf = scratch_root;
+const _: fn() -> std::path::PathBuf = system_drive_scratch_root;
 
 /// Creates a symlink at `link` pointing at `target`, which may be relative (to `link`'s
 /// folder) and may not exist. Windows keeps file and folder links apart, so there the
@@ -73,7 +74,65 @@ pub use imp::long_path;
 /// itself keeps the OS's spelling.
 pub use imp::scratch_root;
 
+/// A scratch folder on the SYSTEM drive, for the few cells that need the boot volume (`root`)
+/// itself: they expect `root` from the resolver, register `root` over it, or need its Recycle
+/// Bin. Everywhere but Windows it's [`scratch_root`]. On Windows, CI points `TEMP` at the
+/// runner's local `D:` drive (flushes there cost a twelfth of `C:`'s), so this falls back to
+/// `%LOCALAPPDATA%\Temp`. Every other cell takes [`scratch_root`] and wherever it lands.
+pub use imp::system_drive_scratch_root;
+
+/// Which folder [`system_drive_scratch_root`] answers on Windows: `scratch` when it's on the
+/// system drive (`system_drive`, an app root like `C:/`), else `local_temp` when that is, else
+/// `scratch` (a cell then fails on the drive, saying so). Pure, so it's tested on every OS.
+pub fn pick_system_drive_scratch(
+    scratch: std::path::PathBuf,
+    local_temp: Option<std::path::PathBuf>,
+    system_drive: &str,
+) -> std::path::PathBuf {
+    let letter = system_drive.get(..2).unwrap_or("C:");
+    let on_system_drive = |path: &Path| {
+        path.to_string_lossy()
+            .get(..2)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(letter))
+    };
+    if on_system_drive(&scratch) {
+        return scratch;
+    }
+    match local_temp {
+        Some(local) if on_system_drive(&local) => local,
+        _ => scratch,
+    }
+}
+
 /// A named pipe (FIFO) at `path`, the special file a walk must neither read nor copy.
 /// Unix-only: Windows has no FIFO on disk.
 #[cfg(unix)]
 pub use unix::make_fifo;
+
+#[cfg(test)]
+mod tests {
+    use super::pick_system_drive_scratch;
+    use std::path::PathBuf;
+
+    #[test]
+    fn a_scratch_folder_on_the_system_drive_is_kept() {
+        let scratch = PathBuf::from(r"c:\Users\test_user_1\AppData\Local\Temp");
+        let picked = pick_system_drive_scratch(scratch.clone(), Some(PathBuf::from(r"C:\elsewhere")), "C:/");
+        assert_eq!(picked, scratch);
+    }
+
+    #[test]
+    fn a_scratch_folder_moved_to_another_drive_falls_back_to_local_temp() {
+        let local = PathBuf::from(r"C:\Users\test_user_1\AppData\Local\Temp");
+        let picked = pick_system_drive_scratch(PathBuf::from(r"D:\a\_temp"), Some(local.clone()), "C:/");
+        assert_eq!(picked, local);
+    }
+
+    #[test]
+    fn with_no_folder_on_the_system_drive_the_scratch_folder_stays() {
+        let scratch = PathBuf::from(r"D:\a\_temp");
+        assert_eq!(pick_system_drive_scratch(scratch.clone(), None, "C:/"), scratch);
+        let off_drive = Some(PathBuf::from(r"E:\profile\Temp"));
+        assert_eq!(pick_system_drive_scratch(scratch.clone(), off_drive, "C:/"), scratch);
+    }
+}

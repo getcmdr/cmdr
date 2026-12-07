@@ -29,6 +29,11 @@ pub fn scratch_root() -> std::path::PathBuf {
     std::env::temp_dir()
 }
 
+/// See the re-export in `mod.rs`: one filesystem tree, so the temp folder is on the system's.
+pub fn system_drive_scratch_root() -> std::path::PathBuf {
+    scratch_root()
+}
+
 /// See the re-export in `mod.rs`.
 pub fn make_fifo(path: &Path) -> io::Result<()> {
     use std::os::unix::ffi::OsStrExt as _;

@@ -150,9 +150,10 @@ fn a_file_another_program_holds_open_refuses_as_in_use_and_stays() {
     assert!(file.exists(), "a refusal leaves the item where it was");
 }
 
-/// `file` (on `C:`) as the admin share `\\localhost\C$` reaches it, a path with no Recycle
-/// Bin, or `None` (saying why) when the share isn't reachable: it needs an administrator's
-/// token, and without one the share refuses the path itself.
+/// `file` (on `C:`, so its cells make it with `TestDir::on_system_drive`: CI keeps `TEMP` on
+/// `D:`) as the admin share `\\localhost\C$` reaches it, a path with no Recycle Bin, or `None`
+/// (saying why) when the share isn't reachable: it needs an administrator's token, and without
+/// one the share refuses the path itself.
 #[expect(
     clippy::print_stderr,
     reason = "a skip says why, the way `cmdr_fs::testing::skip_without_symlinks` does"
@@ -188,7 +189,7 @@ fn assert_no_trash_for_volume(result: &Result<Option<PathBuf>, MutationError>) {
 /// refuses before the Shell is asked (not a fixed disk) and the file stays.
 #[test]
 fn a_path_with_no_recycle_bin_is_refused_and_kept() {
-    let dir = TestDir::new("recycle_no_bin");
+    let dir = TestDir::on_system_drive("recycle_no_bin");
     let file = dir.join("keep-me.txt");
     fs::write(&file, "keep").unwrap();
     let Some(through_share) = through_the_admin_share(&file) else {
@@ -203,7 +204,7 @@ fn a_path_with_no_recycle_bin_is_refused_and_kept() {
 /// Recycle Bin, announces a delete it won't recycle, and the veto keeps the file.
 #[test]
 fn the_sink_vetoes_a_delete_the_shell_would_not_recycle() {
-    let dir = TestDir::new("recycle_sink_veto");
+    let dir = TestDir::on_system_drive("recycle_sink_veto");
     let file = dir.join("keep-me.txt");
     fs::write(&file, "keep").unwrap();
     let Some(through_share) = through_the_admin_share(&file) else {

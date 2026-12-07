@@ -104,6 +104,14 @@ impl TestDir {
     pub fn new(label: &str) -> Self {
         Self::new_in(label, &scratch_root())
     }
+
+    /// [`TestDir::new`] on the system drive ([`system_drive_scratch_root`]), for a cell that
+    /// needs the boot volume (`root`) itself. Every other cell takes [`TestDir::new`].
+    #[cfg(cmdr_host)]
+    #[track_caller]
+    pub fn on_system_drive(label: &str) -> Self {
+        Self::new_in(label, &system_drive_scratch_root())
+    }
 }
 
 /// Off a host (the browser build) there are no short names: the temp folder as is.

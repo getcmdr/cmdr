@@ -245,15 +245,17 @@ mod tests {
     use cmdr_fs::app_path;
     use std::fs;
 
+    /// On the system drive: a path with `volume_id = None` reads as the boot volume (`root`)
+    /// only there, and a Windows CI runner keeps `TEMP` on `D:` (#1503).
     fn create_test_dir(name: &str) -> TestDir {
-        TestDir::new(&format!("rename_cmd_test_{}", name))
+        TestDir::on_system_drive(&format!("rename_cmd_test_{}", name))
     }
 
     /// Registers a real local-FS "root" volume so `rename_file` with
     /// `volume_id = None` (→ "root") exercises the managed path's local branch,
     /// the same one production hits. Idempotent via `register_if_absent`.
     fn ensure_root_volume() {
-        crate::test_support::ensure_scratch_root_volume();
+        crate::test_support::ensure_system_drive_root_volume();
     }
 
     /// A fixture path as the wire text a pane sends: its app path.

@@ -40,6 +40,22 @@ pub fn scratch_root() -> std::path::PathBuf {
     .clone()
 }
 
+/// See the re-export in `mod.rs`: [`scratch_root`] when `TEMP` is on the system drive, else
+/// `%LOCALAPPDATA%\Temp` (Windows' default `TEMP`, on the system drive with the profile), made if
+/// missing and spelled long. Read once per process.
+pub fn system_drive_scratch_root() -> std::path::PathBuf {
+    static ROOT: OnceLock<std::path::PathBuf> = OnceLock::new();
+    ROOT.get_or_init(|| {
+        let system_drive = crate::mount_layout::boot_volume_root();
+        let local_temp = dirs::data_local_dir().map(|dir| dir.join("Temp"));
+        let picked = super::pick_system_drive_scratch(scratch_root(), local_temp, &system_drive);
+        // Best effort: a missing folder fails the cell's own create, which names the path.
+        let _made = std::fs::create_dir_all(&picked);
+        long_path(&picked).unwrap_or(picked)
+    })
+    .clone()
+}
+
 ctor::declarative::ctor! {
     /// Points `tempfile`'s default folder at [`scratch_root`] before `main`, so every bare
     /// `tempfile::tempdir()` in a test binary spells its folder long. `override_temp_dir`
