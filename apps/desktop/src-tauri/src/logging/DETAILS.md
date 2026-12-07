@@ -229,12 +229,18 @@ flush, so a record is never split across files. It removes `cmdr.log.N`, shifts 
   logging, which was the drive index writer (CRASH-EC4QS, 0.51.0; that bundle shows two processes' heartbeats
   interleaved in one `cmdr.log`). Pinned by `a_sibling_created_behind_its_back_is_rotated_over_instead_of_panicking`.
 - **It only rotates the file it holds.** Each process keeps its own byte counter, so when two share the directory, the
-  first to reach 50 MB rotates, and the other's open fd now points at `cmdr.log.1`. Before rotating, the writer compares
-  its fd's device and inode (`fstat`) with what's at `cmdr.log` (`stat`); when they differ, or `cmdr.log` is gone, it
-  drops its handle and the next write opens `cmdr.log` fresh, with no rename. Without this, the late process renamed the
-  other's live file to `.1` and each then sat in its own file, `.1` often the newer (#812, ERR-YCZXP). One `stat` per
-  50 MB; off unix there's no std file identity, so it rotates as before. Pinned by
-  `a_writer_rotated_away_by_another_reopens_the_live_file_instead_of_renaming_it` and its no-live-file sibling.
+  first to reach 50 MB rotates, and the other's open handle now points at `cmdr.log.1`. Before rotating, the writer
+  compares its handle's `FileId` (`FileId::of_open`) with the one at `cmdr.log` (`FileId::read_at`); when they differ,
+  or `cmdr.log` is gone, it drops its handle and the next write opens `cmdr.log` fresh, with no rename. Without this, the
+  late process renamed the other's live file to `.1` and each then sat in its own file, `.1` often the newer (#812,
+  ERR-YCZXP). Both ids come through a handle because Windows keeps a file's id there, never in `Metadata`: comparing two
+  `metadata()` reads answered "can't tell" on Windows, so the check passed and the late writer renamed the live file
+  away (#1422). An id neither read can give (a filesystem without one) keeps the single-process behavior. One id read
+  per 50 MB. Pinned by `a_writer_rotated_away_by_another_reopens_the_live_file_instead_of_renaming_it` and its
+  no-live-file sibling.
+- **A rename of the open file works on Windows** because std opens every file with `FILE_SHARE_DELETE`. Another
+  program holding `cmdr.log` without delete sharing still blocks the rename; that rotation fails and retries after
+  another 50 MB (below).
 - **Failure is an `io::Error`, never a panic.** fern reports it on stderr and the record is lost, nothing else. A
   rotation that fails (a read-only directory, say) is retried only after another 50 MB, so a broken directory doesn't
   cost a rename attempt per line.

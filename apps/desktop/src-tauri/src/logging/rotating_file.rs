@@ -13,10 +13,11 @@
 //! two files. A file ends at most one record past `max_bytes`.
 //!
 //! Before rotating, the writer checks that the file it holds open is still the one at `cmdr.log`
-//! (same device and inode). If it isn't, or `cmdr.log` is gone, another process already rotated
-//! it away: the writer reopens `cmdr.log` and renames nothing, so it never moves another
-//! process's live file (#812).
+//! (same `FileId`, both read through a handle so Windows answers too). If it isn't, or
+//! `cmdr.log` is gone, another process already rotated it away: the writer reopens `cmdr.log`
+//! and renames nothing, so it never moves another process's live file (#812).
 
+use cmdr_fs::file_identity::{FileId, Follow};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -73,10 +74,13 @@ impl RotatingFile {
         let Some(file) = self.file.as_ref() else {
             return true;
         };
-        match (file.metadata(), std::fs::metadata(&self.path)) {
-            (Ok(ours), Ok(at_path)) => same_file(&ours, &at_path),
+        // Both ids come through a handle: Windows keeps a file's id behind one, never in
+        // `Metadata`, so comparing two `metadata()` reads there always answers "can't tell",
+        // and A would rename B's live file away (#1422).
+        match FileId::read_at(&self.path, Follow::Links) {
+            Ok(Some(at_path)) => FileId::of_open(file).is_none_or(|ours| ours == at_path),
             // `cmdr.log` is gone: rotated away (or deleted) by someone else.
-            (_, Err(e)) if e.kind() == io::ErrorKind::NotFound => false,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => false,
             // Can't tell: keep the single-process behavior.
             _ => true,
         }
@@ -138,12 +142,6 @@ impl Write for RotatingFile {
             }
         }
     }
-}
-
-/// Whether two reads are the same file. One the OS can't identify counts as ours,
-/// which is the single-process behavior.
-fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
-    cmdr_fs::file_identity::same_node(a, b).may_be_same()
 }
 
 fn remove_if_present(path: &Path) -> io::Result<()> {
