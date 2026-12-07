@@ -205,7 +205,7 @@ fn settle(volume_ids: &str, answer: RequestAnswer, undo: Undo) -> FlightEnd {
         }
         RequestAnswer::NotPossible { detail } => {
             log::warn!(target: "eject", "Windows couldn't eject {volume_ids}: {detail}");
-            undo.run(Err(EjectError::Unexpected { detail }))
+            undo.run(Err(EjectError::OsDeclined { detail }))
         }
     }
 }

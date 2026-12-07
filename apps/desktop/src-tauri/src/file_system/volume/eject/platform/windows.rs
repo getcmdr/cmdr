@@ -15,10 +15,13 @@
 //! - **`EjectMedia`** (a disc): `FSCTL_LOCK_VOLUME` (refused while anyone holds a file there,
 //!   retried over `REFUSAL_RETRY_BACKOFF`, which is what keeps it honest), `FSCTL_DISMOUNT_VOLUME`,
 //!   `IOCTL_STORAGE_MEDIA_REMOVAL` off, `IOCTL_STORAGE_EJECT_MEDIA` (KB 165721's sequence).
-//! - **`DetachImage`** (a mounted VHD, VHDX, or ISO): the same lock and dismount, then the backing
-//!   file from `GetStorageDependencyInformation` and `DetachVirtualDisk` on it, with the lock
+//! - **`DetachImage`** (a mounted VHD, VHDX, or ISO): the same lock, then the backing file from
+//!   `GetStorageDependencyInformation` asked for the volume's HOST ([`BACKING_FILE_QUERY`]) while
+//!   it's still mounted, then the dismount and `DetachVirtualDisk` on the file, with the lock
 //!   held until the detach returns. A denied open, lock, or detach is `NeedsRights` (a VHD on a
 //!   fixed volume needs an administrator), ❌ never a holder's veto.
+//! - **`NotPossible`** from any route reaches the person as `EjectError::OsDeclined` ("try again,
+//!   or eject it from File Explorer"), ❌ never the catch-all `Unexpected`.
 
 use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsRawHandle, OwnedHandle};
@@ -30,9 +33,9 @@ use windows_sys::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, GENERIC_READ, GENERIC_WRITE, HANDLE, MAX_PATH,
 };
 use windows_sys::Win32::Storage::Vhd::{
-    DETACH_VIRTUAL_DISK_FLAG_NONE, DetachVirtualDisk, GET_STORAGE_DEPENDENCY_FLAG_NONE,
-    GetStorageDependencyInformation, OPEN_VIRTUAL_DISK_FLAG_NONE, OpenVirtualDisk, STORAGE_DEPENDENCY_INFO,
-    STORAGE_DEPENDENCY_INFO_VERSION_2, VIRTUAL_DISK_ACCESS_DETACH,
+    DETACH_VIRTUAL_DISK_FLAG_NONE, DetachVirtualDisk, GET_STORAGE_DEPENDENCY_FLAG,
+    GET_STORAGE_DEPENDENCY_FLAG_HOST_VOLUMES, GetStorageDependencyInformation, OPEN_VIRTUAL_DISK_FLAG_NONE,
+    OpenVirtualDisk, STORAGE_DEPENDENCY_INFO, STORAGE_DEPENDENCY_INFO_VERSION_2, VIRTUAL_DISK_ACCESS_DETACH,
 };
 use windows_sys::Win32::System::Ioctl::{
     FSCTL_DISMOUNT_VOLUME, FSCTL_LOCK_VOLUME, IOCTL_STORAGE_EJECT_MEDIA, IOCTL_STORAGE_MEDIA_REMOVAL,
@@ -235,13 +238,15 @@ fn remove_device(node: u32) -> RequestAnswer {
 
 // ── EjectMedia and DetachImage ────────────────────────────────────────
 
-/// A volume Cmdr locked and dismounted: nobody holds a file there, and nothing reads it until
-/// the handle closes.
+/// A volume Cmdr locked: nobody holds a file there, and nobody opens one until the handle closes.
+struct Locked(OwnedHandle);
+
+/// A volume Cmdr locked and dismounted: nothing reads it until the handle closes.
 struct Dismounted(OwnedHandle);
 
-/// Opens the volume, locks it (retrying a transient holder), and dismounts it. A refused lock is
-/// a holder's veto: ❌ never forced.
-fn lock_and_dismount(device: &[u16], access: u32) -> Result<Dismounted, RequestAnswer> {
+/// Opens the volume and locks it, retrying a transient holder. A refused lock is a holder's veto:
+/// ❌ never forced.
+fn lock(device: &[u16], access: u32) -> Result<Locked, RequestAnswer> {
     let volume = open_volume(device, access).map_err(|code| match code {
         // The open asks no holder anything: a denial is about rights (a fixed volume opened for
         // writing needs an administrator), ❌ never a veto.
@@ -254,7 +259,7 @@ fn lock_and_dismount(device: &[u16], access: u32) -> Result<Dismounted, RequestA
     loop {
         // SAFETY: `FSCTL_LOCK_VOLUME` takes no input and no output.
         match unsafe { ioctl::<(), ()>(&volume, FSCTL_LOCK_VOLUME, None, None) } {
-            Ok(_) => break,
+            Ok(_) => return Ok(Locked(volume)),
             Err(code @ (ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION)) => match pauses.next() {
                 Some(pause) => std::thread::sleep(*pause),
                 None => {
@@ -266,6 +271,10 @@ fn lock_and_dismount(device: &[u16], access: u32) -> Result<Dismounted, RequestA
             Err(code) => return Err(not_possible(format!("the volume lock wasn't possible (error {code})"))),
         }
     }
+}
+
+/// Dismounts a locked volume.
+fn dismount(Locked(volume): Locked) -> Result<Dismounted, RequestAnswer> {
     // SAFETY: `FSCTL_DISMOUNT_VOLUME` takes no input and no output.
     unsafe { ioctl::<(), ()>(&volume, FSCTL_DISMOUNT_VOLUME, None, None) }
         .map_err(|code| not_possible(format!("the dismount wasn't possible (error {code})")))?;
@@ -274,7 +283,7 @@ fn lock_and_dismount(device: &[u16], access: u32) -> Result<Dismounted, RequestA
 
 fn eject_media(device: &[u16]) -> RequestAnswer {
     // KB 165721 opens a CD-ROM volume for reading: a disc has nothing to write.
-    let Dismounted(volume) = match lock_and_dismount(device, GENERIC_READ) {
+    let Dismounted(volume) = match lock(device, GENERIC_READ).and_then(dismount) {
         Ok(dismounted) => dismounted,
         Err(answer) => return answer,
     };
@@ -303,12 +312,19 @@ fn detach_image(device: &[u16], locks_for_writing: bool) -> RequestAnswer {
     };
     // ❗ Held until the detach returns: closed earlier, another app could reopen the volume and
     // write between the dismount and the detach.
-    let Dismounted(volume) = match lock_and_dismount(device, access) {
-        Ok(dismounted) => dismounted,
+    let locked = match lock(device, access) {
+        Ok(locked) => locked,
         Err(answer) => return answer,
     };
-    let Some((storage_type, backing)) = backing_file(&volume) else {
-        return not_possible("Windows named no image file behind the volume");
+    // ❗ Asked while the volume is still mounted, before anything is dismounted: a query that
+    // names nothing leaves the drive as it was.
+    let (storage_type, backing) = match backing_file(&locked.0) {
+        Ok(found) => found,
+        Err(why) => return not_possible(format!("Windows named no image file behind the volume: {why}")),
+    };
+    let Dismounted(volume) = match dismount(locked) {
+        Ok(dismounted) => dismounted,
+        Err(answer) => return answer,
     };
     let mut image: HANDLE = std::ptr::null_mut();
     // SAFETY: `storage_type` and `backing` (NUL-terminated) outlive the call; no parameters is
@@ -349,11 +365,23 @@ fn detach_image(device: &[u16], locks_for_writing: bool) -> RequestAnswer {
     }
 }
 
-/// The image file a virtual disk's volume is backed by, and its storage type.
-fn backing_file(volume: &OwnedHandle) -> Option<(windows_sys::Win32::Storage::Vhd::VIRTUAL_STORAGE_TYPE, Vec<u16>)> {
+/// How the backing-file query asks: for what HOSTS the volume. ❗ Without
+/// `GET_STORAGE_DEPENDENCY_FLAG_HOST_VOLUMES` Windows answers the opposite question (the images
+/// stored ON the volume: none, for a VHD's own volume), which is how Cmdr's eject of a VHD said
+/// "Windows named no image file" while `Get-DiskImage` named it (real-Windows check 2026-12-07).
+/// learn.microsoft.com `GET_STORAGE_DEPENDENCY_FLAG`, read 2026-12-07: "if the VHD file
+/// C:\file.vhd defines the virtual drive D, setting [it] will retrieve information about the C:
+/// volume".
+const BACKING_FILE_QUERY: GET_STORAGE_DEPENDENCY_FLAG = GET_STORAGE_DEPENDENCY_FLAG_HOST_VOLUMES;
+
+/// The image file a virtual disk's volume is backed by, and its storage type. The `Err` says why
+/// not, for the log and the details line.
+fn backing_file(
+    volume: &OwnedHandle,
+) -> Result<(windows_sys::Win32::Storage::Vhd::VIRTUAL_STORAGE_TYPE, Vec<u16>), String> {
     // The structure is followed by the strings its entries point into.
     let mut buffer = vec![0u64; 512];
-    let size = u32::try_from(buffer.len() * size_of::<u64>()).ok()?;
+    let size = u32::try_from(buffer.len() * size_of::<u64>()).map_err(|_| "the query buffer is too big".to_owned())?;
     let info = buffer.as_mut_ptr().cast::<STORAGE_DEPENDENCY_INFO>();
     // SAFETY: `buffer` is 8-byte aligned and larger than a `STORAGE_DEPENDENCY_INFO`; its
     // version is set before the call reads it.
@@ -363,30 +391,43 @@ fn backing_file(volume: &OwnedHandle) -> Option<(windows_sys::Win32::Storage::Vh
     let status = unsafe {
         GetStorageDependencyInformation(
             volume.as_raw_handle() as HANDLE,
-            GET_STORAGE_DEPENDENCY_FLAG_NONE,
+            BACKING_FILE_QUERY,
             size,
             info,
             &mut used,
         )
     };
-    // SAFETY: the call filled the header; an entry is read only when it says there is one.
-    let entries = unsafe { (*info).NumberEntries };
-    if status != 0 || entries == 0 {
-        return None;
+    if status != 0 {
+        return Err(format!("the dependency query answered error {status}"));
     }
+    // SAFETY: the call succeeded, so it filled the header; an entry is read only when it says
+    // there is one.
+    let entries = unsafe { (*info).NumberEntries };
+    if entries == 0 {
+        return Err("the dependency query listed no host".to_owned());
+    }
+    // Entry 0 is the volume's own host (the image it was attached from); a chain behind it (a
+    // differencing disk's parents) follows and isn't what detaches.
     // SAFETY: entry 0 exists (above), in the version-2 layout asked for; its strings point into
     // `buffer`, which is alive.
     let entry = unsafe { (*info).Anonymous.Version2Entries[0] };
     // SAFETY: both are NUL-terminated strings inside `buffer`, or null.
-    let host = unsafe { wide_at(entry.HostVolumeName) }?;
+    let host = unsafe { wide_at(entry.HostVolumeName) }.ok_or_else(|| "the host has no volume name".to_owned())?;
     // SAFETY: as above.
-    let relative = unsafe { wide_at(entry.DependentVolumeRelativePath) }?;
-    let mut path = host;
+    let relative = unsafe { wide_at(entry.DependentVolumeRelativePath) }
+        .ok_or_else(|| "the host names no image path".to_owned())?;
+    let path = image_path(&host, &relative);
+    Ok((entry.VirtualStorageType, path.encode_utf16().chain(Some(0)).collect()))
+}
+
+/// The image file's full path, from its host volume's name (`\\?\Volume{…}\`) and its path there.
+fn image_path(host: &str, relative: &str) -> String {
+    let mut path = host.to_owned();
     if !path.ends_with('\\') {
         path.push('\\');
     }
     path.push_str(relative.trim_start_matches('\\'));
-    Some((entry.VirtualStorageType, path.encode_utf16().chain(Some(0)).collect()))
+    path
 }
 
 /// The NUL-terminated wide string at `ptr`, or `None` for null.
@@ -411,4 +452,26 @@ unsafe fn wide_at(ptr: windows_sys::core::PWSTR) -> Option<String> {
 fn from_wide(buffer: &[u16]) -> String {
     let end = buffer.iter().position(|&unit| unit == 0).unwrap_or(buffer.len());
     String::from_utf16_lossy(&buffer[..end])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_backing_file_query_asks_for_the_volumes_host() {
+        // Regression anchor (real-Windows check 2026-12-07): with no flag, Windows lists the images
+        // stored ON the volume, so a VHD's eject named no image file and never detached.
+        assert_eq!(BACKING_FILE_QUERY, GET_STORAGE_DEPENDENCY_FLAG_HOST_VOLUMES);
+    }
+
+    #[test]
+    fn an_image_path_joins_its_host_and_its_path_there_with_one_separator() {
+        let host = r"\\?\Volume{12345678-0000-0000-0000-000000000000}\";
+        assert_eq!(
+            image_path(host, r"\w1207\fat.vhd"),
+            r"\\?\Volume{12345678-0000-0000-0000-000000000000}\w1207\fat.vhd"
+        );
+        assert_eq!(image_path(r"\\?\Volume{1}", "a.iso"), r"\\?\Volume{1}\a.iso");
+    }
 }

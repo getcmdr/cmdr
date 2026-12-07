@@ -1698,6 +1698,7 @@ export type MessageKey =
   | 'errors.eject.notAnSmbVolume'
   | 'errors.eject.notEjectable'
   | 'errors.eject.notResponding'
+  | 'errors.eject.osDeclined'
   | 'errors.eject.otherApps'
   | 'errors.eject.otherProcesses'
   | 'errors.eject.remoteNotConnected'

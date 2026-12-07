@@ -140,6 +140,8 @@ const EJECT_MESSAGE: { [K in EjectError['type']]: (error: Extract<EjectError, { 
   heldBeforeEject: (e) => wordUnmountRefusal(e.holders),
   // Nobody holds the drive: what it needs is rights, ❌ never "close your files".
   needsAdministrator: () => raw('errors.eject.needsAdministrator'),
+  // Windows turned it down for no holder's sake: what's left is another try, or Explorer's own Eject.
+  osDeclined: () => raw('errors.eject.osDeclined'),
   timedOut: () => raw('errors.eject.timedOut'),
   // Nothing was unmounted, so it must NOT share `timedOut`'s "may still eject".
   notResponding: () => raw('errors.eject.notResponding'),
@@ -177,6 +179,8 @@ export function ejectRefusalReport(error: unknown): false | undefined {
     case 'heldBeforeEject':
       return holdersExplainIt(typed.holders) ? false : undefined
     case 'deviceDisconnectRefused':
+    // Windows said no with no reason a person can act on, which may well be Cmdr asking wrong.
+    case 'osDeclined':
     case 'timedOut':
     case 'notResponding':
     case 'unexpected':
@@ -198,6 +202,7 @@ const DETAIL_BEARING_VARIANTS = new Set<EjectError['type']>([
   'unmountRefused',
   'deviceDisconnectRefused',
   'needsAdministrator',
+  'osDeclined',
   'unexpected',
 ])
 
