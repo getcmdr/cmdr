@@ -475,7 +475,10 @@ inside a row, which the primitive never lets activate its row), so the user can 
 ejected volume vanishes from the list via the existing `volume-unmounted` / `mtp-device-disconnected` flow — no extra
 success toast. ❗ `volume-unmounted` carries an optional `volumeId`, and the consumer reads THAT first: a "Forget
 server" takes the row out of the store, so a path lookup would find nothing if the `volumes-changed` refresh won the
-race. The mount watchers leave it null and the path lookup is their fallback.
+race. A mount watcher names it only when the volume itself is gone (`RootRemoval::Unregistered`); with the path alone,
+only a pane under that path moves (`edge-flow-handlers.ts::handleVolumeUnmount`), since the volume may still serve from
+another root: a macOS double mount, or a Windows share whose mapped letter went while a pane sits on its UNC spelling
+(#1492). Moving every pane on the row's id sent that UNC pane home too.
 
 Right-clicking the closed header opens the native breadcrumb menu (`show_breadcrumb_context_menu`) that adds the detach
 item alongside "Copy path" when the pane's volume is ejectable (`Eject ({name})` for a disk, `Disconnect` for a phone,

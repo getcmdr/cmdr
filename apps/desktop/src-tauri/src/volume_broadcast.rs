@@ -184,13 +184,13 @@ pub struct VolumeMounted {
 pub struct VolumeUnmounted {
     /// The volume path (like "/Volumes/MyDrive").
     pub volume_path: String,
-    /// The volume's id, when the emitter knows it.
+    /// The volume's id, set only when the volume itself is gone: every pane on it
+    /// moves. `None` says only `volume_path` went, so only a pane under it moves:
+    /// a promoted volume keeps serving from another mount, and a Windows share
+    /// whose mapped letter went keeps its UNC root (#1492).
     ///
-    /// ❗ What the consumer acts on, because a "Forget server" takes the row out
-    /// of the store and a path lookup would then find nothing. The mount
-    /// watchers leave it `None`: they speak in paths, and the id they resolve
-    /// doesn't always mean "gone" (a promoted volume keeps serving from another
-    /// mount).
+    /// ❗ The id is what the consumer acts on when set, because a "Forget server"
+    /// takes the row out of the store and a path lookup would then find nothing.
     pub volume_id: Option<String>,
 }
 

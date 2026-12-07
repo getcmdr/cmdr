@@ -28,7 +28,7 @@ import type { VolumeInfo } from '../../types'
 import type { NavigateIntent, NavigateResult, NavigateTo } from './navigate'
 import type { ReturnPoint } from './return-point'
 import type { CancelLoadingPayload, ListingLoad } from '../types'
-import { lastName, parentOrRoot } from '#lib/path/grammar.js'
+import { lastName, parentOrRoot, pathRelativeTo } from '#lib/path/grammar.js'
 
 const log = getAppLogger('fileExplorer')
 
@@ -37,6 +37,7 @@ export interface EdgeFlowHandlersDeps {
   /** The pane's return point while one is in force (`navigate.ts::returnPointFor`). */
   getReturnPoint: (pane: 'left' | 'right') => ReturnPoint | null
   getPaneVolumeId: (pane: 'left' | 'right') => string
+  getPanePath: (pane: 'left' | 'right') => string
   getTabMgr: (pane: 'left' | 'right') => TabManager
   getVolumes: () => VolumeInfo[]
   followFocusedPane: () => void
@@ -47,8 +48,16 @@ export interface EdgeFlowHandlers {
   handleMtpFatalError: (pane: 'left' | 'right', errorMessage: string) => Promise<void>
   handleRetryUnreachable: (pane: 'left' | 'right') => Promise<void>
   handleOpenHome: (pane: 'left' | 'right') => Promise<void>
-  handleVolumeUnmount: (unmountedId: string) => Promise<void>
+  handleVolumeUnmount: (gone: GoneVolume) => Promise<void>
 }
+
+/**
+ * What a `volume-unmounted` event says left. A volume id means the volume itself is gone, so every
+ * pane on it moves. A mount path alone (a mount watcher's words) means only that path is gone: the
+ * volume may still serve from another root (a macOS double mount, a Windows share whose mapped
+ * letter went while its UNC spelling stays, #1492), so only a pane standing under the path moves.
+ */
+export type GoneVolume = { volumeId: string } | { mountPath: string }
 
 /**
  * The entry the cursor lands on when a cancel returns to `shown`: the folder the load
@@ -169,7 +178,16 @@ export function createEdgeFlowHandlers(deps: EdgeFlowHandlersDeps): EdgeFlowHand
     log.info('Unreachable tab opened home folder for {pane} pane', { pane })
   }
 
-  async function handleVolumeUnmount(unmountedId: string): Promise<void> {
+  async function handleVolumeUnmount(gone: GoneVolume): Promise<void> {
+    const affected = (['left', 'right'] as const).filter((pane) =>
+      'volumeId' in gone
+        ? deps.getPaneVolumeId(pane) === gone.volumeId
+        : // Folded: the mount watcher's spelling of a root can differ in case from the pane's
+          // (`w:/` and `W:/`), and two live mount points told apart by case alone don't occur.
+          gone.mountPath !== '' &&
+          pathRelativeTo(deps.getPanePath(pane), gone.mountPath, { caseSensitive: false }) !== null,
+    )
+    if (affected.length === 0) return
     const defaultVolumeId = await getDefaultVolumeId()
     // Navigate to home directory, falling back to / if home doesn't exist
     const homePath = (await pathExists('~')) ? '~' : '/'
@@ -179,18 +197,14 @@ export function createEdgeFlowHandlers(deps: EdgeFlowHandlersDeps): EdgeFlowHand
     // asymmetry: an unmount must NOT grow a Back target (unlike the MTP-fatal /
     // retry / open-home fallbacks, which DO push). The subscriber persists each
     // store mutation `navigate()`'s commit makes.
-    for (const pane of ['left', 'right'] as const) {
-      if (deps.getPaneVolumeId(pane) === unmountedId) {
-        deps.navigate({
-          pane,
-          to: { selectVolume: { volumeId: defaultVolumeId, path: homePath } },
-          source: 'fallback',
-          pushHistory: false,
-        })
-      }
+    for (const pane of affected) {
+      deps.navigate({
+        pane,
+        to: { selectVolume: { volumeId: defaultVolumeId, path: homePath } },
+        source: 'fallback',
+        pushHistory: false,
+      })
     }
-
-    // Volume list is now maintained reactively by the volume store
   }
 
   return { handleCancelLoading, handleMtpFatalError, handleRetryUnreachable, handleOpenHome, handleVolumeUnmount }

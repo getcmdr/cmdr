@@ -34,6 +34,7 @@ function setup(opts: {
   returnPoint?: ReturnPoint
   volumes?: VolumeInfo[]
   volumeIdByPane?: Record<'left' | 'right', string>
+  pathByPane?: Record<'left' | 'right', string>
   tabMgr?: TabManager
 }) {
   const navigate = vi.fn<(i: NavigateIntent) => NavigateResult>(() => ({
@@ -45,6 +46,7 @@ function setup(opts: {
     navigate,
     getReturnPoint: () => opts.returnPoint ?? null,
     getPaneVolumeId: (p) => opts.volumeIdByPane?.[p] ?? 'root',
+    getPanePath: (p) => opts.pathByPane?.[p] ?? '~',
     getTabMgr: () => opts.tabMgr ?? makeTabMgr(null),
     getVolumes: () => opts.volumes ?? [],
     followFocusedPane,
@@ -227,7 +229,7 @@ describe('createEdgeFlowHandlers', () => {
     pathExistsSpy.mockResolvedValue(false)
     const { handlers, navigate } = setup({ volumeIdByPane: { left: 'usb', right: 'root' } })
 
-    await handlers.handleVolumeUnmount('usb')
+    await handlers.handleVolumeUnmount({ volumeId: 'usb' })
 
     expect(navigate).toHaveBeenCalledTimes(1)
     expect(navigate).toHaveBeenCalledWith({
@@ -236,5 +238,46 @@ describe('createEdgeFlowHandlers', () => {
       source: 'fallback',
       pushHistory: false,
     })
+  })
+
+  it('handleVolumeUnmount by mount path alone moves only a pane under that path, though both share the id (#1492)', async () => {
+    // `W:` mapped to the whole share `//testnas.local/media/`: one volume id, two roots. The letter
+    // leaving leaves the share serving from its UNC root, so the UNC pane stays.
+    const share = 'smb-testnas.local-445-media'
+    const { handlers, navigate } = setup({
+      volumeIdByPane: { left: share, right: share },
+      pathByPane: { left: 'w:/open', right: '//testnas.local/media/open' },
+    })
+
+    await handlers.handleVolumeUnmount({ mountPath: 'W:/' })
+
+    expect(navigate).toHaveBeenCalledTimes(1)
+    expect(navigate).toHaveBeenCalledWith({
+      pane: 'left',
+      to: { selectVolume: { volumeId: 'root', path: '~' } },
+      source: 'fallback',
+      pushHistory: false,
+    })
+  })
+
+  it('handleVolumeUnmount by mount path moves a pane that walked onto the mount from another volume, by whole components', async () => {
+    const { handlers, navigate } = setup({
+      volumeIdByPane: { left: 'root', right: 'root' },
+      pathByPane: { left: '/Volumes/USB/a', right: '/Volumes/USB-1/a' },
+    })
+
+    await handlers.handleVolumeUnmount({ mountPath: '/Volumes/USB' })
+
+    expect(navigate).toHaveBeenCalledTimes(1)
+    expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ pane: 'left' }))
+  })
+
+  it('handleVolumeUnmount with an empty mount path moves nothing', async () => {
+    const { handlers, navigate } = setup({ pathByPane: { left: '/a', right: '~' } })
+
+    await handlers.handleVolumeUnmount({ mountPath: '' })
+
+    expect(navigate).not.toHaveBeenCalled()
+    expect(getDefaultVolumeIdSpy).not.toHaveBeenCalled()
   })
 })
