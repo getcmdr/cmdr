@@ -115,17 +115,23 @@ impl GitPortal {
     /// `paths` are the rows' wire text as `std::path` values (the host's commit-count
     /// pass), each crossing once into an app path ([`crate::volume::host_app_path`]).
     pub fn commit_rows_with_counts(&self, paths: &[PathBuf]) -> Vec<FileEntry> {
+        let paths: Vec<AppPathBuf> = paths.iter().map(|path| crate::volume::host_app_path(path)).collect();
+        self.commit_rows_with_counts_at(&paths)
+    }
+
+    /// [`Self::commit_rows_with_counts`] for the rows' app paths.
+    pub(crate) fn commit_rows_with_counts_at(&self, paths: &[AppPathBuf]) -> Vec<FileEntry> {
         // Counts read while a mapped page went away may be zeros: the rows stay pending.
         let watch = FaultWatch::start();
         let mut by_repo: Vec<(RepoHandle, PathBuf, Vec<AppPathBuf>)> = Vec::new();
-        for path in paths.iter().map(|path| crate::volume::host_app_path(path)) {
-            let Some((VirtualGitPath::Ref(Cat::Commits, _), handle, root)) = path::classify_in(&self.repos, &path)
+        for path in paths {
+            let Some((VirtualGitPath::Ref(Cat::Commits, _), handle, root)) = path::classify_in(&self.repos, path)
             else {
                 continue;
             };
             match by_repo.iter_mut().find(|(_, r, _)| *r == root) {
-                Some((_, _, group)) => group.push(path),
-                None => by_repo.push((handle, root, vec![path])),
+                Some((_, _, group)) => group.push(path.clone()),
+                None => by_repo.push((handle, root, vec![path.clone()])),
             }
         }
         let rows: Vec<FileEntry> = by_repo

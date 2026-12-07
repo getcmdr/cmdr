@@ -484,11 +484,21 @@ async fn the_portal_fills_in_counts_for_commit_rows_only() {
         .list_directory(&portal_path(&dir, "commits"), None)
         .await
         .unwrap();
-    let mut paths: Vec<PathBuf> = commits.iter().map(|e| PathBuf::from(&e.path)).collect();
-    paths.push(virtual_path(&dir, "branches/main"));
-    paths.push(dir.join("README.md"));
+    let mut paths: Vec<AppPathBuf> = commits
+        .iter()
+        .map(|e| {
+            cmdr_fs::app_path::AppPath::from_listed_row(&e.path)
+                .expect("a row")
+                .into_owned()
+        })
+        .collect();
+    paths.push(portal_path(&dir, "branches/main"));
+    paths.push(crate::test_fixtures::app_at(
+        &crate::test_fixtures::app_dir(&dir),
+        "README.md",
+    ));
 
-    let filled = portal.commit_rows_with_counts(&paths);
+    let filled = portal.commit_rows_with_counts_at(&paths);
 
     assert_eq!(filled.len(), 2, "the branch row and the real file are left out");
     for (row, listed) in filled.iter().zip(&commits) {

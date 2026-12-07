@@ -51,7 +51,7 @@ async fn listing_dates_honor_the_shared_claim_contract() {
         .await
         .expect(FIXTURE);
 
-    conformance::assert_listing_dates_are_claimed(&volume, Path::new(&dir)).await;
+    conformance::assert_listing_dates_are_claimed_at(&volume, &app_at(&volume, &dir)).await;
 
     clean_scratch(&volume, &dir).await;
 }
@@ -259,7 +259,7 @@ async fn a_link_to_a_folder_moves_as_the_link() {
 #[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
 async fn a_link_lands_verbatim() {
     let (volume, dir) = stock_server_with_scratch("link-landing").await;
-    conformance::assert_a_link_lands_verbatim(&volume, Path::new(&dir)).await;
+    conformance::assert_a_link_lands_verbatim_at(&volume, &app_at(&volume, &dir)).await;
     clean_scratch_deep(&volume, &dir).await;
 }
 
@@ -290,7 +290,7 @@ async fn writability_matches_the_mutations_offered() {
     let dir = scratch_dir("writability");
     clean_scratch(&volume, &dir).await;
 
-    conformance::assert_writability_matches_the_mutations_offered(&volume, Path::new(&dir)).await;
+    conformance::assert_writability_matches_the_mutations_offered_at(&volume, &app_at(&volume, &dir)).await;
 
     clean_scratch(&volume, &dir).await;
 }
@@ -426,7 +426,7 @@ async fn a_batch_scan_stops_when_it_is_told_to() {
         .await
         .expect("seed a file");
 
-    conformance::assert_batch_scan_stops_when_told(&volume, Path::new(&dir)).await;
+    conformance::assert_batch_scan_stops_when_told_at(&volume, &app_at(&volume, &dir)).await;
 
     clean_scratch(&volume, &dir).await;
 }
@@ -444,7 +444,7 @@ async fn a_batch_scan_asks_its_boundary_inside_the_walk() {
         .await
         .expect("seed a second file");
 
-    conformance::assert_batch_scan_asks_inside_the_walk(&volume, Path::new(&dir), 3).await;
+    conformance::assert_batch_scan_asks_inside_the_walk_at(&volume, &app_at(&volume, &dir), 3).await;
 
     clean_scratch(&volume, &dir).await;
 }

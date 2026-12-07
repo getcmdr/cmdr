@@ -30,7 +30,7 @@ fn node(inode: u64) -> NodeIdentity {
 }
 
 fn split(path: &str) -> (String, String) {
-    let path = Path::new(path);
+    let path = cmdr_fs::native_text::os_path(path);
     (
         path.parent().expect("a folder").to_string_lossy().into_owned(),
         path.file_name().expect("a name").to_string_lossy().into_owned(),
@@ -119,7 +119,7 @@ fn copied_from_the_nas(writer: &OperationLogWriter, op_id: &str, started_at: i64
 }
 
 fn ask(conn: &Connection, path: &str, node: NodeIdentity) -> LandedAt {
-    landed_at(conn, "root", Path::new(path), node).expect("the read")
+    landed_at(conn, "root", cmdr_fs::native_text::os_path(path), node).expect("the read")
 }
 
 #[test]
