@@ -213,14 +213,14 @@ describe('createDeleteScanState', () => {
       const early = create()
       early.start()
       await early.scanStarted
-      onError({ previewId: 'preview-1', message: 'x', timedOut: false } as ScanPreviewErrorEvent)
+      onError({ previewId: 'preview-1', message: 'x', timedOut: false })
       expect(early.countStopped).toBe('nothingCounted')
 
       const late = create()
       late.start()
       await late.scanStarted
       onProgress(progress('preview-1', false))
-      onError({ previewId: 'preview-1', message: 'x', timedOut: true } as ScanPreviewErrorEvent)
+      onError({ previewId: 'preview-1', message: 'x', timedOut: true })
       expect(late.countStopped).toBe('partlyCounted')
       expect(late.filesFound).toBe(3)
     })
@@ -235,7 +235,7 @@ describe('createDeleteScanState', () => {
       const cancelled = create()
       cancelled.start()
       await cancelled.scanStarted
-      onCancelled({ previewId: 'preview-1' } as ScanPreviewCancelledEvent)
+      onCancelled({ previewId: 'preview-1' })
       expect(cancelled.countStopped).toBeNull()
 
       vi.mocked(commands.startScanPreview).mockResolvedValue({
