@@ -5659,7 +5659,7 @@
     },
     {
       "name": "devalue",
-      "version": "5.9.4",
+      "version": "6.0.4",
       "license": "MIT",
       "url": "https://github.com/sveltejs/devalue#readme"
     },
@@ -5725,7 +5725,7 @@
     },
     {
       "name": "svelte",
-      "version": "5.58.0",
+      "version": "5.60.2",
       "license": "MIT",
       "url": "https://svelte.dev"
     },
