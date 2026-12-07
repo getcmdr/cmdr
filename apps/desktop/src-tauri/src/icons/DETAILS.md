@@ -235,6 +235,7 @@ rewrites the id afterwards. So the RENDERER has to ask by path — `FileIcon.sve
 folder over an icon the prefetch had already fetched and cached: the whole chain worked and the result was invisible,
 with no error anywhere. The gold-recolor filter has to check the same thing, since `isFolderIcon` is true for these rows
 too and would repaint the user's artwork; it applies only when `isAccentTintedCustomFolder(path)`. Packages don't share the hazard — `pkg:` ids come straight off the listing.
+**Gotcha: a flush must re-detect, not only refetch ids.** `clearDirectoryIconCache` drops every `path:*` key, and the views' `iconCacheCleared` refetch (`refetchIconsForEntries`) once asked only for the rows' iconIds, so every custom-icon folder (a Windows `desktop.ini` folder such as Links or Saved Games, a Finder custom icon) fell back to the gold `dir` after an app-color or accent switch until the next navigation (#1479). It now re-runs `prefetchCustomFolderIcons` for the cached rows too.
 `FilePane` evicts a directory's `path:*` / `pkg:*` keys via `evictPerPathIconsForDir` when its listing ends (navigation
 away / unmount), keeping the working set tight and re-detecting a re-icon next time the folder is shown.
 

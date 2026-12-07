@@ -49,7 +49,7 @@ vi.mock('../git/commit-count-fill', () => ({ requestPendingCommitCounts: vi.fn()
 import { getFileRange, getDirStatsBatch, enrichPackages, enrichTags } from '#lib/tauri-commands/index.js'
 import { withCapabilities } from '#lib/platform/test-platform.js'
 import { requestPendingCommitCounts } from '../git/commit-count-fill'
-import { prefetchIcons } from '#lib/icon-cache.js'
+import { prefetchIcons, prefetchCustomFolderIcons } from '#lib/icon-cache.js'
 
 describe('getSyncIconPath', () => {
   it('returns undefined for undefined status', () => {
@@ -487,6 +487,20 @@ describe('refetchIconsForEntries', () => {
     ]
     refetchIconsForEntries(entries)
     expect(prefetchIcons).toHaveBeenCalledWith(['txt', 'rs'], true)
+  })
+
+  // A flush (app color, accent, theme) drops the `path:` keys custom-icon folders draw from,
+  // and those folders keep the `dir` iconId, so the iconIds alone never bring them back:
+  // under Cmdr gold they turned into plain gold folders until the next navigation (#1479).
+  it('re-detects custom folder icons for the real folders among the entries', () => {
+    const base = { permissions: 0o755, owner: 'user', group: 'group', iconId: 'dir' }
+    const entries: FileEntry[] = [
+      { ...base, name: 'Links', path: '/home/Links', isDirectory: true, isSymlink: false },
+      { ...base, name: 'link', path: '/home/link', isDirectory: true, isSymlink: true, iconId: 'symlink-dir' },
+      { ...base, name: 'a.txt', path: '/home/a.txt', isDirectory: false, isSymlink: false, iconId: 'ext:txt' },
+    ]
+    refetchIconsForEntries(entries)
+    expect(prefetchCustomFolderIcons).toHaveBeenCalledWith(['/home/Links'], true)
   })
 })
 

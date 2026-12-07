@@ -81,6 +81,7 @@ vi.mock('#lib/icon-cache.js', () => ({
   },
   getCachedIcon: () => null,
   prefetchIcons: () => Promise.resolve(),
+  prefetchCustomFolderIcons: () => Promise.resolve(),
 }))
 vi.mock('#lib/stores/restricted-paths-store.svelte.js', () => ({
   isRestricted: () => false,
