@@ -259,6 +259,10 @@ pub fn log_app_data_dir<R: Runtime>(app: &AppHandle<R>) {
 /// data-loss-class write discipline in `LocalPosixVolume::write_from_stream` (the
 /// copy/move path that survives eject/sleep/power-loss).
 ///
+/// A rename refused because another program may hold `path` open is retried for
+/// about 300 ms (`RENAME_RETRY_PAUSES`), so a scanner's brief look doesn't drop the save; a hold
+/// that outlasts it comes back as the rename's `Err`. That wait is on the caller's thread.
+///
 /// The caller owns the temp-path convention (it picks `tmp`) so each store keeps its existing
 /// `cleanup_tmp_file` stale-temp recovery. The parent-directory fsync is best-effort: some
 /// filesystems reject opening a directory for fsync, so a failure there is logged and ignored
@@ -272,7 +276,11 @@ pub fn durable_write_json(path: &Path, tmp: &Path, content: &str) -> std::io::Re
         file.sync_all()?;
     }
 
-    std::fs::rename(tmp, path)?;
+    retry_while(
+        || std::fs::rename(tmp, path),
+        held_by_another_program,
+        &RENAME_RETRY_PAUSES,
+    )?;
 
     // Best-effort: fsync the parent directory so the rename (the new directory entry) is durable
     // too. Logged and ignored on failure, matching `LocalPosixVolume`'s parent-dir fsync.
@@ -288,6 +296,51 @@ pub fn durable_write_json(path: &Path, tmp: &Path, content: &str) -> std::io::Re
     }
 
     Ok(())
+}
+
+/// The pauses between tries of `durable_write_json`'s rename while another program holds the
+/// destination open, about 300 ms in all. On Windows, an indexer, a backup tool, or an antivirus
+/// scanner often opens a freshly changed file without delete sharing for a moment, and a rename
+/// over it is refused meanwhile; on POSIX a rename over an open file goes through (#1502).
+const RENAME_RETRY_PAUSES: [std::time::Duration; 5] = [
+    std::time::Duration::from_millis(10),
+    std::time::Duration::from_millis(20),
+    std::time::Duration::from_millis(40),
+    std::time::Duration::from_millis(80),
+    std::time::Duration::from_millis(160),
+];
+
+/// Whether `err` may be another program holding the file open: Windows' sharing and lock
+/// violations (`InUseByAnotherApp`, a class only Windows produces), and `ERROR_ACCESS_DENIED`,
+/// which a replace over a file held without delete sharing answers. On Unix that class is a
+/// lasting `EACCES`, retried anyway: asking per OS would put a cfg outside a platform seam, and
+/// a refused save in Cmdr's own data dir costs the pauses once.
+fn held_by_another_program(err: &std::io::Error) -> bool {
+    use cmdr_fs::os_error::OsErrorClass;
+    matches!(
+        OsErrorClass::of_io(err),
+        Some(OsErrorClass::InUseByAnotherApp | OsErrorClass::AccessDenied)
+    )
+}
+
+/// Runs `attempt`, and again after each of `pauses` while it fails in a way `transient` calls
+/// passing. Answers the first success, the first lasting failure, or the last failure once the
+/// pauses run out.
+fn retry_while(
+    mut attempt: impl FnMut() -> std::io::Result<()>,
+    transient: fn(&std::io::Error) -> bool,
+    pauses: &[std::time::Duration],
+) -> std::io::Result<()> {
+    let mut pauses = pauses.iter();
+    loop {
+        match attempt() {
+            Err(e) if transient(&e) => match pauses.next() {
+                Some(pause) => std::thread::sleep(*pause),
+                None => return Err(e),
+            },
+            done => return done,
+        }
+    }
 }
 
 // MCP Server Security Design:
@@ -443,5 +496,111 @@ mod tests {
         durable_write_json(&path, &tmp, "new").expect("durable write");
 
         assert_eq!(std::fs::read_to_string(&path).expect("read back"), "new");
+    }
+
+    /// The bounded retry behind `durable_write_json`'s rename (#1502): a transient refusal is
+    /// tried again after each pause, and the last refusal comes back once the pauses run out.
+    #[test]
+    fn a_transient_refusal_is_retried_until_it_clears() {
+        let mut attempts = 0;
+        let result = retry_while(
+            || {
+                attempts += 1;
+                if attempts < 3 {
+                    Err(std::io::Error::other("held"))
+                } else {
+                    Ok(())
+                }
+            },
+            |_| true,
+            &[std::time::Duration::ZERO; 4],
+        );
+        assert!(result.is_ok());
+        assert_eq!(attempts, 3);
+    }
+
+    #[test]
+    fn a_refusal_that_outlasts_the_pauses_comes_back() {
+        let mut attempts = 0;
+        let result = retry_while(
+            || {
+                attempts += 1;
+                Err(std::io::Error::other("held"))
+            },
+            |_| true,
+            &[std::time::Duration::ZERO; 4],
+        );
+        assert!(result.is_err());
+        assert_eq!(attempts, 5, "one try, then one per pause");
+    }
+
+    #[test]
+    fn a_lasting_refusal_is_not_retried() {
+        let mut attempts = 0;
+        let result = retry_while(
+            || {
+                attempts += 1;
+                Err(std::io::Error::other("refused"))
+            },
+            |_| false,
+            &[std::time::Duration::ZERO; 4],
+        );
+        assert!(result.is_err());
+        assert_eq!(attempts, 1);
+    }
+
+    /// Opens `path` the way an indexer, a backup tool, or an antivirus scanner often does:
+    /// read and write sharing, ❗ no delete sharing, so nothing can rename over it meanwhile.
+    #[cfg(windows)]
+    fn hold_without_delete_sharing(path: &Path) -> std::fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE};
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+            .open(path)
+            .expect("hold the destination")
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_save_waits_out_another_program_briefly_holding_the_file() {
+        let dir = tempfile::tempdir().expect("create temp dir");
+        let path = dir.path().join("store.json");
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&path, "old").expect("seed file");
+        let held = hold_without_delete_sharing(&path);
+        let release = std::thread::spawn(move || {
+            // allowed-test-sleep: the hold's length is the subject; it must end inside the retry.
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            drop(held);
+        });
+
+        durable_write_json(&path, &tmp, "new").expect("the save lands once the hold ends");
+        release.join().expect("release thread");
+
+        assert_eq!(std::fs::read_to_string(&path).expect("read back"), "new");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_save_over_a_file_held_throughout_comes_back_as_an_in_use_refusal() {
+        use cmdr_fs::os_error::OsErrorClass;
+        let dir = tempfile::tempdir().expect("create temp dir");
+        let path = dir.path().join("store.json");
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&path, "old").expect("seed file");
+        let _held = hold_without_delete_sharing(&path);
+
+        let err = durable_write_json(&path, &tmp, "new").expect_err("a held file can't be replaced");
+
+        assert!(
+            matches!(
+                OsErrorClass::of_io(&err),
+                Some(OsErrorClass::InUseByAnotherApp | OsErrorClass::AccessDenied)
+            ),
+            "{err:?}"
+        );
+        assert_eq!(std::fs::read_to_string(&path).expect("read back"), "old");
     }
 }
