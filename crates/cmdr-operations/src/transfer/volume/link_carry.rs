@@ -171,6 +171,15 @@ async fn prove_it_holds_links(state: &Arc<WriteOperationState>, dest_volume: &Ar
     let staged = StagedWrite::begin(state, &**dest_volume, announced, WriteStaging::Stage);
     let made = dest_volume.create_symlink(staged.target_app(), Path::new(".")).await;
     staged.abandon(dest_volume).await;
+    // Windows without Developer Mode refuses every symlink, but the drive holds
+    // them: each link then fails as `LinksNeedDeveloperMode`, which says what to
+    // turn on, ❌ never silently copying what it points at instead (#1376).
+    if made
+        .as_ref()
+        .is_err_and(crate::error_classification::volume_link_needs_privilege)
+    {
+        return true;
+    }
     if let Err(e) = &made {
         log::debug!(
             target: "copy",
@@ -185,3 +194,8 @@ async fn prove_it_holds_links(state: &Arc<WriteOperationState>, dest_volume: &Ar
 #[cfg(test)]
 #[path = "link_carry_tests.rs"]
 mod tests;
+
+// Windows only: `ERROR_PRIVILEGE_NOT_HELD` is a Win32 code, meaningless elsewhere.
+#[cfg(all(test, windows))]
+#[path = "link_carry_windows_tests.rs"]
+mod windows_tests;

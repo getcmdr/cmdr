@@ -100,6 +100,14 @@ pub(super) fn classify_io_error(e: &std::io::Error, path: String) -> WriteOperat
 /// Windows' `ERROR_PRIVILEGE_NOT_HELD` (a symlink without Developer Mode or an
 /// elevated Cmdr) is [`LinksNeedDeveloperMode`](WriteOperationError::LinksNeedDeveloperMode):
 /// the drive holds links fine, and the person can allow Cmdr to make them (#1376).
+/// Whether a volume's refusal carries Windows' "no privilege to make links"
+/// (`ERROR_PRIVILEGE_NOT_HELD`, `LocalWindowsVolume::create_symlink`), by its code,
+/// ❌ never its text. Always `false` off Windows.
+pub(crate) fn volume_link_needs_privilege(e: &cmdr_fs::volume::VolumeError) -> bool {
+    e.raw_os_error()
+        .is_some_and(|code| crate::local_disk::platform::link_needs_privilege(&std::io::Error::from_raw_os_error(code)))
+}
+
 pub(super) fn classify_link_creation_error(e: &std::io::Error, link: &Path) -> WriteOperationError {
     if crate::local_disk::platform::link_needs_privilege(e) {
         return WriteOperationError::LinksNeedDeveloperMode {

@@ -2480,7 +2480,11 @@ nested, whatever it points at. `link_carry.rs` decides; `stream_pipe.rs::land_li
   merge, so "can this destination hold it?" has to be settled before the resolver runs. `can_hold_links` is the
   backend's word, and the filesystem under it has the last one (exFAT on a local volume), so the first link that turns
   up makes one on a tracked temp and removes it. One write and one delete per operation, none if no link appears. A
-  refusal after a good proof (a target the protocol can't carry) is `NoContent`: a counted skip.
+  refusal after a good proof (a target the protocol can't carry) is `NoContent`: a counted skip. A proof Windows refuses
+  for want of the privilege (`PermissionDenied` carrying `ERROR_PRIVILEGE_NOT_HELD`,
+  `error_classification::volume_link_needs_privilege`) still counts as holding links: the drive does, so each link then
+  fails as `LinksNeedDeveloperMode`, which says what to turn on, ❌ never a silent copy of what it points at (#1376;
+  `link_carry_windows_tests.rs`).
 - **A carried link has no bytes**: a selected one is left out of the scan (walking what it points at would count, and
   reserve room for, a tree this copy never writes) and counted as one file; a nested one credits what the scan counted.
   `LocalPosixVolume`'s scan now counts a nested link as one entry, as the shared `scan_walk` and the preview always did.
