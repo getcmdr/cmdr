@@ -8,8 +8,9 @@
 //! - [`CpuSnapshot::take`] reads every live thread's name and cumulative user and system
 //!   time, the whole process's cumulative CPU (`getrusage`, which keeps exited threads'
 //!   time), and what the OS counts of wakeups and context switches. Per OS in `platform/`:
-//!   macOS asks `proc_pidinfo` and Mach, Linux reads `/proc/self/task`, Windows and the
-//!   browser have no reader yet.
+//!   macOS asks `proc_pidinfo` and Mach, Linux reads `/proc/self/task`, Windows walks a
+//!   Toolhelp thread snapshot (`GetProcessTimes` for the total), and the browser has no
+//!   reader.
 //! - [`CpuCensus::between`] diffs two snapshots. It's pure, so the arithmetic is tested
 //!   without a kernel.
 //!

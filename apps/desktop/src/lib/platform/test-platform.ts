@@ -106,7 +106,14 @@ export const CAPABILITIES_POSSIBLE_ON: Readonly<Record<Platform, readonly Capabi
     'cpuDiagnostics',
     'globalShortcuts',
   ],
-  windows: ['openTerminalHere', 'textEditorChoice', 'fullScreen', 'hideableMenuBar', 'globalShortcuts'],
+  windows: [
+    'openTerminalHere',
+    'textEditorChoice',
+    'fullScreen',
+    'hideableMenuBar',
+    'globalShortcuts',
+    'cpuDiagnostics',
+  ],
   // `imageIndexing` follows the `playwright-e2e` feature, `globalShortcuts` an X11 session.
   linux: ['imageIndexing', 'fullScreen', 'hideableMenuBar', 'globalShortcuts', 'cpuDiagnostics'],
 }
