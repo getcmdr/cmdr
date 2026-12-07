@@ -674,9 +674,7 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         // A destination name past every limit a filesystem counts in (255
         // UTF-8 bytes AND 255 UTF-16 units) was refused for its length, whatever
         // the backend's errno lumps it with, so the user hears "too long".
-        VolumeError::InvalidName(_)
-            if role == PathRole::Destination && over_every_name_limit(Path::new(context_path)) =>
-        {
+        VolumeError::InvalidName(_) if role == PathRole::Destination && over_every_name_limit(context_path) => {
             WriteOperationError::NameTooLong {
                 path: context_path.to_string(),
             }
@@ -752,8 +750,12 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
 /// and missed a name the share refused for its length. Byte for byte `Path`'s name on
 /// macOS and Linux, a name that isn't UTF-8 included.
 fn leaf(path: &Path) -> Option<Vec<u8>> {
-    let app = super::listed_name::on_volume(path);
-    let name = cmdr_fs::app_path::PathArithmetic::file_name(&*app)?;
+    leaf_of(&super::listed_name::on_volume(path))
+}
+
+/// [`leaf`] of an app path.
+fn leaf_of(app: &AppPath) -> Option<Vec<u8>> {
+    let name = cmdr_fs::app_path::PathArithmetic::file_name(app)?;
     // An escape that isn't bytes (a Windows unpaired surrogate) counts as its app text.
     Some(cmdr_fs::app_path::unescape_bytes(name).map_or_else(|_| name.as_bytes().to_vec(), Cow::into_owned))
 }
@@ -764,9 +766,15 @@ fn leaf_bytes(path: &Path) -> usize {
 }
 
 /// Whether `path`'s last component is longer than any filesystem Cmdr writes
-/// to can store (`cmdr_fs::validation::over_every_name_limit`).
-fn over_every_name_limit(path: &Path) -> bool {
-    leaf(path).is_some_and(|name| cmdr_fs::validation::over_every_name_limit(&String::from_utf8_lossy(&name)))
+/// to can store (`cmdr_fs::validation::over_every_name_limit`). `path` is the failure's
+/// context text, a path the walk built, read as a listed row reads
+/// (`AppPath::from_listed_row`): for canonical text the bridge's value byte for byte, so
+/// the name measured is the one the volume refused; a climbing text has no name to measure.
+fn over_every_name_limit(path: &str) -> bool {
+    AppPath::from_listed_row(path)
+        .ok()
+        .and_then(|app| leaf_of(&app))
+        .is_some_and(|name| cmdr_fs::validation::over_every_name_limit(&String::from_utf8_lossy(&name)))
 }
 
 /// What tier 2 reports when it ends a wait.

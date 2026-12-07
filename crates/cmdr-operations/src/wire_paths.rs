@@ -24,25 +24,14 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 pub(crate) fn without_trailing_separators(path: &Path) -> Cow<'_, Path> {
     // Read-only bytes, to find what trails; the rebuild below is the kept text, or
     // for a name that isn't UTF-8 stays in `OsStr`, so it survives byte for byte.
-    let text = path.as_os_str().as_encoded_bytes();
-    let mut end = text.len();
-    // Each step drops one `/`, or the `.` of a trailing `/.`.
-    while (end > 1 && text[end - 1] == b'/') || (end > 2 && text[end - 1] == b'.' && text[end - 2] == b'/') {
-        end -= 1;
-    }
-    if end == text.len() || is_a_root(&text[..end]) {
+    if trimmed_end(path.as_os_str().as_encoded_bytes()).is_none() {
         return Cow::Borrowed(path);
     }
     // The kept text, cut out as text: a `Path::join` of its parent and name would put a
     // `\` between a POSIX volume's folder and the name on Windows (`/x/link/` came back
     // `/x\link`, a name no volume holds). A trailing `..` keeps what it names, as below.
-    if let Some(kept) = path.to_str().map(|text| &text[..end]) {
-        // The last name as this host splits it: a `\` is a name character on macOS and
-        // Linux (`/a/x\..` ends in the one name `x\..`).
-        return match kept.rsplit(['/', std::path::MAIN_SEPARATOR]).next() {
-            Some("..") => Cow::Borrowed(path),
-            _ => Cow::Owned(PathBuf::from(kept)),
-        };
+    if let Some(text) = path.to_str() {
+        return trimmed_text(text).map_or(Cow::Borrowed(path), |kept| Cow::Owned(PathBuf::from(kept)));
     }
     // Not valid text (a Linux name that isn't UTF-8): the join, in `OsStr`, byte for byte.
     // `file_name` skips the trailing `/` and `.` the OS would resolve through, and
@@ -202,9 +191,34 @@ pub(crate) fn distinct_sources_with<T>(
 /// [`without_trailing_separators`] for a destination the start takes as text.
 #[must_use]
 pub(crate) fn text_without_trailing_separators(path: String) -> String {
-    match without_trailing_separators(Path::new(&path)) {
-        Cow::Borrowed(_) => path,
-        Cow::Owned(trimmed) => trimmed.to_string_lossy().into_owned(),
+    match trimmed_text(&path) {
+        Some(kept) => kept.to_owned(),
+        None => path,
+    }
+}
+
+/// Where a path's text ends once its trailing `/` and `/.` runs are dropped, or `None` when
+/// nothing trails or dropping would leave a root ([`is_a_root`]).
+fn trimmed_end(text: &[u8]) -> Option<usize> {
+    let mut end = text.len();
+    // Each step drops one `/`, or the `.` of a trailing `/.`.
+    while (end > 1 && text[end - 1] == b'/') || (end > 2 && text[end - 1] == b'.' && text[end - 2] == b'/') {
+        end -= 1;
+    }
+    (end != text.len() && !is_a_root(&text[..end])).then_some(end)
+}
+
+/// `text` with its trailing `/` and `/.` runs dropped, or `None` when it stays as is: nothing
+/// trails, a root would be left, or the kept text ends in `..`, which already names what the
+/// OS resolves. Text arithmetic only, so a destination the start takes as text never makes
+/// a `std::path` value. The last name splits as this host's `std::path` splits it: a `\` is a
+/// name character on macOS and Linux (`/a/x\..` ends in the one name `x\..`).
+fn trimmed_text(text: &str) -> Option<&str> {
+    // Only ASCII `/` and `.` are dropped, so the end is a char boundary.
+    let kept = &text[..trimmed_end(text.as_bytes())?];
+    match kept.rsplit(['/', std::path::MAIN_SEPARATOR]).next() {
+        Some("..") => None,
+        _ => Some(kept),
     }
 }
 
@@ -308,6 +322,37 @@ mod tests {
                 engine_path(&typed).as_os_str().as_encoded_bytes(),
                 body.as_bytes(),
                 "{text}"
+            );
+        }
+    }
+
+    /// A destination the start takes as text trims as its `std::path` value does, byte for
+    /// byte, with no `std::path` value made.
+    #[test]
+    fn a_text_destination_trims_as_its_path_would() {
+        for given in [
+            "/x/link/",
+            "/x/link/././/",
+            "x/link/",
+            "smb://nas/share/reports/",
+            "/x/link",
+            "/x/..",
+            "/x/link/../",
+            "/a/x\\../",
+            "/a//b/",
+            "/x/cafe\u{301}/.",
+            "/x/caf\u{10FEE9}/",
+            "/",
+            "//",
+            "/.",
+            "mtp://",
+            "sftp://h/",
+            "C:/",
+        ] {
+            assert_eq!(
+                text_without_trailing_separators(given.to_owned()),
+                trimmed(given),
+                "{given}"
             );
         }
     }

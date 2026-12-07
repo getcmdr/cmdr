@@ -214,8 +214,11 @@ impl KeptNewData {
     #[must_use]
     pub(crate) fn beside(mut self, failure: &WriteOperationError) -> Self {
         if let WriteOperationError::NewDataKeptAt { path, kept_at, .. } = failure {
-            self.landings.retain(|landing| landing != Path::new(path));
-            self.rescued.retain(|rescue| rescue != Path::new(kept_at));
+            // The error spells each path as `display()` spelled the engine's own value
+            // (`transfer_error.rs`), so it's that value's text: compared as text, a name that
+            // isn't UTF-8 (lossy in the error) matching none, as its `Path` never did.
+            self.landings.retain(|landing| landing.to_str() != Some(path.as_str()));
+            self.rescued.retain(|rescue| rescue.to_str() != Some(kept_at.as_str()));
         }
         self
     }

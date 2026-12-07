@@ -31,15 +31,19 @@ pub(crate) use step::{
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::Volume;
-use std::path::Path;
+use std::borrow::Cow;
 use std::sync::Arc;
+
+/// A path the oracle reads: a listing row's (`FileEntry.path`) or a spec's text in the
+/// volume's spelling, typed through the row door (`AppPath::from_listed_row`), the bridge's
+/// value byte for byte for canonical text. `None` for a climbing row, which names no file.
+fn row_path(text: &str) -> Option<Cow<'_, AppPath>> {
+    AppPath::from_listed_row(text).ok()
+}
 
 /// Reads a whole file off a volume, or `None` when it isn't there.
 pub(super) async fn try_read_all(vol: &Arc<dyn Volume>, path: &str) -> Option<Vec<u8>> {
-    let mut stream = vol
-        .open_read_stream(&AppPath::legacy_unchecked(Path::new(path)))
-        .await
-        .ok()?;
+    let mut stream = vol.open_read_stream(&row_path(path)?).await.ok()?;
     let mut out = Vec::new();
     while let Some(Ok(chunk)) = stream.next_chunk().await {
         out.extend_from_slice(&chunk);
@@ -54,10 +58,8 @@ pub(super) async fn collect_paths(vol: &Arc<dyn Volume>, root: &str) -> Vec<Stri
     let mut out = Vec::new();
     let mut stack = vec![root.to_string()];
     while let Some(dir) = stack.pop() {
-        let Ok(entries) = vol
-            .list_directory(&AppPath::legacy_unchecked(Path::new(&dir)), None)
-            .await
-        else {
+        let Some(dir) = row_path(&dir) else { continue };
+        let Ok(entries) = vol.list_directory(&dir, None).await else {
             continue;
         };
         for entry in entries {
@@ -81,10 +83,8 @@ pub(super) async fn collect_contents(vol: &Arc<dyn Volume>, root: &str) -> Vec<V
     let mut out = Vec::new();
     let mut stack = vec![root.to_string()];
     while let Some(dir) = stack.pop() {
-        let Ok(entries) = vol
-            .list_directory(&AppPath::legacy_unchecked(Path::new(&dir)), None)
-            .await
-        else {
+        let Some(dir) = row_path(&dir) else { continue };
+        let Ok(entries) = vol.list_directory(&dir, None).await else {
             continue;
         };
         for entry in entries {

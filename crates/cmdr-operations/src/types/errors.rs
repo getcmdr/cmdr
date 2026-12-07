@@ -712,11 +712,11 @@ impl WriteOperationError {
 
     /// The same failure, named on `to` when its item is `from` (untouched
     /// otherwise). For a staged write: its temp is a name the user never saw,
-    /// so a failure there is about the file the temp was becoming.
+    /// so a failure there is about the file the temp was becoming (a local write's native path).
     #[must_use]
     pub fn on_item_instead(mut self, from: &std::path::Path, to: &std::path::Path) -> Self {
         if let Some(path) = item_path_of!(&mut self)
-            && std::path::Path::new(path.as_str()) == from
+            && cmdr_fs::native_text::os_path(path) == from
         {
             *path = to.display().to_string();
         }
@@ -738,7 +738,8 @@ impl WriteOperationError {
         refused_folder: Option<String>,
         side: Option<PermissionSide>,
     ) -> Self {
-        let server_refused = cmdr_fs::tcc_paths::mounted_share_refused(std::path::Path::new(&path));
+        let native = cmdr_fs::app_path::AppPathBuf::from_text(&path).map(|app| app.to_native());
+        let server_refused = matches!(native, Ok(Ok(at)) if cmdr_fs::tcc_paths::mounted_share_refused(&at));
         Self::permission_denied_on(path, message, errno, refused_folder, side, server_refused)
     }
 
