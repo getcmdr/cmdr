@@ -181,13 +181,12 @@ impl GoToHost for AppHost {
     /// zip magic, so a directory named `foo.zip` or a mislabeled file still classifies
     /// normally. Local disks only.
     async fn enters_archive(&self, path: &AppPath) -> bool {
-        // The plain form where one names the file (no `\\?\` on Windows), as the app's other
-        // OS reads of a person's path take it.
-        let Ok(native) = path.to_native_plain().or_else(|_| path.to_native()) else {
-            return false;
-        };
+        // Split as an app path, crossing to the OS only for the archive file: the
+        // `std::path` form splits at `/` only, so a Windows native path never entered.
+        let path = path.to_owned();
         let check = self.within(async move {
-            let crosses = tokio::task::spawn_blocking(move || cmdr_archive::path_crosses_archive_boundary(&native));
+            let crosses =
+                tokio::task::spawn_blocking(move || cmdr_archive::confirm_archive_boundary_at(&path).is_some());
             Ok(crosses.await.unwrap_or(false))
         });
         matches!(check.await, Ok(true))
