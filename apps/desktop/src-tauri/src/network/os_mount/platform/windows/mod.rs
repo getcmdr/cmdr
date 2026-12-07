@@ -92,8 +92,9 @@ pub(crate) fn unmount_smb_shares_from_host(targets: &[SmbServer]) -> Vec<String>
             }
             code => {
                 log::warn!(
+                    // allowed-log-private: a drive letter
                     "Kept a mapped drive: device={device}, source=os, backend=wnet, error_kind=cancel, code={code}"
-                ); // allowed-log-private: a drive letter
+                );
             }
         }
     }
