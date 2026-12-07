@@ -148,6 +148,21 @@ export async function resolveValidPath(
 }
 
 /**
+ * [`resolveValidPath`] for a folder the file watcher just said was deleted: the walk starts at
+ * its PARENT, ❌ never re-asking about the folder itself. On Windows a folder deleted while a
+ * handle on it is open (the pane's own listing watch, on a drive the index doesn't watch) can
+ * linger "delete pending", and a `stat` still finds it, so the walk landed back on the deleted
+ * folder and the pane showed "Path not found" (#1341). `deletedPath` is the watcher's own
+ * spelling, never `~`.
+ */
+export function resolveParentOfDeleted(
+  deletedPath: string,
+  options: ResolveValidPathOptions = {},
+): Promise<string | null> {
+  return resolveValidPath(parentOrRoot(deletedPath), options)
+}
+
+/**
  * Asks the volume about one rung. The default keeps the backend's `timedOut` as
  * `unknown` (`keepSilentVolume` reads it); an injected `pathExistsFn` answers
  * yes or no.
