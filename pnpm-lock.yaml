@@ -608,7 +608,7 @@ importers:
         version: 17.15.0
       html-validate:
         specifier: ^11.21.1
-        version: 11.24.0(@vitest/expect@4.1.11)(vitest@5.1.2)
+        version: 11.25.0(@vitest/expect@4.1.11)(vitest@5.1.2)
       serve:
         specifier: 14.2.8
         version: 14.2.8(supports-color@10.2.2)
@@ -4836,8 +4836,8 @@ packages:
   html-escaper@3.0.3:
     resolution: {integrity: sha512-RuMffC89BOWQoY0WKGpIhn5gX3iI54O6nRA0yC124NYVtzjmFWBIiFd8M0x+ZdX0P9R4lADg1mgP8C7PxGOWuQ==}
 
-  html-validate@11.24.0:
-    resolution: {integrity: sha512-OAdgka78wihYVBY1+KwVDjufbywJLRceF9FOv+PPf1TB9W2KdVDUe/k3fIxr2fWVUcHWvt3MctajjsoH4SEkzw==}
+  html-validate@11.25.0:
+    resolution: {integrity: sha512-cT3uXP02lydhlTtD+gquqLo79i9bzgL18/KswHarYTkY6IauJRZYFD41Rc1vQf2IWOHLp2/TKzU0lEYKAOcbaA==}
     engines: {node: ^22.22.0 || >= 24.8.0}
     hasBin: true
     peerDependencies:
@@ -11634,7 +11634,7 @@ snapshots:
 
   html-escaper@3.0.3: {}
 
-  html-validate@11.24.0(@vitest/expect@4.1.11)(vitest@5.1.2):
+  html-validate@11.25.0(@vitest/expect@4.1.11)(vitest@5.1.2):
     dependencies:
       '@html-validate/stylish': 6.0.0
       '@sidvind/better-ajv-errors': 7.0.0(ajv@8.20.0)
