@@ -703,7 +703,10 @@ async fn compress_local_selection(
         .compress_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
             source,
-            selected.iter().map(PathBuf::from).collect(),
+            selected
+                .iter()
+                .map(|name| cmdr_fs::native_text::os_path_buf(*name))
+                .collect(),
             archive.clone(),
             super::super::test_support::unique_lane_id(),
             ConflictResolution::Overwrite,

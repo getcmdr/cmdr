@@ -479,7 +479,13 @@ async fn create_directory_managed_creates_folder_and_cleans_up_record() {
     assert!(result.is_ok(), "managed create returns the new path");
     let path = result.unwrap();
     assert!(path.ends_with("made"));
-    assert!(Path::new(&path).is_dir());
+    assert!(
+        AppPathBuf::from_text(&path)
+            .expect("a wire path")
+            .to_native()
+            .expect("a local path")
+            .is_dir()
+    );
     // The instant op's record is cleaned up once the create finishes.
     assert!(
         engine

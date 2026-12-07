@@ -8,6 +8,7 @@
 //! with the tree.
 
 use cmdr_fs::app_path;
+use cmdr_fs::app_path::PathArithmetic;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::atomic::Ordering;
@@ -49,16 +50,11 @@ fn verdict(source: &str, outcome: SourceItemOutcome, removed: bool) -> (String, 
 }
 
 async fn put(volume: &Arc<dyn Volume>, path: &str, bytes: &[u8]) {
-    if let Some(parent) = Path::new(path).parent() {
-        volume
-            .create_directory_all(&AppPath::legacy_unchecked(parent))
-            .await
-            .expect("parent folder");
+    let path = AppPath::from_normalized(path).expect("a canonical path");
+    if let Some(parent) = path.parent() {
+        volume.create_directory_all(parent).await.expect("parent folder");
     }
-    volume
-        .create_file(AppPath::from_normalized(path).expect("a canonical path"), bytes)
-        .await
-        .expect("file");
+    volume.create_file(path, bytes).await.expect("file");
 }
 
 async fn copy(
@@ -90,15 +86,13 @@ async fn a_concurrent_copy_shows_files_in_flight_across_folders_and_every_row_en
     let engine = TestOperations::new();
     let fx = fixture(CHUNK as u64 * 2);
     for path in ["/a/1.bin", "/a/2.bin", "/b/1.bin", "/c/1.bin"] {
+        let path = AppPath::from_normalized(path).expect("a canonical path");
         fx.source_inner
-            .create_directory_all(&AppPath::legacy_unchecked(Path::new(path).parent().expect("parent")))
+            .create_directory_all(path.parent().expect("parent"))
             .await
             .expect("folder");
         fx.source_inner
-            .create_file(
-                AppPath::from_normalized(path).expect("a canonical path"),
-                &vec![0xAB; CHUNK * 2],
-            )
+            .create_file(path, &vec![0xAB; CHUNK * 2])
             .await
             .expect("file");
     }

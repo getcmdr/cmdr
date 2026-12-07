@@ -173,7 +173,7 @@ fn a_hand_collapse_beats_the_work_and_a_hand_expand_adds_to_it() {
 fn a_single_child_folder_chain_is_one_row_keyed_by_its_deepest_folder() {
     let recorder = TreeRecorder::new(&[PathBuf::from("/src/a"), PathBuf::from("/src/z.txt")], english());
     for dir in ["/src/a", "/src/a/b", "/src/a/b/c"] {
-        recorder.dir(Path::new(dir));
+        recorder.dir(&crate::testing::engine_path_text(dir));
     }
     recorder.file(Path::new("/src/a/b/c/1"), 1);
     recorder.file(Path::new("/src/a/b/c/2"), 1);
@@ -205,7 +205,7 @@ fn a_single_child_folder_chain_is_one_row_keyed_by_its_deepest_folder() {
 fn a_window_names_the_open_rows_above_its_first_row() {
     let recorder = TreeRecorder::new(&[PathBuf::from("/src/a"), PathBuf::from("/src/z.txt")], english());
     for dir in ["/src/a", "/src/a/b", "/src/a/b/c", "/src/a/b/c/d"] {
-        recorder.dir(Path::new(dir));
+        recorder.dir(&crate::testing::engine_path_text(dir));
     }
     recorder.file(Path::new("/src/a/b/c/1"), 1);
     for file in 0..20 {

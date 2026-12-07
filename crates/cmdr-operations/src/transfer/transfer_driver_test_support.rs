@@ -23,7 +23,10 @@ pub(super) fn make_state(engine: &TestOperations) -> Arc<WriteOperationState> {
 }
 
 pub(super) fn paths(names: &[&str]) -> Vec<PathBuf> {
-    names.iter().map(PathBuf::from).collect()
+    names
+        .iter()
+        .map(|text| crate::testing::engine_path_text(text))
+        .collect()
 }
 
 pub(super) fn copy_config() -> DriverConfig {

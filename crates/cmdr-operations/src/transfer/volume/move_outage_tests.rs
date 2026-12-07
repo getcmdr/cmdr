@@ -9,7 +9,7 @@
 
 use cmdr_fs::app_path;
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use super::super::faulty_volume::{FaultyOp, FaultyVolume};
@@ -108,7 +108,7 @@ async fn move_from(
         op.id().as_str(),
         state,
         source,
-        &crate::testing::app_paths_of(&[PathBuf::from(path)]),
+        &[crate::testing::app_path_buf(path)],
         Arc::clone(dest) as Arc<dyn Volume>,
         app_path!("/"),
         &VolumeCopyConfig::default(),

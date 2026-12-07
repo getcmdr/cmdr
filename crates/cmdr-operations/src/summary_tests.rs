@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use super::*;
 
 fn paths(raw: &[&str]) -> Vec<PathBuf> {
-    raw.iter().map(PathBuf::from).collect()
+    raw.iter().map(|text| crate::testing::engine_path_text(text)).collect()
 }
 
 #[test]

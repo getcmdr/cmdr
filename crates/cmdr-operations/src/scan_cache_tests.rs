@@ -33,12 +33,15 @@ fn cached_for(sources: &[&str]) -> CachedScanResult {
         sources.len(),
         bytes,
         bytes,
-        sources.iter().map(|s| (PathBuf::from(s), one_file(10))).collect(),
+        sources
+            .iter()
+            .map(|s| (crate::testing::engine_path_text(s), one_file(10)))
+            .collect(),
     )
 }
 
 fn paths(list: &[&str]) -> Vec<PathBuf> {
-    list.iter().map(PathBuf::from).collect()
+    list.iter().map(|text| crate::testing::engine_path_text(text)).collect()
 }
 
 fn unique_preview(tag: &str) -> String {

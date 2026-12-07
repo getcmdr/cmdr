@@ -10,7 +10,7 @@ use super::super::test_support::{english, node_at, outline};
 use super::{TreeRecorder, from_archive_plan, from_local_scan, sort_sources};
 
 fn paths(raw: &[&str]) -> Vec<PathBuf> {
-    raw.iter().map(PathBuf::from).collect()
+    raw.iter().map(|text| crate::testing::engine_path_text(text)).collect()
 }
 
 #[test]

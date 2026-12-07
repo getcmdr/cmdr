@@ -14,7 +14,6 @@ use cmdr_fs::volume::WatchCoverage;
 use cmdr_fs::volume::{InMemoryVolume, SourceItemInfo};
 use cmdr_listing::testing::{TestListing, WatchCoverageVolume};
 use cmdr_local::LocalPosixVolume;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -441,13 +440,10 @@ fn input(name: &str) -> SourceItemInput {
 }
 
 fn stat(path: &str, is_dir: bool, bytes: u64) -> (app_path::AppPathBuf, FileEntry) {
-    let name = Path::new(path)
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or_default()
-        .to_string();
+    let app = AppPath::from_normalized(path).expect("canonical");
+    let name = app.file_name().unwrap_or_default().to_string();
     (
-        AppPath::from_normalized(path).expect("canonical").to_owned(),
+        app.to_owned(),
         FileEntry {
             size: Some(bytes),
             ..FileEntry::new(name, path.to_string(), is_dir, false)

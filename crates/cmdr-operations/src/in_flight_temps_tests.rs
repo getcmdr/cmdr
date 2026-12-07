@@ -225,7 +225,7 @@ async fn a_reconnect_in_place_settles_what_waits_on_that_volume_and_nothing_else
         ("in-flight-temps-test-nas-stays-out", "/photos/beach.raw.cmdr-tmp-5252"),
     ] {
         let volume = Arc::new(InMemoryVolume::new("nas"));
-        let temp = PathBuf::from(name);
+        let temp = crate::testing::engine_path_text(name);
         volume.create_file(&app(&temp), b"half a photo").await.unwrap();
         engine
             .volumes()

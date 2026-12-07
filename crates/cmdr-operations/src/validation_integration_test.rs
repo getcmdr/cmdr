@@ -273,7 +273,7 @@ fn test_ensure_destination_dir_rejects_a_file() {
 
     let result = ensure_destination_dir(&dest);
     assert!(
-        matches!(&result, Err(WriteOperationError::DestinationNotAFolder { path }) if Path::new(path) == dest),
+        matches!(&result, Err(WriteOperationError::DestinationNotAFolder { path }) if cmdr_fs::native_text::os_path(path) == dest),
         "got {result:?}"
     );
     // The file must be left untouched.
@@ -293,7 +293,7 @@ fn test_ensure_destination_dir_names_a_file_above_the_destination() {
     for dest in [in_the_way.join("inside"), in_the_way.join("inside").join("deeper")] {
         let result = ensure_destination_dir(&dest);
         assert!(
-            matches!(&result, Err(WriteOperationError::DestinationNotAFolder { path }) if Path::new(path) == in_the_way),
+            matches!(&result, Err(WriteOperationError::DestinationNotAFolder { path }) if cmdr_fs::native_text::os_path(path) == in_the_way),
             "creating {}: got {result:?}",
             dest.display()
         );
