@@ -84,6 +84,11 @@ only the index (fixes the cheapest store and leaves every store holding user int
   the `subst` target (`QueryDosDeviceW`), a mapped drive's share (`WNetGetConnectionW`, the redirector's own table, no
   server round trip), and for a local drive only `GetVolumeInformationW` (label, filesystem, read-only). What each call
   answers on Windows 10 22H2 sits in that file's header, with its evidence anchor.
+- **Favorites** (`platform/windows/mod.rs::favorite_location`): one row per stored favorite, the macOS and Linux twin,
+  at its STORED path (`fav-<id>`). Stat'd only on a fixed, `subst`, or RAM drive (a share, a disc, or a path no drive
+  holds is left to the reach pass). **Why (#1489)**: the arm once listed a hardcoded `home\Desktop` / `Documents` /
+  `Downloads` plus a "Home" row, so a Desktop moved to `D:` listed at its old `C:` path, missed the special-folder
+  table, and drew a plain folder.
 - **Row icons** (`platform/windows/drive_icons.rs`): filled in `list_locations` only. Only the system drive shows the
   Shell's icon (bounded wait), every other drive its kind's stock icon with no call to it. Which kind
   gets which, and why: `src/icons/DETAILS.md` § "Asking Windows for the pixels" (Drive icons).

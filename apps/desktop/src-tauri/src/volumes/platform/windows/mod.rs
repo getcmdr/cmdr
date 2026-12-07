@@ -109,21 +109,14 @@ fn system_drive_root() -> String {
     cmdr_fs::mount_layout::boot_volume_root()
 }
 
-/// The home folders that exist, then one row per drive and folder mount (the system drive as
-/// the main volume, a mapped drive under the network group), then home itself.
+/// The user's favorites, then one row per drive and folder mount (the system drive as the main
+/// volume, a mapped drive under the network group).
 pub(crate) fn list_locations() -> Vec<LocationInfo> {
-    let home = dirs::home_dir().unwrap_or_default();
-    let favorites = [
-        (home.join("Desktop"), "Desktop", "fav-desktop"),
-        (home.join("Documents"), "Documents", "fav-documents"),
-        (home.join("Downloads"), "Downloads", "fav-downloads"),
-    ];
-    let mut locations: Vec<LocationInfo> = favorites
-        .into_iter()
-        .filter(|(path, _, _)| path.exists())
-        .map(|(path, name, id)| row(id, name, &path, LocationCategory::Favorite))
-        .collect();
     let drives = fresh_drive_table();
+    let mut locations: Vec<LocationInfo> = crate::favorites::store::list()
+        .into_iter()
+        .map(|favorite| favorite_location(favorite, &drives, |path| path.exists()))
+        .collect();
     let system_root = system_drive_root();
     if !drives.iter().any(|drive| drive.id == DEFAULT_VOLUME_ID) {
         // Windows always lists its system drive; a sweep that came back without it (a
@@ -136,7 +129,6 @@ pub(crate) fn list_locations() -> Vec<LocationInfo> {
         ));
     }
     locations.extend(drives.iter().filter(|drive| !drive.is_alias).map(drive_row));
-    locations.push(row("home", "Home", &home, LocationCategory::Favorite));
     // Icons only here, the switcher's list: `resolve_path_volume_fast` runs per navigation.
     let kinds = drives
         .iter()
@@ -185,12 +177,51 @@ fn drive_row(drive: &WindowsDrive) -> LocationInfo {
         // `cmdr_fs::volume::windows_eject` decides; the eject itself asks the same question again
         // (`eject_target`), so a row can't offer an eject the eject then refuses.
         is_ejectable: storage::route_of(drive).is_some(),
-        supports_trash: !is_share
-            && AppPath::from_normalized(&drive.root)
-                .ok()
-                .and_then(|root| root.to_native_plain().ok())
-                .is_some_and(|root| cmdr_local::recycle_bin::drive_bin(&root).is_some()),
+        supports_trash: has_recycle_bin(drive),
         ..row(&drive.id, &drive.display_name(), Path::new(&drive.root), category)
+    }
+}
+
+/// Whether a delete on `drive` goes to the Recycle Bin: a share says no with no call to it.
+fn has_recycle_bin(drive: &WindowsDrive) -> bool {
+    drive.kind != WindowsDriveKind::Network
+        && AppPath::from_normalized(&drive.root)
+            .ok()
+            .and_then(|root| root.to_native_plain().ok())
+            .is_some_and(|root| cmdr_local::recycle_bin::drive_bin(&root).is_some())
+}
+
+/// One stored favorite's switcher row, the twin of the macOS and Linux `favorite_location`: the
+/// store's id, name, and path as stored, so a Desktop the person moved to `D:` (or OneDrive
+/// redirected) lists where it really is and its `special:` icon finds it (#1489).
+///
+/// ❗ Stat'd (`exists`, injected so a test can prove which ones aren't) only on a local fixed or
+/// RAM drive: a share can hang the listing, a disc spins up, and a path no drive holds (an
+/// unmapped `\\server\share`, an unplugged letter) is left to the reach pass.
+fn favorite_location(
+    favorite: crate::favorites::store::Favorite,
+    drives: &[WindowsDrive],
+    exists: impl FnOnce(&Path) -> bool,
+) -> LocationInfo {
+    use crate::favorites::target::{FavoriteTarget, Probe, on_disk};
+
+    let drive = covering_drive(drives, &favorite.path);
+    let probe = match drive.map(|drive| drive.kind) {
+        Some(WindowsDriveKind::Fixed | WindowsDriveKind::Subst | WindowsDriveKind::Ram) => Probe::Stat,
+        _ => Probe::NetworkMount,
+    };
+    let on_disk = on_disk(&favorite.path, probe, exists);
+    LocationInfo {
+        id: format!("fav-{}", favorite.id),
+        name: favorite.name,
+        path: favorite.path,
+        fs_type: drive.and_then(|drive| match drive.kind {
+            WindowsDriveKind::Network => Some(NETWORK_FS_TYPE.to_string()),
+            _ => drive.fs_type.clone(),
+        }),
+        supports_trash: drive.is_some_and(has_recycle_bin),
+        favorite_target: Some(FavoriteTarget::discovered(favorite.volume, on_disk)),
+        ..row("", "", Path::new(""), LocationCategory::Favorite)
     }
 }
 
@@ -468,6 +499,65 @@ mod tests {
             fs_type: None,
             read_only: false,
         }
+    }
+
+    fn drive(id: &str, root: &str, kind: WindowsDriveKind) -> WindowsDrive {
+        WindowsDrive {
+            kind,
+            ..local(id, root)
+        }
+    }
+
+    fn favorite(id: &str, name: &str, path: &str) -> crate::favorites::store::Favorite {
+        crate::favorites::store::Favorite {
+            id: id.to_string(),
+            path: path.to_string(),
+            name: name.to_string(),
+            shortcut: None,
+            volume: None,
+        }
+    }
+
+    /// #1489: a Desktop moved to `D:` lists at its stored `D:` path under the store's id and name
+    /// (the arm listed a made-up `C:\Users\…\Desktop` and a "Home" row before), so the special
+    /// folder table, which reads the known-folder API, recognizes it.
+    #[test]
+    fn a_moved_desktop_lists_where_the_store_says_it_is() {
+        let drives = [
+            drive(DEFAULT_VOLUME_ID, "C:/", WindowsDriveKind::Fixed),
+            drive("vol-test-d", "D:/", WindowsDriveKind::Fixed),
+        ];
+        let row = favorite_location(favorite("9f1c", "Desktop", "D:/test_redir/Desktop"), &drives, |_| true);
+        assert_eq!(row.id, "fav-9f1c");
+        assert_eq!(row.name, "Desktop");
+        assert_eq!(row.path, "D:/test_redir/Desktop");
+        assert_eq!(row.category, LocationCategory::Favorite);
+        let target = row.favorite_target.expect("a favorite row carries its target");
+        assert_eq!(target.reach, crate::favorites::target::FavoriteReach::Ready);
+    }
+
+    #[test]
+    fn a_favorite_on_a_share_or_a_disc_or_no_drive_is_never_stat_d() {
+        let drives = [
+            drive("smb-test", "Z:/", WindowsDriveKind::Network),
+            drive("vol-test-e", "E:/", WindowsDriveKind::Optical),
+        ];
+        let never = |path: &Path| -> bool { panic!("stat'd {}", path.display()) };
+        for path in ["Z:/docs", "E:/photos", "//testnas.local/media/x", "Q:/gone"] {
+            let row = favorite_location(favorite("f1", "x", path), &drives, never);
+            assert_eq!(row.path, path);
+        }
+        let share = favorite_location(favorite("f2", "docs", "Z:/docs"), &drives, never);
+        assert_eq!(share.fs_type.as_deref(), Some(NETWORK_FS_TYPE));
+        assert!(!share.supports_trash);
+    }
+
+    #[test]
+    fn a_gone_local_favorite_reads_not_found() {
+        let drives = [drive(DEFAULT_VOLUME_ID, "C:/", WindowsDriveKind::Fixed)];
+        let row = favorite_location(favorite("f3", "Old", "C:/test_gone"), &drives, |_| false);
+        let target = row.favorite_target.expect("a favorite row carries its target");
+        assert_eq!(target.reach, crate::favorites::target::FavoriteReach::NotFound);
     }
 
     #[test]
