@@ -12,6 +12,7 @@ use crate::indexing::writer::AggSource;
 use crate::indexing::writer::IndexWriter;
 use crate::indexing::writer::tests::settle_the_writer;
 use std::fs;
+use std::path::Path;
 use std::sync::Arc;
 
 /// Create a temp dir in the crate root instead of `/tmp/`.

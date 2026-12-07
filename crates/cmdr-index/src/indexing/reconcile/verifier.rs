@@ -3,9 +3,8 @@
 //! After each directory navigation, compares disk reality against the index DB
 //! and corrects any drift. Runs asynchronously, deduplicated and debounced.
 
-use crate::indexing::paths::app_text::native_name;
+use crate::indexing::paths::app_text::{self, native_name};
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
@@ -513,7 +512,10 @@ async fn verify_and_correct(
             if scanner::should_exclude(new_dir, space.exclusion_scope()) {
                 continue;
             }
-            match scanner::scan_subtree(Path::new(new_dir), space, writer, work) {
+            let Some(native) = app_text::local_path(new_dir) else {
+                continue;
+            };
+            match scanner::scan_subtree(&native, space, writer, work) {
                 Ok(summary) => {
                     log::debug!(
                         "Verifier: scanned new dir path={:?} ({} entries, {}ms)",

@@ -203,9 +203,17 @@ and `Path::file_name` split on one).
 - **Child, folder + listed name**: `network_scanner::child_of`, the app path's own join. A name that isn't one plain
   name (`..`, empty, `a/b`) gives `None`, and the folder is indexed as a row, never descended: the reconcile walk used
   to ask the volume to list `dir/..`.
-- **Stored text → local walker**: `local_path`, `Path::new` over text the local pipeline spelled from the OS's own names
-  (Windows opens `D:/x` as it opens `D:\x`). The local scanner, reconciler, watcher, and phase machine stay native
-  inside.
+- **Stored text → local walker**: `local_path`, the ONE way stored text reaches an OS call on a local volume: the cover
+  walk and its stat, the stitch's read, the verifier's and background verification's subtree scans, the pseudo-fs stat,
+  replay's and the live loop's rescan roots, and every branch handed the OS watcher. ❌ Never `Path::new` on stored text
+  elsewhere. While `ESCAPES_LIVE` is off it's `Path::new` over the text, borrowed (Windows opens `D:/x` as it opens
+  `D:\x`), so a literal escape-range character opens the real name it is (pinned by
+  `stored_local_text_is_its_own_native_path_while_escapes_are_off`). Live, text holding an escape crosses through
+  `AppPath::to_native`, which decodes it to the byte or unit the walk met; `None` (not canonical, or the other OS's
+  alphabet, which the local pipeline never writes) and each caller skips it as unreadable. The local scanner,
+  reconciler, watcher, and phase machine stay native inside. A cover root's own `CoveredEntry` takes `local_path` on
+  local ground and `carried_path` (the text in a `PathBuf`, never opened) on a trait-scanned volume, as that walk's rows
+  carry theirs, until `CoveredEntry.path` goes typed with the listing host seam.
 - **Native → stored text, the local pipeline's way up**: `native_text` for a path (a walked child, a watcher event, a
   scan or rescan root, a path set's key), `native_name` for a walked child's name. ❌ Never `to_string_lossy` on a path
   headed for index text: on Windows it spells `D:\x`, which no root, strip, or `resolve_path` (all splitting on `/`)

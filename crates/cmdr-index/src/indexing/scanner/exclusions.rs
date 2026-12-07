@@ -117,9 +117,11 @@ fn is_file_provider_domain_root(path: &str) -> bool {
 /// named `proc` is not the real thing (an Android root has a symlink `d` alongside
 /// its real `proc`, `sys`, and `dev`).
 fn has_pseudo_fs_trio(dir: &str) -> bool {
-    PSEUDO_FS_BASENAMES
-        .iter()
-        .all(|name| std::fs::symlink_metadata(std::path::Path::new(dir).join(name)).is_ok_and(|meta| meta.is_dir()))
+    crate::indexing::paths::app_text::local_path(dir).is_some_and(|native| {
+        PSEUDO_FS_BASENAMES
+            .iter()
+            .all(|name| std::fs::symlink_metadata(native.join(name)).is_ok_and(|meta| meta.is_dir()))
+    })
 }
 
 impl ExclusionScope {

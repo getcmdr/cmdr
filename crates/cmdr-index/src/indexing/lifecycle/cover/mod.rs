@@ -11,7 +11,7 @@
 //! repair path for a frontier node that isn't virgin. Everything here is the same
 //! whichever of those took a root.
 
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
@@ -509,7 +509,6 @@ fn walk_roots(
             outcome.cancelled = true;
             break;
         }
-        let root = Path::new(path);
         // Ground the index has no row for can't be resolved to a scan root, and
         // that isn't only a cold volume's problem: a folder created since its
         // parent was last listed has no row on a fully indexed drive either. Give
@@ -530,7 +529,9 @@ fn walk_roots(
             // folder the user scoped to. A root the index already held is already
             // the reader's to report, and emitting it again would double it.
             Ok(bootstrap::RootRow::Created(snapshot)) => {
-                emit_root(root, &snapshot, sender);
+                if let Some(root) = ground.covered_path(path) {
+                    emit_root(root, &snapshot, sender);
+                }
                 // Counted with the rows the walk itself writes, so "what the
                 // consumer saw" and "what this walk added" stay the same number.
                 outcome.entries_found += 1;
@@ -570,11 +571,11 @@ fn walk_roots(
 /// the root's listing does — the folder, then what's inside it, which is the order
 /// a reader expects. ❌ Its ancestors don't come with it: they're above whatever
 /// scope asked for the walk.
-fn emit_root(root: &Path, snapshot: &MetadataSnapshot, sender: &SyncSender<Vec<CoveredEntry>>) {
+fn emit_root(root: PathBuf, snapshot: &MetadataSnapshot, sender: &SyncSender<Vec<CoveredEntry>>) {
     // A dropped receiver means the consumer stopped listening (a superseded
     // query), which is not this walk's business: it keeps filling the index.
     let _ = sender.send(vec![CoveredEntry {
-        path: root.to_path_buf(),
+        path: root,
         is_directory: true,
         // `stat_directory` answers `None` for a symlink rather than describing
         // one, so a root that got here is a real directory.

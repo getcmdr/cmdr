@@ -17,6 +17,7 @@
 //! The registry door is `state::ensure_branch_watch`; a caller that owns its
 //! manager off the lock runs all three in one go ([`IndexManager::ensure_branch_watch`]).
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,6 +26,7 @@ use super::{IndexManager, after_live_loop};
 use crate::indexing::events::DEBUG_STATS;
 use crate::indexing::hold::HoldKind;
 use crate::indexing::lifecycle::master;
+use crate::indexing::paths::app_text;
 use crate::indexing::reconcile::reconciler::EventReconciler;
 use crate::indexing::store::IndexStore;
 use crate::indexing::watch::branches::{self, BranchWatch, WatchScope};
@@ -203,7 +205,11 @@ impl IndexManager {
             volume_root,
             db_path: self.db_path().to_path_buf(),
             writer: self.writer.clone(),
-            paths: branches.branch_paths().into_iter().map(PathBuf::from).collect(),
+            paths: branches
+                .branch_paths()
+                .iter()
+                .filter_map(|branch| app_text::local_path(branch).map(Cow::into_owned))
+                .collect(),
             branches,
             resuming,
             sees_every_write: self.kind.has_event_journal(),
@@ -234,9 +240,12 @@ impl IndexManager {
         // A branch a walk began while the stream was starting isn't in `paths`. A
         // watcher that watches branch by branch (inotify) has to be told about it;
         // one that watches the volume root already carries it.
-        for path in branches.branch_paths() {
-            if !paths.iter().any(|started_on| *started_on == Path::new(&path)) {
-                watcher.watch_branch(Path::new(&path));
+        for branch in branches.branch_paths() {
+            let Some(native) = app_text::local_path(&branch) else {
+                continue;
+            };
+            if !paths.iter().any(|started_on| started_on.as_path() == &*native) {
+                watcher.watch_branch(&native);
             }
         }
         self.drive_watcher = Some(watcher);
@@ -319,8 +328,8 @@ impl IndexManager {
         if self.branch_watched
             && let Some(watcher) = self.drive_watcher.as_ref()
         {
-            for path in &added {
-                watcher.watch_branch(Path::new(path));
+            for native in added.iter().filter_map(|branch| app_text::local_path(branch)) {
+                watcher.watch_branch(&native);
             }
         }
         self.plan_branch_watch(false)

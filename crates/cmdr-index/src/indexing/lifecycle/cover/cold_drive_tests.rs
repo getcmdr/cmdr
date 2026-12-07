@@ -15,6 +15,7 @@ use super::test_support::drain;
 use super::*;
 use crate::indexing::lifecycle::rescan_request::RescanOutcome;
 use crate::indexing::store::IndexStore;
+use std::path::Path;
 
 /// A drive with no index, as the host reports one, plus the handle to reach it
 /// through.

@@ -32,6 +32,23 @@ fn a_root_holding_a_literal_escape_range_character_keeps_that_character() {
     assert_eq!(stored_text(&path), literal);
 }
 
+// Loud rule 1 while escapes are off: stored local text opens what it spells, byte for byte,
+// a literal escape-range character and a non-canonical shape included, and with no copy.
+#[test]
+fn stored_local_text_is_its_own_native_path_while_escapes_are_off() {
+    const {
+        assert!(
+            !cmdr_fs::app_path::ESCAPES_LIVE,
+            "this pin is the off half; 10f adds the live one"
+        )
+    };
+    for text in ["/Users/x/caf\u{e9}", "/Volumes/x\u{10FEE9}/y", "/Users/x/", "C:/x\\y"] {
+        let native = local_path(text).expect("off, every text has a native spelling");
+        assert!(matches!(native, Cow::Borrowed(_)), "{text:?} crosses with no copy");
+        assert_eq!(native.as_os_str(), text);
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn a_local_root_crosses_to_its_native_bytes_and_a_device_root_to_none() {
