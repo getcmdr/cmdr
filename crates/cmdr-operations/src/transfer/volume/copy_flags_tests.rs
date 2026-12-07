@@ -11,7 +11,6 @@
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use std::future::Future;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -67,15 +66,14 @@ async fn copy(
     dest: Arc<dyn Volume>,
     config: &VolumeCopyConfig,
 ) {
-    let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
     copy_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         "op-copy-flags",
         &Arc::new(engine.new_operation_state(Duration::from_millis(50))),
         source as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(&paths),
+        &crate::testing::app_path_bufs(paths),
         dest,
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         config,
     )
     .await
@@ -83,12 +81,10 @@ async fn copy(
 }
 
 async fn seed_file(volume: &InMemoryVolume, path: &str, flags: UserFlags) {
-    volume
-        .create_file(AppPath::from_normalized(path).expect("a canonical path"), b"bytes")
-        .await
-        .unwrap();
+    let path = AppPath::from_normalized(path).expect("a canonical path");
+    volume.create_file(path, b"bytes").await.unwrap();
     volume.set_carried_metadata(
-        Path::new(path),
+        path,
         CarriedMetadata {
             flags,
             ..CarriedMetadata::default()
@@ -102,7 +98,7 @@ fn source() -> Arc<InMemoryVolume> {
 
 fn flags_at(volume: &InMemoryVolume, path: &str) -> UserFlags {
     volume
-        .carried_metadata(Path::new(path))
+        .carried_metadata(&crate::testing::app_path_buf(path))
         .unwrap_or_else(|| panic!("{path} must have landed"))
         .flags
 }
@@ -118,7 +114,7 @@ async fn hidden_and_locked_land_on_files_and_folders() {
     source.create_directory(app_path!("/album")).await.unwrap();
     seed_file(&source, "/album/inside.txt", UserFlags::NONE).await;
     source.set_carried_metadata(
-        Path::new("/album"),
+        app_path!("/album"),
         CarriedMetadata {
             flags: UserFlags::LOCKED,
             ..CarriedMetadata::default()

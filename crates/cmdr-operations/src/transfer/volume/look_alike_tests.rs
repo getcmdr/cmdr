@@ -14,7 +14,6 @@ use super::*;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
 use cmdr_fs::volume::InMemoryVolume;
-use std::path::Path;
 
 const CAFE_NFC: &str = "caf\u{e9}.txt";
 const CAFE_NFD: &str = "cafe\u{301}.txt";
@@ -91,15 +90,14 @@ async fn copy(
         progress_interval_ms: 0,
         ..VolumeCopyConfig::default()
     };
-    let paths: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
     let outcome = copy_volumes_with_progress(
         events.clone(),
         "op-look-alike",
         &state,
         Arc::clone(source) as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(&paths),
+        &crate::testing::app_path_bufs(sources),
         Arc::clone(dest) as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new(dest_dir)),
+        &crate::testing::app_path_buf(dest_dir),
         &config,
     )
     .await;

@@ -111,7 +111,7 @@ async fn copy_with_a_name_taken_at_landing(
     for name in names {
         source
             .create_file(
-                &AppPath::legacy_unchecked(&Path::new("/").join(name)),
+                &crate::testing::app_path_buf(&format!("/{name}")),
                 format!("SRC-{name}").as_bytes(),
             )
             .await
@@ -125,15 +125,18 @@ async fn copy_with_a_name_taken_at_landing(
         .await
         .expect("the destination folder");
 
-    let sources: Vec<PathBuf> = names.iter().map(|n| Path::new("/").join(n)).collect();
+    let sources: Vec<AppPathBuf> = names
+        .iter()
+        .map(|n| crate::testing::app_path_buf(&format!("/{n}")))
+        .collect();
     let result = copy_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         "test-op-name-taken-at-landing",
         &make_state(engine),
         source as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(&sources),
+        &sources,
         Arc::clone(&dest) as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new("/dest")),
+        app_path!("/dest"),
         &VolumeCopyConfig {
             conflict_resolution: policy,
             ..VolumeCopyConfig::default()
@@ -231,7 +234,7 @@ async fn copy_through_a_late_error_at_landing(
     for name in names {
         source
             .create_file(
-                &AppPath::legacy_unchecked(&Path::new("/").join(name)),
+                &crate::testing::app_path_buf(&format!("/{name}")),
                 format!("SRC-{name}").as_bytes(),
             )
             .await
@@ -245,15 +248,18 @@ async fn copy_through_a_late_error_at_landing(
     let nas = OutageVolume::wrap(Arc::clone(&inner), lane);
     nas.stale_error_at_rename(at_rename, RenameDrop::AfterTheServerPerformsIt);
 
-    let sources: Vec<PathBuf> = names.iter().map(|n| Path::new("/").join(n)).collect();
+    let sources: Vec<AppPathBuf> = names
+        .iter()
+        .map(|n| crate::testing::app_path_buf(&format!("/{n}")))
+        .collect();
     let outcome = copy_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         lane,
         &make_state(engine),
         source as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(&sources),
+        &sources,
         Arc::clone(&nas) as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new("/dest")),
+        app_path!("/dest"),
         &VolumeCopyConfig::default(),
     )
     .await
@@ -382,7 +388,7 @@ async fn copy_onto_a_claimed_name_someone_saves_over(
     for name in names {
         source
             .create_file(
-                &AppPath::legacy_unchecked(&Path::new("/").join(name)),
+                &crate::testing::app_path_buf(&format!("/{name}")),
                 format!("SRC-{name}").as_bytes(),
             )
             .await
@@ -400,15 +406,18 @@ async fn copy_onto_a_claimed_name_someone_saves_over(
         saved: AtomicBool::new(false),
     });
 
-    let sources: Vec<PathBuf> = names.iter().map(|n| Path::new("/").join(n)).collect();
+    let sources: Vec<AppPathBuf> = names
+        .iter()
+        .map(|n| crate::testing::app_path_buf(&format!("/{n}")))
+        .collect();
     let outcome = copy_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         "test-op-claimed-name-saved-over",
         &make_state(engine),
         source as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(&sources),
+        &sources,
         dest as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &VolumeCopyConfig {
             conflict_resolution: ConflictResolution::Rename,
             ..VolumeCopyConfig::default()
@@ -473,43 +482,33 @@ async fn rename_pick_whose_name_is_taken_at_landing(
 ) -> (Arc<TakenAtLanding>, WriteOperationError) {
     let source = Arc::new(InMemoryVolume::new("Source"));
     for (path, bytes) in seed {
-        let path = Path::new(path);
-        if let Some(parent) = path.parent().filter(|p| *p != Path::new("/")) {
-            source
-                .create_directory_all(&AppPath::legacy_unchecked(parent))
-                .await
-                .expect("seeding the source");
+        let path = AppPath::from_normalized(path).expect("a canonical path");
+        if let Some(parent) = path.parent().filter(|p| *p != app_path!("/")) {
+            source.create_directory_all(parent).await.expect("seeding the source");
         }
-        source
-            .create_file(&AppPath::legacy_unchecked(path), bytes)
-            .await
-            .expect("seeding the source");
+        source.create_file(path, bytes).await.expect("seeding the source");
     }
     let dest = Arc::new(TakenAtLanding {
         inner: InMemoryVolume::new("Dest"),
         taken,
     });
     for path in existing {
-        let path = Path::new(path);
+        let path = AppPath::from_normalized(path).expect("a canonical path");
         dest.inner
-            .create_directory_all(&AppPath::legacy_unchecked(path.parent().unwrap()))
+            .create_directory_all(path.parent().unwrap())
             .await
             .expect("the destination folder");
-        dest.inner
-            .create_file(&AppPath::legacy_unchecked(path), b"the user's own file")
-            .await
-            .unwrap();
+        dest.inner.create_file(path, b"the user's own file").await.unwrap();
     }
 
-    let sources: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
     let result = copy_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         "test-op-rename-pick-taken-at-landing",
         &make_state(engine),
         source as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(&sources),
+        &crate::testing::app_path_bufs(sources),
         Arc::clone(&dest) as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new("/dest")),
+        app_path!("/dest"),
         &VolumeCopyConfig {
             conflict_resolution: ConflictResolution::Rename,
             ..VolumeCopyConfig::default()
@@ -676,7 +675,7 @@ async fn a_rename_placeholder_someone_wrote_into_is_never_cleared() {
         source as Arc<dyn Volume>,
         &crate::testing::app_paths_of(&[PathBuf::from("/photo.jpg")]),
         dest as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &VolumeCopyConfig {
             conflict_resolution: ConflictResolution::Rename,
             ..VolumeCopyConfig::default()

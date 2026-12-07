@@ -110,11 +110,8 @@ async fn tree_source(width: usize) -> Arc<ReversedListingSource> {
 }
 
 /// The selection, out of order on purpose.
-fn shuffled_selection() -> Vec<PathBuf> {
-    ["/src/z.txt", "/src/b", "/src/Y.txt", "/src/a"]
-        .into_iter()
-        .map(PathBuf::from)
-        .collect()
+fn shuffled_selection() -> Vec<AppPathBuf> {
+    crate::testing::app_path_bufs(["/src/z.txt", "/src/b", "/src/Y.txt", "/src/a"])
 }
 
 const TREE_ORDER: [&str; 5] = [
@@ -198,7 +195,7 @@ async fn the_concurrent_driver_starts_its_sources_in_tree_order() {
         "tree-order-concurrent",
         &make_state(&engine),
         Arc::clone(&source) as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(shuffled_selection()),
+        &shuffled_selection(),
         dest(),
         &crate::testing::app_path_of(Path::new("/out")),
         &VolumeCopyConfig::default(),
@@ -231,7 +228,7 @@ async fn a_cross_volume_move_starts_files_in_tree_order() {
         "tree-order-move",
         &make_state(&engine),
         Arc::clone(&source) as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(shuffled_selection()),
+        &shuffled_selection(),
         dest(),
         &crate::testing::app_path_of(Path::new("/out")),
         &VolumeCopyConfig::default(),

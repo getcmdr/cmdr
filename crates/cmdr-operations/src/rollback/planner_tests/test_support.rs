@@ -6,7 +6,6 @@
 //! file has to carry 200 lines of scaffolding.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use std::path::Path;
 use std::sync::Arc;
 
 use crate::host::testing::FakeVolumes;
@@ -437,7 +436,7 @@ pub(super) async fn put(vol: &InMemoryVolume, path: &str, content: &[u8]) {
     vol.create_file(AppPath::from_normalized(path).expect("a canonical path"), content)
         .await
         .expect("create_file");
-    vol.set_modified_at(Path::new(path), Some(MT));
+    vol.set_modified_at(AppPath::from_normalized(path).expect("a canonical path"), Some(MT));
 }
 
 pub(super) async fn mkdir(vol: &InMemoryVolume, path: &str) {

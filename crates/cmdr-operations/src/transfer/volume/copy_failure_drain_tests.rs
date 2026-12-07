@@ -35,13 +35,16 @@ const SIBLINGS: [&str; 3] = ["/a.bin", "/b.bin", "/c.bin"];
 
 /// A source that fails on cue, three that stream gated chunks, and an empty
 /// one that lands at once.
-async fn drain_fixture() -> (Fixture, Arc<tokio::sync::Semaphore>, Vec<PathBuf>) {
+async fn drain_fixture() -> (Fixture, Arc<tokio::sync::Semaphore>, Vec<AppPathBuf>) {
     let (fx, trigger) = fixture_with_failing_read(CHUNK as u64 * 4, Path::new(FAILING));
     fx.source_inner
         .create_file(app_path!("/landed.txt"), b"")
         .await
         .unwrap();
-    let mut sources = vec![PathBuf::from("/landed.txt"), PathBuf::from(FAILING)];
+    let mut sources = vec![
+        app_path!("/landed.txt").to_owned(),
+        crate::testing::app_path_buf(FAILING),
+    ];
     for name in std::iter::once(FAILING).chain(SIBLINGS) {
         fx.source_inner
             .create_file(
@@ -51,7 +54,7 @@ async fn drain_fixture() -> (Fixture, Arc<tokio::sync::Semaphore>, Vec<PathBuf>)
             .await
             .unwrap();
     }
-    sources.extend(SIBLINGS.iter().map(PathBuf::from));
+    sources.extend(crate::testing::app_path_bufs(SIBLINGS));
     (fx, trigger, sources)
 }
 
@@ -91,7 +94,7 @@ async fn a_failure_lets_every_sibling_close_its_own_write() {
     let config = VolumeCopyConfig::default();
 
     let typed_dest = crate::testing::app_path_of(Path::new("/"));
-    let typed_sources = crate::testing::app_paths_of(&sources);
+    let typed_sources = sources.clone();
     let copy = copy_volumes_with_progress(
         events.clone(),
         "failure-drain-siblings",
@@ -163,7 +166,7 @@ async fn a_sibling_that_never_stops_is_abandoned_at_the_drain_deadline() {
     let config = VolumeCopyConfig::default();
 
     let typed_dest = crate::testing::app_path_of(Path::new("/"));
-    let typed_sources = crate::testing::app_paths_of(&sources);
+    let typed_sources = sources.clone();
     let copy = copy_volumes_with_progress(
         events.clone(),
         "failure-drain-wedged-sibling",
@@ -211,7 +214,7 @@ async fn a_failure_while_paused_wakes_the_parked_siblings_to_stop() {
     let config = VolumeCopyConfig::default();
 
     let typed_dest = crate::testing::app_path_of(Path::new("/"));
-    let typed_sources = crate::testing::app_paths_of(&sources);
+    let typed_sources = sources.clone();
     let copy = copy_volumes_with_progress(
         events.clone(),
         "failure-drain-paused",
@@ -270,7 +273,7 @@ async fn a_rollback_during_the_drain_ends_as_one_rollback() {
     let config = VolumeCopyConfig::default();
 
     let typed_dest = crate::testing::app_path_of(Path::new("/"));
-    let typed_sources = crate::testing::app_paths_of(&sources);
+    let typed_sources = sources.clone();
     let copy = copy_volumes_with_progress(
         events.clone(),
         op.id().as_str(),

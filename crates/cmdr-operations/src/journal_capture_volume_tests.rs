@@ -369,7 +369,8 @@ impl VolumeLoop {
     /// [`Self::put`], last modified at `secs`, like a file not saved this minute.
     async fn put_dated(&self, path: &str, contents: &[u8], secs: u64) {
         self.put(path, contents).await;
-        self.source.set_modified_at(Path::new(path), Some(secs));
+        self.source
+            .set_modified_at(AppPath::from_normalized(path).expect("a canonical path"), Some(secs));
     }
 
     /// Run the real cross-volume copy body to completion, bracketed by the
@@ -712,7 +713,10 @@ async fn edit_in_place_keeping_its_length(dest: &InMemoryVolume, path: &str, byt
     assert_eq!(landed.size, Some(bytes.len() as u64), "the edit keeps the length");
     dest.delete(at).await.expect("delete");
     dest.create_file(at, bytes).await.expect("rewrite");
-    dest.set_modified_at(Path::new(path), landed.modified_at.map(|secs| secs + 3_600));
+    dest.set_modified_at(
+        AppPath::from_normalized(path).expect("a canonical path"),
+        landed.modified_at.map(|secs| secs + 3_600),
+    );
 }
 
 /// Every FILE row of `op_id` records the landed file's OWN modified time, read back

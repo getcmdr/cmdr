@@ -86,6 +86,34 @@ pub fn app_paths_of<P: AsRef<std::path::Path>>(
     paths
 }
 
+/// A test's app path TEXT (a volume's `/a.txt`, a scheme path), typed, for a cell that holds
+/// its paths as strings: canonical text only, so a cell can't silently test another path.
+/// `app_path!` for a literal; this for text a cell builds or takes as a parameter.
+#[track_caller]
+pub fn app_path_buf(text: &str) -> cmdr_fs::app_path::AppPathBuf {
+    cmdr_fs::app_path::AppPath::from_normalized(text)
+        .unwrap_or_else(|why| panic!("{text:?} is no canonical app path: {why}"))
+        .to_owned()
+}
+
+/// [`app_path_buf`] over a start's sources.
+#[track_caller]
+pub fn app_path_bufs<S: AsRef<str>>(texts: impl IntoIterator<Item = S>) -> Vec<cmdr_fs::app_path::AppPathBuf> {
+    let mut paths = Vec::new();
+    for text in texts {
+        paths.push(app_path_buf(text.as_ref()));
+    }
+    paths
+}
+
+/// A test's app path text as the engine's `std::path` value ([`engine_path_of`] of
+/// [`app_path_buf`]), for a cell building a value a body holds (a scan's `FileInfo`, a
+/// tree's paths) the way a start builds it.
+#[track_caller]
+pub fn engine_path_text(text: &str) -> PathBuf {
+    engine_path_of(&app_path_buf(text))
+}
+
 /// A fresh state on `engine`, unregistered: what a cell outside the engine drives
 /// a volume driver with directly (a backend suite, on `operations_host::app_engine()`).
 pub fn new_operation_state(engine: &Operations, progress_interval: Duration) -> WriteOperationState {

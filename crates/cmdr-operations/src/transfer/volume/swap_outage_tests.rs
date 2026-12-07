@@ -356,7 +356,7 @@ async fn asides_in(volume: &InMemoryVolume, folder: &str) -> Vec<PathBuf> {
         .unwrap()
         .into_iter()
         .filter(|entry| entry.name.contains(".cmdr-temp-"))
-        .map(|entry| PathBuf::from(entry.path))
+        .map(|entry| crate::testing::engine_path_of(&AppPath::from_listed_row(&entry.path).expect("a listed row")))
         .collect()
 }
 
@@ -368,7 +368,7 @@ async fn temps_in(volume: &InMemoryVolume, folder: &str) -> Vec<PathBuf> {
         .unwrap()
         .into_iter()
         .filter(|entry| entry.name.contains(".cmdr-tmp-"))
-        .map(|entry| PathBuf::from(entry.path))
+        .map(|entry| crate::testing::engine_path_of(&AppPath::from_listed_row(&entry.path).expect("a listed row")))
         .collect()
 }
 

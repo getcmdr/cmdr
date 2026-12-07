@@ -15,7 +15,6 @@ use cmdr_fs::app_path;
 use std::future::Future;
 use std::ops::ControlFlow;
 use std::path::Path;
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
@@ -413,9 +412,9 @@ impl Volume for RecursiveDeleteVolume {
             if self.inner.is_directory(path).await.unwrap_or(false) {
                 let entries = self.inner.list_directory(path, None).await?;
                 for entry in entries {
-                    let child = PathBuf::from(&entry.path);
+                    let child = crate::transfer::volume::listed_path(&entry)?;
                     // Recurse: child might also be a non-empty directory.
-                    Box::pin(self.delete(&AppPath::legacy_unchecked(&child))).await.ok();
+                    Box::pin(self.delete(&child)).await.ok();
                 }
             }
             self.inner.delete(path).await

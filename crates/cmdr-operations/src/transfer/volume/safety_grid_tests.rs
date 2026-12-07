@@ -66,9 +66,9 @@
 //!   driver; injecting them tests `FaultyVolume`, not the code under it.
 
 use cmdr_fs::app_path;
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_operation_log::types::OperationId;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
@@ -158,7 +158,10 @@ fn seed_cache(
         CacheState::Miss => None,
         CacheState::HitWithPerPath => {
             let id = preview_id_for(cell);
-            let paths: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
+            let paths: Vec<PathBuf> = sources
+                .iter()
+                .map(|text| crate::testing::engine_path_text(text))
+                .collect();
             let per_path = paths
                 .iter()
                 .map(|p| {
@@ -193,7 +196,10 @@ fn seed_cache(
             let id = preview_id_for(cell);
             engine.stores().previews().seed_incoherent_scan_result_for_test(
                 id.clone(),
-                sources.iter().map(PathBuf::from).collect(),
+                sources
+                    .iter()
+                    .map(|text| crate::testing::engine_path_text(text))
+                    .collect(),
                 file_count,
                 bytes,
             );
@@ -375,7 +381,7 @@ async fn run_tier_a_copy(engine: &TestOperations, cache: CacheState, cell: &str,
         Arc::clone(&source),
         &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &config,
     )
     .await;
@@ -463,7 +469,7 @@ async fn run_tier_a_move(engine: &TestOperations, cache: CacheState, cell: &str,
         Arc::clone(&source),
         &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &config,
     )
     .await;
@@ -714,7 +720,7 @@ struct TierBOutcome {
 async fn tier_b_fixture(
     kind: ItemKind,
     concurrent: bool,
-) -> (Arc<dyn Volume>, Arc<dyn Volume>, Vec<PathBuf>, TierBOutcome) {
+) -> (Arc<dyn Volume>, Arc<dyn Volume>, Vec<AppPathBuf>, TierBOutcome) {
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
 
@@ -723,7 +729,7 @@ async fn tier_b_fixture(
     let outcome: TierBOutcome = match kind {
         ItemKind::File => {
             source.create_file(app_path!("/solo.bin"), b"SRC-solo").await.unwrap();
-            sources.push(PathBuf::from("/solo.bin"));
+            sources.push(app_path!("/solo.bin").to_owned());
             TierBOutcome {
                 at_dest: vec![("/solo.bin", b"SRC-solo")],
                 at_source: vec![("/solo.bin", b"SRC-solo")],
@@ -741,7 +747,7 @@ async fn tier_b_fixture(
                 .create_file(app_path!("/album/inner/two.bin"), b"SRC-two")
                 .await
                 .unwrap();
-            sources.push(PathBuf::from("/album"));
+            sources.push(app_path!("/album").to_owned());
             let landed: Vec<(&'static str, &'static [u8])> =
                 vec![("/album/one.bin", b"SRC-one"), ("/album/inner/two.bin", b"SRC-two")];
             TierBOutcome {
@@ -757,7 +763,7 @@ async fn tier_b_fixture(
                 .await
                 .unwrap();
             dest.create_file(app_path!("/album"), b"DEST-was-a-file").await.unwrap();
-            sources.push(PathBuf::from("/album"));
+            sources.push(app_path!("/album").to_owned());
             TierBOutcome {
                 // The clash is refused, so what's readable at the destination is
                 // the destination's OWN file, exactly as it was.
@@ -774,7 +780,7 @@ async fn tier_b_fixture(
                 .create_file(AppPath::from_normalized(name).expect("a canonical path"), b"filler")
                 .await
                 .unwrap();
-            sources.push(PathBuf::from(name));
+            sources.push(crate::testing::app_path_buf(name));
         }
     }
 
@@ -790,7 +796,7 @@ async fn run_tier_b(engine: &TestOperations, kind: ItemKind, concurrent: bool, i
     let cell = format!("tier-b-{op}-{driver}-{}", kind.label());
     let label = cell.clone();
 
-    let source_strs: Vec<String> = sources.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    let source_strs: Vec<String> = sources.iter().map(|p| p.as_str().to_owned()).collect();
     let source_refs: Vec<&str> = source_strs.iter().map(String::as_str).collect();
     let preview_id = seed_cache(
         engine,
@@ -816,9 +822,9 @@ async fn run_tier_b(engine: &TestOperations, kind: ItemKind, concurrent: bool, i
             &cell,
             &state,
             Arc::clone(&source),
-            &crate::testing::app_paths_of(&sources),
+            &sources,
             Arc::clone(&dest),
-            &crate::testing::app_path_of(Path::new("/")),
+            app_path!("/"),
             &config,
         )
         .await
@@ -828,9 +834,9 @@ async fn run_tier_b(engine: &TestOperations, kind: ItemKind, concurrent: bool, i
             &cell,
             &state,
             Arc::clone(&source),
-            &crate::testing::app_paths_of(&sources),
+            &sources,
             Arc::clone(&dest),
-            &crate::testing::app_path_of(Path::new("/")),
+            app_path!("/"),
             &config,
         )
         .await
