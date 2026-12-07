@@ -635,7 +635,10 @@ fn a_phone_refusal_is_the_phones() {
             path: path.to_string(),
             raw_os_error: None,
         };
-        let listing = listing_error_from_volume_error(&err, Path::new(path));
+        let listing = listing_error_at(
+            &err,
+            crate::app_path::AppPath::from_normalized(path).expect("a canonical app path"),
+        );
         assert!(
             matches!(listing.reason, ListingErrorReason::PhoneRefused),
             "{path}: {:?}",
@@ -666,7 +669,10 @@ fn a_connected_servers_refusal_is_the_servers() {
             path: path.to_string(),
             raw_os_error,
         };
-        let listing = listing_error_from_volume_error(&err, Path::new(path));
+        let listing = listing_error_at(
+            &err,
+            crate::app_path::AppPath::from_normalized(path).expect("a canonical app path"),
+        );
         assert!(
             matches!(listing.reason, ListingErrorReason::ServerRefused),
             "{path}: {:?}",
@@ -944,7 +950,8 @@ fn git_typed_variant_preserves_path_with_colon_chars() {
         "/repo/.git/stash/0/path:with:colons.txt",
     ] {
         let err = VolumeError::FriendlyGit(FriendlyGitError::new(FriendlyGitErrorKind::ShallowBoundary, path));
-        let listing = listing_error_from_volume_error(&err, Path::new(path));
+        // The listed folder plays no part: the git arm reads the error's own path.
+        let listing = listing_error_at(&err, crate::app_path!("/Users/me/repo"));
         assert!(
             matches!(
                 listing.reason,

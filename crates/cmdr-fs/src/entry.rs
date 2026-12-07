@@ -7,7 +7,6 @@
 use crate::file_identity::FileId;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::{LazyLock, RwLock};
 
 /// Cache for uid→username resolution.
@@ -100,7 +99,7 @@ pub fn get_icon_id(is_dir: bool, is_symlink: bool, name: &str, path: &str) -> St
         };
     }
     if is_dir {
-        if let Some(special_id) = crate::icons::special_folders::icon_id_for_path(Path::new(path)) {
+        if let Some(special_id) = crate::icons::special_folders::icon_id_for_row_path(path) {
             return special_id;
         }
         if crate::file_extension::is_listed_package(name) {
@@ -112,8 +111,8 @@ pub fn get_icon_id(is_dir: bool, is_symlink: bool, name: &str, path: &str) -> St
         return crate::icons::own_icons::own_icon_id(path);
     }
     // Extract extension
-    if let Some(ext) = Path::new(name).extension() {
-        return format!("ext:{}", ext.to_string_lossy().to_lowercase());
+    if let Some(ext) = crate::file_extension::os_extension(name) {
+        return format!("ext:{}", ext.to_lowercase());
     }
     "file".to_string()
 }

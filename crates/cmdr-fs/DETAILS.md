@@ -774,7 +774,9 @@ drift: a new case goes in the JSON and both sides answer it. The frontend reads 
 
 **Out of scope on purpose: OS type lookups.** Icon UTIs (`derive_icon_id`, `fileIconId`), "Open with" defaults, the
 archive Enter policy, and the viewer's content sniffing keep `Path::extension` semantics: there, what macOS calls the
-extension is the truth, and a bogus one only finds no match.
+extension is the truth, and a bogus one only finds no match. For a listed name that's `os_extension`,
+`Path::extension`'s answer for one name by text (pinned against it in `file_extension_test.rs`), so a row's name never
+becomes a `Path`.
 
 ## OS junk files
 

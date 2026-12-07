@@ -5,6 +5,7 @@ use super::*;
 use crate::file_identity::DeviceId;
 
 fn sidecar_on(name: &str, volume_keeps_sidecars: bool, existing_sibling: Option<&str>) -> bool {
+    // allowed-native-text: a fixture's native NAME (no path) for the `OsStr` predicate under test
     is_sidecar_name(OsStr::new(name), volume_keeps_sidecars, |sibling| {
         existing_sibling.is_some_and(|s| OsStr::new(s) == sibling)
     })

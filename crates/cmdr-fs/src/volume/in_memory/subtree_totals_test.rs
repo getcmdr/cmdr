@@ -1,7 +1,7 @@
 //! `InMemoryVolume::subtree_totals`: the drive index's counting rules, read off
 //! the store.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::{HeldAt, InMemoryVolume, SubtreeTotals};
 use crate::entry::FileEntry;
@@ -38,7 +38,8 @@ fn volume() -> InMemoryVolume {
 }
 
 fn ask(volume: &InMemoryVolume, path: &str) -> Option<HeldAt> {
-    volume.subtree_totals(&[PathBuf::from(path)]).pop().flatten()
+    let path = crate::app_path::AppPath::from_normalized(path).expect("a canonical app path");
+    volume.subtree_totals(&[path.to_owned()]).pop().flatten()
 }
 
 #[test]
