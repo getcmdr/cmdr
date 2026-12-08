@@ -17,6 +17,7 @@ macos	⌥Backspace	text field
 macos	⌘⌥Backspace	text field
 macos	⌘Delete	text field
 macos	⌥Delete	text field
+macos	⌘⇧N	text field
 windows	Ctrl+C	text field
 windows	Ctrl+Insert	text field
 windows	Ctrl+←	text field

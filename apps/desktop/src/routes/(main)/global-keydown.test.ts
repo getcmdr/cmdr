@@ -510,6 +510,17 @@ describe('resolveGlobalKeyAction', () => {
       expect(resolveGlobalKeyAction(new KeyboardEvent('keydown', init), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
     })
 
+    it('leaves ⌘⇧N to a focused text field, so New folder never opens over it', () => {
+      cleanupFocus = focus('input')
+      const newFolder = new KeyboardEvent('keydown', { key: 'N', metaKey: true, shiftKey: true })
+      expect(resolveGlobalKeyAction(newFolder, NOTHING_OPEN)).toEqual({ kind: 'ignore' })
+    })
+
+    it('makes a new folder with ⌘⇧N outside a text field, as Finder does', () => {
+      const newFolder = new KeyboardEvent('keydown', { key: 'N', metaKey: true, shiftKey: true })
+      expect(resolveGlobalKeyAction(newFolder, NOTHING_OPEN)).toEqual({ kind: 'dispatch', commandId: 'file.newFolder' })
+    })
+
     it('still copies files with ⌘C and no text selected', () => {
       expect(resolveGlobalKeyAction(cmd('c'), NOTHING_OPEN)).toEqual({ kind: 'dispatch', commandId: 'edit.copy' })
     })

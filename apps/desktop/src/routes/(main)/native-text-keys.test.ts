@@ -55,7 +55,7 @@ const EXPECTED = {
       '⌘Delete',
       '⌥Delete',
     ],
-    bailInField: [],
+    bailInField: ['⌘⇧N'],
   },
   windows: WINDOWS_AND_LINUX,
   linux: WINDOWS_AND_LINUX,

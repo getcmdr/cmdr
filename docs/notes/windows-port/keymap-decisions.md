@@ -76,9 +76,9 @@ Registry order, primary key first. W = Windows, L = Linux. Only commands that ex
 - `pane.switch` (Switch pane): macOS `Tab`; W `Tab`, `Ctrl+I`; L `Tab`, `Ctrl+I`. TC's "switch to target directory".
   `Ctrl+I` is free only because `file.getInfo` doesn't exist off macOS; Properties' `Alt+Enter` (Explorer, all four
   Linux file managers) went to `file.tellMeAbout` instead, never `Ctrl+I`.
-- `file.newFolder` (New folder): macOS `F7`; W `F7`, `Ctrl+Shift+N`; L `F7`, `Ctrl+Shift+N`. TC's `F7` first, plus
-  Explorer's key, which GNOME Files, Nemo, Caja, and Thunar share (Dolphin uses `F10`). David, 2026-12-08. macOS: `⌘⇧N`
-  (Finder's New folder) is free in Cmdr's keymap and not added; David's call.
+- `file.newFolder` (New folder): macOS `F7`, `⌘⇧N`; W `F7`, `Ctrl+Shift+N`; L `F7`, `Ctrl+Shift+N`. TC's `F7` first,
+  plus Explorer's key, which GNOME Files, Nemo, Caja, and Thunar share (Dolphin uses `F10`). macOS `F7`, `⌘⇧N` (Finder's
+  New folder; § macOS additions). David, 2026-12-08.
 - `file.tellMeAbout` (Tell me about, the About card): macOS `⌘⇧I`; W `Alt+Enter`, `Ctrl+Shift+Enter`; L `Alt+Enter`,
   `Ctrl+Shift+Enter`. `Alt+Enter` is Properties in Explorer and Dolphin, and the card is Cmdr's closest thing to it.
   `file.getInfo` keeps no key off macOS (no OS panel answers it there). David, 2026-12-08.
@@ -185,6 +185,9 @@ New commands:
   ⌥ combos live there, so they'd navigate back mid-edit. They go into macOS's native text keys below. The search dialog
   already avoids them for this reason (`query-ui/query-shortcuts.ts` header).
 
+- `file.newFolder` gains Finder's `⌘⇧N` after `F7` (David, 2026-12-08). Free in every overlapping scope; `F7` stays the
+  File menu's accelerator, so the bar registers nothing new, and a focused text field keeps `⌘⇧N` (§ Native text keys).
+
 ## Native text keys
 
 Combos the OS's text editing owns in a focused text input; dispatch leaves them to the field whatever command they're
@@ -204,7 +207,7 @@ and `bar_parity_test.rs` holds every built accelerator to it.
   permanently), `Ctrl+Shift+V` (Move here), `Shift+F10` and `ContextMenu` (Open context menu), `Home`/`End` (first and
   last file), `Ctrl+Z` (Operation log).
 - Not native, but worth a bail: `Ctrl+I` (Switch pane) fires from a rename editor and blurs it; `Ctrl+Shift+N` (New
-  folder) and `Alt+Enter` (Tell me about) would open over the field.
+  folder) and `Alt+Enter` (Tell me about) would open over the field, and so would macOS's `⌘⇧N` (New folder).
 - Beyond the table, by command: a command that moves or removes files (`FILE_MOVING_COMMAND_IDS` in
   `lib/commands/command-registry.ts`: Move to trash, Delete permanently, Move, Move here, Undo trash, Remove download)
   never runs from a key or the menu bar while a text field has focus, whatever key it's on, F-keys included

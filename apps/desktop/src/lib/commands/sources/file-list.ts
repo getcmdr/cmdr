@@ -360,9 +360,10 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileNewFolder.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    // Off macOS also `Ctrl+Shift+N`, New folder in Explorer, GNOME Files, Nemo, Caja, and Thunar.
-    // A focused text field keeps it (`native-text-keys.ts`, `bailInField`).
-    shortcuts: { macos: ['F7'], windows: ['F7', 'Ctrl+Shift+N'], linux: ['F7', 'Ctrl+Shift+N'] },
+    // Also each OS's file manager key: Finder's `⌘⇧N` on macOS, and off macOS `Ctrl+Shift+N`, New
+    // folder in Explorer, GNOME Files, Nemo, Caja, and Thunar. `F7` stays first, so it's the menu's
+    // accelerator. A focused text field keeps the second key (`native-text-keys.ts`, `bailInField`).
+    shortcuts: { macos: ['F7', '⌘⇧N'], windows: ['F7', 'Ctrl+Shift+N'], linux: ['F7', 'Ctrl+Shift+N'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {

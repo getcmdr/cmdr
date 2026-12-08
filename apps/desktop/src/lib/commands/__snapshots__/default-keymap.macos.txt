@@ -109,7 +109,7 @@ edit.copy	⌘C
 edit.cut	⌘X
 edit.paste	⌘V
 edit.pasteAsMove	⌘⌥V
-file.newFolder	F7
+file.newFolder	F7, ⌘⇧N
 file.newFile	⇧F4
 file.delete	F8, ⌘Backspace, Delete
 file.deletePermanently	⇧F8, ⇧Delete, ⌘⌥Backspace
