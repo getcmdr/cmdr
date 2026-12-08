@@ -343,6 +343,45 @@ pub enum NotARow {
     Path(NotAnAppPath),
 }
 
+impl NotARow {
+    /// The refusal as the `VolumeError` a one-row answer (a `get_metadata`, a `stat`) returns:
+    /// `InvalidName`, the walk's own answer for a listed name that isn't one plain name. A
+    /// path's refusal carries fixed words, ❌ never the path's text, which would log unmarked.
+    pub fn into_volume_error(self) -> crate::volume::VolumeError {
+        match self {
+            Self::Name(name) => name.into(),
+            Self::Path(_) => crate::volume::VolumeError::InvalidName("the row's path isn't one".into()),
+        }
+    }
+
+    /// Counts and logs this refusal as a LISTING's skip of the row spelled `name` at `path`
+    /// (loud rule 2's counted skip, [`skipped_listed_rows`]): for a listing whose row builder
+    /// returns `Result<FileEntry, NotARow>`, as
+    /// `let Ok(row) = build(…).inspect_err(|why| why.skip_listed(name, path)) else { continue };`.
+    /// [`FileEntry::listed_or_skipped`] is the same for a listing holding the row's text.
+    pub fn skip_listed(&self, name: &str, path: &str) {
+        SKIPPED_LISTED_ROWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let which = match self {
+            Self::Name(_) => "name",
+            Self::Path(_) => "path",
+        };
+        log::warn!(
+            "Skipped a listed row whose {which} no row can hold: name={:?} path={:?}",
+            crate::log_private::LogPrivate::name(name),
+            crate::log_private::LogPrivate::path(path),
+        );
+    }
+}
+
+/// How many listed rows [`NotARow::skip_listed`] counted since the process started.
+static SKIPPED_LISTED_ROWS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many listed rows the doors refused and a listing skipped ([`NotARow::skip_listed`]) since
+/// the process started: the count of loud rule 2's skips at a listing.
+pub fn skipped_listed_rows() -> u64 {
+    SKIPPED_LISTED_ROWS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl FileEntry {
     /// Creates a `FileEntry` with the four essential fields set and everything else defaulted.
     pub fn new(name: AppNameBuf, path: AppPathBuf, is_dir: bool, is_symlink: bool) -> Self {
@@ -406,6 +445,18 @@ impl FileEntry {
         let name = AppName::from_listed_text(name).map_err(NotARow::Name)?.into_owned();
         let path = AppPath::from_listed_row(path).map_err(NotARow::Path)?.into_owned();
         Ok(Self::new(name, path, is_dir, is_symlink))
+    }
+
+    /// [`Self::from_listed_text`] for one row of a backend's LISTING: a row no row can hold (a
+    /// hostile server's `..`, a name holding a `/`) is skipped, counted
+    /// ([`skipped_listed_rows`]), and logged, ❌ never failing the whole folder. Loud rule 2's
+    /// counted skip (`docs/specs/app-path-plan.md`); the walk's own refusal stays behind it as
+    /// defense in depth. A one-row answer takes [`Self::from_listed_text`] and
+    /// [`NotARow::into_volume_error`] instead.
+    pub fn listed_or_skipped(name: &str, path: &str, is_dir: bool, is_symlink: bool) -> Option<Self> {
+        Self::from_listed_text(name, path, is_dir, is_symlink)
+            .inspect_err(|why| why.skip_listed(name, path))
+            .ok()
     }
 
     /// [`Self::from_listed_text`] for a test's row, which panics on a name or path the doors
@@ -707,4 +758,42 @@ pub struct TagRef {
     /// Finder's color index: `0` none, `1` grey, `2` green, `3` purple, `4` blue,
     /// `5` yellow, `6` red, `7` orange.
     pub color: u8,
+}
+
+#[cfg(test)]
+mod listed_or_skipped_tests {
+    use super::*;
+
+    /// ❗ A hostile listing's row no row can hold is skipped and counted, ❌ never failing the
+    /// folder (loud rule 2); a plain row lists as `from_listed_text` makes it.
+    #[test]
+    fn a_row_no_row_can_hold_is_skipped_and_counted() {
+        let before = skipped_listed_rows();
+        for (name, path) in [("..", "/top/.."), ("a/b", "/top/a/b"), ("ok.txt", "/a/../ok.txt")] {
+            assert!(
+                FileEntry::listed_or_skipped(name, path, false, false).is_none(),
+                "{name:?}"
+            );
+        }
+        assert!(skipped_listed_rows() >= before + 3);
+        let row = FileEntry::listed_or_skipped("ok.txt", "/top/ok.txt", false, false).expect("a plain row");
+        assert_eq!(
+            (row.name.wire(), row.path.wire()),
+            ("ok.txt".into(), "/top/ok.txt".into())
+        );
+    }
+
+    #[test]
+    fn a_refused_row_answers_a_one_row_call_as_invalid_name() {
+        let name = FileEntry::from_listed_text("a/b", "/top/a/b", false, false).expect_err("a refusal");
+        assert!(matches!(
+            name.into_volume_error(),
+            crate::volume::VolumeError::InvalidName(_)
+        ));
+        let path = FileEntry::from_listed_text("b", "/a/../b", false, false).expect_err("a refusal");
+        assert!(matches!(
+            path.into_volume_error(),
+            crate::volume::VolumeError::InvalidName(_)
+        ));
+    }
 }

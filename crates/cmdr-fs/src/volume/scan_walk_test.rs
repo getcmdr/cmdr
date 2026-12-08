@@ -881,17 +881,25 @@ async fn a_walk_that_may_not_abandon_a_listing_waits_it_out() {
     assert!(outcome.is_err(), "the listing was left to answer: {outcome:?}");
 }
 
-/// ❗ A listed name that isn't one plain name fails the walk as the typed `InvalidName`,
-/// where a join would have climbed (`..`) or walked into another folder (`a/b`). A `\` is
-/// a name character under a POSIX or scheme folder on every host.
+/// ❗ A listed name that isn't one plain name never reaches a join that would climb (`..`)
+/// or walk into another folder (`a/b`). Re-pinned where the row is built: a typed
+/// `FileEntry` can't hold such a name, so the row door refuses it (`NotARow::Name`, which a
+/// backend's listing skips and counts), and the walk's own refusal (`child_of`'s typed
+/// `InvalidName`) stays behind it as defense in depth. A `\` is a name character under a
+/// POSIX or scheme folder on every host.
 #[tokio::test]
 async fn a_listed_name_that_is_no_plain_name_fails_the_walk_typed() {
+    let top = crate::app_path!("/top");
     for hostile in ["..", "a/b", "."] {
-        let tree = FakeTree::new().with_dir("/top", &[(hostile, true, 0)]);
-        let outcome = scan_tree(&tree, Path::new("/top"), &ScanBoundary::silent()).await;
+        let row = FileEntry::from_listed_text(hostile, &format!("/top/{hostile}"), true, false);
         assert!(
-            matches!(outcome, Err(VolumeError::InvalidName(_))),
-            "{hostile:?}: {outcome:?}"
+            matches!(row, Err(crate::entry::NotARow::Name(_))),
+            "{hostile:?}: {row:?}"
+        );
+        let joined = child_of(&ListedFolder::new(top), top, hostile);
+        assert!(
+            matches!(joined, Err(VolumeError::InvalidName(_))),
+            "{hostile:?}: {joined:?}"
         );
     }
     let tree = FakeTree::new()
@@ -922,17 +930,18 @@ async fn a_relative_top_walks_its_children_as_before() {
 }
 
 /// A refused name says which folder listed it, deep in the tree: the technical details name
-/// the name AND the folder, and a log line marks both.
+/// the name AND the folder, and a log line marks both. Re-pinned where the row is built: a
+/// typed `FileEntry` can't hold `a/b`, so no listing hands the walk one (the row door refuses
+/// it first), and the walk's refusal is pinned at `child_of`, its defense in depth.
 #[tokio::test]
 async fn a_refused_listed_name_names_the_folder_that_listed_it() {
     use crate::log_error::LogError;
     use crate::log_private::{LogPrivate, RESERVED};
 
-    let tree = FakeTree::new()
-        .with_dir("/top", &[("deep", true, 0)])
-        .with_dir("/top/deep", &[("ok.txt", false, 1), ("a/b", false, 1)]);
-
-    let outcome = scan_tree(&tree, Path::new("/top"), &ScanBoundary::silent()).await;
+    let row = FileEntry::from_listed_text("a/b", "/top/deep/a/b", false, false);
+    assert!(matches!(row, Err(crate::entry::NotARow::Name(_))), "{row:?}");
+    let deep = crate::app_path!("/top/deep");
+    let outcome = child_of(&ListedFolder::new(deep), deep, "a/b");
 
     let Err(error @ VolumeError::InvalidName(_)) = outcome else {
         panic!("a refusal: {outcome:?}");
