@@ -25,6 +25,8 @@ import { resolveDropTarget } from './drop-target-hit-testing'
 import { isInvalidSelfDescendantDrop } from './drop-target-validation'
 import { isForcedCopyDrag, pickDropOperation, type ModifierState } from './drop-operation'
 import { reportDropReceived, type DropOutcome } from './drag-analytics'
+import { askDropChoice } from '#lib/context-menu/window-context-menu.js'
+import { convention } from '#lib/platform/index.js'
 import { showOverlay, updateOverlay, hideOverlay, type OverlayFileInfo } from './drag-overlay.svelte.js'
 import { getCachedIcon } from '#lib/icon-cache.js'
 import {
@@ -520,8 +522,11 @@ export function createDragDropController(deps: DragDropControllerDeps) {
     void setSelfDragResolvedOperation(operation)
   }
 
-  /** Handles the drop event: resolves the target and opens the transfer dialog. */
-  function handleDrop(paths: string[], position: { x: number; y: number }) {
+  /**
+   * Handles the drop event: resolves the target and opens the transfer dialog. `rightButton`: the
+   * right mouse button carried it, so it asks Copy or Move first where the platform does.
+   */
+  function handleDrop(paths: string[], position: { x: number; y: number }, rightButton = false) {
     const paneWrapperEls = getPaneWrapperEls()
     const resolved = resolveDropTarget(position.x, position.y, paneWrapperEls.left, paneWrapperEls.right)
     const effectiveTarget = targetPathOf(resolved)
@@ -592,14 +597,22 @@ export function createDragDropController(deps: DragDropControllerDeps) {
       return
     }
 
-    report('transfer')
-    void handleFileDrop(
-      paths,
-      targetPane,
-      resolved.type === 'folder' ? resolved.path : undefined,
-      operation,
-      recordedIdentity,
-    )
+    const folderPath = resolved.type === 'folder' ? resolved.path : undefined
+    const transfer = (op: 'move' | 'copy') => {
+      reportDropReceived(origin, 'transfer', op, paths.length)
+      void handleFileDrop(paths, targetPane, folderPath, op, recordedIdentity)
+    }
+    // A right-button drop asks first where the platform does (Explorer's Copy here, Move here,
+    // Cancel), offering the keys' and volumes' answer first. The identity is consumed above, so
+    // the resets the drop runs meanwhile can't take it.
+    if (rightButton && convention('rightDrag') === 'asksOnDrop') {
+      void askDropChoice(position, operation).then((choice) => {
+        if (choice === null) report('cancelled')
+        else transfer(choice === 'noMenu' ? operation : choice)
+      })
+      return
+    }
+    transfer(operation)
   }
 
   /** An external drop holding a path no app path names (#1311): left whole and the person told,
@@ -730,7 +743,7 @@ export function createDragDropController(deps: DragDropControllerDeps) {
         if (event.refused > 0 && !getIsDraggingFromSelf()) {
           refuseUncrossedDrop(event.paths.length + event.refused)
         } else {
-          handleDrop(event.paths, toViewportPosition(event.position))
+          handleDrop(event.paths, toViewportPosition(event.position), event.rightButton === true)
         }
         resetDraggingFromSelf()
         clearSelfDragFingerprint()

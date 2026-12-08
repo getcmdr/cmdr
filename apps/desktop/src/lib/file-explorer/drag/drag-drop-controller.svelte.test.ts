@@ -63,7 +63,9 @@ const {
   trackEventSpy,
   listenHandlers,
   dragDropHandlerRef,
+  askDropChoiceSpy,
 } = vi.hoisted(() => ({
+  askDropChoiceSpy: vi.fn<(at: { x: number; y: number }, suggested: 'copy' | 'move') => Promise<unknown>>(),
   resolveDropTargetSpy: vi.fn<() => DropTarget | null>(),
   getIsDraggingFromSelfSpy: vi.fn<() => boolean>(),
   getSelfDragFileInfosSpy: vi.fn<() => DragFileInfo[] | null>(),
@@ -127,6 +129,9 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
 }))
 
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: addToastSpy }))
+
+// The right-button drop's menu (`#lib/context-menu/drop-choice-menu.ts`, pinned in its own suite).
+vi.mock('#lib/context-menu/window-context-menu.js', () => ({ askDropChoice: askDropChoiceSpy }))
 
 // The shared operation-start gate. Mocked so this suite can drive the verdict;
 // the gate's own behavior (which dialogs block, the toast, the MCP reply) is
@@ -511,6 +516,63 @@ describe('drag-drop-controller', () => {
       const { controller } = create({ volumes: [ROOT_VOLUME, EXT_VOLUME] })
       controller.handleDrop([SAME_VOL_PATH_A], { x: 1, y: 1 })
       expect(dropEventProps()).toMatchObject({ origin: 'self' })
+    })
+  })
+
+  // Explorer's right-drag: the drop asks Copy here, Move here, or Cancel (`rightDrag: asksOnDrop`).
+  describe('a right-button drop', () => {
+    function dropEvents(): Record<string, unknown>[] {
+      return trackEventSpy.mock.calls.filter(([name]) => name === 'drop_received').map(([, props]) => props)
+    }
+
+    it('asks first on Windows, offering the plain drop’s operation, and runs the pick', async () => {
+      withConventions('windows')
+      askDropChoiceSpy.mockResolvedValue('copy')
+      resolveDropTargetSpy.mockReturnValue(folderTarget(SAME_VOL_PATH_B, 'right'))
+      const { controller, showTransfer } = create({ volumes: [ROOT_VOLUME] })
+      controller.handleDrop([SAME_VOL_PATH_A], { x: 7, y: 9 }, true)
+      expect(askDropChoiceSpy).toHaveBeenCalledWith({ x: 7, y: 9 }, 'move')
+      await flushSettled()
+      expect(showTransfer).toHaveBeenCalledWith(expect.objectContaining({ operationType: 'copy' }))
+      expect(dropEvents()).toEqual([expect.objectContaining({ outcome: 'transfer', op: 'copy' })])
+    })
+
+    it('does nothing but report when the person cancels', async () => {
+      withConventions('windows')
+      askDropChoiceSpy.mockResolvedValue(null)
+      resolveDropTargetSpy.mockReturnValue(folderTarget(SAME_VOL_PATH_B, 'right'))
+      const { controller, showTransfer } = create({ volumes: [ROOT_VOLUME] })
+      controller.handleDrop([SAME_VOL_PATH_A], { x: 1, y: 1 }, true)
+      await flushSettled()
+      expect(showTransfer).not.toHaveBeenCalled()
+      expect(dropEvents()).toEqual([expect.objectContaining({ outcome: 'cancelled' })])
+    })
+
+    it('runs the plain drop when the window draws no menu', async () => {
+      withConventions('windows')
+      askDropChoiceSpy.mockResolvedValue('noMenu')
+      resolveDropTargetSpy.mockReturnValue(folderTarget(SAME_VOL_PATH_B, 'right'))
+      const { controller, showTransfer } = create({ volumes: [ROOT_VOLUME] })
+      controller.handleDrop([SAME_VOL_PATH_A], { x: 1, y: 1 }, true)
+      await flushSettled()
+      expect(showTransfer).toHaveBeenCalledWith(expect.objectContaining({ operationType: 'move' }))
+    })
+
+    it('never asks where the right button doesn’t drag (macOS)', async () => {
+      resolveDropTargetSpy.mockReturnValue(folderTarget(SAME_VOL_PATH_B, 'right'))
+      const { controller, showTransfer } = create({ volumes: [ROOT_VOLUME] })
+      controller.handleDrop([SAME_VOL_PATH_A], { x: 1, y: 1 }, true)
+      await flushSettled()
+      expect(askDropChoiceSpy).not.toHaveBeenCalled()
+      expect(showTransfer).toHaveBeenCalledWith(expect.objectContaining({ operationType: 'move' }))
+    })
+
+    it('never asks for a refused drop', () => {
+      withConventions('windows')
+      resolveDropTargetSpy.mockReturnValue(null)
+      const { controller } = create()
+      controller.handleDrop(['/a/file'], { x: 1, y: 1 }, true)
+      expect(askDropChoiceSpy).not.toHaveBeenCalled()
     })
   })
 

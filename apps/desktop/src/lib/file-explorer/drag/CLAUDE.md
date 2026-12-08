@@ -55,7 +55,7 @@ drags. macOS (wry plus a swizzle) and Windows (OLE, DETAILS § Windows); Linux t
   `nothingUsable`. DETAILS § "Drops from other apps".
 - **Keep the swizzle's `catch_unwind` guards**: a panic across FFI mid-drag crashes the app.
 - **Windows: a drop answers its source Copy at most**, ❌ never Move (the source may delete the originals before the
-  dialog). Positions are physical pixels until the door. DETAILS § Windows.
+  dialog). Positions are physical pixels until the door. DETAILS § Windows (right-button drags too).
 - **`startDrag()` resolves before macOS delivers drag events.** Don't clear self-drag state (rich image path, active
   flag) from async JS after `startDrag`; only `endSelfDragSession()` on drop/leave clears it. Each drag owns its temp
   PNG (`cmdr-drag-*.png`) for the whole session; ❌ never a shared name (DETAILS § Gotchas). A rejecting start goes

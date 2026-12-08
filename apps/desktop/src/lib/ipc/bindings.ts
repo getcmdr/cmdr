@@ -17813,7 +17813,17 @@ export type NativeDragDrop =
   // The drag moved, or a key changed.
   | { type: 'over'; position: DragPoint }
   // The drag was dropped on the webview.
-  | { type: 'drop'; paths: string[]; refused: number; position: DragPoint }
+  | {
+      type: 'drop'
+      paths: string[]
+      refused: number
+      position: DragPoint
+      /**
+       *  The right mouse button carried it: the frontend asks Copy here, Move here, or Cancel
+       *  (the `rightDrag` convention).
+       */
+      rightButton: boolean
+    }
   // The drag left the webview, or was cancelled over it.
   | { type: 'leave' }
 
@@ -19570,6 +19580,8 @@ export type PlatformConventions = {
   contextMenus: ContextMenus
   // Which keys held during a drag force a copy or a move.
   dropModifiers: DropModifiers
+  // What a drag with the right mouse button does.
+  rightDrag: RightDrag
   /**
    *  How the OS draws its standard folders' icons (Documents, Downloads, …), which decides
    *  whether Cmdr's gold folder recolor may touch them.
@@ -21217,6 +21229,19 @@ export type Reversibility =
   | 'irreversible'
   // A saved server's settings: forgotten again, or changed back, in Servers.
   | 'serverSettings'
+
+// What a drag with the right mouse button does, as the platform's file manager has it.
+export type RightDrag =
+  /**
+   *  Nothing: the right button opens the context menu and never drags (Finder, and Linux, where
+   *  Cmdr can't tell which button a drop came from).
+   */
+  | 'none'
+  /**
+   *  It drags, and the drop asks what to do: Copy here, Move here, or Cancel (Explorer). Cmdr's
+   *  drop target reads the button from OLE (`drop_target.rs`).
+   */
+  | 'asksOnDrop'
 
 /**
  *  What a rollback DISPATCH returns to the FE/MCP: the inverse op's id. The

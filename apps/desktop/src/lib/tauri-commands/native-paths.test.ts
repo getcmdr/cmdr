@@ -165,6 +165,21 @@ describe('onAppPathDragDrop', () => {
     expect(events[0]).toMatchObject({ paths: ['C:/inbox/a.eml'] })
   })
 
+  it("hands on which button carried a drop from Cmdr's own drop target", async () => {
+    withPlatform('windows')
+    const events: AppPathDragDropEvent[] = []
+    await onAppPathDragDrop((event) => events.push(event))
+    const handler = cmdrDropHandlerRef.current
+    if (!handler) throw new Error('no native-drag-drop subscription')
+    handler({
+      payload: { type: 'drop', paths: ['C:/a.txt'], refused: 0, position: { x: 0, y: 0 }, rightButton: true },
+    })
+    await vi.waitFor(() => {
+      expect(events).toHaveLength(1)
+    })
+    expect(events[0]).toMatchObject({ type: 'drop', rightButton: true })
+  })
+
   it('asks the backend nothing for a drop with no paths (a browser image)', async () => {
     const { events, fire } = await subscribe()
     fire({ type: 'drop', paths: [], position: { x: 0, y: 0 } })

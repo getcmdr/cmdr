@@ -33,6 +33,37 @@ import { renderDragImage } from './drag-image-renderer'
 import { isTouchPress } from './touch-hold'
 import { checkTransferSourceGuard } from '../pane/file-operations/transfer-entry'
 import { addToast } from '#lib/ui/toast/index.js'
+import { convention } from '#lib/platform/index.js'
+
+/**
+ * Whether a right-button press may start a drag here: where a right-button drop asks Copy here or
+ * Move here (`convention('rightDrag')`, Windows). Elsewhere the right button only opens the
+ * context menu, as in Finder.
+ */
+export function rightButtonDrags(): boolean {
+  return convention('rightDrag') === 'asksOnDrop'
+}
+
+/**
+ * Swallows the `contextmenu` a right-button drag's release may still raise once the drag is over,
+ * so the drop's own menu isn't covered by the row's. OLE holds the mouse during the drag and keeps
+ * the release from the page, so mostly nothing comes; the guard lasts until the next press, and a
+ * keyboard-raised menu (Shift+F10, the Menu key) always passes.
+ */
+function swallowRightDragContextMenu(): void {
+  const stop = () => {
+    window.removeEventListener('contextmenu', onContextMenu, true)
+    window.removeEventListener('pointerdown', stop, true)
+  }
+  const onContextMenu = (event: MouseEvent) => {
+    if (event.button !== 2) return
+    event.preventDefault()
+    event.stopPropagation()
+    stop()
+  }
+  window.addEventListener('contextmenu', onContextMenu, true)
+  window.addEventListener('pointerdown', stop, true)
+}
 
 /** Gets the drag threshold from settings (minimum distance in pixels to trigger drag) */
 export function getDragThreshold(): number {
@@ -427,6 +458,8 @@ export function startSelectionDragTracking(
   // that one pointer. A mouse press, and a tap's compatibility `mousedown` (which arrives after the
   // tap's own `pointerup`), follow the mouse events.
   const touchPointerId = isTouchPress(event) ? event.pointerId : null
+  // A right press drags only where `rightButtonDrags()` lets the views arm it.
+  const pressedButton = event.button
   const isOurs = (e: MouseEvent) => touchPointerId === null || (e as PointerEvent).pointerId === touchPointerId
   const moveType = touchPointerId === null ? 'mousemove' : 'pointermove'
   const upType = touchPointerId === null ? 'mouseup' : 'pointerup'
@@ -455,6 +488,7 @@ export function startSelectionDragTracking(
 
       // Stop any pending click-to-rename timer so it doesn't fire mid-drag.
       cancelClickToRename()
+      if (pressedButton === 2) swallowRightDragContextMenu()
 
       // Fire onDragInitiate for both contexts; anything that wants to react
       // to "a drag is starting" (type-to-jump buffer clear, etc.) hooks in here.

@@ -165,6 +165,9 @@ pub enum NativeDragDrop {
         paths: Vec<String>,
         refused: u32,
         position: DragPoint,
+        /// The right mouse button carried it: the frontend asks Copy here, Move here, or Cancel
+        /// (the `rightDrag` convention).
+        right_button: bool,
     },
     /// The drag left the webview, or was cancelled over it.
     Leave,

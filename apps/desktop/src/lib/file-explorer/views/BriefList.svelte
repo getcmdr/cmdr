@@ -7,7 +7,8 @@
     import { calculateVirtualWindowVariable, getScrollToPositionVariable } from './virtual-scroll'
     import { handleNavigationShortcut } from '../navigation/keyboard-shortcuts'
     import { blocksClickToRename, rowSelectPayload } from './row-click'
-    import { startSelectionDragTracking, type DragFileInfo } from '../drag/drag-drop'
+    import { rightButtonDrags, startSelectionDragTracking, type DragFileInfo } from '../drag/drag-drop'
+    import { planRowMouseDown } from './full-list-mouse'
     import type { PressedPane } from '../pane/listing/pressed-rows'
     import {
         computeDragAutoScrollStep,
@@ -649,8 +650,44 @@
         getLastSequence: () => getRowSequence?.() ?? 0,
     }
 
+    /**
+     * A right press where the right button drags (Windows): it only arms a drag, of the selection
+     * when there is one, else of the pressed row, which gets the cursor once the drag starts. A
+     * right-click without a drag stays the context menu's.
+     */
+    function handleRightPress(event: MouseEvent, index: number) {
+        if (index === trailingIndex) return
+        // Full's planner decides the payload; a right press never selects or renames there.
+        const plan = planRowMouseDown({
+            event,
+            index,
+            cursorIndex,
+            selectedIndices,
+            getEntryAt,
+            pressedPane,
+            volumeId,
+            currentPath,
+            includeHidden,
+            usingStaticEntries: false,
+            isRenaming: false,
+            canStartRename: false,
+            rightButtonDrags: true,
+        })
+        if (plan.kind !== 'drag') return
+        startSelectionDragTracking(event, plan.context, {
+            onDragStart: () => {
+                onSelect(rowSelectPayload(event, index))
+            },
+            onDragInitiate,
+        })
+    }
+
     // Handle file mousedown - selects and initiates drag tracking
     function handleMouseDown(event: MouseEvent, index: number) {
+        if (event.button === 2 && rightButtonDrags()) {
+            handleRightPress(event, index)
+            return
+        }
         if (event.button !== 0) return
         // The trailing row only takes the cursor: no modifier selects it, and it never drags.
         if (index === trailingIndex) {

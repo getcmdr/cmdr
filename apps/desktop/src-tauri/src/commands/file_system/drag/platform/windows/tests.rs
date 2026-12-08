@@ -11,7 +11,7 @@ use windows::Win32::System::Com::IDataObject;
 use windows::Win32::System::Ole::{
     DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget, MK_ALT,
 };
-use windows::Win32::System::SystemServices::{MK_CONTROL, MK_LBUTTON, MK_SHIFT, MODIFIERKEYS_FLAGS};
+use windows::Win32::System::SystemServices::{MK_CONTROL, MK_LBUTTON, MK_RBUTTON, MK_SHIFT, MODIFIERKEYS_FLAGS};
 
 use super::data_object::{
     OwnedPidl, dropped_files, empty_data_object, files_data_object, is_cmdr_drag, mark_as_cmdr_drag, shell_spellings,
@@ -419,9 +419,38 @@ fn cmdrs_own_drag_from_a_phone_is_taken_with_no_files() {
             seen[2],
             TargetEvent::Drop {
                 paths: Vec::new(),
-                position: (1, 1)
+                position: (1, 1),
+                right_button: false,
             }
         );
+    })
+    .expect("enters an apartment");
+}
+
+/// Explorer asks what to do with a right-button drop, and so does Cmdr: the button is up by the
+/// time OLE calls `Drop`, so the target remembers it from the hover.
+#[test]
+fn a_right_button_drag_says_so_on_drop_and_the_next_left_one_doesnt() {
+    in_apartment(|| {
+        clear_intent();
+        let dir = TestDir::new("drop_in_right_button");
+        let data = files_object(&sample_items(&dir));
+        let (target, seen) = recording_target();
+        let ole = Driver(target);
+        ole.enter(&data, MK_RBUTTON, at(4, 4), OFFERED_EFFECTS);
+        ole.over(MK_RBUTTON, at(5, 5), OFFERED_EFFECTS);
+        ole.drop_on(&data, MODIFIERKEYS_FLAGS(0), at(5, 5), OFFERED_EFFECTS);
+        ole.enter(&data, MK_LBUTTON, at(4, 4), OFFERED_EFFECTS);
+        ole.drop_on(&data, MODIFIERKEYS_FLAGS(0), at(4, 4), OFFERED_EFFECTS);
+        let drops: Vec<bool> = seen
+            .borrow()
+            .iter()
+            .filter_map(|event| match event {
+                TargetEvent::Drop { right_button, .. } => Some(*right_button),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(drops, vec![true, false]);
     })
     .expect("enters an apartment");
 }
@@ -478,18 +507,21 @@ fn dropped_windows_paths_reach_the_frontend_as_app_paths() {
     let event = native_drag_drop(TargetEvent::Drop {
         paths: natives.to_vec(),
         position: (30, 40),
+        right_button: true,
     })
     .expect("a drop is a drag-drop event");
     let NativeDragDrop::Drop {
         paths,
         refused,
         position,
+        right_button,
     } = event
     else {
         panic!("expected a drop");
     };
     assert_eq!(paths, vec!["C:/Users/test_user_1/a.txt".to_string()]);
     assert_eq!(refused, 1);
+    assert!(right_button, "the frontend hears which button carried the drop");
     assert!((position.x - 30.0).abs() < f64::EPSILON && (position.y - 40.0).abs() < f64::EPSILON);
 }
 

@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use windows::Win32::System::Ole::{
     DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, MK_ALT,
 };
-use windows::Win32::System::SystemServices::{MK_CONTROL, MK_SHIFT, MODIFIERKEYS_FLAGS};
+use windows::Win32::System::SystemServices::{MK_CONTROL, MK_RBUTTON, MK_SHIFT, MODIFIERKEYS_FLAGS};
 
 use crate::system_events::DragModifiers;
 
@@ -95,6 +95,12 @@ pub(super) fn drop_effect(intent: Option<DropIntent>, allowed: DROPEFFECT) -> DR
     } else {
         DROPEFFECT_NONE
     }
+}
+
+/// Whether the drag OLE reports is held by the right mouse button: Explorer asks what to do when
+/// one drops (Copy here, Move here, Cancel), and so does Cmdr (the `rightDrag` convention).
+pub(super) fn is_right_button_drag(keys: MODIFIERKEYS_FLAGS) -> bool {
+    keys.0 & MK_RBUTTON.0 != 0
 }
 
 /// The modifier keys OLE reports with a drag. There is no Command key on Windows.

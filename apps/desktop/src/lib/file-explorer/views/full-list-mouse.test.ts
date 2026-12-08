@@ -77,6 +77,31 @@ describe('rows we do not own', () => {
   })
 })
 
+// Explorer's right-drag (`rightButtonDrags()`, Windows): a right press arms a drag and nothing
+// else, so a right-click without a drag stays the context menu's.
+describe('a right press where the right button drags', () => {
+  const right = (overrides: Partial<RowMouseDownInput> = {}) =>
+    plan({ event: mouseDown({ button: 2 }), rightButtonDrags: true, ...overrides })
+
+  it('arms a drag of the pressed row, deferring its select, with no rename', () => {
+    const result = right()
+    expect(result).toMatchObject({ kind: 'drag', selectNow: false, startClickToRename: false })
+    expect(result.kind === 'drag' && result.context.type).toBe('single')
+  })
+
+  it('carries the selection without selecting on press', () => {
+    expect(right({ selectedIndices: new Set([2, 3]) })).toMatchObject({
+      kind: 'drag',
+      selectNow: false,
+      context: { type: 'selection' },
+    })
+  })
+
+  it('leaves the ".." row alone, cursor included', () => {
+    expect(right({ index: 0 })).toEqual({ kind: 'ignore' })
+  })
+})
+
 describe('click-to-rename arming', () => {
   // The toggle-modifier case holds Ctrl, the primary modifier on Linux (`row-click.test.ts` has every OS).
   beforeEach(() => withPlatform('linux'))

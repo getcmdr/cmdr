@@ -22,7 +22,7 @@ use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::core::{Ref, implement};
 
 use super::data_object::{dropped_files, is_cmdr_drag};
-use super::effects::{clear_intent, drop_effect, hover_effect, intent, modifiers_of};
+use super::effects::{clear_intent, drop_effect, hover_effect, intent, is_right_button_drag, modifiers_of};
 use crate::system_events::DragModifiers;
 
 /// What the drop target saw, for its sink to send on.
@@ -33,8 +33,13 @@ pub(super) enum TargetEvent {
     Enter { paths: Vec<PathBuf>, position: (i32, i32) },
     /// The drag moved, in client pixels.
     Over { position: (i32, i32) },
-    /// It was dropped here.
-    Drop { paths: Vec<PathBuf>, position: (i32, i32) },
+    /// It was dropped here. `right_button`: the right mouse button carried it, so the frontend
+    /// asks what to do (the `rightDrag` convention).
+    Drop {
+        paths: Vec<PathBuf>,
+        position: (i32, i32),
+        right_button: bool,
+    },
     /// It left, or was cancelled over the window.
     Leave,
     /// The modifier keys changed (and on every enter).
@@ -54,6 +59,9 @@ pub(super) struct DropTarget {
     active: Cell<bool>,
     last_position: Cell<Option<(i32, i32)>>,
     last_modifiers: Cell<Option<DragModifiers>>,
+    /// The drag over the window is held by the right mouse button. Read while it hovers: by
+    /// `Drop` the button is already up, so OLE's key state there no longer says.
+    right_button: Cell<bool>,
 }
 
 impl DropTarget {
@@ -64,6 +72,7 @@ impl DropTarget {
             active: Cell::new(false),
             last_position: Cell::new(None),
             last_modifiers: Cell::new(None),
+            right_button: Cell::new(false),
         }
     }
 
@@ -133,6 +142,7 @@ impl IDropTarget_Impl for DropTarget_Impl {
             clear_intent();
         }
         self.active.set(true);
+        self.right_button.set(is_right_button_drag(grfkeystate));
         let position = self.client_position(pt);
         self.last_position.set(Some(position));
         self.report_modifiers(grfkeystate, true);
@@ -159,6 +169,9 @@ impl IDropTarget_Impl for DropTarget_Impl {
             return Ok(());
         }
         self.report_modifiers(grfkeystate, false);
+        if is_right_button_drag(grfkeystate) {
+            self.right_button.set(true);
+        }
         // OLE calls this on a timer too; a still cursor sends nothing new.
         let position = self.client_position(pt);
         if self.last_position.replace(Some(position)) != Some(position) {
@@ -172,6 +185,7 @@ impl IDropTarget_Impl for DropTarget_Impl {
     fn DragLeave(&self) -> windows::core::Result<()> {
         if self.active.replace(false) {
             self.last_position.set(None);
+            self.right_button.set(false);
             (self.sink)(TargetEvent::Leave);
         }
         Ok(())
@@ -197,6 +211,7 @@ impl IDropTarget_Impl for DropTarget_Impl {
         (self.sink)(TargetEvent::Drop {
             paths,
             position: self.client_position(pt),
+            right_button: self.right_button.replace(false),
         });
         let answered = drop_effect(intent(), offered);
         clear_intent();

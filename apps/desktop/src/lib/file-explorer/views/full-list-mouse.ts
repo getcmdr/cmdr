@@ -24,7 +24,7 @@ import type { startSelectionDragTracking, DragFileInfo } from '../drag/drag-drop
 export type DragContext = Parameters<typeof startSelectionDragTracking>[1]
 
 export type RowMouseDownPlan =
-  /** Not ours: a non-primary button, a click inside the inline rename input, or no entry. */
+  /** Not ours: a non-primary button (bar a right press where it drags), a click inside the inline rename input, or no entry. */
   | { kind: 'ignore' }
   /** The `..` row: move the cursor, no drag tracking. */
   | { kind: 'select' }
@@ -57,6 +57,8 @@ export interface RowMouseDownInput {
   isRenaming: boolean
   /** False when the host pane didn't wire click-to-rename at all. */
   canStartRename: boolean
+  /** True where the right button drags too (`rightButtonDrags()`, Windows). Absent: it doesn't. */
+  rightButtonDrags?: boolean
 }
 
 /** The drag preview needs a name + kind + icon per file, for the cached rows we have. */
@@ -72,21 +74,30 @@ function collectFileInfos(
   return infos
 }
 
+/**
+ * Click-to-rename: pressing the entry already under the cursor, with no modifiers, arms an 800 ms
+ * timer. Pressing any other row cancels a pending one. Drag tracking still runs either way, so the
+ * cursor row stays draggable; crossing the drag threshold cancels the timer.
+ */
+function armsClickToRename(input: RowMouseDownInput): boolean {
+  return (
+    input.index === input.cursorIndex && !blocksClickToRename(input.event) && !input.isRenaming && input.canStartRename
+  )
+}
+
 export function planRowMouseDown(input: RowMouseDownInput): RowMouseDownPlan {
   const { event, index, selectedIndices, getEntryAt, volumeId, currentPath } = input
 
-  if (event.button !== 0) return { kind: 'ignore' }
+  // A right press only arms a drag (where the right button drags): it never moves the cursor,
+  // selects, or starts a rename, so a right-click without a drag stays the context menu's.
+  const rightPress = event.button === 2 && input.rightButtonDrags === true
+  if (event.button !== 0 && !rightPress) return { kind: 'ignore' }
 
   const entry = getEntryAt(index)
   if (!entry) return { kind: 'ignore' }
-  if (entry.name === '..') return { kind: 'select' }
+  if (entry.name === '..') return rightPress ? { kind: 'ignore' } : { kind: 'select' }
 
-  // Click-to-rename: pressing the entry already under the cursor, with no modifiers,
-  // arms an 800 ms timer. Pressing any other row cancels a pending one. Drag tracking
-  // still runs either way, so the cursor row stays draggable; crossing the drag
-  // threshold cancels the timer.
-  const startClickToRename =
-    index === input.cursorIndex && !blocksClickToRename(event) && !input.isRenaming && input.canStartRename
+  const startClickToRename = !rightPress && armsClickToRename(input)
 
   if (selectedIndices.size === 0) {
     const fileInfo: DragFileInfo = { name: entry.name, isDirectory: entry.isDirectory, iconId: entry.iconId }
@@ -122,7 +133,7 @@ export function planRowMouseDown(input: RowMouseDownInput): RowMouseDownPlan {
     return {
       kind: 'drag',
       startClickToRename,
-      selectNow: true,
+      selectNow: !rightPress,
       context: { type: 'paths', paths, sourceVolumeId: volumeId, sourcePath: currentPath, iconId, fileInfos },
     }
   }
@@ -130,7 +141,7 @@ export function planRowMouseDown(input: RowMouseDownInput): RowMouseDownPlan {
   return {
     kind: 'drag',
     startClickToRename,
-    selectNow: true,
+    selectNow: !rightPress,
     context: {
       type: 'selection',
       pane: input.pressedPane,

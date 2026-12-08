@@ -52,7 +52,14 @@ interface DragPosition {
 export type AppPathDragDropEvent =
   | { type: 'enter'; paths: string[]; refused: number; position: DragPosition }
   | { type: 'over'; position: DragPosition }
-  | { type: 'drop'; paths: string[]; refused: number; position: DragPosition }
+  | {
+      type: 'drop'
+      paths: string[]
+      refused: number
+      position: DragPosition
+      /** The right mouse button carried it (only Cmdr's Windows drop target can tell; absent elsewhere). */
+      rightButton?: boolean
+    }
   | { type: 'leave' }
 
 /**
@@ -119,13 +126,17 @@ export async function onAppPathDragDrop(handler: (event: AppPathDragDropEvent) =
 
 /** A `native-drag-drop` event as the door hands it on: its paths are app paths already. */
 function fromCmdrDropTarget(payload: NativeDragDrop): AppPathDragDropEvent {
-  if (payload.type === 'enter' || payload.type === 'drop') {
+  if (payload.type === 'drop') {
     return {
-      type: payload.type,
+      type: 'drop',
       paths: payload.paths,
       refused: payload.refused,
       position: toCssPixels(payload.position),
+      rightButton: payload.rightButton,
     }
+  }
+  if (payload.type === 'enter') {
+    return { type: 'enter', paths: payload.paths, refused: payload.refused, position: toCssPixels(payload.position) }
   }
   if (payload.type === 'over') return { type: 'over', position: toCssPixels(payload.position) }
   return { type: 'leave' }

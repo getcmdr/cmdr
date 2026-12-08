@@ -12,7 +12,7 @@
         MenuAnchor,
     } from '#lib/tauri-commands/index.js'
     import { calculateVirtualWindow, getScrollToPosition } from './virtual-scroll'
-    import { startSelectionDragTracking } from '../drag/drag-drop'
+    import { rightButtonDrags, startSelectionDragTracking } from '../drag/drag-drop'
     import {
         computeDragAutoScrollStep,
         type DragAutoScrollFrameResult,
@@ -740,11 +740,23 @@
             usingStaticEntries,
             isRenaming: renameState?.active ?? false,
             canStartRename: onStartRename !== undefined,
+            rightButtonDrags: rightButtonDrags(),
         })
 
         if (plan.kind === 'ignore') return
         if (plan.kind === 'select') {
             onSelect(rowSelectPayload(event, index))
+            return
+        }
+        if (event.button === 2) {
+            // A right press only arms a drag: the row it carries gets the cursor once the drag
+            // starts, and a right-click without one stays the context menu's.
+            startSelectionDragTracking(event, plan.context, {
+                onDragStart: () => {
+                    onSelect(rowSelectPayload(event, index))
+                },
+                onDragInitiate,
+            })
             return
         }
 

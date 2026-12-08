@@ -5,8 +5,10 @@
  */
 
 import { getPlatform } from '#lib/platform/index.js'
+import { tString } from '#lib/intl/messages.svelte.js'
 import { readClipboardText } from '#lib/tauri-commands/index.js'
 import { isKeyboardContextMenu, type ContextMenuHost, type MenuPoint } from './context-menu-host.svelte'
+import { DROP_CHOICE_MENU_LABEL, dropChoiceOf, dropChoiceRows, type DropChoice } from './drop-choice-menu'
 import {
   readTextFieldFacts,
   restoreSelection,
@@ -25,6 +27,31 @@ export function setWindowContextMenuHost(next: ContextMenuHost): () => void {
   return () => {
     if (host === next) host = null
   }
+}
+
+/**
+ * Asks what a right-button drop at `at` (viewport CSS pixels) does: Copy here, Move here, or
+ * Cancel (`drop-choice-menu.ts`). Resolves with the pick, `null` when the person cancelled or
+ * dismissed the menu, or `'noMenu'` when this window draws no in-page menu.
+ */
+export function askDropChoice(at: MenuPoint, suggested: DropChoice): Promise<DropChoice | null | 'noMenu'> {
+  const current = host
+  if (!current) return Promise.resolve('noMenu')
+  return new Promise((resolve) => {
+    let choice: DropChoice | null = null
+    current.open({
+      rows: dropChoiceRows(suggested),
+      at,
+      label: tString(DROP_CHOICE_MENU_LABEL),
+      onPick: (menuId) => {
+        choice = dropChoiceOf(menuId)
+        return Promise.resolve()
+      },
+      onSettled: () => {
+        resolve(choice)
+      },
+    })
+  })
 }
 
 /** Where a text field's menu opens: the pointer, or for a key the point the engine named inside the field, else under it. */

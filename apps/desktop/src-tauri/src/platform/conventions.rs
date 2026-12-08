@@ -26,6 +26,8 @@ pub struct PlatformConventions {
     pub context_menus: ContextMenus,
     /// Which keys held during a drag force a copy or a move.
     pub drop_modifiers: DropModifiers,
+    /// What a drag with the right mouse button does.
+    pub right_drag: RightDrag,
     /// How the OS draws its standard folders' icons (Documents, Downloads, …), which decides
     /// whether Cmdr's gold folder recolor may touch them.
     pub standard_folder_icons: StandardFolderIcons,
@@ -161,6 +163,18 @@ pub enum DropModifiers {
     ControlCopiesShiftMoves,
 }
 
+/// What a drag with the right mouse button does, as the platform's file manager has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum RightDrag {
+    /// Nothing: the right button opens the context menu and never drags (Finder, and Linux, where
+    /// Cmdr can't tell which button a drop came from).
+    None,
+    /// It drags, and the drop asks what to do: Copy here, Move here, or Cancel (Explorer). Cmdr's
+    /// drop target reads the button from OLE (`drop_target.rs`).
+    AsksOnDrop,
+}
+
 /// A screen reader a platform's users run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -227,6 +241,7 @@ pub(crate) const fn conventions_on(desktop: Desktop) -> PlatformConventions {
             hidden_menu_bar: HiddenMenuBar::None,
             context_menus: ContextMenus::Native,
             drop_modifiers: DropModifiers::OptionCopiesCommandMoves,
+            right_drag: RightDrag::None,
             standard_folder_icons: StandardFolderIcons::AccentTinted,
             screen_readers: &[ScreenReader::VoiceOver],
             linux_desktop: None,
@@ -242,6 +257,7 @@ pub(crate) const fn conventions_on(desktop: Desktop) -> PlatformConventions {
             // In the page, so the bar's flyouts and the right-click menus share one look (D5).
             context_menus: ContextMenus::InPage,
             drop_modifiers: DropModifiers::ControlCopiesShiftMoves,
+            right_drag: RightDrag::AsksOnDrop,
             standard_folder_icons: StandardFolderIcons::OwnColors,
             screen_readers: &[ScreenReader::Jaws, ScreenReader::Nvda, ScreenReader::Narrator],
             linux_desktop: None,
@@ -269,6 +285,8 @@ pub(crate) const fn conventions_on(desktop: Desktop) -> PlatformConventions {
             context_menus: ContextMenus::Native,
             // Nautilus, Dolphin, and Thunar all read Ctrl and Shift the way Explorer does.
             drop_modifiers: DropModifiers::ControlCopiesShiftMoves,
+            // wry's GTK drop says nothing of the button, and Cmdr drags nothing out on Linux.
+            right_drag: RightDrag::None,
             // Linux shows a standard folder as the generic folder today (`icons/CLAUDE.md`), so
             // it's recolored like the rest.
             standard_folder_icons: StandardFolderIcons::AccentTinted,
@@ -457,6 +475,18 @@ mod tests {
                 DropModifiers::ControlCopiesShiftMoves
             };
             assert_eq!(conventions_on(desktop).drop_modifiers, expected, "{desktop:?}");
+        }
+    }
+
+    #[test]
+    fn only_windows_asks_what_a_right_button_drop_does() {
+        for desktop in Desktop::ALL {
+            let expected = if desktop == Desktop::Windows {
+                RightDrag::AsksOnDrop
+            } else {
+                RightDrag::None
+            };
+            assert_eq!(conventions_on(desktop).right_drag, expected, "{desktop:?}");
         }
     }
 

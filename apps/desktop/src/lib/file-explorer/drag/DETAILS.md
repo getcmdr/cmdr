@@ -536,6 +536,28 @@ Finder's (Option copies, Cmd or Shift moves) on macOS, Explorer's (Ctrl copies, 
 Ctrl+Shift copies (Cmdr makes no links; Ctrl wins as Option does), and Alt or the Windows key force nothing.
 `isForcedCopyDrag` follows it, so a background drop in its own pane duplicates with Ctrl on Windows.
 
+### Right-button drags
+
+The `rightDrag` convention (`platform/conventions.rs`) says whether the right button drags: `asksOnDrop` on Windows
+(Explorer's right-drag), `none` on macOS (Finder has none) and Linux (wry's GTK drop doesn't say which button carried
+it, and Cmdr drags nothing out there).
+
+- **Drag start**: where it's `asksOnDrop` (`drag-drop.ts::rightButtonDrags`), a right press on a row arms the same drag
+  tracking a left one does (`full-list-mouse.ts::planRowMouseDown`, `BriefList.svelte::handleRightPress`), but never
+  moves the cursor, selects, or starts a rename on press: the pressed row gets the cursor only once the drag starts, so
+  a right-click with no drag stays the context menu's. Crossing the threshold also arms a one-shot `contextmenu`
+  swallower until the next press, in case the release raises one after OLE's drag loop ends.
+- **The button on drop**: OLE's key state at `Drop` no longer holds the released button, so `drop_target.rs` remembers
+  `MK_RBUTTON` from `DragEnter` / `DragOver` and sends `rightButton` on `native-drag-drop`'s drop. That covers drags
+  from Explorer and Cmdr's own (`SHDoDragDrop`'s default drop source runs a right-button drag as well; unverified on a
+  real Windows machine, 2026-12-08). The drop still answers its source Copy at most.
+- **The menu**: `handleDrop` runs every guard first (no target, same pane, into itself), then asks through
+  `#lib/context-menu/window-context-menu.ts::askDropChoice`: Copy here, Move here, a line, Cancel, the plain drop's
+  operation first where Explorer puts its bold default (`drop-choice-menu.ts`). A pick opens the transfer dialog with
+  that operation; Cancel or a dismissal reports `drop_received{outcome: cancelled}` and does nothing. No "Create
+  shortcuts here": Cmdr makes no links.
+- **A right-drag out to Explorer** gets Explorer's own menu: the target asks there, not Cmdr.
+
 ## Tests
 
 - **The drag-drop controller suite is split in two on purpose**: `drag-drop-controller.svelte.test.ts` (handler

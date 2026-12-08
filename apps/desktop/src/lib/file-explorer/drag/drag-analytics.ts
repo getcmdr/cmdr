@@ -36,6 +36,8 @@ export type DropOutcome =
   | 'samePane'
   /** Blocked: the target is the source itself, or inside it. */
   | 'selfDescendant'
+  /** A right-button drop whose Copy here / Move here menu the person cancelled or dismissed. */
+  | 'cancelled'
   /**
    * Another app dropped file promises or image bytes (a browser image, a Mail
    * attachment): the Copy dialog opens once the backend has the files

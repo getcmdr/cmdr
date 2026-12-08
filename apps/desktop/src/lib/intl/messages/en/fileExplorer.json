@@ -3678,6 +3678,23 @@
   "@fileExplorer.drop.uncrossedPaths": {
     "description": "Warning toast after the user dropped files or folders from another app (for example File Explorer or Finder) onto a pane or the Ask Cmdr box, and the system named at least one of them in a form Cmdr can’t read as a place on disk (a rare system-internal location, or a name with unusual characters). Nothing was copied, moved, or attached; the user can try again without the items Cmdr couldn’t read. One message covers a drop onto a file pane (no copy or move) and onto the Ask Cmdr box (no attachment), and any number of unreadable items, one or many. Avoid the words \"error\" and \"failed\". Keep \"Cmdr\" as is (the app’s name)."
   },
+  "fileExplorer.drop.choice.label": "Drop",
+  "@fileExplorer.drop.choice.label": {
+    "description": "Accessible name of the small menu that pops up when the user drags files with the RIGHT mouse button and lets go over a pane (Windows only, as in File Explorer). Screen readers announce it as the menu's name. The menu asks what to do with the dropped files: copy them here, move them here, or cancel. A noun for the act of dropping, one or two words.",
+    "visibility": "screenReader"
+  },
+  "fileExplorer.drop.choice.copyHere": "Copy here",
+  "@fileExplorer.drop.choice.copyHere": {
+    "description": "Item in the menu that pops up after the user drags files or folders with the RIGHT mouse button and lets go over a pane or folder (Windows only). Picking it copies the dragged items into the folder they were dropped on. Use the same words File Explorer uses for its own right-drag menu in your language (Windows' \"Copy here\")."
+  },
+  "fileExplorer.drop.choice.moveHere": "Move here",
+  "@fileExplorer.drop.choice.moveHere": {
+    "description": "Item in the menu that pops up after the user drags files or folders with the RIGHT mouse button and lets go over a pane or folder (Windows only). Picking it moves the dragged items into the folder they were dropped on. Use the same words File Explorer uses for its own right-drag menu in your language (Windows' \"Move here\")."
+  },
+  "fileExplorer.drop.choice.cancel": "Cancel",
+  "@fileExplorer.drop.choice.cancel": {
+    "description": "Last item in the menu that pops up after the user drags files or folders with the RIGHT mouse button and lets go over a pane or folder (Windows only). Picking it does nothing: nothing is copied or moved. Use the same word File Explorer uses for its own right-drag menu in your language (Windows' \"Cancel\")."
+  },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} from {appName} ({host})",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
     "description": "The source line of the Copy dialog after the user dropped a file from another app that doesn’t hand over real files (an image dragged out of Chrome or Safari, a Mail attachment). Cmdr received the file into a temporary folder, so instead of a folder path the line says what the file is and where it came from. Example: “cat.jpg from Google Chrome (example.com)”.",

@@ -173,12 +173,17 @@ fn native_drag_drop(event: TargetEvent) -> Result<NativeDragDrop, DragModifiers>
                 position: point(position),
             }
         }
-        TargetEvent::Drop { paths, position } => {
+        TargetEvent::Drop {
+            paths,
+            position,
+            right_button,
+        } => {
             let (paths, refused) = crossed(&paths);
             NativeDragDrop::Drop {
                 paths,
                 refused,
                 position: point(position),
+                right_button,
             }
         }
         TargetEvent::Over { position } => NativeDragDrop::Over {
