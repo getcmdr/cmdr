@@ -76,6 +76,12 @@
         /** Use blurred overlay (0.6 opacity + backdrop-filter) instead of plain 0.4 opacity */
         blur?: boolean
         ariaDescribedby?: string
+        /**
+         * Makes the title a polite live region, so a screen reader says each NEW title while the
+         * dialog stays open ("Scanning to copy…" → "Copying…" → "Copied 3 files"). For a dialog
+         * whose title is its status; the first title is the dialog's name and is never repeated.
+         */
+        announceTitleChanges?: boolean
         /** Inline style string for the dialog container (sizing, colors) */
         containerStyle?: string
         /**
@@ -198,6 +204,7 @@
         draggable = true,
         blur = false,
         ariaDescribedby,
+        announceTitleChanges = false,
         containerStyle = '',
         resizable = false,
         restoreHeight = null,
@@ -791,7 +798,11 @@
         <div class="modal-content">
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div class="dialog-title-bar" class:draggable bind:this={titleBarElement} onpointerdown={handleTitlePointerDown}>
-                <h2 id={titleId}>
+                <h2
+                    id={titleId}
+                    aria-live={announceTitleChanges ? 'polite' : undefined}
+                    aria-atomic={announceTitleChanges ? 'true' : undefined}
+                >
                     {@render title()}
                 </h2>
             </div>

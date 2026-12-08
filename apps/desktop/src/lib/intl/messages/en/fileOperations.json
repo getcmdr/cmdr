@@ -1607,6 +1607,16 @@
     },
     "screenshot": "conflict-dialog.png"
   },
+  "fileOperations.transferProgress.milestoneAnnouncement": "{percentText} done",
+  "@fileOperations.transferProgress.milestoneAnnouncement": {
+    "description": "What a screen reader says, politely and once each, when a running copy, move, delete, or trash operation reaches a quarter, half, and three quarters of its work, for example “25% done”. Screen-reader only, never shown. Keep it short: it may interrupt nothing, and it’s read while the person does other things.",
+    "placeholders": {
+      "percentText": "how far the operation is, already formatted as a percentage in the reader’s language (e.g. 25%)"
+    },
+    "visibility": "screenReader",
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
+  },
   "fileOperations.transferProgress.sizeEstimateNote": "This is an estimate: we don’t know the exact size yet.",
   "@fileOperations.transferProgress.sizeEstimateNote": {
     "description": "One line under the size progress bar of a running copy or move, shown while one of the files is a compressed file (like a .gz) whose real size only shows once it has been read to the end. The bar and the time left then come from how much of the compressed file has been read, and the total size beside the bar is a guess that firms up as the copy goes. Tells the person why the numbers are approximate. Appears in the copy/move progress dialog and in the rows of the operation queue window. It disappears once the size is known.",

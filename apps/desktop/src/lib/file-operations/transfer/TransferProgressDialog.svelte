@@ -34,7 +34,9 @@
     import RollbackConfirmDialog from '../RollbackConfirmDialog.svelte'
     import AlertDialog from '#lib/ui/AlertDialog.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
-    import { formatInteger } from '#lib/intl/number-format.js'
+    import { formatInteger, getNumberFormatter } from '#lib/intl/number-format.js'
+    import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
+    import { crossedMilestone, progressFraction } from '../progress-milestones'
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import { stallNoticeFor, waitLineFor } from './transfer-stall'
     import TransferStallNotice from './TransferStallNotice.svelte'
@@ -371,6 +373,28 @@
      *  landed: the first file still opening, or a response still arriving. */
     const waitLine = $derived(waitLineFor(progress.activity))
 
+    /** Says each quarter of the work once, politely (`../progress-milestones.ts`), while the
+     *  bars are moving forward. A new phase (a move's removal of the originals) starts its
+     *  own count; a pause, a cancel, a reversal, a clash, or the done state says nothing
+     *  here, since the title already says each of those (`announceTitleChanges`). */
+    let milestoneAnnouncer: { announce: (message: string) => void } | undefined = $state()
+    let lastMilestone = 0
+    let milestonePhase: typeof phase = null
+    const workFraction = $derived(progressFraction({ bytesDone, bytesTotal, filesDone, filesTotal }))
+    $effect(() => {
+        if (phase !== milestonePhase) {
+            milestonePhase = phase
+            lastMilestone = 0
+        }
+        if (workFraction === null || phase === null || isScanning || isPaused) return
+        if (isCancelling || isRollingBack || conflictEvent || done !== null) return
+        const milestone = crossedMilestone(lastMilestone, workFraction)
+        if (milestone === null) return
+        lastMilestone = milestone
+        const percentText = getNumberFormatter({ style: 'percent' }).format(milestone / 100)
+        milestoneAnnouncer?.announce(tString('fileOperations.transferProgress.milestoneAnnouncement', { percentText }))
+    })
+
     /** The operation is counting, not yet writing. One flag for the whole scan
      *  phase: the preview the backend waits on and its own foolproof re-scan
      *  both arrive as `write-progress` in `phase: 'scanning'`. */
@@ -622,6 +646,7 @@
           }}
     onescape={conflictEvent ? undefined : handleEscape}
     ariaDescribedby={showDirection && !conflictEvent ? DIRECTION_ID : undefined}
+    announceTitleChanges
     containerStyle={conflictEvent ? conflictDialogWidthStyle(DIALOG_WIDTH_PX) : DIALOG_WIDTH_STYLE}
     resizable={treeOperationId !== null && !conflictEvent ? true : 'horizontal'}
     restoreHeight={rememberedHeight}
@@ -678,6 +703,9 @@
             {tString('fileOperations.transferProgress.titleActive', { gerund: gerundKind })}
         {/if}
     {/snippet}
+
+    <!-- Inside the dialog: `aria-modal` hides everything outside it from a screen reader. -->
+    <LiveAnnouncer bind:this={milestoneAnnouncer} data-progress-milestones />
 
     {#if !isDeleteOrTrash && conflictEvent}
         <TransferConflictDialog

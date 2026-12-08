@@ -1471,6 +1471,19 @@ keep their own flows, and a backgrounded operation has no dialog to keep. It app
   is `aria-disabled` with the reason. Offered for copy, move, trash, and compress with the operation log recording; ❌
   never for a delete (nothing to restore), an archive edit, or a reversal.
 
+## What a screen reader hears (progress dialog)
+
+The bars aren't live: NVDA beeps any visible progress bar's change, while Narrator and VoiceOver say nothing until focus
+lands on one (task 64). So the dialog speaks in two polite places, both inside the `aria-modal` dialog (anything outside
+it is hidden from a reader):
+
+- **The title** (`ModalDialog`'s `announceTitleChanges`): each new phase ("Scanning to copy…" → "Copying…" → "Paused" →
+  "Copied 3 files") is said once. The first title is the dialog's name, so opening doesn't double it.
+- **Each quarter of the work, once** (`../progress-milestones.ts` into a `LiveAnnouncer`): "25% done", off the bytes
+  when their total is known, else the count. A jump across two quarters says the higher one; a new phase (a move's
+  removal of the originals) starts its own count; a pause, cancel, reversal, clash, or the done state says nothing
+  there, since the title says each. 100% is the done title's. Pinned in `TransferProgressDialog.done.test.ts`.
+
 ## Pause, Queue, and auto-queue (progress dialog)
 
 `TransferProgressDialog` exposes three operation-manager controls during the active copy/move/delete phases, alongside

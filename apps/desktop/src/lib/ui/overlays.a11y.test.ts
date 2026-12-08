@@ -163,6 +163,24 @@ describe('ModalDialog a11y', () => {
     await expectNoA11yViolations(target)
   })
 
+  it('renders without violations with a live title (a status dialog), still named by it', async () => {
+    const target = container()
+    mount(ModalDialog, {
+      target,
+      props: {
+        titleId: 'test-dialog-title',
+        title: titleSnippet,
+        children: bodySnippet,
+        announceTitleChanges: true,
+      },
+    })
+    await tick()
+    const heading = target.querySelector('#test-dialog-title')
+    expect(heading?.getAttribute('aria-live')).toBe('polite')
+    expect(target.querySelector('[role="dialog"]')?.getAttribute('aria-labelledby')).toBe('test-dialog-title')
+    await expectNoA11yViolations(target)
+  })
+
   it('renders without violations under the arming guard, its line announced', async () => {
     const target = container()
     const footer = createRawSnippet(() => ({ render: () => `<button class="btn btn-primary">Copy</button>` }))

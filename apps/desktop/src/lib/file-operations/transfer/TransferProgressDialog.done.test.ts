@@ -3,6 +3,8 @@
  * window open when a file operation finishes" on, a completed copy stays up with
  * a past-tense title, full bars, a summary, Close instead of Cancel, and every
  * way out (Close, Enter, Escape, ×) closing it. Undo waits for `write-settled`.
+ * Plus what a screen reader hears on the way there: each new title, and each
+ * quarter of the work once (task 64, Narrator says nothing of a bar's change).
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -274,6 +276,86 @@ describe('TransferProgressDialog, done state', () => {
     await flushPromises()
 
     expect(onDoneClosed).not.toHaveBeenCalled()
+
+    void unmount(component)
+  })
+})
+
+describe('TransferProgressDialog, what a screen reader hears', () => {
+  async function mountRunning() {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const component = mount(TransferProgressDialog, {
+      target,
+      props: {
+        operationType: 'copy',
+        sourcePaths: ['/Users/test/a.txt'],
+        sourceFolderPath: '/Users/test',
+        destinationPath: '/Users/dest',
+        previewId: null,
+        sourceVolumeId: 'root',
+        destVolumeId: 'root',
+        conflictResolution: 'skip',
+        onComplete: vi.fn(),
+        onDoneClosed: vi.fn(),
+        onCancelled: vi.fn(),
+        onError: vi.fn(),
+      },
+    })
+    await flushPromises()
+    if (!hooks.progress) throw new Error('subscribers never registered')
+    const progress = hooks.progress
+    const tickAt = async (bytesDone: number) => {
+      progress({
+        operationId: 'op-1',
+        operationType: 'copy',
+        phase: 'copying',
+        currentFile: 'a.txt',
+        filesDone: 1,
+        filesTotal: 5,
+        bytesDone,
+        bytesTotal: 1000,
+      })
+      await flushPromises()
+    }
+    return { component, target, tickAt }
+  }
+
+  function milestoneRegion(target: HTMLElement): HTMLElement {
+    const region = target.querySelector<HTMLElement>('[data-progress-milestones]')
+    if (!region) throw new Error('no milestone region')
+    return region
+  }
+
+  it('makes the title a polite live region, so each new phase and the done line are said', async () => {
+    const { component, target } = await mountRunning()
+
+    const heading = target.querySelector('.dialog-title-bar h2')
+    expect(heading?.getAttribute('aria-live')).toBe('polite')
+    expect(heading?.getAttribute('aria-atomic')).toBe('true')
+
+    void unmount(component)
+  })
+
+  it('says each quarter once, inside the dialog, and nothing between them', async () => {
+    const { component, target, tickAt } = await mountRunning()
+    const region = milestoneRegion(target)
+    expect(region.closest('[aria-modal="true"]')).not.toBeNull()
+    expect(region.getAttribute('aria-live')).toBe('polite')
+
+    await tickAt(100)
+    expect(region.textContent).toBe('')
+
+    await tickAt(300)
+    await vi.waitFor(() => {
+      expect(region.textContent).toBe('25% done')
+    })
+
+    // A jump across two quarters says only the higher one.
+    await tickAt(800)
+    await vi.waitFor(() => {
+      expect(region.textContent).toBe('75% done')
+    })
 
     void unmount(component)
   })

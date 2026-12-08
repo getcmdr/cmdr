@@ -118,32 +118,33 @@ Reach for a sheet when you have a multi-step flow the user must commit to. Reach
 
 Props:
 
-| Prop                  | Type                          | Notes                                                                 |
-| --------------------- | ----------------------------- | --------------------------------------------------------------------- |
-| `titleId`             | `string`                      | Used for `aria-labelledby`                                            |
-| `title`               | Snippet                       | Rendered as `<h2>` in the title bar (left-aligned)                    |
-| `children`            | Snippet                       | Dialog body                                                           |
-| `footer`              | Snippet?                      | Action buttons, rendered in a right-aligned `.modal-footer`           |
-| `footerLeading`       | Snippet?                      | Content pinned left on the footer row; buttons stay right-aligned     |
-| `footerNote`          | Snippet?                      | One quiet line on its own row under the buttons (a hint)              |
-| `dialogId`            | `SoftDialogId?`               | Auto-calls `notifyDialogOpened`/`notifyDialogClosed` on mount/destroy |
-| `onclose`             | `() => void`?                 | Renders × button; also called on Escape                               |
-| `onescape`            | `() => void`?                 | Escape runs this instead of `onclose` (needs `onclose`; × unchanged)  |
-| `draggable`           | `boolean`                     | Default `true`. Title bar drag moves the dialog.                      |
-| `blur`                | `boolean`                     | `true` → 0.6 opacity + `backdrop-filter: blur(4px)` overlay           |
-| `containerStyle`      | `string`                      | Inline style appended to the dialog element (for sizing, colors)      |
-| `role`                | `'dialog'` \| `'alertdialog'` | Default `'dialog'`                                                    |
-| `growDownward`        | `boolean`                     | Default `false`. Pins the top edge so a growing body extends downward |
-| `align`               | `'center'` \| `'top'`         | Default `'center'`. `'top'` drops the panel 10vh from the overlay top |
-| `fillBody`            | `boolean`                     | Default `false`. Fixed-height frame; the body absorbs the slack       |
-| `resizable`           | `boolean` \| `'horizontal'`   | Default `false`. Drag any edge or corner; `'horizontal'` locks height |
-| `restoreHeight`       | `number \| null`              | A height the caller remembered; taken once vertical resizing is on    |
-| `onResizeEnd`         | `(size: DraggedSize) => void` | A resize drag ended at this size (`null` on an axis it never set)     |
-| `ownsKeyboard`        | `boolean`                     | Default `false`. Forwards EVERY key to `onkeydown`, Escape included   |
-| `overlayClass`        | `string`                      | Extra class on the overlay, for a shared dialog's stable test hook    |
-| `closeOnOverlayClick` | `boolean`                     | Default `false`. Scrim click dismisses (see § "Scrim clicks")         |
-| `topmost`             | `boolean`                     | Default `false`. Renders at `--z-modal-top`, above every other modal  |
-| `keyScope`            | `CommandScope?`               | Its Alt+letter commands keep their letters (§ Platform conventions)   |
+| Prop                   | Type                          | Notes                                                                          |
+| ---------------------- | ----------------------------- | ------------------------------------------------------------------------------ |
+| `titleId`              | `string`                      | Used for `aria-labelledby`                                                     |
+| `title`                | Snippet                       | Rendered as `<h2>` in the title bar (left-aligned)                             |
+| `children`             | Snippet                       | Dialog body                                                                    |
+| `footer`               | Snippet?                      | Action buttons, rendered in a right-aligned `.modal-footer`                    |
+| `footerLeading`        | Snippet?                      | Content pinned left on the footer row; buttons stay right-aligned              |
+| `footerNote`           | Snippet?                      | One quiet line on its own row under the buttons (a hint)                       |
+| `dialogId`             | `SoftDialogId?`               | Auto-calls `notifyDialogOpened`/`notifyDialogClosed` on mount/destroy          |
+| `onclose`              | `() => void`?                 | Renders × button; also called on Escape                                        |
+| `onescape`             | `() => void`?                 | Escape runs this instead of `onclose` (needs `onclose`; × unchanged)           |
+| `draggable`            | `boolean`                     | Default `true`. Title bar drag moves the dialog.                               |
+| `blur`                 | `boolean`                     | `true` → 0.6 opacity + `backdrop-filter: blur(4px)` overlay                    |
+| `containerStyle`       | `string`                      | Inline style appended to the dialog element (for sizing, colors)               |
+| `role`                 | `'dialog'` \| `'alertdialog'` | Default `'dialog'`                                                             |
+| `announceTitleChanges` | `boolean`                     | The `<h2>` becomes a polite live region: a status dialog's NEW titles are said |
+| `growDownward`         | `boolean`                     | Default `false`. Pins the top edge so a growing body extends downward          |
+| `align`                | `'center'` \| `'top'`         | Default `'center'`. `'top'` drops the panel 10vh from the overlay top          |
+| `fillBody`             | `boolean`                     | Default `false`. Fixed-height frame; the body absorbs the slack                |
+| `resizable`            | `boolean` \| `'horizontal'`   | Default `false`. Drag any edge or corner; `'horizontal'` locks height          |
+| `restoreHeight`        | `number \| null`              | A height the caller remembered; taken once vertical resizing is on             |
+| `onResizeEnd`          | `(size: DraggedSize) => void` | A resize drag ended at this size (`null` on an axis it never set)              |
+| `ownsKeyboard`         | `boolean`                     | Default `false`. Forwards EVERY key to `onkeydown`, Escape included            |
+| `overlayClass`         | `string`                      | Extra class on the overlay, for a shared dialog's stable test hook             |
+| `closeOnOverlayClick`  | `boolean`                     | Default `false`. Scrim click dismisses (see § "Scrim clicks")                  |
+| `topmost`              | `boolean`                     | Default `false`. Renders at `--z-modal-top`, above every other modal           |
+| `keyScope`             | `CommandScope?`               | Its Alt+letter commands keep their letters (§ Platform conventions)            |
 
 **The panel surface is `--color-bg-dialog`**, not `--color-bg-secondary`. It's the opaque twin of the settings window's
 backdrop, deliberately one step off `--color-bg-secondary` (the `SectionCard` fill), so a card, a details box, or any

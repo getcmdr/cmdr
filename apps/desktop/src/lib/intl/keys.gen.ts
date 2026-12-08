@@ -3341,6 +3341,7 @@ export type MessageKey =
   | 'fileOperations.transferProgress.itemProgressValueText'
   | 'fileOperations.transferProgress.itemsLeft'
   | 'fileOperations.transferProgress.lookAlikeHint'
+  | 'fileOperations.transferProgress.milestoneAnnouncement'
   | 'fileOperations.transferProgress.newFileLabel'
   | 'fileOperations.transferProgress.newFolderLabel'
   | 'fileOperations.transferProgress.newLabel'
