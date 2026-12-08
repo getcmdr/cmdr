@@ -12,12 +12,12 @@ fn dated_volume() -> InMemoryVolume {
     InMemoryVolume::with_entries(
         "Test",
         vec![
-            FileEntry::new("dated".to_string(), "/dated".to_string(), true, false),
+            FileEntry::test_row("dated", "/dated", true, false),
             FileEntry {
                 modified_at: Some(1_700_000_300),
                 created_at: Some(1_700_000_100),
                 added_at: Some(1_700_000_200),
-                ..FileEntry::new("file.txt".to_string(), "/dated/file.txt".to_string(), false, false)
+                ..FileEntry::test_row("file.txt", "/dated/file.txt", false, false)
             },
         ],
     )
@@ -78,10 +78,7 @@ async fn the_dates_contract_catches_a_listed_added_date_left_unclaimed() {
 #[tokio::test]
 #[should_panic(expected = "must hold at least one entry")]
 async fn the_dates_contract_refuses_an_empty_fixture() {
-    let volume = InMemoryVolume::with_entries(
-        "Test",
-        vec![FileEntry::new("empty".to_string(), "/empty".to_string(), true, false)],
-    );
+    let volume = InMemoryVolume::with_entries("Test", vec![FileEntry::test_row("empty", "/empty", true, false)]);
 
     conformance::assert_listing_dates_are_claimed(&volume, Path::new("/empty")).await;
 }

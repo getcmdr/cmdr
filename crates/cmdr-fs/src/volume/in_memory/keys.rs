@@ -8,8 +8,9 @@ use std::collections::HashMap;
 
 use super::{InMemoryEntry, InMemoryVolume};
 use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic, PathFlavor, RelativeAppPath};
+use crate::entry::FileEntry;
 use crate::os_error::OsErrorClass;
-use crate::volume::VolumeError;
+use crate::volume::{NotAChildName, VolumeError};
 
 impl InMemoryVolume {
     /// Normalizes a path relative to the volume root: empty or `.` is `/`, a path
@@ -117,6 +118,17 @@ pub(super) fn shown(path: &AppPath) -> String {
 /// `path`'s last name, as a listing shows it (empty at a root).
 pub(super) fn name_of(path: &AppPath) -> String {
     path.file_name().map(lossy).unwrap_or_default()
+}
+
+/// The row an entry at `path` lists as: its [`name_of`] and [`shown`] text through the listed
+/// doors (`FileEntry::from_listed_text`), so its wire text is that text byte for byte.
+///
+/// # Errors
+///
+/// `InvalidName` for a root (no name to list it by) or a name the listed door refuses (a NUL).
+pub(super) fn listed_row(path: &AppPath, is_dir: bool, is_symlink: bool) -> Result<FileEntry, VolumeError> {
+    FileEntry::from_listed_text(&name_of(path), &shown(path), is_dir, is_symlink)
+        .map_err(|_| VolumeError::from(NotAChildName(shown(path))))
 }
 
 /// Whether `text` names its own root, as `Path::is_absolute` read it on this host,

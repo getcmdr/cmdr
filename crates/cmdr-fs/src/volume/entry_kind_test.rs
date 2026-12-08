@@ -8,7 +8,7 @@ use crate::entry::FileEntry;
 use crate::volume::{InMemoryVolume, Volume};
 
 fn entry(is_directory: bool, is_symlink: bool) -> FileEntry {
-    FileEntry::new("album".to_string(), "/album".to_string(), is_directory, is_symlink)
+    FileEntry::test_row("album", "/album", is_directory, is_symlink)
 }
 
 #[test]

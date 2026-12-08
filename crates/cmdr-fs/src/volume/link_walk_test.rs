@@ -40,7 +40,7 @@ impl Volume for RepeatingNodeShare {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { Ok(FileEntry::new("d".into(), path.as_str().to_owned(), true, false)) })
+        Box::pin(async move { Ok(FileEntry::test_row("d", path.as_str(), true, false)) })
     }
     fn entry_kind<'a>(
         &'a self,
@@ -117,7 +117,7 @@ impl Volume for CountingShare {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { Ok(FileEntry::new("d".into(), path.as_str().to_owned(), true, false)) })
+        Box::pin(async move { Ok(FileEntry::test_row("d", path.as_str(), true, false)) })
     }
     fn entry_kind<'a>(
         &'a self,

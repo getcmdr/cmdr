@@ -203,7 +203,7 @@ fn a_replaced_directory_is_one_change_however_many_entries_it_carries() {
 
     let entries: Vec<FileEntry> = (0..250)
         .map(|i| {
-            FileEntry::new(
+            FileEntry::test_row(
                 format!("file-{i}.txt"),
                 format!("/share/big/file-{i}.txt"),
                 false,
@@ -281,7 +281,7 @@ fn local_watch_coverage_is_none_unless_a_pane_watches_that_exact_path() {
 /// by name, so a walker's order is stable from run to run.
 #[test]
 fn a_detached_host_sorts_a_listing_folders_first_then_by_name_bytes() {
-    let entry = |name: &str, is_dir: bool| FileEntry::new(name.to_string(), format!("/d/{name}"), is_dir, false);
+    let entry = |name: &str, is_dir: bool| FileEntry::test_row(name, format!("/d/{name}"), is_dir, false);
     let mut entries = vec![
         entry("b.txt", false),
         entry("Z-folder", true),
@@ -292,7 +292,7 @@ fn a_detached_host_sorts_a_listing_folders_first_then_by_name_bytes() {
     VolumeHost::detached().listings().sort_listing(&mut entries);
 
     assert_eq!(
-        entries.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+        entries.iter().map(|e| e.name.wire().into_owned()).collect::<Vec<_>>(),
         ["Z-folder", "a-folder", "B.txt", "b.txt"]
     );
 }

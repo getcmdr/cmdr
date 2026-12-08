@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use super::{InMemoryEntry, InMemoryVolume, app_of, app_verbatim, name_of, shown, slash, std_of};
+use super::{InMemoryEntry, InMemoryVolume, app_of, app_verbatim, slash, std_of};
 use crate::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use crate::entry::FileEntry;
 use crate::ignore_poison::RwLockIgnorePoison;
@@ -33,7 +33,8 @@ impl InMemoryVolume {
     pub fn plant_symlink(&self, path: &Path, target: &Path) {
         let normalized = self.normalize(&app_of(path)).into_owned();
         let mut entries = self.entries.write_ignore_poison();
-        self.insert_link(&mut entries, normalized, target);
+        self.insert_link(&mut entries, normalized, target)
+            .expect("a planted link has a plain name under a folder");
     }
 
     /// Gives the symlink row already at `path` its `target`, stored as given, for a
@@ -128,15 +129,16 @@ impl InMemoryVolume {
         entries: &mut HashMap<AppPathBuf, InMemoryEntry>,
         normalized: AppPathBuf,
         target: &Path,
-    ) {
+    ) -> Result<(), crate::volume::VolumeError> {
         let metadata = FileEntry {
             size: Some(0),
             modified_at: Some(self.now_secs()),
-            ..FileEntry::new(name_of(&normalized), shown(&normalized), false, true)
+            ..super::listed_row(&normalized, false, true)?
         };
         self.touch_parent_of(entries, &normalized);
         let mut entry = InMemoryEntry::new(metadata, Some(super::InMemoryContent::bytes(Vec::new())));
         entry.link_target = Some(target.to_path_buf());
         entries.insert(normalized, entry);
+        Ok(())
     }
 }

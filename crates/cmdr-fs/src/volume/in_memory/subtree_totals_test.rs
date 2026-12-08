@@ -10,13 +10,13 @@ fn file(path: &str, size: u64) -> FileEntry {
     let name = path.rsplit('/').next().unwrap_or(path).to_string();
     FileEntry {
         size: Some(size),
-        ..FileEntry::new(name, path.to_string(), false, false)
+        ..FileEntry::test_row(name, path, false, false)
     }
 }
 
 fn dir(path: &str) -> FileEntry {
     let name = path.rsplit('/').next().unwrap_or(path).to_string();
-    FileEntry::new(name, path.to_string(), true, false)
+    FileEntry::test_row(name, path, true, false)
 }
 
 fn volume() -> InMemoryVolume {
@@ -100,8 +100,8 @@ fn a_file_answers_its_own_size_and_a_missing_path_none() {
 #[test]
 fn held_entries_lists_every_path_below_the_root_with_its_facts() {
     let mut held = volume().held_entries();
-    held.sort_by(|a, b| a.path.cmp(&b.path));
-    let paths: Vec<&str> = held.iter().map(|e| e.path.as_str()).collect();
+    held.sort_by(|a, b| a.path.wire().cmp(&b.path.wire()));
+    let paths: Vec<String> = held.iter().map(|e| e.path.wire().into_owned()).collect();
     assert_eq!(
         paths,
         [

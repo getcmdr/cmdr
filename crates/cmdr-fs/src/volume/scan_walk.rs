@@ -354,14 +354,14 @@ pub fn conflicts_against(source_items: &[SourceItemInfo], dest_entries: &[FileEn
         let existing = dest_entries.iter().find(|entry| entry.name == item.name).or_else(|| {
             dest_entries
                 .iter()
-                .find(|entry| crate::name_fold::differ_only_in_form(&entry.name, &item.name))
+                .find(|entry| crate::name_fold::differ_only_in_form(&entry.name.wire(), &item.name))
         });
         let Some(existing) = existing else {
             continue;
         };
         conflicts.push(ScanConflict {
             source_path: item.name.clone(),
-            dest_path: existing.path.clone(),
+            dest_path: existing.path.wire().into_owned(),
             source_size: item.size,
             dest_size: existing.size.unwrap_or(0),
             source_modified: item.modified,
@@ -443,10 +443,10 @@ fn walk_directory<'a>(
             let folder = ListedFolder::new(dir);
             for entry in entries.by_ref() {
                 // An OS junk file the transfer leaves out is no part of it (#314, #1305).
-                if boundary.leaves_out(&entry.name, entry.is_directory && !entry.is_symlink) {
+                if boundary.leaves_out(&entry.name.wire(), entry.is_directory && !entry.is_symlink) {
                     continue;
                 }
-                let child = child_of(&folder, dir, &entry.name)?;
+                let child = child_of(&folder, dir, &entry.name.wire())?;
                 // ❗ A symlinked directory is ONE entry, never a subtree. Following
                 // one double-counts its target (Android's `/sdcard` and
                 // `/storage/emulated/0` are the same bytes) and a link pointing at

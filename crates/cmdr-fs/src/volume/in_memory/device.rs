@@ -433,7 +433,7 @@ impl super::InMemoryVolume {
         if entries.contains_key(&normalized) {
             return Err(crate::volume::VolumeError::AlreadyExists(super::shown(&normalized)));
         }
-        self.insert_file(&mut entries, normalized, content);
+        self.insert_file(&mut entries, normalized, content)?;
         Ok(())
     }
 

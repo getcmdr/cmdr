@@ -15,8 +15,8 @@ fn device_with_photo(len: u64) -> InMemoryVolume {
     InMemoryVolume::with_entries(
         "device",
         vec![
-            FileEntry::new("photo.jpg".into(), "/photo.jpg".into(), false, false),
-            FileEntry::new("out".into(), "/out".into(), true, false),
+            FileEntry::test_row("photo.jpg", "/photo.jpg", false, false),
+            FileEntry::test_row("out", "/out", true, false),
         ],
     )
     .with_content("/photo.jpg", InMemoryContent::synthetic(42, len))
@@ -69,7 +69,7 @@ async fn a_streamed_copy_of_a_synthetic_file_stays_a_descriptor_and_reads_back_i
 
 #[tokio::test]
 async fn a_listing_only_file_still_streams_as_empty() {
-    let volume = InMemoryVolume::with_entries("plain", vec![FileEntry::new("a".into(), "/a".into(), false, false)]);
+    let volume = InMemoryVolume::with_entries("plain", vec![FileEntry::test_row("a", "/a", false, false)]);
     let mut stream = volume.open_read_stream(app_path!("/a")).await.unwrap();
     assert!(stream.next_chunk().await.is_none());
 }

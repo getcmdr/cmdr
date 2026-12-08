@@ -14,7 +14,7 @@ use super::{
     BackendKind, ConnectionState, IndexWalk, LandedModified, NodeIdentity, SpaceInfo, StreamWritten, SupportedDates,
     VolumeError,
 };
-use crate::app_path::{AppPath, AppPathBuf};
+use crate::app_path::{AppName, AppPath, AppPathBuf};
 use crate::entry::FileEntry;
 use crate::ignore_poison::IgnorePoison;
 use crate::ignore_poison::RwLockIgnorePoison;
@@ -26,7 +26,7 @@ use std::sync::{Arc, RwLock};
 
 pub use device::InMemoryContent;
 use device::{Bandwidth, Yielder};
-use keys::{join_tail, name_of, shown, slash};
+use keys::{join_tail, listed_row, shown, slash};
 use std::sync::atomic::{AtomicU64, Ordering};
 pub use subtree_totals::{HeldAt, SubtreeTotals};
 
@@ -820,14 +820,18 @@ impl InMemoryVolume {
 
     /// Overrides the NAME an existing entry is listed under, while it stays
     /// stored (and readable) at its real path: a hostile server or device that
-    /// lists `../x` or `/x` for a file. Whatever joins a listed name onto a
+    /// lists an unexpected name for a file. Whatever joins a listed name onto a
     /// destination path has to refuse it rather than write outside the folder it
-    /// was given (`ChildName`). Test-only.
+    /// was given (`ChildName`). Test-only. A name no row can hold (`..`, `/x`, empty)
+    /// panics: since `FileEntry.name` is an `AppNameBuf`, a hostile name is refused where
+    /// a listing makes its row (`FileEntry::from_listed_text`), so no walk ever meets one.
     pub fn set_reported_name(&self, path: &(impl FixturePath + ?Sized), reported_name: &str) {
         let normalized = self.normalize(&path.fixture_path()).into_owned();
         let mut entries = self.entries.write_ignore_poison();
         if let Some(entry) = entries.get_mut(&normalized) {
-            entry.metadata.name = reported_name.to_string();
+            entry.metadata.name = AppName::from_listed_text(reported_name)
+                .unwrap_or_else(|_| panic!("set_reported_name({reported_name:?}): a row can't hold that name"))
+                .into_owned();
         }
     }
 
@@ -837,12 +841,9 @@ impl InMemoryVolume {
         {
             let mut map = volume.entries.write_ignore_poison();
             for entry in entries {
-                // A row's own path, through the listed-row door. An empty or climbing
-                // row names no place on a volume, so it has no key to live under.
-                let Ok(path) = AppPath::from_listed_row(&entry.path) else {
-                    continue;
-                };
-                let path = path.into_owned();
+                // A row's own path, as the listed-row door read it: an empty or
+                // climbing row never became a `FileEntry`.
+                let path = entry.path.clone();
                 map.insert(path, InMemoryEntry::new(entry, None));
             }
         }
@@ -867,7 +868,8 @@ impl InMemoryVolume {
                     permissions: 0o644,
                     owner: "testuser".to_string(),
                     group: "staff".to_string(),
-                    ..FileEntry::new(file_name.clone(), format!("/{}", file_name), is_dir, i % 50 == 0)
+                    ..FileEntry::from_listed_text(&file_name, &format!("/{file_name}"), is_dir, i % 50 == 0)
+                        .expect("a generated `file_NNNNNN.txt` is one plain name under `/`")
                 }
             })
             .collect();
@@ -886,7 +888,7 @@ impl InMemoryVolume {
         {
             return Err(VolumeError::IsADirectory(shown(&normalized)));
         }
-        self.insert_file(&mut entries, normalized, data);
+        self.insert_file(&mut entries, normalized, data)?;
         Ok(())
     }
 
@@ -897,7 +899,7 @@ impl InMemoryVolume {
         entries: &mut HashMap<AppPathBuf, InMemoryEntry>,
         normalized: AppPathBuf,
         data: InMemoryContent,
-    ) {
+    ) -> Result<(), VolumeError> {
         let metadata = FileEntry {
             size: Some(data.len()),
             modified_at: Some(self.now_secs()),
@@ -905,10 +907,11 @@ impl InMemoryVolume {
             permissions: 0o644,
             owner: "testuser".to_string(),
             group: "staff".to_string(),
-            ..FileEntry::new(name_of(&normalized), shown(&normalized), false, false)
+            ..listed_row(&normalized, false, false)?
         };
         self.touch_parent_of(entries, &normalized);
         entries.insert(normalized, InMemoryEntry::new(metadata, Some(data)));
+        Ok(())
     }
 
     /// Gets current timestamp as seconds since Unix epoch.

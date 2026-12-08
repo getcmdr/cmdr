@@ -271,11 +271,11 @@ fn a_mount_paths_trailing_slash_makes_a_different_id() {
 // ── `InMemoryVolume` ─────────────────────────────────────────────────────
 
 fn dir(path: &str) -> FileEntry {
-    FileEntry::new(String::new(), path.to_string(), true, false)
+    FileEntry::test_at(path, true, false)
 }
 
 fn link(path: &str) -> FileEntry {
-    FileEntry::new(String::new(), path.to_string(), true, true)
+    FileEntry::test_at(path, true, true)
 }
 
 /// `canonicalize` reads `..` after a link PHYSICALLY, the way `realpath` does: up from

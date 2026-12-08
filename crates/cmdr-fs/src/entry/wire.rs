@@ -8,6 +8,7 @@
 
 use super::{FileEntry, ShownSizes, TagRef};
 use serde::Serialize;
+use std::borrow::Cow;
 
 /// The wire shape of [`FileEntry`]. `bindings.ts` describes it from `FileEntry`'s
 /// own derive (whose `shown_size` field carries `#[specta(type = ShownSizes)]`),
@@ -15,8 +16,8 @@ use serde::Serialize;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct FileEntryWire<'a> {
-    name: &'a str,
-    path: &'a str,
+    name: Cow<'a, str>,
+    path: Cow<'a, str>,
     is_directory: bool,
     is_symlink: bool,
     is_hidden: bool,
@@ -92,8 +93,8 @@ impl Serialize for FileEntry {
             shown_size: _,
         } = self;
         FileEntryWire {
-            name,
-            path,
+            name: name.wire(),
+            path: path.wire(),
             is_directory: *is_directory,
             is_symlink: *is_symlink,
             is_hidden: *is_hidden,

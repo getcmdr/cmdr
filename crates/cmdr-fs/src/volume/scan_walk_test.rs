@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::*;
+use crate::app_name;
 use crate::app_path::PathArithmetic;
 use crate::ignore_poison::IgnorePoison;
 use crate::volume::{ListingProgress, ScanOutages, ScanReadJudge, ScanReadNext, ScanStop, ScanStopSignal};
@@ -59,7 +60,7 @@ impl FakeTree {
             .iter()
             .map(|(name, is_dir, size)| {
                 let child = format!("{}/{name}", path.trim_end_matches('/'));
-                let mut entry = FileEntry::new(name.to_string(), child, *is_dir, false);
+                let mut entry = FileEntry::test_row(name, child, *is_dir, false);
                 entry.size = (!*is_dir).then_some(*size);
                 entry.modified_at = (!*is_dir).then_some(DATED_FROM + *size);
                 entry
@@ -80,7 +81,7 @@ impl FakeTree {
     /// find something to count.
     fn with_symlinked_dir(mut self, parent: &str, name: &str) -> Self {
         let child = format!("{}/{name}", parent.trim_end_matches('/'));
-        let entry = FileEntry::new(name.to_string(), child, true, true);
+        let entry = FileEntry::test_row(name, child, true, true);
         self.dirs.entry(parent.to_string()).or_default().push(entry);
         self
     }
@@ -97,11 +98,11 @@ impl ScanSource for FakeTree {
             self.drop_if_armed(&key)?;
             let name = path.file_name().map(str::to_string).unwrap_or_default();
             if self.dirs.contains_key(&key) {
-                return Ok(FileEntry::new(name, key, true, false));
+                return Ok(FileEntry::test_row(name, key, true, false));
             }
             match self.files.get(&key) {
                 Some(size) => {
-                    let mut entry = FileEntry::new(name, key, false, false);
+                    let mut entry = FileEntry::test_row(name, key, false, false);
                     entry.size = Some(*size);
                     entry.modified_at = Some(DATED_FROM + *size);
                     Ok(entry)
@@ -423,9 +424,9 @@ async fn a_conflict_carries_both_sides_so_a_dialog_can_word_it() {
 /// clash).
 #[test]
 fn the_pairing_maps_both_sides_field_by_field() {
-    let mut sized = FileEntry::new("report.txt".into(), "/dest/report.txt".into(), false, false);
+    let mut sized = FileEntry::test_row("report.txt", "/dest/report.txt", false, false);
     sized.modified_at = Some(1_600_000_000);
-    let mut folder_slot = FileEntry::new("Photos".into(), "/dest/Photos".into(), false, false);
+    let mut folder_slot = FileEntry::test_row("Photos", "/dest/Photos", false, false);
     folder_slot.size = Some(12);
     let dest = [sized, folder_slot];
 
@@ -484,10 +485,10 @@ fn the_pairing_maps_both_sides_field_by_field() {
 /// name, and an exact match wins over a look-alike.
 #[test]
 fn a_name_the_destination_spells_another_way_is_a_conflict() {
-    let composed = FileEntry::new("caf\u{e9}.txt".into(), "/dest/caf\u{e9}.txt".into(), false, false);
-    let cased = FileEntry::new("readme.md".into(), "/dest/readme.md".into(), false, false);
-    let exact = FileEntry::new("r\u{e9}sz".into(), "/dest/r\u{e9}sz".into(), true, false);
-    let look_alike = FileEntry::new("re\u{301}sz".into(), "/dest/re\u{301}sz".into(), true, false);
+    let composed = FileEntry::test_row("caf\u{e9}.txt", "/dest/caf\u{e9}.txt", false, false);
+    let cased = FileEntry::test_row("readme.md", "/dest/readme.md", false, false);
+    let exact = FileEntry::test_row("r\u{e9}sz", "/dest/r\u{e9}sz", true, false);
+    let look_alike = FileEntry::test_row("re\u{301}sz", "/dest/re\u{301}sz", true, false);
     let dest = [composed, cased, look_alike, exact];
 
     let source = [
@@ -815,7 +816,14 @@ struct StuckListings {
 
 impl ScanSource for StuckListings {
     fn scan_stat<'a>(&'a self, path: &'a AppPath) -> Walking<'a, FileEntry> {
-        Box::pin(async move { Ok(FileEntry::new("top".to_string(), path.to_string(), true, false)) })
+        Box::pin(async move {
+            Ok(FileEntry::new(
+                app_name!("top").to_owned(),
+                path.to_owned(),
+                true,
+                false,
+            ))
+        })
     }
 
     fn scan_list<'a>(&'a self, _path: &'a AppPath) -> Walking<'a, Vec<FileEntry>> {

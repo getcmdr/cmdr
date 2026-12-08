@@ -74,7 +74,7 @@ fn an_empty_file_shows_zero() {
 #[test]
 fn a_serialized_entry_carries_its_shown_sizes_and_reads_back() {
     use crate::entry::FileEntry;
-    let mut file = FileEntry::new("a.mov".into(), "/a.mov".into(), false, false);
+    let mut file = FileEntry::test_row("a.mov", "/a.mov", false, false);
     file.size = Some(600_000);
     file.physical_size = Some(0);
     let json = serde_json::to_value(&file).expect("serializes");
@@ -88,7 +88,7 @@ fn a_serialized_entry_carries_its_shown_sizes_and_reads_back() {
     let back: FileEntry = serde_json::from_value(without).expect("reads back without shownSize too");
     assert_eq!(back.size, Some(600_000));
 
-    let mut folder = FileEntry::new("dir".into(), "/dir".into(), true, false);
+    let mut folder = FileEntry::test_row("dir", "/dir", true, false);
     folder.recursive_size = Some(10);
     folder.recursive_physical_size = Some(4_096);
     assert_eq!(

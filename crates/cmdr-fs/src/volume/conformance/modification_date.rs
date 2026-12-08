@@ -147,7 +147,7 @@ pub async fn assert_landed_time_agrees_with_get_metadata(volume: &dyn Volume, de
                 .await
                 .unwrap_or_else(|e| panic!("{} must be listable, got {e:?}", folder.display()))
                 .into_iter()
-                .find(|entry| listed_name_is(&entry.name, name))
+                .find(|entry| listed_name_is(&entry.name.wire(), name))
                 .unwrap_or_else(|| panic!("the listing of {} must show {name:?}", folder.display()))
                 .modified_at;
             assert_eq!(

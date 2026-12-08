@@ -411,6 +411,16 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   bytes. The `PartialEq<str>` family compares that wire text exactly, as the `String` did (❌ never a path comparison:
   `Eq` between two app paths is component-wise), `Display` writes it too, and `LogPrivate` takes the types directly
   (`log_private::LogText`), logging the wire text. Which site takes which form: `docs/specs/app-path-gate.md`.
+- **`FileEntry.path` is an `AppPathBuf` and `.name` an `AppNameBuf`** (Decision/Why: the last untyped carriers of app
+  text, the gate's first half). A row's text enters through the listed doors (`FileEntry::from_listed_text`, which is
+  `AppName::from_listed_text` plus `AppPath::from_listed_row`; tests take `FileEntry::test_row` / `test_at`), so a loose
+  row (an archive's relative `dir/a.txt`, a remote root's trailing `/`) keeps its bytes, and the wire mirror
+  (`src/entry/wire.rs`) writes `wire()`: `bindings.ts` and every wire byte stay as they were. `Deserialize` reads the
+  path back through the same listed-row door, ❌ never `AppPathBuf`'s own (which normalizes). ❗ Consequences: a row
+  can't carry a name that isn't one plain name (empty, `.`, `..`, a `/`, a NUL) or a path that climbs, so a hostile
+  listed name is refused where its backend makes the row, ❌ not by a walk that meets it later; `==`, `Hash`, and `Ord`
+  between two rows' paths are component-wise (bytewise for text, before), so a sort that must keep its old order
+  compares `wire()`.
 - **The shared case table**, `src/volume/path_grammar_cases.json`: the grammar rows run against both the text helpers
   and the type (both flavors, every OS); the `escapes` rows run in Rust and in the frontend
   (`apps/desktop/src/lib/path/escape.test.ts`).

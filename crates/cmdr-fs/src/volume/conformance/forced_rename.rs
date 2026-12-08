@@ -64,7 +64,7 @@ async fn listing(volume: &dyn Volume, dir: &Path, what: &str) -> Vec<(String, Op
         .await
         .unwrap_or_else(|e| panic!("{what}: listing {} must work, got {e:?}", dir.display()))
         .into_iter()
-        .map(|entry| (entry.name, entry.size))
+        .map(|entry| (entry.name.wire().into_owned(), entry.size))
         .collect();
     entries.sort();
     entries

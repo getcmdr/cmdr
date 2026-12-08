@@ -4,8 +4,11 @@
 //! Every backend's `list_directory` returns these, and they cross the IPC
 //! boundary verbatim, so the shape here is the frontend's contract.
 
+use crate::app_path::{AppName, AppNameBuf, AppPath, AppPathBuf, NotAnAppPath};
 use crate::file_identity::FileId;
+use crate::volume::NotAChildName;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{LazyLock, RwLock};
 
@@ -154,10 +157,16 @@ impl ListedNode {
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FileEntry {
-    /// The entry's own filename (the last path component).
-    pub name: String,
-    /// The entry's full path, in the namespace its volume reports.
-    pub path: String,
+    /// The entry's own filename (the last path component), in app spelling. On the wire it's
+    /// its wire text ([`AppName::wire`]), the `string` `bindings.ts` names.
+    pub name: AppNameBuf,
+    /// The entry's full path, in the namespace its volume reports: a listed row's own text,
+    /// kept as the listed door read it (`AppPath::from_listed_row`), so a loose row (an
+    /// archive's relative `dir/a.txt`, a remote root's trailing `/`) keeps its bytes on the
+    /// wire ([`AppPath::wire`]).
+    #[serde(deserialize_with = "row_path_from_text")]
+    #[specta(type = String)]
+    pub path: AppPathBuf,
     /// `true` for a directory (and for a symlink the backend resolved to one).
     pub is_directory: bool,
     /// `true` when the entry itself is a symlink.
@@ -312,16 +321,47 @@ pub struct FileEntry {
     pub shown_size: ShownOnWire,
 }
 
+/// `FileEntry.path` read back from its wire text through the listed-row door, the exact
+/// inverse of [`AppPath::wire`] for a row's text, so a `DiffChange.entry` round-trips byte for
+/// byte, a loose row included (`AppPathBuf`'s own `Deserialize` would normalize it).
+fn row_path_from_text<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<AppPathBuf, D::Error> {
+    use serde::de::Error as _;
+    let text = String::deserialize(deserializer)?;
+    AppPath::from_listed_row(&text)
+        .map(Cow::into_owned)
+        .map_err(D::Error::custom)
+}
+
+/// A row's text the listed doors refuse ([`FileEntry::from_listed_text`]).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NotARow {
+    /// The name isn't one plain name: empty, `.`, `..`, a `/`, or a NUL.
+    #[error("the row's name isn't one plain name: {0}")]
+    Name(NotAChildName),
+    /// The path is empty or climbs (`..`).
+    #[error("the row's path isn't one: {0}")]
+    Path(NotAnAppPath),
+}
+
 impl FileEntry {
     /// Creates a `FileEntry` with the four essential fields set and everything else defaulted.
-    pub fn new(name: String, path: String, is_dir: bool, is_symlink: bool) -> Self {
+    pub fn new(name: AppNameBuf, path: AppPathBuf, is_dir: bool, is_symlink: bool) -> Self {
+        let (icon_id, is_archive, is_package, is_hidden) = {
+            let (name_text, path_text) = (name.wire(), path.wire());
+            (
+                get_icon_id(is_dir, is_symlink, &name_text, &path_text),
+                // Extension-only, and never for a directory (a folder named
+                // `foo.zip` is browsed as itself, not as an archive).
+                !is_dir && crate::archive_format::has_supported_archive_extension(&name_text),
+                is_dir && !is_symlink && crate::file_extension::is_listed_package(&name_text),
+                is_hidden_by_name(&name_text),
+            )
+        };
         Self {
-            icon_id: get_icon_id(is_dir, is_symlink, &name, &path),
-            // Extension-only, and never for a directory (a folder named
-            // `foo.zip` is browsed as itself, not as an archive).
-            is_archive: !is_dir && crate::archive_format::has_supported_archive_extension(&name),
-            is_package: is_dir && !is_symlink && crate::file_extension::is_listed_package(&name),
-            is_hidden: is_hidden_by_name(&name),
+            icon_id,
+            is_archive,
+            is_package,
+            is_hidden,
             name,
             path,
             is_directory: is_dir,
@@ -354,6 +394,43 @@ impl FileEntry {
         }
     }
 
+    /// [`Self::new`] from a row's TEXT, read through the listed doors
+    /// (`AppName::from_listed_text`, `AppPath::from_listed_row`), so the row's wire text is the
+    /// text given, byte for byte. For a site that holds a row's name and path as text; a site
+    /// holding typed values calls [`Self::new`].
+    ///
+    /// # Errors
+    ///
+    /// [`NotARow`] for a name that isn't one plain name, or a path that's empty or climbs.
+    pub fn from_listed_text(name: &str, path: &str, is_dir: bool, is_symlink: bool) -> Result<Self, NotARow> {
+        let name = AppName::from_listed_text(name).map_err(NotARow::Name)?.into_owned();
+        let path = AppPath::from_listed_row(path).map_err(NotARow::Path)?.into_owned();
+        Ok(Self::new(name, path, is_dir, is_symlink))
+    }
+
+    /// [`Self::from_listed_text`] for a test's row, which panics on a name or path the doors
+    /// refuse, so a converted cell can't silently test a different row.
+    #[cfg(any(test, feature = "testing"))]
+    pub fn test_row(name: impl AsRef<str>, path: impl AsRef<str>, is_dir: bool, is_symlink: bool) -> Self {
+        let (name, path) = (name.as_ref(), path.as_ref());
+        Self::from_listed_text(name, path, is_dir, is_symlink)
+            .unwrap_or_else(|why| panic!("test_row({name:?}, {path:?}) is no listed row: {why}"))
+    }
+
+    /// [`Self::test_row`] named by its path's last name: for a cell whose rows matter only by
+    /// path (a volume built [`with_entries`](crate::volume::InMemoryVolume::with_entries) to
+    /// answer `canonicalize`), where the row used to carry an empty placeholder name, which no
+    /// row can hold now. Panics at a root, which has no last name.
+    #[cfg(any(test, feature = "testing"))]
+    pub fn test_at(path: impl AsRef<str>, is_dir: bool, is_symlink: bool) -> Self {
+        let path = path.as_ref();
+        let name = path
+            .rsplit('/')
+            .find(|name| !name.is_empty() && !name.ends_with(':'))
+            .unwrap_or_else(|| panic!("test_at({path:?}): a root has no name to list it by"));
+        Self::test_row(name, path, is_dir, is_symlink)
+    }
+
     /// What this row's Size cell shows under each "Size display" setting: a
     /// folder's recursive sizes, a file's own ([`ShownSizes::of`] is the rule).
     pub fn shown_sizes(&self) -> ShownSizes {
@@ -381,9 +458,9 @@ impl FileEntry {
         }
         self.is_package = is_package;
         self.icon_id = if is_package {
-            crate::icons::packages::package_icon_id(&self.path)
+            crate::icons::packages::package_icon_id(&self.path.wire())
         } else {
-            get_icon_id(self.is_directory, self.is_symlink, &self.name, &self.path)
+            get_icon_id(self.is_directory, self.is_symlink, &self.name.wire(), &self.path.wire())
         };
         true
     }
@@ -527,7 +604,7 @@ mod is_package_tests {
     use super::*;
 
     fn entry(name: &str, is_dir: bool, is_symlink: bool) -> FileEntry {
-        FileEntry::new(name.to_string(), format!("/Applications/{name}"), is_dir, is_symlink)
+        FileEntry::test_row(name, format!("/Applications/{name}"), is_dir, is_symlink)
     }
 
     // Packages are macOS-only (`file_extension::folder_names_make_packages`).

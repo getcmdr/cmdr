@@ -9,7 +9,7 @@
 //! [`RenameWork::CopyThenDelete`] sends the entry through the transfer engine as
 //! a move, with progress, pause, cancel, and journaling.
 
-use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder};
+use crate::app_path::{AppPath, AppPathBuf, ListedFolder};
 use std::future::Future;
 use std::ops::ControlFlow;
 use std::pin::Pin;
@@ -105,9 +105,9 @@ pub async fn tally_by_listing<V: Volume + ?Sized>(
             // A link is counted as the one entry it is, ❌ never walked: a
             // rename moves it as itself.
             if child.is_directory && !child.is_symlink {
-                let refused = || VolumeError::from(NotAChildName(child.name.clone()));
-                let name = AppName::from_listed_text(&child.name).map_err(|_| refused())?;
-                pending.push(folder.join(&name).map_err(|_| refused())?);
+                let refused = || VolumeError::from(NotAChildName(child.name.wire().into_owned()));
+                let name = child.name.as_app_name();
+                pending.push(folder.join(name).map_err(|_| refused())?);
                 continue;
             }
 

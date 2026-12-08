@@ -23,7 +23,7 @@ fn an_in_memory_listing_costs_at_most_its_pinned_allocations_per_entry() {
         .expect("a runtime");
     let per_entry = allocations_for_one_entry(|count| {
         let files = (0..count)
-            .map(|i| FileEntry::new(format!("file_{i}.txt"), format!("/dir/file_{i}.txt"), false, false))
+            .map(|i| FileEntry::test_row(format!("file_{i}.txt"), format!("/dir/file_{i}.txt"), false, false))
             .collect();
         let volume = InMemoryVolume::with_entries("Mem", files);
         let (listed, allocations) =

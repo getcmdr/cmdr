@@ -31,7 +31,7 @@ async fn test_with_entries_populates_volume() {
             permissions: 0o644,
             owner: "testuser".to_string(),
             group: "staff".to_string(),
-            ..FileEntry::new("test.txt".to_string(), "/test.txt".to_string(), false, false)
+            ..FileEntry::test_row("test.txt", "/test.txt", false, false)
         },
         FileEntry {
             modified_at: Some(1_640_000_000),
@@ -39,7 +39,7 @@ async fn test_with_entries_populates_volume() {
             permissions: 0o755,
             owner: "testuser".to_string(),
             group: "staff".to_string(),
-            ..FileEntry::new("folder".to_string(), "/folder".to_string(), true, false)
+            ..FileEntry::test_row("folder", "/folder", true, false)
         },
     ];
 
@@ -66,7 +66,7 @@ async fn test_with_file_count_creates_correct_number() {
         .unwrap();
 
     assert_eq!(entries.len(), 100);
-    assert!(entries[0].name.starts_with("file_"));
+    assert!(entries[0].name.wire().starts_with("file_"));
 }
 
 #[tokio::test]
@@ -88,7 +88,7 @@ async fn test_exists_returns_true_for_existing() {
         permissions: 0o644,
         owner: "user".to_string(),
         group: "group".to_string(),
-        ..FileEntry::new("test.txt".to_string(), "/test.txt".to_string(), false, false)
+        ..FileEntry::test_row("test.txt", "/test.txt", false, false)
     }];
 
     let volume = InMemoryVolume::with_entries("Test", entries);
@@ -120,7 +120,7 @@ async fn test_get_metadata_returns_correct_entry() {
         permissions: 0o644,
         owner: "user".to_string(),
         group: "group".to_string(),
-        ..FileEntry::new("test.txt".to_string(), "/test.txt".to_string(), false, false)
+        ..FileEntry::test_row("test.txt", "/test.txt", false, false)
     }];
 
     let volume = InMemoryVolume::with_entries("Test", entries);
@@ -595,26 +595,26 @@ async fn test_list_directory_sorts_correctly() {
             permissions: 0o644,
             owner: "user".to_string(),
             group: "group".to_string(),
-            ..FileEntry::new("zebra.txt".to_string(), "/zebra.txt".to_string(), false, false)
+            ..FileEntry::test_row("zebra.txt", "/zebra.txt", false, false)
         },
         FileEntry {
             permissions: 0o755,
             owner: "user".to_string(),
             group: "group".to_string(),
-            ..FileEntry::new("alpha".to_string(), "/alpha".to_string(), true, false)
+            ..FileEntry::test_row("alpha", "/alpha", true, false)
         },
         FileEntry {
             size: Some(50),
             permissions: 0o644,
             owner: "user".to_string(),
             group: "group".to_string(),
-            ..FileEntry::new("apple.txt".to_string(), "/apple.txt".to_string(), false, false)
+            ..FileEntry::test_row("apple.txt", "/apple.txt", false, false)
         },
         FileEntry {
             permissions: 0o755,
             owner: "user".to_string(),
             group: "group".to_string(),
-            ..FileEntry::new("beta".to_string(), "/beta".to_string(), true, false)
+            ..FileEntry::test_row("beta", "/beta", true, false)
         },
     ];
 
@@ -642,26 +642,21 @@ async fn test_list_subdirectory() {
             permissions: 0o755,
             owner: "user".to_string(),
             group: "group".to_string(),
-            ..FileEntry::new("subdir".to_string(), "/subdir".to_string(), true, false)
+            ..FileEntry::test_row("subdir", "/subdir", true, false)
         },
         FileEntry {
             size: Some(100),
             permissions: 0o644,
             owner: "user".to_string(),
             group: "group".to_string(),
-            ..FileEntry::new(
-                "file_in_subdir.txt".to_string(),
-                "/subdir/file_in_subdir.txt".to_string(),
-                false,
-                false,
-            )
+            ..FileEntry::test_row("file_in_subdir.txt", "/subdir/file_in_subdir.txt", false, false)
         },
         FileEntry {
             size: Some(50),
             permissions: 0o644,
             owner: "user".to_string(),
             group: "group".to_string(),
-            ..FileEntry::new("root_file.txt".to_string(), "/root_file.txt".to_string(), false, false)
+            ..FileEntry::test_row("root_file.txt", "/root_file.txt", false, false)
         },
     ];
 
@@ -955,8 +950,8 @@ async fn xattrs_keep_the_shared_contract() {
 #[tokio::test]
 async fn held_folders_only_lists_a_missing_folder_or_a_file_the_way_a_disk_does() {
     let entries = vec![
-        FileEntry::new("docs".to_string(), "/docs".to_string(), true, false),
-        FileEntry::new("a.txt".to_string(), "/docs/a.txt".to_string(), false, false),
+        FileEntry::test_row("docs", "/docs", true, false),
+        FileEntry::test_row("a.txt", "/docs/a.txt", false, false),
     ];
     let volume = InMemoryVolume::with_entries("Test", entries).with_held_folders_only();
 
@@ -994,8 +989,8 @@ async fn by_default_a_missing_folder_lists_empty() {
 /// and `None` for a missing path or a loop (the caller keeps the literal then).
 #[test]
 fn canonicalize_resolves_links_like_realpath() {
-    let dir = |path: &str| FileEntry::new(String::new(), path.to_string(), true, false);
-    let link = |path: &str| FileEntry::new(String::new(), path.to_string(), true, true);
+    let dir = |path: &str| FileEntry::test_at(path, true, false);
+    let link = |path: &str| FileEntry::test_at(path, true, true);
     let volume = InMemoryVolume::with_entries(
         "Mem",
         vec![
@@ -1054,7 +1049,7 @@ fn canonicalize_keeps_a_name_that_is_not_utf8() {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
 
-    let dir = |path: &str| FileEntry::new(String::new(), path.to_string(), true, false);
+    let dir = |path: &str| FileEntry::test_at(path, true, false);
     let volume = InMemoryVolume::with_entries("Mem", vec![dir("/real"), dir("/real/inner")]);
     let cafe = Path::new(OsStr::from_bytes(b"/caf\xe9"));
     volume.plant_symlink(cafe, Path::new("/real"));
@@ -1081,7 +1076,12 @@ async fn a_backslash_is_part_of_a_name_on_every_host() {
     volume.create_file(app_path!("/a\\b.txt"), b"backslash").await.unwrap();
     volume.create_directory(app_path!("/foo\\..")).await.unwrap();
 
-    let rows = |entries: Vec<FileEntry>| entries.into_iter().map(|e| (e.name, e.path)).collect::<Vec<_>>();
+    let rows = |entries: Vec<FileEntry>| {
+        entries
+            .into_iter()
+            .map(|e| (e.name.wire().into_owned(), e.path.wire().into_owned()))
+            .collect::<Vec<_>>()
+    };
     let row = |name: &str, path: &str| (name.to_owned(), path.to_owned());
     assert_eq!(
         rows(volume.list_directory(app_path!("/"), None).await.unwrap()),
