@@ -73,6 +73,8 @@ const WINDOWS_AND_LINUX: NativeTextKeys = {
     'Ctrl+End',
     'Ctrl+Shift+Home',
     'Ctrl+Shift+End',
+    // The field's own text undo (`Ctrl+Z` opens the operation log outside a field).
+    'Ctrl+Z',
     // Word delete, and cut (`Shift+Delete`, also Delete permanently outside a field).
     'Ctrl+Backspace',
     'Ctrl+Delete',

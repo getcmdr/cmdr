@@ -264,11 +264,15 @@ export const appCommands: CommandSource[] = [
     // (for "log") is the mnemonic. Modifier order is Command-then-Option (⌘⌥) because
     // that's what `formatKeyCombo` emits; Apple's ⌥⌘ display order would be dead on
     // the keyboard. Pinned by `shortcuts/shortcut-vocabulary.test.ts`.
+    // Off macOS also `Ctrl+Z`: Undo OPENS the log, newest operation first, and never undoes by
+    // itself (a sudden undo is worse than one more click). A focused text field keeps it as its own
+    // text undo (`native-text-keys.ts`, `fieldOwned`). macOS has no `⌘Z` here: the Edit menu's
+    // predefined Undo owns it (`docs/notes/windows-port/keymap-decisions.md` § Changed commands).
     id: 'log.operationLog',
     nameKey: 'commands.logOperationLog.label',
     scope: 'App',
     showInPalette: true,
-    shortcuts: { macos: ['⌘⌥L'], windows: ['Ctrl+Shift+L'], linux: ['Ctrl+Shift+L'] },
+    shortcuts: { macos: ['⌘⌥L'], windows: ['Ctrl+Shift+L', 'Ctrl+Z'], linux: ['Ctrl+Shift+L', 'Ctrl+Z'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.logOperationLog.description',
   },

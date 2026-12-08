@@ -31,6 +31,7 @@ windows	Ctrl+Home	text field
 windows	Ctrl+End	text field
 windows	Ctrl+Shift+Home	text field
 windows	Ctrl+Shift+End	text field
+windows	Ctrl+Z	text field
 windows	Ctrl+Backspace	text field
 windows	Ctrl+Delete	text field
 windows	Shift+Delete	text field
@@ -72,6 +73,7 @@ linux	Ctrl+Home	text field
 linux	Ctrl+End	text field
 linux	Ctrl+Shift+Home	text field
 linux	Ctrl+Shift+End	text field
+linux	Ctrl+Z	text field
 linux	Ctrl+Backspace	text field
 linux	Ctrl+Delete	text field
 linux	Shift+Delete	text field

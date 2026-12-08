@@ -13,7 +13,7 @@ help.viewDebugLog
 help.sendErrorReport	
 help.whatsNew	
 feedback.send	
-log.operationLog	Ctrl+Shift+L
+log.operationLog	Ctrl+Shift+L, Ctrl+Z
 suggestedOps.show	
 askCmdr.toggle	Ctrl+Shift+K
 search.open	Ctrl+F, Alt+F7

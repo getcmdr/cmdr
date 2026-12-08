@@ -430,6 +430,7 @@ describe('resolveGlobalKeyAction', () => {
       ['Ctrl+I (not native, but it would blur a rename editor)', { key: 'i', ctrlKey: true }],
       ['Ctrl+Shift+N (New folder would open over the field)', { key: 'N', ctrlKey: true, shiftKey: true }],
       ['Alt+Enter (the About card would open over the field)', { key: 'Enter', altKey: true }],
+      ['Ctrl+Z (the field’s own text undo, not the operation log)', { key: 'z', ctrlKey: true }],
     ])('leaves %s to a focused text field', (_name, init) => {
       cleanupFocus = focus('input')
       expect(resolveGlobalKeyAction(new KeyboardEvent('keydown', init), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
@@ -442,6 +443,15 @@ describe('resolveGlobalKeyAction', () => {
       expect(resolveGlobalKeyAction(new KeyboardEvent('keydown', init), NOTHING_OPEN)).toEqual({
         kind: 'dispatch',
         commandId,
+      })
+    })
+
+    it('opens the operation log with Ctrl+Z outside a text field, and never over an open dialog', () => {
+      const undo = ctrl('z')
+      expect(resolveGlobalKeyAction(undo, NOTHING_OPEN)).toEqual({ kind: 'dispatch', commandId: 'log.operationLog' })
+      expect(resolveGlobalKeyAction(undo, DIALOG_OPEN)).not.toEqual({
+        kind: 'dispatch',
+        commandId: 'log.operationLog',
       })
     })
   })

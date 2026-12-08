@@ -22,6 +22,7 @@ const WINDOWS_AND_LINUX = {
     'Ctrl+End',
     'Ctrl+Shift+Home',
     'Ctrl+Shift+End',
+    'Ctrl+Z',
     'Ctrl+Backspace',
     'Ctrl+Delete',
     'Shift+Delete',
