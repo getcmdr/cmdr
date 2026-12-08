@@ -10,4 +10,6 @@
 
 mod platform;
 
-pub(crate) use platform::{drain_pending_task, hand_off, refresh_jump_list, start, stop_answering};
+// A glob, so a call only some OSes make (`drain_pending_task`: the drain command doesn't exist
+// on Linux) doesn't leave an unused import on the others. The five calls: `platform/mod.rs`.
+pub(crate) use platform::*;
