@@ -146,6 +146,11 @@ Each class: where it shows, the exact form, one example. `X` is the row expressi
   (`cargo check -p cmdr-demo --target wasm32-unknown-unknown`, where `cmdr-listing` builds without `cmdr-sync`).
 - `app-path-gate/half1-decisions.tsv`: those 150, each with its class, the source line, and the exact replacement line
   (empty for a bounce).
+- `app-path-gate/wave1-decisions.tsv`, `app-path-gate/wave2-decisions.tsv`: every edit of a wave, exact before/after,
+  class, and note. Apply with `perl docs/specs/app-path-gate/apply-decisions.pl <tsv>` from the repo root: rows apply in
+  order, each replacing its `before` exactly `occurrences` times (default 1), and a count that doesn't match fails the
+  row as a bounce. Then `cargo fmt -p <crate>` for every crate touched: rustfmt only re-wraps the lines the rows wrote.
+  Wave 2 (158 rows, 202 sites) also carries five `cfg(windows)` test sites wave 1 left in `cmdr-local`.
 - `app-path-gate/half1-silent.tsv`: regex candidates for S1 (201) and S2 (22), an upper bound (the regex can't tell a
   row from another type's field). Line numbers drift: re-derive with the check before acting.
 
@@ -160,8 +165,10 @@ too (each crate's dev-dependencies name itself with the `testing` feature).
   (and `cmdr-media-meta`, `cmdr-search`: no sites). Library lists COMPLETE now. Test targets: complete for
   `cmdr-operation-log`, `cmdr-viewer`, and `cmdr-sync`; every other crate's tests wait on its own library, and
   `cmdr-restic`'s also on `cmdr-local` and `cmdr-smb`.
-- **Wave 2**: `cmdr-listing` (its browser half is listed now; its native half waits on `cmdr-sync`), `index-query`,
-  `operation-log-dump`.
+- **Wave 2**: `cmdr-listing`, decided whole in `wave2-decisions.tsv` (native and `wasm32` halves, its tests, and its
+  silent sites). Two signatures change there: `SortableEntry::name` and `Observed::path` answer `Cow<str>` (the row's
+  `wire()`), since a `&str` borrowed from a typed field would be its escaped spelling. `index-query` and
+  `operation-log-dump` name no `FileEntry`: no sites, silent ones included.
 - **Wave 3**: `cmdr-operations` (tests also on `cmdr-adb`, `cmdr-local`, `cmdr-s3`, `cmdr-sftp`, `cmdr-smb`,
   `cmdr-webdav`), `cmdr-brief-columns`.
 - **Wave 4**: `cmdr-multi-rename`.
