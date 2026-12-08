@@ -2331,6 +2331,22 @@
   "@fileExplorer.drop.uncrossedPaths": {
     "sourceHash": "c4daabf"
   },
+  "fileExplorer.drop.choice.label": "置放",
+  "@fileExplorer.drop.choice.label": {
+    "sourceHash": "c8af9ae"
+  },
+  "fileExplorer.drop.choice.copyHere": "複製至此",
+  "@fileExplorer.drop.choice.copyHere": {
+    "sourceHash": "62f4d5e"
+  },
+  "fileExplorer.drop.choice.moveHere": "移動至此",
+  "@fileExplorer.drop.choice.moveHere": {
+    "sourceHash": "56f1247"
+  },
+  "fileExplorer.drop.choice.cancel": "取消",
+  "@fileExplorer.drop.choice.cancel": {
+    "sourceHash": "19766ed"
+  },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "來自 {appName}（{host}）的 {name}",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
     "sourceHash": "94c2e01"

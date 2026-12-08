@@ -2338,6 +2338,22 @@
   "@fileExplorer.drop.uncrossedPaths": {
     "sourceHash": "c4daabf"
   },
+  "fileExplorer.drop.choice.label": "Thả",
+  "@fileExplorer.drop.choice.label": {
+    "sourceHash": "c8af9ae"
+  },
+  "fileExplorer.drop.choice.copyHere": "Sao chép vào đây",
+  "@fileExplorer.drop.choice.copyHere": {
+    "sourceHash": "62f4d5e"
+  },
+  "fileExplorer.drop.choice.moveHere": "Di chuyển vào đây",
+  "@fileExplorer.drop.choice.moveHere": {
+    "sourceHash": "56f1247"
+  },
+  "fileExplorer.drop.choice.cancel": "Hủy",
+  "@fileExplorer.drop.choice.cancel": {
+    "sourceHash": "19766ed"
+  },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} từ {appName} ({host})",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
     "sourceHash": "94c2e01"

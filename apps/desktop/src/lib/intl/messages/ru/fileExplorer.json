@@ -2334,6 +2334,22 @@
   "@fileExplorer.drop.uncrossedPaths": {
     "sourceHash": "c4daabf"
   },
+  "fileExplorer.drop.choice.label": "Перетаскивание",
+  "@fileExplorer.drop.choice.label": {
+    "sourceHash": "c8af9ae"
+  },
+  "fileExplorer.drop.choice.copyHere": "Скопировать объекты сюда",
+  "@fileExplorer.drop.choice.copyHere": {
+    "sourceHash": "62f4d5e"
+  },
+  "fileExplorer.drop.choice.moveHere": "Переместить объекты сюда",
+  "@fileExplorer.drop.choice.moveHere": {
+    "sourceHash": "56f1247"
+  },
+  "fileExplorer.drop.choice.cancel": "Отменить",
+  "@fileExplorer.drop.choice.cancel": {
+    "sourceHash": "19766ed"
+  },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} из приложения {appName} ({host})",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
     "sourceHash": "94c2e01"

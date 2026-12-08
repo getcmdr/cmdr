@@ -2344,6 +2344,22 @@
   "@fileExplorer.drop.uncrossedPaths": {
     "sourceHash": "c4daabf"
   },
+  "fileExplorer.drop.choice.label": "Ablegen",
+  "@fileExplorer.drop.choice.label": {
+    "sourceHash": "c8af9ae"
+  },
+  "fileExplorer.drop.choice.copyHere": "Hierher kopieren",
+  "@fileExplorer.drop.choice.copyHere": {
+    "sourceHash": "62f4d5e"
+  },
+  "fileExplorer.drop.choice.moveHere": "Hierher bewegen",
+  "@fileExplorer.drop.choice.moveHere": {
+    "sourceHash": "56f1247"
+  },
+  "fileExplorer.drop.choice.cancel": "Abbrechen",
+  "@fileExplorer.drop.choice.cancel": {
+    "sourceHash": "19766ed"
+  },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} aus {appName} ({host})",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
     "sourceHash": "94c2e01"

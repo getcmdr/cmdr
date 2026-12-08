@@ -3685,15 +3685,15 @@
   },
   "fileExplorer.drop.choice.copyHere": "Copy here",
   "@fileExplorer.drop.choice.copyHere": {
-    "description": "Item in the menu that pops up after the user drags files or folders with the RIGHT mouse button and lets go over a pane or folder (Windows only). Picking it copies the dragged items into the folder they were dropped on. Use the same words File Explorer uses for its own right-drag menu in your language (Windows' \"Copy here\")."
+    "description": "Item in the menu that pops up after the user drags files or folders with the RIGHT mouse button and lets go over a pane or folder (Windows only). Picking it copies the dragged items into the folder they were dropped on. It mirrors File Explorer's own right-drag menu; keep the app's own term for copy, in the same pattern as \"Move here\" (menu.edit.moveHere)."
   },
   "fileExplorer.drop.choice.moveHere": "Move here",
   "@fileExplorer.drop.choice.moveHere": {
-    "description": "Item in the menu that pops up after the user drags files or folders with the RIGHT mouse button and lets go over a pane or folder (Windows only). Picking it moves the dragged items into the folder they were dropped on. Use the same words File Explorer uses for its own right-drag menu in your language (Windows' \"Move here\")."
+    "description": "Item in the menu that pops up after the user drags files or folders with the RIGHT mouse button and lets go over a pane or folder (Windows only). Picking it moves the dragged items into the folder they were dropped on. It mirrors File Explorer's own right-drag menu; use the same words as the app's Edit menu \"Move here\" (menu.edit.moveHere)."
   },
   "fileExplorer.drop.choice.cancel": "Cancel",
   "@fileExplorer.drop.choice.cancel": {
-    "description": "Last item in the menu that pops up after the user drags files or folders with the RIGHT mouse button and lets go over a pane or folder (Windows only). Picking it does nothing: nothing is copied or moved. Use the same word File Explorer uses for its own right-drag menu in your language (Windows' \"Cancel\")."
+    "description": "Last item in the menu that pops up after the user drags files or folders with the RIGHT mouse button and lets go over a pane or folder (Windows only). Picking it does nothing: nothing is copied or moved. It mirrors File Explorer's own right-drag menu; use the app's usual word for Cancel."
   },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} from {appName} ({host})",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
