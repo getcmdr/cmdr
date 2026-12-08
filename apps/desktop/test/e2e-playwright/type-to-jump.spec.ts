@@ -166,6 +166,7 @@ test.describe('Type-to-jump', () => {
 
   test('quick find turns what was typed into a search-results pane', async ({ tauriPage }) => {
     await ensureAppReady(tauriPage)
+    await useJumpMode(tauriPage)
     await typeChars(tauriPage, 'file')
     await tauriPage.waitForSelector(INDICATOR, 3000)
 
@@ -182,7 +183,7 @@ test.describe('Type-to-jump', () => {
       async () =>
         (await tauriPage.count('.file-pane.is-focused .file-entry[data-filename=".."]')) === 0 &&
         (await tauriPage.count('.file-pane.is-focused .file-entry[data-filename*="/file"]')) > 0,
-      15000,
+      waitBudget(15000),
     )
     expect(landed).toBe(true)
     expect(await tauriPage.isVisible(INDICATOR)).toBe(false)

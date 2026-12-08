@@ -233,7 +233,7 @@
         if (takeAutoPromote()) autoPromoteRunId = liveRun.runId
         if (resultCount === 0 || autoPromoteRunId !== liveRun.runId) return
         autoPromoteRunId = null
-        queueMicrotask(showAllInMainWindow)
+        queueMicrotask(() => void showAllInMainWindow())
     })
 
     /**
