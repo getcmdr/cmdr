@@ -186,7 +186,7 @@ menu menu.bar.file
   16 item synchronize_folders menu.file.synchronizeFolders (Alt+Shift+F5) tracked
   17 separator
   18 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
-  19 item tell_me_about menu.file.tellMeAbout [Ctrl+Shift+Enter] tracked
+  19 item tell_me_about menu.file.tellMeAbout (Alt+Enter) tracked
   20 separator
   21 item quit menu.file.quit tracked
 menu menu.bar.edit
@@ -318,7 +318,7 @@ menu menu.bar.file
   17 separator
   18 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
   19 item open_terminal_here menu.file.openTerminalHere [F9] tracked
-  20 item tell_me_about menu.file.tellMeAbout [Ctrl+Shift+Enter] tracked
+  20 item tell_me_about menu.file.tellMeAbout (Alt+Enter) tracked
   21 separator
   22 item quit menu.file.quit tracked
 menu menu.bar.edit

@@ -29,7 +29,7 @@ const WINDOWS_AND_LINUX = {
     'Shift+F10',
     'ContextMenu',
   ],
-  bailInField: ['Ctrl+I'],
+  bailInField: ['Ctrl+I', 'Ctrl+Shift+N', 'Alt+Enter'],
 }
 
 const EXPECTED = {

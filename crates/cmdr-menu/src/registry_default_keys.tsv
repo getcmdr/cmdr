@@ -130,7 +130,7 @@ windows	file.multiRename	Ctrl+M
 windows	file.synchronizeFolders	Alt+Shift+F5
 windows	file.showInFinder	Ctrl+Shift+E
 windows	file.openTerminalHere	F9
-windows	file.tellMeAbout	Ctrl+Shift+Enter
+windows	file.tellMeAbout	Alt+Enter
 windows	file.copyPath	Ctrl+Shift+C
 windows	file.copyFilename	
 windows	edit.undoTrash	
@@ -211,7 +211,7 @@ linux	file.rename	F2
 linux	file.multiRename	Ctrl+M
 linux	file.synchronizeFolders	Alt+Shift+F5
 linux	file.showInFinder	Ctrl+Shift+E
-linux	file.tellMeAbout	Ctrl+Shift+Enter
+linux	file.tellMeAbout	Alt+Enter
 linux	file.copyPath	Ctrl+Shift+C
 linux	file.copyFilename	
 linux	edit.undoTrash	

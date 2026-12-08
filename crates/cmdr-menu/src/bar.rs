@@ -346,12 +346,10 @@ pub const MENU_BAR: &[BarMenu] = &[
             // `get_info` and `quick_look` capabilities (the app's `menu/capability_rows_test.rs`
             // keeps the two in step).
             macos_only(item(GET_INFO_ID, "menu.file.getInfo", cmd_or_ctrl!("I"))),
-            // Cmdr's own card, so on every OS, unlike the two macOS panels around it.
-            item(
-                TELL_ME_ABOUT_ID,
-                "menu.file.tellMeAbout",
-                split("Cmd+Shift+I", "Ctrl+Shift+Enter", "Ctrl+Shift+Enter"),
-            ),
+            // Cmdr's own card, so on every OS, unlike the two macOS panels around it. Off macOS it
+            // answers Properties' `Alt+Enter`, which a focused text field keeps, so the bar shows it
+            // and keydown dispatch runs it (`page_owned_keys.tsv`).
+            item(TELL_ME_ABOUT_ID, "menu.file.tellMeAbout", macos("Cmd+Shift+I")).shown(shown_off_macos("Alt+Enter")),
             // Shift+Space, not plain Space: AppKit consumes modifier accelerators before the webview
             // can, so the menu fires. Plain Space was dead, eaten by the webview's selection toggle
             // before AppKit's menu dispatcher saw it.

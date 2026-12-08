@@ -38,6 +38,8 @@ windows	Ctrl+Shift+V	text field
 windows	Shift+F10	text field
 windows	ContextMenu	text field
 windows	Ctrl+I	text field
+windows	Ctrl+Shift+N	text field
+windows	Alt+Enter	text field
 windows	Escape	About window
 windows	↑	Operation queue window
 windows	↓	Operation queue window
@@ -77,6 +79,8 @@ linux	Ctrl+Shift+V	text field
 linux	Shift+F10	text field
 linux	ContextMenu	text field
 linux	Ctrl+I	text field
+linux	Ctrl+Shift+N	text field
+linux	Alt+Enter	text field
 linux	Escape	About window
 linux	↑	Operation queue window
 linux	↓	Operation queue window

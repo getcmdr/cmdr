@@ -70,8 +70,14 @@ Registry order, primary key first. W = Windows, L = Linux. Only commands that ex
   keeps `Ctrl+2` first because KDE and Xfce take `Ctrl+F1`.
 - `view.fullMode` (Switch to Full view): macOS `⌘1`; W `Ctrl+F2`, `Ctrl+1`; L `Ctrl+1`, `Ctrl+F2`. Same.
 - `pane.switch` (Switch pane): macOS `Tab`; W `Tab`, `Ctrl+I`; L `Tab`, `Ctrl+I`. TC's "switch to target directory".
-  `Ctrl+I` is free only because `file.getInfo` doesn't exist off macOS; a future Properties command takes `Alt+Enter`
-  (Explorer, all four Linux file managers), never `Ctrl+I`.
+  `Ctrl+I` is free only because `file.getInfo` doesn't exist off macOS; Properties' `Alt+Enter` (Explorer, all four
+  Linux file managers) went to `file.tellMeAbout` instead, never `Ctrl+I`.
+- `file.newFolder` (New folder): macOS `F7`; W `F7`, `Ctrl+Shift+N`; L `F7`, `Ctrl+Shift+N`. TC's `F7` first, plus
+  Explorer's key, which GNOME Files, Nemo, Caja, and Thunar share (Dolphin uses `F10`). David, 2026-12-08. macOS: `⌘⇧N`
+  (Finder's New folder) is free in Cmdr's keymap and not added; David's call.
+- `file.tellMeAbout` (Tell me about, the About card): macOS `⌘⇧I`; W `Alt+Enter`, `Ctrl+Shift+Enter`; L `Alt+Enter`,
+  `Ctrl+Shift+Enter`. `Alt+Enter` is Properties in Explorer and Dolphin, and the card is Cmdr's closest thing to it.
+  `file.getInfo` keeps no key off macOS (no OS panel answers it there). David, 2026-12-08.
 - `pane.clone` (Clone pane): macOS `⌘⇧C`; W `Ctrl+Shift+M`; L `Ctrl+Shift+M`. Frees `Ctrl+Shift+C` for Copy path.
 - `pane.focusControls` (Move focus to the pane controls): macOS `⌃F5`; W `Ctrl+Shift+F5`; L `Ctrl+Shift+F5`. Mechanical
   `Ctrl+F5` is sort by modified. TC uses `Ctrl+Shift+F5` for "create shortcuts"; no Cmdr equivalent.
@@ -192,7 +198,8 @@ and `bar_parity_test.rs` holds every built accelerator to it.
   `Ctrl+Shift+V` (paste as plain text), and `Shift+F10` and `ContextMenu` (the Menu key; both open the field's own
   context menu). The bound ones today: `Ctrl+←/→` (copy path between panes), `Shift+Delete` (Delete permanently),
   `Ctrl+Shift+V` (Move here), `Shift+F10` and `ContextMenu` (Open context menu), `Home`/`End` (first and last file).
-- Not native, but worth a bail: `Ctrl+I` (Switch pane) fires from a rename editor and blurs it.
+- Not native, but worth a bail: `Ctrl+I` (Switch pane) fires from a rename editor and blurs it; `Ctrl+Shift+N` (New
+  folder) and `Alt+Enter` (Tell me about) would open over the field.
 - Beyond the table, by command: a command that moves or removes files (`FILE_MOVING_COMMAND_IDS` in
   `lib/commands/command-registry.ts`: Move to trash, Delete permanently, Move, Move here, Undo trash, Remove download)
   never runs from a key or the menu bar while a text field has focus, whatever key it's on, F-keys included

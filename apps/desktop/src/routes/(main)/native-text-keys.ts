@@ -19,7 +19,8 @@ export interface NativeTextKeys {
   readonly fieldOwned: ReadonlySet<string>
   /**
    * Not native editing, but a command on them would act mid-edit, so they bail in a field too. `Ctrl+I`
-   * (Switch pane off macOS) fires from a rename editor and blurs it.
+   * (Switch pane off macOS) fires from a rename editor and blurs it; `Ctrl+Shift+N` (New folder) and
+   * `Alt+Enter` (the About card) would open over it.
    */
   readonly bailInField: ReadonlySet<string>
 }
@@ -82,7 +83,9 @@ const WINDOWS_AND_LINUX: NativeTextKeys = {
     'Shift+F10',
     'ContextMenu',
   ]),
-  bailInField: new Set(['Ctrl+I']),
+  // `Ctrl+Shift+N` (New folder) and `Alt+Enter` (the About card) would act on the pane from a
+  // rename editor, the path bar, or a search field.
+  bailInField: new Set(['Ctrl+I', 'Ctrl+Shift+N', 'Alt+Enter']),
 }
 
 /** The native text keys of `platform`. */

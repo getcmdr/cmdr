@@ -4,7 +4,7 @@
  * registry and resolved into `Command`s.
  */
 import type { CommandSource } from '../types'
-import { cmdOrCtrl, sameOnAll } from '../platform-shortcuts'
+import { cmdOrCtrl, macOnly, sameOnAll } from '../platform-shortcuts'
 import { getBadgeStatus } from '#lib/feature-status.js'
 import { sameKindCommandLabel } from '#lib/file-explorer/selection/same-kind-target.svelte.js'
 import { trashUndoCommandLabel } from '#lib/file-operations/delete/trash-undo.js'
@@ -360,7 +360,9 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileNewFolder.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: sameOnAll('F7'),
+    // Off macOS also `Ctrl+Shift+N`, New folder in Explorer, GNOME Files, Nemo, Caja, and Thunar.
+    // A focused text field keeps it (`native-text-keys.ts`, `bailInField`).
+    shortcuts: { macos: ['F7'], windows: ['F7', 'Ctrl+Shift+N'], linux: ['F7', 'Ctrl+Shift+N'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -514,9 +516,9 @@ export const fileListCommands: CommandSource[] = [
     scope: 'Main window/File list',
     needsCapability: 'getInfo',
     showInPalette: true,
-    // Off macOS it's a Properties dialog's key, `Alt+Enter` (Explorer and the Linux file
-    // managers); `Ctrl+I` is Switch pane's there.
-    shortcuts: { macos: ['⌘I'], windows: ['Alt+Enter'], linux: ['Alt+Enter'] },
+    // No key off macOS, where no OS panel answers it (`needsCapability`): Properties' `Alt+Enter`
+    // opens the About card there (`file.tellMeAbout`), and `Ctrl+I` is Switch pane's.
+    shortcuts: macOnly('⌘I'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -529,10 +531,16 @@ export const fileListCommands: CommandSource[] = [
     showInPalette: true,
     keywords: ['info', 'details', 'where from', 'downloaded', 'what is this', 'owner'],
     status: getBadgeStatus('ai-tell-me'),
-    // Beside Get info's `⌘I` / `Alt+Enter`. Off macOS `Ctrl+Shift+I` is the web inspector's chord
-    // (WebKitGTK and WebView2, `global-keydown.ts`), so the card takes `Ctrl+Shift+Enter` there, next
-    // to Get info's `Alt+Enter` and the context menu's `Ctrl+Enter`.
-    shortcuts: { macos: ['⌘⇧I'], windows: ['Ctrl+Shift+Enter'], linux: ['Ctrl+Shift+Enter'] },
+    // Beside Get info's `⌘I`. Off macOS it's the closest thing to Explorer's (and Dolphin's)
+    // Properties, so it takes their `Alt+Enter` first; `Ctrl+Shift+I` is the web inspector's chord
+    // there (WebKitGTK and WebView2, `global-keydown.ts`), so the second key is `Ctrl+Shift+Enter`,
+    // next to the context menu's `Ctrl+Enter`. A focused text field keeps `Alt+Enter`
+    // (`native-text-keys.ts`, `bailInField`).
+    shortcuts: {
+      macos: ['⌘⇧I'],
+      windows: ['Alt+Enter', 'Ctrl+Shift+Enter'],
+      linux: ['Alt+Enter', 'Ctrl+Shift+Enter'],
+    },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {

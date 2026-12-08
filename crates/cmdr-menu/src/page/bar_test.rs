@@ -30,7 +30,7 @@ menu menu_file menu.bar.file
   separator
   item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E|Control+Shift+E]
   item open_terminal_here menu.file.openTerminalHere [F9|F9]
-  item tell_me_about menu.file.tellMeAbout [Ctrl+Shift+Enter|Control+Shift+Enter]
+  item tell_me_about menu.file.tellMeAbout [Alt+Enter|Alt+Enter]
   separator
   item quit menu.file.quit
 menu menu_edit menu.bar.edit

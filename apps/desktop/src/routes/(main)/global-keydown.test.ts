@@ -428,9 +428,21 @@ describe('resolveGlobalKeyAction', () => {
       ['Ctrl+Backspace', { key: 'Backspace', ctrlKey: true }],
       ['Ctrl+Home', { key: 'Home', ctrlKey: true }],
       ['Ctrl+I (not native, but it would blur a rename editor)', { key: 'i', ctrlKey: true }],
+      ['Ctrl+Shift+N (New folder would open over the field)', { key: 'N', ctrlKey: true, shiftKey: true }],
+      ['Alt+Enter (the About card would open over the field)', { key: 'Enter', altKey: true }],
     ])('leaves %s to a focused text field', (_name, init) => {
       cleanupFocus = focus('input')
       expect(resolveGlobalKeyAction(new KeyboardEvent('keydown', init), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
+    })
+
+    it.each([
+      ['file.newFolder', { key: 'N', ctrlKey: true, shiftKey: true }],
+      ['file.tellMeAbout', { key: 'Enter', altKey: true }],
+    ] as const)('runs %s from its Explorer key outside a text field', (commandId, init) => {
+      expect(resolveGlobalKeyAction(new KeyboardEvent('keydown', init), NOTHING_OPEN)).toEqual({
+        kind: 'dispatch',
+        commandId,
+      })
     })
   })
 

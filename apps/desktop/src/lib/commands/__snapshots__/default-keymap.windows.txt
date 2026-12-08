@@ -106,7 +106,7 @@ edit.copy	Ctrl+C
 edit.cut	Ctrl+X
 edit.paste	Ctrl+V
 edit.pasteAsMove	Ctrl+Shift+V
-file.newFolder	F7
+file.newFolder	F7, Ctrl+Shift+N
 file.newFile	Shift+F4
 file.delete	F8, Delete
 file.deletePermanently	Shift+F8, Shift+Delete
@@ -120,7 +120,7 @@ file.copyFilename
 file.copyShareLink	
 file.copyShareLinkOneDay	
 file.copyShareLinkOneHour	
-file.tellMeAbout	Ctrl+Shift+Enter
+file.tellMeAbout	Alt+Enter, Ctrl+Shift+Enter
 file.contextMenu	Shift+F10, ContextMenu, Ctrl+Enter
 restic.forgetPassword	
 selection.toggle	Space
