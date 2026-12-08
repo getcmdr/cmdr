@@ -1021,6 +1021,10 @@
   "@fileOperations.transferProgress.sizeProgressValueText": {
     "sourceHash": "edce3be"
   },
+  "fileOperations.transferProgress.milestoneAnnouncement": "{percentText} kész",
+  "@fileOperations.transferProgress.milestoneAnnouncement": {
+    "sourceHash": "2ab457c"
+  },
   "fileOperations.transferProgress.sizeEstimateNote": "Ez egy becslés: a pontos méret még nem ismert.",
   "@fileOperations.transferProgress.sizeEstimateNote": {
     "sourceHash": "18ff9c1"

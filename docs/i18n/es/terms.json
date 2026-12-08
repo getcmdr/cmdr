@@ -1116,7 +1116,10 @@
     "accept": ["hecho", "listo", "lista", "termin"],
     "forms": "lifecycle status Hecho; Almost done → Casi listo",
     "confidence": "high",
-    "sources": "catalog (queue.row.status)"
+    "sources": "catalog (queue.row.status)",
+    "exceptions": {
+      "fileOperations.transferProgress.milestoneAnnouncement": "A share of work done (“25 % completado”): a percentage takes “completado” in Spanish, not the status word “Hecho” (Microsoft terminology “completed percentage” → “porcentaje completado”; GNOME “Completed” → “Completado”)."
+    }
   },
   "double-click": {
     "chosen": "doble clic",

@@ -1021,6 +1021,10 @@
   "@fileOperations.transferProgress.sizeProgressValueText": {
     "sourceHash": "edce3be"
   },
+  "fileOperations.transferProgress.milestoneAnnouncement": "Hotovo {percentText}",
+  "@fileOperations.transferProgress.milestoneAnnouncement": {
+    "sourceHash": "2ab457c"
+  },
   "fileOperations.transferProgress.sizeEstimateNote": "Jde o odhad: přesná velikost zatím není známá.",
   "@fileOperations.transferProgress.sizeEstimateNote": {
     "sourceHash": "18ff9c1"

@@ -1022,6 +1022,10 @@
   "@fileOperations.transferProgress.sizeProgressValueText": {
     "sourceHash": "edce3be"
   },
+  "fileOperations.transferProgress.milestoneAnnouncement": "{percentText} klart",
+  "@fileOperations.transferProgress.milestoneAnnouncement": {
+    "sourceHash": "2ab457c"
+  },
   "fileOperations.transferProgress.sizeEstimateNote": "Det här är en uppskattning: den exakta storleken är inte känd än.",
   "@fileOperations.transferProgress.sizeEstimateNote": {
     "sourceHash": "18ff9c1"

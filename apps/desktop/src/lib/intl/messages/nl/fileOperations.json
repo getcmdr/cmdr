@@ -1022,6 +1022,10 @@
   "@fileOperations.transferProgress.sizeProgressValueText": {
     "sourceHash": "edce3be"
   },
+  "fileOperations.transferProgress.milestoneAnnouncement": "{percentText} klaar",
+  "@fileOperations.transferProgress.milestoneAnnouncement": {
+    "sourceHash": "2ab457c"
+  },
   "fileOperations.transferProgress.sizeEstimateNote": "Dit is een schatting: de exacte grootte is nog niet bekend.",
   "@fileOperations.transferProgress.sizeEstimateNote": {
     "sourceHash": "18ff9c1"
