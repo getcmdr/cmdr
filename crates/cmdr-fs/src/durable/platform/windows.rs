@@ -7,8 +7,9 @@ pub(crate) use super::one_sync::{
 
 /// A write open: `FlushFileBuffers` refuses a handle without write access (verified on Windows 10
 /// 22H2, `cargo test -p cmdr-fs` on the builder, 2026-11-18: `Access is denied`). A file wearing
-/// the read-only attribute refuses this open too; no Windows arm writes that attribute onto a
-/// staged file yet (the windows-port plan's task 36 decides the order when one does).
+/// the read-only attribute refuses this open too, so no staged file keeps it: `CopyFileExW`
+/// carries it onto the temp and the copy arm clears it there, and Locked goes on after the landing
+/// (`cmdr-operations`' `transfer/windows_copy.rs`).
 pub(crate) fn open_to_sync(path: &std::path::Path) -> std::io::Result<std::fs::File> {
     std::fs::File::options().write(true).open(path)
 }

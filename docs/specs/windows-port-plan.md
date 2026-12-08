@@ -128,10 +128,11 @@ owns its real body. Remove a line when its body lands.
   as the same kind of link (`cmdr_local::LocalLink`, #1376; a symlink without Developer Mode refuses as
   `LinksNeedDeveloperMode`), the write probe (`FILE_WRITE_DATA` open), free space (`GetDiskFreeSpaceExW`), the folder
   volume (`LocalWindowsVolume`), and a read-only file as Locked (`is_locked_item`, `locked_against_removal`).
-- `cmdr_operations` local copy strategy on Windows (`transfer/copy_strategy.rs`), task 36: every file takes the chunked
-  loop (cancellable, live progress, staged). No `CopyFileExW` yet, so a copy carries no attributes beyond read-only and
-  hidden (the flags, `cmdr_fs::metadata`) and no alternate data streams (Mark of the Web included), and gets no ReFS
-  block clone or SMB copy offload.
+- `cmdr_operations` local copy strategy on Windows (`transfer/copy_strategy.rs`), task 36: a file takes `CopyFileExW`
+  (`transfer/windows_copy.rs`: streams, attributes, block clone, SMB offload; staged, cancellable, live progress), and
+  the chunked loop only where the call answers "unsupported". Still stubbed: a FOLDER the copy creates gets no alternate
+  data streams or attributes beyond Hidden (`copy/folder_metadata.rs`), and a write through the volume engine
+  (`LocalWindowsVolume::write_from_stream`, the cross-volume routes) streams the main stream only.
 - `cmdr_operations::delete::cloud_trash::metadata_is_online_only` on Windows, task 37: never online-only, the cautious
   branch, so a Cloud Files placeholder trashes (and hydrates) like any file.
 - `cmdr_operations` extract quarantine on Windows (`transfer/volume/extract_quarantine.rs`), task 37: an extract carries
@@ -257,7 +258,9 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     (`cmdr_fs::file_identity` module docs, `transfer/DETAILS.md` § "Self-collision"): a copy or move onto a name it
     can't tell from its source asks, and the replace refuses. Left, in data-safety order:
     - The rest of the local engine's app paths (#1225).
-    - The `CopyFileExW` strategy (with ReFS and Dev Drive block clone, attributes, and alternate data streams).
+    - The `CopyFileExW` strategy: built (`transfer/DETAILS.md` § "Copy + move semantics", Copy strategy selection),
+      pinned on the CI Windows lane; left is the real-desktop pass (ReFS / Dev Drive block clone, SMB offload, an EFS
+      file, a FAT32 stick with streams, a long path).
     - The typed-OS-error gaps task 10 left: a backend-built error carries its class only through `host_code`, and
       Windows has no Win32 code for `Busy`, `WouldBlock`, `LinkLoop`, `Protocol`, `BadMessage`, `FileTooLarge`,
       `TooManyLinks`, `Remote`, or `DeviceNotConfigured`, so WebDAV's `423 Locked` and NFS's `JUKEBOX` lose their

@@ -53,7 +53,7 @@ impl Staged {
         all(any(target_os = "linux", target_os = "windows"), not(test)),
         expect(
             dead_code,
-            reason = "both Linux arms hand their source's ACL to the landing, and Windows' one arm is the chunked copy, which does too"
+            reason = "both Linux arms and both Windows arms hand their source's ACL (and flags) to the landing"
         )
     )]
     pub(super) fn bytes(bytes: u64) -> Self {

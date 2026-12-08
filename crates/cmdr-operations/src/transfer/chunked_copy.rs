@@ -238,7 +238,10 @@ pub(crate) mod chunk_park {
         }
     }
 
-    pub(super) fn park_if_due(source: &Path, written: u64) {
+    /// Parks here if an armed park names `source` and `written` reached it. The
+    /// chunked loop asks between chunks, the Windows `CopyFileExW` routine after
+    /// each of its own.
+    pub(in crate::transfer) fn park_if_due(source: &Path, written: u64) {
         let due = ARMED
             .lock_ignore_poison()
             .iter()

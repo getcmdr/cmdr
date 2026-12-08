@@ -587,10 +587,29 @@ runs it:
 - macOS, everything else → `Chunked` (`chunked_copy_with_metadata`, 1 MB chunks, cancel and pause between chunks)
 - Linux, network → `Chunked`
 - Linux, local → `KernelCopyRange` (`copy_single_file_linux`, `copy_file_range(2)`, reflink on btrfs/XFS)
-- Windows → `Chunked`, so a copy is cancellable with live progress. `std::fs::copy` (`CopyFileW`, with no progress or
-  cancel) was the earlier arm; the end state is a `CopyFileExW` arm with a progress routine, which also carries
-  attributes and alternate data streams (Mark of the Web among them), block-clones on ReFS, and offloads to an SMB
-  server (windows-port plan, task 36). Until then a Windows copy carries no alternate data streams.
+- Windows → `WindowsCopyFileEx` (`windows_copy.rs`, `CopyFileExW` onto the temp). One call carries every alternate data
+  stream (Mark of the Web's `Zone.Identifier` among them), every attribute, and extended attributes, block-clones on
+  ReFS and Dev Drive, and lets an SMB server copy server-side. Its progress routine runs on the copying thread after
+  each chunk: it reports (clamped to the main stream's length, since `CopyFileExW` counts every stream's bytes, and
+  never backwards), parks on a pause (`stop_or_park_sync`), and answers `PROGRESS_CANCEL` on a stop, which makes
+  `CopyFileExW` delete its own partial (tier 1). No `pbCancel` flag: setting it would need a second thread, and the call
+  reads it at the same chunk boundaries it calls the routine at. A panic in the progress callback is caught in the
+  routine (unwinding through the C frame aborts) and resumed after the call.
+  - **Flags**: `FAIL_IF_EXISTS` (the temp is a name the landing just minted) and `ALLOW_DECRYPTED_DESTINATION` (an EFS
+    file onto FAT, exFAT, or a share lands decrypted, as the chunked loop's plain read and write always did). Off on
+    purpose: `COPY_SYMLINK` (links never get here), `NO_OFFLOAD`, `RESTARTABLE`, `NO_BUFFERING` (unmeasured; it slows
+    small files), and `REQUEST_COMPRESSED_TRAFFIC` / `ENABLE_SPARSE_COPY` (newer Windows only).
+  - **After the call**, as the chunked arm: the temp's read-only attribute is cleared (it would refuse the flush's write
+    open, `FlushFileBuffers` needs one), the temp is flushed (`note_written`), and the source's birth, mtime, and atime
+    go on (`CopyFileExW` keeps the mtime but stamps a new creation date). Read-only and Hidden come back as flags for
+    the landing, so Locked goes on after the rename like every flag.
+  - **Fallback**: when the call answers "unsupported" (`ERROR_NOT_SUPPORTED`, `ERROR_INVALID_FUNCTION`,
+    `ERROR_INVALID_PARAMETER`, `ERROR_CALL_NOT_IMPLEMENTED`: a filesystem or redirector without it, by code, ❌ never by
+    message), the arm removes any leftover and the chunked loop copies that file onto the same temp, logged at info. Its
+    progress can't go below what the call already reported. Every other refusal is the file's answer
+    (`classify_copy_io_error`).
+  - Pinned on the Windows lane by `windows_copy_tests.rs` (streams, attributes, dates, cancel mid-file and before the
+    first byte leave nothing, pause, monotonic progress, the fallback codes).
 
 The split exists so the landing discipline is written once instead of once per branch, and so a test can drive a
 mechanism the machine's own filesystems would never select — on a Mac every tempdir pair is one APFS volume, so without
@@ -2262,7 +2281,8 @@ to read only the cancel intent. A single big file is ONE item to the sync driver
 the end under a Paused dialog: the macOS case was a local→system-mounted SMB share (`/Volumes/...`), which takes the
 `Chunked` arm. The parked copy holds its open `.cmdr-tmp-*` handle; on a network mount, a session that drops during a
 long pause and doesn't come back fails the next write, which ends the copy like any other write error. Only the APFS
-clone arm (`copyfile(3)`, one instant call) has no boundary to park at. Pinned by
+clone arm (`copyfile(3)`, one instant call) has no boundary to park at. Windows' `CopyFileExW` arm parks inside its
+progress routine, which holds the call (and its share-read-only source handle) mid-file. Pinned by
 `chunked_copy::tests::{chunked_copy_parks_mid_file_while_paused_then_resumes, chunked_copy_cancel_while_paused_unblocks}`.
 
 ## Retrying one FILE, and the watchdog that ends a wait nothing else will

@@ -130,15 +130,16 @@ pub(super) fn classify_link_creation_error(e: &std::io::Error, link: &Path) -> W
     }
 }
 
-/// Classifies a failure from a native copy call (`copyfile`, `copy_file_range`),
-/// which touches both ends, so the errno also decides which path the error names.
+/// Classifies a failure from a native copy call (`copyfile`, `copy_file_range`,
+/// `CopyFileExW`), which touches both ends, so the OS error also decides which path
+/// the error names.
 ///
 /// A refusal of the WRITE names the destination (read-only, full, a name it can't
 /// hold, no permission, occupied); a missing source, a dropped link, or anything
 /// unclassified names the source the user copied from. ❌ Don't give a platform
 /// its own copy of this table: the macOS one drifted and sent `EROFS` to the user
 /// as a generic failure.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub(super) fn classify_copy_io_error(err: &std::io::Error, source: &Path, destination: &Path) -> WriteOperationError {
     let refused_by_destination = matches!(
         err.kind(),

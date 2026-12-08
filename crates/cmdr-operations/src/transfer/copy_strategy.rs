@@ -22,9 +22,10 @@
 //! - Network → chunked copy
 //!
 //! Strategy (Windows):
-//! - Everything → chunked copy, so a copy there is cancellable with live progress.
-//!   `CopyFileExW` (attributes, alternate data streams with Mark of the Web, ReFS
-//!   block clone, SMB copy offload) is windows-port task 36's.
+//! - Everything → `CopyFileExW` (alternate data streams with Mark of the Web, every
+//!   attribute, ReFS / Dev Drive block clone, SMB server-side copy), with progress,
+//!   pause, and cancel through its progress routine. Where the call answers
+//!   "unsupported", the chunked loop copies the file instead.
 //!
 //! We evaluated `copyfile` on non-APFS filesystems (HFS+, exFAT, FAT32, NTFS-3G) and found no
 //! practical benefit: no clonefile support, and no metadata edge either, since `copyfile` without
@@ -156,11 +157,16 @@ pub(super) enum LocalCopyStrategy {
     /// A userspace 1 MiB read/write loop that checks cancellation between
     /// chunks. The fallback wherever a kernel-side copy isn't available or
     /// isn't cancellable in time (network mounts, non-APFS or cross-volume
-    /// destinations, and Windows until its `CopyFileExW` arm lands).
+    /// destinations). Windows never selects it: its `CopyFileExW` arm falls back
+    /// to the loop itself, per file.
     Chunked,
     /// `copy_file_range(2)`: kernel-side, and a reflink on btrfs/XFS.
     #[cfg(target_os = "linux")]
     KernelCopyRange,
+    /// `CopyFileExW`: streams, attributes, block clone, and SMB offload, with
+    /// the chunked loop as its per-file fallback where the call can't apply.
+    #[cfg(target_os = "windows")]
+    WindowsCopyFileEx,
 }
 
 /// Picks the mechanism for copying `source` to `dest`.
@@ -188,7 +194,7 @@ pub(super) fn select_local_copy_strategy(source: &Path, dest: &Path) -> LocalCop
     #[cfg(target_os = "windows")]
     {
         let _ = (source, dest);
-        LocalCopyStrategy::Chunked
+        LocalCopyStrategy::WindowsCopyFileEx
     }
 }
 
@@ -279,6 +285,38 @@ pub(super) fn copy_file_using(
             Ok(StrategyCopyOutcome {
                 bytes: landed.bytes,
                 data_covered: false,
+                handed_back: landed.handed_back,
+            })
+        }
+        #[cfg(target_os = "windows")]
+        LocalCopyStrategy::WindowsCopyFileEx => {
+            // Both paths flush the temp through the operation's barriers
+            // (`note_written`), so the data is covered either way.
+            let landed = stage_and_land_file(state, dest, needs_safe_overwrite, post_landing, |target| {
+                use super::windows_copy::{NativeCopy, copy_single_file_windows};
+                match copy_single_file_windows(source, target, state, progress_callback)? {
+                    NativeCopy::Copied(staged) => Ok(staged),
+                    NativeCopy::CantApply(why) => {
+                        log::info!(
+                            "copy_strategy: CopyFileExW can't copy {} (os error {:?}), so {:?} does",
+                            LogPrivate::file_path(source),
+                            why.refusal.raw_os_error(),
+                            LocalCopyStrategy::Chunked
+                        );
+                        // The loop counts from zero; the bar never goes back.
+                        let reported = why.reported;
+                        let forward = |done: u64, total: u64| {
+                            if let Some(progress) = progress_callback {
+                                progress(done.max(reported), total);
+                            }
+                        };
+                        chunked_copy_with_metadata(source, target, state, Some(&forward))
+                    }
+                }
+            })?;
+            Ok(StrategyCopyOutcome {
+                bytes: landed.bytes,
+                data_covered: true,
                 handed_back: landed.handed_back,
             })
         }

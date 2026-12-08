@@ -491,10 +491,10 @@
       "outsideSeam": 3
     },
     "crates/cmdr-operations/src/transfer/copy_strategy.rs": {
-      "outsideSeam": 12
+      "outsideSeam": 14
     },
     "crates/cmdr-operations/src/transfer/mod.rs": {
-      "outsideSeam": 2
+      "outsideSeam": 3
     },
     "crates/cmdr-operations/src/transfer/move_op/mod.rs": {
       "outsideSeam": 1
