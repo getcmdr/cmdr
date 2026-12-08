@@ -150,7 +150,7 @@ async fn every_format_browses_and_reads_through_a_remote_parent() {
             .await
             .expect("lists");
         assert_eq!(
-            listing.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+            listing.iter().map(|e| e.name.wire().into_owned()).collect::<Vec<_>>(),
             ["notes.txt"],
             "{name}"
         );
@@ -190,7 +190,9 @@ async fn a_mislabeled_file_reads_as_an_error_never_an_empty_file() {
         .list_directory(&at(volume.root(), ""), None)
         .await
         .expect("lists");
-    let opened = volume.open_read_stream(&at(volume.root(), &listing[0].name)).await;
+    let opened = volume
+        .open_read_stream(&at(volume.root(), &listing[0].name.wire()))
+        .await;
     let failed = match opened {
         Err(_) => true,
         Ok(mut stream) => {

@@ -202,22 +202,26 @@ impl ResticRepos {
     /// the host saw from that listing's entries that it's a repo
     /// (`is_restic_repo`). Also confirms `repo_root` in the memo, for free, so
     /// entering the row costs no confirmation listing.
-    pub fn overlay_row(&self, volume_id: &str, repo_root: &Path) -> FileEntry {
+    ///
+    /// `None` when no row can hold the row's path under `repo_root` (a `..` in it): skipped and
+    /// counted like any listing row (`FileEntry::listed_or_skipped`), the memo still confirmed.
+    pub fn overlay_row(&self, volume_id: &str, repo_root: &Path) -> Option<FileEntry> {
         self.overlay_row_at(volume_id, &bridged(repo_root))
     }
 
     /// [`Self::overlay_row`] for a repo folder the caller holds as an app path.
-    pub fn overlay_row_at(&self, volume_id: &str, repo_root: &AppPath) -> FileEntry {
+    pub fn overlay_row_at(&self, volume_id: &str, repo_root: &AppPath) -> Option<FileEntry> {
         self.remember(key(volume_id, repo_root), Some(true));
-        FileEntry {
+        let row = FileEntry::listed_or_skipped(
+            VIRTUAL_ENTRY_NAME,
+            &child_text(repo_root, VIRTUAL_ENTRY_NAME),
+            true,
+            false,
+        )?;
+        Some(FileEntry {
             icon_id: OVERLAY_ROW_ICON_ID.to_string(),
-            ..FileEntry::new(
-                VIRTUAL_ENTRY_NAME.to_string(),
-                child_text(repo_root, VIRTUAL_ENTRY_NAME),
-                true,
-                false,
-            )
-        }
+            ..row
+        })
     }
 
     /// The memo's answer, `None` when it has none (never asked, or stale);

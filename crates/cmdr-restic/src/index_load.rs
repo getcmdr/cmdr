@@ -273,7 +273,7 @@ async fn index_files(parent: &dyn Volume, dir: &AppPath) -> Result<Vec<(Id, u64)
     Ok(entries
         .into_iter()
         .filter(|e| !e.is_directory)
-        .filter_map(|e| Some((e.name.parse::<Id>().ok()?, e.size.unwrap_or(0))))
+        .filter_map(|e| Some((e.name.wire().parse::<Id>().ok()?, e.size.unwrap_or(0))))
         .collect())
 }
 

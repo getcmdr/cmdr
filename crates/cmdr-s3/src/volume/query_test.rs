@@ -15,9 +15,9 @@ use cmdr_fs::entry::FileEntry;
 /// and is still a folder: Enter opens it.
 #[test]
 fn a_bucket_row_is_drawn_as_a_bucket_and_stays_a_folder() {
-    let row = bucket_row(FileEntry::new(
-        "bucket_1".to_string(),
-        "s3://test_key_1@s3.example.com:443/bucket_1".to_string(),
+    let row = bucket_row(FileEntry::test_row(
+        "bucket_1",
+        "s3://test_key_1@s3.example.com:443/bucket_1",
         true,
         false,
     ));
@@ -44,7 +44,7 @@ fn a_listing_marks_the_objects_that_need_a_restore_and_only_those() {
     let cold: Vec<(String, bool)> = children_of(&page, "old/")
         .into_iter()
         .filter_map(|child| volume.child_entry("/b/old", child))
-        .map(|entry| (entry.name, entry.in_cold_storage))
+        .map(|entry| (entry.name.wire().into_owned(), entry.in_cold_storage))
         .collect();
     assert_eq!(
         cold,

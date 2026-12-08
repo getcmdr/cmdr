@@ -336,21 +336,24 @@ fn a_name_that_isnt_utf16_lists_and_every_typed_door_refuses_it() {
     let mut raw = smb2::client::tree::DirectoryEntry::default();
     raw.name = smb2::name::from_utf16(&units);
 
+    // Re-pinned where the row is built: a typed `FileEntry.name` can't hold this name (the
+    // listed door refuses it), so the listing skips and counts the row (loud rule 2), ❌ never
+    // a lossy row that could name another file.
     let row = super::super::mapping::directory_entry_to_file_entry(&raw, &vol.to_display_path(""));
-    assert_eq!(row.name, raw.name, "the row carries smb2's spelling");
-    assert_eq!(row.path, format!("/Volumes/TestShare/{}", raw.name));
+    assert!(row.is_none(), "no row holds the name: {row:?}");
+    let row_path = format!("/Volumes/TestShare/{}", raw.name);
 
     // What the pane sends back, and what a patch or a destination name would be: refused, typed.
     assert_eq!(
-        AppPathBuf::from_listed_text(&row.path, PathFlavor::Posix),
+        AppPathBuf::from_listed_text(&row_path, PathFlavor::Posix),
         Err(NotAnAppPath::Nul)
     );
-    assert_eq!(AppPathBuf::from_wire(&row.path), Err(NotAnAppPath::Nul));
-    assert!(AppName::from_listed_text(&row.name).is_err());
+    assert_eq!(AppPathBuf::from_wire(&row_path), Err(NotAnAppPath::Nul));
+    assert!(AppName::from_listed_text(&raw.name).is_err());
     assert_eq!(vol.app_path_of(&raw.name), None);
 
     // A walk's own row path reaches the wire with the exact units the server listed.
-    let walked = AppPath::from_listed_row(&row.path).expect("a listed row");
+    let walked = AppPath::from_listed_row(&row_path).expect("a listed row");
     let wire = vol.to_smb_path(&walked).expect("a wire path");
     assert_eq!(smb2::name::to_utf16(&wire), units);
 }

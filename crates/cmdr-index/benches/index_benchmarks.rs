@@ -174,13 +174,17 @@ fn build_fixture(dirs: usize) -> Fixture {
 /// A directory `FileEntry` as a listing hands it to enrichment: the four
 /// identity fields set, every recursive-size field still `None`.
 ///
-/// Spelled out rather than built with `FileEntry::new`, which is `pub(crate)`.
-/// A new field breaks this with a compile error, which is the right failure.
+/// Spelled out field by field, so a new field breaks this with a compile error, which is
+/// the right failure. The name and path come through the listed doors, as a row's do.
 fn listing_entry(path: &str) -> FileEntry {
-    let name = path.rsplit('/').next().unwrap_or(path).to_string();
+    let name = path.rsplit('/').next().unwrap_or(path);
     FileEntry {
-        name,
-        path: path.to_string(),
+        name: cmdr_fs::app_path::AppName::from_listed_text(name)
+            .expect("a plain name")
+            .into_owned(),
+        path: cmdr_fs::app_path::AppPath::from_listed_row(path)
+            .expect("a listed row")
+            .into_owned(),
         is_directory: true,
         is_symlink: false,
         is_hidden: false,

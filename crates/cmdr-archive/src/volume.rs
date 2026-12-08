@@ -427,7 +427,11 @@ impl Volume for ArchiveVolume {
             let nodes = index.list(&inner).ok_or_else(|| self.unlistable(&index, &inner))?;
             let entries: Vec<FileEntry> = nodes
                 .iter()
-                .map(|node| node_to_entry(&self.archive_path, &volume_name, node))
+                .filter_map(|node| {
+                    let (name, path) = node_row_text(&self.archive_path, &volume_name, node);
+                    FileEntry::listed_or_skipped(&name, &path, node.is_dir, node.is_symlink)
+                        .map(|row| with_node_facts(row, node))
+                })
                 .collect();
 
             // One cumulative progress tick, as the trait asks (backends call
@@ -449,7 +453,10 @@ impl Volume for ArchiveVolume {
         Box::pin(async move {
             let index = self.index().await?;
             let node = index.get(&inner).ok_or_else(|| self.not_found(&inner))?;
-            Ok(node_to_entry(&self.archive_path, &volume_name, &node))
+            let (name, path) = node_row_text(&self.archive_path, &volume_name, &node);
+            let row = FileEntry::from_listed_text(&name, &path, node.is_dir, node.is_symlink)
+                .map_err(cmdr_fs::entry::NotARow::into_volume_error)?;
+            Ok(with_node_facts(row, &node))
         })
     }
 
@@ -803,16 +810,20 @@ where
     }
 }
 
-/// Maps an [`ArchiveNode`] onto a [`FileEntry`]. The full path joins the inner
-/// path under the archive path, so it renders transparently as
-/// `/path/to/foo.zip/inner`. The archive root (`""`) carries the archive's own
-/// name and path.
-fn node_to_entry(archive_path: &AppPath, volume_name: &str, node: &ArchiveNode) -> FileEntry {
-    let (name, full_path) = if node.path.is_empty() {
+/// The text of an [`ArchiveNode`]'s row: its name, and its full path, which joins the inner
+/// path under the archive path, so it renders transparently as `/path/to/foo.zip/inner`. The
+/// archive root (`""`) carries the archive's own name and path.
+fn node_row_text(archive_path: &AppPath, volume_name: &str, node: &ArchiveNode) -> (String, String) {
+    if node.path.is_empty() {
         (volume_name.to_string(), root_row_text(archive_path))
     } else {
         (node.name.clone(), entry_path(archive_path, &node.path).row_text())
-    };
+    }
+}
+
+/// Fills `row` (made from [`node_row_text`] through a listed door) with the rest of what
+/// `node` says.
+fn with_node_facts(row: FileEntry, node: &ArchiveNode) -> FileEntry {
     FileEntry {
         size: node.size,
         // `ArchiveNode::modified` is Unix seconds, matching `FileEntry`; a
@@ -825,7 +836,7 @@ fn node_to_entry(archive_path: &AppPath, volume_name: &str, node: &ArchiveNode) 
         // umask on the word of an archive that said nothing.
         permissions: node.mode.unwrap_or(0),
         // The archive listing is complete in one pass — no deferred metadata.
-        ..FileEntry::new(name, full_path, node.is_dir, node.is_symlink)
+        ..row
     }
 }
 

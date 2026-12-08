@@ -76,7 +76,7 @@ async fn find_target(device_id: &str, storage_id: u32) -> Option<(String, u64)> 
         .ok()?;
     for dir in roots.iter().filter(|e| e.is_directory) {
         let Ok(kids) = connection_manager()
-            .list_directory(device_id, storage_id, &dir.name)
+            .list_directory(device_id, storage_id, &dir.name.wire())
             .await
         else {
             continue;
@@ -85,7 +85,7 @@ async fn find_target(device_id: &str, storage_id: u32) -> Option<(String, u64)> 
             .iter()
             .find(|e| !e.is_directory && e.size.unwrap_or(0) >= MIN_TARGET_BYTES)
         {
-            return Some((format!("{}/{}", dir.name, f.name), f.size.unwrap_or(0)));
+            return Some((format!("{}/{}", dir.name.wire(), f.name.wire()), f.size.unwrap_or(0)));
         }
     }
     None

@@ -216,7 +216,7 @@ async fn a_new_object_whose_name_needs_an_escape_patches_its_pane() {
         .changes()
         .into_iter()
         .filter_map(|(_, _, change)| match change {
-            DirectoryChange::Added(entry) => Some(entry.name),
+            DirectoryChange::Added(entry) => Some(entry.name.wire().into_owned()),
             _ => None,
         })
         .collect();
@@ -270,7 +270,7 @@ async fn a_mutation_event_names_a_child_by_its_listed_row_text() {
         .iter()
         .filter_map(|(_, _, change)| match change {
             DirectoryChange::Added(entry) | DirectoryChange::Renamed { new_entry: entry, .. } => {
-                Some(entry.name.clone())
+                Some(entry.name.wire().into_owned())
             }
             _ => None,
         })

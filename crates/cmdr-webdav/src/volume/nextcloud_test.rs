@@ -170,7 +170,7 @@ async fn the_write_path_lands_a_file_byte_exact_on_sabre_dav() {
     // `<destination>.cmdr-tmp-<id>`, so a `starts_with` test would pass whatever
     // the directory holds.
     assert!(
-        !siblings.iter().any(|e| is_staging_temp_name(&e.name)),
+        !siblings.iter().any(|e| is_staging_temp_name(&e.name.wire())),
         "the staging sibling has to be gone, found {:?}",
         siblings.iter().map(|e| &e.name).collect::<Vec<_>>()
     );

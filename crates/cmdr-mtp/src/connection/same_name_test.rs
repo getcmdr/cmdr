@@ -37,7 +37,7 @@ async fn twin_rows(device: &ConnectedDevice) -> (FileEntry, FileEntry) {
     };
     let (first, second) = (row(notes), row(report));
     assert_eq!(
-        (first.name.as_str(), second.name.as_str()),
+        (&*first.name.wire(), &*second.name.wire()),
         ("notes.txt", "notes.txt"),
         "both rows show the name they share"
     );
@@ -62,8 +62,11 @@ async fn each_twin_row_reads_its_own_bytes_and_the_shared_name_alone_is_refused(
     let device = connect_virtual_device(connection_manager()).await;
     let (notes, report) = twin_rows(&device).await;
 
-    assert_eq!(read_all(&device, &notes.path).await.ok().as_deref(), Some(NOTES));
-    assert_eq!(read_all(&device, &report.path).await.ok().as_deref(), Some(REPORT));
+    assert_eq!(read_all(&device, &notes.path.wire()).await.ok().as_deref(), Some(NOTES));
+    assert_eq!(
+        read_all(&device, &report.path.wire()).await.ok().as_deref(),
+        Some(REPORT)
+    );
     let shared = read_all(&device, "/Documents/notes.txt").await;
     assert!(
         matches!(&shared, Err(MtpConnectionError::AmbiguousName { path, .. }) if path == "/Documents/notes.txt"),
@@ -80,7 +83,7 @@ async fn deleting_a_twin_row_deletes_that_object_and_leaves_the_other() {
     let (notes, _report) = twin_rows(&device).await;
 
     connection_manager()
-        .delete_object(&device.id, device.storage_id, &notes.path)
+        .delete_object(&device.id, device.storage_id, &notes.path.wire())
         .await
         .expect("deleting row one should succeed");
 
@@ -101,7 +104,7 @@ async fn renaming_a_twin_row_renames_that_object_and_leaves_the_other() {
     let (_notes, report) = twin_rows(&device).await;
 
     let renamed = connection_manager()
-        .rename_object(&device.id, device.storage_id, &report.path, "report-2.txt")
+        .rename_object(&device.id, device.storage_id, &report.path.wire(), "report-2.txt")
         .await
         .expect("renaming row two should succeed");
 

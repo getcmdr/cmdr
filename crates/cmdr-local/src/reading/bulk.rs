@@ -175,7 +175,9 @@ fn list(
         };
         for record in attr_buf::records(attr_buf::words_as_bytes(&buf), count, &LISTING) {
             let record = record.map_err(|bad| Failure::Restart(Restart::BadRecord(bad)))?;
-            let entry = entry_from_record(&record, path, dot_hidden, added).map_err(Failure::Restart)?;
+            let Some(entry) = entry_from_record(&record, path, dot_hidden, added).map_err(Failure::Restart)? else {
+                continue;
+            };
             if let Some(tally) = tally {
                 tally.record(&entry);
             }
@@ -260,9 +262,11 @@ fn entry_from_record(
     dir: &ListingDir<'_>,
     dot_hidden: &HashSet<String>,
     added: AddedAt,
-) -> Result<FileEntry, Restart> {
+) -> Result<Option<FileEntry>, Restart> {
     let raw_name = OsStr::from_bytes(record.name.ok_or(Restart::NoName)?);
-    let (path, row) = dir.child(raw_name);
+    let Some((path, row)) = dir.child(raw_name) else {
+        return Ok(None);
+    };
 
     let Some(attrs) = Trusted::of(record) else {
         // In doubt: the entry's own `lstat` is today's answer. When that fails,
@@ -270,9 +274,9 @@ fn entry_from_record(
         // unerrored record's valid type can say.
         let hint = if record.error == 0 { record.obj_type } else { None };
         return match entry_from_lstat(&path, row, dot_hidden, added) {
-            Ok(entry) => Ok(entry),
+            Ok(entry) => Ok(Some(entry)),
             Err(row) => hint
-                .map(|obj_type| minimal_row(row, obj_type == VLNK, dot_hidden))
+                .map(|obj_type| Some(minimal_row(row, obj_type == VLNK, dot_hidden)))
                 .ok_or(Restart::Untyped),
         };
     };
@@ -284,13 +288,13 @@ fn entry_from_record(
             name: row.name.clone(),
             path: row.path.clone(),
         };
-        return Ok(match single_entry(&path, row) {
+        return Ok(Some(match single_entry(&path, row) {
             Ok(entry) => FileEntry {
-                is_hidden: entry.is_hidden || dot_hidden.contains(&entry.name),
+                is_hidden: entry.is_hidden || dot_hidden.contains(&*entry.name.wire()),
                 ..entry
             },
             Err(_) => minimal_row(fallback, false, dot_hidden),
-        });
+        }));
     }
     let Row { name, path: row_path } = row;
 
@@ -302,7 +306,7 @@ fn entry_from_record(
     // `Metadata::is_file()`: a regular file, never a link, device, or socket.
     let regular = attrs.file.filter(|_| attrs.obj_type == VREG);
 
-    Ok(FileEntry {
+    Ok(Some(FileEntry {
         size: regular.map(|(_, _, length)| length),
         physical_size: regular.map(|(_, alloc_size, _)| alloc_size),
         // See `entry_from_metadata`: hardlinked files only.
@@ -314,9 +318,11 @@ fn entry_from_record(
         permissions: (attrs.access_mask & 0o7777) | type_bits(attrs.obj_type),
         owner: get_owner_name(attrs.owner_id),
         group: get_group_name(attrs.group_id),
-        is_hidden: is_hidden_by_name(&name) || attrs.flags & libc::UF_HIDDEN != 0 || dot_hidden.contains(&name),
+        is_hidden: is_hidden_by_name(&name.wire())
+            || attrs.flags & libc::UF_HIDDEN != 0
+            || dot_hidden.contains(&*name.wire()),
         ..FileEntry::new(name, row_path, is_dir, is_symlink)
-    })
+    }))
 }
 
 /// Whether a folder on this filesystem lists in bulk: APFS and HFS+ only, where

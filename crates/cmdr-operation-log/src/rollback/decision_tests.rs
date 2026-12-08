@@ -24,7 +24,7 @@ fn entry(name: &str, inode: Option<u64>, size: Option<u64>, mtime: Option<u64>) 
         size,
         modified_at: mtime,
         inode,
-        ..FileEntry::new(name.to_string(), format!("/{name}"), false, false)
+        ..FileEntry::test_row(name, format!("/{name}"), false, false)
     }
 }
 

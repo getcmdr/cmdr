@@ -61,8 +61,8 @@ async fn a_twin_row_stats_as_its_own_object_and_the_shared_name_stats_as_taken()
         let volume = &volume;
         async move { volume.get_metadata(&row(&path)).await }
     };
-    let notes_stat = stat(notes.path.clone()).await.expect("row one stats");
-    let report_stat = stat(report.path.clone()).await.expect("row two stats");
+    let notes_stat = stat(notes.path.wire().into_owned()).await.expect("row one stats");
+    let report_stat = stat(report.path.wire().into_owned()).await.expect("row two stats");
     assert_eq!(
         (notes_stat.inode, notes_stat.size),
         (notes.inode, Some(NOTES.len() as u64))
@@ -91,7 +91,7 @@ async fn a_copy_scan_of_both_twin_rows_counts_each_object() {
     let _guard = device_lock().await;
     let (device, volume, notes, report) = twins_on_a_volume().await;
 
-    let paths = [row(&notes.path), row(&report.path)];
+    let paths = [row(&notes.path.wire()), row(&report.path.wire())];
     let scan = volume
         .scan_for_copy_batch(&paths)
         .await
@@ -111,7 +111,7 @@ async fn renaming_a_twin_row_through_the_volume_renames_that_object() {
 
     // The rename editor names the target after the pane's folder.
     volume
-        .rename(&row(&report.path), app_path!("/Documents/report-2.txt"), false)
+        .rename(&row(&report.path.wire()), app_path!("/Documents/report-2.txt"), false)
         .await
         .expect("renaming row two should succeed");
 
@@ -127,7 +127,7 @@ async fn deleting_a_twin_row_through_the_volume_deletes_that_object() {
     let (device, volume, notes, _report) = twins_on_a_volume().await;
 
     volume
-        .delete(&row(&notes.path))
+        .delete(&row(&notes.path.wire()))
         .await
         .expect("deleting row one should succeed");
 
@@ -148,7 +148,7 @@ async fn a_rename_spelled_under_a_twins_pick_still_sees_a_taken_name() {
         .create_directory(app_path!("/Documents/taken"))
         .await
         .expect("making the clashing folder");
-    let report_row = row(&report.path);
+    let report_row = row(&report.path.wire());
     let under_the_pick = child(report_row.parent().expect("a row has a parent"), "taken");
 
     let outcome = volume.rename(&report_row, &under_the_pick, false).await;

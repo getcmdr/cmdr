@@ -98,7 +98,7 @@ mod macos {
                 let entries = reading::list_directory_with(dir, false, host, Lister::Bulk).expect("bulk");
                 for entry in &entries {
                     if !entry.is_directory && !entry.is_symlink {
-                        std::hint::black_box(bulk::read_last_used(Path::new(&entry.path)));
+                        std::hint::black_box(bulk::read_last_used(Path::new(&*entry.path.wire())));
                     }
                 }
                 entries
@@ -205,18 +205,18 @@ mod macos {
                 bulk.len()
             );
         }
-        let bulk_names: std::collections::HashMap<&str, &FileEntry> =
-            bulk.iter().map(|e| (e.name.as_str(), e)).collect();
+        let bulk_names: std::collections::HashMap<String, &FileEntry> =
+            bulk.iter().map(|e| (e.name.wire().into_owned(), e)).collect();
         for re in &read_dir {
-            let Some(be) = bulk_names.get(re.name.as_str()) else {
-                println!("  only in read_dir: {}", re.name);
+            let Some(be) = bulk_names.get(&*re.name.wire()) else {
+                println!("  only in read_dir: {}", re.name.wire());
                 diffs += 1;
                 continue;
             };
             if be.added_at.is_some() {
                 added_some += 1;
             }
-            if be.added_at != reading::added_at_by_path(Path::new(&re.path)) {
+            if be.added_at != reading::added_at_by_path(Path::new(&*re.path.wire())) {
                 added_mismatch += 1;
             }
             let (rs, bs) = (format!("{re:?}"), format!("{be:?}"));
@@ -225,7 +225,10 @@ mod macos {
             }
             let sandboxed = re.modified_at.is_none()
                 && re.owner.is_empty()
-                && fs::symlink_metadata(&re.path).err().and_then(|e| e.raw_os_error()) == Some(libc::EPERM);
+                && fs::symlink_metadata(&*re.path.wire())
+                    .err()
+                    .and_then(|e| e.raw_os_error())
+                    == Some(libc::EPERM);
             if sandboxed {
                 eperm += 1;
                 continue;
@@ -238,7 +241,7 @@ mod macos {
                     .filter(|(a, b)| a != b)
                     .map(|(a, b)| format!("{a} vs {b}"))
                     .collect();
-                println!("  DIFF {} (read_dir vs bulk): {}", re.name, fields.join("; "));
+                println!("  DIFF {} (read_dir vs bulk): {}", re.name.wire(), fields.join("; "));
             }
         }
         println!(

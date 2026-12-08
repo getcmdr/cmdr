@@ -143,7 +143,7 @@ fn a_folder_150_levels_below_anything_listed_heals_on_a_workers_stack() {
     let names: Vec<String> = listed
         .expect("the heal finds the folder")
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect();
     assert_eq!(names, ["bottom.bin"]);
 }

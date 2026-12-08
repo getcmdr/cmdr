@@ -1,5 +1,5 @@
 //! Pure type mapping: SFTP metadata into `FileEntry`, and a `statvfs` answer into `SpaceInfo`.
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::entry::{FileEntry, NotARow};
 use cmdr_fs::volume::SpaceInfo;
 use openssh_sftp_client::fs::Statvfs;
 use openssh_sftp_client::metadata::{MetaData, Permissions, RawFileType};
@@ -12,14 +12,14 @@ use openssh_sftp_client::metadata::{MetaData, Permissions, RawFileType};
 /// app anchors it against the volume root on the way (`root_anchored`), so a
 /// bare server path would come back doubled. `RemoteRoot::to_app_path` is where
 /// it is made.
-pub(super) fn metadata_to_file_entry(name: &str, app_path: &str, meta: &MetaData) -> FileEntry {
-    let mut entry = entry_of_type(name, app_path, meta.file_type().map(|t| t.as_raw()));
+pub(super) fn metadata_to_file_entry(name: &str, app_path: &str, meta: &MetaData) -> Result<FileEntry, NotARow> {
+    let mut entry = entry_of_type(name, app_path, meta.file_type().map(|t| t.as_raw()))?;
     entry.permissions |= meta.permissions().map_or(0, permission_bits);
     entry.size = if entry.is_directory { None } else { meta.len() };
     entry.modified_at = meta.modified().and_then(unix_secs);
     // SFTP v3 carries access and modify times and no creation time, so this stays
     // `None` rather than repeating the modify time and calling it a birth date.
-    entry
+    Ok(entry)
 }
 
 /// The permission bits of an attrs answer (`0o7777`), the mode a copy off this
@@ -36,13 +36,13 @@ pub(super) fn permission_bits(permissions: Permissions) -> u32 {
 /// the permission bits in. The type is what lets a walker skip a FIFO, socket,
 /// or device without opening it (a read on a FIFO blocks the single-threaded
 /// `sftp-server` every operation on this volume shares).
-fn entry_of_type(name: &str, app_path: &str, file_type: Option<RawFileType>) -> FileEntry {
+fn entry_of_type(name: &str, app_path: &str, file_type: Option<RawFileType>) -> Result<FileEntry, NotARow> {
     let is_directory = file_type == Some(RawFileType::Directory);
     let is_symlink = file_type == Some(RawFileType::Symlink);
-    let mut entry = FileEntry::new(name.to_string(), app_path.to_string(), is_directory, is_symlink);
+    let mut entry = FileEntry::from_listed_text(name, app_path, is_directory, is_symlink)?;
     // `RawFileType` is `repr(u32)` over the `S_IF*` constants themselves.
     entry.permissions = file_type.map_or(0, |raw| raw as u32);
-    entry
+    Ok(entry)
 }
 
 /// The free and total space of the filesystem a `statvfs@openssh.com` answer describes.
@@ -93,7 +93,7 @@ mod tests {
             (RawFileType::CharacterDevice, 0o020_000),
             (RawFileType::BlockDevice, 0o060_000),
         ] {
-            let entry = entry_of_type("x", "sftp://h/x", Some(raw));
+            let entry = entry_of_type("x", "sftp://h/x", Some(raw)).expect("a plain row");
             assert_eq!(entry.permissions & S_IFMT, bits, "{raw:?}");
             assert!(!entry.is_directory && !entry.is_symlink);
         }
@@ -159,7 +159,7 @@ mod tests {
         let meta = MetaDataBuilder::new()
             .permissions(Permissions::from(0o4750u16))
             .create();
-        let entry = metadata_to_file_entry("x", "sftp://h/x", &meta);
+        let entry = metadata_to_file_entry("x", "sftp://h/x", &meta).expect("a plain row");
         assert_eq!(entry.permissions & 0o7777, 0o4750);
         assert_eq!(permission_bits(Permissions::from(0o644u16)), 0o644);
     }
@@ -167,7 +167,7 @@ mod tests {
     #[test]
     fn no_attrs_mean_no_mode() {
         // `0` is "no mode" to every reader of `FileEntry::permissions`.
-        let entry = metadata_to_file_entry("x", "sftp://h/x", &MetaDataBuilder::new().create());
+        let entry = metadata_to_file_entry("x", "sftp://h/x", &MetaDataBuilder::new().create()).expect("a plain row");
         assert_eq!(entry.permissions, 0);
     }
 }

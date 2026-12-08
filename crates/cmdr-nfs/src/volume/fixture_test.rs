@@ -20,9 +20,9 @@ async fn the_seeded_root_lists_byte_exact_with_owners_dates_and_links() {
     let entries = volume.list_directory(&app_path(&volume, "/"), None).await.unwrap();
     // Other cells' scratch folders live at this root too, from this run or any
     // worktree's (`SCRATCH_PREFIX`): working space, not the seeded tree.
-    let mut names: Vec<&str> = entries
+    let mut names: Vec<String> = entries
         .iter()
-        .map(|entry| entry.name.as_str())
+        .map(|entry| entry.name.wire().into_owned())
         .filter(|name| !name.starts_with(SCRATCH_PREFIX))
         .collect();
     names.sort_unstable();
@@ -62,7 +62,7 @@ async fn the_seeded_root_lists_byte_exact_with_owners_dates_and_links() {
         .await
         .unwrap();
     assert_eq!(
-        odd.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+        odd.iter().map(|e| e.name.wire().into_owned()).collect::<Vec<_>>(),
         vec!["fine.txt"]
     );
     let deep = volume

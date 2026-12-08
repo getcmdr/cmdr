@@ -91,7 +91,7 @@ async fn names(volume: &NfsVolume) -> Result<Vec<String>, VolumeError> {
         .list_directory(&app_path(volume, LISTED), None)
         .await?
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     names.sort();
     Ok(names)

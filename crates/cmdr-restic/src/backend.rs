@@ -10,7 +10,7 @@
 use crate::index_feed::{IndexFeed, Taken};
 use crate::path::{child, text_of};
 use bytes::Bytes;
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, ListedFolder};
 use cmdr_fs::volume::{Volume, VolumeError, VolumeRandomReader};
 use rustic_core::repofile::KeyFile;
 use rustic_core::{BytesList, ErrorKind, FileType, Id, ReadBackend, RusticError, RusticResult, WriteBackend};
@@ -120,7 +120,7 @@ impl VolumeBackend {
             .into_iter()
             .filter(|e| !e.is_directory)
             .filter_map(|e| {
-                let id = e.name.parse::<Id>().ok()?;
+                let id = e.name.wire().parse::<Id>().ok()?;
                 Some((id, size_u32(e.size.unwrap_or(0))))
             })
             .collect())
@@ -495,11 +495,7 @@ impl ReadBackend for VolumeBackend {
                 let data = ListedFolder::new(&data);
                 let mut packs = Vec::new();
                 for subdir in subdirs.into_iter().filter(|e| e.is_directory) {
-                    // A name that isn't one plain name (`..`, `a/b`) is no pack
-                    // folder restic writes, and joining it would list another one.
-                    let Ok(name) = AppName::from_app_spelling(&subdir.name) else {
-                        continue;
-                    };
+                    let name = subdir.name.as_app_name();
                     let Ok(dir) = data.join(name) else {
                         continue;
                     };

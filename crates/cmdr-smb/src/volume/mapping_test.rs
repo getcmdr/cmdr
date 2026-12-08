@@ -29,7 +29,7 @@ fn directory_entry_to_file_entry_file() {
     entry.created = smb2::pack::FileTime(133_485_408_000_000_000);
     entry.modified = smb2::pack::FileTime(133_485_408_000_000_000);
 
-    let fe = directory_entry_to_file_entry(&entry, "/Volumes/Share/Documents");
+    let fe = directory_entry_to_file_entry(&entry, "/Volumes/Share/Documents").expect("a plain row");
     assert_eq!(fe.name, "report.pdf");
     assert_eq!(fe.path, "/Volumes/Share/Documents/report.pdf");
     assert!(!fe.is_directory);
@@ -46,7 +46,7 @@ fn directory_entry_to_file_entry_directory() {
     entry.name = "Photos".to_string();
     entry.is_directory = true;
 
-    let fe = directory_entry_to_file_entry(&entry, "/Volumes/Share");
+    let fe = directory_entry_to_file_entry(&entry, "/Volumes/Share").expect("a plain row");
     assert_eq!(fe.name, "Photos");
     assert_eq!(fe.path, "/Volumes/Share/Photos");
     assert!(fe.is_directory);
@@ -71,7 +71,8 @@ fn tagged_folder(tag: smb2::ReparseTag) -> smb2::client::tree::DirectoryEntry {
 fn a_junction_maps_to_a_link_so_no_walk_descends_into_its_target() {
     // A junction lists as a folder; a delete that walked into it deleted the
     // folder it points to, outside the selection (#516).
-    let fe = directory_entry_to_file_entry(&tagged_folder(smb2::ReparseTag::MOUNT_POINT), "/Volumes/Share");
+    let fe = directory_entry_to_file_entry(&tagged_folder(smb2::ReparseTag::MOUNT_POINT), "/Volumes/Share")
+        .expect("a plain row");
     assert!(fe.is_symlink);
     assert!(
         fe.is_directory,
@@ -82,7 +83,8 @@ fn a_junction_maps_to_a_link_so_no_walk_descends_into_its_target() {
 
 #[test]
 fn a_windows_symlink_maps_to_a_link() {
-    let fe = directory_entry_to_file_entry(&tagged_folder(smb2::ReparseTag::SYMLINK), "/Volumes/Share");
+    let fe = directory_entry_to_file_entry(&tagged_folder(smb2::ReparseTag::SYMLINK), "/Volumes/Share")
+        .expect("a plain row");
     assert!(fe.is_symlink);
     assert_eq!(EntryKind::of(&fe), EntryKind::Symlink);
 }
@@ -96,7 +98,7 @@ fn dedup_and_cloud_placeholders_stay_ordinary_entries() {
         smb2::ReparseTag::CLOUD,
         smb2::ReparseTag(0x9000_101A),
     ] {
-        let fe = directory_entry_to_file_entry(&tagged_folder(tag), "/Volumes/Share");
+        let fe = directory_entry_to_file_entry(&tagged_folder(tag), "/Volumes/Share").expect("a plain row");
         assert!(!fe.is_symlink, "{tag:?} must not map to a link");
         assert_eq!(EntryKind::of(&fe), EntryKind::Directory, "{tag:?}");
     }
@@ -107,16 +109,16 @@ fn a_stat_of_a_link_reports_the_link() {
     let mut info = smb2::client::tree::FileInfo::default();
     info.is_directory = true;
     info.reparse_tag = Some(smb2::ReparseTag::MOUNT_POINT);
-    let fe = file_info_to_file_entry(&info, "Games".to_string(), "/Volumes/Share/Games".to_string());
+    let fe = file_info_to_file_entry(&info, "Games", "/Volumes/Share/Games").expect("a plain row");
     assert!(fe.is_symlink);
     assert!(fe.is_directory);
 
     info.reparse_tag = Some(smb2::ReparseTag::CLOUD);
-    let fe = file_info_to_file_entry(&info, "Games".to_string(), "/Volumes/Share/Games".to_string());
+    let fe = file_info_to_file_entry(&info, "Games", "/Volumes/Share/Games").expect("a plain row");
     assert!(!fe.is_symlink);
 
     info.reparse_tag = None;
-    let fe = file_info_to_file_entry(&info, "Games".to_string(), "/Volumes/Share/Games".to_string());
+    let fe = file_info_to_file_entry(&info, "Games", "/Volumes/Share/Games").expect("a plain row");
     assert!(!fe.is_symlink);
 }
 

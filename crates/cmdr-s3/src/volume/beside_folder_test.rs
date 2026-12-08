@@ -66,7 +66,13 @@ impl Seeded {
             .await
             .expect(FIXTURE)
             .into_iter()
-            .map(|entry| (entry.name, entry.is_directory, entry.path))
+            .map(|entry| {
+                (
+                    entry.name.wire().into_owned(),
+                    entry.is_directory,
+                    entry.path.wire().into_owned(),
+                )
+            })
             .collect();
         rows.sort();
         rows

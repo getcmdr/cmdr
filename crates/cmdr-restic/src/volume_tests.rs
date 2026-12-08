@@ -126,7 +126,7 @@ impl Browse {
             let [only] = entries.as_slice() else {
                 panic!("{dir:?} should hold one folder on the way down: {entries:?}");
             };
-            dir = path_in(&dir, &only.name);
+            dir = path_in(&dir, &only.name.wire());
         }
     }
 }
@@ -211,7 +211,7 @@ async fn the_view_lists_one_folder_per_snapshot_plus_latest() {
 
     let entries = browse.volume.list_directory(&view(), None).await.expect("lists");
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names.len(), 3, "two snapshots and latest: {names:?}");
     assert_eq!(
         names[2], "latest",
@@ -230,7 +230,7 @@ async fn the_view_lists_one_folder_per_snapshot_plus_latest() {
     // A folder's Size cell reads `recursive_size`, so the row carries both.
     assert_eq!(entries[0].recursive_size, entries[0].size);
     for entry in &entries {
-        assert_eq!(entry.path, view().at(&entry.name).as_str());
+        assert_eq!(entry.path, view().at(entry.name.wire()).as_str());
     }
 }
 
@@ -285,7 +285,10 @@ async fn a_snapshot_row_carries_its_host_tags_and_paths() {
         "latest states the snapshot it shows"
     );
 
-    let stat = volume.get_metadata(&view().at(&entries[0].name)).await.expect("stats");
+    let stat = volume
+        .get_metadata(&view().at(entries[0].name.wire()))
+        .await
+        .expect("stats");
     assert_eq!(
         stat.restic_meta.as_ref(),
         Some(older),
@@ -302,14 +305,14 @@ async fn a_snapshot_row_carries_its_host_tags_and_paths() {
 async fn a_stale_time_prefix_still_finds_its_snapshot() {
     let browse = Browse::new().await;
     let entries = browse.volume.list_directory(&view(), None).await.expect("lists");
-    let dated = &entries[0].name;
+    let dated = entries[0].name.wire();
     let suffix = &dated[dated.rfind('(').expect("an id suffix")..];
 
     let stale = view().at(format!("1999-01-01 00.00.00 {suffix}"));
     let listed = browse.volume.list_directory(&stale, None).await.expect("lists by id");
     let current = browse
         .volume
-        .list_directory(&view().at(dated), None)
+        .list_directory(&view().at(&dated), None)
         .await
         .expect("lists");
     assert_eq!(
@@ -357,7 +360,7 @@ async fn a_snapshot_tree_lists_files_folders_links_and_odd_names() {
         named(&entries, "a.txt").permissions
     );
     for entry in &entries {
-        assert_eq!(entry.path, dir.at(&entry.name).as_str());
+        assert_eq!(entry.path, dir.at(entry.name.wire()).as_str());
     }
 
     assert!(

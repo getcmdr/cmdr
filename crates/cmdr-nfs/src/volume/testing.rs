@@ -166,12 +166,12 @@ async fn sweep_stale_scratch(volume: &NfsVolume, now: std::time::Duration) {
         return;
     };
     for entry in entries {
-        let Some(created) = scratch_created_at(&entry.name) else {
+        let Some(created) = scratch_created_at(&entry.name.wire()) else {
             continue;
         };
         if entry.is_directory
             && now.saturating_sub(created) > STALE_SCRATCH_AFTER
-            && let Some(dir) = child(&root, &entry.name)
+            && let Some(dir) = child(&root, &entry.name.wire())
         {
             clean_deep(volume, &dir).await;
         }
@@ -194,7 +194,7 @@ pub fn clean_deep<'a>(
     Box::pin(async move {
         if let Ok(entries) = volume.list_directory(path, None).await {
             for entry in entries {
-                let Some(child) = child(path, &entry.name) else {
+                let Some(child) = child(path, &entry.name.wire()) else {
                     continue;
                 };
                 if entry.is_directory && !entry.is_symlink {

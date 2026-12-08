@@ -44,8 +44,7 @@ pub fn list_categories(handle: &RepoHandle, repo_root: &Path) -> Vec<FileEntry> 
         .into_iter()
         .filter_map(|cat| {
             let segment = cat.as_segment();
-            let path = dot_git.child(segment)?.into_text();
-            let mut fe = FileEntry::new(segment.to_string(), path, true, false);
+            let mut fe = dot_git.child(segment)?.listed_row(segment, true, false)?;
             fe.permissions = 0o755;
             fe.icon_id = icon_for_category(cat).to_string();
             populate_root_category(&mut fe, cat, handle, repo_root);
@@ -329,7 +328,7 @@ pub fn list_branches(handle: &RepoHandle, repo_root: &Path) -> Result<Vec<FileEn
         }
         out.push(fe);
     }
-    out.sort_by_key(|a| a.name.to_lowercase());
+    out.sort_by_key(|a| a.name.wire().to_lowercase());
     Ok(out)
 }
 
@@ -381,7 +380,7 @@ pub fn list_tags(handle: &RepoHandle, repo_root: &Path) -> Result<Vec<FileEntry>
         }
         out.push(fe);
     }
-    out.sort_by_key(|a| a.name.to_lowercase());
+    out.sort_by_key(|a| a.name.wire().to_lowercase());
     Ok(out)
 }
 
@@ -394,8 +393,9 @@ pub fn get_metadata_for(
     use crate::path::VirtualGitPath::*;
     match virt {
         Root => {
-            let path = RowPath::dot_git_of(repo_root).into_text();
-            let mut fe = FileEntry::new(".git".into(), path, true, false);
+            let Some(mut fe) = RowPath::dot_git_of(repo_root).row(".git", true, false) else {
+                return Ok(None);
+            };
             fe.permissions = 0o755;
             fe.icon_id = "git:fork".into();
             // Use the on-disk `.git/` mtime so the row isn't blank.
@@ -409,8 +409,9 @@ pub fn get_metadata_for(
         }
         Category(cat) => {
             let segment = cat.as_segment();
-            let path = RowPath::category_of(repo_root, *cat).into_text();
-            let mut fe = FileEntry::new(segment.into(), path, true, false);
+            let Some(mut fe) = RowPath::category_of(repo_root, *cat).row(segment, true, false) else {
+                return Ok(None);
+            };
             fe.permissions = 0o755;
             fe.icon_id = icon_for_category(*cat).to_string();
             populate_root_category(&mut fe, *cat, handle, repo_root);

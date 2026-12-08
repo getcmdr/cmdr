@@ -29,7 +29,7 @@ async fn names(volume: &WebdavVolume) -> Result<Vec<String>, VolumeError> {
         .list_directory(volume.root(), None)
         .await?
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect())
 }
 

@@ -19,36 +19,57 @@ use std::ffi::OsStr;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::{AppName, AppNameBuf, AppPath, PathArithmetic, is_escape};
+use cmdr_fs::app_path::{AppName, AppNameBuf, AppPath, AppPathBuf, PathArithmetic, is_escape};
+use cmdr_fs::entry::NotARow;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::VolumeError;
 
-/// What an entry's row says it is: its name and its app path, as the wire carries them.
+/// What an entry's row says it is: its name and its app path, typed, read from the text the
+/// wire carries through the listed doors (`FileEntry::from_listed_text`'s), so a row's wire
+/// text is that text byte for byte.
 pub(crate) struct Row {
-    pub(crate) name: String,
-    pub(crate) path: String,
+    pub(crate) name: AppNameBuf,
+    pub(crate) path: AppPathBuf,
 }
 
 impl Row {
+    /// The row spelled `name` at `path`, read through the listed doors.
+    ///
+    /// # Errors
+    ///
+    /// [`NotARow`] for a name that isn't one plain name or a path that climbs.
+    fn from_text(name: &str, path: &str) -> Result<Row, NotARow> {
+        Ok(Row {
+            name: AppName::from_listed_text(name).map_err(NotARow::Name)?.into_owned(),
+            path: AppPath::from_listed_row(path).map_err(NotARow::Path)?.into_owned(),
+        })
+    }
+
     /// The row of the entry at `os`, spelled `app` where the caller has one that rows can
     /// carry ([`rows_can_carry`]), else today's text of the OS path. ❗ The filter is here, ❌
     /// not at each caller: a path holding an escape (one made from a native `caf\xe9`) would
     /// otherwise put the escape on the wire before 10f, a second row beside the listing's.
-    pub(crate) fn of(os: &Path, app: Option<&AppPath>) -> Row {
+    ///
+    /// # Errors
+    ///
+    /// [`NotARow`] where no row can hold the entry: a root, whose name would be its whole
+    /// path (`/`), or a path that climbs (`/x/link/..`).
+    pub(crate) fn of(os: &Path, app: Option<&AppPath>) -> Result<Row, NotARow> {
         match app.filter(|app| rows_can_carry(app)) {
-            Some(app) => Row {
-                name: app.file_name().unwrap_or(app.as_str()).to_owned(),
-                path: app.as_str().to_owned(),
-            },
-            None => Row {
-                name: os
-                    .file_name()
+            Some(app) => Row::from_text(app.file_name().unwrap_or(app.as_str()), app.as_str()),
+            None => Row::from_text(
+                &os.file_name()
                     .map(|s| s.to_string_lossy().into_owned())
                     .unwrap_or_else(|| os.to_string_lossy().into_owned()),
-                path: os.to_string_lossy().into_owned(),
-            },
+                &os.to_string_lossy(),
+            ),
         }
     }
+}
+
+/// A row [`Row::of`] refused, as the `io::Error` a single-entry stat answers: `InvalidInput`.
+pub(crate) fn refused_row(why: NotARow) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, why)
 }
 
 /// How a failure names a local path, as its caller reads it: on macOS and Linux the OS path's
@@ -102,27 +123,34 @@ impl<'a> ListingDir<'a> {
     }
 
     /// The entry the OS listed as `raw`: the path to stat it through (the raw name, never a
-    /// lossy one) and its row.
-    pub(crate) fn child(&self, raw: &OsStr) -> (PathBuf, Row) {
+    /// lossy one) and its row. `None` for an entry no row can hold (a row path that climbs,
+    /// under a folder spelled `/x/link/..`): skipped and counted (`NotARow::skip_listed`), ❌
+    /// never failing the listing.
+    pub(crate) fn child(&self, raw: &OsStr) -> Option<(PathBuf, Row)> {
         let os = self.os.join(raw);
-        if let Some(dir) = &self.app
+        let (name, path) = if let Some(dir) = &self.app
             && let Ok(name) = AppNameBuf::from_native_os_unicode(raw)
             && let Ok(path) = dir.join(&name)
         {
-            return (
-                os,
-                Row {
-                    name: name.into_string(),
-                    path: path.into_string(),
-                },
-            );
-        }
-        let name = raw.to_string_lossy().into_owned();
-        if self.app.is_some() {
-            self.lossy.set(self.lossy.get() + 1);
-        }
-        let path = lossy_child_text(self.app.as_deref(), &os, &name);
-        (os, Row { name, path })
+            // Escape-free (the folder is, by `rows_can_carry`): the typed values ARE what the
+            // listed doors read their text as, so the row takes them as they are, ❌ no second
+            // allocation per name (`list_alloc_ceiling_test`).
+            if !name.as_str().chars().any(is_escape) {
+                return Some((os, Row { name, path }));
+            }
+            (name.into_string(), path.into_string())
+        } else {
+            let name = raw.to_string_lossy().into_owned();
+            if self.app.is_some() {
+                self.lossy.set(self.lossy.get() + 1);
+            }
+            let path = lossy_child_text(self.app.as_deref(), &os, &name);
+            (name, path)
+        };
+        let row = Row::from_text(&name, &path)
+            .inspect_err(|why| why.skip_listed(&name, &path))
+            .ok()?;
+        Some((os, row))
     }
 
     /// The entry named `name` (a mutation's created or renamed name, a conflict scan's source
@@ -139,11 +167,11 @@ impl<'a> ListingDir<'a> {
             && rows_can_carry(&path)
             && let Ok(os) = path.to_native()
         {
-            let row = Row::of(&os, Some(&path));
+            let row = Row::of(&os, Some(&path)).ok()?;
             return Some((os, row));
         }
         let os = super::platform::text_child(&self.os, name)?;
-        let row = Row::of(&os, None);
+        let row = Row::of(&os, None).ok()?;
         Some((os, row))
     }
 

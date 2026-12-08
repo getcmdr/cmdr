@@ -320,7 +320,7 @@ pub async fn clean_scratch(volume: &SftpVolume, dir: &str) {
     let root = app_at(volume, dir);
     if let Ok(entries) = volume.list_directory(&root, None).await {
         for entry in entries {
-            let _ = volume.delete(&child(&root, &entry.name)).await;
+            let _ = volume.delete(&child(&root, &entry.name.wire())).await;
         }
     }
     let _ = volume.delete(&root).await;
@@ -343,7 +343,7 @@ pub async fn clean_scratch_deep(volume: &SftpVolume, dir: &str) {
         Box::pin(async move {
             if let Ok(entries) = volume.list_directory(path, None).await {
                 for entry in entries {
-                    remove(volume, &child(path, &entry.name)).await;
+                    remove(volume, &child(path, &entry.name.wire())).await;
                 }
             }
             let _ = volume.delete(path).await;

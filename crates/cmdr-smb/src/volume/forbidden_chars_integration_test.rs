@@ -75,7 +75,7 @@ async fn listed(vol: &SmbVolume, dir: &AppPath, name: &str) -> FileEntry {
         .await
         .unwrap_or_else(|e| panic!("listing {dir}: {e:?}"));
     entries.iter().find(|e| e.name == name).cloned().unwrap_or_else(|| {
-        let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+        let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
         panic!("{name:?} must be listed in {dir}; got {names:?}")
     })
 }
@@ -97,14 +97,14 @@ async fn forbidden_characters_list_as_the_characters_themselves() {
     }
     let dir = listed(&vol, &root_app, FIXTURE_DIR).await;
     assert!(dir.is_directory, "{FIXTURE_DIR:?} is a directory");
-    listed(&vol, &app_at(vol.root(), &dir.path), FIXTURE_NESTED.0).await;
+    listed(&vol, &app_at(vol.root(), &dir.path.wire()), FIXTURE_NESTED.0).await;
 
     let pua: Vec<String> = vol
         .list_directory_impl(&root_app)
         .await
         .expect("listing the share root")
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .filter(|n| n.chars().any(|c| ('\u{F000}'..='\u{F0FF}').contains(&c)))
         .collect();
     assert!(pua.is_empty(), "private-use code points leaked into names: {pua:?}");
@@ -119,7 +119,7 @@ async fn forbidden_character_names_open_and_read() {
     let root = app_at(vol.root(), TEST_MOUNT_ROOT);
 
     for (name, content) in FIXTURE_FILES {
-        let path = app_at(vol.root(), &listed(&vol, &root, name).await.path);
+        let path = app_at(vol.root(), &listed(&vol, &root, name).await.path.wire());
         let metadata = vol
             .get_metadata(&path)
             .await
@@ -128,8 +128,8 @@ async fn forbidden_character_names_open_and_read() {
         assert_eq!(read_all(&vol, &path).await, *content, "content of {name:?}");
     }
 
-    let dir = app_at(vol.root(), &listed(&vol, &root, FIXTURE_DIR).await.path);
-    let nested = app_at(vol.root(), &listed(&vol, &dir, FIXTURE_NESTED.0).await.path);
+    let dir = app_at(vol.root(), &listed(&vol, &root, FIXTURE_DIR).await.path.wire());
+    let nested = app_at(vol.root(), &listed(&vol, &dir, FIXTURE_NESTED.0).await.path.wire());
     assert_eq!(read_all(&vol, &nested).await, FIXTURE_NESTED.1);
 }
 
@@ -165,7 +165,11 @@ async fn a_forbidden_character_name_cmdr_writes_round_trips() {
     ensure_clean(&vol, &top).await;
 
     written.expect("writing a name with `?` must succeed");
-    let names: Vec<String> = listed_back.expect("listing").into_iter().map(|e| e.name).collect();
+    let names: Vec<String> = listed_back
+        .expect("listing")
+        .into_iter()
+        .map(|e| e.name.wire().into_owned())
+        .collect();
     assert_eq!(names, vec![NAME.to_string()]);
     assert_eq!(read_back.as_deref(), Some(PAYLOAD));
 }

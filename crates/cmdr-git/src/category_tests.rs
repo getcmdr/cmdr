@@ -30,7 +30,7 @@ fn list_categories_yields_the_six_rows_in_display_order() {
     let (handle, root) = discover_repo(&dir).unwrap();
     let names: Vec<String> = virtual_listing::list_categories(&handle, &root)
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect();
 
     assert_eq!(
@@ -49,9 +49,9 @@ fn list_branches_includes_slashed_name() {
     let dir = build_repo_with_a_tag_and_a_slashed_branch("category");
     let (handle, root) = discover_repo(&dir).unwrap();
     let entries = virtual_listing::list_branches(&handle, &root).unwrap();
-    let names: Vec<_> = entries.iter().map(|e| e.name.as_str()).collect();
-    assert!(names.contains(&"main"));
-    assert!(names.contains(&"feature/foo"));
+    let names: Vec<_> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
+    assert!(names.iter().any(|n| n == "main"));
+    assert!(names.iter().any(|n| n == "feature/foo"));
     for entry in &entries {
         assert!(entry.is_directory);
         assert_eq!(entry.icon_id, "git:branch");
@@ -80,7 +80,11 @@ fn list_commits_yields_entries_with_short_sha_and_subject() {
     assert_eq!(entries.len(), 3, "fixture has exactly 3 commits");
     for fe in &entries {
         // Display name = "<short-sha> <subject>"
-        assert!(fe.name.contains(' '), "expected sha + subject in {}", fe.name);
+        assert!(
+            fe.name.wire().contains(' '),
+            "expected sha + subject in {}",
+            fe.name.wire()
+        );
         assert_eq!(fe.icon_id, "git:commit");
         assert!(fe.is_directory);
         assert!(fe.modified_at.is_some(), "the committer date dates the row");
@@ -90,7 +94,7 @@ fn list_commits_yields_entries_with_short_sha_and_subject() {
     }
     // Newest first ordering: top entry should match `git log -1`.
     let top_subject = String::from_utf8(git_cli_capture(&dir, &["log", "-1", "--format=%s"])).unwrap();
-    assert!(entries[0].name.contains(top_subject.trim()));
+    assert!(entries[0].name.wire().contains(top_subject.trim()));
     cleanup(&dir);
 }
 
@@ -101,7 +105,7 @@ fn commit_tree_browsing_via_short_sha() {
     let entries = git_log::list_commits(&handle, &root, &git_log::WalkControl::default()).unwrap();
     let top = &entries[0];
     // The on-disk path segment is the bare 7-char short sha.
-    let segment = top.path.split('/').next_back().unwrap().to_string();
+    let segment = top.path.wire().split('/').next_back().unwrap().to_string();
     assert_eq!(segment.len(), git_log::SHORT_SHA_LEN);
 
     // Direct path entry: classify `.git/commits/<sha>` and resolve.
@@ -179,7 +183,7 @@ fn a_commit_row_filled_in_later_is_the_walked_row_plus_its_count() {
 
     let paths: Vec<AppPathBuf> = uncounted
         .iter()
-        .map(|e| AppPathBuf::from_wire(&e.path).expect("a row path is an app path"))
+        .map(|e| AppPathBuf::from_wire(&e.path.wire()).expect("a row path is an app path"))
         .collect();
     let filled = git_log::commit_rows_with_counts(&handle, &root, &paths);
 
@@ -193,7 +197,7 @@ fn a_commit_row_filled_in_later_is_the_walked_row_plus_its_count() {
             n,
         }) = filled.git_meta
         else {
-            panic!("{} came back without its count", filled.name);
+            panic!("{} came back without its count", filled.name.wire());
         };
         assert_eq!(filled.size, Some(n), "Size sorts by the count");
     }
@@ -262,7 +266,7 @@ fn commit_path_resolves_unreachable_sha() {
     // single main commit. But classify + resolve_commit_id still find it.
     let (handle, root) = discover_repo(&dir).unwrap();
     let listing = git_log::list_commits(&handle, &root, &git_log::WalkControl::default()).unwrap();
-    assert!(!listing.iter().any(|e| e.name.contains("side")));
+    assert!(!listing.iter().any(|e| e.name.wire().contains("side")));
 
     // Direct resolve from the orphaned SHA still works.
     let id = git_log::resolve_commit_id(&handle, &side_sha[..7]).expect("resolve unreachable sha");
@@ -294,8 +298,8 @@ fn list_stashes_returns_three_entries() {
     assert_eq!(entries.len(), 3);
     // Newest-first ordering – git stash list follows reflog, newest at
     // the top, which means stash@{0} is the most recent.
-    assert!(entries[0].name.starts_with("stash@{0}"));
-    assert!(entries[2].name.starts_with("stash@{2}"));
+    assert!(entries[0].name.wire().starts_with("stash@{0}"));
+    assert!(entries[2].name.wire().starts_with("stash@{2}"));
 
     // Resolving stash@{n} via gix's underlying object id matches what
     // `git stash show <n>` would expand to.

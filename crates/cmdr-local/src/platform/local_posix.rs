@@ -501,8 +501,8 @@ impl Volume for LocalPosixVolume {
         let app = app.map(AppPath::to_owned);
         Box::pin(async move {
             spawn_blocking(move || {
-                single_entry(&abs_path, Row::of(&abs_path, app.as_deref()))
-                    .map_err(|e| VolumeError::from_io_at(&e, &abs_path))
+                let row = Row::of(&abs_path, app.as_deref()).map_err(cmdr_fs::entry::NotARow::into_volume_error)?;
+                single_entry(&abs_path, row).map_err(|e| VolumeError::from_io_at(&e, &abs_path))
             })
             .await
             .expect("spawn_blocking metadata closure doesn't panic and the task is uncancelable")

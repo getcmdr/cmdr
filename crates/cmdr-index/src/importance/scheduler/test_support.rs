@@ -169,13 +169,13 @@ pub(super) fn build_index_from_home(index_path: &std::path::Path, home: &crate::
     }
 
     let mut entries: Vec<_> = home.all_entries().to_vec();
-    entries.sort_by(|a, b| a.path.cmp(&b.path));
+    entries.sort_by(|a, b| a.path.wire().cmp(&b.path.wire()));
 
     for e in &entries {
         if e.is_directory {
-            ensure_dir(conn, &e.path, e.modified_at, &mut path_to_id, &mut next_id);
+            ensure_dir(conn, &e.path.wire(), e.modified_at, &mut path_to_id, &mut next_id);
         } else {
-            let parent_path = parent_and_name(&e.path).0.unwrap_or_default();
+            let parent_path = parent_and_name(&e.path.wire()).0.unwrap_or_default();
             let parent_id = ensure_dir(conn, &parent_path, None, &mut path_to_id, &mut next_id);
             let id = next_id;
             next_id += 1;
@@ -183,7 +183,7 @@ pub(super) fn build_index_from_home(index_path: &std::path::Path, home: &crate::
                 conn,
                 id,
                 parent_id,
-                &e.name,
+                &e.name.wire(),
                 false,
                 false,
                 e.size,

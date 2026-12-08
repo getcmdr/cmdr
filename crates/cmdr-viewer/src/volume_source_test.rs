@@ -130,7 +130,7 @@ impl Volume for SyntheticShare {
             if *path != *self.file {
                 return Err(VolumeError::NotFound(path.to_string()));
             }
-            let mut entry = FileEntry::new("big.log".to_string(), path.to_string(), false, false);
+            let mut entry = FileEntry::new(cmdr_fs::app_name!("big.log").to_owned(), path.to_owned(), false, false);
             entry.size = Some(self.state.size.load(Ordering::SeqCst));
             Ok(entry)
         })

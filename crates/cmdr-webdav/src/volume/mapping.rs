@@ -1,5 +1,5 @@
 //! Pure type mapping: a PROPFIND entry into `FileEntry`.
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::entry::{FileEntry, NotARow};
 
 use crate::propfind::PropfindEntry;
 
@@ -11,12 +11,12 @@ use crate::propfind::PropfindEntry;
 /// anchors it against the volume root on the way (`root_anchored`), so a bare
 /// remote path would come back doubled. `RemoteRoot::to_app_path` is where it is
 /// made. WebDAV has no symlinks, so the flag is always off.
-pub(super) fn propfind_to_file_entry(name: &str, app_path: &str, prop: &PropfindEntry) -> FileEntry {
-    let mut entry = FileEntry::new(name.to_string(), app_path.to_string(), prop.is_collection, false);
+pub(super) fn propfind_to_file_entry(name: &str, app_path: &str, prop: &PropfindEntry) -> Result<FileEntry, NotARow> {
+    let mut entry = FileEntry::from_listed_text(name, app_path, prop.is_collection, false)?;
     entry.size = if prop.is_collection { None } else { prop.size };
     entry.modified_at = prop.modified_at;
     entry.created_at = prop.created_at;
-    entry
+    Ok(entry)
 }
 
 /// The last path segment of a decoded `href`, trailing slash ignored.

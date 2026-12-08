@@ -183,7 +183,7 @@ async fn the_overlay_row_confirms_the_repo_without_a_listing() {
     let parent = CountingParent::new().await;
     let hub = hub();
 
-    let row = hub.overlay_row_at("nas", &app(REPO));
+    let row = hub.overlay_row_at("nas", &app(REPO)).expect("a plain row");
 
     assert_eq!(row.name, VIRTUAL_ENTRY_NAME);
     assert_eq!(row.path, format!("{REPO}/{VIRTUAL_ENTRY_NAME}"));

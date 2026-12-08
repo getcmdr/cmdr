@@ -19,9 +19,9 @@ use crate::path::{SnapshotRef, VIRTUAL_ENTRY_NAME, VirtualPath, child, child_tex
 use crate::read_stream::ResticReadStream;
 use crate::repo::{IndexedRepo, ResticError, worker_crashed};
 use crate::snapshots::{LATEST_FOLDER_NAME, Snapshot, SnapshotList};
-use crate::tree::{entry_of, folder_tree, modified_secs, node_at, permissions_of};
+use crate::tree::{entry_of, folder_tree, listed_entry_of, modified_secs, node_at, permissions_of};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, NotAnAppPath, PathArithmetic};
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::entry::{FileEntry, NotARow};
 use cmdr_fs::metadata::MetadataCaps;
 use cmdr_fs::volume::scan_walk::{self, ScanSource, Walking};
 use cmdr_fs::volume::{
@@ -201,8 +201,16 @@ impl ResticVolume {
                     })
                     .await?;
                 let tree = tree.ok_or_else(|| not_found(path))?;
-                let mut entries: Vec<FileEntry> = tree.nodes.iter().map(|node| entry_of(node, &dir)).collect();
-                entries.sort_by(|a, b| b.is_directory.cmp(&a.is_directory).then_with(|| a.name.cmp(&b.name)));
+                let mut entries: Vec<FileEntry> = tree
+                    .nodes
+                    .iter()
+                    .filter_map(|node| listed_entry_of(node, &dir))
+                    .collect();
+                entries.sort_by(|a, b| {
+                    b.is_directory
+                        .cmp(&a.is_directory)
+                        .then_with(|| a.name.wire().cmp(&b.name.wire()))
+                });
                 Ok(entries)
             }
         }
@@ -213,16 +221,15 @@ impl ResticVolume {
         let mut rows: Vec<FileEntry> = list
             .snapshots()
             .iter()
-            .map(|s| snapshot_row(&s.folder_name, child_text(&self.root, &s.folder_name), s))
+            .filter_map(|s| listed_snapshot_row(&s.folder_name, &child_text(&self.root, &s.folder_name), s))
             .collect();
-        if let Some(latest) = self.slot.latest_shown(list) {
-            rows.push(snapshot_row(
-                LATEST_FOLDER_NAME,
-                child_text(&self.root, LATEST_FOLDER_NAME),
-                latest,
-            ));
+        if let Some(latest) = self.slot.latest_shown(list)
+            && let Some(row) =
+                listed_snapshot_row(LATEST_FOLDER_NAME, &child_text(&self.root, LATEST_FOLDER_NAME), latest)
+        {
+            rows.push(row);
         }
-        rows.sort_by(|a, b| a.name.cmp(&b.name));
+        rows.sort_by(|a, b| a.name.wire().cmp(&b.name.wire()));
         rows
     }
 
@@ -248,26 +255,20 @@ impl ResticVolume {
         let absolute = self.absolute(path);
         let name = spelled(absolute.file_name().unwrap_or_default()).into_owned();
         match self.classify(path)? {
-            VirtualPath::Root => Ok(FileEntry {
-                ..FileEntry::new(
-                    VIRTUAL_ENTRY_NAME.to_string(),
-                    absolute_text_under(&self.root, path),
-                    true,
-                    false,
-                )
-            }),
+            VirtualPath::Root => {
+                FileEntry::from_listed_text(VIRTUAL_ENTRY_NAME, &absolute_text_under(&self.root, path), true, false)
+                    .map_err(NotARow::into_volume_error)
+            }
             VirtualPath::Snapshot(which, inner) if inner.is_empty() => {
                 let resolved = self.resolve(&which, path, false).await?;
-                Ok(snapshot_row(
-                    &name,
-                    absolute_text_under(&self.root, path),
-                    &resolved.snapshot,
-                ))
+                let row = FileEntry::from_listed_text(&name, &absolute_text_under(&self.root, path), true, false)
+                    .map_err(NotARow::into_volume_error)?;
+                Ok(with_snapshot_facts(row, &resolved.snapshot))
             }
             VirtualPath::Snapshot(which, inner) => {
                 let (node, _, _) = self.node(&which, inner, path).await?;
                 let dir = absolute.parent().unwrap_or(self.root.as_app_path());
-                Ok(entry_of(&node, dir))
+                entry_of(&node, dir).map_err(NotARow::into_volume_error)
             }
         }
     }
@@ -316,9 +317,15 @@ impl ResticVolume {
     }
 }
 
-/// A snapshot's folder row: dated by the backup, sized by what it processed,
+/// A snapshot's folder row in the view root's listing, skipped and counted when no row can
+/// hold it (`FileEntry::listed_or_skipped`).
+fn listed_snapshot_row(name: &str, path: &str, snapshot: &Snapshot) -> Option<FileEntry> {
+    FileEntry::listed_or_skipped(name, path, true, false).map(|row| with_snapshot_facts(row, snapshot))
+}
+
+/// A snapshot's folder `row`: dated by the backup, sized by what it processed,
 /// and stating the host, tags, and paths it recorded.
-fn snapshot_row(name: &str, path: String, snapshot: &Snapshot) -> FileEntry {
+fn with_snapshot_facts(row: FileEntry, snapshot: &Snapshot) -> FileEntry {
     let modified_at = snapshot
         .time
         .duration_since(UNIX_EPOCH)
@@ -330,7 +337,7 @@ fn snapshot_row(name: &str, path: String, snapshot: &Snapshot) -> FileEntry {
         recursive_size: snapshot.size,
         restic_meta: Some(snapshot.meta.clone()),
         modified_at,
-        ..FileEntry::new(name.to_string(), path, true, false)
+        ..row
     }
 }
 

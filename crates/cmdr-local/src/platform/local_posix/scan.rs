@@ -42,7 +42,7 @@ impl LocalPosixVolume {
         let sidecars = SidecarRule::with_probe(self.sidecar_probe);
         Box::pin(async move {
             let entries = self.list_directory(path, None).await?;
-            if !entries.iter().any(|entry| entry.name.starts_with("._")) {
+            if !entries.iter().any(|entry| entry.name.wire().starts_with("._")) {
                 return Ok(entries);
             }
             // The probe and the sibling checks are syscalls, and on a mounted
@@ -58,9 +58,7 @@ impl LocalPosixVolume {
                 entries
                     .into_iter()
                     .filter(|entry| {
-                        let native = AppName::from_listed_text(&entry.name)
-                            .ok()
-                            .and_then(|name| name.to_native().ok());
+                        let native = entry.name.as_app_name().to_native().ok();
                         native.is_none_or(|name| !sidecars.is_sidecar(&abs_dir, device_of(&dir_meta), &name))
                     })
                     .collect()
@@ -109,7 +107,7 @@ impl LocalPosixVolume {
 
                         conflicts.push(ScanConflict {
                             source_path: item.name.clone(),
-                            dest_path: row.path,
+                            dest_path: row.path.wire().into_owned(),
                             source_size: item.size,
                             dest_size: meta.len(),
                             source_modified: item.modified,

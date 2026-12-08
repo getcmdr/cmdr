@@ -326,7 +326,7 @@ pub async fn scan_volume_via_trait(
             batch.push(EntryRow {
                 id,
                 parent_id,
-                name: entry.name,
+                name: entry.name.wire().into_owned(),
                 is_directory: is_dir,
                 is_symlink,
                 logical_size,

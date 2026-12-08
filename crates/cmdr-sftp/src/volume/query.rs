@@ -113,7 +113,7 @@ impl SftpVolume {
         let app_path = self
             .app_text_of(&remote)
             .ok_or_else(|| VolumeError::NotFound(path.to_string()))?;
-        Ok(metadata_to_file_entry(&name, &app_path, &meta))
+        metadata_to_file_entry(&name, &app_path, &meta).map_err(cmdr_fs::entry::NotARow::into_volume_error)
     }
 
     /// What is AT `path`, with a link reported as the link: one `lstat`.
@@ -200,9 +200,8 @@ fn file_entry(root: &RemoteRoot, entry: &DirEntry, parent: &str) -> Option<FileE
     }
     let remote_path = join_remote(parent, &name);
     let app_path = root.to_app_path(&remote_path)?;
-    Some(metadata_to_file_entry(
-        &name,
-        &app_path.to_string_lossy(),
-        &entry.metadata(),
-    ))
+    let app_path = app_path.to_string_lossy();
+    metadata_to_file_entry(&name, &app_path, &entry.metadata())
+        .inspect_err(|why| why.skip_listed(&name, &app_path))
+        .ok()
 }

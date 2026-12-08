@@ -2,11 +2,11 @@ use super::is_restic_repo;
 use cmdr_fs::entry::FileEntry;
 
 fn file(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/repo/{name}"), false, false)
+    FileEntry::test_row(name, format!("/repo/{name}"), false, false)
 }
 
 fn dir(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/repo/{name}"), true, false)
+    FileEntry::test_row(name, format!("/repo/{name}"), true, false)
 }
 
 fn repo_listing() -> Vec<FileEntry> {
@@ -78,12 +78,7 @@ fn a_symlinked_config_doesnt_count() {
     // A symlink's target is unknown from the listing alone, and a repo restic
     // wrote never has one, so it isn't confirmed by a link.
     let mut entries: Vec<_> = repo_listing().into_iter().filter(|e| e.name != "config").collect();
-    entries.push(FileEntry::new(
-        "config".to_string(),
-        "/repo/config".to_string(),
-        false,
-        true,
-    ));
+    entries.push(FileEntry::test_row("config", "/repo/config", false, true));
     assert!(!is_restic_repo(&entries));
 }
 

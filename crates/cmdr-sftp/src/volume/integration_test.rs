@@ -343,7 +343,7 @@ async fn a_name_that_is_not_utf8_takes_the_whole_session_down() {
         .await
         .expect(FIXTURE);
     assert!(fine.iter().any(|e| e.name == "🦀.txt"));
-    assert!(fine.iter().any(|e| e.name.starts_with("naïve")));
+    assert!(fine.iter().any(|e| e.name.wire().starts_with("naïve")));
     assert!(fine.iter().any(|e| e.name == "a b  c.txt"));
 
     let refused = volume.list_directory(&app_at(&volume, "latin1"), None).await;
@@ -385,7 +385,7 @@ async fn a_name_holding_an_escape_range_code_point_round_trips_through_the_app()
     let rows = volume.list_directory(&folder, None).await.expect(FIXTURE);
     assert_eq!(rows.len(), 1, "one file, under one name: {rows:?}");
     assert_eq!(rows[0].name, name, "the server holds the literal text");
-    let sent = AppPathBuf::from_literal_store(&rows[0].path, Namer::HOST).expect("an app path");
+    let sent = AppPathBuf::from_literal_store(&rows[0].path.wire(), Namer::HOST).expect("an app path");
     assert_eq!(sent, made, "the row's path is the value the app made");
     assert_eq!(volume.get_metadata(&sent).await.expect(FIXTURE).size, Some(8));
     let mut stream = volume.open_read_stream(&sent).await.expect(FIXTURE);
@@ -910,7 +910,8 @@ async fn sftp_a_listings_paths_are_what_the_app_hands_back() {
     );
     // The round trip a pane makes: the listed path, anchored the way the app
     // anchors it, back into the volume.
-    let handed_back = cmdr_fs::volume::anchor_at_root(volume.root(), &hello.path).expect("a listed path anchors");
+    let handed_back =
+        cmdr_fs::volume::anchor_at_root(volume.root(), &hello.path.wire()).expect("a listed path anchors");
     assert_eq!(handed_back, child(volume.root(), "hello.txt"));
     assert!(volume.exists(&handed_back).await, "and it still names the same file");
 }

@@ -144,17 +144,17 @@ fn odirs_walk_aggregates_children_like_a_whole_tree_walk() {
         // Re-derive the expected aggregate straight from the fixture's OWN listing
         // — an oracle independent of the walk under test.
         let children: Vec<_> = home.direct_children(path).collect();
-        let files: Vec<&str> = children
+        let files: Vec<String> = children
             .iter()
             .filter(|c| !c.is_directory)
-            .map(|c| c.name.as_str())
+            .map(|c| c.name.wire().into_owned())
             .collect();
-        let expected_ext = crate::importance::scorer::extension_count(files.iter().copied());
+        let expected_ext = crate::importance::scorer::extension_count(files.iter().map(String::as_str));
         // A marker child is any child (file OR directory) whose folded name is a
         // project marker — `.git` is a directory, `Cargo.toml` a file.
         let has_marker = children
             .iter()
-            .any(|c| crate::importance::classify::is_project_marker(&c.name.to_lowercase()));
+            .any(|c| crate::importance::classify::is_project_marker(&c.name.wire().to_lowercase()));
         assert_eq!(
             f.children,
             ChildAggregate {

@@ -5,7 +5,7 @@ use log::debug;
 use super::errors::MtpConnectionError;
 use super::storage_path::{storage_path, storage_root};
 use super::{MtpConnectionManager, std_path_for_host, twins};
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, ListedFolder};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -194,15 +194,11 @@ impl MtpConnectionManager {
                 // listing is the round trip, and asking after it is a Cancel the
                 // person waits out.
                 // An OS junk file the transfer leaves out is no part of it (#314, #1305).
-                if boundary.leaves_out(&entry.name, entry.is_directory) {
+                if boundary.leaves_out(&entry.name.wire(), entry.is_directory) {
                     continue;
                 }
-                // A listed row's name is one plain name (`directory_ops::entry_for_object`),
-                // spelled as the app spells its row (the listed-name door, #1310).
-                let Some(caller_child) = AppName::from_listed_text(&entry.name)
-                    .ok()
-                    .and_then(|name| caller_folder.join(&name).ok())
-                else {
+                // A listed row's name is one plain name by its type (`directory_ops::entry_for_object`).
+                let Ok(caller_child) = caller_folder.join(entry.name.as_app_name()) else {
                     continue;
                 };
                 if entry.is_directory {
@@ -212,7 +208,7 @@ impl MtpConnectionManager {
                         .map_err(|_| scan_cancelled(device_id))?;
                     dir_count += 1;
                     // One list_directory call per subdirectory
-                    let children = self.list_directory(device_id, storage_id, &entry.path).await?;
+                    let children = self.list_directory(device_id, storage_id, &entry.path.wire()).await?;
                     boundary.check().await.map_err(|_| scan_cancelled(device_id))?;
                     if !children.is_empty() {
                         descend = Some((caller_child, children));

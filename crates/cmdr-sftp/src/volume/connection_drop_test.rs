@@ -92,7 +92,7 @@ async fn names(volume: &SftpVolume) -> Result<Vec<String>, VolumeError> {
         .list_directory(&app_at(volume, "."), None)
         .await?
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .filter(|name| !name.starts_with("cmdr-test-"))
         .collect();
     names.sort();

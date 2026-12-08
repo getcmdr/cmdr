@@ -82,7 +82,7 @@ pub(super) fn give_twins_their_own_paths(
             Some(handle.0),
             "the row and its cache update are one object"
         );
-        entry.path = own.as_str().to_string();
+        entry.path = own.to_owned();
         *path = own;
     }
 }

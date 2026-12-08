@@ -246,7 +246,8 @@ impl S3Volume {
                 archived,
                 ..
             } => {
-                let mut entry = FileEntry::new(name, self.row_path(&remote)?, false, false);
+                let row_path = self.row_path(&remote)?;
+                let mut entry = FileEntry::listed_or_skipped(&name, &row_path, false, false)?;
                 entry.size = Some(size);
                 entry.modified_at = modified.and_then(unix_secs);
                 entry.in_cold_storage = archived;
@@ -260,7 +261,8 @@ impl S3Volume {
     /// named something off this place's root.
     /// A folder row: a prefix, or (through [`bucket_row`]) a bucket.
     pub(super) fn folder_entry(&self, name: &str, remote: &str, created: Option<SystemTime>) -> Option<FileEntry> {
-        let mut entry = FileEntry::new(name.to_string(), self.row_path(remote)?, true, false);
+        let row_path = self.row_path(remote)?;
+        let mut entry = FileEntry::listed_or_skipped(name, &row_path, true, false)?;
         entry.created_at = created.and_then(unix_secs);
         Some(entry)
     }
@@ -276,7 +278,8 @@ impl S3Volume {
         } else {
             format!("{name}{FILE_SUFFIX}")
         };
-        let mut entry = FileEntry::new(name, self.row_path(&shown)?, false, false);
+        let row_path = self.row_path(&shown)?;
+        let mut entry = FileEntry::listed_or_skipped(&name, &row_path, false, false)?;
         entry.size = head.object_length();
         entry.modified_at = modified_from_head(head.header(MTIME_HEADER), head.header("last-modified"));
         let carried = carried_from_headers(head.header(BTIME_HEADER), head.header(MODE_HEADER));

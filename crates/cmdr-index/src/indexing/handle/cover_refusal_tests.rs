@@ -21,8 +21,8 @@ fn a_cover_walk_refuses_a_server_and_builds_no_index_for_it() {
     let data = tempfile::tempdir().expect("index data dir");
     let root = format!("{}/srv/data", sftp_app_root("testnas.local", 22, "test_user_1"));
     let volume_id = sftp_volume_id("testnas.local", 22, "test_user_1");
-    let entries = vec![FileEntry::new(
-        "report.txt".into(),
+    let entries = vec![FileEntry::test_row(
+        "report.txt",
         format!("{root}/report.txt"),
         false,
         false,

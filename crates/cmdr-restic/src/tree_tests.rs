@@ -47,7 +47,7 @@ fn a_file_lists_with_its_size_date_mode_and_owner() {
     n.meta.user = Some("test_user_3".to_string());
     n.meta.group = Some("staff".to_string());
 
-    let entry = entry_of(&n, &dir());
+    let entry = entry_of(&n, &dir()).expect("a plain row");
     assert_eq!(entry.name, "notes.txt");
     assert_eq!(entry.path, format!("{DIR}/notes.txt"));
     assert!(!entry.is_directory && !entry.is_symlink);
@@ -72,7 +72,7 @@ fn a_directory_lists_as_one_without_a_size() {
             ..Metadata::default()
         },
     );
-    let entry = entry_of(&n, &dir());
+    let entry = entry_of(&n, &dir()).expect("a plain row");
     assert!(entry.is_directory);
     assert_eq!(entry.size, None);
 }
@@ -101,7 +101,7 @@ fn a_symlink_is_a_row_of_its_own_and_never_followed() {
             ..Metadata::default()
         },
     );
-    let entry = entry_of(&n, &dir());
+    let entry = entry_of(&n, &dir()).expect("a plain row");
     assert!(entry.is_symlink);
     assert!(!entry.is_directory, "a link to a folder is still not a folder here");
 }
@@ -122,7 +122,7 @@ fn devices_fifos_and_sockets_are_plain_rows_with_no_bytes() {
                 ..Metadata::default()
             },
         );
-        let entry = entry_of(&n, &dir());
+        let entry = entry_of(&n, &dir()).expect("a plain row");
         assert!(!entry.is_directory && !entry.is_symlink);
         assert_eq!(entry.size, Some(0));
     }
@@ -132,14 +132,14 @@ fn devices_fifos_and_sockets_are_plain_rows_with_no_bytes() {
 fn a_date_before_1970_is_left_out() {
     let mut n = file("old.txt", 1);
     n.meta.mtime = Some("1969-07-20T20:17:00Z".parse::<Timestamp>().expect("time"));
-    assert_eq!(entry_of(&n, &dir()).modified_at, None);
+    assert_eq!(entry_of(&n, &dir()).expect("a plain row").modified_at, None);
 }
 
 #[test]
 fn odd_names_pass_through_as_stored() {
     let long = "x".repeat(255);
     for name in ["Cafe\u{301}.txt", "with  two spaces", " leading", long.as_str()] {
-        let entry = entry_of(&file(name, 1), &dir());
+        let entry = entry_of(&file(name, 1), &dir()).expect("a plain row");
         assert_eq!(entry.name, name);
         assert_eq!(entry.path, format!("{DIR}/{name}"));
         let listing = tree(vec![file(name, 1)]);
@@ -155,11 +155,11 @@ fn odd_names_pass_through_as_stored() {
 fn a_non_utf8_name_lists_lossily_and_its_lossy_name_finds_nothing() {
     let raw = OsStr::from_bytes(b"caf\xe9.txt");
     let n = node(raw, NodeType::File, Metadata::default());
-    let entry = entry_of(&n, &dir());
+    let entry = entry_of(&n, &dir()).expect("a plain row");
     assert_eq!(entry.name, "caf\u{FFFD}.txt");
 
     let listing = tree(vec![n]);
-    let found = child(&listing, &entry.name, &dir()).expect("no error");
+    let found = child(&listing, &entry.name.wire(), &dir()).expect("no error");
     assert!(found.is_none(), "the lossy name is not the stored one");
 }
 
@@ -184,19 +184,18 @@ fn a_lossy_name_shared_with_a_real_sibling_is_ambiguous() {
 #[test]
 fn a_name_holding_a_backslash_or_a_colon_lists_as_one_name() {
     for name in ["a\\b.txt", "12:00 notes"] {
-        let entry = entry_of(&file(name, 1), &dir());
+        let entry = entry_of(&file(name, 1), &dir()).expect("a plain row");
         assert_eq!(entry.name, name);
         assert_eq!(entry.path, format!("{DIR}/{name}"));
     }
 }
 
-/// A name a hostile repo stores that isn't one plain name keeps the row
-/// `Path::join` gave it, ❌ never a dropped row.
+/// A name a hostile repo stores that isn't one plain name (`a/b`) is refused at the row:
+/// re-pinned where the row is built, since a typed `FileEntry` can't hold it. A listing
+/// skips and counts it (`listed_entry_of`), ❌ never failing the folder (loud rule 2).
 #[test]
-fn a_name_that_isnt_one_plain_name_keeps_its_row() {
-    let entry = entry_of(&file("a/b", 1), &dir());
-    assert_eq!(
-        (entry.name.as_str(), entry.path.as_str()),
-        ("a/b", format!("{DIR}/a/b").as_str())
-    );
+fn a_name_that_isnt_one_plain_name_is_refused_at_the_row() {
+    let refused = entry_of(&file("a/b", 1), &dir());
+    assert!(matches!(refused, Err(cmdr_fs::entry::NotARow::Name(_))), "{refused:?}");
+    assert!(super::listed_entry_of(&file("a/b", 1), &dir()).is_none());
 }

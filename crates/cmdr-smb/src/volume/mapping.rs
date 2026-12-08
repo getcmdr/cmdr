@@ -1,7 +1,7 @@
 //! Pure type-mapping helpers: smb2 types -> Volume types, and smb2 errors
 //! -> `VolumeError`. No shared state; the cleanest extraction.
 
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::entry::{FileEntry, NotARow};
 use cmdr_fs::metadata::UserFlags;
 use cmdr_fs::volume::{Presence, SpaceInfo, VolumeError};
 use smb2::FileAttributes;
@@ -17,10 +17,12 @@ pub(super) fn filetime_to_unix_secs(ft: smb2::pack::FileTime) -> Option<u64> {
 /// Converts an `smb2::DirectoryEntry` to a `FileEntry`.
 ///
 /// `parent_path` is the absolute path of the parent directory (under the mount point).
+/// `None` for an entry no row can hold (a server's `..`): skipped and counted
+/// (`FileEntry::listed_or_skipped`), ❌ never failing the listing.
 pub(super) fn directory_entry_to_file_entry(
     entry: &smb2::client::tree::DirectoryEntry,
     parent_path: &str,
-) -> FileEntry {
+) -> Option<FileEntry> {
     let path = if parent_path.ends_with('/') {
         format!("{}{}", parent_path, entry.name)
     } else {
@@ -30,22 +32,30 @@ pub(super) fn directory_entry_to_file_entry(
     // `is_link` is mount points and symlinks (name surrogates) only: a dedup
     // file or cloud placeholder carries the reparse bit too, and as a "link" a
     // delete would refuse its folder and a copy would skip its contents.
-    let mut fe = FileEntry::new(entry.name.clone(), path, entry.is_directory, entry.is_link());
+    let mut fe = FileEntry::listed_or_skipped(&entry.name, &path, entry.is_directory, entry.is_link())?;
     fe.size = if entry.is_directory { None } else { Some(entry.size) };
     fe.modified_at = filetime_to_unix_secs(entry.modified);
     fe.created_at = filetime_to_unix_secs(entry.created);
-    fe
+    Some(fe)
 }
 
 /// Converts a `stat`'s `smb2::FileInfo` to a `FileEntry` named `name` at the
 /// display path `path`. smb2's `stat` describes a link itself, never its
 /// target, so a link reads as one, the answer `Volume::entry_kind` needs.
-pub(super) fn file_info_to_file_entry(info: &smb2::client::tree::FileInfo, name: String, path: String) -> FileEntry {
-    let mut fe = FileEntry::new(name, path, info.is_directory, info.is_link());
+///
+/// # Errors
+///
+/// [`NotARow`] where no row can hold `name` at `path`.
+pub(super) fn file_info_to_file_entry(
+    info: &smb2::client::tree::FileInfo,
+    name: &str,
+    path: &str,
+) -> Result<FileEntry, NotARow> {
+    let mut fe = FileEntry::from_listed_text(name, path, info.is_directory, info.is_link())?;
     fe.size = if info.is_directory { None } else { Some(info.size) };
     fe.modified_at = filetime_to_unix_secs(info.modified);
     fe.created_at = filetime_to_unix_secs(info.created);
-    fe
+    Ok(fe)
 }
 
 /// The user flags a copy carries off an SMB item named `name`: Locked from

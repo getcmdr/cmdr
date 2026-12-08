@@ -196,7 +196,7 @@ async fn a_member_named_dot_or_dot_dot_is_no_row() {
 
     let listed = volume.list_directory(&folder, None).await.expect("the listing");
 
-    let names: Vec<&str> = listed.iter().map(|entry| entry.name.as_str()).collect();
+    let names: Vec<String> = listed.iter().map(|entry| entry.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["kept.txt"]);
 }
 

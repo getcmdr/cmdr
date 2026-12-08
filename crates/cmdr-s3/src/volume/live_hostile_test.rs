@@ -266,7 +266,10 @@ async fn live_hostile_folders() {
             .await;
         let top = at(&volume, prefix.trim_end_matches('/'));
         let rows = volume.list_directory(&top, None).await.unwrap_or_default();
-        let shown: Vec<_> = rows.iter().map(|e| (e.name.clone(), e.is_directory)).collect();
+        let shown: Vec<_> = rows
+            .iter()
+            .map(|e| (e.name.wire().into_owned(), e.is_directory))
+            .collect();
         m.check(
             shown.contains(&("twin".to_string(), true))
                 && shown.contains(&("twin (file)".to_string(), false))
@@ -361,13 +364,13 @@ async fn live_hostile_folders() {
         let deep_top = at(&volume, &format!("{prefix}deep"));
         let first = volume.list_directory(&deep_top, None).await.map(|rows| {
             rows.iter()
-                .map(|e| (e.name.clone(), e.is_directory))
+                .map(|e| (e.name.wire().into_owned(), e.is_directory))
                 .collect::<Vec<_>>()
         });
         let bottom = volume
             .list_directory(&at(&volume, &format!("{prefix}deep/{}", levels.join("/"))), None)
             .await
-            .map(|rows| rows.iter().map(|e| e.name.clone()).collect::<Vec<_>>());
+            .map(|rows| rows.iter().map(|e| e.name.wire().into_owned()).collect::<Vec<_>>());
         m.check(
             first.as_ref().ok() == Some(&vec![("d01".to_string(), true)])
                 && bottom.as_ref().ok() == Some(&vec!["leaf.txt".to_string()]),
@@ -601,7 +604,7 @@ async fn live_hostile_scale() {
         let sizes_right = rows.as_ref().is_ok_and(|r| {
             r.iter()
                 .filter(|e| !e.is_directory)
-                .all(|e| e.size == Some(e.path.len() as u64 - volume.root().as_str().len() as u64 - 1))
+                .all(|e| e.size == Some(e.path.wire().len() as u64 - volume.root().as_str().len() as u64 - 1))
         });
         m.check(
             files.as_ref().ok() == Some(&1150)

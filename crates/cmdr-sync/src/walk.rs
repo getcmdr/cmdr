@@ -36,7 +36,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppName, AppPathBuf, PathArithmetic as _};
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::file_identity::FileId;
 use cmdr_fs::log_error::LogError;
@@ -335,19 +335,19 @@ impl<'a> SideWalk<'a> {
     }
 
     /// `entry`'s name as the walk would join it, or `None` when the walk leaves
-    /// the entry out: OS junk, a hidden entry the comparison skips, or a name that
-    /// isn't one plain name (`..`, `a/b`), which no pair may carry. The inner
-    /// `Option` is the joinable name.
+    /// the entry out: OS junk, or a hidden entry the comparison skips. A row's name
+    /// is one plain name by its type (`..` and `a/b` never reach a row), so no
+    /// pair carries one. The inner `Option` is the joinable name.
     fn kept_name(&self, entry: &FileEntry) -> Option<Option<cmdr_fs::app_path::AppNameBuf>> {
         let is_folder = EntryKind::of(entry) == EntryKind::Directory;
-        if OsJunkFiles::Skip.leaves_out_str(&entry.name, is_folder) {
+        if OsJunkFiles::Skip.leaves_out_str(&entry.name.wire(), is_folder) {
             return None;
         }
         if entry.is_hidden && !self.options.include_hidden {
             return None;
         }
-        let name = AppName::from_listed_text(&entry.name).ok()?;
-        Some(is_folder.then(|| name.into_owned()))
+        let name = entry.name.as_app_name();
+        Some(is_folder.then(|| name.to_owned()))
     }
 
     fn unreadable(&mut self, id: NodeId) {
@@ -390,7 +390,7 @@ fn sync_node(entry: FileEntry) -> (SyncNode, Option<cmdr_fs::entry::ListedNode>)
         EntryKind::Symlink => NodeKind::Symlink,
     };
     let node = SyncNode {
-        name: entry.name,
+        name: entry.name.wire().into_owned(),
         kind,
         size: if kind == NodeKind::Dir { None } else { entry.size },
         mtime: entry.modified_at,

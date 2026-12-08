@@ -170,7 +170,7 @@ async fn smb_integration_a_selected_folder_symlink_copies_as_its_folder() {
 
     // What the copy then does with each: list the folder link, stream the file link.
     let listed = vol.list_directory(&dirlink, None).await.unwrap();
-    let names: Vec<&str> = listed.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = listed.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["keep.txt"]);
     let stream = vol
         .open_read_stream(&app_at(vol.root(), &format!("{dir}/dirlink/keep.txt")))

@@ -238,13 +238,13 @@ impl Tree {
     }
 
     pub(super) fn dir(&self, relative: &str) -> FileEntry {
-        FileEntry::new(leaf(relative), self.path(relative), true, false)
+        FileEntry::test_row(leaf(relative), self.path(relative), true, false)
     }
 
     pub(super) fn file(&self, relative: &str, size: u64) -> FileEntry {
         FileEntry {
             size: Some(size),
-            ..FileEntry::new(leaf(relative), self.path(relative), false, false)
+            ..FileEntry::test_row(leaf(relative), self.path(relative), false, false)
         }
     }
 }

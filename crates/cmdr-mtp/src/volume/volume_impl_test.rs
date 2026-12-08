@@ -122,7 +122,7 @@ async fn an_index_walk_descends_every_folder_an_mtp_phone_lists() {
     for folder in folders {
         assert!(!folder.is_symlink, "{} is not a link", folder.path);
         assert_eq!(
-            volume.index_walk(&crate::volume::test_paths::row(&folder.path), folder.is_symlink),
+            volume.index_walk(&crate::volume::test_paths::row(&folder.path.wire()), folder.is_symlink),
             IndexWalk::Descend,
             "{} is walked",
             folder.path

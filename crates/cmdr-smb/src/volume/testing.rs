@@ -231,10 +231,7 @@ async fn ensure_clean_at(vol: &SmbVolume, dir: &AppPath) {
         // Delete contents recursively
         if let Ok(entries) = vol.list_directory(dir, None).await {
             for entry in entries {
-                let Some(child) = AppName::from_app_spelling(&entry.name)
-                    .ok()
-                    .and_then(|name| dir.join(name).ok())
-                else {
+                let Ok(child) = dir.join(entry.name.as_app_name()) else {
                     continue;
                 };
                 // A link goes as the one entry it is, never through it.
@@ -320,10 +317,7 @@ pub async fn cleanup_test_prefix(vol: &SmbVolume, mount_path: &Path, unique_pref
     match vol.list_directory(&dir, None).await {
         Ok(entries) => {
             for entry in entries {
-                let Some(abs) = AppName::from_app_spelling(&entry.name)
-                    .ok()
-                    .and_then(|name| dir.join(name).ok())
-                else {
+                let Ok(abs) = dir.join(entry.name.as_app_name()) else {
                     continue;
                 };
                 let rel = rel_of(&abs);

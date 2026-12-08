@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, RelativeAppPath};
+use cmdr_fs::entry::FileEntry;
 use log::debug;
 
 use crate::path::Cat;
@@ -108,6 +109,19 @@ impl RowPath {
             Self::App(path) => path.into_string(),
             Self::Lossy(path) => path.to_string_lossy().into_owned(),
         }
+    }
+
+    /// A LISTING's row named `name` at this path, its text read through the listed doors
+    /// (`FileEntry::listed_or_skipped`): `None` for one no row can hold, skipped and counted,
+    /// ❌ never failing the listing.
+    pub(crate) fn listed_row(self, name: &str, is_dir: bool, is_symlink: bool) -> Option<FileEntry> {
+        FileEntry::listed_or_skipped(name, &self.into_text(), is_dir, is_symlink)
+    }
+
+    /// A one-row answer's row named `name` at this path (a stat, a lookup): `None` for one no
+    /// row can hold, which the lookup answers as `NotFound`.
+    pub(crate) fn row(self, name: &str, is_dir: bool, is_symlink: bool) -> Option<FileEntry> {
+        FileEntry::from_listed_text(name, &self.into_text(), is_dir, is_symlink).ok()
     }
 }
 

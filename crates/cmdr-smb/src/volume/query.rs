@@ -108,7 +108,9 @@ pub(super) async fn read_listing(
                 continue;
             }
             sidecars.note_name(&raw.name);
-            let mut entry = directory_entry_to_file_entry(raw, display_path);
+            let Some(mut entry) = directory_entry_to_file_entry(raw, display_path) else {
+                continue;
+            };
             entry.node_id = raw.index_number.map(ListedNode::InFolder);
             if entry.is_directory {
                 tally.dirs += 1;
@@ -294,7 +296,7 @@ impl SmbVolume {
         let display_path = self.to_display_path(&smb_path);
         self.inner.sidecars.note_name(&name);
 
-        Ok(file_info_to_file_entry(&info, name, display_path))
+        file_info_to_file_entry(&info, &name, &display_path).map_err(cmdr_fs::entry::NotARow::into_volume_error)
     }
 
     /// Whether `path` is there, from one bare `stat`. A path off this share is

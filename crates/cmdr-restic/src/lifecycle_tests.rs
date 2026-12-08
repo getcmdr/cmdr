@@ -698,7 +698,8 @@ async fn a_new_snapshot_reloads_the_index_while_an_old_reader_finishes() {
     assert!(test_fixtures::unlock(&volume, PASSWORD).await);
     let old_snapshot = volume.list_directory(&view(ROOT), None).await.expect("lists")[0]
         .name
-        .clone();
+        .wire()
+        .into_owned();
     let old_file = find_file(&volume, view(ROOT).at(&old_snapshot), "a.txt").await;
     let mut old_stream = volume.open_read_stream(&old_file).await.expect("opens");
     let first = old_stream.next_chunk().await.expect("a chunk").expect("reads");
@@ -712,7 +713,7 @@ async fn a_new_snapshot_reloads_the_index_while_an_old_reader_finishes() {
         .expect("refreshes the root");
     let new_snapshot = rows
         .iter()
-        .map(|row| row.name.clone())
+        .map(|row| row.name.wire().into_owned())
         .find(|name| *name != old_snapshot && name != "latest")
         .expect("the new backup is listed");
     let new_file = find_file(&volume, view(ROOT).at(&new_snapshot), "a.txt").await;
@@ -907,7 +908,7 @@ async fn find_file(volume: &ResticVolume, mut dir: AppPathBuf, name: &str) -> Ap
         let [only] = entries.as_slice() else {
             panic!("{dir:?} should hold one folder on the way down: {entries:?}");
         };
-        dir = dir.at(&only.name);
+        dir = dir.at(only.name.wire());
     }
 }
 

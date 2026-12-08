@@ -22,8 +22,8 @@ fn root_listing_populates_size_with_item_counts() {
     let (handle, root) = discover_repo(&dir).unwrap();
     let entries = virtual_listing::list_categories(&handle, &root);
 
-    let by_name: std::collections::HashMap<&str, &cmdr_fs::entry::FileEntry> =
-        entries.iter().map(|e| (e.name.as_str(), e)).collect();
+    let by_name: std::collections::HashMap<String, &cmdr_fs::entry::FileEntry> =
+        entries.iter().map(|e| (e.name.wire().into_owned(), e)).collect();
 
     let branches = by_name["branches"];
     assert_eq!(branches.size, Some(3), "main + feature-a + feature-b = 3 branches");
@@ -103,7 +103,7 @@ fn branches_listing_sorts_by_ahead_count_within_category() {
     // to mirror what the listing pipeline does for Sort/Size descending.
     entries.retain(|e| e.size.unwrap_or(0) > 0);
     entries.sort_by_key(|e| std::cmp::Reverse(e.size));
-    let names: Vec<_> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<_> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["a", "c", "b"], "5 ahead, 2 ahead, 1 ahead");
 
     cleanup(&dir);
@@ -161,7 +161,7 @@ fn a_filled_in_commit_row_carries_files_changed() {
     let (dir, _f) = build_simple_repo("column_meta", 2);
     let (handle, root) = discover_repo(&dir).unwrap();
     let walked = git_log::list_commits(&handle, &root, &git_log::WalkControl::default()).unwrap();
-    let row = cmdr_fs::app_path::AppPathBuf::from_wire(&walked[0].path).expect("a row path is an app path");
+    let row = cmdr_fs::app_path::AppPathBuf::from_wire(&walked[0].path.wire()).expect("a row path is an app path");
     let entries = git_log::commit_rows_with_counts(&handle, &root, &[row]);
     let top = &entries[0];
     let n = top.size.expect("files-changed size set");

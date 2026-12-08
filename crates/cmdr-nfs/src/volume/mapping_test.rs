@@ -9,7 +9,7 @@ fn a_file_maps_with_its_size_date_mode_and_numeric_owner() {
         seconds: 1_611_909_015,
         nseconds: 0,
     };
-    let entry = attrs_to_file_entry("a.txt", "nfs://nas:2049/Public/a.txt", &attrs);
+    let entry = attrs_to_file_entry("a.txt", "nfs://nas:2049/Public/a.txt", &attrs).expect("a plain row");
     assert_eq!(entry.name, "a.txt");
     assert_eq!(entry.path, "nfs://nas:2049/Public/a.txt");
     assert!(!entry.is_directory && !entry.is_symlink);
@@ -26,10 +26,12 @@ fn a_folder_has_no_size_and_a_link_is_the_link() {
         "d",
         "nfs://nas:2049/Public/d",
         &simple_attrs(FileType::Directory, 2, 4096),
-    );
+    )
+    .expect("a plain row");
     assert!(folder.is_directory);
     assert_eq!(folder.size, None);
-    let link = attrs_to_file_entry("l", "nfs://nas:2049/Public/l", &simple_attrs(FileType::Symlink, 3, 12));
+    let link = attrs_to_file_entry("l", "nfs://nas:2049/Public/l", &simple_attrs(FileType::Symlink, 3, 12))
+        .expect("a plain row");
     assert!(link.is_symlink && !link.is_directory);
     assert_eq!(entry_kind(&simple_attrs(FileType::Symlink, 3, 12)), EntryKind::Symlink);
     assert_eq!(entry_kind(&simple_attrs(FileType::Fifo, 4, 0)), EntryKind::File);

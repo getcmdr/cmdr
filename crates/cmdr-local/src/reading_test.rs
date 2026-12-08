@@ -27,7 +27,7 @@ fn the_production_lister_agrees_with_an_lstat_per_entry() {
     }
     let listings = VolumeHost::detached();
     let by_name = |mut entries: Vec<FileEntry>| {
-        entries.sort_by(|a, b| a.name.cmp(&b.name));
+        entries.sort_by(|a, b| a.name.wire().cmp(&b.name.wire()));
         entries
     };
 
@@ -55,8 +55,8 @@ fn test_list_directory_core_returns_core_entries() {
 
     // Core metadata should be present. The owner is the POSIX uid's name; Windows reads no
     // owner (a SID per entry, `reading/platform/windows.rs`).
-    assert!(!file_entry.name.is_empty());
-    assert!(!file_entry.path.is_empty());
+    assert!(!file_entry.name.wire().is_empty());
+    assert!(!file_entry.path.wire().is_empty());
     #[cfg(unix)]
     assert!(!file_entry.owner.is_empty());
 
@@ -108,7 +108,7 @@ fn test_get_single_entry_directory() {
 
     let entry = get_single_entry(&temp_dir).unwrap();
 
-    assert!(entry.name.contains("cmdr_single_dir_test"));
+    assert!(entry.name.wire().contains("cmdr_single_dir_test"));
     assert!(entry.is_directory);
     assert!(!entry.is_symlink);
     assert!(entry.size.is_none());
@@ -155,7 +155,7 @@ fn entry_at(dir: &std::path::Path, name: &str) -> Option<FileEntry> {
     let path = dir.join(name);
     entry_from_lstat(
         &path,
-        crate::reading::Row::of(&path, None),
+        crate::reading::Row::of(&path, None).expect("a plain row"),
         &std::collections::HashSet::new(),
         AddedAt::Skip,
     )
@@ -254,7 +254,7 @@ fn an_entry_loses_the_dates_its_folder_does_not_claim() {
     let entry = FileEntry {
         created_at: Some(1_600_000_000),
         added_at: Some(1_700_000_000),
-        ..FileEntry::new("mnt".to_string(), "/nfs/mnt".to_string(), true, false)
+        ..FileEntry::test_row("mnt", "/nfs/mnt", true, false)
     };
 
     let modified_only = withhold_unclaimed_dates(entry.clone(), SupportedDates::NONE);

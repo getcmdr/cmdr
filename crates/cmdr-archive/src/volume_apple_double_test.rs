@@ -48,7 +48,7 @@ async fn a_finder_made_zip_carries_tags_on_files_and_folders() {
         .list_directory(&at(volume.root(), ""), None)
         .await
         .expect("lists");
-    let listed: Vec<&str> = root.iter().map(|entry| entry.name.as_str()).collect();
+    let listed: Vec<String> = root.iter().map(|entry| entry.name.wire().into_owned()).collect();
     assert_eq!(listed, vec!["tagged-dir", "plain.txt", "tagged.txt"]);
 
     assert_eq!(

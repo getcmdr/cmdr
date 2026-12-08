@@ -66,7 +66,7 @@ fn at(volume: &NfsVolume, remote: &str) -> AppPathBuf {
 }
 
 fn names(entries: &[cmdr_fs::entry::FileEntry]) -> Vec<String> {
-    let mut names: Vec<String> = entries.iter().map(|entry| entry.name.clone()).collect();
+    let mut names: Vec<String> = entries.iter().map(|entry| entry.name.wire().into_owned()).collect();
     names.sort();
     names
 }

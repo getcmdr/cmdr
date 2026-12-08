@@ -60,7 +60,9 @@ pub fn list_worktrees(handle: &RepoHandle, repo_root: &Path) -> Result<Vec<FileE
         let Some(display_path) = parent.child(&id) else {
             continue;
         };
-        let mut fe = FileEntry::new(id, display_path.into_text(), true, false);
+        let Some(mut fe) = display_path.listed_row(&id, true, false) else {
+            continue;
+        };
         fe.icon_id = "git:fork".into();
         fe.permissions = 0o755;
         // Redirect navigation: opening this entry takes the user to the
@@ -73,7 +75,7 @@ pub fn list_worktrees(handle: &RepoHandle, repo_root: &Path) -> Result<Vec<FileE
         }
         out.push(fe);
     }
-    out.sort_by_key(|a| a.name.to_lowercase());
+    out.sort_by_key(|a| a.name.wire().to_lowercase());
     Ok(out)
 }
 

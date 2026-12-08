@@ -29,9 +29,9 @@ fn list_tree_at_main_includes_dirs_and_files() {
     let entries = tree::list_tree(&handle, commit, "", &display)
         .unwrap()
         .expect("the snapshot root is there");
-    let names: Vec<_> = entries.iter().map(|e| e.name.as_str()).collect();
-    assert!(names.contains(&"scripts"));
-    assert!(names.contains(&"README.md"));
+    let names: Vec<_> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
+    assert!(names.iter().any(|n| n == "scripts"));
+    assert!(names.iter().any(|n| n == "README.md"));
     let scripts = entries.iter().find(|e| e.name == "scripts").unwrap();
     assert!(scripts.is_directory);
     let readme = entries.iter().find(|e| e.name == "README.md").unwrap();

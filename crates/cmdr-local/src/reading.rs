@@ -357,7 +357,9 @@ fn read_dir_entries(
     let mut entries = Vec::with_capacity(dir_entries.len());
     for entry in dir_entries {
         let entry = entry?;
-        let (entry_path, row) = dir.child(&entry.file_name());
+        let Some((entry_path, row)) = dir.child(&entry.file_name()) else {
+            continue;
+        };
         let file_entry = entry_from_lstat(&entry_path, row, dot_hidden, added).unwrap_or_else(|row| {
             // `d_type` still says whether it's a link, which picks the row's icon.
             let is_symlink = entry.file_type().is_ok_and(|ft| ft.is_symlink());
@@ -405,7 +407,7 @@ pub(crate) fn minimal_row(row: Row, is_symlink: bool, dot_hidden: &HashSet<Strin
         } else {
             "file".to_string()
         },
-        is_hidden: is_hidden_by_name(&row.name) || dot_hidden.contains(&row.name),
+        is_hidden: is_hidden_by_name(&row.name.wire()) || dot_hidden.contains(&*row.name.wire()),
         ..FileEntry::new(row.name, row.path, false, is_symlink)
     }
 }
@@ -431,7 +433,7 @@ pub fn get_single_entry(path: &Path) -> Result<FileEntry, std::io::Error> {
     if !platform::named_exactly(&os)? {
         return Err(std::io::ErrorKind::NotFound.into());
     }
-    single_entry(&os, Row::of(&os, app.as_deref()))
+    single_entry(&os, Row::of(&os, app.as_deref()).map_err(row::refused_row)?)
 }
 
 /// The path an OS change watch on the folder `folder` opens: `folder` itself on macOS and
@@ -548,7 +550,7 @@ pub(crate) fn entry_from_metadata(
         permissions: os.permissions,
         owner: os.owner,
         group: os.group,
-        is_hidden: is_hidden_by_name(&row.name) || os.flag_hidden || dot_hidden.contains(&row.name),
+        is_hidden: is_hidden_by_name(&row.name.wire()) || os.flag_hidden || dot_hidden.contains(&*row.name.wire()),
         ..FileEntry::new(row.name, row.path, is_dir, is_symlink)
     }
 }

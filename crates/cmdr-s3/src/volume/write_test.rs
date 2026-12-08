@@ -254,7 +254,7 @@ async fn a_cancelled_overwrite_keeps_the_original(service: FixtureService) {
         .await
         .expect("the folder lists")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     assert_eq!(names, vec!["kept.txt".to_string()], "nothing stays beside it");
     wait_for_the_ledger_to_settle(&volume, &prefix).await;
@@ -565,7 +565,7 @@ async fn folders_are_markers_and_prefixes(service: FixtureService) {
         .await
         .expect("a listing")
         .into_iter()
-        .map(|entry| (entry.name, entry.is_directory))
+        .map(|entry| (entry.name.wire().into_owned(), entry.is_directory))
         .collect();
     assert!(
         names.contains(&("empty".to_string(), true)),

@@ -97,7 +97,11 @@ impl AdbVolume {
                 let Some(app_path) = self.app_text_of(&child) else {
                     return;
                 };
-                let built = stat_to_file_entry(&entry.name, &app_path, &entry.stat);
+                let Ok(built) = stat_to_file_entry(&entry.name, &app_path, &entry.stat)
+                    .inspect_err(|why| why.skip_listed(&entry.name, &app_path))
+                else {
+                    return;
+                };
                 if built.is_symlink {
                     symlinks.push((entries.len(), child));
                 }
@@ -135,16 +139,12 @@ impl AdbVolume {
         // on the same socket, ❗ never per entry: a listing is mostly files.
         for (index, child) in symlinks {
             if let Some(target) = self.follow(&mut session, &child).await {
-                let entry = std::mem::replace(
-                    &mut entries[index],
-                    FileEntry::new(String::new(), String::new(), false, false),
-                );
-                let entry = with_link_target(entry, &target);
+                let entry = &mut entries[index];
+                with_link_target(entry, &target);
                 if entry.is_directory {
                     tally.dirs += 1;
                     tally.files = tally.files.saturating_sub(1);
                 }
-                entries[index] = entry;
             }
         }
         session.quit().await;
@@ -202,11 +202,12 @@ impl AdbVolume {
         let app_path = self
             .app_text_of(&device)
             .ok_or_else(|| VolumeError::NotFound(path.to_string()))?;
-        let mut entry = stat_to_file_entry(&name, &app_path, &stat);
+        let mut entry =
+            stat_to_file_entry(&name, &app_path, &stat).map_err(cmdr_fs::entry::NotARow::into_volume_error)?;
         if entry.is_symlink
             && let Some(target) = self.follow(&mut session, &device).await
         {
-            entry = with_link_target(entry, &target);
+            with_link_target(&mut entry, &target);
         }
         session.quit().await;
         Ok(entry)

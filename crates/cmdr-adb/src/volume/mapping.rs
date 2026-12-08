@@ -1,5 +1,5 @@
 //! Pure type mapping: a sync-service stat into `FileEntry`.
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::entry::{FileEntry, NotARow};
 
 use crate::sync::{SyncEntryKind, SyncStat};
 
@@ -12,28 +12,27 @@ use crate::sync::{SyncEntryKind, SyncStat};
 /// symlink; whether it points at a directory is the caller's to settle with a
 /// following `stat` ([`with_link_target`]), because the sync service's listing
 /// is an `lstat`.
-pub(super) fn stat_to_file_entry(name: &str, app_path: &str, stat: &SyncStat) -> FileEntry {
+pub(super) fn stat_to_file_entry(name: &str, app_path: &str, stat: &SyncStat) -> Result<FileEntry, NotARow> {
     let kind = stat.kind();
     let is_directory = kind == SyncEntryKind::Directory;
     let is_symlink = kind == SyncEntryKind::Symlink;
-    let mut entry = FileEntry::new(name.to_string(), app_path.to_string(), is_directory, is_symlink);
+    let mut entry = FileEntry::from_listed_text(name, app_path, is_directory, is_symlink)?;
     entry.size = if is_directory { None } else { Some(stat.size) };
     entry.modified_at = u64::try_from(stat.mtime).ok();
     // The whole `st_mode`, file-type bits included (as a local listing has it),
     // so a walker can skip a FIFO, socket, or device without opening it.
     // Copies carry only the low nine bits (`landed_mode`).
     entry.permissions = stat.mode & 0o177_777;
-    entry
+    Ok(entry)
 }
 
 /// Folds what a symlink points at into its entry, so a link to a folder
 /// navigates like one instead of showing as a file.
-pub(super) fn with_link_target(mut entry: FileEntry, target: &SyncStat) -> FileEntry {
+pub(super) fn with_link_target(entry: &mut FileEntry, target: &SyncStat) {
     if target.kind() == SyncEntryKind::Directory {
         entry.is_directory = true;
         entry.size = None;
     }
-    entry
 }
 
 #[cfg(test)]
@@ -51,7 +50,7 @@ mod tests {
             mtime: 0,
             errno: None,
         };
-        let entry = stat_to_file_entry("pipe", "adb://s/pipe", &stat);
+        let entry = stat_to_file_entry("pipe", "adb://s/pipe", &stat).expect("a plain row");
         assert_eq!(entry.permissions & 0o170_000, 0o010_000);
         assert_eq!(entry.permissions & 0o7777, 0o644, "the mode still travels");
     }

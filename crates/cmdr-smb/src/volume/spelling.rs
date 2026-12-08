@@ -317,7 +317,7 @@ impl SmbVolume {
                 .listings()
                 .authoritative_listing(&self.inner.volume_id, &shown)
         }) {
-            return Ok(entries.into_iter().map(|e| e.name).collect());
+            return Ok(entries.into_iter().map(|e| e.name.wire().into_owned()).collect());
         }
         let SessionLease {
             tree,

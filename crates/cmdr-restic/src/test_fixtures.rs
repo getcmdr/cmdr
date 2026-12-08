@@ -194,11 +194,11 @@ impl FixtureRepo {
         let mut dirs = vec![child(root, "index")];
         let data = child(root, "data");
         for entry in volume.list_directory(&data, None).await.expect("data/ lists") {
-            dirs.push(child(&data, &entry.name));
+            dirs.push(child(&data, &entry.name.wire()));
         }
         for dir in dirs {
             for entry in volume.list_directory(&dir, None).await.expect("a repo folder lists") {
-                let path = child(&dir, &entry.name);
+                let path = child(&dir, &entry.name.wire());
                 if !entry.is_directory && !kept.contains(&path) {
                     volume.delete(&path).await.expect("a pruned file deletes");
                 }

@@ -77,7 +77,10 @@ fn snapshot_listing_shows_distinct_dates_across_files() {
     let entries = tree::list_tree(&handle, commit, "", &display)
         .unwrap()
         .expect("the snapshot root is there");
-    let by_name: std::collections::HashMap<_, _> = entries.iter().map(|e| (e.name.as_str(), e.modified_at)).collect();
+    let by_name: std::collections::HashMap<_, _> = entries
+        .iter()
+        .map(|e| (e.name.wire().into_owned(), e.modified_at))
+        .collect();
 
     assert_eq!(by_name.get("older.txt"), Some(&Some(1_000_000)));
     assert_eq!(by_name.get("newer.txt"), Some(&Some(2_000_000)));

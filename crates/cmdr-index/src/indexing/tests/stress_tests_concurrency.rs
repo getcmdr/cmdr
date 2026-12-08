@@ -1216,7 +1216,7 @@ fn test_listings_complete_under_reconciler_load_and_rapid_navigation() {
                         let name = native_name(&e.file_name()).into_owned();
                         let p = e.path();
                         let is_dir = p.is_dir();
-                        FileEntry::new(name, native_text(&p).to_string(), is_dir, false)
+                        FileEntry::test_row(name, native_text(&p), is_dir, false)
                     })
                     .collect();
                 // 2) enrich -- this is the dominant cost when the index is contended.
@@ -1233,7 +1233,7 @@ fn test_listings_complete_under_reconciler_load_and_rapid_navigation() {
                     );
                 }
                 // 3) sort (cheap, mirrors streaming.rs `sort_entries`)
-                entries.sort_by(|a, b| a.name.cmp(&b.name));
+                entries.sort_by(|a, b| a.name.wire().cmp(&b.name.wire()));
                 let elapsed_ms = t0.elapsed().as_millis();
 
                 let result = ListingResult {

@@ -325,7 +325,7 @@ async fn a_listing_tidies_an_empty_leftover_aside_and_nothing_else() {
         .await
         .expect("the listing")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
 
     assert!(

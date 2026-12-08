@@ -200,7 +200,7 @@ impl MtpVolume {
                 // differently (a trailing `/`) still meet.
                 let entries_by_path: std::collections::HashMap<AppPathBuf, &FileEntry> = entries
                     .iter()
-                    .filter_map(|e| Some((storage_path(&e.path)?, e)))
+                    .filter_map(|e| Some((storage_path(&e.path.wire())?, e)))
                     .collect();
 
                 for child_path in &group.children {

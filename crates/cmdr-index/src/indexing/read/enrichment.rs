@@ -243,7 +243,7 @@ static ENRICH_RESULT_MEMO: LazyLock<std::sync::Mutex<EnrichResultMemo>> =
 /// index's canonical paths.
 fn listing_parent_path(entries: &[FileEntry]) -> Option<String> {
     let first_dir = entries.iter().find(|e| e.is_directory && !e.is_symlink)?;
-    let normalized = firmlinks::normalize_path(&first_dir.path);
+    let normalized = firmlinks::normalize_path(&first_dir.path.wire());
     match normalized.rfind('/') {
         Some(0) => Some("/".to_string()),
         Some(pos) => Some(normalized[..pos].to_string()),
@@ -429,9 +429,12 @@ pub fn enrich_via_parent_id_on(
 
     // Apply stats to entries by matching normalized basenames
     for entry in entries.iter_mut().filter(|e| e.is_directory && !e.is_symlink) {
-        let basename = match entry.path.rfind('/') {
-            Some(pos) => &entry.path[pos + 1..],
-            None => &entry.path,
+        // The row's path text (`wire`, the `String` the field held), split as that text
+        // always was: the last `/`-segment, ❌ never a typed `file_name`.
+        let path_text = entry.path.wire();
+        let basename = match path_text.rfind('/') {
+            Some(pos) => &path_text[pos + 1..],
+            None => &*path_text,
         };
         let normalized_name = store::normalize_for_comparison(basename);
         if let Some(stats) = name_to_stats.get(&normalized_name) {
@@ -473,7 +476,7 @@ pub(crate) fn enrich_via_individual_paths_on(
     // recomputes the same index-rooted path per entry, matches.
     let mut id_to_path: Vec<(i64, String)> = Vec::new();
     for entry in entries.iter().filter(|e| e.is_directory && !e.is_symlink) {
-        let normalized = firmlinks::normalize_path(&entry.path);
+        let normalized = firmlinks::normalize_path(&entry.path.wire());
         let Some(index_path) = routing::index_read_path(volume_id, &normalized) else {
             continue;
         };
@@ -506,7 +509,7 @@ pub(crate) fn enrich_via_individual_paths_on(
 
     // Apply to entries (key on the same index-rooted path the map was built with)
     for entry in entries.iter_mut().filter(|e| e.is_directory && !e.is_symlink) {
-        let normalized = firmlinks::normalize_path(&entry.path);
+        let normalized = firmlinks::normalize_path(&entry.path.wire());
         let Some(index_path) = routing::index_read_path(volume_id, &normalized) else {
             continue;
         };
@@ -522,7 +525,7 @@ mod tests {
 
     fn dir(path: &str) -> FileEntry {
         let name = path.rsplit('/').next().unwrap_or(path).to_string();
-        FileEntry::new(name, path.to_string(), true, false)
+        FileEntry::test_row(name, path, true, false)
     }
 
     fn stats_with_epoch(min_subtree_epoch: u64) -> DirStatsById {
@@ -626,7 +629,7 @@ mod tests {
 
     #[test]
     fn listing_parent_path_none_without_enrichable_dirs() {
-        let files = [FileEntry::new("a.txt".into(), "/Users/a.txt".into(), false, false)];
+        let files = [FileEntry::test_row("a.txt", "/Users/a.txt", false, false)];
         assert_eq!(listing_parent_path(&files), None);
     }
 

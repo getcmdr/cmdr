@@ -154,10 +154,10 @@ impl SmbVolume {
                 let mut subfolders = Vec::new();
                 for entry in &listing.rows {
                     // An OS junk file the transfer leaves out is no part of it (#314, #1305).
-                    if boundary.leaves_out(&entry.name, entry.is_directory) {
+                    if boundary.leaves_out(&entry.name.wire(), entry.is_directory) {
                         continue;
                     }
-                    let child_caller = child_of(&folder, &entry.name)?;
+                    let child_caller = child_of(&folder, &entry.name.wire())?;
                     if entry.is_directory {
                         // The row's bare index number: this walk keys on index
                         // numbers alone, all on this one share.
@@ -168,9 +168,9 @@ impl SmbVolume {
                         match descent.child(node) {
                             Ok(child) => {
                                 let child_smb = if folder_smb.is_empty() {
-                                    entry.name.clone()
+                                    entry.name.wire().into_owned()
                                 } else {
-                                    format!("{}/{}", folder_smb, entry.name)
+                                    format!("{}/{}", folder_smb, entry.name.wire())
                                 };
                                 subfolders.push((child_smb, child_caller, child));
                             }

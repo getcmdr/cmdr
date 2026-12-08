@@ -66,7 +66,7 @@ async fn extract_all(volume: &ArchiveVolume, inner: &str) -> Vec<(String, Vec<u8
 }
 
 fn names(entries: &[FileEntry]) -> Vec<String> {
-    entries.iter().map(|e| e.name.clone()).collect()
+    entries.iter().map(|e| e.name.wire().into_owned()).collect()
 }
 
 async fn remote(bytes: &[u8]) -> (Arc<InMemoryVolume>, ArchiveVolume) {

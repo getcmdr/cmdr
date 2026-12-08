@@ -439,7 +439,12 @@ impl Volume for OneFileShare {
             if *path != *self.file {
                 return Err(VolumeError::NotFound(path.to_string()));
             }
-            let mut entry = FileEntry::new("notes.txt".to_string(), path.to_string(), false, false);
+            let mut entry = FileEntry::new(
+                cmdr_fs::app_name!("notes.txt").to_owned(),
+                path.to_owned(),
+                false,
+                false,
+            );
             entry.size = Some(self.bytes.len() as u64);
             Ok(entry)
         })

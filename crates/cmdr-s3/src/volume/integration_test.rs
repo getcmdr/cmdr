@@ -33,7 +33,7 @@ async fn listed(volume: &S3Volume, path: &AppPath) -> Vec<(String, bool)> {
         .await
         .unwrap_or_else(|e| panic!("listing {}: {e:?} ({FIXTURE})", path.as_str()))
         .into_iter()
-        .map(|entry| (entry.name, entry.is_directory))
+        .map(|entry| (entry.name.wire().into_owned(), entry.is_directory))
         .collect();
     entries.sort();
     entries

@@ -167,7 +167,7 @@ impl ResolvedWrite {
         };
         ResolvedWrite::Upsert {
             parent_id,
-            name: entry.name.clone(),
+            name: entry.name.wire().into_owned(),
             is_directory: entry.is_directory,
             is_symlink: entry.is_symlink,
             logical_size,

@@ -276,10 +276,10 @@ async fn a_listing_through_the_app_prefix_reaches_the_device_and_hands_back_pref
     assert_eq!(sdcard.path, format!("{prefix}/sdcard"));
 
     let entries = volume
-        .list_directory(&app(&sdcard.path), None)
+        .list_directory(&app(&sdcard.path.wire()), None)
         .await
         .expect("a folder lists through the path its entry carried");
-    let mut paths: Vec<&str> = entries.iter().map(|e| e.path.as_str()).collect();
+    let mut paths: Vec<String> = entries.iter().map(|e| e.path.wire().into_owned()).collect();
     paths.sort_unstable();
     assert_eq!(
         paths,

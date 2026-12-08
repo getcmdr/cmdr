@@ -157,7 +157,11 @@ impl NfsVolume {
         if entry.attributes.file_type == FileType::Directory {
             self.inner.handles.offer(child_of(real, name), entry.handle.clone());
         }
-        let built = attrs_to_file_entry(name, &app_path, &entry.attributes);
+        let Ok(built) =
+            attrs_to_file_entry(name, &app_path, &entry.attributes).inspect_err(|why| why.skip_listed(name, &app_path))
+        else {
+            return;
+        };
         if built.is_directory {
             gathered.tally.dirs += 1;
         } else {
@@ -181,7 +185,7 @@ impl NfsVolume {
         let app_path = self
             .app_path_of(&remote)
             .ok_or_else(|| VolumeError::NotFound(path.as_str().to_owned()))?;
-        Ok(attrs_to_file_entry(&name, &app_path, &attrs))
+        attrs_to_file_entry(&name, &app_path, &attrs).map_err(cmdr_fs::entry::NotARow::into_volume_error)
     }
 
     /// What is AT `path`, a link reported as the link: one fresh LOOKUP, whose

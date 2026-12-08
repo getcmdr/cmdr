@@ -337,7 +337,7 @@ async fn smb_integration_a_forced_case_only_rename_keeps_the_file() {
         .await
         .unwrap()
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect();
     assert_eq!(names, vec!["Report.txt".to_string()]);
     let kept = drain(vol.open_read_stream(&app_at(vol.root(), &upper)).await.unwrap()).await;
@@ -382,7 +382,7 @@ async fn smb_integration_a_case_only_rename_isnt_refused_as_taken() {
         .await
         .unwrap()
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect();
     assert_eq!(names, vec!["Report.txt".to_string()]);
 
@@ -770,7 +770,7 @@ async fn smb_integration_anchored_mount_lists_its_own_root() {
         .list_directory(&app_at(anchored.root(), ANCHORED_MOUNT), None)
         .await
         .unwrap();
-    let mut names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let mut names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     names.sort_unstable();
     assert_eq!(
         names,
@@ -778,7 +778,7 @@ async fn smb_integration_anchored_mount_lists_its_own_root() {
         "the anchored mount lists the directory it is anchored at, not the whole share"
     );
     assert!(
-        entries.iter().all(|e| e.path.starts_with(ANCHORED_MOUNT)),
+        entries.iter().all(|e| e.path.wire().starts_with(ANCHORED_MOUNT)),
         "every path it hands back is addressable under its own mount root: {entries:#?}"
     );
 

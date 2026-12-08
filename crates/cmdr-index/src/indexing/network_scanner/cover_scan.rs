@@ -262,7 +262,7 @@ pub(crate) async fn cover_volume_subtree(
         let mut taken = existing_children(&conn, dir_id)?;
 
         for entry in entries {
-            let folded = normalize_for_comparison(&entry.name);
+            let folded = normalize_for_comparison(&entry.name.wire());
             match taken.get(&folded).copied() {
                 // A row the index already holds. A directory among them is descended
                 // into with the id it already has, so the ground below it converges
@@ -331,7 +331,7 @@ pub(crate) async fn cover_volume_subtree(
                 EntryRow {
                     id,
                     parent_id: dir_id,
-                    name: entry.name,
+                    name: entry.name.wire().into_owned(),
                     is_directory: is_dir,
                     is_symlink,
                     logical_size,
@@ -340,7 +340,7 @@ pub(crate) async fn cover_volume_subtree(
                     inode: space.trust_inode(entry.inode),
                 },
                 CoveredEntry {
-                    path: crate::indexing::paths::app_text::carried_path(&entry.path),
+                    path: crate::indexing::paths::app_text::carried_path(&entry.path.wire()),
                     is_directory: is_dir,
                     is_symlink,
                     logical_size,

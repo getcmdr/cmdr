@@ -139,7 +139,7 @@ impl SyntheticHome {
         let name = leaf_name(path);
         self.entries.push(FileEntry {
             modified_at: Some(mtime),
-            ..FileEntry::new(name, path.to_string(), true, false)
+            ..FileEntry::test_row(name, path, true, false)
         });
     }
 
@@ -149,7 +149,7 @@ impl SyntheticHome {
         self.entries.push(FileEntry {
             size: Some(1024),
             modified_at: Some(mtime),
-            ..FileEntry::new(name, path.to_string(), false, false)
+            ..FileEntry::test_row(name, path, false, false)
         });
     }
 
@@ -170,7 +170,10 @@ impl SyntheticHome {
         let prefix = format!("{path}/");
         self.entries.iter().filter(move |e| {
             // A direct child starts with `path/` and has no further `/` after it.
-            e.path.strip_prefix(&prefix).is_some_and(|rest| !rest.contains('/'))
+            e.path
+                .wire()
+                .strip_prefix(&prefix)
+                .is_some_and(|rest| !rest.contains('/'))
         })
     }
 
@@ -183,7 +186,8 @@ impl SyntheticHome {
     /// `None` — M1 leaves them unwired.
     pub fn signals_for(&self, path: &str) -> FolderSignals {
         let files: Vec<&FileEntry> = self.direct_children(path).filter(|e| !e.is_directory).collect();
-        let distinct_extension_count = extension_count(files.iter().map(|e| e.name.as_str()));
+        let names: Vec<String> = files.iter().map(|e| e.name.wire().into_owned()).collect();
+        let distinct_extension_count = extension_count(names.iter().map(String::as_str));
 
         let name = leaf_name(path);
         let name_denylisted = is_denylisted(&name);

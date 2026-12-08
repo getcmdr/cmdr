@@ -85,7 +85,7 @@ async fn copy_out(volume: &ArchiveVolume) -> Result<Vec<(String, String)>, Volum
 }
 
 fn names(entries: &[FileEntry]) -> Vec<String> {
-    let mut names: Vec<String> = entries.iter().map(|e| e.name.clone()).collect();
+    let mut names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     names.sort_unstable();
     names
 }

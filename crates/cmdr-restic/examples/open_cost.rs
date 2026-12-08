@@ -141,7 +141,7 @@ impl CountingBackend {
             .filter(|e| !e.is_directory)
             .filter_map(|e| {
                 Some((
-                    e.name.parse().ok()?,
+                    e.name.wire().parse().ok()?,
                     u32::try_from(e.size.unwrap_or(0)).unwrap_or(u32::MAX),
                 ))
             })
@@ -222,7 +222,7 @@ impl ReadBackend for CountingBackend {
                     .map_err(io_error)?;
                 let mut out = Vec::new();
                 for sub in subdirs.into_iter().filter(|e| e.is_directory) {
-                    out.extend(self.list_dir(&data.join(&sub.name))?);
+                    out.extend(self.list_dir(&data.join(&*sub.name.wire()))?);
                 }
                 Ok(out)
             }
@@ -633,7 +633,7 @@ fn lifecycle(rt: &Runtime, host: VolumeHost, parent: Arc<dyn Volume>, root: Path
                     .iter()
                     .filter(|e| e.is_directory)
                     .take(8)
-                    .map(|e| dir.join(&e.name)),
+                    .map(|e| dir.join(&*e.name.wire())),
             );
         }
         frontier = next;

@@ -62,7 +62,7 @@ async fn big_file() -> (TestDir, Arc<InMemoryVolume>, ResticVolume, AppPathBuf) 
         let [only] = entries.as_slice() else {
             panic!("{dir:?} should hold one folder on the way down: {entries:?}");
         };
-        dir = path_in(&dir, &only.name);
+        dir = path_in(&dir, &only.name.wire());
     }
 }
 

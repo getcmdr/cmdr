@@ -267,8 +267,11 @@ async fn smb_integration_scan_pool_opens_lists_and_closes() {
         .expect("create b.txt");
 
     let names = |mut entries: Vec<FileEntry>| -> Vec<String> {
-        entries.sort_by(|a, b| a.name.cmp(&b.name));
-        entries.into_iter().map(|e| e.name).collect::<Vec<_>>()
+        entries.sort_by(|a, b| a.name.wire().cmp(&b.name.wire()));
+        entries
+            .into_iter()
+            .map(|e| e.name.wire().into_owned())
+            .collect::<Vec<_>>()
     };
 
     assert!(vol.inner.scan_pool.read().await.is_none(), "no pool before a scan");

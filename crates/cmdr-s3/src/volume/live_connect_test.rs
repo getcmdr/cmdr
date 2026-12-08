@@ -184,10 +184,12 @@ async fn live_connect_account_root_through_another_region() {
                 continue;
             }
         };
-        let names = root
-            .list_directory(root.root(), None)
-            .await
-            .map(|entries| entries.into_iter().map(|e| e.name).collect::<Vec<_>>());
+        let names = root.list_directory(root.root(), None).await.map(|entries| {
+            entries
+                .into_iter()
+                .map(|e| e.name.wire().into_owned())
+                .collect::<Vec<_>>()
+        });
         let bucket = at(&root, &live.bucket);
         let listed = root.list_directory(&bucket, None).await.map(|e| e.len());
         let path = at(
@@ -287,10 +289,12 @@ async fn live_connect_routes_each_bucket_to_its_region() {
         let key = format!("{}hello.txt", live_prefix("routing"));
 
         // Listed upfront: `ListBuckets` names each bucket's region.
-        let names = root
-            .list_directory(root.root(), None)
-            .await
-            .map(|entries| entries.into_iter().map(|e| e.name).collect::<Vec<_>>());
+        let names = root.list_directory(root.root(), None).await.map(|entries| {
+            entries
+                .into_iter()
+                .map(|e| e.name.wire().into_owned())
+                .collect::<Vec<_>>()
+        });
         report(&live, "account root lists", format!("{names:?}"));
         let all_three = names.as_ref().is_ok_and(|names| {
             [Some(&live.bucket), live.bucket_2.as_ref(), Some(&far)]

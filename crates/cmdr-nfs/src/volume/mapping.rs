@@ -3,7 +3,7 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use cmdr_fs::entry::{FileEntry, ListedNode};
+use cmdr_fs::entry::{FileEntry, ListedNode, NotARow};
 use cmdr_fs::file_identity::FileId;
 use cmdr_fs::volume::{EntryKind, SpaceInfo};
 
@@ -22,10 +22,10 @@ use crate::proto::nfs3::{Fattr3, FileType, FsStat, NfsTime};
 ///   call it a birth date.
 /// - `node_id` is the `fsid` + `fileid` pair `reached_node` answers with, so a
 ///   walk's loop guard reads a plain folder's node off its row.
-pub(super) fn attrs_to_file_entry(name: &str, app_path: &str, attrs: &Fattr3) -> FileEntry {
+pub(super) fn attrs_to_file_entry(name: &str, app_path: &str, attrs: &Fattr3) -> Result<FileEntry, NotARow> {
     let is_directory = attrs.file_type == FileType::Directory;
     let is_symlink = attrs.file_type == FileType::Symlink;
-    let mut entry = FileEntry::new(name.to_string(), app_path.to_string(), is_directory, is_symlink);
+    let mut entry = FileEntry::from_listed_text(name, app_path, is_directory, is_symlink)?;
     entry.node_id = Some(ListedNode::Whole(node_of(attrs)));
     entry.size = (!is_directory).then_some(attrs.size);
     entry.physical_size = (!is_directory).then_some(attrs.used);
@@ -33,7 +33,7 @@ pub(super) fn attrs_to_file_entry(name: &str, app_path: &str, attrs: &Fattr3) ->
     entry.permissions = type_bits(attrs.file_type) | (attrs.mode & 0o7777);
     entry.owner = attrs.uid.to_string();
     entry.group = attrs.gid.to_string();
-    entry
+    Ok(entry)
 }
 
 /// Which node `attrs` describes: the export's `fsid` and the `fileid`.

@@ -197,9 +197,12 @@ impl ScriptedVolume {
         let resolved = self.resolve(text);
         let mut entries = self.inner.list_directory(&path(&resolved), None).await?;
         for entry in &mut entries {
-            entry.path = format!("{}/{}", text.trim_end_matches('/'), entry.name);
+            let joined = format!("{}/{}", text.trim_end_matches('/'), entry.name.wire());
+            entry.path = AppPath::from_listed_row(&joined)
+                .expect("a listed row's path")
+                .into_owned();
             if self.names_nodes {
-                let child = self.resolve(&entry.path);
+                let child = self.resolve(&entry.path.wire());
                 entry.node_id = Some(ListedNode::InFolder(self.node_of(&child)));
                 if self.aliases.iter().any(|(alias, _)| *alias == entry.path) {
                     entry.is_directory = true;

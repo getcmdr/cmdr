@@ -49,7 +49,7 @@ async fn listed(volume: &ArchiveVolume, inner: &str) -> Vec<String> {
         .await
         .expect("lists")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect()
 }
 

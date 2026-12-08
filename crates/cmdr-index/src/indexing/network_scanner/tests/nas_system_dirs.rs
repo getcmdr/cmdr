@@ -301,7 +301,7 @@ async fn a_walk_descends_where_the_volume_says_and_nowhere_else() {
     let tree = vec![
         entry("kernel", "/kernel", true, None),
         entry("state", "/kernel/state", false, Some(99)),
-        FileEntry::new("storage".into(), "/storage".into(), true, true),
+        FileEntry::test_row("storage", "/storage", true, true),
         entry("a.jpg", "/storage/a.jpg", false, Some(7)),
         entry("real", "/real", true, None),
         entry("b.jpg", "/real/b.jpg", false, Some(5)),

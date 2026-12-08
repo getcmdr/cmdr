@@ -87,7 +87,11 @@ impl WebdavVolume {
             let Some(app_path) = self.row_path_of(&child_of(&remote, name)) else {
                 continue;
             };
-            let built = propfind_to_file_entry(name, &app_path, prop);
+            let Ok(built) =
+                propfind_to_file_entry(name, &app_path, prop).inspect_err(|why| why.skip_listed(name, &app_path))
+            else {
+                continue;
+            };
             if built.is_directory {
                 tally.dirs += 1;
             } else {
@@ -117,7 +121,7 @@ impl WebdavVolume {
         let app_path = self
             .row_path_of(&remote)
             .ok_or_else(|| VolumeError::NotFound(path.as_str().to_owned()))?;
-        Ok(propfind_to_file_entry(&name, &app_path, &prop))
+        propfind_to_file_entry(&name, &app_path, &prop).map_err(cmdr_fs::entry::NotARow::into_volume_error)
     }
 
     /// The one entry a `Depth: 0` PROPFIND answers with.

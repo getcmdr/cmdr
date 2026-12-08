@@ -600,7 +600,7 @@ async fn live_hostile_races() {
             .await
             .expect("lists")
             .into_iter()
-            .map(|e| AppPathBuf::from_wire(&e.path).expect("a row's path is an app path"))
+            .map(|e| AppPathBuf::from_wire(&e.path.wire()).expect("a row's path is an app path"))
             .collect();
         let late = at(&volume, &format!("{prefix}busy/late.txt"));
         let (deleted, added) = tokio::join!(
@@ -610,7 +610,7 @@ async fn live_hostile_races() {
         let left = volume
             .list_directory(&busy, None)
             .await
-            .map(|rows| rows.into_iter().map(|e| e.name).collect::<Vec<_>>());
+            .map(|rows| rows.into_iter().map(|e| e.name.wire().into_owned()).collect::<Vec<_>>());
         m.check(
             listed.len() == 20
                 && deleted.iter().all(Result::is_ok)

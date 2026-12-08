@@ -492,7 +492,14 @@ pub(crate) fn descent_of(
     entry: &cmdr_fs::entry::FileEntry,
 ) -> Option<(AppPathBuf, WalkPath)> {
     let child = row_path(dir, entry)?;
-    let path = walk_descends(volume, here, &child, &entry.name, entry.is_symlink, entry.node_id)?;
+    let path = walk_descends(
+        volume,
+        here,
+        &child,
+        &entry.name.wire(),
+        entry.is_symlink,
+        entry.node_id,
+    )?;
     Some((child, path))
 }
 
@@ -526,8 +533,10 @@ fn past_the_depth_backstop(volume: &dyn Volume, dir: &AppPath) -> bool {
 /// (#1355).
 pub(crate) fn row_path(dir: &AppPath, entry: &cmdr_fs::entry::FileEntry) -> Option<AppPathBuf> {
     use cmdr_fs::app_path::PathArithmetic as _;
-    let pick = entry
-        .path
+    // The row's path text, byte for byte the `String` the field held (`wire`), split as
+    // that text always was: a twin's pick is a segment of it, ❌ never a typed `parent`.
+    let path_text = entry.path.wire();
+    let pick = path_text
         .rsplit('/')
         .nth(1)
         .filter(|segment| segment.starts_with(cmdr_fs::twin_path::PICK));
@@ -535,9 +544,9 @@ pub(crate) fn row_path(dir: &AppPath, entry: &cmdr_fs::entry::FileEntry) -> Opti
         Some(pick) => child_of(
             &dir.join(cmdr_fs::app_path::AppName::from_app_spelling(pick).ok()?)
                 .ok()?,
-            &entry.name,
+            &entry.name.wire(),
         ),
-        None => child_of(dir, &entry.name),
+        None => child_of(dir, &entry.name.wire()),
     }
 }
 

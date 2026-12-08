@@ -47,7 +47,7 @@ fn make_file_entry(name: &str, path: &str, is_directory: bool) -> FileEntry {
     FileEntry {
         size: if is_directory { None } else { Some(100) },
         permissions: 0o755,
-        ..FileEntry::new(name.to_string(), path.to_string(), is_directory, false)
+        ..FileEntry::test_row(name, path, is_directory, false)
     }
 }
 

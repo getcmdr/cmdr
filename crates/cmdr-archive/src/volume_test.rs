@@ -71,7 +71,7 @@ impl TestArchive {
 }
 
 fn names(entries: &[FileEntry]) -> Vec<String> {
-    entries.iter().map(|e| e.name.clone()).collect()
+    entries.iter().map(|e| e.name.wire().into_owned()).collect()
 }
 
 /// The entry at `inner` under `volume`'s root, read whole.
@@ -246,7 +246,7 @@ async fn a_symlink_entry_surfaces_as_a_symlink_not_a_directory() {
 #[test]
 fn a_pre_1970_mtime_maps_to_none() {
     // A zip can't encode a pre-1970 timestamp (DOS time floors at 1980), so the
-    // negative-mtime drop in `node_to_entry` can't be reached through a real
+    // negative-mtime drop in `with_node_facts` can't be reached through a real
     // archive — exercise it directly against a hand-built node.
     let node = ArchiveNode {
         name: "old.txt".to_string(),
@@ -259,7 +259,10 @@ fn a_pre_1970_mtime_maps_to_none() {
         encrypted: false,
         mode: None,
     };
-    let entry = node_to_entry(app_path!("/archive.zip"), "archive.zip", &node);
+    let entry = with_node_facts(
+        FileEntry::test_row("old.txt", "/archive.zip/old.txt", false, false),
+        &node,
+    );
     assert_eq!(entry.modified_at, None, "a negative Unix mtime is dropped, not wrapped");
 
     // A normal positive timestamp still passes straight through.
@@ -267,7 +270,10 @@ fn a_pre_1970_mtime_maps_to_none() {
         modified: Some(1_700_000_000),
         ..node
     };
-    let recent_entry = node_to_entry(app_path!("/archive.zip"), "archive.zip", &recent);
+    let recent_entry = with_node_facts(
+        FileEntry::test_row("old.txt", "/archive.zip/old.txt", false, false),
+        &recent,
+    );
     assert_eq!(recent_entry.modified_at, Some(1_700_000_000));
 }
 
@@ -993,7 +999,7 @@ async fn entry_paths_keep_a_url_rooted_archive_path_spelled_exactly() {
     assert_eq!(volume.root().as_str(), pane_path.as_str());
 
     let root = volume.list_directory(pane_path, None).await.unwrap();
-    let paths: Vec<&str> = root.iter().map(|e| e.path.as_str()).collect();
+    let paths: Vec<String> = root.iter().map(|e| e.path.wire().into_owned()).collect();
     assert_eq!(
         paths,
         vec![
@@ -1011,7 +1017,13 @@ async fn entry_paths_keep_a_url_rooted_archive_path_spelled_exactly() {
     );
     assert_eq!(bridged.root().as_str(), pane_path.as_str());
     let bridged_root = bridged.list_directory(pane_path, None).await.unwrap();
-    assert_eq!(bridged_root.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(), paths);
+    assert_eq!(
+        bridged_root
+            .iter()
+            .map(|e| e.path.wire().into_owned())
+            .collect::<Vec<_>>(),
+        paths
+    );
 
     // And one level in, reached by the path the pane just got handed.
     let inner = volume
@@ -1022,7 +1034,7 @@ async fn entry_paths_keep_a_url_rooted_archive_path_spelled_exactly() {
         .await
         .unwrap();
     assert_eq!(
-        inner.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(),
+        inner.iter().map(|e| e.path.wire().into_owned()).collect::<Vec<_>>(),
         vec!["sftp://test_user_1@testnas.local:22/srv/data/archive.zip/dir/b.txt"]
     );
 }

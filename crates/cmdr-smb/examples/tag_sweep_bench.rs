@@ -83,7 +83,7 @@ async fn main() {
                 .list_directory(&AppPath::legacy_unchecked(scratch), None)
                 .await
                 .expect("list");
-            let paths: Vec<PathBuf> = entries.iter().map(|entry| scratch.join(&entry.name)).collect();
+            let paths: Vec<PathBuf> = entries.iter().map(|entry| scratch.join(&*entry.name.wire())).collect();
             for run in 0..RUNS {
                 for (label, mode) in [
                     ("smb2, Verified", XattrReadMode::Verified),
@@ -141,7 +141,7 @@ async fn main() {
             futures_util::stream::iter(entries)
                 .map(|entry| async move {
                     volume
-                        .delete(&AppPath::legacy_unchecked(&scratch.join(&entry.name)))
+                        .delete(&AppPath::legacy_unchecked(&scratch.join(&*entry.name.wire())))
                         .await
                         .expect("delete")
                 })

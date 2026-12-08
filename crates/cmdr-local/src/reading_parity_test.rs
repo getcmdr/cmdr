@@ -269,7 +269,7 @@ fn secs_since_epoch(time: std::io::Result<std::time::SystemTime>) -> Option<u64>
 /// The names: exactly the fixture's, nothing dropped or invented.
 fn check_names(fx: &Fixture, lister: Lister) {
     let listed = fx.list(lister);
-    let mut names: Vec<&str> = listed.iter().map(|entry| entry.name.as_str()).collect();
+    let mut names: Vec<String> = listed.iter().map(|entry| entry.name.wire().into_owned()).collect();
     names.sort_unstable();
     let mut expected = Fixture::names();
     expected.sort_unstable();
@@ -278,14 +278,14 @@ fn check_names(fx: &Fixture, lister: Lister) {
         // The row's path is its folder's app path joined with its row name, ❌ never a
         // `Path` built from the row's text.
         let folder = cmdr_fs::app_path::AppPathBuf::from_native(&fx.root).expect("an app path");
-        let name = cmdr_fs::app_path::AppName::from_app_spelling(&entry.name).expect("a plain name");
+        let name = entry.name.as_app_name();
         assert_eq!(
             entry.path,
             cmdr_fs::app_path::PathArithmetic::join(folder.as_app_path(), name)
                 .expect("joins")
                 .as_str(),
             "{lister:?}: {}'s path",
-            entry.name
+            entry.name.wire()
         );
     }
 }
@@ -376,8 +376,8 @@ fn check_symlinks(fx: &Fixture, lister: Lister) {
     assert_eq!(broken.icon_id, "symlink-file", "{lister:?}: broken_link's icon");
 
     for link in [to_folder, to_file, broken] {
-        let name = &link.name;
-        let meta = fx.lstat(name);
+        let name = link.name.wire();
+        let meta = fx.lstat(&name);
         assert_eq!(
             link.size, None,
             "{lister:?}: {name} has no size, even when its target does"
@@ -480,7 +480,7 @@ fn check_dates(fx: &Fixture, lister: Lister) {
 /// `testing::disk_images` HFS+ image, 2026-10-22), so a link may have none;
 /// whether the two listers agree on it is the re-stat parity cell's job.
 fn check_added_at_is_fresh(entry: &FileEntry, lister: Lister) {
-    let name = &entry.name;
+    let name = entry.name.wire();
     if cfg!(target_os = "macos") {
         let now = secs_since_epoch(Ok(std::time::SystemTime::now())).expect("after 1970");
         let Some(added) = entry.added_at else {
@@ -514,18 +514,18 @@ fn check_permissions(fx: &Fixture, lister: Lister) {
 /// Owner and group are names resolved from the entry's own uid and gid.
 fn check_owner_and_group(fx: &Fixture, lister: Lister) {
     for entry in fx.list(lister) {
-        let meta = fx.lstat(&entry.name);
+        let meta = fx.lstat(&entry.name.wire());
         assert_eq!(
             entry.owner,
             get_owner_name(meta.uid()),
             "{lister:?}: {}'s owner",
-            entry.name
+            entry.name.wire()
         );
         assert_eq!(
             entry.group,
             get_group_name(meta.gid()),
             "{lister:?}: {}'s group",
-            entry.name
+            entry.name.wire()
         );
     }
 }
@@ -852,7 +852,7 @@ fn an_unsearchable_folder_lists_every_name_as_the_minimal_row() {
 
     for &lister in LISTERS {
         let listed = list(lister, &locked, false);
-        let mut names: Vec<&str> = listed.iter().map(|entry| entry.name.as_str()).collect();
+        let mut names: Vec<String> = listed.iter().map(|entry| entry.name.wire().into_owned()).collect();
         names.sort_unstable();
         assert_eq!(
             names,
@@ -860,16 +860,11 @@ fn an_unsearchable_folder_lists_every_name_as_the_minimal_row() {
             "{lister:?}: every name"
         );
         for entry in &listed {
-            let name = &entry.name;
+            let name = entry.name.wire();
             let is_link = name == "child_link";
             let expected = FileEntry {
                 icon_id: if is_link { "symlink-broken" } else { "file" }.to_string(),
-                ..FileEntry::new(
-                    name.clone(),
-                    locked.join(name).to_string_lossy().into_owned(),
-                    false,
-                    is_link,
-                )
+                ..FileEntry::test_row(&*name, locked.join(&*name).to_string_lossy(), false, is_link)
             };
             assert_eq!(
                 format!("{entry:#?}"),

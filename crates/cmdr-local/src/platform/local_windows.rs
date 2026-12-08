@@ -279,7 +279,8 @@ impl Volume for LocalWindowsVolume {
         let at = self.located(path);
         Box::pin(blocking("metadata", move || {
             let at = at?;
-            single_entry(&at.os, Row::of(&at.os, Some(&at.app))).map_err(|e| at.error(&e))
+            let row = Row::of(&at.os, Some(&at.app)).map_err(cmdr_fs::entry::NotARow::into_volume_error)?;
+            single_entry(&at.os, row).map_err(|e| at.error(&e))
         }))
     }
 

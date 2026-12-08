@@ -96,18 +96,18 @@ fn building_splits_an_older_builds_importance_store() {
 /// Three files and a subdirectory on a volume that exists only in memory.
 fn in_memory_share(root: &str) -> Arc<dyn Volume> {
     let entries = vec![
-        FileEntry::new("sub".into(), format!("{root}/sub"), true, false),
+        FileEntry::test_row("sub", format!("{root}/sub"), true, false),
         FileEntry {
             size: Some(11),
-            ..FileEntry::new("a.txt".into(), format!("{root}/a.txt"), false, false)
+            ..FileEntry::test_row("a.txt", format!("{root}/a.txt"), false, false)
         },
         FileEntry {
             size: Some(22),
-            ..FileEntry::new("b.txt".into(), format!("{root}/b.txt"), false, false)
+            ..FileEntry::test_row("b.txt", format!("{root}/b.txt"), false, false)
         },
         FileEntry {
             size: Some(33),
-            ..FileEntry::new("c.txt".into(), format!("{root}/sub/c.txt"), false, false)
+            ..FileEntry::test_row("c.txt", format!("{root}/sub/c.txt"), false, false)
         },
     ];
     Arc::new(
@@ -122,14 +122,14 @@ fn in_memory_share(root: &str) -> Arc<dyn Volume> {
 /// folder and two files.
 fn in_memory_phone(root: &str) -> Arc<dyn Volume> {
     let entries = vec![
-        FileEntry::new("sdcard".into(), format!("{root}/sdcard"), true, false),
+        FileEntry::test_row("sdcard", format!("{root}/sdcard"), true, false),
         FileEntry {
             size: Some(11),
-            ..FileEntry::new("a.jpg".into(), format!("{root}/sdcard/a.jpg"), false, false)
+            ..FileEntry::test_row("a.jpg", format!("{root}/sdcard/a.jpg"), false, false)
         },
         FileEntry {
             size: Some(22),
-            ..FileEntry::new("b.jpg".into(), format!("{root}/sdcard/b.jpg"), false, false)
+            ..FileEntry::test_row("b.jpg", format!("{root}/sdcard/b.jpg"), false, false)
         },
     ];
     Arc::new(

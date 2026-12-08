@@ -101,7 +101,7 @@ mod posix_tests {
             .await
             .expect("the folder lists")
             .into_iter()
-            .find(|entry| entry.name.starts_with("caf"))
+            .find(|entry| entry.name.wire().starts_with("caf"))
             .expect("the file lists");
         Fixture {
             dir,
@@ -160,7 +160,11 @@ mod posix_tests {
         let f = fixture("names_mutation_listed").await;
 
         f.volume
-            .notify_mutation("vol", f.volume.root(), MutationEvent::Created(f.listed.name.clone()))
+            .notify_mutation(
+                "vol",
+                f.volume.root(),
+                MutationEvent::Created(f.listed.name.wire().into_owned()),
+            )
             .await;
 
         let added: Vec<FileEntry> = f

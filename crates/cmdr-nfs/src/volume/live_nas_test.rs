@@ -90,7 +90,7 @@ async fn live_nas_lists_the_root_and_a_big_folder() {
         let ms = started.elapsed().as_millis();
         eprintln!("live-nas: listed {} entries in {ms} ms", entries.len());
         if env("NFS_LIVE_PRINT_NAMES").is_some() {
-            let mut names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+            let mut names: Vec<String> = entries.iter().map(|entry| entry.name.wire().into_owned()).collect();
             names.sort_unstable();
             eprintln!("live-nas: {names:?}");
         }
@@ -208,7 +208,7 @@ async fn live_nas_writes_renames_and_deletes_in_its_own_scratch_folder() {
         .await
         .expect("lists")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     assert_eq!(names, vec!["renamed.bin".to_string()]);
     volume.delete(&renamed).await.expect("the delete lands");

@@ -41,7 +41,7 @@ async fn run(events: Vec<(FileNotifyAction, &str)>, delay_for: fn(&str) -> Durat
         let name = path.file_name()?.to_string();
         // allowed-test-sleep: the fake latency IS the server under test
         tokio::time::sleep(delay_for(&name)).await;
-        Some(FileEntry::new(name, path.as_str().to_string(), false, false))
+        Some(FileEntry::test_row(&name, path.as_str(), false, false))
     };
 
     let started = tokio::time::Instant::now();
@@ -54,10 +54,12 @@ async fn run(events: Vec<(FileNotifyAction, &str)>, delay_for: fn(&str) -> Durat
         .map(|(_, dir, change)| {
             assert_eq!(dir.as_str(), MOUNT);
             match change {
-                DirectoryChange::Added(e) => format!("added {}", e.name),
+                DirectoryChange::Added(e) => format!("added {}", e.name.wire()),
                 DirectoryChange::Removed(name) => format!("removed {name}"),
-                DirectoryChange::Modified(e) => format!("modified {}", e.name),
-                DirectoryChange::Renamed { old_name, new_entry } => format!("renamed {old_name} -> {}", new_entry.name),
+                DirectoryChange::Modified(e) => format!("modified {}", e.name.wire()),
+                DirectoryChange::Renamed { old_name, new_entry } => {
+                    format!("renamed {old_name} -> {}", new_entry.name.wire())
+                }
                 _ => "another kind of change".to_string(),
             }
         })

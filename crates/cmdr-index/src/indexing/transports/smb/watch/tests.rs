@@ -122,7 +122,7 @@ fn seed_index() -> (rusqlite::Connection, tempfile::TempDir) {
 fn file_entry(name: &str, path: &str, size: u64) -> FileEntry {
     FileEntry {
         size: Some(size),
-        ..FileEntry::new(name.to_string(), path.to_string(), false, false)
+        ..FileEntry::test_row(name, path, false, false)
     }
 }
 
@@ -261,7 +261,7 @@ fn the_excluded_dir_s_own_row_and_ordinary_siblings_still_update() {
     // passes the gate like any other entry — as do ordinary folders next to it.
     let (conn, _dir) = seed_index();
 
-    let own = FileEntry::new("@eaDir".into(), "/Volumes/share/@eaDir".into(), true, false);
+    let own = FileEntry::test_row("@eaDir", "/Volumes/share/@eaDir", true, false);
     match resolve_change(&conn, "/", &DirectoryChange::Modified(own)).expect("a write") {
         ResolvedWrite::Upsert {
             name,
@@ -363,7 +363,7 @@ fn a_renamed_folder_keeps_its_children() {
         &dir,
         &DirectoryChange::Renamed {
             old_name: "sub".into(),
-            new_entry: FileEntry::new("folder".into(), "/Volumes/share/folder".into(), true, false),
+            new_entry: FileEntry::test_row("folder", "/Volumes/share/folder", true, false),
         },
     );
 
@@ -456,12 +456,7 @@ fn the_same_added_applied_twice_counts_once() {
 
     for change in [
         DirectoryChange::Added(file_entry("new.txt", "/Volumes/share/sub/new.txt", 7)),
-        DirectoryChange::Added(FileEntry::new(
-            "made".into(),
-            "/Volumes/share/sub/made".into(),
-            true,
-            false,
-        )),
+        DirectoryChange::Added(FileEntry::test_row("made", "/Volumes/share/sub/made", true, false)),
     ] {
         apply(&change);
         let once = stats(&conn);

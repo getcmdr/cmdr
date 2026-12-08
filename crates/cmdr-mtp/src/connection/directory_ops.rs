@@ -744,7 +744,7 @@ impl MtpConnectionManager {
         entries.sort_by(|a, b| match (a.is_directory, b.is_directory) {
             (true, false) => std::cmp::Ordering::Less,
             (false, true) => std::cmp::Ordering::Greater,
-            _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+            _ => a.name.wire().to_lowercase().cmp(&b.name.wire().to_lowercase()),
         });
 
         // Store in listing cache
@@ -949,6 +949,7 @@ fn entry_for_object(
         );
         return None;
     };
+    let row = FileEntry::listed_or_skipped(&info.filename, child_path.as_str(), is_dir, false)?;
     let entry = FileEntry {
         size: if is_dir { None } else { Some(info.size) },
         modified_at: info.modified.and_then(convert_mtp_datetime),
@@ -959,7 +960,7 @@ fn entry_for_object(
         // entry; `ObjectRemoved{handle}` then resolves via `find_entry_by_inode`
         // even though the object is already gone.
         inode: Some(info.handle.0),
-        ..FileEntry::new(info.filename.clone(), child_path.as_str().to_string(), is_dir, false)
+        ..row
     };
     Some((entry, (child_path, info.handle)))
 }

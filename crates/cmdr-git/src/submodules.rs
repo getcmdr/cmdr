@@ -70,6 +70,6 @@ pub fn list_submodules(handle: &RepoHandle, repo_root: &Path) -> Result<Vec<File
         }
         out.push(fe);
     }
-    out.sort_by_key(|a| a.name.to_lowercase());
+    out.sort_by_key(|a| a.name.wire().to_lowercase());
     Ok(out)
 }

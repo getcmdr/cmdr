@@ -59,7 +59,7 @@ impl LinkTree {
             .await
             .expect("lists")
             .into_iter()
-            .map(|entry| entry.path)
+            .map(|entry| entry.path.wire().into_owned())
             .collect();
         paths.sort();
         paths
@@ -97,32 +97,19 @@ async fn a_listing_of_a_folder_link_lists_the_target_with_or_without_a_trailing_
     assert_eq!(tree.listed_paths("x/link/").await, expected);
 }
 
-/// The OS resolves `link/..` physically: the TARGET's parent, so `x/link/../y`
-/// names `real/y`, ❌ not the `x/y` a lexical reading gives. Today's answer;
-/// the volume-aware `..` resolver keeps it for a POSIX disk (it asks the volume),
-/// while a bare `from_wire` refuses the `..` outright.
+/// A path spelled through `link/..` reaches no row. Re-pinned where the row is built: a
+/// typed `FileEntry.path` can't hold a `..`, so a stat spelled through `link/..` refuses as
+/// `InvalidName`, and a listing of `link/..` skips and counts each row (loud rule 2), ❌ never
+/// a row whose path climbs.
 #[tokio::test]
-async fn a_dot_dot_through_a_folder_link_lands_beside_the_target_today() {
+async fn a_dot_dot_through_a_folder_link_is_no_row() {
     let tree = LinkTree::new("wire_shape_dot_dot");
 
-    let through = tree.stat("x/link/../y").await.expect("stats");
-    assert_eq!(
-        through.size,
-        Some(4),
-        "today: the OS's `..` is the target's parent, so `real/y`"
-    );
-    assert_eq!(
-        through.path,
-        tree.wire("x/link/../y"),
-        "the path keeps its `..` as given"
-    );
+    let through = tree.stat("x/link/../y").await;
+    assert!(matches!(through, Err(VolumeError::InvalidName(_))), "{through:?}");
 
     let listed = tree.listed_paths("x/link/..").await;
-    assert_eq!(
-        listed,
-        vec![tree.wire("x/link/../inner"), tree.wire("x/link/../y")],
-        "today: `link/..` lists `real`, with rows joined onto the unresolved text"
-    );
+    assert_eq!(listed, Vec::<String>::new(), "no row holds `x/link/../inner`");
 }
 
 /// A name created in NFD and addressed in NFC: APFS and HFS+ match names
@@ -142,7 +129,7 @@ async fn a_name_made_in_nfd_and_asked_in_nfc_follows_the_filesystem() {
         .list_directory(&AppPath::legacy_unchecked(&dir), None)
         .await
         .expect("lists");
-    let names: Vec<&str> = listed.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = listed.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, [nfd], "the listing keeps the stored NFD bytes");
 
     let nfc_path = dir.join(nfc);

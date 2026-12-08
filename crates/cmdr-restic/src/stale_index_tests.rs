@@ -69,7 +69,7 @@ impl Pruned {
             let [only] = entries.as_slice() else {
                 panic!("{dir:?} should hold one folder: {entries:?}");
             };
-            dir = dir.at(&only.name);
+            dir = dir.at(only.name.wire());
         }
     }
 
@@ -109,7 +109,10 @@ async fn after_a_prune_elsewhere_a_listing_and_a_read_reload_the_index_once() {
         .list_directory(&rig.folder.at("nested"), None)
         .await
         .expect("a tree the stale index points into a deleted pack lists after a reload");
-    assert_eq!(nested.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["b.bin"]);
+    assert_eq!(
+        nested.iter().map(|e| e.name.wire().into_owned()).collect::<Vec<_>>(),
+        ["b.bin"]
+    );
     let mut stream = rig
         .volume
         .open_read_stream(&rig.folder.at("a.txt"))
@@ -157,12 +160,12 @@ async fn a_pack_missing_after_a_fresh_load_is_a_real_not_found() {
     for subdir in rig.parent.list_directory(&data, None).await.expect("lists") {
         for pack in rig
             .parent
-            .list_directory(&data.at(&subdir.name), None)
+            .list_directory(&data.at(subdir.name.wire()), None)
             .await
             .expect("lists")
         {
             rig.parent
-                .delete(&data.at(&subdir.name).at(&pack.name))
+                .delete(&data.at(subdir.name.wire()).at(pack.name.wire()))
                 .await
                 .expect("deletes");
         }

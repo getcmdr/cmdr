@@ -8,7 +8,7 @@
 use crate::path::child_text;
 use crate::repo::{IndexedRepo, ResticError};
 use cmdr_fs::app_path::{AppNameBuf, AppPath};
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::entry::{FileEntry, NotARow};
 use cmdr_fs::volume::VolumeError;
 use rustic_core::TreeId;
 use rustic_core::repofile::{Node, NodeType, Tree};
@@ -35,17 +35,39 @@ pub(crate) fn modified_secs(node: &Node) -> Option<u64> {
 /// The name is read through `Node::name()` (rustic stores names escaped) and
 /// crosses into app spelling at `from_native_os_unicode`. A name that isn't
 /// plain Unicode text (a Linux machine's backup) keeps today's lossy row, the
-/// way the local volume lists one, until escapes go live; so does one a hostile
-/// repo stores that isn't one plain name (`a/b`, `..`). A symlink is a row of
+/// way the local volume lists one, until escapes go live. A symlink is a row of
 /// its own, ❌ never followed. Devices, fifos, and sockets are plain rows with no
 /// bytes.
-pub(crate) fn entry_of(node: &Node, dir: &AppPath) -> FileEntry {
+///
+/// A name no row can hold (a hostile repo's `a/b` or `..`) is refused as [`NotARow`]: a
+/// listing skips and counts it ([`listed_entry_of`]), a stat answers `InvalidName`.
+pub(crate) fn entry_of(node: &Node, dir: &AppPath) -> Result<FileEntry, NotARow> {
+    let (name, path) = row_text_of(node, dir);
+    let row = FileEntry::from_listed_text(&name, &path, node.is_dir(), node.is_symlink())?;
+    Ok(with_node_facts(node, row))
+}
+
+/// [`entry_of`] for a folder's listing: a row no row can hold is skipped and counted
+/// (`NotARow::skip_listed`), ❌ never failing the folder.
+pub(crate) fn listed_entry_of(node: &Node, dir: &AppPath) -> Option<FileEntry> {
+    let (name, path) = row_text_of(node, dir);
+    let row = FileEntry::listed_or_skipped(&name, &path, node.is_dir(), node.is_symlink())?;
+    Some(with_node_facts(node, row))
+}
+
+/// The name and path text a node's row carries, inside the folder at `dir`.
+fn row_text_of(node: &Node, dir: &AppPath) -> (String, String) {
     let stored = node.name();
     let name = match AppNameBuf::from_native_os_unicode(&stored) {
         Ok(name) => name.into_string(),
         Err(_) => stored.to_string_lossy().into_owned(),
     };
     let path = child_text(dir, &name);
+    (name, path)
+}
+
+/// `row` filled with the rest of what `node` says.
+fn with_node_facts(node: &Node, row: FileEntry) -> FileEntry {
     let size = match node.node_type {
         NodeType::Dir => None,
         NodeType::File | NodeType::Symlink { .. } => Some(node.meta.size),
@@ -58,7 +80,7 @@ pub(crate) fn entry_of(node: &Node, dir: &AppPath) -> FileEntry {
         owner: node.meta.user.clone().unwrap_or_default(),
         group: node.meta.group.clone().unwrap_or_default(),
         // A tree blob carries everything a row shows: no deferred metadata.
-        ..FileEntry::new(name, path, node.is_dir(), node.is_symlink())
+        ..row
     }
 }
 

@@ -76,7 +76,7 @@ async fn copy_out(volume: &ArchiveVolume) -> Result<Vec<(String, String)>, Volum
 
 async fn root_names(volume: &ArchiveVolume) -> Result<Vec<String>, VolumeError> {
     let entries = volume.list_directory(&at(volume.root(), ""), None).await?;
-    Ok(entries.into_iter().map(|e| e.name).collect())
+    Ok(entries.into_iter().map(|e| e.name.wire().into_owned()).collect())
 }
 
 /// The set lists whole, its spanning file reads byte-identical, and a folder

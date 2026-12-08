@@ -432,18 +432,18 @@ pub async fn sweep_stale_scratch_dirs(volume: &WebdavVolume) {
     let ours = format!("{SCRATCH_PREFIX}{}", run_token());
 
     for entry in entries {
-        if !entry.is_directory || !entry.name.starts_with(SCRATCH_PREFIX) {
+        if !entry.is_directory || !entry.name.wire().starts_with(SCRATCH_PREFIX) {
             continue;
         }
         // From this process: `scratch_dir` may already have run.
-        if entry.name.starts_with(&ours) {
+        if entry.name.wire().starts_with(&ours) {
             continue;
         }
         match entry.modified_at {
             Some(modified) if modified < cutoff => {}
             _ => continue,
         }
-        remove_recursively(volume, &at(volume, &entry.name)).await;
+        remove_recursively(volume, &at(volume, &entry.name.wire())).await;
     }
 }
 
@@ -461,7 +461,7 @@ pub fn remove_recursively<'a>(
     Box::pin(async move {
         if let Ok(entries) = volume.list_directory(path, None).await {
             for entry in entries {
-                remove_recursively(volume, &child(path, &entry.name)).await;
+                remove_recursively(volume, &child(path, &entry.name.wire())).await;
             }
         }
         let _ = volume.delete(path).await;

@@ -32,7 +32,7 @@ async fn seeded() -> FakeS3 {
 fn rows(listed: &[cmdr_fs::entry::FileEntry]) -> Vec<(String, bool, Option<u64>)> {
     let mut rows: Vec<_> = listed
         .iter()
-        .map(|entry| (entry.name.clone(), entry.is_directory, entry.size))
+        .map(|entry| (entry.name.wire().into_owned(), entry.is_directory, entry.size))
         .collect();
     rows.sort();
     rows

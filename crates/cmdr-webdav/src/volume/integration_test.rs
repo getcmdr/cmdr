@@ -169,7 +169,7 @@ async fn assert_no_staging_leftovers(volume: &WebdavVolume, dir: &AppPath, what:
         .await
         .expect(FIXTURE)
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect();
     assert!(
         !names.iter().any(|n| is_staging_temp_name(n)),
@@ -202,7 +202,7 @@ async fn the_root_listing_tells_files_from_directories_and_knows_sizes() {
     let volume = connect_fixture("APACHE", 13480).await;
 
     let entries = volume.list_directory(volume.root(), None).await.expect(FIXTURE);
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
 
     let hello = entries
         .iter()
@@ -458,7 +458,7 @@ async fn a_streamed_write_lands_byte_exact_and_leaves_no_temp_sibling() {
     assert_eq!(written, bytes.len() as u64);
     assert_same_bytes(&read_whole(&volume, &path).await, &bytes, "a streamed write");
     let entries = volume.list_directory(&dir, None).await.expect(FIXTURE);
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(
         names,
         vec!["copied.bin"],
@@ -847,7 +847,7 @@ async fn a_listings_paths_are_what_the_app_hands_back() {
     // The round trip a pane makes: the listed path, anchored the way the app
     // anchors it, back into the volume.
     let handed_back =
-        cmdr_fs::volume::anchor_at_root(volume.root(), &hello.path).expect("a listed path is on its volume");
+        cmdr_fs::volume::anchor_at_root(volume.root(), &hello.path.wire()).expect("a listed path is on its volume");
     assert_eq!(handed_back, at(&volume, "hello.txt"));
     assert!(volume.exists(&handed_back).await, "and it still names the same file");
 }

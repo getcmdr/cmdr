@@ -19,7 +19,7 @@ async fn a_fresh_walk_never_descends_a_symlinked_directory() {
 
     // /real/b.jpg is the file; /alias is a link to /real whose listing would
     // hand the same file back under a second path.
-    let alias = FileEntry::new("alias".into(), "/alias".into(), true, true);
+    let alias = FileEntry::test_row("alias", "/alias", true, true);
     let vol: Arc<dyn Volume> = Arc::new(InMemoryVolume::with_entries(
         "Test",
         vec![

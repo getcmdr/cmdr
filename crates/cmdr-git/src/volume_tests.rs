@@ -170,7 +170,7 @@ async fn the_root_listing_is_the_six_categories_and_no_real_entries() {
         .await
         .expect("the portal lists its own root")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
 
     assert_eq!(
@@ -239,7 +239,7 @@ async fn a_branch_lists_its_snapshot_with_modes_intact() {
         .await
         .expect("list branches")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     assert!(branches.contains(&"main".to_string()), "{branches:?}");
     assert!(branches.contains(&"feature/foo".to_string()), "{branches:?}");
@@ -484,14 +484,7 @@ async fn the_portal_fills_in_counts_for_commit_rows_only() {
         .list_directory(&portal_path(&dir, "commits"), None)
         .await
         .unwrap();
-    let mut paths: Vec<AppPathBuf> = commits
-        .iter()
-        .map(|e| {
-            cmdr_fs::app_path::AppPath::from_listed_row(&e.path)
-                .expect("a row")
-                .into_owned()
-        })
-        .collect();
+    let mut paths: Vec<AppPathBuf> = commits.iter().map(|e| e.path.clone()).collect();
     paths.push(portal_path(&dir, "branches/main"));
     paths.push(crate::test_fixtures::app_at(
         &crate::test_fixtures::app_dir(&dir),
@@ -506,7 +499,7 @@ async fn the_portal_fills_in_counts_for_commit_rows_only() {
         assert!(
             matches!(row.git_meta, Some(cmdr_fs::git_meta::GitEntryMeta::Count { .. })),
             "{} came back without its count",
-            row.name
+            row.name.wire()
         );
     }
     cleanup(&dir);
