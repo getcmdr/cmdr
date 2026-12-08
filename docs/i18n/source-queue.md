@@ -285,3 +285,8 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   (`kxmlgui6.po`, `kconfigwidgets6.po`) only with a high `--limit`; a `--sources microsoft,linux --exact` filter would
   replace the hand filters. No tool writes `i18n-term-consistency-allowlist.json`. A new per-OS form in a termbase
   re-judges every per-OS key of that concept, which the termbase doc could warn about. (all)
+- Milestone-announcement batch (task 64, `--lang all`): the worktree guard refused `i18n:pile --term "complete"` (it
+  reads the word as the shell's `complete` builtin), so the lookup went in as "Completed". Running the 13 scoped checks
+  as parallel calls once reported sv `coverage` as "missing" for a key the catalog held; a lone rerun passed, so the
+  checks likely race on a shared file. The brief could print the one-call `i18n:check-locale <13 tags> --keys-file`
+  form. (all)
