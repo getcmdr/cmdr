@@ -208,8 +208,13 @@ too (each crate's dev-dependencies name itself with the `testing` feature).
 - **Labels** (`wave1-labels-decisions.tsv`, 46 rows): the 10 wave 1 label rows (`FileEntry::labeled`; a commit row keeps
   its sha as its name and sets `label` after, as it set the name), plus `cmdr-listing`'s readers of the text the
   frontend knows a row by (sort, filter, fuzzy jump, selection, patch keys, the overlay dedupe, the index oracle) and
-  `cmdr-git`'s pins on a row's shown name, moved to `listed_name()`. ❗ Readers elsewhere (waves 1, 3, 4) still read
-  `name.wire()`; a label row reaching one reads its last name, not its label.
+  `cmdr-git`'s pins on a row's shown name, moved to `listed_name()`.
+- **The label sweep** (`wave134-label-sweep-decisions.tsv`, 8 rows, applied after `wave5-decisions.tsv`): of the name
+  readers in waves 1, 3, and 4 (193 grep hits), the ones about the text a row shows move to `listed_name()`: the git
+  portal's category sorts (branches, tags, submodules, worktrees), its worktree and submodule stat lookups (a
+  `vendor/inner` submodule is named `inner`, so `name` missed it; a new cell pins it), and Brief's column width. Every
+  other reader means the file's real last name (the write engine, the index, sync, Multi-Rename, the backends) and stays
+  on `name`.
 
 ## The sample (half 1's 150 visible sites, all classed)
 
