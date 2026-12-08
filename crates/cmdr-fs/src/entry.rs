@@ -50,6 +50,11 @@ pub fn get_group_name(gid: u32) -> String {
 mod platform;
 use platform::{group_name_of, user_name_of};
 
+mod label;
+#[cfg(test)]
+mod label_test;
+#[cfg(test)]
+mod listed_or_skipped_test;
 mod shown_size;
 mod wire;
 pub use shown_size::{ShownOnWire, ShownSizes, ShownSums, on_disk_differs};
@@ -160,6 +165,16 @@ pub struct FileEntry {
     /// The entry's own filename (the last path component), in app spelling. On the wire it's
     /// its wire text ([`AppName::wire`]), the `string` `bindings.ts` names.
     pub name: AppNameBuf,
+    /// What the row shows in place of its name when that isn't a file name: a git commit's
+    /// `<short-sha> <subject>`, a stash's `stash@{N}: …`, a ref named `feature/foo`, a submodule
+    /// named `libs/foo`, a device's or share's root row, a server on the Servers list. The wire
+    /// sends it AS `name`, so `bindings.ts` and the frontend see no change, and
+    /// [`FileEntry::listed_name`] reads it; `name` stays the path's own last name. A labeled row
+    /// is no addressable file: ❌ never join its label onto a folder. Made by
+    /// [`FileEntry::labeled`] (a commit row, whose flags read its sha, sets it after
+    /// [`FileEntry::new`]). Backend-only otherwise: `Deserialize` leaves it `None`.
+    #[serde(skip)]
+    pub label: Option<String>,
     /// The entry's full path, in the namespace its volume reports: a listed row's own text,
     /// kept as the listed door read it (`AppPath::from_listed_row`), so a loose row (an
     /// archive's relative `dir/a.txt`, a remote root's trailing `/`) keeps its bytes on the
@@ -382,26 +397,29 @@ pub fn skipped_listed_rows() -> u64 {
     SKIPPED_LISTED_ROWS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// The flags a row's name decides, from the text it shows: its icon key, whether it's a
+/// browsable archive (extension-only, and never for a directory: a folder named `foo.zip` is
+/// browsed as itself), a package, or hidden by name.
+pub(super) fn name_flags(is_dir: bool, is_symlink: bool, name: &str, path: &str) -> (String, bool, bool, bool) {
+    (
+        get_icon_id(is_dir, is_symlink, name, path),
+        !is_dir && crate::archive_format::has_supported_archive_extension(name),
+        is_dir && !is_symlink && crate::file_extension::is_listed_package(name),
+        is_hidden_by_name(name),
+    )
+}
+
 impl FileEntry {
     /// Creates a `FileEntry` with the four essential fields set and everything else defaulted.
     pub fn new(name: AppNameBuf, path: AppPathBuf, is_dir: bool, is_symlink: bool) -> Self {
-        let (icon_id, is_archive, is_package, is_hidden) = {
-            let (name_text, path_text) = (name.wire(), path.wire());
-            (
-                get_icon_id(is_dir, is_symlink, &name_text, &path_text),
-                // Extension-only, and never for a directory (a folder named
-                // `foo.zip` is browsed as itself, not as an archive).
-                !is_dir && crate::archive_format::has_supported_archive_extension(&name_text),
-                is_dir && !is_symlink && crate::file_extension::is_listed_package(&name_text),
-                is_hidden_by_name(&name_text),
-            )
-        };
+        let (icon_id, is_archive, is_package, is_hidden) = name_flags(is_dir, is_symlink, &name.wire(), &path.wire());
         Self {
             icon_id,
             is_archive,
             is_package,
             is_hidden,
             name,
+            label: None,
             path,
             is_directory: is_dir,
             is_symlink,
@@ -511,7 +529,12 @@ impl FileEntry {
         self.icon_id = if is_package {
             crate::icons::packages::package_icon_id(&self.path.wire())
         } else {
-            get_icon_id(self.is_directory, self.is_symlink, &self.name.wire(), &self.path.wire())
+            get_icon_id(
+                self.is_directory,
+                self.is_symlink,
+                &self.listed_name(),
+                &self.path.wire(),
+            )
         };
         true
     }
@@ -758,42 +781,4 @@ pub struct TagRef {
     /// Finder's color index: `0` none, `1` grey, `2` green, `3` purple, `4` blue,
     /// `5` yellow, `6` red, `7` orange.
     pub color: u8,
-}
-
-#[cfg(test)]
-mod listed_or_skipped_tests {
-    use super::*;
-
-    /// ❗ A hostile listing's row no row can hold is skipped and counted, ❌ never failing the
-    /// folder (loud rule 2); a plain row lists as `from_listed_text` makes it.
-    #[test]
-    fn a_row_no_row_can_hold_is_skipped_and_counted() {
-        let before = skipped_listed_rows();
-        for (name, path) in [("..", "/top/.."), ("a/b", "/top/a/b"), ("ok.txt", "/a/../ok.txt")] {
-            assert!(
-                FileEntry::listed_or_skipped(name, path, false, false).is_none(),
-                "{name:?}"
-            );
-        }
-        assert!(skipped_listed_rows() >= before + 3);
-        let row = FileEntry::listed_or_skipped("ok.txt", "/top/ok.txt", false, false).expect("a plain row");
-        assert_eq!(
-            (row.name.wire(), row.path.wire()),
-            ("ok.txt".into(), "/top/ok.txt".into())
-        );
-    }
-
-    #[test]
-    fn a_refused_row_answers_a_one_row_call_as_invalid_name() {
-        let name = FileEntry::from_listed_text("a/b", "/top/a/b", false, false).expect_err("a refusal");
-        assert!(matches!(
-            name.into_volume_error(),
-            crate::volume::VolumeError::InvalidName(_)
-        ));
-        let path = FileEntry::from_listed_text("b", "/a/../b", false, false).expect_err("a refusal");
-        assert!(matches!(
-            path.into_volume_error(),
-            crate::volume::VolumeError::InvalidName(_)
-        ));
-    }
 }

@@ -125,8 +125,16 @@ pub(super) fn name_of(path: &AppPath) -> String {
 ///
 /// # Errors
 ///
-/// `InvalidName` for a root (no name to list it by) or a name the listed door refuses (a NUL).
+/// A scheme root (`sftp://host`) has no last name: its row is a label row showing the empty
+/// name it always listed with, standing on the root's authority (`FileEntry::labeled`).
+///
+/// `InvalidName` for a root with no authority (`/`: no name to list it by) or a name the listed
+/// door refuses (a NUL).
 pub(super) fn listed_row(path: &AppPath, is_dir: bool, is_symlink: bool) -> Result<FileEntry, VolumeError> {
+    if path.is_root() {
+        return FileEntry::labeled_at_text("", &shown(path), is_dir, is_symlink)
+            .map_err(|_| VolumeError::from(NotAChildName(shown(path))));
+    }
     FileEntry::from_listed_text(&name_of(path), &shown(path), is_dir, is_symlink)
         .map_err(|_| VolumeError::from(NotAChildName(shown(path))))
 }

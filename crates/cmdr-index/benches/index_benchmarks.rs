@@ -182,6 +182,7 @@ fn listing_entry(path: &str) -> FileEntry {
         name: cmdr_fs::app_path::AppName::from_listed_text(name)
             .expect("a plain name")
             .into_owned(),
+        label: None,
         path: cmdr_fs::app_path::AppPath::from_listed_row(path)
             .expect("a listed row")
             .into_owned(),

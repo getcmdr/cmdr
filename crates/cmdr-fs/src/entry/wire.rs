@@ -56,7 +56,7 @@ impl Serialize for FileEntry {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let shown_size = self.shown_sizes();
         let FileEntry {
-            name,
+            name: _,
             path,
             is_directory,
             is_symlink,
@@ -68,6 +68,8 @@ impl Serialize for FileEntry {
             inode,
             // Backend-internal: never crosses IPC.
             node_id: _,
+            // Crosses as `name` ([`FileEntry::listed_name`]).
+            label: _,
             modified_at,
             created_at,
             added_at,
@@ -93,7 +95,7 @@ impl Serialize for FileEntry {
             shown_size: _,
         } = self;
         FileEntryWire {
-            name: name.wire(),
+            name: self.listed_name(),
             path: path.wire(),
             is_directory: *is_directory,
             is_symlink: *is_symlink,

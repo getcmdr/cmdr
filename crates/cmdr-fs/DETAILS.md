@@ -421,6 +421,16 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   listed name is refused where its backend makes the row, ❌ not by a walk that meets it later; `==`, `Hash`, and `Ord`
   between two rows' paths are component-wise (bytewise for text, before), so a sort that must keep its old order
   compares `wire()`.
+- **`FileEntry.label`: a row whose shown name isn't a file name** (Decision/Why, David 2026-12-08): a git commit
+  (`<sha> <subject>`), a stash, a ref like `feature/foo`, a submodule named `libs/foo`, a device's, share's, or server's
+  row. No `AppNameBuf` can hold such text, and a row must never pretend to be a file it isn't, so `FileEntry::labeled`
+  keeps `name` the path's own last name (a root's: the label when it's one plain name, else a scheme root's authority,
+  so `InMemoryVolume`'s `sftp://host` root row lists with the empty name it always had) and the shown text in `label`,
+  which the wire mirror sends as `name`: `bindings.ts` and the frontend see no change. The name-decided flags (hidden,
+  package, archive, icon) read the label, as they read the `String` name before. `listed_name()` is the text the
+  frontend knows a row by: readers that show, sort, filter, or key rows by it read that, ❌ never `name.wire()`, or two
+  branches `feature/foo` and `fix/foo` collide as `foo`. `Deserialize` leaves `label` unset (nothing reads a row back
+  from the frontend). Pinned in `src/entry/label_test.rs`.
 - **The shared case table**, `src/volume/path_grammar_cases.json`: the grammar rows run against both the text helpers
   and the type (both flavors, every OS); the `escapes` rows run in Rust and in the frontend
   (`apps/desktop/src/lib/path/escape.test.ts`).
