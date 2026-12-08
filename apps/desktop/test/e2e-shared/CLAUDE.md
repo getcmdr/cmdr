@@ -5,9 +5,9 @@ binary launches (fixture creation, port-file reads, MCP client setup) lives here
 
 ## Files
 
-- **`fixtures.ts`**: builds the on-disk fixture tree the app opens at startup. macOS Playwright path: per-instance root
-  at `/tmp/cmdr-e2e-fixtures-<instance>-<ts>/`, bulk `.dat` files hardlinked from a shared cache at
-  `/tmp/cmdr-e2e-fixtures-cache/`. Linux Docker: shared `/tmp/cmdr-e2e-<ts>/`.
+- **`fixtures.ts`**: builds the fixture tree the app opens. macOS: per-instance
+  `/tmp/cmdr-e2e-fixtures-<instance>-<ts>/`, bulk `.dat` files hardlinked from `/tmp/cmdr-e2e-fixtures-cache/`. Linux
+  Docker: shared `/tmp/cmdr-e2e-<ts>/`. Windows: the OS temp dir, as `C:/…`.
 - **`fixture-manifest.ts`**: the shared-fixture drift guard. `diffFixtureTree` compares `left/` + `right/` against the
   declared layout, `restoreFixtureTree` repairs what drifted; the Playwright `afterEach` runs both.
 - **`port-file.ts`**: reads `<data_dir>/mcp.port` and `<data_dir>/tauri-mcp.port`. `resolveMcpPort(dataDir)` follows the

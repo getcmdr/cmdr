@@ -272,7 +272,8 @@ launches (verified with Playwright 1.65.1 and `PLAYWRIGHT_BROWSERS_PATH=/nonexis
 - **The `mode` option is our pnpm patch** (`patches/@srsholmes__tauri-playwright@0.4.1.patch`, wired in
   `pnpm-workspace.yaml`), offered upstream as `srsholmes/tauri-playwright` branch `vdavid:fix/tauri-mode-skip-chromium`.
   On a tauri-playwright bump: if the new version has `mode`, drop the patch; if not, re-apply it, or every test fails at
-  setup again.
+  setup again. The same patch adds `mcpTcpPort` (Tauri mode over loopback TCP, for Windows:
+  `../e2e-playwright/DETAILS.md` § "The Windows arm"); keep it too until upstream has an equivalent.
 - **Why it mattered beyond the download**: Ubuntu 26.04 is newer than Playwright's platform registry, so installing
   Chromium took a `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE` arch tag plus a hand-synced list of Chromium runtime libs (since
   `--with-deps` refuses 26.04), both re-checked on every Playwright bump. A Playwright bump now touches nothing here.

@@ -8,12 +8,14 @@
 //	./scripts/release-assets.sh validate-latest -version X.Y.Z -assets release.json -sigs DIR -base-url URL [-newer-than X.Y.Z] -file latest.json
 //	./scripts/release-assets.sh checksum-files -version X.Y.Z -assets release.json
 //	./scripts/release-assets.sh stage -version X.Y.Z -os windows -from ARTIFACT -advisories LIST.json -out DIR
+//	./scripts/release-assets.sh winget -version X.Y.Z -from STAGED -base-url URL -out DIR
 //
 // `stage` is the trusted side's intake of a build artifact: exactly the files the manifest names
 // for that OS and version, plus the advisory list from the checkout (`stage.go`).
 // `plan` appends the pipeline's step outputs to `$GITHUB_OUTPUT` (or prints them when it's unset);
 // `latest-json` writes the update manifest, only once `validateLatest` passes it;
 // `validate-latest` runs the same validator on a manifest as published (the read-back);
+// `winget` writes the winget manifest for the NSIS installer in STAGED (`winget.go`);
 // `checksum-files` prints the downloads to hash into
 // `checksums.txt`, one per line. `-assets` is `gh api repos/<repo>/releases/tags/<tag>` or
 // `gh release view <tag> --json assets` saved to a file. The pipeline's use of each:
@@ -49,7 +51,7 @@ type options struct {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("name a command: plan, latest-json, validate-latest, stage, or checksum-files")
+		return errors.New("name a command: plan, latest-json, validate-latest, stage, checksum-files, or winget")
 	}
 	var o options
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
@@ -60,12 +62,12 @@ func run(args []string) error {
 	fs.StringVar(&o.assets, "assets", "", "the release's assets as JSON (`gh api …/releases/tags/<tag>`)")
 	fs.StringVar(&o.sigs, "sigs", "", "latest-json: the directory holding the update payloads' `.sig` files")
 	fs.StringVar(&o.notes, "notes", "", "latest-json: the release notes file")
-	fs.StringVar(&o.baseURL, "base-url", "", "latest-json: where the update payloads are served")
+	fs.StringVar(&o.baseURL, "base-url", "", "latest-json: where the update payloads are served; winget: where the installer is")
 	fs.StringVar(&o.pubDate, "pub-date", "", "latest-json: the publication time, RFC 3339 UTC")
-	fs.StringVar(&o.out, "out", "", "latest-json: where to write the manifest; stage: the fresh staging directory")
+	fs.StringVar(&o.out, "out", "", "latest-json: where to write the manifest; stage: the fresh staging directory; winget: the manifests' root")
 	fs.StringVar(&o.file, "file", "", "validate-latest: the manifest to check")
 	fs.StringVar(&o.osName, "os", "", "stage: the OS whose build artifact this is")
-	fs.StringVar(&o.from, "from", "", "stage: the downloaded build artifact")
+	fs.StringVar(&o.from, "from", "", "stage: the downloaded build artifact; winget: the staged Windows files")
 	fs.StringVar(&o.advisories, "advisories", "", "stage: the checkout's advisory list")
 	fs.StringVar(&o.carriedBy, "carried-by", "", "latest-json, validate-latest, checksum-files: a latest.json of this version whose platforms fix which legs the release carries (without it: the legs whole on the release, signatures included)")
 	fs.StringVar(&o.previous, "previous", "", "latest-json: the latest.json an earlier attempt uploaded, whose legs a re-run keeps if it passes the validator (else a warning, and the snapshot decides)")
@@ -87,8 +89,10 @@ func run(args []string) error {
 		return runStage(o, release)
 	case "checksum-files":
 		return runChecksumFiles(o, release)
+	case "winget":
+		return runWinget(o, release)
 	}
-	return fmt.Errorf("unknown command %q: plan, latest-json, validate-latest, stage, or checksum-files", args[0])
+	return fmt.Errorf("unknown command %q: plan, latest-json, validate-latest, stage, checksum-files, or winget", args[0])
 }
 
 func runPlan(o options, release manifest.Release) error {

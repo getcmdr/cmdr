@@ -10,6 +10,7 @@ How the GitHub workflows fit together, and the invariants that keep them honest.
 | `ci.yml`                      | PRs, pushes to main, nightly, manual     | Main suite: change detection, one `uses:` job per lane (§ Lane files), the deploy, and `CI OK`       |
 | `<lane>-lane.yml`             | Called by `ci.yml`                       | One lane's steps each: `rust`, `rust-fixtures`, `macos`, `windows`, `svelte`, `e2e-linux`, and so on |
 | `windows-lane.yml`            | Called by `ci.yml`, manual               | Required on PR runs that touch Rust: Windows clippy and the Rust suites (native MSVC). § Windows     |
+| `e2e-windows-lane.yml`        | Called by `ci.yml`, manual               | Non-blocking Playwright smoke of the real app on `windows-latest`. § Windows E2E smoke               |
 | `ci-upkeep.yml`               | CI finished on a `main` push             | Warms `main`'s build caches, then drops superseded ones. § CI upkeep                                 |
 | `slow-checks.yml`             | Nightly (3 AM UTC), manual               | osv-scanner, cargo-deny/udeps, govulncheck, website Docker build, 30-min SMB soak                    |
 | `advisories.yml`              | Daily (4:17 AM UTC), manual              | osv-scanner (every lockfile) and cargo-deny (no compile): new advisories surface in a day            |
@@ -900,6 +901,29 @@ later PR happened to fix it.
     `mami-laptop/setup-builder.ps1`), so `D:\src` and `D:\targets` are covered; on Windows, scanning every fresh `rlib`
     and object is the biggest cost in a Rust build. Real-time protection stays on for everything else (verified
     2026-11-19, `Get-MpPreference`, `Get-MpComputerStatus`). No process exclusions.
+
+## Windows E2E smoke
+
+`e2e-windows-lane.yml`, one `smoke` job on `windows-latest` plus a marker job, called by `ci.yml`'s
+`desktop-e2e-windows` on light and land runs whose change reaches the app (the `desktop-windows` filter: the E2E lanes'
+shared `desktop-inputs` plus its lane file). It builds the E2E app for `x86_64-pc-windows-msvc` and runs
+`apps/desktop/test/e2e-playwright/smoke.spec.ts` against it through `apps/desktop/scripts/e2e-windows.sh`: list a
+folder, enter and leave it, copy, rename, delete to the Recycle Bin (read back through the shell's namespace 10), open
+the in-page menu bar, and Quit from it, after which the script requires the process gone with exit code 0. Task 54 of
+`docs/specs/windows-port-plan.md`.
+
+- **Non-blocking**: outside `CI OK`'s `needs` (`ciOKGateExempt` in `scripts/check/checks/ci-ok-gate.go`), so a red smoke
+  shows on the PR without holding a land. Promote it into the gate once it has a green track record: drop the exemption
+  and add `desktop-e2e-windows` to `ci-ok`'s `needs`.
+- **Over TCP**: Windows has no Unix socket, so the app's Playwright plugin listens on loopback `CMDR_PLAYWRIGHT_PORT`,
+  and the suite dials it (`apps/desktop/test/e2e-playwright/DETAILS.md` § "The Windows arm").
+- **Caching**: restore-only rust-cache entry `desktop-e2e-windows` (the `e2e` profile's dependencies), written by
+  `ci-upkeep.yml`'s `warm-e2e-windows-cache` on `main` and pruned by `prune-after-e2e-windows`. It's one more multi-GB
+  family against the 10 GB ceiling (§ Build caching); drop it first if the repo runs tight, at the cost of cold builds.
+- **By hand**: `gh workflow run e2e-windows-lane.yml --ref <branch>` once the lane file is on `main`; on a Windows
+  desktop session, `./scripts/e2e-windows.sh` from `apps/desktop` (Git Bash).
+- **Evidence on failure**: the `e2e-windows-smoke` artifact (the app's output, its data dir with logs, and Playwright's
+  `test-results/`).
 
 ## OpenSSF Scorecard
 
