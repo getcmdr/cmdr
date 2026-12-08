@@ -146,6 +146,9 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
 
 ## Process feedback
 
+- Jump list heading batch (`menu.jumpList.recentPaths`): `i18n:apply` takes a comma list of languages, but
+  `i18n:check-locale` takes one tag, so 13 locales meant 13 check calls; a `--lang a,b` (or `all`) form that reads each
+  language's newest run directory would make it one. (all)
 - Open-in-app batch (#1778): the `i18n:*` scripts only run as `pnpm --dir apps/desktop …` (the worktree guard refuses a
   `cd` chain, and an absolute `--keys-file` path trips it too); the brief should print that form (nl, uk, de). The
   termbase check read "picks" as the `choose` concept in three locales, costing each an apply round (ru, uk, zh, hu).

@@ -57,7 +57,7 @@ No verb. `desktop4:FileExplorerContextMenus` (and `desktop9`'s classic-menu twin
 or `com:ExeServer`) that implements `IExplorerCommand`; there's no manifest-only verb for folders, and the package may
 ship no registry keys (`../../../packaging/msix/CLAUDE.md`). A packaged app's own writes to `HKCU\Software\Classes` stay
 in its private hive, where Explorer never looks. The jump list works the same in the package (it belongs to the
-package's AppUserModelID). The COM handler, which would also give Windows 11's top-level menu, is a follow-up.
+package's AppUserModelID). The COM handler, which would also give Windows 11's top-level menu, is #1800.
 
 ## The jump list
 

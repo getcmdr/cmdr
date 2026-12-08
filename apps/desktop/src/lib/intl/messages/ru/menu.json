@@ -789,6 +789,10 @@
     "sourceHash": "0bf83e2",
     "sameAsSourceJustification": "Строка содержит только подстановки и знаки; пользовательский текст переводится в подставляемых фрагментах."
   },
+  "menu.jumpList.recentPaths": "Недавние пути",
+  "@menu.jumpList.recentPaths": {
+    "sourceHash": "b698143"
+  },
   "menu.help.viewDebugLog": "Просмотреть журнал отладки",
   "@menu.help.viewDebugLog": {
     "sourceHash": "007c98d"

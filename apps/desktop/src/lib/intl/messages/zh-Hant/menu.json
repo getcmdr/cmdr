@@ -788,6 +788,10 @@
   "@menu.dock.locationInParent": {
     "sourceHash": "0bf83e2"
   },
+  "menu.jumpList.recentPaths": "最近的路徑",
+  "@menu.jumpList.recentPaths": {
+    "sourceHash": "b698143"
+  },
   "menu.help.viewDebugLog": "檢視除錯記錄檔",
   "@menu.help.viewDebugLog": {
     "sourceHash": "007c98d"

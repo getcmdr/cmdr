@@ -785,6 +785,10 @@
     "sourceHash": "0bf83e2",
     "sameAsSourceJustification": "Two placeholders and parentheses only; Ukrainian reads the qualifier in parentheses after the name, as Finder shows duplicates."
   },
+  "menu.jumpList.recentPaths": "Недавні шляхи",
+  "@menu.jumpList.recentPaths": {
+    "sourceHash": "b698143"
+  },
   "menu.help.viewDebugLog": "Переглянути журнал налагодження",
   "@menu.help.viewDebugLog": {
     "sourceHash": "007c98d"

@@ -785,6 +785,10 @@
     "sourceHash": "0bf83e2",
     "sameAsSourceJustification": "Placeholder-only label; the name (parent) shape with round brackets reads naturally in Czech, as Finder writes disambiguating parentheses."
   },
+  "menu.jumpList.recentPaths": "Poslední cesty",
+  "@menu.jumpList.recentPaths": {
+    "sourceHash": "b698143"
+  },
   "menu.help.viewDebugLog": "Zobrazit ladicí protokol",
   "@menu.help.viewDebugLog": {
     "sourceHash": "007c98d"
