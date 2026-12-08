@@ -622,6 +622,9 @@ unverified: `docs/notes/windows-port/platform-conventions.md`):
     their roles and `forced-colors` styles from task 63 (its steps 3 and 4); this pass checks them with each reader
     rather than building them, and David runs the high-contrast and Narrator part himself. The findings become part of
     task 55's checklist. Linux: the same pass with Orca, later.
+    - **Code side done** (2026-12-08): contrast-theme styles for the panes, tabs, lines, dots, segmented controls, and
+      Settings' current section (`apps/desktop/src/DETAILS.md` § Contrast themes), and the progress dialog's spoken
+      phases and quarters. Left: David's pass, `docs/notes/windows-port/screen-reader-and-contrast-checklist.md`.
 65. [S] Windows. System surfaces: native file pickers, toast notifications under Cmdr's app identity, a dark title bar
     in dark mode, and Mica or another system backdrop on Windows 11. Linux: portals for pickers and notifications. Needs
     52 for the app identity.
