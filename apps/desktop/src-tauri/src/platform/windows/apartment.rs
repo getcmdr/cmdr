@@ -1,4 +1,5 @@
-//! The single-threaded COM apartment every Shell call asks for, in its two shapes:
+//! The single-threaded COM apartment every Shell call asks for, in its two shapes, plus
+//! [`in_multithreaded_apartment`] for objects other processes call off the UI thread:
 //!
 //! - [`in_apartment`]: entered and left around ONE call, on a thread made for it (a launch, a
 //!   reveal, the Open-with list). Typed failure: the call doesn't run outside an apartment.
@@ -45,6 +46,42 @@ impl Drop for ScopedApartment {
 /// The `CoInitializeEx` `HRESULT` when the apartment can't be entered; `call` didn't run.
 pub(crate) fn in_apartment<T>(call: impl FnOnce() -> T) -> Result<T, i32> {
     let entered = enter();
+    if entered < 0 {
+        return Err(entered);
+    }
+    let _apartment = ScopedApartment;
+    Ok(call())
+}
+
+/// Runs `call` in the process's multithreaded apartment, joined and left on THIS thread (a fresh
+/// one: a thread in a single-threaded apartment can't join it).
+///
+/// For an object other processes call into off Cmdr's UI thread: one created and marshaled here
+/// is served from the MTA's own threads (`commands/file_system/drag/platform/windows/virtual_files/`).
+/// The MTA is held for the process's life (`CoIncrementMTAUsage`, asked once), so such an object
+/// keeps answering after this thread leaves; without it, the last thread out would tear the
+/// apartment and its objects' stubs down.
+///
+/// # Errors
+///
+/// The `HRESULT` when the apartment can't be held or joined; `call` didn't run.
+pub(crate) fn in_multithreaded_apartment<T>(call: impl FnOnce() -> T) -> Result<T, i32> {
+    use std::sync::OnceLock;
+    use windows_sys::Win32::System::Com::{COINIT_MULTITHREADED, CoIncrementMTAUsage};
+
+    static HELD: OnceLock<i32> = OnceLock::new();
+    let held = *HELD.get_or_init(|| {
+        let mut cookie = std::ptr::null_mut();
+        // SAFETY: `cookie` is a live local the call fills. The cookie is never handed to
+        // `CoDecrementMTAUsage`: the MTA stays for the process's life, on purpose.
+        unsafe { CoIncrementMTAUsage(&mut cookie) }
+    });
+    if held < 0 {
+        return Err(held);
+    }
+    // SAFETY: no reserved pointer; a success is balanced by exactly one `CoUninitialize` on this
+    // thread, through `ScopedApartment`.
+    let entered = unsafe { CoInitializeEx(std::ptr::null(), COINIT_MULTITHREADED.cast_unsigned()) };
     if entered < 0 {
         return Err(entered);
     }

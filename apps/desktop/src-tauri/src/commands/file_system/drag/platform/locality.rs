@@ -1,6 +1,6 @@
 //! Whether a drag out of a pane can hand other apps real files, decided once per session and
-//! shared by every OS arm: macOS picks file URLs or file promises by it, Windows a file data
-//! object or one only Cmdr reads.
+//! shared by every OS arm: macOS picks file URLs or file promises by it, Windows the Shell's file
+//! data object or a virtual-file one (`windows/virtual_files/`).
 
 use std::path::PathBuf;
 

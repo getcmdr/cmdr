@@ -423,6 +423,9 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Gdi",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
+    # A virtual drag's data object, made in the multithreaded apartment and handed to the UI
+    # thread as a proxy (`commands/file_system/drag/platform/windows/virtual_files/`).
+    "Win32_System_Com_Marshal",
     # The file clipboard (`clipboard/platform/windows.rs`): `CF_HDROP` and `Preferred DropEffect`
     # through the plain clipboard API, and `Paste Succeeded` on the source's `IDataObject`, whose
     # `STGMEDIUM` needs `StructuredStorage` (and Gdi, above).

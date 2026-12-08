@@ -302,6 +302,9 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     **Plain text read done** (2026-11-19): `clipboard/platform/arboard_text.rs` answers `read_text` on Windows and Linux
     through `arboard` (the in-page text-field Paste needs it); the file arms stay `unsupported.rs`'s.
 43. [M] Windows. Drag-out of virtual files (MTP, SMB, archives) via `CFSTR_FILEDESCRIPTORW` / `FILECONTENTS`. Needs 42.
+    **Built** (2026-12-08), unverified on a real desktop: an MTA-resident, asynchronous data object whose descriptors
+    flatten folders and whose streams read the volume, with the failure toast and the manual checklist in
+    `apps/desktop/src/lib/file-explorer/drag/DETAILS.md` § Windows.
 44. [S] Windows. Open with, default app, text editors, terminal (`SHAssocEnumHandlers`, `wt -d`). Needs 18.
 45. [S] Windows. SMB OS mounts via `WNetAddConnection2W` and Credential Manager SMB credentials. Needs 22. **Built**
     (2026-12-07), unverified on a real desktop: a share mounts as a mapped drive on the highest free letter, Disconnect

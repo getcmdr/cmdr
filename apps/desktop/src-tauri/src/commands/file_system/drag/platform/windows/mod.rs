@@ -9,6 +9,7 @@ mod drop_target;
 mod effects;
 #[cfg(test)]
 mod tests;
+mod virtual_files;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -22,6 +23,8 @@ use windows::core::BOOL;
 
 use super::locality::{SessionLocality, session_locality};
 use crate::system_events::{DragModifiers, DragPoint, NativeDragDrop};
+use cmdr_fs::app_path::AppPathBuf;
+use drag_out::DragItems;
 use drop_target::{Sink, TargetEvent, drop_target_for};
 use effects::{DropIntent, set_intent};
 
@@ -42,17 +45,33 @@ pub(crate) fn start_drag(
     if sent.is_empty() {
         return Err("No valid files to drag".to_string());
     }
-    let locality = session_locality(&sent, source_volume_id.as_deref());
-    // A virtual session offers other apps nothing (task 43 will offer the bytes); a drop on Cmdr
-    // still works, through the frontend's recorded self-drag identity.
-    let natives: Vec<PathBuf> = match locality {
-        SessionLocality::Local => paths.iter().filter_map(|row| crate::app_text::native(row)).collect(),
-        SessionLocality::Virtual => Vec::new(),
+    // A virtual session offers the bytes through file descriptors and contents streams
+    // (`virtual_files/`); a drop on Cmdr still goes through the frontend's recorded self-drag
+    // identity. One locality per session: a selection holding any item with no file behind it
+    // goes virtual whole, its real files read through the volume like the rest.
+    let items = match session_locality(&sent, source_volume_id.as_deref()) {
+        SessionLocality::Local => {
+            let natives: Vec<PathBuf> = paths.iter().filter_map(|row| crate::app_text::native(row)).collect();
+            if natives.is_empty() {
+                return Err("No valid files to drag".to_string());
+            }
+            DragItems::Files(natives)
+        }
+        SessionLocality::Virtual => {
+            let items: Vec<AppPathBuf> = paths
+                .iter()
+                .filter_map(|row| crate::commands::wire_path::start_path(row).ok())
+                .collect();
+            if items.is_empty() {
+                return Err("No valid files to drag".to_string());
+            }
+            DragItems::Virtual {
+                items,
+                volume_id: source_volume_id.unwrap_or_default(),
+            }
+        }
     };
-    if locality == SessionLocality::Local && natives.is_empty() {
-        return Err("No valid files to drag".to_string());
-    }
-    drag_out::start(app, natives, locality)
+    drag_out::start(app, items)
 }
 
 /// Nothing to swap: over Cmdr the drag shows no Shell image (the overlay draws), outside it the
@@ -195,7 +214,7 @@ fn crossed(natives: &[PathBuf]) -> (Vec<String>, u32) {
     let mut paths = Vec::with_capacity(natives.len());
     let mut refused = 0u32;
     for native in natives {
-        let crossing = cmdr_fs::app_path::AppPathBuf::from_native_unicode(native);
+        let crossing = AppPathBuf::from_native_unicode(native);
         match answer(&native.to_string_lossy(), crossing) {
             NativePathCrossing::App { path } => paths.push(path),
             NativePathCrossing::Refused => refused = refused.saturating_add(1),

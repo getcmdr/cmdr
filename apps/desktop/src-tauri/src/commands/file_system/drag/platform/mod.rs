@@ -9,6 +9,8 @@ mod imp;
 mod locality;
 #[cfg(target_os = "linux")]
 mod unsupported;
+#[cfg(any(target_os = "windows", test))]
+mod virtual_offer;
 
 type StartDrag = fn(tauri::AppHandle, Vec<String>, String, Option<String>) -> Result<(), String>;
 

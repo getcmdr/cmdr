@@ -5,7 +5,8 @@
 //! Explorer, browsers, and mail composers read, plus `SetData` for the drag image and drop
 //! descriptions the Shell's helpers attach. So no `DROPFILES` is written here. Every drag of
 //! Cmdr's also carries [`CMDR_DRAG_FORMAT`], so Cmdr's drop target knows its own drag, even one
-//! that offers other apps nothing (a phone, search results, inside an archive).
+//! that offers no `CF_HDROP` (a phone, search results, inside an archive: those carry
+//! `virtual_files/`'s object instead).
 
 use std::ffi::{OsStr, OsString};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -129,8 +130,9 @@ pub(super) fn fits_cf_hdrop(native: &Path) -> bool {
         .is_some_and(|plain| plain.encode_wide().count() < MAX_PATH)
 }
 
-/// An empty Shell data object: a drag that offers other apps nothing, which Cmdr's own drop
-/// target still knows by [`mark_as_cmdr_drag`].
+/// An empty Shell data object: the tests' drag that offers nothing (another app's, or one of
+/// Cmdr's once marked by [`mark_as_cmdr_drag`]).
+#[cfg(test)]
 pub(super) fn empty_data_object() -> windows::core::Result<IDataObject> {
     // SAFETY: no folder, no items, no inner object: the documented way to get an empty object.
     unsafe { SHCreateDataObject(None, None, None) }

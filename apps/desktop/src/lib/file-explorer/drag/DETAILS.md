@@ -521,9 +521,42 @@ shared with macOS (`apps/desktop/src-tauri/src/commands/file_system/drag/platfor
   failure toast naming it (`fits_cf_hdrop`), as an item without a Shell name does. Explorer can't drag these either.
 - **Drop targets are revoked** when their window is destroyed (`WindowEvent::Destroyed`; a child already gone answers an
   error, harmlessly).
-- **Virtual sessions** (phone, search results, inside an archive or a repo's history): an empty Shell data object
-  carrying only Cmdr's private format. Cmdr's own panes take the drop (recorded self-drag identity); other apps see
-  nothing to take, where macOS fulfils a file promise. Task 43 (`CFSTR_FILEDESCRIPTOR`) is that half.
+- **Virtual sessions** (phone, a server Cmdr reaches itself, search results, inside an archive or a repo's history)
+  carry Explorer's virtual-file formats (task 43; code: `windows/virtual_files/` for the COM objects,
+  `platform/virtual_offer/` for the walk, the reader, and the outcome fold, plain Rust tested on every OS):
+  - **`CFSTR_FILEDESCRIPTORW`**: one descriptor per entry, every dragged folder flattened into `Trip\Day 1\x.jpg`
+    relative paths, parents before children, with size, write time, attributes, and `FD_PROGRESSUI` (Explorer's own
+    progress and its "Replace or skip" dialog). The walk runs the first time a target asks (lazy: a big folder doesn't
+    delay the drag's start, and a drop back on Cmdr never walks) and is kept for the session. It's heap-held and
+    link-guarded like the macOS promise walk.
+  - **`CFSTR_FILECONTENTS`**: per file index, an `IStream` reading the volume (`OfferReader`, opened on the first
+    `Read`, which fills the buffer and goes short only at the end). Explorer's Cancel releases the stream, which drops
+    the volume's read stream and stops the transfer. A failed read answers a Win32 code typed from the `VolumeError`
+    (`win32_code_for`), so Explorer's own error dialog names the cause.
+  - **Off the UI thread, by apartment**: both objects live in the multithreaded apartment (`Agile = false`, so ❌ never
+    the free-threaded marshaler), made and marshaled on an MTA thread
+    (`platform::apartment::in_multithreaded_apartment`, which holds the MTA for the process's life), and the UI thread
+    drags a proxy. Explorer's calls from its process, the walk and every `Read` included, then run on COM's MTA threads,
+    where blocking on a phone is fine.
+  - **Asynchronous** (`IDataObjectAsyncCapability`): Explorer copies on a thread of its own and `SHDoDragDrop` returns
+    at the drop, so Cmdr's event loop doesn't wait out a long copy.
+  - **Errors**: Explorer shows its own progress and errors; Cmdr adds the existing drag-out failure toast
+    (`drag-out-session-complete`) only when it saw a failure, once the target has let go of the object and its streams.
+    An item whose tree can't be read, or that holds a name a descriptor can't carry (a `\` from a POSIX server, a
+    character Windows refuses) or a path past `MAX_PATH`, is left out whole and named in that toast, ❌ never a folder
+    that quietly lands without a file. No new copy.
+  - **Mixed selections**: one locality per session (`locality.rs`). A selection holding any routed item (inside a
+    `.zip`) goes virtual whole, its real files read through the same volume. Mixing `CF_HDROP` and descriptors in one
+    object isn't offered: Explorer prefers `CF_HDROP` and would drop the virtual items silently.
+  - **Gaps**: no drag image beyond the Shell's default; the downloads watcher may toast a drop into Downloads (macOS
+    notes Cmdr's own writes there, Windows knows no destination); a walk Explorer waits on can't be cancelled
+    mid-folder.
+  - **Unverified on a real desktop** (an OLE drag needs real hands): the CI lane drives the object through its COM
+    interfaces and a proxy, and `explorers_folder_takes_the_virtual_drop` (ignored, run on a Windows desktop) drops it
+    on Explorer's own folder target. Manual checklist: drag to Explorer and to the desktop, from a phone, a direct-SMB
+    share, SFTP, WebDAV, S3, and inside a `.zip`: one file, several, a folder tree, a name collision (Explorer's
+    dialog), a 1 GB file (Explorer's progress, Cancel stops the device transfer), unplugging mid-copy (Explorer's error
+    plus Cmdr's toast), dropping back on Cmdr (no walk, the self-drag path), and the UI staying live throughout.
 - **Decision: no `drag` crate** (crabnebula-dev/drag-rs 2.1.1, 121 stars, pushed 2026-11-24, checked 2026-11-24 via the
   GitHub API): its Windows arm links `windows` 0.52 (a second copy beside our 0.62), offers ONE effect (Copy or Move,
   the single-op mask the macOS decision above already rejected), `unwrap()`s the Shell calls, and parses paths on the UI
