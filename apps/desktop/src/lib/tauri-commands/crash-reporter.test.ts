@@ -17,7 +17,7 @@ describe('sendCrashReport wrapper', () => {
   })
 
   it('sends only the pending report id and separately consented email', async () => {
-    vi.mocked(commands.sendCrashReport).mockResolvedValueOnce({ status: 'ok', data: null })
+    vi.mocked(commands.sendCrashReport).mockResolvedValueOnce({ status: 'ok', data: 'sent' })
 
     await sendCrashReport('CRASH-A2345', 'explicit@example.test')
 
@@ -25,7 +25,7 @@ describe('sendCrashReport wrapper', () => {
   })
 
   it('sends null when no email was attached', async () => {
-    vi.mocked(commands.sendCrashReport).mockResolvedValueOnce({ status: 'ok', data: null })
+    vi.mocked(commands.sendCrashReport).mockResolvedValueOnce({ status: 'ok', data: 'sent' })
 
     await sendCrashReport('CRASH-A2345')
 
