@@ -7,7 +7,7 @@
 //!    (`cmdr_fs::file_provider`). For a file no provider manages — nearly every
 //!    file on the machine — the answer is [`SyncKnowledge::NotCloudManaged`] and
 //!    neither of the next two tiers runs. Measured at 13.9 µs per path against
-//!    63.9 µs for the full probe (`bench.rs::bench_outside_a_domain`, 884 files in
+//!    63.9 µs for the full probe (`../bench.rs::bench_outside_a_domain`, 884 files in
 //!    `/usr/bin`, macOS 26.6, 2026-08-21).
 //! 2. `stat`'s `SF_DATALESS` flag answers "is this a stub?" off the inode. No
 //!    provider process is involved.
@@ -17,7 +17,7 @@
 //!    own and can block for as long as the provider is unwell. Everything in the
 //!    parent module exists to keep that fact from reaching the user.
 
-use super::SyncKnowledge;
+use super::super::SyncKnowledge;
 use crate::file_system::framework_pool::note_activity;
 use cmdr_fs::file_provider::{DomainMembership, FileProviderDomains};
 use std::path::Path;
@@ -38,15 +38,19 @@ const DOMAIN_RECHECK_AFTER: Duration = Duration::from_secs(10 * 60);
 /// Shared by every pool worker; its own locking makes it safe to hammer.
 static DOMAINS: LazyLock<FileProviderDomains> = LazyLock::new(|| FileProviderDomains::new(DOMAIN_RECHECK_AFTER));
 
+pub(crate) fn provider_name(home: &Path, path: &Path) -> Option<String> {
+    cmdr_fs::cloud_provider::locate(home, path).map(|found| found.provider.display_name().to_string())
+}
+
 /// What macOS knows about one file's cloud state. Blocks for as long as the file's
 /// provider takes.
-pub(super) fn sync_status_for(path: &Path) -> SyncKnowledge {
+pub(crate) fn sync_status_for(path: &Path) -> SyncKnowledge {
     knowledge_for(path, &DOMAINS)
 }
 
 /// The probe with its domain resolver injected, so a test can drive the
 /// no-domain-here shortcut without a real File Provider.
-pub(super) fn knowledge_for(path: &Path, domains: &FileProviderDomains) -> SyncKnowledge {
+pub(crate) fn knowledge_for(path: &Path, domains: &FileProviderDomains) -> SyncKnowledge {
     use std::os::macos::fs::MetadataExt;
 
     // Each step names itself first, so a pool thread that never comes back says which

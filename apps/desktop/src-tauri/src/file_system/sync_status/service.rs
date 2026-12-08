@@ -25,7 +25,6 @@
 use super::cache::{Cache, Ttls};
 use super::{SyncKnowledge, SyncStatus};
 use crate::file_system::framework_pool::{Pool, PoolConfig, WedgedWorker};
-use cmdr_fs::cloud_provider;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_rollup::LogRollup;
 use std::collections::{HashMap, HashSet};
@@ -343,7 +342,7 @@ impl Service {
 /// The log line for one wedged worker: the thread, the call it's stuck in, for how long,
 /// the path, and the provider that path belongs to.
 ///
-/// The provider comes from the path's shape (`cloud_provider::locate`, no syscall). The
+/// The provider comes from the path's shape (`platform::provider_name`, no syscall). The
 /// domain id would be exact, but reading it is an xattr walk that can block on a dead
 /// mount, and the tokio thread logging this must not. A path reached through a symlink
 /// or a mirror-mode Drive folder logs "provider unknown"; the path itself still says
@@ -356,11 +355,8 @@ fn wedge_report(stuck: &WedgedWorker, home: Option<&Path>) -> String {
         );
     };
     let provider = home
-        .and_then(|home| cloud_provider::locate(home, Path::new(&activity.subject)))
-        .map_or_else(
-            || "unknown".to_string(),
-            |found| found.provider.display_name().to_string(),
-        );
+        .and_then(|home| super::platform::provider_name(home, Path::new(&activity.subject)))
+        .unwrap_or_else(|| "unknown".to_string());
     format!(
         "{} has been inside {} for {:?}, on {} (provider {provider})",
         stuck.thread, activity.call, stuck.busy_for, activity.subject
@@ -766,6 +762,7 @@ mod tests {
 
     /// A wedge names the provider it's stuck in, so a hang in the log points at Dropbox or
     /// iCloud Drive without decoding the path by hand.
+    #[cfg(target_os = "macos")] // macOS's CloudStorage layout names the provider
     #[test]
     fn a_wedge_report_names_the_call_the_path_and_the_provider() {
         let home = Path::new("/Users/test");

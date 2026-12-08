@@ -2600,6 +2600,7 @@ export type MessageKey =
   | 'fileExplorer.extensionChange.title'
   | 'fileExplorer.extensionChange.useNew'
   | 'fileExplorer.fileIcon.symlinkBadge'
+  | 'fileExplorer.fileIcon.sync.alwaysKept'
   | 'fileExplorer.fileIcon.sync.downloading'
   | 'fileExplorer.fileIcon.sync.onlineOnly'
   | 'fileExplorer.fileIcon.sync.synced'

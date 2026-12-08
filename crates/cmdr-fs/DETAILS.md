@@ -117,21 +117,22 @@ the next section.
   `Browse snapshots` name and the lexical split of a path at it, here so the listing engine and the write guards ask it
   without linking `rustic_core`; `cmdr-restic` confirms), `benchmark.rs` (the env-gated `[TIMELINE]` stderr events,
   `docs/guides/benchmarking-file-loading.md`), `cloud_provider.rs` (macOS: which cloud provider owns a path, and what it
-  can do; pure path rules, its module docs say why it's a type), `validation.rs` (`NameRules`, which names a
-  destination's filesystem takes and which it warns about, § "Name rules", with `validation/platform/` for how this
-  host's drivers write a Windows-format disk; the name and path-length limits in each filesystem's unit;
-  `ValidationError`, the typed refusal a rename's validity check carries over IPC, and `PortabilityWarning`, the typed
-  warning; and `validate_plain_leaf`, the stricter check for a name somebody else chose for the user: no edge
-  whitespace, control character, or invisible bidi, zero-width, or format character, so the name a review shows is the
-  name that lands; a transfer's per-source names go through it), `firmlinks.rs` (`normalize_path`; the index and the
-  app's watchers have to agree on it), `file_provider.rs` (the cloud-domain marker), `filesystem_kind.rs`,
-  `path_locations.rs` (how many PLACES a set of directories amounts to), `path_hash.rs` (the fixed 64-bit folder-path
-  hash two resident maps key on instead of the path: search's importance weights and the media coverage score cache),
-  `git_meta` (what a git portal row's Size cell states), `restic_meta` (a restic snapshot row's host, tags, and paths),
-  `share_meta` (a share-list row's server-set description, and a SAVED share's place, status, account, and pin as
-  `SavedShareMeta`), `server_meta` (a Servers row's facts: protocol, address, status, account, and the row's own id;
-  also home to `ServerProtocol` and `ShareListAccount`, which the app re-exports), `share_list` (why a share list didn't
-  list: `ShareListError`, which `cmdr-smb` fills and re-exports, and `ShareListRefusal`, the
+  can do; pure path rules, its module docs say why it's a type), `cloud_files.rs` (Windows' Cloud Files placeholder
+  state, off an item's attributes and reparse tag, never by opening it; the rule is pure and pinned on every OS),
+  `validation.rs` (`NameRules`, which names a destination's filesystem takes and which it warns about, § "Name rules",
+  with `validation/platform/` for how this host's drivers write a Windows-format disk; the name and path-length limits
+  in each filesystem's unit; `ValidationError`, the typed refusal a rename's validity check carries over IPC, and
+  `PortabilityWarning`, the typed warning; and `validate_plain_leaf`, the stricter check for a name somebody else chose
+  for the user: no edge whitespace, control character, or invisible bidi, zero-width, or format character, so the name a
+  review shows is the name that lands; a transfer's per-source names go through it), `firmlinks.rs` (`normalize_path`;
+  the index and the app's watchers have to agree on it), `file_provider.rs` (the cloud-domain marker),
+  `filesystem_kind.rs`, `path_locations.rs` (how many PLACES a set of directories amounts to), `path_hash.rs` (the fixed
+  64-bit folder-path hash two resident maps key on instead of the path: search's importance weights and the media
+  coverage score cache), `git_meta` (what a git portal row's Size cell states), `restic_meta` (a restic snapshot row's
+  host, tags, and paths), `share_meta` (a share-list row's server-set description, and a SAVED share's place, status,
+  account, and pin as `SavedShareMeta`), `server_meta` (a Servers row's facts: protocol, address, status, account, and
+  the row's own id; also home to `ServerProtocol` and `ShareListAccount`, which the app re-exports), `share_list` (why a
+  share list didn't list: `ShareListError`, which `cmdr-smb` fills and re-exports, and `ShareListRefusal`, the
   `VolumeError::ShareListRefused` payload), `name_fold.rs` (the ONE "same name, spelled another way" key: NFC +
   lowercase, shared by share IDs, transfer conflict buckets, the SMB spelling resolve, and cursor placement; beside it
   `normalize_for_comparison`, the local filesystem's own key, which the drive index stores and the write engine matches
@@ -520,10 +521,11 @@ allows:
   desktop OS; the `SIGBUS` half (`recover`, `mmap`) is a Unix-only extra of its `platform/` seam, and Windows recovers
   nothing yet (`platform/windows.rs`).
 - **Platform seams with a Windows arm** (`docs/guides/platform-seams.md`): `metadata/platform/`, `durable/platform/`,
-  `file_identity/platform/`, `os_error/platform/`, `entry/platform/` (owner names), `file_provider/platform/` (the
-  domain marker), `name_fold/platform/` (`normalize_for_comparison`), `private_file/platform/` (the owner-only DACL),
-  and `mapped_file_faults/platform/`. Which Windows arms are still honest stubs, and the task that owns each:
-  `docs/specs/windows-port-plan.md` § "Windows build state".
+  `file_identity/platform/`, `os_error/platform/`, `entry/platform/` (owner names), `cloud_files/platform/` (the
+  placeholder reader), `file_provider/platform/` (the domain marker), `name_fold/platform/`
+  (`normalize_for_comparison`), `private_file/platform/` (the owner-only DACL), and `mapped_file_faults/platform/`.
+  Which Windows arms are still honest stubs, and the task that owns each: `docs/specs/windows-port-plan.md` § "Windows
+  build state".
 - **SQLite builds for the browser too**: `rusqlite` is an ordinary dependency, and on `wasm32-unknown-unknown` it links
   `sqlite-wasm-rs`, which compiles `sqlite3.c` with the pinned conda LLVM clang the wasm build script installs
   (`scripts/build-demo-wasm/toolchain.go`); Apple's clang can't target wasm32. `sqlite_util` is the same code there. A

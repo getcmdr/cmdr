@@ -64,6 +64,10 @@ describe('getSyncIconPath', () => {
     expect(getSyncIconPath('online_only')).toBe('/icons/sync-online-only.svg')
   })
 
+  it('returns correct icon for always_kept status', () => {
+    expect(getSyncIconPath('always_kept')).toBe('/icons/sync-always-kept.svg')
+  })
+
   it('returns correct icon for uploading status', () => {
     expect(getSyncIconPath('uploading')).toBe('/icons/sync-uploading.svg')
   })

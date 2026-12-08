@@ -1,10 +1,12 @@
-//! Cloud sync status (Dropbox, iCloud Drive, Google Drive, …) for the pane's
-//! per-row badge, on macOS.
+//! Cloud sync status (Dropbox, iCloud Drive, Google Drive, OneDrive, …) for the
+//! pane's per-row badge, on macOS and Windows.
 //!
-//! The status of one file comes from `probe.rs`. Everything else here exists
-//! because that probe ends in a **synchronous XPC call into a File Provider daemon
-//! that can block forever**, while the caller is a file pane that re-asks for every
-//! visible path several times a second.
+//! The status of one file comes from this OS's probe (`platform/`). Everything
+//! else here exists because macOS's probe ends in a **synchronous XPC call into a
+//! File Provider daemon that can block forever**, while the caller is a file pane
+//! that re-asks for every visible path several times a second. Windows' probe is
+//! one folder-record read, but a dead drive can hang it too, so it takes the same
+//! road.
 //!
 //! - `../framework_pool.rs`: a long-lived, hard-capped set of 8 MB-stack OS threads.
 //!   The probe never runs anywhere else (never rayon, never tokio's blocking pool).
@@ -16,7 +18,7 @@
 
 mod bench;
 mod cache;
-mod probe;
+mod platform;
 mod service;
 
 use crate::file_system::framework_pool::PoolConfig;
@@ -37,6 +39,9 @@ pub enum SyncStatus {
     Synced,
     /// Stub file, content in cloud only.
     OnlineOnly,
+    /// Content here, and the user asked the provider to always keep it on this
+    /// device (Windows' "Always keep on this device", a pinned placeholder).
+    AlwaysKept,
     Uploading,
     Downloading,
     /// Not a cloud file or status cannot be determined.
@@ -56,6 +61,13 @@ pub enum SyncStatus {
 enum SyncKnowledge {
     Synced,
     OnlineOnly,
+    /// Only Windows' pinned Cloud Files placeholders answer this; a File Provider has
+    /// no "always keep" state macOS reports.
+    #[cfg_attr(
+        target_os = "macos",
+        allow(dead_code, reason = "only Windows' pinned placeholders answer it")
+    )]
+    AlwaysKept,
     Uploading,
     Downloading,
     /// No File Provider domain manages this path, so it has no cloud state at all.
@@ -74,6 +86,7 @@ impl SyncKnowledge {
         match self {
             Self::Synced => SyncStatus::Synced,
             Self::OnlineOnly => SyncStatus::OnlineOnly,
+            Self::AlwaysKept => SyncStatus::AlwaysKept,
             Self::Uploading => SyncStatus::Uploading,
             Self::Downloading => SyncStatus::Downloading,
             Self::NotCloudManaged | Self::Indeterminate => SyncStatus::Unknown,
@@ -107,7 +120,7 @@ const TTLS: Ttls = Ttls {
 };
 
 static SERVICE: LazyLock<Service> =
-    LazyLock::new(|| Service::new(Arc::new(probe::sync_status_for), POOL, CACHE_CAPACITY, TTLS));
+    LazyLock::new(|| Service::new(Arc::new(platform::sync_status_for), POOL, CACHE_CAPACITY, TTLS));
 
 /// Sync status for many paths, waiting at most `deadline`.
 ///
@@ -120,7 +133,15 @@ pub async fn statuses_within(paths: Vec<String>, deadline: Duration) -> (HashMap
 
 /// Sync status for one path, for callers with no async context (the native context
 /// menu). Bounded by `deadline`; falls back to [`SyncStatus::Unknown`] rather than
-/// blocking the caller on an unresponsive provider.
+/// blocking the caller on an unresponsive provider. macOS only: Windows' context menu
+/// asks no cloud facts yet.
+#[cfg_attr(
+    target_os = "windows",
+    allow(
+        dead_code,
+        reason = "only macOS's context menu asks; Windows' asks no cloud facts yet"
+    )
+)]
 pub fn status_within_blocking(path: &str, deadline: Duration) -> SyncStatus {
     SERVICE.status_within_blocking(path, deadline)
 }
@@ -132,7 +153,15 @@ pub fn invalidate_dir(dir: &Path) {
 }
 
 /// Forgets one file's cached status. For actions that change it without reliably
-/// producing an FS event, like evicting a download.
+/// producing an FS event, like evicting a download (macOS's iCloud actions, the only
+/// caller).
+#[cfg_attr(
+    target_os = "windows",
+    allow(
+        dead_code,
+        reason = "only macOS's iCloud actions change a file's cloud state from Cmdr"
+    )
+)]
 pub fn invalidate_path(path: &Path) {
     SERVICE.invalidate_path(path);
 }
@@ -147,6 +176,10 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&SyncStatus::OnlineOnly).unwrap(),
             "\"online_only\""
+        );
+        assert_eq!(
+            serde_json::to_string(&SyncStatus::AlwaysKept).unwrap(),
+            "\"always_kept\""
         );
         assert_eq!(serde_json::to_string(&SyncStatus::Uploading).unwrap(), "\"uploading\"");
         assert_eq!(

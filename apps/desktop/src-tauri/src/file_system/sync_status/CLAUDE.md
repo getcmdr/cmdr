@@ -1,18 +1,19 @@
 # Sync status (cloud badges)
 
-The per-row cloud badge (Dropbox, iCloud Drive, Google Drive, …) on macOS. `probe.rs` asks macOS about one file;
-`../framework_pool.rs`, `cache.rs`, and `service.rs` exist only to keep that question from costing threads, CPU, or a frozen pane.
+The per-row cloud badge (Dropbox, iCloud Drive, Google Drive, OneDrive, …) on macOS and Windows. `platform/` asks the
+OS about one file (Windows: the Cloud Files placeholder state, read without opening the file); `../framework_pool.rs`,
+`cache.rs`, and `service.rs` exist only to keep that question from costing threads, CPU, or a frozen pane.
 
 Design rationale, the incident behind it, and the tuning numbers: `DETAILS.md`.
 
 ## Must-knows
 
-- **The probe ends in a synchronous XPC call that can block forever.** `NSURL getResourceValue` reaches
+- **macOS's probe ends in a synchronous XPC call that can block forever.** `NSURL getResourceValue` reaches
   `fileproviderd` and the provider's `.appex`; there is no timeout on it and no way to cancel it once entered. Every
   design choice here follows from that.
 - **Outside a File Provider domain the probe answers from one xattr read**, skipping both the `stat` and the provider
   round-trip (`cmdr_fs::file_provider`, memoized per directory; 13.9 µs a path against 63.9 µs for the full probe). So a
-  change to `probe.rs` that assumes the `stat` always runs is wrong for nearly every file on the machine.
+  change to `platform/macos.rs` that assumes the `stat` always runs is wrong for nearly every file on the machine.
 - **The cache stores `SyncKnowledge`, not `SyncStatus`, and that's load-bearing.** `Unknown` means both "no provider
   owns this file" (kept 30 min) and "the read didn't answer" (kept 2 s); the badge collapses them, the cache must not.
   A new kind of answer earns a variant, so `Ttls::for_knowledge` has to say out loud how long it lives.

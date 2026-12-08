@@ -2,7 +2,10 @@
 
 ## Module map
 
-- **`probe.rs`** — the OS question for one file, in three tiers. Is any ancestor a File Provider domain root
+- **`platform/`** — the OS question for one file. `platform/windows.rs` reads the item's Cloud Files placeholder
+  state off its folder record (`cmdr_fs::cloud_files`, one `FindFirstFileExW`, nothing opened so nothing hydrates):
+  online-only, synced (locally available), or always kept (pinned); no uploading or downloading answer, since those
+  live in the sync engine's own process. `platform/macos.rs` asks in three tiers. Is any ancestor a File Provider domain root
   (`cmdr_fs::file_provider`, an xattr read memoized per directory)? If not, done. Then `stat`'s `SF_DATALESS` flag
   answers "is this a stub?" off the inode; then an `NSURL` ubiquitous-item resource value answers "is it moving right
   now?", the expensive, unbounded part.
@@ -174,7 +177,7 @@ trailing slash, which changes the path the File Provider machinery matches on.
 **How to re-derive those numbers.** They came from a scratch Swift script that was never checked in, so the method
 rather than the file: build with `swiftc -O`, and over one ordinary file path time 200,000 iterations of each of five
 loops — `NSURL(fileURLWithPath:)`, `NSURL(fileURLWithPath:isDirectory:)`, a bare `stat()`, and then each of the two URL
-builds followed by the `getResourceValue(_:forKey: .ubiquitousItemIsUploadingKey)` read `probe.rs` makes. Give each
+builds followed by the `getResourceValue(_:forKey: .ubiquitousItemIsUploadingKey)` read `platform/macos.rs` makes. Give each
 loop its own `autoreleasepool` and discard a warm-up round, or whichever variant runs first absorbs Foundation's
 initialization. The sibling `bench.rs::bench_outside_a_domain` does NOT cover this: it measures the full probe against
 the structural shortcut, one layer above the URL build.
@@ -229,7 +232,7 @@ and report `timed_out`. Pinned by `a_batch_that_finishes_before_anyone_waits_is_
   ❗ The pair that IS the change: `a_not_a_cloud_file_answer_outlasts_the_idle_poll_by_far` (expiry no longer drives the
   re-probe) and `invalidation_forces_a_re_probe` (invalidation still does, on the longest-lived tier there is). The
   whole design is trusting invalidation over expiry, so neither test means much without the other.
-- `probe.rs` tests inject the domain resolver (`FileProviderDomains::with_domain_roots`) rather than depending on which
+- `platform/macos.rs` tests inject the domain resolver (`FileProviderDomains::with_domain_roots`) rather than depending on which
   cloud apps the machine running them has. A path that doesn't exist is the lever: outside a domain the shortcut answers
   `NotCloudManaged` without a syscall, inside one the `stat` runs and fails, so the two answers prove the shortcut
   really skipped the filesystem.

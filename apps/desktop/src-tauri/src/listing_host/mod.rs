@@ -187,7 +187,7 @@ pub(crate) fn directory_changed(volume_id: &str, parent_path: &AppPath, change: 
 
     // The badges cache local folders by their native path; a folder with none (a
     // scheme path) holds no badge.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     if let Some(native) = parent_path.native_if_any() {
         crate::file_system::sync_status::invalidate_dir(&native);
     }

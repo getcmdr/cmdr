@@ -154,6 +154,7 @@ describe('FileIcon a11y', () => {
   it.each([
     ['synced', 'Synced'],
     ['online_only', 'Online-only'],
+    ['always_kept', 'Always available'],
     ['uploading', 'Uploading'],
     ['downloading', 'Downloading'],
   ] as const)('names the %s sync badge “%s”', async (syncStatus, expected) => {

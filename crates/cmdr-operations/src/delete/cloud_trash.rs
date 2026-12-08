@@ -6,6 +6,9 @@
 //! already uploaded, leaving a stub macOS marks `SF_DATALESS`. The Finder calls
 //! those "online-only".
 //!
+//! Windows' twin is a Cloud Files placeholder (OneDrive and friends) whose
+//! recall bit is set; the per-OS halves of the predicate live in `platform/`.
+//!
 //! ## Why an online-only file must not go to the Trash
 //!
 //! The Trash is a folder on the boot volume, so putting an evicted file in it
@@ -54,96 +57,25 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-#[cfg(target_os = "macos")]
-use cmdr_fs::cloud_provider::{CloudProvider, locate};
-
 use super::trash_routing::{TrashRouting, TrashRoutingAnswer};
 
-/// macOS's "file is dataless object" flag, the bit a File Provider sets when it
-/// evicts a file's contents and leaves a stub behind. Finder words it as
-/// "online-only"; `stat -f "%Sf"` prints it as `dataless`.
-///
-/// Defined here because the `libc` crate doesn't export it: its `SF_*` set stops
-/// at `SF_SETTABLE`, `SF_ARCHIVED`, `SF_IMMUTABLE`, and `SF_APPEND`. The value is
-/// Apple's, from `/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/sys/stat.h:359`
-/// (verified on macOS 27.0 / Command Line Tools, 2026-09-17, and confirmed
-/// against a real evicted Dropbox file whose `stat -f "%Sf"` reads
-/// `compressed,dataless`).
-#[cfg(target_os = "macos")]
-const SF_DATALESS: u32 = 0x4000_0000;
+mod platform;
+
+pub(crate) use platform::{is_inside_known_cloud_drive, metadata_is_online_only};
 
 /// What a routing decision needs to know about one selected item, read from the
 /// item's OWN `lstat`.
 ///
 /// Injectable (see [`routing_with`]) because no test can create a real dataless
-/// file: only a File Provider can set `SF_DATALESS`.
+/// file: only a File Provider (macOS) or a Cloud Files sync engine (Windows) can
+/// mark one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ItemFacts {
-    /// A directory never carries `SF_DATALESS` itself (the flag lives on files),
-    /// so a selected folder's answer can only come from walking it.
+    /// A directory never counts as online-only itself (the mark that routes
+    /// lives on files), so a selected folder's answer can only come from walking it.
     pub is_directory: bool,
     /// The item's contents live only on the provider's servers.
     pub online_only: bool,
-}
-
-/// Whether `path` sits strictly inside a third-party cloud drive under
-/// `~/Library/CloudStorage/<domain>/`.
-///
-/// HALF the routing predicate: being here makes an item's `SF_DATALESS` flag
-/// meaningful, and ❌ never routes anything on its own.
-///
-/// Pure (path comparison only, no disk) and `home`-injected, so it's unit-testable
-/// without a real cloud folder. `path` must already be symlink-resolved; see
-/// [`routing_for`].
-///
-/// Four deliberate exclusions:
-/// - **iCloud Drive** (`~/Library/Mobile Documents/`): Finder trashes from there
-///   fine, so it keeps today's behavior. If a provider ever refuses, the typed
-///   refusal path already catches it.
-/// - **A provider we don't know by name**
-///   ([`CloudProvider::keeps_deleted_items_recoverable`]): a `CloudStorage`
-///   directory isn't always a cloud service. MacDroid publishes an Android phone
-///   as one, and a delete there is final, so it keeps the OS trash and its
-///   refusal instead of a dialog promising a copy that doesn't exist.
-/// - **The `CloudStorage` container itself**, which holds no user data.
-/// - **A drive's own root** (`…/CloudStorage/Dropbox`): deleting a whole cloud
-///   root permanently would take the account's entire local copy with it, so that
-///   one stays with the OS trash and its refusal.
-#[cfg(target_os = "macos")]
-pub(crate) fn is_inside_known_cloud_drive(home: &Path, path: &Path) -> bool {
-    let Some(found) = locate(home, path) else {
-        return false;
-    };
-    found.provider != CloudProvider::ICloudDrive
-        && found.provider.keeps_deleted_items_recoverable()
-        && path != found.root
-}
-
-/// `~/Library/CloudStorage` is macOS's layout, so everywhere else this is simply
-/// "an ordinary location": attempt the trash and let it answer.
-#[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
-pub(crate) fn is_inside_known_cloud_drive(_home: &Path, _path: &Path) -> bool {
-    false
-}
-
-/// Whether metadata the caller already has marks the item online-only.
-///
-/// Takes `std::fs::Metadata` rather than a path so a walk that just stat'ed an
-/// entry pays nothing extra to ask. It must be `symlink_metadata`: see
-/// [`is_online_only`].
-#[cfg(target_os = "macos")]
-pub(crate) fn metadata_is_online_only(metadata: &std::fs::Metadata) -> bool {
-    use std::os::macos::fs::MetadataExt;
-    metadata.st_flags() & SF_DATALESS != 0
-}
-
-/// `SF_DATALESS` is Apple's; Linux evicts nothing behind our back. Windows' Cloud
-/// Files placeholders (`FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`) are windows-port
-/// task 37's; until then "not online-only" keeps the trash, the cautious branch
-/// (a wrong "yes" would route a recoverable trash to a permanent delete).
-#[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
-pub(crate) fn metadata_is_online_only(_metadata: &std::fs::Metadata) -> bool {
-    false
 }
 
 /// Whether the item at `path` is online-only, read WITHOUT materializing it.
@@ -522,5 +454,29 @@ mod tests {
                 "{path} must not route"
             );
         }
+    }
+}
+
+/// Windows: no test can make a Cloud Files placeholder (only a registered sync
+/// engine can), so these pin the ordinary side against real files; the
+/// placeholder rule itself is `cmdr_fs::cloud_files`' table.
+#[cfg(all(test, target_os = "windows"))]
+mod windows_tests {
+    use super::*;
+    use cmdr_fs::testing::TestDir;
+
+    #[test]
+    fn an_ordinary_file_and_folder_keep_the_trash() {
+        let scratch = TestDir::new("cloud_trash_windows");
+        let file = scratch.join("report.pdf");
+        std::fs::write(&file, b"x").expect("a plain file");
+        let folder = scratch.join("Work");
+        std::fs::create_dir(&folder).expect("a plain folder");
+
+        let home = scratch.to_path_buf();
+        let answer = routing_for(&home, &[file.clone(), folder]);
+        assert_eq!(answer, TrashRoutingAnswer::TRASH, "nothing here is a cloud item");
+        assert!(!is_online_only(&file));
+        assert!(!selection_touches_known_cloud_drive(&[file]));
     }
 }

@@ -165,7 +165,7 @@ export interface FileEntry {
 }
 
 /** Cloud sync status for files in Dropbox/iCloud/etc. folders */
-export type SyncStatus = 'synced' | 'online_only' | 'uploading' | 'downloading' | 'unknown'
+export type SyncStatus = 'synced' | 'online_only' | 'always_kept' | 'uploading' | 'downloading' | 'unknown'
 
 /**
  * Status of a streaming directory listing.

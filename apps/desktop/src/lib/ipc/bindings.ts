@@ -1314,13 +1314,8 @@ export const commands = {
       // Would cause infinite recursion.
       | { type: 'destination_inside_source'; source: string; destination: string }
       /**
-       *  An item inside an archive would land on that archive itself (or on an
-       *  item inside a folder the transfer merges over it): `source` is the
-       *  archive entry, `archive` the archive's path on the same drive. The
-       *  archive is read until the last entry lands, and a move rewrites it
-       *  after, so replacing it loses every entry left in it, and even a Skip
-       *  keeps an archive the move then rewrites. Refused before anything is
-       *  read or written (`archive_edit/DETAILS.md` § "Onto its own archive").
+       *  A copy or move out of an archive would land `source` (an entry) on `archive`
+       *  itself. Refused up front (`archive_edit/DETAILS.md` § "Onto its own archive").
        */
       | { type: 'lands_on_its_own_archive'; source: string; archive: string }
       /**
@@ -25621,6 +25616,11 @@ export type SyncStatus =
   | 'synced'
   // Stub file, content in cloud only.
   | 'online_only'
+  /**
+   *  Content here, and the user asked the provider to always keep it on this
+   *  device (Windows' "Always keep on this device", a pinned placeholder).
+   */
+  | 'always_kept'
   | 'uploading'
   | 'downloading'
   // Not a cloud file or status cannot be determined.
@@ -29560,13 +29560,8 @@ export type WriteOperationError =
   // Would cause infinite recursion.
   | { type: 'destination_inside_source'; source: string; destination: string }
   /**
-   *  An item inside an archive would land on that archive itself (or on an
-   *  item inside a folder the transfer merges over it): `source` is the
-   *  archive entry, `archive` the archive's path on the same drive. The
-   *  archive is read until the last entry lands, and a move rewrites it
-   *  after, so replacing it loses every entry left in it, and even a Skip
-   *  keeps an archive the move then rewrites. Refused before anything is
-   *  read or written (`archive_edit/DETAILS.md` § "Onto its own archive").
+   *  A copy or move out of an archive would land `source` (an entry) on `archive`
+   *  itself. Refused up front (`archive_edit/DETAILS.md` § "Onto its own archive").
    */
   | { type: 'lands_on_its_own_archive'; source: string; archive: string }
   /**

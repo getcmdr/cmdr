@@ -2372,6 +2372,11 @@
   "@fileExplorer.fileIcon.sync.onlineOnly": {
     "description": "Spoken name of the same cloud-status badge as fileExplorer.fileIcon.sync.synced, for a file whose contents live only in the cloud: the Mac holds a placeholder until it’s downloaded. “Online-only” is Apple’s Finder term, so use your platform’s own wording for it. Keep it to one or two words."
   },
+  "fileExplorer.fileIcon.sync.alwaysKept": "Always available",
+  "@fileExplorer.fileIcon.sync.alwaysKept": {
+    "description": "Spoken name of the same cloud-status badge as fileExplorer.fileIcon.sync.synced, for a file the person asked their cloud service (OneDrive and others on Windows) to always keep on this computer, so it’s never turned back into an online-only placeholder. Windows File Explorer calls this state “Always available on this device” (the menu item is “Always keep on this device”): use Windows’ own wording in your language, shortened. Keep it to one or two words.",
+    "visibility": "screenReader"
+  },
   "fileExplorer.fileIcon.sync.uploading": "Uploading",
   "@fileExplorer.fileIcon.sync.uploading": {
     "description": "Spoken name of the same cloud-status badge as fileExplorer.fileIcon.sync.synced, while the cloud service is sending this file up to the cloud. A state, not a command. Keep it to one or two words."

@@ -54,7 +54,7 @@ impl Ttls {
     fn for_knowledge(&self, knowledge: SyncKnowledge) -> Duration {
         match knowledge {
             SyncKnowledge::Uploading | SyncKnowledge::Downloading => self.transitional,
-            SyncKnowledge::Synced | SyncKnowledge::OnlineOnly => self.settled,
+            SyncKnowledge::Synced | SyncKnowledge::OnlineOnly | SyncKnowledge::AlwaysKept => self.settled,
             SyncKnowledge::NotCloudManaged => self.structural,
             SyncKnowledge::Indeterminate => self.indeterminate,
         }

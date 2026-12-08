@@ -27,7 +27,7 @@ pub(crate) mod packages;
 pub mod restic;
 #[cfg(target_os = "macos")]
 pub mod share;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod sync_status;
 pub mod tags;
 #[cfg(target_os = "macos")]

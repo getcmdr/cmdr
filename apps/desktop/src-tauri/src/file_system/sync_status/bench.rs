@@ -31,7 +31,7 @@
     reason = "Bench harness reports its own numbers via eprintln so `--nocapture` shows them next to test output"
 )]
 
-use super::{SERVICE, SyncKnowledge, probe};
+use super::{SERVICE, SyncKnowledge, platform as probe};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

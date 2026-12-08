@@ -40,6 +40,7 @@ export function getSyncIconPath(status: SyncStatus | undefined): string | undefi
   const iconMap: Record<SyncStatus, string | undefined> = {
     synced: asset('icons/sync-synced.svg'),
     online_only: asset('icons/sync-online-only.svg'),
+    always_kept: asset('icons/sync-always-kept.svg'),
     uploading: asset('icons/sync-uploading.svg'),
     downloading: asset('icons/sync-downloading.svg'),
     unknown: undefined,
@@ -53,6 +54,7 @@ export function getSyncStatusLabelKey(status: SyncStatus | undefined): MessageKe
   const keyMap: Record<SyncStatus, MessageKey | undefined> = {
     synced: 'fileExplorer.fileIcon.sync.synced',
     online_only: 'fileExplorer.fileIcon.sync.onlineOnly',
+    always_kept: 'fileExplorer.fileIcon.sync.alwaysKept',
     uploading: 'fileExplorer.fileIcon.sync.uploading',
     downloading: 'fileExplorer.fileIcon.sync.downloading',
     unknown: undefined,

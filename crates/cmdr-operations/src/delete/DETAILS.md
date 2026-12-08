@@ -477,7 +477,7 @@ is one rename, so a folder costs one call.
 
 A third-party File Provider under `~/Library/CloudStorage/<domain>/` evicts files it has uploaded, leaving a placeholder
 macOS marks `SF_DATALESS` (Finder calls these "online-only"). `cloud_trash::is_online_only` is the one `SF_DATALESS`
-read.
+read. The per-OS halves (where the item sits, and its own mark) are `cloud_trash/platform/`.
 
 **The reason for the whole feature is the DOWNLOAD, ❌ not the refusal.** The Trash is a folder on the boot volume, so
 putting an evicted file there means pulling its bytes back from the provider first, and macOS does exactly that: an
@@ -499,8 +499,24 @@ Reacting to the error wouldn't work anyway, on two counts:
 **`SF_DATALESS` is `0x40000000`**, from `/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/sys/stat.h:359`
 ("file is dataless object"), verified on macOS 27.0 / Command Line Tools, 2026-09-17, against a real evicted Dropbox
 file whose `stat -f "%Sf"` reads `compressed,dataless`. ❗ The `libc` crate does NOT export it (its `SF_*` set stops at
-`SF_SETTABLE` / `SF_ARCHIVED` / `SF_IMMUTABLE` / `SF_APPEND`), which is why the constant is declared in `cloud_trash.rs`
-with that citation.
+`SF_SETTABLE` / `SF_ARCHIVED` / `SF_IMMUTABLE` / `SF_APPEND`), which is why the constant is declared in
+`cloud_trash/platform/macos.rs` with that citation.
+
+**Windows has the same problem with Cloud Files placeholders** (OneDrive and every other sync engine on the Cloud Files
+API). The Recycle Bin is a folder on the same drive, and a file manager that recycles an online-only placeholder
+downloads it first (Total Commander's users hit it with OneDrive), while Microsoft says files deleted from the cloud,
+online-only ones included, "don't appear in your computer's Recycle Bin" (support.microsoft.com, "Restore files deleted
+from your OneDrive", read 2026-12-08): OneDrive keeps them in its own. **Decision**: the same routing, with the Windows
+halves in `cloud_trash/platform/windows.rs`:
+
+- **The mark** is a FILE's recall bit (`FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` or `_ON_OPEN`, `cmdr_fs::cloud_files`),
+  off `symlink_metadata`'s attributes. A folder never counts, as on macOS: its walk answers.
+- **The place** is "the item AND its folder are Cloud Files items" (`cmdr_fs::cloud_files::placeholder_state_at`, two
+  folder records, nothing opened). Windows has no fixed layout like `CloudStorage`, but only a registered sync engine
+  can make a placeholder, so the record is the proof. The parent half keeps a sync root's own folder on the trash, like
+  a macOS drive root. ❗ It assumes a sync root's folder carries the cloud tag itself; if one doesn't, its direct
+  children keep the trash, the cautious side (real-desktop check pending). There's no "known provider" filter: no Cloud
+  Files engine is known to make deletes final.
 
 **Decision**: F8 opens the permanent-delete flow when a selected item is inside such a drive AND carries `SF_DATALESS`.
 The confirmation dialog looks different from the trash one, so the swap is visible, and the provider's own server-side
