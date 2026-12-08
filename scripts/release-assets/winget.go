@@ -23,11 +23,12 @@ import (
 // (verified on github.com/microsoft/winget-pkgs `doc/manifest/schema/1.12.0/`, 2026-12-08).
 const wingetSchema = "1.12.0"
 
-// wingetPublisher and wingetApp make the package identifier, `Rymdskottkarra.Cmdr`: ASCII, since
-// the identifier is what people type (`winget install Rymdskottkarra.Cmdr`), while the manifest's
-// `Publisher` keeps the company's real name.
+// wingetPublisher and wingetApp make the package identifier, `Rymd.Cmdr`: short ASCII, since the
+// identifier is what people type (`winget install Rymd.Cmdr`), and the same vendor word as the Group
+// Policy key `SOFTWARE\Policies\Rymd\Cmdr`, while the manifest's `Publisher` keeps the company's
+// real name.
 const (
-	wingetPublisher = "Rymdskottkarra"
+	wingetPublisher = "Rymd"
 	wingetApp       = "Cmdr"
 )
 
@@ -136,7 +137,7 @@ func writeWinget(release manifest.Release, dir, baseURL, out string) error {
 		id + ".yaml": header("version") + "DefaultLocale: en-US\n" + footer("version"),
 	}
 	// Flat in out: `wingetcreate submit <out>` takes the folder as is, and in winget-pkgs the three
-	// go to `manifests/r/Rymdskottkarra/Cmdr/<version>/`.
+	// go to `manifests/r/Rymd/Cmdr/<version>/`.
 	target := out
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		return err

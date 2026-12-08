@@ -1488,8 +1488,8 @@ the identity is committed and the Windows leg fails at packing, NSIS included, s
 Each release that carries the Windows leg writes a winget manifest for its NSIS installer: `windows-publish`'s "Write
 the winget manifest" step (`./scripts/release-assets.sh winget`, `scripts/release-assets/winget.go`) hashes the staged
 installer and keeps the three files as the run's `winget-manifest` artifact (90 days). Nothing submits it. The package
-is `Rymdskottkarra.Cmdr`, a per-user `nullsoft` installer served from `https://download.getcmdr.com/v<version>/`, with
-the publisher, copyright, and short description read from `apps/desktop/src-tauri/tauri.windows.conf.json`.
+is `Rymd.Cmdr`, a per-user `nullsoft` installer served from `https://download.getcmdr.com/v<version>/`, with the
+publisher, copyright, and short description read from `apps/desktop/src-tauri/tauri.windows.conf.json`.
 
 Submitting it is David's step, once the release is public (the installer URL must answer):
 
@@ -1500,16 +1500,14 @@ Submitting it is David's step, once the release is public (the installer URL mus
    - `wingetcreate submit --token <a GitHub token with public_repo> winget` (Microsoft's
      [wingetcreate](https://github.com/microsoft/winget-create)): it forks `microsoft/winget-pkgs` under your account
      and opens the PR.
-   - By hand: fork `microsoft/winget-pkgs`, put the three files in `manifests/r/Rymdskottkarra/Cmdr/<version>/`, and
-     open a PR.
+   - By hand: fork `microsoft/winget-pkgs`, put the three files in `manifests/r/Rymd/Cmdr/<version>/`, and open a PR.
 4. Watch the PR: winget-pkgs' bots validate it and run the installer in a sandbox, and a moderator merges it (usually
    within days). The first PR for a new package takes the longest. Later versions are the same three files under the new
-   version's folder; `wingetcreate update Rymdskottkarra.Cmdr --version <v> --urls <installer url> --submit` can write
-   them too.
+   version's folder; `wingetcreate update Rymd.Cmdr --version <v> --urls <installer url> --submit` can write them too.
 
-Two choices are David's before the first submission: the package identifier (the `wingetPublisher` and `wingetApp`
-constants in `winget.go`; people type it, so ASCII), and whether to list the installer while it's unsigned
-(SmartScreen's "Run anyway", D3).
+The package identifier is `Rymd.Cmdr` (the `wingetPublisher` and `wingetApp` constants in `winget.go`; people type it,
+so ASCII), the same vendor word as the Group Policy key `SOFTWARE\Policies\Rymd\Cmdr` (David, 2026-12-08). One choice is
+David's before the first submission: whether to list the installer while it's unsigned (SmartScreen's "Run anyway", D3).
 
 ### Building the Windows packages locally
 

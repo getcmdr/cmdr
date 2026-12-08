@@ -21,9 +21,9 @@ gh release upload Cmdr_0.61.0_security-advisories.json
 ## Write the winget manifest: ok
 
 ## Keep the winget manifest: artifact winget-manifest
-  Rymdskottkarra.Cmdr.installer.yaml a63d6db40299781d216919d57a4ade69d0a85ebe0025f58402299baa7a703835
-  Rymdskottkarra.Cmdr.locale.en-US.yaml 114b0ee8e556c5dcb9823a1a47b42680e4069cc4715b9c94a2ebfe60dec42bbc
-  Rymdskottkarra.Cmdr.yaml 1bd8430017c590c511f840f7a00517148c052e90041c5ec74b1444a5487d024e
+  Rymd.Cmdr.installer.yaml e8f0484f0f12ca8b7264a4c2caca7eaf829afc6e3a0a50f791853c9fbdefc857
+  Rymd.Cmdr.locale.en-US.yaml fd864716c65e5fe3c5c51e9847b15d698f4ca7dae54fe278c6c6db3a439d3671
+  Rymd.Cmdr.yaml a0c9fce03a6efa15b5dc2162883d34f6fbeae62c1f8fe320f01e5548c2d23ede
 
 # uploads
 

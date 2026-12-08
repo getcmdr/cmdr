@@ -388,9 +388,9 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
       manifest row with its checksum, and link the latest one from `/trust#windows-policy` once that section is public.
       The release reads the committed files (`desktop-group-policy-fresh` already holds them to `policies.json`).
     - **The winget manifest is in (53b, 2026-12-08)**: `windows-publish` writes the installer, locale, and version files
-      for `Rymdskottkarra.Cmdr` (`scripts/release-assets/winget.go`) as the `winget-manifest` artifact, so it runs only
-      on a release that carries the Windows leg (`ShippedOSes`). Submitting is David's step (`docs/guides/releasing.md`
-      § The winget manifest).
+      for `Rymd.Cmdr` (`scripts/release-assets/winget.go`) as the `winget-manifest` artifact, so it runs only on a
+      release that carries the Windows leg (`ShippedOSes`). Submitting is David's step (`docs/guides/releasing.md` § The
+      winget manifest).
 54. [S] Windows. E2E smoke on `windows-latest`: `tauri-plugin-playwright` over TCP, three-way helpers, a Windows fixture
     root, a small spec subset. Needs the app to run on Windows (34–36).
     - **The Rust half is in (2026-11-21)**: the Windows lane's `tests` job runs every member's suite on `windows-latest`

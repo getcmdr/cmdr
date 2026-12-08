@@ -26,10 +26,10 @@ func TestWingetWritesTheThreeManifestsForTheNSISInstaller(t *testing.T) {
 	}
 
 	base := out
-	installer := readWingetFile(t, filepath.Join(base, "Rymdskottkarra.Cmdr.installer.yaml"))
+	installer := readWingetFile(t, filepath.Join(base, "Rymd.Cmdr.installer.yaml"))
 	sum := sha256.Sum256([]byte("installer bytes"))
 	for _, want := range []string{
-		"PackageIdentifier: Rymdskottkarra.Cmdr\n",
+		"PackageIdentifier: Rymd.Cmdr\n",
 		"PackageVersion: 0.70.0\n",
 		"InstallerType: nullsoft\n",
 		"Scope: user\n",
@@ -43,13 +43,13 @@ func TestWingetWritesTheThreeManifestsForTheNSISInstaller(t *testing.T) {
 			t.Errorf("installer manifest lacks %q:\n%s", want, installer)
 		}
 	}
-	locale := readWingetFile(t, filepath.Join(base, "Rymdskottkarra.Cmdr.locale.en-US.yaml"))
+	locale := readWingetFile(t, filepath.Join(base, "Rymd.Cmdr.locale.en-US.yaml"))
 	for _, want := range []string{"PackageLocale: en-US\n", "Publisher: Rymdskottkärra AB\n", "PackageName: Cmdr\n", "License: BSL-1.1\n", "ManifestType: defaultLocale\n"} {
 		if !strings.Contains(locale, want) {
 			t.Errorf("locale manifest lacks %q:\n%s", want, locale)
 		}
 	}
-	version := readWingetFile(t, filepath.Join(base, "Rymdskottkarra.Cmdr.yaml"))
+	version := readWingetFile(t, filepath.Join(base, "Rymd.Cmdr.yaml"))
 	for _, want := range []string{"DefaultLocale: en-US\n", "ManifestType: version\n", "ManifestVersion: 1.12.0\n"} {
 		if !strings.Contains(version, want) {
 			t.Errorf("version manifest lacks %q:\n%s", want, version)
