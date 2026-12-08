@@ -115,6 +115,13 @@ pub(crate) fn letters_to_try(in_use: u32) -> Vec<char> {
         .collect()
 }
 
+/// The app root of the drive `letter` maps: `Z:/`, the mount path a mapping answers and the
+/// root the drive table and the direct `SmbVolume` on top of it share, so the pane's path
+/// (`Z:/sub`) is one the volume reads as its own.
+pub(crate) fn drive_root(letter: char) -> String {
+    format!("{letter}:/")
+}
+
 /// The host as a UNC path spells it: an IPv6 literal becomes its `ipv6-literal.net` name
 /// (`fe80::1%4` is `fe80--1s4.ipv6-literal.net`), since a UNC path can't carry its colons.
 pub(crate) fn unc_host(host: &str) -> String {

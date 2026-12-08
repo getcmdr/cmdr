@@ -354,3 +354,39 @@ fn a_name_that_isnt_utf16_lists_and_every_typed_door_refuses_it() {
     let wire = vol.to_smb_path(&walked).expect("a wire path");
     assert_eq!(smb2::name::to_utf16(&wire), units);
 }
+
+// ── A share mapped to a Windows drive letter ──────────────────────────────────
+
+#[test]
+fn a_drive_mapped_share_reads_the_pane_path_as_absolute() {
+    // Windows mounts a share as a mapped drive (`Z:/`), and the pane stands on that root.
+    // Read as relative, `Z:/` went to the server as the share path `Z:/`, which answered
+    // "Path not found: Z://Z:/" (real-Windows check, 2026-12-08).
+    let vol = make_test_volume_anchored("", "Z:/");
+    assert_eq!(vol.root().as_str(), "Z:/", "the volume's root is the drive's app root");
+    assert_eq!(vol.smb_path_of("Z:/").unwrap(), "");
+    assert_eq!(vol.smb_path_of("Z:").unwrap(), "");
+    assert_eq!(vol.smb_path_of("Z:/sub").unwrap(), "sub");
+    assert_eq!(vol.smb_path_of("Z:/sub/report.pdf").unwrap(), "sub/report.pdf");
+    assert_eq!(vol.smb_path_of("z:/sub").unwrap(), "sub", "a drive letter has no case");
+    assert_eq!(vol.smb_path_of("sub").unwrap(), "sub", "a relative path stays relative");
+}
+
+#[test]
+fn a_drive_mapped_share_rejects_another_drive() {
+    let vol = make_test_volume_anchored("", "Z:/");
+    for outside in ["Y:/sub", "C:/", "/sub", "Z:sub"] {
+        assert!(
+            matches!(vol.smb_path_of(outside), Err(VolumeError::NotFound(_))),
+            "{outside} isn't on the Z: share"
+        );
+    }
+}
+
+#[test]
+fn a_drive_mapped_share_spells_its_rows_under_the_drive_root() {
+    let vol = make_test_volume_anchored("", "Z:/");
+    assert_eq!(vol.to_display_path(""), "Z:/");
+    assert_eq!(vol.to_display_path("sub"), "Z:/sub", "one separator after the root");
+    assert_eq!(vol.to_display_path("sub/report.pdf"), "Z:/sub/report.pdf");
+}

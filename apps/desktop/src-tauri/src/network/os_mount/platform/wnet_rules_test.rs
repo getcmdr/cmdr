@@ -173,6 +173,22 @@ fn only_letters_mapped_to_a_whole_share_are_mapped_shares() {
 }
 
 #[test]
+fn a_new_mapping_answers_the_drive_tables_own_root() {
+    // The mount path a mapping answers is where the pane lands and the root the direct
+    // `SmbVolume` reads its paths under, so it must be the drive table's canonical app root:
+    // a `Z:` or `Z:\` spelling there put the pane on "Path not found: Z://Z:/" (2026-12-08).
+    let root = drive_root('Z');
+    assert_eq!(root, "Z:/");
+    assert!(
+        cmdr_fs::app_path::AppPath::from_normalized_as(&root, cmdr_fs::app_path::PathFlavor::Windows).is_ok(),
+        "{root} is a canonical drive root"
+    );
+    let mapped = mapped_shares(&[row(&root, "//testnas.local/public/", "smbfs")], |fs| fs == "smbfs");
+    assert_eq!(mapped[0].root, root, "Disconnect finds the drive by the same root");
+    assert_eq!(mapped[0].device(), "Z:");
+}
+
+#[test]
 fn share_names_fold_case_and_normalization() {
     assert!(same_share("Public", "public"));
     assert!(same_share("cafe\u{301}", "Café"));

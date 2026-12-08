@@ -59,6 +59,22 @@ impl SmbVolume {
             return Ok(self.share_root.clone());
         }
 
+        // A share Windows mapped to a drive letter has its root at `Z:/`, so the pane's
+        // paths are drive-led, ❌ never relative: read as relative, `Z:/` went to the
+        // server as a share path named `Z:` (real-Windows check, 2026-12-08). Only for a
+        // drive-rooted mount, so a POSIX mount reads every path as it always did.
+        if let Some((mount_drive, mount_below)) = drive_led(self.mount_path.app().as_str())
+            && let Some((drive, below)) = drive_led(text)
+        {
+            return match (drive.eq_ignore_ascii_case(mount_drive), below) {
+                (true, Some(below)) => below_mount_root(below, mount_below.unwrap_or("/"))
+                    .map(|relative| self.under_share_root(relative))
+                    .ok_or_else(|| VolumeError::NotFound(text.to_string())),
+                // Another drive, or a drive-relative `Z:sub`, which names no place here.
+                _ => Err(VolumeError::NotFound(text.to_string())),
+            };
+        }
+
         // Relative paths are relative to the VOLUME root, so they get the anchor
         // too, spelled as they came.
         if !text.starts_with('/') {
@@ -132,7 +148,9 @@ impl SmbVolume {
         if mount_relative.is_empty() {
             self.mount_path.to_string_lossy().to_string()
         } else {
-            format!("{}/{}", self.mount_path.display(), mount_relative)
+            // A root that ends in its own `/` (a mapped drive's `Z:/`) takes no second one.
+            let root = self.mount_path.to_string_lossy();
+            format!("{}/{}", root.strip_suffix('/').unwrap_or(&root), mount_relative)
         }
     }
 
@@ -140,6 +158,24 @@ impl SmbVolume {
     fn below_share_root<'a>(&self, smb_path: &'a str) -> &'a str {
         below_share_root(&self.share_root, smb_path).unwrap_or(smb_path)
     }
+}
+
+/// A drive-led `text` (`Z:`, `Z:/x`, `Z:x`) split into its drive (`Z:`) and what follows
+/// it from its `/` on (`/x`, or `/` for the bare `Z:`), `None` for that part when it's
+/// drive-relative (`Z:x`). `None` for text that isn't drive-led: on a POSIX mount root that
+/// is every path, so nothing here ever reads a POSIX path as a drive.
+fn drive_led(text: &str) -> Option<(&str, Option<&str>)> {
+    let bytes = text.as_bytes();
+    if bytes.len() < 2 || !bytes[0].is_ascii_alphabetic() || bytes[1] != b':' {
+        return None;
+    }
+    let (drive, rest) = text.split_at(2);
+    let below = match rest {
+        "" => Some("/"),
+        rest if rest.starts_with('/') => Some(rest),
+        _ => None,
+    };
+    Some((drive, below))
 }
 
 /// The names below a rooted `text` once `mount_root`'s are stripped off, as

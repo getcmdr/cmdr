@@ -378,6 +378,9 @@ the direct smb2 session on top, keyed by the drive table's id (`smb_mount_identi
 - **Already mapped**: a letter mapped to the same whole share (server by identity, share folded) answers
   `already_mounted`, whoever mapped it. Disconnect (`unmount_smb_shares_from_host`) takes every letter mapped to the
   server's shares through `WNetCancelConnection2W`, unforced, as macOS unmounts Finder's mounts too.
+- **The direct session sits at the letter's root** (`Z:/`, `wnet_rules::drive_root`): `cmdr-smb`'s path conversion
+  reads a drive-led path as absolute on a drive-rooted mount, or `Z:/` went to the server as a share path (real-Windows
+  check, 2026-12-08: "Path not found: Z://Z:/").
 - **Credential Manager, shared with Explorer**: Remember on a server-wide sign-in (`keychain::save_credentials` with no
   share) also writes Windows' own entry, a `CRED_TYPE_DOMAIN_PASSWORD` credential whose target is the host as a UNC path
   names it (`wnet_rules::credential_target`, what `cmdkey /add:<host>` writes), and Forget deletes it

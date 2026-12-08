@@ -1576,6 +1576,10 @@ and reads a `C:` name as a drive, so a share path went to the wrong place there.
   matched by whole components (`//` and `.` names don't count), the rest trimmed as `Components::as_path` trims it. Byte
   for byte `Path::strip_prefix`'s answer on macOS and Linux (a differential harness compared 5,075,828 cases with none
   differing, 2026-11-21); the relative and alias pins in `paths_test.rs` go through `smb_path_of` directly.
+- A drive-rooted mount (Windows' mapped drive, `Z:/`) reads a drive-led path (`Z:/x`, `z:`) as absolute, its letter
+  matched without case, and refuses another drive or a drive-relative `Z:x`. Only for such a mount, so a POSIX mount's
+  reading is unchanged. Without it the pane's `Z:/` went to the server as a share path (real-Windows check, 2026-12-08:
+  "Path not found: Z://Z:/"). `to_display_path` joins with one `/` after a root that ends in its own.
 - Until escapes go live (`cmdr_fs::app_path::ESCAPES_LIVE`), `to_smb_path` reads app text through `listed_text` and
   `app_path_of` builds names through `AppName::from_listed_text`, `RemoteRoot::to_remote`'s rule (#1310,
   `crates/cmdr-fs/DETAILS.md` § "App paths"): a name listed with an escape-range code point reaches the server as

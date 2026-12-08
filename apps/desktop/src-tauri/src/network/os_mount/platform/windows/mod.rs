@@ -63,7 +63,7 @@ pub(crate) fn mount_share_sync(
                     LogPrivate::host(server)
                 );
                 return Ok(MountResult {
-                    mount_path: format!("{letter}:/"),
+                    mount_path: wnet_rules::drive_root(letter),
                     already_mounted: false,
                 });
             }
