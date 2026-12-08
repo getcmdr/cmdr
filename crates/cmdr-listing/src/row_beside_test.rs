@@ -5,7 +5,7 @@ use super::testing::{TestEngine, TestListing, TestListingGuard};
 use cmdr_fs::entry::FileEntry;
 
 fn make_entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/dir/{}", name), false, false)
+    FileEntry::test_row(name, format!("/dir/{}", name), false, false)
 }
 
 fn listing(tag: &str, names: &[&str]) -> TestListingGuard {
@@ -22,7 +22,7 @@ fn beside(guard: &TestListingGuard, name: &str, side: RowBeside, include_hidden:
         .inner
         .get_file_beside(guard.id(), name, side, include_hidden)
         .unwrap()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
 }
 
 #[test]

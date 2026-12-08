@@ -488,7 +488,7 @@ impl CachedListing {
     }
 
     pub(crate) fn forget_entry(&mut self, entry: &FileEntry) {
-        self.scratch_projection.remove(&entry.path);
+        self.scratch_projection.remove(&entry.path.wire());
     }
 
     pub(crate) fn shows(&self, entry: &FileEntry) -> bool {
@@ -501,7 +501,8 @@ impl CachedListing {
         include_hidden: bool,
         filter: Option<&NameFilter>,
     ) -> bool {
-        self.scratch_projection.shows(entry, include_hidden) && filter.is_none_or(|filter| filter.matches(&entry.name))
+        self.scratch_projection.shows(entry, include_hidden)
+            && filter.is_none_or(|filter| filter.matches(&entry.name.wire()))
     }
 
     /// Commit projection drift BEFORE any consumer interprets old row indices.
@@ -518,7 +519,10 @@ impl CachedListing {
                 .iter()
                 .filter(|e| {
                     next.shows(e, self.include_hidden)
-                        && self.name_filter.as_ref().is_none_or(|filter| filter.matches(&e.name))
+                        && self
+                            .name_filter
+                            .as_ref()
+                            .is_none_or(|filter| filter.matches(&e.name.wire()))
                 })
                 .collect();
             super::diff::diff_rows(&old, &new)
@@ -540,7 +544,10 @@ impl CachedListing {
                 .iter()
                 .filter(|e| {
                     next.shows(e, self.include_hidden)
-                        && self.name_filter.as_ref().is_none_or(|filter| filter.matches(&e.name))
+                        && self
+                            .name_filter
+                            .as_ref()
+                            .is_none_or(|filter| filter.matches(&e.name.wire()))
                 })
                 .collect();
             super::diff::diff_rows(&old, &new)

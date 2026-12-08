@@ -13,7 +13,7 @@ use cmdr_fs::volume::DirectoryChange;
 const SERVERS: &str = "smb:///";
 
 fn row(name: &str, path: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), path.to_string(), true, false)
+    FileEntry::test_row(name, path, true, false)
 }
 
 fn servers(tag: &str, volume_id: &str, rows: Vec<FileEntry>) -> TestListingGuard {

@@ -11,7 +11,7 @@ use cmdr_fs::entry::FileEntry;
 fn listing(tag: &str, names: &[&str]) -> TestListingGuard {
     let entries = names
         .iter()
-        .map(|name| FileEntry::new((*name).to_string(), format!("/album/{name}"), false, false))
+        .map(|name| FileEntry::test_row(*name, format!("/album/{name}"), false, false))
         .collect();
     TestListing::new()
         .volume("test")

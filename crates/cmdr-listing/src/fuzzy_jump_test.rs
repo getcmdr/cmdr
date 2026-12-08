@@ -7,7 +7,7 @@ use cmdr_fs::staging::StagingTemp;
 use std::sync::Arc;
 
 fn entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/{}", name), false, false)
+    FileEntry::test_row(name, format!("/{}", name), false, false)
 }
 
 /// The rows a pane shows for a fixture of ordinary names, matching what

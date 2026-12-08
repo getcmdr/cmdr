@@ -33,7 +33,7 @@ fn test_natural_sort_by_name() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["img_1.jpg", "img_2.jpg", "img_10.jpg", "img_20.jpg"]);
 }
 
@@ -52,7 +52,7 @@ fn test_natural_sort_descending() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["file10.txt", "file2.txt", "file1.txt"]);
 }
 
@@ -77,7 +77,7 @@ fn test_directories_first() {
     );
 
     // Directories first, then files, both sorted alphabetically
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["alpha", "docs", "apple.txt", "zebra.txt"]);
 }
 
@@ -98,7 +98,7 @@ fn test_directories_first_descending() {
     );
 
     // Directories still first, but both groups sorted descending
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["docs", "alpha", "zebra.txt", "apple.txt"]);
 }
 
@@ -125,7 +125,7 @@ fn test_sort_by_extension() {
     );
 
     // Order: dotfiles first, then no extension, then by extension alphabetically
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(
         names,
         vec![
@@ -173,7 +173,7 @@ fn extension_sort_follows_the_product_extension_rule() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(
         names,
         vec![
@@ -205,7 +205,7 @@ fn extension_sort_reads_a_detected_package_off_the_entry() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["Notes.zz", "Cmdr.app", "Sketch.mybundle"]);
 }
 
@@ -225,7 +225,7 @@ fn test_extension_sort_same_ext_by_name() {
     );
 
     // Same extension - fall back to name sorting
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["alpha.txt", "beta.txt", "zebra.txt"]);
 }
 
@@ -248,7 +248,7 @@ fn test_sort_by_size_ascending() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["small.txt", "medium.txt", "large.txt"]);
 }
 
@@ -267,7 +267,7 @@ fn test_sort_by_size_descending() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["large.txt", "medium.txt", "small.txt"]);
 }
 
@@ -288,7 +288,7 @@ fn test_sort_by_size_with_directories() {
     );
 
     // Directories first (sorted by name), then files by size
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["dir_a", "dir_b", "small.txt", "medium.txt"]);
 }
 
@@ -311,7 +311,7 @@ fn test_sort_by_modified_ascending() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["oldest.txt", "middle.txt", "newest.txt"]);
 }
 
@@ -330,7 +330,7 @@ fn test_sort_by_modified_descending() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["newest.txt", "middle.txt", "oldest.txt"]);
 }
 
@@ -350,7 +350,7 @@ fn test_sort_by_modified_with_none() {
     );
 
     // None comes first
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["no_date.txt", "has_date.txt", "also_has.txt"]);
 }
 
@@ -436,7 +436,7 @@ fn make_symlink(name: &str, size: Option<u64>) -> FileEntry {
         owner: "testuser".to_string(),
         group: "staff".to_string(),
         icon_id: "symlink".to_string(),
-        ..FileEntry::new(name.to_string(), format!("/{}", name), false, true)
+        ..FileEntry::test_row(name, format!("/{}", name), false, true)
     }
 }
 
@@ -456,7 +456,7 @@ fn test_symlinks_sorted_as_files() {
     );
 
     // Directories first, then symlinks and files sorted together by name
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["dir", "file.txt", "link_to_something.txt"]);
 }
 
@@ -476,7 +476,7 @@ fn test_size_with_none_values() {
     );
 
     // None comes first (treated as 0 or less than any size)
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["no_size.txt", "has_size.txt", "big_size.txt"]);
 }
 
@@ -496,7 +496,7 @@ fn test_size_descending_with_none() {
     );
 
     // Descending: big first, then small, then None last
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["big.txt", "small.txt", "none.txt"]);
 }
 
@@ -515,7 +515,7 @@ fn test_sort_by_created() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["oldest.txt", "middle.txt", "newest.txt"]);
 }
 
@@ -544,7 +544,7 @@ fn test_sort_by_created_places_unknown_dates_first_ascending_and_last_descending
         SortOrder::Ascending,
         DirectorySortMode::LikeFiles,
     );
-    let names: Vec<&str> = ascending.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = ascending.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(
         names,
         ["undated_a.txt", "undated_b.txt", "dated_old.txt", "dated_new.txt"]
@@ -557,7 +557,7 @@ fn test_sort_by_created_places_unknown_dates_first_ascending_and_last_descending
         SortOrder::Descending,
         DirectorySortMode::LikeFiles,
     );
-    let names: Vec<&str> = descending.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = descending.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(
         names,
         ["dated_new.txt", "dated_old.txt", "undated_b.txt", "undated_a.txt"]
@@ -581,7 +581,7 @@ fn test_dotfiles_sorted_before_regular_files_by_name() {
     );
 
     // Directories first (alphabetically, dotdirs before regular), then files
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     // .git comes before build, .gitignore comes before README
     assert_eq!(names, vec![".git", "build", ".gitignore", "README.md"]);
 }
@@ -615,8 +615,8 @@ fn test_entry_comparator_matches_sort_entries_name_asc() {
         DirectorySortMode::LikeFiles,
     ));
 
-    let names_sort: Vec<&str> = via_sort.iter().map(|e| e.name.as_str()).collect();
-    let names_cmp: Vec<&str> = via_cmp.iter().map(|e| e.name.as_str()).collect();
+    let names_sort: Vec<String> = via_sort.iter().map(|e| e.name.wire().into_owned()).collect();
+    let names_cmp: Vec<String> = via_cmp.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names_sort, names_cmp);
 }
 
@@ -644,7 +644,7 @@ fn test_entry_comparator_matches_sort_entries_size_desc_dirs_first() {
         DirectorySortMode::LikeFiles,
     ));
 
-    let names_sort: Vec<&str> = via_sort.iter().map(|e| e.name.as_str()).collect();
-    let names_cmp: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names_sort: Vec<String> = via_sort.iter().map(|e| e.name.wire().into_owned()).collect();
+    let names_cmp: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names_sort, names_cmp);
 }

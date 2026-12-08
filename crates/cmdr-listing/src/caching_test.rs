@@ -37,7 +37,7 @@ pub(super) fn make_entry(name: &str, is_dir: bool, size: Option<u64>) -> FileEnt
         permissions: if is_dir { 0o755 } else { 0o644 },
         owner: "test".to_string(),
         group: "staff".to_string(),
-        ..FileEntry::new(name.to_string(), format!("/test/{}", name), is_dir, false)
+        ..FileEntry::test_row(name, format!("/test/{}", name), is_dir, false)
     }
 }
 
@@ -394,18 +394,8 @@ fn test_remove_entries_by_paths_returns_nothing_for_missing_listing() {
 /// pane navigation stores it), while each entry's `path` is the storage-relative
 /// INNER form (as `MtpVolume::list_directory` produces it).
 fn insert_mtp_style_listing(engine: &Listings, tag: &str) -> TestListingGuard {
-    let inner_notes = FileEntry::new(
-        "notes.txt".to_string(),
-        "/Documents/notes.txt".to_string(),
-        false,
-        false,
-    );
-    let inner_report = FileEntry::new(
-        "report.txt".to_string(),
-        "/Documents/report.txt".to_string(),
-        false,
-        false,
-    );
+    let inner_notes = FileEntry::test_row("notes.txt", "/Documents/notes.txt", false, false);
+    let inner_report = FileEntry::test_row("report.txt", "/Documents/report.txt", false, false);
     insert_test_listing_on_volume(
         engine,
         tag,
@@ -894,7 +884,11 @@ async fn a_slow_refresh_cannot_overwrite_the_listing_a_newer_one_already_wrote()
     };
     tokio::join!(a, b);
 
-    let names: Vec<String> = listing.entries().into_iter().map(|e| e.name).collect();
+    let names: Vec<String> = listing
+        .entries()
+        .into_iter()
+        .map(|e| e.name.wire().into_owned())
+        .collect();
     assert_eq!(
         names,
         vec!["alpha", "bravo", "charlie", "delta.txt"],
@@ -970,6 +964,10 @@ async fn a_storm_of_refreshes_costs_two_reads_of_the_directory_not_one_per_event
         4,
         "six events during one burst must cost two directory reads (one running, one queued), not six"
     );
-    let names: Vec<String> = listing.entries().into_iter().map(|e| e.name).collect();
+    let names: Vec<String> = listing
+        .entries()
+        .into_iter()
+        .map(|e| e.name.wire().into_owned())
+        .collect();
     assert_eq!(names, vec!["alpha", "bravo"], "and the listing still ends settled");
 }

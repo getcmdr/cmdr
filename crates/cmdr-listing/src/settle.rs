@@ -153,8 +153,8 @@ impl Inner {
                     listing
                         .entries()
                         .iter()
-                        .filter(|row| wanted.contains(row.name.as_str()))
-                        .map(|row| (row.name.clone(), row.path.clone()))
+                        .filter(|row| wanted.contains(&*row.name.wire()))
+                        .map(|row| (row.name.wire().into_owned(), row.path.wire().into_owned()))
                         .collect()
                 })
                 .unwrap_or_default()
@@ -163,7 +163,7 @@ impl Inner {
             .map(|owed| {
                 held.get(&owed.name)
                     .cloned()
-                    .or_else(|| owed.observed.path().map(str::to_owned))
+                    .or_else(|| owed.observed.path().map(std::borrow::Cow::into_owned))
             })
             .collect()
     }

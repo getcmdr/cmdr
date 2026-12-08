@@ -29,14 +29,8 @@ use super::testing::{TestEngine, TestListing};
 use cmdr_fs::testing::wait_until_async;
 
 pub(super) fn entry(dir: &AppPath, name: &str) -> FileEntry {
-    FileEntry::new(
-        name.to_string(),
-        dir.join(AppName::from_app_spelling(name).expect("one plain name"))
-            .expect("joins")
-            .into_string(),
-        false,
-        false,
-    )
+    let name = AppName::from_app_spelling(name).expect("one plain name");
+    FileEntry::new(name.to_owned(), dir.join(name).expect("joins"), false, false)
 }
 
 /// One scripted `list_directory` answer: the entries, and a gate the read waits
@@ -94,7 +88,9 @@ impl GatedListVolume {
 
     /// Puts `entry` on the disk a stat sees, replacing what was there.
     pub(super) fn put(&self, entry: FileEntry) {
-        self.disk.lock_ignore_poison().insert(entry.path.clone(), entry);
+        self.disk
+            .lock_ignore_poison()
+            .insert(entry.path.wire().into_owned(), entry);
     }
 
     /// Takes the entry at `path` off the disk a stat sees.
@@ -258,7 +254,7 @@ pub(super) fn spawn_full_refresh(
 }
 
 pub(super) fn names(entries: Vec<FileEntry>) -> Vec<String> {
-    entries.into_iter().map(|e| e.name).collect()
+    entries.into_iter().map(|e| e.name.wire().into_owned()).collect()
 }
 
 fn sort_of(id: &str) -> Vec<String> {

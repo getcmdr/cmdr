@@ -271,8 +271,8 @@ impl Inner {
             let mut result = HashMap::with_capacity(names.len());
 
             for (row, entry) in listing.rows(include_hidden).iter().enumerate() {
-                if lookup.contains(entry.name.as_str()) {
-                    result.insert(entry.name.clone(), row);
+                if lookup.contains(&*entry.name.wire()) {
+                    result.insert(entry.name.wire().into_owned(), row);
                 }
             }
 
@@ -413,7 +413,7 @@ impl Inner {
                 let rows = listing.rows(include_hidden);
                 indices
                     .iter()
-                    .filter_map(|&idx| rows.get(idx).map(|e| e.name.clone()))
+                    .filter_map(|&idx| rows.get(idx).map(|e| e.name.wire().into_owned()))
                     .collect()
             })
         };
@@ -437,10 +437,10 @@ impl Inner {
             Some((0..rows.len()).collect())
         } else {
             selected_filenames.map(|filenames| {
-                let names_to_rows: HashMap<&str, usize> = rows
+                let names_to_rows: HashMap<std::borrow::Cow<'_, str>, usize> = rows
                     .iter()
                     .enumerate()
-                    .map(|(row, entry)| (entry.name.as_str(), row))
+                    .map(|(row, entry)| (entry.name.wire(), row))
                     .collect();
                 filenames
                     .iter()
@@ -534,7 +534,10 @@ impl Inner {
             Ok(SelectionSnapshot {
                 file_count: entries.len() - folder_count,
                 folder_count,
-                paths: entries.into_iter().map(|entry| entry.path.clone()).collect(),
+                paths: entries
+                    .into_iter()
+                    .map(|entry| entry.path.wire().into_owned())
+                    .collect(),
             })
         })
     }
@@ -570,9 +573,9 @@ impl Inner {
             Ok(match selected {
                 Some(selected) => Self::guarded_selected_rows(listing_id, rows, selected)?
                     .into_iter()
-                    .map(|entry| entry.name.clone())
+                    .map(|entry| entry.name.wire().into_owned())
                     .collect(),
-                None => rows.iter().map(|entry| entry.name.clone()).collect(),
+                None => rows.iter().map(|entry| entry.name.wire().into_owned()).collect(),
             })
         })
     }

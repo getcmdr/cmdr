@@ -47,7 +47,7 @@ fn mixed_unicode_normalization_orders_by_the_visible_name() {
 
     // "Dávi*a*d" precedes "Dávi*d*": the `a`/`d` at the fifth character decides,
     // and the normalization spelling of the `á` before it must not.
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec![nfc, nfd]);
 }
 
@@ -98,7 +98,7 @@ fn underscore_sorts_before_digits() {
         every_date(SortColumn::Name, SortOrder::Ascending, DirectorySortMode::LikeFiles),
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(
         names,
         vec!["_cameras", "_years", "2023", "2026-08-27 David pixel pics", "calls",]
@@ -123,7 +123,7 @@ fn accented_letters_sort_beside_their_base_letter() {
         every_date(SortColumn::Name, SortOrder::Ascending, DirectorySortMode::LikeFiles),
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(
         names,
         vec![
@@ -169,8 +169,8 @@ fn the_bulk_sort_and_the_live_comparator_agree_on_unicode_names() {
         every_date(SortColumn::Name, SortOrder::Ascending, DirectorySortMode::LikeFiles),
     ));
 
-    let sorted: Vec<&str> = via_sort.iter().map(|e| e.name.as_str()).collect();
-    let compared: Vec<&str> = via_cmp.iter().map(|e| e.name.as_str()).collect();
+    let sorted: Vec<String> = via_sort.iter().map(|e| e.name.wire().into_owned()).collect();
+    let compared: Vec<String> = via_cmp.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(sorted, compared);
 }
 
@@ -192,7 +192,7 @@ fn test_case_insensitive_sort() {
         every_date(SortColumn::Name, SortOrder::Ascending, DirectorySortMode::LikeFiles),
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["alpha.txt", "BETA.txt", "Zebra.txt"]);
 }
 
@@ -237,7 +237,7 @@ fn golden_order(locale: &str) -> Vec<String> {
         &mut entries,
         every_date(SortColumn::Name, SortOrder::Ascending, DirectorySortMode::LikeFiles),
     );
-    entries.into_iter().map(|e| e.name).collect()
+    entries.into_iter().map(|e| e.name.wire().into_owned()).collect()
 }
 
 /// Pinned so moving the collator from the process-wide language to an injected

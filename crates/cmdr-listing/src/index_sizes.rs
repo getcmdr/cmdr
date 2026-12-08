@@ -93,7 +93,11 @@ impl AskedSizes {
         if listing.published_generation != self.generation {
             return Vec::new();
         }
-        let paths: Vec<String> = self.folders.iter().map(|folder| folder.path.clone()).collect();
+        let paths: Vec<String> = self
+            .folders
+            .iter()
+            .map(|folder| folder.path.wire().into_owned())
+            .collect();
         listing.update_index_sizes_by_path(&paths, |position, entry| {
             let sizes = IndexSizes::of(&self.folders[position]);
             // A row that stopped being a folder in between (a patch) gets none.

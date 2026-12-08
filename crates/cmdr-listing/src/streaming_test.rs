@@ -27,7 +27,7 @@ fn test_entry(name: &str, is_dir: bool) -> FileEntry {
         permissions: if is_dir { 0o755 } else { 0o644 },
         owner: "testuser".to_string(),
         group: "staff".to_string(),
-        ..FileEntry::new(name.to_string(), format!("/{}", name), is_dir, false)
+        ..FileEntry::test_row(name, format!("/{}", name), is_dir, false)
     }
 }
 
@@ -223,7 +223,7 @@ async fn a_foreign_spelling_lands_the_listing_on_the_stored_path() {
             crate::testing::app(stored),
             "keyed under the stored bytes"
         );
-        assert!(cached.entries()[0].path.starts_with(stored));
+        assert!(cached.entries()[0].path.wire().starts_with(stored));
     });
     let stored_paths = sink.stored_paths.lock().unwrap();
     assert_eq!(

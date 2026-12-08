@@ -32,7 +32,7 @@ fn enqueue_diff(listing: &TestListingGuard, changes: Vec<DiffChange>) {
 
 fn make_change(name: &str, index: usize) -> DiffChange {
     DiffChange::removed(
-        FileEntry::new(name.to_string(), format!("/test/{}", name), false, false),
+        FileEntry::test_row(name, format!("/test/{}", name), false, false),
         index,
     )
 }

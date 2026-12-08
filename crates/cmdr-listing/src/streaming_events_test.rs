@@ -37,7 +37,7 @@ async fn a_landed_listing_reports_opening_then_its_read_then_complete() {
         "events-ok",
         Arc::new(InMemoryVolume::with_entries(
             "Ok",
-            vec![FileEntry::new("a.txt".to_string(), "/a.txt".to_string(), false, false)],
+            vec![FileEntry::test_row("a.txt", "/a.txt", false, false)],
         )),
     );
     let listing = TestListingGuard::adopt(&engine, unique_test_id("events-ok"));

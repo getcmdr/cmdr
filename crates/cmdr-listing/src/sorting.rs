@@ -1,5 +1,6 @@
 //! Sorting configuration and logic for file listings.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use cmdr_collation::{NameCollator, NameKey};
@@ -94,8 +95,8 @@ impl EffectiveSort {
 /// point: a name sorts the same way in a search-results pane as it does in a
 /// folder, because there is one comparator and no copy of it anywhere.
 pub trait SortableEntry {
-    /// The row's own filename (the last path component).
-    fn name(&self) -> &str;
+    /// The row's own filename (the last path component), as the text it's listed by.
+    fn name(&self) -> Cow<'_, str>;
     /// How this row's name ranks against another's.
     ///
     /// The default asks the collator live, which is what the one-off callers
@@ -104,7 +105,7 @@ pub trait SortableEntry {
     /// a key built once per row, so a bulk sort pays one key per row instead of
     /// one collation per comparison. `DETAILS.md` § "Collating names".
     fn compare_name(&self, other: &Self, collator: &NameCollator) -> std::cmp::Ordering {
-        collator.compare(self.name(), other.name())
+        collator.compare(&self.name(), &other.name())
     }
     /// Whether the row is a directory.
     fn is_directory(&self) -> bool;
@@ -124,13 +125,13 @@ pub trait SortableEntry {
     /// decides its extension. The default reads the name through the package
     /// list; a row that knows better (`FileEntry::is_package`) says so.
     fn name_kind(&self) -> NameKind {
-        NameKind::by_name(self.name(), self.is_directory())
+        NameKind::by_name(&self.name(), self.is_directory())
     }
 }
 
 impl SortableEntry for FileEntry {
-    fn name(&self) -> &str {
-        &self.name
+    fn name(&self) -> Cow<'_, str> {
+        self.name.wire()
     }
     fn name_kind(&self) -> NameKind {
         FileEntry::name_kind(self)
@@ -185,7 +186,7 @@ struct Keyed<'a, E: ?Sized> {
 }
 
 impl<E: SortableEntry + ?Sized> SortableEntry for Keyed<'_, E> {
-    fn name(&self) -> &str {
+    fn name(&self) -> Cow<'_, str> {
         self.row.name()
     }
     /// The whole point of the wrapper: rank on the prebuilt keys, then apply the
@@ -395,8 +396,8 @@ fn compare_by_column<E: SortableEntry + ?Sized>(
     match sort_by {
         SortColumn::Name => a.compare_name(b, collator),
         SortColumn::Extension => {
-            let (a_dotfile, a_has_ext, a_ext) = extract_extension_for_sort(a.name(), a.name_kind());
-            let (b_dotfile, b_has_ext, b_ext) = extract_extension_for_sort(b.name(), b.name_kind());
+            let (a_dotfile, a_has_ext, a_ext) = extract_extension_for_sort(&a.name(), a.name_kind());
+            let (b_dotfile, b_has_ext, b_ext) = extract_extension_for_sort(&b.name(), b.name_kind());
 
             // Dotfiles first, then no extension, then by extension alphabetically
             match (a_dotfile, b_dotfile) {
@@ -498,7 +499,7 @@ pub fn sort_entries(collator: &Arc<NameCollator>, entries: &mut [FileEntry], sor
             .iter()
             .map(|row| Keyed {
                 row,
-                name_key: collator.key(&row.name),
+                name_key: collator.key(&row.name.wire()),
             })
             .collect();
 
@@ -537,7 +538,7 @@ mod tests {
     use super::*;
 
     fn entry(name: &str) -> FileEntry {
-        FileEntry::new(name.to_string(), format!("/{name}"), false, false)
+        FileEntry::test_row(name, format!("/{name}"), false, false)
     }
 
     /// Reads as if it moved row `i` to `destination[i]`, in every direction a
@@ -558,7 +559,7 @@ mod tests {
             let mut scratch = destination.to_vec();
             apply_permutation(&mut entries, &mut scratch);
 
-            let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+            let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
             assert_eq!(names, expected, "applying {destination:?}");
             assert_eq!(scratch, [0, 1, 2], "{destination:?} left scratch dirty");
         }

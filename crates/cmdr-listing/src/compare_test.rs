@@ -14,12 +14,12 @@ fn file(dir: &str, name: &str, size: u64, modified: u64) -> FileEntry {
     FileEntry {
         size: Some(size),
         modified_at: Some(modified),
-        ..FileEntry::new(name.to_string(), format!("{dir}/{name}"), false, false)
+        ..FileEntry::test_row(name, format!("{dir}/{name}"), false, false)
     }
 }
 
 fn folder(dir: &str, name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("{dir}/{name}"), true, false)
+    FileEntry::test_row(name, format!("{dir}/{name}"), true, false)
 }
 
 fn pane(engine: &Listings, tag: &str, dir: &str, entries: Vec<FileEntry>) -> TestListingGuard {
@@ -74,7 +74,7 @@ fn marked(
     let names = |listing: &TestListingGuard, rows: &[usize]| -> Vec<String> {
         let entries = listing.entries();
         let shown: Vec<&FileEntry> = entries.iter().filter(|e| !e.is_hidden).collect();
-        rows.iter().map(|&row| shown[row].name.clone()).collect()
+        rows.iter().map(|&row| shown[row].name.wire().into_owned()).collect()
     };
     (names(left, &result.left), names(right, &result.right))
 }

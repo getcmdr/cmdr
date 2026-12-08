@@ -12,6 +12,7 @@
 //! `../DETAILS.md` § "Reordered rows".
 
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 #[cfg(test)]
@@ -181,8 +182,8 @@ pub(crate) fn diff_rows(old: &[&FileEntry], new: &[&FileEntry]) -> Vec<DiffChang
     let mut changes = Vec::new();
 
     // Create lookup maps by path
-    let old_map: HashMap<&str, usize> = old.iter().enumerate().map(|(i, e)| (e.path.as_str(), i)).collect();
-    let new_map: HashSet<&str> = new.iter().map(|e| e.path.as_str()).collect();
+    let old_map: HashMap<Cow<'_, str>, usize> = old.iter().enumerate().map(|(i, e)| (e.path.wire(), i)).collect();
+    let new_map: HashSet<Cow<'_, str>> = new.iter().map(|e| e.path.wire()).collect();
 
     // Survivors in NEW order, each carrying where it sat in the old listing.
     let survivors: Vec<(usize, usize)> = new
@@ -190,7 +191,7 @@ pub(crate) fn diff_rows(old: &[&FileEntry], new: &[&FileEntry]) -> Vec<DiffChang
         .enumerate()
         .filter_map(|(new_index, entry)| {
             old_map
-                .get(entry.path.as_str())
+                .get(&*entry.path.wire())
                 .map(|&old_index| (new_index, old_index))
         })
         .collect();
@@ -200,7 +201,7 @@ pub(crate) fn diff_rows(old: &[&FileEntry], new: &[&FileEntry]) -> Vec<DiffChang
     // Additions and survivors, in new-listing order.
     let mut survivor_rank = 0usize;
     for (new_index, new_entry) in new.iter().enumerate() {
-        let Some(&old_index) = old_map.get(new_entry.path.as_str()) else {
+        let Some(&old_index) = old_map.get(&*new_entry.path.wire()) else {
             changes.push(DiffChange::added((*new_entry).clone(), new_index));
             continue;
         };
@@ -215,7 +216,7 @@ pub(crate) fn diff_rows(old: &[&FileEntry], new: &[&FileEntry]) -> Vec<DiffChang
 
     // Find removals (index refers to position in old listing)
     for (old_index, old_entry) in old.iter().enumerate() {
-        if !new_map.contains(old_entry.path.as_str()) {
+        if !new_map.contains(&*old_entry.path.wire()) {
             changes.push(DiffChange::removed((*old_entry).clone(), old_index));
         }
     }

@@ -117,11 +117,10 @@ impl ListingOverlay for StaticOverlay {
     }
 
     fn extra_entries(&self, _volume_id: &str, _volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry> {
+        let name = AppName::from_app_spelling(&self.row).expect("a plain row name");
         vec![FileEntry::new(
-            self.row.clone(),
-            path.join(AppName::from_app_spelling(&self.row).expect("a plain row name"))
-                .expect("a joinable folder")
-                .into_string(),
+            name.to_owned(),
+            path.join(name).expect("a joinable folder"),
             true,
             false,
         )]

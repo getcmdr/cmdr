@@ -22,7 +22,7 @@ use cmdr_fs::testing::{unique_test_id, wait_until_async};
 use cmdr_fs::volume::InMemoryVolume;
 
 fn entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/{name}"), false, false)
+    FileEntry::test_row(name, format!("/{name}"), false, false)
 }
 
 /// The name a volume carries to have the marker overlay decorate it.

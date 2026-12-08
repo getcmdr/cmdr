@@ -242,10 +242,7 @@ mod win32_tests {
             .find(|entry| entry.name == "dup.")
             .expect("the row `dup.`");
         assert_eq!(row.size, Some(2), "the row `dup.` is `dup.`'s own stat");
-        volume
-            .delete(&cmdr_fs::app_path::AppPathBuf::from_wire(&row.path).expect("a row path"))
-            .await
-            .expect("delete the row");
+        volume.delete(&row.path).await.expect("delete the row");
 
         assert_eq!(on_disk(test_dir.native()), names(&[("dup", 1)]), "only `dup.` went");
     }
@@ -318,7 +315,7 @@ mod win32_tests {
         assert_eq!(sizes, [Some(1), Some(2)], "each row is its own file's stat");
         for entry in &listed {
             assert_eq!(entry.name, "a\u{FFFD}b", "today's lossy row");
-            assert!(!entry.path.contains('\\'), "an app path: {}", entry.path);
+            assert!(!entry.path.wire().contains('\\'), "an app path: {}", entry.path);
         }
     }
 
@@ -336,8 +333,12 @@ mod win32_tests {
             crate::reading::list_directory_core(native, cmdr_fs::volume::host::VolumeHost::detached().listings())
                 .expect("a native folder lists");
         for entry in &listed {
-            assert!(!entry.path.contains('\\'), "an app path: {}", entry.path);
-            assert!(entry.path.ends_with(&format!("/{}", entry.name)), "{}", entry.path);
+            assert!(!entry.path.wire().contains('\\'), "an app path: {}", entry.path);
+            assert!(
+                entry.path.wire().ends_with(&format!("/{}", entry.name.wire())),
+                "{}",
+                entry.path
+            );
         }
         let single = crate::reading::get_single_entry(&native.join("a.txt")).expect("stats");
         assert_eq!(single.size, Some(1));

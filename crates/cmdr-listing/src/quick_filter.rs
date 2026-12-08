@@ -142,13 +142,13 @@ impl Inner {
             let selected_names: Vec<String> = {
                 let rows = listing.rows(include_hidden);
                 if marks.all_selected {
-                    rows.iter().map(|entry| entry.name.clone()).collect()
+                    rows.iter().map(|entry| entry.name.wire().into_owned()).collect()
                 } else {
                     marks
                         .selected
                         .unwrap_or_default()
                         .iter()
-                        .filter_map(|&row| rows.get(row).map(|entry| entry.name.clone()))
+                        .filter_map(|&row| rows.get(row).map(|entry| entry.name.wire().into_owned()))
                         .collect()
                 }
             };
@@ -177,10 +177,10 @@ impl Inner {
             let total_count = listing.rows(include_hidden).len();
             let hidden_count = listing.report_hidden_count(include_hidden, total_count);
             let rows = listing.rows(include_hidden);
-            let names_to_rows: HashMap<&str, usize> = rows
+            let names_to_rows: HashMap<std::borrow::Cow<'_, str>, usize> = rows
                 .iter()
                 .enumerate()
-                .map(|(row, entry)| (entry.name.as_str(), row))
+                .map(|(row, entry)| (entry.name.wire(), row))
                 .collect();
             NameFilterResult {
                 accepted: !refused,

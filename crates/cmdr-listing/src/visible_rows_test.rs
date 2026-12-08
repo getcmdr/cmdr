@@ -26,7 +26,7 @@ const ENTRY_COUNT: usize = 20_000;
 const VISIBLE_ROWS: usize = 100;
 
 fn entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/big/{name}"), false, false)
+    FileEntry::test_row(name, format!("/big/{name}"), false, false)
 }
 
 fn big_listing(tag: &str) -> TestListingGuard {
@@ -166,7 +166,7 @@ fn rows_of(listing: &TestListingGuard, include_hidden: bool) -> Vec<String> {
         .get_file_range(listing.id(), RowSpan { start: 0, count: 1_000 }, include_hidden)
         .expect("listing is cached")
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect();
 
     assert_eq!(
@@ -186,7 +186,7 @@ fn rows_of(listing: &TestListingGuard, include_hidden: bool) -> Vec<String> {
                 .inner
                 .get_file_at(listing.id(), row, include_hidden)
                 .expect("listing is cached")
-                .map(|e| e.name)
+                .map(|e| e.name.wire().into_owned())
                 .as_deref(),
             Some(name.as_str()),
             "row {row} reads differently one at a time than in a range"

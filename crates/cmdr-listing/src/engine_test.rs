@@ -16,7 +16,7 @@ use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 const DIR: &str = "/two-engines";
 
 fn entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("{DIR}/{name}"), false, false)
+    FileEntry::test_row(name, format!("{DIR}/{name}"), false, false)
 }
 
 /// Puts a one-row listing under `listing_id` into `engine`'s cache.

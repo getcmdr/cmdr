@@ -6,7 +6,7 @@ use super::testing::{TestEngine, TestListing, TestListingGuard};
 use cmdr_fs::entry::FileEntry;
 
 fn make_entry(name: &str, is_dir: bool) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/dir/{}", name), is_dir, false)
+    FileEntry::test_row(name, format!("/dir/{}", name), is_dir, false)
 }
 
 fn listing(tag: &str, entries: Vec<FileEntry>) -> TestListingGuard {
@@ -31,7 +31,7 @@ fn first_part(guard: &TestListingGuard, name: &str, include_hidden: bool) -> Opt
 }
 
 fn first_part_path(guard: &TestListingGuard, name: &str) -> Option<String> {
-    first_part(guard, name, true).map(|entry| entry.path)
+    first_part(guard, name, true).map(|entry| entry.path.wire().into_owned())
 }
 
 #[test]

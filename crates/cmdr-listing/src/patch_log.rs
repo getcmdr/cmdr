@@ -7,6 +7,7 @@
 //! Pure data, a leaf: the listing holds one, and `settle.rs` acts on what a
 //! landing owes.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use cmdr_fs::entry::FileEntry;
@@ -32,10 +33,10 @@ pub(crate) enum Observed {
 
 impl Observed {
     /// The path a check stats, if there's one to stat.
-    pub(crate) fn path(&self) -> Option<&str> {
+    pub(crate) fn path(&self) -> Option<Cow<'_, str>> {
         match self {
-            Self::Present(entry) => Some(&entry.path),
-            Self::Gone { path } => path.as_deref(),
+            Self::Present(entry) => Some(entry.path.wire()),
+            Self::Gone { path } => path.as_deref().map(Cow::Borrowed),
         }
     }
 }

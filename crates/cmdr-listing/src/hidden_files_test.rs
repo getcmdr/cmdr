@@ -18,7 +18,7 @@ fn make_entry(name: &str, is_dir: bool) -> FileEntry {
         permissions: if is_dir { 0o755 } else { 0o644 },
         owner: "testuser".to_string(),
         group: "staff".to_string(),
-        ..FileEntry::new(name.to_string(), format!("/{}", name), is_dir, false)
+        ..FileEntry::test_row(name, format!("/{}", name), is_dir, false)
     }
 }
 
@@ -97,7 +97,8 @@ async fn test_get_file_range_with_hidden_returns_all() {
     assert_eq!(range.len(), 7, "Should return all 7 entries");
 
     // Verify hidden files are present
-    let names: Vec<&str> = range.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = range.iter().map(|e| e.name.wire().into_owned()).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
     assert!(names.contains(&".hidden_dir"), "Should include .hidden_dir");
     assert!(names.contains(&".hidden_file"), "Should include .hidden_file");
     assert!(names.contains(&".gitignore"), "Should include .gitignore");
@@ -119,7 +120,8 @@ async fn test_get_file_range_without_hidden_excludes_dot_files() {
     assert_eq!(range.len(), 4, "Should return only 4 visible entries");
 
     // Verify hidden files are NOT present
-    let names: Vec<&str> = range.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = range.iter().map(|e| e.name.wire().into_owned()).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
     assert!(!names.contains(&".hidden_dir"), "Should not include .hidden_dir");
     assert!(!names.contains(&".hidden_file"), "Should not include .hidden_file");
     assert!(!names.contains(&".gitignore"), "Should not include .gitignore");
@@ -155,9 +157,9 @@ async fn test_get_file_range_pagination_respects_hidden_filter() {
     // Verify no hidden files in either page
     for entry in page1.iter().chain(page2.iter()) {
         assert!(
-            !entry.name.starts_with('.'),
+            !entry.name.wire().starts_with('.'),
             "Found hidden file {} in non-hidden listing",
-            entry.name
+            entry.name.wire()
         );
     }
 }
@@ -247,9 +249,9 @@ async fn test_get_file_at_index_0_with_hidden_enabled() {
     // With hidden enabled, first entry should be a hidden dir (sorted alphabetically)
     let entry = entry.expect("Should have entry at index 0");
     assert!(
-        entry.name.starts_with('.'),
+        entry.name.wire().starts_with('.'),
         "First entry with hidden enabled should be a hidden file, got {}",
-        entry.name
+        entry.name.wire()
     );
 }
 
@@ -265,7 +267,7 @@ async fn test_get_file_at_index_0_with_hidden_disabled() {
     // With hidden disabled, first entry should be Documents (first visible dir)
     let entry = entry.expect("Should have entry at index 0");
     assert!(
-        !entry.name.starts_with('.'),
+        !entry.name.wire().starts_with('.'),
         "First entry with hidden disabled should NOT be a hidden file"
     );
     assert_eq!(entry.name, "Documents", "First visible entry should be Documents");
@@ -285,7 +287,7 @@ async fn test_get_file_at_index_0_with_hidden_disabled() {
 async fn test_visible_rows_and_fuzzy_jump_agree_on_a_non_dot_hidden_entry() {
     let hidden_no_dot = FileEntry {
         is_hidden: true,
-        ..FileEntry::new("secret_folder".to_string(), "/secret_folder".to_string(), true, false)
+        ..FileEntry::test_row("secret_folder", "/secret_folder", true, false)
     };
     let entries = vec![hidden_no_dot, make_entry("visible.txt", false)];
     let volume = Arc::new(InMemoryVolume::with_entries("TestVolume", entries));

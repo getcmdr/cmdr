@@ -161,7 +161,7 @@ async fn engine_with(index: Arc<ScriptedIndex>, routed: Option<RoutedKind>) -> L
     .index(index)
     .runtime(tokio::runtime::Handle::current())
     .build();
-    let folder = FileEntry::new("photos".to_string(), FOLDER.to_string(), true, false);
+    let folder = FileEntry::test_row("photos", FOLDER, true, false);
     let listing = CachedListing::new(
         &engine.inner,
         "sized".to_string(),

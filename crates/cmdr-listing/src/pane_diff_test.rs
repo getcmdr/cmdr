@@ -22,7 +22,7 @@ fn entry(name: &str, size: u64) -> FileEntry {
     FileEntry {
         size: Some(size),
         permissions: 0o644,
-        ..FileEntry::new(name.to_string(), format!("{DIR}/{name}"), false, false)
+        ..FileEntry::test_row(name, format!("{DIR}/{name}"), false, false)
     }
 }
 
@@ -69,7 +69,7 @@ fn pane(tag: &str, include_hidden: bool, entries: Vec<FileEntry>) -> TestListing
 fn queued(listing: &TestListingGuard) -> Vec<(DiffChangeType, String, usize)> {
     pending_changes(listing.engine(), listing.id())
         .into_iter()
-        .map(|c: DiffChange| (c.change_type, c.entry.name, c.index))
+        .map(|c: DiffChange| (c.change_type, c.entry.name.wire().into_owned(), c.index))
         .collect()
 }
 

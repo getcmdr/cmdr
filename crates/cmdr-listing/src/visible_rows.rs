@@ -69,14 +69,14 @@ impl ScratchProjection {
         Self(
             entries
                 .iter()
-                .filter(|e| cmdr_fs::staging::could_be_hidden_from_listings(&e.name))
+                .filter(|e| cmdr_fs::staging::could_be_hidden_from_listings(&e.name.wire()))
                 .map(|e| {
                     let hidden = previous
                         .0
-                        .get(&e.path)
+                        .get(&*e.path.wire())
                         .filter(|(name, _)| name == &e.name)
-                        .map_or_else(|| hidden_with(&e.name, visibility), |(_, hidden)| *hidden);
-                    (e.path.clone(), (e.name.clone(), hidden))
+                        .map_or_else(|| hidden_with(&e.name.wire(), visibility), |(_, hidden)| *hidden);
+                    (e.path.wire().into_owned(), (e.name.wire().into_owned(), hidden))
                 })
                 .collect(),
         )
@@ -98,12 +98,19 @@ impl ScratchProjection {
     }
 
     pub(crate) fn admit(&mut self, entry: &FileEntry, visibility: ScratchVisibility) {
-        if !cmdr_fs::staging::could_be_hidden_from_listings(&entry.name) {
-            self.0.remove(&entry.path);
-        } else if !self.0.get(&entry.path).is_some_and(|(name, _)| name == &entry.name) {
+        if !cmdr_fs::staging::could_be_hidden_from_listings(&entry.name.wire()) {
+            self.0.remove(&*entry.path.wire());
+        } else if !self
+            .0
+            .get(&*entry.path.wire())
+            .is_some_and(|(name, _)| name == &entry.name)
+        {
             self.0.insert(
-                entry.path.clone(),
-                (entry.name.clone(), hidden_with(&entry.name, visibility)),
+                entry.path.wire().into_owned(),
+                (
+                    entry.name.wire().into_owned(),
+                    hidden_with(&entry.name.wire(), visibility),
+                ),
             );
         }
     }
@@ -113,7 +120,8 @@ impl ScratchProjection {
     }
 
     pub(crate) fn shows(&self, entry: &FileEntry, include_hidden: bool) -> bool {
-        shown_by_setting(entry, include_hidden, None) && !self.0.get(&entry.path).is_some_and(|(_, hidden)| *hidden)
+        shown_by_setting(entry, include_hidden, None)
+            && !self.0.get(&*entry.path.wire()).is_some_and(|(_, hidden)| *hidden)
     }
 }
 
@@ -209,7 +217,7 @@ impl VisibleMap {
             if !shown_by_setting(entry, include_hidden, name_filter) {
                 continue;
             }
-            if cmdr_fs::staging::could_be_hidden_from_listings(&entry.name) {
+            if cmdr_fs::staging::could_be_hidden_from_listings(&entry.name.wire()) {
                 candidates.push(Candidate {
                     entry_index: index as u32,
                     rows_before: settled.len() as u32,
@@ -236,12 +244,12 @@ pub(crate) fn shows(
     name_filter: Option<&NameFilter>,
     visibility: ScratchVisibility,
 ) -> bool {
-    shown_by_setting(entry, include_hidden, name_filter) && !hidden_with(&entry.name, visibility)
+    shown_by_setting(entry, include_hidden, name_filter) && !hidden_with(&entry.name.wire(), visibility)
 }
 
 /// The hidden-file and name-filter predicates, independent of scratch ownership.
 fn shown_by_setting(entry: &FileEntry, include_hidden: bool, name_filter: Option<&NameFilter>) -> bool {
-    (include_hidden || !entry.is_hidden) && name_filter.is_none_or(|filter| filter.matches(&entry.name))
+    (include_hidden || !entry.is_hidden) && name_filter.is_none_or(|filter| filter.matches(&entry.name.wire()))
 }
 
 /// One reader's view of a listing's rows: the settled map, plus the candidates
@@ -346,7 +354,7 @@ impl<'a> VisibleRows<'a> {
     /// The row showing `entries[entry_index]`, or `None` when the pane leaves it out.
     pub(crate) fn row_of_entry(&self, entry_index: usize) -> Option<usize> {
         let entry = self.entries.get(entry_index)?;
-        let shown = if cmdr_fs::staging::could_be_hidden_from_listings(&entry.name) {
+        let shown = if cmdr_fs::staging::could_be_hidden_from_listings(&entry.name.wire()) {
             self.live
                 .binary_search_by_key(&entry_index, |candidate| candidate.entry_index as usize)
                 .is_ok()
@@ -383,7 +391,7 @@ impl<'a> VisibleRows<'a> {
         let mut look_alikes = self
             .iter()
             .enumerate()
-            .filter(|(_, entry)| cmdr_fs::name_fold::fold_name(&entry.name) == key)
+            .filter(|(_, entry)| cmdr_fs::name_fold::fold_name(&entry.name.wire()) == key)
             .map(|(row, _)| row);
         let row = look_alikes.next()?;
         look_alikes.next().is_none().then_some(row)

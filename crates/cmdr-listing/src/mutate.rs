@@ -55,18 +55,18 @@ impl Inner {
         let collator = self.collator();
         let mut cache = self.write_cache();
         let (listing, publish) = cache.get_mut(listing_id)?;
-        if listing.patched_since(&entry.name, since) {
+        if listing.patched_since(&entry.name.wire(), since) {
             return None;
         }
         listing.reconcile_scratch(listing_id, visibility, &publish);
         listing.touch();
-        listing.note_patch(&entry.name, self.read_generation_now(), || {
+        listing.note_patch(&entry.name.wire(), self.read_generation_now(), || {
             Observed::Present(Box::new(entry.clone()))
         });
 
         // Don't insert if an entry with this path already exists. Asked BEFORE
         // `entries_mut` drops the path map, so the guard rides one when it's there.
-        if listing.index_of_path(&entry.path).is_some() {
+        if listing.index_of_path(&entry.path.wire()).is_some() {
             return None;
         }
 
@@ -121,7 +121,7 @@ impl Inner {
                 .map(|(path, index)| match index {
                     Some(index) => {
                         let row = &listing.entries()[*index];
-                        Some((row.name.clone(), row.path.clone()))
+                        Some((row.name.wire().into_owned(), row.path.wire().into_owned()))
                     }
                     None => Some((path.file_name()?.to_str()?.to_owned(), path.to_str()?.to_owned())),
                 })
@@ -198,11 +198,14 @@ impl Inner {
         }
         listing.reconcile_scratch(listing_id, visibility, &publish);
         listing.touch();
-        let found = listing.entries().iter().position(|e| last_name(&e.path) == Some(name));
+        let found = listing
+            .entries()
+            .iter()
+            .position(|e| last_name(&e.path.wire()) == Some(name));
         // A held row is checked through its own path; an unheld name only by
         // trusting this patch, since the notifier's parent may be spelled
         // differently from the listing's (MTP).
-        let row_path = found.map(|idx| listing.entries()[idx].path.clone());
+        let row_path = found.map(|idx| listing.entries()[idx].path.wire().into_owned());
         listing.note_patch(name, self.read_generation_now(), || Observed::Gone { path: row_path });
         let idx = found?;
         let rows = PaneRows {
@@ -245,12 +248,12 @@ impl Inner {
         let collator = self.collator();
         let mut cache = self.write_cache();
         let (listing, publish) = cache.get_mut(listing_id)?;
-        if listing.patched_since(&new_entry.name, since) {
+        if listing.patched_since(&new_entry.name.wire(), since) {
             return None;
         }
         listing.reconcile_scratch(listing_id, visibility, &publish);
         listing.touch();
-        listing.note_patch(&new_entry.name, self.read_generation_now(), || {
+        listing.note_patch(&new_entry.name.wire(), self.read_generation_now(), || {
             Observed::Present(Box::new(new_entry.clone()))
         });
 
@@ -260,7 +263,7 @@ impl Inner {
         // walk. Still true when the mutation lands, because the cache write
         // lock is held across both, and a modify that finds nothing now leaves both
         // maps standing rather than dropping them for a listing it never touched.
-        let idx = listing.index_of_path(&new_entry.path)?;
+        let idx = listing.index_of_path(&new_entry.path.wire())?;
         let old = &listing.entries()[idx];
         let sort_relevant_changed = sort_key_changed(old, &new_entry, &sort);
 
@@ -323,7 +326,7 @@ impl Inner {
         let Some(listing) = cache.get(listing_id) else {
             return;
         };
-        let Some(index) = listing.index_of_path(&entry.path) else {
+        let Some(index) = listing.index_of_path(&entry.path.wire()) else {
             return;
         };
         let cached = &listing.entries()[index];
@@ -358,7 +361,8 @@ impl Inner {
                     continue;
                 };
                 let mut entry = listing.entries()[index].clone();
-                if !cmdr_fs::file_extension::needs_package_lookup(&entry.name) || !entry.set_package(is_package) {
+                let needs_lookup = cmdr_fs::file_extension::needs_package_lookup(&entry.name.wire());
+                if !needs_lookup || !entry.set_package(is_package) {
                     continue;
                 }
                 entry

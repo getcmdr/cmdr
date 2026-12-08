@@ -23,7 +23,7 @@ fn downloads() -> Vec<FileEntry> {
         modified_at: Some(modified),
         added_at: Some(added),
         size: Some(1),
-        ..FileEntry::new(name.to_string(), format!("/{name}"), false, false)
+        ..FileEntry::test_row(name, format!("/{name}"), false, false)
     };
     vec![
         file("old_download.pdf", 300, 1),
@@ -138,14 +138,7 @@ async fn resort_and_the_hidden_toggle_answer_the_effective_column() {
 async fn a_reread_that_gains_the_date_publishes_the_new_effective_column() {
     // No added date on the row itself, so the row reads the same through both
     // volumes and the diff has nothing but the column to say.
-    let one_row = || {
-        vec![FileEntry::new(
-            "only.txt".to_string(),
-            "/only.txt".to_string(),
-            false,
-            false,
-        )]
-    };
+    let one_row = || vec![FileEntry::test_row("only.txt", "/only.txt", false, false)];
     let engine = TestEngine::builder()
         .volume("swapped", volume(SupportedDates::CREATED, one_row()))
         .build();

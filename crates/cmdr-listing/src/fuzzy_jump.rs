@@ -69,7 +69,8 @@ pub(crate) fn find_first_match<'a>(rows: impl Iterator<Item = &'a FileEntry>, qu
     let mut haystack_buf: Vec<char> = Vec::new();
 
     for (visible_idx, entry) in rows.enumerate() {
-        let haystack = Utf32Str::new(&entry.name, &mut haystack_buf);
+        let name = entry.name.wire();
+        let haystack = Utf32Str::new(&name, &mut haystack_buf);
         let Some(score) = pattern.score(haystack, &mut matcher) else {
             continue;
         };

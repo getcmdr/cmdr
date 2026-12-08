@@ -68,7 +68,7 @@ fn a_pattern_with_nothing_to_filter_by_is_no_filter() {
 }
 
 fn entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("{DIR}/{name}"), false, false)
+    FileEntry::test_row(name, format!("{DIR}/{name}"), false, false)
 }
 
 fn sorted(mut entries: Vec<FileEntry>) -> Vec<FileEntry> {
@@ -116,6 +116,8 @@ fn row_names(listing: &TestListingGuard) -> Vec<String> {
                 .expect("listing is cached")
                 .expect("row is within the count")
                 .name
+                .wire()
+                .into_owned()
         })
         .collect()
 }
@@ -286,7 +288,7 @@ fn a_new_file_the_filter_leaves_out_is_nothing_the_pane_hears_about() {
     listing.engine().inner.notify_added(listing.id(), entry("bravo.pdf"));
     let queued: Vec<(DiffChangeType, String, usize)> = pending_changes(listing.engine(), listing.id())
         .into_iter()
-        .map(|c| (c.change_type, c.entry.name, c.index))
+        .map(|c| (c.change_type, c.entry.name.wire().into_owned(), c.index))
         .collect();
     assert_eq!(queued, vec![(DiffChangeType::Add, "bravo.pdf".to_string(), 1)]);
 }
@@ -305,7 +307,7 @@ fn a_batch_diff_speaks_the_filtered_rows() {
     let changes: Vec<(DiffChangeType, String, usize)> =
         compute_diff(&old, &new, false, filter.as_ref(), ScratchVisibility::default())
             .into_iter()
-            .map(|c| (c.change_type, c.entry.name, c.index))
+            .map(|c| (c.change_type, c.entry.name.wire().into_owned(), c.index))
             .collect();
 
     assert_eq!(
@@ -457,7 +459,9 @@ fn a_re_read_that_crossed_a_filter_change_is_diffed_again_in_the_new_rows() {
         .into_iter()
         .flat_map(|batch| batch.changes);
 
-    let rows: Vec<(DiffChangeType, String, usize)> = sent.map(|c| (c.change_type, c.entry.name, c.index)).collect();
+    let rows: Vec<(DiffChangeType, String, usize)> = sent
+        .map(|c| (c.change_type, c.entry.name.wire().into_owned(), c.index))
+        .collect();
     // In the "pdf" rows (alpha.pdf, charlie.pdf) the new file is row 2.
     assert_eq!(rows, vec![(DiffChangeType::Add, "echo.pdf".to_string(), 2)]);
 }

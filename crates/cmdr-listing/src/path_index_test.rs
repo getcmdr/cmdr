@@ -24,7 +24,7 @@ const ENTRY_COUNT: usize = 20_000;
 const CHUNK: usize = 500;
 
 fn entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/big/{name}"), false, false)
+    FileEntry::test_row(name, format!("/big/{name}"), false, false)
 }
 
 fn big_listing(tag: &str) -> TestListingGuard {
@@ -219,7 +219,7 @@ fn tags_land_correctly_after_an_insert_moves_every_index() {
         .entries()
         .iter()
         .filter(|e| e.tags.iter().any(|t| t.name == "Green"))
-        .map(|e| e.path.clone())
+        .map(|e| e.path.wire().into_owned())
         .collect();
     assert_eq!(tagged, vec![target], "the tag landed on the wrong row after an insert");
 }
@@ -451,7 +451,10 @@ fn a_batch_of_removals_reports_pre_removal_indices_highest_first() {
         vec![Some(7), Some(5), Some(2)],
         "removal indices came back in the wrong order"
     );
-    let names: Vec<&str> = removed.iter().map(|(_, entry)| entry.name.as_str()).collect();
+    let names: Vec<String> = removed
+        .iter()
+        .map(|(_, entry)| entry.name.wire().into_owned())
+        .collect();
     assert_eq!(names, ["file-000007.bin", "file-000005.bin", "file-000002.bin"]);
     assert_eq!(listing.entries().len(), ENTRY_COUNT - 3);
 }

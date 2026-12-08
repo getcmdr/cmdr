@@ -9,7 +9,7 @@ use cmdr_fs::entry::FileEntry;
 const DIR: &str = "/test/selection";
 
 fn entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("{DIR}/{name}"), false, false)
+    FileEntry::test_row(name, format!("{DIR}/{name}"), false, false)
 }
 
 fn pane(tag: &str) -> TestListingGuard {
@@ -38,7 +38,7 @@ fn a_watcher_insert_above_the_selection_refuses_the_entries_of_the_old_rows() {
         .selection_entries(&listing.listing_id(), false, &[2], 1)
         .unwrap()
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     assert_eq!(names, vec!["charlie.txt".to_string()]);
 }

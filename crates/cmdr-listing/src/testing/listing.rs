@@ -70,7 +70,7 @@ impl TestListingGuard {
 
     /// This listing's cached entry names, in cache order. The common assertion.
     pub fn entry_names(&self) -> Vec<String> {
-        self.with_listing(|listing| listing.entries().iter().map(|e| e.name.clone()).collect())
+        self.with_listing(|listing| listing.entries().iter().map(|e| e.name.wire().into_owned()).collect())
     }
 
     /// Whether an overlay contributed any of this listing's rows, which makes

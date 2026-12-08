@@ -18,7 +18,7 @@ fn cached(listing: &TestListingGuard, path: &str) -> (bool, String) {
 }
 
 fn names(listing: &TestListingGuard) -> Vec<String> {
-    listing.with_listing(|cached| cached.entries().iter().map(|e| e.name.clone()).collect())
+    listing.with_listing(|cached| cached.entries().iter().map(|e| e.name.wire().into_owned()).collect())
 }
 
 #[test]

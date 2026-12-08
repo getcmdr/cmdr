@@ -29,14 +29,14 @@ fn entry(name: &str, size: u64) -> FileEntry {
     FileEntry {
         size: Some(size),
         permissions: 0o644,
-        ..FileEntry::new(name.to_string(), format!("{DIR}/{name}"), false, false)
+        ..FileEntry::test_row(name, format!("{DIR}/{name}"), false, false)
     }
 }
 
 fn dir(name: &str) -> FileEntry {
     FileEntry {
         permissions: 0o755,
-        ..FileEntry::new(name.to_string(), format!("{DIR}/{name}"), true, false)
+        ..FileEntry::test_row(name, format!("{DIR}/{name}"), true, false)
     }
 }
 
@@ -99,7 +99,7 @@ async fn list(entries: Vec<FileEntry>, include_hidden: bool) -> (TestEngine, Tes
 }
 
 fn root_entry(name: &str, is_dir: bool) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/{name}"), is_dir, false)
+    FileEntry::test_row(name, format!("/{name}"), is_dir, false)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

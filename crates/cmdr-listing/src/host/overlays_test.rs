@@ -31,21 +31,15 @@ impl ListingOverlay for FixedRows {
         self.names
             .iter()
             .map(|name| {
-                FileEntry::new(
-                    (*name).to_string(),
-                    path.join(AppName::from_app_spelling(name).expect("one plain name"))
-                        .expect("joins")
-                        .into_string(),
-                    true,
-                    false,
-                )
+                let name = AppName::from_app_spelling(name).expect("one plain name");
+                FileEntry::new(name.to_owned(), path.join(name).expect("joins"), true, false)
             })
             .collect()
     }
 }
 
 fn real_row(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/anywhere/{name}"), false, false)
+    FileEntry::test_row(name, format!("/anywhere/{name}"), false, false)
 }
 
 fn a_volume() -> Arc<dyn Volume> {
@@ -68,7 +62,8 @@ async fn a_contributor_adds_its_rows_to_the_listing() {
     let added = decorate(&engine, "test", &a_volume(), &at, &mut entries).await;
 
     assert_eq!(added, 2);
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
     assert!(names.contains(&"HEAD") && names.contains(&"config"), "{names:?}");
     assert!(names.contains(&"branches") && names.contains(&"tags"), "{names:?}");
 }
@@ -137,11 +132,10 @@ impl ListingOverlay for MarkerInEntries {
     }
 
     fn extra_entries(&self, _volume_id: &str, _volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry> {
+        let name = AppName::from_app_spelling(MARKER_ROW).expect("one plain name");
         vec![FileEntry::new(
-            MARKER_ROW.to_string(),
-            path.join(AppName::from_app_spelling(MARKER_ROW).expect("one plain name"))
-                .expect("joins")
-                .into_string(),
+            name.to_owned(),
+            path.join(name).expect("joins"),
             true,
             false,
         )]

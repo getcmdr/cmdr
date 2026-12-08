@@ -44,8 +44,8 @@ pub struct SearchSortRow {
 }
 
 impl SortableEntry for SearchSortRow {
-    fn name(&self) -> &str {
-        &self.name
+    fn name(&self) -> std::borrow::Cow<'_, str> {
+        std::borrow::Cow::Borrowed(&self.name)
     }
     fn is_directory(&self) -> bool {
         self.is_directory

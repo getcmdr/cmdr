@@ -15,7 +15,7 @@ fn make_entry(name: &str, is_dir: bool, size: Option<u64>, physical_size: Option
         permissions: if is_dir { 0o755 } else { 0o644 },
         owner: "testuser".to_string(),
         group: "staff".to_string(),
-        ..FileEntry::new(name.to_string(), format!("/{}", name), is_dir, false)
+        ..FileEntry::test_row(name, format!("/{}", name), is_dir, false)
     };
     // Ensure directories don't have file-level size and vice versa
     if is_dir {

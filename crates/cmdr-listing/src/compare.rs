@@ -143,7 +143,8 @@ fn rows_to_mark(
     let (left_files, right_files) = (files(left), files(right));
     let options = options_for(mode);
     let (mut left_marked, mut right_marked) = (Vec::new(), Vec::new());
-    for pair in pair_names(&names(&left_files), &names(&right_files)) {
+    let (left_names, right_names) = (names(&left_files), names(&right_files));
+    for pair in pair_names(&borrowed(&left_names), &borrowed(&right_names)) {
         match pair {
             (Some(l), None) => left_marked.push(left_files[l].0),
             (None, Some(r)) => right_marked.push(right_files[r].0),
@@ -174,8 +175,12 @@ fn files<'a>(rows: &VisibleRows<'a>) -> Vec<(usize, &'a FileEntry)> {
         .collect()
 }
 
-fn names<'a>(files: &[(usize, &'a FileEntry)]) -> Vec<&'a str> {
-    files.iter().map(|(_, entry)| entry.name.as_str()).collect()
+fn names<'a>(files: &[(usize, &'a FileEntry)]) -> Vec<std::borrow::Cow<'a, str>> {
+    files.iter().map(|(_, entry)| entry.name.wire()).collect()
+}
+
+fn borrowed<'a>(names: &'a [std::borrow::Cow<'_, str>]) -> Vec<&'a str> {
+    names.iter().map(|name| &**name).collect()
 }
 
 /// How a mode compares a pair; `None` when it only marks what's missing.

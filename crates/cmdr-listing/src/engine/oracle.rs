@@ -76,7 +76,7 @@ impl Listings {
         Ok(listing
             .entries()
             .iter()
-            .filter(|entry| entry.is_directory && !entry.is_symlink && names.contains(&entry.name))
+            .filter(|entry| entry.is_directory && !entry.is_symlink && names.contains(&*entry.name.wire()))
             .cloned()
             .collect())
     }

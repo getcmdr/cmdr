@@ -124,7 +124,7 @@ impl PathIndex {
             .map(|(index, entry)| {
                 #[cfg(test)]
                 lookup_probe::record_examined();
-                (hasher.hash_one(entry.path.as_str()), index as u32)
+                (hasher.hash_one(&*entry.path.wire()), index as u32)
             })
             .collect();
         by_hash.sort_unstable();

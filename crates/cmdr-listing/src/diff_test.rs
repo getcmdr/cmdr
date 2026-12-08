@@ -11,7 +11,7 @@ fn make_entry(name: &str, size: Option<u64>) -> FileEntry {
         permissions: 0o644,
         owner: "user".to_string(),
         group: "group".to_string(),
-        ..FileEntry::new(name.to_string(), format!("/test/{}", name), false, false)
+        ..FileEntry::test_row(name, format!("/test/{}", name), false, false)
     }
 }
 

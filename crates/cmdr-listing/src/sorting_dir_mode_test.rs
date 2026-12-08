@@ -37,7 +37,7 @@ fn test_dir_sort_like_files_by_recursive_size_ascending() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["small_dir", "medium_dir", "big_dir", "file.txt"]);
 }
 
@@ -57,7 +57,7 @@ fn test_dir_sort_like_files_by_recursive_size_descending() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["big_dir", "medium_dir", "small_dir", "file.txt"]);
 }
 
@@ -77,7 +77,7 @@ fn test_dir_sort_like_files_size_none_sorts_last() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     // known_dir first, then unknown dirs by name, then files
     assert_eq!(names, vec!["known_dir", "also_unknown", "unknown_dir", "file.txt"]);
 }
@@ -98,7 +98,7 @@ fn test_dir_sort_like_files_size_none_sorts_last_descending() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     // Descending: big first, small second, then unknown dirs last (by name, reversed)
     assert_eq!(names, vec!["known_big", "known_small", "unknown_dir", "also_unknown"]);
 }
@@ -134,7 +134,7 @@ fn test_dir_sort_unknown_distinct_from_empty_and_lower_bound() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     // Known by value (0, 100, 5000), then unknowns last by name (not_enriched, unknown_dash).
     assert_eq!(
         names,
@@ -160,7 +160,7 @@ fn test_dir_sort_unknown_sorts_last_descending() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     // Known descending: big(9000), lower_bound(5000), empty(0); unknown last.
     assert_eq!(names, vec!["big", "lower_bound", "empty", "unknown_dash"]);
 }
@@ -180,7 +180,7 @@ fn test_dir_sort_always_by_name_ignores_size() {
         DirectorySortMode::AlwaysByName,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     // Dirs sorted by name ascending, then files by size
     assert_eq!(names, vec!["alpha_dir", "zebra_dir", "file.txt"]);
 }
@@ -200,7 +200,7 @@ fn test_dir_sort_always_by_name_ignores_modified() {
         DirectorySortMode::AlwaysByName,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     // Dirs sorted by name ascending (ignoring modified), then files by modified
     assert_eq!(names, vec!["alpha_dir", "zebra_dir", "file.txt"]);
 }
@@ -221,7 +221,7 @@ fn test_dir_sort_always_by_name_stays_a_to_z_when_size_descends() {
         DirectorySortMode::AlwaysByName,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     // Dirs A→Z whatever the arrow says; only the files follow the descending size
     assert_eq!(names, vec!["alpha_dir", "zebra_dir", "big.txt", "small.txt"]);
 }
@@ -245,7 +245,7 @@ fn test_dir_sort_always_by_name_stays_a_to_z_when_modified_descends() {
         DirectorySortMode::AlwaysByName,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, vec!["alpha_dir", "beta_dir", "zebra_dir", "new.txt", "old.txt"]);
 }
 
@@ -265,7 +265,7 @@ fn test_dir_sort_always_by_name_follows_the_arrow_on_the_name_column() {
         DirectorySortMode::AlwaysByName,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     // Sorting by name IS the name order, so folders reverse along with the files
     assert_eq!(names, vec!["zebra_dir", "alpha_dir", "z.txt", "a.txt"]);
 }
@@ -284,7 +284,7 @@ fn test_dir_sort_like_files_equal_size_secondary_name() {
         DirectorySortMode::LikeFiles,
     );
 
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     // Equal size → secondary sort by name ascending
     assert_eq!(names, vec!["alpha_dir", "zebra_dir"]);
 }
@@ -293,8 +293,8 @@ fn test_dir_sort_like_files_equal_size_secondary_name() {
 // Folders mixed with files ("Show folders first" off)
 // ============================================================================
 
-fn names(entries: &[FileEntry]) -> Vec<&str> {
-    entries.iter().map(|e| e.name.as_str()).collect()
+fn names(entries: &[FileEntry]) -> Vec<String> {
+    entries.iter().map(|e| e.name.wire().into_owned()).collect()
 }
 
 #[test]

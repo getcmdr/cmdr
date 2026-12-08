@@ -102,7 +102,7 @@ impl Drop for InFlight<'_> {
 }
 
 fn entry(i: usize) -> FileEntry {
-    FileEntry::new(format!("file-{i}.txt"), format!("/file-{i}.txt"), false, false)
+    FileEntry::test_row(format!("file-{i}.txt"), format!("/file-{i}.txt"), false, false)
 }
 
 impl Volume for SilentServerVolume {

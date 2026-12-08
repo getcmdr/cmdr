@@ -25,7 +25,7 @@ fn file(name: &str, size: u64, date: u64) -> FileEntry {
         created_at: Some(date),
         added_at: Some(date),
         permissions: 0o644,
-        ..FileEntry::new(name.to_string(), format!("{DIR}/{name}"), false, false)
+        ..FileEntry::test_row(name, format!("{DIR}/{name}"), false, false)
     }
 }
 
@@ -84,7 +84,7 @@ fn shown(listing: &TestListingGuard) -> Vec<(String, Option<u64>)> {
         .get_file_range(listing.id(), super::RowSpan { start: 0, count: 100 }, true)
         .expect("the listing is cached")
         .into_iter()
-        .map(|entry| (entry.name, entry.size))
+        .map(|entry| (entry.name.wire().into_owned(), entry.size))
         .collect()
 }
 

@@ -247,7 +247,7 @@ impl Inner {
     /// [`Self::notify_added`]'s upsert, skipped when `since` says a newer patch
     /// already wrote the name (`Inner::insert_entry_sorted_since`).
     pub(crate) fn upsert_entry(&self, listing_id: &str, mut entry: FileEntry, since: Option<ReadGeneration>) {
-        if self.has_entry(listing_id, &entry.path) {
+        if self.has_entry(listing_id, &entry.path.wire()) {
             // Preserve already-loaded Finder tags across this re-stat (see `carry_forward_deferred`).
             self.carry_forward_deferred(listing_id, &mut entry);
             let _ = self.update_entry_sorted_since(listing_id, entry, since);

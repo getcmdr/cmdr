@@ -15,7 +15,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 fn entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/{name}"), false, false)
+    FileEntry::test_row(name, format!("/{name}"), false, false)
 }
 
 /// A listing of one ordinary file plus `temp_name`.

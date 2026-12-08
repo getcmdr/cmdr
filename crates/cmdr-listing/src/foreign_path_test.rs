@@ -48,7 +48,7 @@ async fn a_foreign_spelling_lists_the_stored_directory_under_its_stored_path() {
     assert_eq!(listed.stored_spelling_of(app(FOREIGN)).as_deref(), Some(app(STORED)));
     let child = &listed.entries.first().expect("the photo is listed").path;
     assert!(
-        child.starts_with(STORED),
+        child.wire().starts_with(STORED),
         "{child} must carry the stored spelling of its directory"
     );
 }
@@ -98,7 +98,7 @@ async fn a_backend_swap_respells_an_open_listing_and_its_entries() {
     let engine = TestEngine::builder()
         .volume(&volume_id, std::sync::Arc::new(volume))
         .build();
-    let kernel_entry = FileEntry::new("photo.jpg".to_string(), format!("{FOREIGN}/photo.jpg"), false, false);
+    let kernel_entry = FileEntry::test_row("photo.jpg", format!("{FOREIGN}/photo.jpg"), false, false);
     let listing = TestListing::new()
         .volume(&volume_id)
         .path(FOREIGN)
@@ -115,7 +115,7 @@ async fn a_backend_swap_respells_an_open_listing_and_its_entries() {
 
     listing.with_listing(|cached| {
         assert_eq!(cached.path.as_path(), app(STORED));
-        let paths: Vec<&str> = cached.entries().iter().map(|e| e.path.as_str()).collect();
+        let paths: Vec<String> = cached.entries().iter().map(|e| e.path.wire().into_owned()).collect();
         assert_eq!(
             paths,
             vec![format!("{STORED}/photo.jpg")],

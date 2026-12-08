@@ -127,7 +127,7 @@ async fn a_file_removed_while_a_reread_was_reading_stays_gone_after_it_lands() {
     let gate = hold_next_read(&volume, both);
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
-    volume.delete(&entry(&dir, "bravo").path);
+    volume.delete(&entry(&dir, "bravo").path.wire());
     engine.observe_children(&listing.listing_id(), vec![(child(&dir, "bravo"), None)]);
     assert_eq!(names(listing.entries()), ["alpha"]);
 
@@ -239,7 +239,10 @@ async fn more_patches_than_the_log_holds_fall_back_to_one_more_reread() {
 
     engine.observe_children(
         &listing.listing_id(),
-        burst.iter().map(|e| (child(&dir, &e.name), Some(e.clone()))).collect(),
+        burst
+            .iter()
+            .map(|e| (child(&dir, &e.name.wire()), Some(e.clone())))
+            .collect(),
     );
 
     gate.notify_one();
@@ -336,7 +339,7 @@ async fn a_check_that_saw_a_file_does_not_bring_it_back_after_a_newer_remove() {
     })
     .await;
 
-    volume.delete(&entry(&dir, "bravo").path);
+    volume.delete(&entry(&dir, "bravo").path.wire());
     engine.observe_children(&listing.listing_id(), vec![(child(&dir, "bravo"), None)]);
     stat_gate.notify_waiters();
     refresh.await.expect("the refresh ends");
@@ -389,7 +392,7 @@ async fn a_stat_that_cannot_tell_twice_keeps_what_the_patch_saw_with_no_extra_re
     volume
         .unanswerable
         .lock_ignore_poison()
-        .insert(entry(&dir, "bravo").path);
+        .insert(entry(&dir, "bravo").path.wire().into_owned());
     let gate = hold_next_read(&volume, vec![entry(&dir, "alpha")]);
     let refresh = start_refresh(&engine, &volume, &listing).await;
 

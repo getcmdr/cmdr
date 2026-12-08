@@ -119,7 +119,7 @@ fn added_sorts_by_added_date_with_unknown_dates_first_ascending() {
         SortOrder::Ascending,
         DirectorySortMode::LikeFiles,
     );
-    let names: Vec<&str> = ascending.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = ascending.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(
         names,
         ["undated_a.txt", "undated_b.txt", "added_old.txt", "added_new.txt"]
@@ -132,7 +132,7 @@ fn added_sorts_by_added_date_with_unknown_dates_first_ascending() {
         SortOrder::Descending,
         DirectorySortMode::LikeFiles,
     );
-    let names: Vec<&str> = descending.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = descending.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(
         names,
         ["added_new.txt", "added_old.txt", "undated_b.txt", "undated_a.txt"]
@@ -155,7 +155,7 @@ fn a_fallback_sorts_by_modified() {
         modified_only(),
     );
     super::sorting::sort_entries(&collator, &mut entries, sort);
-    let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = entries.iter().map(|e| e.name.wire().into_owned()).collect();
     assert_eq!(names, ["added_last.txt", "added_middle.txt", "added_first.txt"]);
 }
 
