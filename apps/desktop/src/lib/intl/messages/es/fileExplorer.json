@@ -414,7 +414,7 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
-  "fileExplorer.typeToJump.quickFindHint": "{shortcut} para buscar en subcarpetas",
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> para buscar en subcarpetas",
   "@fileExplorer.typeToJump.quickFindHint": {
     "sourceHash": "0b32724"
   },

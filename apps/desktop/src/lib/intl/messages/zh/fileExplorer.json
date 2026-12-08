@@ -411,7 +411,7 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
-  "fileExplorer.typeToJump.quickFindHint": "{shortcut} 搜索子文件夹",
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> 搜索子文件夹",
   "@fileExplorer.typeToJump.quickFindHint": {
     "sourceHash": "0b32724"
   },

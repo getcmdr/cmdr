@@ -633,12 +633,12 @@ GitHub #85 asked for a FreeCommander-style quick search: type in a pane, get eve
 on it. Everything that needs is above; what was missing was a keyboard path into it. `search.quickFind` supplies one and
 adds no search machinery of its own:
 
-1. The handler (`routes/(main)/command-handlers/app-dialog-handlers.ts`) takes the pane's type-to-jump buffer whole
-   (`ExplorerAPI.takeJumpBuffer()`, see `file-explorer/pane/DETAILS.md` § Quick find) and passes it to
-   `applySearchPrefill` as a filename query with an EMPTY scope, so the scope ladder resolves the focused pane's current
-   folder per run and no machine-specific path reaches a saved recent search. `isDirectory: null` clears a stale
-   type/size/date chip from an earlier session. An empty buffer is the same flow: `hasRunnableQuery` is false, so the
-   dialog rests on its empty state with nothing typed yet.
+1. The handler (`routes/(main)/command-handlers/app-dialog-handlers.ts`) takes what was typed in the pane, the quick
+   filter's pattern or the jump buffer (`ExplorerAPI.takeTypedPattern()`, see `file-explorer/pane/DETAILS.md`), and
+   passes it to `applySearchPrefill` as a filename query with an EMPTY scope, so the scope ladder resolves the focused
+   pane's current folder per run and no machine-specific path reaches a saved recent search. `isDirectory: null` clears
+   a stale type/size/date chip from an earlier session. Nothing typed is the same flow: `hasRunnableQuery` is false, so
+   the dialog rests on its empty state with nothing typed yet.
 2. `armAutoPromote()` (`snapshot-promotion.ts`) sets a one-shot module flag, and the dialog opens and auto-runs through
    the existing `runOnMount` path.
 3. `SearchDialog`'s auto-promote effect consumes the arm on the first LIVE run (`liveRun !== null`) and promotes that

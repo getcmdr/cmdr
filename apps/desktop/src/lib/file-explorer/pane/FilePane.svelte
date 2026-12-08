@@ -24,6 +24,7 @@
     } from '#lib/tauri-commands/index.js'
     import { createTypeToJumpController } from './type-to-jump/type-to-jump-controller.svelte'
     import TypeToJumpIndicator from './type-to-jump/TypeToJumpIndicator.svelte'
+    import { takeTypedPattern as takeTypedPatternFrom } from './type-to-jump/typed-pattern'
     import { createQuickFilterController } from './type-to-jump/quick-filter-controller.svelte'
     import { createListingUpdateQueue } from './listing/listing-update-queue'
     import { maybeShowQuickFilterIntro } from './type-to-jump/quick-filter-intro'
@@ -991,15 +992,9 @@
         jump.backspace()
     }
 
-    /**
-     * Reads the type-to-jump buffer and clears it in one step, so a caller that
-     * escalates what was typed into something else (quick find) can't leave the
-     * indicator up or let the next keystroke extend a buffer already consumed.
-     */
-    export function takeJumpBuffer(): string {
-        const buffer = jump.buffer
-        jump.clearJumpState()
-        return buffer
+    /** What the person typed, filter pattern or jump buffer, for quick find (`typed-pattern.ts`). */
+    export function takeTypedPattern(): string {
+        return takeTypedPatternFrom(quickFilter, jump)
     }
 
     // Whether the Backspace being held edited a pattern (`routeTypingKey`); per pane, not reactive.

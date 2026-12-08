@@ -492,13 +492,16 @@ types the same space plain Space does; an unbound one stays a space. Both the DO
 widening — landmine L9, keep them identical. These two class-of-key matchers are the one exception to the whole-combo
 rule (`cmdr/no-raw-key-match`, parent `src/CLAUDE.md`): they classify a key, they don't test a combo.
 
-**Quick find escalates the jump buffer, and neither intercept knows.** `takeJumpBuffer()` (FilePane → `pane-commands` →
-`DualPaneExplorer` → `ExplorerAPI`) reads the buffer and clears it in one step, so the `search.quickFind` handler can
-carry what the user typed into a search of the current folder and everything under it without leaving the indicator up
-or letting the next keystroke extend a buffer already spent. The escalation combo needs no intercept change: both
-`isTypeToJumpChar` and `isPrintableJumpContinuation` bail on `metaKey || ctrlKey || altKey`, so a modified combo bubbles
-to the global dispatcher untouched: landmine L9 stays a two-line mirror. What happens after the handler (the prefill,
-the auto-promotion into a snapshot pane) is `apps/desktop/src/lib/search/DETAILS.md`.
+**Quick find escalates what was typed, and neither intercept knows.** `takeTypedPattern()` (FilePane → `pane-commands` →
+`DualPaneExplorer` → `ExplorerAPI`, rule in `type-to-jump/typed-pattern.ts`) hands the `search.quickFind` handler the
+quick filter's pattern when one is on, else the jump buffer, read and cleared in one step so the indicator goes and the
+next keystroke can't extend a buffer already spent. A ⌃S session's pattern lives in one of the two, so it's covered. The
+filter stays on: the results pane is a listing of its own, and a search that finds nothing leaves the filter where it
+was. Both badges carry a hint naming the key (`TypeToJumpIndicator`, a `ShortcutChip` in a `<Trans>` tag) while they
+hold a pattern. The escalation combo needs no intercept change: both `isTypeToJumpChar` and
+`isPrintableJumpContinuation` bail on a command modifier, and `routeFilterKey` lets a modified key fall through, so ⌘⇧F
+bubbles to the global dispatcher untouched: landmine L9 stays a two-line mirror. What happens after the handler (the
+prefill, the auto-promotion into a snapshot pane) is `apps/desktop/src/lib/search/DETAILS.md`.
 
 **"Up" out of a snapshot pane walks Back.** `navigateHistory`'s `'parent'` arm delegates to `navigateToParent()`, which
 can only no-op on a `search-results://<id>` path: `navigateSnapshot` commits the snapshot url as both path and

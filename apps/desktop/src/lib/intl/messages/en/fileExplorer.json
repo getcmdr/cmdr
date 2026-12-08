@@ -653,11 +653,11 @@
     "description": "Visible label before the typed characters in the quick-filter indicator, shown while typing narrows the file list to matching names (the typed text follows in its own styled span). Keep the gap before the typed text (a trailing space, or nothing after a full-width colon). It's the same word as the Filter option in Settings (settings.fileExplorer.typeToJump.mode.opt.filter).",
     "screenshot": "quick-filter-badge.png"
   },
-  "fileExplorer.typeToJump.quickFindHint": "{shortcut} to search subfolders",
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> to search subfolders",
   "@fileExplorer.typeToJump.quickFindHint": {
-    "description": "Hint next to the typed characters in the type-to-jump indicator. Shows which shortcut turns what they typed into a recursive search of the current folder. {shortcut} is the key combination.",
+    "description": "Hint in the small badge at the bottom-right of a file pane, shown while the user has typed letters to filter or jump. Pressing the key carries what they typed into a search of the current folder and every folder inside it, with the results shown in the pane. The empty <key></key> tag is where the app inserts a keyboard-key pill showing the shortcut (a styled chip); keep the tag, it has no text of its own.",
     "placeholders": {
-      "shortcut": "the key combination bound to the quick find command"
+      "key": "position of the inline keyboard-shortcut pill (a styled chip the app fills in); keep the empty wrapper tag"
     }
   },
   "fileExplorer.searchResults.unavailableTitle": "Search results no longer available",

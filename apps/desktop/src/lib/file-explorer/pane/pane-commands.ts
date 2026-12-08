@@ -648,14 +648,14 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     await paneRef.syncStateToMcpNow()
   }
 
-  /** Reads and clears the focused pane's type-to-jump buffer. Empty string when there's no pane or nothing typed. */
-  function takeJumpBuffer(): string {
-    return access.getPaneRef(access.getFocusedPane())?.takeJumpBuffer() ?? ''
+  /** What the focused pane's person typed, for quick find. Empty string when there's no pane or nothing typed. */
+  function takeTypedPattern(): string {
+    return access.getPaneRef(access.getFocusedPane())?.takeTypedPattern() ?? ''
   }
 
   return {
     confirmDialog,
-    takeJumpBuffer,
+    takeTypedPattern,
     toggleVolumeChooser,
     openVolumeChooser,
     toggleFavoritesMenu,

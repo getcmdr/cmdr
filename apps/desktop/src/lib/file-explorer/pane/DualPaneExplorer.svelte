@@ -1107,9 +1107,9 @@
         return paneCommands.getFocusedPane()
     }
 
-    /** Reads and clears the focused pane's type-to-jump buffer (what quick find escalates). */
-    export function takeJumpBuffer(): string {
-        return paneCommands.takeJumpBuffer()
+    /** What was typed in the focused pane, filter pattern or jump buffer (what quick find carries). */
+    export function takeTypedPattern(): string {
+        return paneCommands.takeTypedPattern()
     }
 
     /** Shift keyboard focus to a pane (store-level; no DOM re-anchor, matching `restoreFocus`). */

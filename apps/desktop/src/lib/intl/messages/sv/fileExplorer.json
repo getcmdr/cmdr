@@ -414,7 +414,7 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
-  "fileExplorer.typeToJump.quickFindHint": "{shortcut} för att söka i undermappar",
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> för att söka i undermappar",
   "@fileExplorer.typeToJump.quickFindHint": {
     "sourceHash": "0b32724"
   },

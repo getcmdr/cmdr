@@ -414,7 +414,7 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
-  "fileExplorer.typeToJump.quickFindHint": "{shortcut} durchsucht Unterordner",
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> durchsucht Unterordner",
   "@fileExplorer.typeToJump.quickFindHint": {
     "sourceHash": "0b32724"
   },

@@ -414,7 +414,7 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
-  "fileExplorer.typeToJump.quickFindHint": "{shortcut} pour chercher dans les sous-dossiers",
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> pour chercher dans les sous-dossiers",
   "@fileExplorer.typeToJump.quickFindHint": {
     "sourceHash": "0b32724"
   },

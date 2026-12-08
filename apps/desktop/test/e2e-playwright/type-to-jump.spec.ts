@@ -189,6 +189,27 @@ test.describe('Type-to-jump', () => {
     expect(await tauriPage.isVisible(INDICATOR)).toBe(false)
   })
 
+  test('quick find carries the quick filter pattern too, since Filter is the default typing mode', async ({
+    tauriPage,
+  }) => {
+    await ensureAppReady(tauriPage)
+    await ensureMcpClient(tauriPage)
+    await mcpCall('set_setting', { id: 'fileExplorer.typeToJump.mode', value: 'filter' })
+    await typeChars(tauriPage, 'file')
+    await tauriPage.waitForSelector(INDICATOR, 3000)
+
+    await dispatchMenuCommand(tauriPage, 'search.quickFind')
+
+    const landed = await pollUntil(
+      tauriPage,
+      async () =>
+        (await tauriPage.count('.file-pane.is-focused .file-entry[data-filename=".."]')) === 0 &&
+        (await tauriPage.count('.file-pane.is-focused .file-entry[data-filename*="/file"]')) > 0,
+      waitBudget(15000),
+    )
+    expect(landed).toBe(true)
+  })
+
   test('switching pane clears the previous pane indicator', async ({ tauriPage }) => {
     await ensureAppReady(tauriPage)
     await useJumpMode(tauriPage)

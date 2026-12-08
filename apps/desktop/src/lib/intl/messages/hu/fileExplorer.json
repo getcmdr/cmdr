@@ -413,7 +413,7 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
-  "fileExplorer.typeToJump.quickFindHint": "{shortcut}: keresés az almappákban",
+  "fileExplorer.typeToJump.quickFindHint": "<key></key>: keresés az almappákban",
   "@fileExplorer.typeToJump.quickFindHint": {
     "sourceHash": "0b32724"
   },

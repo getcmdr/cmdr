@@ -215,11 +215,11 @@ export interface ExplorerAPI {
   ) => Promise<void>
   getFocusedPane: () => 'left' | 'right'
   /**
-   * Reads and clears the focused pane's type-to-jump buffer, so quick find can
-   * carry what the user already typed into the search without leaving the
-   * indicator up. Empty string when nothing was typed.
+   * What the person typed in the focused pane, the quick filter's pattern or the
+   * jump buffer (taken whole, so its indicator goes), for quick find to carry into
+   * the search. Empty string when nothing was typed.
    */
-  takeJumpBuffer: () => string
+  takeTypedPattern: () => string
   /**
    * Shifts keyboard focus to `pane`. Same store update the pane-switch paths use,
    * without re-anchoring DOM focus. The downloads "jump to file" flow uses it to

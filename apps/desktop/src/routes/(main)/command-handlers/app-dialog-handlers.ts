@@ -37,16 +37,16 @@ export const appDialogHandlers = {
   },
 
   /**
-   * Quick find (⌘⇧F): carry what the pane's type-to-jump buffer holds into a
+   * Quick find (⌘⇧F): carry what was typed in the pane (filter or jump) into a
    * filename search of the current folder and everything under it, and let the
    * first live batch promote itself into the pane. An empty scope keeps the
    * default (the focused pane's current folder, resolved per run), so no
-   * machine-specific path reaches a saved recent search; an empty buffer is the
+   * machine-specific path reaches a saved recent search; nothing typed is the
    * same flow with nothing typed yet, and rests on the dialog's empty state.
    */
   'search.quickFind': ({ ctx, explorerRef }) => {
     applySearchPrefill({
-      query: explorerRef?.takeJumpBuffer() ?? '',
+      query: explorerRef?.takeTypedPattern() ?? '',
       mode: 'filename',
       scope: '',
       isDirectory: null,
