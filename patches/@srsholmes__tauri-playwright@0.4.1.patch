@@ -27,10 +27,22 @@ index a50f0fe4933400d3f3d0d72cd5c60533bd1e5df6..ce3b5f3cfc8b098813378ebdc5957122
  /**
   * Test mode selector.
 diff --git a/dist/index.js b/dist/index.js
-index dfce42c7d727c70acaa4d0172f43ffc45b551f39..0a88928383dae68626a8a4036c1e5d4b397d7b39 100644
+index dfce42c7d727c70acaa4d0172f43ffc45b551f39..0b72659f0e90d1e2695e9bb6bab4f9bb043cfa81 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -1653,10 +1653,13 @@ var TauriProcessManager = class {
+@@ -435,6 +435,11 @@ var PluginClient = class {
+       }
+       this.socket.on("connect", () => {
+         this.readline = createInterface({ input: this.socket });
++        // readline re-emits its input's errors, and with no listener a reset connection (a TCP
++        // app that exits answers with RST, where a Unix socket closes cleanly) is thrown at the
++        // test as an uncaught `read ECONNRESET`. A dead app shows up as an unanswered command instead.
++        this.readline.on("error", () => {
++        });
+         this.readline.on("line", (line) => {
+           if (this.waitingForResponse) {
+             const cb = this.waitingForResponse;
+@@ -1653,10 +1658,13 @@ var TauriProcessManager = class {
  
  // src/fixture.ts
  function createTauriTest(config) {
@@ -47,7 +59,7 @@ index dfce42c7d727c70acaa4d0172f43ffc45b551f39..0a88928383dae68626a8a4036c1e5d4b
          if (config.ipcMocks) {
            await page.addInitScript(generateIpcMockScript(config.ipcMocks, config.ipcContext));
          } else {
-@@ -1690,7 +1693,21 @@ function createTauriTest(config) {
+@@ -1690,7 +1698,21 @@ function createTauriTest(config) {
          let tauriPage;
          try {
            const socketPath = config.mcpSocket ?? "/tmp/tauri-playwright.sock";
@@ -70,7 +82,7 @@ index dfce42c7d727c70acaa4d0172f43ffc45b551f39..0a88928383dae68626a8a4036c1e5d4b
              const parts = config.tauriCommand.split(" ");
              processManager = new TauriProcessManager({
                command: parts[0],
-@@ -1705,8 +1722,10 @@ function createTauriTest(config) {
+@@ -1705,8 +1727,10 @@ function createTauriTest(config) {
              const pm = new TauriProcessManager({ socketPath });
              await pm.waitForSocket(3e4);
            }
@@ -83,7 +95,7 @@ index dfce42c7d727c70acaa4d0172f43ffc45b551f39..0a88928383dae68626a8a4036c1e5d4b
            const ping = await client.send({ type: "ping" });
            if (!ping.ok) {
              throw new Error("Plugin ping failed");
-@@ -1765,7 +1784,11 @@ function createTauriTest(config) {
+@@ -1765,7 +1789,11 @@ function createTauriTest(config) {
            processManager?.stop();
          }
        }

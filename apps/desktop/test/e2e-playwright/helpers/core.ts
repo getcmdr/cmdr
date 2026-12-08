@@ -13,6 +13,7 @@
  * - evaluate() takes a string expression, not a function
  */
 
+import { execFileSync } from 'node:child_process'
 import { waitBudget } from '../wait-budget.js'
 import { expect } from '@playwright/test'
 import type { TauriPage, BrowserPageAdapter } from '@srsholmes/tauri-playwright'
@@ -39,10 +40,27 @@ export const PRIMARY_KEY_FLAG = CTRL_OR_META === 'Meta' ? 'metaKey' : 'ctrlKey'
 
 /**
  * Name of the local root volume in cmdr's volume picker. Linux Docker images
- * report it as "Root"; macOS uses "Macintosh HD". This must match the literal
- * `cmdr://state` volume entry for `mcp-volume-select` to pick the right one.
+ * report it as "Root"; macOS uses "Macintosh HD"; Windows names the system
+ * drive the way Explorer does (`windowsSystemDriveName`). This must match the
+ * literal `cmdr://state` volume entry for `mcp-volume-select` to pick the right one.
  */
-export const LOCAL_VOLUME_NAME = process.platform === 'linux' ? 'Root' : 'Macintosh HD'
+export const LOCAL_VOLUME_NAME =
+  process.platform === 'linux' ? 'Root' : process.platform === 'win32' ? windowsSystemDriveName() : 'Macintosh HD'
+
+/**
+ * The system drive's switcher name, `<label> (C:)` or a bare `C:` with no label: what
+ * `WindowsDrive::display_name` (`crates/cmdr-fs/src/volume/windows_volume_ids.rs`) shows for
+ * a fixed disk. The label is the machine's, so it's read here rather than pinned.
+ */
+function windowsSystemDriveName(): string {
+  const letter = (process.env.SystemDrive ?? 'C:').replace(/:.*$/, '')
+  const label = execFileSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', `(Get-Volume -DriveLetter ${letter}).FileSystemLabel`],
+    { encoding: 'utf8' },
+  ).trim()
+  return label === '' ? `${letter}:` : `${label} (${letter}:)`
+}
 
 // ── Key name mapping ────────────────────────────────────────────────────────
 

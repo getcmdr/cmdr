@@ -222,12 +222,21 @@ test.describe('Windows smoke', () => {
 
 // LAST, and on the bare `captureTest`: it ends the app on purpose, which the auto fixtures'
 // dead-app breaker and leak guard would report as a failure. The launcher then checks the
-// process exited, and with code 0 (`scripts/e2e-windows.sh`).
-captureTest('quits cleanly from the menu bar', async ({ tauriPage }) => {
-  captureTest.skip(process.platform === 'darwin', 'macOS draws the system menu bar, not the page')
-  await ensureAppReady(tauriPage)
-  await openBarMenuHolding(tauriPage, 'quit')
-  await tauriPage.evaluate(`document.querySelector(${JSON.stringify(QUIT_ROW)}).click()`)
-  // Gone means the plugin stops answering: the process is on its way out.
-  await expect.poll(() => pingAppSocket(waitBudget(1000)), { timeout: waitBudget(15000) }).not.toBeNull()
+// process exited, and with code 0 (`scripts/e2e-windows.sh`). No retry: a second attempt would
+// meet an app that's already gone and say nothing about the first.
+captureTest.describe('Quit', () => {
+  captureTest.describe.configure({ retries: 0 })
+
+  captureTest('quits cleanly from the menu bar', async ({ tauriPage }) => {
+    captureTest.skip(process.platform === 'darwin', 'macOS draws the system menu bar, not the page')
+    await ensureAppReady(tauriPage)
+    await openBarMenuHolding(tauriPage, 'quit')
+    // The click goes out on the page's next turn, so this evaluate answers before the app starts
+    // to go away rather than racing its own reply.
+    await tauriPage.evaluate(
+      `setTimeout(function () { document.querySelector(${JSON.stringify(QUIT_ROW)}).click() }, 0)`,
+    )
+    // Gone means the plugin stops answering: the process is on its way out.
+    await expect.poll(() => pingAppSocket(waitBudget(1000)), { timeout: waitBudget(15000) }).not.toBeNull()
+  })
 })
