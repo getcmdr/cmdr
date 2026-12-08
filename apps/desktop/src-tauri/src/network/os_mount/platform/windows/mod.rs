@@ -85,7 +85,7 @@ pub(crate) fn unmount_smb_shares_from_host(targets: &[SmbServer]) -> Vec<String>
     let mut unmounted = Vec::new();
     for mapped in mapped_shares_of(targets) {
         let device = mapped.device();
-        match wnet::cancel_connection(&device) {
+        match wnet::cancel_connection(&device, false) {
             0 => {
                 log::info!("Disconnected a mapped drive: device={device}"); // allowed-log-private: a drive letter
                 unmounted.push(mapped.root);
@@ -99,6 +99,27 @@ pub(crate) fn unmount_smb_shares_from_host(targets: &[SmbServer]) -> Vec<String>
         }
     }
     unmounted
+}
+
+/// The roots of the drive letters mapped to a share on one of `targets`, the ones
+/// [`unmount_smb_shares_from_host`] takes away. Windows has no SMB mount table of its own
+/// (`volumes::smb_mounts` answers nothing here), so this is what a Servers row asks before it
+/// offers Disconnect.
+pub(crate) fn smb_mounts_from_host(targets: &[SmbServer]) -> Vec<String> {
+    mapped_shares_of(targets).into_iter().map(|m| m.root).collect()
+}
+
+/// Takes away the drive letter whose app root is `root` (`Z:/`), when a share is mapped there:
+/// a mapped share's eject, the one-drive twin of [`unmount_smb_shares_from_host`]. `force`
+/// takes it away with files open, as `ForceUnmount` asks. `None` for a root that's no
+/// letter's; else the Win32 code (0 for done).
+pub(crate) fn unmap_drive(root: &str, force: bool) -> Option<u32> {
+    let device = wnet_rules::drive_device(root)?;
+    let code = wnet::cancel_connection(&device, force);
+    if code == 0 {
+        log::info!("Disconnected a mapped drive: device={device}"); // allowed-log-private: a drive letter
+    }
+    Some(code)
 }
 
 /// The drive letters mapped to a whole share on one of `targets` (Windows dials 445 only).

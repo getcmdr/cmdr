@@ -77,11 +77,11 @@ pub(super) fn add_connection(device: &str, remote: &str, username: Option<&str>,
     answer
 }
 
-/// Takes `device` (`Z:`) away, without forcing: open files keep it (`ERROR_OPEN_FILES`), the
-/// answer an unmount with files in use gets on every OS. Flags `0` leave a mapping Explorer
-/// remembers for the next sign-in remembered.
-pub(super) fn cancel_connection(device: &str) -> u32 {
+/// Takes `device` (`Z:`) away. Unforced, open files keep it (`ERROR_OPEN_FILES`), the answer
+/// an unmount with files in use gets on every OS; `force` closes them, as a force unmount does.
+/// Flags `0` leave a mapping Explorer remembers for the next sign-in remembered.
+pub(super) fn cancel_connection(device: &str, force: bool) -> u32 {
     let device_w = wide(device);
     // SAFETY: `device_w` is NUL-terminated and alive for the call.
-    unsafe { WNetCancelConnection2W(device_w.as_ptr(), 0, 0) }
+    unsafe { WNetCancelConnection2W(device_w.as_ptr(), 0, i32::from(force)) }
 }

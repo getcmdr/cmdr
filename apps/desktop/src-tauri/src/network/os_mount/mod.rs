@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) use platform::{
     MOUNT_LOG_WORDS, forget_os_sign_in, list_shares_cli_as_guest, list_shares_cli_on_open_session,
-    list_shares_cli_with_password, remember_os_sign_in, unmount_smb_shares_from_host,
+    list_shares_cli_with_password, remember_os_sign_in, smb_mounts_from_host, unmount_smb_shares_from_host,
 };
 
 /// Result of a successful mount operation.

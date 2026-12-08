@@ -20,6 +20,11 @@ pub(crate) const MOUNT_LOG_WORDS: super::MountLogWords = super::MountLogWords {
     route_blockers: "a firewall rule",
 };
 
+/// The mount table's SMB mounts from `targets` (GVFS and CIFS).
+pub(crate) fn smb_mounts_from_host(targets: &[crate::network::server_identity::SmbServer]) -> Vec<String> {
+    crate::network::server_identity::smb_mounts_from(targets)
+}
+
 /// Nothing to hand over: `gio mount` takes Cmdr's credentials on stdin each time.
 pub(crate) fn remember_os_sign_in(_server: &str, _username: &str, _password: &str) {}
 

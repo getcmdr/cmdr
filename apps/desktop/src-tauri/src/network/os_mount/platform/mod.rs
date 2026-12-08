@@ -29,6 +29,7 @@ type MountAnswer = Result<MountResult, MountError>;
 
 const _: fn(&str, &str, Option<&str>, Option<&str>, u16) -> MountAnswer = mount_share_sync;
 const _: fn(&[SmbServer]) -> Vec<String> = unmount_smb_shares_from_host;
+const _: fn(&[SmbServer]) -> Vec<String> = smb_mounts_from_host;
 const _: fn() -> Option<u32> = sign_in_helper_pid;
 const _: bool = CAN_WEDGE;
 const _: MountLogWords = MOUNT_LOG_WORDS;
@@ -51,6 +52,16 @@ pub(crate) use imp::mount_share_sync;
 /// Unmounts every SMB share the OS has mounted from `targets`, answering the mount paths that
 /// went.
 pub(crate) use imp::unmount_smb_shares_from_host;
+
+/// The mount roots of the SMB shares the OS has mounted from `targets`: what
+/// [`unmount_smb_shares_from_host`] would take, read without touching a mount. A Servers row
+/// offers Disconnect when there's any.
+pub(crate) use imp::smb_mounts_from_host;
+
+/// Takes away the mapped drive whose root is `root`, answering the Win32 code, or `None` for a
+/// root no letter maps: a mapped share's eject (`file_system/volume/eject/platform/windows.rs`).
+#[cfg(target_os = "windows")]
+pub(crate) use imp::unmap_drive;
 
 /// Hands a server-wide SMB sign-in Cmdr was told to remember to the OS's own store, where its
 /// mounts and file manager read it: Credential Manager on Windows, shared with Explorer. A

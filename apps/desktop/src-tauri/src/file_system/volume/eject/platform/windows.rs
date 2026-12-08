@@ -1,9 +1,8 @@
 //! Windows: a drive ejects through `drive_flight` (task 39b), by the route
 //! `cmdr_fs::volume::windows_eject` picks for it; this file holds the calls each route makes and
-//! the [`DriveSide`] the flight drives. No unmount tool exists here: a tool run (an SMB share's
-//! unmount, which no Windows volume reaches yet) answers that none could start, which the eject
-//! reports as `Unexpected`. Device providers (MTP, ADB) and remote sessions (SFTP, WebDAV) never
-//! reach this seam, so their ejects work as on every OS.
+//! the [`DriveSide`] the flight drives. The "unmount tool" is an SMB share's: a mapped drive's
+//! letter taken away (`run_tool_blocking`). Device providers (MTP, ADB) and remote sessions
+//! (SFTP, WebDAV) never reach this seam, so their ejects work as on every OS.
 //!
 //! Every call here runs on the flight's own `drive-eject` thread, ❌ never the main thread, and
 //! the flight bounds it (`drive_flight::REQUEST_DEADLINE`).
@@ -48,20 +47,51 @@ use super::drive_flight::{DriveSide, RequestAnswer};
 use crate::volumes::UnitKey;
 use crate::volumes::storage::{ioctl, open_volume, volume_device};
 
-/// A disconnect drops the direct session, as on Linux, and leaves a mapped drive mapped: taking
-/// the letter away (`WNetCancelConnection2W`) through this seam is the mapped drive's eject, not
-/// built yet. A server's Disconnect does cancel its letters (`network::os_mount`'s Windows arm).
+/// A disconnect (the reconnect view's, the unreachable banner's) drops the direct session, as on
+/// Linux, and leaves a mapped drive mapped. ⏏ and a server's Disconnect take the letter away
+/// (`run_tool_blocking`, `network::os_mount`'s Windows arm).
 pub(crate) const SMB_DISCONNECT_UNMOUNTS: bool = false;
 
-pub(crate) fn tool_command(_verb: UnmountVerb) -> &'static str {
-    "unmount (no tool on Windows)"
+pub(crate) fn tool_command(verb: UnmountVerb) -> &'static str {
+    match verb {
+        UnmountVerb::ForceUnmount => "WNetCancelConnection2W (forced)",
+        UnmountVerb::Eject | UnmountVerb::Unmount => "WNetCancelConnection2W",
+    }
 }
 
-pub(crate) fn run_tool_blocking(_verb: UnmountVerb, _mount_path: &str) -> ToolOutcome {
-    ToolOutcome::of(Err(std::io::Error::new(
-        std::io::ErrorKind::Unsupported,
-        "Windows has no unmount tool; a drive ejects through its drive flight",
-    )))
+/// A share's unmount, which only an SMB volume reaches here (`is_network_mount` is `false`):
+///
+/// - On a drive letter (`Z:/`, one Cmdr or `net use` mapped): takes the letter away, as
+///   Explorer's Disconnect does. Unforced, a file open there keeps it (`ERROR_OPEN_FILES`), which
+///   settles as `UnmountRefused` ("close any open files"), and the escalation's force closes
+///   them. The drive watcher then hears the letter go; the share's UNC root stays while it
+///   answers (`volumes/DETAILS.md` § "A whole-share letter leaving keeps its share").
+/// - On a UNC root (a share Cmdr reaches over its own session, no letter): no OS mount to take
+///   away, so Cmdr lets go of the root, which drops the session and sends panes home.
+///
+/// ❌ Never answers "couldn't start": that settled as `Unexpected`, and ⏏ on a mapped share
+/// read "Something went wrong" (real-Windows check, 2026-12-08).
+pub(crate) fn run_tool_blocking(verb: UnmountVerb, mount_path: &str) -> ToolOutcome {
+    let force = verb == UnmountVerb::ForceUnmount;
+    match crate::network::os_mount::platform::unmap_drive(mount_path, force) {
+        Some(code) => unmap_outcome(code),
+        None => {
+            crate::volumes::let_go_of_share_root(mount_path);
+            ToolOutcome::Succeeded
+        }
+    }
+}
+
+/// What `WNetCancelConnection2W`'s answer means to the tool's settle: 0 is done, any other code
+/// a refusal, which `settle` reads as done when the letter left anyway (`ERROR_NOT_CONNECTED`).
+fn unmap_outcome(code: u32) -> ToolOutcome {
+    if code == 0 {
+        return ToolOutcome::Succeeded;
+    }
+    ToolOutcome::Exited {
+        code: Some(i32::try_from(code).unwrap_or(i32::MAX)),
+        stderr: format!("Windows error {code}"),
+    }
 }
 
 /// The switcher row's own answer (`volumes::eject_target` behind both), so the eject never
@@ -473,5 +503,33 @@ mod tests {
             r"\\?\Volume{12345678-0000-0000-0000-000000000000}\w1207\fat.vhd"
         );
         assert_eq!(image_path(r"\\?\Volume{1}", "a.iso"), r"\\?\Volume{1}\a.iso");
+    }
+
+    #[test]
+    fn a_mapped_drive_unmap_settles_as_done_or_a_refusal_never_as_unexpected() {
+        // Regression anchor (real-Windows check 2026-12-08): ⏏ on a mapped share ran a tool that
+        // "couldn't start", which settled as `Unexpected`: "Something went wrong".
+        use super::super::super::unmount_tool::{Settled, settle};
+        assert_eq!(unmap_outcome(0), ToolOutcome::Succeeded);
+        let open_files = unmap_outcome(windows_sys::Win32::Foundation::ERROR_OPEN_FILES);
+        assert!(matches!(
+            settle(&open_files, UnmountVerb::Unmount, || true),
+            Settled::Refused(EjectError::UnmountRefused { .. })
+        ));
+        // A letter that left anyway (`ERROR_NOT_CONNECTED`) is the goal met.
+        let gone = unmap_outcome(windows_sys::Win32::Foundation::ERROR_NOT_CONNECTED);
+        assert!(matches!(
+            settle(&gone, UnmountVerb::Unmount, || false),
+            Settled::AlreadyGone
+        ));
+    }
+
+    #[test]
+    fn a_root_no_letter_maps_has_no_drive_to_unmap() {
+        assert_eq!(
+            crate::network::os_mount::platform::unmap_drive("//testnas.local/public/", false),
+            None
+        );
+        assert_eq!(crate::network::os_mount::platform::unmap_drive("Z:/sub", false), None);
     }
 }

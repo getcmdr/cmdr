@@ -169,6 +169,15 @@ pub(crate) use imp::{
     watcher::{let_go_for_eject, take_back_after_eject},
 };
 
+/// Lets go of a share Cmdr reaches at its UNC root with no drive letter (its own session
+/// alone): the root leaves as an unmounted one does, so the volume's last root going drops the
+/// session and sends every pane on it home. What ⏏ does to such a share, which has no OS mount
+/// to take away (`file_system/volume/eject/platform/windows.rs`).
+#[cfg(target_os = "windows")]
+pub(crate) fn let_go_of_share_root(root: &str) {
+    lifecycle::handle_volume_unmounted(root);
+}
+
 /// Whether a row's `fs_type` names an SMB share, and whether it names a network filesystem that
 /// can hang. macOS reads `statfs` type names, Linux `/proc/mounts` ones; Windows tags every
 /// mapped share with [`NETWORK_FS_TYPE`].

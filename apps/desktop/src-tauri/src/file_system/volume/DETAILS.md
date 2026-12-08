@@ -839,7 +839,10 @@ that one mount left:
 
 **Windows: the drive flight** (task 39b, `eject/platform/drive_flight.rs` + `eject/platform/windows.rs`). Windows has
 no unmount tool, so an ejectable drive's `DiskutilEject` runs a flight of its own over the drive's UNIT: every volume the
-request takes down with it (no `disk_reach`, no Eject all).
+request takes down with it (no `disk_reach`, no Eject all). An SMB share's `DiskutilUnmount` runs Windows' "unmount
+tool", which is `WNetCancelConnection2W` on its drive letter (forced only for `ForceUnmount`), so open files settle as
+`UnmountRefused`; a share with no letter lets go of its UNC root (`volumes::let_go_of_share_root`). ❌ Never a tool that
+"couldn't start": that settled as `Unexpected` (real-Windows check, 2026-12-08).
 
 1. **Which drives, and how** (`cmdr_fs::volume::windows_eject`, pure; the bus read is
    `volumes/platform/windows/storage.rs`): a stick, card, or any `DRIVE_REMOVABLE` drive, and a fixed disk on USB,

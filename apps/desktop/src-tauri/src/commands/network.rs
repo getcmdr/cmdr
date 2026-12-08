@@ -553,14 +553,22 @@ pub async fn disconnect_network_host(host: NetworkHost) -> Vec<String> {
 }
 
 /// Whether a share from `host` is mounted, found the way [`disconnect_network_host`] finds what
-/// to unmount: the kernel's mount table snapshot (`statfs`-free, so it can't stall), matched by
-/// every name the host dials on its port. What a Servers row's menu asks before it offers
-/// Disconnect, so the item never answers "no mounted shares". Reads no password.
+/// to unmount (`os_mount::smb_mounts_from_host`: the kernel's mount table snapshot, or Windows'
+/// mapped drives; neither touches a mount, so it can't stall), matched by every name the host
+/// dials on its port. What a Servers row's menu asks before it offers Disconnect, so the item
+/// never answers "no mounted shares". Reads no password. Off the main thread under the 2 s read
+/// tier: Windows' drive table refreshes from the OS when its cache is stale.
 #[tauri::command]
 #[specta::specta]
-pub fn smb_host_has_mounts(host: NetworkHost) -> bool {
-    use crate::network::server_identity::{smb_mounts_from, smb_servers_of};
-    !smb_mounts_from(&smb_servers_of(&host)).is_empty()
+pub async fn smb_host_has_mounts(host: NetworkHost) -> bool {
+    use cmdr_fs::deadline::blocking_with_timeout;
+    use std::time::Duration;
+
+    let targets = crate::network::server_identity::smb_servers_of(&host);
+    blocking_with_timeout(Duration::from_secs(2), false, move || {
+        !os_mount::smb_mounts_from_host(&targets).is_empty()
+    })
+    .await
 }
 
 /// Disconnects a single SMB volume by tearing down its OS mount.

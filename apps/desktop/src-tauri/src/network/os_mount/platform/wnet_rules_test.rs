@@ -173,6 +173,15 @@ fn only_letters_mapped_to_a_whole_share_are_mapped_shares() {
 }
 
 #[test]
+fn only_a_drive_root_names_a_device_to_unmap() {
+    // ⏏ on a mapped share hands the volume's root here; only a letter's root is one.
+    assert_eq!(drive_device("Z:/").as_deref(), Some("Z:"));
+    assert_eq!(drive_device("//testnas.local/public/"), None);
+    assert_eq!(drive_device("Z:/sub"), None);
+    assert_eq!(drive_device("Z:"), None);
+}
+
+#[test]
 fn a_new_mapping_answers_the_drive_tables_own_root() {
     // The mount path a mapping answers is where the pane lands and the root the direct
     // `SmbVolume` reads its paths under, so it must be the drive table's canonical app root:

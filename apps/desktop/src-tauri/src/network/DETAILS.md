@@ -377,7 +377,11 @@ the direct smb2 session on top, keyed by the drive table's id (`smb_mount_identi
   445 only.
 - **Already mapped**: a letter mapped to the same whole share (server by identity, share folded) answers
   `already_mounted`, whoever mapped it. Disconnect (`unmount_smb_shares_from_host`) takes every letter mapped to the
-  server's shares through `WNetCancelConnection2W`, unforced, as macOS unmounts Finder's mounts too.
+  server's shares through `WNetCancelConnection2W`, unforced, as macOS unmounts Finder's mounts too. Windows has no SMB
+  mount table (`volumes::smb_mounts` answers nothing), so a Servers row asks `os_mount::smb_mounts_from_host` (the
+  mapped letters here, the mount table elsewhere) before it offers Disconnect. ⏏ on a mapped share takes its one letter
+  (`os_mount::platform::unmap_drive`, the eject's "unmount tool" in `file_system/volume/eject/platform/windows.rs`); a share
+  with no letter lets go of its UNC root instead.
 - **The direct session sits at the letter's root** (`Z:/`, `wnet_rules::drive_root`): `cmdr-smb`'s path conversion
   reads a drive-led path as absolute on a drive-rooted mount, or `Z:/` went to the server as a share path (real-Windows
   check, 2026-12-08: "Path not found: Z://Z:/").
