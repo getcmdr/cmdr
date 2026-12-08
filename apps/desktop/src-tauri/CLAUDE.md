@@ -24,8 +24,8 @@ The Tauri 2 + Rust backend. Subsystem must-knows live in each module's colocated
 - ❌ In a Rust test, never hand-roll a poll loop, a fixed sleep, or a constant-path fixture dir: all three pass silently
   or collide. `crate::test_support` replaces them (`wait_until`, `wait_until_async`, `TestDir`). Rules:
   `docs/testing.md`.
-- ❌ Never build with raw `cargo build` (white screen, no embedded frontend). Use `pnpm tauri build` or the
-  `tauri-wrapper.ts build` wrapper. See `../scripts/CLAUDE.md`.
+- ❌ Never build with raw `cargo build` (white screen, no embedded frontend). Use `pnpm tauri build`
+  (`../scripts/CLAUDE.md`).
 - ❌ Every `unsafe {}` block and `unsafe impl` needs a `// SAFETY:` comment above it naming the concrete invariant that
   makes THAT site sound: specific, never boilerplate, and ❌ never a blanket file exemption. Enforced by
   `clippy::undocumented_unsafe_blocks`.
@@ -46,7 +46,8 @@ The Tauri 2 + Rust backend. Subsystem must-knows live in each module's colocated
 ## Platform constraints (filesystem and IPC)
 
 - **Sync `#[tauri::command]` funcs block the IPC handler thread**, so one hang looks like a frozen app. Every
-  FS-touching command must be `async` with `blocking_with_timeout` (2 s default). See `commands/`.
+  FS-touching command must be `async` with `blocking_with_timeout` (2 s default). See `commands/`. `ipc_dispatch.rs`
+  names any command holding it past 50 ms.
 - **Network-mount syscalls block indefinitely.** `statfs`, `readdir`, `metadata()`, NSURL resource queries, and
   `realpath` can wait 30-120 s on a slow or hung mount. Wrap every one; timeout tiers
   [here](src/commands/CLAUDE.md).

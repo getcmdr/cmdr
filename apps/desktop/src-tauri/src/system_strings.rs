@@ -163,10 +163,20 @@ pub fn invalidate() {
 /// Tauri command: returns the localized system strings. The frontend holds them
 /// in a reactive snapshot and substitutes the placeholders itself, re-reading
 /// this command whenever the OS locale changes.
+///
+/// ❗ Async, the build off the IPC thread: a cold build parses several `.loctable`
+/// plists, which held the main thread for 173 ms at launch as a sync command
+/// (macOS 27.2, `ipc_dispatch` timing, 2026-12-08, #1307). Past the read deadline
+/// it answers the English defaults rather than wait.
 #[tauri::command]
 #[specta::specta]
-pub fn get_localized_system_strings() -> LocalizedSystemStrings {
-    snapshot()
+pub async fn get_localized_system_strings() -> LocalizedSystemStrings {
+    cmdr_fs::deadline::blocking_with_timeout(
+        std::time::Duration::from_secs(2),
+        LocalizedSystemStrings::english_defaults(),
+        snapshot,
+    )
+    .await
 }
 
 // =================================================================================

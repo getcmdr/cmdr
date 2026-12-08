@@ -45,6 +45,7 @@ pub use cmdr_fs::ignore_poison::IgnorePoison;
 pub use cmdr_fs::{ignore_poison, pluralize, process_memory, sqlite_util, thread_qos};
 
 mod ipc;
+mod ipc_dispatch;
 
 mod logging;
 
@@ -283,7 +284,8 @@ pub fn run() {
     // `invoke_handler()` returns an owned closure (it clones the command map
     // internally), so we grab it here before moving `specta_builder` into the
     // `setup` closure where `mount_events` registers the typed events.
-    let invoke_handler = specta_builder.invoke_handler();
+    // Times each dispatch, so a sync command holding the main thread names itself (#1307).
+    let invoke_handler = ipc_dispatch::timed(specta_builder.invoke_handler());
     #[cfg(feature = "playwright-e2e")]
     let invoke_handler = commands::e2e::answering_stubbed_ipc(invoke_handler);
 
