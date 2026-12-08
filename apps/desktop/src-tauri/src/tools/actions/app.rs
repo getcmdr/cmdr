@@ -182,7 +182,7 @@ pub async fn execute_tab<R: Runtime>(app: &AppHandle<R>, params: &Value) -> Tool
 /// What the frontend says a `new` tab with a request id did: `true` for a new tab, `false`
 /// for a pane at its limit. Anything else is a failure, so a malformed reply can never read
 /// as a tab that opened. ❌ Never inferred from message text (`error-string-match`).
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
 pub(super) fn parse_tab_opened_response(payload: &str, expected_id: &str) -> Option<Result<bool, String>> {
     let resp = serde_json::from_str::<Value>(payload).ok()?;
     if resp.get("requestId").and_then(|v| v.as_str()) != Some(expected_id) {
@@ -200,7 +200,7 @@ pub(super) fn parse_tab_opened_response(payload: &str, expected_id: &str) -> Opt
 
 /// Open a new tab and report whether the pane took it, for a caller that does something
 /// different at the limit. The `tab` tool's own `new` stays fire-and-forget behind its ack.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(super) async fn open_tab_round_trip<R: Runtime>(app: &AppHandle<R>, pane: &str) -> Result<bool, ToolError> {
     mcp_round_trip_parsed(
         app,

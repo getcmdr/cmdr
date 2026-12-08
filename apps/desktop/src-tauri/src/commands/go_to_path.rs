@@ -34,6 +34,7 @@ pub fn get_recent_paths() -> Vec<RecentPathEntry> {
 #[specta::specta]
 pub fn add_recent_path(app: tauri::AppHandle, entry: RecentPathEntry) -> Result<(), String> {
     RECENT_PATHS.add(&app, entry, MAX_RECENTS);
+    crate::shell_open::refresh_jump_list();
     Ok(())
 }
 
@@ -42,6 +43,7 @@ pub fn add_recent_path(app: tauri::AppHandle, entry: RecentPathEntry) -> Result<
 #[specta::specta]
 pub fn remove_recent_path(app: tauri::AppHandle, id: String) -> Result<(), String> {
     RECENT_PATHS.remove(&app, &id);
+    crate::shell_open::refresh_jump_list();
     Ok(())
 }
 
@@ -50,5 +52,6 @@ pub fn remove_recent_path(app: tauri::AppHandle, id: String) -> Result<(), Strin
 #[specta::specta]
 pub fn clear_recent_paths(app: tauri::AppHandle) -> Result<(), String> {
     RECENT_PATHS.clear(&app);
+    crate::shell_open::refresh_jump_list();
     Ok(())
 }

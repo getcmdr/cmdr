@@ -933,15 +933,22 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            // "Reveal in Cmdr": the `NSFileViewer` row plus the cold-launch drain.
-            // macOS only, mechanism and all (`reveal/`); the key exists nowhere else.
+            // "Reveal in Cmdr": the `NSFileViewer` row and the Finder extension's. macOS
+            // only, mechanism and all (`reveal/`); the key exists nowhere else.
             cfg(target_os = "macos") {
                 typed: [
                     crate::reveal::commands::get_reveal_handler_state,
                     crate::reveal::commands::set_reveal_handler_enabled,
-                    crate::reveal::commands::drain_pending_reveals,
                     crate::reveal::commands::get_finder_extension_status,
                     crate::reveal::commands::set_finder_extension_enabled,
+                ]
+                dispatch_only: []
+            }
+            // The cold-launch drain: macOS's reveals, and Windows' "Open in Cmdr" and jump
+            // list (`shell_open/`), park until the main window listens.
+            cfg(any(target_os = "macos", target_os = "windows")) {
+                typed: [
+                    crate::reveal::delivery::drain_pending_reveals,
                 ]
                 dispatch_only: []
             }

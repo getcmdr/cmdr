@@ -165,6 +165,10 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
             }
         }
         tauri::RunEvent::Exit => {
+            // Take no more launches over Windows' launch pipe: Tauri's restart starts the next
+            // Cmdr before this one is gone, and it must become the Cmdr, not hand off to this one.
+            crate::shell_open::stop_answering();
+
             // Flush window geometry synchronously: the debounced writer
             // may have a pending change the process won't outlive. Not after
             // "Delete all Cmdr data": that would write a fresh state back.

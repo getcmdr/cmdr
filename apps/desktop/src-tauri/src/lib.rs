@@ -176,6 +176,9 @@ pub mod services_menu;
 mod settings;
 // The saved-and-live SFTP and WebDAV servers, as volume rows.
 mod server_volumes;
+// Windows' "Open in Cmdr" in Explorer, the jump list, and a second launch handing off to the
+// running Cmdr. A platform seam whose macOS and Linux arms do nothing.
+mod shell_open;
 // The queue's progress on the Dock tile, the taskbar button, or the launcher entry.
 mod shell_progress;
 mod short_id;
@@ -330,11 +333,21 @@ pub fn run() {
             // processes on one index corrupt it silently, and a refused one must not touch the
             // running app's `cmdr.log` either (#812). It exits before the (hidden) main window is
             // ever shown. See `instance_lock.rs`.
+            //
+            // On Windows a Cmdr already running on this data dir takes this launch's request
+            // ("Open in Cmdr", a jump list click, a plain launch) first, and this process ends
+            // without touching either (`shell_open/`).
+            if shell_open::hand_off(app.handle()) {
+                std::process::exit(0);
+            }
             let claim = instance_lock::claim_app_dirs_or_exit(app.handle());
 
             logging::startup::init();
             claim.log(); // what the claim found, now that a logger can record it
             open_file_limit.log(); // the raise at the top of `run`
+
+            // Answer later launches, and act on this one's own request once the window listens.
+            shell_open::start(app.handle());
 
             // With a PAC file configured, run its slow first evaluation now, in the background,
             // so the launch's first requests (heartbeat, license, update check) don't miss its
@@ -610,6 +623,8 @@ pub fn run() {
 
             // Same for recent paths (Go to path dialog history).
             go_to_path::history::RECENT_PATHS.load(app.handle());
+            // Windows' taskbar jump list lists them (and the tasks), so draw it now.
+            shell_open::refresh_jump_list();
 
             // Load manually-added servers and inject into discovery state
             network::manual_servers::load_manual_servers(app.handle());

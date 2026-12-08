@@ -176,7 +176,7 @@
       "outsideSeam": 6
     },
     "apps/desktop/src-tauri/src/ipc.rs": {
-      "outsideSeam": 8
+      "outsideSeam": 9
     },
     "apps/desktop/src-tauri/src/lib.rs": {
       "negated": 1,
@@ -269,6 +269,9 @@
     },
     "apps/desktop/src-tauri/src/restricted_paths/mod.rs": {
       "outsideSeam": 3
+    },
+    "apps/desktop/src-tauri/src/reveal/delivery.rs": {
+      "outsideSeam": 7
     },
     "apps/desktop/src-tauri/src/reveal/mod.rs": {
       "outsideSeam": 7

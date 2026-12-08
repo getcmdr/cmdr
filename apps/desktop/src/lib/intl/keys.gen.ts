@@ -3848,6 +3848,7 @@ export type MessageKey =
   | 'menu.help.sendFeedback'
   | 'menu.help.viewDebugLog'
   | 'menu.help.whatsNew'
+  | 'menu.jumpList.recentPaths'
   | 'menu.mediaIndex.addFolder'
   | 'menu.mediaIndex.addFolderExcluded'
   | 'menu.mediaIndex.coveredByParent'

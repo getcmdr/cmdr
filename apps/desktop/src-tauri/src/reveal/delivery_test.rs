@@ -415,3 +415,13 @@ async fn a_dot_dot_in_a_revealed_path_is_answered_by_the_disk() {
     assert!(resolved.is_empty());
     assert_eq!(refused, Some(RevealNotShownReason::NotAnswering));
 }
+
+/// The pane gets the app path's text, which on macOS is the path as the OS spelled it.
+#[test]
+fn a_pane_moves_to_the_path_as_macos_spells_it() {
+    assert_eq!(
+        pane_text(Path::new("/Users/test_user_1/My docs")),
+        "/Users/test_user_1/My docs"
+    );
+    assert_eq!(pane_text(Path::new("/")), "/");
+}

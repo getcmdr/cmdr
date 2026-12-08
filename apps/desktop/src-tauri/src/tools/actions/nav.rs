@@ -235,7 +235,7 @@ impl PaneChoice {
 }
 
 /// Where a request to show paths lands: which pane, and whether in a fresh tab there.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct GoToTarget {
     pub pane: PaneChoice,
@@ -243,7 +243,7 @@ pub(crate) struct GoToTarget {
     pub new_tab: bool,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 impl GoToTarget {
     /// The focused pane's current tab: what a reveal and the latest-download hotkey use.
     pub(crate) const FOCUSED: Self = Self {
@@ -258,7 +258,7 @@ impl GoToTarget {
 /// and answers on the request id, so a refusal comes back at once and the limit lives in
 /// one place. The new tab is the frontend's clone trick: the clone keeps the old location
 /// to the LEFT and the active tab moves on, so the next navigation lands in the active tab.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) async fn open_tab_in_pane<R: Runtime>(app: &AppHandle<R>, pane: PaneChoice) -> Result<bool, ToolError> {
     let focused = app
         .try_state::<PaneStateStore>()
@@ -281,8 +281,8 @@ pub(crate) enum GoToFailure {
     NotPointed(ToolError),
 }
 
-// macOS-only like its one reader, `crate::reveal`: off macOS it has nobody, and `-D unused`.
-#[cfg(target_os = "macos")]
+// Gated like its one reader, `crate::reveal`'s delivery: on Linux it has nobody, and `-D unused`.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 impl GoToFailure {
     /// Whether the folder's server or drive stopped answering, read off the typed
     /// `data.reason` that `stalled_error` attaches, ❌ never off the message.

@@ -1,0 +1,173 @@
+//! Windows: the Explorer verb's and the jump list's launches, handed to the running Cmdr. This
+//! file is the glue startup, the drain, the menu rebuild, and exit call; `request.rs`,
+//! `wire.rs`, and `jump_list.rs` are pure (every host tests them), `pipe.rs` and `taskbar.rs`
+//! talk to Windows.
+
+mod jump_list;
+mod pipe;
+mod request;
+mod taskbar;
+mod wire;
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use tauri::{AppHandle, Runtime, Wry};
+use tauri_specta::Event as _;
+
+use crate::ignore_poison::IgnorePoison;
+use crate::reveal::delivery::{RevealOrigin, RevealRequest, park_requests, raise_main_window, take_requests};
+use crate::tools::GoToTarget;
+
+use request::{JumpTask, ShellRequest, request_from_args, reveal_paths};
+
+/// Set once the app is exiting: from then on the pipe takes no request, so a launch that
+/// overlaps a quit (Tauri's restart starts the new process first) becomes the next Cmdr
+/// instead of handing its request to one that's leaving.
+static STOPPED: AtomicBool = AtomicBool::new(false);
+
+/// A task that arrived before the main window listened, and whether it listens yet. One
+/// lock for both, so a task can't slip between the check and the park.
+static TASKS: Mutex<TaskPark> = Mutex::new(TaskPark {
+    frontend_ready: false,
+    parked: None,
+});
+
+struct TaskPark {
+    frontend_ready: bool,
+    /// The latest only: two clicks on a task before the window is up mean it once.
+    parked: Option<JumpTask>,
+}
+
+/// The pipe on this app's data dir, the instance lock's own unit (`wire::pipe_name`). No data
+/// dir, no pipe: such a Cmdr runs without a lock either.
+pub(crate) fn hand_off<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let Ok(data_dir) = crate::config::resolved_app_data_dir(app) else {
+        return false;
+    };
+    let request = request_from_args(std::env::args_os());
+    pipe::send(&wire::pipe_name(&data_dir), &request)
+}
+
+/// Opens the pipe, then dispatches this process's own request as a cold launch.
+pub(crate) fn start(app: &AppHandle<Wry>) {
+    match crate::config::resolved_app_data_dir(app) {
+        Ok(data_dir) => pipe::serve(app.clone(), wire::pipe_name(&data_dir)),
+        Err(err) => log::warn!(target: "shell_open", "No data dir, so later launches won't reach this Cmdr: {err}"),
+    }
+    match request_from_args(std::env::args_os()) {
+        // A cold launch's window shows itself once it's ready; raising it now would show it early.
+        ShellRequest::Raise => {}
+        request => dispatch(app, request, Arrival::ColdLaunch),
+    }
+}
+
+/// How a request reached this process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Arrival {
+    /// This process's own command line, before the window exists for the person.
+    ColdLaunch,
+    /// Another launch, over the pipe.
+    HandedOff,
+}
+
+/// Act on one request.
+fn dispatch(app: &AppHandle<Wry>, request: ShellRequest, arrival: Arrival) {
+    match request {
+        ShellRequest::Open { paths } => {
+            let (paths, refused) = reveal_paths(&paths);
+            if refused > 0 {
+                log::warn!(target: "shell_open", "Left out {refused} path(s) that aren't absolute Windows paths");
+            }
+            log::info!(target: "shell_open", "Open in Cmdr: {} path(s), {arrival:?}", paths.len());
+            if paths.is_empty() {
+                if arrival == Arrival::HandedOff {
+                    raise_main_window(app);
+                }
+                return;
+            }
+            // Like macOS's "Open in Cmdr": the focused pane, each folder in a new tab.
+            let requests = vec![RevealRequest {
+                paths,
+                target: GoToTarget::FOCUSED,
+                origin: RevealOrigin::OpenInCmdr,
+            }];
+            match arrival {
+                Arrival::ColdLaunch => park_requests(app, requests),
+                Arrival::HandedOff => take_requests(app, requests),
+            }
+        }
+        ShellRequest::Task { task } => {
+            log::info!(target: "shell_open", "Jump list task {task:?}, {arrival:?}");
+            if arrival == Arrival::HandedOff {
+                raise_main_window(app);
+            }
+            let ready = {
+                let mut park = TASKS.lock_ignore_poison();
+                if !park.frontend_ready {
+                    park.parked = Some(task);
+                }
+                park.frontend_ready
+            };
+            if ready {
+                run_task(app, task);
+            }
+        }
+        ShellRequest::Raise => raise_main_window(app),
+    }
+}
+
+/// Whether the pipe still takes requests (`STOPPED`).
+fn answering() -> bool {
+    !STOPPED.load(Ordering::Acquire)
+}
+
+/// The app is exiting: take no more requests (`STOPPED`).
+pub(crate) fn stop_answering() {
+    STOPPED.store(true, Ordering::Release);
+}
+
+/// The main window listens now: run a parked task, and run later ones straight away. Called
+/// from the reveal drain, which the window calls once its listeners are up.
+pub(crate) fn drain_pending_task(app: &AppHandle<Wry>) {
+    let parked = {
+        let mut park = TASKS.lock_ignore_poison();
+        park.frontend_ready = true;
+        park.parked.take()
+    };
+    if let Some(task) = parked {
+        run_task(app, task);
+    }
+}
+
+fn run_task(app: &AppHandle<Wry>, task: JumpTask) {
+    if let Err(err) = crate::window_events::ExecuteCommand::relay(task.command_id()).emit_to(app, "main") {
+        log::warn!(target: "shell_open", "Couldn't run the jump list task {task:?}: {err}");
+    }
+}
+
+/// One refresh at a time, so two in a row can't interleave their `BeginList` / `CommitList`.
+static JUMP_LIST_TURN: Mutex<()> = Mutex::new(());
+
+/// Redraws the jump list from the recents and the current language. Call after the recents
+/// load, after each change to them, and on a language change. Runs on a thread of its own
+/// (COM wants a fresh single-threaded apartment), so callers never wait on the shell.
+pub(crate) fn refresh_jump_list() {
+    let recents: Vec<String> = crate::go_to_path::history::RECENT_PATHS
+        .entries(None)
+        .into_iter()
+        .map(|entry| entry.path)
+        .collect();
+    let list = jump_list::build(&recents, &crate::intl::menu_t);
+    let spawned = std::thread::Builder::new().name("jump-list".into()).spawn(move || {
+        let _turn = JUMP_LIST_TURN.lock_ignore_poison();
+        match crate::platform::apartment::in_apartment(|| taskbar::apply(&list)) {
+            Ok(Ok(())) => log::debug!(target: "shell_open", "Jump list drawn: {} recent path(s)", list.recent.len()),
+            Ok(Err(err)) => log::warn!(target: "shell_open", "Couldn't draw the jump list: {err}"),
+            Err(hresult) => log::warn!(target: "shell_open", "No COM apartment for the jump list: {hresult:#010x}"),
+        }
+    });
+    if let Err(err) = spawned {
+        log::warn!(target: "shell_open", "Couldn't start the jump list thread: {err}");
+    }
+}

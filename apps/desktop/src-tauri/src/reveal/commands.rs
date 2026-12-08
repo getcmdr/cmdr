@@ -1,5 +1,5 @@
-//! IPC for the reveal feature: the Settings row's read/write pair, and the frontend's
-//! "I'm listening now" drain.
+//! IPC for the reveal feature: the Settings rows' read/write pairs. The frontend's
+//! "I'm listening now" drain lives in `delivery`, since Windows has it too.
 //!
 //! The two registration commands read through to the OS on every call. ❌ Never cache the
 //! answer in `settings.json`: the `NSFileViewer` key is machine state anyone can change
@@ -9,9 +9,7 @@
 use std::time::Duration;
 
 use cmdr_fs::deadline::blocking_with_timeout;
-use tauri::AppHandle;
 
-use super::delivery::{PENDING, spawn_delivery};
 use super::finder_extension::{FinderExtensionStatus, for_this_copy};
 use super::registration::{GlobalDomain, RevealHandlerBlocker, RevealHandlerStatus, RevealRegistration, own_bundle_id};
 
@@ -67,23 +65,4 @@ pub async fn set_finder_extension_enabled(enabled: bool) -> Option<FinderExtensi
     .await;
     log::info!(target: "reveal", "Finder extension set to enabled={enabled}: {status:?}");
     status
-}
-
-/// Deliver any reveal that arrived before this window could act on it.
-///
-/// Called once per main-window lifetime, after the `mcp-*` listeners are up. It also
-/// arms the direct path: from here on a reveal is delivered as it arrives instead of
-/// being parked.
-///
-/// Returns immediately; the pane move runs on the async runtime, because the frontend
-/// that has to answer it is the same frontend that would be waiting on this call.
-#[tauri::command]
-#[specta::specta]
-pub async fn drain_pending_reveals(app: AppHandle) {
-    let requests = PENDING.drain();
-    if requests.is_empty() {
-        return;
-    }
-    log::info!(target: "reveal", "Frontend is up; delivering {} parked request(s)", requests.len());
-    spawn_delivery(&app, requests);
 }

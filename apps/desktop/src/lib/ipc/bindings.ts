@@ -1314,13 +1314,8 @@ export const commands = {
       // Would cause infinite recursion.
       | { type: 'destination_inside_source'; source: string; destination: string }
       /**
-       *  An item inside an archive would land on that archive itself (or on an
-       *  item inside a folder the transfer merges over it): `source` is the
-       *  archive entry, `archive` the archive's path on the same drive. The
-       *  archive is read until the last entry lands, and a move rewrites it
-       *  after, so replacing it loses every entry left in it, and even a Skip
-       *  keeps an archive the move then rewrites. Refused before anything is
-       *  read or written (`archive_edit/DETAILS.md` § "Onto its own archive").
+       *  A copy or move out of an archive would land `source` (an entry) on `archive`
+       *  itself. Refused up front (`archive_edit/DETAILS.md` § "Onto its own archive").
        */
       | { type: 'lands_on_its_own_archive'; source: string; archive: string }
       /**
@@ -6952,17 +6947,6 @@ export const commands = {
    */
   setRevealHandlerEnabled: (enabled: boolean) =>
     __TAURI_INVOKE<RevealHandlerStatus>('set_reveal_handler_enabled', { enabled }),
-  /**
-   *  Deliver any reveal that arrived before this window could act on it.
-   *
-   *  Called once per main-window lifetime, after the `mcp-*` listeners are up. It also
-   *  arms the direct path: from here on a reveal is delivered as it arrives instead of
-   *  being parked.
-   *
-   *  Returns immediately; the pane move runs on the async runtime, because the frontend
-   *  that has to answer it is the same frontend that would be waiting on this call.
-   */
-  drainPendingReveals: () => __TAURI_INVOKE<void>('drain_pending_reveals'),
   // Whether the Finder extension is on, read through to macOS, and whether this copy may switch it.
   getFinderExtensionStatus: () =>
     __TAURI_INVOKE<{
@@ -6983,6 +6967,17 @@ export const commands = {
        */
       blockedBy: RevealHandlerBlocker | null
     } | null>('set_finder_extension_enabled', { enabled }),
+  /**
+   *  Deliver any reveal that arrived before this window could act on it.
+   *
+   *  Called once per main-window lifetime, after the `mcp-*` listeners are up. It also
+   *  arms the direct path: from here on a reveal is delivered as it arrives instead of
+   *  being parked. On Windows it also runs a parked jump-list task (`crate::shell_open`).
+   *
+   *  Returns immediately; the pane move runs on the async runtime, because the frontend
+   *  that has to answer it is the same frontend that would be waiting on this call.
+   */
+  drainPendingReveals: () => __TAURI_INVOKE<void>('drain_pending_reveals'),
   // Where the `cmdr` command stands. `None` only if the filesystem didn't answer in time.
   getCliCommandStatus: () =>
     __TAURI_INVOKE<{
@@ -29560,13 +29555,8 @@ export type WriteOperationError =
   // Would cause infinite recursion.
   | { type: 'destination_inside_source'; source: string; destination: string }
   /**
-   *  An item inside an archive would land on that archive itself (or on an
-   *  item inside a folder the transfer merges over it): `source` is the
-   *  archive entry, `archive` the archive's path on the same drive. The
-   *  archive is read until the last entry lands, and a move rewrites it
-   *  after, so replacing it loses every entry left in it, and even a Skip
-   *  keeps an archive the move then rewrites. Refused before anything is
-   *  read or written (`archive_edit/DETAILS.md` § "Onto its own archive").
+   *  A copy or move out of an archive would land `source` (an entry) on `archive`
+   *  itself. Refused up front (`archive_edit/DETAILS.md` § "Onto its own archive").
    */
   | { type: 'lands_on_its_own_archive'; source: string; archive: string }
   /**

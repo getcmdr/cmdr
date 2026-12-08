@@ -407,6 +407,11 @@ pub fn claim_app_dirs_or_exit<R: Runtime>(app: &AppHandle<R>) -> Claim {
             claim
         }
         Err(refusal) => {
+            // The running Cmdr may have been starting its launch pipe on the first try
+            // (`lib.rs`); it's up by now, so hand this launch over rather than refuse it.
+            if crate::shell_open::hand_off(app) {
+                std::process::exit(0);
+            }
             write_refusal(&mut std::io::stderr(), &refusal);
             // Under E2E nobody is there to click OK, and a modal that waits forever turns a clear
             // "dir already taken" into an opaque harness timeout. The stderr line above is what a

@@ -6,7 +6,8 @@
 //! `RunEvent::Opened`, handled in `app_lifecycle.rs`.
 //!
 //! This file itself carries only the event types, because they have to resolve on every
-//! platform while all the submodules are macOS-only.
+//! platform while all the submodules are macOS-only, except `delivery`, which Windows'
+//! "Open in Cmdr" and jump list (`crate::shell_open`) share.
 
 use serde::{Deserialize, Serialize};
 use tauri_specta::Event;
@@ -16,7 +17,7 @@ use tauri_specta::Event;
 // which can't cfg-gate inline.
 #[cfg(target_os = "macos")]
 pub mod commands;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod delivery;
 #[cfg(target_os = "macos")]
 pub mod finder_extension;

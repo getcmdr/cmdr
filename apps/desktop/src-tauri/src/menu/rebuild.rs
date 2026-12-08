@@ -31,6 +31,8 @@ use super::MenuState;
 /// ❗ Must run on the main thread (it installs a menu, which is AppKit work).
 /// The two callers that aren't already there hop via `run_on_main_thread`.
 pub fn rebuild_menu_bar<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    // The jump list's labels are Rust-drawn too, and a rebuild is what a language change calls.
+    crate::shell_open::refresh_jump_list();
     let menu_state = app.state::<MenuState<R>>();
     // A page bar resolves its labels in the webview, which follows the language by itself.
     if !menu_state.has_native_bar() {

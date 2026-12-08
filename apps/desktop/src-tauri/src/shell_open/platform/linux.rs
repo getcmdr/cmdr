@@ -1,0 +1,16 @@
+//! Linux: nothing yet. A second launch meets the instance lock's alert, and no desktop entry
+//! action or file-manager verb points at Cmdr.
+
+use tauri::{AppHandle, Runtime, Wry};
+
+pub(crate) fn hand_off<R: Runtime>(_app: &AppHandle<R>) -> bool {
+    false
+}
+
+pub(crate) fn start(_app: &AppHandle<Wry>) {}
+
+pub(crate) fn drain_pending_task(_app: &AppHandle<Wry>) {}
+
+pub(crate) fn refresh_jump_list() {}
+
+pub(crate) fn stop_answering() {}

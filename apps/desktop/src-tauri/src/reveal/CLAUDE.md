@@ -2,21 +2,24 @@
 
 Everything that lands in a pane from outside Cmdr: another app's "Show in Finder" (the undocumented `NSFileViewer` key
 in the global preferences domain), the `cmdr` terminal command (`../cli/`, a `cmdr-cli://` URL), and "Open in Cmdr" in
-Finder's right-click menu (a macOS service). All share the buffer and the pane move.
+Finder's right-click menu (a macOS service). All share the buffer and the pane move, as do Windows' Explorer verb and
+jump list (`../shell_open/`).
 
 ## Module map
 
 - **`registration.rs`**: the `NSFileViewer` state machine, its `ViewerPreference` seam, and `own_bundle_id`, which
   decides whether this build may write at all.
 - **`delivery.rs`**: `take_requests` is the one door; `requests_from_urls` sorts the URLs; `plan_moves` makes the pane
-  moves; `PendingReveals` parks what the frontend isn't up for yet; `deliver` moves the pane.
+  moves; `PendingReveals` parks what the frontend isn't up for yet (drained by `drain_pending_reveals`); `deliver` moves
+  the pane.
 - **`service.rs`**: the provider behind "Open in Cmdr". **`finder_handoff.rs`**: Cmdr's own "Show in Finder".
 - **`mod.rs`**: the two event types and nothing else. **`commands.rs`**: the IPC commands.
 
 ## Must-knows
 
-- **`mod.rs` is NOT `#[cfg(target_os = "macos")]`; all its submodules are.** The event types must resolve on every
-  platform for `ipc.rs`'s `collect_events!`. ❌ Nothing else goes up there (`-D unused` on Linux). ❌ Its docs name
+- **`mod.rs` is NOT `#[cfg(target_os = "macos")]`; all its submodules are, but `delivery.rs` is macOS + Windows** (its
+  URL sorting and Finder parts stay macOS-only inside). The event types must resolve on every platform for `ipc.rs`'s
+  `collect_events!`. ❌ Nothing else goes up there (`-D unused` on Linux). ❌ Its docs name
   submodules in plain backticks, never intra-doc links: those break the Linux `rustdoc` job.
 - **`RevealDelivered` fires only after a pane moved, only for `RevealOrigin::Finder`, only while the key is ours.** The
   frontend spends a once-ever "Show in Finder lands here" notice on it.

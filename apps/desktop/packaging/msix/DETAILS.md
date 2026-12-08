@@ -44,8 +44,10 @@ the one application running `Cmdr.exe`, that exe unstamped, the logos and resour
 - **`EntryPoint="Windows.FullTrustApplication"`** and **`runFullTrust`**: a desktop app packaged as-is (a "packaged
   desktop app"), with the same file system and process rights as the NSIS install. The Store reviews `runFullTrust` as a
   restricted capability; every packaged Win32 app declares it.
-- **No `Extensions`** yet: the Explorer verb, the Windows 11 top-level context menu, and file associations are task 49's
-  and later.
+- **No `Extensions`** yet. The Explorer verb needs a COM `IExplorerCommand` handler (`desktop4:FileExplorerContextMenus`
+  declares a COM class, never a command line), so the package has none while the NSIS install has registry verbs;
+  `apps/desktop/src-tauri/src/shell_open/DETAILS.md` § "The MSIX". The jump list needs no manifest line. File
+  associations come later.
 - **WebView2**: not bundled. The Evergreen runtime ships with Windows 11 and every supported Windows 10 (D4), and the
   NSIS installer's bootstrapper isn't available inside an MSIX.
 - **`Description`** "The AI-native file manager" (the tagline, `docs/guides/branding.md`) and `DisplayName` "Cmdr" are

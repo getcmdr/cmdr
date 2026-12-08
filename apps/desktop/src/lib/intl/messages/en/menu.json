@@ -839,6 +839,10 @@
       }
     }
   },
+  "menu.jumpList.recentPaths": "Recent paths",
+  "@menu.jumpList.recentPaths": {
+    "description": "NOUN phrase. Windows only: the heading over a list of folders and files in the menu that appears when someone right-clicks Cmdr's button on the Windows taskbar (its \"jump list\"). The list holds the places the person recently jumped to with the \"Go to folder\" dialog; clicking one opens it in Cmdr. Word it the same way as goToPath.dialog.recentsAriaLabel, which names the same list inside that dialog. Use your language's Windows wording for a jump list category heading (like \"Recent\" or \"Pinned\"). Short. This is a native Windows menu, so no screenshot can show it."
+  },
   "menu.help.viewDebugLog": "View debug log",
   "@menu.help.viewDebugLog": {
     "description": "VERB phrase (imperative). Help-menu action that opens the application’s current diagnostic log file in its own read-only viewer. Use the same wording as commands.helpViewDebugLog.label. This is different from the operation log, which lists file operations. No ellipsis; it collects no input."

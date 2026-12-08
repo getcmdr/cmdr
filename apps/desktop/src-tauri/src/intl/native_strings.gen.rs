@@ -570,6 +570,7 @@ pub(crate) const NATIVE_STRINGS: &[LocaleStrings] = &[
             ("menu.help.sendFeedback", All("Send feedback…")),
             ("menu.help.viewDebugLog", All("View debug log")),
             ("menu.help.whatsNew", All("What’s new")),
+            ("menu.jumpList.recentPaths", All("Recent paths")),
             ("menu.mediaIndex.addFolder", All("Add to indexed folders")),
             ("menu.mediaIndex.addFolderExcluded", All("Add to indexed folders (excluded)")),
             ("menu.mediaIndex.coveredByParent", All("Indexed through a parent folder")),

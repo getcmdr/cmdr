@@ -6,9 +6,10 @@
 //! `cmdr-cli://open?…` URL (`crate::cli`). Each becomes a [`RevealRequest`] here, and only
 //! its origin tells it apart from then on.
 //!
-//! macOS-only, like the mechanism itself. Its parent `mod.rs` is NOT gated, because
-//! [`super::RevealDelivered`] has to resolve on every platform for `ipc.rs`'s
-//! `collect_events!`. `DETAILS.md` § Delivery.
+//! macOS and Windows. On Windows the only sender is "Open in Cmdr" in Explorer and the jump
+//! list (`crate::shell_open`), so the URL sorting and the Finder parts stay macOS-only. Its
+//! parent `mod.rs` is NOT gated, because [`super::RevealDelivered`] has to resolve on every
+//! platform for `ipc.rs`'s `collect_events!`. `DETAILS.md` § Delivery.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,8 +19,10 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, Runtime, Wry};
 use tauri_specta::Event;
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::typed_path::{TypedBy, TypedPathRefusal};
 
+#[cfg(target_os = "macos")]
 use crate::cli::open_url::{SCHEME as CLI_SCHEME, parse_cli_url};
 use crate::ignore_poison::IgnorePoison;
 use crate::tools::{GoToFailure, GoToTarget, PaneChoice};
@@ -48,13 +51,22 @@ static DELIVERY_TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(())
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RevealOrigin {
     /// Another app's "Show in Finder", routed here by the `NSFileViewer` key.
+    #[cfg_attr(
+        target_os = "windows",
+        allow(dead_code, reason = "only macOS's `NSFileViewer` key sends it")
+    )]
     Finder,
     /// The `cmdr` terminal command. ❗ Never announced as [`RevealDelivered`]: the
     /// frontend spends a once-ever "Show in Finder now lands here" notice on the first
     /// one, and a terminal open says nothing about Finder.
+    #[cfg_attr(
+        target_os = "windows",
+        allow(dead_code, reason = "the `cmdr` terminal command is macOS-only")
+    )]
     Terminal,
-    /// "Open in Cmdr" in Finder's right-click menu. Never announced, for the same reason
-    /// as [`Self::Terminal`]: the person just asked for Cmdr by name.
+    /// "Open in Cmdr" in Finder's right-click menu, or on Windows in Explorer's and on the
+    /// jump list (`crate::shell_open`). Never announced, for the same reason as
+    /// [`Self::Terminal`]: the person just asked for Cmdr by name.
     OpenInCmdr,
 }
 
@@ -123,6 +135,7 @@ impl PendingReveals {
 /// Sort what one `RunEvent::Opened` carried into requests: every `file://` URL into one
 /// Finder reveal, every `cmdr-cli://` URL into a terminal request of its own. Anything else,
 /// and any terminal URL that fails validation, is logged and dropped.
+#[cfg(target_os = "macos")]
 pub(crate) fn requests_from_urls(urls: &[tauri::Url]) -> Vec<RevealRequest> {
     let finder_paths: Vec<PathBuf> = urls
         .iter()
@@ -243,6 +256,14 @@ fn is_listed_package_path(path: &Path) -> bool {
         .is_some_and(cmdr_fs::file_extension::is_listed_package)
 }
 
+/// The app path text a pane navigates to for the native `dir`: the OS's spelling crossed to
+/// the app's (`C:\x` is `C:/x` on Windows; macOS's reads the same either way). A path with no
+/// app spelling goes as the OS spelled it, and the pane's refusal says so like any other miss.
+fn pane_text(dir: &Path) -> String {
+    AppPathBuf::from_native_unicode(dir)
+        .map_or_else(|_| dir.to_string_lossy().into_owned(), |app| app.as_str().to_owned())
+}
+
 /// The name a person knows `path` by: its last component, or the whole path for the root.
 fn display_name(path: &Path) -> String {
     path.file_name()
@@ -315,6 +336,7 @@ fn at_tab_limit(index: usize) -> AtTabLimit {
 ///
 /// Called on the main thread, so it must not block: the classify probe and the pane
 /// round-trip both happen on the async runtime.
+#[cfg(target_os = "macos")]
 pub fn on_urls_opened(app: &AppHandle<Wry>, urls: Vec<tauri::Url>) {
     let requests = requests_from_urls(&urls);
     if requests.is_empty() {
@@ -331,8 +353,15 @@ pub fn on_urls_opened(app: &AppHandle<Wry>, urls: Vec<tauri::Url>) {
 /// window's webview is a hidden page that WebKit throttles, which would slow the very
 /// round trip the move waits on. A move that then doesn't land says so in a toast
 /// (`RevealNotShown`), so being in front never goes unexplained. `DETAILS.md` § Delivery.
-pub(super) fn take_requests(app: &AppHandle<Wry>, requests: Vec<RevealRequest>) {
+pub(crate) fn take_requests(app: &AppHandle<Wry>, requests: Vec<RevealRequest>) {
     raise_main_window(app);
+    park_requests(app, requests);
+}
+
+/// [`take_requests`] without the raise, for a Windows cold launch's own request: its main
+/// window already exists (hidden) when `setup` runs, and startup shows it once it's ready, so
+/// a raise here would show it early. Parks until the frontend drains, like any cold launch.
+pub(crate) fn park_requests(app: &AppHandle<Wry>, requests: Vec<RevealRequest>) {
     let ready: Vec<RevealRequest> = requests
         .into_iter()
         .flat_map(|request| PENDING.accept(request))
@@ -345,7 +374,7 @@ pub(super) fn take_requests(app: &AppHandle<Wry>, requests: Vec<RevealRequest>) 
 /// Bring the main window forward. The reveal was fired from another app (or a terminal),
 /// so without this the pane lands behind whatever the user was looking at. Same three
 /// calls as the go-to-latest-download hotkey (`downloads/global_shortcut.rs`).
-fn raise_main_window<R: Runtime>(app: &AppHandle<R>) {
+pub(crate) fn raise_main_window<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
@@ -485,11 +514,39 @@ async fn deliver<R: Runtime>(app: &AppHandle<R>, mut request: RevealRequest) {
     // folder opened through the folder default may spend.
     if origin == RevealOrigin::Finder
         && outcome.landed > 0
-        && super::registration::key_is_ours()
+        && finder_key_is_ours()
         && let Err(err) = (RevealDelivered {}).emit(app)
     {
         log::warn!(target: "reveal", "Couldn't announce the delivered reveal: {err}");
     }
+}
+
+/// Whether macOS's `NSFileViewer` key names us. No such key elsewhere.
+fn finder_key_is_ours() -> bool {
+    #[cfg(target_os = "macos")]
+    return super::registration::key_is_ours();
+    #[cfg(target_os = "windows")]
+    return false;
+}
+
+/// Deliver any reveal that arrived before this window could act on it.
+///
+/// Called once per main-window lifetime, after the `mcp-*` listeners are up. It also
+/// arms the direct path: from here on a reveal is delivered as it arrives instead of
+/// being parked. On Windows it also runs a parked jump-list task (`crate::shell_open`).
+///
+/// Returns immediately; the pane move runs on the async runtime, because the frontend
+/// that has to answer it is the same frontend that would be waiting on this call.
+#[tauri::command]
+#[specta::specta]
+pub async fn drain_pending_reveals(app: AppHandle) {
+    crate::shell_open::drain_pending_task(&app);
+    let requests = PENDING.drain();
+    if requests.is_empty() {
+        return;
+    }
+    log::info!(target: "reveal", "Frontend is up; delivering {} parked request(s)", requests.len());
+    spawn_delivery(&app, requests);
 }
 
 /// What a run of pane moves came to.
@@ -520,7 +577,7 @@ async fn run_moves<R: Runtime>(app: &AppHandle<R>, pane: PaneChoice, plans: &[Re
             outcome.dropped = u32::try_from(plans.len() - index).unwrap_or(u32::MAX);
             return outcome;
         }
-        let dir = plan.dir.to_string_lossy().to_string();
+        let dir = pane_text(&plan.dir);
         match crate::tools::go_to_in_pane(app, pane, &dir, &plan.entries).await {
             Ok(()) => outcome.landed += 1,
             Err(failure) => {
@@ -551,6 +608,8 @@ async fn run_moves<R: Runtime>(app: &AppHandle<R>, pane: PaneChoice, plans: &[Re
     outcome
 }
 
-#[cfg(test)]
+// macOS-only: half of it is the URL sorting and `Info.plist`, and Windows' own senders are
+// pinned in `crate::shell_open`.
+#[cfg(all(test, target_os = "macos"))]
 #[path = "delivery_test.rs"]
 mod tests;

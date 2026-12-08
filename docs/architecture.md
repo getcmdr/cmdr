@@ -311,6 +311,9 @@ All under `apps/desktop/src-tauri/src/`.
 - `shell_progress/`: the write queue as one progress bar the OS shell draws (the Dock tile, the Windows taskbar button,
   the Linux launcher entry), fed by `operations_host`, throttled, mapped per OS behind a `platform/` seam. See
   `apps/desktop/src-tauri/src/shell_progress/CLAUDE.md`
+- `shell_open/`: Windows-only. "Open in Cmdr" in Explorer (the NSIS installer's verbs), the taskbar button's jump list,
+  and a second launch handing its request to the running Cmdr over a per-data-dir named pipe; paths land through
+  `reveal/`'s delivery. See `apps/desktop/src-tauri/src/shell_open/CLAUDE.md`
 - `security_log/`: The local security event log (`security-events.jsonl`): typed `SecurityEvent`s from consent, MCP,
   managed-policy, and updater hooks, one emitter that also feeds subscribers, a background writer, and the opt-out. See
   its `apps/desktop/src-tauri/src/security_log/CLAUDE.md`
@@ -404,8 +407,8 @@ All under `apps/desktop/src-tauri/src/`.
 - `reveal/`: "Reveal in Cmdr": another app's "Show in Finder" lands in a pane instead, via the undocumented
   `NSFileViewer` global default. Owns the registration state machine (macOS-only), the arriving-reveal dispatch, the
   cold-start buffer, and the `RevealDelivered` announcement. The `cmdr` terminal command and "Open in Cmdr" (a macOS
-  service, plus an optional Finder extension in `apps/desktop/finder-extension/CLAUDE.md`) arrive through the same door.
-  See `apps/desktop/src-tauri/src/reveal/CLAUDE.md`
+  service, plus an optional Finder extension in `apps/desktop/finder-extension/CLAUDE.md`) arrive through the same door,
+  as do Windows' Explorer verb and jump list (`shell_open/`). See `apps/desktop/src-tauri/src/reveal/CLAUDE.md`
 - `cli/`: macOS-only. The `cmdr <path>` terminal command: the bundled script's `cmdr-cli://open` URL (parsed here,
   delivered by `reveal/`), and the app menu's install link at `/usr/local/bin/cmdr`. The script is
   `apps/desktop/src-tauri/resources/bin/cmdr`. See `apps/desktop/src-tauri/src/cli/CLAUDE.md`

@@ -53,12 +53,12 @@ pub(crate) use actions::{ToolError, ToolResult, fit_to_result_budget, is_virtual
 // `crate::cli`) make exactly the same one. Exported as a named seam rather than by
 // opening `actions` up, so the rest of the crate reaches this and nothing else.
 //
-// Gated because `crate::reveal` and `crate::cli` are the seam's only users and are
-// themselves macOS-only: the in-module caller (`actions::downloads`) reaches `nav`
-// directly, so off macOS this re-export has nobody, and `-D unused` is an error. CI lints
-// on Linux and we lint on macOS, so a missing gate here compiles clean locally and breaks
-// the whole build there.
-#[cfg(target_os = "macos")]
+// Gated because `crate::reveal`'s delivery (macOS, and Windows' `crate::shell_open`) and
+// `crate::cli` are the seam's only users: the in-module caller (`actions::downloads`)
+// reaches `nav` directly, so on Linux this re-export has nobody, and `-D unused` is an
+// error. CI lints on Linux and we lint on macOS, so a missing gate here compiles clean
+// locally and breaks the whole build there.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) use actions::nav::{GoToFailure, GoToTarget, PaneChoice, go_to_in_pane, open_tab_in_pane};
 pub(crate) use policy::{Caller, ToolCtx};
 #[cfg(test)]

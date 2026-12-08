@@ -397,6 +397,9 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Ioctl",
     "Win32_System_Kernel",
     "Win32_System_Memory",
+    # The launch pipe's sender (`shell_open/pipe.rs`): waiting out a busy pipe and naming the
+    # server's process so it may take the foreground.
+    "Win32_System_Pipes",
     "Win32_System_ProcessStatus",
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
@@ -421,6 +424,9 @@ windows = { version = "0.62", features = [
     "UI_ViewManagement",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
+    # The jump list (`shell_open/taskbar.rs`): `ICustomDestinationList` and shell links whose
+    # row text is `PKEY_Title`, set through `IPropertyStore` as a `VT_LPWSTR` `PROPVARIANT`.
+    "Win32_Storage_EnhancedStorage",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
     # The file clipboard (`clipboard/platform/windows.rs`): `CF_HDROP` and `Preferred DropEffect`
@@ -431,9 +437,11 @@ windows = { version = "0.62", features = [
     "Win32_System_Memory",
     "Win32_System_Ole",
     "Win32_System_SystemServices",
+    "Win32_System_Variant",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
 ] }
 # Secrets in Windows Credential Manager (`secrets/platform/windows/`): the `keyring-core` backend

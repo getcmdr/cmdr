@@ -342,8 +342,11 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
 49. [S] Windows (taskbar progress is a win: Dock progress too). Shell integration: an "Open in Cmdr" Explorer verb,
     taskbar progress for long operations (`Window::set_progress_bar`), jump lists of recent folders. **Progress part
     done**: `shell_progress/` folds the write queue into one bar (Dock tile, taskbar button, Linux launcher entry), its
-    Windows arm unit-tested on every host; real-machine checks are in task 55. Left: the Explorer verb and jump lists,
-    both needing a Windows install to verify.
+    Windows arm unit-tested on every host; real-machine checks are in task 55. **Explorer verb and jump list done**
+    (`apps/desktop/src-tauri/src/shell_open/`): NSIS registry verbs on folders, drives, and folder backgrounds (under
+    "Show more options" on Windows 11), a second launch handing off to the running Cmdr over a named pipe, and a jump
+    list of Go to path's recents plus two tasks; pure parts unit-tested on every host, real-machine checklist in
+    task 55. Left: the MSIX's verb, which needs a COM `IExplorerCommand` handler (also Windows 11's top-level menu).
 50. [S] Windows, later (D3 step 3). `cmdr-update-trust` Authenticode check (`WinVerifyTrust` plus a pinned signer) for
     the signed direct download's updater artifact. Needs 33, 51.
 51. [XS] Windows, David, later (D3 step 3). Azure Artifact Signing account and org validation for Rymdskottkärra AB,
@@ -432,6 +435,8 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
       - After quitting with a failure still shown, no button keeps a stale bar (pinned taskbar icon included).
       - On Linux (whenever a Linux desktop is at hand, Ubuntu Dock or KDE): the bar appears at all, which needs Tauri's
         `<package name>.desktop` to match the installed `.desktop` file's name.
+    - **"Open in Cmdr" and the jump list (from task 49)**: the 11-step checklist in
+      `apps/desktop/src-tauri/src/shell_open/DETAILS.md` § "Windows checklist".
     - **Group Policy (from task 38; the schema check and the registry reads are covered, these need a real policy
       store)**. On a machine where changing local policy is fine (a VM or a fresh test box, ❌ not mami while it's
       shared):
