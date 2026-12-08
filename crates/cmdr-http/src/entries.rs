@@ -58,6 +58,13 @@ pub(crate) enum Entry {
     /// A proxy type Cmdr can't speak (FTP), named for the log.
     #[allow(dead_code, reason = "only CFNetwork's reader meets one; Windows' skips FTP")]
     Unsupported(String),
+    /// A PAC answer Cmdr can't trust to be what the PAC meant, so it routes nowhere: the walk
+    /// stops here ❌ rather than moving on to direct.
+    #[allow(
+        dead_code,
+        reason = "only the Windows PAC runner refuses; its rules are pure and tested everywhere"
+    )]
+    Refused(crate::Refusal),
 }
 
 /// Where a PAC script comes from.
@@ -120,6 +127,7 @@ fn usable(entry: &Entry) -> Option<Route> {
         Entry::Https { host, port } => Some(Route::Proxy(proxy_url("https", host, *port, None))),
         // `socks4a`: SOCKS4 with the proxy resolving the name, for the reason `socks5h` has.
         Entry::Socks4 { host, port } => Some(Route::Proxy(proxy_url("socks4a", host, *port, None))),
+        Entry::Refused(why) => Some(Route::Refused(*why)),
         Entry::AutoConfigUrl(_) | Entry::AutoConfigScript(_) | Entry::AutoDetect => None,
         Entry::Unsupported(kind) => {
             log::debug!(target: "cmdr_http", "skipping a {kind} proxy: Cmdr speaks HTTP and SOCKS proxies only");

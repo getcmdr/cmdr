@@ -319,6 +319,37 @@ async fn a_proxy_wanting_ntlm_fails_the_request_at_once() {
     assert!(answer.is_err(), "{answer:?}");
 }
 
+/// A refused route hands reqwest a proxy, ❌ never "no proxy" (direct): the guard against going
+/// around a proxy the user configured (#1421).
+#[test]
+fn a_refused_route_is_never_direct() {
+    assert_eq!(
+        proxy_for(Route::Refused(Refusal::DroppedVersionedSocks)),
+        Some(REFUSED_PROXY.to_string())
+    );
+    assert!(
+        Url::parse(REFUSED_PROXY).is_ok(),
+        "a bad proxy URL would make reqwest go direct"
+    );
+}
+
+/// A refused route fails the request at once, on this machine: nothing reaches the network.
+#[tokio::test]
+async fn a_refused_route_fails_the_request_at_once() {
+    let client = builder_with(
+        env(&[]),
+        Arc::new(FixedSystem(Route::Refused(Refusal::DroppedVersionedSocks))),
+    )
+    .build()
+    .expect("a client");
+    // TEST-NET-1: unroutable, so a request that went direct would hang, not fail at once.
+    let answer = tokio::time::timeout(std::time::Duration::from_secs(5), body(&client, "http://192.0.2.1/x"))
+        .await
+        .expect("an answer well inside 5 s");
+    let error = answer.expect_err("a refused route can't carry the request");
+    assert!(error.is_connect(), "{error:?}");
+}
+
 /// A system layer that records each URL reqwest asks about and answers direct.
 #[derive(Default)]
 struct RecordingSystem(Mutex<Vec<Url>>);

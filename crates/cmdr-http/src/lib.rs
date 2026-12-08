@@ -28,6 +28,37 @@ pub(crate) enum Route {
     /// `socks5h://host:port` (or an environment variable's own `socks4` / `socks5` / ... URL), with
     /// `user:password@` when the source carried credentials.
     Proxy(String),
+    /// No route at all: the user configured a proxy Cmdr can't honor for this destination, so the
+    /// connection fails ❌ rather than going direct around it (a privacy leak, not only a
+    /// connectivity one).
+    Refused(Refusal),
+}
+
+/// Why a destination gets [`Route::Refused`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Refusal {
+    /// The PAC names a `SOCKS5` or `SOCKS4` proxy, and this Windows build's WinHTTP drops those
+    /// keywords from its answer, so a `DIRECT` (or empty) answer can't be told from a dropped
+    /// SOCKS one (#1421, `pac/versioned_socks.rs`).
+    #[allow(
+        dead_code,
+        reason = "only the Windows PAC runner refuses; its rules are pure and tested everywhere"
+    )]
+    DroppedVersionedSocks,
+}
+
+/// The proxy URL a [`Route::Refused`] hands reqwest: port 0 on loopback, which no server can
+/// listen on, so the connect fails at once on this machine and nothing leaves it. ❗ A URL reqwest
+/// can't parse would NOT do: `Proxy::custom` treats a bad proxy URL as "no proxy" (direct).
+pub(crate) const REFUSED_PROXY: &str = "http://127.0.0.1:0";
+
+/// What the `Proxy::custom` closure tells reqwest for `route`: `None` is direct.
+fn proxy_for(route: Route) -> Option<String> {
+    match route {
+        Route::Direct => None,
+        Route::Proxy(proxy) => Some(proxy),
+        Route::Refused(_) => Some(REFUSED_PROXY.to_string()),
+    }
 }
 
 /// What the operating system says about a URL, once the earlier layers have had no say.
@@ -81,10 +112,7 @@ fn builder_with(env: Arc<EnvProxies>, system: Arc<dyn SystemProxies>) -> reqwest
     // this closure is the whole decision. reqwest calls it with `scheme://host[:port]`, per
     // connection and, for plain-HTTP requests, per request.
     builder.proxy(reqwest::Proxy::custom(move |url| {
-        match route::decide(url, &env, system.as_ref()) {
-            Route::Direct => None,
-            Route::Proxy(proxy) => Some(proxy),
-        }
+        proxy_for(route::decide(url, &env, system.as_ref()))
     }))
 }
 

@@ -121,8 +121,31 @@ answer with a `socks…://` URL. Sources:
   (`lib_test.rs::a_system_https_proxy_is_spoken_to_over_tls`). ❌ Never direct, never plain HTTP to a TLS port; anything
   unreadable is `Entry::Unsupported`, skipped like FTP. Build 26100 (Windows Server 2025, the hosted CI runner, and
   likely Windows 11 24H2) drops `SOCKS5` and `SOCKS4` from the list instead, as CFNetwork does (CI runs 45158786958 and
-  45204801821, 2026-11-23), so Cmdr goes DIRECT around a user's versioned SOCKS proxy there (#1421). The two
-  `…_up_to_the_build_that_drops_it` cells pin each build's answer.
+  45204801821, 2026-11-23): `SOCKS5 s.test:1081; DIRECT` answers `DIRECT` alone, `SOCKS4 s.test:1082` an empty list. See
+  § "Dropped versioned SOCKS on Windows" for how Cmdr keeps that from going direct (#1421).
+
+### Dropped versioned SOCKS on Windows
+
+On build 26100+ (`DROPS_VERSIONED_SOCKS`, read from `RtlGetVersion`; an unreadable build counts as dropping), an answer
+that would go direct (its first usable entry is `DIRECT`, or it has none) may be a dropped SOCKS answer. The runner then
+fetches the PAC's text itself (direct, as WinHTTP's own fetch goes, within what's left of the evaluation's budget) and,
+when it names `SOCKS5` or `SOCKS4` as a whole word in any case, answers `Entry::Refused` instead
+(`src/pac/versioned_socks.rs`, pure, so its rules run on every OS). That becomes `Route::Refused`, which hands reqwest
+`REFUSED_PROXY` (`http://127.0.0.1:0`): the connect fails at once on this machine, and the warning says why.
+
+- **Decision: refuse, not honor.** Honoring needs the PAC's raw answer string, and WinHTTP has no call that returns it.
+  WinINet's `jsproxy.dll` `InternetGetProxyInfo` did, and is unsupported as of Windows 11 (Microsoft Learn, 2026-12-08).
+  The remaining way is evaluating the PAC with a JavaScript engine of Cmdr's own (as Chrome does with V8), a new
+  dependency not taken yet.
+- ❗ **Why not an unparseable URL for the refusal**: reqwest's `Proxy::custom` reads a proxy URL it can't parse as "no
+  proxy", which is direct (reqwest 0.13.5 `Custom::call`, `.and_then(|result| result.ok())`).
+- **Over-cautious by design**: a PAC that sends some hosts `DIRECT` and others to `SOCKS5` gets its `DIRECT` hosts
+  refused too, since the typed answer can't tell them apart. A proxy-first answer always stands (`SOCKS5 a; PROXY b`
+  routes to `b`).
+- **Known gaps** (logged, the answer stands): a PAC whose text can't be fetched in time or wants the Windows sign-in,
+  and a keyword the script assembles from pieces (`"SOCKS" + "5 "`).
+- `pac/platform/windows_test.rs`'s `…_or_refused_on_the_build_that_drops_it` cells pin each build's answer, so a WinHTTP
+  change either way turns CI red.
 
 **Decision: SOCKS5 with remote DNS (`socks5h`) for anything macOS hands over.** CFNetwork's SOCKS entry names no
 version, and macOS's own stack speaks SOCKS5 to it. Remote resolution because a network that forces traffic through

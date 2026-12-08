@@ -37,7 +37,7 @@ fn a_socks_answer_is_a_socks_entry() {
 }
 
 /// This Windows build (`10.0.<build>`), from `ver`: WinHTTP's PAC keywords differ by build.
-fn windows_build() -> u32 {
+fn ver_build() -> u32 {
     let out = std::process::Command::new("cmd")
         .args(["/c", "ver"])
         .output()
@@ -55,40 +55,69 @@ fn windows_build() -> u32 {
         .expect("a numeric build")
 }
 
-/// The first build whose WinHTTP drops a PAC's versioned `SOCKS5` and `SOCKS4` entries: 26100,
-/// Windows Server 2025 (the hosted runner, CI runs 45158786958 and 45204801821, 2026-11-23) and,
-/// by the same build number, Windows 11 24H2. Windows 10 22H2 (19045, the builder) reads both.
-const DROPS_VERSIONED_SOCKS: u32 = 26_100;
-
-/// `SOCKS5` is WinHTTP's to read, and which build reads it is pinned here: Windows 10 22H2's typed
-/// answer carries it, and build 26100's drops it from the list, so Cmdr goes DIRECT around the
-/// user's SOCKS proxy there (#1421). A change either way (a fix, or an older build dropping it too)
-/// turns this red.
+/// The kernel's build number (what the runner gates on) is the one `ver` prints.
 #[test]
-fn a_socks5_answer_is_read_up_to_the_build_that_drops_it() {
+fn the_build_number_is_the_kernels() {
+    assert_eq!(windows_build(), Some(ver_build()));
+}
+
+fn refused() -> Vec<Entry> {
+    vec![Entry::Refused(crate::Refusal::DroppedVersionedSocks)]
+}
+
+/// `SOCKS5` is read up to build 26100, whose WinHTTP drops it and answers `DIRECT` alone; there
+/// Cmdr refuses the connection, ❌ never direct around the user's SOCKS proxy (#1421). A change
+/// either way (WinHTTP keeping it again, or an older build dropping it too) turns this red.
+#[test]
+fn a_socks5_answer_is_read_or_refused_on_the_build_that_drops_it() {
     let five = pac_answer(r#"function FindProxyForURL(url, host) { return "SOCKS5 s.test:1081; DIRECT"; }"#);
-    let expected = if windows_build() >= DROPS_VERSIONED_SOCKS {
-        vec![Entry::Direct]
+    let expected = if ver_build() >= DROPS_VERSIONED_SOCKS {
+        refused()
     } else {
         vec![socks("s.test", 1081), Entry::Direct]
     };
-    assert_eq!(five, Some(expected), "build {}", windows_build());
+    assert_eq!(five, Some(expected), "build {}", ver_build());
 }
 
 /// `SOCKS4` comes through as SOCKS4 (❌ never a SOCKS5 entry it can't speak) up to build 26100,
-/// which drops it from the list as it drops `SOCKS5` (#1421), pinned the same way.
+/// which drops it (an empty answer); there it's refused, pinned the same way.
 #[test]
-fn a_socks4_answer_is_a_socks4_entry_up_to_the_build_that_drops_it() {
+fn a_socks4_answer_is_a_socks4_entry_or_refused_on_the_build_that_drops_it() {
     let four = pac_answer(r#"function FindProxyForURL(url, host) { return "SOCKS4 s.test:1082"; }"#);
-    let expected = if windows_build() >= DROPS_VERSIONED_SOCKS {
-        vec![]
+    let expected = if ver_build() >= DROPS_VERSIONED_SOCKS {
+        refused()
     } else {
         vec![Entry::Socks4 {
             host: "s.test".into(),
             port: 1082,
         }]
     };
-    assert_eq!(four, Some(expected), "build {}", windows_build());
+    assert_eq!(four, Some(expected), "build {}", ver_build());
+}
+
+/// A PAC that names no versioned SOCKS means its `DIRECT`, on every build: the guard reads the
+/// script and lets it stand.
+#[test]
+fn a_direct_answer_from_a_pac_without_versioned_socks_stays_direct() {
+    assert_eq!(
+        pac_answer(r#"function FindProxyForURL(url, host) { return "DIRECT"; }"#),
+        Some(vec![Entry::Direct])
+    );
+}
+
+/// A proxy ahead of a dropped `SOCKS5` still carries the request: whatever WinHTTP dropped, the
+/// walk never reaches direct.
+#[test]
+fn a_proxy_behind_a_socks5_answer_never_goes_direct() {
+    let answer = pac_answer(
+        r#"function FindProxyForURL(url, host) { return "SOCKS5 s.test:1081; PROXY p.test:8080; DIRECT"; }"#,
+    )
+    .expect("an answer");
+    let first = answer
+        .iter()
+        .find(|entry| !matches!(entry, Entry::Unsupported(_)))
+        .expect("a usable entry");
+    assert_ne!(first, &Entry::Direct, "build {}: {answer:?}", ver_build());
 }
 
 /// `HTTPS host:port` is a TLS proxy, ❌ never a plain HTTP one on its TLS port.

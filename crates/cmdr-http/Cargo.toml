@@ -46,12 +46,19 @@ objc2-cf-network = { version = "0.3.2", default-features = false, features = ["s
 # `Ndis` and `WinSock`: `system/platform/windows_network.rs`). Already in the graph through
 # `tokio`, `mio`, and friends, at this version.
 windows-sys = { version = "0.61", features = [
+  # `RtlGetVersion`: the build number, since build 26100's WinHTTP drops a PAC's versioned SOCKS
+  # entries (`pac/platform/windows.rs`, #1421).
+  "Wdk_System_SystemServices",
+  "Win32_System_SystemInformation",
   "Win32_Foundation",
   "Win32_Networking_WinHttp",
   "Win32_NetworkManagement_IpHelper",
   "Win32_NetworkManagement_Ndis",
   "Win32_Networking_WinSock",
 ] }
+# A one-shot runtime on the PAC thread to fetch a PAC's text for the dropped-SOCKS check
+# (`pac/platform/windows.rs`, #1421). Already in the graph through reqwest.
+tokio = { version = "1", features = ["rt"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }

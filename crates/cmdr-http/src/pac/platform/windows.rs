@@ -21,8 +21,9 @@ use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::mpsc;
 use std::sync::{LazyLock, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::Foundation::{ERROR_IO_PENDING, GetLastError, GlobalFree};
 use windows_sys::Win32::Networking::WinHttp::{
     ERROR_WINHTTP_LOGIN_FAILURE, ERROR_WINHTTP_TIMEOUT, WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_ASYNC_RESULT,
@@ -34,9 +35,11 @@ use windows_sys::Win32::Networking::WinHttp::{
     WinHttpFreeProxyResult, WinHttpGetProxyForUrlEx, WinHttpGetProxyResult, WinHttpOpen, WinHttpSetStatusCallback,
     WinHttpSetTimeouts,
 };
+use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
 use windows_sys::core::PWSTR;
 
 use crate::entries::{Entry, PacSource};
+use crate::pac::versioned_socks::guard;
 use crate::system::platform::ie_settings::{PacScheme, pac_proxy_entry};
 
 /// Runs the PAC `source` names for `url`. An inline script has no runner: Windows' settings name
@@ -45,13 +48,14 @@ pub(crate) fn execute(source: &PacSource, url: &str, timeout: Duration) -> Optio
     let PacSource::Url(pac_url) = source else {
         return None;
     };
+    let started = Instant::now();
     let session = Session::open(timeout)?;
-    let pac_url = wide(pac_url);
+    let pac_wide = wide(pac_url);
     let target = wide(url);
     let mut options = WINHTTP_AUTOPROXY_OPTIONS {
         dwFlags: WINHTTP_AUTOPROXY_CONFIG_URL,
         dwAutoDetectFlags: 0,
-        lpszAutoConfigUrl: pac_url.as_ptr(),
+        lpszAutoConfigUrl: pac_wide.as_ptr(),
         lpvReserved: std::ptr::null_mut(),
         dwReserved: 0,
         // First without the Windows sign-in, as Microsoft advises: only a PAC server that asks
@@ -66,12 +70,72 @@ pub(crate) fn execute(source: &PacSource, url: &str, timeout: Duration) -> Optio
         session.resolve(&target, &options, timeout)
     });
     match answer {
+        // ❗ This build may have dropped the PAC's `SOCKS5` / `SOCKS4` answer: refuse ❌ rather
+        // than go direct around it (#1421, `pac/versioned_socks.rs`).
+        Ok(entries) if drops_versioned_socks() => Some(guard(entries, || {
+            fetch_script(pac_url, timeout.saturating_sub(started.elapsed()))
+        })),
         Ok(entries) => Some(entries),
         Err(code) => {
             log::debug!(target: "cmdr_http", "WinHTTP couldn't run the PAC: error {code}");
             None
         }
     }
+}
+
+/// The first Windows build whose WinHTTP drops a PAC's versioned `SOCKS5` and `SOCKS4` entries:
+/// 26100, Windows Server 2025 (the hosted runner, CI runs 45158786958 and 45204801821,
+/// 2026-11-23) and, by the same build number, Windows 11 24H2. Windows 10 22H2 (19045) keeps
+/// both. `windows_test.rs` pins each side, so a build that changes either way turns CI red.
+pub(crate) const DROPS_VERSIONED_SOCKS: u32 = 26_100;
+
+/// Whether this Windows build's WinHTTP drops a PAC's versioned SOCKS entries.
+fn drops_versioned_socks() -> bool {
+    static DROPS: LazyLock<bool> = LazyLock::new(|| windows_build().is_none_or(|build| build >= DROPS_VERSIONED_SOCKS));
+    *DROPS
+}
+
+/// This Windows build number, from the kernel. ❌ Not `GetVersionEx`: the app-compatibility shim
+/// answers Windows 8 to a binary whose manifest doesn't list the newer OS GUIDs.
+pub(crate) fn windows_build() -> Option<u32> {
+    // SAFETY: an all-zero `OSVERSIONINFOW` is a valid value of this plain C struct.
+    let mut info: OSVERSIONINFOW = unsafe { std::mem::zeroed() };
+    info.dwOSVersionInfoSize = u32::try_from(size_of::<OSVERSIONINFOW>()).ok()?;
+    // SAFETY: `info` is a live, writable `OSVERSIONINFOW` whose size field names its own size,
+    // which is what `RtlGetVersion` requires before it fills the rest in.
+    let status = unsafe { RtlGetVersion(&raw mut info) };
+    (status == 0).then_some(info.dwBuildNumber)
+}
+
+/// The biggest PAC script read for the dropped-SOCKS check; real ones are a few KiB.
+const SCRIPT_CAP: usize = 1 << 20;
+
+/// The PAC script's text, fetched direct (as WinHTTP's own fetch goes), within `budget`: `None`
+/// when it can't be had in time (or wants the Windows sign-in, which reqwest doesn't speak).
+fn fetch_script(pac_url: &str, budget: Duration) -> Option<String> {
+    if budget.is_zero() {
+        return None;
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .ok()?;
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "fetching the PAC itself goes direct, as WinHTTP's own fetch does; this crate is the one door"
+    )]
+    let client = reqwest::Client::builder().no_proxy().timeout(budget).build().ok()?;
+    runtime.block_on(async {
+        let mut response = client.get(pac_url).send().await.ok()?.error_for_status().ok()?;
+        let mut body = Vec::new();
+        while let Some(chunk) = response.chunk().await.ok()? {
+            body.extend_from_slice(&chunk);
+            if body.len() > SCRIPT_CAP {
+                return None;
+            }
+        }
+        Some(String::from_utf8_lossy(&body).into_owned())
+    })
 }
 
 /// WPAD's PAC URL on this network (DHCP, then DNS), or `None` when there's none. Blocks for as

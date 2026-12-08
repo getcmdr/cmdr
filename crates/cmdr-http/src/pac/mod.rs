@@ -1,5 +1,5 @@
 //! PAC files (and so WPAD), run by the OS itself: CFNetwork's `Execute…` calls on macOS,
-//! WinHTTP's `WinHttpGetProxyForUrl` on Windows (`platform/`). What's shared lives here: the
+//! WinHTTP's asynchronous resolver (`WinHttpGetProxyForUrlEx`) on Windows (`platform/`). What's shared lives here: the
 //! per-host answer cache, the one-evaluation-at-a-time turn, the budgets, and the warm-up.
 //!
 //! Each OS's evaluation can block for seconds (fetching the file, WPAD's discovery), and reqwest
@@ -7,6 +7,7 @@
 //! thread waits at most [`TIMEOUT`]. Answers are cached per PAC and per `scheme://host:port`.
 
 pub(crate) mod platform;
+pub(crate) mod versioned_socks;
 
 use std::collections::HashMap;
 use std::sync::mpsc;
