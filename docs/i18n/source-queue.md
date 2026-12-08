@@ -128,6 +128,9 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
 - `errors.write.landsOnItsOwnArchive.*` (#881): the descriptions say "a zip archive", but the refusal covers any archive
   Cmdr edits; say "an archive (zip, tar, 7z)" if so (zh-Hant picks 封存檔 vs 壓縮檔 on it). The suggestion's "for it"
   has no antecedent on its own line, so most locales wrote "the item"; the message's "here" names no folder. (all)
+- `fileExplorer.fileIcon.sync.alwaysKept` (#942, Windows' pinned OneDrive badge): no termbase concept covers the state;
+  add `always-available` beside `available-offline` and `online-only` once a second key needs it. cs is the weakest.
+  (all)
 
 ## For the next translator pass
 
@@ -263,3 +266,5 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   `i18n:check-locale` run; a rename could flag or rewrite those citations. (all; compare `toolbar.changes` rename)
 - A 5-key `--lang all` brief was 191 KB: the 13 style digests alone (~43k tokens) overflow one Read, so the digests took
   two ranged reads. `i18n:check-locale <13 tags> --keys <list>` worked as one call. (all, #881 own-archive batch)
+- The pile has no OneDrive or Windows cloud-file strings, so `alwaysKept` came from Microsoft's machine-translated
+  OneDrive support pages via the web; the OneDrive client's or Windows' localized strings would be stronger. (all, #942)

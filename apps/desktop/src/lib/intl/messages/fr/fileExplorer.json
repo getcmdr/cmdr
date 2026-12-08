@@ -1528,6 +1528,10 @@
   "@fileExplorer.fileIcon.sync.onlineOnly": {
     "sourceHash": "1500a6d"
   },
+  "fileExplorer.fileIcon.sync.alwaysKept": "Toujours disponible",
+  "@fileExplorer.fileIcon.sync.alwaysKept": {
+    "sourceHash": "0fda377"
+  },
   "fileExplorer.fileIcon.sync.uploading": "Chargement",
   "@fileExplorer.fileIcon.sync.uploading": {
     "sourceHash": "8b898ca"

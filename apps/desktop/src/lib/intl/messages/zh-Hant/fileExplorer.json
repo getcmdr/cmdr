@@ -1519,6 +1519,10 @@
   "@fileExplorer.fileIcon.sync.onlineOnly": {
     "sourceHash": "1500a6d"
   },
+  "fileExplorer.fileIcon.sync.alwaysKept": "始終可用",
+  "@fileExplorer.fileIcon.sync.alwaysKept": {
+    "sourceHash": "0fda377"
+  },
   "fileExplorer.fileIcon.sync.uploading": "正在上傳",
   "@fileExplorer.fileIcon.sync.uploading": {
     "sourceHash": "8b898ca"

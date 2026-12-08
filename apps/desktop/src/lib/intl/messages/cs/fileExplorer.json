@@ -1523,6 +1523,10 @@
   "@fileExplorer.fileIcon.sync.onlineOnly": {
     "sourceHash": "1500a6d"
   },
+  "fileExplorer.fileIcon.sync.alwaysKept": "Vždy k dispozici",
+  "@fileExplorer.fileIcon.sync.alwaysKept": {
+    "sourceHash": "0fda377"
+  },
   "fileExplorer.fileIcon.sync.uploading": "Nahrává se",
   "@fileExplorer.fileIcon.sync.uploading": {
     "sourceHash": "8b898ca"

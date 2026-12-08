@@ -1526,6 +1526,10 @@
   "@fileExplorer.fileIcon.sync.onlineOnly": {
     "sourceHash": "1500a6d"
   },
+  "fileExplorer.fileIcon.sync.alwaysKept": "Luôn sẵn dùng",
+  "@fileExplorer.fileIcon.sync.alwaysKept": {
+    "sourceHash": "0fda377"
+  },
   "fileExplorer.fileIcon.sync.uploading": "Đang tải lên",
   "@fileExplorer.fileIcon.sync.uploading": {
     "sourceHash": "8b898ca"
