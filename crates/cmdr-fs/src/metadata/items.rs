@@ -20,6 +20,22 @@ pub struct Xattr {
     pub value: Vec<u8>,
 }
 
+/// Windows' Mark of the Web as an xattr: the `Zone.Identifier` alternate data stream a
+/// browser writes on a download, its value the stream's bytes (`[ZoneTransfer]`,
+/// `ZoneId=3`, …). The one xattr the Windows local disk keeps, as that stream; every
+/// other name has nowhere to go there yet (#1375).
+pub const MARK_OF_THE_WEB_XATTR: &str = "Zone.Identifier";
+
+/// macOS's twin, Gatekeeper's quarantine.
+pub const QUARANTINE_XATTR: &str = "com.apple.quarantine";
+
+/// Whether `name` is a download's mark (macOS's quarantine, Windows' Mark of the Web):
+/// a copy carries one like any xattr, but a destination that can't hold it loses
+/// nothing a person would miss.
+pub fn is_download_mark(name: &std::ffi::OsStr) -> bool {
+    name == QUARANTINE_XATTR || name == MARK_OF_THE_WEB_XATTR
+}
+
 /// What [`apply_staged`](super::apply_staged) writes to.
 #[derive(Debug, Clone, Copy)]
 pub enum StagedItem<'a> {

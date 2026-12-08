@@ -329,11 +329,10 @@ pub struct WriteOperationState {
     /// their drive still owe: run on an interval while it copies and by the
     /// closing flush (`durability.rs`), never one per file.
     pub(crate) barriers: cmdr_fs::durable::DeviceBarriers,
-    /// The `com.apple.quarantine` of the local archive this operation extracts
-    /// from, keyed by that archive's path and read once per operation. Every file
-    /// and folder the extract creates carries it:
+    /// The download mark (macOS's quarantine, Windows' Mark of the Web) of the
+    /// local archive this operation extracts from, keyed by that archive's path and
+    /// read once per operation. What the extract creates carries it:
     /// `transfer/volume/extract_quarantine.rs`.
-    #[cfg(target_os = "macos")]
     pub(crate) extract_quarantine: std::sync::OnceLock<(PathBuf, Option<Vec<u8>>)>,
     /// A copy's, move's, or compress's live tree, set once its scan is done (never for a delete or trash).
     pub(super) transfer_tree: super::transfer_tree::TransferTreeSlot,
@@ -408,7 +407,6 @@ impl WriteOperationState {
             placed: super::placed_entries::PlacedEntries::default(),
             metadata_losses: super::metadata_losses::MetadataLosses::default(),
             barriers,
-            #[cfg(target_os = "macos")]
             extract_quarantine: std::sync::OnceLock::new(),
             transfer_tree: super::transfer_tree::TransferTreeSlot::new(tree_events),
             #[cfg(test)]

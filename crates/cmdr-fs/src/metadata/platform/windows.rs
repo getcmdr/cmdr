@@ -5,7 +5,9 @@
 //! (`flags_of`) and puts them back where the item lands (`add_flags`, after the landing rename,
 //! like every flag); Locked is also the removal lock a move asks about (`removal_lock`) and what
 //! `clear_blockers` clears. The mode, xattrs (alternate data streams: `cmdr-local`'s
-//! `DETAILS.md` § "The Windows sibling"), and the DACL answer "this destination can't hold it".
+//! `DETAILS.md` § "The Windows sibling"), and the DACL answer "this destination can't hold it",
+//! with one exception: the Mark of the Web, which an extract puts on each file it writes as its
+//! `Zone.Identifier` stream (`write_xattrs`).
 //! ❗ `std::fs::remove_file` deletes a read-only file on Windows (it clears the attribute on the
 //! way), so the user's own delete and Overwrite refuse it up front as Locked (`cmdr-operations`'
 //! `local_disk::locked_against_removal`).
@@ -21,8 +23,8 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 
 use super::super::{
-    ClassOutcome, LandedMetadata, MetadataCaps, MetadataClasses, ParentOpening, RemovalLock, StagedItem, StagedTimes,
-    Unblock, UserFlags, Xattr,
+    ClassOutcome, LandedMetadata, MARK_OF_THE_WEB_XATTR, MetadataCaps, MetadataClasses, ParentOpening, RemovalLock,
+    StagedItem, StagedTimes, Unblock, UserFlags, Xattr,
 };
 use super::windows_attributes::{attributes_adding, flags_of_attributes, settable_flags};
 use crate::log_private::LogPrivate;
@@ -66,11 +68,100 @@ pub(crate) fn xattrs_at(_path: &Path) -> Vec<Xattr> {
     Vec::new()
 }
 
-pub(crate) fn write_xattrs(_item: StagedItem<'_>, xattrs: &[Xattr]) -> ClassOutcome {
+/// The Mark of the Web ([`MARK_OF_THE_WEB_XATTR`]) goes on a staged FILE as its
+/// `Zone.Identifier` stream, as Explorer's "Extract all" marks what it pulls out of a
+/// downloaded zip; Explorer marks no folder, so neither does this. Every other xattr has
+/// nowhere to go yet (#1375). Before the dates (`apply_staged`'s order), since writing a
+/// stream bumps the file's modified time.
+pub(crate) fn write_xattrs(item: StagedItem<'_>, xattrs: &[Xattr]) -> ClassOutcome {
     if xattrs.is_empty() {
-        ClassOutcome::Absent
-    } else {
-        ClassOutcome::NotApplicable
+        return ClassOutcome::Absent;
+    }
+    let mark = xattrs.iter().find(|xattr| xattr.name == MARK_OF_THE_WEB_XATTR);
+    let marked = match (mark, item) {
+        (Some(mark), StagedItem::File(file)) => write_mark_of_the_web(file, &mark.value),
+        (Some(_), StagedItem::Path(_) | StagedItem::Link(_)) => ClassOutcome::NotApplicable,
+        (None, _) => ClassOutcome::Absent,
+    };
+    let others = xattrs.iter().any(|xattr| xattr.name != MARK_OF_THE_WEB_XATTR);
+    match (marked, others) {
+        (ClassOutcome::Refused, _) => ClassOutcome::Refused,
+        (_, true) => ClassOutcome::NotApplicable,
+        (marked, false) => marked,
+    }
+}
+
+/// `FILE_NAMED_STREAMS`: the volume keeps alternate data streams (NTFS, ReFS; not FAT or
+/// exFAT). `winnt.h`'s value; `windows-sys` files it under a feature this crate doesn't need.
+const FILE_NAMED_STREAMS: u32 = 0x0004_0000;
+
+/// Writes `value` as the `Zone.Identifier` stream of the open `file`, through the file's
+/// own final path. `NotApplicable` on a volume without streams.
+fn write_mark_of_the_web(file: &File, value: &[u8]) -> ClassOutcome {
+    use std::os::windows::io::AsRawHandle as _;
+    let handle = file.as_raw_handle();
+    if !volume_keeps_streams(handle) {
+        return ClassOutcome::NotApplicable;
+    }
+    let Some(path) = final_path_of(handle) else {
+        return ClassOutcome::Refused;
+    };
+    let mut stream = path.into_os_string();
+    stream.push(":");
+    stream.push(MARK_OF_THE_WEB_XATTR);
+    match std::fs::write(&stream, value) {
+        Ok(()) => ClassOutcome::Kept,
+        Err(e) => {
+            log::debug!(
+                target: "metadata",
+                "couldn't write the Mark of the Web on {}: {e}",
+                LogPrivate::path(Path::new(&stream))
+            );
+            ClassOutcome::Refused
+        }
+    }
+}
+
+fn volume_keeps_streams(handle: std::os::windows::io::RawHandle) -> bool {
+    use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationByHandleW;
+    let mut flags: u32 = 0;
+    // SAFETY: `handle` is the live handle of the open `File` the caller borrows; every
+    // buffer argument is null with a zero length, and `flags` is a live out-param.
+    let ok = unsafe {
+        GetVolumeInformationByHandleW(
+            handle,
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &raw mut flags,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    ok != 0 && flags & FILE_NAMED_STREAMS != 0
+}
+
+/// The open file's path, verbatim (`\\?\C:\…`), so past `MAX_PATH` too.
+fn final_path_of(handle: std::os::windows::io::RawHandle) -> Option<std::path::PathBuf> {
+    use std::os::windows::ffi::OsStringExt as _;
+    use windows_sys::Win32::Storage::FileSystem::{FILE_NAME_NORMALIZED, GetFinalPathNameByHandleW};
+    let mut buffer = vec![0u16; 512];
+    loop {
+        let capacity = u32::try_from(buffer.len()).ok()?;
+        // SAFETY: `handle` is the live handle of the open `File` the caller borrows, and
+        // `buffer` is a live, writable array of `capacity` UTF-16 units.
+        let len = unsafe { GetFinalPathNameByHandleW(handle, buffer.as_mut_ptr(), capacity, FILE_NAME_NORMALIZED) };
+        let len = usize::try_from(len).ok()?;
+        if len == 0 {
+            return None;
+        }
+        if len < buffer.len() {
+            buffer.truncate(len);
+            return Some(OsString::from_wide(&buffer).into());
+        }
+        // Too small: `len` is the size needed, the terminating NUL included.
+        buffer.resize(len, 0);
     }
 }
 

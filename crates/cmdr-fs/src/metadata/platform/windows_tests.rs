@@ -154,3 +154,87 @@ fn a_copy_reads_locked_and_hidden_off_the_source() {
     set_read_only(&file, false);
     set_read_only(&folder, false);
 }
+
+/// An extract carries a downloaded archive's Mark of the Web onto each file it writes, as
+/// Explorer's "Extract all" does: the `Zone.Identifier` stream, byte for byte, with the
+/// file's dates still the ones the copy set (the stream goes on first).
+#[test]
+fn the_mark_of_the_web_goes_on_a_staged_file_as_its_zone_identifier_stream() {
+    use crate::metadata::{CarriedMetadata, MARK_OF_THE_WEB_XATTR, StagedItem, StagedTimes, Xattr, apply_staged};
+
+    const MARK: &[u8] = b"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/download.zip\r\n";
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("extracted.txt");
+    let file = std::fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&path)
+        .unwrap();
+    let carried = CarriedMetadata {
+        xattrs: vec![Xattr {
+            name: MARK_OF_THE_WEB_XATTR.into(),
+            value: MARK.to_vec(),
+        }],
+        ..CarriedMetadata::default()
+    };
+    let modified = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    let report = apply_staged(
+        StagedItem::File(&file),
+        &carried,
+        StagedTimes {
+            modified: Some(modified),
+            accessed: None,
+        },
+    );
+    drop(file);
+
+    assert_eq!(report.xattrs, ClassOutcome::Kept);
+    let mut stream = path.clone().into_os_string();
+    stream.push(":Zone.Identifier");
+    assert_eq!(std::fs::read(&stream).unwrap(), MARK);
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().modified().unwrap(),
+        modified,
+        "writing the stream mustn't move the date the copy set"
+    );
+}
+
+/// Any other xattr still has nowhere to go, and a folder gets no mark (Explorer marks none).
+#[test]
+fn other_xattrs_and_folders_stay_unmarked() {
+    use crate::metadata::{CarriedMetadata, MARK_OF_THE_WEB_XATTR, StagedItem, StagedTimes, Xattr, apply_staged};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("plain.txt");
+    let file = std::fs::File::create(&path).unwrap();
+    let other = CarriedMetadata {
+        xattrs: vec![Xattr {
+            name: "user.app".into(),
+            value: b"x".to_vec(),
+        }],
+        ..CarriedMetadata::default()
+    };
+    let none = StagedTimes {
+        modified: None,
+        accessed: None,
+    };
+    assert_eq!(
+        apply_staged(StagedItem::File(&file), &other, none).xattrs,
+        ClassOutcome::NotApplicable
+    );
+
+    let marked = CarriedMetadata {
+        xattrs: vec![Xattr {
+            name: MARK_OF_THE_WEB_XATTR.into(),
+            value: b"[ZoneTransfer]\r\nZoneId=3\r\n".to_vec(),
+        }],
+        ..CarriedMetadata::default()
+    };
+    assert_eq!(
+        apply_staged(StagedItem::Path(dir.path()), &marked, none).xattrs,
+        ClassOutcome::NotApplicable
+    );
+    let mut stream = dir.path().as_os_str().to_owned();
+    stream.push(":Zone.Identifier");
+    assert!(std::fs::metadata(&stream).is_err(), "the folder carries no mark");
+}

@@ -1,4 +1,6 @@
-//! Gatekeeper's quarantine on everything an extract creates.
+//! A downloaded archive's mark on everything an extract creates: Gatekeeper's
+//! quarantine on macOS, the Mark of the Web on Windows. "Quarantine" below names
+//! either; the per-OS name, read, and folder rule live in `platform/`.
 //!
 //! **Why this exists.** A browser marks what it downloads with
 //! `com.apple.quarantine`, and Gatekeeper checks a quarantined app before its
@@ -14,7 +16,9 @@
 //! the new one wears it too) and every folder its walk made, ❌ never a folder it
 //! merged into. Only from an archive on a LOCAL parent (a remote archive has no
 //! xattr to read, and Finder doesn't propagate one either), and only onto a
-//! destination that stores xattrs. macOS only: Linux has no quarantine.
+//! destination that stores xattrs. Windows marks files only, as Explorer's
+//! "Extract all" does, and the local disk keeps that one xattr as the file's
+//! `Zone.Identifier` stream. Linux has no mark.
 //!
 //! **Where it happens.** A file's goes in with the rest of what its source
 //! carries: [`QuarantinedStream`] adds it to the stream's xattrs, and the
@@ -39,6 +43,8 @@ use std::sync::Arc;
 
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses, Xattr};
+
+mod platform;
 use cmdr_fs::volume::ScanStop;
 
 use super::super::super::state::WriteOperationState;
@@ -74,6 +80,9 @@ pub(super) async fn quarantine_created_folder(
     dest_volume: &Arc<dyn Volume>,
     created: &AppPath,
 ) {
+    if !platform::MARKS_FOLDERS {
+        return;
+    }
     let Some(value) = archive_quarantine(state, source_volume) else {
         return;
     };
@@ -171,7 +180,7 @@ impl VolumeReadStream for QuarantinedStream {
     }
 }
 
-const QUARANTINE_XATTR: &str = "com.apple.quarantine";
+const QUARANTINE_XATTR: &str = platform::MARK_XATTR;
 
 /// The quarantine of the local archive `source_volume` reads from, or `None` when
 /// it isn't an archive, sits on a remote parent, or carries none.
@@ -179,39 +188,15 @@ const QUARANTINE_XATTR: &str = "com.apple.quarantine";
 /// Read once per operation and cached on `state`, keyed by the archive's path, so
 /// an operation that somehow read from a second archive asks that one itself
 /// instead of inheriting the first one's answer.
-#[cfg(target_os = "macos")]
 fn archive_quarantine(state: &WriteOperationState, source_volume: &Arc<dyn Volume>) -> Option<Vec<u8>> {
-    // The local `.zip`, crossed to `std::path` once: the xattr read is native.
+    // The local archive file, crossed to `std::path` once: the mark's read is native.
     let archive = source_volume.local_backing_file()?.as_std_legacy().into_owned();
     let (read_for, value) = state
         .extract_quarantine
-        .get_or_init(|| (archive.clone(), read_quarantine(&archive)));
+        .get_or_init(|| (archive.clone(), platform::read_archive_mark(&archive)));
     if *read_for == archive {
         value.clone()
     } else {
-        read_quarantine(&archive)
-    }
-}
-
-/// Linux has no quarantine to carry. Windows' twin, Mark of the Web (the
-/// `Zone.Identifier` stream), is windows-port task 37's: until then an extract
-/// there carries none.
-#[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
-fn archive_quarantine(_state: &WriteOperationState, _source_volume: &Arc<dyn Volume>) -> Option<Vec<u8>> {
-    None
-}
-
-#[cfg(target_os = "macos")]
-fn read_quarantine(archive: &std::path::Path) -> Option<Vec<u8>> {
-    match crate::local_disk::read_xattr(archive, QUARANTINE_XATTR) {
-        Ok(value) => value,
-        Err(e) => {
-            log::debug!(
-                target: "copy",
-                "extract quarantine: couldn't read it from {} ({e}); extracting without one",
-                LogPrivate::file_path(archive),
-            );
-            None
-        }
+        platform::read_archive_mark(&archive)
     }
 }

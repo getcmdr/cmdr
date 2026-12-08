@@ -272,6 +272,10 @@ mod copy_metadata_tests;
 /// A copy out of a local FAT folder leaves its AppleDouble sidecars behind.
 #[cfg(test)]
 mod copy_sidecar_tests;
+/// An extract carries a downloaded archive's Mark of the Web onto each file.
+// Windows-only cells: the mark is an NTFS alternate data stream, read back as one.
+#[cfg(all(test, target_os = "windows"))]
+mod extract_mark_of_the_web_tests;
 
 /// Every backend pair keeps or reports each class: the loss note's matrix.
 #[cfg(test)]

@@ -53,7 +53,6 @@
       "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/commands/sync_status.rs": {
-      "negated": 1,
       "outsideSeam": 4
     },
     "apps/desktop/src-tauri/src/commands/window_ordering.rs": {
@@ -112,6 +111,9 @@
     "apps/desktop/src-tauri/src/file_system/open_with.rs": {
       "negated": 1,
       "outsideSeam": 6
+    },
+    "apps/desktop/src-tauri/src/file_system/sync_status/mod.rs": {
+      "outsideSeam": 3
     },
     "apps/desktop/src-tauri/src/file_system/tags.rs": {
       "negated": 1,
@@ -445,9 +447,6 @@
     "crates/cmdr-multi-rename/src/names_file.rs": {
       "outsideSeam": 7
     },
-    "crates/cmdr-operations/src/delete/cloud_trash.rs": {
-      "outsideSeam": 6
-    },
     "crates/cmdr-operations/src/delete/trash.rs": {
       "outsideSeam": 2
     },
@@ -472,9 +471,6 @@
     "crates/cmdr-operations/src/rename/preflight.rs": {
       "outsideSeam": 2
     },
-    "crates/cmdr-operations/src/state.rs": {
-      "outsideSeam": 1
-    },
     "crates/cmdr-operations/src/status_cache.rs": {
       "outsideSeam": 3
     },
@@ -498,9 +494,6 @@
     },
     "crates/cmdr-operations/src/transfer/move_op/mod.rs": {
       "outsideSeam": 1
-    },
-    "crates/cmdr-operations/src/transfer/volume/extract_quarantine.rs": {
-      "outsideSeam": 3
     },
     "crates/cmdr-update-trust/src/lib.rs": {
       "outsideSeam": 4

@@ -54,7 +54,7 @@ pub use caps::{MetadataAsk, MetadataCaps};
 pub use carried::CarriedMetadata;
 pub use classes::MetadataClasses;
 pub use flags::UserFlags;
-pub use items::{StagedItem, StagedTimes, Xattr};
+pub use items::{MARK_OF_THE_WEB_XATTR, QUARANTINE_XATTR, StagedItem, StagedTimes, Xattr, is_download_mark};
 pub use mode::{default_file_mode, default_folder_mode, routed_mode};
 pub use staged::apply_staged;
 

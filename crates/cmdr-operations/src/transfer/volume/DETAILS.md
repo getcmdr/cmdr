@@ -1813,6 +1813,14 @@ byte for byte**, like `ditto -x` and bsdtar (verified, `docs/notes/transfer-meta
 quirks"). It's a Gatekeeper fix: without it an app extracted from a downloaded zip launched unchecked.
 `extract_quarantine.rs` is the whole of it; its header says why and what travels.
 
+**Windows' twin is the Mark of the Web**, the archive's `Zone.Identifier` stream, which Explorer's "Extract all" copies
+onto every extracted FILE and no folder. The per-OS name, read, and folder rule are `extract_quarantine/platform/`; the
+rest below holds for both. The Windows local disk keeps no xattrs (#1375) except this one, which `cmdr_fs::metadata`'s
+Windows `write_xattrs` writes as the staged file's own `Zone.Identifier` stream, before the dates (a stream write bumps
+the modified time). An oversized mark (past 64 KiB) travels as the plain Internet-zone mark.
+`cmdr_fs::metadata::is_download_mark` keeps either mark out of the metadata-loss count. Pinned by
+`extract_mark_of_the_web_tests.rs` and `cmdr-fs`' `metadata/platform/windows_tests.rs` (Windows lane).
+
 - **Read once per operation**, cached on `WriteOperationState::extract_quarantine` and keyed by the archive's path (an
   operation reads from one source volume, so the key only guards a future second one). The engine finds the archive file
   through `Volume::local_backing_file`, which only `ArchiveVolume` answers, and only for a local parent: `None` for a

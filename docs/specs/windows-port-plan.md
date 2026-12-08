@@ -95,8 +95,6 @@ owns its real body. Remove a line when its body lands.
   (#1375), and the DACL answer `NotApplicable`. Real: dates, and the read-only (a FILE's, as Locked) and hidden
   attributes as user flags a copy reads and puts back (`flags_of`, `add_flags`; #1352), the Locked a move asks about
   included (`removal_lock`, `clear_blockers`, #1331).
-- `cmdr_fs::file_provider` (`file_provider/platform/windows.rs`), task 37: no File Provider marker; Cloud Files
-  placeholders are read their own way.
 - `cmdr_fs::mapped_file_faults` (`mapped_file_faults/platform/windows.rs`), task 47: recovers nothing, so a read of a
   mapping whose disk left still crashes; Windows' answer is a vectored handler for `EXCEPTION_IN_PAGE_ERROR` beside the
   crash reporter.
@@ -132,10 +130,6 @@ owns its real body. Remove a line when its body lands.
   loop (cancellable, live progress, staged). No `CopyFileExW` yet, so a copy carries no attributes beyond read-only and
   hidden (the flags, `cmdr_fs::metadata`) and no alternate data streams (Mark of the Web included), and gets no ReFS
   block clone or SMB copy offload.
-- `cmdr_operations::delete::cloud_trash::metadata_is_online_only` on Windows, task 37: never online-only, the cautious
-  branch, so a Cloud Files placeholder trashes (and hydrates) like any file.
-- `cmdr_operations` extract quarantine on Windows (`transfer/volume/extract_quarantine.rs`), task 37: an extract carries
-  no Mark of the Web.
 - `cmdr_fs::file_identity` on Windows (`file_identity/platform/windows.rs`), tasks 35 and 36: the path readers are real
   (`FileId::at`, `same_node_at`, `device_at`, through a handle), but every `Metadata` reader (`FileId::of`, `device_of`,
   `link_count`) answers `None`, since stable std's `Metadata` carries no id, serial, or link count there. So a walk's
@@ -268,7 +262,13 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
       `reading/bulk.rs`; `cmdr-fs` `durable.rs`; the app's `network/smb_connect_failure.rs`; and `cmdr-smb`
       `volume/mapping.rs` (`local_errno`).
 37. [S] Windows. Cloud Files placeholders (OneDrive and friends: sync badges, cloud trash) and Mark of the Web on
-    extract (`cmdr-operations` + `cmdr-archive`). Needs 36.
+    extract (`cmdr-operations` + `cmdr-archive`). Needs 36. **Done in code** (2026-12-08), pinned on the Windows lane:
+    the placeholder state off the item's folder record (`cmdr_fs::cloud_files`), the row badge through the sync-status
+    service (online-only, synced, and a new "always available" for a pinned item), an online-only placeholder's trash
+    routed to the permanent delete (`crates/cmdr-operations/src/delete/DETAILS.md`), and an extract's Mark of the Web on
+    each file (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "An extract carries the archive's quarantine").
+    Left: the real-desktop check with a signed-in OneDrive (badges per state, a sync root's own folder carrying the
+    cloud tag, nothing hydrating on list, sort, or F8), and no uploading or downloading badge on Windows.
 38. [S] Windows. Identity and system bundle. **Done** (2026-11-18), each behind its seam: the device id (`MachineGuid`,
     hashed like Linux's machine id), secrets in Credential Manager with no file fallback on any OS (`secrets/DETAILS.md`
     § Windows), the OS version and memory, the "already running" `MessageBoxW`, managed policy from the registry with a

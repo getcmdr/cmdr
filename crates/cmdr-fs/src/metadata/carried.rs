@@ -9,11 +9,7 @@ use std::fs::{File, Metadata};
 use std::path::Path;
 use std::time::SystemTime;
 
-use super::{MetadataClasses, UserFlags, Xattr, platform};
-
-/// Gatekeeper's mark on a download. A copy carries it like any xattr, but a
-/// destination that can't hold it loses nothing a person would miss.
-const QUARANTINE_XATTR: &str = "com.apple.quarantine";
+use super::{MetadataClasses, UserFlags, Xattr, is_download_mark, platform};
 
 /// The source's metadata a copy puts on what it writes, apart from the dates
 /// the stream already owns.
@@ -120,7 +116,7 @@ impl CarriedMetadata {
         if !self.flags.is_empty() {
             worth = worth | MetadataClasses::FLAGS;
         }
-        if self.xattrs.iter().any(|xattr| xattr.name != QUARANTINE_XATTR) {
+        if self.xattrs.iter().any(|xattr| !is_download_mark(&xattr.name)) {
             worth = worth | MetadataClasses::XATTRS;
         }
         worth
