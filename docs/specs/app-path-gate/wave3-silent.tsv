@@ -1,0 +1,24 @@
+class	file	line	column	match
+S1	crates/cmdr-brief-columns/src/columns.rs	303	25	entry.name.as_str()
+S1	crates/cmdr-operations/src/archive_edit/fresh_compress.rs	361	27	entry.name.as_str()
+S1	crates/cmdr-operations/src/archive_edit/fresh_plan.rs	259	63	child.name.as_str()
+S1	crates/cmdr-operations/src/archive_edit/fresh_plan_outage_tests.rs	92	37	entry.name.as_str()
+S1	crates/cmdr-operations/src/archive_edit/fresh_plan_tests.rs	256	41	entry.name.as_str()
+S1	crates/cmdr-operations/src/archive_edit/fresh_plan_tests.rs	285	26	entry.name.as_str()
+S1	crates/cmdr-operations/src/archive_edit/fresh_plan_tests.rs	328	41	entry.name.as_str()
+S1	crates/cmdr-operations/src/archive_edit/fresh_plan_tests.rs	374	64	entry.name.as_str()
+S1	crates/cmdr-operations/src/archive_edit/fresh_plan_tests.rs	449	41	entry.name.as_str()
+S1	crates/cmdr-operations/src/archive_edit/fresh_validate.rs	65	31	entry.name.as_str()
+S1	crates/cmdr-operations/src/archive_edit/remote_tests.rs	238	31	e.name.as_str()
+S1	crates/cmdr-operations/src/conflict_preflight.rs	409	27	entry.name.as_str()
+S1	crates/cmdr-operations/src/conflict_preflight.rs	445	65	item.name.as_str()
+S1	crates/cmdr-operations/src/create/tests.rs	535	51	row.path.as_str()
+S2	crates/cmdr-operations/src/fuzzing/run.rs	675	13	sort_by(|a, b| a.path.cmp(&b.path
+S2	crates/cmdr-operations/src/fuzzing/zip_steps.rs	75	17	sort_by(|a, b| a.path.cmp(&b.path
+S1	crates/cmdr-operations/src/transfer/volume/cleanup_tests.rs	855	55	entry.name.as_str()
+S1	crates/cmdr-operations/src/transfer/volume/conflict.rs	154	35	unique.path.as_str()
+S1	crates/cmdr-operations/src/transfer/volume/copy_retry_tests.rs	189	62	self.name.as_str()
+S1	crates/cmdr-operations/src/transfer/volume/merge.rs	505	44	entry.name.as_str()
+S1	crates/cmdr-operations/src/transfer/volume/merge.rs	514	21	entry.name.as_str()
+S2	crates/cmdr-operations/src/transfer/volume/move_same.rs	490	47	BTreeMap<AppPathBuf
+S1	crates/cmdr-operations/src/transfer/volume/preflight.rs	629	90	e.name.as_str()

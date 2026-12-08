@@ -170,7 +170,10 @@ too (each crate's dev-dependencies name itself with the `testing` feature).
   `wire()`), since a `&str` borrowed from a typed field would be its escaped spelling. `index-query` and
   `operation-log-dump` name no `FileEntry`: no sites, silent ones included.
 - **Wave 3**: `cmdr-operations` (tests also on `cmdr-adb`, `cmdr-local`, `cmdr-s3`, `cmdr-sftp`, `cmdr-smb`,
-  `cmdr-webdav`), `cmdr-brief-columns`.
+  `cmdr-webdav`), `cmdr-brief-columns`. Listed on wave 2 applied: `wave3-sites.tsv` (65 sites: `cmdr-operations`'
+  library 64, 37 of them on `wasm32` too via `cmdr-demo`; `cmdr-brief-columns`' tests 1, its library already compiles)
+  and `wave3-silent.tsv` (regex candidates: S1 20, S2 3). `cmdr-operations`' tests wait on its library, and on the
+  `cmdr-smb` label row.
 - **Wave 4**: `cmdr-multi-rename`.
 - **Wave 5**: the app (`apps/desktop/src-tauri`, package `cmdr`, about 290 files name `FileEntry`) and `cmdr-demo`
   (native and `wasm32`). The bulk of the work: re-run the lists here once wave 4 is green.
