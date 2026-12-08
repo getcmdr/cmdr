@@ -192,6 +192,64 @@ test.describe('Browser demo', () => {
     })
   }
 
+  // A Windows contrast theme (task 64 of `docs/specs/windows-port-plan.md`): Chromium paints every
+  // non-system background as `Canvas` and drops every box-shadow, which took the cursor row, the
+  // marked-file bar, the active tab's band, and a segmented control's chosen cell with them. Each
+  // now draws in the theme's own colors (`apps/desktop/src/DETAILS.md` § Contrast themes). The
+  // desktop's E2E runs in WebKit, which has no contrast themes, so this is where they're checked.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`keeps the cursor, the marks, the active tab, and a chosen cell visible in a ${colorScheme} contrast theme`, async ({
+      page,
+    }) => {
+      const errors = collectPageErrors(page)
+      await page.emulateMedia({ forcedColors: 'active', colorScheme })
+      await page.goto('/demo/')
+      const left = page.locator('.file-pane').first()
+      const right = page.locator('.file-pane').nth(1)
+      await expect(left.locator('.file-entry').nth(1)).toBeVisible({ timeout: 30_000 })
+      expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true)
+      await left.click()
+      await expect(left.locator('.is-focused')).toHaveCount(1)
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Insert')
+
+      const canvas = await page.evaluate(() => {
+        const probe = document.createElement('div')
+        probe.style.backgroundColor = 'Canvas'
+        document.body.append(probe)
+        const color = getComputedStyle(probe).backgroundColor
+        probe.remove()
+        return color
+      })
+
+      // The focused pane's cursor: a solid outline; the other pane's: a dashed one.
+      const focusedCursor = left.locator('.file-entry.is-under-cursor')
+      await expect(focusedCursor).toHaveCSS('outline-style', 'solid')
+      await expect(focusedCursor).toHaveCSS('outline-width', '2px')
+      await expect(right.locator('.file-entry.is-under-cursor')).toHaveCSS('outline-style', 'dashed')
+
+      // The marked-file bar paints in the text color, not the forced `Canvas`.
+      const marked = left.locator('.file-entry.is-selected').first()
+      await expect(marked).toBeVisible()
+      const barColor = await marked.evaluate((row) => getComputedStyle(row, '::before').backgroundColor)
+      expect(barColor).not.toBe(canvas)
+
+      // The focused pane's active tab keeps its band, as a top border.
+      const tabBand = await page
+        .locator('.tab-bar.pane-focused .tab.active')
+        .evaluate((tab) => getComputedStyle(tab, '::after').borderTopWidth)
+      expect(tabBand).toBe('2px')
+
+      // F5's Copy / Move / Compress: the chosen cell fills with the theme's selection color.
+      await page.keyboard.press('F5')
+      const chosen = page.getByRole('dialog').locator('.tg-item.is-active, .tg-item[data-state="on"]').first()
+      await expect(chosen).toBeVisible()
+      expect(await chosen.evaluate((cell) => getComputedStyle(cell).backgroundColor)).not.toBe(canvas)
+      await page.keyboard.press('Escape')
+      expect(errors.map((error) => error.message)).toEqual([])
+    })
+  }
+
   // Every visitor gets the demo's own right-click menus, a Windows one included: the desktop's
   // Windows row draws them in-page through a command the demo doesn't answer, so the demo pins the
   // macOS row until task 63 step 11 (`lib/demo/platform.ts`; regression anchor: review of #1264).

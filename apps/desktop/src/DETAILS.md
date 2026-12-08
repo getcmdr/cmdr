@@ -203,6 +203,37 @@ same token. Windows' Animation effects setting arrives as `prefers-reduced-motio
 reader exists for it. `app-controls.test.ts` pins the house values and the Windows ones. Sources, the optical-size gap,
 and the before/after proof: `docs/notes/windows-port/type-and-motion.md`.
 
+## Contrast themes
+
+Windows contrast themes (`forced-colors: active`, task 64) for everything that isn't a `lib/ui` primitive or a menu
+(those carry their own WinUI `HighContrast` pairs: § Control look tokens, § Menu look tokens).
+
+- **What Chromium does** (verified on Playwright's Chromium 1255, `emulateMedia({ forcedColors: 'active' })`,
+  2026-12-08): a background in any non-system color paints as `Canvas`, a `background-image` gradient is dropped, every
+  `box-shadow` is dropped (system colors too), every text run gets a `Canvas` backplate, and a system color the page
+  writes (`CanvasText`, `Highlight`, …) is kept as written. So a line, dot, bar, tint, or hairline that carried a state
+  vanished, while borders, outlines, and text survived.
+- **Tokens first: `app-forced-colors.css`** turns the ink tokens surfaces draw lines and marks with (the border family,
+  the text family, the status trio, the tab band and cursor hairline tokens, the disk-usage fills) into system colors,
+  so each background drawn with one shows again with no per-component rule: the pane divider, the footer edge, tab
+  separators, status dots, handles. `:root:root` outranks `html.increase-contrast`, which contrast themes also switch on
+  (`prefers-contrast: more`).
+- **❗ Never map `--color-accent`**: `#lib/accent-color` writes it inline on `:root`, which no stylesheet outranks. Map
+  the token derived from it instead.
+- **A state a tint, gradient, or shadow carried gets a rule beside its component**: the cursor row and the marked-file
+  bar (`app-file-list.css`), the active tab's band as a top border (`TabBar`), the volume chevron's CSS triangle
+  (`VolumeBreadcrumb`, forced sides turn it into a bar), the chosen `ToggleGroup` cell, the current Settings section
+  (`SettingsSidebar`).
+- **Decision/Why a fill opts its subtree out, a row draws an outline**: a `Highlight` fill under forced text shows each
+  word as a `Canvas` box (the backplate), so a filled element sets `forced-color-adjust: none` with the `Highlight` /
+  `HighlightText` pair. A file row can't: its cells write their own colors at higher specificity (size tiers, dates, the
+  marked red), so the cursor is an outline (2px `Highlight` focused, dashed `CanvasText` unfocused).
+- **Every block sits in `@supports (forced-color-adjust: none)`**, the Safari 15.4 floor's guard
+  (`scripts/vite-webkit-css-floor.ts`); the build fails without it.
+- **Tested in Chromium only**: the desktop E2E runs in WebKit, which has no contrast themes, so the website's demo suite
+  checks them (`apps/website/e2e/demo.spec.ts`, "contrast theme"). David's pass on real Windows:
+  `docs/notes/windows-port/screen-reader-and-contrast-checklist.md`.
+
 ## Display accessibility classes
 
 `#lib/display-accessibility` (inited per window) mirrors four macOS Accessibility > Display options onto `<html>` as

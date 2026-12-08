@@ -468,4 +468,20 @@
     .section-item.subsection.selected {
         color: var(--color-accent-fg);
     }
+
+    /* Windows contrast themes paint the accent fill as `Canvas`, which hid the current
+       section. It takes the theme's selection pair instead, its text opted out of forcing so
+       no `Canvas` backplate covers the fill. The `@supports` guard is the Safari 15.4 floor's
+       (`scripts/vite-webkit-css-floor.ts`). */
+    @supports (forced-color-adjust: none) {
+        @media (forced-colors: active) {
+            .section-item.selected,
+            .section-item.selected:hover,
+            .section-item.subsection.selected {
+                forced-color-adjust: none;
+                background: Highlight;
+                color: HighlightText;
+            }
+        }
+    }
 </style>

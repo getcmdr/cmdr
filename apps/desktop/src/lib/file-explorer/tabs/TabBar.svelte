@@ -407,6 +407,22 @@
         background: linear-gradient(to bottom, var(--color-tab-band) 0 2px, transparent 2px);
     }
 
+    /* Windows contrast themes drop every gradient, so the band becomes a top border in the
+       same token (`Highlight` on the focused pane, `CanvasText` on the other: `app-forced-colors.css`).
+       The `@supports` guard is the Safari 15.4 floor's (`scripts/vite-webkit-css-floor.ts`). */
+    @supports (forced-color-adjust: none) {
+        @media (forced-colors: active) {
+            .tab.active::after {
+                background: none;
+                border-top: 2px solid var(--color-tab-band-unfocused);
+            }
+
+            .tab-bar.pane-focused .tab.active::after {
+                border-top-color: var(--color-tab-band);
+            }
+        }
+    }
+
     /* Chrome-style "shoulders": pseudo-elements that stick out past the
        active tab's bottom-left and bottom-right corners with the same bg
        as the tab, then mask out a quarter-circle so the visible shape is

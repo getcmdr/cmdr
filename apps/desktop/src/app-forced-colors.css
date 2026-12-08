@@ -1,0 +1,62 @@
+/* Windows contrast themes (`forced-colors: active`) for the app's own surfaces: the panes,
+   tabs, lines, dots, and bars that no `lib/ui` primitive owns. The primitives' and the menus'
+   contrast pairs live in `app-controls-windows-contrast.css` and `app-menu.css`. Imported by
+   app.css; not loaded on its own. Why it's shaped like this: `src/DETAILS.md` § Contrast themes.
+
+   Chromium under forced colors (verified on Playwright's Chromium 1255 with
+   `emulateMedia({ forcedColors: 'active' })`, 2026-12-08):
+   - a background in any non-system color paints as `Canvas`, so a line, dot, or bar drawn as
+     a background disappears, and a `background-image` gradient is dropped;
+   - every `box-shadow` is dropped, system colors included;
+   - a system color the page writes (`CanvasText`, `Highlight`, …) is kept as written, for
+     backgrounds, text, borders, and outlines alike.
+
+   So the ink tokens that surfaces paint lines and marks WITH turn into system colors here, and
+   every such background shows again in the theme's own color with no per-component rule. A
+   state a background tint or a hairline shadow carried (the cursor row, the active tab's band)
+   gets its rule beside its component: `app-file-list.css`, `TabBar.svelte`.
+
+   ❗ The accent itself stays as is: `#lib/accent-color` writes it inline on `:root`, which no
+   stylesheet outranks, so the tokens derived from it are the ones mapped.
+
+   `:root:root` (0,2,0) outranks app.css's later `html.increase-contrast` (0,1,1), which
+   Chromium's contrast themes also switch on (`prefers-contrast: more`), and the cascade's
+   order puts this file after the Windows look's (0,2,0) blocks it ties with. */
+@supports (forced-color-adjust: none) {
+  @media (forced-colors: active) {
+    :root:root {
+      /* Lines: the pane divider, the pane footer's edge, tab separators, rules, and edges */
+      --color-border-strong: CanvasText;
+      --color-border: CanvasText;
+      --color-border-subtle: CanvasText;
+      --color-control-border: CanvasText;
+      --color-sidebar-border: CanvasText;
+      --color-border-glass: CanvasText;
+      --color-tab-separator: CanvasText;
+
+      /* Ink drawn as a background (handles, the volume chevron's triangle, status dots): the
+         text tokens, so a mark that follows the text follows the theme's text color */
+      --color-text-primary: CanvasText;
+      --color-text-secondary: CanvasText;
+      --color-text-tertiary: CanvasText;
+      --color-text-quiet: CanvasText;
+      --color-allow: CanvasText;
+      --color-warning: CanvasText;
+      --color-error: CanvasText;
+
+      /* The focused pane's marks are the theme's selection color, the unfocused pane's its text
+         color, as Explorer's contrast themes draw a focused and an unfocused selection */
+      --color-tab-band: Highlight;
+      --color-tab-band-unfocused: CanvasText;
+      --color-cursor-outline: Highlight;
+      --color-cursor-outline-unfocused: CanvasText;
+
+      /* The disk usage bar on the pane footer's edge: the used part in the selection color over
+         an empty track, so the edge doesn't read as full */
+      --color-disk-ok: Highlight;
+      --color-disk-warning: Highlight;
+      --color-disk-danger: Highlight;
+      --color-disk-track: Canvas;
+    }
+  }
+}

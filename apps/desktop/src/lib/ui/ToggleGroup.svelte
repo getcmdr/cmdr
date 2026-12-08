@@ -470,4 +470,37 @@
     :global(.tg-root .tg-item[data-state='on']:hover .tg-badge) {
         background: var(--color-accent-hover);
     }
+
+    /* Windows contrast themes paint the accent fill as `Canvas`, which left the active cell
+       looking like the rest. It takes the theme's selection pair instead (WinUI's
+       `ToggleButton` checked: `Highlight` under `HighlightText`), opting its subtree out of
+       forcing so no text backplate punches `Canvas` boxes into the fill. The `@supports`
+       guard is the Safari 15.4 floor's (`scripts/vite-webkit-css-floor.ts`). */
+    @supports (forced-color-adjust: none) {
+        @media (forced-colors: active) {
+            :global(.tg-root .tg-item.is-active),
+            :global(.tg-root .tg-item[data-state='on']),
+            :global(.tg-root .tg-item.is-active:hover),
+            :global(.tg-root .tg-item[data-state='on']:hover) {
+                forced-color-adjust: none;
+                background: Highlight;
+                color: HighlightText;
+            }
+
+            :global(.tg-root .tg-item.is-active .tg-hint),
+            :global(.tg-root .tg-item[data-state='on'] .tg-hint),
+            :global(.tg-root .tg-item.is-active .tg-badge),
+            :global(.tg-root .tg-item[data-state='on'] .tg-badge),
+            :global(.tg-root .tg-item.is-active:hover .tg-badge),
+            :global(.tg-root .tg-item[data-state='on']:hover .tg-badge) {
+                background: Highlight;
+                color: HighlightText;
+            }
+
+            :global(.tg-root .tg-item.is-active:focus-visible),
+            :global(.tg-root .tg-item[data-state='on']:focus-visible) {
+                outline-color: HighlightText; /* allowed-focus-ring: the ring on the contrast theme's selection fill */
+            }
+        }
+    }
 </style>

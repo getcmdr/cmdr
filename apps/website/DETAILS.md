@@ -482,6 +482,9 @@ side is `apps/desktop/src/lib/demo/CLAUDE.md`, the engine `crates/cmdr-demo/CLAU
   engine fails that PR. The nightly also builds the demo with its full suite (`website-lane.yml`'s `demo-suite` job), so
   a change that breaks the demo surfaces the next morning, not on release day. A change to the desktop frontend or the
   engine reaches `/demo/` with the next release; a change to the site itself still deploys on land.
+- **The demo suite is where the desktop's Windows contrast themes get tested**: it runs the real frontend in Chromium,
+  which emulates `forced-colors`, and the desktop's E2E runs in WebKit, which has none (`apps/desktop/src/DETAILS.md` §
+  Contrast themes).
 - **Decision: the source of truth is GitHub's "Latest" release, resolved at use.** `scripts/released-demo.sh` reads the
   Latest release's tag, resolves `cmdr-demo:<tag>` to its digest, and runs `gh attestation verify` against
   `release-pipeline.yml` as signer, so a tag moved by anything but the release pipeline is refused. Why this over a file

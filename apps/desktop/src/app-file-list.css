@@ -131,6 +131,40 @@ html:is(.differentiate-without-color, .increase-contrast)
   outline-offset: -1px;
 }
 
+/* Windows contrast themes (`forced-colors: active`): the cursor's tint and hairline above are a
+   background and a box-shadow, which Chromium paints as Canvas and drops, and the marked-file
+   bar's red the same. So the cursor is an outline in the theme's colors: a 2px `Highlight` one
+   on the focused pane, a dashed 1px `CanvasText` one on the other, solid vs dashed telling the
+   panes apart without hue. The marked bar paints in the text color, beside the faux-bold
+   stroke, which stays as written.
+
+   Decision/Why an outline and not Explorer's `Highlight` fill: Chromium draws a `Canvas`
+   backplate behind every forced text run, so a filled row shows its words as `Canvas` boxes on
+   the fill, and the cells' own colors (sizes, dates, the marked red) out-rank any row-level
+   `HighlightText` (verified on Playwright's Chromium 1255, `emulateMedia({ forcedColors })`,
+   2026-12-08). `src/DETAILS.md` § Contrast themes. The `@supports` guard is the Safari 15.4
+   floor's (`scripts/vite-webkit-css-floor.ts`). */
+@supports (forced-color-adjust: none) {
+  @media (forced-colors: active) {
+    .full-list-container.is-focused .file-entry.is-under-cursor:not(.folder-drop-target),
+    .brief-list-container.is-focused .file-entry.is-under-cursor:not(.folder-drop-target) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    .full-list-container:not(.is-focused) .file-entry.is-under-cursor:not(.folder-drop-target),
+    .brief-list-container:not(.is-focused) .file-entry.is-under-cursor:not(.folder-drop-target) {
+      outline: 1px dashed CanvasText;
+      outline-offset: -1px;
+    }
+
+    .full-list-container .file-entry.is-selected::before,
+    .brief-list-container .file-entry.is-selected::before {
+      background-color: CanvasText;
+    }
+  }
+}
+
 /* Scrollbars: always visible while the list overflows, and never over a row. macOS
    draws overlay scrollbars that fade out and float above the content; styling any
    `::-webkit-scrollbar` part switches WebKit to a classic one for that scroller,

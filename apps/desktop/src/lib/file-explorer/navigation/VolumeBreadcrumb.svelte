@@ -432,6 +432,18 @@
         color: var(--color-text-tertiary);
     }
 
+    /* A Windows contrast theme forces the two transparent sides to `CanvasText` too, which
+       turns the triangle into a bar, so it opts out and draws in the theme's text color. The
+       `@supports` guard is the Safari 15.4 floor's (`scripts/vite-webkit-css-floor.ts`). */
+    @supports (forced-color-adjust: none) {
+        @media (forced-colors: active) {
+            .chevron {
+                forced-color-adjust: none;
+                color: CanvasText;
+            }
+        }
+    }
+
     .volume-name:hover .chevron,
     .volume-name.is-open .chevron,
     .breadcrumb-options-trigger:hover .chevron,
