@@ -1232,6 +1232,25 @@ jobs:
           ./scripts/release-upload.sh "$TAG" "$RELEASE_ID" "${paths[@]}"
           echo "published=$FILES" >> "$GITHUB_OUTPUT"
 
+      # The winget manifest for the installer just uploaded, hashed from the staged bytes and
+      # pointing at the mirror's copy (the URL `latest.json` gives the updater). A workflow artifact
+      # for David to submit; nothing here submits it (`docs/guides/releasing.md` § The winget manifest).
+      - name: Write the winget manifest
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ./scripts/release-assets.sh winget -version "${TAG#v}" -from "$RUNNER_TEMP/windows-x86_64" \
+            -base-url "https://download.getcmdr.com/$TAG" -out "$RUNNER_TEMP/winget"
+
+      - name: Keep the winget manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: winget-manifest
+          path: ${{ runner.temp }}/winget
+          if-no-files-found: error
+          retention-days: 90
+
   # Build provenance for the Windows files as published, as soon as they're up, so `local` mode's
   # laptop can verify them without `attest` (which no Windows job holds) waiting for the leg. In `ci`
   # mode `attest` attests every asset again after `publish`; the two agree. Its own job, like

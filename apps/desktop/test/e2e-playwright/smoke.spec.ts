@@ -45,19 +45,6 @@ const BAR_MENU = '[role="menu"][data-command-menu="bar"]'
 /** The bar's Quit row (Exit on Windows): `crates/cmdr-menu/src/ids.rs`. */
 const QUIT_ROW = `${BAR_MENU} [data-menu-id="quit"]`
 
-/** Waits for the focused pane to be the one at `index` (0 left, 1 right). */
-async function expectFocusedPane(page: PageLike, index: number): Promise<void> {
-  await expect
-    .poll(
-      async () =>
-        page.evaluate<boolean>(
-          `!!document.querySelectorAll('.file-pane')[${String(index)}]?.classList.contains('is-focused')`,
-        ),
-      { timeout: waitBudget(3000) },
-    )
-    .toBeTruthy()
-}
-
 /** How many of the bar's menus are open right now. */
 function openBarMenus(page: PageLike): Promise<number> {
   return page.evaluate<number>(`document.querySelectorAll(${JSON.stringify(BAR_MENU)}).length`)

@@ -269,6 +269,27 @@ dead and a wrong verdict abandons a shard; and `SCAN_COMPLETE_BOUND_MS` (`mtp-co
 because the cold-cache regime it discriminates against stretches under load too. Adding a `*_MS` bound? Ask which it is,
 and write the answer next to it.
 
+## The Windows arm
+
+`smoke.spec.ts` is the suite's Windows coverage today (task 54 of `docs/specs/windows-port-plan.md`): one test per core
+flow, run by `../../scripts/e2e-windows.sh` on `windows-latest` (`docs/tooling/ci.md` § Windows E2E smoke) under its own
+`smoke` shard kind, and in no other lane. Its last test quits the app from the menu bar, on the bare `captureTest`, so
+neither the dead-app breaker nor the leak guard reads the exit as a failure; the script then requires exit code 0.
+
+- **The transport is loopback TCP.** The plugin's server binds a Unix socket only `#[cfg(unix)]`, and on Windows falls
+  to TCP. The launcher picks a free port and exports `CMDR_PLAYWRIGHT_PORT` to both sides: the app passes it to
+  `PluginConfig::tcp_port` (`register_playwright`), and `fixtures.ts` hands it to `createTauriTest` as `mcpTcpPort`, our
+  pnpm patch's option (`../e2e-linux/DETAILS.md` § "No Playwright browser in the image"). `app-death.ts` pings the same
+  port and keeps its marker in the OS temp dir, keyed by it. With no port set, everything stays on the socket.
+- **Paths are `C:/…`.** `../e2e-shared/fixtures.ts` roots the tree in the OS temp dir on Windows, long names resolved
+  and forward slashes, so `CMDR_E2E_START_PATH` is one string the app and the specs share.
+- **What isn't wired for Windows yet**: `LOCAL_VOLUME_NAME` (`helpers/core.ts`) has no Windows value, so
+  `ensureAppReady`'s volume reset never sees a clean state there and spends its 5 s poll before falling through; native
+  screenshots and the video recorder are stubs off macOS and Linux in the plugin. Growing the Windows coverage past the
+  smoke means those first.
+- **Try it from a Mac**: `CMDR_E2E_SHARD_KIND=smoke` with the manual launch above runs every test but the menu bar's two
+  (macOS has no page bar) and the Recycle Bin read.
+
 ## Running on Linux (Docker)
 
 ```bash

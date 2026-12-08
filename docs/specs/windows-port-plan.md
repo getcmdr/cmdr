@@ -387,12 +387,21 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
       (`cmdr-group-policy-<version>.zip`, the folder's layout: two ADMX files plus `en-US/` with their ADMLs), as a
       manifest row with its checksum, and link the latest one from `/trust#windows-policy` once that section is public.
       The release reads the committed files (`desktop-group-policy-fresh` already holds them to `policies.json`).
+    - **The winget manifest is in (53b, 2026-12-08)**: `windows-publish` writes the installer, locale, and version files
+      for `Rymdskottkarra.Cmdr` (`scripts/release-assets/winget.go`) as the `winget-manifest` artifact, so it runs only
+      on a release that carries the Windows leg (`ShippedOSes`). Submitting is David's step (`docs/guides/releasing.md`
+      § The winget manifest).
 54. [S] Windows. E2E smoke on `windows-latest`: `tauri-plugin-playwright` over TCP, three-way helpers, a Windows fixture
     root, a small spec subset. Needs the app to run on Windows (34–36).
     - **The Rust half is in (2026-11-21)**: the Windows lane's `tests` job runs every member's suite on `windows-latest`
       against a shrink-only known-failures list (`scripts/windows-test-baseline/ci-known-failures.tsv`, 239 entries on
       2026-11-21), on every Rust-touching land, warning without blocking since 2026-12-03 (`docs/tooling/ci.md` §
       Windows lane). The E2E smoke above is what's left.
+    - **The smoke is in (2026-12-08, PR #1804)**: `smoke.spec.ts` (list, navigate, copy, rename, delete to the Recycle
+      Bin, the in-page menu bar, Quit with exit code 0) over loopback TCP, run by `apps/desktop/scripts/e2e-windows.sh`
+      in `e2e-windows-lane.yml` on light and land runs that reach the app, outside `CI OK` until it's stable
+      (`docs/tooling/ci.md` § Windows E2E smoke). Left: promote it into the gate, a Windows `LOCAL_VOLUME_NAME`, and
+      more specs (`apps/desktop/test/e2e-playwright/DETAILS.md` § "The Windows arm").
 55. [M] Windows. Windows QA pass on a real machine: an agent drives the checklist and fixes what it finds; David QAs
     look, feel, and timing-sensitive UI. Open from the first real-Windows check (2026-11-19,
     `docs/notes/windows-port/real-windows-check-2026-11-19.md`): the check's three low findings, now #1305 (the "Skip

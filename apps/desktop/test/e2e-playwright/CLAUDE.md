@@ -41,6 +41,8 @@ than the modifier.
 - **`marketing-shots.spec.ts` shoots real folders**: ❌ never set `CMDR_E2E_START_PATH` for it (its guard deletes
   anything outside the manifest), and it needs the machine left alone; say both first. `marketing-clips.spec.ts` is the
   same, on its own staged demo tree (`marketing-clips-demo.ts`), deleted only when it carries its marker.
+- **Windows runs `smoke.spec.ts` alone** (the `smoke` shard kind), over loopback TCP (`CMDR_PLAYWRIGHT_PORT`), never a
+  socket; its last test quits the app. DETAILS § "The Windows arm".
 - **A `*.test.ts` here runs under Vitest** through `vitest-playwright-shim.ts`, without the Tauri matchers. DETAILS §
   "The Vitest shim".
 
