@@ -151,6 +151,11 @@ Each class: where it shows, the exact form, one example. `X` is the row expressi
   order, each replacing its `before` exactly `occurrences` times (default 1), and a count that doesn't match fails the
   row as a bounce. Then `cargo fmt -p <crate>` for every crate touched: rustfmt only re-wraps the lines the rows wrote.
   Wave 2 (158 rows, 202 sites) also carries five `cfg(windows)` test sites wave 1 left in `cmdr-local`.
+- `app-path-gate/wave3-decisions.tsv` (161 rows) and `app-path-gate/wave4-decisions.tsv` (16 rows): the same shape. Wave
+  3's test rows were cut from the compiler-clean tree hunk by hunk, so each applies exactly; its library and test
+  targets check clean with the wave 1 label stand-ins in (`interim` column) and the `WAIT` rows untouched otherwise.
+- `app-path-gate/wave5-sites.tsv` and `app-path-gate/wave5-silent.tsv`: wave 5's compiler sites and S1/S2 regex
+  candidates, listed on waves 1–4 applied with the label stand-ins in.
 - `app-path-gate/half1-silent.tsv`: regex candidates for S1 (201) and S2 (22), an upper bound (the regex can't tell a
   row from another type's field). Line numbers drift: re-derive with the check before acting.
 
@@ -173,10 +178,15 @@ too (each crate's dev-dependencies name itself with the `testing` feature).
   `cmdr-webdav`), `cmdr-brief-columns`. Listed on wave 2 applied: `wave3-sites.tsv` (65 sites: `cmdr-operations`'
   library 64, 37 of them on `wasm32` too via `cmdr-demo`; `cmdr-brief-columns`' tests 1, its library already compiles)
   and `wave3-silent.tsv` (regex candidates: S1 20, S2 3). `cmdr-operations`' tests wait on its library, and on the
-  `cmdr-smb` label row.
-- **Wave 4**: `cmdr-multi-rename`.
-- **Wave 5**: the app (`apps/desktop/src-tauri`, package `cmdr`, about 290 files name `FileEntry`) and `cmdr-demo`
-  (native and `wasm32`). The bulk of the work: re-run the lists here once wave 4 is green.
+  `cmdr-smb` label row. Decided whole in `wave3-decisions.tsv`. One signature changes: `TreeOrder::sort`'s `facts`
+  answers `Cow<str>`, so tree order (the progress tree's and a fresh zip's entry order) sorts by each row's `wire()`.
+  Every site that decides a reap, a landing name, "same name", or a journal row keeps its exact text (`.wire()` on the
+  doors it passed, ❌ not M7, where an `Err` arm refuses). The hostile cells (B3) re-pin at the row door
+  (`FileEntry::from_listed_text` answers `NotARow`); `listed_path` reads the typed field.
+- **Wave 4**: `cmdr-multi-rename`, decided whole in `wave4-decisions.tsv`.
+- **Wave 5**: the app (`apps/desktop/src-tauri`, package `cmdr`) and `cmdr-demo` (native and `wasm32`). Listed:
+  `wave5-sites.tsv` (169 sites: the app 152, lib and lib test together; `cmdr-demo` 17, 11 of them on `wasm32` too) and
+  `wave5-silent.tsv` (S1 90, S2 3). The app's other test targets wait on its library.
 
 ## The sample (half 1's 150 visible sites, all classed)
 
@@ -199,6 +209,13 @@ too (each crate's dev-dependencies name itself with the `testing` feature).
   backend-internal `label: Option<String>` on `FileEntry` that the wire mirror writes as `name` when set, with `name`
   the path's real last name (wire unchanged; the frontend addresses such rows by the text it was sent, so a lookup by
   that text compares the label when one is set). Needs David's yes: it's a new field on the listing's core type.
+- **`InMemoryVolume` holds no row for a root**: `cmdr-operations`'
+  `journal_root_shape_tests:: every_root_shape_journals_each_files_source_and_destination` fails at its fixture, since
+  `create_directory_all` of `sftp://host/d` reaches the scheme root `sftp://host`, whose row has no name
+  (`keys::listed_row` refuses it), and answering `AlreadyExists` there isn't enough (`get_metadata` of the root asks for
+  the same row). Before the flip the root held an empty-named row. The same question as B2's label rows (a root's
+  display row); ❌ not relaxed in the oracle. Recommended with the label decision: the store answers a root's metadata
+  without a row.
 - **B1's refusal policy**: a hostile server listing a name no row can hold used to list it (and fail a later walk);
   `from_listed_text` refuses it at the listing. Recommended: skip and count such a row, as a walk counts a skip, ❌
   never fail the whole folder.
