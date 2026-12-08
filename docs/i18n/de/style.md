@@ -30,7 +30,10 @@ The must-know rules; the rest of this file elaborates them.
   (Quick Look), `Schlüsselbund` / `Schlüsselbundverwaltung`, `Festplattenvollzugriff` (the pane's name),
   `Datenschutz & Sicherheit`, `Softwareupdate`, `Vorschau` (the app), the folder `Programme`, the Dock pair
   `Im Dock behalten` / `Aus dem Dock entfernen`. Kept English: Finder, Terminal, Spotlight, Mission Control, Spaces,
-  Apple Account, Apple silicon. On a phone, Android's own German wins (`USB-Debugging`, `Erlauben`, `tippe auf`).
+  Apple Account, Apple silicon. On a phone, Android's own German wins (`USB-Debugging`, `Erlauben`, `tippe auf`). The
+  menu words are the `macos` branch's: the per-OS menu keys (`menu.bar.*`, `menu.edit.undo` / `redo` / `paste`,
+  `menu.window.minimize`) say `Datei`, `Ansicht`, `Rückgängig machen` (Windows) / `Rückgängig` (Linux), `Einfügen`, and
+  `Minimieren` in their `windows` and `other` branches (Microsoft TBX, Nautilus, Thunar, Dolphin).
 - **Capitalization**: sentence case, and all nouns capitalized (grammar, not title case). Don't lowercase a noun to
   match English.
 - **Typography** (`mechanics.json`): quotes `„…“`, nested `‚…‘`, apostrophe `’` (`gibt’s`), never `"…"` or `'…'`.
@@ -181,7 +184,9 @@ Dateien".
 
 - **Native Menüs folgen dem Finder-Wortlaut, nicht dem Katalog-Wortlaut.** Wo macOS ein Gegenstück hat, gewinnt es
   (`Ablage`, `Darstellung`, `Im Dock ablegen`, `Widerrufen`, `Einsetzen`), weil der Nutzer Cmdrs Menüleiste direkt neben
-  der des Finders sieht. Belege und die Ausnahmen: `decisions.md` § Native Menüs.
+  der des Finders sieht. Belege und die Ausnahmen: `decisions.md` § Native Menüs. Das gilt für den `macos`-Zweig;
+  Windows und Linux zeichnen Cmdrs eigene Menüleiste und lesen die Wörter ihres eigenen Systems (`Datei`, `Ansicht`,
+  `Einfügen`, `Minimieren`).
 - **Nouns are always capitalized.** This is grammar, not title case. The app's sentence-case rule still holds (only the
   first word and nouns are capitalized), so "Datei umbenennen" but "Save"→"Sichern" at sentence start. Don't title-case
   adjectives/verbs.

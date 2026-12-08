@@ -1,35 +1,35 @@
 {
-  "menu.bar.file": "Soubor",
+  "menu.bar.file": "{platform, select, macos {Soubor} windows {Soubor} other {Soubor}}",
   "@menu.bar.file": {
-    "sourceHash": "50009ce"
+    "sourceHash": "7ed14ee"
   },
-  "menu.bar.edit": "Úpravy",
+  "menu.bar.edit": "{platform, select, macos {Úpravy} windows {Úpravy} other {Upravit}}",
   "@menu.bar.edit": {
-    "sourceHash": "464c4ff"
+    "sourceHash": "610bf54"
   },
-  "menu.bar.select": "Vybrat",
+  "menu.bar.select": "{platform, select, macos {Vybrat} windows {Vybrat} other {Vybrat}}",
   "@menu.bar.select": {
-    "sourceHash": "2a78025"
+    "sourceHash": "648fc5e"
   },
-  "menu.bar.view": "Zobrazení",
+  "menu.bar.view": "{platform, select, macos {Zobrazení} windows {Zobrazení} other {Zobrazení}}",
   "@menu.bar.view": {
-    "sourceHash": "dcc839a"
+    "sourceHash": "6c4e106"
   },
-  "menu.bar.go": "Otevřít",
+  "menu.bar.go": "{platform, select, macos {Otevřít} windows {Přejít} other {Přejít}}",
   "@menu.bar.go": {
-    "sourceHash": "6cc8519"
+    "sourceHash": "0f6508a"
   },
-  "menu.bar.tab": "Záložka",
+  "menu.bar.tab": "{platform, select, macos {Záložka} windows {Záložka} other {Záložka}}",
   "@menu.bar.tab": {
-    "sourceHash": "90ddf19"
+    "sourceHash": "8445cfc"
   },
   "menu.bar.window": "Okno",
   "@menu.bar.window": {
     "sourceHash": "19734a1"
   },
-  "menu.bar.help": "Nápověda",
+  "menu.bar.help": "{platform, select, macos {Nápověda} windows {Nápověda} other {Nápověda}}",
   "@menu.bar.help": {
-    "sourceHash": "b79cac9"
+    "sourceHash": "c577278"
   },
   "menu.app.about": "O aplikaci Cmdr",
   "@menu.app.about": {
@@ -175,13 +175,13 @@
   "@menu.file.quickLook": {
     "sourceHash": "f5616ce"
   },
-  "menu.edit.undo": "Odvolat akci",
+  "menu.edit.undo": "{platform, select, macos {Odvolat akci} windows {Vrátit zpět} other {Vrátit zpět}}",
   "@menu.edit.undo": {
-    "sourceHash": "a8283ad"
+    "sourceHash": "b917377"
   },
-  "menu.edit.redo": "Opakovat akci",
+  "menu.edit.redo": "{platform, select, macos {Opakovat akci} windows {Znovu} other {Znovu}}",
   "@menu.edit.redo": {
-    "sourceHash": "7427398"
+    "sourceHash": "d0e315f"
   },
   "menu.edit.undoTrash": "{platform, select, windows {Odvolat smazání} other {Odvolat přesunutí do koše}}",
   "@menu.edit.undoTrash": {
@@ -203,9 +203,9 @@
   "@menu.edit.copy": {
     "sourceHash": "e21f935"
   },
-  "menu.edit.paste": "Vložit",
+  "menu.edit.paste": "{platform, select, macos {Vložit} windows {Vložit} other {Vložit}}",
   "@menu.edit.paste": {
-    "sourceHash": "f3380f7"
+    "sourceHash": "c613b0b"
   },
   "menu.edit.moveHere": "Přesunout sem",
   "@menu.edit.moveHere": {
@@ -468,9 +468,9 @@
   "@menu.tab.closeOtherTabs": {
     "sourceHash": "0ddc2c5"
   },
-  "menu.window.minimize": "Minimalizovat",
+  "menu.window.minimize": "{platform, select, macos {Minimalizovat} windows {Minimalizovat} other {Minimalizovat}}",
   "@menu.window.minimize": {
-    "sourceHash": "d72e311"
+    "sourceHash": "f94cdca"
   },
   "menu.window.zoom": "Přepnout velikost",
   "@menu.window.zoom": {

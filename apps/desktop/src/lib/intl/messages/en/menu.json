@@ -1,35 +1,63 @@
 {
-  "menu.bar.file": "File",
+  "menu.bar.file": "{platform, select, macos {File} windows {File} other {File}}",
   "@menu.bar.file": {
-    "description": "NOUN. Title of the first menu in the native menu bar, the one holding the file commands (Open, Copy…, Move…, Delete, Rename, Get info). Use your language's standard word for a \"File\" menu, the one the OS's own file managers show (Finder's File menu is the counterpart); a menu-bar title has almost no room, so keep it to one short word."
+    "description": "NOUN. Title of the first menu in the native menu bar, the one holding the file commands (Open, Copy…, Move…, Delete, Rename, Get info). Use your language's standard word for a \"File\" menu, the one the OS's own file managers show (Finder's File menu is the counterpart); a menu-bar title has almost no room, so keep it to one short word. Each branch takes its own OS’s word: the `macos` branch the macOS term (Finder’s), the `windows` branch Microsoft’s term in Windows’ own apps (File Explorer, Notepad), and the `other` branch (Linux) the word GNOME, KDE, and Xfce apps share. The English is the same in every branch on purpose.",
+    "identicalBranches": {
+      "macos": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate.",
+      "windows": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate."
+    }
   },
-  "menu.bar.edit": "Edit",
+  "menu.bar.edit": "{platform, select, macos {Edit} windows {Edit} other {Edit}}",
   "@menu.bar.edit": {
-    "description": "NOUN. Title of the menu-bar menu holding the text and clipboard commands (Undo, Redo, Cut, Copy, Paste, Copy path, Search files…). Use your language's standard word for an \"Edit\" menu, the one the OS's own apps show. One short word; a menu-bar title has almost no room."
+    "description": "NOUN. Title of the menu-bar menu holding the text and clipboard commands (Undo, Redo, Cut, Copy, Paste, Copy path, Search files…). Use your language's standard word for an \"Edit\" menu, the one the OS's own apps show. One short word; a menu-bar title has almost no room. Each branch takes its own OS’s word: the `macos` branch the macOS term (Finder’s), the `windows` branch Microsoft’s term in Windows’ own apps (File Explorer, Notepad), and the `other` branch (Linux) the word GNOME, KDE, and Xfce apps share. The English is the same in every branch on purpose.",
+    "identicalBranches": {
+      "macos": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate.",
+      "windows": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate."
+    }
   },
-  "menu.bar.select": "Select",
+  "menu.bar.select": "{platform, select, macos {Select} windows {Select} other {Select}}",
   "@menu.bar.select": {
-    "description": "Title of the menu-bar menu holding the FILE-selection commands (Select all, Deselect all, Select files…). It selects files in the two panes, never text: Cmdr keeps text-selection commands in Edit on purpose. Finder has no counterpart menu, so use either the imperative VERB your language would put on a button that selects items in a list, or the NOUN two-pane file managers title this menu with (Total Commander’s “Mark”); a noun matches menu.context.selection. One short word; a menu-bar title has almost no room."
+    "description": "Title of the menu-bar menu holding the FILE-selection commands (Select all, Deselect all, Select files…). It selects files in the two panes, never text: Cmdr keeps text-selection commands in Edit on purpose. Finder has no counterpart menu, so use either the imperative VERB your language would put on a button that selects items in a list, or the NOUN two-pane file managers title this menu with (Total Commander’s “Mark”); a noun matches menu.context.selection. One short word; a menu-bar title has almost no room. Each branch takes its own OS’s word: the `macos` branch the macOS term (Finder’s), the `windows` branch Microsoft’s term in Windows’ own apps (File Explorer, Notepad), and the `other` branch (Linux) the word GNOME, KDE, and Xfce apps share. The English is the same in every branch on purpose.",
+    "identicalBranches": {
+      "macos": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate.",
+      "windows": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate."
+    }
   },
-  "menu.bar.view": "View",
+  "menu.bar.view": "{platform, select, macos {View} windows {View} other {View}}",
   "@menu.bar.view": {
-    "description": "NOUN, not the verb: this menu changes how the panes LOOK (full/brief columns, sort order, zoom, which panels are open). Use your language's standard word for a \"View\" menu, the one the OS's own file managers show. One short word; a menu-bar title has almost no room."
+    "description": "NOUN, not the verb: this menu changes how the panes LOOK (full/brief columns, sort order, zoom, which panels are open). Use your language's standard word for a \"View\" menu, the one the OS's own file managers show. One short word; a menu-bar title has almost no room. Each branch takes its own OS’s word: the `macos` branch the macOS term (Finder’s), the `windows` branch Microsoft’s term in Windows’ own apps (File Explorer, Notepad), and the `other` branch (Linux) the word GNOME, KDE, and Xfce apps share. The English is the same in every branch on purpose.",
+    "identicalBranches": {
+      "macos": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate.",
+      "windows": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate."
+    }
   },
-  "menu.bar.go": "Go",
+  "menu.bar.go": "{platform, select, macos {Go} windows {Go} other {Go}}",
   "@menu.bar.go": {
-    "description": "VERB (imperative), title of the menu-bar menu holding the navigation commands (Back, Forward, Parent folder, Home, Go to folder…). Use your language's standard word for a \"Go\" menu (Finder's Go menu is the counterpart). One short word; a menu-bar title has almost no room."
+    "description": "VERB (imperative), title of the menu-bar menu holding the navigation commands (Back, Forward, Parent folder, Home, Go to folder…). Use your language's standard word for a \"Go\" menu (Finder's Go menu is the counterpart). One short word; a menu-bar title has almost no room. Each branch takes its own OS’s word: the `macos` branch the macOS term (Finder’s), the `windows` branch Microsoft’s term in Windows’ own apps (File Explorer, Notepad), and the `other` branch (Linux) the word GNOME, KDE, and Xfce apps share. The English is the same in every branch on purpose.",
+    "identicalBranches": {
+      "macos": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate.",
+      "windows": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate."
+    }
   },
-  "menu.bar.tab": "Tab",
+  "menu.bar.tab": "{platform, select, macos {Tab} windows {Tab} other {Tab}}",
   "@menu.bar.tab": {
-    "description": "NOUN, title of the menu-bar menu holding the tab commands (New tab, Close tab, Next tab). A tab here is a browser-style tab inside a file pane, each showing one folder. Use the word your language's browsers use for a browser tab. One short word; a menu-bar title has almost no room."
+    "description": "NOUN, title of the menu-bar menu holding the tab commands (New tab, Close tab, Next tab). A tab here is a browser-style tab inside a file pane, each showing one folder. Use the word your language's browsers use for a browser tab. One short word; a menu-bar title has almost no room. Each branch takes its own OS’s word: the `macos` branch the macOS term (Finder’s), the `windows` branch Microsoft’s term in Windows’ own apps (File Explorer, Notepad), and the `other` branch (Linux) the word GNOME, KDE, and Xfce apps share. The English is the same in every branch on purpose.",
+    "identicalBranches": {
+      "macos": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate.",
+      "windows": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate."
+    }
   },
   "menu.bar.window": "Window",
   "@menu.bar.window": {
     "description": "NOUN, title of the macOS menu-bar menu holding Minimize and Zoom. Use the exact word Finder uses for its own \"Window\" menu in this language. One short word; a menu-bar title has almost no room."
   },
-  "menu.bar.help": "Help",
+  "menu.bar.help": "{platform, select, macos {Help} windows {Help} other {Help}}",
   "@menu.bar.help": {
-    "description": "NOUN, title of the menu-bar menu holding Keyboard shortcuts, What's new, and the feedback items. macOS attaches its own search field to whichever menu is registered as the help menu. Use your language's standard word for a \"Help\" menu, the one the OS's own apps show. One short word; a menu-bar title has almost no room."
+    "description": "NOUN, title of the menu-bar menu holding Keyboard shortcuts, What's new, and the feedback items. macOS attaches its own search field to whichever menu is registered as the help menu. Use your language's standard word for a \"Help\" menu, the one the OS's own apps show. One short word; a menu-bar title has almost no room. Each branch takes its own OS’s word: the `macos` branch the macOS term (Finder’s), the `windows` branch Microsoft’s term in Windows’ own apps (File Explorer, Notepad), and the `other` branch (Linux) the word GNOME, KDE, and Xfce apps share. The English is the same in every branch on purpose.",
+    "identicalBranches": {
+      "macos": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate.",
+      "windows": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate."
+    }
   },
   "menu.app.about": "About Cmdr",
   "@menu.app.about": {
@@ -175,13 +203,21 @@
   "@menu.file.quickLook": {
     "description": "Opens macOS's Quick Look preview of the selected file (⇧Space). ❗ Quick Look is an Apple FEATURE name that Apple DOES localize (French \"Coup d'œil\", German \"Übersicht\", Spanish \"Vista rápida\"), so use whatever your macOS calls it rather than keeping the English. Look it up in your Finder's File menu."
   },
-  "menu.edit.undo": "Undo",
+  "menu.edit.undo": "{platform, select, macos {Undo} windows {Undo} other {Undo}}",
   "@menu.edit.undo": {
-    "description": "VERB (imperative). The standard text-editing Undo (⌘Z on macOS, Ctrl+Z on Windows and Linux) for the text field being edited, in the Edit menu and in a text field's right-click menu. It does NOT undo file operations. Use the word your language's OS Edit menus use for Undo."
+    "description": "VERB (imperative). The standard text-editing Undo (⌘Z on macOS, Ctrl+Z on Windows and Linux) for the text field being edited, in the Edit menu and in a text field's right-click menu. It does NOT undo file operations. Use the word your language's OS Edit menus use for Undo. Each branch takes its own OS’s word: the `macos` branch the macOS term (Finder’s), the `windows` branch Microsoft’s term in Windows’ own apps (File Explorer, Notepad), and the `other` branch (Linux) the word GNOME, KDE, and Xfce apps share. The English is the same in every branch on purpose.",
+    "identicalBranches": {
+      "macos": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate.",
+      "windows": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate."
+    }
   },
-  "menu.edit.redo": "Redo",
+  "menu.edit.redo": "{platform, select, macos {Redo} windows {Redo} other {Redo}}",
   "@menu.edit.redo": {
-    "description": "VERB (imperative). The standard text-editing Redo (⇧⌘Z on macOS, Ctrl+Y on Windows, Ctrl+Shift+Z on Linux), the counterpart of menu.edit.undo, in the Edit menu and in a text field's right-click menu. Use the word your language's OS Edit menus use for Redo."
+    "description": "VERB (imperative). The standard text-editing Redo (⇧⌘Z on macOS, Ctrl+Y on Windows, Ctrl+Shift+Z on Linux), the counterpart of menu.edit.undo, in the Edit menu and in a text field's right-click menu. Use the word your language's OS Edit menus use for Redo. Each branch takes its own OS’s word: the `macos` branch the macOS term (Finder’s), the `windows` branch Microsoft’s term in Windows’ own apps (File Explorer, Notepad), and the `other` branch (Linux) the word GNOME, KDE, and Xfce apps share. The English is the same in every branch on purpose.",
+    "identicalBranches": {
+      "macos": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate.",
+      "windows": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate."
+    }
   },
   "menu.edit.undoTrash": "{platform, select, windows {Undo delete} other {Undo move to trash}}",
   "@menu.edit.undoTrash": {
@@ -209,9 +245,13 @@
   "@menu.edit.copy": {
     "description": "VERB (imperative). Copies to the clipboard (⌘C on macOS, Ctrl+C elsewhere): text in a text field, its right-click menu included, otherwise the selected FILES. ❗ Different command from menu.file.copy, which is the two-pane copy-to-the-other-pane. Use your language's standard word for the Edit menu's Copy, the one the OS's own Edit menus show."
   },
-  "menu.edit.paste": "Paste",
+  "menu.edit.paste": "{platform, select, macos {Paste} windows {Paste} other {Paste}}",
   "@menu.edit.paste": {
-    "description": "VERB (imperative). Pastes the clipboard into the active folder or text field (⌘V on macOS, Ctrl+V elsewhere), and from a text field's right-click menu into that field. Use your language's standard word for Paste, the one the OS's own Edit menus show."
+    "description": "VERB (imperative). Pastes the clipboard into the active folder or text field (⌘V on macOS, Ctrl+V elsewhere), and from a text field's right-click menu into that field. Use your language's standard word for Paste, the one the OS's own Edit menus show. Each branch takes its own OS’s word: the `macos` branch the macOS term (Finder’s), the `windows` branch Microsoft’s term in Windows’ own apps (File Explorer, Notepad), and the `other` branch (Linux) the word GNOME, KDE, and Xfce apps share. The English is the same in every branch on purpose.",
+    "identicalBranches": {
+      "macos": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate.",
+      "windows": "Cmdr draws this menu bar on Windows and Linux too, and their own apps can use a different word than macOS in a translation (German Windows says Datei and Ansicht where macOS says Ablage and Darstellung), so each OS needs its own branch to translate."
+    }
   },
   "menu.edit.moveHere": "Move here",
   "@menu.edit.moveHere": {
@@ -476,9 +516,13 @@
   "@menu.tab.closeOtherTabs": {
     "description": "VERB phrase (imperative). Closes every unpinned tab in the pane EXCEPT the active one. \"other\" means all the rest. Use your language's browser wording for the same item."
   },
-  "menu.window.minimize": "Minimize",
+  "menu.window.minimize": "{platform, select, macos {Minimize} windows {Minimize} other {Minimize}}",
   "@menu.window.minimize": {
-    "description": "VERB (imperative). macOS Window-menu item that sends the window down to the Dock (⌘M). Use the exact word macOS uses for Minimize in this language; this menu is one users read as system-standard."
+    "description": "VERB (imperative). Shrinks the window out of the way. On macOS it's the Window-menu item that sends the window down to the Dock (⌘M); on Windows and Linux it's the tooltip of the title bar's minimize button, which sends the window to the taskbar. Use each OS's own word for Minimize, the one users read as system-standard: the `macos` branch the word macOS's Window menu shows, the `windows` branch Microsoft's (the title bar's Minimize tooltip in Windows' own apps), and the `other` branch (Linux) the word GNOME, KDE, and Xfce share. ❌ Never mention the Dock outside the `macos` branch. The English is the same in every branch on purpose.",
+    "identicalBranches": {
+      "macos": "macOS words for window actions can be Mac-only in a translation (Russian Убрать в Dock), so the other systems need their own branches to translate.",
+      "windows": "Windows' word for Minimize can differ from macOS's and Linux's in a translation, so Windows needs its own branch to translate."
+    }
   },
   "menu.window.zoom": "Zoom",
   "@menu.window.zoom": {

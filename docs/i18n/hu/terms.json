@@ -2470,7 +2470,12 @@
   "minimize": {
     "chosen": "Minimalizálás",
     "confidence": "high",
-    "sources": "macOS Finder"
+    "sources": "macOS Finder",
+    "windows": {
+      "chosen": "Kis méret",
+      "accept": ["kis méret"],
+      "note": "Hungarian Windows' title-bar Minimize tooltip is Kis méret (beside Teljes méret and Bezárás); the Microsoft TBX verb is kis méretűve tesz. Tentative: the TBX lacks the tooltip string itself."
+    }
   },
   "model": {
     "chosen": "modell",
@@ -3550,7 +3555,7 @@
     "sources": "macOS (A(z) %@ megtekintéséhez, Megosztott (csak megtekintés)); ms (view → megtekint)",
     "exceptions": {
       "askCmdr.wakeToast.openThread": "See why → Miért?: the one-word question is the natural short link.",
-      "menu.bar.view": "The menu bar's View menu is Apple's noun title Nézet; the F3 verb is Megtekintés (see decisions)."
+      "menu.bar.view": "The menu bar's View menu is the noun title Nézet in every branch (Apple, Microsoft TBX View menu item, Nautilus, Thunar, Dolphin); the F3 verb is Megtekintés (see decisions)."
     }
   },
   "select": {

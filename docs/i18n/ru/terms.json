@@ -3051,7 +3051,18 @@
     ],
     "confidence": "high",
     "sources": "macOS Finder MenuBar 300666.title Minimise → «Убрать в Dock»; AppKit MenuCommands Minimize → «Убрать в Dock»; macOS live MainMenu Minimize → «Убрать в Dock»; MS minimize → «свернуть»",
-    "decision": "Minimize:"
+    "decision": "Minimize:",
+    "windows": {
+      "chosen": "Свернуть",
+      "accept": ["сверн"],
+      "note": "Microsoft TBX minimize → свернуть (the title-bar button); «Убрать в Dock» is macOS-only."
+    },
+    "other": {
+      "chosen": "Свернуть",
+      "accept": ["сверн"],
+      "note": "KDE plasma-desktop Minimize All Windows → «Свернуть все окна»; GNOME's title bar says «Свернуть» too."
+    },
+    "note": "«Убрать в Dock» is the macos branch only: a Windows or Linux title bar has no Dock."
   },
   "mission-control": {
     "chosen": "Mission Control",
@@ -4538,7 +4549,7 @@
     "confidence": "high",
     "sources": "TC: F3 Anzeigen → F3 Просмотр, Dateibetrachter für F3 → Просмотр по F3; DC and Thunar: View → Просмотр; MS: view (display information) → просмотреть; Finder/Nautilus/Dolphin: View (menu) → Вид",
     "exceptions": {
-      "menu.bar.view": "The macOS menu bar's View menu is Apple's localized title «Вид».",
+      "menu.bar.view": "The View menu title «Вид» in every branch: Apple's title, the Microsoft TBX View menu item, Nautilus, Thunar, and Dolphin; «Просмотр» is the F3 command.",
       "askCmdr.wakeToast.openThread": "«Узнать почему» is the natural button for See why; «Посмотреть почему» isn't Russian."
     },
     "proseAccept": ["узна"],
@@ -4608,8 +4619,8 @@
     "decision": "Selection: выделение",
     "windows": {
       "chosen": "выбрать",
-      "accept": ["выбер", "выбр"],
-      "note": "A Windows branch's select means picking a context-menu row (select **Properties** → выберите **Свойства**), Russian Windows' выбрать; marking files stays выделить."
+      "accept": ["выбер", "выбр", "выдел"],
+      "note": "A Windows branch's select means picking a context-menu row (select **Properties** → выберите **Свойства**), Russian Windows' выбрать; marking files stays выделить, and the menu-bar title stays «Выделение» (Microsoft TBX select → выделить for marking items)."
     }
   },
   "send": {

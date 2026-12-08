@@ -27,7 +27,8 @@ describe('the shipped Czech catalog', () => {
     expect(resolvedCatalogLocale('cs-CZ')).toBe('cs')
     expect(document.documentElement.lang).toBe('cs')
     expect(getMessage('menu.bar.file')).toBe('Soubor')
-    expect(getMessage('menu.bar.edit')).toBe('Úpravy')
+    // Vitest reads as Linux, so this is the `other` branch: GNOME's verb, where macOS and Windows say `Úpravy`.
+    expect(getMessage('menu.bar.edit')).toBe('Upravit')
     expect(getMessage('menu.bar.help')).toBe('Nápověda')
   })
 

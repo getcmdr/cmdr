@@ -36,10 +36,11 @@ The must-know rules; the rest of this file elaborates them.
   - dialog titles: a question in the infinitive (`Удалить «{name}»?`) or a noun phrase.
 - **Native names follow Russian macOS**: `Корзина` (capitalized), `Свойства` (Get Info), `Быстрый просмотр`,
   `Системные настройки`, `Конфиденциальность и безопасность`, `Связка ключей`, `Программы` (the folder), `Загрузки`,
-  `Личное` (Go > Home), `Переход к папке…`, `Подключение к серверу…`, `Убрать в Dock`, `Справка`, `Защита` (Locked),
-  `Мониторинг системы`, `Дисковая утилита` / `Первая помощь`, `Защита целостности системы`, `Терминал`, `Просмотр`
-  (Preview), `Эмодзи и символы`, `Mac с чипом Apple`. Kept Latin: Finder, Dock, Spotlight, Mission Control, Spaces,
-  iCloud Drive, TextEdit. Full Disk Access: the Privacy row is `Доступ к диску`, prose says `полный доступ к диску`.
+  `Личное` (Go > Home), `Переход к папке…`, `Подключение к серверу…`, `Убрать в Dock` (the `macos` branch only; Windows
+  and Linux say `Свернуть`), `Справка`, `Защита` (Locked), `Мониторинг системы`, `Дисковая утилита` / `Первая помощь`,
+  `Защита целостности системы`, `Терминал`, `Просмотр` (Preview), `Эмодзи и символы`, `Mac с чипом Apple`. Kept Latin:
+  Finder, Dock, Spotlight, Mission Control, Spaces, iCloud Drive, TextEdit. Full Disk Access: the Privacy row is
+  `Доступ к диску`, prose says `полный доступ к диску`.
 - **Product vocabulary**: file marking is `выделение` / `выделить` / `Снять выделение` / `Инвертировать выделение`
   (Total Commander), while picking an option or ticking a queue row stays `выбрать`. `Ask Cmdr` stays verbatim, takes
   masculine agreement (`Ask Cmdr выключен`), and puts any case on a head noun (`в настройках Ask Cmdr`). click →

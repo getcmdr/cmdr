@@ -1,35 +1,35 @@
 {
-  "menu.bar.file": "檔案",
+  "menu.bar.file": "{platform, select, macos {檔案} windows {檔案} other {檔案}}",
   "@menu.bar.file": {
-    "sourceHash": "50009ce"
+    "sourceHash": "7ed14ee"
   },
-  "menu.bar.edit": "編輯",
+  "menu.bar.edit": "{platform, select, macos {編輯} windows {編輯} other {編輯}}",
   "@menu.bar.edit": {
-    "sourceHash": "464c4ff"
+    "sourceHash": "610bf54"
   },
-  "menu.bar.select": "選取",
+  "menu.bar.select": "{platform, select, macos {選取} windows {選取} other {選取}}",
   "@menu.bar.select": {
-    "sourceHash": "2a78025"
+    "sourceHash": "648fc5e"
   },
-  "menu.bar.view": "顯示方式",
+  "menu.bar.view": "{platform, select, macos {顯示方式} windows {檢視} other {檢視}}",
   "@menu.bar.view": {
-    "sourceHash": "dcc839a"
+    "sourceHash": "6c4e106"
   },
-  "menu.bar.go": "前往",
+  "menu.bar.go": "{platform, select, macos {前往} windows {前往} other {前往}}",
   "@menu.bar.go": {
-    "sourceHash": "6cc8519"
+    "sourceHash": "0f6508a"
   },
-  "menu.bar.tab": "分頁",
+  "menu.bar.tab": "{platform, select, macos {分頁} windows {分頁} other {分頁}}",
   "@menu.bar.tab": {
-    "sourceHash": "90ddf19"
+    "sourceHash": "8445cfc"
   },
   "menu.bar.window": "視窗",
   "@menu.bar.window": {
     "sourceHash": "19734a1"
   },
-  "menu.bar.help": "輔助說明",
+  "menu.bar.help": "{platform, select, macos {輔助說明} windows {說明} other {說明}}",
   "@menu.bar.help": {
-    "sourceHash": "b79cac9"
+    "sourceHash": "c577278"
   },
   "menu.app.about": "關於 Cmdr",
   "@menu.app.about": {
@@ -175,13 +175,13 @@
   "@menu.file.quickLook": {
     "sourceHash": "f5616ce"
   },
-  "menu.edit.undo": "還原",
+  "menu.edit.undo": "{platform, select, macos {還原} windows {還原} other {還原}}",
   "@menu.edit.undo": {
-    "sourceHash": "a8283ad"
+    "sourceHash": "b917377"
   },
-  "menu.edit.redo": "重做",
+  "menu.edit.redo": "{platform, select, macos {重做} windows {重做} other {重做}}",
   "@menu.edit.redo": {
-    "sourceHash": "7427398"
+    "sourceHash": "d0e315f"
   },
   "menu.edit.undoTrash": "{platform, select, windows {還原刪除} other {還原移至垃圾桶}}",
   "@menu.edit.undoTrash": {
@@ -203,9 +203,9 @@
   "@menu.edit.copy": {
     "sourceHash": "e21f935"
   },
-  "menu.edit.paste": "貼上",
+  "menu.edit.paste": "{platform, select, macos {貼上} windows {貼上} other {貼上}}",
   "@menu.edit.paste": {
-    "sourceHash": "f3380f7"
+    "sourceHash": "c613b0b"
   },
   "menu.edit.moveHere": "移動至此",
   "@menu.edit.moveHere": {
@@ -472,9 +472,9 @@
   "@menu.tab.closeOtherTabs": {
     "sourceHash": "0ddc2c5"
   },
-  "menu.window.minimize": "縮到最小",
+  "menu.window.minimize": "{platform, select, macos {縮到最小} windows {最小化} other {最小化}}",
   "@menu.window.minimize": {
-    "sourceHash": "d72e311"
+    "sourceHash": "f94cdca"
   },
   "menu.window.zoom": "縮放",
   "@menu.window.zoom": {

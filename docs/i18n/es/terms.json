@@ -2968,7 +2968,7 @@
     "confidence": "high",
     "sources": "catalog (menu.file.view)",
     "exceptions": {
-      "menu.bar.view": "The View MENU is Visualización (Finder), distinct from the Ver action."
+      "menu.bar.view": "The View MENU: the macos branch is Finder's Visualización, distinct from the Ver action; the windows and other branches say Ver (Microsoft's Notepad, Nautilus, Thunar, Dolphin)."
     },
     "decision": "Favoritos"
   },

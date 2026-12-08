@@ -589,8 +589,8 @@ unverified: `docs/notes/windows-port/platform-conventions.md`):
     `docs/notes/windows-port/menu-model.md`, `menu-spike.md`, and `menu-look-tokens.md`.
     - **Open**: (1) the real-Windows check of the bar, Alt and F10, `SC_KEYMENU`, the in-page context menus, and the
       hidden bar (task 55's menu entry); (2) David's design review of the Fluent look against Notepad and File Explorer;
-      (3) the demo remainder (step 11, below); (4) per-OS menu titles
-      ([#1638](https://github.com/getcmdr/cmdr/issues/1638)).
+      (3) the demo remainder (step 11, below); (4) the Windows and Linux bars captured per language (#1638's step 4; the
+      per-OS titles themselves are in every catalog, 2026-12-08).
     - **Step 11, the demo's open item**: the desktop draws the bar in the page, so the demo should answer that bar's
       commands from the WASM engine and drop its own strip for a Windows or Linux visitor: `get_menu_bar`,
       `get_viewer_menu_bar`, and `pick_menu_bar_item` answered from `DemoMenuBar` in `lib/demo/answers.ts` (today

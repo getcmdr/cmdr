@@ -73,7 +73,8 @@ The must-know rules; the rest of this file elaborates them.
   - onboarding → `prise en main` everywhere; feedback → `retour`; crash and error reports → `rapport d’incident` (plain
     `rapport` when nothing crashed); quit unexpectedly → `a quitté inopinément`.
   - drive → `disque` (never `lecteur`); item → `élément`; device → `appareil`, a phone → `téléphone`.
-  - F3 View → `Visualiser`; Show → `Afficher`; See → `Voir`; the View menu → `Présentation`.
+  - F3 View → `Visualiser`; Show → `Afficher`; See → `Voir`; the View menu → `Présentation` (its `macos` branch; Windows
+    and Linux say `Affichage`, and Windows' Edit menu is `Modifier`, Minimize `Réduire`).
   - a hidden file (its attribute) → `caché`; something the UI hides → `masqué`.
   - trust a key → `approuver`; approve an AI suggestion → `Approuver`; allow → `Autoriser`; deny, reject → `Refuser`.
   - Got it → `D’accord`; Later / Not now → `Plus tard`; a definitive No, thanks → `Non, merci`.

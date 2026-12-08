@@ -1,36 +1,36 @@
 {
-  "menu.bar.file": "Archief",
+  "menu.bar.file": "{platform, select, macos {Archief} windows {Bestand} other {Bestand}}",
   "@menu.bar.file": {
-    "sourceHash": "50009ce"
+    "sourceHash": "7ed14ee"
   },
-  "menu.bar.edit": "Wijzig",
+  "menu.bar.edit": "{platform, select, macos {Wijzig} windows {Bewerken} other {Bewerken}}",
   "@menu.bar.edit": {
-    "sourceHash": "464c4ff"
+    "sourceHash": "610bf54"
   },
-  "menu.bar.select": "Selecteer",
+  "menu.bar.select": "{platform, select, macos {Selecteer} windows {Selecteren} other {Selecteren}}",
   "@menu.bar.select": {
-    "sourceHash": "2a78025"
+    "sourceHash": "648fc5e"
   },
-  "menu.bar.view": "Weergave",
+  "menu.bar.view": "{platform, select, macos {Weergave} windows {Weergave} other {Weergave}}",
   "@menu.bar.view": {
-    "sourceHash": "dcc839a"
+    "sourceHash": "6c4e106"
   },
-  "menu.bar.go": "Ga",
+  "menu.bar.go": "{platform, select, macos {Ga} windows {Ga naar} other {Ga naar}}",
   "@menu.bar.go": {
-    "sourceHash": "6cc8519"
+    "sourceHash": "0f6508a"
   },
-  "menu.bar.tab": "Tabblad",
+  "menu.bar.tab": "{platform, select, macos {Tabblad} windows {Tabblad} other {Tabblad}}",
   "@menu.bar.tab": {
-    "sourceHash": "90ddf19"
+    "sourceHash": "8445cfc"
   },
   "menu.bar.window": "Venster",
   "@menu.bar.window": {
     "sourceHash": "19734a1"
   },
-  "menu.bar.help": "Help",
+  "menu.bar.help": "{platform, select, macos {Help} windows {Help} other {Help}}",
   "@menu.bar.help": {
-    "sourceHash": "b79cac9",
-    "sameAsSourceJustification": "macOS Dutch names the Help menu \"Help\", the same word as English (Finder menu bar); Dutch borrowed it wholesale."
+    "sourceHash": "c577278",
+    "sameAsSourceJustification": "Dutch menu bars title this menu Help: macOS (Finder), the Microsoft TBX (help → help), and KDE's kxmlgui6.po (&Help → &Help); GNOME and Thunar's Hulp is the minority, and the catalog's prose already says via het Help-menu."
   },
   "menu.app.about": "Over Cmdr",
   "@menu.app.about": {
@@ -178,13 +178,13 @@
   "@menu.file.quickLook": {
     "sourceHash": "f5616ce"
   },
-  "menu.edit.undo": "Herstel",
+  "menu.edit.undo": "{platform, select, macos {Herstel} windows {Ongedaan maken} other {Ongedaan maken}}",
   "@menu.edit.undo": {
-    "sourceHash": "a8283ad"
+    "sourceHash": "b917377"
   },
-  "menu.edit.redo": "Opnieuw",
+  "menu.edit.redo": "{platform, select, macos {Opnieuw} windows {Opnieuw} other {Opnieuw}}",
   "@menu.edit.redo": {
-    "sourceHash": "7427398"
+    "sourceHash": "d0e315f"
   },
   "menu.edit.undoTrash": "{platform, select, windows {Herstel verwijderen} other {Herstel verplaatsen naar prullenmand}}",
   "@menu.edit.undoTrash": {
@@ -206,9 +206,9 @@
   "@menu.edit.copy": {
     "sourceHash": "e21f935"
   },
-  "menu.edit.paste": "Plak",
+  "menu.edit.paste": "{platform, select, macos {Plak} windows {Plakken} other {Plakken}}",
   "@menu.edit.paste": {
-    "sourceHash": "f3380f7"
+    "sourceHash": "c613b0b"
   },
   "menu.edit.moveHere": "Verplaats hierheen",
   "@menu.edit.moveHere": {
@@ -477,9 +477,9 @@
   "@menu.tab.closeOtherTabs": {
     "sourceHash": "0ddc2c5"
   },
-  "menu.window.minimize": "Minimaliseer",
+  "menu.window.minimize": "{platform, select, macos {Minimaliseer} windows {Minimaliseren} other {Minimaliseren}}",
   "@menu.window.minimize": {
-    "sourceHash": "d72e311"
+    "sourceHash": "f94cdca"
   },
   "menu.window.zoom": "Vergroot/verklein",
   "@menu.window.zoom": {

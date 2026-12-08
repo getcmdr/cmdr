@@ -1479,7 +1479,7 @@
     "confidence": "high",
     "exceptions": {
       "errors.eject.busy": "the message also covers copying and deleting, so it names the Vorgang instead of the files",
-      "menu.bar.file": "the native File menu is Apple’s Ablage"
+      "menu.bar.file": "the macos branch is Apple's menu-bar title Ablage; the windows and other branches say Datei (Microsoft TBX File menu, Thunar, KDE kxmlgui6.po)"
     },
     "note": "The native File MENU is Apple's Ablage; everything else, a table column included, says Datei.",
     "sources": "macOS Finder, MS terminology"
@@ -2676,7 +2676,20 @@
     ],
     "chosen": "einsetzen",
     "confidence": "high",
-    "sources": "macOS Finder/AppKit (Einsetzen)"
+    "sources": "macOS Finder/AppKit (Einsetzen)",
+    "windows": {
+      "chosen": "einfügen",
+      "accept": ["Einfügen", "eingefügt", "füge"],
+      "note": "German Windows (Microsoft TBX paste → einfügen, Ctrl+V) says Einfügen; Einsetzen is Apple's word, kept for the macos branch."
+    },
+    "other": {
+      "chosen": "einfügen",
+      "accept": ["Einfügen", "eingefügt", "füge"],
+      "note": "Nautilus, Thunar, and Dolphin all say Einfügen (nautilus.po, thunar.po, kconfigwidgets6.po)."
+    },
+    "exceptions": {
+      "goToPath.dialog.inputPlaceholder": "its windows and other branches still say einsetzen, a macOS word on Windows and Linux; they should say einfügen like menu.edit.paste (queued as a per-OS follow-up to #1638)"
+    }
   },
   "path": {
     "accept": ["Pfade"],
@@ -3259,7 +3272,7 @@
     "decision": "Ein englisches Wort, ein deutsches Wort: die Drift-Prüfung",
     "exceptions": {
       "askCmdr.wakeToast.openThread": "See why as a terse link → Warum?",
-      "menu.bar.view": "the native View menu is Apple’s Darstellung"
+      "menu.bar.view": "a menu title, not the see/F3 verb: the macos branch is Apple's Darstellung, the windows and other branches Ansicht (Microsoft TBX View menu item, Nautilus, Thunar, Dolphin)"
     },
     "forms": "look at something → ansehen (Vollständiges Änderungsprotokoll ansehen, Dateien ansehen); the F3 View action → Ansehen; the View MENU title → Darstellung",
     "sources": "catalog (settings.appearance.showFunctionKeyBar.description … Ansehen, Kopieren usw.)"
@@ -3794,7 +3807,7 @@
     "chosen": "Widerrufen",
     "confidence": "high",
     "decision": "Papierkorb-Toast: Widerrufen und Zurücklegen",
-    "forms": "the Undo button and menu item → Widerrufen (Redo → Wiederholen); undoing a rename run in prose → zurücksetzen",
+    "forms": "the Undo button and menu item → Widerrufen (Redo → Wiederholen); undoing a rename run in prose → zurücksetzen; the Linux Edit menu's Undo (menu.edit.undo other branch) → Rückgängig (Nautilus, KDE kxmlgui6.po; Thunar says Rückgängig machen)",
     "sources": "macOS AppKit MenuCommands (Undo Smart Dash → Intelligenten Bindestrich widerrufen)",
     "windows": {
       "chosen": "rückgängig machen",

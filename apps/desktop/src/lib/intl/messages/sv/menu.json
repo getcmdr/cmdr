@@ -1,35 +1,35 @@
 {
-  "menu.bar.file": "Arkiv",
+  "menu.bar.file": "{platform, select, macos {Arkiv} windows {Arkiv} other {Arkiv}}",
   "@menu.bar.file": {
-    "sourceHash": "50009ce"
+    "sourceHash": "7ed14ee"
   },
-  "menu.bar.edit": "Redigera",
+  "menu.bar.edit": "{platform, select, macos {Redigera} windows {Redigera} other {Redigera}}",
   "@menu.bar.edit": {
-    "sourceHash": "464c4ff"
+    "sourceHash": "610bf54"
   },
-  "menu.bar.select": "Markera",
+  "menu.bar.select": "{platform, select, macos {Markera} windows {Markera} other {Markera}}",
   "@menu.bar.select": {
-    "sourceHash": "2a78025"
+    "sourceHash": "648fc5e"
   },
-  "menu.bar.view": "Innehåll",
+  "menu.bar.view": "{platform, select, macos {Innehåll} windows {Visa} other {Visa}}",
   "@menu.bar.view": {
-    "sourceHash": "dcc839a"
+    "sourceHash": "6c4e106"
   },
-  "menu.bar.go": "Gå",
+  "menu.bar.go": "{platform, select, macos {Gå} windows {Gå} other {Gå}}",
   "@menu.bar.go": {
-    "sourceHash": "6cc8519"
+    "sourceHash": "0f6508a"
   },
-  "menu.bar.tab": "Flik",
+  "menu.bar.tab": "{platform, select, macos {Flik} windows {Flik} other {Flik}}",
   "@menu.bar.tab": {
-    "sourceHash": "90ddf19"
+    "sourceHash": "8445cfc"
   },
   "menu.bar.window": "Fönster",
   "@menu.bar.window": {
     "sourceHash": "19734a1"
   },
-  "menu.bar.help": "Hjälp",
+  "menu.bar.help": "{platform, select, macos {Hjälp} windows {Hjälp} other {Hjälp}}",
   "@menu.bar.help": {
-    "sourceHash": "b79cac9"
+    "sourceHash": "c577278"
   },
   "menu.app.about": "Om Cmdr",
   "@menu.app.about": {
@@ -175,13 +175,13 @@
   "@menu.file.quickLook": {
     "sourceHash": "f5616ce"
   },
-  "menu.edit.undo": "Ångra",
+  "menu.edit.undo": "{platform, select, macos {Ångra} windows {Ångra} other {Ångra}}",
   "@menu.edit.undo": {
-    "sourceHash": "a8283ad"
+    "sourceHash": "b917377"
   },
-  "menu.edit.redo": "Gör om",
+  "menu.edit.redo": "{platform, select, macos {Gör om} windows {Gör om} other {Gör om}}",
   "@menu.edit.redo": {
-    "sourceHash": "7427398"
+    "sourceHash": "d0e315f"
   },
   "menu.edit.undoTrash": "{platform, select, windows {Ångra radering} other {Ångra flytt till papperskorgen}}",
   "@menu.edit.undoTrash": {
@@ -203,9 +203,9 @@
   "@menu.edit.copy": {
     "sourceHash": "e21f935"
   },
-  "menu.edit.paste": "Klistra in",
+  "menu.edit.paste": "{platform, select, macos {Klistra in} windows {Klistra in} other {Klistra in}}",
   "@menu.edit.paste": {
-    "sourceHash": "f3380f7"
+    "sourceHash": "c613b0b"
   },
   "menu.edit.moveHere": "Flytta hit",
   "@menu.edit.moveHere": {
@@ -469,9 +469,9 @@
   "@menu.tab.closeOtherTabs": {
     "sourceHash": "0ddc2c5"
   },
-  "menu.window.minimize": "Minimera",
+  "menu.window.minimize": "{platform, select, macos {Minimera} windows {Minimera} other {Minimera}}",
   "@menu.window.minimize": {
-    "sourceHash": "d72e311"
+    "sourceHash": "f94cdca"
   },
   "menu.window.zoom": "Zooma",
   "@menu.window.zoom": {

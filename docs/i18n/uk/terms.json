@@ -3871,7 +3871,10 @@
     "accept": ["перегля", "Дізнатися чому"],
     "forms": "F3 command «Перегляд»; prose «Переглянути історію», «Переглянути 12 улюблених»; See why → «Чому?» or «Дізнатися чому»",
     "confidence": "high",
-    "sources": "Total Commander uk 1072 «F3 Перегляд»; DC and Dolphin View → «Перегляд»; macOS AppKit View → «Перегляд»"
+    "sources": "Total Commander uk 1072 «F3 Перегляд»; DC and Dolphin View → «Перегляд»; macOS AppKit View → «Перегляд»",
+    "exceptions": {
+      "menu.bar.view": "a menu title, not the F3 view verb: the macos branch is Finder's Перегляд, the windows and other branches Вигляд (Microsoft TBX View menu item, Thunar; Dolphin says Перегляд)"
+    }
   },
   "select": {
     "chosen": "вибрати",

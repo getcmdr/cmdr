@@ -1455,7 +1455,17 @@
     "forms": "Edit menu (menu.edit.redo) → Opakovat akci",
     "confidence": "high",
     "sources": "macOS Finder MenuBar (Redo → Opakovat akci), Finder (Opakovat kopírování „^1“)",
-    "decision": "Undo, put back, roll back"
+    "decision": "Undo, put back, roll back",
+    "windows": {
+      "chosen": "Znovu",
+      "accept": ["znovu", "opakov"],
+      "note": "Windows' Edit menus say Znovu (Microsoft TBX redo → provést znovu); Opakovat akci is Apple's."
+    },
+    "other": {
+      "chosen": "Znovu",
+      "accept": ["znovu", "opakov"],
+      "note": "Nautilus, Thunar, and KDE (kxmlgui6.po, kconfigwidgets6.po) all say Znovu."
+    }
   },
   "refresh": {
     "chosen": "znovu načíst",

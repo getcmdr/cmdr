@@ -19,9 +19,9 @@
   "@menu.go.addToFavorites": {
     "sourceHash": "7f3c078"
   },
-  "menu.window.minimize": "Minimise",
+  "menu.window.minimize": "{platform, select, macos {Minimise} windows {Minimise} other {Minimise}}",
   "@menu.window.minimize": {
-    "sourceHash": "d72e311"
+    "sourceHash": "f94cdca"
   },
   "menu.context.addToFavorites": "Add to favourites",
   "@menu.context.addToFavorites": {

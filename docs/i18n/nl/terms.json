@@ -1370,7 +1370,7 @@
       "askCmdr.renameReview.title": "The modal context supplies the files: Naamwijzigingen beoordelen.",
       "errors.write.readOnlyDevice.source.suggestion": "Pronoun ze for the files already named.",
       "fileOperations.rollbackConfirm.bodyStopAndMoveBack": "Restructured into a free relative (Wat daarbij is vervangen).",
-      "menu.bar.file": "The menu bar's File menu is Apple's title: Archief.",
+      "menu.bar.file": "The macos branch is Apple's menu-bar title Archief; the windows and other branches say Bestand (Microsoft TBX File menu, Thunar, KDE kxmlgui6.po).",
       "onboarding.stepAi.table.selectWith": "Quoted example prompt: selecteer alle afbeeldingen.",
       "errorReporter.bundleSavedToast.reveal": "The windows branch names the app File Explorer: Verkenner.",
       "stateRecovery.showInFinder": "The windows branch names the app File Explorer: Verkenner."
@@ -3163,7 +3163,7 @@
     "decision": "Eén ding, één naam",
     "exceptions": {
       "askCmdr.wakeToast.openThread": "\"See why\" as a terse link: Waarom?",
-      "menu.bar.view": "The menu bar's View menu is Apple's title: Weergave.",
+      "menu.bar.view": "The View menu title is Weergave in every branch: Apple's title, the Microsoft TBX View menu item, Nautilus, and Thunar (Dolphin says Beeld).",
       "queue.chip.failed": "\"To see why\" in running prose: om te zien waarom."
     },
     "forms": "See (look only) → Bekijk (Bekijk {count} favorieten); the F3 View command → Toon; the menu bar's View menu → Weergave (Apple's title)",

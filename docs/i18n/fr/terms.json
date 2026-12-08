@@ -3125,7 +3125,7 @@
     "confidence": "high",
     "decision": "Un mot anglais, un mot français",
     "exceptions": {
-      "menu.bar.view": "The View MENU is Finder's Présentation; Visualiser is the F3 action."
+      "menu.bar.view": "The View MENU: the macos branch is Finder's Présentation, the windows and other branches Affichage (Microsoft TBX View menu item, Thunar, Dolphin); Visualiser is the F3 action."
     },
     "forms": "See X → Voir X (consult information: Voir les détails de la licence, Voir pourquoi); the F3 View action → Visualiser; Show (make appear) is Afficher",
     "note": "Double Commander says Voir for F3, but two of three keys already said Visualiser and Voir is vaguer in a palette.",

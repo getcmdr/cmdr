@@ -3583,7 +3583,7 @@
     "chosen": "查看",
     "confidence": "high",
     "exceptions": {
-      "menu.bar.view": "English sense: the View menu title, Apple's 顯示方式 (not the F3 view command). Proposed as a concept fix."
+      "menu.bar.view": "English sense: the View menu title (not the F3 view command): Apple's 顯示方式 in the macos branch, 檢視 (Microsoft TBX, Thunar, Dolphin) in windows and other. Proposed as a concept fix."
     },
     "forms": "See … → 查看…; the F3 view command and to view a file → 檢視 (never 顯示方式)",
     "sources": "catalog commands.logOperationLog.description, commands.appLicenseKey.seeDetails.label; AP to View %@ → 檢視"
@@ -4921,10 +4921,20 @@
     "avoid": [
       {
         "form": "「說明」選單",
-        "why": "MS/DC's Help; the macOS menu bar and menu.bar.help say 輔助說明"
+        "why": "in the macos branch and plain prose: MS/DC's Help; the macOS menu bar says 輔助說明 (the windows and other branches do say 說明)"
       }
     ],
-    "forms": "the menu title → 輔助說明 (menu.bar.help); in prose → 「輔助說明」選單"
+    "forms": "the menu title → 輔助說明 (menu.bar.help); in prose → 「輔助說明」選單",
+    "windows": {
+      "chosen": "說明",
+      "accept": ["說明"],
+      "note": "Windows' Help menu is 說明 (Microsoft TBX help → 說明)."
+    },
+    "other": {
+      "chosen": "說明",
+      "accept": ["說明"],
+      "note": "Thunar's Help menu is 說明 (Nautilus says 求助); 輔助說明 is Apple's."
+    }
   },
   "usb-preferences": {
     "chosen": "USB 偏好設定",

@@ -1369,7 +1369,7 @@
     "confidence": "high",
     "exceptions": {
       "askCmdr.renameReview.title": "Granska namnbyten: namnbyte already implies files, and the title is the settled one.",
-      "menu.bar.file": "Apple's menu-bar title for File is Arkiv.",
+      "menu.bar.file": "The File menu title is Arkiv in every branch: Apple's title, the Microsoft TBX File menu, Thunar, and KDE kxmlgui6.po.",
       "viewer.error.noPath": "File path is sökväg; a fil- prefix adds nothing.",
       "errors.listing.couldntReadUnknown.suggestion": "the windows branch's only File is the app name File Explorer → Utforskaren",
       "errors.listing.diskReadProblem.suggestion": "the windows branch's only File is the app name File Explorer → Utforskaren",
@@ -3073,7 +3073,7 @@
     "chosen": "visa",
     "confidence": "high",
     "exceptions": {
-      "menu.bar.view": "Apple's menu-bar title for View is Innehåll (Finder and Safari)."
+      "menu.bar.view": "The macos branch is Apple's Innehåll (Finder and Safari); the windows and other branches say Visa (Microsoft TBX View menu item, Thunar, Dolphin)."
     },
     "forms": "See {count} favorites → Visa {count} favoriter; the F3 command Visa; se is looking at something (Se vad som ändrats, Se varför)",
     "sources": "catalog"

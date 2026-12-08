@@ -2,6 +2,14 @@
   "reviewed": {
     "de": [
       {
+        "source": "Paste",
+        "reason": "Per-OS split (#1638): the Windows and Linux menu bars read `menu.edit.paste`'s `windows` / `other` branch `Einfügen` (Microsoft TBX, Nautilus, Thunar, Dolphin), while the plain `commands.editPaste.label` keeps macOS's `Einsetzen` on every OS. The command key needs its own per-OS block (logged in the menu-per-os feedback); until then the split is the honest one."
+      },
+      {
+        "source": "Undo",
+        "reason": "Per-OS split (#1638): `menu.edit.undo`'s `windows` / `other` branches say `Rückgängig machen` / `Rückgängig` (German Windows, Nautilus, KDE), while the plain toast and Ask Cmdr undo buttons (`fileOperations.trash.undoAction`, `askCmdr.renameUndo.undo`, `fileOperations.transferProgress.undo`) keep macOS's `Widerrufen`. Those keys need per-OS blocks (logged in the menu-per-os feedback)."
+      },
+      {
         "source": "File",
         "reason": "Two senses: the menu-bar File menu (`menu.bar.file`) is Apple's name `Ablage` (Finder's own German menu bar), while the Tell me about this card's item kind (`aboutThis.what.file`) is the noun `Datei` (ruling `file`). A file kind can't read `Ablage`, which means a filing tray. Accepted (#739): Apple localizes the menu name, so the split stays."
       },
@@ -212,6 +220,14 @@
     ],
     "nl": [
       {
+        "source": "Paste",
+        "reason": "Per-OS split (#1638): Windows and Linux menus use infinitives, so `menu.edit.paste`'s `windows` / `other` branches say `Plakken` (Microsoft TBX, Nautilus, Thunar, Dolphin), while the plain `commands.editPaste.label` keeps the macOS imperative `Plak`. The command key needs its own per-OS block (logged in the menu-per-os feedback)."
+      },
+      {
+        "source": "Go",
+        "reason": "Two surfaces: the Go menu title (`menu.bar.go`) on Linux is `Ga naar` (Thunar, Dolphin, KDE kxmlgui6.po; Windows has no Go menu and takes the same), while the Go to folder dialog's confirm button (`goToPath.dialog.confirm`) is the short button verb `Ga`, as macOS's Go menu."
+      },
+      {
         "source": "File",
         "reason": "Two senses: the menu-bar File menu (`menu.bar.file`) is Apple's name `Archief` (Finder's own Dutch menu bar), while the Tell me about this card's item kind (`aboutThis.what.file`) is the noun `Bestand` (ruling `file`). A file kind can't read `Archief`, which means an archive. Accepted (#739): Apple localizes the menu name, so the split stays."
       },
@@ -321,6 +337,10 @@
       }
     ],
     "pt": [
+      {
+        "source": "View",
+        "reason": "Two senses: the View menu title (`menu.bar.view`) reads `Exibir` on Windows and Linux (Microsoft TBX View menu item, Dolphin; Finder's `Visualizar` stays in the `macos` branch), while the F3 view action (`commands.fileView.label`, `menu.file.view`, `fileExplorer.functionKeyBar.viewLabel`) is the verb `Visualizar`. A menu title isn't the F3 command (#1638)."
+      },
       {
         "source": "Added",
         "reason": "Agreement, not drift: the compare window's screen-reader word (`compare.text.row.added`) labels a LINE (`linha`, feminine), so it reads `Adicionada`, beside its siblings `Removida` and `Alterada`; the file-list column, git status, and shortcut tooltip (`fileExplorer.columns.added`, `fileExplorer.git.status.added`, `shortcuts.list.addedTooltip`) describe a file or shortcut and keep `Adicionado`."
@@ -467,6 +487,10 @@
       }
     ],
     "zh": [
+      {
+        "source": "Go",
+        "reason": "Two surfaces: the Go menu title (`menu.bar.go`) on Windows and Linux is `转到` (Microsoft TBX Go, Thunar, Dolphin, KDE kxmlgui6.po), while the Go to folder dialog's confirm button (`goToPath.dialog.confirm`) is a plain value keeping Finder's `前往` (#1638)."
+      },
       {
         "source": "Added",
         "reason": "Two senses of one English word. `fileExplorer.columns.added` is a date column header, so it takes Finder's date label `添加日期` (LocalizableMerged N169.38), parallel with its siblings `创建日期` and `修改日期`. `已添加` is a state: a file git added (`fileExplorer.git.status.added`) and a shortcut the user added (`shortcuts.list.addedTooltip`)."
@@ -819,6 +843,10 @@
       }
     ],
     "cs": [
+      {
+        "source": "Go",
+        "reason": "Two surfaces: the Go menu title (`menu.bar.go`) on Windows and Linux is `Přejít` (Thunar, Dolphin, KDE kxmlgui6.po), while the Go to folder dialog's confirm button (`goToPath.dialog.confirm`) keeps Finder's `Otevřít` (the macOS Go menu's title), a plain value every OS reads (#1638)."
+      },
       {
         "source": "Disconnecting {name}",
         "reason": "`fileExplorer.navigation.detachingShareAriaLabel` names a network share (sdílené složky), `adb.disconnectingDeviceAriaLabel` an Android phone (zařízení); Czech needs the object noun, so the two can't share a form."

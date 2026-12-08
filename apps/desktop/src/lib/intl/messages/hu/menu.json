@@ -1,35 +1,35 @@
 {
-  "menu.bar.file": "Fájl",
+  "menu.bar.file": "{platform, select, macos {Fájl} windows {Fájl} other {Fájl}}",
   "@menu.bar.file": {
-    "sourceHash": "50009ce"
+    "sourceHash": "7ed14ee"
   },
-  "menu.bar.edit": "Szerkesztés",
+  "menu.bar.edit": "{platform, select, macos {Szerkesztés} windows {Szerkesztés} other {Szerkesztés}}",
   "@menu.bar.edit": {
-    "sourceHash": "464c4ff"
+    "sourceHash": "610bf54"
   },
-  "menu.bar.select": "Kijelölés",
+  "menu.bar.select": "{platform, select, macos {Kijelölés} windows {Kijelölés} other {Kijelölés}}",
   "@menu.bar.select": {
-    "sourceHash": "2a78025"
+    "sourceHash": "648fc5e"
   },
-  "menu.bar.view": "Nézet",
+  "menu.bar.view": "{platform, select, macos {Nézet} windows {Nézet} other {Nézet}}",
   "@menu.bar.view": {
-    "sourceHash": "dcc839a"
+    "sourceHash": "6c4e106"
   },
-  "menu.bar.go": "Ugrás",
+  "menu.bar.go": "{platform, select, macos {Ugrás} windows {Ugrás} other {Ugrás}}",
   "@menu.bar.go": {
-    "sourceHash": "6cc8519"
+    "sourceHash": "0f6508a"
   },
-  "menu.bar.tab": "Lap",
+  "menu.bar.tab": "{platform, select, macos {Lap} windows {Lap} other {Lap}}",
   "@menu.bar.tab": {
-    "sourceHash": "90ddf19"
+    "sourceHash": "8445cfc"
   },
   "menu.bar.window": "Ablak",
   "@menu.bar.window": {
     "sourceHash": "19734a1"
   },
-  "menu.bar.help": "Súgó",
+  "menu.bar.help": "{platform, select, macos {Súgó} windows {Súgó} other {Súgó}}",
   "@menu.bar.help": {
-    "sourceHash": "b79cac9"
+    "sourceHash": "c577278"
   },
   "menu.app.about": "A Cmdr névjegye",
   "@menu.app.about": {
@@ -175,13 +175,13 @@
   "@menu.file.quickLook": {
     "sourceHash": "f5616ce"
   },
-  "menu.edit.undo": "Visszavonás",
+  "menu.edit.undo": "{platform, select, macos {Visszavonás} windows {Visszavonás} other {Visszavonás}}",
   "@menu.edit.undo": {
-    "sourceHash": "a8283ad"
+    "sourceHash": "b917377"
   },
-  "menu.edit.redo": "Ismétlés",
+  "menu.edit.redo": "{platform, select, macos {Ismétlés} windows {Mégis} other {Mégis}}",
   "@menu.edit.redo": {
-    "sourceHash": "7427398"
+    "sourceHash": "d0e315f"
   },
   "menu.edit.undoTrash": "{platform, select, windows {Törlés visszavonása} other {Kukába helyezés visszavonása}}",
   "@menu.edit.undoTrash": {
@@ -203,9 +203,9 @@
   "@menu.edit.copy": {
     "sourceHash": "e21f935"
   },
-  "menu.edit.paste": "Beillesztés",
+  "menu.edit.paste": "{platform, select, macos {Beillesztés} windows {Beillesztés} other {Beillesztés}}",
   "@menu.edit.paste": {
-    "sourceHash": "f3380f7"
+    "sourceHash": "c613b0b"
   },
   "menu.edit.moveHere": "Áthelyezés ide",
   "@menu.edit.moveHere": {
@@ -472,9 +472,9 @@
   "@menu.tab.closeOtherTabs": {
     "sourceHash": "0ddc2c5"
   },
-  "menu.window.minimize": "Minimalizálás",
+  "menu.window.minimize": "{platform, select, macos {Minimalizálás} windows {Kis méret} other {Minimalizálás}}",
   "@menu.window.minimize": {
-    "sourceHash": "d72e311"
+    "sourceHash": "f94cdca"
   },
   "menu.window.zoom": "Méretezés",
   "@menu.window.zoom": {

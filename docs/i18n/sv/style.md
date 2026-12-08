@@ -20,12 +20,12 @@ The must-know rules; the rest of this file elaborates them.
   - status cells and chips: a participle agreeing with the row's noun (`Ansluten`, `Sparad`, `Pausad`, `Ångrad`);
   - warning badges: noun-shaped, never an imperative (`(överskrivning!)`, not `(skriv över!)`).
 - **Menu-bar and Apple names follow the running Swedish macOS**, looked up live and dated, never paraphrased: `Arkiv`
-  (File), `Redigera`, `Innehåll` (View), `Gå`, `Fönster`, `Hjälp`, `Visa info` (Get Info), `Överblick` (Quick Look),
-  `nyckelringen` / `Nyckelhanterare` (Keychain / Keychain Access), `Skivverktyg > Skivkontroll`, `Full skivtillgång`,
-  `Lokalt nätverk`, `Integritet och säkerhet`, `Startobjekt och tillägg`, the folder `Appar`, the key `Retur`. Kept
-  English: Finder, Spotlight, Terminal, Mission Control, System Integrity Protection, Apple silicon, and `Dock`, which
-  takes no article, inflection, or possessive (`i Dock`). On a phone, Android's own Swedish wins (`USB-felsökning`,
-  `Tillåt`, `tryck på`).
+  (File), `Redigera`, `Innehåll` (View; the `macos` branch only, Windows and Linux say `Visa`), `Gå`, `Fönster`,
+  `Hjälp`, `Visa info` (Get Info), `Överblick` (Quick Look), `nyckelringen` / `Nyckelhanterare` (Keychain / Keychain
+  Access), `Skivverktyg > Skivkontroll`, `Full skivtillgång`, `Lokalt nätverk`, `Integritet och säkerhet`,
+  `Startobjekt och tillägg`, the folder `Appar`, the key `Retur`. Kept English: Finder, Spotlight, Terminal, Mission
+  Control, System Integrity Protection, Apple silicon, and `Dock`, which takes no article, inflection, or possessive
+  (`i Dock`). On a phone, Android's own Swedish wins (`USB-felsökning`, `Tillåt`, `tryck på`).
 - **Capitalization**: sentence case; Swedish capitalizes no common nouns, days, or months.
 - **Typography** (`mechanics.json`): quotes `”…”` with the closing mark on both sides, nested `’…’`, apostrophe `’`;
   never straight `"` or English `“…”`. Ellipsis `…`. A space before `%` (`100 %`, `{percent} %`). Write any apostrophe

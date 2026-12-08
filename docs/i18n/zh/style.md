@@ -233,8 +233,9 @@ inflection.
   The bold `帮助 > 发送反馈…` path shape is reserved for the step-by-step onboarding instructions. Menu names must match
   `menu.*` exactly (Help = `帮助`), so a copy edit can't drift the two apart.
 - **`查看` is "look at the contents", `显示` is the View menu.** macOS `zh-CN` splits them, and so does the catalog:
-  `menu.bar.view` = `显示` (change the view), while reading a report, a file, or an info panel is `查看`. Picking the
-  wrong one makes a button sound like a view-mode switch. Evidence: `decisions.md` § Error-report notes.
+  `menu.bar.view` = `显示` (its `macos` branch; Windows says `查看`, Linux `视图`), while reading a report, a file, or
+  an info panel is `查看`. Picking the wrong one makes a button sound like a view-mode switch. Evidence: `decisions.md`
+  § Error-report notes.
 - **No letter case; the sentence-case rule is moot for Chinese text.** Han characters are unicameral. Just keep Latin
   brand words (Cmdr, macOS) as-is.
 - **Each script is its own pass.** Never machine-convert Simplified↔Traditional (one-to-many mappings + divergent

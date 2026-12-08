@@ -1,35 +1,35 @@
 {
-  "menu.bar.file": "Archivo",
+  "menu.bar.file": "{platform, select, macos {Archivo} windows {Archivo} other {Archivo}}",
   "@menu.bar.file": {
-    "sourceHash": "50009ce"
+    "sourceHash": "7ed14ee"
   },
-  "menu.bar.edit": "Edición",
+  "menu.bar.edit": "{platform, select, macos {Edición} windows {Editar} other {Editar}}",
   "@menu.bar.edit": {
-    "sourceHash": "464c4ff"
+    "sourceHash": "610bf54"
   },
-  "menu.bar.select": "Seleccionar",
+  "menu.bar.select": "{platform, select, macos {Seleccionar} windows {Seleccionar} other {Seleccionar}}",
   "@menu.bar.select": {
-    "sourceHash": "2a78025"
+    "sourceHash": "648fc5e"
   },
-  "menu.bar.view": "Visualización",
+  "menu.bar.view": "{platform, select, macos {Visualización} windows {Ver} other {Ver}}",
   "@menu.bar.view": {
-    "sourceHash": "dcc839a"
+    "sourceHash": "6c4e106"
   },
-  "menu.bar.go": "Ir",
+  "menu.bar.go": "{platform, select, macos {Ir} windows {Ir} other {Ir}}",
   "@menu.bar.go": {
-    "sourceHash": "6cc8519"
+    "sourceHash": "0f6508a"
   },
-  "menu.bar.tab": "Pestaña",
+  "menu.bar.tab": "{platform, select, macos {Pestaña} windows {Pestaña} other {Pestaña}}",
   "@menu.bar.tab": {
-    "sourceHash": "90ddf19"
+    "sourceHash": "8445cfc"
   },
   "menu.bar.window": "Ventana",
   "@menu.bar.window": {
     "sourceHash": "19734a1"
   },
-  "menu.bar.help": "Ayuda",
+  "menu.bar.help": "{platform, select, macos {Ayuda} windows {Ayuda} other {Ayuda}}",
   "@menu.bar.help": {
-    "sourceHash": "b79cac9"
+    "sourceHash": "c577278"
   },
   "menu.app.about": "Acerca de Cmdr",
   "@menu.app.about": {
@@ -175,13 +175,13 @@
   "@menu.file.quickLook": {
     "sourceHash": "f5616ce"
   },
-  "menu.edit.undo": "Deshacer",
+  "menu.edit.undo": "{platform, select, macos {Deshacer} windows {Deshacer} other {Deshacer}}",
   "@menu.edit.undo": {
-    "sourceHash": "a8283ad"
+    "sourceHash": "b917377"
   },
-  "menu.edit.redo": "Rehacer",
+  "menu.edit.redo": "{platform, select, macos {Rehacer} windows {Rehacer} other {Rehacer}}",
   "@menu.edit.redo": {
-    "sourceHash": "7427398"
+    "sourceHash": "d0e315f"
   },
   "menu.edit.undoTrash": "{platform, select, windows {Deshacer eliminación} other {Deshacer movimiento a la papelera}}",
   "@menu.edit.undoTrash": {
@@ -203,9 +203,9 @@
   "@menu.edit.copy": {
     "sourceHash": "e21f935"
   },
-  "menu.edit.paste": "Pegar",
+  "menu.edit.paste": "{platform, select, macos {Pegar} windows {Pegar} other {Pegar}}",
   "@menu.edit.paste": {
-    "sourceHash": "f3380f7"
+    "sourceHash": "c613b0b"
   },
   "menu.edit.moveHere": "Mover aquí",
   "@menu.edit.moveHere": {
@@ -473,9 +473,9 @@
   "@menu.tab.closeOtherTabs": {
     "sourceHash": "0ddc2c5"
   },
-  "menu.window.minimize": "Minimizar",
+  "menu.window.minimize": "{platform, select, macos {Minimizar} windows {Minimizar} other {Minimizar}}",
   "@menu.window.minimize": {
-    "sourceHash": "d72e311"
+    "sourceHash": "f94cdca"
   },
   "menu.window.zoom": "Zoom",
   "@menu.window.zoom": {

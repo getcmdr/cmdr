@@ -68,7 +68,8 @@ The must-know rules; the rest of this file elaborates them.
   - crash report → `informe de fallos`; error report → `informe de error`.
   - quit (the user) → `Salir`; the app ending itself → `cerrarse`; Try again as a button → `Reintentar`, in prose
     `inténtalo de nuevo`; stop → `Detener`.
-  - show → `Mostrar`; see / the F3 action → `Ver`; the View menu → `Visualización`.
+  - show → `Mostrar`; see / the F3 action → `Ver`; the View menu → `Visualización` (its `macos` branch; Windows and
+    Linux say `Ver`).
   - full disk access, naming the setting → `acceso total al disco`; pin → `fijar` / `desfijar`.
 
 ## Formality: `tú`, settled

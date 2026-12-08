@@ -3115,7 +3115,7 @@
     "decision": "Deliberate splits",
     "exceptions": {
       "askCmdr.wakeToast.openThread": "\"See why\" is a quiet link, the spoken 看看原因.",
-      "menu.bar.view": "The menu bar's View menu is Apple's own title 显示, not the F3 view command."
+      "menu.bar.view": "The View menu title, not the F3 view command: Apple's 显示 in the macos branch, 查看 in windows (Windows Notepad and File Explorer; the Microsoft TBX says 视图), 视图 in other (Nautilus, Thunar, Dolphin)."
     },
     "forms": "reading contents 查看 (查看报告, 查看 {count} 项个人收藏); the View menu is 显示",
     "sources": "macOS NE57"

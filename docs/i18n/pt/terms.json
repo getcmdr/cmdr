@@ -2856,7 +2856,10 @@
     "accept": ["Visualizar"],
     "forms": "buttons and links Ver X (Ver detalhes da licença, Ver por quê); Visualizar is the View menu",
     "confidence": "high",
-    "sources": "shipped pt catalog"
+    "sources": "shipped pt catalog",
+    "exceptions": {
+      "menu.bar.view": "a menu title, not the see verb: the macos branch is Finder's Visualizar, the windows and other branches Exibir (Microsoft TBX View menu item, Dolphin; Thunar says Ver, Nautilus Visualização)"
+    }
   },
   "select": {
     "chosen": "Selecionar",

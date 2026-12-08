@@ -1,36 +1,36 @@
 {
-  "menu.bar.file": "Ablage",
+  "menu.bar.file": "{platform, select, macos {Ablage} windows {Datei} other {Datei}}",
   "@menu.bar.file": {
-    "sourceHash": "50009ce"
+    "sourceHash": "7ed14ee"
   },
-  "menu.bar.edit": "Bearbeiten",
+  "menu.bar.edit": "{platform, select, macos {Bearbeiten} windows {Bearbeiten} other {Bearbeiten}}",
   "@menu.bar.edit": {
-    "sourceHash": "464c4ff"
+    "sourceHash": "610bf54"
   },
-  "menu.bar.select": "Auswählen",
+  "menu.bar.select": "{platform, select, macos {Auswählen} windows {Auswählen} other {Auswählen}}",
   "@menu.bar.select": {
-    "sourceHash": "2a78025"
+    "sourceHash": "648fc5e"
   },
-  "menu.bar.view": "Darstellung",
+  "menu.bar.view": "{platform, select, macos {Darstellung} windows {Ansicht} other {Ansicht}}",
   "@menu.bar.view": {
-    "sourceHash": "dcc839a"
+    "sourceHash": "6c4e106"
   },
-  "menu.bar.go": "Gehe zu",
+  "menu.bar.go": "{platform, select, macos {Gehe zu} windows {Gehe zu} other {Gehe zu}}",
   "@menu.bar.go": {
-    "sourceHash": "6cc8519"
+    "sourceHash": "0f6508a"
   },
-  "menu.bar.tab": "Tab",
+  "menu.bar.tab": "{platform, select, macos {Tab} windows {Tab} other {Tab}}",
   "@menu.bar.tab": {
-    "sourceHash": "90ddf19",
-    "sameAsSourceJustification": "German keeps the English loanword for a browser-style tab; macOS German shows \"Neuer Tab\" / \"Tab schließen\" in Safari and Finder, and the de glossary settles tab → Tab."
+    "sourceHash": "8445cfc",
+    "sameAsSourceJustification": "German keeps the loanword Tab for a browser-style tab in every branch: Safari and Finder say Neuer Tab, Microsoft Edge and the Microsoft TBX (tab → Tab) agree, and Cmdr's own tab rows (Neuer Tab, Tab schließen) need the menu title to match; GNOME's Reiter and Dolphin's Unterfenster split, so Linux takes the shared browser word."
   },
   "menu.bar.window": "Fenster",
   "@menu.bar.window": {
     "sourceHash": "19734a1"
   },
-  "menu.bar.help": "Hilfe",
+  "menu.bar.help": "{platform, select, macos {Hilfe} windows {Hilfe} other {Hilfe}}",
   "@menu.bar.help": {
-    "sourceHash": "b79cac9"
+    "sourceHash": "c577278"
   },
   "menu.app.about": "Über Cmdr",
   "@menu.app.about": {
@@ -176,13 +176,13 @@
   "@menu.file.quickLook": {
     "sourceHash": "f5616ce"
   },
-  "menu.edit.undo": "Widerrufen",
+  "menu.edit.undo": "{platform, select, macos {Widerrufen} windows {Rückgängig machen} other {Rückgängig}}",
   "@menu.edit.undo": {
-    "sourceHash": "a8283ad"
+    "sourceHash": "b917377"
   },
-  "menu.edit.redo": "Wiederholen",
+  "menu.edit.redo": "{platform, select, macos {Wiederholen} windows {Wiederholen} other {Wiederholen}}",
   "@menu.edit.redo": {
-    "sourceHash": "7427398"
+    "sourceHash": "d0e315f"
   },
   "menu.edit.undoTrash": "{platform, select, windows {Löschen rückgängig machen} other {In den Papierkorb bewegen widerrufen}}",
   "@menu.edit.undoTrash": {
@@ -204,9 +204,9 @@
   "@menu.edit.copy": {
     "sourceHash": "e21f935"
   },
-  "menu.edit.paste": "Einsetzen",
+  "menu.edit.paste": "{platform, select, macos {Einsetzen} windows {Einfügen} other {Einfügen}}",
   "@menu.edit.paste": {
-    "sourceHash": "f3380f7"
+    "sourceHash": "c613b0b"
   },
   "menu.edit.moveHere": "Hierher bewegen",
   "@menu.edit.moveHere": {
@@ -471,9 +471,9 @@
   "@menu.tab.closeOtherTabs": {
     "sourceHash": "0ddc2c5"
   },
-  "menu.window.minimize": "Im Dock ablegen",
+  "menu.window.minimize": "{platform, select, macos {Im Dock ablegen} windows {Minimieren} other {Minimieren}}",
   "@menu.window.minimize": {
-    "sourceHash": "d72e311"
+    "sourceHash": "f94cdca"
   },
   "menu.window.zoom": "Zoomen",
   "@menu.window.zoom": {

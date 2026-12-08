@@ -128,6 +128,11 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
 - `errors.write.landsOnItsOwnArchive.*` (#881): the descriptions say "a zip archive", but the refusal covers any archive
   Cmdr edits; say "an archive (zip, tar, 7z)" if so (zh-Hant picks 封存檔 vs 壓縮檔 on it). The suggestion's "for it"
   has no antecedent on its own line, so most locales wrote "the item"; the message's "here" names no folder. (all)
+- Per-OS menu words (#1638): plain keys now disagree with the split menu rows on Windows and Linux; make them per-OS
+  blocks: `commands.editPaste.label` (de, nl), the undo buttons `fileOperations.trash.undoAction`,
+  `askCmdr.renameUndo.undo`, `fileOperations.transferProgress.undo` (de), and prose quoting a menu title (zh-Hant Help).
+- `@menu.bar.go`: Windows has no Go menu, so translators took each locale's Linux word for the `windows` branch
+  (tentative); say in the description what Windows should read. (all)
 
 ## For the next translator pass
 
@@ -143,6 +148,11 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   `windows` and `other` branches rightly say "в приложении {appName}". cs: `fileExplorer.archiveEnterMenu.ariaLabel`
   says `balíček` for a bundle against the app-bundle ruling (`balík`). de: `decisions.md` sits at its byte budget, so
   the next entry needs distilling. (ru, cs, de)
+- Per-OS undo and paste sweep (#1638): de `goToPath.dialog.inputPlaceholder`'s `windows`/`other` say `einsetzen` (should
+  be `einfügen`); de `menu.edit.undoTrash*`, `commands.editUndoTrash.*`, `suggestedOps.reversible.trash` keep
+  `widerrufen` on Linux, and nl `Herstel` likewise. Check every locale's undo and paste keys. (de, nl)
+- Linux Minimize and hu Windows `Kis méret` are tentative: the pile has no GTK, libadwaita, or KWin catalog; add them.
+  Native look wanted: cs undo `Vrátit zpět`, uk `Відмінити`, zh `撤销`, zh-Hant `還原` on Windows. (cs, hu, uk, zh)
 
 ## Process feedback
 
@@ -263,3 +273,7 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   `i18n:check-locale` run; a rename could flag or rewrite those citations. (all; compare `toolbar.changes` rename)
 - A 5-key `--lang all` brief was 191 KB: the 13 style digests alone (~43k tokens) overflow one Read, so the digests took
   two ranged reads. `i18n:check-locale <13 tags> --keys <list>` worked as one call. (all, #881 own-archive batch)
+- Per-OS menu batch (#1638): `i18n:pile` has no `--help`, and its Linux section reaches KDE's standard menu titles
+  (`kxmlgui6.po`, `kconfigwidgets6.po`) only with a high `--limit`; a `--sources microsoft,linux --exact` filter would
+  replace the hand filters. No tool writes `i18n-term-consistency-allowlist.json`. A new per-OS form in a termbase
+  re-judges every per-OS key of that concept, which the termbase doc could warn about. (all)

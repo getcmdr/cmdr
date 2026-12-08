@@ -61,8 +61,10 @@ The must-know rules; the rest of this file elaborates them.
   - device → `apparaat`, never `toestel`; drive → `schijf` (a de-word: `hij`/`hem`); item → `onderdeel`.
   - locked file → `beveiligd`, never `vergrendeld`; Brief / Full view → `Beknopte weergave` / `Volledige weergave`,
     never `Kort` / `Volledig`.
-  - Edit: `Bewerk` opens an editor, `Wijzig …` opens a form, `Wijzig` is the menu bar.
-  - Undo: `Herstel` (Edit menu), `Zet terug` (trash toast), `Ongedaan maken` (Ask Cmdr rename run).
+  - Edit: `Bewerk` opens an editor, `Wijzig …` opens a form, `Wijzig` is the macOS menu bar.
+  - Undo: `Herstel` (macOS Edit menu), `Zet terug` (trash toast), `Ongedaan maken` (Ask Cmdr rename run).
+  - The Apple menu words are the `macos` branch's: Windows and Linux menu bars use their own infinitives (`Bestand`,
+    `Bewerken`, `Selecteren`, `Ga naar`, `Ongedaan maken`, `Plakken`, `Minimaliseren`).
   - A feature switched off, named from elsewhere: `… staat uit`; turning it on in a hint: `Zet … aan`; the Settings
     label: `inschakelen` / `ingeschakeld`. Drive indexing in prose: `het indexeren van schijven`.
 
