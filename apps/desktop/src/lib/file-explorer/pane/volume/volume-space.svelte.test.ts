@@ -65,6 +65,10 @@ describe('createVolumeSpace', () => {
     ipc.getVolumeSpace.mockImplementation((path: string) =>
       Promise.resolve({ data: path.startsWith('/Volumes/private') ? share : bootDisk }),
     )
+    // The backend's answer for a folder on the volume's own disk: the volume's key and root.
+    ipc.watchVolumeSpace.mockImplementation((_pane: string, key: string, root: string) =>
+      Promise.resolve({ key, root }),
+    )
     ipc.onVolumeSpaceChanged.mockResolvedValue(vi.fn())
   })
 

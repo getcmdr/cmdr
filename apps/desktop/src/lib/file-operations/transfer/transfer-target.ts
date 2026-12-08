@@ -40,6 +40,44 @@ function fallbackVolume(parent: string, pickedId: string, volumes: VolumeInfo[])
   return DEFAULT_VOLUME_ID
 }
 
+/** Whether the target is an OS path on this machine: a relative one follows the source's kind. */
+function isLocalTarget(args: {
+  entered: string
+  relative: boolean
+  onThisMachine: boolean
+  sourceIsLocal: boolean
+  selectedVolumeId: string
+  volumes: VolumeInfo[]
+}): boolean {
+  const { entered, relative, onThisMachine, sourceIsLocal, selectedVolumeId, volumes } = args
+  if (relative) return sourceIsLocal
+  if (entered.startsWith('~/') || onThisMachine) return true
+  return capabilitiesForPane(selectedVolumeId, volumeRoot(volumes, selectedVolumeId)).kind === 'local'
+}
+
+/**
+ * The volume a local target's parent sits on, and the parent spelled on that volume's root.
+ * A path below a row's alias root (`\\nas\media\x` for `Z:`, a share's second mount) comes
+ * back spelled on that row's root, so it anchors on the row (#1391).
+ */
+function anchorLocalTarget(
+  parent: string,
+  volumeId: string,
+  volumes: VolumeInfo[],
+): { volumeId: string; parent: string } {
+  const held = listedOsVolumeHolding(parent, volumes)
+  if (held) return { volumeId: held.volume.id, parent: held.path }
+  return { volumeId: fallbackVolume(parent, volumeId, volumes), parent }
+}
+
+/** The target folder as a whole path: the volume's root joined to its volume-relative `path`. */
+function fullParentPath(root: string, path: string): string {
+  // A drive or share path off every listed root stays whole (`toVolumeRelativePath`).
+  const keptWhole = !path.startsWith('/')
+  if (root === '/' || keptWhole) return path
+  return `${root.replace(/\/+$/, '')}${path === '/' ? '' : path}`
+}
+
 export function resolveTransferTarget(args: {
   enteredPath: string
   sourceFolderPath: string
@@ -61,32 +99,21 @@ export function resolveTransferTarget(args: {
     getFolderName(sourcePath),
   )
   if (!named) return null
-  const selectedRoot = volumeRoot(volumes, selectedVolumeId)
-  const localTarget = relative
-    ? sourceIsLocal
-    : entered.startsWith('~/') || onThisMachine || capabilitiesForPane(selectedVolumeId, selectedRoot).kind === 'local'
-  let volumeId = relative ? sourceVolumeId : selectedVolumeId
-  let parent = named.parent
-  if (localTarget) {
-    // A path below a row's alias root (`\\nas\media\x` for `Z:`, a share's second mount)
-    // comes back spelled on that row's root, so it anchors on the row (#1391).
-    const held = listedOsVolumeHolding(named.parent, volumes)
-    volumeId = held?.volume.id ?? fallbackVolume(named.parent, volumeId, volumes)
-    if (held) parent = held.path
-  }
-  const root = volumeRoot(volumes, volumeId)
-  const path = parentForVolume(parent, root, localTarget)
+  const localTarget = isLocalTarget({ entered, relative, onThisMachine, sourceIsLocal, selectedVolumeId, volumes })
+  const pickedId = relative ? sourceVolumeId : selectedVolumeId
+  const anchored = localTarget
+    ? anchorLocalTarget(named.parent, pickedId, volumes)
+    : { volumeId: pickedId, parent: named.parent }
+  const root = volumeRoot(volumes, anchored.volumeId)
+  const path = parentForVolume(anchored.parent, root, localTarget)
   // No place on the volume (`toVolumeRelativePath`): no target, so the box refuses to
   // confirm. ❌ Never sent on: the backend anchors an empty path at the volume's root.
   if (path === '') return null
-  // A drive or share path off every listed root stays whole (`toVolumeRelativePath`).
-  const keptWhole = !path.startsWith('/')
-  const fullParent = root === '/' || keptWhole ? path : `${root.replace(/\/+$/, '')}${path === '/' ? '' : path}`
   return {
     ...named,
-    volumeId,
+    volumeId: anchored.volumeId,
     path,
-    fullPath: `${fullParent.replace(/\/+$/, '')}/${named.name}`,
+    fullPath: `${fullParentPath(root, path).replace(/\/+$/, '')}/${named.name}`,
   }
 }
 

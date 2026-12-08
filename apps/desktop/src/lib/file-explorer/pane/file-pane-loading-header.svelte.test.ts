@@ -87,7 +87,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => {
     onVolumeContextAction: vi.fn().mockResolvedValue(() => {}),
     notifyDialogOpened: vi.fn().mockResolvedValue(undefined),
     notifyDialogClosed: vi.fn().mockResolvedValue(undefined),
-    watchVolumeSpace: vi.fn().mockResolvedValue(undefined),
+    watchVolumeSpace: vi.fn((_pane: string, key: string, root: string) => Promise.resolve({ key, root })),
     unwatchVolumeSpace: vi.fn().mockResolvedValue(undefined),
   }
 })

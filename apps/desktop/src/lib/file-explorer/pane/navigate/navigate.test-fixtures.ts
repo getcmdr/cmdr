@@ -36,17 +36,14 @@ const VOLUMES = new Map<string, { id: string; name: string; path: string; aliasR
 ])
 
 /** `VOLUMES` as the volume list publishes them, for the real holding rule (`volume-holding.ts`). */
-const LISTED: VolumeInfo[] = [...VOLUMES.values()].map(
-  (v) =>
-    ({
-      ...v,
-      category: v.id === 'root' ? 'main_volume' : 'attached_volume',
-      fsType: v.id === 'smb-testshare' ? 'smbfs' : 'apfs',
-      caseSensitive: false,
-      isEjectable: false,
-      aliasRoots: v.aliasRoots ?? [],
-    }) as VolumeInfo,
-)
+const LISTED: VolumeInfo[] = [...VOLUMES.values()].map((v): VolumeInfo => ({
+  ...v,
+  category: v.id === 'root' ? 'main_volume' : 'attached_volume',
+  fsType: v.id === 'smb-testshare' ? 'smbfs' : 'apfs',
+  caseSensitive: false,
+  isEjectable: false,
+  aliasRoots: v.aliasRoots ?? [],
+}))
 
 /** A FilePane stub: every method a no-op, `navigateToPath` returns a resolvable promise we can track. */
 function makePaneRefStub(): {

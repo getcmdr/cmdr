@@ -116,8 +116,7 @@ export function createVolumeSpace(deps: VolumeSpaceDeps): VolumeSpace {
   async function watchFolder(volume: SpaceVolume): Promise<void> {
     const seq = ++watchSeq
     const watch = await watchVolumeSpace(deps.paneId, volume.id, volume.path, volume.folder)
-    // A demo or test bridge may answer nothing: the volume itself is the disk then.
-    if (seq !== watchSeq || !sameVolume(current, volume) || !watch) return
+    if (seq !== watchSeq || !sameVolume(current, volume)) return
     if (watch.key === disk?.key) return
     moveTo(watch)
     void refresh()

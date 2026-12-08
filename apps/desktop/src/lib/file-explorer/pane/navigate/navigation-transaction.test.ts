@@ -150,7 +150,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => {
     setReopenClosedTabEnabled: vi.fn().mockResolvedValue(undefined),
     showTabContextMenu: vi.fn().mockResolvedValue(null),
     updateViewModeMenu: vi.fn().mockResolvedValue(undefined),
-    watchVolumeSpace: vi.fn().mockResolvedValue(undefined),
+    watchVolumeSpace: vi.fn((_pane: string, key: string, root: string) => Promise.resolve({ key, root })),
     unwatchVolumeSpace: vi.fn().mockResolvedValue(undefined),
     showBreadcrumbContextMenu: vi.fn().mockResolvedValue(undefined),
     upgradeToSmbVolumeWithCredentials: vi.fn().mockResolvedValue(undefined),

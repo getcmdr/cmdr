@@ -147,7 +147,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   onMtpPermissionError: vi.fn().mockResolvedValue(() => {}),
   notifyDialogOpened: vi.fn().mockResolvedValue(undefined),
   notifyDialogClosed: vi.fn().mockResolvedValue(undefined),
-  watchVolumeSpace: vi.fn().mockResolvedValue(undefined),
+  watchVolumeSpace: vi.fn((_pane: string, key: string, root: string) => Promise.resolve({ key, root })),
   removeFavorite: vi.fn().mockResolvedValue(undefined),
   renameFavorite: vi.fn().mockResolvedValue(undefined),
   reorderFavorites: vi.fn().mockResolvedValue(undefined),

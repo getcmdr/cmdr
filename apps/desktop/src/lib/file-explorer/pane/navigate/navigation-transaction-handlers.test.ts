@@ -154,7 +154,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => {
     updatePinTabMenu: vi.fn().mockResolvedValue(undefined),
     setReopenClosedTabEnabled: vi.fn().mockResolvedValue(undefined),
     updateViewModeMenu: vi.fn().mockResolvedValue(undefined),
-    watchVolumeSpace: vi.fn().mockResolvedValue(undefined),
+    watchVolumeSpace: vi.fn((_pane: string, key: string, root: string) => Promise.resolve({ key, root })),
     ejectVolume: vi.fn().mockResolvedValue(undefined),
     onMtpDeviceConnected: vi.fn().mockResolvedValue(() => {}),
     onMtpDeviceDisconnected: vi.fn().mockResolvedValue(() => {}),

@@ -167,25 +167,33 @@ export function renderEjectError(error: EjectError): string {
 export function ejectRefusalReport(error: unknown): false | undefined {
   const typed = asEjectError(error)
   if (!typed) return undefined
-  switch (typed.type) {
-    case 'busy':
-    case 'volumeNotFound':
-    case 'notEjectable':
-    case 'notAnSmbVolume':
-    case 'remoteNotConnected':
-    case 'needsAdministrator':
-      return false
-    case 'unmountRefused':
-    case 'heldBeforeEject':
-      return holdersExplainIt(typed.holders) ? false : undefined
-    case 'deviceDisconnectRefused':
-    // Windows said no with no reason a person can act on, which may well be Cmdr asking wrong.
-    case 'osDeclined':
-    case 'timedOut':
-    case 'notResponding':
-    case 'unexpected':
-      return undefined
+  if (typed.type === 'unmountRefused' || typed.type === 'heldBeforeEject') {
+    return holdersExplainIt(typed.holders) ? false : undefined
   }
+  return REFUSAL_REPORT[typed.type] === 'offer' ? undefined : false
+}
+
+/**
+ * Whether a refusal that names no holders offers a report: `offer` keeps the toast's usual
+ * offer, `none` drops it. (The two holder-bearing variants ask {@link holdersExplainIt}.)
+ *
+ * A record rather than a `switch`, like `EJECT_MESSAGE`: a new variant must pick one to compile.
+ */
+const REFUSAL_REPORT: {
+  [K in Exclude<EjectError['type'], 'unmountRefused' | 'heldBeforeEject'>]: 'none' | 'offer'
+} = {
+  busy: 'none',
+  volumeNotFound: 'none',
+  notEjectable: 'none',
+  notAnSmbVolume: 'none',
+  remoteNotConnected: 'none',
+  needsAdministrator: 'none',
+  deviceDisconnectRefused: 'offer',
+  // Windows said no with no reason a person can act on, which may well be Cmdr asking wrong.
+  osDeclined: 'offer',
+  timedOut: 'offer',
+  notResponding: 'offer',
+  unexpected: 'offer',
 }
 
 /** Whether {@link wordUnmountRefusal}'s sentence says who holds the drive, and isn't Cmdr's own. */

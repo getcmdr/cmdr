@@ -137,7 +137,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   onListingIndexSizesChanged: vi.fn().mockResolvedValue(() => {}),
   activateWindowMenu: vi.fn().mockResolvedValue(undefined),
   // Volume space polling
-  watchVolumeSpace: vi.fn().mockResolvedValue(undefined),
+  watchVolumeSpace: vi.fn((_pane: string, key: string, root: string) => Promise.resolve({ key, root })),
   unwatchVolumeSpace: vi.fn().mockResolvedValue(undefined),
   // Eject
   ejectVolume: vi.fn().mockResolvedValue(undefined),
