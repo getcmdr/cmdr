@@ -616,7 +616,9 @@ unverified: `docs/notes/windows-port/platform-conventions.md`):
     52 for the app identity.
 66. [S] Windows, David. A native-feel checklist for task 55: per surface, what "native" means on Windows with reference
     screenshots from Windows' own apps, so the QA pass has something to check against. An agent drafts it; David owns
-    it.
+    it. **Drafted** (2026-12-08): `docs/notes/windows-port/native-feel-checklist.md`, each line marked built, missing,
+    or unknown. Left: David's review, the reference screenshots, and the decisions it lists (Explorer's Ctrl+Z,
+    Ctrl+Shift+N, Alt+Enter, and drag modifiers).
 
 ### Later, not in the first Windows release
 
