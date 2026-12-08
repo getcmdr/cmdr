@@ -1,0 +1,151 @@
+crate	target	file	line	column	code	expression	message	wave
+cmdr-adb	lib	crates/cmdr-adb/src/volume/mapping.rs	19	21	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-adb	lib	crates/cmdr-adb/src/volume/query.rs	140	21	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-archive	lib	crates/cmdr-archive/src/volume.rs	828	11	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/log.rs	205	18	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/log.rs	210	15	E0308	format!("{} {}", short, subject)	mismatched types	1
+cmdr-git	lib	crates/cmdr-git/src/stash.rs	80	22	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/submodules.rs	49	22	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/submodules.rs	73	32	E0599	to_lowercase	no method named `to_lowercase` found for struct `AppNameBuf` in the current scope	1
+cmdr-git	lib	crates/cmdr-git/src/tree.rs	61	22	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/tree.rs	96	21	E0599	to_lowercase	no method named `to_lowercase` found for struct `AppNameBuf` in the current scope	1
+cmdr-git	lib	crates/cmdr-git/src/tree.rs	96	48	E0599	to_lowercase	no method named `to_lowercase` found for struct `AppNameBuf` in the current scope	1
+cmdr-git	lib	crates/cmdr-git/src/tree.rs	111	22	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/tree.rs	137	18	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/tree.rs	315	37	E0308	&fe.name	mismatched types	1
+cmdr-git	lib	crates/cmdr-git/src/virtual_listing.rs	48	26	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/virtual_listing.rs	311	22	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/virtual_listing.rs	332	32	E0599	to_lowercase	no method named `to_lowercase` found for struct `AppNameBuf` in the current scope	1
+cmdr-git	lib	crates/cmdr-git/src/virtual_listing.rs	366	22	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/virtual_listing.rs	384	32	E0599	to_lowercase	no method named `to_lowercase` found for struct `AppNameBuf` in the current scope	1
+cmdr-git	lib	crates/cmdr-git/src/virtual_listing.rs	398	48	E0277	into	the trait bound `AppNameBuf: std::convert::From<&str>` is not satisfied	1
+cmdr-git	lib	crates/cmdr-git/src/virtual_listing.rs	398	56	E0308	path	mismatched types	1
+cmdr-git	lib	crates/cmdr-git/src/virtual_listing.rs	413	49	E0277	into	the trait bound `AppNameBuf: std::convert::From<&str>` is not satisfied	1
+cmdr-git	lib	crates/cmdr-git/src/virtual_listing.rs	413	57	E0308	path	mismatched types	1
+cmdr-git	lib	crates/cmdr-git/src/virtual_listing.rs	432	26	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/worktrees.rs	63	22	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-git	lib	crates/cmdr-git/src/worktrees.rs	76	32	E0599	to_lowercase	no method named `to_lowercase` found for struct `AppNameBuf` in the current scope	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/network_scanner/cover_scan.rs	265	51	E0308	&entry.name	mismatched types	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/network_scanner/cover_scan.rs	334	27	E0308	entry.name	mismatched types	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/network_scanner/cover_scan.rs	343	74	E0308	&entry.path	mismatched types	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/network_scanner/full_scan.rs	329	23	E0308	entry.name	mismatched types	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/network_scanner/mod.rs	495	52	E0308	&entry.name	mismatched types	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/network_scanner/mod.rs	531	10	E0599	rsplit	no method named `rsplit` found for struct `AppPathBuf` in the current scope	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/network_scanner/mod.rs	538	13	E0308	&entry.name	mismatched types	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/network_scanner/mod.rs	540	31	E0308	&entry.name	mismatched types	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/network_scanner/reconcile_scan.rs	292	23	E0308	entry.name.clone()	mismatched types	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/read/enrichment.rs	246	48	E0308	&first_dir.path	mismatched types	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/read/enrichment.rs	432	41	E0599	rfind	no method named `rfind` found for struct `AppPathBuf` in the current scope	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/read/enrichment.rs	433	37	E0608	[pos + 1..]	cannot index into a value of type `AppPathBuf`	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/read/enrichment.rs	476	52	E0308	&entry.path	mismatched types	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/read/enrichment.rs	509	52	E0308	&entry.path	mismatched types	1
+cmdr-index	lib	crates/cmdr-index/src/indexing/transports/smb/watch.rs	170	19	E0308	entry.name.clone()	mismatched types	1
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/cached_listing.rs	491	40	E0308	&entry.path	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/cached_listing.rs	504	107	E0308	&entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/cached_listing.rs	521	89	E0308	&e.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/cached_listing.rs	543	89	E0308	&e.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/caching.rs	250	39	E0308	&entry.path	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/engine/oracle.rs	79	87	E0277	&entry.name	the trait bound `String: Borrow<AppNameBuf>` is not satisfied	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/fuzzy_jump.rs	72	38	E0308	&entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/index_sizes.rs	96	88	E0277	collect	a value of type `Vec<String>` cannot be built from an iterator over elements of type `AppPathBuf`	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	58	34	E0308	&entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	63	28	E0308	&entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	69	34	E0308	&entry.path	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	126	29	E0308	Some((path.file_name()?.to_str()?.to_owned(), path.to_str()?.to_owned()))	`match` arms have incompatible types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	130	26	E0277	noted	the size for values of type `str` cannot be known at compilation time	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	132	27	E0277	name	the size for values of type `str` cannot be known at compilation time	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	201	69	E0308	&e.path	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	206	88	E0308	row_path	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	248	34	E0308	&new_entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	253	28	E0308	&new_entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	263	41	E0308	&new_entry.path	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	326	49	E0308	&entry.path	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/mutate.rs	361	67	E0308	&entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/operations.rs	269	9	E0308	self.with_listing(listing_id, |listing| {	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/operations.rs	417	22	E0277	collect	a value of type `Vec<String>` cannot be built from an iterator over elements of type `AppNameBuf`	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/operations.rs	537	76	E0277	collect	a value of type `Vec<String>` cannot be built from an iterator over elements of type `AppPathBuf`	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/operations.rs	574	22	E0277	collect	a value of type `Vec<String>` cannot be built from an iterator over elements of type `AppNameBuf`	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/operations.rs	575	69	E0277	collect	a value of type `Vec<String>` cannot be built from an iterator over elements of type `AppNameBuf`	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/patch_log.rs	37	42	E0308	&entry.path	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/quick_filter.rs	145	65	E0277	collect	a value of type `Vec<String>` cannot be built from an iterator over elements of type `AppNameBuf`	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/quick_filter.rs	152	26	E0277	collect	a value of type `Vec<String>` cannot be built from an iterator over elements of type `AppNameBuf`	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/settle.rs	158	26	E0277	collect	a value of type `HashMap<String, String>` cannot be built from an iterator over elements of type `(AppNameBuf, AppPathBuf)`	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/sorting.rs	133	9	E0308	&self.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/sorting.rs	501	40	E0308	&row.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	72	77	E0308	&e.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	76	30	E0277	&e.path	the trait bound `String: Borrow<AppPathBuf>` is not satisfied	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	78	53	E0308	&e.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	81	18	E0277	collect	a value of type `HashMap<String, (String, bool)>` cannot be built from an iterator over elements of type `(AppPathBuf, (AppNameBuf, bool))`	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	101	61	E0308	&entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	102	27	E0277	&entry.path	the trait bound `String: Borrow<AppPathBuf>` is not satisfied	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	103	31	E0277	&entry.path	the trait bound `String: Borrow<AppPathBuf>` is not satisfied	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	105	17	E0308	entry.path.clone()	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	106	18	E0308	entry.name.clone()	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	106	50	E0308	&entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	116	70	E0277	&entry.path	the trait bound `String: Borrow<AppPathBuf>` is not satisfied	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	212	64	E0308	&entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	244	92	E0308	&entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	349	72	E0308	&entry.name	mismatched types	2
+cmdr-listing	lib(wasm32)	crates/cmdr-listing/src/visible_rows.rs	386	64	E0308	&entry.name	mismatched types	2
+cmdr-local	lib	crates/cmdr-local/src/platform/local_posix/scan.rs	45	55	E0599	starts_with	no method named `starts_with` found for struct `AppNameBuf` in the current scope	1
+cmdr-local	lib	crates/cmdr-local/src/platform/local_posix/scan.rs	61	64	E0308	&entry.name	mismatched types	1
+cmdr-local	lib	crates/cmdr-local/src/reading.rs	409	11	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-local	lib	crates/cmdr-local/src/reading.rs	552	11	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-local	lib	crates/cmdr-local/src/reading/bulk.rs	289	67	E0277	&entry.name	the trait bound `std::string::String: Borrow<AppNameBuf>` is not satisfied	1
+cmdr-local	lib	crates/cmdr-local/src/reading/bulk.rs	318	11	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-mtp	lib	crates/cmdr-mtp/src/connection/bulk_ops.rs	197	40	E0308	&entry.name	mismatched types	1
+cmdr-mtp	lib	crates/cmdr-mtp/src/connection/bulk_ops.rs	202	68	E0308	&entry.name	mismatched types	1
+cmdr-mtp	lib	crates/cmdr-mtp/src/connection/bulk_ops.rs	215	79	E0308	&entry.path	mismatched types	1
+cmdr-mtp	lib	crates/cmdr-mtp/src/connection/directory_ops.rs	747	25	E0599	to_lowercase	no method named `to_lowercase` found for struct `AppNameBuf` in the current scope	1
+cmdr-mtp	lib	crates/cmdr-mtp/src/connection/directory_ops.rs	747	52	E0599	to_lowercase	no method named `to_lowercase` found for struct `AppNameBuf` in the current scope	1
+cmdr-mtp	lib	crates/cmdr-mtp/src/connection/directory_ops.rs	962	11	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-mtp	lib	crates/cmdr-mtp/src/connection/twins.rs	85	22	E0308	own.as_str().to_string()	mismatched types	1
+cmdr-mtp	lib	crates/cmdr-mtp/src/volume/scan.rs	203	56	E0308	&e.path	mismatched types	1
+cmdr-mtp	lib	crates/cmdr-mtp/src/volume/volume_impl.rs	154	33	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-nfs	lib	crates/cmdr-nfs/src/volume/mapping.rs	28	21	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-nfs	lib	crates/cmdr-nfs/src/volume/testing.rs	169	48	E0308	&entry.name	mismatched types	1
+cmdr-nfs	lib	crates/cmdr-nfs/src/volume/testing.rs	174	45	E0308	&entry.name	mismatched types	1
+cmdr-nfs	lib	crates/cmdr-nfs/src/volume/testing.rs	197	47	E0308	&entry.name	mismatched types	1
+cmdr-operation-log	lib	crates/cmdr-operation-log/src/rollback/decision_tests.rs	27	26	E0308	name.to_string()	mismatched types	1
+cmdr-operation-log	lib	crates/cmdr-operation-log/src/rollback/decision_tests.rs	27	44	E0308	format!("/{name}")	mismatched types	1
+cmdr-restic	lib	crates/cmdr-restic/src/backend.rs	123	33	E0599	parse	no method named `parse` found for struct `AppNameBuf` in the current scope	1
+cmdr-restic	lib	crates/cmdr-restic/src/backend.rs	500	63	E0308	&subdir.name	mismatched types	1
+cmdr-restic	lib	crates/cmdr-restic/src/hub.rs	214	15	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-restic	lib	crates/cmdr-restic/src/index_load.rs	276	38	E0599	parse	no method named `parse` found for struct `AppNameBuf` in the current scope	1
+cmdr-restic	lib	crates/cmdr-restic/src/test_fixtures.rs	197	36	E0308	&entry.name	mismatched types	1
+cmdr-restic	lib	crates/cmdr-restic/src/test_fixtures.rs	201	40	E0308	&entry.name	mismatched types	1
+cmdr-restic	lib	crates/cmdr-restic/src/tree.rs	61	11	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-restic	lib	crates/cmdr-restic/src/volume.rs	252	19	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-restic	lib	crates/cmdr-restic/src/volume.rs	333	11	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-s3	lib	crates/cmdr-s3/src/volume/query.rs	249	48	E0308	name	mismatched types	1
+cmdr-s3	lib	crates/cmdr-s3/src/volume/query.rs	249	54	E0308	self.row_path(&remote)?	`?` operator has incompatible types	1
+cmdr-s3	lib	crates/cmdr-s3/src/volume/query.rs	263	40	E0308	name.to_string()	mismatched types	1
+cmdr-s3	lib	crates/cmdr-s3/src/volume/query.rs	263	58	E0308	self.row_path(remote)?	`?` operator has incompatible types	1
+cmdr-s3	lib	crates/cmdr-s3/src/volume/query.rs	279	40	E0308	name	mismatched types	1
+cmdr-s3	lib	crates/cmdr-s3/src/volume/query.rs	279	46	E0308	self.row_path(&shown)?	`?` operator has incompatible types	1
+cmdr-sftp	lib	crates/cmdr-sftp/src/volume/mapping.rs	42	21	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-sftp	lib	crates/cmdr-sftp/src/volume/testing.rs	323	49	E0308	&entry.name	mismatched types	1
+cmdr-sftp	lib	crates/cmdr-sftp/src/volume/testing.rs	346	49	E0308	&entry.name	mismatched types	1
+cmdr-smb	lib	crates/cmdr-smb/src/volume/mapping.rs	33	18	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-smb	lib	crates/cmdr-smb/src/volume/mapping.rs	44	18	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-smb	lib	crates/cmdr-smb/src/volume/query.rs	248	23	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-smb	lib	crates/cmdr-smb/src/volume/scan.rs	157	44	E0308	&entry.name	mismatched types	1
+cmdr-smb	lib	crates/cmdr-smb/src/volume/scan.rs	160	58	E0308	&entry.name	mismatched types	1
+cmdr-smb	lib	crates/cmdr-smb/src/volume/scan.rs	173	37	E0308	format!("{}/{}", folder_smb, entry.name)	`if` and `else` have incompatible types	1
+cmdr-smb	lib	crates/cmdr-smb/src/volume/scan.rs	173	66	E0277	entry.name	`AppNameBuf` doesn't implement `std::fmt::Display`	1
+cmdr-smb	lib	crates/cmdr-smb/src/volume/spelling.rs	320	59	E0277	collect	a value of type `Vec<String>` cannot be built from an iterator over elements of type `AppNameBuf`	1
+cmdr-smb	lib	crates/cmdr-smb/src/volume/testing.rs	234	62	E0308	&entry.name	mismatched types	1
+cmdr-smb	lib	crates/cmdr-smb/src/volume/testing.rs	323	60	E0308	&entry.name	mismatched types	1
+cmdr-sync	lib	crates/cmdr-sync/src/test_volume.rs	200	26	E0308	format!("{}/{}", text.trim_end_matches('/'), entry.name)	mismatched types	1
+cmdr-sync	lib	crates/cmdr-sync/src/test_volume.rs	200	71	E0277	entry.name	`AppNameBuf` doesn't implement `std::fmt::Display`	1
+cmdr-sync	lib	crates/cmdr-sync/src/test_volume.rs	202	42	E0308	&entry.path	mismatched types	1
+cmdr-sync	lib	crates/cmdr-sync/src/walk.rs	343	45	E0308	&entry.name	mismatched types	1
+cmdr-sync	lib	crates/cmdr-sync/src/walk.rs	349	46	E0308	&entry.name	mismatched types	1
+cmdr-sync	lib	crates/cmdr-sync/src/walk.rs	393	15	E0308	entry.name	mismatched types	1
+cmdr-viewer	lib	crates/cmdr-viewer/src/compare/session_test.rs	442	29	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-viewer	lib	crates/cmdr-viewer/src/volume_source_test.rs	133	29	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-webdav	lib	crates/cmdr-webdav/src/volume/mapping.rs	15	21	E0308	FileEntry::new	arguments to this function are incorrect	1
+cmdr-webdav	lib	crates/cmdr-webdav/src/volume/testing.rs	435	47	E0599	starts_with	no method named `starts_with` found for struct `AppNameBuf` in the current scope	1
+cmdr-webdav	lib	crates/cmdr-webdav/src/volume/testing.rs	439	23	E0599	starts_with	no method named `starts_with` found for struct `AppNameBuf` in the current scope	1
+cmdr-webdav	lib	crates/cmdr-webdav/src/volume/testing.rs	446	48	E0308	&entry.name	mismatched types	1
+cmdr-webdav	lib	crates/cmdr-webdav/src/volume/testing.rs	464	57	E0308	&entry.name	mismatched types	1

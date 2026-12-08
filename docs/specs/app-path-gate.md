@@ -1,0 +1,194 @@
+# App path gate: the rulebook
+
+The type-level gate of `docs/specs/app-path-plan.md` § 10f ("First, the type-level gate") and § "Keeping it that way",
+as work for many agents. Opus decided every form here; an applier only applies them. Issue:
+[#1225](https://github.com/getcmdr/cmdr/issues/1225).
+
+- **Half 1** (this rulebook, in progress): `FileEntry.path` is an `AppPathBuf` and `.name` an `AppNameBuf`, so no row
+  reaches a `std::path` constructor untyped. The flip is in (`cmdr-fs` converted); every other crate's sites convert by
+  the classes below.
+- **Half 2** (not started): `as_str`, `into_string`, `to_text`, `wire`, and `Display` on the app-path types go into
+  `clippy.toml`'s `disallowed-methods`, with a reasoned `#[expect(clippy::disallowed_methods, reason = "…")]` only at
+  the IPC serializer, the store writers, and `LogPrivate`. `to_text` and `wire` joined the plan's list: both are exits
+  back to text. Half 2 gets its own site list and classes once half 1 is green.
+- The vocabulary's design and why: `crates/cmdr-fs/DETAILS.md` § "App paths" (the `wire()` and `FileEntry` bullets).
+
+## The rule that overrides everything
+
+**A site that fits no class below, or doesn't compile under its assigned form, is marked and bounced to the lead, ❌
+never improvised.** Bounce = leave the site as is, add its row to your report with the class you tried and the
+compiler's words. The loud rules of `app-path-plan.md` hold: byte-identical macOS and Linux, never lossy, wire
+unchanged, no store migrations, `ESCAPES_LIVE` false. ❌ Never edit a pinned expectation to green a conversion.
+
+## Why the forms keep every byte
+
+Every `FileEntry` row is made from its old text through the listed doors (`FileEntry::from_listed_text` =
+`AppName::from_listed_text` + `AppPath::from_listed_row`), and `wire()` is their exact inverse (property-tested in
+`crates/cmdr-fs/src/app_path/wire_test.rs`). So `X.name.wire()` is, byte for byte, the `String` the field used to hold,
+and `Display`, `Serialize`, `LogPrivate`, and the `PartialEq<str>` family all read that same text. ❌ Never `as_str()`
+on a row's field: that's the value's own (escaped) spelling, which differs for a name literally holding a plane-16 code
+point.
+
+## The vocabulary
+
+- `wire()` on `AppPath` / `AppName` (so on both fields): the old text, a `Cow<str>`.
+- `as_app_name()` / `as_app_path()`: the typed borrow of the field.
+- `FileEntry::new(AppNameBuf, AppPathBuf, is_dir, is_symlink)`; `FileEntry::from_listed_text(&str, &str, …)`
+  (`Result<_, NotARow>`); tests: `FileEntry::test_row(name, path, …)` (both `impl AsRef<str>`, panics on a refused row)
+  and `FileEntry::test_at(path, …)` (named by the path's last name).
+- `cmdr_fs::app_name!("a.txt")` and `cmdr_fs::app_path!("/a")` in tests (both need `cmdr-fs`'s `testing` feature in the
+  crate's dev-dependencies; add it if it's missing).
+- Comparisons that already compile: `X.name == "a.txt"`, `X.name == some_string`, `X.path == cow`, `"a" == X.name`.
+- `LogPrivate::path(&X.path)` and friends take the typed fields as they are: no edit.
+
+## The classes (half 1)
+
+Each class: where it shows, the exact form, one example. `X` is the row expression (`entry`, `e`,
+`listing.entries()[i]`), `F` is `name` or `path`.
+
+### Mechanical
+
+- **M1 text-arg**: `&X.F` where a `&str` is expected (E0308, the span is `&X.F`). Form: `&X.F.wire()`. Example:
+  `normalize_path(&entry.path)` → `normalize_path(&entry.path.wire())`. If borrowck then says the temporary is dropped
+  while borrowed (E0716), hoist: `let F_text = X.F.wire();` on the line above, and pass `&F_text`.
+- **M2 owned-text**: `X.F` or `X.F.clone()` where a `String` is expected (a struct field, an argument, a tuple, an
+  `Option`). Form: `X.F.wire().into_owned()`. Example: `name: entry.name,` → `name: entry.name.wire().into_owned(),`.
+  When the error points at one arm of an `if` or `match` (E0308 "incompatible types"), the edit is the OTHER arm's `X.F`
+  or `X.F.clone()`, by this same form.
+- **M3 owned-text-collect**: E0277 "a value of type `Vec<String>` / `HashMap<String, _>` cannot be built from an
+  iterator over `AppNameBuf` / `AppPathBuf`", or a closure whose inferred map now holds the typed value (E0308 on the
+  closure). The edit is in the closure feeding it (usually a line or two above the span): each `X.F` / `X.F.clone()` it
+  yields becomes `X.F.wire().into_owned()`. Example: `.map(|e| e.name.clone()).collect()` →
+  `.map(|e| e.name.wire().into_owned()).collect()`.
+- **M4 str-method**: E0599 "no method named `to_lowercase` / `starts_with` / `ends_with` / `contains` / `parse` / `len`
+  / `is_empty` / `chars` / `trim…` found for `AppNameBuf`". Form: `X.name.wire().method(…)`. Example:
+  `a.name.to_lowercase()` → `a.name.wire().to_lowercase()`. The same on `AppPathBuf` (`rfind`, `rsplit`, `split`,
+  slicing) is B4, ❌ not this.
+- **M5 text-key**: a lookup in a `String`-keyed map or set (`get`, `contains`, `contains_key`, `remove`) with `&X.F`
+  (E0277 "`String: Borrow<AppNameBuf>`", or E0308 on the argument). Form: `&*X.F.wire()`. Example:
+  `dot_hidden.contains(&entry.name)` → `dot_hidden.contains(&*entry.name.wire())`.
+- **M6 format-name**: `X.name` as a `{}` argument of `format!` / `write!` / `panic!` / an assert message (E0277
+  "`AppNameBuf` doesn't implement `Display`"). Form: `X.name.wire()`. Example: `format!("{}/{}", dir, entry.name)` →
+  `format!("{}/{}", dir, entry.name.wire())`.
+- **M7 redundant-door**: the field's text read back through a listed door: `AppName::from_listed_text(&X.name)`,
+  `AppName::from_app_spelling(&X.name)`, `AppPath::from_listed_row(&X.path)` (E0308 on `&X.F`). The field already is
+  that value. Forms, by how the result was handled:
+  - followed by `?`, `.ok()?`, `.unwrap()`, `.expect(…)`, or `.map_err(…)?` → `X.name.as_app_name()` (or
+    `X.path.as_app_path()`), the handling dropped;
+  - `let Ok(v) = DOOR else { … };` or `let Some(v) = DOOR.ok() else { … };` → `let v = X.name.as_app_name();`, the
+    `else` block dropped;
+  - followed by `.ok()` that feeds a chain (`.and_then(…)`) → `Some(X.name.as_app_name())`, the `.ok()` dropped;
+  - a later `.into_owned()` on the result → `.to_owned()`; a closure, import, or variable left unused → deleted.
+  - Example: `let name = AppName::from_listed_text(&entry.name).ok()?;` → `let name = entry.name.as_app_name();`.
+- **M8 typed-ctor**: a typed value made text to build or assign a row: in `FileEntry::new(…)` or `X.F = …`, an argument
+  that is an `AppPath` / `AppPathBuf` / `AppName` / `AppNameBuf` (check its type) followed by `.to_string()`,
+  `.as_str().to_string()`, `.as_str().to_owned()`, or `.into_string()`. Form: the typed value itself (`v.to_owned()` for
+  a borrow, `v` when owned). A string literal name in a TEST becomes `cmdr_fs::app_name!("lit").to_owned()`. Example:
+  `entry.path = own.as_str().to_string();` → `entry.path = own.to_owned();`. If the value is a `&str` or `String`, it's
+  B1 (production) or M9 (test).
+- **M9 test-row**: `FileEntry::new(…)` in test code (`*_test.rs`, `*_tests.rs`, `tests.rs`, `tests/`, `testing.rs`,
+  `test_*.rs`, `test_fixtures.rs`, a `#[cfg(test)]` module, a fixture helper only tests call) with TEXT arguments. Form:
+  `FileEntry::test_row(…)`, dropping `.into()`, `.to_string()`, and `.to_owned()` inside the call; an empty placeholder
+  name (`String::new()`, `""`) → `FileEntry::test_at(path, is_dir, is_symlink)`. Example:
+  `FileEntry::new("a.txt".into(), "/x/a.txt".into(), false, false)` →
+  `FileEntry::test_row("a.txt", "/x/a.txt", false, false)`. Scriptable:
+  `perl docs/specs/app-path-gate/test-row.pl <files>` rewrites every call in a TEST file (❌ never a production one);
+  then any argument that was a typed value's `.to_string()` fails to compile and takes M8.
+
+### Silent (no compiler error; sweep for them in every file you touch, then by `half1-silent.tsv`)
+
+- **S1 own-spelling**: `X.name.as_str()` / `X.path.as_str()` on a row still compiles (`AppName::as_str`) but answers the
+  escaped spelling. Form: `X.F.wire()` (`&*X.F.wire()` where a `&str` is needed; `.wire().into_owned()` collected into a
+  `Vec<String>`). Example: `lookup.contains(entry.name.as_str())` → `lookup.contains(&*entry.name.wire())`. ❗ Only on a
+  `FileEntry`'s field: an `AppPath` variable's `as_str()` is half 2's.
+- **S2 path-order**: `cmp`, `sort_by`, `sort_by_key`, `max_by`, `min_by`, or a `BTreeMap`/`BTreeSet` key on `X.path` now
+  orders component-wise (`/docs/a` before `/docs-x`); a `String` ordered bytewise. Form: compare `X.path.wire()`.
+  Example: `held.sort_by(|a, b| a.path.cmp(&b.path))` → `held.sort_by(|a, b| a.path.wire().cmp(&b.path.wire()))`. A site
+  that WANTS the app's order (a new one) is B6.
+- **S3 debug-text**: `{:?}` of `X.name` / `X.path` now prints `AppName("a")` where it printed `"a"`. Matters only where
+  the text is compared or stored (a test's expected string, an error message a test pins). Form: `{:?}` of `X.F.wire()`.
+
+### Bounce (the lead decides, per site)
+
+- **B1 row-text-ctor**: production code builds a row (`FileEntry::new`, `X.F = …`) from TEXT a backend spelled. The lead
+  decides where the typed values come from (often the backend already holds an `AppPathBuf` one level up), or takes
+  `FileEntry::from_listed_text` with a typed refusal, which is a behavior change for a name no row can hold.
+- **B2 label-row**: the name isn't the path's last plain name: a git stash or commit label (`stash@{0}: WIP on a/b`), a
+  volume's or share's display name on its root row, an empty placeholder in production.
+- **B3 hostile-cell**: a test plants a name or path no row can hold (`..`, `a/b`, `""`, a climbing path), or calls
+  `InMemoryVolume::set_reported_name` with one (it panics now). The defense it pinned moved to where a backend makes the
+  row; the lead rewrites or retires the pin.
+- **B4 text-arithmetic**: path text split, sliced, or joined by hand (`rfind('/')`, `rsplit('/')`, `[i..]`,
+  `format!("{dir}/{name}")` into a row's path). Typed `parent` / `file_name` / `join` answer differently on bridge
+  values, so the lead picks.
+- **B5 borrowed-text-return**: a function or trait method returns `&str` / `Option<&str>` borrowed from the field
+  (`SortableEntry::name`, `Observed::path`): a signature decision.
+- **B6 other**: generic or inference fallout that no form above fixes, a site that wants the typed order or equality on
+  purpose, and every form that doesn't compile.
+- **F fallout**: a secondary error on the same statement as a classed site (a `?` whose type follows the constructor, a
+  slice after an `rfind`). Re-check after the primary edit; ❌ no edit of its own.
+
+## Procedure for an applier
+
+1. Take the crates of the current wave (below), one crate per agent. Read the crate's `CLAUDE.md` chain first.
+2. `cargo check -p <crate> --all-targets --message-format=short`. Each error: find its row in `half1-sites.tsv` (or
+   classify a new one by the list above), apply the class's form, nothing else.
+3. Sweep the files you touched for S1–S3, and the crate's rows in `half1-silent.tsv`.
+4. Repeat until the crate checks clean, except bounced sites. Then `pnpm check clippy` and the crate's tests
+   (`cargo nextest run -p <crate>`). A test that fails after a mechanical form is a bounce, ❌ never a pin edit.
+5. Report: sites converted per class, every bounce (site, class tried, the compiler's words).
+
+## The site lists
+
+- `app-path-gate/half1-sites.tsv`: every error site the compiler shows on the flipped tree (2026-12-08, the flip
+  commit): crate, target, file, line, column, error code, the expression, the message, and the wave. 150 sites: 103 from
+  wave 1's libraries (`cargo check --workspace --all-targets --keep-going`) and 47 from `cmdr-listing`'s browser half
+  (`cargo check -p cmdr-demo --target wasm32-unknown-unknown`, where `cmdr-listing` builds without `cmdr-sync`).
+- `app-path-gate/half1-decisions.tsv`: those 150, each with its class, the source line, and the exact replacement line
+  (empty for a bounce).
+- `app-path-gate/half1-silent.tsv`: regex candidates for S1 (201) and S2 (22), an upper bound (the regex can't tell a
+  row from another type's field). Line numbers drift: re-derive with the check before acting.
+
+## Waves
+
+A crate shows its own errors only once everything it builds on compiles, and its test targets wait on its own library
+too (each crate's dev-dependencies name itself with the `testing` feature).
+
+- **Wave 0**: `cmdr-fs`. Done in the flip commit, except the three bounced cells (§ "Open decisions").
+- **Wave 1**: `cmdr-adb`, `cmdr-archive`, `cmdr-git`, `cmdr-index`, `cmdr-local`, `cmdr-mtp`, `cmdr-nfs`,
+  `cmdr-operation-log`, `cmdr-restic`, `cmdr-s3`, `cmdr-sftp`, `cmdr-smb`, `cmdr-sync`, `cmdr-viewer`, `cmdr-webdav`
+  (and `cmdr-media-meta`, `cmdr-search`: no sites). Library lists COMPLETE now. Test targets: complete for
+  `cmdr-operation-log`, `cmdr-viewer`, and `cmdr-sync`; every other crate's tests wait on its own library, and
+  `cmdr-restic`'s also on `cmdr-local` and `cmdr-smb`.
+- **Wave 2**: `cmdr-listing` (its browser half is listed now; its native half waits on `cmdr-sync`), `index-query`,
+  `operation-log-dump`.
+- **Wave 3**: `cmdr-operations` (tests also on `cmdr-adb`, `cmdr-local`, `cmdr-s3`, `cmdr-sftp`, `cmdr-smb`,
+  `cmdr-webdav`), `cmdr-brief-columns`.
+- **Wave 4**: `cmdr-multi-rename`.
+- **Wave 5**: the app (`apps/desktop/src-tauri`, package `cmdr`, about 290 files name `FileEntry`) and `cmdr-demo`
+  (native and `wasm32`). The bulk of the work: re-run the lists here once wave 4 is green.
+
+## The sample (half 1's 150 visible sites, all classed)
+
+- M1 48, M4 13, M3 11, M2 10, M5 6, M7 6, M8 3, M6 2, M9 2; S-classes aren't errors and aren't counted here.
+- B1 35, B2 5, B4 4, B5 2; F 3.
+- Mechanical: 101 of 150 (67%). Purely textual, a line rewrite with no judgment (M1, M2, M4, M5, M6, M9): 81 (54%).
+  Bounced: 46 (31%), nearly all production row constructors in the backends, which wave 1 is made of; the later waves
+  are mostly consumers and tests, so expect the mechanical share to rise there.
+- Checked by applying: every M1–M6, M8, and M9 row of `half1-decisions.tsv` applied to the tree compiled, except one M6
+  whose `if` arm needed M2 too (the rule above now says so).
+
+## Open decisions (for the lead)
+
+- **The `cmdr-fs` cells that fail on purpose** (never edited to green): `scan_walk_test`'s
+  `a_listed_name_that_is_no_plain_name_fails_the_walk_typed` and `a_refused_listed_name_names_the_folder_that_listed_it`
+  plant `..` and `a/b` as listed names, and `patching_test`'s `a_parent_with_no_canonical_twin_still_patches_its_child`
+  plants a row path holding `..`. No row can hold those now. Recommended: re-pin each at the row door
+  (`FileEntry::from_listed_text` refuses `NotARow`) and keep the walk's refusal as defense in depth.
+- **B2's label rows**: a typed name can't hold `stash@{0}: WIP on a/b` or a display name with a `/`. Recommended: a
+  backend-internal `label: Option<String>` on `FileEntry` that the wire mirror writes as `name` when set, with `name`
+  the path's real last name (wire unchanged; the frontend addresses such rows by the text it was sent, so a lookup by
+  that text compares the label when one is set). Needs David's yes: it's a new field on the listing's core type.
+- **B1's refusal policy**: a hostile server listing a name no row can hold used to list it (and fail a later walk);
+  `from_listed_text` refuses it at the listing. Recommended: skip and count such a row, as a walk counts a skip, ❌
+  never fail the whole folder.

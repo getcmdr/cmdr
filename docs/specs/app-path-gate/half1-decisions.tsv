@@ -1,0 +1,151 @@
+site	crate	class	before	after	note
+crates/cmdr-adb/src/volume/mapping.rs:19:21	cmdr-adb	B1	let mut entry = FileEntry::new(name.to_string(), app_path.to_string(), is_directory, is_symlink);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-adb/src/volume/query.rs:140:21	cmdr-adb	B2	FileEntry::new(String::new(), String::new(), false, false),		the name is a label, not the path's last plain name (bounce)
+crates/cmdr-archive/src/volume.rs:828:11	cmdr-archive	B1	..FileEntry::new(name, full_path, node.is_dir, node.is_symlink)		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/log.rs:205:18	cmdr-git	B1	let mut fe = FileEntry::new(short.clone(), entry_path.into_text(), true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/log.rs:210:15	cmdr-git	B2	fe.name = format!("{} {}", short, subject);		the name is a label, not the path's last plain name (bounce)
+crates/cmdr-git/src/stash.rs:80:22	cmdr-git	B2	let mut fe = FileEntry::new(display, entry_path.into_text(), true, false);		the name is a label, not the path's last plain name (bounce)
+crates/cmdr-git/src/submodules.rs:49:22	cmdr-git	B1	let mut fe = FileEntry::new(name, display_path.into_text(), true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/submodules.rs:73:32	cmdr-git	M4	out.sort_by_key(|a| a.name.to_lowercase());	out.sort_by_key(|a| a.name.wire().to_lowercase());	
+crates/cmdr-git/src/tree.rs:61:22	cmdr-git	B1	let mut fe = FileEntry::new(		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/tree.rs:96:21	cmdr-git	M4	_ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),	_ => a.name.wire().to_lowercase().cmp(&b.name.wire().to_lowercase()),	
+crates/cmdr-git/src/tree.rs:96:48	cmdr-git	M4	_ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),	_ => a.name.wire().to_lowercase().cmp(&b.name.wire().to_lowercase()),	
+crates/cmdr-git/src/tree.rs:111:22	cmdr-git	B1	let mut fe = FileEntry::new(display_path.file_name(), display_path.clone().into_text(), true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/tree.rs:137:18	cmdr-git	B1	let mut fe = FileEntry::new(		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/tree.rs:315:37	cmdr-git	M1	if let Some(ext) = extension_of(&fe.name) {	if let Some(ext) = extension_of(&fe.name.wire()) {	
+crates/cmdr-git/src/virtual_listing.rs:48:26	cmdr-git	B1	let mut fe = FileEntry::new(segment.to_string(), path, true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/virtual_listing.rs:311:22	cmdr-git	B1	let mut fe = FileEntry::new(short.clone(), path, true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/virtual_listing.rs:332:32	cmdr-git	M4	out.sort_by_key(|a| a.name.to_lowercase());	out.sort_by_key(|a| a.name.wire().to_lowercase());	
+crates/cmdr-git/src/virtual_listing.rs:366:22	cmdr-git	B1	let mut fe = FileEntry::new(short, path, true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/virtual_listing.rs:384:32	cmdr-git	M4	out.sort_by_key(|a| a.name.to_lowercase());	out.sort_by_key(|a| a.name.wire().to_lowercase());	
+crates/cmdr-git/src/virtual_listing.rs:398:48	cmdr-git	B1	let mut fe = FileEntry::new(".git".into(), path, true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/virtual_listing.rs:398:56	cmdr-git	B1	let mut fe = FileEntry::new(".git".into(), path, true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/virtual_listing.rs:413:49	cmdr-git	B1	let mut fe = FileEntry::new(segment.into(), path, true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/virtual_listing.rs:413:57	cmdr-git	B1	let mut fe = FileEntry::new(segment.into(), path, true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/virtual_listing.rs:432:26	cmdr-git	B1	let mut fe = FileEntry::new(name.clone(), path, true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/worktrees.rs:63:22	cmdr-git	B1	let mut fe = FileEntry::new(id, display_path.into_text(), true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-git/src/worktrees.rs:76:32	cmdr-git	M4	out.sort_by_key(|a| a.name.to_lowercase());	out.sort_by_key(|a| a.name.wire().to_lowercase());	
+crates/cmdr-index/src/indexing/network_scanner/cover_scan.rs:265:51	cmdr-index	M1	let folded = normalize_for_comparison(&entry.name);	let folded = normalize_for_comparison(&entry.name.wire());	
+crates/cmdr-index/src/indexing/network_scanner/cover_scan.rs:334:27	cmdr-index	M2	name: entry.name,	name: entry.name.wire().into_owned(),	
+crates/cmdr-index/src/indexing/network_scanner/cover_scan.rs:343:74	cmdr-index	M1	path: crate::indexing::paths::app_text::carried_path(&entry.path),	path: crate::indexing::paths::app_text::carried_path(&entry.path.wire()),	
+crates/cmdr-index/src/indexing/network_scanner/full_scan.rs:329:23	cmdr-index	M2	name: entry.name,	name: entry.name.wire().into_owned(),	
+crates/cmdr-index/src/indexing/network_scanner/mod.rs:495:52	cmdr-index	M1	let path = walk_descends(volume, here, &child, &entry.name, entry.is_symlink, entry.node_id)?;	let path = walk_descends(volume, here, &child, &entry.name.wire(), entry.is_symlink, entry.node_id)?;	
+crates/cmdr-index/src/indexing/network_scanner/mod.rs:531:10	cmdr-index	B4	.rsplit('/')		path text arithmetic: needs typed parent/file_name/join (bounce)
+crates/cmdr-index/src/indexing/network_scanner/mod.rs:538:13	cmdr-index	M1	&entry.name,	&entry.name.wire(),	
+crates/cmdr-index/src/indexing/network_scanner/mod.rs:540:31	cmdr-index	M1	None => child_of(dir, &entry.name),	None => child_of(dir, &entry.name.wire()),	
+crates/cmdr-index/src/indexing/network_scanner/reconcile_scan.rs:292:23	cmdr-index	M2	name: entry.name.clone(),	name: entry.name.wire().into_owned(),	
+crates/cmdr-index/src/indexing/read/enrichment.rs:246:48	cmdr-index	M1	let normalized = firmlinks::normalize_path(&first_dir.path);	let normalized = firmlinks::normalize_path(&first_dir.path.wire());	
+crates/cmdr-index/src/indexing/read/enrichment.rs:432:41	cmdr-index	B4	let basename = match entry.path.rfind('/') {		path text arithmetic: needs typed parent/file_name/join (bounce)
+crates/cmdr-index/src/indexing/read/enrichment.rs:433:37	cmdr-index	F	Some(pos) => &entry.path[pos + 1..],		fallout of the site above it on the same statement: re-check after that fix
+crates/cmdr-index/src/indexing/read/enrichment.rs:476:52	cmdr-index	M1	let normalized = firmlinks::normalize_path(&entry.path);	let normalized = firmlinks::normalize_path(&entry.path.wire());	
+crates/cmdr-index/src/indexing/read/enrichment.rs:509:52	cmdr-index	M1	let normalized = firmlinks::normalize_path(&entry.path);	let normalized = firmlinks::normalize_path(&entry.path.wire());	
+crates/cmdr-index/src/indexing/transports/smb/watch.rs:170:19	cmdr-index	M2	name: entry.name.clone(),	name: entry.name.wire().into_owned(),	
+crates/cmdr-listing/src/cached_listing.rs:491:40	cmdr-listing	M1	self.scratch_projection.remove(&entry.path);	self.scratch_projection.remove(&entry.path.wire());	
+crates/cmdr-listing/src/cached_listing.rs:504:107	cmdr-listing	M1	self.scratch_projection.shows(entry, include_hidden) && filter.is_none_or(|filter| filter.matches(&entry.name))	self.scratch_projection.shows(entry, include_hidden) && filter.is_none_or(|filter| filter.matches(&entry.name.wire()))	
+crates/cmdr-listing/src/cached_listing.rs:521:89	cmdr-listing	M1	&& self.name_filter.as_ref().is_none_or(|filter| filter.matches(&e.name))	&& self.name_filter.as_ref().is_none_or(|filter| filter.matches(&e.name.wire()))	
+crates/cmdr-listing/src/cached_listing.rs:543:89	cmdr-listing	M1	&& self.name_filter.as_ref().is_none_or(|filter| filter.matches(&e.name))	&& self.name_filter.as_ref().is_none_or(|filter| filter.matches(&e.name.wire()))	
+crates/cmdr-listing/src/caching.rs:250:39	cmdr-listing	M1	if self.has_entry(listing_id, &entry.path) {	if self.has_entry(listing_id, &entry.path.wire()) {	
+crates/cmdr-listing/src/engine/oracle.rs:79:87	cmdr-listing	M5	.filter(|entry| entry.is_directory && !entry.is_symlink && names.contains(&entry.name))	.filter(|entry| entry.is_directory && !entry.is_symlink && names.contains(&*entry.name.wire()))	
+crates/cmdr-listing/src/fuzzy_jump.rs:72:38	cmdr-listing	M1	let haystack = Utf32Str::new(&entry.name, &mut haystack_buf);	let name_text = entry.name.wire(); let haystack = Utf32Str::new(&name_text, &mut haystack_buf);	
+crates/cmdr-listing/src/index_sizes.rs:96:88	cmdr-listing	M3	let paths: Vec<String> = self.folders.iter().map(|folder| folder.path.clone()).collect();	let paths: Vec<String> = self.folders.iter().map(|folder| folder.path.wire().into_owned()).collect();	
+crates/cmdr-listing/src/mutate.rs:58:34	cmdr-listing	M1	if listing.patched_since(&entry.name, since) {	if listing.patched_since(&entry.name.wire(), since) {	
+crates/cmdr-listing/src/mutate.rs:63:28	cmdr-listing	M1	listing.note_patch(&entry.name, self.read_generation_now(), || {	listing.note_patch(&entry.name.wire(), self.read_generation_now(), || {	
+crates/cmdr-listing/src/mutate.rs:69:34	cmdr-listing	M1	if listing.index_of_path(&entry.path).is_some() {	if listing.index_of_path(&entry.path.wire()).is_some() {	
+crates/cmdr-listing/src/mutate.rs:126:29 (edit at line 124)	cmdr-listing	M2	Some((row.name.clone(), row.path.clone()))	Some((row.name.wire().into_owned(), row.path.wire().into_owned()))	
+crates/cmdr-listing/src/mutate.rs:130:26	cmdr-listing	F	for noted in noted {		fallout of the site above it on the same statement: re-check after that fix
+crates/cmdr-listing/src/mutate.rs:132:27	cmdr-listing	F	Some((name, path)) => listing.note_patch(&name, now, || Observed::Gone { path: Some(path) }),		fallout of the site above it on the same statement: re-check after that fix
+crates/cmdr-listing/src/mutate.rs:201:69	cmdr-listing	M1	let found = listing.entries().iter().position(|e| last_name(&e.path) == Some(name));	let found = listing.entries().iter().position(|e| last_name(&e.path.wire()) == Some(name));	
+crates/cmdr-listing/src/mutate.rs:206:88 (edit at line 205)	cmdr-listing	M2	let row_path = found.map(|idx| listing.entries()[idx].path.clone());	let row_path = found.map(|idx| listing.entries()[idx].path.wire().into_owned());	
+crates/cmdr-listing/src/mutate.rs:248:34	cmdr-listing	M1	if listing.patched_since(&new_entry.name, since) {	if listing.patched_since(&new_entry.name.wire(), since) {	
+crates/cmdr-listing/src/mutate.rs:253:28	cmdr-listing	M1	listing.note_patch(&new_entry.name, self.read_generation_now(), || {	listing.note_patch(&new_entry.name.wire(), self.read_generation_now(), || {	
+crates/cmdr-listing/src/mutate.rs:263:41	cmdr-listing	M1	let idx = listing.index_of_path(&new_entry.path)?;	let idx = listing.index_of_path(&new_entry.path.wire())?;	
+crates/cmdr-listing/src/mutate.rs:326:49	cmdr-listing	M1	let Some(index) = listing.index_of_path(&entry.path) else {	let Some(index) = listing.index_of_path(&entry.path.wire()) else {	
+crates/cmdr-listing/src/mutate.rs:361:67	cmdr-listing	M1	if !cmdr_fs::file_extension::needs_package_lookup(&entry.name) || !entry.set_package(is_package) {	if !cmdr_fs::file_extension::needs_package_lookup(&entry.name.wire()) || !entry.set_package(is_package) {	
+crates/cmdr-listing/src/operations.rs:269:9 (edit at line 275)	cmdr-listing	M3	result.insert(entry.name.clone(), row);	result.insert(entry.name.wire().into_owned(), row);	
+crates/cmdr-listing/src/operations.rs:417:22 (edit at line 416)	cmdr-listing	M3	.filter_map(|&idx| rows.get(idx).map(|e| e.name.clone()))	.filter_map(|&idx| rows.get(idx).map(|e| e.name.wire().into_owned()))	
+crates/cmdr-listing/src/operations.rs:537:76	cmdr-listing	M3	paths: entries.into_iter().map(|entry| entry.path.clone()).collect(),	paths: entries.into_iter().map(|entry| entry.path.wire().into_owned()).collect(),	
+crates/cmdr-listing/src/operations.rs:574:22 (edit at line 573)	cmdr-listing	M3	.map(|entry| entry.name.clone())	.map(|entry| entry.name.wire().into_owned())	
+crates/cmdr-listing/src/operations.rs:575:69	cmdr-listing	M3	None => rows.iter().map(|entry| entry.name.clone()).collect(),	None => rows.iter().map(|entry| entry.name.wire().into_owned()).collect(),	
+crates/cmdr-listing/src/patch_log.rs:37:42	cmdr-listing	B5	Self::Present(entry) => Some(&entry.path),		returns text borrowed from the field: a signature decision (bounce)
+crates/cmdr-listing/src/quick_filter.rs:145:65	cmdr-listing	M3	rows.iter().map(|entry| entry.name.clone()).collect()	rows.iter().map(|entry| entry.name.wire().into_owned()).collect()	
+crates/cmdr-listing/src/quick_filter.rs:152:26 (edit at line 151)	cmdr-listing	M3	.filter_map(|&row| rows.get(row).map(|entry| entry.name.clone()))	.filter_map(|&row| rows.get(row).map(|entry| entry.name.wire().into_owned()))	
+crates/cmdr-listing/src/settle.rs:158:26 (edit at line 157)	cmdr-listing	M3	.map(|row| (row.name.clone(), row.path.clone()))	.map(|row| (row.name.wire().into_owned(), row.path.wire().into_owned()))	
+crates/cmdr-listing/src/sorting.rs:133:9	cmdr-listing	B5	&self.name		returns text borrowed from the field: a signature decision (bounce)
+crates/cmdr-listing/src/sorting.rs:501:40	cmdr-listing	M1	name_key: collator.key(&row.name),	name_key: collator.key(&row.name.wire()),	
+crates/cmdr-listing/src/visible_rows.rs:72:77	cmdr-listing	M1	.filter(|e| cmdr_fs::staging::could_be_hidden_from_listings(&e.name))	.filter(|e| cmdr_fs::staging::could_be_hidden_from_listings(&e.name.wire()))	
+crates/cmdr-listing/src/visible_rows.rs:76:30	cmdr-listing	M5	.get(&e.path)	.get(&*e.path.wire())	
+crates/cmdr-listing/src/visible_rows.rs:78:53	cmdr-listing	M1	.map_or_else(|| hidden_with(&e.name, visibility), |(_, hidden)| *hidden);	.map_or_else(|| hidden_with(&e.name.wire(), visibility), |(_, hidden)| *hidden);	
+crates/cmdr-listing/src/visible_rows.rs:81:18 (edit at line 79)	cmdr-listing	M3	(e.path.clone(), (e.name.clone(), hidden))	(e.path.wire().into_owned(), (e.name.wire().into_owned(), hidden))	
+crates/cmdr-listing/src/visible_rows.rs:101:61	cmdr-listing	M1	if !cmdr_fs::staging::could_be_hidden_from_listings(&entry.name) {	if !cmdr_fs::staging::could_be_hidden_from_listings(&entry.name.wire()) {	
+crates/cmdr-listing/src/visible_rows.rs:102:27	cmdr-listing	M5	self.0.remove(&entry.path);	self.0.remove(&*entry.path.wire());	
+crates/cmdr-listing/src/visible_rows.rs:103:31	cmdr-listing	M5	} else if !self.0.get(&entry.path).is_some_and(|(name, _)| name == &entry.name) {	} else if !self.0.get(&*entry.path.wire()).is_some_and(|(name, _)| name == &entry.name) {	
+crates/cmdr-listing/src/visible_rows.rs:105:17	cmdr-listing	M2	entry.path.clone(),	entry.path.wire().into_owned(),	
+crates/cmdr-listing/src/visible_rows.rs:106:18	cmdr-listing	M2	(entry.name.clone(), hidden_with(&entry.name, visibility)),	(entry.name.wire().into_owned(), hidden_with(&entry.name.wire(), visibility)),	
+crates/cmdr-listing/src/visible_rows.rs:106:50	cmdr-listing	M2	(entry.name.clone(), hidden_with(&entry.name, visibility)),	(entry.name.wire().into_owned(), hidden_with(&entry.name.wire(), visibility)),	
+crates/cmdr-listing/src/visible_rows.rs:116:70	cmdr-listing	M5	shown_by_setting(entry, include_hidden, None) && !self.0.get(&entry.path).is_some_and(|(_, hidden)| *hidden)	shown_by_setting(entry, include_hidden, None) && !self.0.get(&*entry.path.wire()).is_some_and(|(_, hidden)| *hidden)	
+crates/cmdr-listing/src/visible_rows.rs:212:64	cmdr-listing	M1	if cmdr_fs::staging::could_be_hidden_from_listings(&entry.name) {	if cmdr_fs::staging::could_be_hidden_from_listings(&entry.name.wire()) {	
+crates/cmdr-listing/src/visible_rows.rs:244:92	cmdr-listing	M1	(include_hidden || !entry.is_hidden) && name_filter.is_none_or(|filter| filter.matches(&entry.name))	(include_hidden || !entry.is_hidden) && name_filter.is_none_or(|filter| filter.matches(&entry.name.wire()))	
+crates/cmdr-listing/src/visible_rows.rs:349:72	cmdr-listing	M1	let shown = if cmdr_fs::staging::could_be_hidden_from_listings(&entry.name) {	let shown = if cmdr_fs::staging::could_be_hidden_from_listings(&entry.name.wire()) {	
+crates/cmdr-listing/src/visible_rows.rs:386:64	cmdr-listing	M1	.filter(|(_, entry)| cmdr_fs::name_fold::fold_name(&entry.name) == key)	.filter(|(_, entry)| cmdr_fs::name_fold::fold_name(&entry.name.wire()) == key)	
+crates/cmdr-local/src/platform/local_posix/scan.rs:45:55	cmdr-local	M4	if !entries.iter().any(|entry| entry.name.starts_with("._")) {	if !entries.iter().any(|entry| entry.name.wire().starts_with("._")) {	
+crates/cmdr-local/src/platform/local_posix/scan.rs:61:64	cmdr-local	M7	let native = AppName::from_listed_text(&entry.name)	let native = Some(entry.name.as_app_name())  // and drop the `.ok()` on the next line	
+crates/cmdr-local/src/reading.rs:409:11	cmdr-local	B1	..FileEntry::new(row.name, row.path, false, is_symlink)		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-local/src/reading.rs:552:11	cmdr-local	B1	..FileEntry::new(row.name, row.path, is_dir, is_symlink)		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-local/src/reading/bulk.rs:289:67	cmdr-local	M5	is_hidden: entry.is_hidden || dot_hidden.contains(&entry.name),	is_hidden: entry.is_hidden || dot_hidden.contains(&*entry.name.wire()),	
+crates/cmdr-local/src/reading/bulk.rs:318:11	cmdr-local	B1	..FileEntry::new(name, row_path, is_dir, is_symlink)		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-mtp/src/connection/bulk_ops.rs:197:40	cmdr-mtp	M1	if boundary.leaves_out(&entry.name, entry.is_directory) {	if boundary.leaves_out(&entry.name.wire(), entry.is_directory) {	
+crates/cmdr-mtp/src/connection/bulk_ops.rs:202:68	cmdr-mtp	M7	let Some(caller_child) = AppName::from_listed_text(&entry.name)	let Some(caller_child) = Some(entry.name.as_app_name())  // and drop the `.ok()` on the next line	
+crates/cmdr-mtp/src/connection/bulk_ops.rs:215:79	cmdr-mtp	M1	let children = self.list_directory(device_id, storage_id, &entry.path).await?;	let children = self.list_directory(device_id, storage_id, &entry.path.wire()).await?;	
+crates/cmdr-mtp/src/connection/directory_ops.rs:747:25	cmdr-mtp	M4	_ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),	_ => a.name.wire().to_lowercase().cmp(&b.name.wire().to_lowercase()),	
+crates/cmdr-mtp/src/connection/directory_ops.rs:747:52	cmdr-mtp	M4	_ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),	_ => a.name.wire().to_lowercase().cmp(&b.name.wire().to_lowercase()),	
+crates/cmdr-mtp/src/connection/directory_ops.rs:962:11	cmdr-mtp	B1	..FileEntry::new(info.filename.clone(), child_path.as_str().to_string(), is_dir, false)		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-mtp/src/connection/twins.rs:85:22	cmdr-mtp	M8	entry.path = own.as_str().to_string();	entry.path = own.to_owned();	
+crates/cmdr-mtp/src/volume/scan.rs:203:56	cmdr-mtp	M1	.filter_map(|e| Some((storage_path(&e.path)?, e)))	.filter_map(|e| Some((storage_path(&e.path.wire())?, e)))	
+crates/cmdr-mtp/src/volume/volume_impl.rs:154:33	cmdr-mtp	B2	let root_entry = || FileEntry::new(self.name.clone(), self.root.as_str().to_string(), true, false);		the name is a label, not the path's last plain name (bounce)
+crates/cmdr-nfs/src/volume/mapping.rs:28:21	cmdr-nfs	B1	let mut entry = FileEntry::new(name.to_string(), app_path.to_string(), is_directory, is_symlink);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-nfs/src/volume/testing.rs:169:48	cmdr-nfs	M1	let Some(created) = scratch_created_at(&entry.name) else {	let Some(created) = scratch_created_at(&entry.name.wire()) else {	
+crates/cmdr-nfs/src/volume/testing.rs:174:45	cmdr-nfs	M1	&& let Some(dir) = child(&root, &entry.name)	&& let Some(dir) = child(&root, &entry.name.wire())	
+crates/cmdr-nfs/src/volume/testing.rs:197:47	cmdr-nfs	M1	let Some(child) = child(path, &entry.name) else {	let Some(child) = child(path, &entry.name.wire()) else {	
+crates/cmdr-operation-log/src/rollback/decision_tests.rs:27:26	cmdr-operation-log	M9	..FileEntry::new(name.to_string(), format!("/{name}"), false, false)	..FileEntry::test_row(name, format!("/{name}"), false, false)	
+crates/cmdr-operation-log/src/rollback/decision_tests.rs:27:44	cmdr-operation-log	M9	..FileEntry::new(name.to_string(), format!("/{name}"), false, false)	..FileEntry::test_row(name, format!("/{name}"), false, false)	
+crates/cmdr-restic/src/backend.rs:123:33	cmdr-restic	M4	let id = e.name.parse::<Id>().ok()?;	let id = e.name.wire().parse::<Id>().ok()?;	
+crates/cmdr-restic/src/backend.rs:500:63	cmdr-restic	M7	let Ok(name) = AppName::from_app_spelling(&subdir.name) else {	let name = subdir.name.as_app_name();  // and drop the else block	
+crates/cmdr-restic/src/hub.rs:214:15	cmdr-restic	B1	..FileEntry::new(		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-restic/src/index_load.rs:276:38	cmdr-restic	M4	.filter_map(|e| Some((e.name.parse::<Id>().ok()?, e.size.unwrap_or(0))))	.filter_map(|e| Some((e.name.wire().parse::<Id>().ok()?, e.size.unwrap_or(0))))	
+crates/cmdr-restic/src/test_fixtures.rs:197:36	cmdr-restic	M1	dirs.push(child(&data, &entry.name));	dirs.push(child(&data, &entry.name.wire()));	
+crates/cmdr-restic/src/test_fixtures.rs:201:40	cmdr-restic	M1	let path = child(&dir, &entry.name);	let path = child(&dir, &entry.name.wire());	
+crates/cmdr-restic/src/tree.rs:61:11	cmdr-restic	B1	..FileEntry::new(name, path, node.is_dir(), node.is_symlink())		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-restic/src/volume.rs:252:19	cmdr-restic	B1	..FileEntry::new(		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-restic/src/volume.rs:333:11	cmdr-restic	B1	..FileEntry::new(name.to_string(), path, true, false)		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-s3/src/volume/query.rs:249:48	cmdr-s3	B1	let mut entry = FileEntry::new(name, self.row_path(&remote)?, false, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-s3/src/volume/query.rs:249:54	cmdr-s3	B1	let mut entry = FileEntry::new(name, self.row_path(&remote)?, false, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-s3/src/volume/query.rs:263:40	cmdr-s3	B1	let mut entry = FileEntry::new(name.to_string(), self.row_path(remote)?, true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-s3/src/volume/query.rs:263:58	cmdr-s3	B1	let mut entry = FileEntry::new(name.to_string(), self.row_path(remote)?, true, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-s3/src/volume/query.rs:279:40	cmdr-s3	B1	let mut entry = FileEntry::new(name, self.row_path(&shown)?, false, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-s3/src/volume/query.rs:279:46	cmdr-s3	B1	let mut entry = FileEntry::new(name, self.row_path(&shown)?, false, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-sftp/src/volume/mapping.rs:42:21	cmdr-sftp	B1	let mut entry = FileEntry::new(name.to_string(), app_path.to_string(), is_directory, is_symlink);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-sftp/src/volume/testing.rs:323:49	cmdr-sftp	M1	let _ = volume.delete(&child(&root, &entry.name)).await;	let _ = volume.delete(&child(&root, &entry.name.wire())).await;	
+crates/cmdr-sftp/src/volume/testing.rs:346:49	cmdr-sftp	M1	remove(volume, &child(path, &entry.name)).await;	remove(volume, &child(path, &entry.name.wire())).await;	
+crates/cmdr-smb/src/volume/mapping.rs:33:18	cmdr-smb	B1	let mut fe = FileEntry::new(entry.name.clone(), path, entry.is_directory, entry.is_link());		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-smb/src/volume/mapping.rs:44:18	cmdr-smb	B1	let mut fe = FileEntry::new(name, path, info.is_directory, info.is_link());		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-smb/src/volume/query.rs:248:23	cmdr-smb	B2	return Ok(FileEntry::new(		the name is a label, not the path's last plain name (bounce)
+crates/cmdr-smb/src/volume/scan.rs:157:44	cmdr-smb	M1	if boundary.leaves_out(&entry.name, entry.is_directory) {	if boundary.leaves_out(&entry.name.wire(), entry.is_directory) {	
+crates/cmdr-smb/src/volume/scan.rs:160:58	cmdr-smb	M1	let child_caller = child_of(&folder, &entry.name)?;	let child_caller = child_of(&folder, &entry.name.wire())?;	
+crates/cmdr-smb/src/volume/scan.rs:173:37	cmdr-smb	M6	format!("{}/{}", folder_smb, entry.name)	format!("{}/{}", folder_smb, entry.name.wire())	also M2 on the `if` arm above (line 171): `entry.name.wire().into_owned()`
+crates/cmdr-smb/src/volume/scan.rs:173:66	cmdr-smb	M6	format!("{}/{}", folder_smb, entry.name)	format!("{}/{}", folder_smb, entry.name.wire())	also M2 on the `if` arm above (line 171): `entry.name.wire().into_owned()`
+crates/cmdr-smb/src/volume/spelling.rs:320:59	cmdr-smb	M3	return Ok(entries.into_iter().map(|e| e.name).collect());	return Ok(entries.into_iter().map(|e| e.name.wire().into_owned()).collect());	
+crates/cmdr-smb/src/volume/testing.rs:234:62	cmdr-smb	M7	let Some(child) = AppName::from_app_spelling(&entry.name)	let Some(child) = Some(entry.name.as_app_name())  // and drop the `.ok()` on the next line	
+crates/cmdr-smb/src/volume/testing.rs:323:60	cmdr-smb	M7	let Some(abs) = AppName::from_app_spelling(&entry.name)	let Some(abs) = Some(entry.name.as_app_name())  // and drop the `.ok()` on the next line	
+crates/cmdr-sync/src/test_volume.rs:200:26	cmdr-sync	B4	entry.path = format!("{}/{}", text.trim_end_matches('/'), entry.name);		path text arithmetic: needs typed parent/file_name/join (bounce)
+crates/cmdr-sync/src/test_volume.rs:200:71	cmdr-sync	B4	entry.path = format!("{}/{}", text.trim_end_matches('/'), entry.name);		path text arithmetic: needs typed parent/file_name/join (bounce)
+crates/cmdr-sync/src/test_volume.rs:202:42	cmdr-sync	M1	let child = self.resolve(&entry.path);	let child = self.resolve(&entry.path.wire());	
+crates/cmdr-sync/src/walk.rs:343:45	cmdr-sync	M1	if OsJunkFiles::Skip.leaves_out_str(&entry.name, is_folder) {	if OsJunkFiles::Skip.leaves_out_str(&entry.name.wire(), is_folder) {	
+crates/cmdr-sync/src/walk.rs:349:46	cmdr-sync	M7	let name = AppName::from_listed_text(&entry.name).ok()?;	let name = entry.name.as_app_name();	
+crates/cmdr-sync/src/walk.rs:393:15	cmdr-sync	M2	name: entry.name,	name: entry.name.wire().into_owned(),	
+crates/cmdr-viewer/src/compare/session_test.rs:442:29	cmdr-viewer	M8	let mut entry = FileEntry::new("notes.txt".to_string(), path.to_string(), false, false);	let mut entry = FileEntry::new(app_name!("notes.txt").to_owned(), path.to_owned(), false, false);	
+crates/cmdr-viewer/src/volume_source_test.rs:133:29	cmdr-viewer	M8	let mut entry = FileEntry::new("big.log".to_string(), path.to_string(), false, false);	let mut entry = FileEntry::new(app_name!("big.log").to_owned(), path.to_owned(), false, false);	
+crates/cmdr-webdav/src/volume/mapping.rs:15:21	cmdr-webdav	B1	let mut entry = FileEntry::new(name.to_string(), app_path.to_string(), prop.is_collection, false);		production row built from TEXT: decide where its typed values come from (bounce)
+crates/cmdr-webdav/src/volume/testing.rs:435:47	cmdr-webdav	M4	if !entry.is_directory || !entry.name.starts_with(SCRATCH_PREFIX) {	if !entry.is_directory || !entry.name.wire().starts_with(SCRATCH_PREFIX) {	
+crates/cmdr-webdav/src/volume/testing.rs:439:23	cmdr-webdav	M4	if entry.name.starts_with(&ours) {	if entry.name.wire().starts_with(&ours) {	
+crates/cmdr-webdav/src/volume/testing.rs:446:48	cmdr-webdav	M1	remove_recursively(volume, &at(volume, &entry.name)).await;	remove_recursively(volume, &at(volume, &entry.name.wire())).await;	
+crates/cmdr-webdav/src/volume/testing.rs:464:57	cmdr-webdav	M1	remove_recursively(volume, &child(path, &entry.name)).await;	remove_recursively(volume, &child(path, &entry.name.wire())).await;	

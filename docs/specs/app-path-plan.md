@@ -119,7 +119,9 @@ recursion (#1639), live in `crates/cmdr-operations/src/transfer/volume/DETAILS.m
 
 In one line each (2026-12-08), before 10f's producers:
 
-- **The type-level gate**: typed `FileEntry.path` / `.name`, then the `disallowed-methods` ban (§ 10f). Not started.
+- **The type-level gate**: typed `FileEntry.path` / `.name`, then the `disallowed-methods` ban (§ 10f). Half 1 is in
+  progress: the vocabulary and the flip are in (`cmdr-fs` converted, the rest of the workspace red), and its sites,
+  classes, and waves are `docs/specs/app-path-gate.md`. Half 2 not started.
 - **Bounded leftovers the gate would also catch**: `as_std_path_text`'s remaining uses (§ 10f, the list there), the two
   listed `seam_path` crossings (the archive edit's archive path, the destination anchor's fallback), and the "Found, not
   fixed" display labels (§ "The write engine"). Each needs its engine's values typed (the archive routes, the transfer
@@ -262,11 +264,12 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
 - **First, the type-level gate** (§ "Keeping it that way"), two commits before any producer: `FileEntry.path` and
   `.name` become typed (the last untyped carriers; IPC parameters went typed in 10c), then `as_str`, `into_string`, and
   the `Display` replacement go into `clippy.toml`'s `disallowed-methods` with a reasoned `expect` at each IPC, store,
-  and log exit. Neither commit is in yet. Their size, measured 2026-12-07: `FileEntry` has about 1,200 Rust callers in
-  about 290 files, and the files that name an app-path type hold about 1,100 `.as_str()` / `.into_string()` calls (an
-  upper bound: many are `String`'s), so each is a multi-session effort of its own. The JSON exits are done (#1768): the
-  serde pair is `to_text` / `from_text`, and a name `to_text` refuses writes its own escaped spelling
-  (`crates/cmdr-fs/DETAILS.md` § "App paths", the Wire bullet).
+  and log exit. The first is under way (2026-12-08): its rulebook, site lists, and waves are
+  `docs/specs/app-path-gate.md`, which also names `to_text` and `wire` as exits for the second. Their size, measured
+  2026-12-07: `FileEntry` has about 1,200 Rust callers in about 290 files, and the files that name an app-path type hold
+  about 1,100 `.as_str()` / `.into_string()` calls (an upper bound: many are `String`'s), so each is a multi-session
+  effort of its own. The JSON exits are done (#1768): the serde pair is `to_text` / `from_text`, and a name `to_text`
+  refuses writes its own escaped spelling (`crates/cmdr-fs/DETAILS.md` § "App paths", the Wire bullet).
 - **Scope**: every escape producer, each in its own commit: every `from_native_unicode` / `from_native_os_unicode` that
   9, 10a, and 10b left becomes `from_native` / `from_native_os`; `cmdr-local`'s readers and walks spell a non-UTF-8 name
   (Linux bytes, Windows unpaired surrogates) losslessly, `FileEntry.name == path.file_name()`, with the frontend's name

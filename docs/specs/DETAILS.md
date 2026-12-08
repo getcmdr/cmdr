@@ -18,6 +18,10 @@ Read this before adding, wiping, or reorganizing a spec.
   gains `\` and no local copy lands.** The typed `AppPath` shipped, and its design lives in `crates/cmdr-fs/DETAILS.md`
   § "App paths"; the spec holds only what's left for #1225 (10a's leftovers, the listing host seam, 10f, and 11).
   Issues: [#1225](https://github.com/getcmdr/cmdr/issues/1225), [#1232](https://github.com/getcmdr/cmdr/issues/1232).
+- `app-path-gate.md`: **A `FileEntry` row's path and name were untyped text, so nothing stopped one reaching a
+  `std::path` constructor.** The type-level gate as multi-agent work: the vocabulary, a closed list of site classes with
+  exact forms, the compiler's site lists (`app-path-gate/`), and the crate waves. Issue:
+  [#1225](https://github.com/getcmdr/cmdr/issues/1225).
 - `elevated-file-operations.md`: **A user couldn't move root-owned files out of a folder their macOS user can't change,
   and had to finish with `sudo`.** An out-of-process native alert, a 24-hour Cmdr admin right, and a tiny on-demand root
   helper. Issues: [#107](https://github.com/getcmdr/cmdr/issues/107),
