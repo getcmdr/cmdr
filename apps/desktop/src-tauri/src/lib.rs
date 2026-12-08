@@ -607,6 +607,9 @@ pub fn run() {
             // Cmdr's own open rules (`open-with-rules.json`): pointed at their file, read on
             // first use.
             file_system::open_rules::OPEN_RULES.attach(app.handle());
+            // "Open with"'s remembered "Send to" apps (`send-to-apps.json`): the same, read on
+            // first use.
+            file_system::send_to::SEND_TO.attach(app.handle());
 
             // Same for recent paths (Go to path dialog history).
             go_to_path::history::RECENT_PATHS.load(app.handle());

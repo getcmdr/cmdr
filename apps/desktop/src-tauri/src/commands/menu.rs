@@ -189,15 +189,32 @@ pub fn show_file_context_menu<R: Runtime>(
         (primary, is_icloud_drive)
     };
     #[cfg(target_os = "macos")]
-    let gathering = context_menu_facts::start(context_menu_facts::FactsRequest {
-        primary,
-        paths: services_paths.clone(),
-        is_directory,
-        is_icloud_drive,
-        can_share: pane.can_share,
-        can_tag: pane.can_tag,
-        listing_id: pane.listing_id.clone(),
-    });
+    let (gathering, quick) = {
+        // In memory: the route is read off each path, and a routed row's kind off the pane's
+        // listing (the right-clicked row's from the request).
+        let routed_rows_hold_a_folder = crate::menu::open_with::routed_rows_hold_a_folder(&services_paths, |row| {
+            if row == primary.as_path() {
+                Some(is_directory)
+            } else {
+                crate::menu::open_with::listed_row_is_folder(&pane.listing_id, row)
+            }
+        });
+        let request = context_menu_facts::FactsRequest {
+            primary,
+            paths: services_paths.clone(),
+            is_directory,
+            routed_rows_hold_a_folder,
+            is_icloud_drive,
+            can_share: pane.can_share,
+            can_tag: pane.can_tag,
+            listing_id: pane.listing_id.clone(),
+        };
+        let quick = context_menu_facts::QuickFacts {
+            is_icloud_drive,
+            offers_open_with: request.offers_open_with(),
+        };
+        (context_menu_facts::start(request), quick)
+    };
 
     // Update menu context so on_menu_event has paths + bundle map for the new items.
     stash_file_context(
@@ -225,8 +242,7 @@ pub fn show_file_context_menu<R: Runtime>(
     );
     #[cfg(target_os = "macos")]
     let info = {
-        let (info, share_offer) =
-            context_menu_facts::file_context_info(is_icloud_drive, collected.ready, &collected.pending);
+        let (info, share_offer) = context_menu_facts::file_context_info(quick, collected.ready, &collected.pending);
         // What a `Share` click performs from: this menu's offer, or nothing until the late
         // one lands, so a click can never reach the last menu's. On the main thread, which a
         // sync command always is.
@@ -237,6 +253,7 @@ pub fn show_file_context_menu<R: Runtime>(
         app.state::<MenuState<R>>()
             .context
             .lock_ignore_poison()
+            .macos
             .file_provider_offer = info.file_provider_offer.ready().cloned().flatten();
         info
     };
@@ -265,13 +282,20 @@ pub fn show_file_context_menu<R: Runtime>(
     };
     let result = build_context_menu(app, &facts, &info, &shortcuts).map_err(|e| e.to_string())?;
 
-    // Stash the bundle_id → app_path map so on_menu_event can resolve clicks on
-    // `open-with:<bundle-id>` items back to a real app URL.
+    // Stash what an "Open with" click resolves its app through (`open-with:<bundle-id>`,
+    // `open-with-send-to:<index>`), and whether a row is a folder, which the primary row answers
+    // until the late list knows every row.
     #[cfg(target_os = "macos")]
     {
         let state = app.state::<MenuState<R>>();
-        let mut context = state.context.lock_ignore_poison();
-        context.open_with_apps = result.open_with_apps;
+        let mut picks = result.open_with_picks;
+        // Until the late list lands, the right-clicked row's kind read off its name, a package
+        // counting as a file as macOS's answer does (`send_to::remember`).
+        if info.open_with.is_pending() {
+            use crate::file_system::send_to::remember::{kind_by_name, rows_hold_a_folder};
+            picks.rows_hold_a_folder = rows_hold_a_folder([kind_by_name(&filename, is_directory)]);
+        }
+        picks.store_in(&mut state.context.lock_ignore_poison());
     }
 
     // AppKit's Services menu, borrowed for as long as this menu is up, pointed at the
@@ -533,7 +557,7 @@ pub(super) fn stash_file_context<R: Runtime>(
     context.open_with_apps.clear();
     #[cfg(target_os = "macos")]
     {
-        context.file_provider_offer = None;
+        context.macos = Default::default();
     }
 }
 

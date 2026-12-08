@@ -15,6 +15,10 @@ pub(crate) fn app_icon(_app_path: &Path) -> Option<String> {
     None
 }
 
+pub(crate) fn apps_generation() -> u64 {
+    0
+}
+
 pub(crate) fn app_choices(_extensions: &[String]) -> Vec<OpenRuleAppChoice> {
     Vec::new()
 }

@@ -25,7 +25,7 @@ use cmdr_about::gather::{self, Job, start_with};
 use crate::file_system::file_provider_actions::ProviderOffer;
 use crate::file_system::framework_pool::{Pool, PoolConfig};
 use crate::file_system::google_drive::DriveItemLinks;
-use crate::file_system::open_with::OpenWithChoices;
+use crate::file_system::open_with::OpenWithMenu;
 use crate::file_system::share::{ShareOffer, ShareService};
 use crate::file_system::sync_status::SyncStatus;
 
@@ -74,8 +74,8 @@ pub enum Fact {
     DriveLinks(Option<DriveItemLinks>),
     /// The rows' File Provider actions, `None` when their provider offers none.
     ProviderOffer(Option<ProviderOffer>),
-    /// The apps that can open every row.
-    OpenWith(OpenWithChoices),
+    /// The apps that can open every row, and the remembered "Send to" apps.
+    OpenWith(OpenWithMenu),
     /// What macOS offers to share the rows with, `None` when no row makes a file URL.
     Share(Option<ShareOffer>),
     /// Which of the seven Finder tag colors every row carries, indexed by color.
@@ -103,6 +103,9 @@ pub struct FactsRequest {
     /// Every row the menu acts on.
     pub paths: Vec<PathBuf>,
     pub is_directory: bool,
+    /// Whether a row only a route serves (an archive's insides, a `.git` snapshot, a backup) is a
+    /// folder, any row, not only the right-clicked one (`open_with::routed_rows_hold_a_folder`).
+    pub routed_rows_hold_a_folder: bool,
     /// iCloud Drive only: the eviction pair is the one thing sync status picks between.
     pub is_icloud_drive: bool,
     /// Whether the rows are real OS paths a share service can take.
@@ -114,8 +117,8 @@ pub struct FactsRequest {
 }
 
 impl FactsRequest {
-    /// The facts this menu can use. "Open with" is a file-only submenu, `Share` and the tag
-    /// colors need OS paths, and sync status matters only in iCloud Drive.
+    /// The facts this menu can use. "Open with" needs a row an app can be handed (`Share` and
+    /// the tag colors need OS paths), and sync status matters only in iCloud Drive.
     ///
     /// On sync status: the probe is provider-agnostic and answers correctly for third-party
     /// providers too (a streamed Google Drive file carries `SF_DATALESS` like any other stub,
@@ -130,13 +133,22 @@ impl FactsRequest {
         if self.is_icloud_drive {
             kinds.insert(FactKind::SyncStatus);
         }
-        if !self.is_directory {
+        if self.offers_open_with() {
             kinds.insert(FactKind::OpenWith);
         }
         if self.can_share {
             kinds.insert(FactKind::Share);
         }
         kinds
+    }
+}
+
+impl FactsRequest {
+    /// Whether the menu offers "Open with": for files and folders alike, except when a row is a
+    /// folder only a route serves (inside an archive), which no other app could read and which a
+    /// copy can't stand in for (`launch_with` copies files only).
+    pub fn offers_open_with(&self) -> bool {
+        !self.routed_rows_hold_a_folder
     }
 }
 
@@ -208,7 +220,10 @@ pub struct FileContextInfo {
     /// as one flat group below the cloud items, and kept in `MenuContext` so a click can run
     /// one. `file_system/file_provider_actions/`.
     pub file_provider_offer: Slow<Option<ProviderOffer>>,
-    pub open_with: Slow<OpenWithChoices>,
+    /// Whether the menu has "Open with" at all ([`FactsRequest::offers_open_with`]). A request
+    /// check, so never pending.
+    pub offers_open_with: bool,
+    pub open_with: Slow<OpenWithMenu>,
     /// The services macOS offers for this selection, in its own order, one `Share`
     /// submenu item each. EMPTY means macOS offers none and the whole item is left
     /// out: an empty share sheet holding only `Edit Extensions…` is the symptom the
@@ -221,16 +236,24 @@ pub struct FileContextInfo {
     pub applied_tag_colors: Slow<[bool; 8]>,
 }
 
+/// The facts the menu knows without asking anything slow: answered from the request itself.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct QuickFacts {
+    pub is_icloud_drive: bool,
+    pub offers_open_with: bool,
+}
+
 /// What the menu builds from: every answered fact in place, every pending one marked
 /// [`Slow::Pending`], and every fact nobody asked for at its empty answer. Also hands back
 /// the `Share` offer when it answered, for the caller to arm on the main thread.
 pub fn file_context_info(
-    is_icloud_drive: bool,
+    quick: QuickFacts,
     ready: Vec<(FactKind, Fact)>,
     pending: &BTreeSet<FactKind>,
 ) -> (FileContextInfo, Option<ShareOffer>) {
     let mut info = FileContextInfo {
-        is_icloud_drive,
+        is_icloud_drive: quick.is_icloud_drive,
+        offers_open_with: quick.offers_open_with,
         ..FileContextInfo::default()
     };
     for kind in pending {
@@ -262,6 +285,21 @@ pub fn file_context_info(
         }
     }
     (info, share_offer)
+}
+
+/// What a click in the file context menu resolves through beyond the listed "Open with" apps
+/// (`MenuContext.open_with_apps`, shared with Windows): set as the menu is built, and again as
+/// each late fact lands, until the next right-click clears it.
+#[derive(Clone, Default)]
+pub struct ClickTargets {
+    /// The File Provider actions the menu offered, which an `fp-action:<index>` click indexes
+    /// into.
+    pub file_provider_offer: Option<ProviderOffer>,
+    /// The "Send to" items' apps, which an `open-with-send-to:<index>` click indexes into.
+    pub send_to_apps: Vec<PathBuf>,
+    /// Whether a row is a folder: a listed "Open with" app picked now joins "Send to", and
+    /// "Other…"'s panel says "items". The primary row's answer until "Open with" lands.
+    pub rows_hold_a_folder: bool,
 }
 
 /// The production jobs for `request`, one per fact it needs.
@@ -303,9 +341,12 @@ fn jobs_for(request: FactsRequest) -> Vec<(FactKind, FactJob)> {
                     .iter()
                     .map(|path| crate::file_viewer::open_with_extract::listing_path(path))
                     .collect();
-                let mut choices = crate::file_system::open_with::compute_open_with_choices(listing_paths);
-                choices.always = crate::file_system::open_rules::platform::always::offer_for(&paths);
-                Fact::OpenWith(choices)
+                let mut menu = crate::file_system::open_with::compute_open_with_menu(listing_paths);
+                // A rule opens files by extension; a folder in the rows has none to give it.
+                if !menu.rows_hold_a_folder {
+                    menu.choices.always = crate::file_system::open_rules::platform::always::offer_for(&paths);
+                }
+                Fact::OpenWith(menu.with_send_to())
             }),
             FactKind::Share => Box::new(move || Fact::Share(crate::file_system::share::enumerate_offer(&paths))),
             FactKind::Tags => Box::new(move || {
@@ -357,7 +398,7 @@ mod tests {
             FactKind::SyncStatus => Fact::SyncStatus(SyncStatus::Synced),
             FactKind::DriveLinks => Fact::DriveLinks(None),
             FactKind::ProviderOffer => Fact::ProviderOffer(None),
-            FactKind::OpenWith => Fact::OpenWith(OpenWithChoices::default()),
+            FactKind::OpenWith => Fact::OpenWith(OpenWithMenu::default()),
             FactKind::Share => Fact::Share(None),
             FactKind::Tags => Fact::Tags([false; 8]),
         }
@@ -460,13 +501,16 @@ mod tests {
     }
 
     /// The menu builds a pending fact's part to be filled in later, an answered one in place,
-    /// and one nobody asked about at its empty answer (a folder's "Open with" stays empty).
+    /// and one nobody asked about at its empty answer.
     #[test]
     fn the_info_marks_pending_facts_fills_answered_ones_and_leaves_the_rest_empty() {
         let mut applied = [false; 8];
         applied[3] = true;
         let (info, share_offer) = file_context_info(
-            true,
+            QuickFacts {
+                is_icloud_drive: true,
+                offers_open_with: true,
+            },
             vec![
                 (FactKind::Tags, Fact::Tags(applied)),
                 (FactKind::SyncStatus, Fact::SyncStatus(SyncStatus::OnlineOnly)),
@@ -483,27 +527,42 @@ mod tests {
         assert!(
             info.open_with
                 .ready()
-                .is_some_and(|choices| choices.candidates.is_empty())
+                .is_some_and(|menu| menu.choices.candidates.is_empty() && menu.send_to.is_empty())
         );
+        assert!(info.offers_open_with);
         assert_eq!(info.google_drive_links.ready(), Some(&None));
     }
 
     #[test]
     fn a_right_click_asks_only_for_the_facts_its_menu_can_show() {
-        let request = |is_directory, is_icloud_drive, rows_are_os_paths| FactsRequest {
+        let request = |is_directory: bool, is_icloud_drive, rows_are_os_paths: bool| FactsRequest {
             primary: PathBuf::from("/x"),
             paths: vec![PathBuf::from("/x")],
             is_directory,
+            routed_rows_hold_a_folder: is_directory && !rows_are_os_paths,
             is_icloud_drive,
             can_share: rows_are_os_paths,
             can_tag: rows_are_os_paths,
             listing_id: String::new(),
         };
-        // A folder on a phone: no Open with, no Share, no tag colors, no eviction pair.
+        // A folder inside an archive: no Open with, no Share, no tag colors, no eviction pair.
         assert_eq!(
             request(true, false, false).kinds(),
             BTreeSet::from([FactKind::DriveLinks, FactKind::ProviderOffer])
         );
+        // A folder on this Mac: Open with, for the apps that open folders (#772).
+        assert_eq!(
+            request(true, false, true).kinds(),
+            BTreeSet::from([
+                FactKind::DriveLinks,
+                FactKind::ProviderOffer,
+                FactKind::OpenWith,
+                FactKind::Share,
+                FactKind::Tags,
+            ])
+        );
+        // A file inside an archive still gets Open with: the app is handed a copy.
+        assert!(request(false, false, false).kinds().contains(&FactKind::OpenWith));
         // A file in iCloud Drive: everything.
         assert_eq!(
             request(false, true, true).kinds(),

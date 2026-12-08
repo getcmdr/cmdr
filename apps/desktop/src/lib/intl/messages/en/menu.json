@@ -622,6 +622,18 @@
   "@menu.context.openWithOther": {
     "description": "Last entry of the \"Open with\" submenu: opens a file picker so the user can choose an app that isn't listed. \"Other\" means another application. Use the exact word your macOS Finder uses in the same position. The trailing … is U+2026 and must stay."
   },
+  "menu.context.openWithPanelTitle": "Choose an app",
+  "@menu.context.openWithPanelTitle": {
+    "description": "Title of the macOS file picker that opens from \"Open with\" → \"Other…\" (menu.context.openWithOther): the user picks an app (from the Applications folder) to open the right-clicked items with. VERB phrase (imperative), sentence case, no trailing punctuation. \"App\" means application."
+  },
+  "menu.context.openWithPanelMessageFiles": "Pick an app to open the selected files",
+  "@menu.context.openWithPanelMessageFiles": {
+    "description": "One-line message at the top of the macOS file picker titled by menu.context.openWithPanelTitle, shown when every right-clicked item is a file. The user picks an app (from the Applications folder) that the files then open in. VERB phrase (imperative), sentence case, no full stop. The sibling menu.context.openWithPanelMessageItems is shown instead when a folder is among them."
+  },
+  "menu.context.openWithPanelMessageItems": "Pick an app to open the selected items",
+  "@menu.context.openWithPanelMessageItems": {
+    "description": "One-line message at the top of the macOS file picker titled by menu.context.openWithPanelTitle, shown when a folder is among the right-clicked items, so \"items\" means files and folders together (use the word your language uses for that, not a file-only word). The user picks an app (from the Applications folder) that the items then open in, and the app is remembered at the top of \"Open with\" next time. VERB phrase (imperative), sentence case, no full stop."
+  },
   "menu.context.openWithAlways": "Cmdr rule for .{ext} files",
   "@menu.context.openWithAlways": {
     "description": "NOUN phrase, title of a submenu at the bottom of the \"Open with\" submenu. Its children are apps; the checked one is the app Cmdr's own rule opens every file with this extension in. Picking an app opens the files with it now AND makes it that rule. It must read as a setting of Cmdr's own, not the system's (macOS keeps its own default app per file type, which this doesn't change), so keep \"Cmdr\" in it, untranslated. Keep the {ext} token exactly as written, braces included, and keep the dot before it: the file extension goes there without its own dot (e.g. \"flac\").",

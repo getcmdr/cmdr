@@ -103,6 +103,9 @@ export const notInDemo = {
   openRulesRemove: OS_SHELL,
   openRulesAppsForExtensions: OS_SHELL,
   openRulesPickApp: OS_SHELL,
+  // "Open with"'s remembered apps: the same story.
+  sendToList: OS_SHELL,
+  sendToRemove: OS_SHELL,
   addCmdrToDock: OS_SHELL,
   openPrivacySettings: OS_SHELL,
   openAppearanceSettings: OS_SHELL,

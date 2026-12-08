@@ -24,8 +24,10 @@ struct ThisMac;
 impl AppLocator for ThisMac {
     fn installed_bundle(&self, bundle_id: &str) -> Option<PathBuf> {
         // LaunchServices keeps answering for a deleted bundle until it notices, and for copies on
-        // a backup disk or in the Trash, none of which count as installed.
-        installed_app_path(bundle_id).filter(|path| path.is_dir() && counts_as_on_this_disk(path))
+        // a backup disk or in the Trash, none of which count as installed. The path check comes
+        // first and touches no disk, so a copy on a mount that stopped answering is passed over
+        // without a `stat` that could hang.
+        installed_app_path(bundle_id).filter(|path| counts_as_on_this_disk(path) && path.is_dir())
     }
 
     fn app_exists(&self, path: &Path) -> bool {
@@ -41,6 +43,10 @@ pub(crate) fn app_icon(app_path: &Path) -> Option<String> {
     app_icon_data_url(app_path)
 }
 
+pub(crate) fn apps_generation() -> u64 {
+    crate::file_system::open_with::apps_changed_generation()
+}
+
 pub(crate) fn rule_app_at(app_path: &Path) -> RuleApp {
     RuleApp {
         bundle_id: read_bundle_identifier(app_path),
@@ -53,7 +59,10 @@ pub(crate) fn rule_app_at(app_path: &Path) -> RuleApp {
 pub(crate) fn pick_app(app: &tauri::AppHandle) -> Option<RuleApp> {
     let (tx, rx) = std::sync::mpsc::channel();
     if let Err(e) = app.run_on_main_thread(move || {
-        let _ = tx.send(crate::file_system::open_with::pick_app_via_open_panel());
+        // Settings' rule editor picks an app for files of a type.
+        let _ = tx.send(crate::file_system::open_with::pick_app_via_open_panel(
+            crate::file_system::open_with::OpenPanelFor::Files,
+        ));
     }) {
         log::warn!(target: LOG_TARGET, "Couldn't reach the main thread for the open panel: {e}");
         return None;

@@ -22,7 +22,7 @@ the typed record; this module owns the copy and the notice.
 
 - **Every store that starts fresh goes through `set_aside` (or `report`)**, ❌ never a bare rename or delete: that's
   what keeps the copy, the record, and the notice in step. Today: the four plugin stores, `operation-log.db`, `main.db`,
-  favorites, the six recents lists (`RecentEntry::STATE_FILE`), the five saved-server lists, the multi-rename presets, the sync presets, the open rules, the trusted SSH host keys,
+  favorites, the six recents lists (`RecentEntry::STATE_FILE`), the five saved-server lists, the multi-rename and sync presets, the open rules and Send to apps, trusted SSH host keys,
   `usage.json`, `ai-state.json`, and Linux's `credentials.enc`. What deliberately stays on a plain default: `DETAILS.md`
   § Per store.
 - **A file that's there but didn't load is never saved over.** A JSON store reads with `read_state_file` and writes

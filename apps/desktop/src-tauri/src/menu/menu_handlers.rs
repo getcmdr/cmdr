@@ -607,7 +607,12 @@ pub(crate) fn handle_menu_pick(app: &AppHandle<tauri::Wry>, id: &str, source: Pi
     #[cfg(target_os = "macos")]
     if let Some(index) = super::file_provider_items::file_provider_action_index(id) {
         let menu_state = app.state::<MenuState<tauri::Wry>>();
-        let offer = menu_state.context.lock_ignore_poison().file_provider_offer.clone();
+        let offer = menu_state
+            .context
+            .lock_ignore_poison()
+            .macos
+            .file_provider_offer
+            .clone();
         match offer {
             Some(offer) => {
                 if let Err(reason) = crate::file_system::file_provider_actions::perform(&offer, index) {

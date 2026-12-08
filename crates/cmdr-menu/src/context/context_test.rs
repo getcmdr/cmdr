@@ -762,11 +762,25 @@ fn slots_appear_where_the_os_fills_them() {
     assert!(mac.contains(&Slot::OpenWith) && mac.contains(&Slot::Services));
 }
 
-/// A folder has no "Open with" on any platform.
+/// On macOS a folder offers "Open with" (#772: Finder's own list for a folder, plus the
+/// remembered apps), first, in one group with `Selection`, so a host that leaves the slot out
+/// (the demo, a folder only a route serves) leaves no separator behind. File Explorer has no
+/// "Open with" for a folder, so Windows offers none; Linux has no slot at all.
 #[test]
-fn a_folder_offers_no_open_with() {
-    for platform in [Platform::MacOs, Platform::Windows] {
-        let rows = file_menu(&facts("a", true, EVERY_PANE_FACT), platform);
+fn a_folder_offers_open_with_on_macos_only() {
+    let rows = file_menu(&facts("Photos", true, EVERY_PANE_FACT), Platform::MacOs);
+    let rendered = render(&rows);
+    assert!(
+        rendered.starts_with(
+            "header \"Photos · 2.1 MB\"\n\
+             separator\n\
+             slot OpenWith\n\
+             submenu - menu.context.selection\n"
+        ),
+        "{rendered}"
+    );
+    for platform in [Platform::Windows, Platform::Linux] {
+        let rows = file_menu(&facts("Photos", true, EVERY_PANE_FACT), platform);
         assert!(!rows.contains(&ContextRow::Slot(Slot::OpenWith)), "on {platform:?}");
     }
 }

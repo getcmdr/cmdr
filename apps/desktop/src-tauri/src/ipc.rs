@@ -861,6 +861,16 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
+            // "Open with"'s remembered "Send to" apps (`file_system/send_to/`). On every OS like
+            // the rules: only macOS's menu ever remembers one, and `openWithRules` hides Settings'
+            // card elsewhere.
+            cfg(all()) {
+                typed: [
+                    crate::commands::send_to::send_to_list,
+                    crate::commands::send_to::send_to_remove,
+                ]
+                dispatch_only: []
+            }
             // The text editors F4 can open a file in: LaunchServices' answer on macOS, the
             // Shell's plain-text handlers on Windows (`file_system/text_editor/`), while
             // `open_in_editor` itself answers on every platform.
@@ -1153,6 +1163,9 @@ pub fn builder() -> Builder<tauri::Wry> {
             // The context menu's "Cmdr rule for .ext files" set or stopped a rule: a toast
             // (file_system/open_rules/platform/always.rs).
             crate::file_system::open_rules::OpenRuleSetByMenu,
+            // "Open with"'s remembered "Send to" apps changed: Settings reads the new list
+            // (file_system/send_to/).
+            crate::file_system::send_to::SendToChanged,
             // A question for a person, and its withdrawal (tools/ask.rs).
             crate::tools::ask::ToolAskRequested,
             crate::tools::ask::ToolAskDismissed,

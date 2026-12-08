@@ -61,8 +61,10 @@ pub(crate) fn handle_always_pick(app: &AppHandle<tauri::Wry>, id: &str) -> bool 
             None => return true,
         },
     };
-    // Open first, so the click answers at once; the rule saves behind it.
-    launch_with(app, &rows, OpenWithTarget::app(app_path.clone()), &listing_id);
+    // Open first, so the click answers at once; the rule saves behind it, whether or not this
+    // launch went ahead: the person chose the app for the type, and a launch that didn't go ahead
+    // said why itself.
+    let _ = launch_with(app, &rows, OpenWithTarget::app(app_path.clone()), &listing_id);
     save(app, extension, Some(app_path));
     true
 }
@@ -84,7 +86,8 @@ fn open_with_rule_app(app: &AppHandle<tauri::Wry>, extension: String, rows: Vec<
         };
         let main = app.clone();
         if let Err(e) = app.run_on_main_thread(move || {
-            launch_with(&main, &rows, OpenWithTarget::app(app_path), &listing_id);
+            // Nothing follows the launch, which says why itself when it doesn't go ahead.
+            let _ = launch_with(&main, &rows, OpenWithTarget::app(app_path), &listing_id);
         }) {
             log::warn!(target: LOG_TARGET, "Always open with: couldn't reach the main thread: {e}");
         }

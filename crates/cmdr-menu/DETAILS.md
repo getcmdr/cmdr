@@ -137,8 +137,10 @@ the one submenu that had been made data. Now `context_test.rs` snapshots every m
 - **Slots**: a group only the OS can fill sits in the rows as a `Slot` at its position, macOS only: Open with, the tag
   colors, Share, Google Drive, iCloud eviction, the File Provider's actions, and Services. The desktop builds each from
   its slow facts (`file_context_menu.rs`'s `fill_slot`), placeholders the live menu fills in included; a slot brings its
-  own separators, since only the host knows whether it shows. The demo has no OS and leaves every slot out. Drive's and
-  iCloud's items are still single-sourced here (`DRIVE_ITEMS`, `EVICTION_ITEMS`).
+  own separators, since only the host knows whether it shows. Open with is Windows' too (a page fills it), and on macOS
+  a folder row has it as well (#772): first, in one group with `Selection`, no separator of its own, so a host that
+  leaves it out (the demo, a folder inside an archive) leaves nothing dangling. The demo has no OS and leaves every slot
+  out. Drive's and iCloud's items are still single-sourced here (`DRIVE_ITEMS`, `EVICTION_ITEMS`).
 - **Picks**: `context_click` reads the id. A plain command is `Command` (the bar's unified lane); the rest act on what
   the popup went up over (a path, a volume), which the host stashed at popup time, or on what the id itself carries (a
   tab action, a date-sort pane). A slot's rows (`open-with:…`, `tag-color:…`, `share-service:…`, `fp-action:…`) are the

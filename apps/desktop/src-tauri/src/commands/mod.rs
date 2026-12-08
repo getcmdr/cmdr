@@ -42,6 +42,7 @@ pub mod network;
 pub mod nfs;
 // Cmdr's own "open with this app" rules (`../file_system/open_rules/`).
 pub mod open_rules;
+// "Open with"'s remembered "Send to" apps (`../file_system/send_to/`).
 pub mod operation_log;
 pub mod quick_look;
 pub mod rename;
@@ -49,6 +50,7 @@ pub mod restricted_paths;
 pub mod search;
 pub mod security_log;
 pub mod selection;
+pub mod send_to;
 pub mod state_recovery;
 // `Cmdr > Services` has no counterpart off macOS, so there's no stub either: the
 // frontend's wrapper no-ops elsewhere (`tauri-commands/app-state.ts`).

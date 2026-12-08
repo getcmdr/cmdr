@@ -105,11 +105,11 @@ impl<R: Runtime> LateTargets<R> {
     fn apply_fact(&mut self, mtm: MainThreadMarker, root: &NSMenu, fact: Fact) -> tauri::Result<()> {
         let state = self.app.state::<MenuState<R>>();
         match fact {
-            Fact::OpenWith(choices) => {
+            Fact::OpenWith(open_with) => {
                 if let Some(pending) = &self.open_with {
-                    let map = fill_open_with_submenu(&self.app, pending, &choices.candidates, choices.always.as_ref())?;
-                    state.context.lock_ignore_poison().open_with_apps = map;
-                    land_open_with_icons(mtm, root, &pending.submenu, &choices);
+                    let picks = fill_open_with_submenu(&self.app, pending, &open_with)?;
+                    picks.store_in(&mut state.context.lock_ignore_poison());
+                    land_open_with_icons(mtm, root, &pending.submenu, &open_with);
                 }
             }
             Fact::Share(offer) => {
@@ -159,7 +159,7 @@ impl<R: Runtime> LateTargets<R> {
                     for (item, (_, label)) in group.items.iter().zip(&entries) {
                         item.set_text(label)?;
                     }
-                    state.context.lock_ignore_poison().file_provider_offer = Some(offer.clone());
+                    state.context.lock_ignore_poison().macos.file_provider_offer = Some(offer.clone());
                     group.reveal(0..shown);
                     land_provider_logos(mtm, root, &group.items[..shown], &offer);
                 }

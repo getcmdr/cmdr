@@ -45,6 +45,7 @@
         sync_presets: () => tString('stateRecovery.syncPresets.title'),
         sync_last_settings: () => tString('stateRecovery.syncLastSettings.title'),
         open_with_rules: () => tString('stateRecovery.openWithRules.title'),
+        send_to_apps: () => tString('stateRecovery.sendToApps.title'),
         launch_days: () => tString('stateRecovery.launchDays.title'),
         s3_places: () => tString('stateRecovery.s3Places.title'),
         nfs_places: () => tString('stateRecovery.nfsPlaces.title'),

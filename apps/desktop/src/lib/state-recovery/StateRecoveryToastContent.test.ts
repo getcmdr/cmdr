@@ -105,6 +105,7 @@ describe('every other file', () => {
     'sync_presets',
     'sync_last_settings',
     'open_with_rules',
+    'send_to_apps',
     'launch_days',
     's3_places',
     'nfs_places',

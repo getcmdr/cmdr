@@ -8,13 +8,6 @@
 //! actions, and Services, each built from what answered in time or as a placeholder the live menu
 //! fills in.
 
-// Both the map and its values are the macOS-only "Open with" list, so the imports
-// carry the same gate the fields do; ungated, Linux fails `-D unused-imports`.
-#[cfg(target_os = "macos")]
-use std::collections::HashMap;
-#[cfg(target_os = "macos")]
-use std::path::PathBuf;
-
 use cmdr_menu::context::file::{FileMenuFacts, file_menu};
 use cmdr_menu::context::{ContextMenuShortcuts, Slot};
 use cmdr_menu::spec::Platform;
@@ -39,7 +32,7 @@ use super::context_rows::{MenuParent, append_rows};
 #[cfg(target_os = "macos")]
 use super::file_provider_items::{append_file_provider_group, append_pending_file_provider_group};
 #[cfg(target_os = "macos")]
-use super::open_with::platform::{build_open_with_submenu, build_pending_open_with_submenu};
+use super::open_with::platform::{OpenWithPicks, build_open_with_submenu, build_pending_open_with_submenu};
 #[cfg(target_os = "macos")]
 use super::share_submenu::{build_pending_share_submenu, build_share_submenu};
 
@@ -49,13 +42,14 @@ use super::share_submenu::{build_pending_share_submenu, build_share_submenu};
 #[derive(Default)]
 pub struct FileContextInfo;
 
-/// Result of building a file context menu: the menu itself, plus (on macOS) a
-/// `bundle_id → app_path` map that the caller stores in `MenuState.context.open_with_apps`
-/// so `on_menu_event` can resolve `open-with:<bundle-id>` clicks back to an app URL.
+/// Result of building a file context menu: the menu itself, plus (on macOS) what an "Open
+/// with" click resolves its app through, which the caller stores in `MenuState.context`
+/// (`OpenWithPicks::store_in`) so `on_menu_event` can find the app behind `open-with:<bundle-id>`
+/// and `open-with-send-to:<index>`.
 pub struct ContextMenuResult<R: Runtime> {
     pub menu: Menu<R>,
     #[cfg(target_os = "macos")]
-    pub open_with_apps: HashMap<String, PathBuf>,
+    pub open_with_picks: OpenWithPicks,
     /// The parts built for facts still pending, which the live menu fills in
     /// (`context_menu_live.rs`). Empty when every fact answered in time.
     #[cfg(target_os = "macos")]
@@ -80,12 +74,12 @@ pub fn build_context_menu<R: Runtime>(
     #[cfg(target_os = "macos")]
     let mut late = LateTargets::new(app);
     #[cfg(target_os = "macos")]
-    let mut open_with_apps: HashMap<String, PathBuf> = HashMap::new();
+    let mut open_with_picks = OpenWithPicks::default();
     {
         // Every slot sits at the top level, so the filler appends to `menu` itself.
         #[cfg(target_os = "macos")]
         let mut fill =
-            |slot: Slot, _: &MenuParent<'_, R>| fill_slot(app, &menu, slot, info, &mut late, &mut open_with_apps);
+            |slot: Slot, _: &MenuParent<'_, R>| fill_slot(app, &menu, slot, info, &mut late, &mut open_with_picks);
         // `file_menu` lays out no slot off macOS.
         #[cfg(not(target_os = "macos"))]
         let mut fill = |slot: Slot, _: &MenuParent<'_, R>| {
@@ -98,7 +92,7 @@ pub fn build_context_menu<R: Runtime>(
     Ok(ContextMenuResult {
         menu,
         #[cfg(target_os = "macos")]
-        open_with_apps,
+        open_with_picks,
         #[cfg(target_os = "macos")]
         late,
     })
@@ -113,14 +107,17 @@ fn fill_slot<R: Runtime>(
     slot: Slot,
     info: &FileContextInfo,
     late: &mut LateTargets<R>,
-    open_with_apps: &mut HashMap<String, PathBuf>,
+    open_with_picks: &mut OpenWithPicks,
 ) -> tauri::Result<()> {
     match slot {
+        // ABSENT for a folder only a route serves (inside an archive): no app can read it, and a
+        // copy stands in for files only (`FactsRequest::offers_open_with`).
+        Slot::OpenWith if !info.offers_open_with => {}
         Slot::OpenWith => match &info.open_with {
-            Slow::Ready(choices) => {
-                let (submenu, map) = build_open_with_submenu(app, &choices.candidates, choices.always.as_ref())?;
+            Slow::Ready(open_with) => {
+                let (submenu, picks) = build_open_with_submenu(app, open_with)?;
                 menu.append(&submenu)?;
-                *open_with_apps = map;
+                *open_with_picks = picks;
             }
             Slow::Pending => {
                 let pending = build_pending_open_with_submenu(app)?;

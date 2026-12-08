@@ -3067,6 +3067,41 @@
   "@settings.behavior.openRules.keywords": {
     "description": "Search keywords for the \"Apps for file types\" card (settings.openRules.card.title) in Settings > Behavior > Opening files. What it does: picks which app opens files with given extensions whenever Cmdr opens them in an app (Enter on a plain file, double-click, Open in app), over the system's default app. Never shown. Search already matches its title, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
+  "settings.sendTo.card.title": "Send to",
+  "@settings.sendTo.card.title": {
+    "description": "Heading of the card in Settings > Behavior > Opening files that lists the apps remembered for the \"Send to\" part of the file context menu's \"Open with\" submenu: apps the user picked with \"Other…\" show first there next time, for folders and mixed selections too. A noun phrase, not a command. Sits under the \"Apps for file types\" card (settings.openRules.card.title). macOS only for now, so the card is absent on other platforms. Use your macOS's wording for \"Send to\" where it has one."
+  },
+  "settings.sendTo.intro": "Apps you pick with Open with → Other… show first in that menu next time, for folders too.",
+  "@settings.sendTo.intro": {
+    "description": "Explanation at the top of the \"Send to\" card (settings.sendTo.card.title) in Settings > Behavior > Opening files. \"Open with\" is the file context menu's submenu (menu.context.openWith) and \"Other…\" its last item that opens the system's app picker; use the exact labels your translation of those two menus shows. \"That menu\" is the Open with submenu. \"For folders too\" because Open with also works on folders and mixed selections."
+  },
+  "settings.sendTo.empty": "No apps yet. Pick one with Open with → Other…, and it shows here.",
+  "@settings.sendTo.empty": {
+    "description": "Shown in Settings > Behavior > Opening files, in the \"Send to\" card (settings.sendTo.card.title) instead of the list when no app is remembered yet. \"Open with\" is the file context menu's submenu (menu.context.openWith) and \"Other…\" its last item that opens the system's app picker; use the exact labels your translation of those two menus shows. \"It\" is the app the user picks. There is no Add button on purpose: apps only come from that menu."
+  },
+  "settings.sendTo.remove": "Remove",
+  "@settings.sendTo.remove": {
+    "description": "Button on each app in Settings > Behavior > Opening files, in the \"Send to\" card (settings.sendTo.card.title). Takes the app out of the list at once; it stops showing first in the Open with submenu, but the app itself stays installed. A verb."
+  },
+  "settings.sendTo.appMissing": "{appName} isn’t installed",
+  "@settings.sendTo.appMissing": {
+    "description": "Warning line under an app in Settings > Behavior > Opening files, in the \"Send to\" card (settings.sendTo.card.title), when the app can't be found anymore (uninstalled or moved). The Open with submenu skips it until it's back. No final period: it sits under the app's name like a status line.",
+    "placeholders": {
+      "appName": "the app's name as macOS shows it, for example VLC (do not translate)"
+    }
+  },
+  "settings.sendTo.announce.removed": "Removed {appName} from Send to.",
+  "@settings.sendTo.announce.removed": {
+    "description": "Spoken by screen readers after an app is removed in Settings > Behavior > Opening files, in the \"Send to\" card (settings.sendTo.card.title), since its row disappears. \"Send to\" is the card's title (settings.sendTo.card.title); keep it worded the same.",
+    "placeholders": {
+      "appName": "the removed app's name, for example VLC (do not translate)"
+    },
+    "visibility": "screenReader"
+  },
+  "settings.behavior.sendTo.keywords": "open with, send to, other, choose app, recent apps, remembered apps, folder, app list, opening files",
+  "@settings.behavior.sendTo.keywords": {
+    "description": "Search keywords for the \"Send to\" card (settings.sendTo.card.title) in Settings > Behavior > Opening files. What it does: lists the apps the user picked with Open with > Other…, which show first in that menu next time (folders too), and lets them remove one. Never shown. Search already matches its title, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
   "settings.revealHandler.description": "When another app runs “Show in Finder”, Cmdr opens that folder with the file under the cursor. Finder stays your default file manager everywhere else.",
   "@settings.revealHandler.description": {
     "description": "Help text under the \"Let other apps show files in Cmdr\" switch in Settings > Behavior > Navigation & file ops. Two sentences: what the switch does, then the honest limit (this does NOT make Cmdr replace Finder; double-clicking a folder still opens Finder). “Show in Finder” is the macOS command name and \"Finder\" the macOS file manager; use your locale's macOS wording for both. \"Cmdr\" is the product name; keep it. \"cursor\" = the highlighted row in a Cmdr file pane.",

@@ -255,10 +255,10 @@ pub struct MenuContext {
     /// `open-with:<bundle-id>` item. On Windows the key and the path are both the Shell
     /// handler's id, filled by the page's menu (`menu/page_slots/`).
     pub open_with_apps: HashMap<String, PathBuf>,
-    /// The File Provider actions the most recent file context menu offered, which an
-    /// `fp-action:<index>` click indexes into. Set when the menu is built.
+    /// What the most recent file context menu's other clicks resolve through: its File
+    /// Provider actions and its "Send to" apps (`context_menu_facts::ClickTargets`).
     #[cfg(target_os = "macos")]
-    pub file_provider_offer: Option<crate::file_system::file_provider_actions::ProviderOffer>,
+    pub macos: context_menu_facts::ClickTargets,
     /// The focused pane's `listing_id` at the time the menu was shown, so a
     /// `tag-color:N` click can refresh that listing's cache after writing tags, and
     /// an "Open with" click can ask the listing's volume whether other apps can open

@@ -15,6 +15,10 @@
      *      owns its frame and gates itself on search (`OpenRulesCard.rows.ts`). A rule on a
      *      type Enter browses says so on its row (`OpenRuleEnterNote`).
      *
+     *   3. **Send to** — `SendToCard`, the apps remembered from Open with → Other…, listed first
+     *      in that menu (folders included). Backend-owned like the rules, so it owns its frame and
+     *      gates itself on search (`SendToCard.rows.ts`).
+     *
      * The two stores stay apart (registry settings, `open-with-rules.json`); this page is
      * where both read as one decision per type. Card visibility is section-owned
      * (`anyVisible(shouldShow, ...)`), over the same `shouldShow` that gates each row.
@@ -25,6 +29,7 @@
     import SettingToggleGroup from '../components/SettingToggleGroup.svelte'
     import ArchiveEnterHint from './ArchiveEnterHint.svelte'
     import OpenRulesCard from './OpenRulesCard.svelte'
+    import SendToCard from './SendToCard.svelte'
     import type { ArchiveEnterSettingId } from '#lib/file-explorer/pane/opening/archive-enter-policy.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { getSettingDefinition } from '#lib/settings/index.js'
@@ -75,4 +80,7 @@
 
     <!-- Owns its own card frame: the rules live in the backend, not the registry. -->
     <OpenRulesCard {searchQuery} />
+
+    <!-- Owns its own card frame too: the list lives in the backend, filled from the Open with menu. -->
+    <SendToCard {searchQuery} />
 </SettingsSection>

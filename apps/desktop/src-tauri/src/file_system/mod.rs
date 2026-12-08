@@ -25,6 +25,9 @@ pub mod open_with;
 /// Asking macOS which visible dotted folders are packages.
 pub(crate) mod packages;
 pub mod restic;
+/// "Send to": the apps "Open with" remembers for folders and mixed selections. Ungated, like the
+/// open rules: the wire types cross IPC on every platform; only macOS's menu fills it.
+pub mod send_to;
 #[cfg(target_os = "macos")]
 pub mod share;
 #[cfg(target_os = "macos")]

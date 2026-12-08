@@ -2,7 +2,9 @@
 //!
 //! Each listed app's item has a stable ID of the form `open-with:<id>`; `handle_pick`
 //! prefix-matches that and resolves the app through `MenuState.context.open_with_apps`, so no
-//! path is ever encoded in a menu id. [`OPEN_WITH_OTHER_ID`] is "Other…".
+//! path is ever encoded in a menu id. [`OPEN_WITH_OTHER_ID`] is "Other…". On macOS the
+//! remembered "Send to" apps head the list (`open-with-send-to:<index>`, `platform/`), and a
+//! pick from "Other…", or of a listed app for a folder, joins them (`file_system/send_to/`).
 //!
 //! How the submenu is drawn is per OS (`platform/`): a native muda submenu on macOS, filled from
 //! LaunchServices off the main thread (`context_menu_facts.rs`, with a "Finding apps…" stand-in
@@ -58,7 +60,7 @@ pub(crate) fn handle_pick(app: &AppHandle<tauri::Wry>, id: &str) -> bool {
     use crate::ignore_poison::IgnorePoison;
     use tauri::Manager as _;
 
-    if platform::handle_always_pick(app, id) {
+    if platform::handle_always_pick(app, id) || platform::handle_send_to_pick(app, id) {
         return true;
     }
     let listed = id.strip_prefix(OPEN_WITH_ID_PREFIX);
@@ -75,6 +77,11 @@ pub(crate) fn handle_pick(app: &AppHandle<tauri::Wry>, id: &str) -> bool {
         log::warn!("Open with: no rows for {id}");
         return true;
     }
+    let picked = if listed.is_some() {
+        platform::PickedFrom::Listed
+    } else {
+        platform::PickedFrom::Other
+    };
     let target = match (listed, app_path) {
         (Some(_), Some(app_path)) => OpenWithTarget::app(app_path),
         (Some(bundle_id), None) => {
@@ -86,8 +93,47 @@ pub(crate) fn handle_pick(app: &AppHandle<tauri::Wry>, id: &str) -> bool {
             None => return true,
         },
     };
-    launch_with(app, &rows, target, &listing_id);
+    if launch_with(app, &rows, target.clone(), &listing_id) != Launch::Not {
+        platform::remember_pick(app, &target, picked);
+    }
     true
+}
+
+/// How far an "Open with" launch got, which decides whether "Send to" remembers the pick.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Launch {
+    /// The OS was handed the files.
+    Now,
+    /// A copy is being made for a row only a route serves; the app gets it when it's done (or
+    /// the main window says why not).
+    AfterCopy,
+    /// Nothing launched, and the log (or a toast) says why.
+    Not,
+}
+
+/// Whether a row only a route serves (inside an archive, a `.git` snapshot, a backup) is a
+/// folder: no app reads one, and a copy stands in for a file only. `is_folder` answers a row's
+/// kind where it's known; an unknown one reads as a file, and the launch's own check refuses it.
+pub(crate) fn routed_rows_hold_a_folder(
+    paths: &[PathBuf],
+    is_folder: impl Fn(&std::path::Path) -> Option<bool>,
+) -> bool {
+    use crate::file_viewer::open_with_extract::any_needs_extraction;
+    paths
+        .iter()
+        .any(|path| any_needs_extraction(std::slice::from_ref(path)) && is_folder(path) == Some(true))
+}
+
+/// Whether the row at `path` is a folder, as the pane's listing (`listing_id`) holds it. `None`
+/// when the listing doesn't list it (a search result, a listing gone). In memory: the cache's
+/// read lock and a name lookup, so the main thread may ask.
+pub(crate) fn listed_row_is_folder(listing_id: &str, path: &std::path::Path) -> Option<bool> {
+    let name = path.file_name()?.to_str()?;
+    let id = cmdr_listing::ListingId::new(listing_id);
+    let listings = crate::listing_host::listings();
+    let row = listings.find_file_index(&id, name, true).ok()??;
+    let entry = listings.file_at(&id, row, true).ok()??;
+    (entry.name == name).then_some(entry.is_directory)
 }
 
 /// Launches `target` on the rows an "Open with" click acts on, for both the listed apps
@@ -107,7 +153,12 @@ pub(crate) fn handle_pick(app: &AppHandle<tauri::Wry>, id: &str) -> bool {
 ///
 /// On Windows a row whose path has no plain spelling another app reads (`NoPlainPath`) launches
 /// nothing and says so (`OpenWithNoPlainPath`).
-pub(crate) fn launch_with<R: Runtime>(app: &AppHandle<R>, rows: &[String], target: OpenWithTarget, listing_id: &str) {
+pub(crate) fn launch_with<R: Runtime>(
+    app: &AppHandle<R>,
+    rows: &[String],
+    target: OpenWithTarget,
+    listing_id: &str,
+) -> Launch {
     use crate::file_system::default_app::listing_paths_reach_other_apps;
     use crate::file_viewer::open_with_extract;
 
@@ -123,24 +174,34 @@ pub(crate) fn launch_with<R: Runtime>(app: &AppHandle<R>, rows: &[String], targe
                 format_args!("not launching, the pane's volume has no OS mount behind its paths"),
             );
             announce_not_on_this_mac(app, target.app_name());
-            return;
+            return Launch::Not;
         }
         if paths.is_empty() {
             log_not_launched(&target, format_args!("no row has a file here"));
-            return;
+            return Launch::Not;
         }
         if let Err(e) = target.launch(&paths) {
             log_not_launched(&target, format_args!("didn't launch: {e}"));
             announce_launch_refused(app, e, &paths);
+            return Launch::Not;
         }
-        return;
+        return Launch::Now;
     }
     // The menu offers no "Choose another app" over such rows (`page_open_with_submenu`).
     let Some(app_path) = target.app_path().map(std::path::Path::to_path_buf) else {
         log_not_launched(&target, format_args!("a row needs a copy, and the dialog takes none"));
-        return;
+        return Launch::Not;
     };
+    // The menu offers no "Open with" over such a folder (`context_menu_facts::FactsRequest`); this
+    // holds if the listing changed under the open menu, rather than asking the copy to pull a
+    // folder.
+    if routed_rows_hold_a_folder(&paths, |path| listed_row_is_folder(listing_id, path)) {
+        let why = crate::file_system::open_with::OpenWithLaunchError::RoutedFolder;
+        log_not_launched(&target, format_args!("{why}"));
+        return Launch::Not;
+    }
     copy_then_launch(app, paths, app_path);
+    Launch::AfterCopy
 }
 
 /// Copies the rows only a route serves out to fresh read-only files, then launches the app at
@@ -258,5 +319,39 @@ fn announce_refused_copy<R: Runtime>(
     );
     if let Err(e) = notice.emit(app) {
         log::warn!("Open with: couldn't tell the main window the copy was refused: {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::routed_rows_hold_a_folder;
+    use std::path::{Path, PathBuf};
+
+    fn rows(paths: &[&str]) -> Vec<PathBuf> {
+        paths.iter().map(|row| Path::new(row).to_path_buf()).collect()
+    }
+
+    /// A folder inside an archive anywhere in the selection, not only as the right-clicked row,
+    /// keeps "Open with" off: no app reads it, and a copy stands in for files only.
+    #[test]
+    fn a_folder_inside_an_archive_anywhere_in_the_selection_counts() {
+        let selection = rows(&[
+            "/Users/test_user_1/bundle.zip/docs/report.pdf",
+            "/Users/test_user_1/bundle.zip/docs/images",
+        ]);
+        let is_folder = |path: &Path| Some(path.ends_with("images"));
+        assert!(routed_rows_hold_a_folder(&selection, is_folder));
+    }
+
+    /// A folder on the disk opens like any folder; a file inside an archive gets a copy; and a
+    /// row whose kind isn't known reads as a file, which the launch checks again.
+    #[test]
+    fn plain_folders_archived_files_and_unknown_rows_dont_count() {
+        let on_disk = rows(&["/Users/test_user_1/Photos", "/Users/test_user_1/bundle.zip/a.txt"]);
+        assert!(!routed_rows_hold_a_folder(&on_disk, |path| Some(
+            path.ends_with("Photos")
+        )));
+        let unknown = rows(&["/Users/test_user_1/bundle.zip/docs"]);
+        assert!(!routed_rows_hold_a_folder(&unknown, |_| None));
     }
 }

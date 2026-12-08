@@ -91,6 +91,10 @@
   "@stateRecovery.openWithRules.title": {
     "description": "Headline of a notice shown once: the file holding the person's own rules for opening files (each rule says which app opens files with certain extensions, like .flac files always opening in a chosen music player, set in Settings) was damaged, so no rules are saved now and files open in the system's default apps. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
   },
+  "stateRecovery.sendToApps.title": "Cmdr couldn’t read the apps it remembers for “Open with”, so the list starts empty",
+  "@stateRecovery.sendToApps.title": {
+    "description": "Headline of a notice shown once: Cmdr remembers the last few apps the person opened folders and other items with through the right-click menu's \"Open with\" (shown first in that submenu next time, and listed in Settings), and the file holding that list was damaged, so the list starts empty. Nothing else is lost. \"Open with\" is the right-click submenu's own name: use the same words as menu.context.openWith. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
   "stateRecovery.launchDays.title": "Cmdr couldn’t read its record of the days you opened it, so the count starts over",
   "@stateRecovery.launchDays.title": {
     "description": "Headline of a notice shown once: Cmdr keeps a local, never-shared list of the days it was opened (it decides when to show a few tips), and that file was damaged, so the count starts from today. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."

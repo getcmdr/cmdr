@@ -1,11 +1,12 @@
-//! macOS: "Open with" is a native submenu (muda), filled from LaunchServices' candidates, with
-//! "Other…" an `NSOpenPanel` pick of an app. The first candidate, the OS default, reads
-//! "{app} (default)", its words around the name dimmed by `context_menu_icons.rs`.
+//! macOS: "Open with" is a native submenu (muda): the remembered "Send to" apps first, then
+//! LaunchServices' candidates (minus any already above), then "Other…", an `NSOpenPanel` pick of
+//! an app, and last the rule submenu. The OS default reads "{app} (default)" in whichever group
+//! it's in, its words around the name dimmed by `context_menu_icons.rs`.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use tauri::menu::{CheckMenuItem, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{CheckMenuItem, IsMenuItem, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Runtime};
 
 use super::super::{OPEN_WITH_ID_PREFIX, OPEN_WITH_OTHER_ID, OPEN_WITH_SUBMENU_ID};
@@ -13,9 +14,35 @@ use crate::file_system::open_rules::platform::always::{
     self, ALWAYS_CURRENT_ID, ALWAYS_ID_PREFIX, ALWAYS_OTHER_ID, ALWAYS_STOP_ID, ALWAYS_SUBMENU_ID, AlwaysOpenOffer,
     AlwaysRow, ListedApp,
 };
-use crate::file_system::open_with::{AppCandidate, OpenWithLaunchError};
+use crate::file_system::open_with::{AppCandidate, OpenPanelFor, OpenWithLaunchError, OpenWithMenu};
 use crate::intl::{menu_t, menu_t_with};
+use crate::menu::MenuContext;
 use crate::menu::context_menu_slots::Placeheld;
+
+/// Menu item ID prefix for the remembered "Send to" apps, followed by the app's index in
+/// `ClickTargets::send_to_apps`. Outside the `open-with:` family on purpose: an app with no
+/// bundle id can be remembered, so the index, not an id, names it.
+pub(crate) const OPEN_WITH_SEND_TO_ID_PREFIX: &str = "open-with-send-to:";
+
+/// What a click in "Open with" resolves its app through, from the submenu as built or filled.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct OpenWithPicks {
+    /// `bundle_id → app_path` for every candidate (the rule submenu offers them all).
+    pub listed: HashMap<String, PathBuf>,
+    /// The "Send to" items' apps, by index.
+    pub send_to: Vec<PathBuf>,
+    /// Whether a row is a folder (`OpenWithMenu::rows_hold_a_folder`).
+    pub rows_hold_a_folder: bool,
+}
+
+impl OpenWithPicks {
+    /// Stores these for the clicks to come, replacing the last menu's.
+    pub(crate) fn store_in(self, context: &mut MenuContext) {
+        context.open_with_apps = self.listed;
+        context.macos.send_to_apps = self.send_to;
+        context.macos.rows_hold_a_folder = self.rows_hold_a_folder;
+    }
+}
 
 /// An app to open the files in: macOS has no open-with dialog of its own, so "Other…" picks one
 /// in a panel.
@@ -42,33 +69,46 @@ impl OpenWithTarget {
     }
 }
 
-/// "Other…" on macOS: an `NSOpenPanel` pick, `None` when cancelled. Runs on the main thread,
-/// where muda delivers the click.
-pub(crate) fn other_target(_app: &AppHandle<tauri::Wry>) -> Option<OpenWithTarget> {
-    crate::file_system::open_with::pick_app_via_open_panel().map(OpenWithTarget::app)
+/// "Other…" on macOS: an `NSOpenPanel` pick, `None` when cancelled, its message saying "items"
+/// when a row is a folder. Runs on the main thread, where muda delivers the click.
+pub(crate) fn other_target(app: &AppHandle<tauri::Wry>) -> Option<OpenWithTarget> {
+    use crate::ignore_poison::IgnorePoison;
+    use tauri::Manager as _;
+
+    let rows_hold_a_folder = app
+        .state::<crate::menu::MenuState<tauri::Wry>>()
+        .context
+        .lock_ignore_poison()
+        .macos
+        .rows_hold_a_folder;
+    let purpose = if rows_hold_a_folder {
+        OpenPanelFor::Items
+    } else {
+        OpenPanelFor::Files
+    };
+    crate::file_system::open_with::pick_app_via_open_panel(purpose).map(OpenWithTarget::app)
 }
 
-/// Builds the "Open with" submenu and returns it alongside a `bundle_id → app_path`
-/// map that the caller stores in `MenuState` so click events can resolve the launch
-/// target. `always` is the "Cmdr rule for .ext files" offer, when the selection shares one extension.
+/// Builds the "Open with" submenu and returns it alongside what its clicks resolve through,
+/// which the caller stores in `MenuState` ([`OpenWithPicks::store_in`]). The rule submenu comes
+/// with `menu.choices.always`, when the selection shares one extension.
 pub(crate) fn build_open_with_submenu<R: Runtime>(
     app: &AppHandle<R>,
-    candidates: &[AppCandidate],
-    always: Option<&AlwaysOpenOffer>,
-) -> tauri::Result<(Submenu<R>, HashMap<String, PathBuf>)> {
+    menu: &OpenWithMenu,
+) -> tauri::Result<(Submenu<R>, OpenWithPicks)> {
     let submenu = Submenu::with_id(app, OPEN_WITH_SUBMENU_ID, menu_t("menu.context.openWith"), true)?;
-    // An empty intersection (a mixed selection, or no apps registered) still gets "Other…",
-    // like Finder, so the user can pick an app by hand.
-    let (items, bundle_to_path) = candidate_items(app, candidates)?;
-    for item in &items {
-        submenu.append(item)?;
+    // No apps at all (an empty intersection, nothing remembered) still gets "Other…", like
+    // Finder, so the user can pick an app by hand.
+    let (rows, picks) = app_rows(app, menu)?;
+    for row in &rows {
+        submenu.append(row.item())?;
     }
-    if !items.is_empty() {
+    if !rows.is_empty() {
         submenu.append(&PredefinedMenuItem::separator(app)?)?;
     }
     submenu.append(&other_item(app)?)?;
-    append_always_submenu(app, &submenu, always, candidates)?;
-    Ok((submenu, bundle_to_path))
+    append_always_submenu(app, &submenu, menu.choices.always.as_ref(), &menu.choices.candidates)?;
+    Ok((submenu, picks))
 }
 
 /// The "Open with" submenu for a menu that went up before LaunchServices answered: a
@@ -87,29 +127,33 @@ pub(crate) fn build_pending_open_with_submenu<R: Runtime>(app: &AppHandle<R>) ->
     })
 }
 
-/// Swaps the late candidate list into a pending submenu, which may be open on screen, leaving
-/// the shape [`build_open_with_submenu`] would have built. Answers the `bundle_id → app_path`
-/// map for `MenuState`.
+/// Swaps the late app list into a pending submenu, which may be open on screen, leaving the
+/// shape [`build_open_with_submenu`] would have built. Answers what its clicks resolve through,
+/// for `MenuState`.
 ///
 /// ❗ Runs while the menu tracks, so it touches only the submenu and its items, never the
 /// context menu itself: muda holds that one borrowed for the whole popup.
 pub(crate) fn fill_open_with_submenu<R: Runtime>(
     app: &AppHandle<R>,
     pending: &Placeheld<R>,
-    candidates: &[AppCandidate],
-    always: Option<&AlwaysOpenOffer>,
-) -> tauri::Result<HashMap<String, PathBuf>> {
-    let (items, bundle_to_path) = candidate_items(app, candidates)?;
+    menu: &OpenWithMenu,
+) -> tauri::Result<OpenWithPicks> {
+    let (rows, picks) = app_rows(app, menu)?;
     pending.submenu.remove(&pending.placeholder)?;
-    if items.is_empty() {
+    if rows.is_empty() {
         pending.submenu.remove(&pending.separator)?;
     }
-    for (position, item) in items.iter().enumerate() {
-        pending.submenu.insert(item, position)?;
+    for (position, row) in rows.iter().enumerate() {
+        pending.submenu.insert(row.item(), position)?;
     }
     // Appended below "Other…", so nothing the pointer may be over moves.
-    append_always_submenu(app, &pending.submenu, always, candidates)?;
-    Ok(bundle_to_path)
+    append_always_submenu(
+        app,
+        &pending.submenu,
+        menu.choices.always.as_ref(),
+        &menu.choices.candidates,
+    )?;
+    Ok(picks)
 }
 
 /// A separator and the "Cmdr rule for .ext files" submenu at the end of `submenu`, when `always`
@@ -181,27 +225,69 @@ fn append_always_submenu<R: Runtime>(
     Ok(())
 }
 
-/// The candidates' items, and the `bundle_id → app_path` map a click resolves its app through.
-type CandidateItems<R> = (Vec<MenuItem<R>>, HashMap<String, PathBuf>);
+/// One row of the submenu's app part: an app, or the separator between "Send to" and the
+/// candidates.
+enum AppRow<R: Runtime> {
+    App(MenuItem<R>),
+    Separator(PredefinedMenuItem<R>),
+}
 
-/// One item per candidate, the OS default first and marked.
-fn candidate_items<R: Runtime>(app: &AppHandle<R>, candidates: &[AppCandidate]) -> tauri::Result<CandidateItems<R>> {
-    let mut items = Vec::with_capacity(candidates.len());
-    let mut bundle_to_path: HashMap<String, PathBuf> = HashMap::new();
-    for candidate in candidates {
-        let label = if candidate.is_default {
-            default_label(&candidate.display_name)
-                .into_iter()
-                .map(|part| part.text)
-                .collect()
-        } else {
-            candidate.display_name.clone()
-        };
-        let id = format!("{OPEN_WITH_ID_PREFIX}{}", candidate.bundle_id);
-        items.push(MenuItem::with_id(app, &id, &label, true, None::<&str>)?);
-        bundle_to_path.insert(candidate.bundle_id.clone(), candidate.app_path.clone());
+impl<R: Runtime> AppRow<R> {
+    fn item(&self) -> &dyn IsMenuItem<R> {
+        match self {
+            Self::App(item) => item,
+            Self::Separator(separator) => separator,
+        }
     }
-    Ok((items, bundle_to_path))
+}
+
+/// The submenu's app rows, and what a click resolves its app through.
+type AppRows<R> = (Vec<AppRow<R>>, OpenWithPicks);
+
+/// The app rows in order: the "Send to" apps, a separator, then the candidates not already
+/// above. The OS default is marked wherever it is.
+fn app_rows<R: Runtime>(app: &AppHandle<R>, menu: &OpenWithMenu) -> tauri::Result<AppRows<R>> {
+    let mut rows = Vec::new();
+    for (index, remembered) in menu.send_to.iter().enumerate() {
+        let id = format!("{OPEN_WITH_SEND_TO_ID_PREFIX}{index}");
+        rows.push(AppRow::App(app_item(app, &id, remembered)?));
+    }
+    let listed = menu.listed();
+    if !rows.is_empty() && !listed.is_empty() {
+        rows.push(AppRow::Separator(PredefinedMenuItem::separator(app)?));
+    }
+    for candidate in listed {
+        let id = format!("{OPEN_WITH_ID_PREFIX}{}", candidate.bundle_id);
+        rows.push(AppRow::App(app_item(app, &id, candidate)?));
+    }
+    let picks = OpenWithPicks {
+        listed: menu
+            .choices
+            .candidates
+            .iter()
+            .map(|candidate| (candidate.bundle_id.clone(), candidate.app_path.clone()))
+            .collect(),
+        send_to: menu
+            .send_to
+            .iter()
+            .map(|remembered| remembered.app_path.clone())
+            .collect(),
+        rows_hold_a_folder: menu.rows_hold_a_folder,
+    };
+    Ok((rows, picks))
+}
+
+/// One app's item, "(default)" after the OS default's name.
+fn app_item<R: Runtime>(app: &AppHandle<R>, id: &str, candidate: &AppCandidate) -> tauri::Result<MenuItem<R>> {
+    let label = if candidate.is_default {
+        default_label(&candidate.display_name)
+            .into_iter()
+            .map(|part| part.text)
+            .collect()
+    } else {
+        candidate.display_name.clone()
+    };
+    MenuItem::with_id(app, id, &label, true, None::<&str>)
 }
 
 /// One stretch of the OS default's label: the app's name, or the words around it that say it's

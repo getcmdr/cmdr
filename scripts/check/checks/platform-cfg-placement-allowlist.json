@@ -200,7 +200,7 @@
     },
     "apps/desktop/src-tauri/src/menu/file_context_menu.rs": {
       "negated": 3,
-      "outsideSeam": 26
+      "outsideSeam": 24
     },
     "apps/desktop/src-tauri/src/menu/install.rs": {
       "outsideSeam": 9

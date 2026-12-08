@@ -6825,6 +6825,17 @@ export const commands = {
       displayName: string
     } | null>('open_rules_pick_app'),
   /**
+   *  Every remembered app, most recently used first, with where each is now, and the list's
+   *  revision.
+   */
+  sendToList: () => __TAURI_INVOKE<SendToList>('send_to_list'),
+  /**
+   *  Forgets `app` (matched by bundle id, else path, like every app in the list). Answers the
+   *  list after; an app no longer listed is `NotListed`, and nothing changes.
+   */
+  sendToRemove: (remembered: RuleApp) =>
+    typedError<SendToList, SendToRefusal>(__TAURI_INVOKE('send_to_remove', { remembered })),
+  /**
    *  The text editors on this Mac, the system default, and which one `app_choice`
    *  names.
    *
@@ -7239,6 +7250,7 @@ export const events = {
   searchIndexReady: makeEvent<SearchIndexReadyEvent>('search-index-ready'),
   searchProgress: makeEvent<SearchProgressEvent>('search-progress'),
   securityNoticeRaised: makeEvent<SecurityNoticeRaised>('security-notice-raised'),
+  sendToChanged: makeEvent<SendToChanged>('send-to-changed'),
   serverPlaceMoved: makeEvent<ServerPlaceMoved>('server-place-moved'),
   settingsChanged: makeEvent<SettingsChanged>('settings-changed'),
   showSearchResultInFolder: makeEvent<ShowSearchResultInFolder>('show-search-result-in-folder'),
@@ -23106,6 +23118,40 @@ export type SendResult = {
 }
 
 /**
+ *  `send-to-changed`: the list changed (a menu pick, a removal in Settings), so every window
+ *  showing it reads this one, unless it already has a later revision.
+ */
+export type SendToChanged = {
+  // The list as of this change, as `send_to_list` answers it.
+  list: SendToList
+}
+
+// The whole list as of one revision: what `send_to_list` and `send_to_remove` answer.
+export type SendToList = {
+  /**
+   *  Counts the list's changes this session. An answer and an event can arrive in either
+   *  order, so a window keeps the list with the highest revision it has seen.
+   */
+  revision: number
+  // Every entry, most recently used first.
+  apps: SendToView[]
+}
+
+// Why changing the list was refused. Nothing is written.
+export type SendToRefusal =
+  // The app isn't in the list (already removed, from another click or window).
+  { kind: 'notListed' }
+
+// An entry as Settings shows it.
+export type SendToView = {
+  app: RuleApp
+  // The app's current path, or `None` when neither its bundle id nor its saved path finds it.
+  resolvedPath: string | null
+  // The app's icon as a WebP data URL, when it's found and has one.
+  icon: string | null
+}
+
+/**
  *  What approving a server card did, in the terms the dialog acts on.
  *
  *  Every refusal but `alreadyAnswered` and `unknown` gives the card back: nothing was written,
@@ -24877,6 +24923,8 @@ export type StateFile =
   | 'sync_last_settings'
   // `open-with-rules.json`: which app Cmdr opens each extension in.
   | 'open_with_rules'
+  // `send-to-apps.json`: the apps "Open with" remembers for folders (its "Send to" list).
+  | 'send_to_apps'
   // `usage.json`, the days Cmdr was opened on.
   | 'launch_days'
   // `s3_known_places.json`: saved S3 accounts and bucket places.

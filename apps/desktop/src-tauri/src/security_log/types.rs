@@ -271,6 +271,8 @@ pub enum StateFile {
     SyncLastSettings,
     /// `open-with-rules.json`: which app Cmdr opens each extension in.
     OpenWithRules,
+    /// `send-to-apps.json`: the apps "Open with" remembers for folders (its "Send to" list).
+    SendToApps,
     /// `usage.json`, the days Cmdr was opened on.
     LaunchDays,
     /// `s3_known_places.json`: saved S3 accounts and bucket places.

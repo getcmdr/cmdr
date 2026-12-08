@@ -177,6 +177,12 @@ pub fn file_menu(facts: &FileMenuFacts<'_>, platform: Platform) -> Vec<ContextRo
         rows.push(command(FILE_VIEW_ID, "menu.file.view"));
         rows.push(command(EDIT_ID, "menu.context.edit"));
         rows.push(ContextRow::Separator);
+    } else if mac {
+        // A folder has no Open, View, or Edit, so "Open with" joins `Selection` as the first
+        // group, with no separator of its own: a host that leaves the slot out (the demo, a
+        // folder only a route serves) leaves none dangling. File Explorer offers no "Open with"
+        // for a folder, so Windows doesn't either.
+        rows.push(ContextRow::Slot(Slot::OpenWith));
     }
 
     // Everything that changes WHAT is selected, between activation and the operations.

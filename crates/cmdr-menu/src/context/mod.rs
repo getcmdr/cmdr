@@ -99,7 +99,7 @@ pub enum Shortcut {
 /// them); the demo has no OS to ask and draws none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Slot {
-    /// "Open with", LaunchServices' apps for the file.
+    /// "Open with", LaunchServices' apps for the rows (files, and on macOS folders too).
     OpenWith,
     /// The seven Finder tag colors and their trailing separator.
     TagColors,

@@ -35,6 +35,7 @@ mod always_test;
 
 const _: fn(&RuleApp) -> Option<PathBuf> = find_app;
 const _: fn(&Path) -> Option<String> = app_icon;
+const _: fn() -> u64 = apps_generation;
 const _: fn(&[String]) -> Vec<OpenRuleAppChoice> = app_choices;
 const _: fn(&tauri::AppHandle) -> Option<RuleApp> = pick_app;
 
@@ -44,6 +45,10 @@ pub(crate) use imp::find_app;
 
 /// The app's icon as a WebP data URL, for a Settings row. Blocking (a local file read).
 pub(crate) use imp::app_icon;
+
+/// Moves on each time the set of installed apps may have changed (macOS: an app launched or
+/// quit), so a cache of found apps knows to look again. Always `0` where no app is ever found.
+pub(crate) use imp::apps_generation;
 
 /// The apps that open every one of `extensions` (forgiving dots and case; entries that aren't
 /// plain extensions are skipped), installed copies only, sorted by name. Blocking.

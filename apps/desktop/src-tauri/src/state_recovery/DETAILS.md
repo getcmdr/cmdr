@@ -27,9 +27,10 @@ Issue #461. Must-knows in `CLAUDE.md`.
   through `OperationLog::open`; `AgentStore::open`): only on the typed
   `NotADatabase` / `DatabaseCorrupt` code. The DB is set aside, its `-wal` and `-shm` removed, and a fresh one built. A
   rename that doesn't happen falls back to deleting, the only way to a working DB.
-- **Favorites, the recents lists, the saved-server lists, the multi-rename presets, the sync presets, the open rules**
-  (`state_file.rs`, through `read_state_file`; `sync-presets.json` is `../sync/preset_store.rs`,
-  `open-with-rules.json` `../file_system/open_rules/store.rs`): a file that
+- **Favorites, the recents lists, the saved-server lists, the multi-rename presets, the sync presets, the open rules,
+  the Send to apps** (`state_file.rs`, through `read_state_file`; `sync-presets.json` is `../sync/preset_store.rs`,
+  `open-with-rules.json` `../file_system/open_rules/store.rs`, `send-to-apps.json` `../file_system/send_to/store.rs`):
+  a file that
   can't be read (mode 000, `EIO`, bytes that aren't UTF-8), doesn't parse, or carries an unknown schema version is set
   aside, and the store starts empty. Favorites reads as `Some(empty)`, never re-seeding (`../favorites/DETAILS.md`). A
   rename that doesn't happen leaves the file and HOLDS the path: `write_state_file` refuses every write to it

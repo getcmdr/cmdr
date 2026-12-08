@@ -220,14 +220,11 @@ fn an_unknown_providers_lines_or_an_empty_offer_add_no_run() {
 #[test]
 fn open_with_is_one_run_in_its_submenu_with_a_gap_where_an_app_has_no_icon() {
     let info = FileContextInfo {
-        open_with: Slow::Ready(OpenWithChoices {
-            candidates: vec![
-                app("com.apple.Preview", true),
-                app("com.example.NoIcon", false),
-                app("com.apple.Safari", true),
-            ],
-            ..OpenWithChoices::default()
-        }),
+        open_with: Slow::Ready(open_with_of(vec![
+            app("com.apple.Preview", true),
+            app("com.example.NoIcon", false),
+            app("com.apple.Safari", true),
+        ])),
         ..FileContextInfo::default()
     };
     let mut expected = always(&[]);
@@ -237,6 +234,43 @@ fn open_with_is_one_run_in_its_submenu_with_a_gap_where_an_app_has_no_icon() {
             .to_string(),
     );
     assert_eq!(described(image_runs(&info)), expected);
+}
+
+/// "Send to" and the candidates are a separator apart, so each is its own run, and an app in
+/// "Send to" isn't drawn again below (#772). The OS default's dimmed words go on its item
+/// wherever it is.
+#[test]
+fn send_to_is_its_own_run_above_the_candidates_and_takes_the_default_mark_along() {
+    let mut finder = app("com.apple.finder", true);
+    finder.is_default = true;
+    let open_with = OpenWithMenu {
+        send_to: vec![app("com.example.Editor", true), finder.clone()],
+        ..open_with_of(vec![finder, app("com.apple.Terminal", false)])
+    };
+    let runs = open_with_runs(&open_with);
+    let described_runs = described(runs.clone());
+    assert_eq!(
+        described_runs,
+        vec![
+            "submenu open-with-submenu: open-with-send-to:0 = app icon, open-with-send-to:1 = app icon".to_string(),
+            "submenu open-with-submenu: open-with:com.apple.Terminal = nothing".to_string(),
+        ]
+    );
+    let dimmed: Vec<Option<usize>> = runs
+        .iter()
+        .map(|run| run.dimmed_label.as_ref().map(|(at, _)| *at))
+        .collect();
+    assert_eq!(dimmed, vec![Some(1), None]);
+}
+
+fn open_with_of(candidates: Vec<AppCandidate>) -> OpenWithMenu {
+    OpenWithMenu {
+        choices: crate::file_system::open_with::OpenWithChoices {
+            candidates,
+            ..Default::default()
+        },
+        ..OpenWithMenu::default()
+    }
 }
 
 #[test]

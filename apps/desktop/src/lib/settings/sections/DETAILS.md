@@ -45,9 +45,9 @@ sections compose).
   `file-explorer/pane/opening/archive-enter-policy.ts`, pinned to these registry entries and to this file by the parity
   tests there. Why one page: § "Open-with rules" below.
 - **`OpenRulesCard.svelte`** + **`OpenRuleEditor.svelte`**: the "Apps for file types" card on Opening files, Cmdr's own
-  open-with rules. Not registry settings; see § "Open-with rules" below. **`OpenRuleEnterNote.svelte`**: the line under
-  a rule whose types Enter browses inside, naming Open in app's key (`open-rules/DETAILS.md` § "Rules on a type Enter
-  browses").
+  open-with rules. Not registry settings; see § "Open-with rules" below. **`SendToCard.svelte`**: the "Send to" card
+  below it (§ "Send to"). **`OpenRuleEnterNote.svelte`**: the line under a rule whose types Enter browses inside, naming
+  Open in app's key (`open-rules/DETAILS.md` § "Rules on a type Enter browses").
 - **`AppChoiceSelect.svelte`** + **`app-choice-options.ts`**: the shell behind both rows that pick an app off this Mac.
   **`TextEditorSelect.svelte`** + **`text-editor-options.ts`**: the "Edit files in" control.
   **`TerminalAppSelect.svelte`** + **`terminal-app-options.ts`**: the "Open terminal here uses" control. See § "Rows
@@ -697,6 +697,30 @@ rule it opened on and saves wherever that rule sits now; when that rule changed 
 `listChanged` and keeps what was typed, rather than writing over another rule or dropping what the menu added.
 
 **Remove has no confirmation.** A rule is two fields to retype, and the announcement says which one went.
+
+### Send to (`SendToCard.svelte`)
+
+The third card on Opening files lists the apps remembered for the context menu's Open with → Other… (shown first in that
+submenu, folders included). Shaped like the rules card: backend-owned (`send-to-apps.json`), own `SectionCard` and
+anchor, gated on its own `SearchableRow` (`SendToCard.rows.ts`), reads on mount, renders what a removal answers, follows
+`send-to-changed`.
+
+**Decision / why no Add button.** The menu is the only way in, so the card only removes; an app picked here would lack
+the "used just now" ordering the menu gives it.
+
+**Decision / why it reuses `openWithRules`.** Both features are macOS Open with, so a second capability would always
+agree with the first.
+
+**Decision / removal by identity, newest revision wins.** `sendToRemove(app)` names the app (bundle id, else path),
+never a row: a double-click, or a list a menu pick reordered while Settings was open, would otherwise take another app.
+The row's Remove reads unavailable (`ariaDisabled`, still focusable) and ignores presses until its answer lands. Every
+answer and `send-to-changed` is a `SendToList` with a revision, and the card keeps the highest it has seen, since an
+answer and an event can arrive in either order; it listens before its first read, so a change in between isn't lost. A
+read that fails is logged and shows the empty state: there's no better place to say it, and nothing to retry by hand.
+
+**Focus and announcement.** A removal is spoken through a `LiveAnnouncer`; focus lands on the Remove now in that slot,
+else on the card heading, which takes `tabindex="-1"` for that moment and drops it on blur. Missing apps show "{appName}
+isn't installed", like rules.
 
 ### "Edit files in": the text editor row
 
