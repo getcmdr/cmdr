@@ -47,7 +47,11 @@ impl AppPathBuf {
 
 /// [`AppPath::to_text`] with escapes live or not, so both behaviors are tested today.
 pub(super) fn text_in(path: &AppPath, live: bool) -> Result<Cow<'_, str>, NotAnAppPath> {
-    let spelled = path.as_str();
+    spelled_text_in(path.as_str(), live)
+}
+
+/// [`text_in`] over any app spelling: a path's or one name's (`AppName::to_text`).
+pub(super) fn spelled_text_in(spelled: &str, live: bool) -> Result<Cow<'_, str>, NotAnAppPath> {
     if live || !escape::has_escape(spelled) {
         return Ok(Cow::Borrowed(spelled));
     }

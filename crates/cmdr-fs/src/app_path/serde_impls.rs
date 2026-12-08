@@ -23,23 +23,46 @@ use std::borrow::Cow;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use super::{AppPath, AppPathBuf};
-
-/// The text `path` crosses the wire as: [`AppPath::to_text`], or for a name no literal text
-/// spells, the value's own escaped spelling.
-fn wire_text(path: &AppPath) -> Cow<'_, str> {
-    path.to_text().unwrap_or(Cow::Borrowed(path.as_str()))
-}
+use super::{AppName, AppNameBuf, AppPath, AppPathBuf};
 
 impl Serialize for AppPath {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&wire_text(self))
+        serializer.serialize_str(&self.wire())
     }
 }
 
 impl Serialize for AppPathBuf {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&wire_text(self))
+        serializer.serialize_str(&self.wire())
+    }
+}
+
+impl Serialize for AppName {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.wire())
+    }
+}
+
+impl Serialize for AppNameBuf {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.wire())
+    }
+}
+
+/// A name reads back through the listed-text door, [`AppName::to_text`]'s exact inverse: literal
+/// while escapes aren't live, the name's own spelling once they are.
+impl<'de> Deserialize<'de> for AppNameBuf {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        AppName::from_listed_text(&text)
+            .map(Cow::into_owned)
+            .map_err(D::Error::custom)
+    }
+}
+
+impl specta::Type for AppNameBuf {
+    fn definition(types: &mut specta::Types) -> specta::datatype::DataType {
+        <String as specta::Type>::definition(types)
     }
 }
 

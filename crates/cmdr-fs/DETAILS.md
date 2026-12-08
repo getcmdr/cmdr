@@ -402,7 +402,15 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   `to_text` refuses (not Unicode, only a bridge value while escapes are off) writes its own escaped spelling, ❌ never a
   U+FFFD look-alike; read back before escapes are live it names no file, a miss rather than a wrong hit
   (`serde_impls.rs`, pinned by `text_test.rs::the_wire_writes_and_reads_the_text_pair`). In-process formats only:
-  persisted DTOs keep `String`.
+  persisted DTOs keep `String`. `AppNameBuf` is the same pair for one name (`AppName::to_text`, read back through
+  `from_listed_text`).
+- **`wire()` is the text a value crosses IPC, a store, and a log as** (`src/app_path/wire.rs`, the gate's `Display`
+  replacement): `to_text`, or for a name no literal text spells its own escaped spelling. For every value a listed row's
+  text made (`from_listed_row`, `from_listed_text`) it's that text byte for byte (property-tested in
+  `src/app_path/wire_test.rs`), so a carrier that held a `String` and now holds the typed value hands out the same
+  bytes. The `PartialEq<str>` family compares that wire text exactly, as the `String` did (❌ never a path comparison:
+  `Eq` between two app paths is component-wise), `Display` writes it too, and `LogPrivate` takes the types directly
+  (`log_private::LogText`), logging the wire text. Which site takes which form: `docs/specs/app-path-gate.md`.
 - **The shared case table**, `src/volume/path_grammar_cases.json`: the grammar rows run against both the text helpers
   and the type (both flavors, every OS); the `escapes` rows run in Rust and in the frontend
   (`apps/desktop/src/lib/path/escape.test.ts`).

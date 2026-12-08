@@ -41,6 +41,7 @@ mod serde_impls;
 mod shape;
 mod text;
 mod traits;
+mod wire;
 
 use std::borrow::Cow;
 
@@ -702,6 +703,18 @@ macro_rules! app_path {
     ($text:literal) => {
         $crate::app_path::AppPath::from_normalized($text)
             .unwrap_or_else(|why| panic!("app_path!({:?}) is no canonical app path: {why}", $text))
+    };
+}
+
+/// An app name literal, for tests: `app_name!("a.txt")` is a `&'static AppName`. Panics on a
+/// literal that isn't one plain name in app spelling (`""`, `".."`, `"a/b"`), so a converted test
+/// can't silently test a different name.
+#[cfg(any(test, feature = "testing"))]
+#[macro_export]
+macro_rules! app_name {
+    ($text:literal) => {
+        $crate::app_path::AppName::from_app_spelling($text)
+            .unwrap_or_else(|why| panic!("app_name!({:?}) is no plain app name: {why}", $text))
     };
 }
 
