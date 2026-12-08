@@ -24,6 +24,8 @@
 
 import fs from 'fs'
 import net from 'net'
+import os from 'os'
+import path from 'path'
 import { waitBudget } from './wait-budget.js'
 
 /**
@@ -62,7 +64,21 @@ function socketPath(): string {
   return process.env.CMDR_PLAYWRIGHT_SOCKET ?? '/tmp/tauri-playwright.sock'
 }
 
+/**
+ * The plugin's loopback TCP port when the launcher pinned one (`CMDR_PLAYWRIGHT_PORT`), else
+ * undefined. Windows has no Unix socket, so there the plugin listens on TCP and every
+ * connection here and in `fixtures.ts` dials the port instead of the socket.
+ */
+export function pluginTcpPort(): number | undefined {
+  const raw = process.env.CMDR_PLAYWRIGHT_PORT
+  return raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : undefined
+}
+
 function markerPath(): string {
+  // A TCP run has no socket file to sit beside, so its marker sits in the OS temp dir, keyed
+  // by the port, which is just as per-app.
+  const port = pluginTcpPort()
+  if (port !== undefined) return path.join(os.tmpdir(), `tauri-playwright-${String(port)}.dead`)
   return `${socketPath()}.dead`
 }
 
@@ -151,7 +167,11 @@ export async function probeAppAlive(
  */
 export function pingAppSocket(deadlineMs: number = APP_PROBE_DEADLINE_MS): Promise<string | null> {
   return new Promise((resolve) => {
-    const socket = net.createConnection({ path: socketPath() })
+    const port = pluginTcpPort()
+    const socket =
+      port !== undefined
+        ? net.createConnection({ host: '127.0.0.1', port })
+        : net.createConnection({ path: socketPath() })
     let settled = false
     const finish = (verdict: string | null): void => {
       if (settled) return

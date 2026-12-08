@@ -1,8 +1,20 @@
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index a50f0fe4933400d3f3d0d72cd5c60533bd1e5df6..7cd2c13b502e7bdf919a51fe77b2618e2f0d55be 100644
+index a50f0fe4933400d3f3d0d72cd5c60533bd1e5df6..ce3b5f3cfc8b098813378ebdc5957122a1a49055 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -703,6 +703,11 @@ interface TauriTestConfig {
+@@ -695,6 +695,11 @@ interface TauriTestConfig {
+     tauriFeatures?: string[];
+     /** Plugin socket path. Default: /tmp/tauri-playwright.sock */
+     mcpSocket?: string;
++    /**
++     * Plugin TCP port on 127.0.0.1, for an app already running with the plugin on TCP (Windows has
++     * no Unix socket). When set, Tauri mode connects here instead of to `mcpSocket`.
++     */
++    mcpTcpPort?: number;
+     /** Startup timeout in seconds. Default: 120 */
+     startTimeout?: number;
+     /**
+@@ -703,6 +708,11 @@ interface TauriTestConfig {
       * @example 'http://localhost:9222'
       */
      cdpEndpoint?: string;
@@ -15,7 +27,7 @@ index a50f0fe4933400d3f3d0d72cd5c60533bd1e5df6..7cd2c13b502e7bdf919a51fe77b2618e
  /**
   * Test mode selector.
 diff --git a/dist/index.js b/dist/index.js
-index dfce42c7d727c70acaa4d0172f43ffc45b551f39..8af7664e3fa6e789fd40df6cd1ba131b3ac62ff9 100644
+index dfce42c7d727c70acaa4d0172f43ffc45b551f39..0a88928383dae68626a8a4036c1e5d4b397d7b39 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -1653,10 +1653,13 @@ var TauriProcessManager = class {
@@ -35,7 +47,43 @@ index dfce42c7d727c70acaa4d0172f43ffc45b551f39..8af7664e3fa6e789fd40df6cd1ba131b
          if (config.ipcMocks) {
            await page.addInitScript(generateIpcMockScript(config.ipcMocks, config.ipcContext));
          } else {
-@@ -1765,7 +1768,11 @@ function createTauriTest(config) {
+@@ -1690,7 +1693,21 @@ function createTauriTest(config) {
+         let tauriPage;
+         try {
+           const socketPath = config.mcpSocket ?? "/tmp/tauri-playwright.sock";
+-          if (config.tauriCommand) {
++          if (config.mcpTcpPort) {
++            const deadline = Date.now() + 3e4;
++            for (; ; ) {
++              const probe = new PluginClient(void 0, config.mcpTcpPort);
++              try {
++                await probe.connect();
++                client = probe;
++                break;
++              } catch (err) {
++                probe.disconnect();
++                if (Date.now() >= deadline) throw new Error(`Port ${config.mcpTcpPort} did not accept a connection within 30000ms: ${err}`);
++                await new Promise((r) => setTimeout(r, 200));
++              }
++            }
++          } else if (config.tauriCommand) {
+             const parts = config.tauriCommand.split(" ");
+             processManager = new TauriProcessManager({
+               command: parts[0],
+@@ -1705,8 +1722,10 @@ function createTauriTest(config) {
+             const pm = new TauriProcessManager({ socketPath });
+             await pm.waitForSocket(3e4);
+           }
+-          client = new PluginClient(socketPath);
+-          await client.connect();
++          if (!client) {
++            client = new PluginClient(socketPath);
++            await client.connect();
++          }
+           const ping = await client.send({ type: "ping" });
+           if (!ping.ok) {
+             throw new Error("Plugin ping failed");
+@@ -1765,7 +1784,11 @@ function createTauriTest(config) {
            processManager?.stop();
          }
        }
