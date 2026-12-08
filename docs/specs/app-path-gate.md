@@ -40,6 +40,13 @@ point.
   crate's dev-dependencies; add it if it's missing).
 - Comparisons that already compile: `X.name == "a.txt"`, `X.name == some_string`, `X.path == cow`, `"a" == X.name`.
 - `LogPrivate::path(&X.path)` and friends take the typed fields as they are: no edit.
+- **A label row** (David, 2026-12-08): a row whose shown name isn't a file name (a git commit, stash, ref like
+  `feature/foo`, tag, or submodule; a device's, share's, or server's row) is made by
+  `FileEntry::labeled(label, path, …)` / `labeled_at_text`: `name` is the path's own last name (a root's: the label when
+  it's one plain name, else a scheme root's authority), `label` the shown text, which the wire sends as `name`. A reader
+  that shows, sorts, filters, or keys a row by the text the frontend knows it by reads `X.listed_name()` (the label or
+  `X.name.wire()`); arithmetic that addresses the file reads `X.name`. ❌ Never join a label onto a folder: a label row
+  is no addressable file. Decided in `wave1-labels-decisions.tsv`.
 
 ## The classes (half 1)
 
@@ -113,8 +120,9 @@ Each class: where it shows, the exact form, one example. `X` is the row expressi
 - **B1 row-text-ctor**: production code builds a row (`FileEntry::new`, `X.F = …`) from TEXT a backend spelled. The lead
   decides where the typed values come from (often the backend already holds an `AppPathBuf` one level up), or takes
   `FileEntry::from_listed_text` with a typed refusal, which is a behavior change for a name no row can hold.
-- **B2 label-row**: the name isn't the path's last plain name: a git stash or commit label (`stash@{0}: WIP on a/b`), a
-  volume's or share's display name on its root row, an empty placeholder in production.
+- **B2 label-row** (decided: `FileEntry::labeled`, § "The vocabulary"): the name isn't the path's last plain name: a git
+  stash or commit label (`stash@{0}: WIP on a/b`), a volume's or share's display name on its root row, an empty
+  placeholder in production.
 - **B3 hostile-cell**: a test plants a name or path no row can hold (`..`, `a/b`, `""`, a climbing path), or calls
   `InMemoryVolume::set_reported_name` with one (it panics now). The defense it pinned moved to where a backend makes the
   row; the lead rewrites or retires the pin.
@@ -156,6 +164,10 @@ Each class: where it shows, the exact form, one example. `X` is the row expressi
   targets check clean with the wave 1 label stand-ins in (`interim` column) and the `WAIT` rows untouched otherwise.
 - `app-path-gate/wave5-sites.tsv` and `app-path-gate/wave5-silent.tsv`: wave 5's compiler sites and S1/S2 regex
   candidates, listed on waves 1–4 applied with the label stand-ins in.
+- `app-path-gate/wave1-labels-decisions.tsv` (46 rows) then `app-path-gate/wave5-decisions.tsv` (164 rows): the same
+  shape, cut from the compiler-clean tree hunk by hunk (each `before` unique as the rows apply in order). Applied in
+  that order on waves 1–4 plus the `FileEntry.label` commit, the workspace checks clean (native, `wasm32` demo, clippy)
+  and the app's and every touched crate's tests pass.
 - `app-path-gate/half1-silent.tsv`: regex candidates for S1 (201) and S2 (22), an upper bound (the regex can't tell a
   row from another type's field). Line numbers drift: re-derive with the check before acting.
 
@@ -186,7 +198,18 @@ too (each crate's dev-dependencies name itself with the `testing` feature).
 - **Wave 4**: `cmdr-multi-rename`, decided whole in `wave4-decisions.tsv`.
 - **Wave 5**: the app (`apps/desktop/src-tauri`, package `cmdr`) and `cmdr-demo` (native and `wasm32`). Listed:
   `wave5-sites.tsv` (169 sites: the app 152, lib and lib test together; `cmdr-demo` 17, 11 of them on `wasm32` too) and
-  `wave5-silent.tsv` (S1 90, S2 3). The app's other test targets wait on its library.
+  `wave5-silent.tsv` (S1 90, S2 3). The app's other test targets wait on its library. Decided whole in
+  `wave5-decisions.tsv` (164 rows), applied after `wave1-labels-decisions.tsv`. Text exits of a row's SHOWN name (About,
+  the AI prompt, the agent's listing and pane state) read `listed_name()`; the rest reads `.wire()`. Two signatures
+  change: `server_entry` answers `Option` (a server row no row can hold is skipped and counted) and `share_entry`
+  answers `Result<_, NotARow>`. The drag-out hostile cell (B3) re-pins at the row door. Of the 93 silent candidates, the
+  compiler (a temporary `#[deprecated]` on `as_str`) found 22 typed, 18 of them a row's field; both S2 candidates sort
+  another type.
+- **Labels** (`wave1-labels-decisions.tsv`, 46 rows): the 10 wave 1 label rows (`FileEntry::labeled`; a commit row keeps
+  its sha as its name and sets `label` after, as it set the name), plus `cmdr-listing`'s readers of the text the
+  frontend knows a row by (sort, filter, fuzzy jump, selection, patch keys, the overlay dedupe, the index oracle) and
+  `cmdr-git`'s pins on a row's shown name, moved to `listed_name()`. ❗ Readers elsewhere (waves 1, 3, 4) still read
+  `name.wire()`; a label row reaching one reads its last name, not its label.
 
 ## The sample (half 1's 150 visible sites, all classed)
 
@@ -205,17 +228,12 @@ too (each crate's dev-dependencies name itself with the `testing` feature).
   plant `..` and `a/b` as listed names, and `patching_test`'s `a_parent_with_no_canonical_twin_still_patches_its_child`
   plants a row path holding `..`. No row can hold those now. Recommended: re-pin each at the row door
   (`FileEntry::from_listed_text` refuses `NotARow`) and keep the walk's refusal as defense in depth.
-- **B2's label rows**: a typed name can't hold `stash@{0}: WIP on a/b` or a display name with a `/`. Recommended: a
-  backend-internal `label: Option<String>` on `FileEntry` that the wire mirror writes as `name` when set, with `name`
-  the path's real last name (wire unchanged; the frontend addresses such rows by the text it was sent, so a lookup by
-  that text compares the label when one is set). Needs David's yes: it's a new field on the listing's core type.
-- **`InMemoryVolume` holds no row for a root**: `cmdr-operations`'
-  `journal_root_shape_tests:: every_root_shape_journals_each_files_source_and_destination` fails at its fixture, since
-  `create_directory_all` of `sftp://host/d` reaches the scheme root `sftp://host`, whose row has no name
-  (`keys::listed_row` refuses it), and answering `AlreadyExists` there isn't enough (`get_metadata` of the root asks for
-  the same row). Before the flip the root held an empty-named row. The same question as B2's label rows (a root's
-  display row); ❌ not relaxed in the oracle. Recommended with the label decision: the store answers a root's metadata
-  without a row.
+- **B2's label rows**: decided by David (2026-12-08), `FileEntry.label` (§ "The vocabulary"; `cmdr-fs`'s `DETAILS.md` §
+  "App paths"). The 10 wave 1 rows apply by `wave1-labels-decisions.tsv`, which also moves `cmdr-listing`'s readers of
+  the text the frontend knows a row by to `listed_name()`.
+- **`InMemoryVolume`'s root row**: decided with the labels. A scheme root (`sftp://host`) lists as a label row showing
+  the empty name it always had, standing on the root's authority (`keys::listed_row`), so `cmdr-operations`'
+  `every_root_shape_journals_each_files_source_and_destination` passes with the oracle unrelaxed.
 - **B1's refusal policy**: a hostile server listing a name no row can hold used to list it (and fail a later walk);
   `from_listed_text` refuses it at the listing. Recommended: skip and count such a row, as a walk counts a skip, ❌
   never fail the whole folder.
