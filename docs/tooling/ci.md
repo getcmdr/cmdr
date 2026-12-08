@@ -912,6 +912,9 @@ folder, enter and leave it, copy, rename, delete to the Recycle Bin (read back t
 the in-page menu bar, and Quit from it, after which the script requires the process gone with exit code 0. Task 54 of
 `docs/specs/windows-port-plan.md`.
 
+- **Runtime**: ~28 min cold (setup ~2, the `e2e`-profile build 25–26, the seven tests 11 s; run 48163412088,
+  2026-12-08), before `main` had a warm `desktop-e2e-windows` entry. The `cmdr` crate itself is about half of the build
+  and no dependency cache saves it.
 - **Non-blocking**: outside `CI OK`'s `needs` (`ciOKGateExempt` in `scripts/check/checks/ci-ok-gate.go`), so a red smoke
   shows on the PR without holding a land. Promote it into the gate once it has a green track record: drop the exemption
   and add `desktop-e2e-windows` to `ci-ok`'s `needs`.
