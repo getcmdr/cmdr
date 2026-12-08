@@ -593,7 +593,11 @@ panes off ejected volumes.
 
 The space reading (`get_volume_space`, the live readout's memo, and the NSURL resource readers behind them) is the local
 backend's: `crates/cmdr-local/DETAILS.md` § "Local volume space". `mod.rs` re-exports `get_volume_space`, the same
-reading on every OS; the seam's `live_volume_space` is the polling readout's (the memoized NSURL figure on macOS).
+reading on every OS; the seam's `live_volume_space` is the polling readout's (the memoized NSURL figure on macOS, the
+plain reading on Linux and Windows). The poller reads it for a mount inside a volume (`mount:<root>`), which no `Volume`
+answers for, so an arm answering `None` leaves the pane blank below a folder mount (#1392).
+`get_volume_space_at_nearest_folder` asks the native folder it found as a `Path`: re-reading it as app text fails on
+Windows (`C:\x` is no app path).
 
 ## The unmount approver
 

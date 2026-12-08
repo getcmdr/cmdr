@@ -429,8 +429,11 @@ pub(crate) fn mount_type_and_source_for(path: &Path) -> Option<(String, String)>
     drive_for(&path.to_string_lossy()).map(|drive| (fs_type_of(&drive), source_of(&drive)))
 }
 
-pub(crate) fn live_volume_space(_path: &str) -> Option<SpaceInfo> {
-    None
+/// The poller's reading of a disk no `Volume` answers for: a folder mount inside a drive
+/// (`mount:<root>`, #1392). `GetDiskFreeSpaceExW` on the mount folder reads the mounted volume,
+/// and it's already `statfs`-cheap, so this is the exact figure, as on Linux.
+pub(crate) fn live_volume_space(path: &str) -> Option<SpaceInfo> {
+    cmdr_local::space::get_volume_space(path)
 }
 
 #[cfg(test)]
