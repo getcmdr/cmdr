@@ -18,8 +18,9 @@
 //! - **`DetachImage`** (a mounted VHD, VHDX, or ISO): the same lock, then the backing file from
 //!   `GetStorageDependencyInformation` asked for the volume's HOST ([`BACKING_FILE_QUERY`]) while
 //!   it's still mounted, then the dismount and `DetachVirtualDisk` on the file, with the lock
-//!   held until the detach returns. A denied open, lock, or detach is `NeedsRights` (a VHD on a
-//!   fixed volume needs an administrator), ❌ never a holder's veto.
+//!   held until the detach returns. A denied open, lock, or detach is `NeedsRights`, ❌ never a
+//!   holder's veto. A detach refused for a missing privilege (1314: an unelevated VHD or VHDX)
+//!   goes to File Explorer's own Eject (`windows_shell_eject.rs`), which needs none.
 //! - **`NotPossible`** from any route reaches the person as `EjectError::OsDeclined` ("try again,
 //!   or eject it from File Explorer"), ❌ never the catch-all `Unexpected`.
 
@@ -30,7 +31,8 @@ use std::sync::Arc;
 use cmdr_fs::volume::windows_eject::{EjectRoute, RequestVerdict, request_verdict};
 use windows_sys::Win32::Devices::DeviceAndDriverInstallation::CM_Request_Device_EjectW;
 use windows_sys::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, GENERIC_READ, GENERIC_WRITE, HANDLE, MAX_PATH,
+    ERROR_ACCESS_DENIED, ERROR_PRIVILEGE_NOT_HELD, ERROR_SHARING_VIOLATION, GENERIC_READ, GENERIC_WRITE, HANDLE,
+    MAX_PATH,
 };
 use windows_sys::Win32::Storage::Vhd::{
     DETACH_VIRTUAL_DISK_FLAG_NONE, DetachVirtualDisk, GET_STORAGE_DEPENDENCY_FLAG,
@@ -192,7 +194,7 @@ impl DriveSide for WindowsDriveSide {
                 if self.route == EjectRoute::EjectMedia {
                     eject_media(&device)
                 } else {
-                    detach_image(&device, self.locks_for_writing)
+                    detach_image(root, &device, self.locks_for_writing)
                 }
             }
         }
@@ -301,7 +303,7 @@ fn eject_media(device: &[u16]) -> RequestAnswer {
     }
 }
 
-fn detach_image(device: &[u16], locks_for_writing: bool) -> RequestAnswer {
+fn detach_image(root: &str, device: &[u16], locks_for_writing: bool) -> RequestAnswer {
     // A VHD's volume locks for writing (an administrator's right on a fixed volume); an ISO's is
     // read-only. ❌ No second try with less access: after a veto it would rerun the whole backoff,
     // and after a denial it would lock nothing a VHD's writers respect.
@@ -352,17 +354,43 @@ fn detach_image(device: &[u16], locks_for_writing: bool) -> RequestAnswer {
     let image = unsafe { <OwnedHandle as std::os::windows::io::FromRawHandle>::from_raw_handle(image) };
     // SAFETY: a virtual disk handle opened for detaching.
     let detached = unsafe { DetachVirtualDisk(image.as_raw_handle() as HANDLE, DETACH_VIRTUAL_DISK_FLAG_NONE, 0) };
+    // ❗ Both go before the Shell is asked: another open handle on the image keeps a detach from
+    // succeeding, and the Shell's Eject takes its own lock on the volume.
+    drop(image);
     drop(volume);
-    match detached {
+    match after_detach(detached) {
+        AfterDetach::Answer(answer) => answer,
+        AfterDetach::AskTheShell => {
+            log::info!(target: "eject", "The image's detach needs a privilege Cmdr doesn't hold (error {detached}); asking the Shell's Eject");
+            // A drive the Shell left in place is asked about holders with Cmdr's own lock, so a
+            // file opened in the gap still reads as "in use"; a lock taken here closes at once.
+            super::windows_shell_eject::eject(root, device, || lock(device, access).err())
+        }
+    }
+}
+
+/// What a `DetachVirtualDisk` return code leads to.
+#[derive(Debug, PartialEq, Eq)]
+enum AfterDetach {
+    Answer(RequestAnswer),
+    /// `ERROR_PRIVILEGE_NOT_HELD`: an unelevated process can't detach a VHD or VHDX itself
+    /// (`SE_MANAGE_VOLUME_NAME`), but File Explorer's Eject can, with the same token
+    /// (`windows_shell_eject.rs`).
+    AskTheShell,
+}
+
+fn after_detach(code: u32) -> AfterDetach {
+    AfterDetach::Answer(match code {
         0 => RequestAnswer::Ejected,
+        ERROR_PRIVILEGE_NOT_HELD => return AfterDetach::AskTheShell,
         ERROR_ACCESS_DENIED => RequestAnswer::NeedsRights {
-            detail: format!("the image's detach was denied (error {detached})"),
+            detail: format!("the image's detach was denied (error {code})"),
         },
         ERROR_SHARING_VIOLATION => RequestAnswer::Vetoed {
-            detail: format!("the image's detach was refused (error {detached})"),
+            detail: format!("the image's detach was refused (error {code})"),
         },
         other => not_possible(format!("the image wouldn't detach (error {other})")),
-    }
+    })
 }
 
 /// How the backing-file query asks: for what HOSTS the volume. ❗ Without
@@ -463,6 +491,26 @@ mod tests {
         // Regression anchor (real-Windows check 2026-12-07): with no flag, Windows lists the images
         // stored ON the volume, so a VHD's eject named no image file and never detached.
         assert_eq!(BACKING_FILE_QUERY, GET_STORAGE_DEPENDENCY_FLAG_HOST_VOLUMES);
+    }
+
+    /// Real-Windows check 2026-12-08: an unelevated Cmdr's VHD and VHDX detach answered 1314 and
+    /// the image stayed, while File Explorer's Eject detached it with the same token.
+    #[test]
+    fn a_detach_that_needs_a_privilege_asks_the_shell() {
+        assert_eq!(after_detach(ERROR_PRIVILEGE_NOT_HELD), AfterDetach::AskTheShell);
+        assert_eq!(after_detach(0), AfterDetach::Answer(RequestAnswer::Ejected));
+        assert!(matches!(
+            after_detach(ERROR_SHARING_VIOLATION),
+            AfterDetach::Answer(RequestAnswer::Vetoed { .. })
+        ));
+        assert!(matches!(
+            after_detach(ERROR_ACCESS_DENIED),
+            AfterDetach::Answer(RequestAnswer::NeedsRights { .. })
+        ));
+        assert!(matches!(
+            after_detach(87),
+            AfterDetach::Answer(RequestAnswer::NotPossible { .. })
+        ));
     }
 
     #[test]

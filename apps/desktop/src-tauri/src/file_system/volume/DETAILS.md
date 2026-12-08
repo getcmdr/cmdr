@@ -847,7 +847,9 @@ request takes down with it (no `disk_reach`, no Eject all).
    what the tray's "Safely remove" does); a disc comes out with its drive staying (lock, dismount,
    `IOCTL_STORAGE_EJECT_MEDIA`); a mounted VHD, VHDX, or ISO detaches (lock, dismount, `DetachVirtualDisk` on its
    backing file, the lock held until the detach returns), whatever drive type it reports, the parity of a macOS disk
-   image. Never the system drive, an internal disk (a hot-plug SATA port included: Explorer offers no Eject there and a
+   image. An unelevated VHD or VHDX detach answers 1314 (no `SE_MANAGE_VOLUME_NAME`); then the lock and image handles
+   close and File Explorer's own Eject verb runs, which needs no privilege, and only a drive that actually left counts
+   (`eject/platform/windows_shell_eject.rs`). Never the system drive, an internal disk (a hot-plug SATA port included: Explorer offers no Eject there and a
    misclick takes a working disk offline), a share, a `subst`, or a RAM disk. Decision/Why per route and the API
    evidence: the two files' headers.
 2. **The unit** (`volumes/platform/windows/device_tree.rs`, read on the blocking pool under `DISK_RESOLVE_DEADLINE`):

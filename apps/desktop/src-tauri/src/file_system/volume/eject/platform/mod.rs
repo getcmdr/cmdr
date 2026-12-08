@@ -44,6 +44,10 @@ pub(super) use imp::eject_ejectable;
 #[cfg(any(target_os = "windows", test))]
 mod drive_flight;
 
+/// A VHD or VHDX that an unelevated Cmdr can't detach, ejected through File Explorer's Eject.
+#[cfg(target_os = "windows")]
+mod windows_shell_eject;
+
 /// Whether "Disconnect" on an SMB volume unmounts the OS mount under it (the unmount approver
 /// then removes the volume), or only drops the direct session, leaving any OS mount to the file
 /// manager that made it.
