@@ -4,7 +4,7 @@
       "property": "fuzz:write_sequences",
       "why": "the remote zip edit's stale-temp reap matches every file beside the archive, so an edit deletes its neighbors",
       "file": "crates/cmdr-operations/src/archive_edit/remote.rs",
-      "find": "if entry.is_directory || !entry.name.starts_with(&prefix) {",
+      "find": "if entry.is_directory || !entry.name.wire().starts_with(&prefix) {",
       "replace": "if entry.is_directory || entry.name == file_name || prefix.is_empty() {",
       "input": "fuzz/seeds/write_sequences/a-delete-inside-a-zip-rewrites-it",
       "expect": "user bytes lost"
@@ -13,8 +13,8 @@
       "property": "fuzz:write_sequences",
       "why": "the copy's stale-temp reap takes every file in the destination folder for a leftover temp, so a merge deletes files the source doesn't shadow",
       "file": "crates/cmdr-operations/src/transfer/volume/cleanup.rs",
-      "find": "&& entry.name.contains(TEMP_INFIX)",
-      "replace": "&& !entry.name.starts_with(TEMP_INFIX)",
+      "find": "&& entry.name.wire().contains(TEMP_INFIX)",
+      "replace": "&& !entry.name.wire().starts_with(TEMP_INFIX)",
       "input": "fuzz/seeds/write_sequences/a-local-disk-copies-onto-a-share",
       "expect": "dest-only file changed"
     },
