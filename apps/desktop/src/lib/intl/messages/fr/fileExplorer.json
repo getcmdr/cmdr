@@ -414,13 +414,13 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
-  "fileExplorer.typeToJump.quickFindHint": "<key></key> pour chercher dans les sous-dossiers",
-  "@fileExplorer.typeToJump.quickFindHint": {
-    "sourceHash": "0b32724"
-  },
   "fileExplorer.quickFilter.prefix": "Filtrer : ",
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"
+  },
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> pour rechercher dans les sous-dossiers",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "fc1802c"
   },
   "fileExplorer.searchResults.unavailableTitle": "Résultats de recherche indisponibles",
   "@fileExplorer.searchResults.unavailableTitle": {

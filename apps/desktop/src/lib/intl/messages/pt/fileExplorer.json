@@ -414,13 +414,13 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
-  "fileExplorer.typeToJump.quickFindHint": "<key></key> para buscar nas subpastas",
-  "@fileExplorer.typeToJump.quickFindHint": {
-    "sourceHash": "0b32724"
-  },
   "fileExplorer.quickFilter.prefix": "Filtrar: ",
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"
+  },
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> para buscar nas subpastas",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "fc1802c"
   },
   "fileExplorer.searchResults.unavailableTitle": "Os resultados da busca não estão mais disponíveis",
   "@fileExplorer.searchResults.unavailableTitle": {

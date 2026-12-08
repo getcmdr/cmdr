@@ -413,13 +413,13 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
-  "fileExplorer.typeToJump.quickFindHint": "<key></key>: keresés az almappákban",
-  "@fileExplorer.typeToJump.quickFindHint": {
-    "sourceHash": "0b32724"
-  },
   "fileExplorer.quickFilter.prefix": "Szűrés: ",
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"
+  },
+  "fileExplorer.typeToJump.quickFindHint": "<key></key>: keresés az almappákban",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "fc1802c"
   },
   "fileExplorer.searchResults.unavailableTitle": "A keresési találatok már nem érhetők el",
   "@fileExplorer.searchResults.unavailableTitle": {
