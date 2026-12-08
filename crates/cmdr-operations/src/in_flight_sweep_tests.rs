@@ -786,8 +786,8 @@ impl CaseInsensitiveServer {
         let entries = self.inner.list_directory(parent, None).await.ok()?;
         let entry = entries
             .into_iter()
-            .find(|entry| entry.name.eq_ignore_ascii_case(&name))?;
-        AppPathBuf::from_text(&entry.path).ok()
+            .find(|entry| entry.name.wire().eq_ignore_ascii_case(&name))?;
+        AppPathBuf::from_text(&entry.path.wire()).ok()
     }
 }
 
@@ -870,7 +870,7 @@ async fn an_aside_whose_name_a_case_insensitive_server_holds_in_another_case_is_
         .await
         .expect("list")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     names.sort();
     assert_eq!(

@@ -253,16 +253,17 @@ async fn plan_sources_with_context(
                 children.retain(|child| {
                     !state
                         .os_junk
-                        .leaves_out_str(&child.name, child.is_directory && !child.is_symlink)
+                        .leaves_out_str(&child.name.wire(), child.is_directory && !child.is_symlink)
                 });
                 order.sort(&mut children, |child| {
-                    (child.is_directory && !child.is_symlink, child.name.as_str())
+                    (child.is_directory && !child.is_symlink, child.name.wire())
                 });
                 // Reversed onto the stack, so the first in tree order pops first.
                 let folder = ListedFolder::new(&path);
                 for child in children.into_iter().rev() {
-                    let child_inner = format!("{inner}/{}", child.name);
-                    stack.push((child_of(&folder, &path_std, &child.name)?, child_inner, child));
+                    let child_text = child.name.wire().into_owned();
+                    let child_inner = format!("{inner}/{child_text}");
+                    stack.push((child_of(&folder, &path_std, &child_text)?, child_inner, child));
                 }
             } else {
                 let size = meta.size.ok_or_else(|| {
@@ -400,7 +401,8 @@ async fn settle_tops(
         .await?;
         tops.push((top_app, top_name, top_meta));
     }
-    TreeOrder::active(state.scope().host()).sort(&mut tops, |(_, name, meta)| (meta.is_directory, name.as_str()));
+    TreeOrder::active(state.scope().host())
+        .sort(&mut tops, |(_, name, meta)| (meta.is_directory, name.as_str().into()));
     Ok((tops, skipped))
 }
 

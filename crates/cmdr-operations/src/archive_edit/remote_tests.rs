@@ -84,7 +84,7 @@ async fn sibling_names(parent: &dyn Volume, archive_path: &Path) -> Vec<String> 
         .await
         .expect("list parent dir")
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect()
 }
 
@@ -227,7 +227,7 @@ async fn the_temp_reap_of_a_backslash_name_sweeps_its_own_folder() {
 
     let in_device = parent.list_directory(app_path!("/device"), None).await.expect("list");
     assert!(
-        !in_device.iter().any(|e| e.name.contains(".cmdr-tmp-")),
+        !in_device.iter().any(|e| e.name.wire().contains(".cmdr-tmp-")),
         "the archive's own stale temp is reaped: {in_device:?}"
     );
     let in_sub = parent
@@ -235,7 +235,7 @@ async fn the_temp_reap_of_a_backslash_name_sweeps_its_own_folder() {
         .await
         .expect("list");
     assert_eq!(
-        in_sub.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+        in_sub.iter().map(|e| e.name.wire()).collect::<Vec<_>>(),
         vec!["bundle.zip.cmdr-tmp-0000stale"],
         "the decoy folder keeps its leftover"
     );
@@ -270,17 +270,15 @@ impl Volume for HostileTempListing {
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<cmdr_fs::entry::FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let mut entries = self.inner.list_directory(path, on_progress).await?;
+            let entries = self.inner.list_directory(path, on_progress).await?;
             if path.as_str() == "/device" {
-                let mut hostile = entries
-                    .iter()
-                    .find(|e| e.name == "bundle.zip")
-                    .cloned()
-                    .expect("the archive lists");
-                hostile.name = "bundle.zip.cmdr-tmp-0000stale/../../victim.txt".to_owned();
-                hostile.path = format!("/device/{}", hostile.name);
-                hostile.modified_at = Some(now_secs() - 48 * 60 * 60);
-                entries.push(hostile);
+                // Re-pinned at the row door: a typed row can't hold a name that isn't one
+                // plain name, so a backend skips (and counts) this one and the reap never
+                // meets it. The reap's own plain-name check stays as defense in depth.
+                let name = "bundle.zip.cmdr-tmp-0000stale/../../victim.txt";
+                let refused =
+                    cmdr_fs::entry::FileEntry::from_listed_text(name, &format!("/device/{name}"), false, false);
+                assert!(matches!(refused, Err(cmdr_fs::entry::NotARow::Name(_))), "{refused:?}");
             }
             Ok(entries)
         })

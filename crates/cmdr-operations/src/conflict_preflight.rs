@@ -403,10 +403,10 @@ fn stats_from_watched_panes(
     let mut answered = Vec::new();
     for (parent, children) in by_parent {
         let listing = listings.authoritative_listing(source_volume_id, parent);
-        let by_name: HashMap<&str, &FileEntry> = listing
+        let by_name: HashMap<std::borrow::Cow<'_, str>, &FileEntry> = listing
             .iter()
             .flatten()
-            .map(|entry| (entry.name.as_str(), entry))
+            .map(|entry| (entry.name.wire(), entry))
             .collect();
         for path in children {
             match path.file_name().and_then(|name| by_name.get(name)) {

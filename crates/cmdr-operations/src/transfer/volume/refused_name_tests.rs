@@ -221,7 +221,7 @@ async fn assert_skips_each_refused_name(driver: Driver) {
         .await
         .unwrap()
         .into_iter()
-        .filter(|e| e.name.contains(".cmdr-tmp-"))
+        .filter(|e| e.name.wire().contains(".cmdr-tmp-"))
         .collect();
     assert!(leftovers.is_empty(), "{driver:?}: temps left behind: {leftovers:?}");
     let complete = events.inner.complete.lock_ignore_poison();

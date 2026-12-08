@@ -209,7 +209,7 @@ async fn abandoned_directory_child_leaves_no_partial_at_the_final_name() {
         .await
         .unwrap()
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect();
     assert!(
         !names.iter().any(|n| n == "notes.txt"),

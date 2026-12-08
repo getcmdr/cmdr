@@ -387,7 +387,7 @@ async fn refusing_a_conflict_prompt_mid_copy_sweeps_the_partials_and_reports_can
                 .now_or_never()
                 .expect("an in-memory listing never waits")
                 .expect("list the destination");
-            *dest_at_prompt.lock().unwrap() = names.into_iter().map(|e| e.name).collect();
+            *dest_at_prompt.lock().unwrap() = names.into_iter().map(|e| e.name.wire().into_owned()).collect();
         })
     });
     let config = VolumeCopyConfig::default();

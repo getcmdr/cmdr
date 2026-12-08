@@ -252,7 +252,7 @@ impl Compiled {
     ) -> Result<String, FieldGap> {
         // Composed, so a range never splits a letter from its accent in a name an
         // SMB share or HFS stores decomposed.
-        let file_name: String = entry.name.nfc().collect();
+        let file_name: String = entry.name.wire().nfc().collect();
         let (parent, grandparent) = folder_names(dir);
         self.render(&RowFacts {
             file_name: &file_name,
@@ -413,18 +413,18 @@ pub(crate) fn preview(
         .iter()
         .enumerate()
         .map(|(position, (row, entry))| {
-            let typed = edits.get(&entry.name);
+            let typed = edits.get(&entry.name.wire());
             let new_name = match typed {
                 Some(typed) => Ok(compiled.finish(typed.to_string())),
                 None => compiled.new_name(entry, dir, position, media.media(entry)),
             };
             // A row a media field has no text for keeps its name until it does.
             let (new_name, status, warning) = match new_name {
-                Err(gap) => (entry.name.clone(), gap_status(gap), None),
+                Err(gap) => (entry.name.wire().into_owned(), gap_status(gap), None),
                 Ok(new_name) => {
                     let (status, warning) = match check(&new_name, rules) {
                         Err(reason) => (RowStatus::InvalidName { reason }, None),
-                        Ok(_) if compiled.same_name(&new_name, &entry.name) => (RowStatus::Unchanged, None),
+                        Ok(_) if compiled.same_name(&new_name, &entry.name.wire()) => (RowStatus::Unchanged, None),
                         Ok(warning) => (RowStatus::Ready, warning),
                     };
                     (new_name, status, warning)
@@ -432,7 +432,7 @@ pub(crate) fn preview(
             };
             PreviewRow {
                 row: *row,
-                old_name: entry.name.clone(),
+                old_name: entry.name.wire().into_owned(),
                 new_name,
                 status,
                 icon_id: Some(entry.icon_id.clone()),
@@ -465,7 +465,7 @@ pub fn preview_names(
     edits: &NameEdits,
     media: &dyn MediaLookup,
 ) -> Vec<PreviewRow> {
-    let by_name: HashMap<&str, &FileEntry> = siblings.iter().map(|e| (e.name.as_str(), e)).collect();
+    let by_name: HashMap<Cow<'_, str>, &FileEntry> = siblings.iter().map(|e| (e.name.wire(), e)).collect();
     let mut present: Vec<(usize, &FileEntry)> = Vec::with_capacity(names.len());
     let mut missing: Vec<usize> = Vec::new();
     for (row, name) in names.iter().enumerate() {
@@ -509,7 +509,7 @@ struct Claim {
 /// is linear, never a pass per link.
 fn settle(preview: &mut [PreviewRow], siblings: &[FileEntry]) {
     let (claims, mut staying) = {
-        let names: HashSet<&str> = siblings.iter().map(|s| s.name.as_str()).collect();
+        let names: HashSet<Cow<'_, str>> = siblings.iter().map(|s| s.name.wire()).collect();
         let claims: Vec<Claim> = preview
             .iter()
             .enumerate()
@@ -526,8 +526,8 @@ fn settle(preview: &mut [PreviewRow], siblings: &[FileEntry]) {
         let leaving: HashSet<&str> = claims.iter().map(|c| preview[c.index].old_name.as_str()).collect();
         let staying: HashSet<String> = siblings
             .iter()
-            .filter(|s| !leaving.contains(s.name.as_str()))
-            .map(|s| fold(&s.name))
+            .filter(|s| !leaving.contains(&*s.name.wire()))
+            .map(|s| fold(&s.name.wire()))
             .collect();
         (claims, staying)
     };

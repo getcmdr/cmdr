@@ -45,7 +45,7 @@ async fn names_in(volume: &InMemoryVolume, dir: &str) -> Vec<String> {
         .await
         .unwrap_or_else(|e| panic!("list {dir}: {e:?}"))
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect();
     names.sort();
     names

@@ -57,7 +57,7 @@ async fn sibling_names(parent: &dyn Volume, archive_path: &Path) -> Vec<String> 
         .await
         .expect("list parent dir")
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect()
 }
 

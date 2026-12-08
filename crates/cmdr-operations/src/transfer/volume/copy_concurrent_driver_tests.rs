@@ -498,7 +498,7 @@ async fn a_swap_whose_stream_fails_leaves_the_original_whole() {
         .await
         .unwrap()
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .filter(|name| name.contains(STAGING_TEMP_MARKER))
         .collect();
     assert!(leftovers.is_empty(), "the write took its own temp away: {leftovers:?}");
@@ -1019,7 +1019,7 @@ async fn a_sibling_landing_when_another_source_fails_lands_and_is_recorded() {
         .await
         .unwrap()
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .filter(|name| name.contains(STAGING_TEMP_MARKER))
         .collect();
     assert!(leftovers.is_empty(), "no temp left behind: {leftovers:?}");

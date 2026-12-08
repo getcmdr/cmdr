@@ -852,9 +852,9 @@ async fn the_stale_temp_reap_skips_what_the_ledger_records_however_old_it_looks(
         !volume.exists(&AppPath::legacy_unchecked(&orphan)).await,
         "an unrecorded temp that old is still a leftover, and goes"
     );
-    let names: Vec<&str> = listing.iter().map(|entry| entry.name.as_str()).collect();
+    let names: Vec<std::borrow::Cow<'_, str>> = listing.iter().map(|entry| entry.name.wire()).collect();
     assert!(
-        names.contains(&"streaming.mov.cmdr-tmp-1111") && names.contains(&"landing.mov.cmdr-tmp-2222"),
+        names.contains(&"streaming.mov.cmdr-tmp-1111".into()) && names.contains(&"landing.mov.cmdr-tmp-2222".into()),
         "and what the reap kept is still in the listing it hands back: {names:?}"
     );
 }
@@ -879,11 +879,13 @@ impl Volume for HostileTempListing {
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let mut entries = self.inner.list_directory(path, on_progress).await?;
-            let mut hostile = entries.first().cloned().expect("the seeded temp lists");
-            hostile.name = "photo.jpg.cmdr-tmp-1111/../../victim.txt".to_owned();
-            hostile.path = format!("/album/{}", hostile.name);
-            entries.push(hostile);
+            let entries = self.inner.list_directory(path, on_progress).await?;
+            // Re-pinned at the row door: a typed row can't hold a name that isn't one plain
+            // name, so a backend skips (and counts) this one and the reap never meets it. The
+            // reap's own plain-name check stays as defense in depth.
+            let name = "photo.jpg.cmdr-tmp-1111/../../victim.txt";
+            let refused = FileEntry::from_listed_text(name, &format!("/album/{name}"), false, false);
+            assert!(matches!(refused, Err(cmdr_fs::entry::NotARow::Name(_))), "{refused:?}");
             Ok(entries)
         })
     }

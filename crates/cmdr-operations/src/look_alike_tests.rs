@@ -17,7 +17,7 @@ const CAFE_NFC: &str = "caf\u{e9}.txt";
 const CAFE_NFD: &str = "cafe\u{301}.txt";
 
 fn entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/dir/{name}"), false, false)
+    FileEntry::test_row(name, format!("/dir/{name}"), false, false)
 }
 
 #[test]

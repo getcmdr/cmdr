@@ -235,7 +235,7 @@ pub(super) async fn where_it_lands(
     };
     let look_alike_at = |entry: Box<FileEntry>| -> Result<Landing, VolumeError> {
         Ok(Landing::Taken {
-            path: join_under(&under, &AppName::from_listed_text(&entry.name)?)?,
+            path: join_under(&under, entry.name.as_app_name())?,
             entry,
         })
     };

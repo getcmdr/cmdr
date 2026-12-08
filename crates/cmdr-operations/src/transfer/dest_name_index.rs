@@ -73,7 +73,7 @@ impl DestNameIndex {
     pub(super) fn build(entries: Vec<FileEntry>) -> Self {
         let mut by_folded: HashMap<String, Vec<FileEntry>> = HashMap::with_capacity(entries.len());
         for entry in entries {
-            by_folded.entry(fold(&entry.name)).or_default().push(entry);
+            by_folded.entry(fold(&entry.name.wire())).or_default().push(entry);
         }
         Self { by_folded }
     }

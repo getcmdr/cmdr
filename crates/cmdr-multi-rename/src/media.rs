@@ -316,7 +316,8 @@ impl SessionMedia {
     /// rename order, a folder or any other file `NotMedia`. Nothing reads until
     /// [`start`](Self::start).
     pub fn seed(session_id: &str, dir: PathBuf, names: &[String], entries: &[FileEntry]) -> Self {
-        let by_name: HashMap<&str, &FileEntry> = entries.iter().map(|e| (e.name.as_str(), e)).collect();
+        let by_name: HashMap<std::borrow::Cow<'_, str>, &FileEntry> =
+            entries.iter().map(|e| (e.name.wire(), e)).collect();
         let mut files = HashMap::with_capacity(names.len());
         let mut queue = VecDeque::new();
         for name in names {
@@ -708,14 +709,14 @@ pub struct Lookup {
 impl MediaLookup for Lookup {
     fn media(&self, entry: &FileEntry) -> RowMedia<'_> {
         let stamp = Stamp::of(entry);
-        match self.files.get(entry.name.as_str()) {
+        match self.files.get(&*entry.name.wire()) {
             Some(cached) if !cached.state.is_media() => RowMedia::NotMedia,
             Some(cached) if cached.stamp == stamp => cached.state.row_media(),
             // Changed since it was read, or new to the cache: read it (again).
-            _ if !entry.is_directory && is_media_name(&entry.name) => {
+            _ if !entry.is_directory && is_media_name(&entry.name.wire()) => {
                 self.changed
                     .borrow_mut()
-                    .push((entry.name.clone(), entry.is_directory, stamp));
+                    .push((entry.name.wire().into_owned(), entry.is_directory, stamp));
                 RowMedia::Reading
             }
             _ => RowMedia::NotMedia,

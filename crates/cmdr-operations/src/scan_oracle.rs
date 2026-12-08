@@ -219,7 +219,7 @@ impl OracleScan<'_> {
             // An OS junk file the transfer leaves out is no part of it (#314, #1305).
             if self
                 .os_junk
-                .leaves_out_str(&entry.name, entry.is_directory && !entry.is_symlink)
+                .leaves_out_str(&entry.name.wire(), entry.is_directory && !entry.is_symlink)
             {
                 continue;
             }

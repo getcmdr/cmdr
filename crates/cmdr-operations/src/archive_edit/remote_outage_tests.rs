@@ -240,7 +240,7 @@ impl Ran {
             .await
             .unwrap()
             .into_iter()
-            .map(|entry| entry.name)
+            .map(|entry| entry.name.wire().into_owned())
             .collect();
         names.sort();
         names

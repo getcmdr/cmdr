@@ -288,7 +288,7 @@ impl FlakyDest {
             .await
             .unwrap_or_default()
             .into_iter()
-            .map(|e| e.name)
+            .map(|e| e.name.wire().into_owned())
             .collect()
     }
 
@@ -720,7 +720,7 @@ impl TierOneWitnessDest {
             .await
             .unwrap_or_default()
             .into_iter()
-            .map(|e| e.name)
+            .map(|e| e.name.wire().into_owned())
             .collect()
     }
 

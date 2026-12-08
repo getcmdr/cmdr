@@ -201,8 +201,8 @@ async fn asides_in(volume: &InMemoryVolume, folder: &str) -> Vec<String> {
         .await
         .unwrap()
         .into_iter()
-        .filter(|entry| entry.name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER))
-        .map(|entry| entry.path)
+        .filter(|entry| entry.name.wire().contains(cmdr_fs::staging::STAGING_ASIDE_MARKER))
+        .map(|entry| entry.path.wire().into_owned())
         .collect()
 }
 

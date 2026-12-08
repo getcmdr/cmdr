@@ -125,8 +125,8 @@ impl Share {
             .await
             .unwrap()
             .into_iter()
-            .filter(|entry| entry.name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER))
-            .map(|entry| crate::testing::engine_path_of(&AppPath::from_listed_row(&entry.path).expect("a listed row")))
+            .filter(|entry| entry.name.wire().contains(cmdr_fs::staging::STAGING_ASIDE_MARKER))
+            .map(|entry| crate::testing::engine_path_of(entry.path.as_app_path()))
             .collect()
     }
 

@@ -424,7 +424,7 @@ pub(super) async fn reap_stale_transfer_temps(
     let mut survivors = Vec::with_capacity(entries.len());
     for entry in entries {
         let is_stale_temp = !entry.is_directory
-            && entry.name.contains(TEMP_INFIX)
+            && entry.name.wire().contains(TEMP_INFIX)
             && entry
                 .modified_at
                 .is_some_and(|modified| now_secs.saturating_sub(modified) >= min_age_secs);
@@ -432,8 +432,8 @@ pub(super) async fn reap_stale_transfer_temps(
         // (`<temp>/../../x`) joins onto a path outside `dir`, so it's never reaped.
         // It joins as a listed name (the typed join): `Path::join` put a `\` between
         // a remote folder and the name on Windows, so a real temp was never reaped.
-        let temp_app = match AppName::from_app_spelling(&entry.name) {
-            Ok(_) => ListedName::new(&entry.name)
+        let temp_app = match AppName::from_app_spelling(&entry.name.wire()) {
+            Ok(_) => ListedName::new(&entry.name.wire())
                 .ok()
                 .and_then(|name| name.under(dir_app).ok()),
             Err(_) => None,

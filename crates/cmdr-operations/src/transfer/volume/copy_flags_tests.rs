@@ -167,7 +167,7 @@ async fn an_overwrite_lands_locked_at_the_name_it_replaced() {
         .await
         .unwrap()
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     assert_eq!(names, vec!["notes.txt".to_string()], "no temp left behind");
 }

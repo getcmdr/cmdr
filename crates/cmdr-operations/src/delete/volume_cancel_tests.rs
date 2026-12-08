@@ -210,8 +210,8 @@ fn make_file_entry(name: &str, parent: &str, is_dir: bool) -> cmdr_fs::entry::Fi
         permissions: if is_dir { 0o755 } else { 0o644 },
         owner: "test".to_string(),
         group: "staff".to_string(),
-        ..cmdr_fs::entry::FileEntry::new(
-            name.to_string(),
+        ..cmdr_fs::entry::FileEntry::test_row(
+            name,
             format!("{}/{}", parent.trim_end_matches('/'), name),
             is_dir,
             false,

@@ -67,12 +67,12 @@ impl StepContext<'_> {
         while let Some(folder) = folders.pop() {
             for entry in archive.list_directory(app(&folder), None).await.unwrap_or_default() {
                 if entry.is_directory {
-                    folders.push(entry.path.clone());
+                    folders.push(entry.path.wire().into_owned());
                 }
                 entries.push(entry);
             }
         }
-        entries.sort_by(|a, b| a.path.cmp(&b.path));
+        entries.sort_by(|a, b| a.path.wire().cmp(&b.path.wire()));
         entries
     }
 
@@ -95,7 +95,7 @@ impl StepContext<'_> {
                 .await
                 .into_iter()
                 .filter(|entry| entry.is_directory)
-                .map(|entry| entry.path),
+                .map(|entry| entry.path.wire().into_owned()),
         );
         let dest = folders[usize::from(step.to) % folders.len()].clone();
         let is_move = step.kind == StepKind::MoveIntoZip;
@@ -267,7 +267,7 @@ impl StepContext<'_> {
                     entries
                         .iter()
                         .filter(|entry| entry.is_directory)
-                        .map(|entry| entry.path.clone()),
+                        .map(|entry| entry.path.wire().into_owned()),
                 );
                 let parent = &folders[usize::from(step.to) % folders.len()];
                 let path = free_name(&format!("{parent}/new folder"), "", &taken);
@@ -317,10 +317,10 @@ impl StepContext<'_> {
 fn depth_two(entries: &[FileEntry]) -> Vec<(AppPathBuf, bool)> {
     entries
         .iter()
-        .filter(|entry| inner(&entry.path).split('/').count() <= 2)
+        .filter(|entry| inner(&entry.path.wire()).split('/').count() <= 2)
         .filter_map(|entry| {
             Some((
-                AppPathBuf::parse(&entry.path, PathFlavor::Posix).ok()?,
+                AppPathBuf::parse(&entry.path.wire(), PathFlavor::Posix).ok()?,
                 entry.is_directory,
             ))
         })

@@ -361,13 +361,9 @@ impl Ran {
         while let Some(dir) = dirs.pop() {
             for entry in self.dest_inner.list_directory(&dir, None).await.unwrap() {
                 if entry.is_directory {
-                    dirs.push(
-                        AppPath::from_listed_row(&entry.path)
-                            .expect("a listed row")
-                            .into_owned(),
-                    );
-                } else if entry.name.contains(".cmdr-tmp-") {
-                    found.push(entry.path);
+                    dirs.push(entry.path.as_app_path().to_owned());
+                } else if entry.name.wire().contains(".cmdr-tmp-") {
+                    found.push(entry.path.wire().into_owned());
                 }
             }
         }
@@ -687,12 +683,8 @@ async fn a_name_that_takes_nothing_rescues_the_new_bytes_and_keeps_the_original_
             .await
             .unwrap()
             .into_iter()
-            .filter(|entry| entry.name.contains(".cmdr-temp-"))
-            .map(|entry| {
-                AppPath::from_listed_row(&entry.path)
-                    .expect("a listed row")
-                    .into_owned()
-            })
+            .filter(|entry| entry.name.wire().contains(".cmdr-temp-"))
+            .map(|entry| entry.path.as_app_path().to_owned())
             .collect();
         let [aside] = asides.as_slice() else {
             panic!("{label}: ❗ exactly one aside holds the original: {asides:?}");
@@ -900,12 +892,8 @@ async fn a_concurrent_task_dropped_mid_swap_keeps_the_original_for_the_sweep_to_
         .await
         .unwrap()
         .into_iter()
-        .filter(|entry| entry.name.contains(".cmdr-temp-"))
-        .map(|entry| {
-            AppPath::from_listed_row(&entry.path)
-                .expect("a listed row")
-                .into_owned()
-        })
+        .filter(|entry| entry.name.wire().contains(".cmdr-temp-"))
+        .map(|entry| entry.path.as_app_path().to_owned())
         .collect();
     let [aside] = asides.as_slice() else {
         panic!("❗ exactly one aside holds the original: {asides:?}");

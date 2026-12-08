@@ -174,16 +174,17 @@ impl Snapshot {
         let name = store.name().to_owned();
         self.insert_volume(&name);
         for entry in store.held_entries() {
+            let path = entry.path.wire();
             let node = if entry.is_directory {
                 Node::Dir
             } else {
-                let bytes = read_store_file(store, &entry.path).await;
-                if is_archive_name(&entry.path)
-                    && let Some(entries) = archive::expand(store, &entry.path, &bytes, host).await
+                let bytes = read_store_file(store, &path).await;
+                if is_archive_name(&path)
+                    && let Some(entries) = archive::expand(store, &path, &bytes, host).await
                 {
-                    self.insert(&name, &entry_path(&entry.path, ""), Node::Dir);
+                    self.insert(&name, &entry_path(&path, ""), Node::Dir);
                     for (inner, node) in entries {
-                        self.insert(&name, &entry_path(&entry.path, &inner), node);
+                        self.insert(&name, &entry_path(&path, &inner), node);
                     }
                 }
                 Node::File {
@@ -191,7 +192,7 @@ impl Snapshot {
                     modified: entry.modified_at,
                 }
             };
-            self.insert(&name, &entry.path, node);
+            self.insert(&name, &path, node);
         }
     }
 

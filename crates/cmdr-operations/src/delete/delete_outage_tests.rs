@@ -499,7 +499,7 @@ async fn a_selected_file_its_pane_listing_describes_costs_no_stat() {
     let volume_id = "delete-pane-hint";
     engine.volumes().register(volume_id, watched.clone() as Arc<dyn Volume>);
     panes.show_volume(volume_id, watched.clone() as Arc<dyn Volume>);
-    let mut listed = cmdr_fs::entry::FileEntry::new("b.txt".to_string(), "/dir/b.txt".to_string(), false, false);
+    let mut listed = cmdr_fs::entry::FileEntry::test_row("b.txt", "/dir/b.txt", false, false);
     listed.size = Some(4);
     let _listing = cmdr_listing::testing::TestListing::new()
         .volume(volume_id)

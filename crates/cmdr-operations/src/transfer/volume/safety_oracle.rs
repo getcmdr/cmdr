@@ -62,7 +62,7 @@ pub(super) async fn collect_paths(vol: &Arc<dyn Volume>, root: &str) -> Vec<Stri
             if entry.is_directory {
                 format!("{}/", entry.path)
             } else {
-                entry.path
+                entry.path.wire().into_owned()
             }
         })
         .collect();
@@ -78,7 +78,7 @@ pub(super) async fn collect_contents(vol: &Arc<dyn Volume>, root: &str) -> Vec<V
     let mut out = Vec::new();
     for entry in walk_entries(vol, root).await {
         if !entry.is_directory
-            && let Some(bytes) = try_read_all(vol, &entry.path).await
+            && let Some(bytes) = try_read_all(vol, &entry.path.wire()).await
         {
             out.push(bytes);
         }
@@ -99,7 +99,7 @@ async fn walk_entries(vol: &Arc<dyn Volume>, root: &str) -> Vec<cmdr_fs::entry::
         };
         for entry in entries {
             if entry.is_directory {
-                stack.push(entry.path.clone());
+                stack.push(entry.path.wire().into_owned());
             }
             out.push(entry);
         }

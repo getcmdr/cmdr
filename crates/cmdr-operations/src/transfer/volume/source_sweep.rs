@@ -331,7 +331,7 @@ impl Sweep<'_> {
                     Ok(EntryKind::File) => match self.ledger.files.get(&*path_app) {
                         // An OS junk file the move left out (#314, #1305): this folder's
                         // own metadata, so it goes if the folder does.
-                        None if self.ledger.os_junk.leaves_out_str(&entry.name, false) => {
+                        None if self.ledger.os_junk.leaves_out_str(&entry.name.wire(), false) => {
                             husk_app.push(path_app.into_owned());
                             husk.push(path);
                             Ok(false)

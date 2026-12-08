@@ -482,7 +482,7 @@ async fn rename_target(
         // The look-alike's own name, joined typed; one with no typed join stays taken.
         Ok(NewEntry::Taken(entry)) if force => to
             .parent()
-            .and_then(|dir| crate::wire_paths::seam_child(dir, &entry.name).ok())
+            .and_then(|dir| crate::wire_paths::seam_child(dir, &entry.name.wire()).ok())
             .ok_or_else(|| MutationError::AlreadyExists { name: name_of(&to) }),
         Ok(NewEntry::Taken(_) | NewEntry::Ambiguous) => Err(MutationError::AlreadyExists { name: name_of(&to) }),
         Err(error) => Err(MutationError::Volume { error }),

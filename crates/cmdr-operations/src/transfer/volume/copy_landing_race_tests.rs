@@ -181,7 +181,7 @@ async fn assert_theirs_survives(dest: &TakenAtLanding, error: &WriteOperationErr
         .await
         .expect("listing the destination")
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .filter(|n| n.contains(".cmdr-tmp-"))
         .collect();
     assert!(leftovers.is_empty(), "no staging may be left behind: {leftovers:?}");
@@ -275,7 +275,7 @@ async fn assert_each_landed_once(inner: &InMemoryVolume, nas: &OutageVolume, nam
         .await
         .expect("listing the destination")
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect();
     listed.sort();
     let mut expected: Vec<String> = names.iter().map(|n| (*n).to_owned()).collect();

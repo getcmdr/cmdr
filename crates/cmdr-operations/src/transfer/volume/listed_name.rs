@@ -162,12 +162,13 @@ pub(crate) fn shown_under(dir: &AppPath, name: &str) -> AppPathBuf {
 /// back, which re-escapes a live escape as literal text once escapes are live.
 /// Borrowed for a plain row; byte for byte the bridge's value of canonical text.
 ///
-/// A row holding a `..` name (a climbing path a hostile server or archive listed) is
-/// refused as that child's name, ❌ never walked. An archive's relative inner row
-/// (`dir/a.txt`) walks as the bridge passed it. ❗ An absolute row outside the listed
-/// folder passes as it always did (#1444).
+/// A row holding a `..` name (a climbing path a hostile server or archive listed) never
+/// reaches here: the row door refuses it where the backend lists it
+/// (`FileEntry::from_listed_text`), so the field is the typed value already. An archive's
+/// relative inner row (`dir/a.txt`) walks as the bridge passed it. ❗ An absolute row
+/// outside the listed folder passes as it always did (#1444).
 pub(crate) fn listed_path(entry: &FileEntry) -> Result<Cow<'_, AppPath>, VolumeError> {
-    AppPath::from_listed_row(&entry.path).map_err(|_| VolumeError::from(NotAChildName(entry.name.clone())))
+    Ok(Cow::Borrowed(entry.path.as_app_path()))
 }
 
 /// A `std::path` value the driver hands in, in the volume's spelling: the

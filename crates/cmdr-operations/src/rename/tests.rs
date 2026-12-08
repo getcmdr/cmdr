@@ -694,10 +694,12 @@ impl Volume for CaseFoldingVolume {
             let entries = self.inner.list_directory(dir, None).await?;
             let found = entries
                 .into_iter()
-                .find(|entry| entry.name.eq_ignore_ascii_case(asked))
+                .find(|entry| entry.name.wire().eq_ignore_ascii_case(asked))
                 .ok_or_else(|| VolumeError::NotFound(path.as_str().to_string()))?;
             Ok(FileEntry {
-                name: asked.to_string(),
+                name: app_path::AppName::from_listed_text(asked)
+                    .expect("a listed name")
+                    .into_owned(),
                 ..found
             })
         })

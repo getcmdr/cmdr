@@ -273,13 +273,13 @@ impl MergeLevel {
                     .and_then(|name| name.under(dest_dir_app))
                     .map_err(|e| map_rename_error(&child_source, e))
             };
-            let asked = under(&entry.name)?;
+            let asked = under(&entry.name.wire())?;
             // A look-alike is a hit on the entry that's there, addressed by ITS
             // name from here on. A move keeps the name it moves, so a free name is
             // never respelled.
-            let (child_dest, dest_hit) = match dest_index.lookup(Some(&entry.name)) {
+            let (child_dest, dest_hit) = match dest_index.lookup(Some(&*entry.name.wire())) {
                 DestLookup::Present(hit) => (asked, Some(*hit)),
-                DestLookup::LookAlike(hit) => (under(&hit.name)?, Some(*hit)),
+                DestLookup::LookAlike(hit) => (under(&hit.name.wire())?, Some(*hit)),
                 DestLookup::Ambiguous => {
                     return Err(WriteOperationError::DestinationExists {
                         path: failed_path_text(&asked),
@@ -301,7 +301,7 @@ impl MergeLevel {
             let merges_into = if let Some(_hit) = dest_hit {
                 // File or cross-type clash: consult the file policy.
                 let (decision, aside) = resolve_child(ctx, &child_source, entry, &child_dest).await?;
-                resolved_children.insert(entry.name.clone(), decision.clone());
+                resolved_children.insert(entry.name.wire().into_owned(), decision.clone());
                 apply_child_decision(ctx, entry, &child_source, decision, aside, note_both_halves).await?
             } else {
                 // No exact-match hit: try a plain rename. A whole subtree (or symlink, or
@@ -371,7 +371,7 @@ async fn late_detected_collision(
     resolved_children: &mut HashMap<String, MergeChildResolution>,
     note_both_halves: &NoteBothHalves<'_>,
 ) -> Result<Option<MergeInto>, WriteOperationError> {
-    if let Some(stored) = resolved_children.get(&entry.name).cloned() {
+    if let Some(stored) = resolved_children.get(&*entry.name.wire()).cloned() {
         // We already prompted/decided for this child; its rename collided on the
         // case-folded name. Finalize the stored decision — NEVER re-prompt. Its
         // aside, if it had one, went with the first attempt.
@@ -382,11 +382,11 @@ async fn late_detected_collision(
     // locate the case-folded sibling and learn its type. The app path's own split:
     // a POSIX server's `a\b` is one name on every host.
     let dest_parent = child_dest.parent().unwrap_or(child_dest);
-    let target_name = entry.name.to_lowercase();
+    let target_name = entry.name.wire().to_lowercase();
     let dest_entry = volume_list(ctx, dest_parent)
         .await?
         .into_iter()
-        .find(|e| e.name.to_lowercase() == target_name);
+        .find(|e| e.name.wire().to_lowercase() == target_name);
 
     if merges_as_a_directory(entry) && dest_entry.as_ref().is_some_and(merges_as_a_directory) {
         // Case-folded dir-vs-dir: merge like any other dir-dir, targeting the
@@ -394,7 +394,7 @@ async fn late_detected_collision(
         // backend already has.
         let actual_dest = dest_entry
             .as_ref()
-            .and_then(|d| sibling_named(dest_parent, &d.name))
+            .and_then(|d| sibling_named(dest_parent, &d.name.wire()))
             .unwrap_or_else(|| child_dest.to_owned());
         return Ok(Some(MergeInto {
             source: child_source.to_owned(),
@@ -406,10 +406,10 @@ async fn late_detected_collision(
     // path so an Overwrite/Rename acts on the entry the backend really holds.
     let actual_dest = dest_entry
         .as_ref()
-        .and_then(|d| sibling_named(dest_parent, &d.name))
+        .and_then(|d| sibling_named(dest_parent, &d.name.wire()))
         .unwrap_or_else(|| child_dest.to_owned());
     let (decision, aside) = resolve_child(ctx, child_source, entry, &actual_dest).await?;
-    resolved_children.insert(entry.name.clone(), decision.clone());
+    resolved_children.insert(entry.name.wire().into_owned(), decision.clone());
     apply_child_decision(ctx, entry, child_source, decision, aside, note_both_halves).await
 }
 

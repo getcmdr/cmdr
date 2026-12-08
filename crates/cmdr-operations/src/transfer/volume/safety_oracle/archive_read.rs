@@ -89,14 +89,15 @@ async fn read_entries(store: &Arc<InMemoryVolume>, path: &str, host: &VolumeHost
         for entry in listed {
             let inner = entry
                 .path
+                .wire()
                 .strip_prefix(root.as_str())?
                 .trim_start_matches('/')
                 .to_owned();
             if entry.is_directory {
-                folders.push(entry.path.clone());
+                folders.push(entry.path.wire().into_owned());
                 entries.push((inner, Node::Dir));
             } else {
-                let bytes = read_entry(&archive, &entry.path).await?;
+                let bytes = read_entry(&archive, &entry.path.wire()).await?;
                 entries.push((
                     inner,
                     Node::File {

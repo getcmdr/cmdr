@@ -626,7 +626,8 @@ pub(super) async fn top_level_move_hints(
         })
         .await
         .map_err(|failure| WriteFailure::from(failure).error)?;
-        let by_name: HashMap<&str, &cmdr_fs::entry::FileEntry> = entries.iter().map(|e| (e.name.as_str(), e)).collect();
+        let by_name: HashMap<std::borrow::Cow<'_, str>, &cmdr_fs::entry::FileEntry> =
+            entries.iter().map(|e| (e.name.wire(), e)).collect();
         for (path, name) in paths {
             let name = name.as_str();
             // A folder the listing can't vouch for (a Samba share lists a link

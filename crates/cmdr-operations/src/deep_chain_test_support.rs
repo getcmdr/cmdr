@@ -69,10 +69,10 @@ impl ChainVolume {
     fn entry(path: &AppPath, node: &Node) -> FileEntry {
         let name = path.as_str().rsplit('/').next().unwrap_or_default().to_owned();
         match node {
-            Node::Folder(_) => FileEntry::new(name, path.as_str().to_owned(), true, false),
+            Node::Folder(_) => FileEntry::test_row(name, path.as_str(), true, false),
             Node::Bottom => FileEntry {
                 size: Some(BOTTOM_SIZE),
-                ..FileEntry::new(name, path.as_str().to_owned(), false, false)
+                ..FileEntry::test_row(name, path.as_str(), false, false)
             },
         }
     }

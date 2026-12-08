@@ -497,34 +497,35 @@ impl<'a> Walk<'a, '_> {
         // An OS junk file the person asked to leave out is no part of the transfer:
         // never copied, and never in the tree or the totals the scan already left
         // it out of. A move's sweep removes it with its folder (`source_sweep.rs`).
-        entries.retain(|entry| !state.os_junk.leaves_out_str(&entry.name, merges_as_a_directory(entry)));
+        entries.retain(|entry| {
+            !state
+                .os_junk
+                .leaves_out_str(&entry.name.wire(), merges_as_a_directory(entry))
+        });
         // Tree order, whatever order the backend listed in (SMB and MTP don't
         // sort): the walker starts files, asks conflicts, and creates folders in
         // the order the progress tree shows. `DETAILS.md` § "Processing order".
-        TreeOrder::active(state.scope().host()).sort(&mut entries, |entry| {
-            (merges_as_a_directory(entry), entry.name.as_str())
-        });
+        TreeOrder::active(state.scope().host())
+            .sort(&mut entries, |entry| (merges_as_a_directory(entry), entry.name.wire()));
         // A move sweeps exactly the folders this walk listed; anything else it
         // finds in the source afterwards arrived later and stays.
         created.record_walked_source_dir(source_path);
+        let names: Vec<std::borrow::Cow<'_, str>> = entries.iter().map(|entry| entry.name.wire()).collect();
         let tree = progress.tree().level(
             at.folder,
-            entries.iter().map(|entry| {
-                (
-                    entry.name.as_str(),
-                    merges_as_a_directory(entry),
-                    entry.size.unwrap_or(0),
-                )
-            }),
+            entries
+                .iter()
+                .zip(&names)
+                .map(|(entry, name)| (&**name, merges_as_a_directory(entry), entry.size.unwrap_or(0))),
         );
         // Keyed by the composed spelling: two names that differ only in Unicode
         // form land on one name wherever the destination composes new names, and
         // meet as look-alikes everywhere else (#1691).
         let repeats = {
             let mut seen: HashSet<std::borrow::Cow<'_, str>> = HashSet::with_capacity(entries.len());
-            entries
+            names
                 .iter()
-                .map(|entry| !seen.insert(cmdr_fs::name_fold::composed(&entry.name)))
+                .map(|name| !seen.insert(cmdr_fs::name_fold::composed(name)))
                 .collect()
         };
         Ok(Level {
@@ -604,7 +605,8 @@ impl<'a> Walk<'a, '_> {
             };
             // ❗ The source's listing named this child, and a hostile server or
             // device can name it `../x` or `/x`: ❌ never join it raw.
-            let name = ListedName::new(&entry.name)
+            let name_text = entry.name.wire();
+            let name = ListedName::new(&name_text)
                 .map_err(VolumeError::from)
                 .at_source(&*child_source)?;
             // A plain name this folder's path can't hold (a drive or UNC folder
@@ -614,11 +616,15 @@ impl<'a> Walk<'a, '_> {
             // the whole folder. Nothing is written for it, so the place the question
             // names is display text only: the folder's text and the name as listed.
             if name.under(join_dir).is_err() {
-                let child_row = tree_level.child(&entry.name, merges_as_a_directory(entry), entry.size.unwrap_or(0));
+                let child_row = tree_level.child(
+                    &entry.name.wire(),
+                    merges_as_a_directory(entry),
+                    entry.size.unwrap_or(0),
+                );
                 let refused = RefusedChild {
                     entry,
                     source: child_source,
-                    dest: shown_under(join_dir, &entry.name),
+                    dest: shown_under(join_dir, &name_text),
                     node: child_row,
                 };
                 refuse_child(pool, merge, created, progress, source_volume, refused).await?;
@@ -642,7 +648,11 @@ impl<'a> Walk<'a, '_> {
             let dest_hit = dest_hit.as_ref();
             // The scan's kind, which counts a link as one entry even where this
             // walk descends through it (a backend whose listing follows links).
-            let child_row = tree_level.child(&entry.name, merges_as_a_directory(entry), entry.size.unwrap_or(0));
+            let child_row = tree_level.child(
+                &entry.name.wire(),
+                merges_as_a_directory(entry),
+                entry.size.unwrap_or(0),
+            );
 
             // A name the destination refuses is refused before anything is written
             // for it: a driver that strips it (vfat's trailing period) would land it

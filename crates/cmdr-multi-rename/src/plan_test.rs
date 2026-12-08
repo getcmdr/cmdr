@@ -18,7 +18,7 @@ const DIR: &str = "/Users/me/Photos/Holiday 2026";
 fn file(name: &str) -> FileEntry {
     FileEntry {
         modified_at: Some(1_781_557_809), // 2026-06-15 21:10:09 UTC
-        ..FileEntry::new(name.to_string(), format!("{DIR}/{name}"), false, false)
+        ..FileEntry::test_row(name, format!("{DIR}/{name}"), false, false)
     }
 }
 
@@ -46,7 +46,7 @@ fn run(spec: &MultiRenameSpec, folder: &[FileEntry], batch: &[&str]) -> Vec<(Str
     let rows: Vec<(usize, &FileEntry)> = folder
         .iter()
         .enumerate()
-        .filter(|(_, e)| batch.contains(&e.name.as_str()))
+        .filter(|(_, e)| batch.contains(&&*e.name.wire()))
         .collect();
     preview(
         &compiled,
@@ -336,7 +336,8 @@ fn a_huge_counter_width_is_capped() {
 #[test]
 fn a_preview_compiles_the_search_once_not_per_row() {
     let folder: Vec<FileEntry> = (0..200).map(|i| file(&format!("IMG_{i:04}.jpg"))).collect();
-    let batch: Vec<&str> = folder.iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = folder.iter().map(|e| e.name.wire().into_owned()).collect();
+    let batch: Vec<&str> = names.iter().map(String::as_str).collect();
     let s = MultiRenameSpec {
         search: r"IMG_(\d+)".to_string(),
         replace: "photo $1".to_string(),
@@ -355,7 +356,8 @@ fn a_long_chain_blocked_at_its_end_settles_in_linear_work() {
     // the whole chain, one row at a time from the end.
     const N: usize = 1000;
     let folder: Vec<FileEntry> = (1..=N + 1).map(|i| file(&format!("f{i:04}.txt"))).collect();
-    let batch: Vec<&str> = folder[..N].iter().map(|e| e.name.as_str()).collect();
+    let names: Vec<String> = folder[..N].iter().map(|e| e.name.wire().into_owned()).collect();
+    let batch: Vec<&str> = names.iter().map(String::as_str).collect();
     let s = spec("f[C2:4]");
     FOLDS.with(|n| n.set(0));
     let out = run(&s, &folder, &batch);
@@ -370,7 +372,7 @@ fn a_long_chain_blocked_at_its_end_settles_in_linear_work() {
 fn a_row_carries_its_file_icon_and_whether_it_is_a_folder() {
     let folder = [
         file("notes.txt"),
-        FileEntry::new("Trips".to_string(), format!("{DIR}/Trips"), true, false),
+        FileEntry::test_row("Trips", format!("{DIR}/Trips"), true, false),
     ];
     let compiled = Compiled::new(&spec("[N]")).expect("a valid spec");
     let rows: Vec<(usize, &FileEntry)> = folder.iter().enumerate().collect();

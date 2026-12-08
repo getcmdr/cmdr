@@ -134,7 +134,7 @@ impl TreeBuilder {
                     &self.names[start..start + node.name_len as usize],
                 )
             }));
-            order.sort(&mut group_facts, |(_, is_folder, name)| (*is_folder, *name));
+            order.sort(&mut group_facts, |(_, is_folder, name)| (*is_folder, (*name).into()));
             for (slot, (id, _, _)) in group.iter_mut().zip(&group_facts) {
                 *slot = *id;
             }
@@ -343,7 +343,7 @@ pub(crate) fn sort_sources<S: Clone>(
                 )
             })
             .collect();
-        order.sort(&mut ranked, |(is_folder, label, _)| (*is_folder, label.as_str()));
+        order.sort(&mut ranked, |(is_folder, label, _)| (*is_folder, label.as_str().into()));
         ranked
     });
     let Some(ranked) = ranked else { return };

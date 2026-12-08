@@ -25,7 +25,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::ConflictResolution;
 use cmdr_fs::app_path;
-use cmdr_fs::app_path::{AppName, AppPathBuf, PathArithmetic as _};
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::WriteMode;
@@ -120,10 +120,8 @@ impl RecordingDest {
         };
         let folded = backend_fold(name);
         for entry in entries {
-            if entry.name != name && backend_fold(&entry.name) == folded {
-                return parent
-                    .join(AppName::from_app_spelling(&entry.name).expect("a listed name"))
-                    .expect("joins");
+            if entry.name != name && backend_fold(&entry.name.wire()) == folded {
+                return parent.join(entry.name.as_app_name()).expect("joins");
             }
         }
         path.to_owned()
@@ -151,7 +149,7 @@ impl RecordingDest {
             .await
             .expect("listing the destination")
             .into_iter()
-            .map(|e| e.name)
+            .map(|e| e.name.wire().into_owned())
             .collect();
         names.sort();
         names

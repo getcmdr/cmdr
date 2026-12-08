@@ -70,7 +70,7 @@ async fn children(vol: &Arc<dyn Volume>, path: &str) -> Vec<String> {
         .await
         .expect("directory should be listable")
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect();
     names.sort();
     names
@@ -87,7 +87,7 @@ async fn subtree(vol: &Arc<dyn Volume>, root: &str) -> Vec<String> {
             .await
             .expect("listable")
         {
-            let full = format!("{}/{}", dir.trim_end_matches('/'), entry.name);
+            let full = format!("{}/{}", dir.trim_end_matches('/'), entry.name.wire());
             out.push(
                 full.strip_prefix(root)
                     .unwrap_or(&full)

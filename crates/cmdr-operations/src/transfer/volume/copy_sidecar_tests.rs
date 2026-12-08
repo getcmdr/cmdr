@@ -40,7 +40,7 @@ async fn names_in(volume: &dyn Volume, dir: &str) -> Vec<String> {
         .await
         .expect("the landed folder lists")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     names.sort();
     names

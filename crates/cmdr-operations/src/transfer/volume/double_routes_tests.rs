@@ -41,7 +41,7 @@ async fn names_in_dest(volume: &InMemoryVolume) -> Vec<String> {
         .await
         .expect("the folder lists")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     names.sort();
     names

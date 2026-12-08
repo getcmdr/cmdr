@@ -146,7 +146,7 @@ async fn test_overwrite_on_a_whole_publishing_destination_replaces_in_place() {
         .await
         .unwrap()
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     assert!(
         names.iter().all(|name| !name.contains(".cmdr-tmp-")),

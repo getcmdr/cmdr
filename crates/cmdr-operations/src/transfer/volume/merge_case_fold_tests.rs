@@ -91,9 +91,9 @@ impl CaseFoldingDest {
                     .expect("joins")
             };
             if let Ok(entries) = self.inner.list_directory(&parent, None).await
-                && let Some(hit) = entries.into_iter().find(|e| fold_key(&e.name) == key)
+                && let Some(hit) = entries.into_iter().find(|e| fold_key(&e.name.wire()) == key)
             {
-                return joined(&hit.name);
+                return joined(&hit.name.wire());
             }
             joined(name)
         })

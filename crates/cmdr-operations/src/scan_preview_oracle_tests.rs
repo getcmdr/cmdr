@@ -138,12 +138,7 @@ fn make_file_entry(name: &str, parent: &str, size: u64) -> FileEntry {
         permissions: 0o644,
         owner: "test".to_string(),
         group: "staff".to_string(),
-        ..FileEntry::new(
-            name.to_string(),
-            format!("{}/{}", parent.trim_end_matches('/'), name),
-            false,
-            false,
-        )
+        ..FileEntry::test_row(name, format!("{}/{}", parent.trim_end_matches('/'), name), false, false)
     }
 }
 
@@ -152,12 +147,7 @@ fn make_dir_entry(name: &str, parent: &str) -> FileEntry {
         permissions: 0o755,
         owner: "test".to_string(),
         group: "staff".to_string(),
-        ..FileEntry::new(
-            name.to_string(),
-            format!("{}/{}", parent.trim_end_matches('/'), name),
-            true,
-            false,
-        )
+        ..FileEntry::test_row(name, format!("{}/{}", parent.trim_end_matches('/'), name), true, false)
     }
 }
 
@@ -166,12 +156,7 @@ fn make_symlinked_dir_entry(name: &str, parent: &str) -> FileEntry {
         permissions: 0o755,
         owner: "test".to_string(),
         group: "staff".to_string(),
-        ..FileEntry::new(
-            name.to_string(),
-            format!("{}/{}", parent.trim_end_matches('/'), name),
-            true,
-            true,
-        )
+        ..FileEntry::test_row(name, format!("{}/{}", parent.trim_end_matches('/'), name), true, true)
     }
 }
 

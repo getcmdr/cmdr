@@ -191,7 +191,7 @@ async fn tree(volume: &InMemoryVolume, root: &str) -> BTreeMap<String, String> {
             continue;
         };
         for entry in entries {
-            let path = app(&entry.path);
+            let path = app(&entry.path.wire());
             if entry.is_directory {
                 out.insert(format!("{}/", path.as_str()), String::new());
                 pending.push(path);

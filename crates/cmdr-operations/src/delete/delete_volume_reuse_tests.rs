@@ -167,8 +167,8 @@ fn make_file_entry(name: &str, parent: &str, size: u64, is_dir: bool) -> FileEnt
         permissions: if is_dir { 0o755 } else { 0o644 },
         owner: "test".to_string(),
         group: "staff".to_string(),
-        ..FileEntry::new(
-            name.to_string(),
+        ..FileEntry::test_row(
+            name,
             format!("{}/{}", parent.trim_end_matches('/'), name),
             is_dir,
             false,

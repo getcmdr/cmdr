@@ -199,7 +199,7 @@ async fn a_download_refuses_a_file_rewritten_while_the_share_was_away() {
         .await
         .unwrap()
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     assert!(leftovers.is_empty(), "the partial goes too: {leftovers:?}");
 }

@@ -107,7 +107,7 @@ async fn names_in(volume: &Arc<dyn Volume>, dir: &str) -> Vec<String> {
         .await
         .unwrap()
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect();
     names.sort();
     names

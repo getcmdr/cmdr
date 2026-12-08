@@ -10,12 +10,10 @@ use crate::testing::TestOperations;
 use crate::transfer::volume::forward_volume_methods;
 use cmdr_fs::volume::InMemoryVolume;
 
-/// A source that records every folder the walk lists, and lists one name as
-/// `lie` says (a broken or hostile server's listing).
+/// A source that records every folder the walk lists.
 struct RecordingListing {
     inner: InMemoryVolume,
     listed: Mutex<Vec<String>>,
-    lie: Option<(&'static str, &'static str)>,
 }
 
 impl Volume for RecordingListing {
@@ -32,15 +30,7 @@ impl Volume for RecordingListing {
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             self.listed.lock().unwrap().push(path.as_str().to_string());
-            let mut entries = self.inner.list_directory(path, on_progress).await?;
-            if let Some((real, listed_as)) = self.lie {
-                for entry in &mut entries {
-                    if entry.name == real {
-                        entry.name = listed_as.to_string();
-                    }
-                }
-            }
-            Ok(entries)
+            self.inner.list_directory(path, on_progress).await
         })
     }
 }
@@ -62,26 +52,19 @@ async fn plan_of(source: RecordingListing, top: &str) -> (Arc<RecordingListing>,
     (source, plan)
 }
 
-/// ❗ A listed name that isn't one plain name fails the plan, ❌ never a join:
-/// `Path::join` of `a/b` packed a different file under the folder's name, and
-/// of `..` re-listed the parent.
-#[tokio::test]
-async fn a_listed_name_that_is_no_plain_name_fails_the_plan() {
-    let inner = InMemoryVolume::new("remote");
-    inner.create_directory(app_path!("/src")).await.expect("mkdir");
-    inner.create_file(app_path!("/src/x.txt"), b"x").await.expect("seed");
-    let source = RecordingListing {
-        inner,
-        listed: Mutex::default(),
-        lie: Some(("x.txt", "a/b")),
-    };
-
-    let (_, plan) = plan_of(source, "/src").await;
-
-    assert!(
-        matches!(plan, Err(EditError::Op(WriteOperationError::ReadError { .. }))),
-        "the plan refuses the folder that listed it"
-    );
+/// ❗ A listed name that isn't one plain name never reaches the plan: re-pinned at the row
+/// door, which refuses `a/b` and `..` where a backend lists them (the listing skips and
+/// counts each), so no plan joins one. `Path::join` of `a/b` packed a different file under
+/// the folder's name, and of `..` re-listed the parent.
+#[test]
+fn a_listed_name_that_is_no_plain_name_is_no_row() {
+    for name in ["a/b", ".."] {
+        let refused = FileEntry::from_listed_text(name, "/src/x.txt", false, false);
+        assert!(
+            matches!(refused, Err(cmdr_fs::entry::NotARow::Name(_))),
+            "{name}: {refused:?}"
+        );
+    }
 }
 
 /// A selection spelled with a doubled `/` lists its own children by their
@@ -99,7 +82,6 @@ async fn a_doubled_separator_in_a_selection_walks_its_children_canonically() {
     let source = RecordingListing {
         inner,
         listed: Mutex::default(),
-        lie: None,
     };
 
     let (source, plan) = plan_of(source, "/src//sub").await;

@@ -410,7 +410,7 @@ fn incompressible(len: usize) -> Vec<u8> {
 
 fn sibling_temps(dir: &[cmdr_fs::entry::FileEntry]) -> Vec<String> {
     dir.iter()
-        .map(|entry| entry.name.clone())
+        .map(|entry| entry.name.wire().into_owned())
         .filter(|name| name.contains(".cmdr-tmp-"))
         .collect()
 }

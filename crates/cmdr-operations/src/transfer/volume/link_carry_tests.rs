@@ -104,7 +104,7 @@ async fn names_at(volume: &dyn Volume, dir: &str) -> Vec<String> {
         .list_directory(AppPath::from_normalized(dir).expect("a canonical path"), None)
         .await
         .unwrap();
-    listed.into_iter().map(|entry| entry.name).collect()
+    listed.into_iter().map(|entry| entry.name.wire().into_owned()).collect()
 }
 
 /// The restore case, an escaping target included: the link lands holding exactly

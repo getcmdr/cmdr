@@ -51,7 +51,7 @@ pub(crate) fn among<'a>(entries: impl IntoIterator<Item = &'a FileEntry>, name: 
         if entry.name == name {
             return LookAlike::None;
         }
-        if differ_only_in_form(&entry.name, name) {
+        if differ_only_in_form(&entry.name.wire(), name) {
             several |= found.is_some();
             found = Some(entry);
         }
@@ -274,7 +274,7 @@ impl<'v> ListedFolders<'v> {
         };
         match self.look_alike_in(&dir, &spelled).await? {
             LookAlike::None => Ok(NewEntry::Free(spelled_path)),
-            LookAlike::One(entry) if renaming == Some(sibling_in(&dir, &entry.name).as_path()) => {
+            LookAlike::One(entry) if renaming == Some(sibling_in(&dir, &entry.name.wire()).as_path()) => {
                 Ok(NewEntry::Free(spelled_path))
             }
             LookAlike::One(entry) => Ok(NewEntry::Taken(entry)),

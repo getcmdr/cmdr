@@ -62,10 +62,10 @@ async fn contents_under(volume: &InMemoryVolume, dir: &str) -> Vec<String> {
         };
         for entry in entries {
             if entry.is_directory {
-                folders.push(entry.path.clone());
+                folders.push(entry.path.wire().into_owned());
                 continue;
             }
-            let mut stream = volume.open_read_stream(app(&entry.path)).await.unwrap();
+            let mut stream = volume.open_read_stream(app(&entry.path.wire())).await.unwrap();
             let mut bytes = Vec::new();
             while let Some(Ok(chunk)) = stream.next_chunk().await {
                 bytes.extend_from_slice(&chunk);

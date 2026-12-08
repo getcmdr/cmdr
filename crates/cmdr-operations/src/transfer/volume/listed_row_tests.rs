@@ -1,5 +1,5 @@
 //! What each walker does with a listing row's own path (`FileEntry.path`), read through
-//! `listed_name.rs::listed_path`: a `..` row is refused, ❌ never walked, and a name
+//! `listed_name.rs::listed_path`: a `..` row is no row (the row door refuses it), and a name
 //! holding `\` (APFS's, SFTP's, or MTP's one-name `foo\..`) is a plain name on every
 //! host's POSIX volume. An absolute row outside the listed folder still passes as it
 //! always did (#1444).
@@ -10,16 +10,15 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::cleanup::{TreeRemoval, remove_tree};
 use super::copy::copy_volumes_with_progress;
 use super::r#move::move_volumes_with_progress;
 use super::rename_merge_test_support::make_state;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
-use crate::types::{VolumeCopyConfig, WriteOperationError};
+use crate::types::VolumeCopyConfig;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::entry::{FileEntry, NotARow};
 use cmdr_fs::volume::{BackendKind, InMemoryVolume, ListingProgress, Volume, VolumeError};
 
 /// A climbing row and an out-of-folder one, for the child really at `/album/evil.txt`.
@@ -70,7 +69,9 @@ impl Volume for LyingRows {
             if path.as_str() == self.folder && self.listings.fetch_add(1, Ordering::SeqCst) >= self.lie_from {
                 for entry in &mut entries {
                     if entry.path == self.real {
-                        entry.path = self.reported.to_string();
+                        entry.path = AppPath::from_listed_row(self.reported)
+                            .expect("a row path")
+                            .into_owned();
                     }
                 }
             }
@@ -114,35 +115,16 @@ async fn read(volume: &dyn Volume, path: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The merge refuses a climbing row as that child's name, and nothing lands for it.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_merge_refuses_a_climbing_row() {
-    let engine = TestOperations::new();
-    let source = Arc::new(LyingRows::new(album().await, "/album", "/album/evil.txt", CLIMBING));
-    let dest = inbox().await;
-    let result = copy_volumes_with_progress(
-        Arc::new(CollectorEventSink::new()),
-        "listed-row-merge",
-        &make_state(&engine),
-        Arc::clone(&source) as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
-        Arc::clone(&dest) as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new("/inbox")),
-        &config(),
-    )
-    .await;
-    let failure = result.expect_err("a climbing row must fail the copy");
-    assert!(
-        matches!(failure.error, WriteOperationError::InvalidName { .. }),
-        "refused as a name, got {:?}",
-        failure.error
-    );
-    assert_eq!(
-        read(&*dest, "/inbox/victim.txt").await,
-        None,
-        "nothing of the climb lands"
-    );
-    assert_eq!(read(&*dest, "/victim.txt").await, None, "nothing of the climb lands");
+/// A climbing row is no row: re-pinned at the row door, which refuses `/album/../victim.txt`
+/// (and a climbing folder row) where a backend lists it, so the listing skips and counts it.
+/// No walker (the merge, the move's sweep, `remove_tree`, `hidden_links`) ever meets one;
+/// `listed_path` reads the typed field.
+#[test]
+fn a_climbing_row_is_refused_at_the_row_door() {
+    for climbing in [CLIMBING, "/album/../elsewhere"] {
+        let refused = FileEntry::from_listed_text("evil.txt", climbing, false, false);
+        assert!(matches!(refused, Err(NotARow::Path(_))), "{climbing}: {refused:?}");
+    }
 }
 
 /// An absolute row outside the listed folder still passes, as it always did: the merge
@@ -175,72 +157,6 @@ async fn the_merge_reads_an_out_of_folder_row_as_listed() {
         "today's behavior, pinned until #1444"
     );
     assert_eq!(read(&*source, "/victim.txt").await.as_deref(), Some(&b"VICTIM"[..]));
-}
-
-/// The move's sweep keeps a row that climbs on ITS listing (the copy's was honest): the
-/// row's file stays, so does its folder, and nothing outside it goes.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_move_sweep_keeps_a_climbing_row() {
-    let engine = TestOperations::new();
-    let mut lying = LyingRows::new(album().await, "/album", "/album/evil.txt", CLIMBING);
-    lying.lie_from = 1;
-    let source = Arc::new(lying);
-    let dest = inbox().await;
-    let _ = move_volumes_with_progress(
-        Arc::new(CollectorEventSink::new()),
-        "listed-row-sweep",
-        &make_state(&engine),
-        Arc::clone(&source) as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
-        Arc::clone(&dest) as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new("/inbox")),
-        &config(),
-    )
-    .await;
-    assert!(
-        source.listings.load(Ordering::SeqCst) >= 2,
-        "the sweep listed the album, so this cell proves something"
-    );
-    assert_eq!(
-        read(&*dest, "/inbox/album/evil.txt").await.as_deref(),
-        Some(&b"EVIL"[..])
-    );
-    assert_eq!(read(&*source, "/victim.txt").await.as_deref(), Some(&b"VICTIM"[..]));
-    assert_eq!(
-        read(&*source, "/album/evil.txt").await.as_deref(),
-        Some(&b"EVIL"[..]),
-        "the row the sweep couldn't vouch for stays"
-    );
-    assert!(source.exists(app_path!("/album")).await, "and so does its folder");
-}
-
-/// `remove_tree` refuses a climbing row and keeps the folder holding it.
-#[tokio::test]
-async fn remove_tree_refuses_a_climbing_row() {
-    let volume: Arc<dyn Volume> = Arc::new(LyingRows::new(album().await, "/album", "/album/evil.txt", CLIMBING));
-    let failure = remove_tree(&volume, app_path!("/album"), TreeRemoval::UserChoseOverwriteAcrossTypes)
-        .await
-        .expect_err("a climbing row stops the removal");
-    assert!(
-        matches!(failure.error, VolumeError::InvalidName(_)),
-        "{:?}",
-        failure.error
-    );
-    assert!(
-        volume.exists(app_path!("/victim.txt")).await,
-        "nothing outside the tree goes"
-    );
-    assert!(volume.exists(app_path!("/album")).await, "the folder holding it stays");
-}
-
-/// `hidden_links` refuses a climbing folder row instead of asking about the place it names.
-#[tokio::test]
-async fn hidden_links_refuses_a_climbing_folder_row() {
-    let inner = album().await;
-    inner.create_directory(app_path!("/album/sub")).await.unwrap();
-    let volume = LyingRows::new(inner, "/album", "/album/sub", "/album/../elsewhere");
-    let result = crate::hidden_links::list_marking_hidden_links(&volume, app_path!("/album")).await;
-    assert!(matches!(result, Err(VolumeError::InvalidName(_))), "{result:?}");
 }
 
 /// A name holding `\` is one name on a POSIX volume: a folder holding `foo\..` and

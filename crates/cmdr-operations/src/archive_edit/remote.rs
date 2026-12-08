@@ -484,15 +484,15 @@ async fn reap_remote_temps(
     let min_age_secs = REMOTE_TEMP_REAP_MIN_AGE.as_secs();
 
     for entry in entries {
-        if entry.is_directory || !entry.name.starts_with(&prefix) {
+        if entry.is_directory || !entry.name.wire().starts_with(&prefix) {
             continue;
         }
         // ❗ A listed name is the server's word: one that isn't one plain name
         // (`<temp>/../../x`) joins onto a path outside `dir`, so it's never reaped.
         // It joins as a listed name (the typed join): `Path::join` put a `\` between
         // the remote folder and the name on Windows, so a real temp was never reaped.
-        let temp_app = match AppName::from_app_spelling(&entry.name) {
-            Ok(_) => ListedName::new(&entry.name)
+        let temp_app = match AppName::from_app_spelling(&entry.name.wire()) {
+            Ok(_) => ListedName::new(&entry.name.wire())
                 .ok()
                 .and_then(|name| name.under(dir_app).ok()),
             Err(_) => None,

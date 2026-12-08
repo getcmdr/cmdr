@@ -86,7 +86,7 @@ fn column_widths(
 }
 
 fn make_entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/test/{}", name), false, false)
+    FileEntry::test_row(name, format!("/test/{}", name), false, false)
 }
 
 fn insert_listing(tag: &str, entries: Vec<FileEntry>) -> TestListingGuard {

@@ -494,9 +494,9 @@ impl VolumeLoop {
             };
             for e in entries {
                 let child = if dir == "/" {
-                    format!("/{}", e.name)
+                    format!("/{}", e.name.wire())
                 } else {
-                    format!("{dir}/{}", e.name)
+                    format!("{dir}/{}", e.name.wire())
                 };
                 if e.is_directory {
                     stack.push(child);

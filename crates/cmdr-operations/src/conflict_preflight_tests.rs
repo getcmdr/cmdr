@@ -394,8 +394,8 @@ async fn source_stats_come_from_the_watched_pane_they_were_picked_in() {
         .volume("pane-stat-source")
         .path(dir)
         .entries(vec![
-            FileEntry::new("a.jpg".to_string(), format!("{dir}/a.jpg"), false, false),
-            FileEntry::new("Burst".to_string(), format!("{dir}/Burst"), true, false),
+            FileEntry::test_row("a.jpg", format!("{dir}/a.jpg"), false, false),
+            FileEntry::test_row("Burst", format!("{dir}/Burst"), true, false),
         ])
         .insert(panes.panes(), "pane-stat-source");
 
@@ -446,7 +446,7 @@ fn stat(path: &str, is_dir: bool, bytes: u64) -> (app_path::AppPathBuf, FileEntr
         app.to_owned(),
         FileEntry {
             size: Some(bytes),
-            ..FileEntry::new(name, path.to_string(), is_dir, false)
+            ..FileEntry::test_row(name, path, is_dir, false)
         },
     )
 }

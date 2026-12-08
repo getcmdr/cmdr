@@ -448,7 +448,8 @@ impl<E> Walk<'_, '_, E> {
                         return Err((ctx.on_cancelled)());
                     }
                     (ctx.park_while_paused)();
-                    let native_name = cached_native_name(&entry.name).map_err(|e| (ctx.on_io_error)(&dir.path, e))?;
+                    let native_name =
+                        cached_native_name(&entry.name.wire()).map_err(|e| (ctx.on_io_error)(&dir.path, e))?;
                     if is_left_out(
                         ctx,
                         &dir.path,

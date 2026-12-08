@@ -475,8 +475,8 @@ fn held_by_a_person(sides: &Sides) -> Vec<(Side, String, bool)> {
     let mut held = Vec::new();
     for (side, stack) in sides.all() {
         for entry in stack.store.held_entries() {
-            if !entry.path.split('/').any(is_cmdr_scratch_name) {
-                held.push((side, entry.path, entry.is_directory));
+            if !entry.path.wire().split('/').any(is_cmdr_scratch_name) {
+                held.push((side, entry.path.wire().into_owned(), entry.is_directory));
             }
         }
     }
@@ -512,7 +512,7 @@ fn seed_preview(
         let inside = format!("{}/", source.as_str());
         let under: Vec<_> = held
             .iter()
-            .filter(|entry| entry.path == source.as_str() || entry.path.starts_with(&inside))
+            .filter(|entry| entry.path == source.as_str() || entry.path.wire().starts_with(&inside))
             .collect();
         let top = under.iter().find(|entry| entry.path == source.as_str());
         let result = cmdr_fs::volume::CopyScanResult {
@@ -569,10 +569,11 @@ fn user_entries(stack: &SideStack) -> Vec<(AppPathBuf, bool)> {
         .held_entries()
         .into_iter()
         .filter(|entry| {
-            let parts: Vec<&str> = entry.path.trim_start_matches('/').split('/').collect();
+            let path = entry.path.wire();
+            let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
             parts.len() <= 2 && !parts.iter().any(|part| is_cmdr_scratch_name(part))
         })
-        .map(|entry| (app(&entry.path).to_owned(), entry.is_directory))
+        .map(|entry| (app(&entry.path.wire()).to_owned(), entry.is_directory))
         .collect();
     entries.sort();
     entries
@@ -615,8 +616,8 @@ fn folders(stack: &SideStack) -> Vec<String> {
         .store
         .held_entries()
         .into_iter()
-        .filter(|entry| entry.is_directory && !entry.path.split('/').any(is_cmdr_scratch_name))
-        .map(|entry| entry.path)
+        .filter(|entry| entry.is_directory && !entry.path.wire().split('/').any(is_cmdr_scratch_name))
+        .map(|entry| entry.path.wire().into_owned())
         .collect();
     folders.sort();
     folders.insert(0, "/".to_owned());
@@ -672,15 +673,21 @@ fn digest(transcript: &[String]) -> u64 {
 /// and bytes (read from the store, under every wrapper, so it isn't traced).
 async fn final_state(stack: &SideStack) -> Vec<(String, bool, Option<u64>, Option<u64>, Vec<u8>)> {
     let mut entries = stack.store.held_entries();
-    entries.sort_by(|a, b| a.path.cmp(&b.path));
+    entries.sort_by(|a, b| a.path.wire().cmp(&b.path.wire()));
     let mut state = Vec::new();
     for entry in entries {
         let bytes = if entry.is_directory {
             Vec::new()
         } else {
-            read_all(stack, &entry.path).await
+            read_all(stack, &entry.path.wire()).await
         };
-        state.push((entry.path, entry.is_directory, entry.size, entry.modified_at, bytes));
+        state.push((
+            entry.path.wire().into_owned(),
+            entry.is_directory,
+            entry.size,
+            entry.modified_at,
+            bytes,
+        ));
     }
     state
 }

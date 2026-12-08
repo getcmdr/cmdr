@@ -33,12 +33,7 @@ fn volume_with_file(name: &str, path: &str, size: u64, modified_at: Option<u64>)
         permissions: 0o644,
         owner: "testuser".to_string(),
         group: "staff".to_string(),
-        ..FileEntry::new(
-            path.rsplit('/').next().unwrap_or(path).to_string(),
-            path.to_string(),
-            false,
-            false,
-        )
+        ..FileEntry::test_row(path.rsplit('/').next().unwrap_or(path), path, false, false)
     };
     Arc::new(InMemoryVolume::with_entries(name, vec![entry]))
 }

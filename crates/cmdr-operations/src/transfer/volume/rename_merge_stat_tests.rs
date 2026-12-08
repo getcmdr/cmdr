@@ -59,7 +59,7 @@ impl Volume for StatFailingVolume {
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let mut entries = self.inner.list_directory(path, on_progress).await?;
-            entries.retain(|e| !self.hidden_from_listings.contains(&e.name));
+            entries.retain(|e| !self.hidden_from_listings.contains(&e.name.wire().into_owned()));
             Ok(entries)
         })
     }

@@ -116,7 +116,7 @@ async fn names_in_root(volume: &InMemoryVolume) -> Vec<String> {
         .await
         .unwrap()
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect()
 }
 
@@ -434,7 +434,7 @@ async fn copy_over_a_file_the_server_wont_let_go(engine: &TestOperations, names:
         .await
         .unwrap()
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .filter(|n| n.contains(".cmdr-tmp-") || n.contains(".cmdr-temp-"))
         .collect();
     assert!(leftovers.is_empty(), "no staging may be left behind: {leftovers:?}");

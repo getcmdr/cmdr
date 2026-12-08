@@ -10,7 +10,7 @@
 //! redirects the operation: a stat that fails records no identity, and the row
 //! keeps the checks a row from before identities gets.
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::Metadata;
 use std::path::Path;
@@ -160,9 +160,7 @@ impl LandedReadBack {
                 continue;
             };
             for entry in &entries {
-                let Ok(listed) = AppName::from_listed_text(&entry.name) else {
-                    continue;
-                };
+                let listed = entry.name.as_app_name();
                 let Some(file) = wanted.get(listed.as_str()) else {
                     continue;
                 };

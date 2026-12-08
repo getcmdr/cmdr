@@ -257,7 +257,7 @@ async fn a_late_error_from_a_replaced_session_is_run_again_and_every_file_lands(
         .await
         .expect("the destination")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .filter(|name| name.contains(".cmdr-tmp-"))
         .collect();
     assert!(leftovers.is_empty(), "no staged partial survives: {leftovers:?}");
@@ -325,7 +325,7 @@ async fn a_copy_that_outlasts_its_outage_says_it_lost_the_connection() {
     assert!(
         listing
             .iter()
-            .filter(|entry| !entry.name.contains(".cmdr-tmp-"))
+            .filter(|entry| !entry.name.wire().contains(".cmdr-tmp-"))
             .all(|entry| entry.size == Some("file 0".len() as u64)),
         "every file under a real name is whole: {listing:?}"
     );
@@ -639,7 +639,7 @@ async fn names_in_batch(inner: &Arc<InMemoryVolume>) -> Vec<String> {
         .await
         .expect("the destination folder")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     names.sort();
     names

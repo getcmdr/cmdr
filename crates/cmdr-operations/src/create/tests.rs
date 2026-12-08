@@ -532,13 +532,13 @@ async fn a_create_under_a_drive_folder_answers_the_path_the_listing_spells() {
         .expect("the file lands");
 
     let rows = root.list_directory(&parent, None).await.expect("the parent lists");
-    let listed: Vec<&str> = rows.iter().map(|row| row.path.as_str()).collect();
+    let listed: Vec<std::borrow::Cow<'_, str>> = rows.iter().map(|row| row.path.wire()).collect();
     assert!(
-        listed.contains(&folder.as_str()),
+        listed.contains(&folder.as_str().into()),
         "the folder answered {folder:?}; the listing spells {listed:?}"
     );
     assert!(
-        listed.contains(&file.as_str()),
+        listed.contains(&file.as_str().into()),
         "the file answered {file:?}; the listing spells {listed:?}"
     );
 }

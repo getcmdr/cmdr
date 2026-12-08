@@ -434,7 +434,7 @@ pub(super) async fn dest_names(dest: &Arc<InMemoryVolume>) -> Vec<String> {
         .await
         .unwrap()
         .into_iter()
-        .map(|e| e.name)
+        .map(|e| e.name.wire().into_owned())
         .collect()
 }
 

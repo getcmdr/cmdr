@@ -11,7 +11,7 @@ fn listing(names: &[&str]) -> DestNameIndex {
     DestNameIndex::build(
         names
             .iter()
-            .map(|name| FileEntry::new((*name).to_string(), format!("/inbox/{name}"), false, false))
+            .map(|name| FileEntry::test_row(*name, format!("/inbox/{name}"), false, false))
             .collect(),
     )
 }

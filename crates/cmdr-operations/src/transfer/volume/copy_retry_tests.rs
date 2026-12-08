@@ -363,7 +363,7 @@ async fn a_finished_copy_removes_the_temp_a_retried_file_could_not_delete() {
         .await
         .unwrap()
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     names.sort();
     assert_eq!(names, ["clash.txt", "fresh.txt", "keep.txt"], "no temp stays behind");

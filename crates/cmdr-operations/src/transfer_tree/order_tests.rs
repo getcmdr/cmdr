@@ -15,7 +15,7 @@ fn folders_come_first_then_files_each_by_collation() {
         ("\u{e1}rv\u{ed}z.txt", false),
     ];
 
-    english().sort(&mut items, |(name, is_folder)| (*is_folder, *name));
+    english().sort(&mut items, |(name, is_folder)| (*is_folder, (*name).into()));
 
     let names: Vec<&str> = items.iter().map(|(name, _)| *name).collect();
     assert_eq!(
@@ -37,7 +37,7 @@ fn compare_agrees_with_sort() {
         ("9", false),
     ];
     let mut sorted = names.to_vec();
-    order.sort(&mut sorted, |(name, is_folder)| (*is_folder, *name));
+    order.sort(&mut sorted, |(name, is_folder)| (*is_folder, (*name).into()));
 
     for pair in sorted.windows(2) {
         assert_eq!(
@@ -58,8 +58,8 @@ fn two_spellings_of_one_name_never_tie() {
     assert_ne!(order.compare(false, nfc, false, nfd), Ordering::Equal);
 
     let mut both = vec![nfd, nfc];
-    order.sort(&mut both, |name| (false, *name));
+    order.sort(&mut both, |name| (false, (*name).into()));
     let mut again = vec![nfc, nfd];
-    order.sort(&mut again, |name| (false, *name));
+    order.sort(&mut again, |name| (false, (*name).into()));
     assert_eq!(both, again, "the order is total, whichever came first");
 }

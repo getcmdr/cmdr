@@ -73,7 +73,7 @@ impl TreeOrder {
     /// and what it's called. Builds one collation key per item, then compares
     /// keys: a bulk sort over a 10,000-file folder would otherwise run the
     /// collator ~130,000 times.
-    pub(crate) fn sort<T>(&self, items: &mut [T], facts: impl Fn(&T) -> (bool, &str)) {
+    pub(crate) fn sort<T>(&self, items: &mut [T], facts: impl Fn(&T) -> (bool, std::borrow::Cow<'_, str>)) {
         if items.len() < 2 {
             return;
         }
@@ -81,7 +81,7 @@ impl TreeOrder {
             items.sort_by(|a, b| {
                 let (a_is_folder, a_name) = facts(a);
                 let (b_is_folder, b_name) = facts(b);
-                self.compare(a_is_folder, a_name, b_is_folder, b_name)
+                self.compare(a_is_folder, &a_name, b_is_folder, &b_name)
             });
             return;
         };
@@ -90,7 +90,7 @@ impl TreeOrder {
             .enumerate()
             .map(|(index, item)| {
                 let (is_folder, name) = facts(item);
-                (is_folder, collator.key(name), index)
+                (is_folder, collator.key(&name), index)
             })
             .collect();
         keyed.sort_by(|a, b| {

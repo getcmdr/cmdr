@@ -381,7 +381,7 @@ async fn check_sibling_conflict_via_volume(
     let is_case_only_rename = found_the_source_itself(host, volume.as_ref(), volume_id, ends).await;
 
     let conflict = ConflictFileInfo {
-        name: entry.name,
+        name: entry.name.wire().into_owned(),
         size: entry.size.unwrap_or(0),
         modified: entry.modified_at.map(|t| t as i64),
         is_directory: entry.is_directory,

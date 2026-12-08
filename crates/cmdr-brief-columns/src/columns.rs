@@ -294,13 +294,17 @@ fn measure_columns(
         // tagged row doesn't get its dots clipped by the next column. We
         // allocate per column; typical column count is < 1000 even for huge
         // directories, so this is negligible next to the width computation.
-        let mut items: Vec<(&str, f32)> = Vec::with_capacity(end_idx.saturating_sub(start_idx) + 1);
+        let names: Vec<(std::borrow::Cow<'_, str>, f32)> = (start_idx..end_idx)
+            .filter_map(|row| visible.get(row))
+            .map(|entry| (entry.name.wire(), tag_cluster_width(colored_tag_count(entry))))
+            .collect();
+        let mut items: Vec<(&str, f32)> = Vec::with_capacity(names.len() + 1);
         if include_parent_literal {
             // The ".." literal carries no tags.
             items.push(("..", 0.0));
         }
-        for entry in (start_idx..end_idx).filter_map(|row| visible.get(row)) {
-            items.push((entry.name.as_str(), tag_cluster_width(colored_tag_count(entry))));
+        for (name, suffix) in &names {
+            items.push((name, *suffix));
         }
 
         let width = if approximate {
