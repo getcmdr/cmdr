@@ -283,12 +283,16 @@ neither the dead-app breaker nor the leak guard reads the exit as a failure; the
   port and keeps its marker in the OS temp dir, keyed by it. With no port set, everything stays on the socket.
 - **Paths are `C:/…`.** `../e2e-shared/fixtures.ts` roots the tree in the OS temp dir on Windows, long names resolved
   and forward slashes, so `CMDR_E2E_START_PATH` is one string the app and the specs share.
-- **What isn't wired for Windows yet**: `LOCAL_VOLUME_NAME` (`helpers/core.ts`) has no Windows value, so
-  `ensureAppReady`'s volume reset never sees a clean state there and spends its 5 s poll before falling through; native
-  screenshots and the video recorder are stubs off macOS and Linux in the plugin. Growing the Windows coverage past the
-  smoke means those first.
+- **`LOCAL_VOLUME_NAME` is read from the machine** on Windows (`<label> (C:)` or `C:`, the system drive's switcher
+  name), since the runner's drive label isn't ours to pin. With a wrong name `ensureAppReady`'s volume reset never sees
+  a clean state and spends its 5 s poll on every test.
+- **A dying app resets its TCP connection** (a Unix socket closes cleanly), and readline re-throws that as an uncaught
+  `read ECONNRESET`; the pnpm patch swallows it, so a dead app reads as an unanswered command as it does elsewhere.
+- **Not wired yet**: native screenshots and the video recorder are stubs off macOS and Linux in the plugin, so a red
+  Windows test carries no picture, only `error-context.md`. Growing the coverage past the smoke wants that first.
 - **Try it from a Mac**: `CMDR_E2E_SHARD_KIND=smoke` with the manual launch above runs every test but the menu bar's two
-  (macOS has no page bar) and the Recycle Bin read.
+  (macOS has no page bar) and the Recycle Bin read; it leaves one `smoke-delete-<ms>.txt` in your Trash (all five green
+  on macOS 27, 2026-12-08).
 
 ## Running on Linux (Docker)
 

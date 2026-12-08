@@ -400,8 +400,8 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     - **The smoke is in (2026-12-08, PR #1804)**: `smoke.spec.ts` (list, navigate, copy, rename, delete to the Recycle
       Bin, the in-page menu bar, Quit with exit code 0) over loopback TCP, run by `apps/desktop/scripts/e2e-windows.sh`
       in `e2e-windows-lane.yml` on light and land runs that reach the app, outside `CI OK` until it's stable
-      (`docs/tooling/ci.md` § Windows E2E smoke). Left: promote it into the gate, a Windows `LOCAL_VOLUME_NAME`, and
-      more specs (`apps/desktop/test/e2e-playwright/DETAILS.md` § "The Windows arm").
+      (`docs/tooling/ci.md` § Windows E2E smoke). Left: promote it into the gate, native failure screenshots, and more
+      specs (`apps/desktop/test/e2e-playwright/DETAILS.md` § "The Windows arm").
 55. [M] Windows. Windows QA pass on a real machine: an agent drives the checklist and fixes what it finds; David QAs
     look, feel, and timing-sensitive UI. Open from the first real-Windows check (2026-11-19,
     `docs/notes/windows-port/real-windows-check-2026-11-19.md`): the check's three low findings, now #1305 (the "Skip
