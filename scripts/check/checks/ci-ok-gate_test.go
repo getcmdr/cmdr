@@ -33,6 +33,10 @@ jobs:
   deploy-website:
     needs: lint
 
+  desktop-e2e-windows:
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
+
   ci-ok:
     name:
       ${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true') && 'CI OK' ||

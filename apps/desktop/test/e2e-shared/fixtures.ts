@@ -20,7 +20,7 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { execSync } from 'child_process'
+import os from 'os'
 
 const smallFileContent = 'A'.repeat(1024) // ~1 KB
 
@@ -95,13 +95,28 @@ const fixtureLayout = {
   })),
 } as const
 
-const CACHE_ROOT = '/tmp/cmdr-e2e-fixtures-cache'
-const CACHE_TMP_PREFIX = '/tmp/cmdr-e2e-fixtures-cache-tmp-'
-const FIXTURE_PREFIX = '/tmp/cmdr-e2e-fixtures-'
-const LEGACY_PREFIX = '/tmp/cmdr-e2e-'
+/**
+ * Where every fixture tree lives: `/tmp` on macOS and Linux, the user's temp folder on Windows,
+ * which has no `/tmp` (Node would read it as a folder on the current drive, and the app as no
+ * absolute path at all). Spelled with forward slashes and with its long names resolved (the
+ * runner's `TEMP` is `C:\Users\RUNNER~1\…`), so the root the app opens and the one the specs
+ * compare against are the same string.
+ */
+const TMP_ROOT = process.platform === 'win32' ? fs.realpathSync.native(os.tmpdir()).replaceAll('\\', '/') : '/tmp'
+const CACHE_ROOT = `${TMP_ROOT}/cmdr-e2e-fixtures-cache`
+const CACHE_TMP_PREFIX = `${TMP_ROOT}/cmdr-e2e-fixtures-cache-tmp-`
+const FIXTURE_PREFIX = `${TMP_ROOT}/cmdr-e2e-fixtures-`
+const LEGACY_PREFIX = `${TMP_ROOT}/cmdr-e2e-`
 
+/** Writes `sizeMb` MiB of zeros, a MiB at a time, in Node so it runs on every OS (no `dd` on Windows). */
 function generateDatFile(filePath: string, sizeMb: number): void {
-  execSync(`dd if=/dev/zero bs=1048576 count=${String(sizeMb)} of="${filePath}" 2>/dev/null`)
+  const chunk = Buffer.alloc(1048576)
+  const fd = fs.openSync(filePath, 'w')
+  try {
+    for (let i = 0; i < sizeMb; i++) fs.writeSync(fd, chunk)
+  } finally {
+    fs.closeSync(fd)
+  }
 }
 
 /**

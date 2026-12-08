@@ -120,6 +120,10 @@ jobs:
       desktop:
         ${{ steps.verified.outputs.verified != 'true' && steps.mode.outputs.land == 'true' &&
         steps.filter.outputs.desktop || 'false' }}
+      # The Windows E2E smoke runs on light runs too, like the Windows Rust lane: it gates nothing
+      # yet (outside `CI OK`), so a branch push sees it before anyone asks to land.
+      desktop-windows:
+        ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.desktop-windows || 'false' }}
       website: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.website || 'false' }}
       website-demo: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.website-demo || 'false' }}
       api-server: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.api-server || 'false' }}
@@ -479,12 +483,12 @@ jobs:
               - '.github/actions/pnpm-store/**'
               - '!**/CLAUDE.md'
               - '!**/DETAILS.md'
-            desktop:
-              # Gates the Linux E2E lane, which builds the full app: frontend + the whole
-              # Rust workspace, so the Rust workspace inputs belong here too.
+            # What the two E2E lanes share (each builds the full app: frontend + the whole Rust
+            # workspace, so the Rust workspace inputs belong here too); no job reads this output.
+            desktop-inputs: &desktop-inputs
               - 'apps/desktop/**'
               - 'crates/**'
-              # `e2e-linux.sh` installs the frontend from these.
+              # The lanes install the frontend from these.
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
               - 'package.json'
@@ -496,10 +500,18 @@ jobs:
               - 'rust-toolchain.toml'
               - '.mise.toml'
               - '.github/workflows/ci.yml'
-              - '.github/workflows/e2e-linux-lane.yml'
               - '.github/actions/lane-marker/**'
               - '!**/CLAUDE.md'
               - '!**/DETAILS.md'
+            # Gates the Linux E2E lane.
+            desktop:
+              - *desktop-inputs
+              - '.github/workflows/e2e-linux-lane.yml'
+            # Gates the Windows E2E smoke lane.
+            desktop-windows:
+              - *desktop-inputs
+              - '.github/workflows/e2e-windows-lane.yml'
+              - '.github/actions/install-mise/**'
             website:
               - 'apps/website/**'
               # The site's ESLint config imports the shared rules.
@@ -1112,6 +1124,21 @@ jobs:
     uses: ./.github/workflows/e2e-linux-lane.yml
     with:
       marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-e2e-linux'].key }}
+
+  # The Playwright smoke on native Windows (task 54 of the Windows port): the E2E app built for
+  # MSVC, driven through list, navigate, copy, rename, delete to the Recycle Bin, the in-page menu
+  # bar, and Quit. Light and land runs whose change reaches the app. Outside `CI OK`'s `needs`
+  # until it's stable (`ciOKGateExempt`), so a red smoke shows without holding a land.
+  # `docs/tooling/ci.md` § Windows E2E smoke.
+  desktop-e2e-windows:
+    name: E2E smoke (Playwright, Windows)
+    needs: changes
+    if: >-
+      needs.changes.outputs.full == 'true' || (needs.changes.outputs.desktop-windows == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['desktop-e2e-windows'].verified)
+    uses: ./.github/workflows/e2e-windows-lane.yml
+    with:
+      marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-e2e-windows'].key }}
 
   # The released browser demo, then the site's checks, E2E, and Lighthouse inside the pinned
   # Playwright image (`changes` resolves it, since `container:` can't read a step output).

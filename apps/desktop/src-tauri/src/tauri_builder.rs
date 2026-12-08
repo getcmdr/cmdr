@@ -141,11 +141,20 @@ fn spawn_bridge_port_probe(port: u16) {
 ///
 /// The socket path is overridable via `CMDR_PLAYWRIGHT_SOCKET` so parallel E2E
 /// shards can each spawn their own Tauri instance bound to a distinct socket.
+/// Windows has no Unix socket, so the plugin listens on loopback TCP there, on
+/// `CMDR_PLAYWRIGHT_PORT` (the plugin's own 6274 when unset). On Unix a socket
+/// path, when given, wins over the port.
 #[cfg(feature = "playwright-e2e")]
 fn register_playwright(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     let mut pw_config = tauri_plugin_playwright::PluginConfig::new();
     if let Ok(socket_path) = std::env::var("CMDR_PLAYWRIGHT_SOCKET") {
         pw_config = pw_config.socket_path(socket_path);
+    }
+    if let Some(port) = std::env::var("CMDR_PLAYWRIGHT_PORT")
+        .ok()
+        .and_then(|p| p.parse::<u16>().ok())
+    {
+        pw_config = pw_config.tcp_port(port);
     }
     builder.plugin(tauri_plugin_playwright::init_with_config(pw_config))
 }

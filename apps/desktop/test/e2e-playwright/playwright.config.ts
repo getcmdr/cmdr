@@ -33,7 +33,17 @@ const marketingClipsSpecMatch = /marketing-clips\.spec\.ts$/
 // The style dump (#1665): a measuring sweep over every stageable surface, run by hand with
 // `CMDR_E2E_SHARD_KIND=style-dump` (DETAILS.md § "The style dump"), never in a lane.
 const styleDumpSpecMatch = /style-dump\.spec\.ts$/
-const captureSpecMatches = [i18nCaptureSpecMatch, marketingShotsSpecMatch, marketingClipsSpecMatch, styleDumpSpecMatch]
+// The Windows smoke (`smoke.spec.ts`, task 54 of `docs/specs/windows-port-plan.md`): a few core
+// flows end to end, under its own `smoke` kind (`scripts/e2e-windows.sh`). Out of every other lane:
+// the full suite covers each flow deeper, and its last test quits the app.
+const smokeSpecMatch = /[\\/]smoke\.spec\.ts$/
+const captureSpecMatches = [
+  i18nCaptureSpecMatch,
+  marketingShotsSpecMatch,
+  marketingClipsSpecMatch,
+  styleDumpSpecMatch,
+  smokeSpecMatch,
+]
 const testMatch =
   shardKind === 'mtp'
     ? mtpSpecMatch
@@ -45,12 +55,15 @@ const testMatch =
           ? marketingClipsSpecMatch
           : shardKind === 'style-dump'
             ? styleDumpSpecMatch
-            : '*.spec.ts'
+            : shardKind === 'smoke'
+              ? smokeSpecMatch
+              : '*.spec.ts'
 const testIgnore =
   shardKind === 'i18n-capture' ||
   shardKind === 'marketing-shots' ||
   shardKind === 'marketing-clips' ||
-  shardKind === 'style-dump'
+  shardKind === 'style-dump' ||
+  shardKind === 'smoke'
     ? undefined
     : shardKind === 'non-mtp'
       ? [mtpSpecMatch, ...captureSpecMatches]

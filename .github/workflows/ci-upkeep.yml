@@ -402,6 +402,82 @@ jobs:
           mapfile -t args < <(./scripts/check/check.exe --print-host-cargo-args | tr -d '\r')
           cargo test --no-run "${args[@]}"
 
+  # The `desktop-e2e-windows` entry, which the Windows E2E smoke lane (`e2e-windows-lane.yml`)
+  # restores: the cargo registry and the dependencies' slice of `target/` for the `e2e` profile.
+  # Its one writer: on an exact hit it only looks; on a miss (a `Cargo.lock`, profile, or toolchain
+  # change) it builds the E2E app from a clean `target/`, ~30 min of a free Windows runner.
+  warm-e2e-windows-cache:
+    name: Warm E2E build cache (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 75
+    if: >-
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    cache-mode: write
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      # Must match the `smoke` job's steps in `e2e-windows-lane.yml` up to the cache.
+      - name: Keep the tree's line endings, allow long paths
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Switch to the commit CI ran
+        uses: ./.github/actions/checkout-main-commit
+        with:
+          sha: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Turn off Defender's real-time scan for the build
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
+      - name: Install Go, Node, and pnpm with mise
+        uses: ./.github/actions/install-mise
+        with:
+          install_args: go node pnpm
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$channel" >>"$GITHUB_ENV"
+
+      - name: Cache the dependency build
+        id: cache
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          shared-key: desktop-e2e-windows
+          save-if: true
+
+      # As in `warm-rust-cache`: a miss restored the newest older entry, and building on it would
+      # carry its stale artifacts into the new save.
+      - name: Start the new entry from a clean target
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: rm -rf target
+
+      - name: Install frontend dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
+        working-directory: ./apps/desktop
+
+      - name: Generate SvelteKit types
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: pnpm exec svelte-kit sync
+        working-directory: ./apps/desktop
+
+      - name: Build the E2E app
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: ./scripts/e2e-windows.sh --build-only
+        working-directory: ./apps/desktop
+
   # ===========================================
   # Keep the light lane's caches warm on main
   # ===========================================
@@ -591,6 +667,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: warm-rust-windows-tests-cache
+    if: >-
+      always() && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      contents: read # check out the tool's source
+      actions: write # delete caches
+      pull-requests: read # tell open PRs from closed ones
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Prune caches
+        uses: ./.github/actions/prune-caches
+
+  prune-after-e2e-windows:
+    name: Drop superseded caches (after E2E Windows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: warm-e2e-windows-cache
     if: >-
       always() && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository

@@ -39,6 +39,7 @@ import {
   checkAppSurvived,
   DEAD_APP_TEST_BUDGET_MS,
   findAppDeath,
+  pluginTcpPort,
   type EvaluatablePage,
 } from './app-death.js'
 import { reportAndResetPaneSplit } from './pane-split-leak.js'
@@ -47,6 +48,9 @@ import { reportAndRejectPendingSuggestions } from './suggestion-leak.js'
 // Each parallel E2E shard spawns its own Tauri instance bound to a distinct
 // Unix socket. The Go check runner sets CMDR_PLAYWRIGHT_SOCKET per shard.
 const socketPath = process.env.CMDR_PLAYWRIGHT_SOCKET ?? '/tmp/tauri-playwright.sock'
+// Windows has no Unix socket, so there the plugin listens on loopback TCP and the
+// launcher pins its port (`scripts/e2e-windows.sh`). Unset everywhere else.
+const tcpPort = pluginTcpPort()
 
 const { test: baseTest, expect } = createTauriTest({
   // No devUrl: in Tauri mode, the app is already running with its built
@@ -59,6 +63,8 @@ const { test: baseTest, expect } = createTauriTest({
   // our patch of tauri-playwright (`patches/`), offered upstream.
   mode: 'tauri',
   mcpSocket: socketPath,
+  // Our pnpm patch's option too: with a port, Tauri mode dials TCP instead of the socket.
+  mcpTcpPort: tcpPort,
 })
 
 export { expect }

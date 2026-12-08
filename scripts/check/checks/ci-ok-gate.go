@@ -30,6 +30,10 @@ const ciOKIgnoredOutput = "${{ steps.mode.outputs.ignored }}"
 var ciOKGateExempt = map[string]string{
 	ciOKJobID:        "the gate itself",
 	"deploy-website": "a post-land deploy on `main` pushes, not a check; a PR never runs it",
+	// Task 54 of `docs/specs/windows-port-plan.md`: Windows doesn't ship yet, and the smoke is new
+	// on a hosted runner, so its red shows on the run without holding a land. It joins the gate
+	// once it has a green track record (`docs/tooling/ci.md` § Windows E2E smoke).
+	"desktop-e2e-windows": "the Windows E2E smoke, non-blocking until it's proven stable on the hosted runner",
 }
 
 // validateCIOKGate is rule 5: `ci-ok` is the one required check, so it must see every
