@@ -75,9 +75,9 @@ export CMDR_E2E_SHARD_KIND=smoke
 
 # The UI language, before the app reads its settings: a runner with another locale would
 # rewrite every asserted string otherwise.
-npx tsx -e "import { pinUiLanguage } from './test/e2e-shared/pin-locale.js'; pinUiLanguage(process.env.CMDR_DATA_DIR)"
+pnpm exec tsx -e "import { pinUiLanguage } from './test/e2e-shared/pin-locale.js'; pinUiLanguage(process.env.CMDR_DATA_DIR)"
 
-CMDR_E2E_START_PATH="$(npx tsx -e "import { createFixtures } from './test/e2e-shared/fixtures.js'; console.log(createFixtures())" | tail -1)"
+CMDR_E2E_START_PATH="$(pnpm exec tsx -e "import { createFixtures } from './test/e2e-shared/fixtures.js'; console.log(createFixtures())" | tail -1)"
 export CMDR_E2E_START_PATH
 echo "Fixtures at $CMDR_E2E_START_PATH, data at $CMDR_DATA_DIR, plugin on 127.0.0.1:$CMDR_PLAYWRIGHT_PORT, MCP on $CMDR_MCP_PORT"
 
@@ -108,7 +108,7 @@ done
 echo "The app is up (pid $APP_PID)."
 
 set +e
-npx playwright test --config test/e2e-playwright/playwright.config.ts --project=tauri
+pnpm exec playwright test --config test/e2e-playwright/playwright.config.ts --project=tauri
 playwright_status=$?
 set -e
 
