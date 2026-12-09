@@ -356,7 +356,12 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
      `shownName(sourceName)` takes `sourceName`. So an untouched box sends the exact prefill, an edited leaf keeps the
      folder's address, and a retargeted folder keeps the file's own name: copying `caf\xe9.txt` never renames it
      `caf\u{FFFD}.txt`. An edited component lands its typed text, U+FFFD included, rename's rule. The compress name
-     suggestion follows the same map.
+     suggestion follows the same map. Shape in `TransferDialog.svelte`: the `<input>` binds a `boxText` state, and
+     `editedPath` (every logic read) becomes `$derived(addressOfShownPath(boxText, …))`; each site that sets the box
+     today (the initial path, an operation change, the compress format's suffix, the root echo, `~`, the volume picker)
+     sets `boxText` to `withoutEscapes(address)`, ❌ never `displayPath` (its pick and S3-account removal would change
+     the path). The references the map walks are the prefill's own address plus `sourcePaths` (for the leaf rule). With
+     no escape in any reference the map is the identity, so today's behavior holds byte for byte (pin it).
   7. **B7, the producers** (the batch's first commits, one each). `from_native_unicode` / `from_native_os_unicode` →
      `from_native` / `from_native_os` at every production site, each `NotUnicode` fallback deleted (the app's `.ok()`
      skips, `cmdr-git`'s `display()` fallbacks, `journal_split`'s lossy split, `scan_walker`'s cache skip,
