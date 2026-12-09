@@ -339,10 +339,17 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
   6. **B6, the backend's display sinks.** Decision: Brief's text-width measure (`cmdr-brief-columns` `columns.rs`, now
      `listed_name()`) measures `shown_name`; the native context menu's labels show `shown_name` of the name the frontend
      sends (`MenuContext.filename` keeps the address for the archive check, the Open rule, and the stash); `open_with`'s
-     label stops using `to_string_lossy`. Frontend, same step: a single Copy or Move whose destination leaf is unedited
-     (equal to `shownName` of the source's name) sends the source's own name, so copying `caf\xe9.txt` never renames it
-     `caf\u{FFFD}.txt`; an edited leaf lands the typed text, rename's rule (`getFolderName` already keeps the address
-     for the prefill; the comparison is what's missing). The compress name suggestion follows.
+     label stops using `to_string_lossy`. Frontend, same step: the transfer dialog's destination box (Copy, Move,
+     Compress) shows text a person can read and edit, so it holds the SHOWN form of its prefill (`displayPath` of the
+     folder, `shownName` of the leaf), ❌ never an escape (an `<input>` would draw the raw glyph, and the catch-all
+     reads field values). On confirm, one pure function maps the box back to an address,
+     `addressOfShownPath(typed, prefillAddress, sourceName)`: walking components from the root, each typed component
+     that equals `shownName` of the prefill's component at the same position takes the prefill's own (escaped)
+     component, until the first that differs; the rest are the typed text; and a typed LEAF equal to
+     `shownName(sourceName)` takes `sourceName`. So an untouched box sends the exact prefill, an edited leaf keeps the
+     folder's address, and a retargeted folder keeps the file's own name: copying `caf\xe9.txt` never renames it
+     `caf\u{FFFD}.txt`. An edited component lands its typed text, U+FFFD included, rename's rule. The compress name
+     suggestion follows the same map.
   7. **B7, the producers** (the batch's first commits, one each). `from_native_unicode` / `from_native_os_unicode` →
      `from_native` / `from_native_os` at every production site, each `NotUnicode` fallback deleted (the app's `.ok()`
      skips, `cmdr-git`'s `display()` fallbacks, `journal_split`'s lossy split, `scan_walker`'s cache skip,
