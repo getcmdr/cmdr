@@ -292,23 +292,30 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
   escape"). The Linux catch-all is `apps/desktop/test/e2e-playwright/escape-catch-all.spec.ts`: it passes today because
   no escape exists yet, and starts guarding at B10. Milestone 9's pins (f) flip in B7, with the producer.
 - **Phase B, the execution plan** (starts once half 2 is on `main`; every decision below is made, so each step is
-  apply-and-verify). B1–B6 are behavior-neutral on macOS and Linux (no escape exists while the producers are off) and
-  land one by one. ❗ B7–B10 land TOGETHER, in one `pnpm land`: `from_native` escapes whatever `ESCAPES_LIVE` says, so a
-  producer on `main` without the flip makes escapes that every text door still reads as literal. Validation per step:
-  `pnpm check clippy clippy-linux clippy-windows demo-wasm module-cycles` and
+  apply-and-verify). B2–B6 are behavior-neutral on macOS and Linux (no escape exists while the producers are off) and
+  land one by one. ❗ B1 and B7–B10 land TOGETHER, in one `pnpm land`, B1 first: `from_native` escapes whatever
+  `ESCAPES_LIVE` says, so a producer on `main` without the flip makes escapes that every text door still reads as
+  literal. Validation per step:
+  `pnpm check clippy clippy-linux clippy-windows demo-wasm module-cycles app-path-std-bridge app-path-text-exit-ban` and
   `cargo clippy -p cmdr --all-targets --features virtual-mtp,smb-e2e,playwright-e2e`, plus the touched tests.
-  1. **B1, #1310's single door: each backend's own alphabet.** Decision: a remote or device root declares its alphabet
-     (`Bytes`: SFTP, NFS, ADB, WebDAV, S3; `Units`: SMB, MTP), a listed name enters through
-     `AppNameBuf::from_native_bytes` / `from_native_units` from the protocol's raw name (which escape a literal
-     escape-range code point as literal, as they do today), and every way back to the server is the exact inverse
-     (`AppName::to_native_bytes` / `to_native_units`, beside the pure `to_native_posix` / `to_native_windows`). That
-     replaces `listed_text`, `from_listed_text`, and `listed_row_name` in `RemoteRoot::to_remote`, SMB's `to_smb_path`,
-     MTP's `device_name`, and the patch names. Why the backend's and not the host's alphabet: the listed-text door
-     escapes through the HOST's units, so an SFTP name holding a literal U+10FEE9 would spell as unit escapes on Windows
-     and as byte escapes on Linux, two spellings of one server name. `AppPath::from_listed_row` keeps its `ESCAPES_LIVE`
-     switch (a walk's own row path, correct both ways). The per-backend cells keep their assertion (the server sees
-     exactly the listed name): `remote_paths_test`'s `a_listed_escape_range_name_reaches_the_server_…`, `cmdr-sftp`,
-     `cmdr-smb`, `cmdr-adb` `paths_test`.
+  1. **B1, #1310's single door: each backend's own alphabet, the batch's first commit.** Why not on its own (found
+     applying it, 2026-12-09): while `ESCAPES_LIVE` is off, every text door (`from_text`, `from_literal_store`, the
+     bridge, `wire`) spells a literal escape-range code point through the HOST's alphabet, so a backend spelling its own
+     makes two app spellings of one server name, which fails `cmdr-smb`'s
+     `paths_test::a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door` (`own == sent`) on macOS
+     and Linux, and the Bytes backends' twins on Windows. Once live, `wire` carries the escapes verbatim and the
+     backend's spelling survives the round trip. Decision: a remote or device root declares its alphabet (`Bytes`: SFTP,
+     NFS, ADB, WebDAV, S3; `Units`: SMB, MTP), a listed name enters through `AppNameBuf::from_native_bytes` /
+     `from_native_units` from the protocol's raw name (which escape a literal escape-range code point as literal, as
+     they do today), and every way back to the server is the exact inverse (`AppName::to_native_bytes` /
+     `to_native_units`, beside the pure `to_native_posix` / `to_native_windows`). That replaces `listed_text`,
+     `from_listed_text`, and `listed_row_name` in `RemoteRoot::to_remote`, SMB's `to_smb_path`, MTP's `device_name`, and
+     the patch names. Why the backend's and not the host's alphabet: the listed-text door escapes through the HOST's
+     units, so an SFTP name holding a literal U+10FEE9 would spell as unit escapes on Windows and as byte escapes on
+     Linux, two spellings of one server name. `AppPath::from_listed_row` keeps its `ESCAPES_LIVE` switch (a walk's own
+     row path, correct both ways). The per-backend cells keep their assertion (the server sees exactly the listed name):
+     `remote_paths_test`'s `a_listed_escape_range_name_reaches_the_server_…`, `cmdr-sftp`, `cmdr-smb`, `cmdr-adb`
+     `paths_test`.
   2. **B2, the index's spelling.** Decision: one key function, `paths::app_text::stored_text`, for every index key: row
      writes, `ScanContext::new`'s scan root (`store/mod.rs`, today `resolve_scan_root(conn, root.as_str(), …)`, which
      differs from the rows' `stored_text` for an escape-holding root: half 2's finding, a live bug for a bridge root on
