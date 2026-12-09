@@ -538,15 +538,25 @@ cross to the OS once per call. Done under #1225.
 - **The crossing down**: `LocalPosixVolume::os_path` (`located`, which also hands back the app path when it took the
   typed way) and `LocalWindowsVolume::locate`. Both end at `AppPath::to_native`: the bytes on POSIX, the verbatim `\\?\`
   form on Windows, so a trailing dot or space, a device name (`dup.`, `con.txt`), and a path past `MAX_PATH` name
-  exactly their file. Windows' refusals arrive as an `io::Error` whose kind carries the class (`paths.rs`: a `:` or a
-  path past the ceiling is `InvalidFilename`, so `VolumeError::InvalidName`; the rest `InvalidInput`), the typed
-  `NativeRefusal` as its source.
-- **Decision**: on POSIX a transition-bridge value (relative, a trailing `/`, a `..`, a path off the volume's root)
-  still reaches the OS as its own unnormalized text through `root_anchored`. **Why**: the OS reads that text differently
-  from its canonical twin (`lstat("link/")` follows the link, `link/..` is the target's parent), and
-  `wire_path_shape_test.rs` pins today's answers until the wire normalizes them deliberately (plan milestones 10c/10d).
-  The fallback, the old constructors' root, and the bridged parent `notify_mutation` reports are the crate's last bridge
-  calls; each goes with its callers' crate (10a–10d) or the bridge itself (11).
+  exactly their file. Both siblings' refusals arrive as an `io::Error` whose kind carries the class
+  (`platform::native_refusal`: another alphabet's escape, a `:`, or a path past the ceiling is `InvalidFilename`, so
+  `VolumeError::InvalidName`; the rest `InvalidInput`), the typed `NativeRefusal` as its source. A method that answers
+  no `Result` answers its "can't tell" value for a refused path (`Presence::Unknown`, `WriteAccess::Unknown`, no node,
+  no metadata), as Windows always did.
+- **❗ A canonical path is refused, ❌ never anchored as text, on POSIX too** (Gotcha/Why): `os_path` used to fall back
+  to `as_std_legacy` when `to_native` refused, which writes an escape as its own UTF-8. An SMB share's `a<U+D800>.txt`
+  (the unit escape U+10E800) then landed on the Mac as a file literally named `a` + U+10E800, and a cross-volume move
+  went on to delete the source's units. Now a canonical path with no POSIX spelling (`ForeignEscape`, a scheme path, a
+  drive path) is `VolumeError::InvalidName` / `InvalidInput`, and so is every call on a canonical root that has none.
+  Pinned by `local_posix_test::a_canonical_path_with_no_native_spelling_is_refused_typed_and_writes_nothing` and
+  `cmdr-operations`' `foreign_escape_move_tests.rs`.
+- **Decision**: on POSIX a transition-bridge value (not canonical: relative, a trailing `/`, a `..`) still reaches the
+  OS as its own unnormalized text through `root_anchored`, and a canonical path off a bridge root anchors under it by
+  its native bytes. **Why**: the OS reads that text differently from its canonical twin (`lstat("link/")` follows the
+  link, `link/..` is the target's parent), and `wire_path_shape_test.rs` pins today's answers until the wire normalizes
+  them deliberately (plan milestones 10c/10d). The fallback, the old constructors' root, and the bridged parent
+  `notify_mutation` reports are the crate's last bridge calls; each goes with its callers' crate (10a–10d) or the bridge
+  itself (11).
 - **Where a Windows caller's path lands** (`platform/anchor.rs`, table-tested on every OS): a drive or UNC path names
   its own place, a POSIX `/a` and a relative `a/b` (or `a\b` from `Path::join`) hang under the root, a scheme path is
   kept so the crossing refuses it, and a `..` is refused typed, ❌ never resolved by text.

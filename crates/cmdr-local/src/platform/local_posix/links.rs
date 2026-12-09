@@ -10,7 +10,7 @@ use tokio::task::spawn_blocking;
 
 impl LocalPosixVolume {
     pub(super) async fn read_link_target_impl(&self, path: &AppPath) -> Result<Option<PathBuf>, VolumeError> {
-        read_link_at(self.os_path(path)).await
+        read_link_at(self.os_path(path)?).await
     }
 
     /// `<path>/..` as the kernel reads it: the link target's parent when the last
@@ -26,7 +26,7 @@ impl LocalPosixVolume {
     /// number on Linux and two on macOS, so this compares values: a `matches!` pattern
     /// naming both doesn't compile on Linux.
     pub(super) async fn create_symlink_impl(&self, path: &AppPath, target: &Path) -> Result<(), VolumeError> {
-        let abs_path = self.os_path(path);
+        let abs_path = self.os_path(path)?;
         let target = target.to_path_buf();
         spawn_blocking(move || match std::os::unix::fs::symlink(&target, &abs_path) {
             Ok(()) => Ok(()),

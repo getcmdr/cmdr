@@ -56,6 +56,23 @@ pub type LocalVolume = LocalPosixVolume;
 #[cfg(target_os = "windows")]
 pub type LocalVolume = LocalWindowsVolume;
 
+/// A typed refusal of an app path at the native crossing (`AppPath::to_native`) as the
+/// `io::Error` both siblings answer, the refusal riding as its source: a name the OS can't
+/// spell or store (another alphabet's escape, `:` and the rest of Win32's forbidden
+/// characters, NUL) or a path past its ceiling is `InvalidFilename`, so
+/// `VolumeError::InvalidName`; anything else (a scheme path, a path shaped for the other OS, a
+/// bridge value) is `InvalidInput`.
+pub(crate) fn native_refusal(why: cmdr_fs::app_path::NativeRefusal) -> io::Error {
+    use cmdr_fs::app_path::NativeRefusal;
+    let kind = match why {
+        NativeRefusal::ForbiddenCharacter | NativeRefusal::TooLong | NativeRefusal::ForeignEscape => {
+            io::ErrorKind::InvalidFilename
+        }
+        _ => io::ErrorKind::InvalidInput,
+    };
+    io::Error::new(kind, why)
+}
+
 #[cfg(unix)]
 use local_posix as imp;
 #[cfg(target_os = "windows")]

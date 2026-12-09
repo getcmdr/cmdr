@@ -21,13 +21,13 @@ use tokio::task::spawn_blocking;
 impl LocalPosixVolume {
     /// One source's walk for the shared copy scan (`crate::copy_scan`): its OS path, the
     /// caller's spelling, and this volume's sidecar probe.
-    pub(super) fn subtree(&self, path: &AppPath) -> crate::copy_scan::Subtree {
-        crate::copy_scan::Subtree {
-            os: self.os_path(path),
+    pub(super) fn subtree(&self, path: &AppPath) -> Result<crate::copy_scan::Subtree, VolumeError> {
+        Ok(crate::copy_scan::Subtree {
+            os: self.os_path(path)?,
             as_called: path.as_std_legacy().into_owned(),
             spell_below: |as_called, below| as_called.join(below),
             sidecars: SidecarRule::with_probe(self.sidecar_probe),
-        }
+        })
     }
 
     /// [`Volume::list_directory_as_source`]'s body: the listing, minus the
@@ -41,6 +41,7 @@ impl LocalPosixVolume {
         let abs_dir = self.os_path(path);
         let sidecars = SidecarRule::with_probe(self.sidecar_probe);
         Box::pin(async move {
+            let abs_dir = abs_dir?;
             let entries = self.list_directory(path, None).await?;
             if !entries.iter().any(|entry| entry.name.wire().starts_with("._")) {
                 return Ok(entries);
@@ -78,6 +79,7 @@ impl LocalPosixVolume {
         let dest = self.listing_dir(dest_path);
         let source_items: Vec<SourceItemInfo> = source_items.to_vec();
         Box::pin(async move {
+            let dest = dest?;
             spawn_blocking(move || {
                 let mut conflicts = Vec::new();
 

@@ -2,21 +2,31 @@
 
 use cmdr_fs::volume::{VolumeError, XattrAnswer, XattrReadMode};
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tokio::task::spawn_blocking;
 
-pub(super) async fn read_many(paths: Vec<PathBuf>, name: String, mode: XattrReadMode) -> Vec<XattrAnswer> {
+/// Each path's answer, in order; a path the volume couldn't place (`os_path`'s typed refusal)
+/// answers that refusal.
+pub(super) async fn read_many(
+    paths: Vec<Result<PathBuf, VolumeError>>,
+    name: String,
+    mode: XattrReadMode,
+) -> Vec<XattrAnswer> {
     spawn_blocking(move || {
         paths
-            .iter()
-            .map(|path| match xattr::get(path, &name) {
-                Err(e) if e.kind() == io::ErrorKind::NotFound && mode == XattrReadMode::AssumePathsExist => Ok(None),
-                answer => answer.map_err(|e| VolumeError::from_io_at(&e, path)),
-            })
+            .into_iter()
+            .map(|path| path.and_then(|path| read_one(&path, &name, mode)))
             .collect()
     })
     .await
     .expect("spawn_blocking xattr read closure doesn't panic and the task is uncancelable")
+}
+
+fn read_one(path: &Path, name: &str, mode: XattrReadMode) -> XattrAnswer {
+    match xattr::get(path, name) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound && mode == XattrReadMode::AssumePathsExist => Ok(None),
+        answer => answer.map_err(|e| VolumeError::from_io_at(&e, path)),
+    }
 }
 
 pub(super) async fn write(path: PathBuf, name: String, value: Vec<u8>) -> Result<(), VolumeError> {

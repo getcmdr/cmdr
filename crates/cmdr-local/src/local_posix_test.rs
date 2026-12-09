@@ -20,7 +20,9 @@ use std::path::Path;
 fn test_resolve_empty_path_returns_root() {
     let volume = LocalPosixVolume::local_folder("Test", "/tmp", VolumeHost::detached());
     assert_eq!(
-        volume.os_path(&AppPath::legacy_unchecked(Path::new(""))),
+        volume
+            .os_path(&AppPath::legacy_unchecked(Path::new("")))
+            .expect("a bridge value"),
         Path::new("/tmp")
     );
 }
@@ -29,7 +31,9 @@ fn test_resolve_empty_path_returns_root() {
 fn test_resolve_dot_returns_root() {
     let volume = LocalPosixVolume::local_folder("Test", "/tmp", VolumeHost::detached());
     assert_eq!(
-        volume.os_path(&AppPath::legacy_unchecked(Path::new("."))),
+        volume
+            .os_path(&AppPath::legacy_unchecked(Path::new(".")))
+            .expect("a bridge value"),
         Path::new("/tmp")
     );
 }
@@ -38,7 +42,9 @@ fn test_resolve_dot_returns_root() {
 fn test_resolve_relative_path_joins_with_root() {
     let volume = LocalPosixVolume::local_folder("Test", "/tmp", VolumeHost::detached());
     assert_eq!(
-        volume.os_path(&AppPath::legacy_unchecked(Path::new("subdir/file.txt"))),
+        volume
+            .os_path(&AppPath::legacy_unchecked(Path::new("subdir/file.txt")))
+            .expect("a bridge value"),
         Path::new("/tmp/subdir/file.txt")
     );
 }
@@ -48,8 +54,50 @@ fn test_resolve_absolute_path_treats_as_relative() {
     let volume = LocalPosixVolume::local_folder("Test", "/tmp", VolumeHost::detached());
     // Absolute paths should be treated as relative to volume root
     assert_eq!(
-        volume.os_path(&AppPath::legacy_unchecked(Path::new("/subdir/file.txt"))),
+        volume
+            .os_path(&AppPath::legacy_unchecked(Path::new("/subdir/file.txt")))
+            .expect("a canonical path off a bridge root"),
         Path::new("/tmp/subdir/file.txt")
+    );
+}
+
+/// ❗ A canonical path the local disk has no native spelling for is refused typed, ❌ never
+/// written as the escape's own UTF-8: an SMB share's unpaired surrogate (`a` + U+D800, the
+/// unit escape U+10E800 + `D800`'s low bits) would land as a file literally named `a` +
+/// U+10E800, and a cross-volume move would then delete the source's units for good.
+#[tokio::test]
+async fn a_canonical_path_with_no_native_spelling_is_refused_typed_and_writes_nothing() {
+    use crate::test_support::volume_at;
+    use cmdr_fs::app_path::{AppNameBuf, NativeRefusal, PathArithmetic};
+    use cmdr_fs::testing::AppTestDir;
+    use cmdr_fs::volume::VolumeError;
+
+    let dir = AppTestDir::new("posix_unit_escape");
+    let volume = volume_at(&dir);
+    let name = AppNameBuf::from_native_units(&[0x61, 0xD800, 0x2E, 0x74, 0x78, 0x74]).expect("a unit-escaped name");
+    let path = dir.app_path().join(&name).expect("joins");
+    assert_eq!(
+        path.to_native(),
+        Err(NativeRefusal::ForeignEscape),
+        "the premise: no POSIX name"
+    );
+
+    let created = volume.create_file(&path, b"x").await;
+    assert!(matches!(created, Err(VolumeError::InvalidName(_))), "{created:?}");
+    let made = volume.create_directory(&path).await;
+    assert!(matches!(made, Err(VolumeError::InvalidName(_))), "{made:?}");
+    std::fs::write(dir.native().join("src.txt"), b"src").expect("a source");
+    let renamed = volume.rename(&at(&volume, "src.txt"), &path, false).await;
+    assert!(matches!(renamed, Err(VolumeError::InvalidName(_))), "{renamed:?}");
+
+    let left: Vec<_> = cmdr_fs::dir_read::read_dir(dir.native())
+        .expect("the dir")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert_eq!(
+        left,
+        vec![std::ffi::OsString::from("src.txt")],
+        "nothing landed, the source stays"
     );
 }
 

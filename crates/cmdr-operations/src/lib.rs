@@ -115,6 +115,8 @@ mod journal_search;
 mod leaf_validation;
 mod local_disk;
 // The local-filesystem copy, move, delete, and trash starters.
+#[cfg(test)]
+mod foreign_escape_move_tests;
 mod ledger;
 #[cfg(not(target_family = "wasm"))]
 mod local_start;

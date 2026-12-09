@@ -11,7 +11,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, NativeRefusal, NotAnAppPath};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, NotAnAppPath};
 
 /// The `\\?\` path Win32 opens for the app path `path`.
 ///
@@ -19,11 +19,12 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf, NativeRefusal, NotAnAppPath};
 ///
 /// `AppPath::to_native`'s typed refusal, as an `io::Error` whose kind says what it is: a name
 /// Win32 can't store (`:`, which would write an alternate data stream INSIDE another file,
-/// `*?"<>|`) or a path past its ceiling is `InvalidFilename` (`VolumeError::InvalidName`);
-/// anything else (a POSIX `/x`, which Win32 would read as the CURRENT drive's root, a scheme
-/// path, a bridge value) is `InvalidInput`. The refusal rides as the error's source.
+/// `*?"<>|`), a byte escape (no Windows name holds a raw byte), or a path past its ceiling is
+/// `InvalidFilename` (`VolumeError::InvalidName`); anything else (a POSIX `/x`, which Win32
+/// would read as the CURRENT drive's root, a scheme path, a bridge value) is `InvalidInput`.
+/// The refusal rides as the error's source (`super::super::native_refusal`, both siblings').
 pub(crate) fn native_of(path: &AppPath) -> io::Result<PathBuf> {
-    path.to_native().map_err(refused)
+    path.to_native().map_err(super::super::native_refusal)
 }
 
 /// The app path of a native path a caller hands in: `C:\x`, its app spelling `C:/x`, or the
@@ -40,14 +41,6 @@ pub(crate) fn app_of(path: &Path) -> io::Result<AppPathBuf> {
 /// A typed refusal of an app path as an `io::Error` a `VolumeError` classifies.
 pub(crate) fn not_an_app_path(why: NotAnAppPath) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, why)
-}
-
-fn refused(why: NativeRefusal) -> io::Error {
-    let kind = match why {
-        NativeRefusal::ForbiddenCharacter | NativeRefusal::TooLong => io::ErrorKind::InvalidFilename,
-        _ => io::ErrorKind::InvalidInput,
-    };
-    io::Error::new(kind, why)
 }
 
 #[cfg(test)]
