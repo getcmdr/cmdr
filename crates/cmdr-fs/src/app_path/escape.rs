@@ -244,6 +244,21 @@ pub fn canonical_name(text: &str) -> Result<Cow<'_, str>, EscapeRefusal> {
     })
 }
 
+/// The Unicode text a backend naming things in `namer`'s units holds for app spelling `text`:
+/// each escape of that alphabet decoded. `None` when the decoded name isn't Unicode text (a
+/// raw byte, an unpaired surrogate) or `text` holds the other alphabet's escapes, which no
+/// such backend's name spells. Borrowed when there's no escape (nearly every path).
+pub(super) fn native_text_in(text: &str, namer: Namer) -> Option<Cow<'_, str>> {
+    if !has_escape(text) {
+        return Some(Cow::Borrowed(text));
+    }
+    let decoded = match namer {
+        Namer::Bytes => String::from_utf8(unescape_bytes(text).ok()?.into_owned()).ok()?,
+        Namer::Units => String::from_utf16(&unescape_units(text).ok()?).ok()?,
+    };
+    Some(Cow::Owned(decoded))
+}
+
 /// The text a server or a device lists for app text, while escapes aren't live
 /// ([`super::ESCAPES_LIVE`]): the exact inverse of the one escaping door a listed name
 /// takes into an app path ([`AppName::from_listed_text`](super::AppName::from_listed_text),

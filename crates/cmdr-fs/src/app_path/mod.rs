@@ -769,6 +769,8 @@ macro_rules! app_name {
 #[cfg(test)]
 mod arithmetic_is_opt_in_test;
 #[cfg(test)]
+mod backend_alphabet_test;
+#[cfg(test)]
 mod bridge_test;
 #[cfg(test)]
 mod double_slash_test;
