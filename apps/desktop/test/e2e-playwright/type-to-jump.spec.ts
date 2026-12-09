@@ -18,7 +18,7 @@
 import { waitBudget } from './wait-budget.js'
 import { test, expect } from './fixtures.js'
 import { recreateFixtures } from '../e2e-shared/fixtures.js'
-import { CTRL_OR_META, ensureAppReady, getFixtureRoot } from './helpers.js'
+import { CTRL_OR_META, dispatchMenuCommand, ensureAppReady, getFixtureRoot, pollUntil } from './helpers.js'
 import { ensureMcpClient, mcpCall } from '../e2e-shared/mcp-client.js'
 import type { TauriPage, BrowserPageAdapter } from '@srsholmes/tauri-playwright'
 
@@ -161,6 +161,54 @@ test.describe('Type-to-jump', () => {
     // must NOT be in the DOM. Quick poll catches the rare case where the
     // keystroke does fire the indicator before being cleared.
     await expect.poll(async () => !(await tauriPage.isVisible(INDICATOR)), { timeout: waitBudget(1000) }).toBeTruthy()
+    expect(await tauriPage.isVisible(INDICATOR)).toBe(false)
+  })
+
+  test('quick find turns what was typed into a search-results pane', async ({ tauriPage }) => {
+    await ensureAppReady(tauriPage)
+    await useJumpMode(tauriPage)
+    await typeChars(tauriPage, 'file')
+    await tauriPage.waitForSelector(INDICATOR, 3000)
+
+    // The registry path, not the keyboard one: `dispatchMenuCommand` is unaffected by
+    // DOM focus drift, and what this pins is the handler (buffer → prefilled run →
+    // promotion), not the ⌘⇧F plumbing the shortcut tests already cover.
+    await dispatchMenuCommand(tauriPage, 'search.quickFind')
+
+    // The promotion lands the focused pane on the snapshot volume, whose rows carry the
+    // match's full path as their name (a folder listing's never do) and which has no
+    // `..` row. Both together say "these are results", not "this is a folder".
+    const landed = await pollUntil(
+      tauriPage,
+      async () =>
+        (await tauriPage.count('.file-pane.is-focused .file-entry[data-filename=".."]')) === 0 &&
+        (await tauriPage.count('.file-pane.is-focused .file-entry[data-filename*="/file"]')) > 0,
+      waitBudget(15000),
+    )
+    expect(landed).toBe(true)
+    expect(await tauriPage.isVisible(INDICATOR)).toBe(false)
+  })
+
+  test('quick find carries the quick filter pattern too, since Filter is the default typing mode', async ({
+    tauriPage,
+  }) => {
+    await ensureAppReady(tauriPage)
+    await ensureMcpClient(tauriPage)
+    await mcpCall('set_setting', { id: 'fileExplorer.typeToJump.mode', value: 'filter' })
+    await typeChars(tauriPage, 'file')
+    await tauriPage.waitForSelector(INDICATOR, 3000)
+
+    await dispatchMenuCommand(tauriPage, 'search.quickFind')
+
+    const landed = await pollUntil(
+      tauriPage,
+      async () =>
+        (await tauriPage.count('.file-pane.is-focused .file-entry[data-filename=".."]')) === 0 &&
+        (await tauriPage.count('.file-pane.is-focused .file-entry[data-filename*="/file"]')) > 0,
+      waitBudget(15000),
+    )
+    expect(landed).toBe(true)
+    // The results pane isn't the folder the pattern filtered, so its badge must not follow.
     expect(await tauriPage.isVisible(INDICATOR)).toBe(false)
   })
 

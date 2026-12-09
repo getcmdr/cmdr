@@ -648,8 +648,14 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     await paneRef.syncStateToMcpNow()
   }
 
+  /** What the focused pane's person typed, for quick find. Empty string when there's no pane or nothing typed. */
+  function takeTypedPattern(): string {
+    return access.getPaneRef(access.getFocusedPane())?.takeTypedPattern() ?? ''
+  }
+
   return {
     confirmDialog,
+    takeTypedPattern,
     toggleVolumeChooser,
     openVolumeChooser,
     toggleFavoritesMenu,

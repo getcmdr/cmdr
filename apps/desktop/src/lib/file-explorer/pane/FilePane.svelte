@@ -24,6 +24,7 @@
     } from '#lib/tauri-commands/index.js'
     import { createTypeToJumpController } from './type-to-jump/type-to-jump-controller.svelte'
     import TypeToJumpIndicator from './type-to-jump/TypeToJumpIndicator.svelte'
+    import { takeTypedPattern as takeTypedPatternFrom } from './type-to-jump/typed-pattern'
     import { createQuickFilterController } from './type-to-jump/quick-filter-controller.svelte'
     import { createListingUpdateQueue } from './listing/listing-update-queue'
     import { maybeShowQuickFilterIntro } from './type-to-jump/quick-filter-intro'
@@ -991,6 +992,11 @@
         jump.backspace()
     }
 
+    /** What the person typed, filter pattern or jump buffer, for quick find (`typed-pattern.ts`). */
+    export function takeTypedPattern(): string {
+        return takeTypedPatternFrom(quickFilter, jump)
+    }
+
     // Whether the Backspace being held edited a pattern (`routeTypingKey`); per pane, not reactive.
     let backspaceHoldClaimed = false
     export function isBackspaceHoldClaimed(): boolean {
@@ -1030,9 +1036,11 @@
     }
 
     // A pattern belongs to its listing; a new one starts unfiltered on the backend. A share
-    // list is a listing too, so a new server's shares get a new id and a fresh filter.
+    // list is a listing too, so a new server's shares get a new id and a fresh filter. Search
+    // results aren't a listing: the pane moves onto them with `listingId` unchanged, so the
+    // snapshot id counts too, or the old folder's badge stays up and Backspace edits it there.
     $effect(() => {
-        dependOn(listingId)
+        dependOn(listingId, searchSnapshotId)
         untrack(() => {
             quickFilter.reset()
             quickFilterSession.end()

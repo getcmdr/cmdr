@@ -23,6 +23,7 @@ windows	main	edit_paste	Control+V	edit.paste
 windows	main	edit_paste_move	Control+Shift+V	edit.pasteAsMove
 windows	main	copy_path	Control+Shift+C	file.copyPath
 windows	main	search_files	Control+F	search.open
+windows	main	quick_find	Control+Shift+F	search.quickFind
 windows	main	settings	Control+,	app.settings
 windows	main	select_all_files	Control+A	selection.selectAll
 windows	main	deselect_all	Control+Shift+A	selection.deselectAll
@@ -92,6 +93,7 @@ linux	main	edit_paste	Control+V	edit.paste
 linux	main	edit_paste_move	Control+Shift+V	edit.pasteAsMove
 linux	main	copy_path	Control+Shift+C	file.copyPath
 linux	main	search_files	Control+F	search.open
+linux	main	quick_find	Control+Shift+F	search.quickFind
 linux	main	settings	Control+,	app.settings
 linux	main	select_all_files	Control+A	selection.selectAll
 linux	main	deselect_all	Control+Shift+A	selection.deselectAll

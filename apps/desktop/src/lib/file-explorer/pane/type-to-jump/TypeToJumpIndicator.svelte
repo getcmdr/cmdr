@@ -1,6 +1,10 @@
 <script lang="ts">
     import { tString } from '#lib/intl/messages.svelte.js'
     import Icon from '#lib/ui/Icon.svelte'
+    import Trans from '#lib/intl/Trans.svelte'
+    import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
+    import { commandHasShortcut } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
+    import type { Snippet } from 'svelte'
 
     /**
      * Tooltip-like overlay that surfaces the user's in-flight type-to-jump buffer
@@ -15,6 +19,10 @@
      * which stays up for as long as the filter narrows the list. Set `onClear` for a ×
      * that clears it by mouse. The × takes no focus: the keyboard's way out is Esc, and
      * a click must leave focus on the pane it filters.
+     *
+     * While there's a pattern, a hint names quick find's key (`search.quickFind`), which carries
+     * the pattern into a search of this folder and every folder under it. It hides when the
+     * command has no key, since a chip renders nothing then.
      *
      * `caret` marks a badge ⌃S opened, where typing edits the pattern. It's drawn, ❌ not a
      * text field: DOM focus stays on the list (`CLAUDE.md` § Must-knows), so arrows keep
@@ -38,7 +46,15 @@
     }
 
     const { buffer, visible, stale, kind = 'jump', caret = false, onClear }: Props = $props()
+
+    const showQuickFindHint = $derived(buffer !== '' && commandHasShortcut('search.quickFind'))
 </script>
+
+{#snippet quickFindKeyChip(children: Snippet)}<ShortcutChip
+        commandId="search.quickFind"
+        clickable={false}
+        size="sm"
+    />{@render children()}{/snippet}
 
 {#if visible}
     <div class="type-to-jump-indicator type-small" class:is-stale={stale}>
@@ -50,6 +66,11 @@
                     aria-hidden="true"
                 ></span>{/if}
         </span>
+        {#if showQuickFindHint}
+            <span class="hint"
+                ><Trans key="fileExplorer.typeToJump.quickFindHint" snippets={{ key: quickFindKeyChip }} /></span
+            >
+        {/if}
         {#if onClear}
             <button
                 type="button"
@@ -103,6 +124,10 @@
         font-family: var(--font-mono);
         color: var(--color-accent-text);
         transition: color var(--transition-base);
+    }
+
+    .hint {
+        color: var(--color-text-tertiary);
     }
 
     .caret {

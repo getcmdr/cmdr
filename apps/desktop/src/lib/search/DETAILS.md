@@ -606,18 +606,20 @@ Click on the footer's "Open in pane" button promotes the current result set into
 4. Calls `addRecentSearch(historyEntry)`. **This is the one and only call site that adds to recent searches** (per plan
    §3.5: auto-applies and Enter-runs don't pollute the history). For AI mode, the entry's `query` carries the original
    natural-language prompt (via `getLastAiPrompt()`), not the AI's translated pattern.
-5. Returns the id, and the wrapper hands it to the host via `onShowAllInMainWindow?.(id)` (`+page.svelte` →
-   `DualPaneExplorer.openSearchSnapshotInPane`), which opens a NEW TAB and routes it through the
-   `navigate({ to: { snapshot }, source: 'user' })` transaction so pinned-tab fork / focus / history-push all apply
+5. Returns the id, and the wrapper hands it to the host via `onShowAllInMainWindow?.(id, { inPlace })` (`+page.svelte` →
+   `DualPaneExplorer.openSearchSnapshotInPane`), which opens a NEW TAB for ⌥⏎ (`inPlace: false`) and routes it through
+   the `navigate({ to: { snapshot }, source: 'user' })` transaction so pinned-tab fork / focus / history-push all apply
    uniformly.
 
-**The results get a tab of their own**, via the same clone trick `⌘T` uses: the copy goes to the LEFT holding the
-folder, and the active tab (the one that becomes the snapshot pane) is the one ⌘W closes. A user who has finished with a
-result set reaches for "close this", and before this they had only Back, which nothing on screen advertised. At the tab
-cap the clone refuses and the snapshot opens in place, which is still what was asked for. The clone copies the history
-stack, so `retainSnapshotRefs` claims a ref per `search-results://` entry in it (`../file-explorer/tabs/CLAUDE.md`). 6.
-The wrapper closes the dialog. State is preserved (module-level `$state` survives unmount); ⌘F reopens to the same
-place.
+**⌥⏎'s results get a tab of their own** (quick find reuses the current one, below), via the same clone trick `⌘T` uses:
+the copy goes to the LEFT holding the folder, and the active tab (the one that becomes the snapshot pane) is the one ⌘W
+closes. A user who has finished with a result set reaches for "close this", and before this they had only Back, which
+nothing on screen advertised. At the tab cap the clone refuses and the snapshot opens in place, which is still what was
+asked for. The clone copies the history stack, so `retainSnapshotRefs` claims a ref per `search-results://` entry in it
+(`../file-explorer/tabs/CLAUDE.md`).
+
+6. The wrapper closes the dialog. State is preserved (module-level `$state` survives unmount); ⌘F reopens to the same
+   place.
 
 The label shown in the pane breadcrumb (and the snapshot's `label` field) is built by
 `snapshot-label.ts::buildSnapshotLabel`:
@@ -626,6 +628,47 @@ The label shown in the pane breadcrumb (and the snapshot's `label` field) is bui
   original prompt when the model omits the field.
 - Filename mode: the pattern as-is (`*.pdf`).
 - Regex mode: the pattern wrapped in slashes (`/pattern/`).
+
+### Quick find (⌘⇧F): the same promotion, without the dialog step
+
+GitHub #85 asked for a FreeCommander-style quick search: type in a pane, get every match under the current folder, act
+on it. Everything that needs is above; what was missing was a keyboard path into it. `search.quickFind` supplies one and
+adds no search machinery of its own:
+
+1. The handler (`routes/(main)/command-handlers/app-dialog-handlers.ts`) takes what was typed in the pane, the quick
+   filter's pattern or the jump buffer (`ExplorerAPI.takeTypedPattern()`, see `file-explorer/pane/DETAILS.md`), and
+   passes it to `applySearchPrefill` as a filename query with an EMPTY scope, so the scope ladder resolves the focused
+   pane's current folder per run and no machine-specific path reaches a saved recent search. `isDirectory: null` clears
+   a stale type/size/date chip from an earlier session. Nothing typed is the same flow: `hasRunnableQuery` is false, so
+   the dialog rests on its empty state with nothing typed yet.
+2. With something typed, `armAutoPromote()` (`snapshot-promotion.ts`) sets a one-shot module flag, and the dialog opens
+   and auto-runs through the existing `runOnMount` path. Nothing typed starts no run, so it arms nothing.
+3. The run CLAIMS the arm the moment it starts (`SearchDialog`'s `onRunState`, `takeAutoPromote`), and its first rows on
+   screen promote it through `showAllInMainWindow`, the same ⌥⏎ path, so the walk handoff and the
+   `releaseSearchIndex(handedOffRunId)` contract are untouched. It passes `inPlace: true`, so the results take over the
+   CURRENT tab: the person asked to search this folder, and a new tab per quick find would pile up fast. `⌘↑` walks back
+   to the folder. The promotion is deferred by one microtask because `onClose()` unmounts the component the effect
+   belongs to.
+
+Four things about that are load-bearing:
+
+- **The claim happens at run START, ❌ never when rows arrive while the run is followed.** A small folder's run is
+  answered whole by the index and ends inside its own start call, before the dialog sees a row while following it
+  (`SearchDialog.auto-promote.svelte.test.ts` pins it). **Gotcha/Why**: the first shape gated on a followed run, so a
+  fast quick find stayed in the dialog and its arm promoted the next search instead.
+- **Any other run drops the claim.** A newer live run, or the auto-apply debounce's index answer (`onIndexRun` in
+  `search-runners.ts`), means the person changed the question; closing the dialog under someone still typing would be a
+  trap.
+- **An arm nobody claimed dies with the dialog** (`onDestroy`), so a quick find closed before its run started can't
+  promote a search opened later with ⌘F.
+- **Zero results promote nothing.** `promoteResultsToPane` returns `null` on an empty result set, so the first rows are
+  the earliest correct moment, and a run that finds nothing stays in the dialog with its empty state.
+
+Accepted side effect: promotion is also the recent-searches call site (above), so every quick find that finds something
+is remembered. That matches the "the user acted on a result" rule closely enough not to earn a flag.
+
+Getting back out is `navigate`'s job, not this dialog's: Backspace / `⌘↑` on a snapshot pane walks Back
+(`file-explorer/pane/DETAILS.md` § "Up" out of a snapshot pane).
 
 ## The walk that outlives the dialog (`walk-handoff.svelte.ts`)
 

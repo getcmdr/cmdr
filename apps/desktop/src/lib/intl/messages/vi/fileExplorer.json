@@ -418,6 +418,10 @@
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"
   },
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> để tìm kiếm trong thư mục con",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "fc1802c"
+  },
   "fileExplorer.searchResults.unavailableTitle": "Kết quả tìm kiếm không còn khả dụng",
   "@fileExplorer.searchResults.unavailableTitle": {
     "sourceHash": "ebcc5a7"

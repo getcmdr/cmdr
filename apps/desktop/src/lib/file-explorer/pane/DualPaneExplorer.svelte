@@ -551,14 +551,19 @@
      * shift, history push via `pushHistoryEntry`) apply uniformly.
      * `pushHistoryEntry` increments the snapshot's refcount via the snapshot-store integration.
      */
-    export function openSearchSnapshotInPane(snapshotId: string, pane?: 'left' | 'right'): void {
+    export function openSearchSnapshotInPane(
+        snapshotId: string,
+        pane?: 'left' | 'right',
+        options: { inPlace: boolean } = { inPlace: false },
+    ): void {
         const target = pane ?? focusedPane
         // Results land in a tab of their own, so the folder the user searched stays one
         // tab away and ⌘W is the way out. The clone trick puts the copy to the LEFT and
         // keeps this tab active, which is the one we then route to the snapshot; a pinned
         // tab keeps its pin on that copy. At the tab cap it answers false and the
-        // snapshot opens in place, which is still the result the user asked for.
-        tabOpsNewTab(target, getTabMgr, (h) => $state.snapshot(h))
+        // snapshot opens in place, which is still the result the user asked for. Quick find
+        // asks for in place outright: its results replace the folder, and ⌘↑ walks back.
+        if (!options.inPlace) tabOpsNewTab(target, getTabMgr, (h) => $state.snapshot(h))
         navigateIntent({ pane: target, to: { snapshot: snapshotId }, source: 'user' })
     }
 
@@ -1105,6 +1110,11 @@
 
     export function getFocusedPane(): 'left' | 'right' {
         return paneCommands.getFocusedPane()
+    }
+
+    /** What was typed in the focused pane, filter pattern or jump buffer (what quick find carries). */
+    export function takeTypedPattern(): string {
+        return paneCommands.takeTypedPattern()
     }
 
     /** Shift keyboard focus to a pane (store-level; no DOM re-anchor, matching `restoreFocus`). */

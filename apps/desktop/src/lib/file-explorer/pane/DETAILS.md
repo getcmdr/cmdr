@@ -466,7 +466,9 @@ filter), and everything the pane reads (count, rows, selection, diffs) is the fi
   reads; compare and operation snapshots require settled rows. Counts come from committed batches, so a trailing UI
   refresh never restores an old count. `listing-filter-sync.svelte.test.ts` pins both delivery orders.
 - **The pattern belongs to its listing and its mode**: a new listing starts unfiltered (`reset()`, no IPC), and leaving
-  Filter mode clears it, since in Jump mode nothing could.
+  Filter mode clears it, since in Jump mode nothing could. Moving onto search results resets it too: the pane keeps its
+  `listingId` there, so the snapshot id is the other trigger (**Gotcha/Why**: without it, the folder's badge followed
+  quick find onto the results and Backspace edited a pattern that filtered nothing).
 - **⌃S (`pane.quickFilter`) opens a session** (`quick-filter-session.svelte.ts`, the rules are in its header): the badge
   with a caret after the pattern, then each press switches that pattern between Filter and Jump, in a cycle. It sits
   above the setting for this pane until Esc, the ×, or the folder changing, and it has to survive the jump reset
@@ -491,6 +493,24 @@ types the same space plain Space does; an unbound one stays a space. Both the DO
 (`DualPaneExplorer.handleKeyDown`) and the Quick Look panel mirror (`pane-commands.ts` `routePanelKey`) apply the same
 widening — landmine L9, keep them identical. These two class-of-key matchers are the one exception to the whole-combo
 rule (`cmdr/no-raw-key-match`, parent `src/CLAUDE.md`): they classify a key, they don't test a combo.
+
+**Quick find escalates what was typed, and neither intercept knows.** `takeTypedPattern()` (FilePane → `pane-commands` →
+`DualPaneExplorer` → `ExplorerAPI`, rule in `type-to-jump/typed-pattern.ts`) hands the `search.quickFind` handler the
+quick filter's pattern when one is on, else the jump buffer, read and cleared in one step so the indicator goes and the
+next keystroke can't extend a buffer already spent. A ⌃S session's pattern lives in one of the two, so it's covered. The
+filter stays on: the results pane is a listing of its own, and a search that finds nothing leaves the filter where it
+was. Both badges carry a hint naming the key (`TypeToJumpIndicator`, a `ShortcutChip` in a `<Trans>` tag) while they
+hold a pattern. The escalation combo needs no intercept change: both `isTypeToJumpChar` and
+`isPrintableJumpContinuation` bail on a command modifier, and `routeFilterKey` lets a modified key fall through, so ⌘⇧F
+bubbles to the global dispatcher untouched: landmine L9 stays a two-line mirror. What happens after the handler (the
+prefill, the auto-promotion into a snapshot pane in the CURRENT tab, `openSearchSnapshotInPane(…, { inPlace: true })`)
+is `apps/desktop/src/lib/search/DETAILS.md`.
+
+**"Up" out of a snapshot pane walks Back.** `navigateHistory`'s `'parent'` arm delegates to `navigateToParent()`, which
+can only no-op on a `search-results://<id>` path: `navigateSnapshot` commits the snapshot url as both path and
+volumePath, so there is no parent to compute. On a snapshot pane the arm takes the `'back'` branch instead, which is
+what Backspace, `⌘↑` and MCP `nav_to_parent` all mean there: leave the results, return to the folder they came from.
+Fixed in the one place all three route through, not per caller.
 
 **Open / parent keys are FilePane-local, not registry-dispatched.** `handleOpenOrParentKey` (in `FilePane`, above the
 view-mode split so every view inherits it) handles Enter → open (`nav.open`), `⌘↓`/`⌃PgDown` → Browse inside

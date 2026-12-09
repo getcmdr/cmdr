@@ -139,7 +139,8 @@ export const synchronizeFoldersCommands: CommandSource[] = [
   }),
   // The options. ⌘B for "compare By", free everywhere in the dialog's chain (no app key, no
   // menu bar key). ⌘⇧. is the panes' Show hidden files, the same toggle here. ⌘⇧F for
-  // subfolders ("folders"), beside it: ⌘F alone is Search, but no key wears ⌘⇧F.
+  // subfolders ("folders"), beside it. ⌘F is Search and ⌘⇧F the main window's quick find
+  // (`search.quickFind`), but neither reaches this dialog's chain.
   dialogKey({
     id: 'synchronizeFolders.cycleCompareBy',
     nameKey: 'commands.synchronizeFoldersCycleCompareBy.label',

@@ -22,6 +22,7 @@ edit.undo	⌘Z
 suggestedOps.show	
 askCmdr.toggle	⌘⌥A
 search.open	⌘F, ⌥F7
+search.quickFind	⌘⇧F
 nav.goToPath	⌘G, ⌘⇧G
 favorites.add	
 favorites.open	⌃D

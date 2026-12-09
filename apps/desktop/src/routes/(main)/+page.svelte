@@ -715,9 +715,9 @@
      * push all apply uniformly — and `pushHistoryEntry` increments the snapshot
      * refcount.
      */
-    function handleOpenSearchInPane(snapshotId: string) {
+    function handleOpenSearchInPane(snapshotId: string, options: { inPlace: boolean }) {
         const pane = explorerRef?.getFocusedPane() ?? 'left'
-        explorerRef?.openSearchSnapshotInPane(snapshotId, pane)
+        explorerRef?.openSearchSnapshotInPane(snapshotId, pane, options)
         // R3 U8: pull keyboard focus back to the pane so the user can
         // immediately navigate / select / press F4 etc. without an extra
         // click. The dialog closes itself, but the OS's focus-restore lands
