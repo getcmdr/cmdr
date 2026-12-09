@@ -639,21 +639,26 @@ adds no search machinery of its own:
    pane's current folder per run and no machine-specific path reaches a saved recent search. `isDirectory: null` clears
    a stale type/size/date chip from an earlier session. Nothing typed is the same flow: `hasRunnableQuery` is false, so
    the dialog rests on its empty state with nothing typed yet.
-2. `armAutoPromote()` (`snapshot-promotion.ts`) sets a one-shot module flag, and the dialog opens and auto-runs through
-   the existing `runOnMount` path.
-3. `SearchDialog`'s auto-promote effect consumes the arm on the first LIVE run (`liveRun !== null`) and promotes that
-   run's first batch through `showAllInMainWindow`, the same ⌥⏎ path, so the walk handoff and the
+2. With something typed, `armAutoPromote()` (`snapshot-promotion.ts`) sets a one-shot module flag, and the dialog opens
+   and auto-runs through the existing `runOnMount` path. Nothing typed starts no run, so it arms nothing.
+3. The run CLAIMS the arm the moment it starts (`SearchDialog`'s `onRunState`, `takeAutoPromote`), and its first rows on
+   screen promote it through `showAllInMainWindow`, the same ⌥⏎ path, so the walk handoff and the
    `releaseSearchIndex(handedOffRunId)` contract are untouched. The promotion is deferred by one microtask because
    `onClose()` unmounts the component the effect belongs to.
 
-Three things about that effect are load-bearing:
+Four things about that are load-bearing:
 
-- **The `liveRun` gate.** The auto-apply debounce answers through `runQuery`, which never reports a run state. Without
-  the gate, a user still typing would have the dialog close under them a second in.
-- **The arm is consumed by the run that CLAIMS it, not by the promotion.** A quick find that finds nothing must not
-  leave the flag armed, or the next search (opened by hand with ⌘F) promotes itself and closes.
-- **Zero results promote nothing.** `promoteResultsToPane` returns `null` on an empty result set, so promoting at run
-  start is impossible; the first batch is the earliest correct moment.
+- **The claim happens at run START, ❌ never when rows arrive while the run is followed.** A small folder's run is
+  answered whole by the index and ends inside its own start call, before the dialog sees a row while following it
+  (`SearchDialog.auto-promote.svelte.test.ts` pins it). **Gotcha/Why**: the first shape gated on a followed run, so a
+  fast quick find stayed in the dialog and its arm promoted the next search instead.
+- **Any other run drops the claim.** A newer live run, or the auto-apply debounce's index answer (`onIndexRun` in
+  `search-runners.ts`), means the person changed the question; closing the dialog under someone still typing would be a
+  trap.
+- **An arm nobody claimed dies with the dialog** (`onDestroy`), so a quick find closed before its run started can't
+  promote a search opened later with ⌘F.
+- **Zero results promote nothing.** `promoteResultsToPane` returns `null` on an empty result set, so the first rows are
+  the earliest correct moment, and a run that finds nothing stays in the dialog with its empty state.
 
 Accepted side effect: promotion is also the recent-searches call site (above), so every quick find that finds something
 is remembered. That matches the "the user acted on a result" rule closely enough not to earn a flag.

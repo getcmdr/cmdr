@@ -34,7 +34,10 @@ const {
   searchFilesStreamingMock: vi.fn(() => Promise.resolve({ runId: 'ignored', targetVolumeId: 'root' })),
   releaseSearchIndexMock: vi.fn(() => Promise.resolve()),
   cancelSearchMock: vi.fn(() => Promise.resolve(true)),
-  liveListeners: { progress: new Set<(event: unknown) => void>() },
+  liveListeners: {
+    progress: new Set<(event: unknown) => void>(),
+    complete: new Set<(event: unknown) => void>(),
+  },
   testSettings: { autoApply: false },
 }))
 
@@ -50,7 +53,10 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
     liveListeners.progress.add(handler)
     return Promise.resolve(() => liveListeners.progress.delete(handler))
   }),
-  onSearchComplete: vi.fn(() => Promise.resolve(() => {})),
+  onSearchComplete: vi.fn((handler: (event: unknown) => void) => {
+    liveListeners.complete.add(handler)
+    return Promise.resolve(() => liveListeners.complete.delete(handler))
+  }),
   onSearchCancelled: vi.fn(() => Promise.resolve(() => {})),
   onSearchError: vi.fn(() => Promise.resolve(() => {})),
   releaseSearchIndex: releaseSearchIndexMock,
@@ -131,9 +137,11 @@ beforeEach(() => {
   resetSnapshots()
   _resetWalkHandoffForTesting()
   releaseSearchIndexMock.mockClear()
-  searchFilesStreamingMock.mockClear()
+  searchFilesStreamingMock.mockReset()
+  searchFilesStreamingMock.mockImplementation(() => Promise.resolve({ runId: 'ignored', targetVolumeId: 'root' }))
   cancelSearchMock.mockClear()
   liveListeners.progress.clear()
+  liveListeners.complete.clear()
   testSettings.autoApply = false
   takeAutoPromote()
 })
@@ -214,7 +222,70 @@ async function runWalkingSearch(overlay: Element): Promise<void> {
   await settle()
 }
 
+/**
+ * A run the index answers whole: its rows and its ending arrive inside the start call,
+ * before the dialog has seen a single row while following it. A small folder does this.
+ */
+function answerWholeRunAtStart(): void {
+  searchFilesStreamingMock.mockImplementation(((_query: unknown, runId: string) => {
+    for (const listener of liveListeners.progress) {
+      listener({
+        runId,
+        phase: 'readingIndex',
+        targetVolumeId: 'root',
+        entries: [entry('report.pdf')],
+        matchCount: 1,
+        dirsFound: 0,
+        currentPath: null,
+        capped: false,
+      })
+    }
+    for (const listener of liveListeners.complete) {
+      listener({
+        runId,
+        matchCount: 1,
+        coverage: {
+          walk: 'nothingToWalk',
+          kind: 'covered',
+          permissionDenied: [],
+          declined: [],
+          stillCovering: [],
+          unresolvedScopes: [],
+          uncoveredScopes: [],
+          capped: false,
+          targetVolumeId: 'root',
+        },
+      })
+    }
+    return Promise.resolve({ runId, targetVolumeId: 'root' })
+  }) as never)
+}
+
 describe('quick find auto-promotion', () => {
+  it('promotes a run that ended before the dialog saw its rows, and spends the arm', async () => {
+    // The regression: the effect wanted a run still being FOLLOWED when the rows landed,
+    // so an index-answered run never promoted, and its arm promoted the next search instead.
+    answerWholeRunAtStart()
+    const promoted: string[] = []
+    armAutoPromote()
+    const { overlay } = await mountDialog({ onShowAllInMainWindow: (id: string) => promoted.push(id) })
+
+    setQuery('report')
+    overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await settle()
+
+    expect(promoted).toHaveLength(1)
+    expect(takeAutoPromote()).toBe(false)
+  })
+
+  it('drops the arm when the dialog closes before a run claims it', async () => {
+    armAutoPromote()
+    const { closeDialog } = await mountDialog()
+    await closeDialog()
+
+    expect(takeAutoPromote()).toBe(false)
+  })
+
   it('promotes the first batch of an armed live run into a pane, and closes', async () => {
     const promoted: string[] = []
     let closed = 0

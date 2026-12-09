@@ -466,7 +466,9 @@ filter), and everything the pane reads (count, rows, selection, diffs) is the fi
   reads; compare and operation snapshots require settled rows. Counts come from committed batches, so a trailing UI
   refresh never restores an old count. `listing-filter-sync.svelte.test.ts` pins both delivery orders.
 - **The pattern belongs to its listing and its mode**: a new listing starts unfiltered (`reset()`, no IPC), and leaving
-  Filter mode clears it, since in Jump mode nothing could.
+  Filter mode clears it, since in Jump mode nothing could. Moving onto search results resets it too: the pane keeps its
+  `listingId` there, so the snapshot id is the other trigger (**Gotcha/Why**: without it, the folder's badge followed
+  quick find onto the results and Backspace edited a pattern that filtered nothing).
 - **⌃S (`pane.quickFilter`) opens a session** (`quick-filter-session.svelte.ts`, the rules are in its header): the badge
   with a caret after the pattern, then each press switches that pattern between Filter and Jump, in a cycle. It sits
   above the setting for this pane until Esc, the ×, or the folder changing, and it has to survive the jump reset

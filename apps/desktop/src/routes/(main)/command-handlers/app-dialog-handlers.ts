@@ -45,14 +45,11 @@ export const appDialogHandlers = {
    * same flow with nothing typed yet, and rests on the dialog's empty state.
    */
   'search.quickFind': ({ ctx, explorerRef }) => {
-    applySearchPrefill({
-      query: explorerRef?.takeTypedPattern() ?? '',
-      mode: 'filename',
-      scope: '',
-      isDirectory: null,
-      autoRun: true,
-    })
-    armAutoPromote()
+    const query = explorerRef?.takeTypedPattern() ?? ''
+    applySearchPrefill({ query, mode: 'filename', scope: '', isDirectory: null, autoRun: true })
+    // Nothing typed starts no run, so nothing would claim the arm: the search the person
+    // types next is theirs, and stays in the dialog.
+    if (query !== '') armAutoPromote()
     ctx.dialogs.showSearchDialog(true)
   },
 

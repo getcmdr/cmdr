@@ -174,10 +174,28 @@
         getHandedOffRunId: () => handedOffRun,
     })
 
+    /**
+     * The run quick find (⌘⇧F) asked to land in a pane, or `null`. A live run CLAIMS the
+     * one-shot arm the moment it starts (`takeAutoPromote`), and its first rows on screen
+     * promote it through the same ⌥⏎ path, whether the run is still walking (the walk is
+     * handed over) or already over. A small folder's run can end inside its own start call,
+     * before the dialog sees a row while following it, so following ❌ can't be the gate.
+     * Any other run, a newer live one or the auto-apply debounce's index answer, means the
+     * person changed the question, and drops the claim: closing the dialog under someone
+     * still typing would be a trap.
+     */
+    let autoPromoteRunId: string | null = null
+
     const runners = createSearchRunners({
         getDefaultScopePath: () => defaultScope.path,
         onRunState: (state) => {
             liveRun = state
+            if (state === null) return
+            if (takeAutoPromote()) autoPromoteRunId = state.runId
+            else if (state.runId !== autoPromoteRunId) autoPromoteRunId = null
+        },
+        onIndexRun: () => {
+            autoPromoteRunId = null
         },
     })
 
@@ -217,21 +235,12 @@
     }
 
     /**
-     * Quick find (⌘⇧F) asked for results in the pane, not a dialog: the first batch of
-     * its LIVE run promotes itself through the same ⌥⏎ path and hands the walk over, so
-     * the pane keeps filling. Gated on `liveRun` because the auto-apply debounce answers
-     * without one, and closing under a user who is still typing would be a trap. The arm
-     * is consumed by the run that CLAIMS it, not by the promotion, so a quick find that
-     * finds nothing can't leave a later search promoting itself. The promotion runs in a
-     * microtask: `onClose()` unmounts the component this effect belongs to.
+     * Quick find's promotion (`autoPromoteRunId` above): the claimed run's first rows on
+     * screen. In a microtask, since `onClose()` unmounts the component this effect belongs to.
      */
-    let autoPromoteRunId: string | null = null
-
     $effect(() => {
         const resultCount = searchQueryState.getResults().length
-        if (liveRun === null) return
-        if (takeAutoPromote()) autoPromoteRunId = liveRun.runId
-        if (resultCount === 0 || autoPromoteRunId !== liveRun.runId) return
+        if (resultCount === 0 || autoPromoteRunId === null) return
         autoPromoteRunId = null
         queueMicrotask(() => void showAllInMainWindow())
     })
@@ -301,6 +310,8 @@
     onDestroy(() => {
         unlistenAiProvider?.()
         unlistenAiProvider = undefined
+        // An arm no run claimed (closed before the run started) must not promote the next search.
+        takeAutoPromote()
     })
 
     // ─────────────────────────────────────────────────────────────────────────

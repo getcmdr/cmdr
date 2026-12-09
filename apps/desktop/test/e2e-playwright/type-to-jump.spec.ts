@@ -208,6 +208,8 @@ test.describe('Type-to-jump', () => {
       waitBudget(15000),
     )
     expect(landed).toBe(true)
+    // The results pane isn't the folder the pattern filtered, so its badge must not follow.
+    expect(await tauriPage.isVisible(INDICATOR)).toBe(false)
   })
 
   test('switching pane clears the previous pane indicator', async ({ tauriPage }) => {
