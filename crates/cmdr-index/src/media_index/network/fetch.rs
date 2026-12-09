@@ -29,7 +29,7 @@
 //! OCR worker thread — so a hung transport can never stall OCR of other (local)
 //! volumes.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, NotAnAppPath, PathFlavor};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, NotAnAppPath, PathFlavor};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -240,16 +240,14 @@ async fn read_via_volume(
 /// The mount-absolute path text the enrich layer joined ([`os_join`]: a volume's root
 /// plus an index-relative row path) as the app path the volume reads.
 ///
-/// Every escape-range code point in the text is LITERAL (the index's rows are lossy
-/// text, and no escape exists before they go live), escaped through the host's namer:
-/// the spelling the bridge's `legacy_unchecked` gave the same text, so the volume sees
-/// the bytes it did. Read in the host's grammar first, then as a POSIX path, the
+/// The text is app spelling, escapes live: the index keys a row by its `wire()`
+/// (`stored_name`), and a volume root is its app path. Read in the host's grammar first, then as a POSIX path, the
 /// in-memory and test volumes' `/` root, which is a valid value on every host but the
 /// Windows grammar refuses (`WrongFlavor`). Normalized on the way (`//`, `.`, and a
 /// trailing `/` fold away), which only respells a path the join never makes.
 fn mount_absolute_app_path(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
-    match AppPathBuf::from_external_text(text, PathFlavor::HOST, Namer::HOST) {
-        Err(NotAnAppPath::WrongFlavor) => AppPathBuf::from_external_text(text, PathFlavor::Posix, Namer::HOST),
+    match AppPathBuf::parse(text, PathFlavor::HOST) {
+        Err(NotAnAppPath::WrongFlavor) => AppPathBuf::parse(text, PathFlavor::Posix),
         read => read,
     }
 }

@@ -994,12 +994,11 @@ refusal is the typed `VolumeError::InvalidName`, which fails that item the way a
   and the top-level pre-check (`landing_at`, shared by both drivers) all validate before joining; the same-volume
   rename-merge does too, and the native drag-out fulfillment (`apps/desktop/src-tauri/src/native_drag/fulfillment.rs`)
   through `ChildName`. One check under every backend, so a new backend can't forget it.
-- **The typed join is byte-exact with the `Path` join it replaced**, for every canonical folder: a row's name is app
-  text read with escapes not live (`AppName::from_listed_text`: a literal escape-range code point is spelled the way the
-  bridge spells it inside a joined `Path`), and `ListedFolder` joins it. A bridge folder folds to its canonical place
-  (`//`, `/./`, a leading `//` on macOS and Linux), the same file. The walk's crossings back to `std::path` for the
-  bodies that still take it are `listed_name.rs`'s `on_volume`, `std_of`, and `into_std` (the join's own buffer, no
-  copy, when the two spellings are one).
+- **The typed join is byte-exact with the `Path` join it replaced**, for every canonical folder: a row's name is its app
+  spelling (`AppName::from_listed_text`, escapes live), and `ListedFolder` joins it. A bridge folder folds to its
+  canonical place (`//`, `/./`, a leading `//` on macOS and Linux), the same file. The walk's crossings back to
+  `std::path` for the bodies that still take it are `listed_name.rs`'s `on_volume`, `std_of`, and `into_std` (the join's
+  own buffer, no copy, when the two spellings are one).
 - **A walk reads a listed child's own path through `listed_name.rs::listed_path`** (`AppPath::from_listed_row`), ❌
   never `Path::new(&entry.path)` and the bridge back, which re-escapes a live escape as literal text once escapes are
   live: the merge walk's source side (each level holds its source folder typed too, `LevelAt`), the rename-merge, the

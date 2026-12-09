@@ -1,6 +1,6 @@
 //! Fresh-ZIP source planning and source/destination identity checks.
 
-use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, ListedFolder, Namer};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -408,7 +408,7 @@ async fn settle_tops(
 
 /// `name`, listed in `dir` (its join decided once per level in `folder`), as
 /// the child the walk goes on with: the scan walk's rule (`ListedFolder`), so a
-/// listed name is literal text, as the bridge reads it, and a folder the
+/// listed name is the row's app spelling, and a folder the
 /// caller spelled with no canonical twin (a relative selection) joins as
 /// `Path::join` did.
 ///
@@ -420,7 +420,7 @@ fn child_of(folder: &ListedFolder<'_>, dir: &Path, name: &str) -> Result<AppPath
         let name = cmdr_fs::volume::NotAChildName(name.to_string());
         volume_read_error(dir, VolumeError::InvalidName(ErrorDetail::of(name)))
     };
-    let typed = AppNameBuf::from_typed(name, Namer::HOST).map_err(|_| refused())?;
+    let typed = AppName::from_listed_text(name).map_err(|_| refused())?;
     folder.join(&typed).map_err(|_| refused())
 }
 

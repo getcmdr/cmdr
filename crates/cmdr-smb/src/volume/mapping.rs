@@ -18,7 +18,8 @@ pub(super) fn filetime_to_unix_secs(ft: smb2::pack::FileTime) -> Option<u64> {
 ///
 /// `parent_path` is the absolute path of the parent directory (under the mount point).
 /// `None` for an entry no row can hold (a server's `..`): skipped and counted
-/// (`FileEntry::listed_or_skipped`), ❌ never failing the listing.
+/// (`FileEntry::listed_or_skipped`), ❌ never failing the listing. The name and path spell
+/// through SMB's own alphabet, UTF-16 units (`paths::app_spelling_of`, #1310).
 pub(super) fn directory_entry_to_file_entry(
     entry: &smb2::client::tree::DirectoryEntry,
     parent_path: &str,
@@ -32,7 +33,9 @@ pub(super) fn directory_entry_to_file_entry(
     // `is_link` is mount points and symlinks (name surrogates) only: a dedup
     // file or cloud placeholder carries the reparse bit too, and as a "link" a
     // delete would refuse its folder and a copy would skip its contents.
-    let mut fe = FileEntry::listed_or_skipped(&entry.name, &path, entry.is_directory, entry.is_link())?;
+    let name = super::paths::app_spelling_of(&entry.name);
+    let path = super::paths::app_spelling_of(&path);
+    let mut fe = FileEntry::listed_or_skipped(&name, &path, entry.is_directory, entry.is_link())?;
     fe.size = if entry.is_directory { None } else { Some(entry.size) };
     fe.modified_at = filetime_to_unix_secs(entry.modified);
     fe.created_at = filetime_to_unix_secs(entry.created);
@@ -51,7 +54,9 @@ pub(super) fn file_info_to_file_entry(
     name: &str,
     path: &str,
 ) -> Result<FileEntry, NotARow> {
-    let mut fe = FileEntry::from_listed_text(name, path, info.is_directory, info.is_link())?;
+    let name = super::paths::app_spelling_of(name);
+    let path = super::paths::app_spelling_of(path);
+    let mut fe = FileEntry::from_listed_text(&name, &path, info.is_directory, info.is_link())?;
     fe.size = if info.is_directory { None } else { Some(info.size) };
     fe.modified_at = filetime_to_unix_secs(info.modified);
     fe.created_at = filetime_to_unix_secs(info.created);

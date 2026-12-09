@@ -259,7 +259,7 @@ fn serialize_app<S: Serializer>(path: &AppPath, serializer: S) -> Result<S::Ok, 
 fn stored_app(path: &Path) -> Result<AppPathBuf, NotAnAppPath> {
     let text = path.to_str().ok_or(NotAnAppPath::NotUnicode)?;
     if text.starts_with('/') && !text.starts_with("//") {
-        return AppPathBuf::from_listed_text(text, cmdr_fs::app_path::PathFlavor::Posix);
+        return AppPathBuf::parse(text, cmdr_fs::app_path::PathFlavor::Posix);
     }
     AppPathBuf::from_text(text)
 }

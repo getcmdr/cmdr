@@ -80,25 +80,26 @@ Every `Volume` body takes the trait's `&AppPath` with no bridge (`crates/cmdr-fs
 
 - **`to_mtp_path` reads the path's text** (`mtp_path_of_text`): the `mtp://{device}/{storage}` URL, the inner `/DCIM`
   spelling a row carries, and the relative or empty text a `std::path` caller still sends all reduce to the storage path
-  the session layer takes (`src/connection/DETAILS.md` § "Storage paths are app paths"), through
-  `cmdr_fs::app_path::listed_text`. Text no device lists (a live escape: a Linux name joined onto a phone path) is
-  `NotFound`, ❌ never its bytes' lossy text: `caf\u{FFFD}.txt` is a name a phone can really hold, so a lossy delete,
-  overwrite, or listing reached that sibling. `device_spelling`'s lossy text only names a row in a listing patch and an
-  error. Pinned by `path_test::a_path_no_device_lists_addresses_nothing`.
-- **A name compared with a listing, or handed the device as a new name, is the device's spelling** (`device_name`,
-  through `cmdr_fs::app_path::listed_text`): a literal escape-range code point the app escaped decodes back to itself,
-  and a name whose bytes aren't text is refused, ❌ never its lossy look-alike. Pinned by
+  the session layer takes (`src/connection/DETAILS.md` § "Storage paths are app paths"), through MTP's own alphabet,
+  UTF-16 units (`native_text_in(Namer::Units)`, #1310). Text no device lists (an unpaired surrogate, or a byte escape: a
+  Linux name joined onto a phone path) is `NotFound`, ❌ never its bytes' lossy text: `caf\u{FFFD}.txt` is a name a
+  phone can really hold, so a lossy delete, overwrite, or listing reached that sibling. Pinned by
+  `path_test::a_path_no_device_lists_addresses_nothing`.
+- **A name handed the device as a new name is the device's spelling** (`device_name`, through MTP's own alphabet): a
+  literal escape-range code point the row escaped decodes back to itself, and a name with no text in UTF-16 is refused,
+  ❌ never its lossy look-alike. A name compared with a listing is the row's own app spelling (rows escape the device's
+  name through the same alphabet). Pinned by
   `volume_impl_test::a_name_holding_an_escape_range_code_point_stats_by_the_devices_spelling`.
 - **`root()`, `listing_path`, the reported URLs, and every row's `FileEntry.path` keep today's text** for every
   canonical input. A non-canonical spelling (`//`, `/./`) answers the canonical one, naming the same object, and a `..`
   name answers `ObjectNotFound` (or keys a listing nothing holds). A device name holding a literal escape-range code
   point (U+10E800–U+10EFFF, U+10FE80–U+10FEFF) gives `listing_path` and the report URL the app's spelling of its row
-  (the listed-text door, `app_spelling_of` and `url_of`, #1310), the value the wire and the bridge make of that row's
-  text; the session layer's storage paths keep the device's literal text inside. Pinned by
+  (MTP's own alphabet, `app_spelling_of` and `url_of`, #1310), the value its row carries; the session layer's storage
+  paths keep the device's literal text inside. Pinned by
   `storage_path::tests::a_report_url_spells_a_listed_escape_range_name_as_the_app_does`.
-- **`notify_mutation` reads every name as listed row text** (`MutationEvent`'s spelling, `crates/cmdr-fs/DETAILS.md`,
-  the `patching.rs` bullets): `Created` / `Renamed.to` stat the child through `AppName::from_listed_text`, and this
-  crate's own producers send the device's spelling (the storage path's name, `device_name`, or `device_spelling`).
+- **`notify_mutation` reads every name as row text** (`MutationEvent`'s spelling, `crates/cmdr-fs/DETAILS.md`, the
+  `patching.rs` bullets): `Created` / `Renamed.to` stat the child through `AppName::from_listed_text`, and this crate's
+  own producers send the row's spelling (`device_spelling`, a name's `wire()`).
 - Tests build typed paths: `app_path!`, `volume/test_paths.rs` (`row` for a listed row's path, `child`), and
   `mtp_path_of_text` for the relative text pins.
 

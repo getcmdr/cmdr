@@ -8,7 +8,7 @@ use super::dfs_links::link_stat;
 use super::links::stat_through_link;
 use super::mapping::{filetime_to_unix_secs, map_smb_error};
 use super::session::SessionLease;
-use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, ListedFolder, Namer, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
 use cmdr_fs::entry::{FileEntry, ListedNode};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::descent::{Descent, MAX_WALK_DEPTH, Refusal};
@@ -561,7 +561,7 @@ impl SmbVolume {
 /// (no SMB server lists one), ❌ never a join that lands somewhere else.
 fn child_of(folder: &ListedFolder<'_>, name: &str) -> Result<AppPathBuf, VolumeError> {
     let refused = || VolumeError::from(NotAChildName(name.to_string()));
-    let typed = AppNameBuf::from_typed(name, Namer::HOST).map_err(|_| refused())?;
+    let typed = AppName::from_listed_text(name).map_err(|_| refused())?;
     folder.join(&typed).map_err(|_| refused())
 }
 

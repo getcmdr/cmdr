@@ -14,7 +14,7 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use crate::app_path::{AppNameBuf, AppPath, AppPathBuf, ListedFolder, Namer, PathArithmetic};
+use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
 use crate::entry::FileEntry;
 use crate::volume::host::listings::ListingHost;
 use crate::volume::scan_walk::Walking;
@@ -170,18 +170,19 @@ pub async fn patch_renamed_at(source: &dyn PatchSource, from: &AppPath, to: &App
 /// either is missing, which is the "nothing to patch" answer.
 ///
 /// Split by the app path's own arithmetic, so a remote name holding `\` stays one name on
-/// Windows. The name comes back as the backends' listings spell it ([`AppName::listed_row_text`](crate::app_path::AppName::listed_row_text)).
+/// Windows. The name is the row's own text, its `wire()`, the spelling every backend's listing
+/// gives that row.
 fn parent_and_name(source: &dyn PatchSource, path: &AppPath) -> Option<(AppPathBuf, String)> {
     let parent = source.patch_app_path(path.parent()?)?;
-    Some((parent, path.file_name()?.listed_row_text().into_owned()))
+    Some((parent, path.file_name()?.wire().into_owned()))
 }
 
-/// `name` (a backend's listed name, so any escape-range code point in it is literal) in
+/// `name` (a row's name as its backend's listing spells it, the app spelling) in
 /// `parent_path`, joined by [`ListedFolder`]'s rule (a parent with no canonical twin joins as
 /// `Path::join` did, ❌ never dropping the patch); `None`, so no patch, for a name that isn't
 /// one plain name.
 fn child_path(parent_path: &AppPath, name: &str) -> Option<AppPathBuf> {
-    let name = AppNameBuf::from_typed(name, Namer::HOST).ok()?;
+    let name = AppName::from_listed_text(name).ok()?;
     ListedFolder::new(parent_path).join(&name).ok()
 }
 

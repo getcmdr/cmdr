@@ -223,12 +223,12 @@ it `Declined`, as it does a NAS system dir.
   walk's, which must never drop a real folder's data): a size cache missing one subtree is the lesser harm, the same
   call "Calculate size" makes.
 - **A walk lists a row by `dir` plus its LISTED name** (`row_path`, `child_of`, all three walks), through the
-  listed-name door (`AppName::from_listed_text`), keeping a twin's pick. ❌ Never read `FileEntry.path` as app text:
-  each backend spells it from the server's literal text (MTP's storage path, ADB's device path, SMB's literal leaf on an
-  app-spelled folder), and every remote and device backend decodes the path it's asked about through `listed_text`
-  (#1310), so a literal escape-range code point read as app text is a live escape no server lists: the folder listed
-  `NotFound` and its subtree went unindexed (#1355). Row names stay the listed text, the key the index stores. Pinned by
-  `tests/escape_names.rs` (fresh, reconcile; `ListedTextVolume` is a backend spelled that way) and
+  listed-name door (`AppName::from_listed_text`), keeping a twin's pick. ❌ Never read `FileEntry.path` as the place to
+  list: a row's path is the backend's (MTP's storage path, ADB's device path), and an MTP twin's isn't its folder joined
+  with its name; every remote and device backend decodes the app path it's asked about through its own alphabet (#1310),
+  so the walk asks by `dir` plus the row's app-spelled name (#1355). Row names are their `wire()` text, the key the
+  index stores (`stored_name`). Pinned by `tests/escape_names.rs` (fresh, reconcile; `ListedTextVolume` is a backend
+  spelled that way) and
   `lifecycle/cover/network_tests::a_walk_over_a_share_lists_a_folder_named_with_an_escape_range_code_point`.
 - **Depth is the backstop for a row with no node** (SFTP, MTP, an SMB server that won't send index numbers): past
   `MAX_WALK_DEPTH` levels below the VOLUME's root, never walked. A folder whose node was checked goes in at any depth.

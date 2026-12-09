@@ -38,7 +38,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
-use crate::app_path::{AppNameBuf, AppPath, AppPathBuf, ListedFolder, Namer};
+use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder};
 use crate::entry::FileEntry;
 use crate::error_detail::ErrorDetail;
 use crate::log_error::{ErrorLogText, ErrorText, write_plain};
@@ -147,8 +147,8 @@ fn for_boundary(path: &AppPath) -> Cow<'_, Path> {
 /// `name`, listed in `folder` (`dir`, its join decided once per level), as its child:
 /// [`ListedFolder`]'s join, so a remote or in-memory path never gains a Windows `\`, and a
 /// top with no canonical twin (a relative `src/album` a local engine hands its backend, a
-/// `..`) joins as the `std::path` walk joined it. A listed name is text the backend handed
-/// over, so an escape-range code point in it is literal, as the bridge reads it.
+/// `..`) joins as the `std::path` walk joined it. The name is a row's wire text, its app
+/// spelling (`AppName::from_listed_text`), escapes live.
 ///
 /// ❗ A name that isn't one plain name (`..`, a `/`, a `\` under a drive or UNC folder)
 /// fails the walk as the typed `InvalidName`, naming the folder that listed it, ❌ never a
@@ -161,7 +161,7 @@ fn child_of(folder: &ListedFolder<'_>, dir: &AppPath, name: &str) -> Result<AppP
             folder: dir.shown().into_owned(),
         }))
     };
-    let typed = AppNameBuf::from_typed(name, Namer::HOST).map_err(|_| refused())?;
+    let typed = AppName::from_listed_text(name).map_err(|_| refused())?;
     folder.join(&typed).map_err(|_| refused())
 }
 

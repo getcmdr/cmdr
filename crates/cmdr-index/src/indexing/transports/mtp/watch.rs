@@ -43,6 +43,7 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
 use crate::indexing::lifecycle::state;
+use crate::indexing::paths::app_text::{stored_name, stored_text};
 use crate::indexing::store::{self, IndexStore};
 use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
@@ -56,7 +57,7 @@ pub(crate) struct MtpUpsert {
     /// Storage-relative path of the changed object (e.g. `/DCIM/Camera/IMG.jpg`), a
     /// canonical app path under the POSIX `/` root, in the app's spelling of the row
     /// (`ResolvedMtpObject::path`). Already in the index path space (the index root is the
-    /// storage root), so its parent's LISTED text (`listed_text`) is the lookup key, and
+    /// storage root), so its parent's stored text (`stored_text`) is the lookup key, and
     /// its own text names the folder to refresh as the pane keys it.
     pub path: AppPathBuf,
     /// The PTP object handle, stored in the index `inode` so a later
@@ -259,13 +260,13 @@ fn send_resolved(
 /// state so the mapping is testable against a seeded index.
 fn resolve_upsert(conn: &rusqlite::Connection, upsert: &MtpUpsert) -> Option<ResolvedWrite> {
     // The storage root itself has no name and no parent: nothing to upsert. The path is
-    // the app's spelling of the row; the index keys a walked row by its LISTED name, so
-    // both cross back through `listed_text` (#1355). Text no device lists has no row.
-    let name = upsert.path.file_name()?.listed_text()?.into_owned();
+    // the app's spelling of the row, which is the text the index keys a walked row by
+    // (`stored_name`, `stored_text`: its `wire()`, #1355).
+    let name = stored_name(upsert.path.file_name()?).into_owned();
     let parent_rel = upsert
         .path
         .parent()
-        .map_or(Some(std::borrow::Cow::Borrowed("/")), AppPath::listed_text)?;
+        .map_or(std::borrow::Cow::Borrowed("/"), stored_text);
     let parent_id = store::resolve_path(conn, &parent_rel).ok().flatten()?;
     Some(ResolvedWrite::Upsert {
         parent_id,

@@ -1,4 +1,5 @@
 //! Pure type mapping: SFTP metadata into `FileEntry`, and a `statvfs` answer into `SpaceInfo`.
+use cmdr_fs::app_path::Namer;
 use cmdr_fs::entry::{FileEntry, NotARow};
 use cmdr_fs::volume::SpaceInfo;
 use openssh_sftp_client::fs::Statvfs;
@@ -39,7 +40,7 @@ pub(super) fn permission_bits(permissions: Permissions) -> u32 {
 fn entry_of_type(name: &str, app_path: &str, file_type: Option<RawFileType>) -> Result<FileEntry, NotARow> {
     let is_directory = file_type == Some(RawFileType::Directory);
     let is_symlink = file_type == Some(RawFileType::Symlink);
-    let mut entry = FileEntry::from_listed_text(name, app_path, is_directory, is_symlink)?;
+    let mut entry = FileEntry::from_native_text(name, app_path, Namer::Bytes, is_directory, is_symlink)?;
     // `RawFileType` is `repr(u32)` over the `S_IF*` constants themselves.
     entry.permissions = file_type.map_or(0, |raw| raw as u32);
     Ok(entry)

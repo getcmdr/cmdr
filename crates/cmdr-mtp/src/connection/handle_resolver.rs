@@ -28,7 +28,7 @@
 
 use std::collections::HashMap;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathFlavor};
 use mtp_rs::{ObjectHandle, StorageId};
 
 use super::errors::MtpConnectionError;
@@ -49,7 +49,7 @@ const MAX_WALK_DEPTH: usize = 256;
 pub struct ResolvedMtpObject {
     /// Full storage-relative path: a canonical app path under the POSIX `/` root
     /// (`/DCIM/IMG.jpg`, `/` for the storage root), split by its own arithmetic.
-    /// In the app's spelling of the object's row (`AppPathBuf::from_listed_text`, #1310),
+    /// In the app's spelling of the object's row (`AppPathBuf::from_native_text` through MTP's own alphabet, `Namer::Units`, #1310),
     /// ❌ never the session layer's literal storage path: a device name holding an
     /// escape-range code point is that code point's literal text (#1355).
     pub path: AppPathBuf,
@@ -285,7 +285,7 @@ impl MtpConnectionManager {
 
         // The storage path holds the device's literal text; the index keys and refreshes by
         // the app's spelling of the row, as `url_of` reports it.
-        let path = AppPathBuf::from_listed_text(&path.wire(), PathFlavor::Posix).map_err(|_| {
+        let path = AppPathBuf::from_native_text(&path.wire(), Namer::Units, PathFlavor::Posix).map_err(|_| {
             MtpConnectionError::ObjectNotFound {
                 device_id: device_id.to_string(),
                 path: path.wire().into_owned(),

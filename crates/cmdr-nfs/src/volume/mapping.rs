@@ -3,6 +3,7 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use cmdr_fs::app_path::Namer;
 use cmdr_fs::entry::{FileEntry, ListedNode, NotARow};
 use cmdr_fs::file_identity::FileId;
 use cmdr_fs::volume::{EntryKind, SpaceInfo};
@@ -25,7 +26,7 @@ use crate::proto::nfs3::{Fattr3, FileType, FsStat, NfsTime};
 pub(super) fn attrs_to_file_entry(name: &str, app_path: &str, attrs: &Fattr3) -> Result<FileEntry, NotARow> {
     let is_directory = attrs.file_type == FileType::Directory;
     let is_symlink = attrs.file_type == FileType::Symlink;
-    let mut entry = FileEntry::from_listed_text(name, app_path, is_directory, is_symlink)?;
+    let mut entry = FileEntry::from_native_text(name, app_path, Namer::Bytes, is_directory, is_symlink)?;
     entry.node_id = Some(ListedNode::Whole(node_of(attrs)));
     entry.size = (!is_directory).then_some(attrs.size);
     entry.physical_size = (!is_directory).then_some(attrs.used);

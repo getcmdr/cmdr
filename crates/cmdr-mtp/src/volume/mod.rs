@@ -68,7 +68,7 @@ pub use streams::volume_read_stream_to_chunk_stream;
 
 use crate::connection::MtpConnectionManager;
 use crate::connection::storage_path::{storage_path, storage_url, url_of};
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathFlavor};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, Namer, PathFlavor};
 use cmdr_fs::volume::VolumeError;
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -125,13 +125,14 @@ impl MtpVolume {
     /// `DCIM/Camera`). Text work on the path's own spelling, split on `/` alone, so
     /// it answers the same on every OS.
     ///
-    /// The text as the device lists it ([`AppPath::listed_text`], #1310), or `NotFound` for text no
-    /// device lists (a live escape, a Linux name that isn't text joined onto a phone path):
-    /// ❌ never its lossy spelling ([`device_spelling`]), which names a sibling the device
-    /// may really hold (`caf\u{FFFD}.txt`), so a delete or an overwrite would reach it.
+    /// The text as the device lists it, through MTP's own alphabet (UTF-16 units,
+    /// [`AppPath::native_text_in`], #1310), or `NotFound` for text no device lists (an unpaired
+    /// surrogate, a Linux name that isn't text joined onto a phone path): ❌ never a lossy
+    /// spelling, which names a sibling the device may really hold (`caf\u{FFFD}.txt`), so a
+    /// delete or an overwrite would reach it.
     pub(super) fn to_mtp_path(&self, path: &AppPath) -> Result<String, VolumeError> {
         let text = path
-            .listed_text()
+            .native_text_in(Namer::Units)
             .ok_or_else(|| VolumeError::NotFound(device_text(path).into_owned()))?;
         Ok(mtp_path_of_text(&text))
     }
@@ -199,32 +200,30 @@ fn root_of(device_id: &str, storage_id: u32) -> AppPathBuf {
         .unwrap_or_else(|| storage_url("mtp-unnamed", storage_id).expect("a plain authority makes a storage URL"))
 }
 
-/// The text of `path` as the session layer reads it: [`device_spelling`].
+/// The text of `path` as its rows and an error carry it: its `wire()`, [`device_spelling`]'s
+/// rule for a whole path.
 fn device_text(path: &AppPath) -> Cow<'_, str> {
-    path.listed_row_text()
+    path.wire()
 }
 
-/// One name as a device spells it (`listed_text`, the inverse of the listed-name door,
-/// #1310), or `None` for a name no device lists (a Linux name that isn't text, joined onto
-/// a phone path): ❌ never its lossy spelling, which could match a sibling the device
-/// really lists as `caf\u{FFFD}.txt`. What a lookup by name, a new folder's name, or an
-/// upload's name takes.
+/// One name as a device spells it, through MTP's own alphabet (UTF-16 units,
+/// [`AppName::native_text_in`], the inverse of the row door, #1310), or `None` for a name no
+/// device lists (an unpaired surrogate, a Linux name that isn't text, joined onto a phone
+/// path): ❌ never its lossy spelling, which could match a sibling the device really lists
+/// as `caf\u{FFFD}.txt`. What a new folder's name or an upload's name takes.
 fn device_name(name: &AppName) -> Option<Cow<'_, str>> {
-    name.listed_text()
+    name.native_text_in(Namer::Units)
 }
 
-/// One name as a device spells it: a literal escape-range code
-/// point the app escaped as the device lists it, and an escape no device spelled (joined in
-/// from a Linux disk) as the native bytes' lossy text, the text a `std::path` view of it
-/// gave (`listed_row_name`). A name compared with a listing's `FileEntry.name` goes through
-/// here, since a device lists the literal spelling.
+/// One name as this volume's rows spell it: its `wire()`, the text a `MutationEvent` names a
+/// row by (the row door spelled the device's name through MTP's own alphabet).
 fn device_spelling(name: &AppName) -> Cow<'_, str> {
-    name.listed_row_text()
+    name.wire()
 }
 
 /// A storage path (the session layer's literal text, `/DCIM/x`) as the app spells it, so a
 /// device name holding an escape-range code point is the value the app hands back for its
-/// row (#1310). `None` for text no app path holds.
+/// row, through MTP's own alphabet (#1310). `None` for text no app path holds.
 fn app_spelling_of(storage_path: &AppPath) -> Option<AppPathBuf> {
-    AppPathBuf::from_listed_text(&storage_path.wire(), PathFlavor::Posix).ok()
+    AppPathBuf::from_native_text(&storage_path.wire(), Namer::Units, PathFlavor::Posix).ok()
 }

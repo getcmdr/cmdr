@@ -164,7 +164,9 @@ impl Volume for MtpVolume {
                 return root_entry();
             };
 
-            let Some(name) = path.file_name().and_then(device_name) else {
+            // Rows carry the app spelling, so a lookup compares that; a name no device lists
+            // (`device_name` refuses it) names nothing here.
+            let Some(name) = path.file_name().filter(|name| device_name(name).is_some()) else {
                 return Err(VolumeError::NotFound(path_str.into_owned()));
             };
 
@@ -174,10 +176,10 @@ impl Volume for MtpVolume {
             if let Some(pick) = twins::pick_in(path) {
                 return entries
                     .into_iter()
-                    .find(|e| e.name == name && e.inode == Some(pick.0))
+                    .find(|e| *e.name == *name && e.inode == Some(pick.0))
                     .ok_or_else(|| VolumeError::NotFound(path_str.into_owned()));
             }
-            let mut named = entries.into_iter().filter(|e| e.name == name);
+            let mut named = entries.into_iter().filter(|e| *e.name == *name);
             match (named.next(), named.next()) {
                 (Some(entry), None) => Ok(entry),
                 (Some(_), Some(_)) => Err(VolumeError::DuplicateName(path_str.into_owned())),
@@ -375,9 +377,15 @@ impl Volume for MtpVolume {
                 .map(|_| ())
                 .map_err(map_mtp_error)?;
 
-            // By the name the device now lists (`MutationEvent`'s spelling).
-            self.notify_mutation(&self.volume_id, parent, MutationEvent::Created(folder_name))
+            // By the name its row now carries (`MutationEvent`'s spelling).
+            if let Some(typed_name) = typed_name {
+                self.notify_mutation(
+                    &self.volume_id,
+                    parent,
+                    MutationEvent::Created(device_spelling(typed_name).into_owned()),
+                )
                 .await;
+            }
             Ok(())
         })
     }

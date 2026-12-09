@@ -11,7 +11,7 @@
 //! scan the transfer dialog uses, through `ScanBoundary`, which bumps the totals
 //! as it goes.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathFlavor, RelativeAppPath};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor, RelativeAppPath};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -115,14 +115,13 @@ fn local_folder(root: &AppPath, folder: &str) -> Result<PathBuf, MeasureError> {
         .map_err(|why| unreadable(why.to_string()))
 }
 
-/// A listed row's folder text as the app path its volume takes: this host's flavor, or a
-/// POSIX `/x` (a share's or a phone's path on Windows). Its escape-range code points stay
-/// literal while no producer makes a live one, so a row's path reaches the volume byte for
-/// byte. Text that names no folder is unreadable, as a folder the volume can't open is.
+/// A listed row's folder text (its app spelling, escapes live) as the app path its volume
+/// takes: this host's flavor, or a POSIX `/x` (a share's or a phone's path on Windows), so a
+/// row's path reaches the volume as the row spelled it. Text that names no folder is
+/// unreadable, as a folder the volume can't open is.
 pub(super) fn folder_on_volume(folder: &str) -> Result<AppPathBuf, MeasureError> {
-    AppPathBuf::from_literal_store(folder, Namer::HOST)
-        // The listed-text door, so a POSIX row's escape-range code point stays literal too.
-        .or_else(|_| AppPathBuf::from_listed_text(folder, PathFlavor::Posix))
+    AppPathBuf::from_text(folder)
+        .or_else(|_| AppPathBuf::parse(folder, PathFlavor::Posix))
         .map_err(|why| MeasureError::Unreadable(why.to_string()))
 }
 

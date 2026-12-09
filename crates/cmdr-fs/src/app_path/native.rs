@@ -391,6 +391,17 @@ impl AppPath {
     pub fn to_native_bytes(&self) -> Result<Cow<'_, [u8]>, NativeRefusal> {
         Ok(escape::unescape_bytes(self.spelling())?)
     }
+
+    /// The UTF-16 units a unit-named backend holds for this path: every unit escape decoded
+    /// (SMB hands these to smb2's `name::from_utf16`, which spells an unpaired surrogate its
+    /// own way).
+    ///
+    /// # Errors
+    ///
+    /// `ForeignEscape` for a byte escape.
+    pub fn to_native_units(&self) -> Result<Vec<u16>, NativeRefusal> {
+        Ok(escape::unescape_units(self.spelling())?)
+    }
 }
 
 impl AppPathBuf {

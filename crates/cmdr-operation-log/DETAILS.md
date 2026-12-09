@@ -133,10 +133,9 @@ records as skipped with `reason` and ❌ never acts on (no pause, pace, or deepe
   volume answers per format, a 7z's UTF-16 as units), asked only for literal text holding an escape-range code point:
   every other text spells the same through either namer, so a row on a volume nobody registered reads exactly as it did.
   An unknown volume for text that needs one is the planner's "can't tell", `SkipReason::Failed` (the verdict an
-  unregistered volume gets at the act), ❌ never a guessed namer. While escapes aren't live a wrong namer changes
-  nothing that matters: the backends read app text through `cmdr_fs::app_path::listed_text` (#1310), which decodes
-  either alphabet's literal spelling, so a literal escape-range row reaches its server as the row held it. Once 10f
-  flips `ESCAPES_LIVE`, each backend decodes its own alphabet, which is what `Volume::namer` names.
+  unregistered volume gets at the act), ❌ never a guessed namer. With escapes live each backend decodes its own
+  alphabet (#1310), which is what `Volume::namer` names, so a pre-mark row read through the wrong namer would name
+  nothing on that server.
 - **On Windows a row reads by its own shape** (`StoredPathReading::app_path_as`, which a cell runs under either host's
   rules). A drive or UNC row reads `\` as a separator, as Win32 did when the engine acted: the engine journals an end
   that isn't a native path (a remote volume's text) as `std::path` split it, `to_string_lossy` of a `PathBuf` that
@@ -158,8 +157,8 @@ records as skipped with `reason` and ❌ never acts on (no pause, pace, or deepe
   (908,891) is byte-exact in its act path, inverse-row split, skip name, sweep depth, in-place test, and root rebase;
   non-canonical text (`/./`, `//`, a trailing `/`, which no journal row holds) names the same place respelled; every
   `..` or NUL row is refused. With SMB's units namer, only text holding a literal escape-range code point differs (unit
-  escapes where the host bridge spelled byte escapes); since #1310's door, `to_smb_path` decodes either spelling back to
-  the row's text (`listed_text`), so both address the file.
+  escapes where the host bridge spelled byte escapes); SMB decodes its own alphabet (#1310), so the volume's namer is
+  the reading that addresses the file.
 
 ## Case folding, not a collation
 

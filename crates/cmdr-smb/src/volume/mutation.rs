@@ -14,7 +14,7 @@ use super::paths::{parent_and_row_name, row_name};
 use super::session::SessionLease;
 use super::state::SessionGeneration;
 use cmdr_fs::app_path::PathArithmetic;
-use cmdr_fs::app_path::{AppNameBuf, AppPath, ListedFolder, Namer};
+use cmdr_fs::app_path::{AppName, AppPath, ListedFolder};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{MutationEvent, Volume, VolumeError};
@@ -470,12 +470,12 @@ impl SmbVolume {
     }
 }
 
-/// `name` (a row's name, so an escape-range code point in it is literal) under
+/// `name` (a row's name, its app spelling) under
 /// `parent`, by `ListedFolder`'s join (a bridge parent with no canonical twin joins
 /// as `Path::join` did). `None`, so no patch, for a name that isn't one plain name:
 /// the mutation already landed, and a patch is a courtesy.
 fn child_of(parent: &AppPath, name: &str) -> Option<cmdr_fs::app_path::AppPathBuf> {
-    let name = AppNameBuf::from_typed(name, Namer::HOST).ok()?;
+    let name = AppName::from_listed_text(name).ok()?;
     ListedFolder::new(parent).join(&name).ok()
 }
 

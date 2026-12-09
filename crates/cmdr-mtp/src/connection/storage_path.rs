@@ -13,7 +13,7 @@
 
 use std::borrow::Cow;
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, PathFlavor};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, Namer, PathArithmetic, PathFlavor};
 
 use super::errors::MtpConnectionError;
 
@@ -81,14 +81,19 @@ pub(crate) fn storage_url(device_id: &str, storage_id: u32) -> Option<AppPathBuf
 
 /// `dir` (a storage path) at its storage's URL, `mtp://{device}/{storage}[/inner]`, in app
 /// spelling: a storage path holds the device's literal text, and the URL is what the host
-/// keys a pane by, so a name holding an escape-range code point goes through the
-/// listed-text door, as the app spells that folder's row (#1310).
+/// keys a pane by, so every name spells through MTP's own alphabet (`Namer::Units`), as
+/// the app spells that folder's row (#1310).
 pub(crate) fn url_of(device_id: &str, storage_id: u32, dir: &AppPath) -> Option<AppPathBuf> {
     let url = storage_url(device_id, storage_id)?;
     if dir.is_root() {
         return Some(url);
     }
-    AppPathBuf::from_listed_text(&format!("{}{}", url.wire(), dir.wire()), PathFlavor::Posix).ok()
+    AppPathBuf::from_native_text(
+        &format!("{}{}", url.wire(), dir.wire()),
+        Namer::Units,
+        PathFlavor::Posix,
+    )
+    .ok()
 }
 
 /// The folder holding `path`, stepping over a twin's pick, and the storage root for the

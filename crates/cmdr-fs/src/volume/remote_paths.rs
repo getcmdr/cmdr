@@ -37,9 +37,7 @@ use std::borrow::Cow;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use crate::app_path::{
-    AppPath, AppPathBuf, BridgedPath, ESCAPES_LIVE, NotAnAppPath, PathFlavor, is_escape, listed_text, unescape_bytes,
-};
+use crate::app_path::{AppPath, AppPathBuf, BridgedPath, Namer, NotAnAppPath, PathFlavor};
 
 use super::{canonical_nfs_export, nfs_volume_id, sftp_volume_id, webdav_volume_id};
 
@@ -141,20 +139,14 @@ impl RemoteRoot {
 
     /// [`Self::to_remote_path`] for an app path: the same aliases, matching, and refusals.
     ///
-    /// ❗ Until escapes go live ([`ESCAPES_LIVE`]), an app path spells a listed escape-range
-    /// code point as its own units' escapes (the bridge, [`Self::to_app`], and the shared
-    /// walk all escape it, #1310), so it goes to the server as the text it stands for
-    /// ([`listed_text`]): a name listed as `x\u{10FEFF}` comes back as `x\u{10FEFF}`. Text no
-    /// listed name escapes to (a live escape, or a look-alike such as
-    /// `caf\u{10FEC3}\u{10FEA9}`, which would reach `café`) is `None`. Once escapes are live,
-    /// each decodes back to the byte the server names, and a unit escape (no POSIX server
-    /// holds one) is `None`; WebDAV and S3, which can't hold a non-UTF-8 name, then refuse an
-    /// escaped one before they get here (the plan's 10f).
+    /// ❗ Server names are bytes (#1310): every byte escape decodes back to the byte the server
+    /// names, through the backend's alphabet ([`AppPath::native_text_in`] with
+    /// [`Namer::Bytes`], the exact inverse of [`Self::to_app`]), so a name listed as
+    /// `x\u{10FEFF}` comes back as `x\u{10FEFF}` on every host. `None` for a path whose server
+    /// name isn't UTF-8 text (a raw byte: this answer is text, and a lossy one would name a
+    /// look-alike) or holds a unit escape (no POSIX server holds one).
     pub fn to_remote(&self, path: &AppPath) -> Option<String> {
-        if !ESCAPES_LIVE {
-            return self.remote_of(listed_text(path.spelling())?.as_bytes());
-        }
-        self.remote_of(&unescape_bytes(path.spelling()).ok()?)
+        self.remote_of(path.native_text_in(Namer::Bytes)?.as_bytes())
     }
 
     /// The server path for `path`'s bytes: [`Self::to_remote_path`]'s rules, read the way
@@ -195,10 +187,10 @@ impl RemoteRoot {
         self.app_text_of(remote).map(Into::into)
     }
 
-    /// [`Self::to_app_path`] as a typed app path: the same containment check, and the same
-    /// text, through the listed-text door ([`AppPathBuf::from_listed_text`]), so a server
-    /// name holding an escape-range code point is the value the bridge makes of its row's
-    /// text, and [`Self::to_remote`] sends it back as listed (#1310).
+    /// [`Self::to_app_path`] as a typed app path: the same containment check, the text spelled
+    /// through the backend's alphabet ([`AppPathBuf::from_native_text`] with
+    /// [`Namer::Bytes`]), so a server name holding an escape-range code point spells the same
+    /// on every host, and [`Self::to_remote`] sends it back as listed (#1310).
     ///
     /// # Errors
     ///
@@ -207,7 +199,7 @@ impl RemoteRoot {
     /// that type's doc says what the caller does then).
     pub fn to_app(&self, remote: &str) -> Result<AppPathBuf, RemoteAppRefusal> {
         let text = self.app_text_of(remote).ok_or(RemoteAppRefusal::OffRoot)?;
-        AppPathBuf::from_listed_text(&text, PathFlavor::Posix).map_err(RemoteAppRefusal::NotAppText)
+        AppPathBuf::from_native_text(&text, Namer::Bytes, PathFlavor::Posix).map_err(RemoteAppRefusal::NotAppText)
     }
 
     /// `<prefix><normalized server path>`, or `None` off the root.
@@ -233,11 +225,12 @@ pub fn normalize_remote_text(path: &str) -> String {
     String::from_utf8_lossy(&normalized_bytes(&posix_names(path.as_bytes()))).into_owned()
 }
 
-/// The typed app path `text` names: a scheme path, parsed. Text holding an escape-range
-/// code point is refused here rather than read as an escape: until escapes go live it's
-/// literal text, and the parse would read it as a different name.
+/// The typed app path `text` names: a scheme path, parsed. A root holding an escape-range
+/// code point (a configured bucket, key id, or server folder, never a listing) is refused:
+/// its text comes from settings, where such a name is a mistake, and refusing keeps the
+/// root's authority and names plain text.
 fn scheme_app_path(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
-    if text.chars().any(is_escape) {
+    if text.chars().any(crate::app_path::is_escape) {
         return Err(NotAnAppPath::NotUnicode);
     }
     AppPathBuf::parse(text, PathFlavor::Posix)

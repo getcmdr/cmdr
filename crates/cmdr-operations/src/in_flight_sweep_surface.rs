@@ -269,9 +269,10 @@ impl Surface for VolumeSurface {
         }
     }
 
-    /// The name's native text, lossy, as its `std::path` value's `to_string_lossy` read it.
+    /// The name as a person reads it: each escape as U+FFFD, what its `std::path` value's
+    /// `to_string_lossy` read for a name that isn't text.
     fn name_of(path: &AppPath) -> Option<String> {
-        path.file_name().map(|name| name.listed_row_text().into_owned())
+        path.file_name().map(|name| name.shown().into_owned())
     }
 
     fn log_text(path: &AppPath) -> &AppPath {

@@ -101,8 +101,9 @@ impl LeftoverPath for PathBuf {
 }
 
 impl LeftoverPath for AppPathBuf {
-    /// The native name's lossy text, as its `std::path` value's `to_string_lossy` read it.
+    /// The name as a person reads it: each escape as U+FFFD, as its `std::path` value's
+    /// `to_string_lossy` read a name that isn't text.
     fn shown_last_name(&self) -> Option<String> {
-        self.file_name().map(|name| name.listed_row_text().into_owned())
+        self.file_name().map(|name| name.shown().into_owned())
     }
 }

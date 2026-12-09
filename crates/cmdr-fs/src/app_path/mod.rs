@@ -46,6 +46,7 @@ mod wire;
 use std::borrow::Cow;
 
 pub use bridge::{BridgedPath, ListedFolder};
+pub(crate) use escape::literal as literal_in;
 pub use escape::{
     EscapeRefusal, Namer, canonical_name, escape_bytes, escape_units, is_escape, listed_row_name, listed_text,
     native_name_length, shown_name, unescape_bytes, unescape_units,
@@ -63,11 +64,10 @@ pub(crate) use wire::native_text_of;
 use crate::volume::NotAChildName;
 
 /// Whether this build's escape producers are live, so a stored path text may hold a live
-/// escape. `false` until milestone 10f of `docs/specs/app-path-plan.md`, whose producer commit
-/// flips it. A durable store that keeps app paths (the operation log) stamps a mark at the
-/// first open with this `true` and reads every older row through
-/// [`AppPathBuf::from_literal_store`].
-pub const ESCAPES_LIVE: bool = false;
+/// escape: `true` since milestone 10f of `docs/specs/app-path-plan.md` (#1236), and one-way.
+/// A durable store that keeps app paths (the operation log) stamped a mark at its first open
+/// with this `true` and reads every older row through [`AppPathBuf::from_literal_store`].
+pub const ESCAPES_LIVE: bool = true;
 
 /// Which roots the local backend has: `/` alone, or drives and UNC shares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -466,14 +466,11 @@ impl AppName {
         }
     }
 
-    /// A name a listing row carries (`FileEntry.name`), for a walk that joins it under a
-    /// folder while escapes aren't live ([`ESCAPES_LIVE`]): no row holds a live escape yet, so
-    /// an escape-range code point in it is LITERAL text, spelled through this host's units
-    /// exactly as [`AppPath::legacy_unchecked`] spells it inside a joined `Path`. So
-    /// `ListedFolder::new(&legacy_unchecked(dir)).join(&from_listed_text(name)?)` names what
-    /// `legacy_unchecked(&dir.join(name))` named, byte for byte. Borrowed when the name holds
-    /// no escape-range code point (nearly every name). Once escapes are live this is
-    /// [`Self::from_app_spelling`].
+    /// A name a listing row carries as text (`FileEntry.name`'s wire text, a `MutationEvent`
+    /// name), for a walk or a patch that joins it under a folder: [`Self::from_app_spelling`],
+    /// its escapes live (the backend made them through its own alphabet), plus a refusal of any
+    /// NUL. Borrowed. A backend reading its OWN protocol's name takes its alphabet's door
+    /// instead ([`AppNameBuf::from_native_bytes`], `from_native_units`, `from_native_text`).
     ///
     /// # Errors
     ///
@@ -485,18 +482,7 @@ impl AppName {
         if name.contains('\0') {
             return Err(refused());
         }
-        if ESCAPES_LIVE {
-            return Self::from_app_spelling(name).map(Cow::Borrowed).map_err(|_| refused());
-        }
-        // The bridge's own door for a name (what `legacy_unchecked` runs a joined `Path`
-        // through), so the two spellings can't drift: for valid text it's the literal form.
-        match platform::os_name_to_app(std::ffi::OsStr::new(name)) {
-            Cow::Borrowed(plain) => Self::from_app_spelling(plain).map(Cow::Borrowed).map_err(|_| refused()),
-            Cow::Owned(literal) => match Self::from_app_spelling(&literal) {
-                Ok(_) => Ok(Cow::Owned(AppNameBuf(literal))),
-                Err(_) => Err(refused()),
-            },
-        }
+        Self::from_app_spelling(name).map(Cow::Borrowed).map_err(|_| refused())
     }
 
     /// The name's own spelling: [`AppPath::as_str`]'s rule, banned the same way; text out is

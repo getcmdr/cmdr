@@ -260,24 +260,15 @@ impl AppPathBuf {
         Self::from_wire(&escape::literal(text, namer))
     }
 
-    /// A path a backend spelled from its own listing's text (a server path under its root, a
-    /// device's storage path under its URL), while escapes aren't live
-    /// ([`super::ESCAPES_LIVE`]): no listed name holds a live escape yet, so an escape-range
-    /// code point in it is LITERAL text, spelled through this host's units exactly as
-    /// [`AppPath::legacy_unchecked`] spells the same text and
-    /// [`AppName::from_listed_text`](super::AppName::from_listed_text) spells one name. So the
-    /// path a backend builds and the one the app hands back are one value, and
-    /// [`super::listed_text`] gives the listed text back. Once escapes are live this is
-    /// [`Self::parse`].
+    /// A path a backend spelled from its own listing's text, read as app spelling
+    /// ([`Self::parse`]). ❗ Transitional: a backend spells its text through its own alphabet
+    /// ([`Self::from_native_text`]); this goes with the pins that still name it.
     ///
     /// # Errors
     ///
     /// As [`Self::parse`].
     pub fn from_listed_text(text: &str, flavor: PathFlavor) -> Result<AppPathBuf, NotAnAppPath> {
-        if super::ESCAPES_LIVE {
-            return Self::parse(text, flavor);
-        }
-        Self::parse(&escape::literal(text, Namer::HOST), flavor)
+        Self::parse(text, flavor)
     }
 
     /// Path text from outside the app that a machine handed over (an MCP tool's argument, a
@@ -418,11 +409,8 @@ impl AppPath {
     /// for a walk that descends into it or acts on it: the typed door a walker reads a child
     /// through, ❌ never `Path::new(&entry.path)` and the bridge back.
     ///
-    /// While escapes aren't live ([`super::ESCAPES_LIVE`]) no row holds a live escape, so an
-    /// escape-range code point in it is LITERAL text, spelled through this host's units
-    /// exactly as [`AppPath::legacy_unchecked`] spells the same text: for canonical text the
-    /// two are one value, byte for byte, and borrowed when the text holds no escape-range code
-    /// point (nearly every row). Once escapes are live it's [`Self::from_normalized`]'s value.
+    /// The row's text is its app spelling, its escapes live (the backend made them through its
+    /// own alphabet), so for canonical text it's [`Self::from_normalized`]'s value, borrowed.
     ///
     /// Any other text a backend spelled (an archive's relative inner `dir/a.txt`, a Windows
     /// archive's native `C:\x\a.zip\dir`, a loose `//x`) is the bridge value it always was,
@@ -446,22 +434,14 @@ impl AppPath {
     ///
     /// As [`Self::from_listed_row`].
     pub fn from_listed_row_as(text: &str, flavor: PathFlavor) -> Result<Cow<'_, AppPath>, NotAnAppPath> {
-        let spelled: Cow<'_, str> = if super::ESCAPES_LIVE {
-            Cow::Borrowed(text)
-        } else {
-            super::platform::os_name_to_app(std::ffi::OsStr::new(text))
-        };
         // Canonical text is the typed value; anything else a backend spelled (an archive's
         // relative inner `dir/a.txt`, a Windows archive's native `C:\x\a.zip\dir`, a loose
         // `//x`) is the bridge value it always was, unnormalized, going with the bridge. Only
         // a climb is refused.
-        if climbs(&spelled, flavor) {
+        if climbs(text, flavor) {
             return Err(NotAnAppPath::DotName);
         }
-        Ok(match spelled {
-            Cow::Borrowed(plain) => Cow::Borrowed(AppPath::new_unchecked(plain)),
-            Cow::Owned(literal) => Cow::Owned(AppPathBuf(literal)),
-        })
+        Ok(Cow::Borrowed(AppPath::new_unchecked(text)))
     }
 }
 

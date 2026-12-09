@@ -358,20 +358,21 @@ back as `/Documents\report-2.txt` and a device name holding `\` read as two (`cr
 - **A new name the device took that no path can address** (a rename to `a/b`) still reports its text (`child_and_text`),
   and the caches stay out of it.
 - **The report URL** (`url_of`, `mtp://{device}/{storage}[/inner]`) is the storage path's text under `storage_url`, the
-  volume's root too, through the listed-text door (`AppPathBuf::from_listed_text`): a storage path holds the device's
-  literal text, and the URL is what the host keys a pane by, in the app's spelling of the row (#1310).
+  volume's root too, through MTP's own alphabet (`AppPathBuf::from_native_text` with `Namer::Units`): a storage path
+  holds the device's literal text, and the URL is what the host keys a pane by, in the app's spelling of the row
+  (#1310).
 - **The listing host takes the `mtp://` URL as an app path; `ScanBoundary::dir` / `file` still take `&Path`**, crossing
   through `std_path_for_host`, the crate's one bridge call, until the engines' `ScanRecorder` takes app paths. The index
-  feed's `ResolvedMtpObject::path` is the storage path in the app's spelling (`AppPathBuf::from_listed_text`, as
-  `url_of` spells it), which the index splits by the app path's own arithmetic and crosses back through `listed_text` to
-  the listed names its walks keyed (#1355). The whole-device `FullRefresh` key (`mtp://{device}`) is host text, kept as
-  spelled through the listed-text door (`AppPath::from_listed_row`), never normalized to `mtp://{device}/`.
-- **Text that isn't valid Unicode keeps today's answer**: no device name holds an escape (`mtp-rs` hands over
-  `String`s), and a device name with a literal escape-range code point lists under its literal text, as the rows did.
-  Storage paths hold that literal text too (`child` reads a device name as app spelling, so a name whose escape-range
-  code points aren't canonical escapes, `caf\u{10FEC3}\u{10FEA9}`, has no path and no row). Every exit to the app
-  respells it (`url_of`, `listing_path`, a pre-scan child, `move_rename::sibling`, the index feed's
-  `ResolvedMtpObject::path`). Pinned by `resolve_test::the_index_feed_spells_a_device_name_as_the_app_spells_its_row`.
+  feed's `ResolvedMtpObject::path` is the storage path in the app's spelling (MTP's own alphabet, as `url_of` spells
+  it), which the index splits by the app path's own arithmetic and keys by its stored text, the row names its walks
+  keyed (#1355). The whole-device `FullRefresh` key (`mtp://{device}`) is host text, kept as spelled through the
+  listed-row door (`AppPath::from_listed_row`), never normalized to `mtp://{device}/`.
+- **A device name is Unicode text** (`mtp-rs` hands over `String`s), and one holding a literal escape-range code point
+  lists under its row's escaped spelling (MTP's own alphabet, UTF-16 units). Storage paths hold that literal text too
+  (`child` reads a device name as app spelling, so a name whose escape-range code points aren't canonical escapes,
+  `caf\u{10FEC3}\u{10FEA9}`, has no path and no row). Every exit to the app respells it (`url_of`, `listing_path`, a
+  pre-scan child, `move_rename::sibling`, the index feed's `ResolvedMtpObject::path`). Pinned by
+  `resolve_test::the_index_feed_spells_a_device_name_as_the_app_spells_its_row`.
 
 ## Same-named siblings
 

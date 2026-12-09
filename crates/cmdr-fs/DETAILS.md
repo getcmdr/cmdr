@@ -215,45 +215,40 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   way back down for ONE name is `AppName::to_native` (an `OsString`, its host's escapes decoded; the pure
   `to_native_posix` / `to_native_windows` beside it): a listed row's name joined under a NATIVE folder (a Finder drop's
   destination, a local walk's cached level, a sidecar probe), ❌ never `OsStr::new(&entry.name)`, which stats a file
-  literally named with a live escape. `AppName::from_listed_text(&str)` is the walks' door while escapes aren't live
-  (`ESCAPES_LIVE`): a row's name with any escape-range code point read as literal, exactly the spelling the bridge gave
-  the same name inside a joined `Path` (pinned by
-  `bridge_test.rs::a_listed_name_joins_as_the_bridge_spelled_the_path_join`), and `from_app_spelling` once they are.
+  literally named with a live escape. `AppName::from_listed_text(&str)` is the walks' and patches' door for a row's name
+  held as text (`FileEntry.name`'s `wire()`, a `MutationEvent` name): `from_app_spelling`, plus a refusal of any NUL.
   `AppPath::from_listed_row(&str)` is the same door for a row's own PATH (`FileEntry.path`, which a walk descends into:
-  an MTP twin's path isn't its folder joined with its name): for canonical text the bridge's value byte for byte,
-  borrowed when plain, and `from_normalized`'s once escapes are live; any other row (an archive's relative `dir/a.txt`,
-  a Windows archive's native `C:\x\a.zip\dir`, a loose `//x`) is the bridge value it always was, and an empty or `..`
-  row is refused, `\` separating only in a Windows host's native rows (`from_listed_row_as` takes the flavor); an
-  absolute row outside the listed folder passes (#1444) (pinned by
-  `bridge_test.rs::a_listed_row_reads_as_the_bridge_reads_it_and_refuses_a_climb`). `volume::ChildName` (over `&OsStr`)
-  is the `std::path` world's name and has NO app-path join: reading its text as app spelling respells nothing today but
-  would, once escapes exist, turn a live escape into a literal one and land a copy of `caf\xE9.txt` under a different
-  name. The wrong combination has no API.
-- **A listed escape-range name has one spelling both ways while escapes aren't live** (#1310, Decision/Why): a backend's
-  own listing text (a server path, a device's storage path) enters typed only through the listed-text door
-  (`AppName::from_listed_text`, `AppPathBuf::from_listed_text`), which escapes a literal escape-range code point through
-  the host's units, the spelling the bridge (`legacy_unchecked`) and the wire (`from_literal_store`) give the same row
-  text. Every remote and device backend reads app text back through `listed_text`, the exact inverse
-  (`RemoteRoot::to_remote`, SMB's `to_smb_path`, MTP's `device_name`; patch row names through `listed_row_name`), so a
-  name listed as `x\u{10FEFF}` reaches its server as listed. Why: the two spellings used to meet at the volume (the
-  app's escaped, the backend's own joins literal) and the server answered `NotFound`. `listed_text` decodes either
-  alphabet (the operation log escapes a row through the VOLUME's namer) and refuses, `None`, what no door makes: a live
-  escape (sent as its code points' bytes it would create a file literally named with the escape), both alphabets, or
-  non-literal escapes (`caf\u{10FEC3}\u{10FEA9}` decoded is the look-alike `café`). Pinned by
-  `bridge_test.rs::a_listed_path_spells_as_the_bridge_and_the_wire_and_reads_back_as_listed`, `remote_paths_test`'s
-  `a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door`, and a cell per backend. 10f replaces
-  both doors with each backend's own alphabet.
-- **A path written out as TEXT is `to_text`, read back with `from_text`** (#1524, Gotcha/Why): `as_str` is the value's
-  own spelling, and while escapes aren't live every door reading stored or wire text (`from_text`, which is
-  `from_literal_store` until then; the desktop's `app_text::parse`) reads an escape-range code point as LITERAL. So a
-  name holding one (`caf\u{10FEFF}`, which `from_native` and every literal door spell as four byte escapes) written out
-  by `as_str` / `into_string` read back as sixteen escapes, a path naming no file: the AI-suggestions preflight called
-  such a file gone. `to_text` answers the name's literal text, the door's exact inverse, and refuses `NotUnicode` for a
-  name that isn't Unicode text (no literal text names it). One text can't serve both readings: `caf\u{10FEFF}`'s escaped
-  spelling is also the literal text of a name made of those four code points, so the pair, ❌ not a smarter door, is the
-  fix. Once escapes are live both are the value's spelling and every name round-trips. Pinned by
-  `src/app_path/text_test.rs` in both modes (`text_in` / `from_text_in` take the mode), any bytes included. The serde
-  pair is the same pair (Wire, below).
+  an MTP twin's path isn't its folder joined with its name): canonical text is `from_normalized`'s value, borrowed; any
+  other row (an archive's relative `dir/a.txt`, a Windows archive's native `C:\x\a.zip\dir`, a loose `//x`) is the
+  bridge value it always was, and an empty or `..` row is refused, `\` separating only in a Windows host's native rows
+  (`from_listed_row_as` takes the flavor); an absolute row outside the listed folder passes (#1444). `volume::ChildName`
+  (over `&OsStr`) is the `std::path` world's name and has NO app-path join: reading its text as app spelling would turn
+  a live escape into a literal one and land a copy of `caf\xE9.txt` under a different name. The wrong combination has no
+  API.
+- **A remote or device backend spells its names through ITS OWN alphabet** (#1310, Decision/Why): a backend's protocol
+  names things in raw bytes (SFTP, NFS, ADB, WebDAV, S3: `Namer::Bytes`) or UTF-16 units (SMB, MTP: `Namer::Units`),
+  whatever the host's own disks use. A listed name enters through that alphabet's door (`AppNameBuf::from_native_bytes`
+  / `from_native_units`, or `from_native_text(text, namer)` for a protocol handing over Unicode text; a row through
+  `FileEntry::from_native_text` / `native_or_skipped`, a path through `AppPathBuf::from_native_text`), which escapes a
+  literal escape-range code point as literal, and every way back is the exact inverse (`AppName::to_native_bytes` /
+  `to_native_units`, `native_text_in(namer)` on a name or a path): `RemoteRoot::to_app` / `to_remote`, MTP's `url_of` /
+  `to_mtp_path` / `device_name`. SMB's boundary maps smb2's own `String` spelling (an unpaired surrogate as a NUL then
+  U+10E800 + unit) through its units both ways (`cmdr-smb`'s `paths.rs`, `app_spelling_of` / `smb_spelling_of`). A patch
+  names a row by its `wire()` text. So a name listed as `x\u{10FEFF}` reaches its server as listed, on every host. Why
+  the backend's alphabet and not the host's: an SFTP name holding a literal U+10FEE9 would spell as unit escapes on
+  Windows and byte escapes on Linux, two spellings of one server name. A backend answering in text refuses, ❌ never a
+  lossy look-alike, a name with no text in its alphabet (`RemoteRoot::to_remote` is `None` for a raw byte). A remote
+  root holding an escape-range code point (a configured bucket, key id, or server folder) is refused at connect. Pinned
+  by `src/app_path/backend_alphabet_test.rs`, `remote_paths_test`'s
+  `a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door`, and a cell per backend.
+- **A path written out as TEXT is `to_text`, read back with `from_text`** (#1524, Gotcha/Why): with escapes live
+  (`ESCAPES_LIVE`, one-way since 10f) both are the value's own spelling and every name round-trips, any bytes included.
+  The pair stays the named way text leaves and comes back (`as_str` / `into_string` are banned exits): before the flip,
+  every door reading stored or wire text read an escape-range code point as LITERAL, so a name holding one written out
+  by `as_str` read back as a path naming no file (the AI-suggestions preflight called such a file gone). The operation
+  log still reads its pre-flip rows that way (`from_literal_store`, its escape mark). Pinned by
+  `src/app_path/text_test.rs` in both modes (`text_in` / `from_text_in` take the mode). The serde pair is the same pair
+  (Wire, below).
 - **Canonical form**: no empty, `.`, or `..` name, no trailing `/` except the root's own; every root ends in `/` (`/`,
   `C:/`, `//server/share/`, `scheme://authority/`). The drive letter is uppercased; nothing else is folded, and the
   Unicode form is never touched (NFC and NFD `café` are two values). `parse` normalizes into it, `from_normalized` takes
@@ -363,7 +358,7 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   trailing `/`. What still bridges here: the old forms' one crossing each, the boundary's `ScanRecorder`/`ScanOutages`
   (they take `std::path` and live in the engines), the conformance suites (they drive other crates' volumes through
   their `std::path` fixtures), and `tally_by_listing`, `mkdir_all`, `root_echo`, `routed` (a `FileEntry.path` is still
-  text until escapes go live).
+  text the listed doors read).
 - **`InMemoryVolume` keys its store by `AppPathBuf`** (`src/volume/in_memory/keys.rs`): `normalize` takes `&AppPath`
   (empty or `.` is `/`, a rooted or scheme path stays, a relative one goes under `/`; a drive path is rooted only on a
   Windows host, so on macOS and Linux `C:/x` keys as `/C:/x`, as `Path` read it), and parent, name, subtree, and rename
@@ -400,16 +395,14 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   The listing's row path today, `PathBuf::join` then `to_string_lossy().into_owned()`, is three allocations.
 - **Wire**: `Serialize` writes `to_text` and `Deserialize` reads `from_text` (#1524 follow-up), so a path crossing to
   the frontend and back meets the app's literal doors as the same value; `specta::Type` is a plain `string`
-  (byte-identical for every path holding no plane-16 private-use code point, so `bindings.ts` doesn't change). A name
-  `to_text` refuses (not Unicode, only a bridge value while escapes are off) writes its own escaped spelling, ❌ never a
-  U+FFFD look-alike; read back before escapes are live it names no file, a miss rather than a wrong hit
-  (`serde_impls.rs`, pinned by `text_test.rs::the_wire_writes_and_reads_the_text_pair`). In-process formats only:
-  persisted DTOs keep `String`. `AppNameBuf` is the same pair for one name (`AppName::to_text`, read back through
-  `from_listed_text`).
+  (byte-identical for every path holding no plane-16 private-use code point, so `bindings.ts` doesn't change). With
+  escapes live `to_text` is the value's own spelling, any name included (`serde_impls.rs`, pinned by
+  `text_test.rs::the_wire_writes_and_reads_the_text_pair`). In-process formats only: persisted DTOs keep `String`.
+  `AppNameBuf` is the same pair for one name (`AppName::to_text`, read back through `from_listed_text`).
 - **`wire()` is the text a value crosses IPC, a store, and a log as** (`src/app_path/wire.rs`, the one named door out;
-  the types have no `Display`): `to_text`, or for a name no literal text spells its own escaped spelling. For every
-  value a listed row's text made (`from_listed_row`, `from_listed_text`) it's that text byte for byte (property-tested
-  in `src/app_path/wire_test.rs`), so a carrier that held a `String` and now holds the typed value hands out the same
+  the types have no `Display`): `to_text`, the value's own spelling with escapes live. For every value a listed row's
+  text made (`from_listed_row`, `from_listed_text`) it's that text byte for byte (property-tested in
+  `src/app_path/wire_test.rs`), so a carrier that held a `String` and now holds the typed value hands out the same
   bytes. The `PartialEq<str>` family compares that wire text exactly, as the `String` did (❌ never a path comparison:
   `Eq` between two app paths is component-wise), and `LogPrivate` takes the types directly (`log_private::LogText`),
   logging the wire text. Which site takes which form: `docs/specs/app-path-gate.md`.
@@ -418,11 +411,11 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   text a row, the wire, or a store holds for a name holding an escape-range code point (#1524), so `clippy.toml` bans
   them in every crate (`app-path-text-exit-ban` keeps each crate's copy whole), and `Display` is gone
   (`bridge_test.rs::no_app_path_type_displays`). Text leaves through `wire()` or `to_text()`. A backend asking an escape
-  question reads the typed views (`holds_escape`, `listed_text`, `listed_row_text`, and on a name `native_text` /
-  `native_bytes`, what a `std::path` name's `to_str` / bytes read); this crate's own escape-aware code reads the
-  spelling through the crate-private `spelling()`; a store that writes the own spelling on purpose (the index's
-  `stored_text`, the journal's `literal_text`) carries a reasoned `#[expect]`. A relative tail steps up typed
-  (`RelativeAppPath::parent`), ❌ never by splitting its text.
+  question reads the typed views (`holds_escape`, its own alphabet's `native_text_in` / `to_native_bytes` /
+  `to_native_units`, and on a name `native_text` / `native_bytes`, what a `std::path` name's `to_str` / bytes read);
+  this crate's own escape-aware code reads the spelling through the crate-private `spelling()`; a store that writes the
+  own spelling on purpose (the index's `stored_text`, the journal's `literal_text`) carries a reasoned `#[expect]`. A
+  relative tail steps up typed (`RelativeAppPath::parent`), ❌ never by splitting its text.
 - **`PathArithmetic::file_name`, `file_stem`, and `extension` answer `Option<&AppName>`** (Decision/Why, #1225 B4: a
   bare `&str` was the path's own spelling, an unbanned exit), the type a row's name is: a slice of the path, no
   allocation. A caller sends it with `wire()`, shows it with `shown()`, asks an escape question through the views above,
@@ -2244,13 +2237,12 @@ lines:
 - **`patching.rs`** (`PatchSource`) answers `notify_mutation` and the created / deleted / renamed patches around it. A
   patch is a courtesy and ❌ never fails the mutation that earned it, so every function returns `()`. A rename across
   directories is two changes, ❗ never one `Renamed`.
-- **A `MutationEvent` names a child by its LISTED row text** (`FileEntry.name`, an escape-range code point literal), on
-  every backend and in every variant: `Deleted` / `Renamed.from` match a cached row by it, and `Created` / `Modified` /
-  `Renamed.to` stat the child through the listed-name door (`AppName::from_listed_text`, or `AppNameBuf::from_typed`
-  with the host's namer, the same spelling), which a remote or device backend decodes back to the name it listed
-  (#1310). A producer holding an app name sends `listed_row_name` of it (`patching::parent_and_name`). One spelling for
-  all four, so a caller holding a row's name and one holding an app path can't patch different rows. Pinned on MTP,
-  whose names once read `Created` as app spelling (#1355), by
+- **A `MutationEvent` names a child by its row text** (`FileEntry.name`'s `wire()`, the app spelling its backend's
+  alphabet made), on every backend and in every variant: `Deleted` / `Renamed.from` match a cached row by it, and
+  `Created` / `Modified` / `Renamed.to` stat the child through the listed-name door (`AppName::from_listed_text`), which
+  a remote or device backend decodes back to the name it listed (#1310). A producer holding an app name sends its
+  `wire()` (`patching::parent_and_name`). One spelling for all four, so a caller holding a row's name and one holding an
+  app path can't patch different rows. Pinned on MTP, whose names once read `Created` as app spelling (#1355), by
   `host_seam_test::a_mutation_event_names_a_child_by_its_listed_row_text` (`cmdr-mtp`).
 - **`secret_store.rs`** is the only place a backend reads or writes a stored secret, always on a blocking task: the
   store can put a Keychain prompt in front of a call, and a modal dialog on the async runtime holds every other volume.

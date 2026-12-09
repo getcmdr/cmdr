@@ -1,4 +1,5 @@
 //! Pure type mapping: a sync-service stat into `FileEntry`.
+use cmdr_fs::app_path::Namer;
 use cmdr_fs::entry::{FileEntry, NotARow};
 
 use crate::sync::{SyncEntryKind, SyncStat};
@@ -16,7 +17,7 @@ pub(super) fn stat_to_file_entry(name: &str, app_path: &str, stat: &SyncStat) ->
     let kind = stat.kind();
     let is_directory = kind == SyncEntryKind::Directory;
     let is_symlink = kind == SyncEntryKind::Symlink;
-    let mut entry = FileEntry::from_listed_text(name, app_path, is_directory, is_symlink)?;
+    let mut entry = FileEntry::from_native_text(name, app_path, Namer::Bytes, is_directory, is_symlink)?;
     entry.size = if is_directory { None } else { Some(stat.size) };
     entry.modified_at = u64::try_from(stat.mtime).ok();
     // The whole `st_mode`, file-type bits included (as a local listing has it),

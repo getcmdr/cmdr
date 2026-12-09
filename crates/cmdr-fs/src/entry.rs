@@ -55,6 +55,7 @@ mod label;
 mod label_test;
 #[cfg(test)]
 mod listed_or_skipped_test;
+mod native;
 mod shown_size;
 mod wire;
 pub use shown_size::{ShownOnWire, ShownSizes, ShownSums, on_disk_differs};

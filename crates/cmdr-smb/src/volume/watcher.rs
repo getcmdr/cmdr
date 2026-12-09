@@ -16,7 +16,7 @@
 
 use super::state::SessionGeneration;
 use super::{MountAnchor, SmbVolumeInner};
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, ListedFolder, PathArithmetic};
 use cmdr_fs::archive_format::has_supported_archive_extension;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -85,7 +85,7 @@ fn fold_stream_event(action: FileNotifyAction, filename: &str) -> (FileNotifyAct
 /// under it.
 ///
 /// Joined name by name with the app path's own join ([`ListedFolder`]), each name through
-/// the listed-name door as `paths::app_path_of` does, so a `\` in an SMB name stays in the
+/// SMB's own alphabet (`paths::app_name_of`, #1310) as `paths::app_path_of` does, so a `\` in an SMB name stays in the
 /// name on Windows, where `Path::join` split it. Empty and `.` names drop, as `Path`'s
 /// components dropped them.
 pub(super) fn to_display_path(anchor: &MountAnchor, relative: &str) -> Option<AppPathBuf> {
@@ -100,7 +100,7 @@ pub(super) fn to_display_path(anchor: &MountAnchor, relative: &str) -> Option<Ap
         if name.is_empty() || name == "." {
             continue;
         }
-        let name = AppName::from_listed_text(name).ok()?;
+        let name = super::paths::app_name_of(name).ok()?;
         path = ListedFolder::new(&path).join(&name).ok()?;
     }
     Some(path)

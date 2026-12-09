@@ -55,9 +55,8 @@ switcher row each key on a place.
   stays text, and the two meet only in `paths.rs`: `resolve` (`RemoteRoot::to_remote`, then the beside-folder map) going
   down, `row_path` coming back. ❗ A row's `FileEntry.path` is `RemoteRoot::to_app_path`'s text
   (`<prefix><normalized server path>`), ❌ never the typed `to_app`'s, as in SFTP, WebDAV, and NFS: a key holding an
-  escape-range code point keeps its literal row text, byte for byte what it always was (pinned as literal strings,
-  `paths_test::a_rows_text_is_the_normalized_server_path_under_the_prefix`), and goes through the listed-text door both
-  ways (#1310, `crates/cmdr-fs/DETAILS.md` § "App paths"), so its patch and every request name it as listed
+  escape-range code point spells through the server's own alphabet (bytes) both ways, the row escaping it as literal
+  (#1310, `crates/cmdr-fs/DETAILS.md` § "App paths"), so its patch and every request name it as listed
   (`paths_test::a_listed_escape_range_key_is_reached_as_listed`). `Volume::root` answers the typed root `paths::Place`
   builds once at connect, the same text as `RemoteRoot::app_root`; a bucket or key id holding a NUL or an escape-range
   code point (U+10E800–U+10EFFF, U+10FE80–U+10FEFF) refuses the connect before the probe (`NoSuchBucket` /

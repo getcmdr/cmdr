@@ -689,17 +689,16 @@ case, so a look-alike twin is rare but not impossible.
 - **The watcher keys on the same bytes.** Its event paths are the server's spelling, which is what a pane's path for the
   same directory carries, and the listing cache compares the two byte-for-byte (`ListingPath`). A fold on either side
   misses every directory not already in the folded form, so an outside change never reaches the open pane.
-- **A name that isn't valid UTF-16 lists in smb2's spelling, and the app can't address it yet** (smb2#47, from smb2
-  0.43.3): NTFS can hold an unpaired surrogate, which smb2 spells inside a `String` as NUL + U+10E800 + (unit − 0xD800)
-  (`smb2::name`) and decodes back on every path it sends. Cmdr's own spelling is the app path's unit escape (the same
-  code point, no NUL), but escapes aren't live (`cmdr_fs::app_path::ESCAPES_LIVE`; the `app-path-std-bridge` check
-  refuses a production escape producer), so the row keeps smb2's text. Decision/Why: the NUL makes every typed door
-  refuse it (`NotAnAppPath::Nul`, `NotAChildName`), so a rename, delete, or open from the pane refuses typed and can't
-  reach a look-alike (a file literally named with U+10E800 is a different name, which lists and opens); a walk acting
-  through the row's own path hands smb2 the exact units. Stripping the NUL, or showing U+FFFD, would each collide with a
-  real name. 10f maps it at this boundary (`escape_units(&smb2::name::to_utf16(..))` in, `listed_text` plus `from_utf16`
-  out). Pinned by `a_name_that_isnt_utf16_lists_and_every_typed_door_refuses_it`; Samba can't store one, so there's no
-  Docker cell.
+- **A name that isn't valid UTF-16 lists losslessly, in the app's unit escapes** (smb2#47, from smb2 0.43.3; #1310):
+  NTFS can hold an unpaired surrogate, which smb2 spells inside a `String` as NUL + U+10E800 + (unit − 0xD800)
+  (`smb2::name`) and decodes back on every path it sends. Decision/Why: this crate's boundary maps smb2's spelling
+  through its units both ways (`paths.rs`: `app_spelling_of` is `escape_units(&smb2::name::to_utf16(..))` in,
+  `smb_spelling_of` is `smb2::name::from_utf16(&path.to_native_units())` out), so the row carries the app path's unit
+  escape (no NUL), every typed door takes it, the pane shows U+FFFD, and a rename, delete, or open reaches exactly the
+  units the server listed. A file literally named with U+10E800 is a different name (two unit escapes), which lists and
+  opens too. Stripping the NUL, or a U+FFFD row, would each collide with a real name. Pinned by
+  `paths_test::a_name_that_isnt_utf16_lists_losslessly_and_reaches_the_server_as_listed`; Samba can't store one, so
+  there's no Docker cell.
 - **The one fold on a path is the mount anchor** (`MountAnchor::new`), because it never came out of a listing; its doc
   comment says why NFC.
 - **Share and server names are a different namespace** (TreeConnect), and `SmbConnectionParams::new` keeps folding them.
@@ -1580,11 +1579,11 @@ and reads a `C:` name as a drive, so a share path went to the wrong place there.
   matched without case, and refuses another drive or a drive-relative `Z:x`. Only for such a mount, so a POSIX mount's
   reading is unchanged. Without it the pane's `Z:/` went to the server as a share path (real-Windows check, 2026-12-08:
   "Path not found: Z://Z:/"). `to_display_path` joins with one `/` after a root that ends in its own.
-- Until escapes go live (`cmdr_fs::app_path::ESCAPES_LIVE`), `to_smb_path` reads app text through `listed_text` and
-  `app_path_of` builds names through `AppName::from_listed_text`, `RemoteRoot::to_remote`'s rule (#1310,
-  `crates/cmdr-fs/DETAILS.md` § "App paths"): a name listed with an escape-range code point reaches the server as
-  listed, and a live escape is `NotFound`. `smb_path_of` takes LISTED text (the scan's re-list of a row's display path
-  passes that straight in).
+- `to_smb_path` reads an app path through SMB's own alphabet (`smb_spelling_of`, UTF-16 units) and `app_path_of` builds
+  names through its inverse (`app_name_of`), `crates/cmdr-fs/DETAILS.md` § "App paths" (#1310): a name listed with an
+  escape-range code point or an unpaired surrogate reaches the server as listed, and a byte escape (a Linux name joined
+  onto a share) is `NotFound`. `smb_path_of` takes LISTED text (the scan's re-list of a row's display path passes that
+  straight in).
 - A listing row's `path` keeps `to_display_path`'s text (the mount root as the OS spells it), so panes see the same
   bytes as before. The listing-cache patches are typed: `display_path_for` / `app_path_of` join the share path's names
   onto the mount root by the app path's own join (empty and `.` names drop, a `..` is no patch), the name is the row's

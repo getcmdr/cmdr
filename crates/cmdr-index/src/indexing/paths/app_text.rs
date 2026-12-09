@@ -3,12 +3,8 @@
 //! the NATIVE path its local walker and watcher open.
 //!
 //! The index keeps text in its stores (rows, `volume_path` meta, mount roots, read-side
-//! strips), and [`stored_text`] / [`stored_name`] are the ONE key function for all of it.
-//! While escapes are off (`cmdr_fs::app_path::ESCAPES_LIVE`) only the transition bridge
-//! spells one, for a mount point that isn't Unicode text, so they decode it back to the lossy
-//! spelling the index always stored: byte for byte what `as_std_legacy().to_string_lossy()`
-//! answered. Once escapes are live they answer `wire()`, the canonical escaped text a pane
-//! sends, so the flip changes one const and no row migrates.
+//! strips), and [`stored_text`] / [`stored_name`] are the ONE key function for all of it: the
+//! value's `wire()`, the canonical escaped text a pane sends.
 
 use std::borrow::Cow;
 use std::ffi::OsStr;
@@ -23,53 +19,16 @@ use cmdr_fs::log_private::LogPrivate;
 /// on the read side and in `IndexPathSpace`) and a scan root (`ScanContext::new`). Rows
 /// written from a listed name key through [`stored_name`], the same rule for one name.
 ///
-/// Once escapes are live, `path.wire()`: the canonical escaped text, which is what a pane
-/// sends and what every escaped row name is stored as. Until then its own text, or, for one
-/// holding an escape, the lossy spelling of the native name it stands for, as the index
-/// stored it before app paths: U+FFFD per invalid byte (a Unix name's byte escapes, the only
-/// ones a Unix host spells) or per unpaired surrogate (a Windows name's unit escapes). Pure,
-/// so one body on every host: each escape decodes through its own alphabet, and text mixing
-/// both, which no namer makes, stays as it is.
+/// `path.wire()`: the canonical escaped text, which is what a pane sends and what every escaped
+/// row name is stored as.
 pub(crate) fn stored_text(path: &AppPath) -> Cow<'_, str> {
-    if cmdr_fs::app_path::ESCAPES_LIVE {
-        return path.wire();
-    }
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "store writer: the index stores the own spelling with its escapes decoded here, lossy, as it stored them before app paths"
-    )]
-    let text = path.as_str();
-    lossy_while_off(text)
+    path.wire()
 }
 
 /// [`stored_text`] for one listed name (`FileEntry.name`), the text a trait walk's row is
-/// keyed by: `name.wire()` once escapes are live, until then the same lossy decode. For
-/// every name a backend lists while escapes are off that IS `name.wire()` (no listed name
-/// holds a byte or unit escape yet, and a literal escape-range code point decodes back to
-/// itself), so the rows keep their bytes.
+/// keyed by: `name.wire()`.
 pub(crate) fn stored_name(name: &AppName) -> Cow<'_, str> {
-    if cmdr_fs::app_path::ESCAPES_LIVE {
-        return name.wire();
-    }
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "store writer: a row's name is stored as its own spelling with its escapes decoded here, lossy, as the index stored them before app paths"
-    )]
-    let text = name.as_str();
-    lossy_while_off(text)
-}
-
-/// The off half of [`stored_text`] and [`stored_name`]: `text` (an own spelling) with each
-/// escape decoded through its alphabet, lossy.
-fn lossy_while_off(text: &str) -> Cow<'_, str> {
-    match cmdr_fs::app_path::unescape_bytes(text) {
-        Ok(Cow::Borrowed(_)) => Cow::Borrowed(text),
-        Ok(Cow::Owned(bytes)) => Cow::Owned(String::from_utf8_lossy(&bytes).into_owned()),
-        Err(_) => match cmdr_fs::app_path::unescape_units(text) {
-            Ok(units) => Cow::Owned(String::from_utf16_lossy(&units)),
-            Err(_) => Cow::Borrowed(text),
-        },
-    }
+    name.wire()
 }
 
 /// Where a volume rooted at `root` sits on this machine's disk, for the local walker, the
@@ -124,20 +83,16 @@ pub(crate) fn app_path_of(text: &str) -> Option<Cow<'_, AppPath>> {
 /// frontier or branch root the index got from a pane. ❌ Never `Path::new` on stored text
 /// anywhere else: this is where an escape decodes.
 ///
-/// While `cmdr_fs::app_path::ESCAPES_LIVE` is off it's the text itself, borrowed: the local
-/// pipeline spelled it from the OS's own names (lossy where a name isn't Unicode text, as
-/// the index always has), and a code point in the escape range is a LITERAL character of a
-/// real name, so on macOS and Linux it opens what it names, byte for byte as before. Once
-/// they're live, text holding an escape crosses through `AppPath::to_native`, which decodes
-/// each escape back to its byte (POSIX) or unit (Windows), so the OS gets the name the
-/// walk met, ❌ never the escape's own UTF-8.
+/// Text holding no escape is the text itself, borrowed. Text holding one crosses through
+/// `AppPath::to_native`, which decodes each escape back to its byte (POSIX) or unit (Windows),
+/// so the OS gets the name the walk met, ❌ never the escape's own UTF-8.
 ///
-/// `None` only for live escaped text no OS path spells here: not canonical (an escape
+/// `None` only for escaped text no OS path spells here: not canonical (an escape
 /// can't be canonicalized faithfully, `app_path_of`'s rule), or escaped by the other OS's
 /// alphabet, which the local pipeline never writes. A caller treats it as a path it can't
 /// read, ❌ never as the literal text.
 pub(crate) fn local_path(text: &str) -> Option<Cow<'_, Path>> {
-    if !cmdr_fs::app_path::ESCAPES_LIVE || !holds_escape(text) {
+    if !holds_escape(text) {
         return Some(Cow::Borrowed(Path::new(text)));
     }
     let path = AppPath::from_normalized(text).ok()?;

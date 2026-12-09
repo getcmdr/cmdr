@@ -32,21 +32,28 @@ fn a_root_holding_a_literal_escape_range_character_keeps_that_character() {
     assert_eq!(stored_text(&path), literal);
 }
 
-// Loud rule 1 while escapes are off: stored local text opens what it spells, byte for byte,
-// a literal escape-range character and a non-canonical shape included, and with no copy.
+// Stored local text with no escape opens what it spells, byte for byte, a non-canonical shape
+// included, and with no copy.
 #[test]
-fn stored_local_text_is_its_own_native_path_while_escapes_are_off() {
-    const {
-        assert!(
-            !cmdr_fs::app_path::ESCAPES_LIVE,
-            "this pin is the off half; 10f adds the live one"
-        )
-    };
-    for text in ["/Users/x/caf\u{e9}", "/Volumes/x\u{10FEE9}/y", "/Users/x/", "C:/x\\y"] {
-        let native = local_path(text).expect("off, every text has a native spelling");
+fn stored_local_text_without_an_escape_is_its_own_native_path() {
+    const { assert!(cmdr_fs::app_path::ESCAPES_LIVE, "this pin is the live half") };
+    for text in ["/Users/x/caf\u{e9}", "/Users/x/", "C:/x\\y"] {
+        let native = local_path(text).expect("every text without an escape has a native spelling");
         assert!(matches!(native, Cow::Borrowed(_)), "{text:?} crosses with no copy");
         assert_eq!(native.as_os_str(), text);
     }
+}
+
+// Once escapes are live, stored text holding one crosses through `to_native`, so the OS gets
+// the byte the walk met, ❌ never the escape's own UTF-8; text no OS path spells is `None`.
+#[cfg(unix)]
+#[test]
+fn stored_local_text_holding_an_escape_opens_the_native_name_it_stands_for() {
+    use std::os::unix::ffi::OsStrExt;
+    let native = local_path("/Volumes/x\u{10FEE9}/y").expect("a canonical escaped path");
+    assert_eq!(native.as_os_str().as_bytes(), b"/Volumes/x\xe9/y");
+    assert_eq!(local_path("/Volumes/x\u{10FEE9}/y/"), None, "not canonical");
+    assert_eq!(local_path("/Volumes/x\u{10E800}"), None, "the other OS's alphabet");
 }
 
 #[cfg(unix)]

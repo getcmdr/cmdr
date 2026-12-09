@@ -1,6 +1,6 @@
 //! MTP directory listing and path resolution.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathArithmetic};
 use log::{debug, error, info};
 use mtp_rs::{CancelToken, ListingItem, ObjectHandle, StorageId};
 use std::sync::Arc;
@@ -949,7 +949,8 @@ fn entry_for_object(
         );
         return None;
     };
-    let row = FileEntry::listed_or_skipped(&info.filename, &child_path.wire(), is_dir, false)?;
+    // The row spells the device's text through MTP's own alphabet, UTF-16 units (#1310).
+    let row = FileEntry::native_or_skipped(&info.filename, &child_path.wire(), Namer::Units, is_dir, false)?;
     let entry = FileEntry {
         size: if is_dir { None } else { Some(info.size) },
         modified_at: info.modified.and_then(convert_mtp_datetime),
