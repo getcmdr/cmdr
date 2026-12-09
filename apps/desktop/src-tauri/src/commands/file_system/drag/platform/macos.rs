@@ -3,7 +3,8 @@
 //! (`crate::drag_image_swap`).
 
 use super::locality::{SessionLocality, session_locality};
-use crate::native_drag::{self, DragSessionLocality};
+use crate::native_drag::{self, DragRows};
+use cmdr_fs::app_path::AppPathBuf;
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
 use tauri::Manager;
@@ -15,30 +16,29 @@ pub(crate) fn start_drag(
     icon_path: String,
     source_volume_id: Option<String>,
 ) -> Result<(), String> {
-    // Rows as sent, for the lexical route check and a promise session, which `native_drag` still
-    // reads back through the volume by `std::path` text (#1310).
-    let sent: Vec<PathBuf> = paths
+    // The rows as app paths, for the route check and a promise session, which reads each one
+    // back through the source volume (`native_drag/fulfillment.rs`).
+    let items: Vec<AppPathBuf> = paths
         .iter()
-        .map(|row| crate::commands::wire_path::as_sent_std_path(row))
+        .filter_map(|row| crate::commands::wire_path::start_path(row).ok())
         .collect();
-    if sent.is_empty() {
+    if items.is_empty() {
         return Err("No valid files to drag".to_string());
     }
-    let locality = match session_locality(&sent, source_volume_id.as_deref()) {
-        SessionLocality::Local => DragSessionLocality::Local,
-        SessionLocality::Virtual => DragSessionLocality::Virtual,
+    let rows = match session_locality(&items, source_volume_id.as_deref()) {
+        // A local session hands the OS file URLs, so each row crosses to its native file.
+        SessionLocality::Local => {
+            let natives: Vec<PathBuf> = paths.iter().filter_map(|row| crate::app_text::native(row)).collect();
+            if natives.is_empty() {
+                return Err("No valid files to drag".to_string());
+            }
+            DragRows::Local(natives)
+        }
+        SessionLocality::Virtual => DragRows::Virtual(items),
     };
-    // A local session hands the OS file URLs, so each row crosses to its native file.
-    let path_bufs = match locality {
-        DragSessionLocality::Local => paths.iter().filter_map(|row| crate::app_text::native(row)).collect(),
-        DragSessionLocality::Virtual => sent,
-    };
-    if path_bufs.is_empty() {
-        return Err("No valid files to drag".to_string());
-    }
     // The drag image the frontend wrote into the OS temp folder: native text.
     let icon = crate::native_text::os_path_buf(icon_path);
-    run_drag_on_main_thread(&app, path_bufs, icon, locality, source_volume_id)
+    run_drag_on_main_thread(&app, rows, icon, source_volume_id)
 }
 
 /// Hops to the AppKit main thread, builds the drag session, and returns synchronously.
@@ -46,16 +46,15 @@ pub(crate) fn start_drag(
 /// the closure; the result travels back via a one-shot channel.
 fn run_drag_on_main_thread(
     app: &tauri::AppHandle,
-    paths: Vec<PathBuf>,
+    rows: DragRows,
     icon_path: PathBuf,
-    locality: DragSessionLocality,
     source_volume_id: Option<String>,
 ) -> Result<(), String> {
     let window = app.get_webview_window("main").ok_or("Main window not found")?;
     let (tx, rx) = channel();
 
     app.run_on_main_thread(move || {
-        let result = native_drag::start_drag(&window, paths, &icon_path, locality, source_volume_id.as_deref());
+        let result = native_drag::start_drag(&window, rows, &icon_path, source_volume_id.as_deref());
         let _ = tx.send(result);
     })
     .map_err(|e| format!("Failed to run on main thread: {}", e))?;

@@ -151,7 +151,7 @@ pub struct FulfillOutcome {
 /// copy.
 pub async fn fulfill(
     source_volume_id: &str,
-    source_path: &Path,
+    source_path: &AppPath,
     dest_path: &Path,
 ) -> Result<FulfillOutcome, FulfillError> {
     fulfill_with_resolver(&RegistryResolver, source_volume_id, source_path, dest_path).await
@@ -188,13 +188,10 @@ impl Drop for BusyGuard {
 pub(crate) async fn fulfill_with_resolver(
     resolver: &dyn VolumeResolver,
     source_volume_id: &str,
-    source_path: &Path,
+    source: &AppPath,
     dest_path: &Path,
 ) -> Result<FulfillOutcome, FulfillError> {
-    // The drag's source is the `std::path` value the drag session carries: crossed
-    // once, for the route and the kind question both.
-    let source = AppPath::legacy_unchecked(source_path);
-    let Some(volume) = resolver.resolve(source_volume_id, &source) else {
+    let Some(volume) = resolver.resolve(source_volume_id, source) else {
         // The source vanished between drag-start and fulfillment.
         let err = VolumeError::DeviceDisconnected(format!("Volume '{source_volume_id}' is no longer available").into());
         return Err(FulfillError::from_volume_error(&err, dest_path));
@@ -212,26 +209,26 @@ pub(crate) async fn fulfill_with_resolver(
         target: "drag_out",
         "fulfilling promise: {} {} -> {}",
         source_volume_id,
-        LogPrivate::path(source_path),
+        LogPrivate::path(&*source.wire()),
         LogPrivate::path(dest_path)
     );
 
     let is_dir = volume
-        .is_directory(&source)
+        .is_directory(source)
         .await
         .map_err(|e| FulfillError::from_volume_error(&e, dest_path))?;
 
     let result = if is_dir {
-        fulfill_directory(volume.as_ref(), &source, dest_path).await
+        fulfill_directory(volume.as_ref(), source, dest_path).await
     } else {
-        fulfill_file(volume.as_ref(), &source, dest_path).await
+        fulfill_file(volume.as_ref(), source, dest_path).await
     };
 
     if let Err(ref err) = result {
         log::warn!(
             target: "drag_out",
             "promise fulfillment failed for {} -> {}: {}",
-            LogPrivate::path(source_path),
+            LogPrivate::path(&*source.wire()),
             LogPrivate::path(dest_path),
             err.nserror_title()
         );

@@ -47,7 +47,7 @@ async fn file_lands_under_the_exact_finder_chosen_leaf_not_source_basename() {
     let dest = dest_dir.path().join("sunset 2.jpg");
 
     let resolver = FixedResolver(Some(v));
-    let outcome = fulfill_with_resolver(&resolver, "phone", Path::new("/DCIM/photo-001.jpg"), &dest)
+    let outcome = fulfill_with_resolver(&resolver, "phone", cmdr_fs::app_path!("/DCIM/photo-001.jpg"), &dest)
         .await
         .expect("fulfillment should succeed");
     assert!(!outcome.is_dir, "a single file fulfillment reports is_dir = false");
@@ -154,7 +154,7 @@ async fn read_failure_midstream_leaves_no_file_at_dest_and_returns_friendly_erro
     let dest = dest_dir.path().join("video.mov");
 
     let resolver = FixedResolver(Some(Arc::new(MidStreamFailVolume)));
-    let err = fulfill_with_resolver(&resolver, "phone", Path::new("/video.mov"), &dest)
+    let err = fulfill_with_resolver(&resolver, "phone", cmdr_fs::app_path!("/video.mov"), &dest)
         .await
         .expect_err("a mid-stream read failure must surface an error");
 
@@ -182,7 +182,7 @@ async fn unwritable_destination_returns_error_and_lands_nothing() {
     let dest = blocker.join("nested").join("a.txt");
 
     let resolver = FixedResolver(Some(v));
-    let err = fulfill_with_resolver(&resolver, "phone", Path::new("/a.txt"), &dest)
+    let err = fulfill_with_resolver(&resolver, "phone", cmdr_fs::app_path!("/a.txt"), &dest)
         .await
         .expect_err("an unwritable destination must error");
     assert!(!err.nserror_title().is_empty());
@@ -196,7 +196,7 @@ async fn missing_source_volume_returns_disconnected_friendly_error() {
     let resolver = FixedResolver(None);
     let dest_dir = tempfile::tempdir().unwrap();
     let dest = dest_dir.path().join("x.jpg");
-    let err = fulfill_with_resolver(&resolver, "gone", Path::new("/x.jpg"), &dest)
+    let err = fulfill_with_resolver(&resolver, "gone", cmdr_fs::app_path!("/x.jpg"), &dest)
         .await
         .expect_err("a vanished source volume must error");
     assert!(!err.nserror_title().is_empty());
@@ -219,7 +219,7 @@ async fn folder_fulfillment_lands_recursive_content() {
     let dest = dest_dir.path().join("DCIM copy");
 
     let resolver = FixedResolver(Some(v));
-    let outcome = fulfill_with_resolver(&resolver, "phone", Path::new("/DCIM"), &dest)
+    let outcome = fulfill_with_resolver(&resolver, "phone", cmdr_fs::app_path!("/DCIM"), &dest)
         .await
         .expect("folder fulfillment should succeed");
     assert!(outcome.is_dir, "a folder fulfillment reports is_dir = true");
@@ -310,7 +310,13 @@ async fn source_volume_is_busy_during_fulfillment_and_released_after() {
     let vid = volume_id.clone();
     let dest_for_task = dest.clone();
     let handle = tokio::spawn(async move {
-        fulfill_with_resolver(resolver_clone.as_ref(), &vid, Path::new("/clip.mov"), &dest_for_task).await
+        fulfill_with_resolver(
+            resolver_clone.as_ref(),
+            &vid,
+            cmdr_fs::app_path!("/clip.mov"),
+            &dest_for_task,
+        )
+        .await
     });
 
     // Wait until the fulfillment is mid-stream, then assert the source is busy.
@@ -401,7 +407,7 @@ async fn folder_error_midstream_removes_the_created_tree() {
     let dest = dest_dir.path().join("DCIM");
 
     let resolver = FixedResolver(Some(v));
-    let err = fulfill_with_resolver(&resolver, "phone", Path::new("/DCIM"), &dest)
+    let err = fulfill_with_resolver(&resolver, "phone", cmdr_fs::app_path!("/DCIM"), &dest)
         .await
         .expect_err("a mid-folder read failure must surface an error");
     assert!(!err.nserror_title().is_empty());

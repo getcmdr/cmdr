@@ -43,7 +43,7 @@ fn fulfill_on_the_promise_queue(
             handle.block_on(fulfill_with_resolver(
                 &FixedResolver(volume),
                 "phone",
-                Path::new(source),
+                AppPath::from_normalized(source).expect("a canonical app path"),
                 &dest,
             ))
         })

@@ -20,7 +20,7 @@
     "apps/desktop/src-tauri/src/location/facts.rs": 2,
     "apps/desktop/src-tauri/src/location/last_roots.rs": 1,
     "apps/desktop/src-tauri/src/multi_rename/app_host.rs": 1,
-    "apps/desktop/src-tauri/src/native_drag/fulfillment.rs": 2,
+    "apps/desktop/src-tauri/src/native_drag/fulfillment.rs": 1,
     "apps/desktop/src-tauri/src/network/live_server_edit.rs": 2,
     "apps/desktop/src-tauri/src/network/sftp_volume_wiring_test.rs": 2,
     "apps/desktop/src-tauri/src/network/smb_connect_directly.rs": 1,

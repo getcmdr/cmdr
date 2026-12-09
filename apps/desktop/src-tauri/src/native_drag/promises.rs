@@ -78,6 +78,8 @@ use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
+use cmdr_fs::app_path::AppPathBuf;
+
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{AllocAnyThread, DefinedClass, MainThreadMarker, define_class, msg_send};
@@ -337,8 +339,8 @@ pub(super) struct DelegateIvars {
     leaf: String,
     /// The source volume id to resolve at fulfillment time.
     source_volume_id: String,
-    /// The source path on that volume (volume-relative).
-    source_path: PathBuf,
+    /// The source path on that volume.
+    source_path: AppPathBuf,
     /// The drag sequence number, so a finishing fulfillment can decrement the
     /// in-flight count (and trigger cleanup if the gesture already ended).
     session_key: isize,
@@ -386,7 +388,7 @@ define_class!(
                 target: "drag_out",
                 "writePromiseToURL: {} {} -> {}",
                 ivars.source_volume_id,
-                cmdr_fs::log_private::LogPrivate::path(&ivars.source_path),
+                cmdr_fs::log_private::LogPrivate::path(&*ivars.source_path.wire()),
                 cmdr_fs::log_private::LogPrivate::path(&dest)
             );
 
@@ -434,7 +436,7 @@ impl PromiseDelegate {
     fn new(
         leaf: String,
         source_volume_id: String,
-        source_path: PathBuf,
+        source_path: AppPathBuf,
         session_key: isize,
         queue: Retained<NSOperationQueue>,
     ) -> Retained<Self> {
@@ -472,7 +474,7 @@ pub(super) struct PromiseItem {
     /// Source volume id to resolve at fulfillment time.
     pub source_volume_id: String,
     /// Source path on that volume.
-    pub source_path: PathBuf,
+    pub source_path: AppPathBuf,
 }
 
 /// Builds the providers + delegates + shared serial queue for a virtual drag
@@ -629,7 +631,7 @@ mod tests {
         let delegate = PromiseDelegate::new(
             "sunset 2.jpg".to_string(),
             "phone".to_string(),
-            PathBuf::from("/DCIM/photo-001.jpg"),
+            cmdr_fs::app_path!("/DCIM/photo-001.jpg").to_owned(),
             4242,
             queue,
         );
@@ -658,7 +660,7 @@ mod tests {
         let delegate = PromiseDelegate::new(
             "photo.jpg".to_string(),
             "phone".to_string(),
-            PathBuf::from("/DCIM/photo.jpg"),
+            cmdr_fs::app_path!("/DCIM/photo.jpg").to_owned(),
             4243,
             fresh_serial_queue(),
         );

@@ -51,6 +51,7 @@ use type_plan::{PasteboardItemPlan, plan_pasteboard_items};
 
 use std::path::{Path, PathBuf};
 
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use objc2::MainThreadMarker;
 use objc2::msg_send;
 use objc2::rc::Retained;
@@ -77,8 +78,34 @@ fn next_session_key() -> isize {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
-/// Begins a native drag session for the given file paths. The pasteboard layout
-/// is decided by `locality`:
+/// What a drag session hands other apps, one locality for the whole session.
+pub enum DragRows {
+    /// Native files another app opens where they are: file URLs.
+    Local(Vec<PathBuf>),
+    /// App paths on the source volume, each a file promise Finder fulfills through that
+    /// volume ([`fulfillment`]), so none crosses to a native path here.
+    Virtual(Vec<AppPathBuf>),
+}
+
+impl DragRows {
+    /// The session's locality, which picks the pasteboard layout.
+    fn locality(&self) -> DragSessionLocality {
+        match self {
+            Self::Local(_) => DragSessionLocality::Local,
+            Self::Virtual(_) => DragSessionLocality::Virtual,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        match self {
+            Self::Local(paths) => paths.is_empty(),
+            Self::Virtual(items) => items.is_empty(),
+        }
+    }
+}
+
+/// Begins a native drag session for the given rows. The pasteboard layout
+/// is decided by their locality:
 ///
 /// - [`DragSessionLocality::Local`] advertises the legacy file-url + text +
 ///   filenames layout per item, and the source carries no promise session.
@@ -93,14 +120,14 @@ fn next_session_key() -> isize {
 /// Must be called on the AppKit main thread.
 pub fn start_drag(
     window: &tauri::WebviewWindow,
-    paths: Vec<PathBuf>,
+    rows: DragRows,
     icon_path: &Path,
-    locality: DragSessionLocality,
     source_volume_id: Option<&str>,
 ) -> Result<(), String> {
-    if paths.is_empty() {
+    if rows.is_empty() {
         return Err("No paths to drag".into());
     }
+    let locality = rows.locality();
     if !icon_path.exists() {
         return Err(format!("Drag icon missing: {}", icon_path.display()));
     }
@@ -111,25 +138,25 @@ pub fn start_drag(
     // local and virtual items is impossible by construction (single-pane
     // selections, single-volume panes), so the plan is keyed on one locality
     // value, never branched per item.
-    let path_strings: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    let path_strings: Vec<String> = match &rows {
+        DragRows::Local(paths) => paths.iter().map(|p| p.to_string_lossy().into_owned()).collect(),
+        DragRows::Virtual(items) => items.iter().map(|item| item.wire().into_owned()).collect(),
+    };
     let item_plans = plan_pasteboard_items(&path_strings, locality);
 
     // For a virtual session, build one promise provider per item up front (on
     // main). They register their delegates under `session_key` so the weak
     // delegate refs stay alive across the gesture and fulfillment. Local
     // sessions get `NO_PROMISE_SESSION` (no providers, end callback is a no-op).
-    let (session_key, promise_providers) = match locality {
-        DragSessionLocality::Virtual => {
+    let (session_key, promise_providers) = match &rows {
+        DragRows::Virtual(items) => {
             let key = next_session_key();
             let volume_id = source_volume_id.unwrap_or_default().to_string();
-            let items: Vec<promises::PromiseItem> = paths
+            let items: Vec<promises::PromiseItem> = items
                 .iter()
                 .map(|path| {
                     let is_directory = false; // Resolved at fulfillment time; UTI uses the leaf below.
-                    let leaf = path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| "file".to_string());
+                    let leaf = path.file_name().unwrap_or("file").to_string();
                     let uti = uti::uti_for_item(&leaf, is_directory);
                     promises::PromiseItem {
                         leaf,
@@ -142,7 +169,7 @@ pub fn start_drag(
             let providers = promises::build_session_providers(mtm, key, items);
             (key, Some(providers))
         }
-        DragSessionLocality::Local => (source::NO_PROMISE_SESSION, None),
+        DragRows::Local(_) => (source::NO_PROMISE_SESSION, None),
     };
 
     let ns_window_ptr = window.ns_window().map_err(|e| format!("ns_window unavailable: {e}"))? as *mut AnyObject;
@@ -206,19 +233,21 @@ pub fn start_drag(
         // - Virtual: the item's `NSFilePromiseProvider` (itself an
         //   `NSPasteboardWriting`), so an external drop downloads the real bytes.
         //   No legacy types — the provider is the whole payload.
-        for (i, (path, plan)) in paths.iter().zip(item_plans.iter()).enumerate() {
+        for (i, plan) in item_plans.iter().enumerate() {
             // The dragging-item writer: a promise provider for virtual sessions,
             // else a plan-filled `NSPasteboardItem`.
-            let writer: *mut AnyObject = if let Some(providers) = promise_providers.as_ref() {
+            let writer: *mut AnyObject = match (&rows, promise_providers.as_ref()) {
                 // SAFETY: `NSFilePromiseProvider` conforms to `NSPasteboardWriting`,
                 // which is what `initWithPasteboardWriter:` expects. One provider
-                // per item, same order as `paths`.
-                Retained::as_ptr(&providers[i]) as *mut AnyObject
-            } else {
-                let item_alloc: *mut AnyObject = msg_send![nspbi_cls, alloc];
-                let item: *mut AnyObject = msg_send![item_alloc, init];
-                apply_item_plan(item, plan, path, &pb_types)?;
-                item
+                // per item, same order as the rows.
+                (_, Some(providers)) => Retained::as_ptr(&providers[i]) as *mut AnyObject,
+                (DragRows::Local(paths), None) => {
+                    let item_alloc: *mut AnyObject = msg_send![nspbi_cls, alloc];
+                    let item: *mut AnyObject = msg_send![item_alloc, init];
+                    apply_item_plan(item, plan, &paths[i], &pb_types)?;
+                    item
+                }
+                (DragRows::Virtual(_), None) => return Err("A virtual drag has no promise providers".into()),
             };
 
             let drag_item_alloc: *mut AnyObject = msg_send![nsdi_cls, alloc];

@@ -38,18 +38,20 @@ pub(crate) fn start_drag(
     _icon_path: String,
     source_volume_id: Option<String>,
 ) -> Result<(), String> {
-    let sent: Vec<PathBuf> = paths
+    // The rows as app paths: the route check reads them, and a virtual session serves them
+    // through the source volume.
+    let items: Vec<AppPathBuf> = paths
         .iter()
-        .map(|row| crate::commands::wire_path::as_sent_std_path(row))
+        .filter_map(|row| crate::commands::wire_path::start_path(row).ok())
         .collect();
-    if sent.is_empty() {
+    if items.is_empty() {
         return Err("No valid files to drag".to_string());
     }
     // A virtual session offers the bytes through file descriptors and contents streams
     // (`virtual_files/`); a drop on Cmdr still goes through the frontend's recorded self-drag
     // identity. One locality per session: a selection holding any item with no file behind it
     // goes virtual whole, its real files read through the volume like the rest.
-    let items = match session_locality(&sent, source_volume_id.as_deref()) {
+    let items = match session_locality(&items, source_volume_id.as_deref()) {
         SessionLocality::Local => {
             let natives: Vec<PathBuf> = paths.iter().filter_map(|row| crate::app_text::native(row)).collect();
             if natives.is_empty() {
@@ -57,19 +59,10 @@ pub(crate) fn start_drag(
             }
             DragItems::Files(natives)
         }
-        SessionLocality::Virtual => {
-            let items: Vec<AppPathBuf> = paths
-                .iter()
-                .filter_map(|row| crate::commands::wire_path::start_path(row).ok())
-                .collect();
-            if items.is_empty() {
-                return Err("No valid files to drag".to_string());
-            }
-            DragItems::Virtual {
-                items,
-                volume_id: source_volume_id.unwrap_or_default(),
-            }
-        }
+        SessionLocality::Virtual => DragItems::Virtual {
+            items,
+            volume_id: source_volume_id.unwrap_or_default(),
+        },
     };
     drag_out::start(app, items)
 }
