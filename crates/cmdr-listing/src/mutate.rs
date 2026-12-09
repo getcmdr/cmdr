@@ -2,9 +2,10 @@
 //! its sorted position, apply what the deferred passes read (Finder tags,
 //! packages macOS reports), and carry both across a re-stat.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cmdr_fs::app_path::{AppNameBuf, AppPathBuf};
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 
 use crate::Inner;
@@ -13,6 +14,15 @@ use crate::patch_log::Observed;
 use crate::read_generation::ReadGeneration;
 use crate::sorting::{entry_comparator, sort_key_changed};
 use cmdr_fs::entry::{FileEntry, TagRef};
+
+/// A watcher's native child path as the text a row carries for it: the OS path's text, each
+/// name spelled losslessly (`AppPathBuf::from_native_row`, the local reader's own spelling), so
+/// a name that isn't Unicode text matches its row, ❌ never by a lossy look-alike that names a
+/// sibling's row. A path no row can spell (a `..`) keeps its lossy text, which matches none.
+pub(crate) fn row_text_of(path: &Path) -> String {
+    AppPathBuf::from_native_row(path)
+        .map_or_else(|_| path.to_string_lossy().into_owned(), |row| row.wire().into_owned())
+}
 
 impl Inner {
     /// [`Self::insert_entry_sorted_since`] for a patch: never skipped.
@@ -107,13 +117,13 @@ impl Inner {
         listing.reconcile_scratch(listing_id, visibility, &publish);
         listing.touch();
 
-        let path_strings: Vec<String> = paths.iter().map(|path| path.to_string_lossy().into_owned()).collect();
+        let path_strings: Vec<String> = paths.iter().map(|path| row_text_of(path)).collect();
         let found = listing.indices_of_paths(path_strings.iter().map(String::as_str));
         // Every path, held or not: a re-read in flight may have seen one this
         // listing never held, and its landing must check it again. A held one goes
-        // by its row's own name and path. An unheld one goes by the watcher's, and
-        // only when that's plain UTF-8: a lossy name would check the wrong item, so
-        // its landing re-reads instead.
+        // by its row's own name and path. An unheld one goes by the watcher's, spelled
+        // as a row spells it (a name that isn't Unicode text by its escape); one no row
+        // can spell (a `..`) has its landing re-read instead.
         if listing.tracks_patches() {
             let noted: Vec<Option<(String, String)>> = paths
                 .iter()
@@ -123,7 +133,11 @@ impl Inner {
                         let row = &listing.entries()[*index];
                         Some((row.listed_name().into_owned(), row.path.wire().into_owned()))
                     }
-                    None => Some((path.file_name()?.to_str()?.to_owned(), path.to_str()?.to_owned())),
+                    None => {
+                        let name = AppNameBuf::from_native_os(path.file_name()?).ok()?;
+                        let row = AppPathBuf::from_native_row(path).ok()?;
+                        Some((name.wire().into_owned(), row.wire().into_owned()))
+                    }
                 })
                 .collect();
             let now = self.read_generation_now();

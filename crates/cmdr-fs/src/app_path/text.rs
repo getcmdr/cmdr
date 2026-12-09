@@ -26,7 +26,7 @@ impl AppPath {
     /// # Errors
     ///
     /// [`NotAnAppPath::NotUnicode`] while escapes aren't live, for a path whose name isn't
-    /// Unicode text: no literal text names it, as [`AppPathBuf::from_native_unicode`] refuses it.
+    /// Unicode text: no literal text names it. Never with escapes live.
     pub fn to_text(&self) -> Result<Cow<'_, str>, NotAnAppPath> {
         text_in(self, super::ESCAPES_LIVE)
     }

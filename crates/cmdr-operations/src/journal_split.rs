@@ -19,11 +19,10 @@ use super::super::wire_paths::engine_path;
 /// empty strings.
 ///
 /// The engine's ends are still `std::path` values, so each crosses here once, through
-/// the non-escaping door (`from_native_unicode`). One it refuses keeps the text it
-/// always had ([`bridge_split`]), counted on nothing because nothing changes for it:
-/// a name that isn't Unicode text (10f escapes it), an escape-range code point, a
-/// relative or `..` path, and a remote volume's `sftp://…` or, on Windows, POSIX
-/// `/device/…` text, which isn't a native path. On macOS and Linux an absolute
+/// `from_native`, a name that isn't Unicode text (or holds an escape-range code point)
+/// with its escape, so the row names that file losslessly. One it refuses keeps the text it
+/// always had ([`bridge_split`]): a relative or `..` path, and a remote volume's `sftp://…`
+/// or, on Windows, POSIX `/device/…` text, which isn't a native path. On macOS and Linux an absolute
 /// Unicode path's app text IS its native text, so those rows keep every byte
 /// (`journal_split_tests.rs`).
 pub(super) fn journal_split(path: &Path) -> (String, String) {
@@ -80,10 +79,10 @@ fn separated(path: &Path) -> Cow<'_, Path> {
     }
 }
 
-/// A native end's app split, or `None` for one the non-escaping door refuses.
+/// A native end's app split, or `None` for one `from_native` refuses.
 #[cfg(not(target_family = "wasm"))]
 fn native_split(path: &Path) -> Option<(String, String)> {
-    AppPathBuf::from_native_unicode(path).ok().map(app_split)
+    AppPathBuf::from_native(path).ok().map(app_split)
 }
 
 /// The browser build has no native paths: its every volume is in memory or remote.

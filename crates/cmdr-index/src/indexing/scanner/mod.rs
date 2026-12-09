@@ -964,13 +964,6 @@ fn run_scan(
         pluralize(snap.dirs_found, "dir"),
         start.elapsed().as_millis()
     );
-    let kept_lossy = crate::indexing::paths::app_text::names_kept_lossy();
-    if kept_lossy > 0 {
-        log::info!(
-            "Scanner: {} in this process kept a lossy spelling, since the app path can't hold them yet",
-            pluralize(kept_lossy, "name")
-        );
-    }
 
     Ok(ScanOutcome {
         summary: ScanSummary {

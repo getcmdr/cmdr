@@ -14,26 +14,27 @@ use cmdr_fs::volume::{SourceItemInfo, Volume};
 /// error, so the refusal is logged). No listing yields such a name, so only a broken or
 /// hostile caller ever sends one. `a\b` is one plain name on macOS and Linux (no file holds it
 /// here, so no conflict) and two on Windows (refused). On macOS and Linux, a real name holding
-/// escape code points of both alphabets (which no typed name can spell) is checked as before;
-/// Windows refuses an escape until escapes go live (plan milestone 10f).
+/// escape-range code points of both alphabets is checked by its app spelling (the address a
+/// row hands the frontend: each code point escaped as literal), which decodes to that file.
 #[tokio::test]
 async fn a_conflict_scan_refuses_only_the_source_name_that_is_not_one_plain_name() {
     let dir = AppTestDir::new("names_conflicts");
     std::fs::write(dir.native().join("kept.txt"), b"x").unwrap();
     #[cfg(unix)]
     let odd_real_names = {
-        let odd_real_name = "m\u{10FEE9}x\u{10E801}";
-        std::fs::write(dir.native().join(odd_real_name), b"x").unwrap();
-        vec![odd_real_name]
+        let odd_real_file = dir.native().join("m\u{10FEE9}x\u{10E801}");
+        std::fs::write(&odd_real_file, b"x").unwrap();
+        let spelled = cmdr_fs::app_path::AppNameBuf::from_native_os(odd_real_file.file_name().expect("a name"))
+            .expect("one plain name")
+            .wire()
+            .into_owned();
+        vec![spelled]
     };
     #[cfg(not(unix))]
-    let odd_real_names: Vec<&str> = Vec::new();
-    let names = [
-        vec!["..", "/etc", "a/b", r"a\b", "", "kept.txt"],
-        odd_real_names.clone(),
-    ]
-    .concat();
-    let expected = [vec!["kept.txt"], odd_real_names].concat();
+    let odd_real_names: Vec<String> = Vec::new();
+    let plain = ["..", "/etc", "a/b", r"a\b", "", "kept.txt"].map(String::from);
+    let names = [plain.to_vec(), odd_real_names.clone()].concat();
+    let expected = [vec!["kept.txt".to_string()], odd_real_names].concat();
     let volume = volume_at(&dir);
     let source_items: Vec<SourceItemInfo> = names
         .into_iter()
@@ -50,16 +51,16 @@ async fn a_conflict_scan_refuses_only_the_source_name_that_is_not_one_plain_name
         .await
         .expect("an odd name doesn't fail the batch");
 
-    let found: Vec<&str> = conflicts.iter().map(|c| c.source_path.as_str()).collect();
+    let found: Vec<String> = conflicts.iter().map(|c| c.source_path.clone()).collect();
     assert_eq!(found, expected, "{conflicts:?}");
 }
 
 /// Names the app path spells with an escape: a Linux name that isn't UTF-8, and on macOS (whose
 /// APFS refuses one) a name holding a literal escape-range code point, the same row shape there.
-/// Until escapes go live (plan milestone 10f), every row the volume hands back for such a name is
-/// today's lossy text, so a pane holds ONE row for the file whichever reader built it: the
-/// listing, `get_metadata`, or a mutation's patch.
-#[cfg(unix)] // POSIX byte names; Windows refuses an escaped path until milestone 10f
+/// Every row the volume hands back for such a name is its escaped app spelling, so a pane holds
+/// ONE row for the file whichever reader built it: the listing, `get_metadata`, or a mutation's
+/// patch.
+#[cfg(unix)] // POSIX byte names
 mod posix_tests {
     use crate::LocalPosixVolume;
     use cmdr_fs::app_path::{AppNameBuf, AppPathBuf};
@@ -112,7 +113,7 @@ mod posix_tests {
     }
 
     /// `get_metadata` of the file's app path (escaped, as a path made from the native one is)
-    /// answers the listing's row text, ❌ never the escaped spelling.
+    /// answers the listing's row, that same escaped spelling.
     #[tokio::test]
     async fn get_metadata_of_an_escaped_path_answers_the_listed_row() {
         let f = fixture("names_get_metadata").await;
@@ -130,7 +131,7 @@ mod posix_tests {
     }
 
     /// A mutation named by the file's ESCAPED spelling patches no second row beside the listed
-    /// one: the patch names the file as the folder's text joins it, the way it always did.
+    /// one: that spelling IS the listed row's name.
     #[tokio::test]
     async fn a_mutation_named_by_the_escaped_spelling_patches_no_second_row() {
         let f = fixture("names_mutation_escaped").await;
@@ -154,8 +155,8 @@ mod posix_tests {
         }
     }
 
-    /// A mutation named by the listed row's own name (what an engine sends: a lossy
-    /// `file_name()`) patches at most that same row.
+    /// A mutation named by the listed row's own name (what an engine sends) patches that same row,
+    /// its escape decoded to the file the OS holds.
     #[tokio::test]
     async fn a_mutation_named_by_the_listed_name_patches_the_listed_row() {
         let f = fixture("names_mutation_listed").await;
@@ -177,10 +178,7 @@ mod posix_tests {
                 _ => None,
             })
             .collect();
-        if cfg!(target_os = "macos") {
-            // The listed text IS the file's name there, so the re-stat finds it.
-            assert_eq!(added.len(), 1, "{added:?}");
-        }
+        assert_eq!(added.len(), 1, "the re-stat finds the file: {added:?}");
         for entry in added {
             assert_eq!((&entry.name, &entry.path), (&f.listed.name, &f.listed.path));
         }
@@ -296,11 +294,11 @@ mod win32_tests {
     }
 
     /// Two names differing only in an unpaired surrogate list as two rows, each its own file's
-    /// stat (the reader stats through the raw name). Their row names and paths are both
-    /// `a\u{FFFD}b` until escapes go live (plan milestone 10f gives each its own lossless
-    /// spelling, and this cell's names flip then).
+    /// stat (the reader stats through the raw name) and its own lossless spelling (a unit
+    /// escape), flipped on purpose from the lossy `a\u{FFFD}b` both rows shared before 10f.
     #[tokio::test]
-    async fn names_differing_only_in_an_unpaired_surrogate_list_as_two_rows_with_their_own_stats() {
+    async fn names_differing_only_in_an_unpaired_surrogate_list_as_two_rows_with_their_own_spellings() {
+        use cmdr_fs::app_path::PathArithmetic as _;
         let test_dir = AppTestDir::new("win_surrogates");
         std::fs::write(test_dir.native().join(OsString::from_wide(&[0x61, 0xD800, 0x62])), b"1").expect("a<D800>b");
         std::fs::write(
@@ -314,8 +312,20 @@ mod win32_tests {
         let mut sizes: Vec<Option<u64>> = listed.iter().map(|entry| entry.size).collect();
         sizes.sort();
         assert_eq!(sizes, [Some(1), Some(2)], "each row is its own file's stat");
+        let mut names: Vec<String> = listed.iter().map(|entry| entry.name.wire().into_owned()).collect();
+        names.sort();
+        let mut expected = vec![
+            cmdr_fs::app_path::escape_units(&[0x61, 0xD800, 0x62]),
+            cmdr_fs::app_path::escape_units(&[0x61, 0xD801, 0x62]),
+        ];
+        expected.sort();
+        assert_eq!(names, expected, "each row its own lossless spelling");
         for entry in &listed {
-            assert_eq!(entry.name, "a\u{FFFD}b", "today's lossy row");
+            assert_eq!(
+                entry.path.file_name(),
+                Some(&*entry.name),
+                "name == the path's last name"
+            );
             assert!(!entry.path.wire().contains('\\'), "an app path: {}", entry.path.wire());
         }
     }

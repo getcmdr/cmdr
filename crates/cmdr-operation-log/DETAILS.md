@@ -144,10 +144,11 @@ records as skipped with `reason` and ❌ never acts on (no pause, pace, or deepe
   server's) reads by POSIX rules, its `\` a name character. On macOS and Linux every row reads POSIX, byte for byte as
   before.
 - **The writer stores app text, `/` between names** (`cmdr-operations`' `journal::journal_split`): a native end crosses
-  up through `from_native_unicode`, so a Windows drive row stores `C:/Users/x`. The dir interning (`store/dirs.rs`)
-  splits by `/` only: a native `C:\Users\x` interned as ONE name under `/` and read back as `/C:\Users\x`, a
-  POSIX-shaped path no Windows volume answers, so every local undo there skipped as `Failed` (#1351, reproduced on Mami,
-  Windows 10 22H2 NTFS, 2026-11-22). macOS and Linux rows keep their bytes (pinned by `journal_split_tests.rs`).
+  up through `from_native` (a name that isn't Unicode text with its escape), so a Windows drive row stores `C:/Users/x`.
+  The dir interning (`store/dirs.rs`) splits by `/` only: a native `C:\Users\x` interned as ONE name under `/` and read
+  back as `/C:\Users\x`, a POSIX-shaped path no Windows volume answers, so every local undo there skipped as `Failed`
+  (#1351, reproduced on Mami, Windows 10 22H2 NTFS, 2026-11-22). macOS and Linux rows keep their bytes (pinned by
+  `journal_split_tests.rs`).
 - **The books keep the journal's spelling**: the inverse op's rows, a skip's example name, the progress line, the
   dispatch summary, and the folder sweep's depth all read `rollback/target.rs`' `StoredPath` (a typed path decodes each
   escape back to the literal text it stood for), split by `std::path` exactly as every row was made.

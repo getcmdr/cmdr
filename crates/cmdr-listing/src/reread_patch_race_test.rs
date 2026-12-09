@@ -615,26 +615,30 @@ async fn a_gone_child_the_listing_never_held_leaves_it_untouched_with_no_read_in
     );
 }
 
+/// A patch to a name that isn't UTF-8 is noted by its lossless spelling (the escape its row
+/// carries), so the landing checks that one name like any other, ❌ no second read of the
+/// whole folder. Flipped by the lossless-name change (#1236): a name with no UTF-8 spelling
+/// used to force a re-read, since a lossy one would check the wrong item.
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_patch_to_a_name_that_is_not_utf8_reads_the_folder_again() {
+async fn a_patch_to_a_name_that_is_not_utf8_is_noted_by_its_escape() {
     use std::os::unix::ffi::OsStrExt;
 
     let (engine, volume_id, dir, volume) = register("race-lossy", Vec::new());
     let listing = listing(&engine, &volume_id, &dir, vec![entry(&dir, "alpha")], "race-lossy");
     let gate = hold_next_read(&volume, vec![entry(&dir, "alpha")]);
-    volume.script.lock_ignore_poison().push_back(Read {
-        gate: None,
-        entries: vec![entry(&dir, "alpha")],
-    });
     let refresh = start_refresh(&engine, &volume, &listing).await;
 
     let lossy = child(&dir, "placeholder").with_file_name(std::ffi::OsStr::from_bytes(b"caf\xe9"));
     engine.observe_children(&listing.listing_id(), vec![(lossy, None)]);
     gate.notify_one();
     refresh.await.expect("the refresh ends");
-    wait_until_async(Duration::from_secs(5), "the second read", || volume.started() == 2).await;
-    assert_eq!(volume.stats(), 0);
+    assert_eq!(
+        volume.started(),
+        1,
+        "the landing checked the noted name, no second read"
+    );
+    assert_eq!(names(listing.entries()), ["alpha"]);
 }
 
 #[tokio::test(start_paused = true)]

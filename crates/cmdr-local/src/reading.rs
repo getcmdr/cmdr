@@ -293,7 +293,6 @@ fn list_directory_core_impl(
     benchmark::log_event("read_entries START");
     let read_start = std::time::Instant::now();
     let mut entries = platform::read_entries(dir, &dot_hidden_names, tally, pick)?;
-    dir.report_lossy();
     let read_time = read_start.elapsed();
     benchmark::log_event_value("read_entries END, entries", entries.len());
 

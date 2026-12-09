@@ -632,9 +632,10 @@ impl Volume for LocalPosixVolume {
         // this volume doesn't know its own id (the registry assigns it).
         match self.located(path) {
             (_, Some(app)) => self.host.listings().local_watch_coverage(app),
-            // A bridge value, anchored at the root: its OS path's text is its app path. One
-            // that would need an escape keys no listing (escapes aren't live), so no watch.
-            (abs_path, None) => match AppPathBuf::from_native_unicode(&abs_path) {
+            // A bridge value, anchored at the root: its OS path crosses as its app path (a name
+            // that isn't Unicode text with its escape). One `from_native` refuses keys no
+            // listing, so no watch.
+            (abs_path, None) => match AppPathBuf::from_native(&abs_path) {
                 Ok(app) => self.host.listings().local_watch_coverage(&app),
                 Err(_) => WatchCoverage::None,
             },

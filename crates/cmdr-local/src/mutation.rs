@@ -30,8 +30,9 @@ use cmdr_fs::volume::{DirectoryChange, MutationEvent};
 /// `parent_path` is a native path (on Windows either spelling, `C:\x` or the app path's
 /// `C:/x`). The listing host hears of it by its app path: the one `located` reads it as, or on
 /// macOS and Linux, where the OS path's text is the app path's, the path itself read through
-/// `from_native_unicode`. A name that would need an escape has no listing to patch (no pane
-/// keys on an escape while `ESCAPES_LIVE` is off), so that patch is skipped and logged.
+/// `from_native` (a name that isn't Unicode text with its escape, the spelling its pane keys
+/// on). A path `from_native` refuses (relative, a `..`) keys no listing, so that patch is
+/// skipped and logged.
 /// Fire-and-forget: a failed stat logs and drops the patch, because the mutation it follows
 /// has already succeeded and a watcher event may still land.
 pub fn patch_listing_after_local_mutation(
@@ -52,11 +53,11 @@ pub fn patch_listing_after_local_mutation(
     };
     let host_path = match &app {
         Some(app) => Cow::Borrowed(app.as_app_path()),
-        None => match AppPathBuf::from_native_unicode(parent_path) {
+        None => match AppPathBuf::from_native(parent_path) {
             Ok(app) => Cow::Owned(app),
             Err(e) => {
                 log::debug!(
-                    "notify_mutation: {} isn't an app path yet, no pane patch: {e}",
+                    "notify_mutation: {} isn't an app path, no pane patch: {e}",
                     LogPrivate::path(parent_path)
                 );
                 return;

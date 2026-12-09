@@ -6,7 +6,7 @@
 //! Win32's length limit and its own normalization (verified on Windows 10 22H2, NTFS, the
 //! long-path cells in `local_windows_test.rs`, 2026-11-18), and a trailing dot or space, or a
 //! device name (`dup.`, `con.txt`), names exactly that file. Up, a native path a caller hands
-//! the crate's `&Path` entry points crosses through [`app_of`] (`from_native_unicode`).
+//! the crate's `&Path` entry points crosses through [`app_of`] (`from_native`).
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -32,9 +32,9 @@ pub(crate) fn native_of(path: &AppPath) -> io::Result<PathBuf> {
 /// # Errors
 ///
 /// `InvalidInput` carrying the typed [`NotAnAppPath`]: a relative path, `C:foo`, a device
-/// path, or a name that isn't Unicode text (an unpaired surrogate, until escapes go live).
+/// path. A name that isn't Unicode text (an unpaired surrogate) crosses with its escape.
 pub(crate) fn app_of(path: &Path) -> io::Result<AppPathBuf> {
-    AppPathBuf::from_native_unicode(path).map_err(not_an_app_path)
+    AppPathBuf::from_native(path).map_err(not_an_app_path)
 }
 
 /// A typed refusal of an app path as an `io::Error` a `VolumeError` classifies.

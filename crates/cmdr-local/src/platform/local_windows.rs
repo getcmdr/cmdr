@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, NotAnAppPath, is_escape};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::durable::DeviceBarriers;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::file_identity::{FileId, Follow};
@@ -128,13 +128,11 @@ impl LocalWindowsVolume {
     ///
     /// # Errors
     ///
-    /// The typed refusal as an `io::Error` (`paths.rs`): a `..`, a path no OS call opens, a
-    /// name holding `:`, and a name that isn't Unicode text (its escape goes live in 10f).
+    /// The typed refusal as an `io::Error` (`paths.rs`): a `..`, a path no OS call opens (a byte
+    /// escape, which no Windows name holds), and a name holding `:`. A unit escape (an unpaired
+    /// surrogate) decodes to the name it stands for.
     fn locate(&self, path: &AppPath) -> io::Result<Located> {
         let app = anchor_under(&self.root, path).map_err(not_an_app_path)?;
-        if app.wire().chars().any(is_escape) {
-            return Err(not_an_app_path(NotAnAppPath::NotUnicode));
-        }
         let os = native_of(&app)?;
         Ok(Located { app, os })
     }

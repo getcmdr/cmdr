@@ -22,8 +22,8 @@ the panes' name order, plus space, macOS metadata, and the mount probes. The fir
 `apps/desktop/src-tauri/src/listing_host/backends.rs`), and the rest is OS-probe code that lives here, so the backend
 names nothing in the app. `patch_listing_after_local_mutation` stays the backend's own: it `std::fs`-stats the changed
 entry, which no backend on a protocol can do, and names the folder to the host by its app path (POSIX: the native path
-through `from_native_unicode`; a folder that would need an escape keys no pane while escapes aren't live, so its patch
-is skipped and logged). The host is a required argument, ❗ never a default: a production volume on
+through `from_native`, a name that isn't Unicode text with its escape; a path it refuses keys no pane, so its patch is
+skipped and logged). The host is a required argument, ❗ never a default: a production volume on
 `VolumeHost::detached()` would silently turn off the scan oracle's fast path and leave panes stale after every local
 copy. The git portal is ❌ not a coupling: it reaches a repo's virtual trees through a route plus a listing overlay, and
 `local_posix.rs` names git nowhere (`apps/desktop/src-tauri/src/file_system/git/DETAILS.md` § "Two seams, no hooks").
@@ -549,24 +549,22 @@ cross to the OS once per call. Done under #1225.
   calls; each goes with its callers' crate (10a–10d) or the bridge itself (11).
 - **Where a Windows caller's path lands** (`platform/anchor.rs`, table-tested on every OS): a drive or UNC path names
   its own place, a POSIX `/a` and a relative `a/b` (or `a\b` from `Path::join`) hang under the root, a scheme path is
-  kept so the crossing refuses it, and a `..` is refused typed, ❌ never resolved by text. A path holding an escape is
-  refused `NotUnicode` until escapes go live (10f).
-- **Rows** (`reading/row.rs`): a `ListingDir` holds the OS path the reader lists and, when it's canonical and holds no
-  escape, the app path its rows join under (`AppPath::join`, so no row ever gains a Windows `\`). The stat goes through
-  the raw OS name. A name that isn't plain Unicode text keeps today's lossy row (U+FFFD) and is counted in a debug line,
-  and a bridge folder keeps the OS path's text; both go at 10f, when the escape gives each its lossless spelling.
-  `FileEntry.name == file_name(FileEntry.path)` either way.
-- **Decision**: every row built from an app path passes `rows_can_carry` inside `Row::of`, and a named child (a
-  mutation's re-stat, a conflict probe) whose joined path holds an escape takes today's text join, ❌ never the escape
-  decoded. **Why**: a path made from a native `caf\xe9` holds an escape, and `get_metadata` or a mutation patch that
-  spelled its row with it put the escape on the wire before 10f, a second row beside the listing's lossy one for the
-  same file (pinned by `local_names_test.rs`'s `posix_tests`, which uses a literal plane-16 name on macOS, where APFS
-  refuses non-UTF-8).
+  kept so the crossing refuses it, and a `..` is refused typed, ❌ never resolved by text.
+- **Rows** (`reading/row.rs`): a `ListingDir` holds the OS path the reader lists and, when it's canonical, the app path
+  its rows join under (`AppPath::join`, so no row ever gains a Windows `\`). The stat goes through the raw OS name. A
+  name that isn't Unicode text (a Linux byte, a Windows unpaired surrogate) or holds a literal escape-range code point
+  is spelled losslessly (`AppNameBuf::from_native_os`), and a bridge folder keeps the OS path's own text, each name
+  spelled losslessly (`AppPathBuf::from_native_row`). `FileEntry.name == file_name(FileEntry.path)` always, so two names
+  differing only in invalid bytes list as two rows (pinned by `reading_parity_test.rs`'s non-UTF-8 cells, Linux only).
+- **Decision**: one spelling per file, whichever reader built the row. A named child (a mutation's re-stat, a conflict
+  probe) takes the name in its app spelling and joins it typed, its escape decoded by `to_native` to the file the OS
+  holds, so `get_metadata`, a mutation patch, and the listing give the file ONE row (pinned by `local_names_test.rs`'s
+  `posix_tests`, which uses a literal plane-16 name on macOS, where APFS refuses non-UTF-8).
 - **The `&Path` entry points** (`list_directory_core`, `get_single_entry`, `rename_local_exclusive`,
   `patch_listing_after_local_mutation`, space, the old constructors) take a NATIVE path. On Windows either spelling
-  crosses up through `from_native_unicode` (`C:\x`, `C:/x`, `\\?\C:\x`), and the old constructors expand 8.3 short names
-  first (`cmdr_fs::app_path::expand_short_names`), since a listing never shows a short name, but only for a root holding
-  a `~` (`src/platform/short_names.rs`). Typed forms beside them (`local_folder_at`, `on_mount_at`,
+  crosses up through `from_native` (`C:\x`, `C:/x`, `\\?\C:\x`), and the old constructors expand 8.3 short names first
+  (`cmdr_fs::app_path::expand_short_names`), since a listing never shows a short name, but only for a root holding a `~`
+  (`src/platform/short_names.rs`). Typed forms beside them (`local_folder_at`, `on_mount_at`,
   `rename_local_exclusive_at`) are what 10a–10d switch their callers to; the native forms go then. `platform/mod.rs`
   pins each pair to one signature on both OSes.
 - **Decision**: an old Windows constructor reads the disk for 8.3 names only when its root holds a `~`, ❌ not lazily at

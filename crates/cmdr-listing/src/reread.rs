@@ -317,7 +317,7 @@ impl Inner {
         let mut modifies: Vec<FileEntry> = Vec::new();
         let read_in_flight = self.listing_tracks_patches(listing_id);
         for (path, stat) in children {
-            let in_cache = self.has_entry(listing_id, &path.to_string_lossy());
+            let in_cache = self.has_entry(listing_id, &crate::mutate::row_text_of(&path));
             match (in_cache, stat) {
                 (true, Some(entry)) => modifies.push(entry),
                 (true, None) => removes.push(path),

@@ -803,8 +803,8 @@ The `Listings` methods the backends' `cmdr_fs` `ListingHost` and the write engin
 (`directory_changed`, `begin_directory_read`, `authoritative_listing`, `cached_entries`, `listings_for_path_on_volume`,
 `listings_for_local_path`, `refresh_archive_listings`, `location`, `open_listing_paths`, `ListingSummary.path`) take and
 answer app paths too, so a caller holding `std::path` crosses once at its own edge (a native local walk through
-`from_native_unicode`, the OS watcher through `to_native`, Multi-Rename's session for the bulk rename's rows). Nothing
-in the engine does `std::path` arithmetic on a listed name: a removal matches by name (`mutate::last_name`), never by
+`from_native`, the OS watcher through `to_native`, Multi-Rename's session for the bulk rename's rows). Nothing in the
+engine does `std::path` arithmetic on a listed name: a removal matches by name (`mutate::last_name`), never by
 `parent.join(name)`. Tests build volume paths with `testing::app` / `app_child` / `app_text` (the app path's own join),
 never `Path::join`, which adds `\` on Windows.
 
@@ -814,8 +814,8 @@ never `Path::join`, which adds `\` on Windows.
 (with a look-alike fallback), and a transfer's `preKnownConflicts` and `destinationName` are source names. With a lossy
 name, `caf\xe9.txt` and `caf\xe8.txt` both read `caf\u{FFFD}.txt`, and a resort could move the selection to the other
 row, so a Delete hits a file the person didn't pick. That's why `FileEntry.name` carries the same spelling as the path's
-last name, escaped losslessly once escapes go live (`ESCAPES_LIVE`; until then a non-UTF-8 local name keeps its lossy
-row), and only shown text is lossy (`shownName`; `crates/cmdr-fs/DETAILS.md` § "App paths").
+last name, escaped losslessly (escapes are live since 10f), and only shown text is lossy (`shownName`;
+`crates/cmdr-fs/DETAILS.md` § "App paths").
 
 ## One spelling per directory (`ListingPath`)
 

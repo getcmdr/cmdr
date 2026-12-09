@@ -61,7 +61,7 @@ const _: fn(&Path) -> Option<u64> = added_at_by_path;
 /// A native path a caller outside the volumes hands the reader (`get_single_entry`,
 /// `list_directory_core`): the path the OS opens, and the app path its rows carry where that
 /// differs from today's text of the OS path (`None` on macOS and Linux, where it doesn't).
-/// On Windows either spelling (`C:\x`, `C:/x`) crosses through `from_native_unicode`.
+/// On Windows either spelling (`C:\x`, `C:/x`) crosses through `from_native`.
 pub(crate) use imp::located;
 
 /// The app spelling of a path the OS handed back (a change watch's event path), where it

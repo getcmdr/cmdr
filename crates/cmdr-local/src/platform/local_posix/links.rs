@@ -71,6 +71,6 @@ impl LinkReader for MachineLinks {
     }
 
     fn absolute_target(&self, target: &str) -> Option<AppPathBuf> {
-        AppPathBuf::from_native_unicode(Path::new(target)).ok()
+        AppPathBuf::from_native(Path::new(target)).ok()
     }
 }

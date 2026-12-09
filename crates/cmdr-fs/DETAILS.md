@@ -274,9 +274,9 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   the four types have no `Display`). `app-path-std-bridge`'s two text budgets (`appTextToPath`, `pathFromBareText`) are
   a tripwire and a meter, ❌ not a proof (no scan sees a `let`, `.into()`, or an `impl AsRef<Path>` parameter): while
   either is above zero it refuses a production escape producer in any spelling, and it always refuses OS text
-  (`to_str()`, `to_string_lossy()`) handed to an app-spelling door. Before 10f a typed crossing is `from_native_unicode`
-  / `from_native_os_unicode`: no escape, a typed `NotUnicode` for a name that would need one.
-  `docs/specs/app-path-plan.md` § "Keeping it that way" holds the whole design.
+  (`to_str()`, `to_string_lossy()`) handed to an app-spelling door. Since 10f every typed crossing is `from_native` /
+  `from_native_os`, which escapes a name that isn't Unicode text. `docs/specs/app-path-plan.md` § "Keeping it that way"
+  holds the whole design.
 - **One spelling per native name**, so `to_native` is injective over canonical text: a code point of either alphabet a
   name holds as valid text is escaped through its own units, escapes that decode to valid text aren't canonical (the
   bytes of `é` spell `é`), and a name mixing the alphabets is refused. Typed text never carries a live escape

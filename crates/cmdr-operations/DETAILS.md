@@ -398,10 +398,10 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   `v1.2.3`). The ` (N)` arithmetic runs on the native name's own encoded bytes (`OsStr`; the sequence is ASCII, so
   `split_native_sequence` cuts at a boundary `OsStr::from_encoded_bytes_unchecked` documents as sound), so a Linux
   `caf\xE9.txt` numbers as `caf\xE9 (1).txt` and `recovered_sibling` keeps the bytes too; ❌ never `to_string_lossy`
-  there (#1316). `AppNameCandidates` / `recovered_sibling_app` still read lossily until escapes go live (10f).
-  `create_unique_dir` and the volume namer's `is_directory` branch pick the second, everything else the first. Every
-  search walks the same candidates and differs only in how it TESTS one. `find_unique_name` RESERVES its pick with an
-  `O_CREAT|O_EXCL` placeholder and must keep advancing when it loses that race; `next_available_name` only probes
+  there (#1316). `AppNameCandidates` / `recovered_sibling_app` read the name's own app spelling, so they keep the bytes
+  too. `create_unique_dir` and the volume namer's `is_directory` branch pick the second, everything else the first.
+  Every search walks the same candidates and differs only in how it TESTS one. `find_unique_name` RESERVES its pick with
+  an `O_CREAT|O_EXCL` placeholder and must keep advancing when it loses that race; `next_available_name` only probes
   (`path_exists_or_is_symlink`, so a dangling symlink counts as taken) and creates nothing;
   `transfer/volume/naming.rs::find_unique_volume_name` reserves only when the destination volume is local-FS-backed AND
   the item is a FILE (`local_path().filter(|_| !is_directory)`), and probes otherwise — a directory takes the probe on
@@ -2376,14 +2376,13 @@ only by duplicating it.
   with the volume in a dropdown beside it) while a pane sends the absolute path it displays; the anchor is idempotent,
   so neither caller has to know which it holds. A local volume's destination the OS spells (`C:\x\dst`) reads as
   machine-handed outside text (`from_external_text`) and anchors again. Text naming another volume, or holding a `..`
-  (the app resolves one on its volume before a start sends the box), is refused, a start's as `DestinationNotFound`;
-  while escapes aren't live an escape-range code point in the text is literal, so the place is the one the `std::path`
-  anchor named. Skipping it is what made a 360 GB move into an SMB subfolder fail instantly (ERR-XCP5Q): `SmbVolume`
-  read `/photos` as a path outside its mount and answered `NotFound`. A copy or move anchors BEFORE its destination
-  resolve (`routing::destination`), since a `.zip` boundary is confirmed at the place the path names: unanchored,
-  `/z/box.zip` on a drive rooted at `C:/` (or a folder volume below `/`) confirmed nothing, and a copy into the zip fell
-  through to the local engine as `destination_not_a_folder` (#1369;
-  `routing::tests::a_volume_relative_destination_still_routes_into_its_zip`).
+  (the app resolves one on its volume before a start sends the box), is refused, a start's as `DestinationNotFound`; the
+  text is app spelling (escapes live), so an escape in it is the prefill's own address. Skipping it is what made a 360
+  GB move into an SMB subfolder fail instantly (ERR-XCP5Q): `SmbVolume` read `/photos` as a path outside its mount and
+  answered `NotFound`. A copy or move anchors BEFORE its destination resolve (`routing::destination`), since a `.zip`
+  boundary is confirmed at the place the path names: unanchored, `/z/box.zip` on a drive rooted at `C:/` (or a folder
+  volume below `/`) confirmed nothing, and a copy into the zip fell through to the local engine as
+  `destination_not_a_folder` (#1369; `routing::tests::a_volume_relative_destination_still_routes_into_its_zip`).
 - **`start_volume_copy` / `start_volume_move` / `start_volume_compress`** are the three entry points. Between them they
   cover the plain cross-volume engine, copy/move INTO a zip (one `{ add }` changeset), move OUT of one (the compound
   extract-then-delete op), and compress (seed an empty archive, then copy into it). Each takes an injected

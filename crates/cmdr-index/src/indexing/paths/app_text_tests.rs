@@ -158,21 +158,31 @@ fn a_native_unicode_path_is_its_own_text_borrowed_in_both_unicode_forms() {
     assert!(matches!(name, Cow::Borrowed(_)));
 }
 
+// A native name that isn't Unicode text, or holds a literal escape-range code point, is stored
+// by its lossless app spelling (the escaped text a pane sends), ❌ never a lossy look-alike, and a
+// path under it too, its shape kept; `local_path` opens the native bytes again.
 #[cfg(unix)]
 #[test]
-fn a_native_name_the_app_path_cant_hold_keeps_its_lossy_row_and_is_counted() {
+fn a_native_name_the_app_path_spells_with_an_escape_is_stored_losslessly() {
     use std::os::unix::ffi::OsStrExt;
-    let before = names_kept_lossy();
     let bytes = OsStr::from_bytes(b"/Volumes/caf\xe9");
-    assert_eq!(native_text(Path::new(bytes)), "/Volumes/caf\u{FFFD}");
-    assert_eq!(native_name(OsStr::from_bytes(b"caf\xe9")), "caf\u{FFFD}");
-    // A literal escape-range code point is Unicode text the app path would escape: kept.
+    assert_eq!(native_text(Path::new(bytes)), "/Volumes/caf\u{10FEE9}");
+    assert_eq!(native_name(OsStr::from_bytes(b"caf\xe9")), "caf\u{10FEE9}");
+    assert_eq!(
+        local_path("/Volumes/caf\u{10FEE9}").map(|p| p.as_os_str().as_bytes().to_vec()),
+        Some(bytes.as_bytes().to_vec()),
+        "the stored text opens the native name again"
+    );
+    // A literal escape-range code point is escaped as literal (its UTF-8 bytes, one escape each).
     let literal = "/Volumes/x\u{10FEE9}";
-    assert_eq!(native_text(Path::new(literal)), literal);
-    assert_eq!(native_name(OsStr::new("x\u{10FEE9}")), "x\u{10FEE9}");
-    // Counted where a row's NAME crosses, once each: a lossy folder makes every path under
-    // it lossy, so the paths above don't count.
-    assert!(names_kept_lossy() >= before + 2, "each name is counted");
+    let spelled = native_text(Path::new(literal));
+    assert_ne!(spelled, literal);
+    assert_eq!(local_path(&spelled).as_deref(), Some(Path::new(literal)));
+    let name = native_name(OsStr::new("x\u{10FEE9}"));
+    assert_eq!(
+        local_path(&format!("/{name}")).as_deref(),
+        Some(Path::new("/x\u{10FEE9}"))
+    );
 }
 
 #[cfg(windows)]

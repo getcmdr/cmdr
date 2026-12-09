@@ -9,10 +9,8 @@
 use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathFlavor};
-use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::app_path::{AppName, AppNameBuf, AppPath, AppPathBuf, PathFlavor};
 
 /// The text the index stores and compares for `path`, the key of every index key that
 /// starts from an app path: a volume's root (its `volume_path` meta, its mount-root strip
@@ -109,30 +107,30 @@ pub(crate) fn carried_path(text: &str) -> PathBuf {
 }
 
 /// The text the index stores and compares for a NATIVE path its local pipeline holds (a
-/// walked child, a watcher event, a scan or rescan root): the one crossing up from the OS,
-/// through [`AppPathBuf::from_native_unicode`], so on Windows `D:\x` is stored as the app
-/// spelling `D:/x` the rest of the index (roots, strips, `resolve_path`) splits on `/`.
+/// walked child, a watcher event, a scan or rescan root): the one crossing up from the OS, so
+/// on Windows `D:\x` is stored as the app spelling `D:/x` the rest of the index (roots,
+/// strips, `resolve_path`) splits on `/`.
 ///
-/// On macOS and Linux it IS `to_string_lossy`, by construction: the native text of a
-/// Unicode path is its app text (a non-canonical shape such as a trailing `/` kept as
-/// spelled, as the index always stored it), and a path the app path can't hold keeps the
-/// lossy text, so the hot walk loop pays exactly what it always did. On Windows a path
-/// already spelled with `/` is borrowed, and a plain drive path takes a separator swap.
-///
-/// A name the app path can't hold yet (not Unicode text, or a literal escape-range code
-/// point; `cmdr_fs::app_path::ESCAPES_LIVE` is still false) keeps today's lossy spelling,
-/// ❌ never dropped: the row stays, as it always has. It's counted where its ROW's name
-/// crosses ([`native_name`]), not here: a lossy folder makes every path under it lossy, and
-/// the walker crosses each child's path and name both, so counting paths would report one
-/// odd name as thousands. At milestone 10f this becomes `from_native`, which escapes it. A
-/// path `from_native` refuses (relative, a `..`) is kept as spelled too: the pipeline only
-/// meets those from a caller's own literal, and the text is what it always stored.
+/// On macOS and Linux a Unicode path's native text IS its app text (a non-canonical shape
+/// such as a trailing `/` kept as spelled, as the index always stored it), borrowed, so the hot
+/// walk loop pays one byte scan. A path holding a name that isn't Unicode text (or a literal
+/// escape-range code point) is spelled losslessly, its shape kept
+/// (`AppPathBuf::from_native_row`): the same escaped text a pane sends, which [`local_path`]
+/// decodes back to the native bytes. On Windows a path already spelled with `/` is borrowed, a
+/// plain drive path takes a separator swap, and anything else crosses through `from_native`.
+/// A path no crossing reads (a `..`, only from a caller's own literal) keeps its lossy text,
+/// what it always stored.
 pub(crate) fn native_text(native: &Path) -> Cow<'_, str> {
-    // POSIX: every answer IS the lossy spelling (a Unicode path's native text is its app
-    // text; one the app path can't hold keeps the lossy text), so it's spelled that way by
-    // construction, with not even the escape scan on top.
     if PathFlavor::HOST != PathFlavor::Windows {
-        return native.to_string_lossy();
+        if let Some(text) = native.to_str()
+            && !holds_escape(text)
+        {
+            return Cow::Borrowed(text);
+        }
+        return match AppPathBuf::from_native_row(native) {
+            Ok(app) => Cow::Owned(app.wire().into_owned()),
+            Err(_) => native.to_string_lossy(),
+        };
     }
     if let Some(text) = native.to_str()
         && !holds_escape(text)
@@ -140,46 +138,30 @@ pub(crate) fn native_text(native: &Path) -> Cow<'_, str> {
     {
         return spelled;
     }
-    match AppPathBuf::from_native_unicode(native) {
+    match AppPathBuf::from_native(native).or_else(|_| AppPathBuf::from_native_row(native)) {
         Ok(app) => Cow::Owned(app.wire().into_owned()),
         Err(_) => native.to_string_lossy(),
     }
 }
 
 /// The text the index stores for a NATIVE name (a walked child's `file_name()`): the name's
-/// own text, borrowed, when it is Unicode text holding no escape-range code point (what
-/// [`cmdr_fs::app_path::AppNameBuf::from_native_os_unicode`] accepts, and with no
-/// allocation); else today's lossy spelling, counted ([`names_kept_lossy`]).
+/// own text, borrowed, when it is Unicode text holding no escape-range code point (nearly
+/// every name, with no allocation); else its lossless app spelling
+/// (`AppNameBuf::from_native_os`), the name its row and a pane carry.
 pub(crate) fn native_name(name: &OsStr) -> Cow<'_, str> {
     if let Some(text) = name.to_str()
         && !holds_escape(text)
     {
         return Cow::Borrowed(text);
     }
-    note_kept_lossy(name);
-    name.to_string_lossy()
-}
-
-/// How many times the local pipeline crossed a native name the app path can't hold yet and
-/// kept today's lossy spelling, in this process: once per crossing, so a name every rescan
-/// meets again counts again. A diagnostic, read by the scan's end log.
-pub(crate) fn names_kept_lossy() -> u64 {
-    KEPT_LOSSY.load(Ordering::Relaxed)
-}
-
-static KEPT_LOSSY: AtomicU64 = AtomicU64::new(0);
-
-fn note_kept_lossy(native: &OsStr) {
-    if KEPT_LOSSY.fetch_add(1, Ordering::Relaxed) == 0 {
-        log::info!(
-            "Index: {} isn't plain Unicode text, so its row keeps the lossy spelling (counted, not dropped)",
-            LogPrivate::path(Path::new(native))
-        );
+    match AppNameBuf::from_native_os(name) {
+        Ok(app) => Cow::Owned(app.wire().into_owned()),
+        Err(_) => name.to_string_lossy(),
     }
 }
 
 /// A plain Windows drive path (`D:\src\x`, the walker's every child; `D:/src/x` borrowed) in
-/// the app spelling, by swapping its separators: exactly what `from_native_unicode` answers
+/// the app spelling, by swapping its separators: exactly what `from_native` answers
 /// for it (a Windows name holds no `/` or `\`), at the cost of one byte scan and, for a `\`
 /// path, one copy, where the full crossing (and `from_normalized`'s check) measured about
 /// 1 µs and 0.8 µs a path (macOS 27 proxy over 1,000,000 real paths spelled `D:\…`,

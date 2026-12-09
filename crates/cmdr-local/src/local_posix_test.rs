@@ -291,7 +291,7 @@ fn a_local_volume_asks_its_host_about_the_absolute_path() {
     use std::sync::Arc;
 
     let dir = TestDir::new("local_posix_coverage_host");
-    let shown = app_path::AppPathBuf::from_native_unicode(&dir.join("shown")).expect("a Unicode test dir");
+    let shown = app_path::AppPathBuf::from_native(&dir.join("shown")).expect("a Unicode test dir");
     let listings = RecordingListings::new().with_local_watch_coverage(&shown, WatchCoverage::ThisMachineOnly);
     let host = VolumeHost::builder().listings(Arc::new(listings)).build();
     let volume = LocalPosixVolume::local_folder("Test", &*dir, host);

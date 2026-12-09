@@ -269,24 +269,19 @@ impl AppPathBuf {
     }
 }
 
-#[cfg(cmdr_host)]
 impl AppPathBuf {
-    /// [`Self::from_native`] for a path whose every name is plain Unicode text: the crossing
-    /// that makes NO escape, for milestones 9, 10a, and 10b, which need typed crossings before
-    /// milestone 10f lets escapes exist (docs/specs/app-path-plan.md § "Keeping it that way").
-    /// At 10f each call becomes `from_native`.
+    /// A row path for an OS path, as the local reader spells one it can't spell canonically (a
+    /// transition-bridge value's place: a trailing `/`, a `//`) and as a watcher's native path
+    /// is matched against rows: the OS path's text kept AS SPELLED, each name spelled losslessly through
+    /// this host's alphabet (a name that isn't Unicode text, or holds an escape-range code
+    /// point, escaped), ❌ never lossy. [`AppPath::from_listed_row`]'s reading of that text.
     ///
     /// # Errors
     ///
-    /// [`NotAnAppPath::NotUnicode`] for a name that isn't valid Unicode text or holds an
-    /// escape-range code point: the caller keeps that child native (a `PathBuf`, or a bridge
-    /// value) and counts it, ❌ never drops it. Otherwise as [`Self::from_native`].
-    pub fn from_native_unicode(path: &std::path::Path) -> Result<AppPathBuf, NotAnAppPath> {
-        let app = Self::from_native(path)?;
-        if escape::has_escape(app.spelling()) {
-            return Err(NotAnAppPath::NotUnicode);
-        }
-        Ok(app)
+    /// As [`AppPath::from_listed_row`]: an empty path or one holding a `..` name.
+    pub fn from_native_row(path: &std::path::Path) -> Result<AppPathBuf, NotAnAppPath> {
+        let text = super::platform::os_name_to_app(path.as_os_str());
+        AppPath::from_listed_row(&text).map(|row| row.into_owned())
     }
 }
 
@@ -429,22 +424,6 @@ impl super::AppNameBuf {
     pub fn from_native_text(text: &str, namer: Namer) -> Result<super::AppNameBuf, super::NotAChildName> {
         let spelled = escape::literal(text, namer);
         super::AppName::from_app_spelling(&spelled).map(|name| super::AppNameBuf(name.spelling().to_owned()))
-    }
-}
-
-impl super::AppNameBuf {
-    /// [`Self::from_native_os`] for a name that is plain Unicode text, the crossing that makes
-    /// no escape ([`AppPathBuf::from_native_unicode`]'s twin).
-    ///
-    /// # Errors
-    ///
-    /// [`super::NotAChildName`] for a name that needs an escape, and as [`Self::from_native_os`].
-    pub fn from_native_os_unicode(name: &std::ffi::OsStr) -> Result<super::AppNameBuf, super::NotAChildName> {
-        let app = Self::from_native_os(name)?;
-        if escape::has_escape(app.spelling()) {
-            return Err(super::NotAChildName(escape::shown_name(app.spelling()).into_owned()));
-        }
-        Ok(app)
     }
 }
 

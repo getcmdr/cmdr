@@ -91,7 +91,11 @@ fn assert_listing_matches_restat(lister: Lister, dir: &Path, is_volume_root: boo
         dir.display()
     );
     for raw_path in raw_paths {
-        let name = raw_path.file_name().expect("a name").to_string_lossy().into_owned();
+        // The row's name for this native name: its lossless app spelling.
+        let name = cmdr_fs::app_path::AppNameBuf::from_native_os(raw_path.file_name().expect("a name"))
+            .expect("one plain name")
+            .wire()
+            .into_owned();
         let entry = entry_named(&listed, &name);
         let mut restat = get_single_entry(&raw_path).unwrap_or_else(|e| panic!("re-stat {}: {e}", raw_path.display()));
         if dot_hidden.contains(&name) {
@@ -759,18 +763,22 @@ fn a_move_into_another_folder_renews_the_added_date() {
     }
 }
 
-/// APFS refuses a non-UTF-8 name (`EILSEQ`), so this runs on Linux only. The name
-/// is lossy, and the path is the lossy spelling too.
+/// APFS refuses a non-UTF-8 name (`EILSEQ`), so this runs on Linux only. The name is spelled
+/// losslessly (a byte escape, U+10FEE9 for `0xE9`), and the path is the native path's own app
+/// spelling, so `FileEntry.name == path.file_name()` and the row names exactly that file.
 #[cfg(target_os = "linux")]
 #[test]
-fn a_non_utf8_name_lists_lossily() {
+fn a_non_utf8_name_lists_losslessly() {
+    use cmdr_fs::app_path::{AppNameBuf, AppPathBuf, PathArithmetic};
     let dir = TestDir::new("parity_non_utf8");
     let raw = std::ffi::OsStr::from_bytes(b"caf\xe9.txt");
     fs::write(dir.join(raw), b"x").expect("a non-UTF-8 name");
+    let spelled = AppNameBuf::from_native_os(raw).expect("one plain name");
+    assert_eq!(spelled, "caf\u{10FEE9}.txt", "a byte escape, ❌ never U+FFFD");
 
     for &lister in LISTERS {
         let listed = list(lister, &dir, false);
-        let entry = entry_named(&listed, "caf\u{FFFD}.txt");
+        let entry = entry_named(&listed, "caf\u{10FEE9}.txt");
         assert_eq!(
             entry.size,
             Some(1),
@@ -778,22 +786,27 @@ fn a_non_utf8_name_lists_lossily() {
         );
         assert_eq!(
             entry.path,
-            dir.join(raw).to_string_lossy(),
-            "{lister:?}: the path is the lossy spelling"
+            AppPathBuf::from_native(&dir.join(raw)).expect("the native path crosses up"),
+            "{lister:?}: the path is the lossless spelling"
+        );
+        assert_eq!(
+            entry.path.file_name(),
+            Some(&*entry.name),
+            "{lister:?}: name == path's last name"
         );
         assert_listing_matches_restat(lister, &dir, false);
     }
 }
 
-/// ❗ Today's wrong behavior, pinned so the lossless-name change flips it on
-/// purpose (#1236): two names that differ only in their invalid bytes, and a
-/// UTF-8 sibling literally named with U+FFFD, list as three rows with ONE name
-/// and ONE path. Each row still carries its own file's size (the reader stats
-/// through the raw name), so nothing but the size tells them apart, and any
-/// action addressed by that path or name reaches the U+FFFD sibling.
+/// ❗ The lossless-name change (#1236), flipped on purpose from the lossy behavior this pinned:
+/// two names that differ only in their invalid bytes, and a UTF-8 sibling literally named with
+/// U+FFFD, list as three rows with three names and three paths, each carrying its own file's
+/// size, so an action addressed by a row's path or name reaches that row's file, ❌ never the
+/// U+FFFD sibling.
 #[cfg(target_os = "linux")]
 #[test]
-fn non_utf8_names_differing_only_in_invalid_bytes_list_as_one_spelling() {
+fn non_utf8_names_differing_only_in_invalid_bytes_list_as_their_own_spellings() {
+    use cmdr_fs::app_path::PathArithmetic;
     let dir = TestDir::new("parity_non_utf8_collision");
     fs::write(dir.join(std::ffi::OsStr::from_bytes(b"caf\xe9.txt")), b"1").expect("caf\\xe9.txt");
     fs::write(dir.join(std::ffi::OsStr::from_bytes(b"caf\xe8.txt")), b"22").expect("caf\\xe8.txt");
@@ -802,21 +815,18 @@ fn non_utf8_names_differing_only_in_invalid_bytes_list_as_one_spelling() {
     for &lister in LISTERS {
         let listed = list(lister, &dir, false);
         assert_eq!(listed.len(), 3, "{lister:?}: three files, three rows");
-        let lossy_path = dir.join("caf\u{FFFD}.txt").to_string_lossy().into_owned();
-        for entry in &listed {
+        for (name, size) in [
+            ("caf\u{10FEE9}.txt", Some(1)),
+            ("caf\u{10FEE8}.txt", Some(2)),
+            ("caf\u{FFFD}.txt", Some(3)),
+        ] {
+            let entry = entry_named(&listed, name);
             assert_eq!(
-                entry.name, "caf\u{FFFD}.txt",
-                "{lister:?}: every row has the lossy name"
+                entry.size, size,
+                "{lister:?}: {name:?} is stat'ed through its own raw name"
             );
-            assert_eq!(entry.path, lossy_path, "{lister:?}: every row has the lossy path");
+            assert_eq!(entry.path.file_name(), Some(&*entry.name), "{lister:?}: {name:?}");
         }
-        let mut sizes: Vec<_> = listed.iter().map(|entry| entry.size).collect();
-        sizes.sort();
-        assert_eq!(
-            sizes,
-            vec![Some(1), Some(2), Some(3)],
-            "{lister:?}: each row is stat'ed through its own raw name"
-        );
     }
 }
 
