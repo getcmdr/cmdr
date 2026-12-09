@@ -29,7 +29,7 @@ pub(super) fn same_root(a: &AppPath, b: &AppPath) -> bool {
 /// registry's app path. A name that isn't plain Unicode text (Linux bytes) stays a lossless
 /// bridge value until the escape lands, so the event still finds the root it registered.
 pub(super) fn mount_root_from_os(native: &Path) -> Cow<'_, AppPath> {
-    match AppPathBuf::from_native_unicode(native) {
+    match AppPathBuf::from_native(native) {
         Ok(root) => Cow::Owned(root),
         Err(_) => AppPath::legacy_unchecked(native),
     }

@@ -45,7 +45,7 @@ fn repo(name: &str) -> PathBuf {
 async fn a_full_refresh_of_dot_git_tracks_what_the_overlay_contributes() {
     let dir = repo("full_refresh");
     let dot_git = dir.join(".git");
-    let dot_git_app = AppPathBuf::from_native_unicode(&dot_git).expect("a scratch path");
+    let dot_git_app = AppPathBuf::from_native(&dot_git).expect("a scratch path");
     crate::file_system::git::wiring::set_virtual_portal_enabled(true);
 
     let volume_id = unique_test_id("overlay-refresh-vol");
@@ -112,7 +112,7 @@ async fn refresh(volume_id: &str, path: &cmdr_fs::app_path::AppPath, listing_id:
 async fn a_listing_refresh_of_dot_git_keeps_the_portal_rows() {
     let dir = repo("listing_refresh");
     let dot_git = dir.join(".git");
-    let dot_git_app = AppPathBuf::from_native_unicode(&dot_git).expect("a scratch path");
+    let dot_git_app = AppPathBuf::from_native(&dot_git).expect("a scratch path");
     crate::file_system::git::wiring::set_virtual_portal_enabled(true);
 
     let volume_id = unique_test_id("overlay-listing-refresh-vol");

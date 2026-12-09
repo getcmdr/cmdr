@@ -200,7 +200,7 @@ async fn lru_eviction_releases_the_archive_and_its_watch() {
         .await
         .volume
         .expect("archive a");
-    let zip_a_app = AppPathBuf::from_native_unicode(&zip_a).expect("a scratch path");
+    let zip_a_app = AppPathBuf::from_native(&zip_a).expect("a scratch path");
     // `resolve` registers the archive but gates the watch on a registered app
     // handle, which a headless test has none of — so no real OS watch starts
     // behind our back, and this test starts one itself.

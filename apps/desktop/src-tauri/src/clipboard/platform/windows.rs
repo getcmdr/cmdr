@@ -247,7 +247,7 @@ fn read_marked_files(open: &OpenClipboardGuard, effect_format: u32) -> Result<Cl
 /// certain: the crossing refuses a device, a drive-relative `C:foo`, a relative path, and a name
 /// needing an escape; `shell_formats::names_its_file` refuses a plain path Win32 reads as another.
 pub(crate) fn app_text(native: &std::path::Path) -> Option<String> {
-    let app = cmdr_fs::app_path::AppPathBuf::from_native_unicode(native).ok()?;
+    let app = cmdr_fs::app_path::AppPathBuf::from_native(native).ok()?;
     shell_formats::names_its_file(&units(native), &app).then(|| app.wire().into_owned())
 }
 

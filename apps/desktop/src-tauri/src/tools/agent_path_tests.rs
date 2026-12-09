@@ -276,27 +276,26 @@ async fn a_volume_behind_a_link_aliased_root_holds_its_own_writes() {
     }
 }
 
-/// A physical place under a name that isn't Unicode compares by its nearest Unicode ancestor,
-/// so a link onto another volume's raw-byte folder can't pass as "nothing to compare".
+/// A physical place under a name that isn't Unicode compares by its own escaped path (escapes
+/// live), so a link onto another volume's raw-byte folder can't pass as "nothing to compare".
 #[test]
-fn a_non_unicode_physical_name_compares_by_its_nearest_unicode_ancestor() {
+fn a_non_unicode_physical_name_compares_by_its_own_escaped_path() {
     #[cfg(unix)]
-    let (raw, ancestor) = {
+    let raw = {
         use std::os::unix::ffi::OsStrExt;
-        (
-            PathBuf::from(std::ffi::OsStr::from_bytes(b"/vol/b/caf\xff/deeper")),
-            "/vol/b",
-        )
+        PathBuf::from(std::ffi::OsStr::from_bytes(b"/vol/b/caf\xff/deeper"))
     };
     #[cfg(windows)]
-    let (raw, ancestor) = {
+    let raw = {
         use std::os::windows::ffi::OsStringExt;
         let mut path = PathBuf::from("C:\\vol\\b");
         path.push(std::ffi::OsString::from_wide(&[0x63, 0xD800]));
         path.push("deeper");
-        (path, "C:/vol/b")
+        path
     };
-    assert_eq!(physical_app_path(&raw).expect("an ancestor").wire(), ancestor);
+    let own = AppPathBuf::from_native(&raw).expect("the place's own app path");
+    assert!(own.holds_escape(), "the raw name crosses with its escape");
+    assert_eq!(physical_app_path(&raw), Some(own));
 }
 
 fn local_fact(id: &str, root: &AppPath) -> VolumeFact {

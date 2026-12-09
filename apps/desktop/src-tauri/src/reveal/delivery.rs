@@ -260,8 +260,7 @@ fn is_listed_package_path(path: &Path) -> bool {
 /// the app's (`C:\x` is `C:/x` on Windows; macOS's reads the same either way). A path with no
 /// app spelling goes as the OS spelled it, and the pane's refusal says so like any other miss.
 fn pane_text(dir: &Path) -> String {
-    AppPathBuf::from_native_unicode(dir)
-        .map_or_else(|_| dir.to_string_lossy().into_owned(), |app| app.wire().into_owned())
+    AppPathBuf::from_native(dir).map_or_else(|_| dir.to_string_lossy().into_owned(), |app| app.wire().into_owned())
 }
 
 /// The name a person knows `path` by: its last component, or the whole path for the root.

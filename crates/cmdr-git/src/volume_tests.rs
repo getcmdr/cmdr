@@ -163,7 +163,7 @@ async fn the_root_listing_is_the_six_categories_and_no_real_entries() {
 
     assert_eq!(
         volume.root(),
-        &*AppPathBuf::from_native_unicode(&dir.join(".git")).expect("a scratch repo is an app path")
+        &*AppPathBuf::from_native(&dir.join(".git")).expect("a scratch repo is an app path")
     );
     let names: Vec<String> = volume
         .list_directory(&portal_path(&dir, ""), None)

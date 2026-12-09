@@ -120,7 +120,7 @@ pub(crate) async fn backed_up_drive(tag: &str, files: &[SourceFile], no_bytes: &
 impl BackedUpDrive {
     /// The repo's `Browse snapshots` row, its scratch dir crossed once.
     pub(crate) fn view_path(&self) -> cmdr_fs::app_path::AppPathBuf {
-        cmdr_fs::app_path::AppPathBuf::from_native_unicode(&self.repo.join(VIRTUAL_ENTRY_NAME))
+        cmdr_fs::app_path::AppPathBuf::from_native(&self.repo.join(VIRTUAL_ENTRY_NAME))
             .expect("a scratch dir has a Unicode name")
     }
 

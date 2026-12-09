@@ -102,7 +102,7 @@ pub(crate) fn important_free_bytes(_path: &Path) -> Option<u64> {
 pub(crate) fn is_locked_item(path: &Path) -> bool {
     // Through the verbatim spelling, so a path past `MAX_PATH` or in the app spelling
     // (`D:/x`, what a volume walk carries) reads the item itself.
-    let verbatim = cmdr_fs::app_path::AppPathBuf::from_native_unicode(path)
+    let verbatim = cmdr_fs::app_path::AppPathBuf::from_native(path)
         .ok()
         .and_then(|app| app.to_native().ok());
     std::fs::symlink_metadata(verbatim.as_deref().unwrap_or(path))

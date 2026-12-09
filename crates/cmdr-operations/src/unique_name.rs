@@ -246,10 +246,9 @@ impl<'a> NameCandidates<'a> {
 /// extension, and counter, split and joined by the app path's own arithmetic, so a
 /// POSIX server's `a\b.txt` numbers as `a\b (1).txt` beside it on every host, where
 /// Windows' `Path` split it into `b (1).txt` inside `a` (#1470). The stem and
-/// extension read as lossy text (`caf\u{FFFD}` for a Linux name that isn't UTF-8)
-/// until escapes go live (`ESCAPES_LIVE`, the app-path plan's 10f): a volume's
-/// listed-name door can't carry an escape before then. The native
-/// [`NameCandidates`] keeps such a name's bytes already.
+/// extension are the name's own app spelling, so a Linux name that isn't UTF-8 numbers
+/// with its bytes kept (`caf\xE9 (1).txt`), as the native [`NameCandidates`] does: an
+/// escape is never a `.`, so the split lands where the native one does.
 pub(super) struct AppNameCandidates<'a> {
     parent: &'a AppPath,
     base: String,
@@ -267,7 +266,7 @@ impl<'a> AppNameCandidates<'a> {
 
     /// Candidates for a DIRECTORY, as [`NameCandidates::for_directory`].
     pub(super) fn for_directory(path: &'a AppPath) -> Self {
-        let name = path.file_name().map(lossy).unwrap_or_default();
+        let name = path.file_name().map(spelled).unwrap_or_default();
         Self::from_parts(path, name, None)
     }
 
@@ -301,13 +300,13 @@ impl<'a> AppNameCandidates<'a> {
     }
 }
 
-/// `path`'s last name as the lossy text `Path` read, split at its extension's dot exactly as
+/// `path`'s last name in its own app spelling, split at its extension's dot exactly as
 /// `Path::file_stem` and `Path::extension` split it, so a ` (N)` lands where the native
 /// [`NameCandidates`] puts it: `a.` keeps its empty extension (`a (1).`) and `..x` its `.` stem
 /// (`. (1).x`), two splits [`PathArithmetic`] answers differently, since an `AppName` is
 /// never empty or `.`. `None` at a root.
 fn stem_and_extension(path: &AppPath) -> Option<(String, Option<String>)> {
-    let name = lossy(path.file_name()?);
+    let name = spelled(path.file_name()?);
     let split = match name.rsplit_once('.') {
         Some((stem, extension)) if !stem.is_empty() && name != ".." => Some((stem.to_owned(), extension.to_owned())),
         _ => None,
@@ -318,9 +317,10 @@ fn stem_and_extension(path: &AppPath) -> Option<(String, Option<String>)> {
     })
 }
 
-/// An app-spelled name part as the lossy text `Path`'s `to_string_lossy` gave it.
-fn lossy(part: &AppName) -> String {
-    String::from_utf8_lossy(&part.native_bytes()).into_owned()
+/// A name part as text the candidates build on: its own app spelling (its `wire()`), so an
+/// escaped byte survives the numbering. An escape is never ASCII, so it never moves a split.
+fn spelled(part: &AppName) -> String {
+    part.wire().into_owned()
 }
 
 /// Finds a unique filename by appending " (1)", " (2)", etc., **atomically
@@ -440,8 +440,8 @@ pub(super) fn recovered_sibling(orig: &Path) -> PathBuf {
 /// [`recovered_sibling`] for a path on a volume, split and joined by the app path's own
 /// arithmetic, so a POSIX server's `/dir/a\b.txt` rescues as `/dir/a\b (recovered).txt`
 /// on every host, where Windows' `Path` split it into `/dir/a/b (recovered).txt`, another
-/// folder. The stem and extension read as the lossy text `Path` read them, so every other
-/// name rescues byte for byte as before. `None` when the folder can't hold the name (a
+/// folder. The stem and extension are the name's own app spelling, so a name that isn't
+/// UTF-8 rescues with its bytes kept, and every other name byte for byte as before. `None` when the folder can't hold the name (a
 /// drive folder and a name holding `\`), which no ` (N)` fixes.
 pub(super) fn recovered_sibling_app(orig: &AppPath) -> Option<AppPathBuf> {
     let parent = orig.parent().unwrap_or(orig);

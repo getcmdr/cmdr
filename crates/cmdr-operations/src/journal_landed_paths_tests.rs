@@ -69,7 +69,7 @@ fn write_tar_gz(path: &Path, files: &[(&str, &[u8])]) {
 /// inside the archive: the shape a reader tells an extract from a copy by.
 fn assert_extracted(log: &TestOperationLog, archive: &Path, landed: &[PathBuf]) {
     let units = units(log, "op");
-    let archive = AppPathBuf::from_native_unicode(archive).expect("a test path is text");
+    let archive = AppPathBuf::from_native(archive).expect("a test path is text");
     for path in landed {
         let unit = unit_landing_at(&units, path);
         assert_eq!(unit.dest_identity, expected_at(path), "{}", path.display());

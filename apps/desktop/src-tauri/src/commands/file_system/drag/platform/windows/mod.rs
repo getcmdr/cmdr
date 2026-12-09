@@ -209,7 +209,7 @@ fn crossed(natives: &[PathBuf]) -> (Vec<String>, u32) {
     let mut paths = Vec::with_capacity(natives.len());
     let mut refused = 0u32;
     for native in natives {
-        let crossing = AppPathBuf::from_native_unicode(native);
+        let crossing = AppPathBuf::from_native(native);
         match answer(&native.to_string_lossy(), crossing) {
             NativePathCrossing::App { path } => paths.push(path),
             NativePathCrossing::Refused => refused = refused.saturating_add(1),

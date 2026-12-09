@@ -151,7 +151,7 @@ fn shell_items(paths: &[PathBuf]) -> Result<Vec<Vec<u16>>, OpenWithLaunchError> 
     paths
         .iter()
         .map(|path| {
-            let app_path = AppPathBuf::from_native_unicode(path).map_err(|_| OpenWithLaunchError::NoPath)?;
+            let app_path = AppPathBuf::from_native(path).map_err(|_| OpenWithLaunchError::NoPath)?;
             crate::platform::windows_shell_path::shell_path(&app_path).map_err(|why| match why {
                 NativeRefusal::NotPlainSafe(_) => OpenWithLaunchError::NoPlainPath,
                 _ => OpenWithLaunchError::NoPath,

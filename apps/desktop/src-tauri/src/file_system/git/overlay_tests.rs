@@ -41,7 +41,7 @@ async fn a_dot_git_that_is_not_this_repos_gitdir_gets_no_rows() {
     std::fs::create_dir_all(&stray).expect("make the placeholder");
 
     let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Test", &dir, crate::volume_host::host()));
-    let stray = AppPathBuf::from_native_unicode(&stray).expect("a scratch folder is an app path");
+    let stray = AppPathBuf::from_native(&stray).expect("a scratch folder is an app path");
     let mut entries = volume.list_directory(&stray, None).await.expect("listing it");
     assert_eq!(
         cmdr_listing::testing::decorate(crate::listing_host::listings(), "root", &volume, &stray, &mut entries).await,
@@ -52,7 +52,7 @@ async fn a_dot_git_that_is_not_this_repos_gitdir_gets_no_rows() {
     // The repo's own `.git` still gets them, so the check isn't just refusing
     // everything.
     let real = dir.join(".git");
-    let real = AppPathBuf::from_native_unicode(&real).expect("a scratch folder is an app path");
+    let real = AppPathBuf::from_native(&real).expect("a scratch folder is an app path");
     let mut real_entries = volume.list_directory(&real, None).await.expect("listing .git");
     assert_eq!(
         cmdr_listing::testing::decorate(

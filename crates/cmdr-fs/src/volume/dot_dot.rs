@@ -106,8 +106,9 @@ async fn target_path(
     target: &Path,
     hops: &mut u32,
 ) -> Result<AppPathBuf, VolumeError> {
-    // Plain Unicode text only, as every crossing makes until escapes go live (#1225's 10f): a
-    // target that isn't is refused, ❌ never spelled lossily. Split on `/` alone, on every host:
+    // A target that isn't Unicode text is refused, ❌ never spelled lossily: its absolute head
+    // goes to the backend as text (`absolute_target`); each name below it crosses through
+    // `from_native_os`, a literal escape-range code point as literal. Split on `/` alone, on every host:
     // a link is only followed on a POSIX disk or an SFTP server, where a `\` is part of a name.
     let text = target.to_str().ok_or_else(|| unspellable(target))?;
     let parts: Vec<&str> = text.split('/').collect();
@@ -131,7 +132,7 @@ async fn target_path(
             "" | "." => {}
             ".." => at = parent_of(reader, at, hops).await?,
             part => {
-                let child = AppNameBuf::from_native_os_unicode(OsStr::new(part)).map_err(|_| unspellable(target))?;
+                let child = AppNameBuf::from_native_os(OsStr::new(part)).map_err(|_| unspellable(target))?;
                 at = at.join(child.as_app_name()).map_err(|_| unspellable(target))?;
             }
         }

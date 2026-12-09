@@ -78,11 +78,12 @@ path stays the caller's path.
   with size 0. Hard links are separate nodes, so they list and copy as separate files. Owner and group are the user and
   group names the node recorded. Dates are whole Unix seconds; a date before 1970 is left out.
 - **Odd names** pass through as stored (NFD, double spaces, 255 bytes, `a\b`, `12:00`: one name on every OS, § "App
-  paths"). A name crosses into app spelling at `AppNameBuf::from_native_os_unicode`. One that isn't UTF-8 (a Linux
-  machine's backup) lists lossily, the way `LocalPosixVolume` lists one (`to_string_lossy`), until escapes go live. The
-  lossy name then finds nothing (`NotFound`), and when a real sibling's stored name IS that lossy spelling, the lookup
-  answers `AmbiguousName` rather than hand over the wrong file. A name a hostile repo stores that isn't one plain name
-  (`a/b`, `..`) keeps the row text `Path::join` gave it, ❌ never a dropped row.
+  paths"). A name crosses into app spelling at `AppNameBuf::from_native_os`. One that would need an escape (a Linux
+  machine's backup) lists lossily (`to_string_lossy`): this volume's paths are its repository's text, which holds no
+  escape (the app-path plan's 10f keeps restic out of the escape). The lossy name then finds nothing (`NotFound`), and
+  when a real sibling's stored name IS that lossy spelling, the lookup answers `AmbiguousName` rather than hand over the
+  wrong file. A name a hostile repo stores that isn't one plain name (`a/b`, `..`) keeps the row text `Path::join` gave
+  it, ❌ never a dropped row.
 
 ### Reads (`read_stream.rs`)
 

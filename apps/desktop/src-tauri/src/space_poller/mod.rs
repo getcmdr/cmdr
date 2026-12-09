@@ -271,7 +271,7 @@ fn resolve_watch(volume_id: &str, volume_root: &str, folder: &str) -> SpaceWatch
         true => cmdr_local::mounts::list()
             .unwrap_or_default()
             .iter()
-            .filter_map(|native| cmdr_fs::app_path::AppPathBuf::from_native_unicode(native).ok())
+            .filter_map(|native| cmdr_fs::app_path::AppPathBuf::from_native(native).ok())
             .filter_map(|app| app.to_text().ok().map(|text| text.into_owned()))
             .collect(),
         false => Vec::new(),

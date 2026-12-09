@@ -91,12 +91,11 @@ impl GitPortalVolume {
     /// answers `NotFound` rather than failing to construct.
     ///
     /// `repo_root` is the worktree on the disk (the host canonicalizes it), so the root
-    /// crosses as a native path: `from_native_unicode`, and a root that isn't Unicode text
-    /// keeps the spelling it always had ([`host_app_path`]) until escapes go live.
+    /// crosses as a native path: `from_native` (a name that isn't Unicode text with its
+    /// escape), and a root it refuses keeps the spelling it always had ([`host_app_path`]).
     pub fn new(portal: Arc<GitPortal>, repo_root: PathBuf, parent: Arc<dyn Volume>) -> Self {
         let dot_git_native = repo_root.join(".git");
-        let dot_git =
-            AppPathBuf::from_native_unicode(&dot_git_native).unwrap_or_else(|_| host_app_path(&dot_git_native));
+        let dot_git = AppPathBuf::from_native(&dot_git_native).unwrap_or_else(|_| host_app_path(&dot_git_native));
         let worktree_root = dot_git_native.parent().unwrap_or(&dot_git_native).to_path_buf();
         Self {
             portal,

@@ -17,11 +17,10 @@ use crate::path::Cat;
 /// A row's path, or the folder rows are listed under.
 #[derive(Debug, Clone)]
 pub(crate) enum RowPath {
-    /// Every root whose native path is Unicode text (every root on macOS).
+    /// Every root `from_native` crosses, a name that isn't Unicode text with its escape.
     App(AppPathBuf),
-    /// A root that isn't Unicode text (Linux bytes, a Windows unpaired surrogate): its rows
-    /// keep the lossy text they always had, until escapes go live and the root crosses with
-    /// an escape like any other.
+    /// A root `from_native` refuses (relative, a `..`, a device path), which gix never answers
+    /// for a real worktree: its rows keep the text they always had.
     Lossy(PathBuf),
 }
 
@@ -29,7 +28,7 @@ impl RowPath {
     /// The `.git` folder of the worktree at `worktree_root` (native, as gix answers it).
     pub(crate) fn dot_git_of(worktree_root: &Path) -> Self {
         let dot_git = worktree_root.join(".git");
-        match AppPathBuf::from_native_unicode(&dot_git) {
+        match AppPathBuf::from_native(&dot_git) {
             Ok(app) => Self::App(app),
             Err(why) => {
                 debug!(
@@ -137,11 +136,10 @@ fn refused(name: &str) {
 }
 
 /// A path gix answers outside the portal (a linked worktree's or a submodule's working
-/// folder, where a row redirects), in app spelling. A path that isn't Unicode text keeps
-/// the lossy text it always had, until escapes go live.
+/// folder, where a row redirects), in app spelling, a name that isn't Unicode text with its
+/// escape. A path `from_native` refuses keeps the text it always had.
 pub(crate) fn redirect_text(native: &Path) -> String {
-    AppPathBuf::from_native_unicode(native)
-        .map_or_else(|_| native.display().to_string(), |path| path.wire().into_owned())
+    AppPathBuf::from_native(native).map_or_else(|_| native.display().to_string(), |path| path.wire().into_owned())
 }
 
 #[cfg(test)]

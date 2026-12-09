@@ -216,7 +216,7 @@ async fn a_new_backup_during_a_read_under_latest_leaves_latest_alone() {
 
     let view = repo.view().await;
     let mut reading = view
-        .open_read_stream(&AppPathBuf::from_native_unicode(&repo.latest_file).expect("a scratch path is an app path"))
+        .open_read_stream(&AppPathBuf::from_native(&repo.latest_file).expect("a scratch path is an app path"))
         .await
         .expect("the copy opens the file under `latest`");
     let first = reading.next_chunk().await;

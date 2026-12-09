@@ -50,7 +50,7 @@ pub(crate) fn dropfiles_block(paths: &[Vec<u16>]) -> Vec<u8> {
 /// file for certain: a verbatim `\\?\` path (`units`) names exactly its file; a PLAIN one only
 /// when its plain form is the same file (`C:\x\a.` is `C:\x\a` to Win32, `C:\x\CON` the device,
 /// past 259 units an API may truncate). Pure, so every OS's tests pin it; the crossing itself
-/// (`from_native_unicode`, which refuses a device, `C:foo`, a relative path) is the caller's.
+/// (`from_native`, which refuses a device, `C:foo`, a relative path) is the caller's.
 pub(crate) fn names_its_file(units: &[u16], app: &AppPath) -> bool {
     let verbatim: Vec<u16> = r"\\?\".encode_utf16().collect();
     units.starts_with(&verbatim) || app.to_native_windows_plain().is_ok()

@@ -154,9 +154,8 @@ async fn a_volume_delete_refuses_a_read_only_file_as_locked_and_keeps_it() {
     let engine = TestOperations::new();
     let state = std::sync::Arc::new(engine.new_operation_state(std::time::Duration::from_millis(0)));
     let volume = super::folder_volume("test", dir.path().to_path_buf(), engine.host().volume_host().clone());
-    let app = |p: &std::path::Path| {
-        std::path::PathBuf::from(cmdr_fs::app_path::AppPathBuf::from_native_unicode(p).unwrap().as_str())
-    };
+    let app =
+        |p: &std::path::Path| std::path::PathBuf::from(cmdr_fs::app_path::AppPathBuf::from_native(p).unwrap().as_str());
 
     let result = delete_volume_files_with_progress_inner(
         volume,

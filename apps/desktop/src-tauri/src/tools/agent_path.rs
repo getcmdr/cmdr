@@ -552,11 +552,11 @@ fn physical_native(native: &Path, follow_last: bool) -> Option<PathBuf> {
     Some(physical)
 }
 
-/// A physical native path as an app path, for the comparison only. A name that isn't Unicode
-/// (a share's or an ext4 disk's raw bytes) has no app spelling while escapes aren't live, so
-/// its nearest Unicode ancestor stands in: every registered root is an app path, so the
-/// volume holding that ancestor is the one holding the place, and a link onto another
-/// volume's non-Unicode folder can't pass as "no comparison".
+/// A physical native path as an app path, for the comparison only: a name that isn't Unicode
+/// (a share's or an ext4 disk's raw bytes) crosses with its escape, so a link onto another
+/// volume's non-Unicode folder can't pass as "no comparison". A path `from_native` refuses (a
+/// verbatim root, a name no app path holds) stands in by its nearest ancestor that crosses:
+/// every registered root is an app path, so the volume holding that ancestor holds the place.
 fn physical_app_path(physical: &Path) -> Option<AppPathBuf> {
     let mut place = physical;
     loop {
@@ -571,11 +571,11 @@ fn unicode_app_path(physical: &Path) -> Option<AppPathBuf> {
     let mut names = Vec::new();
     let mut base = physical;
     // A verbatim root (`\\?\C:\`) parses whole; its names join one by one.
-    while AppPathBuf::from_native_unicode(base).is_err() {
-        names.push(AppNameBuf::from_native_os_unicode(base.file_name()?).ok()?);
+    while AppPathBuf::from_native(base).is_err() {
+        names.push(AppNameBuf::from_native_os(base.file_name()?).ok()?);
         base = base.parent()?;
     }
-    let mut out = AppPathBuf::from_native_unicode(base).ok()?;
+    let mut out = AppPathBuf::from_native(base).ok()?;
     for name in names.iter().rev() {
         out = out.join(name.as_app_name()).ok()?;
     }

@@ -474,7 +474,7 @@ async fn an_archive_entry_names_its_archive_with_the_archives_own_record() {
     let zip = dir.as_ref().join("Photos.zip");
     std::fs::write(&zip, b"PK\x03\x04").expect("write the archive");
     // The entry as the archive view keys it: under the archive file's app path.
-    let zip_app = AppPathBuf::from_native_unicode(&zip).expect("a Unicode fixture path");
+    let zip_app = AppPathBuf::from_native(&zip).expect("a Unicode fixture path");
     let inner = format!("{}/a.jpg", zip_app.wire());
     let mut entry = FileEntry::test_row("a.jpg", inner.clone(), false, false);
     entry.size = Some(1_000);

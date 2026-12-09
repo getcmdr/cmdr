@@ -54,6 +54,29 @@ fn a_volume_rescue_keeps_a_backslash_name_whole_in_its_folder() {
     }
 }
 
+/// A volume name that isn't UTF-8 (an escaped byte) numbers and rescues with its byte kept,
+/// as the native namer does, ❌ never as the U+FFFD look-alike `caf\u{FFFD} (1).txt`.
+#[test]
+fn a_volume_name_that_isnt_utf8_numbers_with_its_byte_kept() {
+    use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
+    let orig = AppPathBuf::from_native_posix(b"/dest/caf\xe9.txt", PathFlavor::Posix).expect("an app path");
+    let numbered = AppNameCandidates::for_file(&orig).current().expect("a pick");
+    assert_eq!(
+        numbered,
+        AppPathBuf::from_native_posix(b"/dest/caf\xe9 (1).txt", PathFlavor::Posix).expect("an app path")
+    );
+    let rescued = recovered_sibling_app(&orig).expect("a rescue name");
+    assert_eq!(
+        rescued,
+        AppPathBuf::from_native_posix(b"/dest/caf\xe9 (recovered).txt", PathFlavor::Posix).expect("an app path")
+    );
+    let folder = AppPathBuf::from_native_posix(b"/dest/caf\xe9.d", PathFlavor::Posix).expect("an app path");
+    assert_eq!(
+        AppNameCandidates::for_directory(&folder).current(),
+        Some(AppPathBuf::from_native_posix(b"/dest/caf\xe9.d (1)", PathFlavor::Posix).expect("an app path"))
+    );
+}
+
 #[test]
 fn reserves_the_chosen_name_on_disk() {
     let temp = TempDir::new().unwrap();

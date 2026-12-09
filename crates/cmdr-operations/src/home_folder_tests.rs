@@ -292,7 +292,7 @@ async fn a_delete_on_another_volume_is_not_the_home_folders_business() {
 
 /// A scratch path as the app path a start takes.
 fn typed(path: &Path) -> cmdr_fs::app_path::AppPathBuf {
-    cmdr_fs::app_path::AppPathBuf::from_native_unicode(path).expect("a test path is text")
+    cmdr_fs::app_path::AppPathBuf::from_native(path).expect("a test path is text")
 }
 
 fn refused_as(result: &Option<WriteOperationError>) -> Option<(HomeFolderRelation, HomeFolderAction)> {
@@ -409,7 +409,7 @@ async fn a_rename_of_the_home_folder_refuses_at_the_preflight_and_the_rename() {
 
     let preflight = engine
         .check_rename_permission_for_volume(
-            cmdr_fs::app_path::AppPathBuf::from_native_unicode(&home).expect("a test path is text"),
+            cmdr_fs::app_path::AppPathBuf::from_native(&home).expect("a test path is text"),
             "root".into(),
         )
         .await;

@@ -78,15 +78,13 @@ pub(crate) fn native_plain(text: &str) -> Option<PathBuf> {
 }
 
 /// The app text for a path the OS reported (a `realpath`, a resolved link), through
-/// `AppPathBuf::from_native_unicode`: the one way an OS answer becomes app text. ❌ Never
+/// `AppPathBuf::from_native`: the one way an OS answer becomes app text. ❌ Never
 /// `to_string_lossy` of one: on Windows `std::fs::canonicalize` answers the verbatim
 /// `\\?\C:\…`, which no index row, mount root, or pane path spells (#1430). `None` for a device
-/// path, and for a name that isn't Unicode text while escapes aren't live: the caller keeps the
-/// text it had.
+/// path or one `from_native` refuses (relative, a `..`): the caller keeps the text it had. A
+/// name that isn't Unicode text crosses with its escape.
 pub(crate) fn of_native(native: &Path) -> Option<String> {
-    AppPathBuf::from_native_unicode(native)
-        .ok()
-        .map(|app| app.wire().into_owned())
+    AppPathBuf::from_native(native).ok().map(|app| app.wire().into_owned())
 }
 
 /// App text `text` with every link resolved (`realpath`), as app text ([`of_native`]). `None`

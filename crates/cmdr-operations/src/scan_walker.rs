@@ -406,11 +406,11 @@ impl<E> Walk<'_, '_, E> {
             // folder is visited like any other, which re-applies the oracle.
             //
             // The walk's path is native, so it crosses to the app path the listings
-            // key on as plain Unicode text. A folder whose name would need an escape
-            // has no pane listing (escapes aren't live), so it reads the disk: its
-            // native path walks on, nothing is dropped.
+            // key on (`from_native`, a name that isn't Unicode text with its escape).
+            // A path it refuses has no pane listing, so it reads the disk: its native
+            // path walks on, nothing is dropped.
             let children = match self.volume_id.and_then(|vid| {
-                let app = AppPathBuf::from_native_unicode(path).ok()?;
+                let app = AppPathBuf::from_native(path).ok()?;
                 ctx.listings.authoritative_listing(vid, &app)
             }) {
                 Some(cached) => Children::Cached(cached.into_iter()),

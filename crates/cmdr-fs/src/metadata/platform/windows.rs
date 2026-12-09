@@ -262,7 +262,7 @@ fn is_locked_file(meta: &Metadata) -> bool {
 /// `path` in its verbatim spelling, so a path past `MAX_PATH` or in the app spelling (`D:/x`,
 /// what a volume walk carries) reaches the item itself. `None`: `path` as given.
 fn native_spelling(path: &Path) -> Option<std::path::PathBuf> {
-    crate::app_path::AppPathBuf::from_native_unicode(path)
+    crate::app_path::AppPathBuf::from_native(path)
         .ok()
         .and_then(|app| app.to_native().ok())
 }

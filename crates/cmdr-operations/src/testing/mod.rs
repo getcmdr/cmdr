@@ -50,7 +50,7 @@ pub use super::state::{IntentCell, OperationIntent, WriteOperationState};
 #[track_caller]
 pub fn app_path_of(path: &std::path::Path) -> cmdr_fs::app_path::AppPathBuf {
     use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
-    if let Ok(native) = AppPathBuf::from_native_unicode(path) {
+    if let Ok(native) = AppPathBuf::from_native(path) {
         return native;
     }
     let text = path.to_str();

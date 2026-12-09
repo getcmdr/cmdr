@@ -311,7 +311,7 @@ mod media {
 
     /// A scratch folder's native path as the app path a pane shows it at.
     fn as_app(dir: &Path) -> AppPathBuf {
-        AppPathBuf::from_native_unicode(dir).expect("a scratch folder is plain text")
+        AppPathBuf::from_native(dir).expect("a scratch folder is plain text")
     }
 
     /// Which files a reader was handed.

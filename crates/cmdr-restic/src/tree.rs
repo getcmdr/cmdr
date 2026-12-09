@@ -33,9 +33,10 @@ pub(crate) fn modified_secs(node: &Node) -> Option<u64> {
 /// The row a node lists as, inside the folder at `dir`.
 ///
 /// The name is read through `Node::name()` (rustic stores names escaped) and
-/// crosses into app spelling at `from_native_os_unicode`. A name that isn't
-/// plain Unicode text (a Linux machine's backup) keeps today's lossy row, the
-/// way the local volume lists one, until escapes go live. A symlink is a row of
+/// crosses into app spelling at `from_native_os`. A name that would need an
+/// escape (a Linux machine's backup) keeps its lossy row: this volume's paths are
+/// its repository's text, which holds no escape (the app-path plan's 10f keeps
+/// restic out of the escape). A symlink is a row of
 /// its own, ❌ never followed. Devices, fifos, and sockets are plain rows with no
 /// bytes.
 ///
@@ -58,9 +59,9 @@ pub(crate) fn listed_entry_of(node: &Node, dir: &AppPath) -> Option<FileEntry> {
 /// The name and path text a node's row carries, inside the folder at `dir`.
 fn row_text_of(node: &Node, dir: &AppPath) -> (String, String) {
     let stored = node.name();
-    let name = match AppNameBuf::from_native_os_unicode(&stored) {
-        Ok(name) => name.wire().into_owned(),
-        Err(_) => stored.to_string_lossy().into_owned(),
+    let name = match AppNameBuf::from_native_os(&stored) {
+        Ok(name) if !name.holds_escape() => name.wire().into_owned(),
+        _ => stored.to_string_lossy().into_owned(),
     };
     let path = child_text(dir, &name);
     (name, path)

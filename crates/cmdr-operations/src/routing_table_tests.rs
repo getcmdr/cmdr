@@ -270,7 +270,7 @@ async fn rename_preflight(volume_id: &str) -> Ran {
     match rig
         .engine
         .check_rename_permission_for_volume(
-            cmdr_fs::app_path::AppPathBuf::from_native_unicode(&only_in_memory).expect("a test path is text"),
+            cmdr_fs::app_path::AppPathBuf::from_native(&only_in_memory).expect("a test path is text"),
             id(volume_id).into(),
         )
         .await

@@ -116,11 +116,10 @@ static SPECIAL_BY_PATH: LazyLock<HashMap<PathBuf, &'static str>> = LazyLock::new
 });
 
 /// [`SPECIAL_BY_PATH`] keyed by app path, for a listed row's path (app text): each
-/// resolved folder crossed in with `from_native_unicode`, so a row matches by the app
+/// resolved folder crossed in with `from_native`, so a row matches by the app
 /// path's component-wise `Eq` (the one `PathBuf` had for every POSIX path, a trailing
 /// `/` and a `.` name included) and ❌ never by turning the row's text into a `Path`.
-/// A folder whose path isn't plain Unicode text has no app spelling yet and stays out,
-/// as no row's text matched its bytes before. Empty in the browser build, which has
+/// A folder whose path isn't Unicode text crosses with its escape, the spelling its row has. Empty in the browser build, which has
 /// no standard locations.
 static SPECIAL_BY_APP_PATH: LazyLock<HashMap<AppPathBuf, &'static str>> = LazyLock::new(|| {
     #[cfg_attr(
@@ -130,7 +129,7 @@ static SPECIAL_BY_APP_PATH: LazyLock<HashMap<AppPathBuf, &'static str>> = LazyLo
     let mut map = HashMap::new();
     #[cfg(cmdr_host)]
     for (path, name) in SPECIAL_BY_PATH.iter() {
-        if let Ok(app) = AppPathBuf::from_native_unicode(path) {
+        if let Ok(app) = AppPathBuf::from_native(path) {
             map.insert(app, *name);
         }
     }
@@ -252,7 +251,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn icon_id_for_row_path_builds_the_special_key() {
-        let downloads = AppPathBuf::from_native_unicode(&dirs::download_dir().expect("download_dir resolves"))
+        let downloads = AppPathBuf::from_native(&dirs::download_dir().expect("download_dir resolves"))
             .expect("a Unicode Downloads path");
         let row = downloads.as_str();
         assert_eq!(icon_id_for_row_path(row).as_deref(), Some("special:downloads"));

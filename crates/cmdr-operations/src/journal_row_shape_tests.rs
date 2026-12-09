@@ -66,7 +66,7 @@ fn created_in_place(s: &Shape) -> bool {
 
 /// A local path as its row stores it: its app text (`journal::journal_split`).
 fn local(path: PathBuf) -> (String, String) {
-    let app = app_path::AppPathBuf::from_native_unicode(&path).expect("a fixture path is plain Unicode text");
+    let app = app_path::AppPathBuf::from_native(&path).expect("a fixture path is plain Unicode text");
     ("root".to_string(), app.into_string())
 }
 

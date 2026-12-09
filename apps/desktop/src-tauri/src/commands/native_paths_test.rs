@@ -3,7 +3,7 @@ use cmdr_fs::app_path::{AppPathBuf, NotAnAppPath, PathFlavor};
 use super::{NativePathCrossing, answer, app_paths_from_native};
 
 /// The door's answer for `text` under `flavor`'s rules, through the same crossing
-/// `from_native_unicode` makes on that OS (no escape made), so Windows' runs on any host.
+/// `from_native` makes on that OS (no escape made), so Windows' runs on any host.
 fn cross(text: &str, flavor: PathFlavor) -> NativePathCrossing {
     let crossed = match flavor {
         PathFlavor::Posix => AppPathBuf::from_native_posix(text.as_bytes(), flavor),

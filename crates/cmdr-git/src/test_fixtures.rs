@@ -478,7 +478,7 @@ pub fn discover_repo(path: &Path) -> Result<(RepoHandle, PathBuf), FriendlyGitEr
 #[cfg(test)]
 pub(crate) fn app_dir(dir: &Path) -> cmdr_fs::app_path::AppPathBuf {
     let long = cmdr_fs::app_path::expand_short_names(dir).unwrap_or_else(|_| dir.to_path_buf());
-    cmdr_fs::app_path::AppPathBuf::from_native_unicode(&long).expect("a scratch folder is an app path")
+    cmdr_fs::app_path::AppPathBuf::from_native(&long).expect("a scratch folder is an app path")
 }
 
 /// `rel` (`/`-separated names) under `base`, by the app path's own arithmetic, so a cell

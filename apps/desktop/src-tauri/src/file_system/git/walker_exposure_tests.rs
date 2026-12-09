@@ -24,7 +24,7 @@ const CATEGORIES: [&str; 6] = ["branches", "tags", "commits", "stash", "worktree
 
 /// A scratch folder on disk, crossed in once: the tempdir is plain Unicode text.
 fn app(native: &Path) -> AppPathBuf {
-    AppPathBuf::from_native_unicode(native).expect("a scratch folder is an app path")
+    AppPathBuf::from_native(native).expect("a scratch folder is an app path")
 }
 
 /// A one-commit repo with a branch, enough for every category to answer.

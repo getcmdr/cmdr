@@ -322,7 +322,7 @@ fn remove_leftover(temp: &Path) {
 /// `path` in its verbatim `\\?\` spelling, so a path past `MAX_PATH` reaches the
 /// file; the path as given when it doesn't cross (a relative test path).
 fn verbatim(path: &Path) -> PathBuf {
-    AppPathBuf::from_native_unicode(path)
+    AppPathBuf::from_native(path)
         .ok()
         .and_then(|app| app.to_native().ok())
         .unwrap_or_else(|| path.to_path_buf())

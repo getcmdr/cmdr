@@ -202,7 +202,7 @@ fn install_canned_leaves(names: &[&str]) {
 
 /// The app text a journal row stores for the native `path` (`journal::journal_split`).
 fn app_text(path: &Path) -> String {
-    cmdr_fs::app_path::AppPathBuf::from_native_unicode(path)
+    cmdr_fs::app_path::AppPathBuf::from_native(path)
         .expect("a fixture path is plain Unicode text")
         .into_string()
 }

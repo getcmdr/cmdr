@@ -263,7 +263,7 @@ pub async fn reveal_log_file() -> Result<(), RevealLogError> {
     let target = cmdr_fs::deadline::blocking_with_timeout(std::time::Duration::from_secs(2), None, move || {
         let target = live.filter(|file| file.exists()).unwrap_or(dir);
         // Crossed up once: the reveal takes an app path, as every sender's.
-        cmdr_fs::app_path::AppPathBuf::from_native_unicode(&target).ok()
+        cmdr_fs::app_path::AppPathBuf::from_native(&target).ok()
     })
     .await
     .ok_or(RevealLogError::Unavailable)?;

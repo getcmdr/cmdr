@@ -69,7 +69,7 @@ fn pin(actual: impl Serialize, expected: &str) {
 /// The wire carries app paths (`C:/…` on Windows), so a fixture's native tempdir path
 /// crosses once here, as the app path a host hands the viewer.
 fn wire_path(path: &Path) -> AppPathBuf {
-    AppPathBuf::from_native_unicode(path).expect("a scratch file is an app path")
+    AppPathBuf::from_native(path).expect("a scratch file is an app path")
 }
 
 fn open(path: &Path) -> ViewerOpenResult {

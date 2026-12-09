@@ -233,7 +233,7 @@ impl AppHost {
                 Ok(spelled.await.ok().flatten())
             })
             .await;
-        match long.ok().flatten().map(|long| AppPathBuf::from_native_unicode(&long)) {
+        match long.ok().flatten().map(|long| AppPathBuf::from_native(&long)) {
             Some(Ok(path)) => TypedPath { path, ..typed },
             _ => typed,
         }

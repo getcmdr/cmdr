@@ -365,7 +365,7 @@ one named place:
   `..` before the `.git` resolves nothing (`None`, so `NotFound`): the `std::path` split dropped it and asked gix about
   another folder. Only a transition-bridge value can spell one.
 - **Out**: gix answers the canonical worktree root natively, and every row is app-path arithmetic below its `.git`
-  (`row_path::RowPath`, crossing once per listing with `from_native_unicode`), so on Windows a row reads
+  (`row_path::RowPath`, crossing once per listing with `from_native`), so on Windows a row reads
   `C:/x/.git/branches/main` where `PathBuf::join` wrote `C:\x\…`. A name that is no name (`..`, an empty one, a `/` in a
   tree name, a NUL: only a hostile repo lists one) is no row, logged at debug; `PathBuf::join` had made the parent
   (`main/..`) or replaced the whole path (`/abs`). A root that isn't Unicode text (Linux bytes) keeps its rows' lossy

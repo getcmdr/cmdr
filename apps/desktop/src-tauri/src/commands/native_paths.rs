@@ -6,7 +6,7 @@
 //! On macOS and Linux an OS-reported path is its own app text, so the answer is the text
 //! sent (an absolute path with no `..` name; the OS never hands one over).
 //!
-//! The crossing is `AppPathBuf::from_native_unicode`: no escape is made, and a name that
+//! The crossing is `AppPathBuf::from_native`: no escape is made, and a name that
 //! would need one is refused. The text arrives as a JS string, so it's valid Unicode by
 //! construction; only a literal escape-range code point (U+10E800–U+10FEFF) can trip that.
 
@@ -38,7 +38,7 @@ pub enum NativePathCrossing {
 pub async fn app_paths_from_native(paths: Vec<String>) -> Vec<NativePathCrossing> {
     paths
         .iter()
-        .map(|text| answer(text, AppPathBuf::from_native_unicode(Path::new(text))))
+        .map(|text| answer(text, AppPathBuf::from_native(Path::new(text))))
         .collect()
 }
 

@@ -130,7 +130,7 @@ fn as_explorer_sees_it(path: cmdr_fs::app_path::AppPathBuf) -> cmdr_fs::app_path
     if !copy.exists() {
         return path;
     }
-    match cmdr_fs::app_path::AppPathBuf::from_native_unicode(&copy) {
+    match cmdr_fs::app_path::AppPathBuf::from_native(&copy) {
         Ok(copy) => copy,
         Err(_) => path,
     }

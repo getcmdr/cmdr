@@ -35,7 +35,7 @@ async fn local_repo() -> (tempfile::TempDir, PathBuf, Arc<dyn Volume>) {
 
 /// A scratch path on disk, crossed in once: the tempdir is plain Unicode text.
 fn app(native: &Path) -> AppPathBuf {
-    AppPathBuf::from_native_unicode(native).expect("a scratch folder is an app path")
+    AppPathBuf::from_native(native).expect("a scratch folder is an app path")
 }
 
 fn names(entries: &[FileEntry]) -> Vec<String> {

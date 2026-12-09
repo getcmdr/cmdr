@@ -11,7 +11,7 @@ use crate::app_path::{AppPathBuf, PathFlavor};
 /// When `native` is no app path (relative) or not Unicode text, which no fixture is.
 #[cfg(cmdr_host)]
 pub fn app_path_of_native(native: &std::path::Path) -> AppPathBuf {
-    AppPathBuf::from_native_unicode(native).expect("a test fixture's path is an absolute Unicode native path")
+    AppPathBuf::from_native(native).expect("a test fixture's path is an absolute Unicode native path")
 }
 
 /// The app path a host reads from wire `text` (a volume's own path, `adb://…/x`, `/x` on a

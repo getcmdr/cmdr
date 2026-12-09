@@ -100,7 +100,7 @@ async fn show_the_edit(host: &EngineHost, parent_volume_id: &str, archive_path: 
 /// A page in the browser has no disk, so there it's the bridge's text.
 fn archive_app_path(archive_path: &Path) -> Cow<'_, AppPath> {
     #[cfg(not(target_family = "wasm"))]
-    if let Ok(app) = AppPathBuf::from_native_unicode(archive_path) {
+    if let Ok(app) = AppPathBuf::from_native(archive_path) {
         return Cow::Owned(app);
     }
     crate::wire_paths::seam_path(archive_path)
