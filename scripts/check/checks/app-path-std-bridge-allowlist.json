@@ -119,7 +119,6 @@
     "crates/cmdr-operations/src/archive_edit/remote_tests.rs": 5,
     "crates/cmdr-operations/src/archive_edit/routing.rs": 1,
     "crates/cmdr-operations/src/archive_edit/test_support.rs": 4,
-    "crates/cmdr-operations/src/create.rs": 1,
     "crates/cmdr-operations/src/delete/already_gone_tests.rs": 8,
     "crates/cmdr-operations/src/delete/delete_volume_reuse_tests.rs": 1,
     "crates/cmdr-operations/src/delete/outage.rs": 1,

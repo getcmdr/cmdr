@@ -754,3 +754,52 @@ fn a_typed_name_matches_an_old_name_in_either_unicode_form() {
     let out = run_edited(&spec("[N]"), &folder, &[("\u{017D}adost.pdf", "Zadost.pdf")]);
     assert_eq!(out[0], ("Zadost.pdf".to_string(), RowStatus::Ready, true));
 }
+
+/// The new names `compiled` gives `folder`'s rows, with `edits`.
+fn new_names(compiled: &Compiled, folder: &[FileEntry], edits: &NameEdits) -> Vec<String> {
+    let rows: Vec<(usize, &FileEntry)> = folder.iter().enumerate().collect();
+    preview(
+        compiled,
+        Path::new(DIR),
+        NameRules::POSIX,
+        &rows,
+        folder,
+        edits,
+        &NoMedia,
+    )
+    .into_iter()
+    .map(|p| p.new_name)
+    .collect()
+}
+
+/// A new name DERIVED from a real one keeps its spelling, and only what a person TYPED reads
+/// literally (`Compiled::for_volume`): `[N]` of `caf\xE9.txt` keeps its byte escape, and a
+/// pasted U+10FEE9 in the mask is that character (its four byte escapes), ❌ never a live
+/// escape naming the byte `E9`.
+#[test]
+fn a_typed_mask_piece_reads_literally_and_a_derived_one_keeps_its_spelling() {
+    use cmdr_fs::app_path::{Namer, typed_spelling};
+    let folder = [file("caf\u{10FEE9}.txt")];
+    let compiled = Compiled::for_volume(&spec("[N]-\u{10FEE9}"), Namer::Bytes).expect("a valid spec");
+    let literal = typed_spelling("\u{10FEE9}", Namer::Bytes);
+    assert_ne!(&*literal, "\u{10FEE9}", "the premise: a literal spells as escapes");
+    assert_eq!(
+        new_names(&compiled, &folder, &NameEdits::default()),
+        vec![format!("caf\u{10FEE9}-{literal}.txt")]
+    );
+}
+
+/// A Results name keeps what the person left of the name it showed (in its own spelling) and
+/// reads the rest literally: a pasted U+10FEE9 is that character.
+#[test]
+fn a_results_name_reads_what_was_typed_literally() {
+    use cmdr_fs::app_path::{Namer, typed_spelling};
+    let folder = [file("a.txt")];
+    let compiled = Compiled::for_volume(&spec("[N]"), Namer::Bytes).expect("a valid spec");
+    let mut edits = NameEdits::default();
+    edits.insert("a.txt".to_string(), "x\u{10FEE9}.txt".to_string());
+    assert_eq!(
+        new_names(&compiled, &folder, &edits),
+        vec![format!("x{}.txt", typed_spelling("\u{10FEE9}", Namer::Bytes))]
+    );
+}

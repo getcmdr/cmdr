@@ -62,18 +62,32 @@ pub fn edited_address(prefill: &str, edited: &str, sources: &[&AppName], namer: 
     mapped.join("/")
 }
 
+/// A person's edit of text they saw in its OWN spelling, escapes as their raw code points
+/// (Multi-Rename's Results file, which an editor shows as it was written): [`AppNameBuf::from_edit`]'s
+/// composition, with every code point compared as itself, ❌ never through U+FFFD. Text in app
+/// spelling, which may not be one plain name yet (the caller judges it).
+pub fn edited_spelling(original: &str, edited: &str, namer: Namer) -> String {
+    compose(original, edited, namer, |c| c)
+}
+
 /// `edited` composed over `original`'s own spelling ([`AppNameBuf::from_edit`]'s rule), in
 /// its one canonical spelling. Any text: a box's piece can be empty or a root's.
 fn edit_spelling(original: &str, edited: &str, namer: Namer) -> String {
-    let own: Vec<char> = original.chars().collect();
-    let typed: Vec<char> = edited.chars().collect();
-    let shown = |c: char| {
+    compose(original, edited, namer, |c| {
         if escape::is_escape(c) {
             char::REPLACEMENT_CHARACTER
         } else {
             c
         }
-    };
+    })
+}
+
+/// The composition both edits share: the longest common prefix and suffix of `edited` and
+/// `original` as the person saw it (`shown`, per code point) keep `original`'s own code
+/// points, and the middle reads literally.
+fn compose(original: &str, edited: &str, namer: Namer, shown: impl Fn(char) -> char) -> String {
+    let own: Vec<char> = original.chars().collect();
+    let typed: Vec<char> = edited.chars().collect();
     let prefix = own.iter().zip(&typed).take_while(|(o, t)| shown(**o) == **t).count();
     let room = own.len().min(typed.len()) - prefix;
     let suffix = own

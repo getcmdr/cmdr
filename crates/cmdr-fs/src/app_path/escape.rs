@@ -109,8 +109,10 @@ pub(super) fn push_literal(text: &str, namer: Namer, out: &mut String) {
 }
 
 /// `text` with every escape-range code point spelled as literal text (see [`push_literal`]),
-/// borrowed when it holds none.
-pub(crate) fn literal(text: &str, namer: Namer) -> Cow<'_, str> {
+/// borrowed when it holds none: the app spelling of text a person typed, through `namer`'s
+/// units (the alphabet of the volume it names things on). Exported as `typed_spelling` for
+/// typed pieces a caller composes into a name (Multi-Rename's mask and replacement).
+pub fn literal(text: &str, namer: Namer) -> Cow<'_, str> {
     if !has_escape(text) {
         return Cow::Borrowed(text);
     }

@@ -155,12 +155,21 @@ pub(crate) async fn place_new_entry(
 /// stored bytes. Split and joined typed ([`folder_and_name`], `seam_child`), so on Windows a
 /// POSIX volume's `a\b.txt` stays one name in its folder and the folder never gains a `\`;
 /// a spelling with no typed join keeps `path` as it was.
+///
+/// ❗ The name is native text here (`folder_and_name`), so a respelled one re-enters through
+/// the native door (`wire_paths::seam_native_child`), ❌ never a listed name's: read as app
+/// spelling, a name a person typed with a literal escape-range character (`x\u{10FEE9}`)
+/// became the live escape of another byte (`x\xE9`). A name the volume keeps as is is
+/// `path` itself.
 pub(crate) fn spelled_new_path(volume: &dyn Volume, path: &Path) -> PathBuf {
-    match folder_and_name(path) {
-        Some((dir, name)) => crate::wire_paths::seam_child(&dir, volume.spell_new_name(&name).as_ref())
-            .unwrap_or_else(|_| path.to_path_buf()),
-        None => path.to_path_buf(),
+    let Some((dir, name)) = folder_and_name(path) else {
+        return path.to_path_buf();
+    };
+    let spelled = volume.spell_new_name(&name);
+    if spelled == name {
+        return path.to_path_buf();
     }
+    crate::wire_paths::seam_native_child(&dir, spelled.as_ref()).unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// Look-alike answers for many names on one volume: each folder is listed at

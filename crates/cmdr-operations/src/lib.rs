@@ -136,6 +136,8 @@ mod outage_slot;
 #[cfg(not(target_family = "wasm"))]
 mod overwrite;
 mod placed_entries;
+#[cfg(test)]
+mod typed_new_name_tests;
 // The engine half of "paste clipboard content as a file"; its only caller is macOS.
 #[cfg(target_os = "macos")]
 mod create_numbered;

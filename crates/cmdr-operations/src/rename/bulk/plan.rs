@@ -34,10 +34,19 @@ fn spelled_new(volume: &dyn Volume, path: &AppPath) -> AppPathBuf {
     let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
         return path.to_owned();
     };
-    let Some(name) = name.native_text() else {
+    let Some(text) = name.native_text() else {
         return path.to_owned();
     };
-    crate::wire_paths::app_child(folder, volume.spell_new_name(&name).as_ref()).unwrap_or_else(|_| path.to_owned())
+    let spelled = volume.spell_new_name(&text);
+    if spelled == text {
+        return path.to_owned();
+    }
+    // Native text re-enters through the native door (`look_alike::spelled_new_path`'s rule),
+    // so a literal escape-range character stays literal.
+    cmdr_fs::app_path::AppNameBuf::from_native_text(spelled.as_ref(), cmdr_fs::app_path::Namer::HOST)
+        .ok()
+        .and_then(|name| crate::wire_paths::named_child(folder, &name).ok())
+        .unwrap_or_else(|| path.to_owned())
 }
 
 /// The comparison key the plan matches a row's ends by, so two spellings of one

@@ -41,9 +41,11 @@ impl super::Operations {
         initiator: Initiator,
     ) -> Result<String, MutationError> {
         let volume_id_str = volume_id.clone().unwrap_or_else(|| "root".to_string());
+        // The stem and extension are typed text: read literally, in the volume's alphabet.
+        let namer = self.namer_of_volume(&volume_id_str);
         // A route (inside a `.zip`, or a repo's `.git/<category>/` trees) serves `dir`
         // read-only; the drive underneath would take a real file there.
-        let first_candidate = crate::wire_paths::app_child(dir, &numbered_name(stem, Some(ext), 0))
+        let first_candidate = crate::wire_paths::typed_child(dir, &numbered_name(stem, Some(ext), 0), namer)
             .map_err(|reason| MutationError::NameNotAllowed { reason })?;
         if route_serving(self.host(), &volume_id_str, &first_candidate)
             .await
@@ -92,7 +94,7 @@ impl super::Operations {
             loop {
                 let name = numbered_name(stem, Some(ext), counter);
                 // The volume call's and the journal's app path, made once.
-                let path_app = crate::wire_paths::app_child(dir, &name)
+                let path_app = crate::wire_paths::typed_child(dir, &name, namer)
                     .map_err(|reason| MutationError::NameNotAllowed { reason })?;
                 // The `std::path` value the downloads watcher and the pane patch take.
                 let path = crate::wire_paths::engine_path(&path_app);

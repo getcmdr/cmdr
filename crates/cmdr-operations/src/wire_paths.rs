@@ -96,7 +96,29 @@ pub(crate) fn engine_twin(path: &AppPath) -> AppPathBuf {
 /// The validation reason the name breaks when it's no plain name (empty, `.`, `..`, a `/`
 /// or NUL), or holds a `\` under a drive or UNC folder, where Windows would read a subfolder.
 pub(crate) fn seam_child(dir: &Path, name: &str) -> Result<PathBuf, cmdr_fs::validation::ValidationError> {
-    Ok(engine_path(&app_child(&seam_path(dir), name)?))
+    seam_join(
+        dir,
+        &cmdr_fs::app_path::AppName::from_listed_text(name).map_err(|_| name_refusal(name))?,
+    )
+}
+
+/// [`seam_child`] for a name held as NATIVE text (a `std::path` value's own name, respelled):
+/// read through the native door (`AppNameBuf::from_native_text` in this host's alphabet), so a literal escape-range
+/// character stays literal, ❌ never the live escape of another byte a listed name's door
+/// would make of it.
+///
+/// # Errors
+///
+/// As [`seam_child`].
+pub(crate) fn seam_native_child(dir: &Path, name: &str) -> Result<PathBuf, cmdr_fs::validation::ValidationError> {
+    let name = cmdr_fs::app_path::AppNameBuf::from_native_text(name, cmdr_fs::app_path::Namer::HOST)
+        .map_err(|_| name_refusal(name))?;
+    seam_join(dir, &name)
+}
+
+/// `name` in the `std::path` folder `dir`, joined typed and handed back as the body holds paths.
+fn seam_join(dir: &Path, name: &cmdr_fs::app_path::AppName) -> Result<PathBuf, cmdr_fs::validation::ValidationError> {
+    Ok(engine_path(&named_child(&seam_path(dir), name)?))
 }
 
 /// [`seam_child`] for a folder the caller holds typed (a create's parent): the NEW name
@@ -108,6 +130,24 @@ pub(crate) fn seam_child(dir: &Path, name: &str) -> Result<PathBuf, cmdr_fs::val
 pub(crate) fn app_child(dir: &AppPath, name: &str) -> Result<AppPathBuf, cmdr_fs::validation::ValidationError> {
     let app_name = cmdr_fs::app_path::AppName::from_listed_text(name).map_err(|_| name_refusal(name))?;
     named_child(dir, &app_name)
+}
+
+/// The NEW name a person TYPED, `text`, inside `dir`: read through the literal door
+/// (`AppNameBuf::from_typed`, escape-range code points spelled through `namer`, the
+/// folder's volume's alphabet), so a pasted escape-range character lands as the character
+/// it is, ❌ never a live escape naming another byte. [`app_child`] is the door for a name a
+/// listing spelled.
+///
+/// # Errors
+///
+/// As [`app_child`].
+pub(crate) fn typed_child(
+    dir: &AppPath,
+    text: &str,
+    namer: cmdr_fs::app_path::Namer,
+) -> Result<AppPathBuf, cmdr_fs::validation::ValidationError> {
+    let name = cmdr_fs::app_path::AppNameBuf::from_typed(text, namer).map_err(|_| name_refusal(text))?;
+    named_child(dir, &name)
 }
 
 /// The name `name`, already typed, inside `dir`, joined the app path's way.

@@ -104,6 +104,9 @@ struct Session {
     folder: cmdr_fs::app_path::AppPathBuf,
     /// Which names the folder's filesystem takes, read once at open, for every preview and the apply.
     name_rules: NameRules,
+    /// The alphabet the folder's volume spells names in, read once at open: what a typed
+    /// piece of a new name is read literally through (`Compiled::for_volume`).
+    namer: cmdr_fs::app_path::Namer,
     /// The files, in rename order. A row's `row` is its index here.
     names: Arc<[String]>,
     /// Names the user typed in Results, which every preview from now on takes.
@@ -241,9 +244,15 @@ impl MultiRename {
         );
         let media = Arc::new(SessionMedia::seed(&session_id, dir.clone(), &names, &entries));
         // Before the sessions lock: a local folder's answer is one mount probe.
-        let name_rules = self.host().operations().map_or(NameRules::POSIX, |engine| {
-            engine.name_rules_in_folder(&volume_id, Some(&listed))
-        });
+        let (name_rules, namer) =
+            self.host()
+                .operations()
+                .map_or((NameRules::POSIX, cmdr_fs::app_path::Namer::HOST), |engine| {
+                    (
+                        engine.name_rules_in_folder(&volume_id, Some(&listed)),
+                        engine.namer_of_volume(&volume_id),
+                    )
+                });
         let mut sessions = self.inner.sessions.lock_ignore_poison();
         evict_to(&mut sessions, rt::now(), self.inner.max_sessions);
         sessions.insert(
@@ -254,6 +263,7 @@ impl MultiRename {
                 dir,
                 folder: listed.clone(),
                 name_rules,
+                namer,
                 names: names.into(),
                 edits: Arc::default(),
                 written: None,
@@ -381,7 +391,8 @@ impl MultiRename {
     /// The sheet's live preview of `spec` over the session's files. Stores it as the
     /// session's latest unless a newer one already landed.
     pub fn preview(&self, session_id: &str, spec: &MultiRenameSpec) -> Result<MultiRenamePreview, MultiRenameError> {
-        let compiled = Compiled::new(spec).map_err(|error| MultiRenameError::Spec { error })?;
+        let namer = self.with_session(session_id, |s| s.namer)?;
+        let compiled = Compiled::for_volume(spec, namer).map_err(|error| MultiRenameError::Spec { error })?;
         let (preview_id, inputs) = self.with_session(session_id, |s| {
             let id = s.next_preview;
             s.next_preview += 1;
@@ -523,7 +534,8 @@ impl MultiRename {
     /// would run names the user never saw.
     pub(crate) fn prepare(&self, session_id: &str, preview_id: u64) -> Result<Prepared, MultiRenameError> {
         let (seen, inputs) = self.stored(session_id, preview_id)?;
-        let compiled = Compiled::new(&seen.spec).map_err(|error| MultiRenameError::Spec { error })?;
+        let compiled =
+            Compiled::for_volume(&seen.spec, inputs.namer).map_err(|error| MultiRenameError::Spec { error })?;
         let rows = self.compute(&inputs, &compiled, &seen.edits)?;
         let reading = |rows: &[PreviewRow]| rows.iter().any(|row| matches!(row.status, RowStatus::Reading));
         if reading(&rows) {
@@ -644,6 +656,7 @@ struct Inputs {
     dir: PathBuf,
     folder: cmdr_fs::app_path::AppPathBuf,
     name_rules: NameRules,
+    namer: cmdr_fs::app_path::Namer,
     names: Arc<[String]>,
     edits: Arc<NameEdits>,
     media: Arc<SessionMedia>,
@@ -656,6 +669,7 @@ fn inputs_of(s: &Session) -> Inputs {
         dir: s.dir.clone(),
         folder: s.folder.clone(),
         name_rules: s.name_rules,
+        namer: s.namer,
         names: Arc::clone(&s.names),
         edits: Arc::clone(&s.edits),
         media: Arc::clone(&s.media),
@@ -715,6 +729,7 @@ mod tests {
             dir: PathBuf::new(),
             folder: cmdr_fs::app_path!("/").to_owned(),
             name_rules: NameRules::POSIX,
+            namer: cmdr_fs::app_path::Namer::HOST,
             names: Vec::new().into(),
             edits: Arc::default(),
             written: None,

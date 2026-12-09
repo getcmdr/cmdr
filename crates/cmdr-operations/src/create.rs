@@ -477,13 +477,15 @@ async fn create_entry_core_on(
     // Try to use Volume abstraction. Plain `get`: the archive gates above sent an
     // in-zip parent to the archive-edit driver.
     if let Some(volume) = host.volumes().get(&volume_id) {
-        let new_path = new_entry_path(host, volume.as_ref(), &volume_id, parent, name).await?;
+        let CreatedEntry {
+            native: new_path,
+            app: new_path_app,
+        } = new_entry_path(host, volume.as_ref(), &volume_id, parent, name).await?;
 
         // Register the new path with the downloads watcher's ignore set; no-ops for paths
         // outside ~/Downloads.
         host.announce(&new_path);
 
-        let new_path_app = AppPath::legacy_unchecked(&new_path).into_owned();
         let created = match kind {
             CreatedKind::Folder => volume.create_directory(&new_path_app).await,
             CreatedKind::EmptyFile => volume.create_file(&new_path_app, b"").await,
@@ -521,12 +523,16 @@ async fn new_entry_path(
     volume_id: &str,
     parent: &AppPath,
     name: &str,
-) -> Result<PathBuf, MutationError> {
+) -> Result<CreatedEntry, MutationError> {
     // Joined typed: on Windows `Path::join` would make `/docs` + `photos` the one name
-    // `docs\photos` in `/` of a POSIX volume. The look-alike check takes the
-    // `std::path` spelling: the one crossing.
-    let asked =
-        crate::wire_paths::app_child(parent, name).map_err(|reason| MutationError::NameNotAllowed { reason })?;
+    // `docs\photos` in `/` of a POSIX volume. The name is what a person typed, spelled the
+    // way the volume wants new names, then read literally in its alphabet (`typed_child`):
+    // a pasted escape-range character lands as itself. ❗ The answer is that typed path,
+    // ❌ never `place_new_entry`'s `std::path` one read back: a bridge round trip reads the
+    // decoded character as a live escape, another byte. The look-alike check takes the
+    // `std::path` spelling: the one crossing, for its verdict only.
+    let asked = crate::wire_paths::typed_child(parent, &volume.spell_new_name(name), volume.namer())
+        .map_err(|reason| MutationError::NameNotAllowed { reason })?;
     match place_new_entry(
         host.listings(),
         volume,
@@ -536,7 +542,8 @@ async fn new_entry_path(
     )
     .await
     {
-        Ok(NewEntry::Free(path)) => Ok(path),
+        // The `std::path` value is the typed one crossed once (the name is spelled already).
+        Ok(NewEntry::Free(native)) => Ok(CreatedEntry { native, app: asked }),
         Ok(NewEntry::Taken(_) | NewEntry::Ambiguous) => Err(MutationError::AlreadyExists { name: name.to_string() }),
         Err(error) => Err(MutationError::Volume { error }),
     }

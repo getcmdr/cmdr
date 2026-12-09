@@ -285,6 +285,10 @@
       "lines": 806,
       "reason": "TODO: the one `impl Volume` block can't span files, but `rename`'s body (about 120 lines: the no-clobber `exists` probe, the twin-aware handle resolution, and the forced-rename path) is real logic, not dispatch. Move it into a `pub(super)` inherent `rename_impl` in a new `volume/rename.rs`, leaving a one-line delegator, the shape `cmdr-smb`'s `volume_impl.rs` and `cmdr-local`'s `local_posix.rs` already follow; that leaves about 690 lines of dispatch and capability answers."
     },
+    "crates/cmdr-multi-rename/src/session.rs": {
+      "lines": 814,
+      "reason": "TODO: `MultiRename`'s session store (open, preview, prepare, Results, eviction) plus its tests module. Split the Results-file half (`write_names`, `read_names`, `clear_names`, and the `Written` bookkeeping) into `session/results.rs` beside `session/counts.rs`, which leaves the preview and apply path here."
+    },
     "crates/cmdr-operations/src/archive_edit/remote_tests.rs": {
       "lines": 1223,
       "reason": "TODO: split by theme: the stale-temp reap cells (and their hostile-listing double) into their own `remote_reap_tests.rs` beside the swap and outage cells, sharing the zip fixtures through a small test-support module"
