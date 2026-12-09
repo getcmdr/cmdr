@@ -52,7 +52,7 @@
 //! roots at `/` in its own namespace, so guessing from the path is how a sweep
 //! points `remove_file` at the user's Mac.
 
-use std::borrow::Borrow;
+use std::borrow::{Borrow, Cow};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -61,7 +61,7 @@ use crate::host::EngineHost;
 use crate::transfer_sides::root_is_listed;
 use crate::types::{KeptLeftover, LeftoversKeptEvent};
 use crate::unique_name::RESCUE_NAME_ATTEMPTS;
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, Namer};
 use cmdr_fs::log_private::{LogKind, LogPrivate};
 
 /// Settles the records an earlier run left that the local filesystem can answer
@@ -416,10 +416,20 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
             })
         }
         ItemHome::VolumeSpace { volume_id } => {
-            let (Some(path), Some(destination)) = (item.path.app(), app_destination(item)) else {
+            // A pre-flip line's text reads through its volume's namer, so it waits for the
+            // volume (`RecordPath::PreFlip`); every other path is its own already.
+            let namer = if item.holds_pre_flip_text() {
+                let Some(volume) = host.volumes().get(volume_id) else {
+                    return Located::Unreachable;
+                };
+                volume.namer()
+            } else {
+                Namer::HOST
+            };
+            let (Some(path), Some(destination)) = (item.path.in_volume(namer), app_destination(item, namer)) else {
                 return Located::OutOfItsSpace;
             };
-            let resolved = host.volumes().resolve(volume_id, path).await;
+            let resolved = host.volumes().resolve(volume_id, &path).await;
             let is_routed = resolved.is_routed();
             let Some(volume) = resolved.volume.filter(|_| !is_routed) else {
                 return Located::Unreachable;
@@ -428,7 +438,7 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
             Located::Volume(At {
                 surface: VolumeSurface(volume),
                 path: resolved.path,
-                destination: destination.map(AppPath::to_owned),
+                destination: destination.map(Cow::into_owned),
                 drive_name,
             })
         }
@@ -441,9 +451,12 @@ fn native_destination(item: &TrackedItem) -> Option<Option<&Path>> {
     item.kind.destination().map_or(Some(None), |d| d.native().map(Some))
 }
 
-/// The item's destination as an app path, as [`native_destination`] answers.
-fn app_destination(item: &TrackedItem) -> Option<Option<&AppPath>> {
-    item.kind.destination().map_or(Some(None), |d| d.app().map(Some))
+/// The item's destination as an app path in the volume `namer` spells, as
+/// [`native_destination`] answers.
+fn app_destination(item: &TrackedItem, namer: Namer) -> Option<Option<Cow<'_, AppPath>>> {
+    item.kind
+        .destination()
+        .map_or(Some(None), |d| d.in_volume(namer).map(Some))
 }
 
 /// Whether the thing really wears the name its kind must wear.

@@ -774,7 +774,7 @@ fn retiring_a_temp_clears_both_ledgers() {
     ledger.flush_log();
     let written = std::fs::read_to_string(data_dir.join(STORE_FILENAME)).unwrap();
     assert!(
-        written.starts_with("A{\"kind\":\"temp\""),
+        written.starts_with("A2{\"kind\":\"temp\""),
         "a staged write's temp is a kinded record, ❌ never the `+` line only a temp can be: {written}"
     );
 

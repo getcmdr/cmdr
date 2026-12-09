@@ -200,6 +200,10 @@ migration, loud rule 4) and behaves as it does today, which is to point at a los
   record, once, at the first open with `cmdr_fs::app_path::ESCAPES_LIVE` true), and rows at or below it read through
   `AppPathBuf::from_literal_store` (`crates/cmdr-operation-log/DETAILS.md` § "The escape mark"). Shipped with the type's
   second review; inert until 10f flips the const. Tag writes journal here, so the tags undo is covered too.
+- **The in-flight ledger** has its mark too, per line: a line holding a volume path is tagged live (`A2{…}`), and an
+  untagged one reads its escape-range code points as literal text through its volume's namer once that volume is here
+  (`crates/cmdr-operations/DETAILS.md` § "A line holding a volume path is tagged live"). Its launch sweep deletes and
+  renames unseen, so it needed one.
 - **Why the other stores need no mark** (each checked in the type's second review): an old value read live names a
   different path only if it literally holds a plane-16 code point, and none of them acts on a file unseen. Tabs and
   closed tabs, favorites, recents, and go-to-path's recent list only NAVIGATE: the pane shows what it opened, and

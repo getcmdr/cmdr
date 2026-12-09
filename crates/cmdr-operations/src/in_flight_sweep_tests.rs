@@ -878,3 +878,43 @@ async fn an_aside_whose_name_a_case_insensitive_server_holds_in_another_case_is_
         vec!["NOTES.txt".to_string(), "notes (recovered).txt".to_string()]
     );
 }
+
+/// ❗ A ledger line written before escapes went live (untagged) holds every escape-range
+/// code point as LITERAL text, so the launch sweep acts on the file literally named
+/// `caf\u{10FEE9}.txt.cmdr-tmp-1`, read through its volume's namer, ❌ never on
+/// `caf\xE9.txt.cmdr-tmp-1`, the different file a live reading of that text names. A
+/// tagged line (this build's) reads its escape live.
+#[tokio::test]
+async fn a_pre_flip_ledger_line_sweeps_the_literally_named_file_and_a_live_one_the_escaped_one() {
+    use cmdr_fs::app_path;
+    use cmdr_fs::app_path::PathFlavor;
+    use cmdr_fs::volume::InMemoryVolume;
+    const TEXT: &str = "/srv/caf\u{10FEE9}.txt.cmdr-tmp-1";
+    let volume = Arc::new(InMemoryVolume::new("Server"));
+    volume.create_directory(app_path!("/srv")).await.expect("/srv");
+    let literal = AppPathBuf::from_native_text(TEXT, volume.namer(), PathFlavor::Posix).expect("the literal name");
+    let escaped = AppPathBuf::parse(TEXT, PathFlavor::Posix).expect("the live reading");
+    assert_ne!(literal, escaped, "the premise: two files");
+
+    for (tag, gone, kept) in [("", &literal, &escaped), ("2", &escaped, &literal)] {
+        for path in [&literal, &escaped] {
+            volume.create_file(path, b"partial").await.expect("seed");
+        }
+        let dir = TestDir::new("pre_flip_line");
+        let log = dir.join("in-flight-temps.log");
+        let line = format!(
+            "A{tag}{{\"kind\":\"temp\",\"home\":{{\"volume_space\":{{\"volume_id\":\"sftp-testnas\"}}}},\"path\":\"{TEXT}\"}}\n"
+        );
+        std::fs::write(&log, line).expect("the ledger");
+        let records = super::super::read_recorded(&log);
+        assert_eq!(records.len(), 1, "{tag:?}: {records:?}");
+
+        let host = sweep_host();
+        host.volumes
+            .register("sftp-testnas", Arc::clone(&volume) as Arc<dyn Volume>);
+        assert_eq!(settle(&host.host, &records[0]).await, Outcome::Swept, "{tag:?}");
+        assert!(!volume.exists(gone).await, "{tag:?}: the record's own file goes");
+        assert!(volume.exists(kept).await, "{tag:?}: ❌ never the other one");
+        volume.delete(kept).await.expect("reset");
+    }
+}

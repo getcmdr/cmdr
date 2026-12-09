@@ -698,8 +698,12 @@ fn encode_line(op: u8, record: &Record) -> Option<Vec<u8>> {
         log::debug!(target: "copy", "not recording an in-flight leftover: its name isn't UTF-8");
         return None;
     };
-    let mut line = Vec::with_capacity(encoded.len() + 2);
+    let mut line = Vec::with_capacity(encoded.len() + 3);
     line.push(op);
+    // A volume path in its own spelling tags its line live (`records::LineSpelling`).
+    if record.is_tagged_live() {
+        line.push(LIVE_TAG);
+    }
     line.extend_from_slice(encoded.as_bytes());
     line.push(b'\n');
     Some(line)
@@ -740,7 +744,7 @@ pub(super) use landing::{NotOnDisk, back_to_temp, hold_aside, hold_for_landing};
 
 #[path = "in_flight_records.rs"]
 mod records;
-use records::{ItemHome, Listed, RecordPath, home_for, unlist_volume_temp};
+use records::{ItemHome, LIVE_TAG, Listed, RecordPath, home_for, unlist_volume_temp};
 pub(super) use records::{
     ItemKind, Record, RecordHome, RecordedTemp, TrackedItem, TrackedRecord, VolumeHome, dest_home,
 };

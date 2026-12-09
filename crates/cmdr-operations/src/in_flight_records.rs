@@ -7,8 +7,10 @@
 
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, NotAnAppPath, PathArithmetic};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::borrow::Cow;
+
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathArithmetic};
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::state::WriteOperationState;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -61,6 +63,20 @@ impl Record {
         }
     }
 
+    /// Whether this record's line carries the live tag ([`LIVE_TAG`]): it holds a volume's
+    /// app path in its own spelling, escapes live. A local or mount record holds native paths
+    /// only, which read the same either way, so its line stays byte-identical to what every
+    /// earlier build wrote; a record still holding a pre-flip line's text
+    /// ([`RecordPath::PreFlip`]) goes back untagged, so the next launch reads it as that line
+    /// was read.
+    pub(crate) fn is_tagged_live(&self) -> bool {
+        match self {
+            Self::Legacy(RecordedTemp::OnVolume(_)) => true,
+            Self::Legacy(RecordedTemp::Local(_)) => false,
+            Self::Tracked(item) => matches!(item.home, ItemHome::VolumeSpace { .. }) && !item.holds_pre_flip_text(),
+        }
+    }
+
     /// The record as its own JSON shape. `None` for a path that isn't UTF-8.
     pub(crate) fn encode(&self) -> Option<String> {
         match self {
@@ -88,7 +104,7 @@ impl Record {
             Self::Legacy(RecordedTemp::OnVolume(temp)) => temp.volume_id == volume_id && *temp.path == *path,
             Self::Tracked(item) => match &item.home {
                 ItemHome::Local => false,
-                ItemHome::VolumeSpace { volume_id: id } => id == volume_id && item.path.is_app(path),
+                ItemHome::VolumeSpace { volume_id: id } => id == volume_id && item.path.may_be_app(path),
                 ItemHome::Mount { volume_id: id } => {
                     id == volume_id
                         && mount_record_path(id, root, path).is_some_and(|stated| item.path.is_native(&stated))
@@ -104,8 +120,8 @@ impl Record {
             return false;
         };
         match (&item.home, &item.path) {
-            (ItemHome::VolumeSpace { volume_id: id }, RecordPath::App(path)) if id == volume_id => {
-                path.parent() == Some(folder)
+            (ItemHome::VolumeSpace { volume_id: id }, path) if id == volume_id => {
+                path.readings().iter().any(|path| path.parent() == Some(folder))
             }
             (ItemHome::Mount { volume_id: id }, RecordPath::Native(path)) if id == volume_id => {
                 mount_record_path(id, root, folder).is_some_and(|stated| path.parent() == Some(stated.as_path()))
@@ -172,6 +188,13 @@ pub(crate) enum RecordPath {
     Native(PathBuf),
     /// A path in a volume's own namespace ([`ItemHome::VolumeSpace`]).
     App(AppPathBuf),
+    /// A volume path from a line written BEFORE escapes went live (an unmarked line,
+    /// [`LineSpelling::PreFlip`]) that holds an escape-range code point, kept as that line's
+    /// text: there every such code point is LITERAL (no escape existed yet), and which escape
+    /// spells it depends on the volume's namer, which only the volume knows
+    /// ([`Self::in_volume`], once it's here). ❌ Never read live: `caf\u{10FEE9}` would name
+    /// the byte `E9`, a different file the sweep would then delete or rename.
+    PreFlip(String),
 }
 
 impl RecordPath {
@@ -179,15 +202,34 @@ impl RecordPath {
     pub(crate) fn native(&self) -> Option<&Path> {
         match self {
             Self::Native(path) => Some(path),
-            Self::App(_) => None,
+            Self::App(_) | Self::PreFlip(_) => None,
         }
     }
 
-    /// The app path, when the record holds one.
-    pub(crate) fn app(&self) -> Option<&AppPath> {
+    /// The app path in the volume whose names `namer` spells: the path itself, or a
+    /// [`Self::PreFlip`] text read literally through `namer`. `None` for a native path, or a
+    /// pre-flip text that's no app path.
+    pub(crate) fn in_volume(&self, namer: Namer) -> Option<Cow<'_, AppPath>> {
         match self {
-            Self::App(path) => Some(path),
+            Self::App(path) => Some(Cow::Borrowed(path)),
+            Self::PreFlip(text) => lines::read_literal(text, namer).ok().map(Cow::Owned),
             Self::Native(_) => None,
+        }
+    }
+
+    /// Every app path this record may name with no volume to ask: its own, or a
+    /// [`Self::PreFlip`] text read through either alphabet. A question that can't wait for
+    /// the volume (is this name recorded? does it sit in this folder?) answers yes when any
+    /// reading does, so a pre-flip record over-protects, ❌ never leaves an aside or a
+    /// landing unrecorded for a by-name reap.
+    fn readings(&self) -> Vec<Cow<'_, AppPath>> {
+        match self {
+            Self::App(path) => vec![Cow::Borrowed(path.as_app_path())],
+            Self::PreFlip(_) => [Namer::Bytes, Namer::Units]
+                .into_iter()
+                .filter_map(|namer| self.in_volume(namer))
+                .collect(),
+            Self::Native(_) => Vec::new(),
         }
     }
 
@@ -200,12 +242,13 @@ impl RecordPath {
         match self {
             Self::Native(path) => path.clone(),
             Self::App(path) => crate::wire_paths::engine_path(path),
+            Self::PreFlip(text) => PathBuf::from(text),
         }
     }
 
-    /// Whether this is the volume-space record of `path`.
-    fn is_app(&self, path: &AppPath) -> bool {
-        matches!(self, Self::App(held) if **held == *path)
+    /// Whether this may be the volume-space record of `path` ([`Self::readings`]).
+    fn may_be_app(&self, path: &AppPath) -> bool {
+        self.readings().iter().any(|held| **held == *path)
     }
 
     /// Whether this is the native record of `path`.
@@ -221,6 +264,7 @@ impl std::fmt::Debug for RecordPath {
         match self {
             Self::Native(path) => path.fmt(f),
             Self::App(path) => path.fmt(f),
+            Self::PreFlip(text) => text.fmt(f),
         }
     }
 }
@@ -234,6 +278,8 @@ impl Serialize for RecordPath {
         match self {
             Self::Native(path) => path.serialize(serializer),
             Self::App(path) => serialize_app(path, serializer),
+            // The line's own text back, written unmarked ([`Record::spelling`]).
+            Self::PreFlip(text) => serializer.serialize_str(text),
         }
     }
 }
@@ -246,29 +292,9 @@ fn serialize_app<S: Serializer>(path: &AppPath, serializer: S) -> Result<S::Ok, 
     serializer.serialize_str(&text)
 }
 
-/// A volume path as the log's line holds it ([`serialize_app`]'s text), read back through
-/// the serde pair's other half ([`AppPathBuf::from_text`]), so a line written today and
-/// one an earlier build wrote (its `PathBuf`'s text, the same for every Unicode path) read
-/// as the app path their producer addressed the volume with. A line it refuses (text no
-/// volume path has) is skipped like a torn one (`in_flight_claim::read_recorded`).
-///
-/// A POSIX server's path (`/srv/x`) reads in the POSIX flavor on every host: `from_text`
-/// reads this host's, and on Windows it refuses `/srv/x`, so every record of an SMB or
-/// SFTP partial was dropped at the next launch and its temp or aside never swept. On
-/// macOS and Linux the two flavors are one.
-fn stored_app(path: &Path) -> Result<AppPathBuf, NotAnAppPath> {
-    let text = path.to_str().ok_or(NotAnAppPath::NotUnicode)?;
-    if text.starts_with('/') && !text.starts_with("//") {
-        return AppPathBuf::parse(text, cmdr_fs::app_path::PathFlavor::Posix);
-    }
-    AppPathBuf::from_text(text)
-}
-
-/// [`stored_app`] as a field's `deserialize_with`.
-fn deserialize_stored_app<'de, D: Deserializer<'de>>(deserializer: D) -> Result<AppPathBuf, D::Error> {
-    let path = PathBuf::deserialize(deserializer)?;
-    stored_app(&path).map_err(|_| serde::de::Error::custom("not a volume path"))
-}
+#[path = "in_flight_record_lines.rs"]
+mod lines;
+pub(crate) use lines::{LIVE_TAG, LineSpelling};
 
 /// One partial as the old lines hold it.
 ///
@@ -276,7 +302,7 @@ fn deserialize_stored_app<'de, D: Deserializer<'de>>(deserializer: D) -> Result<
 /// apart on disk and keeps a local record byte-identical to what every earlier
 /// build wrote.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(untagged)]
+#[serde(untagged, try_from = "lines::StoredTemp")]
 pub(crate) enum RecordedTemp {
     /// A path on the local filesystem.
     ///
@@ -295,14 +321,14 @@ pub(crate) struct VolumeTemp {
     /// The volume ID the path belongs to (`cmdr_fs::volume::ids`).
     pub(crate) volume_id: String,
     /// The path, in that volume's own space.
-    #[serde(serialize_with = "serialize_app", deserialize_with = "deserialize_stored_app")]
+    #[serde(serialize_with = "serialize_app")]
     pub(crate) path: AppPathBuf,
 }
 
 /// Something on disk that isn't the user's file under its own name yet, with the
 /// kind that decides what a sweep may do to it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(try_from = "StoredItem")]
+#[serde(try_from = "lines::StoredItem")]
 pub(crate) struct TrackedItem {
     /// What it is, and whatever that kind needs to decide its fate.
     #[serde(flatten)]
@@ -316,30 +342,12 @@ pub(crate) struct TrackedItem {
     pub(crate) path: RecordPath,
 }
 
-/// A [`TrackedItem`]'s line as the log holds it: every path as its text's `std::path`
-/// value, which the item's home then reads into its own space ([`RecordPath`]). The line's
-/// shape is [`TrackedItem`]'s own; only the read comes through here.
-#[derive(Deserialize)]
-struct StoredItem {
-    #[serde(flatten)]
-    kind: ItemKind<PathBuf>,
-    home: ItemHome,
-    path: PathBuf,
-}
-
-impl TryFrom<StoredItem> for TrackedItem {
-    type Error = NotAnAppPath;
-
-    fn try_from(StoredItem { kind, home, path }: StoredItem) -> Result<Self, NotAnAppPath> {
-        let in_home = |path: &Path| match home {
-            ItemHome::VolumeSpace { .. } => stored_app(path).map(RecordPath::App),
-            ItemHome::Local | ItemHome::Mount { .. } => Ok(RecordPath::Native(path.to_path_buf())),
-        };
-        let destination = kind.destination().map(|d| in_home(d)).transpose()?;
-        let path = in_home(&path)?;
-        // `map_destination` asks exactly the kinds `destination` answers for.
-        let kind = kind.map_destination(move |_| destination.expect("a kind with a destination"));
-        Ok(Self { kind, home, path })
+impl TrackedItem {
+    /// Whether a path this item holds is still a pre-flip line's text, which only its
+    /// volume's namer reads ([`RecordPath::PreFlip`]).
+    pub(crate) fn holds_pre_flip_text(&self) -> bool {
+        let pre_flip = |path: &RecordPath| matches!(path, RecordPath::PreFlip(_));
+        pre_flip(&self.path) || self.kind.destination().is_some_and(pre_flip)
     }
 }
 

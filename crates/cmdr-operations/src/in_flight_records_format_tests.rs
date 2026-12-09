@@ -168,6 +168,70 @@ fn a_volume_record_whose_name_is_not_text_round_trips_as_its_escaped_spelling() 
     assert_eq!(Record::Legacy(serde_json::from_str(&line).expect("decodes")), legacy);
 }
 
+/// Every line this build writes carries the live tag after its op byte (`A2{…}`), and reads
+/// back live: a byte escape stays the byte it stands for.
+#[test]
+#[cfg(unix)]
+fn a_line_this_build_writes_is_tagged_and_reads_its_escapes_live() {
+    let path = AppPathBuf::from_native_posix(b"/srv/caf\xE9.cmdr-tmp-8", PathFlavor::Posix).expect("a POSIX path");
+    let record = Record::Tracked(TrackedItem {
+        kind: ItemKind::Temp,
+        home: ItemHome::VolumeSpace {
+            volume_id: "sftp-testnas".to_string(),
+        },
+        path: RecordPath::App(path),
+    });
+    let line = encode_line(b'A', &record).expect("a line");
+    let json = record.encode().expect("json");
+    assert_eq!(line, format!("A2{json}\n").into_bytes());
+
+    let dir = cmdr_fs::testing::TestDir::new("tagged_line");
+    let log = dir.join(STORE_FILENAME);
+    std::fs::write(&log, &line).expect("the ledger");
+    assert_eq!(read_recorded(&log), vec![record]);
+}
+
+/// ❗ An untagged line (an earlier build's) holding an escape-range code point keeps it as
+/// LITERAL text until its volume's namer reads it, goes back untagged on a re-record, and
+/// over-protects meanwhile: it names the literal reading in either alphabet, so a by-name
+/// reap spares it, and never the live reading's different file.
+#[test]
+fn an_untagged_line_keeps_an_escape_range_code_point_literal() {
+    use cmdr_fs::app_path::Namer;
+    const TEXT: &str = "/srv/caf\u{10FEE9}.txt.cmdr-aside-9";
+    let json = format!(
+        "{{\"kind\":\"volume_aside\",\"destination\":\"/srv/caf\u{10FEE9}.txt\",\
+         \"home\":{{\"volume_space\":{{\"volume_id\":\"sftp-testnas\"}}}},\"path\":\"{TEXT}\"}}"
+    );
+    let dir = cmdr_fs::testing::TestDir::new("untagged_line");
+    let log = dir.join(STORE_FILENAME);
+    std::fs::write(&log, format!("A{json}\n")).expect("the ledger");
+    let records = read_recorded(&log);
+    let [record @ Record::Tracked(item)] = records.as_slice() else {
+        panic!("one tracked record: {records:?}");
+    };
+    assert_eq!(item.path, RecordPath::PreFlip(TEXT.to_string()));
+
+    for namer in [Namer::Bytes, Namer::Units] {
+        let literal = AppPathBuf::from_native_text(TEXT, namer, PathFlavor::Posix).expect("literal");
+        assert_eq!(item.path.in_volume(namer).as_deref(), Some(&*literal), "{namer:?}");
+        assert!(record.names("sftp-testnas", &bridged("/"), &literal), "{namer:?}");
+    }
+    let live = volume_path(TEXT);
+    assert!(
+        !record.names("sftp-testnas", &bridged("/"), &live),
+        "❌ never the live reading"
+    );
+    assert!(record.sits_in("sftp-testnas", &bridged("/"), &volume_path("/srv")));
+
+    assert!(!record.is_tagged_live());
+    assert_eq!(
+        encode_line(b'A', record).expect("a line"),
+        format!("A{json}\n").into_bytes(),
+        "a re-record writes the old line back untagged"
+    );
+}
+
 /// A mount-homed record states its path relative to the mount root through
 /// `Path::strip_prefix`, which matches by components, so a trailing `/` (or a `.`)
 /// on the absolute path vanishes from the record, and `names` matches either

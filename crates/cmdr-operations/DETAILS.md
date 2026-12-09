@@ -182,15 +182,16 @@ The full top-level inventory is here:
   `Volume::clear_blockers` after its plain removal is refused, never by a volume's own `delete`, which is also F8's).
   That recheck shares `verify_snapshot` + `SkipReason` with the operation-log history engine — ❌ never a batch or a
   fork of either, so one reversal can't quietly grow a laxer rule than the other; only the `Drop` net is unconditional.
-  The persisted leftover ledger is seven files: `in_flight_records.rs` (what a record IS: its kind, its path space, and
-  what that kind needs), `in_flight_temps.rs` (the log and the store, and what an operation records),
-  `in_flight_landing.rs` (a staged temp turning into a landing before its way is cleared, and back),
-  `in_flight_claim.rs` (the engine's one claim: the only code that opens, replays, and truncates a ledger file),
-  `in_flight_log_writer.rs` (the thread that writes the log, so no record is file I/O on an async worker),
-  `in_flight_sweep.rs` (what a launch and a returning drive DO with one), and `in_flight_sweep_surface.rs` (the four
-  filesystem primitives those rules act through). § "What the sweep does with each kind" and § "Who claims the ledger"
-  below hold the rules; `src/transfer/DETAILS.md` § "Which path space a recorded partial lives in" holds the path-space
-  decisions, and § "Testing the in-flight temp ledger" below the rules it imposes on tests.
+  The persisted leftover ledger is eight files: `in_flight_records.rs` (what a record IS: its kind, its path space, and
+  what that kind needs), `in_flight_record_lines.rs` (how a line holds one: the live tag, each shape's read),
+  `in_flight_temps.rs` (the log and the store, and what an operation records), `in_flight_landing.rs` (a staged temp
+  turning into a landing before its way is cleared, and back), `in_flight_claim.rs` (the engine's one claim: the only
+  code that opens, replays, and truncates a ledger file), `in_flight_log_writer.rs` (the thread that writes the log, so
+  no record is file I/O on an async worker), `in_flight_sweep.rs` (what a launch and a returning drive DO with one), and
+  `in_flight_sweep_surface.rs` (the four filesystem primitives those rules act through). § "What the sweep does with
+  each kind" and § "Who claims the ledger" below hold the rules; `src/transfer/DETAILS.md` § "Which path space a
+  recorded partial lives in" holds the path-space decisions, and § "Testing the in-flight temp ledger" below the rules
+  it imposes on tests.
 - **`tests.rs` is the SHARED-vocabulary suite only**: the intent machine, the config the frontend sends, the `io::Error`
   conversion, and `no_spawn_async_sync_in_the_engine` — a fail-closed whole-tree scanner (the root must exist and at
   least 300 files must be scanned) that excludes itself by the filename `tests.rs`, so ❗ moving it to another file
@@ -3406,8 +3407,21 @@ to the mount root, so a remount at `/Volumes/Backups 1` still finds it, and the 
 has the volume. `VolumeSpace` is a volume's OWN namespace, swept through `Volume`. ❗ The `Mount` / `VolumeSpace` split
 is stated by the producer and ❌ never re-derived: a direct SMB session roots at `/` in its own namespace, so guessing
 from the path would point `std::fs::remove_file` at the user's Mac. A `VolumeSpace` line reads back a `/…` path in the
-POSIX flavor on every host (`stored_app`): the host's flavor refused a server's `/srv/x` on Windows, so every SMB or
-SFTP record was dropped at the next launch and its temp never swept.
+POSIX flavor on every host (`stored_volume_path`): the host's flavor refused a server's `/srv/x` on Windows, so every
+SMB or SFTP record was dropped at the next launch and its temp never swept.
+
+**❗ A line holding a volume path is tagged live** (Decision/Why, `in_flight_records.rs::LineSpelling`): this build
+writes `A2{…}` / `+2{…}` (`LIVE_TAG` after the op byte), its app paths in their own spelling with escapes live. An
+untagged line is an earlier build's, from before escapes went live, where an escape-range code point was LITERAL text:
+read live, a record of `caf\u{10FEE9}.txt` would name `caf\xE9.txt` and the launch sweep would delete or rename that
+other file. So an untagged path holding one stays its text (`RecordPath::PreFlip`) until its volume is here and its
+namer reads it literally (`RecordPath::in_volume`); meanwhile `names` / `sits_in` answer yes for either alphabet's
+reading, so a by-name reap spares it, and a re-record writes it back untagged. No migration. An untagged `+` volume line
+holding one is dropped (a staged partial: the next transfer's reap removes it). A local or mount record holds native
+paths only, so its line is untagged and byte-identical to every earlier build's. Why a tag and not a mark file: the
+operation log stamps one mark in its `meta`, but this ledger is truncated at every launch, so its lines are the only
+place to carry it. Pinned by `in_flight_records_format_tests.rs` (both readings) and
+`in_flight_sweep_tests::a_pre_flip_ledger_line_sweeps_the_literally_named_file_and_a_live_one_the_escaped_one`.
 
 **The ledger sits BELOW `overwrite`.** `overwrite` tracks every temp and aside through `in_flight_temps`, so the ledger
 and its sweep ❌ never `use` `overwrite`: the sweep's local no-clobber rename calls `cmdr_local::rename_local_exclusive`
