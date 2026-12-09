@@ -214,11 +214,36 @@ pub fn app_spelling(native: &str, flavor: PathFlavor) -> String {
 /// folder) in the app spelling, on THIS host: on Windows through [`app_spelling`]
 /// (`C:/Windows\System32` becomes `C:/Windows/System32`), on macOS and Linux untouched, byte
 /// for byte, since there the OS already speaks app paths.
+///
+/// ❗ Lossless on Windows too: the separator swap runs over the path's UTF-16 units
+/// ([`windows_app_spelling_of_units`]), so a name holding an unpaired surrogate keeps it,
+/// ❌ never `to_string_lossy`'s U+FFFD, which made a walk index (and then stat) a look-alike
+/// that names no file.
 pub fn host_app_path(native: std::path::PathBuf) -> std::path::PathBuf {
-    match PathFlavor::HOST {
-        PathFlavor::Windows => std::path::PathBuf::from(app_spelling(&native.to_string_lossy(), PathFlavor::Windows)),
-        PathFlavor::Posix => native,
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::{OsStrExt, OsStringExt};
+        let units: Vec<u16> = native.as_os_str().encode_wide().collect();
+        std::path::PathBuf::from(std::ffi::OsString::from_wide(&windows_app_spelling_of_units(&units)))
     }
+    #[cfg(not(windows))]
+    {
+        native
+    }
+}
+
+/// [`app_spelling`] with the Windows flavor over a native path's UTF-16 `units`, answered in
+/// units: each unpaired surrogate (and each literal escape-range code point) rides through the
+/// grammar as its unit escape ([`escape_units`]), a plane-16 code point the grammar reads as a
+/// name character, and decodes back to the very unit after ([`unescape_units`]). Pure, so
+/// every host tests the Windows arm.
+#[cfg(any(windows, test))]
+fn windows_app_spelling_of_units(units: &[u16]) -> Vec<u16> {
+    use crate::app_path::{escape_units, unescape_units};
+    let spelled = app_spelling(&escape_units(units), PathFlavor::Windows);
+    // `escape_units` makes unit escapes only, and the grammar never invents one, so the
+    // decode can't meet a foreign escape; should it, the native units stay as they were.
+    unescape_units(&spelled).unwrap_or_else(|_| units.to_vec())
 }
 
 /// What a person reads for `text`: a Windows local path with `\`, every other text as is.

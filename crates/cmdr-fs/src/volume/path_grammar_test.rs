@@ -205,6 +205,56 @@ fn a_lexical_join_never_leaves_the_volume() {
     assert_eq!(parent_in_volume("C:/", w), None);
 }
 
+/// The Windows arm of `host_app_path` swaps separators over UTF-16 units: an unpaired
+/// surrogate (and a literal escape-range code point) comes out as the very unit it went in as,
+/// ❌ never `to_string_lossy`'s U+FFFD, and every valid path spells as `app_spelling` does.
+#[test]
+fn a_windows_app_spelling_over_units_keeps_an_unpaired_surrogate() {
+    let wide = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+    let with_lone = |prefix: &str, suffix: &str| {
+        let mut units = wide(prefix);
+        units.push(0xD800);
+        units.extend(wide(suffix));
+        units
+    };
+    assert_eq!(
+        windows_app_spelling_of_units(&with_lone(r"C:\x\caf", ".txt")),
+        with_lone("C:/x/caf", ".txt")
+    );
+    assert_eq!(
+        windows_app_spelling_of_units(&with_lone(r"\\?\C:\x\", r"\y")),
+        with_lone("C:/x/", "/y")
+    );
+    for native in [
+        r"C:\Windows\System32",
+        r"\\nas\media\x",
+        "C:/x\\y",
+        "x\u{10FEE9}",
+        r"C:\a\x\u{10E800}",
+    ] {
+        assert_eq!(
+            String::from_utf16(&windows_app_spelling_of_units(&wide(native))).expect("valid text"),
+            app_spelling(native, PathFlavor::Windows),
+            "{native:?}"
+        );
+    }
+}
+
+/// On a Windows host the real crossing keeps the unpaired surrogate in the `PathBuf` it
+/// answers, so the walker stats the file it listed.
+#[cfg(windows)]
+#[test]
+fn host_app_path_keeps_an_unpaired_surrogate_on_windows() {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    let mut units: Vec<u16> = r"C:\x\caf".encode_utf16().collect();
+    units.push(0xD800);
+    let native = std::path::PathBuf::from(std::ffi::OsString::from_wide(&units));
+    let spelled: Vec<u16> = host_app_path(native).as_os_str().encode_wide().collect();
+    let mut expected: Vec<u16> = "C:/x/caf".encode_utf16().collect();
+    expected.push(0xD800);
+    assert_eq!(spelled, expected);
+}
+
 #[test]
 fn the_host_flavor_follows_the_build_target() {
     // The standard library's own per-target answer, so the test names no OS itself.
