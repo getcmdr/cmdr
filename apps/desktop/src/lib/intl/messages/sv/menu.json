@@ -223,6 +223,10 @@
   "@menu.edit.searchFiles": {
     "sourceHash": "149a9d1"
   },
+  "menu.edit.quickFind": "Sök i den här mappen och undermappar…",
+  "@menu.edit.quickFind": {
+    "sourceHash": "bd112f1"
+  },
   "menu.select.all": "Markera allt",
   "@menu.select.all": {
     "sourceHash": "1fc9a38"

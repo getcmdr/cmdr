@@ -145,6 +145,7 @@ fn test_command_id_to_menu_id_roundtrip() {
         "servers.connect",
         "servers.show",
         "search.open",
+        "search.quickFind",
         "file.rename",
         "file.multiRename",
         "file.synchronizeFolders",

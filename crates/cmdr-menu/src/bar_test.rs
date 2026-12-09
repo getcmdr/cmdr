@@ -78,6 +78,7 @@ menu menu.bar.edit id=menu_edit
   10 item copy_filename menu.edit.copyFilename tracked
   11 separator
   12 item search_files menu.edit.searchFiles [Cmd+F] tracked
+  13 item quick_find menu.edit.quickFind [Cmd+Shift+F] tracked
 menu menu.bar.select id=menu_select
   0 item select_all_files menu.select.all [Cmd+A] tracked
   1 item deselect_all menu.select.deselectAll [Cmd+Shift+A] tracked
@@ -202,11 +203,12 @@ menu menu.bar.edit
   9 item copy_filename menu.edit.copyFilename tracked
   10 separator
   11 item search_files menu.edit.searchFiles [Ctrl+F] tracked
-  12 separator
-  13 item settings menu.app.settings [Ctrl+,] tracked
-  14 item enter_license_key menu.app.licenseEnter|menu.app.licenseDetails untracked
-  15 item check_for_updates menu.app.checkForUpdates tracked
-  16 item changelog menu.app.changelog tracked
+  12 item quick_find menu.edit.quickFind [Ctrl+Shift+F] tracked
+  13 separator
+  14 item settings menu.app.settings [Ctrl+,] tracked
+  15 item enter_license_key menu.app.licenseEnter|menu.app.licenseDetails untracked
+  16 item check_for_updates menu.app.checkForUpdates tracked
+  17 item changelog menu.app.changelog tracked
 menu menu.bar.select
   0 item select_all_files menu.select.all [Ctrl+A] tracked
   1 item deselect_all menu.select.deselectAll [Ctrl+Shift+A] tracked
@@ -335,11 +337,12 @@ menu menu.bar.edit
   9 item copy_filename menu.edit.copyFilename tracked
   10 separator
   11 item search_files menu.edit.searchFiles [Ctrl+F] tracked
-  12 separator
-  13 item settings menu.app.settings [Ctrl+,] tracked
-  14 item enter_license_key menu.app.licenseEnter|menu.app.licenseDetails untracked
-  15 item check_for_updates menu.app.checkForUpdates tracked
-  16 item changelog menu.app.changelog tracked
+  12 item quick_find menu.edit.quickFind [Ctrl+Shift+F] tracked
+  13 separator
+  14 item settings menu.app.settings [Ctrl+,] tracked
+  15 item enter_license_key menu.app.licenseEnter|menu.app.licenseDetails untracked
+  16 item check_for_updates menu.app.checkForUpdates tracked
+  17 item changelog menu.app.changelog tracked
 menu menu.bar.select
   0 item select_all_files menu.select.all [Ctrl+A] tracked
   1 item deselect_all menu.select.deselectAll [Ctrl+Shift+A] tracked
