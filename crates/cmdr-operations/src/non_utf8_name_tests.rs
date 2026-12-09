@@ -254,6 +254,43 @@ fn a_rename_on_conflict_copy_of_a_non_utf8_file_numbers_its_own_bytes() {
     );
 }
 
+/// A chosen leaf is APP text: the transfer dialog sends an untouched box's leaf as the source's
+/// own name, escape and all. The local copy lands it under the bytes the escape stands for,
+/// ❌ never the escape's own UTF-8 (`caf` + U+10FEE9, a file named something else: seen on
+/// the Linux E2E, `escape-catch-all.spec.ts`).
+#[test]
+fn a_local_copy_named_by_the_escaped_spelling_lands_the_raw_bytes() {
+    let f = fixture(false);
+    let escaped = app_path::escape_bytes(RAW).into_owned();
+    let engine = TestOperations::new();
+    let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+    copy_files_with_progress_inner(
+        &CollectorEventSink::new(),
+        "op-copy-named-non-utf8",
+        &state,
+        &[f.d.join(raw())],
+        &f.dst,
+        &WriteOperationConfig {
+            leaves: crate::types::TransferLeaves::single(escaped),
+            ..WriteOperationConfig::default()
+        },
+    )
+    .expect("the copy");
+    assert_eq!(contents_of(&f.dst), vec![raw_file(b"raw")]);
+}
+
+/// A chosen leaf no native name spells (the other alphabet's escape) is refused at the
+/// local start's check, ❌ never joined as its app text.
+#[test]
+fn a_chosen_leaf_no_native_name_spells_is_refused() {
+    let leaves = crate::types::TransferLeaves::single(app_path::escape_units(&[0xD800]));
+    let refused = crate::validation::validate_landings_are_distinct(&[PathBuf::from("/src/a.txt")], &leaves);
+    assert!(
+        matches!(refused, Err(WriteOperationError::InvalidName { .. })),
+        "{refused:?}"
+    );
+}
+
 // ── ❗ The volume engine: local disk to an in-memory volume ───────────
 
 async fn copy_to_memory(f: &Fixture) -> (Result<(), WriteOperationError>, Vec<(String, String, Option<u64>)>) {

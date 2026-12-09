@@ -50,6 +50,13 @@ pub(crate) fn validate_landings_are_distinct(
 ) -> Result<(), WriteOperationError> {
     let mut seen: HashMap<&OsStr, &Path> = HashMap::new();
     for source in sources {
+        // A chosen leaf no native name spells is refused, ❌ never joined as app text (`chosen_for`).
+        if let Some(chosen) = leaves.chosen_text_without_native(source) {
+            return Err(WriteOperationError::InvalidName {
+                path: source.display().to_string(),
+                message: format!("Not a name this disk can hold: {chosen:?}").into(),
+            });
+        }
         // A path with no final component (`/`, a trailing `..`) can't be a
         // selected item; the existence check above already spoke for it.
         let Some(leaf) = leaves.leaf_of(source) else {

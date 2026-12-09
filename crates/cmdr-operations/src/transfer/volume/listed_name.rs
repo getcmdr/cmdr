@@ -149,7 +149,7 @@ pub(crate) enum TopLevel {
 /// split, so a POSIX server's `a\b.txt` is one name on every host, where
 /// `std::path`'s Windows split landed it as `b.txt` (#1457).
 ///
-/// A chosen name is app text (`TransferLeaves::chosen_name`, `TargetNames::chosen_for`),
+/// A chosen name is app text (`TransferLeaves::chosen_name_at`, `TargetNames::chosen_for`),
 /// read as one name by the app path's rules; one the folder can't hold answers
 /// [`TopLevel::Refused`], ❌ never the source's own name: landing it under a name the
 /// person didn't pick is worse than asking.

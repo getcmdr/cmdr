@@ -630,6 +630,13 @@ only in Rust). The destination argument remains its parent directory. On the wir
   chosen leaf only, where a rename-by-move's target name may apply instead). No engine reads the leaf any other way, so
   a route can't honor a name another forgets. A source the binding or the queue prunes after admission simply never
   asks, so a pruned set needs nothing.
+- **A leaf is APP text; the local engines join its NATIVE name** (Gotcha/Why): the dialog sends an untouched box's leaf
+  as the source's own name, escape and all, and joining that text as an `OsStr` named a different file (`caf` + U+10FEE9
+  for a Linux `caf\xE9.txt`, found by `escape-catch-all.spec.ts`). So each leaf is decoded once through
+  `AppName::to_native` when it's made, `chosen_for` / `leaf_of` answer that, and a leaf no native name spells is refused
+  at the local start (`validation::validate_landings_are_distinct`). The volume engines read the text
+  (`chosen_name_at`), an app name. Pinned by `non_utf8_name_tests.rs`'s
+  `a_local_copy_named_by_the_escaped_spelling_lands_the_raw_bytes`.
 - **Validated once, at the start, before the operation is admitted**: `leaf_validation::validate_transfer_leaves`. The
   routed starts run it in `route_volume_copy` / `route_volume_move` (so `start_volume_*` and a retry, whose
   `RetryRecipe` keeps the config whole), through `validate_leaves_for_route`: a both-local transfer is checked in the
