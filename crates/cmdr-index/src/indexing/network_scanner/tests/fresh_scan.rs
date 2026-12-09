@@ -61,9 +61,10 @@ async fn a_fresh_walk_never_descends_a_symlinked_directory() {
 }
 
 /// A folder whose listed text holds escape-range code points that aren't a canonical
-/// escape (here the two byte escapes of `é`'s UTF-8) is indexed as a row and never walked:
-/// reading that text as an app path respells it to `/xé`, a DIFFERENT folder, whose
-/// children would land under the literal folder's row (#1310's look-alike).
+/// escape (here the two byte escapes of `é`'s UTF-8) is indexed as a row, spelled through the
+/// server's own alphabet, and walked as itself: reading that text as an app path would respell
+/// it to `/xé`, a DIFFERENT folder, whose children would land under the literal folder's row
+/// (#1310's look-alike).
 #[tokio::test]
 async fn a_fresh_walk_never_lists_a_look_alike_for_a_folder_spelled_with_escape_code_points() {
     use crate::indexing::writer::IndexWriter;
@@ -73,11 +74,11 @@ async fn a_fresh_walk_never_lists_a_look_alike_for_a_folder_spelled_with_escape_
     let _store = IndexStore::open(&db_path).expect("open store");
     let writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).expect("spawn writer");
 
-    let literal = "x\u{10FEC3}\u{10FEA9}";
+    let literal = bytes_named_volume::spelled("x\u{10FEC3}\u{10FEA9}");
     let vol: Arc<dyn Volume> = Arc::new(InMemoryVolume::with_entries(
         "Test",
         vec![
-            entry(literal, &format!("/{literal}"), true, None),
+            entry(&literal, &format!("/{literal}"), true, None),
             entry("x\u{e9}", "/x\u{e9}", true, None),
             entry("secret.txt", "/x\u{e9}/secret.txt", false, Some(3)),
         ],

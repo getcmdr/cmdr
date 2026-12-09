@@ -181,19 +181,20 @@ async fn a_walk_over_a_directory_reports_nothing_however_many_entries_it_holds()
 }
 
 /// A new folder or upload whose typed name spells a device name with escapes (a literal
-/// `U+10FEE9`, as the bridge escapes it) still patches its pane: the patch looks the new
-/// object up by the typed name, as a stat does, ❌ never by the device's decoded spelling,
-/// which read back as app text names nothing.
+/// `U+10FEE9`, through MTP's own alphabet, UTF-16 units) still patches its pane: the patch
+/// looks the new object up by its row's name, as a stat does, ❌ never by the device's decoded
+/// spelling, which read back as app text names nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_new_object_whose_name_needs_an_escape_patches_its_pane() {
     let _guard = device_lock().await;
     let (listings, manager, device, volume) = recording_walk_fixture().await;
     let dir = app_path!("/host-seam-escaped");
     volume.create_directory(dir).await.expect("creating the folder");
-    // The bytes of U+10FEE9 (F4 8F BB A9), one byte escape each.
-    let escaped = "\u{10FEF4}\u{10FE8F}\u{10FEBB}\u{10FEA9}";
-    let folder_text = format!("/host-seam-escaped/dir-{escaped}");
-    let file_text = format!("/host-seam-escaped/file-{escaped}.txt");
+    // U+10FEE9's UTF-16 units, one unit escape each: MTP's spelling of that literal code point.
+    let units = app_path::Namer::Units;
+    let spelled = |device: &str| app_path::AppNameBuf::from_native_text(device, units).expect("a plain name");
+    let folder_text = format!("/host-seam-escaped/{}", spelled("dir-\u{10FEE9}").wire());
+    let file_text = format!("/host-seam-escaped/{}", spelled("file-\u{10FEE9}.txt").wire());
     let folder = app_path::AppPath::from_normalized(&folder_text).expect("the canonical spelling of that device name");
     let file = app_path::AppPath::from_normalized(&file_text).expect("the canonical spelling of that device name");
 
@@ -221,18 +222,19 @@ async fn a_new_object_whose_name_needs_an_escape_patches_its_pane() {
         })
         .collect();
     assert!(
-        added.contains(&"dir-\u{10FEE9}".to_string()) && added.contains(&"file-\u{10FEE9}.txt".to_string()),
+        added.contains(&spelled("dir-\u{10FEE9}").wire().into_owned())
+            && added.contains(&spelled("file-\u{10FEE9}.txt").wire().into_owned()),
         "both new objects reach the pane as an `Added` row under the device's name, got {added:?}"
     );
 
     device.teardown(&manager).await;
 }
 
-/// A `MutationEvent` names a child by its LISTED row text (`cmdr_fs::volume::MutationEvent`),
-/// so a caller holding a row's name (a literal U+10FEFF, as the device lists it) patches the
-/// pane through `Created` and `Renamed.to` as it does through `Deleted`: the name crosses the
-/// listed-name door before the stat, ❌ never read as app spelling, where U+10FEFF is a live
-/// escape for the byte `0xFF` that no device lists (#1355).
+/// A `MutationEvent` names a child by its row text (`cmdr_fs::volume::MutationEvent`), so a
+/// caller holding a row's name (a device name holding a literal U+10FEFF, its row spelling it
+/// through MTP's own alphabet) patches the pane through `Created` and `Renamed.to` as it does
+/// through `Deleted`, ❌ never the device's literal text read as app spelling, where U+10FEFF is
+/// a live escape for the byte `0xFF` that no device lists (#1355).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_mutation_event_names_a_child_by_its_listed_row_text() {
     use cmdr_fs::app_path::AppPathBuf;
@@ -242,9 +244,16 @@ async fn a_mutation_event_names_a_child_by_its_listed_row_text() {
     let (listings, manager, device, volume) = recording_walk_fixture().await;
     let dir = app_path!("/host-seam-listed");
     volume.create_directory(dir).await.expect("creating the folder");
-    let listed = "dir-\u{10FEFF}";
-    let folder = AppPathBuf::from_listed_text(&format!("/host-seam-listed/{listed}"), app_path::PathFlavor::Posix)
-        .expect("the app's spelling of that device name");
+    let listed = app_path::AppNameBuf::from_native_text("dir-\u{10FEFF}", app_path::Namer::Units)
+        .expect("a plain name")
+        .wire()
+        .into_owned();
+    let folder = AppPathBuf::from_native_text(
+        "/host-seam-listed/dir-\u{10FEFF}",
+        app_path::Namer::Units,
+        app_path::PathFlavor::Posix,
+    )
+    .expect("the app's spelling of that device name");
     volume
         .create_directory(&folder)
         .await
@@ -278,7 +287,7 @@ async fn a_mutation_event_names_a_child_by_its_listed_row_text() {
     assert_eq!(
         patched,
         vec![listed.to_string(), listed.to_string()],
-        "`Created` and `Renamed.to` both stat the row by its listed name"
+        "`Created` and `Renamed.to` both stat the row by its row name"
     );
 
     device.teardown(&manager).await;

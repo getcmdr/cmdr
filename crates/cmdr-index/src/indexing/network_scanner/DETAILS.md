@@ -227,7 +227,7 @@ it `Declined`, as it does a NAS system dir.
   list: a row's path is the backend's (MTP's storage path, ADB's device path), and an MTP twin's isn't its folder joined
   with its name; every remote and device backend decodes the app path it's asked about through its own alphabet (#1310),
   so the walk asks by `dir` plus the row's app-spelled name (#1355). Row names are their `wire()` text, the key the
-  index stores (`stored_name`). Pinned by `tests/escape_names.rs` (fresh, reconcile; `ListedTextVolume` is a backend
+  index stores (`stored_name`). Pinned by `tests/escape_names.rs` (fresh, reconcile; `BytesNamedVolume` is a backend
   spelled that way) and
   `lifecycle/cover/network_tests::a_walk_over_a_share_lists_a_folder_named_with_an_escape_range_code_point`.
 - **Depth is the backstop for a row with no node** (SFTP, MTP, an SMB server that won't send index numbers): past

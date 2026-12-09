@@ -53,7 +53,7 @@ impl InMemoryVolume {
             .iter()
             .filter(|(path, _)| **path != *self.root && **path != *super::slash())
             .map(|(path, held)| FileEntry {
-                path: crate::app_path::AppPath::from_listed_row(&super::shown(path))
+                path: crate::app_path::AppPath::from_listed_row(&super::row_text(path))
                     .map_or_else(|_| held.metadata.path.clone(), std::borrow::Cow::into_owned),
                 ..held.metadata.clone()
             })

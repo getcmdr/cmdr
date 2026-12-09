@@ -171,7 +171,7 @@ fn a_row_joins_its_folder_as_the_path_join_did() {
 #[test]
 fn a_literal_escape_range_name_survives_in_the_text_an_error_names() {
     let text = "/Volumes/testshare/caf\u{10FEE9}/repo";
-    let path = AppPathBuf::from_listed_text(text, PathFlavor::Posix).expect("a listed path");
+    let path = AppPathBuf::parse(text, PathFlavor::Posix).expect("a listed path");
     assert_eq!(text_of(&path), text);
 }
 
@@ -179,7 +179,6 @@ fn a_literal_escape_range_name_survives_in_the_text_an_error_names() {
 /// escape-range code point keeps that code point, ❌ never U+FFFD.
 #[test]
 fn a_child_under_a_literal_escape_range_folder_keeps_its_folder_name() {
-    let dir =
-        AppPathBuf::from_listed_text("/Volumes/testshare/caf\u{10FEE9}", PathFlavor::Posix).expect("a listed path");
+    let dir = AppPathBuf::parse("/Volumes/testshare/caf\u{10FEE9}", PathFlavor::Posix).expect("a listed path");
     assert_eq!(child_text(&dir, "x"), "/Volumes/testshare/caf\u{10FEE9}/x");
 }

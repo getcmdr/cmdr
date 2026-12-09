@@ -150,12 +150,12 @@ fn a_folder_150_levels_below_anything_listed_heals_on_a_workers_stack() {
 
 /// The other direction, handle → path, as the index's live feed asks it: an object whose
 /// device name holds an escape-range code point (a literal U+10FEFF) comes back in the
-/// app's spelling of its row, through the listed-text door, ❌ never as the literal storage
-/// path, which read as app text is a live escape for the byte `0xFF` (#1355). So the index
+/// app's spelling of its row, through MTP's own alphabet (UTF-16 units), ❌ never as the literal
+/// storage path, which read as app text is a live escape for the byte `0xFF` (#1355). So the index
 /// keys the object as the walk did and refreshes the folder the pane keys.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_index_feed_spells_a_device_name_as_the_app_spells_its_row() {
-    use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
+    use cmdr_fs::app_path::{AppPathBuf, Namer, PathFlavor};
 
     let _guard = device_lock().await;
     let manager = test_connection_manager();
@@ -174,9 +174,9 @@ async fn the_index_feed_spells_a_device_name_as_the_app_spells_its_row() {
     let resolved = resolved.expect("the handle resolves");
     assert_eq!(
         resolved.path,
-        AppPathBuf::from_listed_text(listed, PathFlavor::Posix).expect("an app path"),
+        AppPathBuf::from_native_text(listed, Namer::Units, PathFlavor::Posix).expect("an app path"),
         "the app's spelling of the folder's row"
     );
-    assert_eq!(resolved.path.listed_text().as_deref(), Some(listed));
+    assert_eq!(resolved.path.native_text_in(Namer::Units).as_deref(), Some(listed));
     assert!(resolved.is_directory);
 }

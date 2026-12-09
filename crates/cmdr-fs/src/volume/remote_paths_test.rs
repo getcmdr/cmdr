@@ -516,14 +516,14 @@ fn only_a_slash_separates_a_server_path_on_every_host() {
     assert_eq!(normalize_remote_path(Path::new("srv\\x")), Path::new("/srv\\x"));
 }
 
-/// #1310: a name a server lists with an escape-range code point (`x\u{10FEFF}`, which the
-/// row carries as is) reaches the server as that same text, whichever door the app's value
-/// came through: the wire's (`from_literal_store`, what a command reads a row's path by; the
-/// bridge spells the same, `app_path::tests`), or the volume's own [`RemoteRoot::to_app`] (a
-/// patch, a link target), and a walk child of it, named likewise, too.
+/// #1310: a name a server lists with an escape-range code point (`x\u{10FEFF}`) reaches the
+/// server as that same text, whichever door the app's value came through: the volume's own
+/// [`RemoteRoot::to_app`] (a row, a patch, a link target), the wire's (`from_text` of the row's
+/// `wire()`, what a command reads a row's path by), and a walk child of it, named through the
+/// server's own alphabet too.
 #[test]
 fn a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door() {
-    use crate::app_path::{AppName, ListedFolder, Namer};
+    use crate::app_path::{AppNameBuf, ListedFolder, Namer};
     let root = rooted_at("/srv/data");
     for name in [
         "x\u{10FEFF}",
@@ -533,7 +533,8 @@ fn a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door() 
     ] {
         let listed = format!("/srv/data/{name}");
         let row = format!("{PREFIX}{listed}");
-        let sent = AppPathBuf::from_literal_store(&row, Namer::HOST).expect("an app path");
+        let own = root.to_app(&listed).expect("an app path");
+        let sent = AppPathBuf::from_text(&own.wire()).expect("an app path");
         assert_eq!(
             root.to_remote(&sent).as_deref(),
             Some(listed.as_str()),
@@ -544,10 +545,9 @@ fn a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door() 
             root.to_remote_path(Path::new(&row)),
             "{name:?}: the typed door sends what the `std::path` one sends"
         );
-        let own = root.to_app(&listed).expect("an app path");
         assert_eq!(own, sent, "{name:?}: the volume's own spelling is the wire's");
         let child = ListedFolder::new(&own)
-            .join(&AppName::from_listed_text(name).expect("a name"))
+            .join(&AppNameBuf::from_native_text(name, Namer::Bytes).expect("a name"))
             .expect("a child");
         assert_eq!(
             root.to_remote(&child).as_deref(),
@@ -560,7 +560,7 @@ fn a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door() 
 /// App text no listed name escapes to (a live escape: a native name that isn't text) is
 /// refused, ❌ never sent as its code points' own bytes, a file literally named with the
 /// escape. (A look-alike, `caf\u{10FEC3}\u{10FEA9}` for `café`, isn't canonical, so no app
-/// path holds one; `listed_text` refuses it too.)
+/// path holds one.)
 #[test]
 fn app_text_no_listed_name_escapes_to_is_refused() {
     let root = rooted_at("/srv/data");

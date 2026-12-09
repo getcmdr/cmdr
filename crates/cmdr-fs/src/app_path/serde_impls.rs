@@ -49,8 +49,8 @@ impl Serialize for AppNameBuf {
     }
 }
 
-/// A name reads back through the listed-text door, [`AppName::to_text`]'s exact inverse: literal
-/// while escapes aren't live, the name's own spelling once they are.
+/// A name reads back through the listed-name door, [`AppName::to_text`]'s exact inverse: the
+/// name's own spelling, escapes live.
 impl<'de> Deserialize<'de> for AppNameBuf {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let text = String::deserialize(deserializer)?;

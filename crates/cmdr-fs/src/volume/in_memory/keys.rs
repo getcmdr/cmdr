@@ -110,18 +110,26 @@ pub(super) fn lossy(text: &str) -> String {
     }
 }
 
-/// [`lossy`] of a whole path.
+/// [`lossy`] of a whole path: what an error names.
 pub(super) fn shown(path: &AppPath) -> String {
     lossy(path.spelling())
 }
 
-/// `path`'s last name, as a listing shows it (empty at a root).
-pub(super) fn name_of(path: &AppPath) -> String {
-    path.file_name().map(|name| lossy(name.spelling())).unwrap_or_default()
+/// A key's text as its listing row carries it: the key's `wire()`, its app spelling with
+/// escapes live, so a row names the very key it came from.
+pub(super) fn row_text(path: &AppPath) -> String {
+    path.wire().into_owned()
 }
 
-/// The row an entry at `path` lists as: its [`name_of`] and [`shown`] text through the listed
-/// doors (`FileEntry::from_listed_text`), so its wire text is that text byte for byte.
+/// `path`'s last name, as a listing row carries it (empty at a root).
+pub(super) fn name_of(path: &AppPath) -> String {
+    path.file_name()
+        .map(|name| name.wire().into_owned())
+        .unwrap_or_default()
+}
+
+/// The row an entry at `path` lists as: its [`name_of`] and [`row_text`] through the listed
+/// doors (`FileEntry::from_listed_text`), so its wire text is the key's own.
 ///
 /// # Errors
 ///
@@ -132,10 +140,10 @@ pub(super) fn name_of(path: &AppPath) -> String {
 /// door refuses (a NUL).
 pub(super) fn listed_row(path: &AppPath, is_dir: bool, is_symlink: bool) -> Result<FileEntry, VolumeError> {
     if path.is_root() {
-        return FileEntry::labeled_at_text("", &shown(path), is_dir, is_symlink)
+        return FileEntry::labeled_at_text("", &row_text(path), is_dir, is_symlink)
             .map_err(|_| VolumeError::from(NotAChildName(shown(path))));
     }
-    FileEntry::from_listed_text(&name_of(path), &shown(path), is_dir, is_symlink)
+    FileEntry::from_listed_text(&name_of(path), &row_text(path), is_dir, is_symlink)
         .map_err(|_| VolumeError::from(NotAChildName(shown(path))))
 }
 

@@ -85,16 +85,17 @@ fn text_with_no_root_names_no_local_file_and_is_refused_for_a_volume() {
     ));
 }
 
-/// While escapes aren't live, an escape-range code point in wire text is literal, so the
-/// path names the file whose name holds that code point, byte for byte.
+/// With escapes live, an escape in wire text is the address a row spelled: the path crosses
+/// to the native byte it stands for (here `E9`), ❌ never the escape's own UTF-8.
 #[cfg(unix)] // The native crossing of a POSIX path.
 #[test]
-fn an_escape_range_code_point_crosses_byte_for_byte() {
+fn an_escape_crosses_to_the_native_byte_it_stands_for() {
+    use std::os::unix::ffi::OsStrExt;
     let text = "/x/caf\u{10FEE9}.txt";
     assert!(is_escape('\u{10FEE9}'));
-    assert_eq!(local(text), Ok(Some(PathBuf::from(text))));
     let native = on_volume(text).expect("an app path").to_native().expect("a local path");
-    assert_eq!(native.to_str(), Some(text));
+    assert_eq!(native.as_os_str().as_bytes(), b"/x/caf\xe9.txt");
+    assert_eq!(local(text), Ok(Some(native.clone())));
     // The write starts take the same value (`cmdr-operations`' `wire_paths.rs` pins its bytes).
     assert_eq!(start_path(text), on_volume(text));
 }

@@ -411,8 +411,8 @@ fn a_relative_tail_leaves_as_wire_text_and_steps_to_its_parent_typed() {
     assert_eq!(parent.parent().map(RelativeAppPath::wire).as_deref(), Some("a"));
     assert_eq!(RelativeAppPath::new("a").expect("a tail").parent(), None);
     assert_eq!(RelativeAppPath::new("").expect("the empty tail").parent(), None);
-    // A literal escape-range code point leaves as the text it was listed as, as a path does.
-    let listed = AppPathBuf::from_listed_text("/d/caf\u{10FEE9}/x", PathFlavor::Posix).expect("a listed path");
+    // An escape leaves as its own spelling, as a path's does.
+    let listed = posix("/d/caf\u{10FEE9}/x");
     let tail = listed.strip_prefix(&posix("/d")).expect("under /d");
     assert_eq!(tail.wire(), "caf\u{10FEE9}/x");
 }
@@ -520,7 +520,7 @@ fn an_extension_check_folds_ascii_case_only() {
             .eq_ignore_ascii_case("tar.gz")
     );
     // An escape is never ASCII, so a name holding one matches no ASCII extension.
-    let escaped = AppPathBuf::from_listed_text("/d/a.zi\u{10FEE9}", PathFlavor::Posix).expect("a listed path");
+    let escaped = posix("/d/a.zi\u{10FEE9}");
     assert!(!escaped.extension().expect("an extension").eq_ignore_ascii_case("zip"));
 }
 

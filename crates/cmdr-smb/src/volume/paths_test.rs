@@ -288,23 +288,22 @@ fn a_patch_path_is_the_typed_place_under_the_mount_root() {
 }
 
 /// #1310: a name the share lists with an escape-range code point reaches the server as
-/// listed, whichever door the app's value came through: the app's for a row's text (the
-/// listed-text door, which the wire and the bridge spell alike: `cmdr-fs`'s
-/// `bridge_test.rs` pins it), or the volume's own `app_path_of` (a patch), and a walk child
-/// of it too. Text no listed name escapes to (a live escape) is `NotFound`, ❌ never sent as
-/// its code points' own bytes.
+/// listed, whichever door the app's value came through: a row's path (SMB's own alphabet,
+/// `app_spelling_of`) read back over the wire, the volume's own `app_path_of` (a patch), and
+/// a walk child of it too. A byte escape (a Linux name joined onto a share) is `NotFound`, ❌
+/// never sent as its code points' own bytes.
 #[test]
 fn a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door() {
     use cmdr_fs::app_path::{ListedFolder, PathFlavor};
     let vol = make_test_volume();
     for name in ["caf\u{10FEC3}\u{10FEA9}", "x\u{10FEFF}", "\u{10E800}a"] {
-        let row = vol.to_display_path(name);
-        let sent = AppPathBuf::from_listed_text(&row, PathFlavor::Posix).expect("an app path");
+        let row = app_spelling_of(&vol.to_display_path(name)).into_owned();
+        let sent = AppPathBuf::parse(&row, PathFlavor::Posix).expect("an app path");
         assert_eq!(vol.to_smb_path(&sent).unwrap(), name, "{name:?}: wire");
         let own = vol.app_path_of(name).expect("an app path");
         assert_eq!(own, sent, "{name:?}: the volume's own spelling is the wire's");
         let child = ListedFolder::new(&own)
-            .join(&AppName::from_listed_text(name).expect("a name"))
+            .join(&app_name_of(name).expect("a name"))
             .expect("a child");
         assert_eq!(
             vol.to_smb_path(&child).unwrap(),
@@ -317,16 +316,14 @@ fn a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door() 
 }
 
 /// smb2#47: a Windows share can hold a name with an unpaired UTF-16 surrogate, which smb2
-/// lists as NUL + U+10E800 + (unit − 0xD800). Cmdr's own spelling for that unit is the app
-/// path's unit escape, but escapes aren't live (`cmdr_fs::app_path::ESCAPES_LIVE`, milestone
-/// 10f), so the row keeps smb2's spelling: the folder lists, and the NUL makes every typed
-/// door refuse the name (`NotAnAppPath::Nul`), so nothing the pane sends can reach a
-/// look-alike, not even a file literally named `\u{10E800}` (pinned above, a different
-/// name). A walk that acts on the row through its own listed path hands smb2 the exact
-/// units back.
+/// lists as NUL + U+10E800 + (unit − 0xD800). This crate's boundary maps that spelling
+/// through SMB's units to the app path's unit escape (no NUL), so the row lists, every typed
+/// door takes it, a person sees U+FFFD, and every way back hands smb2 the exact units the
+/// server listed, ❌ never a look-alike: a file literally named `\u{10E800}` is a different
+/// name (two unit escapes, pinned above).
 #[test]
-fn a_name_that_isnt_utf16_lists_and_every_typed_door_refuses_it() {
-    use cmdr_fs::app_path::{NotAnAppPath, PathFlavor};
+fn a_name_that_isnt_utf16_lists_losslessly_and_reaches_the_server_as_listed() {
+    use cmdr_fs::app_path::{PathFlavor, escape_units};
     let vol = make_test_volume();
     let units: Vec<u16> = "x"
         .encode_utf16()
@@ -336,25 +333,18 @@ fn a_name_that_isnt_utf16_lists_and_every_typed_door_refuses_it() {
     let mut raw = smb2::client::tree::DirectoryEntry::default();
     raw.name = smb2::name::from_utf16(&units);
 
-    // Re-pinned where the row is built: a typed `FileEntry.name` can't hold this name (the
-    // listed door refuses it), so the listing skips and counts the row (loud rule 2), ❌ never
-    // a lossy row that could name another file.
-    let row = super::super::mapping::directory_entry_to_file_entry(&raw, &vol.to_display_path(""));
-    assert!(row.is_none(), "no row holds the name: {row:?}");
-    let row_path = format!("/Volumes/TestShare/{}", raw.name);
+    let row =
+        super::super::mapping::directory_entry_to_file_entry(&raw, &vol.to_display_path("")).expect("the row lists");
+    assert_eq!(row.name, escape_units(&units), "the app's unit escape, no NUL");
+    assert_eq!(row.name.shown(), "x\u{FFFD}.txt", "what a person sees");
 
-    // What the pane sends back, and what a patch or a destination name would be: refused, typed.
-    assert_eq!(
-        AppPathBuf::from_listed_text(&row_path, PathFlavor::Posix),
-        Err(NotAnAppPath::Nul)
-    );
-    assert_eq!(AppPathBuf::from_wire(&row_path), Err(NotAnAppPath::Nul));
-    assert!(AppName::from_listed_text(&raw.name).is_err());
-    assert_eq!(vol.app_path_of(&raw.name), None);
-
-    // A walk's own row path reaches the wire with the exact units the server listed.
-    let walked = AppPath::from_listed_row(&row_path).expect("a listed row");
-    let wire = vol.to_smb_path(&walked).expect("a wire path");
+    // What the pane sends back, a patch's path, and a walk's own row path: one value, and it
+    // reaches the wire as the exact units the server listed.
+    let sent = AppPathBuf::parse(&row.path.wire(), PathFlavor::Posix).expect("an app path");
+    assert_eq!(sent, row.path);
+    assert_eq!(vol.app_path_of(&raw.name).as_ref(), Some(&row.path));
+    let wire = vol.to_smb_path(&sent).expect("a wire path");
+    assert_eq!(wire, raw.name);
     assert_eq!(smb2::name::to_utf16(&wire), units);
 }
 

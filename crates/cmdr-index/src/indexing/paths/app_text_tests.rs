@@ -13,8 +13,10 @@ fn a_root_of_plain_text_is_stored_as_its_own_text() {
     }
 }
 
+// A root that isn't Unicode text is stored as its escaped wire text, the key a pane sends,
+// ❌ never a lossy look-alike.
 #[test]
-fn a_root_that_isnt_unicode_text_is_stored_as_the_lossy_spelling_the_index_always_stored() {
+fn a_root_that_isnt_unicode_text_is_stored_as_its_escaped_wire_text() {
     let native = b"/Volumes/caf\xe9";
     let path = AppPathBuf::from_native_posix(native, PathFlavor::Posix).expect("an absolute path");
     assert_ne!(
@@ -22,14 +24,21 @@ fn a_root_that_isnt_unicode_text_is_stored_as_the_lossy_spelling_the_index_alway
         "/Volumes/caf\u{FFFD}",
         "the app path spells the byte losslessly"
     );
-    assert_eq!(stored_text(&path), String::from_utf8_lossy(native));
+    assert_eq!(stored_text(&path), path.wire());
 }
 
+// A root literally named with an escape-range character is stored as its escaped spelling (four
+// byte escapes), which names that literal name, ❌ never the character read as an escape.
 #[test]
-fn a_root_holding_a_literal_escape_range_character_keeps_that_character() {
+fn a_root_holding_a_literal_escape_range_character_is_stored_as_its_escaped_spelling() {
     let literal = "/Volumes/x\u{10FEE9}";
     let path = AppPathBuf::from_native_posix(literal.as_bytes(), PathFlavor::Posix).expect("an absolute path");
-    assert_eq!(stored_text(&path), literal);
+    assert_eq!(stored_text(&path), path.wire());
+    assert_ne!(
+        stored_text(&path),
+        literal,
+        "the literal character is escaped as literal"
+    );
 }
 
 // Stored local text with no escape opens what it spells, byte for byte, a non-canonical shape
@@ -68,10 +77,11 @@ fn a_local_root_crosses_to_its_native_bytes_and_a_device_root_to_none() {
 }
 
 #[test]
-fn a_windows_root_holding_an_unpaired_surrogate_is_stored_lossily_too() {
+fn a_windows_root_holding_an_unpaired_surrogate_is_stored_as_its_escaped_spelling_too() {
     let units: Vec<u16> = "C:\\x".encode_utf16().chain([0xD800]).collect();
     let path = AppPathBuf::from_native_windows(&units, PathFlavor::Windows).expect("a drive path");
-    assert_eq!(stored_text(&path), "C:/x\u{FFFD}");
+    assert_eq!(stored_text(&path), path.wire());
+    assert!(!stored_text(&path).contains('\u{FFFD}'));
 }
 
 /// A volume's root is the bridge's unnormalized text of the path its registration got

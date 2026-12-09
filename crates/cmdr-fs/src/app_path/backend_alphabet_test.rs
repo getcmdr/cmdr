@@ -59,6 +59,32 @@ fn a_name_that_isnt_text_round_trips_raw_and_has_no_text() {
     assert_eq!(unit.to_native_bytes(), Err(NativeRefusal::ForeignEscape));
 }
 
+/// A backend's alphabet refuses, ❌ never a look-alike, app text its server can't name as
+/// text: a raw byte (`x\u{10FEFF}` is the byte `0xFF`), a lone surrogate, the other alphabet,
+/// or both at once. Plain text is borrowed.
+#[test]
+fn a_backends_alphabet_refuses_a_name_its_server_cant_hold_as_text() {
+    let plain = AppNameBuf::from_native_text("plain", Namer::Bytes).expect("a plain name");
+    assert!(matches!(
+        plain.native_text_in(Namer::Bytes),
+        Some(std::borrow::Cow::Borrowed("plain"))
+    ));
+    for (spelled, namer) in [
+        ("caf\u{10FEE9}", Namer::Bytes),
+        ("x\u{10FEFF}", Namer::Bytes),
+        ("\u{10E800}", Namer::Units),
+        ("\u{10E800}", Namer::Bytes),
+        ("x\u{10FEFF}", Namer::Units),
+    ] {
+        let name = super::AppName::from_app_spelling(spelled).expect("canonical app spelling");
+        assert_eq!(name.native_text_in(namer), None, "{spelled:?} {namer:?}");
+    }
+    assert!(
+        super::AppName::from_app_spelling("\u{10FE80}\u{10E800}").is_err(),
+        "both alphabets"
+    );
+}
+
 /// A backend's path text spells through its namer and reads back as listed; a byte-named
 /// backend's raw bytes are the server's bytes.
 #[test]

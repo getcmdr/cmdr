@@ -94,6 +94,6 @@ fn a_path_no_device_lists_addresses_nothing() {
         assert_eq!(vol.storage_path_of(&path), None, "{text:?}");
     }
     let row = "mtp://mtp-0-1/65537/DCIM/x\u{10FEFF}";
-    let sent = AppPathBuf::from_listed_text(row, PathFlavor::Posix).expect("an app path");
+    let sent = AppPathBuf::from_native_text(row, app_path::Namer::Units, PathFlavor::Posix).expect("an app path");
     assert_eq!(vol.to_mtp_path(&sent).unwrap(), "DCIM/x\u{10FEFF}");
 }

@@ -12,7 +12,7 @@ use super::*;
 
 /// A POSIX volume's path text as the app path a volume engine holds for it.
 fn volume_path(text: &str) -> AppPathBuf {
-    AppPathBuf::from_listed_text(text, PathFlavor::Posix).expect("a POSIX volume path")
+    AppPathBuf::parse(text, PathFlavor::Posix).expect("a POSIX volume path")
 }
 
 /// `text` as the unnormalized value a caller's bridge made of it (a trailing `/`, a `//`,
@@ -139,11 +139,12 @@ fn a_volume_record_line_is_byte_identical_and_decodes_to_itself() {
     }
 }
 
-/// A volume record whose name isn't Unicode text has no line: the log can't state it, so
-/// the record is `Missing` from it (`OnDisk::Missing`), ❌ never a lossy look-alike.
+/// A volume record whose name isn't Unicode text gets a line holding its escaped spelling
+/// (escapes live), and the ledger reads that line back to the same app path, so the sweep
+/// finds the very file: lossless, ❌ never a missing record or a lossy look-alike.
 #[test]
 #[cfg(unix)]
-fn a_volume_record_whose_name_is_not_text_has_no_line() {
+fn a_volume_record_whose_name_is_not_text_round_trips_as_its_escaped_spelling() {
     let path = AppPathBuf::from_native_posix(b"/srv/caf\xE9.cmdr-tmp-7", PathFlavor::Posix).expect("a POSIX path");
     let tracked = Record::Tracked(TrackedItem {
         kind: ItemKind::Temp,
@@ -152,12 +153,19 @@ fn a_volume_record_whose_name_is_not_text_has_no_line() {
         },
         path: RecordPath::App(path.clone()),
     });
-    assert_eq!(tracked.encode(), None);
+    let line = tracked.encode().expect("a line");
+    assert!(!line.contains('\u{FFFD}'), "{line}");
+    assert_eq!(
+        Record::Tracked(serde_json::from_str(&line).expect("decodes")),
+        tracked,
+        "the ledger reads the line back to the same app path"
+    );
     let legacy = Record::Legacy(RecordedTemp::OnVolume(VolumeTemp {
         volume_id: "smb-testnas".to_string(),
         path,
     }));
-    assert_eq!(legacy.encode(), None);
+    let line = legacy.encode().expect("a line");
+    assert_eq!(Record::Legacy(serde_json::from_str(&line).expect("decodes")), legacy);
 }
 
 /// A mount-homed record states its path relative to the mount root through

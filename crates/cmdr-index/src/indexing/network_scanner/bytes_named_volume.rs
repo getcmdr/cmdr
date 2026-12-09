@@ -1,45 +1,54 @@
-//! A test backend spelled the way every remote and device backend is (#1310): its rows
-//! carry the server's LITERAL text (`FileEntry.name`, and `FileEntry.path` as the backend
-//! builds it), and every app path it's asked about crosses back through
-//! `cmdr_fs::app_path::listed_text`, so a path that skipped the listed-text door answers
-//! `NotFound`, as SMB, ADB, and MTP do.
+//! A test backend whose server names things in raw bytes, spelled the way every remote and
+//! device backend is (#1310): its rows carry the server's names through its own alphabet
+//! ([`spelled`]: `AppNameBuf::from_native_text` with `Namer::Bytes`), and every app path it's
+//! asked about crosses back through that alphabet (`native_text_in`), so a path whose server
+//! name isn't text in it (a byte escape naming no UTF-8 name, a unit escape) answers
+//! `NotFound`, as SFTP, ADB, and the rest do.
 //!
-//! The inner [`InMemoryVolume`] keys a literal name the way the transition bridge spells it
-//! (`AppPath::legacy_unchecked`, which escapes it), the spelling the listed-text door gives
-//! too, so a path that came through the door finds its entry, and the gate here refuses the
-//! one that didn't before the inner tree is asked.
+//! The inner [`InMemoryVolume`] keys each row by its app spelling, so a path that came through
+//! the backend's door finds its entry, and the gate here refuses the one that didn't before the
+//! inner tree is asked.
 
 use std::future::Future;
 use std::pin::Pin;
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppNameBuf, AppPath, Namer};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 
 type Fut<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-/// [`InMemoryVolume`] behind the listed-text door (module docs).
-pub(crate) struct ListedTextVolume {
+/// [`InMemoryVolume`] behind a bytes-named server's door (module docs).
+pub(crate) struct BytesNamedVolume {
     inner: InMemoryVolume,
 }
 
-impl ListedTextVolume {
-    /// `inner`'s tree, its entries spelled with the server's literal text.
+impl BytesNamedVolume {
+    /// `inner`'s tree, its entries spelled through the server's alphabet ([`spelled`]).
     pub(crate) fn new(inner: InMemoryVolume) -> Self {
         Self { inner }
     }
 
-    /// `path`, or `NotFound` for a path no listed name spells (a literal escape-range code
-    /// point read as a live escape), as a backend's `listed_text` crossing answers.
+    /// `path`, or `NotFound` for a path whose server name isn't text in the bytes alphabet, as
+    /// a backend's `RemoteRoot::to_remote` crossing answers.
     fn listed(path: &AppPath) -> Result<&AppPath, VolumeError> {
-        match path.listed_text() {
+        match path.native_text_in(Namer::Bytes) {
             Some(_) => Ok(path),
             None => Err(VolumeError::NotFound(path.wire().into_owned())),
         }
     }
 }
 
-impl Volume for ListedTextVolume {
+/// `listed`, a name as the server lists it, in the app spelling its row carries: the server's
+/// own alphabet (bytes), so a literal escape-range code point is escaped as literal.
+pub(crate) fn spelled(listed: &str) -> String {
+    AppNameBuf::from_native_text(listed, Namer::Bytes)
+        .expect("a plain name")
+        .wire()
+        .into_owned()
+}
+
+impl Volume for BytesNamedVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }

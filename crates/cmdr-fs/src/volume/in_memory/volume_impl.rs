@@ -20,7 +20,7 @@ use crate::volume::{
 use std::future::Future;
 use std::path::{Path, PathBuf};
 
-use super::shown;
+use super::{row_text, shown};
 use crate::volume::NotAChildName;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -595,7 +595,7 @@ impl Volume for InMemoryVolume {
 
                 for (old_key, new_key) in moves {
                     if let Some(mut moved) = entries.remove(&old_key) {
-                        moved.metadata.path = AppPath::from_listed_row(&shown(&new_key))
+                        moved.metadata.path = AppPath::from_listed_row(&row_text(&new_key))
                             .map_err(|_| VolumeError::from(NotAChildName(shown(&new_key))))?
                             .into_owned();
                         entries.insert(new_key, moved);

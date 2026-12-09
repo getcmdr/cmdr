@@ -209,22 +209,28 @@ fn a_name_holding_a_backslash_or_colon_stays_one_row_name_on_every_os() {
     }
 }
 
-/// The feed hands over the app's spelling of a row (`ResolvedMtpObject::path`, #1310), and
-/// the index keys every row a walk wrote by its LISTED name (`FileEntry.name`), so a device
-/// name holding an escape-range code point (a literal U+10FEFF) resolves its folder and
-/// names its row as the walk did, ❌ never as the escaped app text, a name no walk wrote
-/// (#1355). The refresh key stays the app's spelling, as the pane keys the folder.
+/// The feed hands over the app's spelling of a row (`ResolvedMtpObject::path`, MTP's own
+/// alphabet, #1310), and the index keys every row a walk wrote by its row name
+/// (`FileEntry.name`'s `wire()`), so a device name holding an escape-range code point (a
+/// literal U+10FEFF) resolves its folder and names its row as the walk did, ❌ never as the
+/// device's literal text read as app spelling, a name no walk wrote (#1355). The refresh key stays the app's spelling, as the pane keys the folder.
 #[test]
 fn an_escape_range_device_name_keys_its_row_as_the_walk_did() {
     use crate::indexing::store::{EntryRow, ROOT_ID};
-    use cmdr_fs::app_path::PathFlavor;
+    use cmdr_fs::app_path::{AppNameBuf, Namer, PathFlavor};
 
     let (conn, _dir) = seed_index();
     let listed = "x\u{10FEFF}";
+    let row = |device: &str| {
+        AppNameBuf::from_native_text(device, Namer::Units)
+            .expect("a plain name")
+            .wire()
+            .into_owned()
+    };
     let folder = EntryRow {
         id: 5,
         parent_id: ROOT_ID,
-        name: listed.into(),
+        name: row(listed),
         is_directory: true,
         is_symlink: false,
         logical_size: None,
@@ -233,7 +239,7 @@ fn an_escape_range_device_name_keys_its_row_as_the_walk_did() {
         inode: Some(13),
     };
     IndexStore::insert_entries_v2_batch(&conn, &[folder]).expect("seed the walked folder");
-    let app = |text: &str| AppPathBuf::from_listed_text(text, PathFlavor::Posix).expect("an app path");
+    let app = |text: &str| AppPathBuf::from_native_text(text, Namer::Units, PathFlavor::Posix).expect("an app path");
 
     let child = MtpUpsert {
         path: app(&format!("/{listed}/{listed}.jpg")),
@@ -245,7 +251,11 @@ fn an_escape_range_device_name_keys_its_row_as_the_walk_did() {
     match resolve_upsert(&conn, &child).expect("a write") {
         ResolvedWrite::Upsert { parent_id, name, .. } => {
             assert_eq!(parent_id, 5, "resolved under the folder the walk wrote");
-            assert_eq!(name, format!("{listed}.jpg"), "named as the device lists it");
+            assert_eq!(
+                name,
+                row(&format!("{listed}.jpg")),
+                "named as the walk named the device's row"
+            );
         }
         _ => panic!("Added must map to Upsert"),
     }

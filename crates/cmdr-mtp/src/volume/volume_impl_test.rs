@@ -133,8 +133,8 @@ async fn an_index_walk_descends_every_folder_an_mtp_phone_lists() {
 }
 
 /// A device name holding a literal escape-range code point (`U+10FEE9`, plane-16 private
-/// use) reaches the app's typed path as that code point's escaped bytes, the spelling its
-/// row is handed back in. A stat looks it up by the device's own spelling, so it finds the
+/// use) reaches the app's typed path as that code point's escaped UTF-16 units (MTP's own
+/// alphabet), the spelling its row is handed back in. A stat looks it up by the device's own spelling, so it finds the
 /// object, as the `std::path` door found it; read as app text, the name matched nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_name_holding_an_escape_range_code_point_stats_by_the_devices_spelling() {
@@ -144,11 +144,19 @@ async fn a_name_holding_an_escape_range_code_point_stats_by_the_devices_spelling
     let device = crate::testing::connect_fixture(test_connection_manager(), fixture).await;
     let volume = volume_for(test_connection_manager(), &device, Some("/Documents")).await;
 
-    // The bytes of U+10FEE9 (F4 8F BB A9), one byte escape each.
-    let typed = app_path::AppPath::from_normalized("/Documents/pua-\u{10FEF4}\u{10FE8F}\u{10FEBB}\u{10FEA9}.txt")
-        .expect("the canonical spelling of that native name");
-    let stat = volume.get_metadata(typed).await.expect("the object is there");
-    assert_eq!(stat.name, "pua-\u{10FEE9}.txt", "the row carries the device's spelling");
+    // U+10FEE9's UTF-16 units, one unit escape each.
+    let typed = app_path::AppPathBuf::from_native_text(
+        "/Documents/pua-\u{10FEE9}.txt",
+        app_path::Namer::Units,
+        app_path::PathFlavor::Posix,
+    )
+    .expect("the canonical spelling of that native name");
+    let stat = volume.get_metadata(&typed).await.expect("the object is there");
+    assert_eq!(
+        stat.name.native_text_in(app_path::Namer::Units).as_deref(),
+        Some("pua-\u{10FEE9}.txt"),
+        "the row carries the device's spelling"
+    );
 
     device.teardown(test_connection_manager()).await;
 }

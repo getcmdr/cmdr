@@ -119,36 +119,35 @@ proptest! {
         prop_assert_eq!(a == b, escape_units(&a) == escape_units(&b));
     }
 
-    /// #1310's door: `listed_text` gives back exactly what a backend listed, through either
-    /// alphabet's literal spelling and through the path door (`from_listed_text`, which the
-    /// wire's `from_literal_store` spells alike), separators and all.
+    /// #1310's per-backend door: a backend's listed path text spells through its own
+    /// alphabet and `native_text_in` gives back exactly what it listed, separators and all; the
+    /// operation log's pre-flip rows (`from_literal_store` through the volume's namer) spell
+    /// the same value.
     #[test]
-    fn listed_text_inverts_the_listing_door(names in prop::collection::vec(name().prop_filter("one name", |n| !n.is_empty() && n != "." && n != ".."), 0..4)) {
+    fn a_backends_alphabet_inverts_its_listing_door(names in prop::collection::vec(name().prop_filter("one name", |n| !n.is_empty() && n != "." && n != ".."), 0..4)) {
         let listed = format!("sftp://u@h:22/{}", names.join("/"));
         for namer in [Namer::Bytes, Namer::Units] {
-            let text = escape::literal(&listed, namer);
-            let back = listed_text(&text).map(Cow::into_owned);
+            let own = AppPathBuf::from_native_text(&listed, namer, PathFlavor::Posix).expect("an app path");
+            let back = own.native_text_in(namer).map(Cow::into_owned);
             prop_assert_eq!(back.as_deref(), Some(listed.as_str()));
+            prop_assert_eq!(&own, &AppPathBuf::from_literal_store(&listed, namer).expect("an app path"));
         }
-        let own = AppPathBuf::from_listed_text(&listed, PathFlavor::Posix).expect("an app path");
-        prop_assert_eq!(&own, &AppPathBuf::from_literal_store(&listed, Namer::HOST).expect("an app path"));
-        let back = listed_text(own.as_str()).map(Cow::into_owned);
-        prop_assert_eq!(back.as_deref(), Some(listed.as_str()));
     }
 
-    /// Fail-closed and collision-free: any app text `listed_text` answers for is one of the
-    /// two literal spellings of that answer, so two different listed names never collapse
-    /// into one server name, and the answer keeps every separator and NUL where it was (an
-    /// escape decodes to no ASCII).
+    /// Fail-closed and collision-free: for canonical app text, any answer `native_text_in`
+    /// gives is text whose literal spelling in that alphabet is the app text, so two different
+    /// app names never collapse into one server name, and the answer keeps every separator
+    /// and NUL where it was (an escape decodes to no ASCII).
     #[test]
-    fn listed_text_answers_only_a_literal_spelling(names in prop::collection::vec(name(), 0..4)) {
+    fn a_backends_alphabet_answers_only_what_it_spells(names in prop::collection::vec(name(), 0..4)) {
         let text = names.join("/");
-        if let Some(listed) = listed_text(&text) {
-            prop_assert!(
-                escape::literal(&listed, Namer::Bytes) == text || escape::literal(&listed, Namer::Units) == text,
-                "{:?} -> {:?}", text, listed
-            );
-            prop_assert_eq!(listed.matches('/').count(), text.matches('/').count());
+        if matches!(canonical_name(&text), Ok(Cow::Borrowed(_))) {
+            for namer in [Namer::Bytes, Namer::Units] {
+                if let Some(native) = escape::native_text_in(&text, namer) {
+                    prop_assert!(escape::literal(&native, namer) == text, "{:?} -> {:?}", text, native);
+                    prop_assert_eq!(native.matches('/').count(), text.matches('/').count());
+                }
+            }
         }
     }
 

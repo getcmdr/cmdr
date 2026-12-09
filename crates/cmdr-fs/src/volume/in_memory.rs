@@ -26,7 +26,7 @@ use std::sync::{Arc, RwLock};
 
 pub use device::InMemoryContent;
 use device::{Bandwidth, Yielder};
-use keys::{join_tail, listed_row, shown, slash};
+use keys::{join_tail, listed_row, row_text, shown, slash};
 use std::sync::atomic::{AtomicU64, Ordering};
 pub use subtree_totals::{HeldAt, SubtreeTotals};
 

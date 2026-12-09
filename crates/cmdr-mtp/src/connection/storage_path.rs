@@ -154,8 +154,8 @@ mod tests {
     }
 
     /// #1310: a folder the device names with an escape-range code point is reported at the
-    /// URL the app holds for its row (the wire's spelling of the row text, which the bridge
-    /// spells alike), ❌ never the literal text read as an escape (another name's bytes).
+    /// URL the app holds for its row (the row text through MTP's own alphabet, UTF-16 units), ❌
+    /// never the literal text read as an escape (another name's bytes).
     #[test]
     fn a_report_url_spells_a_listed_escape_range_name_as_the_app_does() {
         use cmdr_fs::app_path::Namer;
@@ -165,10 +165,10 @@ mod tests {
             let row = format!("mtp://mtp-0-1/65537/{name}");
             assert_eq!(
                 url,
-                AppPathBuf::from_literal_store(&row, Namer::HOST).expect("an app path"),
+                AppPathBuf::from_native_text(&row, Namer::Units, PathFlavor::Posix).expect("an app path"),
                 "{name:?}"
             );
-            assert_eq!(url.listed_text().as_deref(), Some(row.as_str()));
+            assert_eq!(url.native_text_in(Namer::Units).as_deref(), Some(row.as_str()));
         }
         assert_eq!(
             url_of("mtp-0-1", 65537, storage_root())

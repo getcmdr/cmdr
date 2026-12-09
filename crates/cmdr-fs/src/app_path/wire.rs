@@ -41,8 +41,7 @@ impl RelativeAppPath {
 
 impl AppName {
     /// The text this name is stored and sent as, [`AppPath::to_text`]'s rule for one name: the
-    /// name's own spelling once escapes are live, until then its literal text, which
-    /// [`AppName::from_listed_text`] reads back.
+    /// name's own spelling (escapes live), which [`AppName::from_listed_text`] reads back.
     ///
     /// # Errors
     ///
@@ -60,9 +59,10 @@ impl AppName {
 
 // ---- The escape-aware views a backend reads, typed ----
 //
-// The text-level escape vocabulary (`listed_text`, `listed_row_name`, `is_escape`) reads a
-// value's own spelling, which `as_str` hands out and the gate's second half bans. These read
-// it here, so a backend asks the typed value and never holds the spelling.
+// The text-level escape vocabulary (`is_escape`, `unescape_bytes`) reads a value's own
+// spelling, which `as_str` hands out and the gate's second half bans. These read it here, so
+// a backend asks the typed value and never holds the spelling. A backend's own alphabet
+// (`native_text_in`, `to_native_bytes`, `to_native_units`) lives in `native.rs`.
 
 impl AppPath {
     /// Whether the own spelling holds an escape-range code point (a byte or unit escape): the
@@ -70,34 +70,12 @@ impl AppPath {
     pub fn holds_escape(&self) -> bool {
         self.spelling().chars().any(super::is_escape)
     }
-
-    /// The text a server or a device lists for this path: [`super::listed_text`] over the own
-    /// spelling. `None` for a value no listed name escapes to.
-    pub fn listed_text(&self) -> Option<Cow<'_, str>> {
-        super::listed_text(self.spelling())
-    }
-
-    /// The text a listing row carries for this path: [`super::listed_row_name`] over the own
-    /// spelling (the lossy text for a value no listed name escapes to).
-    pub fn listed_row_text(&self) -> Cow<'_, str> {
-        super::listed_row_name(self.spelling())
-    }
 }
 
 impl AppName {
     /// [`AppPath::holds_escape`] for one name.
     pub fn holds_escape(&self) -> bool {
         self.spelling().chars().any(super::is_escape)
-    }
-
-    /// [`AppPath::listed_text`] for one name.
-    pub fn listed_text(&self) -> Option<Cow<'_, str>> {
-        super::listed_text(self.spelling())
-    }
-
-    /// [`AppPath::listed_row_text`] for one name.
-    pub fn listed_row_text(&self) -> Cow<'_, str> {
-        super::listed_row_name(self.spelling())
     }
 
     /// The native bytes this name spells ([`super::unescape_bytes`]), or for an escape that

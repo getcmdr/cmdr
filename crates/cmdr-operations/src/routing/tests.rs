@@ -83,24 +83,13 @@ fn a_climbing_destination_is_refused() {
     assert!(resolve_dest_path(&volume, "/photos/../../etc").is_err());
 }
 
-/// While escapes aren't live, an escape-range code point in the box is literal text, so
-/// the anchored place is the one the bridge spelled from the same text, byte for byte.
+/// With escapes live, an escape in the box is the address the dialog prefilled (its own
+/// spelling), so the anchored place keeps it, byte for byte.
 #[test]
-fn a_literal_escape_range_code_point_anchors_as_the_bridge_spelled_it() {
+fn an_escape_in_the_box_anchors_as_its_own_spelling() {
     let volume = share_at("/Volumes/testshare");
     let text = "/x/caf\u{10FEE9}";
-    // The listed-text door spells a path as the bridge spells it (pinned in `cmdr-fs`).
-    let listed = cmdr_fs::app_path::AppPathBuf::from_listed_text(
-        "/Volumes/testshare/x/caf\u{10FEE9}",
-        cmdr_fs::app_path::PathFlavor::Posix,
-    )
-    .expect("an app path");
-    assert_ne!(
-        listed.as_str(),
-        "/Volumes/testshare/x/caf\u{10FEE9}",
-        "spelled, not as typed"
-    );
-    assert_eq!(anchored(&volume, text), listed.as_str());
+    assert_eq!(anchored(&volume, text), "/Volumes/testshare/x/caf\u{10FEE9}");
 }
 
 /// A local volume's destination spelled as a Windows host's drive path is outside text a

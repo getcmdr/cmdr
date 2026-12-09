@@ -604,7 +604,7 @@ fn summary(entries: u64, dirs: u64, physical_bytes: u64, start: Instant) -> Scan
 }
 
 #[cfg(test)]
-pub(crate) mod listed_text_volume;
+pub(crate) mod bytes_named_volume;
 #[cfg(test)]
 mod pace_tests;
 #[cfg(test)]

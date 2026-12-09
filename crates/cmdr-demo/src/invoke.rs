@@ -55,23 +55,16 @@ pub(crate) fn page_runtime() -> cmdr_fs::rt::Runtime {
 mod tests {
     use super::*;
 
-    /// A literal escape-range code point in the page's text stays the text it is while escapes
-    /// aren't live: the same app path the volume's listing door spells for a file listed with
-    /// that name, ❌ never the escape reading (which names the byte `E9`), as the desktop's
-    /// literal door reads it.
+    /// With escapes live, an escape in the page's text is the address the volume's row spelled
+    /// (here the byte `E9`), read as is, as the desktop's door reads it.
     #[test]
-    fn a_literal_escape_range_code_point_is_read_as_literal_text() {
+    fn an_escape_in_the_page_text_is_read_as_its_own_spelling() {
         let text = "/docs/caf\u{10FEE9}.txt";
         let path = demo_path(text).expect("a POSIX path");
-        if !ESCAPES_LIVE {
-            assert_eq!(
-                path,
-                AppPathBuf::from_listed_text(text, PathFlavor::Posix).expect("listed")
-            );
-            assert_ne!(
-                path,
-                AppPathBuf::parse(text, PathFlavor::Posix).expect("an escape reading")
-            );
-        }
+        assert_eq!(
+            path,
+            AppPathBuf::parse(text, PathFlavor::Posix).expect("the escape reading")
+        );
+        assert_eq!(path.wire(), text);
     }
 }

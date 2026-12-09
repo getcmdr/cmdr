@@ -123,15 +123,15 @@ fn a_folder_that_isnt_there_is_unreadable_and_a_stop_stops() {
     );
 }
 
-/// A row's folder text reaches its volume through the listed-text door on every OS: a POSIX
-/// share path (the fallback on Windows) keeps an escape-range code point literal, so the walk
+/// A row's folder text reaches its volume as the row spelled it on every OS (a POSIX share
+/// path is the fallback on Windows): an escape is the row's own address, kept as is, so the walk
 /// names the folder the row listed, and a `..` names no folder.
 #[test]
-fn a_rows_folder_text_reads_back_as_listed() {
+fn a_rows_folder_text_reaches_its_volume_as_the_row_spelled_it() {
     let escape = char::from_u32(0x10_FEC3).expect("a private-use code point");
     let listed = format!("/share/caf{escape}");
     let folder = folder_on_volume(&listed).expect("a share path");
-    assert_eq!(folder.listed_text().as_deref(), Some(listed.as_str()));
+    assert_eq!(folder.wire(), listed.as_str());
     assert!(matches!(
         folder_on_volume("/share/../x"),
         Err(MeasureError::Unreadable(_))

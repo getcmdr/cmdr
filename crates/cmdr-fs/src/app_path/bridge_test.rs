@@ -264,12 +264,12 @@ fn a_twin_row_under_a_bridge_folder_unpicks_as_the_path_form_does() {
     }
 }
 
-/// A listed row's name joins under a canonical folder to exactly what the bridge made of the
-/// `Path` join, a literal escape-range code point included (escapes aren't live, so the row
-/// holds it as text), and refuses what `ChildName` refused.
+/// A listed row's name joins under a canonical folder to exactly the text the row's own path
+/// spells, an escape included (escapes are live: a row's name is its app spelling), and
+/// refuses what `ChildName` refused.
 #[test]
 #[cfg(unix)]
-fn a_listed_name_joins_as_the_bridge_spelled_the_path_join() {
+fn a_listed_name_joins_as_its_row_text_spells_the_child() {
     let names = [
         "x",
         "caf\u{e9}.txt",
@@ -280,10 +280,14 @@ fn a_listed_name_joins_as_the_bridge_spelled_the_path_join() {
     ];
     for folder in ["/", "/top", "sftp://u@h:22/", "sftp://u@h:22/srv"] {
         for listed in names {
-            let native = AppPath::legacy_unchecked(&Path::new(folder).join(listed)).into_owned();
+            let row = if folder.ends_with('/') {
+                format!("{folder}{listed}")
+            } else {
+                format!("{folder}/{listed}")
+            };
             let name = AppName::from_listed_text(listed).expect("a plain name");
             let joined = ListedFolder::new(&bridge(folder)).join(&name).expect("joins");
-            assert_eq!(joined.as_str(), native.as_str(), "{folder:?} {listed:?}");
+            assert_eq!(joined.as_str(), row, "{folder:?} {listed:?}");
         }
     }
     assert!(matches!(AppName::from_listed_text("x"), Ok(Cow::Borrowed(_))));
@@ -292,11 +296,10 @@ fn a_listed_name_joins_as_the_bridge_spelled_the_path_join() {
     }
 }
 
-/// On every host, a listed name reads as the bridge's own name door reads the same text
-/// (`AppNameBuf::from_native_os`), an escape-range code point of either alphabet included, so
-/// the walk's typed join and a `Path` join through the bridge spell one name.
+/// On every host, a listed name's text is its own app spelling, borrowed, an escape of either
+/// alphabet included: the walk's typed join spells the name its row carries.
 #[test]
-fn a_listed_name_spells_as_the_bridges_name_door_on_every_host() {
+fn a_listed_name_is_its_own_app_spelling_on_every_host() {
     for listed in [
         "x",
         "caf\u{e9}.txt",
@@ -307,50 +310,46 @@ fn a_listed_name_spells_as_the_bridges_name_door_on_every_host() {
         "a b",
     ] {
         let name = AppName::from_listed_text(listed).expect("a plain name");
-        let door = AppNameBuf::from_native_os(std::ffi::OsStr::new(listed)).expect("a plain name");
-        assert_eq!(name.as_str(), door.as_str(), "{listed:?}");
+        assert!(matches!(name, Cow::Borrowed(_)), "{listed:?}");
+        assert_eq!(name.as_str(), listed, "{listed:?}");
     }
 }
 
-/// #1310's one door, pinned on every host: a backend's listed path text, the bridge's value of
-/// the same text, and the wire's (`from_literal_store` through the host's namer) are one
-/// value, and [`listed_text`] gives the listed text back from it, an escape-range code point
-/// of either alphabet included. So a name listed with one reaches its server as listed,
-/// whichever door the app's value came through.
+/// #1310's per-backend door, pinned on every host: a backend's listed path text spells through
+/// its own alphabet, reads back as listed through the same alphabet, and the wire round-trips
+/// it (`from_text` of its `wire()`), an escape-range code point of either alphabet included. So
+/// a name listed with one reaches its server as listed, whichever door the app's value came
+/// through. The operation log's pre-flip rows (`from_literal_store` through the volume's namer)
+/// spell the same value.
 #[test]
-fn a_listed_path_spells_as_the_bridge_and_the_wire_and_reads_back_as_listed() {
+fn a_listed_path_spells_through_its_backends_alphabet_and_round_trips_the_wire() {
     for listed in [
         "sftp://u@h:22/srv/x",
         "sftp://u@h:22/srv/x\u{10FEFF}",
         "sftp://u@h:22/srv/\u{10E800}a/caf\u{10FEC3}\u{10FEA9}",
         "mtp://mtp-0-1/65537/DCIM/\u{10FE80}\u{10EFFF}",
     ] {
-        let own = AppPathBuf::from_listed_text(listed, PathFlavor::Posix).expect("an app path");
-        let bridged = AppPath::legacy_unchecked(Path::new(listed)).into_owned();
-        let wire = AppPathBuf::from_literal_store(listed, Namer::HOST).expect("an app path");
-        assert_eq!(own.as_str(), bridged.as_str(), "{listed:?}: bridge");
-        assert_eq!(own, wire, "{listed:?}: wire");
-        assert_eq!(listed_text(own.as_str()).as_deref(), Some(listed), "{listed:?}: back");
-        // The operation log escapes a pre-live row through the VOLUME's namer, which may be
-        // the other alphabet: it reads back as listed too.
         for namer in [Namer::Bytes, Namer::Units] {
-            let row = AppPathBuf::from_literal_store(listed, namer).expect("an app path");
+            let own = AppPathBuf::from_native_text(listed, namer, PathFlavor::Posix).expect("an app path");
             assert_eq!(
-                listed_text(row.as_str()).as_deref(),
+                own.native_text_in(namer).as_deref(),
                 Some(listed),
-                "{listed:?} {namer:?}"
+                "{listed:?} {namer:?}: back"
             );
+            let wire = AppPathBuf::from_text(&own.wire()).expect("an app path");
+            assert_eq!(own, wire, "{listed:?} {namer:?}: wire");
+            let row = AppPathBuf::from_literal_store(listed, namer).expect("an app path");
+            assert_eq!(own, row, "{listed:?} {namer:?}: a pre-flip row");
         }
     }
 }
 
-/// A walker's door for a listing row's own path (`FileEntry.path`): for canonical text it's
-/// the bridge's value of the same text, byte for byte and borrowed when plain, on every host,
-/// a literal escape-range code point included, and a POSIX volume's `/x` stays POSIX on
-/// Windows. Any other row (an archive's relative one, a loose spelling, a Windows archive's
-/// native one) is the bridge value it always was; only a climb is refused.
+/// A walker's door for a listing row's own path (`FileEntry.path`): canonical text is its own
+/// value, byte for byte and borrowed, on every host, an escape included, and a POSIX volume's
+/// `/x` stays POSIX on Windows. Any other row (an archive's relative one, a loose spelling, a
+/// Windows archive's native one) is the bridge value it always was; only a climb is refused.
 #[test]
-fn a_listed_row_reads_as_the_bridge_reads_it_and_refuses_a_climb() {
+fn a_listed_row_reads_as_its_own_text_and_refuses_a_climb() {
     for listed in [
         "/",
         "/t0/nested/deep.txt",
@@ -362,12 +361,12 @@ fn a_listed_row_reads_as_the_bridge_reads_it_and_refuses_a_climb() {
         "mtp://mtp-0-1/65537/DCIM/IMG_1.JPG",
     ] {
         let row = AppPath::from_listed_row(listed).unwrap_or_else(|e| panic!("{listed:?}: {e}"));
-        assert_eq!(row.as_str(), bridge(listed).as_str(), "{listed:?}");
+        assert!(matches!(row, Cow::Borrowed(_)), "{listed:?}");
+        assert_eq!(row.as_str(), listed, "{listed:?}");
     }
-    assert!(matches!(AppPath::from_listed_row("/t0/nested"), Ok(Cow::Borrowed(_))));
     for loose in ["dir/drop.txt", "a", "dir/caf\u{10FEE9}", "/a//b/", "C:\\x\\a.zip\\dir"] {
         let row = AppPath::from_listed_row(loose).unwrap_or_else(|e| panic!("{loose:?}: {e}"));
-        assert_eq!(row.as_str(), bridge(loose).as_str(), "{loose:?}");
+        assert_eq!(row.as_str(), loose, "{loose:?}");
     }
     for refused in ["", "../x", "a/../b", "/a/../b", "sftp://u@h:22/srv/../x"] {
         assert!(AppPath::from_listed_row(refused).is_err(), "{refused:?}");
@@ -396,23 +395,5 @@ fn a_backslash_climbs_only_where_the_rows_host_separates_with_it() {
             AppPath::from_listed_row_as(native, PathFlavor::Posix).is_ok(),
             "{native:?}"
         );
-    }
-}
-
-/// [`listed_text`] refuses what no listed name escapes to: a live escape, both alphabets in
-/// one text, and escapes that aren't the literal spelling of what they decode to (the bytes
-/// of `é`, a look-alike of `café`).
-#[test]
-fn listed_text_refuses_what_no_listed_name_escapes_to() {
-    assert_eq!(listed_text("plain").as_deref(), Some("plain"));
-    assert!(matches!(listed_text("plain"), Some(Cow::Borrowed(_))));
-    for refused in [
-        "caf\u{10FEE9}",
-        "x\u{10FEFF}",
-        "\u{10E800}",
-        "caf\u{10FEC3}\u{10FEA9}",
-        "\u{10FE80}\u{10E800}",
-    ] {
-        assert_eq!(listed_text(refused), None, "{refused:?}");
     }
 }

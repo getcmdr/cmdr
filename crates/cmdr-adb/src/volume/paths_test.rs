@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
+use cmdr_fs::app_path::{AppPathBuf, Namer, PathFlavor};
 use cmdr_fs::volume::{VolumeError, anchor_at_root};
 
 use super::{device_file_name, join_device_path};
@@ -167,14 +167,15 @@ fn joining_never_doubles_the_root_slash() {
 }
 
 /// #1310: a name the device lists with an escape-range code point is reached as listed: the
-/// row's text through the app's door (the listed-text one, which the wire and the bridge
-/// spell alike), and what the listing-cache patcher spells comes back the same value.
+/// row's path through the server's own alphabet (bytes) and back over the wire, and what the
+/// listing patcher spells comes back the same value.
 #[test]
 fn a_listed_escape_range_name_reaches_the_device_as_listed() {
     let volume = detached_volume();
     let listed = "/sdcard/x\u{10FEFF}/caf\u{10FEC3}\u{10FEA9}";
     let row = volume.app_text_of(listed).expect("a row");
-    let sent = AppPathBuf::from_listed_text(&row, PathFlavor::Posix).expect("an app path");
+    let own = AppPathBuf::from_native_text(&row, Namer::Bytes, PathFlavor::Posix).expect("the row's path");
+    let sent = AppPathBuf::from_text(&own.wire()).expect("an app path");
     assert_eq!(volume.to_device_path(&sent).unwrap(), listed);
     assert_eq!(volume.display_path_for(&sent), Some(sent.clone()));
 }

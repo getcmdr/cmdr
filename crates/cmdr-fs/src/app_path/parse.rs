@@ -260,17 +260,6 @@ impl AppPathBuf {
         Self::from_wire(&escape::literal(text, namer))
     }
 
-    /// A path a backend spelled from its own listing's text, read as app spelling
-    /// ([`Self::parse`]). ❗ Transitional: a backend spells its text through its own alphabet
-    /// ([`Self::from_native_text`]); this goes with the pins that still name it.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::parse`].
-    pub fn from_listed_text(text: &str, flavor: PathFlavor) -> Result<AppPathBuf, NotAnAppPath> {
-        Self::parse(text, flavor)
-    }
-
     /// Path text from outside the app that a machine handed over (an MCP tool's argument, a
     /// deep link, a CLI argument), every name LITERAL: `.` names drop, on Windows `\` and `/`
     /// both separate, and every escape-range code point is literal text, escaped through

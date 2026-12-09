@@ -163,17 +163,17 @@ fn a_walk_over_a_share_descends_where_the_volume_says() {
 }
 
 /// A walk over a share lists a folder the server names with an escape-range code point
-/// (a literal U+10FEFF) through the listed-text door, as the backend decodes every path it's
-/// asked about (#1310), so the folder's contents are indexed and the scope converges. Read as
-/// app spelling, U+10FEFF names the byte `0xFF`, which the server never listed (#1355).
+/// (a literal U+10FEFF) by its row's name, which the backend spelled through its own alphabet
+/// and decodes back (#1310), so the folder's contents are indexed and the scope converges. The
+/// literal text read as app spelling names the byte `0xFF`, which the server never listed (#1355).
 #[test]
 fn a_walk_over_a_share_lists_a_folder_named_with_an_escape_range_code_point() {
-    use crate::indexing::network_scanner::listed_text_volume::ListedTextVolume;
+    use crate::indexing::network_scanner::bytes_named_volume::{BytesNamedVolume, spelled};
 
-    let listed = "x\u{10FEFF}";
+    let listed = spelled("x\u{10FEFF}");
     let share = Share::with_volume("cover-share-escape-name-test", |root| {
         let t = Tree(root.to_string());
-        Arc::new(ListedTextVolume::new(
+        Arc::new(BytesNamedVolume::new(
             InMemoryVolume::with_entries(
                 "Share",
                 vec![
