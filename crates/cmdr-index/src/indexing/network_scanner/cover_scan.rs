@@ -262,7 +262,7 @@ pub(crate) async fn cover_volume_subtree(
         let mut taken = existing_children(&conn, dir_id)?;
 
         for entry in entries {
-            let folded = normalize_for_comparison(&entry.name.wire());
+            let folded = normalize_for_comparison(&crate::indexing::paths::app_text::stored_name(&entry.name));
             match taken.get(&folded).copied() {
                 // A row the index already holds. A directory among them is descended
                 // into with the id it already has, so the ground below it converges
@@ -331,7 +331,7 @@ pub(crate) async fn cover_volume_subtree(
                 EntryRow {
                     id,
                     parent_id: dir_id,
-                    name: entry.name.wire().into_owned(),
+                    name: crate::indexing::paths::app_text::stored_name(&entry.name).into_owned(),
                     is_directory: is_dir,
                     is_symlink,
                     logical_size,
@@ -375,9 +375,10 @@ pub(super) fn resolve_root_id(
     space: &IndexPathSpace,
     root: &AppPath,
 ) -> Result<i64, VolumeScanError> {
-    // A cover root came FROM stored text (`app_text::app_path_of`), so its own text is the
-    // index's spelling; ❌ not `stored_text`, which is for a volume's root and would read a
-    // row's literal escape-range code point as an escape.
+    // A cover root came FROM stored text (`app_text::app_path_of`, borrowed), so its wire
+    // text is that stored text back; once escapes are live it's `stored_text` too. ❌ Not
+    // `stored_text` while they're off: the borrowed spelling reads a row's literal
+    // escape-range code point as an escape, which the lossy decode would respell.
     let absolute = space.absolute(&root.wire());
     let index_relative = space
         .index_relative(&absolute)

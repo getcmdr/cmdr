@@ -23,8 +23,8 @@ is the canonical owner of `IndexPathSpace` and the read-side path transforms.
   its index); ❌ never split an `adb://` or server path by hand: `adb_serial_of_path` and `server_of_path`
   (`cmdr_fs::volume`) are the one splits.
 - **`trust_inode` nulls the inode on a FAT/exFAT drive** (`inodes_trustworthy == false`): a derived, unstable inode must
-  never reach the index and drive the local rename pre-pass into a false `MoveEntryV2`. See `../transports/CLAUDE.md`
-  for where the flag is resolved.
+  never reach the index and drive the local rename pre-pass into a false `MoveEntryV2` (flag:
+  `../transports/CLAUDE.md`).
 - **Route by what's REGISTERED, never a path/id substring.** `volume_id_for_local_path` fast-rejects with
   `is_on_mounted_external_volume` so a cloud-drive folder in the home dir stays on `root` and keeps its sizes. A mount
   INSIDE the boot tree routes to its own id off the same `scanner::boot_tree_mounts` set the boot scan cuts at: ❌ never
@@ -35,11 +35,11 @@ is the canonical owner of `IndexPathSpace` and the read-side path transforms.
 - `routing.rs` — asked by volume id (the read side): `volume_id_for_local_path` (path → owning volume),
   `index_read_path[_pure]` + `mtp_index_relative_path`, `exclusion_scope_for_volume`.
 - `path_space.rs` — `IndexPathSpace`, the space the local scan / reconcile / live pipeline holds.
-- `app_text.rs` — the ONE set of crossings between a volume's app path and the index: `stored_text` (the text stores and
-  strips compare, byte for byte the old lossy spelling), `native_root` (`None` for `mtp://`/`adb://`), `app_path_of`
-  (stored text back to an app path for a trait walk), `local_path` (stored text to any local OS call), `native_text` /
-  `native_name` (the local pipeline's way up: `D:/x` on Windows). ❌ No `to_string_lossy` on a path headed for index
-  text, no `Path::join` on a share's path: `DETAILS.md` § "App paths at the edges".
+- `app_text.rs` — every crossing between an app path and the index: `stored_text` / `stored_name` (the ONE key function
+  for every index key: lossy while escapes are off, `wire()` once live), `native_root` (`None` for `mtp://`/`adb://`),
+  `app_path_of` (stored text back to an app path for a trait walk), `local_path` (stored text to any local OS call),
+  `native_text` / `native_name` (the local pipeline's way up: `D:/x` on Windows). ❌ No `to_string_lossy` on a path
+  headed for index text, no `Path::join` on a share's path: `DETAILS.md` § "App paths at the edges".
 - `path_prefix.rs` — component-aware absolute-path prefix tests (`/a/bc` is never a child of `/a/b`): the predicates
   (`is_strict_descendant`, `is_at_or_under`) and their lookup forms for a keyed collection (`self_and_ancestors`,
   `descendant_range_prefix`), plus `compute_parent_path`, `collect_ancestor_paths`, and `with_ancestor_closure` (origins

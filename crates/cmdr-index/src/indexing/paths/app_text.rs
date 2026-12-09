@@ -2,33 +2,66 @@
 //! what the index holds: the TEXT its stores, path spaces, and exclusion rules compare, and
 //! the NATIVE path its local walker and watcher open.
 //!
-//! The index keeps text in its stores (`volume_path` meta, mount roots, read-side strips),
-//! and that text is the lossy spelling it has always stored. Until escapes go live
-//! (`cmdr_fs::app_path::ESCAPES_LIVE`, the app path plan's milestone 10f) only the transition
-//! bridge spells one, for a mount point that isn't Unicode text, so [`stored_text`] decodes
-//! it back to today's bytes: byte for byte what `as_std_legacy().to_string_lossy()` answered.
-//! At 10f it becomes the root's own text.
+//! The index keeps text in its stores (rows, `volume_path` meta, mount roots, read-side
+//! strips), and [`stored_text`] / [`stored_name`] are the ONE key function for all of it.
+//! While escapes are off (`cmdr_fs::app_path::ESCAPES_LIVE`) only the transition bridge
+//! spells one, for a mount point that isn't Unicode text, so they decode it back to the lossy
+//! spelling the index always stored: byte for byte what `as_std_legacy().to_string_lossy()`
+//! answered. Once escapes are live they answer `wire()`, the canonical escaped text a pane
+//! sends, so the flip changes one const and no row migrates.
 
 use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathFlavor};
 use cmdr_fs::log_private::LogPrivate;
 
-/// The text the index stores and compares for `path`: its own text, or, for one holding an
-/// escape, the lossy spelling of the native name it stands for, as the index stored it
-/// before app paths: U+FFFD per invalid byte (a Unix name's byte escapes, the only ones a
-/// Unix host spells) or per unpaired surrogate (a Windows name's unit escapes). Pure, so
-/// one body on every host: each escape decodes through its own alphabet, and text mixing
+/// The text the index stores and compares for `path`, the key of every index key that
+/// starts from an app path: a volume's root (its `volume_path` meta, its mount-root strip
+/// on the read side and in `IndexPathSpace`) and a scan root (`ScanContext::new`). Rows
+/// written from a listed name key through [`stored_name`], the same rule for one name.
+///
+/// Once escapes are live, `path.wire()`: the canonical escaped text, which is what a pane
+/// sends and what every escaped row name is stored as. Until then its own text, or, for one
+/// holding an escape, the lossy spelling of the native name it stands for, as the index
+/// stored it before app paths: U+FFFD per invalid byte (a Unix name's byte escapes, the only
+/// ones a Unix host spells) or per unpaired surrogate (a Windows name's unit escapes). Pure,
+/// so one body on every host: each escape decodes through its own alphabet, and text mixing
 /// both, which no namer makes, stays as it is.
 pub(crate) fn stored_text(path: &AppPath) -> Cow<'_, str> {
+    if cmdr_fs::app_path::ESCAPES_LIVE {
+        return path.wire();
+    }
     #[expect(
         clippy::disallowed_methods,
         reason = "store writer: the index stores the own spelling with its escapes decoded here, lossy, as it stored them before app paths"
     )]
     let text = path.as_str();
+    lossy_while_off(text)
+}
+
+/// [`stored_text`] for one listed name (`FileEntry.name`), the text a trait walk's row is
+/// keyed by: `name.wire()` once escapes are live, until then the same lossy decode. For
+/// every name a backend lists while escapes are off that IS `name.wire()` (no listed name
+/// holds a byte or unit escape yet, and a literal escape-range code point decodes back to
+/// itself), so the rows keep their bytes.
+pub(crate) fn stored_name(name: &AppName) -> Cow<'_, str> {
+    if cmdr_fs::app_path::ESCAPES_LIVE {
+        return name.wire();
+    }
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "store writer: a row's name is stored as its own spelling with its escapes decoded here, lossy, as the index stored them before app paths"
+    )]
+    let text = name.as_str();
+    lossy_while_off(text)
+}
+
+/// The off half of [`stored_text`] and [`stored_name`]: `text` (an own spelling) with each
+/// escape decoded through its alphabet, lossy.
+fn lossy_while_off(text: &str) -> Cow<'_, str> {
     match cmdr_fs::app_path::unescape_bytes(text) {
         Ok(Cow::Borrowed(_)) => Cow::Borrowed(text),
         Ok(Cow::Owned(bytes)) => Cow::Owned(String::from_utf8_lossy(&bytes).into_owned()),

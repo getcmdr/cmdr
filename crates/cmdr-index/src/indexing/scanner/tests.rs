@@ -892,6 +892,39 @@ fn scan_context_subtree_resolves_actual_id() {
     assert_eq!(ctx.lookup_parent(subtree_root), Some(noname_id));
 }
 
+/// A scan root the transition bridge escaped (a folder whose name isn't Unicode text, as a
+/// Linux mount can be) resolves to the row its `stored_text` names, the one key every row,
+/// mount-root strip, and read of the index uses. Keyed by its own escaped spelling, it named
+/// a row no walk ever wrote, and a subtree scan of it failed to start.
+#[test]
+fn a_bridge_escaped_scan_root_resolves_to_the_row_its_stored_text_names() {
+    use crate::indexing::paths::app_text::stored_text;
+    use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
+    use std::sync::Arc;
+    use std::sync::atomic::AtomicI64;
+
+    let dir = tempfile::tempdir().expect("temp dir");
+    let db_path = dir.path().join("test-ctx-bridge.db");
+    let _store = IndexStore::open(&db_path).expect("open store");
+    let conn = IndexStore::open_write_connection(&db_path).unwrap();
+
+    // The byte escape the bridge (`legacy_unchecked`) spells for a non-UTF-8 mount point,
+    // through the typed door, which spells it the same.
+    let root = AppPathBuf::from_native_posix(b"/Volumes/caf\xe9", PathFlavor::Posix).expect("an absolute path");
+    assert!(root.holds_escape(), "the byte is spelled as an escape");
+
+    // The rows, keyed as the index keys them: by the root's stored text, one name at a time.
+    let stored = stored_text(&root).into_owned();
+    let mut parent = ROOT_ID;
+    for name in stored.trim_start_matches('/').split('/') {
+        parent = IndexStore::insert_entry_v2(&conn, parent, name, true, false, None, None, None, None).unwrap();
+    }
+
+    let next_id = Arc::new(AtomicI64::new(IndexStore::get_next_id(&conn).unwrap()));
+    let ctx = ScanContext::new(&conn, &root, false, next_id).expect("the scan root resolves");
+    assert_eq!(ctx.lookup_parent(&root), Some(parent));
+}
+
 /// Sum every stored row's `physical_size` (NULLs count as 0), matching how the
 /// aggregator treats per-entry physical bytes.
 #[cfg(unix)]

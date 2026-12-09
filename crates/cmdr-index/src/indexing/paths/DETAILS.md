@@ -175,10 +175,21 @@ spaces, claims, and exclusion scopes compare strings. `app_text.rs` holds every 
 does `std::path` arithmetic on a share's path (on Windows `Path::join` put a `\` into `sftp://…` and `/Volumes/…` text,
 and `Path::file_name` split on one).
 
-- **Root, app path → text**: `stored_text`. A root's own text, or, for a root the transition bridge escaped (a mount
-  point that isn't Unicode text; no escape is live before `cmdr_fs::app_path::ESCAPES_LIVE`), the lossy spelling the
-  index always stored: byte for byte `as_std_legacy().to_string_lossy()` (verified on macOS 27, 2,000,000 generated
-  roots, 0 differences, a throwaway harness, 2026-11-21).
+- **App path → stored text, the ONE key function**: `stored_text` for a path, `stored_name` for one listed name. Every
+  index key that starts from an app path goes through it: a volume's root (`volume_path` meta, the mount-root strip in
+  `IndexPathSpace` and `index_read_path`), a scan root (`store::ScanContext::new`), and every row a trait walk writes or
+  compares (`network_scanner`'s full, cover, and reconcile walks). While `cmdr_fs::app_path::ESCAPES_LIVE` is off it's
+  the own text, or, for a root the transition bridge escaped (a mount point that isn't Unicode text), the lossy spelling
+  the index always stored: byte for byte `as_std_legacy().to_string_lossy()` (verified on macOS 27, 2,000,000 generated
+  roots, 0 differences, a throwaway harness, 2026-11-21). For every name a backend lists while off, that's
+  `name.wire()`, so rows keep their bytes. Once live it's `wire()`, the canonical escaped text a pane sends, so the flip
+  changes one const and migrates no row (an escaped name's row is one remove and one add, then convergence).
+  - **Decision/Why one function**: the scan root used to key by its own escaped spelling while rows and strips used the
+    lossy one, so a bridge-escaped subtree root on Linux resolved to a row no walk wrote (pinned by
+    `a_bridge_escaped_scan_root_resolves_to_the_row_its_stored_text_names`, `../scanner/tests.rs`).
+  - **The read side and a cover root take a pane's WIRE text**, which is the key as is once live. While off, a pane path
+    under a bridge-escaped mount root spells the escape and the stored root the U+FFFD, so it misses until the flip;
+    text alone can't tell that escape from a literal escape-range character, which the index keys as itself.
 - **Root, app path → native**: `native_root`, once per `IndexManager` (`../lifecycle/manager/root.rs`: `root_text`,
   `local_root`). `None` for a root no OS opens (`mtp://`, `adb://`): those volumes never run the local pipeline, so the
   space and mount questions are skipped where they used to ask `statvfs` about `mtp://…` and log a warning. Byte-exact
@@ -196,10 +207,10 @@ and `Path::file_name` split on one).
   `None`, since canonicalizing escapes respells a name (two byte escapes of `é`'s UTF-8 become `é`) and a walk would
   list a look-alike folder's children under the row (pinned by
   `a_fresh_walk_never_lists_a_look_alike_for_a_folder_spelled_with_escape_code_points`). A cover root came from stored
-  text, so its row lookup reads the app path's own text, ❌ never `stored_text`, which is for a volume's root. The same
-  text the bridge handed the volume for every canonical row but one class: a name holding a literal escape-range code
-  point, which the bridge re-escaped and the typed path keeps as the row spelled it (#1310, settled with the escape's
-  landing).
+  text, so its row lookup reads its `wire()`, the stored text back; ❌ not `stored_text` while escapes are off, whose
+  lossy decode would respell a borrowed literal escape-range character (once live the two agree). The same text the
+  bridge handed the volume for every canonical row but one class: a name holding a literal escape-range code point,
+  which the bridge re-escaped and the typed path keeps as the row spelled it (#1310, settled with the escape's landing).
 - **Child, folder + listed name**: `network_scanner::child_of`, the app path's own join. A name that isn't one plain
   name (`..`, empty, `a/b`) gives `None`, and the folder is indexed as a row, never descended: the reconcile walk used
   to ask the volume to list `dir/..`.

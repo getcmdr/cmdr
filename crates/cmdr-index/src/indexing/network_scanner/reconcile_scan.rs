@@ -264,7 +264,12 @@ pub(crate) async fn reconcile_volume_via_trait(
         let folder_nodes: HashMap<String, Option<ListedNode>> = entries
             .iter()
             .filter(|entry| entry.is_directory)
-            .map(|entry| (entry.name.wire().into_owned(), entry.node_id))
+            .map(|entry| {
+                (
+                    crate::indexing::paths::app_text::stored_name(&entry.name).into_owned(),
+                    entry.node_id,
+                )
+            })
             .collect();
 
         // Normalize the live listing into source-agnostic `LiveChild`s.
@@ -289,7 +294,7 @@ pub(crate) async fn reconcile_volume_via_trait(
                 progress.dirs_found.fetch_add(1, Ordering::Relaxed);
             }
             live_children.push(LiveChild {
-                name: entry.name.wire().into_owned(),
+                name: crate::indexing::paths::app_text::stored_name(&entry.name).into_owned(),
                 is_directory: is_dir,
                 is_symlink,
                 snap: crate::indexing::metadata::MetadataSnapshot {
