@@ -911,7 +911,7 @@ export const commands = {
   appPathsFromNative: (paths: string[]) => __TAURI_INVOKE<NativePathCrossing[]>('app_paths_from_native', { paths }),
   /**
    *  Which names the filesystem holding `dir` on `volume_id` takes
-   *  (`cmdr_operations::Operations::name_rules_in_folder`), for the rename editor's and the
+   *  (`cmdr_operations::Operations::naming_in_folder`), for the rename editor's and the
    *  New folder dialog's keystroke checks (asked once per editor), and the transfer
    *  dialog's destination (asked as the typed path settles). The create, rename, or
    *  transfer itself meets the destination's refusals again, so a slow answer (2 s, a
@@ -2460,7 +2460,7 @@ export const commands = {
     ),
   /**
    *  Renames `from` to what the person made of its shown name in the inline editor
-   *  (`edited_name`): the backend builds the target (`Operations::edited_rename_target`, over
+   *  (`edited_name`): the backend builds the target (`RenameTarget::edited_name`, over
    *  `AppNameBuf::from_edit`), so what they left untouched keeps its spelling and an escaped
    *  name never lands as its U+FFFD look-alike. When `force` is true, proceeds even if the
    *  destination exists.

@@ -212,7 +212,7 @@ fn spawn_scan(
 const NAME_RULES_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// The name rules of the folder every row renames in, the same answer every other rename
-/// meets (`Operations::name_rules_in_folder`).
+/// meets (`Operations::naming_in_folder`).
 async fn folder_name_rules(proposal: &RenameProposal) -> NameRules {
     let (Ok(engine), Some(row)) = (crate::operations_host::operations(), proposal.rows.first()) else {
         return NameRules::POSIX;
@@ -221,7 +221,7 @@ async fn folder_name_rules(proposal: &RenameProposal) -> NameRules {
     let engine = engine.clone();
     let volume_id = proposal.volume_id.clone();
     cmdr_fs::deadline::blocking_with_timeout(NAME_RULES_TIMEOUT, NameRules::POSIX, move || {
-        engine.name_rules_in_folder(&volume_id, folder.as_deref())
+        engine.naming_in_folder(&volume_id, folder.as_deref()).0
     })
     .await
 }

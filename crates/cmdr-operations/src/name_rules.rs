@@ -264,6 +264,19 @@ pub(crate) fn ends_in_dot_name(path: &AppPath) -> bool {
 }
 
 impl crate::Operations {
+    /// How the folder `dir` on `volume_id` names things: the names its filesystem takes and
+    /// warns about ([`Self::name_rules_in_folder`]), and the alphabet its volume spells names
+    /// in (`Volume::namer`), which a piece of text a person typed into a new name is read
+    /// literally through (`app_path::typed_spelling`). One question, so a host building new
+    /// names from typed text (Multi-Rename's sheet) asks once; a pair, so the crate's root
+    /// promises no new type for it. ❗ Blocks as [`Self::name_rules_in_folder`] does.
+    pub fn naming_in_folder(&self, volume_id: &str, dir: Option<&AppPath>) -> (NameRules, cmdr_fs::app_path::Namer) {
+        (
+            self.name_rules_in_folder(volume_id, dir),
+            self.namer_of_volume(volume_id),
+        )
+    }
+
     /// The name rules of the filesystem holding `dir` on `volume_id`, a folder the host
     /// holds as an app path (a pane's, a proposal row's parent, a destination box's anchored
     /// text): what the engine's own create and rename checks apply (`name_rules_in`), for a
@@ -275,7 +288,7 @@ impl crate::Operations {
     /// ❗ Blocks for one local mount probe, so ❌ never call it on an async worker:
     /// Multi-Rename's open already runs on the blocking pool, and the IPC command
     /// hands it one.
-    pub fn name_rules_in_folder(&self, volume_id: &str, dir: Option<&AppPath>) -> NameRules {
+    pub(crate) fn name_rules_in_folder(&self, volume_id: &str, dir: Option<&AppPath>) -> NameRules {
         let Some(native) = dir.and_then(AppPath::native_if_any) else {
             return rules_with_no_native_folder(self.host(), volume_id);
         };

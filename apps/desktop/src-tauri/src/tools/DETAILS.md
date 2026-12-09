@@ -321,7 +321,7 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   `shared_parent`) join and split by `/` on every OS. A `Path` join gave `C:/x\a.jpg` on Windows, a source the approval
   couldn't find and a swap preflight couldn't see. A name the folder can't hold as one name (a `\` under a drive folder)
   refuses typed (`nameNotJoinable`, a preflight `NameNotAllowed`), ❌ never dropped. The engines take the typed path:
-  the name rules through `Operations::name_rules_in_folder`, the git portal through `wiring::app_path_portal_serves`,
+  the name rules through `Operations::naming_in_folder`, the git portal through `wiring::app_path_portal_serves`,
   the sheet's sessions through `cmdr_multi_rename::session::session_dir` (the sheet's own crossing), and `list_dir`'s
   physical walk crosses name by name (`gate.rs::native_walk`, a `..` kept as a step up for the OS to resolve).
 

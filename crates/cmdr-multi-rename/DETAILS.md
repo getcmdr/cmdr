@@ -104,20 +104,20 @@ it today), "next step" chaining, and editing names in an editor.
   (`[N]` reads `FileEntry.name`'s `wire()`, escapes and all, so `caf\xE9.txt` keeps its byte), with pieces a person
   typed in between. `Compiled::for_volume(spec, namer)` spells every typed piece (the masks' literal text, the search,
   the replacement) literally once, in the folder's volume's alphabet (the session reads it at open through
-  `Operations::namer_of_volume`), so a pasted escape-range character is that character, ❌ never a live escape, and the
-  row's name is app spelling throughout, which `BulkRenameRow::in_folder` reads as such. A Results name is typed over
-  the name the row showed in its own spelling: `cmdr_fs::app_path::edited_spelling` keeps what the person left and reads
-  the rest literally. Pinned by `plan_test.rs`'s `a_typed_mask_piece_reads_literally_…` and
-  `a_results_name_reads_what_was_typed_literally`.
+  `Operations::naming_in_folder`, beside its name rules), so a pasted escape-range character is that character, ❌ never
+  a live escape, and the row's name is app spelling throughout, which `BulkRenameRow::in_folder` reads as such. A
+  Results name is typed over the name the row showed in its own spelling: `cmdr_fs::app_path::edited_spelling` keeps
+  what the person left and reads the rest literally. Pinned by `plan_test.rs`'s `a_typed_mask_piece_reads_literally_…`
+  and `a_results_name_reads_what_was_typed_literally`.
 
 - Row statuses: `Ready`, `Unchanged` (same name), `InvalidName` (via `validate_filename` against the folder's
-  `NameRules`, read once at open through `Operations::name_rules_in_folder`: a name the folder REFUSES, like `.` / `..`,
-  one past its length limit in its unit, or `12:30` on a stick a Linux driver writes), `Duplicate` (two rows get one
-  folded name), `TargetExists` (a sibling that STAYS holds the folded name; siblings include hidden entries), and
-  `Missing` (the session's file left the folder; set by `session.rs`, never by `plan`). A batch row renaming away frees
-  its name, so chains and swaps preview as ready. Names fold as the Mac does, so a case-sensitive volume gets
-  over-cautious statuses; a block cascades (a blocked row stays, which can block the row renaming into it) through a
-  worklist, so a long chain stays linear.
+  `NameRules`, read once at open through `Operations::naming_in_folder`: a name the folder REFUSES, like `.` / `..`, one
+  past its length limit in its unit, or `12:30` on a stick a Linux driver writes), `Duplicate` (two rows get one folded
+  name), `TargetExists` (a sibling that STAYS holds the folded name; siblings include hidden entries), and `Missing`
+  (the session's file left the folder; set by `session.rs`, never by `plan`). A batch row renaming away frees its name,
+  so chains and swaps preview as ready. Names fold as the Mac does, so a case-sensitive volume gets over-cautious
+  statuses; a block cascades (a blocked row stays, which can block the row renaming into it) through a worklist, so a
+  long chain stays linear.
 - **A ready row may carry a `warning`** (`PreviewRow::warning`, a `PortabilityWarning`): the folder takes the name but
   Windows won't read it as typed (`12:30` on a Mac's exFAT stick, `CON` on a share). It stays `Ready` and renames;
   `settle` clears the warning off any row it blocks. `PreviewCounts::not_portable` / `not_portable_on_linux` count them

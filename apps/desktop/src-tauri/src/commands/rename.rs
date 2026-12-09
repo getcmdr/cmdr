@@ -182,7 +182,7 @@ async fn check_rename_validity_with(
 }
 
 /// Renames `from` to what the person made of its shown name in the inline editor
-/// (`edited_name`): the backend builds the target (`Operations::edited_rename_target`, over
+/// (`edited_name`): the backend builds the target (`RenameTarget::edited_name`, over
 /// `AppNameBuf::from_edit`), so what they left untouched keeps its spelling and an escaped
 /// name never lands as its U+FFFD look-alike. When `force` is true, proceeds even if the
 /// destination exists.
@@ -235,7 +235,7 @@ pub(crate) async fn rename_file_replying(
     // Read at the edge as an app path, like every start's: a `..` refuses. The target is the
     // edited name over the source's own (`.` and `..` refused in the rules' own words, #1229).
     let from_path = crate::commands::wire_path::start_path(&from)?;
-    let to_path = engine.edited_rename_target(&from_path, &edited_name, &volume_id_str)?;
+    let to_path = cmdr_operations::RenameTarget::edited_name(edited_name);
 
     // Detached: the deadline bounds the FE's wait, not the rename. On MTP the
     // rename is a PTP `SetObjectPropValue`, and dropping it mid-transaction

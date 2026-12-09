@@ -594,7 +594,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
     let rules = match crate::operations_host::operations() {
         Ok(engine) => {
             let (engine, volume_id, folder) = (engine.clone(), volume_id.clone(), folder.clone());
-            tokio::task::spawn_blocking(move || engine.name_rules_in_folder(&volume_id, Some(&folder)))
+            tokio::task::spawn_blocking(move || engine.naming_in_folder(&volume_id, Some(&folder)).0)
                 .await
                 .unwrap_or(NameRules::POSIX)
         }

@@ -139,7 +139,7 @@ placed, the store isn't there) stay their own shape: there's no row to name.
 - **A stopped check answers `PreflightStopped`, ❌ never a partial row list**: everything apply trusts comes from an outcome that saw every allowed row, and an acceptance recorded after a stop could overwrite the newer check's.
 - **`LOCAL_SCANS` bounds the abandoned threads.** A stopped local scan holds its pool thread until its stat returns, so a dead mount could otherwise collect them. A remote scan awaits instead and holds no thread.
 - **The folder's name rules are a preflight check, not a plan one** (#1229). The plan boundary checks POSIX shape only
-  (`validate_destination_name`), since the rules are the destination's; preflight asks `Operations::name_rules_in_folder` once
+  (`validate_destination_name`), since the rules are the destination's; preflight asks `Operations::naming_in_folder` once
   per check (2 s, POSIX past it) and blocks a row the folder refuses (`NameNotAllowed`: too long in its unit, or a
   character its driver refuses) or warns on one it takes but won't keep portable (`NotPortable`). Apply's engine run
   checks again (`cmdr-operations`' `rename/bulk.rs::refused_rows`), so a skipped preflight can't land a refused name.

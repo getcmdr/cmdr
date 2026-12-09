@@ -45,7 +45,7 @@ pub fn get_home_folder() -> Option<String> {
 }
 
 /// Which names the filesystem holding `dir` on `volume_id` takes
-/// (`cmdr_operations::Operations::name_rules_in_folder`), for the rename editor's and the
+/// (`cmdr_operations::Operations::naming_in_folder`), for the rename editor's and the
 /// New folder dialog's keystroke checks (asked once per editor), and the transfer
 /// dialog's destination (asked as the typed path settles). The create, rename, or
 /// transfer itself meets the destination's refusals again, so a slow answer (2 s, a
@@ -77,7 +77,7 @@ pub async fn get_name_rules(volume_id: Option<String>, dir: String) -> NameRules
     let engine = engine.clone();
     // The engine probes a local folder at its native spelling (`to_native`).
     blocking_with_timeout(NAME_RULES_TIMEOUT, NameRules::POSIX, move || {
-        engine.name_rules_in_folder(&volume_id, dir.as_deref())
+        engine.naming_in_folder(&volume_id, dir.as_deref()).0
     })
     .await
 }

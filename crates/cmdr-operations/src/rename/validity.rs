@@ -174,11 +174,11 @@ impl crate::Operations {
         // untouched escape keeps its byte. A name the join refuses is no valid name.
         let namer = self.namer_of_volume(&volume_id);
         let joined = crate::wire_paths::app_child(&dir, &old_name).and_then(|old| {
-            let new = crate::RenameTarget::edited(&old, trimmed, namer).map_err(|refusal| match refusal {
+            let new = crate::RenameTarget::edited_path(&old, trimmed, namer).map_err(|refusal| match refusal {
                 crate::MutationError::NameNotAllowed { reason } => reason,
                 _ => crate::wire_paths::name_refusal(trimmed),
             })?;
-            Ok((new.into_app_path(), old))
+            Ok((new, old))
         });
         let (new_app, old_app) = match joined {
             Ok(ends) => ends,

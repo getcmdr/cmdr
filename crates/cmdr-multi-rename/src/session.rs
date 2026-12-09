@@ -213,7 +213,7 @@ impl MultiRename {
     /// rename order; `None` for every row the pane shows), read at
     /// `expected_sequence`. Refuses with `SelectionChanged` when the pane's rows
     /// aren't the listing's state any more, rather than reading them in a newer one.
-    /// ❗ Blocks for one local mount probe (`Operations::name_rules_in_folder`): call it off the async workers.
+    /// ❗ Blocks for one local mount probe (`Operations::naming_in_folder`): call it off the async workers.
     pub fn open(
         &self,
         listing_id: &str,
@@ -244,15 +244,12 @@ impl MultiRename {
         );
         let media = Arc::new(SessionMedia::seed(&session_id, dir.clone(), &names, &entries));
         // Before the sessions lock: a local folder's answer is one mount probe.
-        let (name_rules, namer) =
-            self.host()
-                .operations()
-                .map_or((NameRules::POSIX, cmdr_fs::app_path::Namer::HOST), |engine| {
-                    (
-                        engine.name_rules_in_folder(&volume_id, Some(&listed)),
-                        engine.namer_of_volume(&volume_id),
-                    )
-                });
+        let (name_rules, namer) = self
+            .host()
+            .operations()
+            .map_or((NameRules::POSIX, cmdr_fs::app_path::Namer::HOST), |engine| {
+                engine.naming_in_folder(&volume_id, Some(&listed))
+            });
         let mut sessions = self.inner.sessions.lock_ignore_poison();
         evict_to(&mut sessions, rt::now(), self.inner.max_sessions);
         sessions.insert(

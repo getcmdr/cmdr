@@ -12,10 +12,19 @@ use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, Namer, PathArithmetic};
 use super::super::mutation_error::MutationError;
 
 /// A rename's destination: an app path whose last name, as its sender spelled it, is a real
-/// name. Built only by [`RenameTarget::read`] (a sent path) and [`RenameTarget::edited`] (the
-/// rename editor's text over the source's own name).
+/// name. Built only by [`RenameTarget::read`] (a sent path) and [`RenameTarget::edited_name`]
+/// (the rename editor's text, which the rename reads over the source's own name in its
+/// volume's alphabet when it runs).
 #[derive(Debug, Clone)]
-pub struct RenameTarget(AppPathBuf);
+pub struct RenameTarget(Target);
+
+#[derive(Debug, Clone)]
+enum Target {
+    /// A path a sender spelled whole.
+    Sent(AppPathBuf),
+    /// The inline editor's text over the source's SHOWN name.
+    Edited(String),
+}
 
 impl RenameTarget {
     /// `text` (a pane's `parent/new name`) as a rename's destination, read through `read`, the
@@ -36,7 +45,27 @@ impl RenameTarget {
                 reason: cmdr_fs::validation::ValidationError::DotName,
             });
         }
-        read(text).map(Self)
+        read(text).map(|path| Self(Target::Sent(path)))
+    }
+
+    /// What a person made of the source's SHOWN name in the inline editor: the rename reads
+    /// it over the source's own name when it runs ([`Self::edited_path`], in the volume's
+    /// alphabet), so the caller needs no handle call of its own to build it.
+    pub fn edited_name(edited: impl Into<String>) -> Self {
+        Self(Target::Edited(edited.into()))
+    }
+
+    /// The destination's app path, for a rename of `from` on a volume whose names spell in
+    /// `namer`'s alphabet.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::edited_path`], for an edited name.
+    pub(crate) fn resolve(self, from: &AppPath, namer: Namer) -> Result<AppPathBuf, MutationError> {
+        match self.0 {
+            Target::Sent(path) => Ok(path),
+            Target::Edited(edited) => Self::edited_path(from, &edited, namer),
+        }
     }
 
     /// `from` renamed to what a person made of its SHOWN name (the inline editor's text,
@@ -49,24 +78,14 @@ impl RenameTarget {
     ///
     /// [`MutationError::CantRenameVolumeRoot`] for a path with no last name;
     /// [`MutationError::NameNotAllowed`] for an edit that's no plain name in `from`'s folder.
-    pub fn edited(from: &AppPath, edited: &str, namer: Namer) -> Result<Self, MutationError> {
+    pub(crate) fn edited_path(from: &AppPath, edited: &str, namer: Namer) -> Result<AppPathBuf, MutationError> {
         let (Some(folder), Some(original)) = (from.parent(), from.file_name()) else {
             return Err(MutationError::CantRenameVolumeRoot);
         };
         let refused = |reason| MutationError::NameNotAllowed { reason };
         let name = AppNameBuf::from_edit(original, edited, namer)
             .map_err(|_| refused(crate::wire_paths::name_refusal(edited)))?;
-        crate::wire_paths::named_child(folder, &name).map(Self).map_err(refused)
-    }
-
-    /// The destination's app path.
-    pub fn as_app_path(&self) -> &AppPath {
-        &self.0
-    }
-
-    /// The destination's app path, owned.
-    pub fn into_app_path(self) -> AppPathBuf {
-        self.0
+        crate::wire_paths::named_child(folder, &name).map_err(refused)
     }
 }
 
@@ -74,26 +93,11 @@ impl crate::Operations {
     /// The alphabet `volume_id`'s names spell in (`Volume::namer`), which a typed
     /// escape-range character is escaped through; this host's own for a volume that isn't
     /// registered (the local disk's answer).
-    #[must_use]
-    pub fn namer_of_volume(&self, volume_id: &str) -> Namer {
+    pub(crate) fn namer_of_volume(&self, volume_id: &str) -> Namer {
         self.host()
             .volumes()
             .get(volume_id)
             .map_or(Namer::HOST, |volume| volume.namer())
-    }
-
-    /// [`RenameTarget::edited`] in `volume_id`'s alphabet: the rename editor's target.
-    ///
-    /// # Errors
-    ///
-    /// As [`RenameTarget::edited`].
-    pub fn edited_rename_target(
-        &self,
-        from: &AppPath,
-        edited: &str,
-        volume_id: &str,
-    ) -> Result<RenameTarget, MutationError> {
-        RenameTarget::edited(from, edited, self.namer_of_volume(volume_id))
     }
 }
 
@@ -134,27 +138,24 @@ mod tests {
     fn an_edited_name_keeps_what_the_person_left_of_the_shown_one() {
         use cmdr_fs::app_path::{AppPathBuf, Namer, PathFlavor};
         let from = AppPathBuf::from_native_posix(b"/docs/caf\xE9.txt", PathFlavor::Posix).expect("a path");
-        let md = RenameTarget::edited(&from, "caf\u{FFFD}.md", Namer::Bytes).expect("a name");
-        assert_eq!(
-            md.as_app_path().to_native_posix().expect("bytes").as_ref(),
-            b"/docs/caf\xE9.md"
-        );
-        let same = RenameTarget::edited(&from, "caf\u{FFFD}.txt", Namer::Bytes).expect("a name");
-        assert_eq!(same.as_app_path(), &*from);
+        let md = RenameTarget::edited_path(&from, "caf\u{FFFD}.md", Namer::Bytes).expect("a name");
+        assert_eq!(md.to_native_posix().expect("bytes").as_ref(), b"/docs/caf\xE9.md");
+        let same = RenameTarget::edited_path(&from, "caf\u{FFFD}.txt", Namer::Bytes).expect("a name");
+        assert_eq!(same, from);
 
         let plain = as_wire("/docs/a.txt").expect("a path");
-        let renamed = RenameTarget::edited(&plain, "b c.md", Namer::Bytes).expect("a name");
-        assert_eq!(&*renamed.as_app_path().wire(), "/docs/b c.md");
+        let renamed = RenameTarget::edited_path(&plain, "b c.md", Namer::Bytes).expect("a name");
+        assert_eq!(&*renamed.wire(), "/docs/b c.md");
         for dot in [".", ".."] {
             assert!(matches!(
-                RenameTarget::edited(&plain, dot, Namer::Bytes),
+                RenameTarget::edited_path(&plain, dot, Namer::Bytes),
                 Err(MutationError::NameNotAllowed {
                     reason: cmdr_fs::validation::ValidationError::DotName
                 })
             ));
         }
         assert!(matches!(
-            RenameTarget::edited(&as_wire("/").expect("root"), "x", Namer::Bytes),
+            RenameTarget::edited_path(&as_wire("/").expect("root"), "x", Namer::Bytes),
             Err(MutationError::CantRenameVolumeRoot)
         ));
     }
@@ -167,7 +168,13 @@ mod tests {
             ("/docs/a..", "/docs/a.."),
         ] {
             let target = RenameTarget::read(text, as_wire).expect(text);
-            assert_eq!(target.as_app_path().as_str(), read);
+            assert_eq!(
+                target
+                    .resolve(cmdr_fs::app_path!("/x"), Namer::Bytes)
+                    .expect("a sent path")
+                    .as_str(),
+                read
+            );
         }
     }
 }

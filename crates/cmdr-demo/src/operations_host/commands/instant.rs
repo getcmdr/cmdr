@@ -61,15 +61,13 @@ impl DemoOperations {
             "rename_file" => {
                 let a: RenameArgs = parse(command, args)?;
                 // The target is the edited name over the source's own, as the desktop's
-                // (`Operations::edited_rename_target`): `.` and `..` refuse in the rules' words.
+                // (`RenameTarget::edited_name`): `.` and `..` refuse in the rules' words.
                 let volume_id = a.volume_id.unwrap_or_else(|| self.volume_id.clone());
-                let ends = self
-                    .wire_mutation_path(&a.from)
-                    .and_then(|from| Ok((e.edited_rename_target(&from, &a.edited_name, &volume_id)?, from)));
-                let (to, from) = match ends {
-                    Ok(ends) => ends,
+                let from = match self.wire_mutation_path(&a.from) {
+                    Ok(from) => from,
                     Err(refused) => return answer(Err::<(), _>(refused)),
                 };
+                let to = cmdr_operations::RenameTarget::edited_name(a.edited_name);
                 let engine = e.clone();
                 answer(
                     reply_within(
