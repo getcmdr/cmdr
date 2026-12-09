@@ -15,7 +15,7 @@
 //! lives in the shared [`ResticRepos`].
 
 use crate::hub::{IndexSource, RepoSlot, ResticRepos};
-use crate::path::{SnapshotRef, VIRTUAL_ENTRY_NAME, VirtualPath, child, child_text, classify, spelled, text_of};
+use crate::path::{SnapshotRef, VIRTUAL_ENTRY_NAME, VirtualPath, child, child_text, classify, text_of};
 use crate::read_stream::ResticReadStream;
 use crate::repo::{IndexedRepo, ResticError, worker_crashed};
 use crate::snapshots::{LATEST_FOLDER_NAME, Snapshot, SnapshotList};
@@ -253,7 +253,10 @@ impl ResticVolume {
 
     async fn metadata(&self, path: &AppPath) -> Result<FileEntry, VolumeError> {
         let absolute = self.absolute(path);
-        let name = spelled(absolute.file_name().unwrap_or_default()).into_owned();
+        let name = absolute
+            .file_name()
+            .map(|name| name.wire().into_owned())
+            .unwrap_or_default();
         match self.classify(path)? {
             VirtualPath::Root => {
                 FileEntry::from_listed_text(VIRTUAL_ENTRY_NAME, &absolute_text_under(&self.root, path), true, false)

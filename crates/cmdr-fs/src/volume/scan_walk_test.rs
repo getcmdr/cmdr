@@ -96,7 +96,10 @@ impl ScanSource for FakeTree {
         Box::pin(async move {
             let key = path.as_str().to_string();
             self.drop_if_armed(&key)?;
-            let name = path.file_name().map(str::to_string).unwrap_or_default();
+            let name = path
+                .file_name()
+                .map(|name| name.as_str().to_owned())
+                .unwrap_or_default();
             if self.dirs.contains_key(&key) {
                 return Ok(FileEntry::test_row(name, key, true, false));
             }

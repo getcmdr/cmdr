@@ -25,7 +25,7 @@
 //! top-level directories from the file-only bulk-skip.
 
 use crate::rt::Instant;
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -42,7 +42,7 @@ use super::super::super::types::{
 use super::super::volume_outage::{OutageAnnounce, OutageEnd, through_outages, wait_while_out};
 use super::folder_metadata::SourceFolderDates;
 use super::link_carry::LinkCarry;
-use super::listed_name::{native_text, on_volume, std_of};
+use super::listed_name::{on_volume, std_of};
 use super::scan_wait::ScanWait;
 use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_failure_after_wait};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -605,7 +605,7 @@ pub(super) async fn top_level_move_hints(
     for path in from_listing {
         // A source with no listed name of its own (a root, a trailing `..`, a name
         // that isn't UTF-8) gets no hint: the move asks `entry_kind` of it.
-        let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(native_text)) else {
+        let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(AppName::native_text)) else {
             continue;
         };
         by_parent

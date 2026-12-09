@@ -58,6 +58,7 @@ pub use platform::expand_short_names;
 #[cfg(any(test, feature = "testing"))]
 pub use reading::reading_as;
 pub use shape::is_scheme_url;
+pub(crate) use wire::native_text_of;
 
 use crate::volume::NotAChildName;
 
@@ -202,7 +203,7 @@ impl AppPath {
 
     /// The last name as a person reads it (every escape as U+FFFD), or `None` at a root.
     pub fn shown_name(&self) -> Option<Cow<'_, str>> {
-        self.file_name().map(shown_name)
+        self.file_name().map(AppName::shown)
     }
 
     /// The names under the root, outermost first (a bridge value's as `Path` lists them, a
@@ -499,6 +500,13 @@ impl AppName {
     pub fn shown(&self) -> Cow<'_, str> {
         shown_name(&self.0)
     }
+
+    /// Whether this name is `text`, ASCII case folded (an extension check: `"zip"`, `"JPG"`).
+    /// Reads the own spelling: an escape is never ASCII, so it can't match ASCII text either
+    /// way, and every other name's spelling is its text.
+    pub fn eq_ignore_ascii_case(&self, text: &str) -> bool {
+        self.0.eq_ignore_ascii_case(text)
+    }
 }
 
 impl AppNameBuf {
@@ -585,15 +593,18 @@ pub trait PathArithmetic {
     /// `twin_path::folder_of` steps over it.
     fn parent(&self) -> Option<&AppPath>;
 
-    /// The last name, or `None` at a root.
-    fn file_name(&self) -> Option<&str>;
+    /// The last name, or `None` at a root: the same type a row's name is, so no caller holds
+    /// the path's own spelling as bare text (`wire()` sends it, `shown()` shows it).
+    fn file_name(&self) -> Option<&AppName>;
 
     /// The last name's extension, as `Path::extension` reads one: after the last `.`, `None`
-    /// for a name with no `.` past its first character (`.bashrc`) and at a root.
-    fn extension(&self) -> Option<&str>;
+    /// for a name with no `.` past its first character (`.bashrc`) and at a root. A check
+    /// against a known extension reads [`AppName::eq_ignore_ascii_case`]. ❗ Empty for a name
+    /// ending in `.` (`a.`), as `Path` reads it: a part of a name to compare, ❌ never one to join.
+    fn extension(&self) -> Option<&AppName>;
 
     /// The last name without its extension, as `Path::file_stem` reads it.
-    fn file_stem(&self) -> Option<&str>;
+    fn file_stem(&self) -> Option<&AppName>;
 
     /// This path with its last name replaced by `name` (at a root, `name` under it, as
     /// `Path::with_file_name` does).
@@ -647,23 +658,24 @@ impl PathArithmetic for AppPath {
         Some(AppPath::new_unchecked(&self.0[..end]))
     }
 
-    fn file_name(&self) -> Option<&str> {
+    fn file_name(&self) -> Option<&AppName> {
         if !self.is_canonical() {
-            return lenient::read(&self.0).file_name();
+            return lenient::read(&self.0).file_name().map(AppName::new_unchecked);
         }
         let root_len = shape::root_of(&self.0).1;
         if root_len >= self.0.len() {
             return None;
         }
-        Some(&self.0[self.0.rfind('/').map_or(0, |i| i + 1).max(root_len)..])
+        let start = self.0.rfind('/').map_or(0, |i| i + 1).max(root_len);
+        Some(AppName::new_unchecked(&self.0[start..]))
     }
 
-    fn extension(&self) -> Option<&str> {
-        split_at_dot(self.file_name()?).1
+    fn extension(&self) -> Option<&AppName> {
+        split_at_dot(&self.file_name()?.0).1.map(AppName::new_unchecked)
     }
 
-    fn file_stem(&self) -> Option<&str> {
-        split_at_dot(self.file_name()?).0
+    fn file_stem(&self) -> Option<&AppName> {
+        split_at_dot(&self.file_name()?.0).0.map(AppName::new_unchecked)
     }
 
     fn with_file_name(&self, name: &AppName) -> Result<AppPathBuf, NotAnAppPath> {

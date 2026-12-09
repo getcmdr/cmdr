@@ -141,7 +141,7 @@ mod tests {
         let folder = storage_path("/Documents").expect("a storage path");
         let file = child(&folder, "a\\b 12:00.txt").expect("one plain name");
         assert_eq!(file.wire(), "/Documents/a\\b 12:00.txt");
-        assert_eq!(file.file_name(), Some("a\\b 12:00.txt"));
+        assert_eq!(file.file_name().map(AppName::wire).as_deref(), Some("a\\b 12:00.txt"));
         assert_eq!(folder_or_root(&file), folder.as_app_path());
         for name in ["", ".", "..", "a/b", "a\0b"] {
             assert_eq!(child(&folder, name), None, "{name:?}");

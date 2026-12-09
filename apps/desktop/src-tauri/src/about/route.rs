@@ -642,7 +642,9 @@ pub(crate) fn through_gathered(
     drive: Option<Drive<'_>>,
 ) -> Gathered {
     let path = resolved.location.path.clone();
-    let name = item.file_name().map_or_else(|| path.clone(), str::to_owned);
+    let name = item
+        .file_name()
+        .map_or_else(|| path.clone(), |name| name.wire().into_owned());
     let index_covers = resolved.index.live && matches!(way, Way::OsMountedShare | Way::Server);
     // The image index covers a local disk and an SMB share the person opted in
     // (`media_index`); a share's picture reads its database, never the share.
@@ -683,7 +685,7 @@ pub(crate) fn through_plan(way: Way, name: &str, is_directory: bool, caps: &Volu
         hinted_target(name, is_directory)
     };
     let extension = (target != AboutTarget::Folder)
-        .then(|| through.path.extension().map(str::to_owned))
+        .then(|| through.path.extension().map(|extension| extension.wire().into_owned()))
         .flatten();
     let mut plan = plan(PlanInput {
         target,
@@ -753,7 +755,7 @@ impl Gathered {
 /// archive sits on a local disk came from the route's pool job.
 fn archive_download(item: &AppPath, drive: Option<Drive<'_>>) -> Option<DownloadFrom> {
     let (archive_path, _inner) = cmdr_fs::archive_format::archive_boundary_candidate_at(item)?;
-    let archive = ItemText::new(archive_path.file_name()?);
+    let archive = ItemText::new(&archive_path.file_name()?.wire());
     let record = match drive {
         // A symlink in its parents into a share isn't local. The record is the archive
         // file's own xattrs, read where the OS keeps them.

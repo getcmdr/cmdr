@@ -613,7 +613,7 @@ fn build_index(path: &std::path::Path, rows: &[IndexRow]) {
         let at = crate::app_text::parse_on_volume(dir).expect("an index row is an app path");
         let parent = at.parent().map(|p| p.wire().into_owned()).unwrap_or_default();
         let parent_id = ensure_dir(conn, &parent, dir_ids, next_id);
-        let name = at.file_name().map(str::to_owned).unwrap_or_default();
+        let name = at.file_name().map(|name| name.wire().into_owned()).unwrap_or_default();
         let id = *next_id;
         *next_id += 1;
         IndexStore::insert_entry_v2_with_id(conn, id, parent_id, &name, true, false, None, None, None, None)

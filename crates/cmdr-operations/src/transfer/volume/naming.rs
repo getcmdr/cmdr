@@ -172,14 +172,10 @@ pub(super) async fn find_unique_volume_name(
 fn spelled_for(dest_volume: &Arc<dyn Volume>, path: AppPathBuf) -> AppPathBuf {
     // A name holding an escape (a Linux name that isn't UTF-8) has no text to respell,
     // as its `std::path` name had none.
-    let (Some(parent), Some(name)) = (
-        path.parent(),
-        path.file_name()
-            .filter(|name| !name.chars().any(cmdr_fs::app_path::is_escape)),
-    ) else {
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name().filter(|name| !name.holds_escape())) else {
         return path;
     };
-    match dest_volume.spell_new_name(name) {
+    match dest_volume.spell_new_name(&name.wire()) {
         Cow::Borrowed(_) => path,
         Cow::Owned(spelled) => AppName::from_listed_text(&spelled)
             .ok()
@@ -198,7 +194,7 @@ async fn holds_a_look_alike(dest_volume: &Arc<dyn Volume>, path: &AppPath) -> bo
         return false;
     };
     matches!(
-        look_alike_in(dest_volume.as_ref(), &std_of(parent), name).await,
+        look_alike_in(dest_volume.as_ref(), &std_of(parent), &name.wire()).await,
         Ok(LookAlike::One(_) | LookAlike::Several)
     )
 }

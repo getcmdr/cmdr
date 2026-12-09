@@ -356,7 +356,7 @@ fn leaf(path: &str) -> Option<String> {
 fn parent_name(path: &str) -> Option<String> {
     use cmdr_fs::app_path::PathArithmetic;
     let path = crate::app_text::parse_on_volume(path).ok()?;
-    path.parent()?.file_name().map(str::to_owned)
+    path.parent()?.file_name().map(|name| name.shown().into_owned())
 }
 
 /// Gives every row a label nothing else in the menu carries.

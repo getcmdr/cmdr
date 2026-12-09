@@ -143,7 +143,7 @@ fn every_grammar_row_holds_for_the_typed_path() {
         // Arithmetic reads as the row's host does (on macOS and Linux `//s/sh/x` is `/s/sh/x`).
         reading_as(flavor, || {
             assert_eq!(
-                typed.file_name().unwrap_or(""),
+                typed.file_name().map_or("", AppName::as_str),
                 case.basename.as_deref().unwrap_or_default(),
                 "basename of {what}"
             );
@@ -203,7 +203,11 @@ fn every_escape_row_holds() {
             );
         }
         if let Some(basename) = &case.basename {
-            assert_eq!(path.file_name(), Some(basename.as_str()), "basename of {what}");
+            assert_eq!(
+                path.file_name().map(AppName::as_str),
+                Some(basename.as_str()),
+                "basename of {what}"
+            );
             assert_eq!(
                 path_grammar::basename_in_volume(&case.path, flavor).as_ref(),
                 Some(basename),
@@ -299,11 +303,11 @@ fn parent_join_and_file_name_work_on_every_root() {
         assert_eq!(path.as_str(), text);
         reading_as(flavor, || {
             assert_eq!(path.parent().map(AppPath::as_str), parent, "parent of {text}");
-            assert_eq!(path.file_name(), file, "file name of {text}");
+            assert_eq!(path.file_name().map(AppName::as_str), file, "file name of {text}");
             assert_eq!(path.is_root(), parent.is_none(), "{text}");
             let child = path.join(name("n")).expect("a plain name joins");
             assert_eq!(child.parent(), Some(path.as_app_path()), "{text}");
-            assert_eq!(child.file_name(), Some("n"));
+            assert_eq!(child.file_name().map(AppName::as_str), Some("n"));
         });
     }
 }
@@ -328,7 +332,7 @@ fn a_pick_segment_is_a_name_and_the_parent_answers_the_pick() {
 fn backslash_and_colon_are_name_characters_on_posix_and_in_scheme_paths() {
     let path = posix("/a\\b/c:d");
     assert_eq!(path.names().collect::<Vec<_>>(), ["a\\b", "c:d"]);
-    assert_eq!(path.file_name(), Some("c:d"));
+    assert_eq!(path.file_name().map(AppName::as_str), Some("c:d"));
     assert!(AppPathBuf::parse("sftp://h/a\\b", PathFlavor::Windows).is_ok());
     reading_as(PathFlavor::Windows, || {
         assert_eq!(win("C:/x").join(name("a\\b")), Err(NotAnAppPath::Backslash));
@@ -488,6 +492,23 @@ fn a_name_is_looked_up_by_its_borrowed_form() {
 }
 
 #[test]
+fn an_extension_check_folds_ascii_case_only() {
+    let zip = posix("/d/Archive.ZiP");
+    let extension = zip.extension().expect("an extension");
+    assert!(extension.eq_ignore_ascii_case("zip"));
+    assert!(!extension.eq_ignore_ascii_case("zi"));
+    assert!(
+        !posix("/d/a.tar.gz")
+            .extension()
+            .expect("an extension")
+            .eq_ignore_ascii_case("tar.gz")
+    );
+    // An escape is never ASCII, so a name holding one matches no ASCII extension.
+    let escaped = AppPathBuf::from_listed_text("/d/a.zi\u{10FEE9}", PathFlavor::Posix).expect("a listed path");
+    assert!(!escaped.extension().expect("an extension").eq_ignore_ascii_case("zip"));
+}
+
+#[test]
 fn extension_stem_and_with_file_name_read_as_path_does() {
     for (text, stem, ext) in [
         ("/d/a.tar.gz", Some("a.tar"), Some("gz")),
@@ -497,15 +518,15 @@ fn extension_stem_and_with_file_name_read_as_path_does() {
         ("/", None, None),
     ] {
         let path = posix(text);
-        assert_eq!(path.file_stem(), stem, "{text}");
-        assert_eq!(path.extension(), ext, "{text}");
+        assert_eq!(path.file_stem().map(AppName::as_str), stem, "{text}");
+        assert_eq!(path.extension().map(AppName::as_str), ext, "{text}");
         assert_eq!(
-            path.file_stem(),
+            path.file_stem().map(AppName::as_str),
             Path::new(text).file_stem().and_then(|s| s.to_str()),
             "{text}"
         );
         assert_eq!(
-            path.extension(),
+            path.extension().map(AppName::as_str),
             Path::new(text).extension().and_then(|s| s.to_str()),
             "{text}"
         );

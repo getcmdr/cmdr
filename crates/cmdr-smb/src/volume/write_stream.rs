@@ -100,7 +100,8 @@ fn source_broke_its_length(smb_path: &str, got: u64, declared: u64) -> VolumeErr
 /// Whether `dest` is one of Cmdr's scratch names (a `.cmdr-tmp-*` staging
 /// temp), which a partial write can never make look like the user's file.
 fn is_scratch_name(dest: &AppPath) -> bool {
-    dest.file_name().is_some_and(cmdr_fs::staging::is_staging_temp_name)
+    dest.file_name()
+        .is_some_and(|name| cmdr_fs::staging::is_staging_temp_name(&name.wire()))
 }
 
 /// Whether a compound write failed AFTER the server had created the file.

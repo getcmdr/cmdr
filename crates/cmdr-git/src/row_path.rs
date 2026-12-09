@@ -95,7 +95,10 @@ impl RowPath {
     /// The last name, as a row's `name` (`""` for a root).
     pub(crate) fn file_name(&self) -> String {
         match self {
-            Self::App(path) => path.file_name().unwrap_or_default().to_string(),
+            Self::App(path) => path
+                .file_name()
+                .map(|name| name.wire().into_owned())
+                .unwrap_or_default(),
             Self::Lossy(path) => path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())

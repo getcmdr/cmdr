@@ -112,13 +112,13 @@ impl RecordingDest {
     /// case-insensitive share does. An unmatched name is returned unchanged
     /// (that's a create).
     async fn resolve(&self, path: &AppPath) -> AppPathBuf {
-        let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        let (Some(parent), Some(name)) = (path.parent(), path.file_name().map(app_path::AppName::wire)) else {
             return path.to_owned();
         };
         let Ok(entries) = self.inner.list_directory(parent, None).await else {
             return path.to_owned();
         };
-        let folded = backend_fold(name);
+        let folded = backend_fold(&name);
         for entry in entries {
             if entry.name != name && backend_fold(&entry.name.wire()) == folded {
                 return parent.join(entry.name.as_app_name()).expect("joins");

@@ -85,6 +85,38 @@ impl AppName {
     pub fn listed_text(&self) -> Option<Cow<'_, str>> {
         super::listed_text(self.spelling())
     }
+
+    /// [`AppPath::listed_row_text`] for one name.
+    pub fn listed_row_text(&self) -> Cow<'_, str> {
+        super::listed_row_name(self.spelling())
+    }
+
+    /// The native bytes this name spells ([`super::unescape_bytes`]), or for an escape that
+    /// isn't a byte (a Windows unpaired surrogate) the own spelling's UTF-8. Borrowed for a
+    /// name holding no escape. Its lossy text is what a `std::path` name's
+    /// `to_string_lossy` read.
+    pub fn native_bytes(&self) -> Cow<'_, [u8]> {
+        super::unescape_bytes(self.spelling()).unwrap_or(Cow::Borrowed(self.spelling().as_bytes()))
+    }
+
+    /// The text this name spells natively, what an extension or a name rule reads: the
+    /// name itself when it holds no escape (nearly every name), its native bytes when those
+    /// are UTF-8 (a literal escape-range code point the bridge escaped), else `None` (a
+    /// Linux name that isn't UTF-8, a Windows unpaired surrogate), as a `std::path` name's
+    /// `to_str` had none.
+    pub fn native_text(&self) -> Option<Cow<'_, str>> {
+        native_text_of(self.spelling())
+    }
+}
+
+/// [`AppName::native_text`] over one name's own spelling, for this crate's splits that scan
+/// a path's text name by name (`archive_format`).
+pub(crate) fn native_text_of(spelling: &str) -> Option<Cow<'_, str>> {
+    if !spelling.chars().any(super::is_escape) {
+        return Some(Cow::Borrowed(spelling));
+    }
+    let bytes = super::unescape_bytes(spelling).ok()?;
+    String::from_utf8(bytes.into_owned()).ok().map(Cow::Owned)
 }
 
 /// `PartialEq` between a typed value and text, both ways, by the typed value's wire text.

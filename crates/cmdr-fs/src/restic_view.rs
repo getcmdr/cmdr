@@ -45,7 +45,7 @@ pub fn restic_route_candidates(path: &AppPath) -> impl Iterator<Item = &AppPath>
     let mut at = Some(path);
     while let Some(here) = at {
         let up = here.parent();
-        if here.file_name() == Some(VIRTUAL_ENTRY_NAME)
+        if here.file_name().is_some_and(|name| name == VIRTUAL_ENTRY_NAME)
             && let Some(repo) = up
         {
             found.push(repo);

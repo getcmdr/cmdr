@@ -470,7 +470,12 @@ mod path_handle_cache_tests {
     #[test]
     fn each_twin_row_resolves_to_its_own_object_and_the_shared_name_to_neither() {
         let row = |handle| {
-            super::super::twins::picked(storage_root(), ObjectHandle(handle), "IMG_1.JPG").expect("a twin row")
+            super::super::twins::picked(
+                storage_root(),
+                ObjectHandle(handle),
+                cmdr_fs::app_path::AppName::from_app_spelling("IMG_1.JPG").expect("a name"),
+            )
+            .expect("a twin row")
         };
         let mut cache = PathHandleCache::default();
         cache.record_listing(

@@ -334,7 +334,7 @@ fn free_name(path: &str, tag: &str, taken: &impl Fn(&str) -> bool) -> String {
     let parent = app
         .parent()
         .map_or_else(|| "/".to_owned(), |parent| parent.wire().into_owned());
-    let leaf = app.file_name().unwrap_or_default().to_owned();
+    let leaf = app.file_name().map(|name| name.wire().into_owned()).unwrap_or_default();
     let (stem, ext) = match leaf.rfind('.') {
         Some(dot) if dot > 0 => (&leaf[..dot], &leaf[dot..]),
         _ => (leaf.as_str(), ""),

@@ -179,7 +179,7 @@ pub fn commit_rows_with_counts(handle: &RepoHandle, repo_root: &Path, paths: &[A
                 return None;
             }
             let short = path.file_name()?;
-            let id = resolve_commit_id(handle, short).ok()?;
+            let id = resolve_commit_id(handle, &short.wire()).ok()?;
             commit_row(&repo, &parent, id, true).ok()
         })
         .collect()

@@ -140,7 +140,7 @@ impl DemoAbout {
         let target = target_of(&entry);
         // The path's last name, as the desktop's plan reads it (`Path::extension`).
         let extension = (target == AboutTarget::File)
-            .then(|| path.extension().map(str::to_owned))
+            .then(|| path.extension().map(|extension| extension.wire().into_owned()))
             .flatten();
         let caps = VolumeCaps {
             // The bytes are in memory: reading the first and last of them is free.

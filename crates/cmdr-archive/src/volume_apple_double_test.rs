@@ -130,7 +130,7 @@ async fn a_macos_tar_carries_tags_through_the_one_pass_extract_and_on_folders() 
     while let Some(file) = extract.next_file().await.expect("next member") {
         let carried = extract.current_stream().metadata(MetadataClasses::ALL);
         if !carried.xattrs.is_empty() {
-            tagged.push(file.source_path.file_name().map(str::to_owned));
+            tagged.push(file.source_path.file_name().map(|name| name.wire().into_owned()));
         }
     }
     assert_eq!(tagged, vec![Some("tagged.txt".to_string())]);

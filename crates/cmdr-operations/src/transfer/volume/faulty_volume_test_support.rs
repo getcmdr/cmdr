@@ -162,7 +162,7 @@ impl<V: Volume + 'static> FaultyVolume<V> {
     /// The refusal for `path` when its name is over the cap.
     fn over_name_cap(&self, path: &AppPath) -> Option<VolumeError> {
         let cap = self.name_cap?;
-        let leaf = path.file_name()?.len();
+        let leaf = path.file_name()?.wire().len();
         (leaf > cap).then(|| {
             self.names_refused.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             VolumeError::InvalidName("STATUS_OBJECT_NAME_INVALID".into())

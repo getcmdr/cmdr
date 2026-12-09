@@ -37,7 +37,7 @@ pub(crate) fn lookup_candidates(paths: Vec<String>) -> Vec<String> {
             // name by the app path's own split.
             matches!(
                 crate::commands::wire_path::read_on_volume(path),
-                Ok(path) if path.file_name().is_some_and(needs_package_lookup)
+                Ok(path) if path.file_name().is_some_and(|name| needs_package_lookup(&name.wire()))
             )
         })
         .collect()

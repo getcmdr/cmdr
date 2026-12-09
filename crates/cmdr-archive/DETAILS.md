@@ -379,7 +379,7 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
   consumer that switches to it (the operations engine), as its old form goes. The typed split
   (`cmdr_fs::archive_format`'s `archive_boundary_candidate_at`, beside the `std::path` split, so the browser demo asks
   it too) reads the canonical twin's text left to right, root included, as the `std::path` split reads components, and
-  reads each name as its native text (`archive_name_text`: a byte-escaped name is checked by its decoded bytes, so a
+  reads each name as its native text (`AppName::native_text`: a byte-escaped name is checked by its decoded bytes, so a
   name that isn't UTF-8 is never an archive). The local confirm opens the archive through `native_of`. Agreement with
   the `std::path` split is the same differential run's (every canonical generated path, 0 differences), with one
   deliberate exception set aside: a match INSIDE the root (`sftp://box.zip/…`, a POSIX-host `//srv/share.zip/…` read as

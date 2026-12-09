@@ -145,7 +145,9 @@ async fn stat_via_share(share: &SelfHandle<SmbVolumeInner>, path: &AppPath) -> O
 /// the `to_display_path` result, the same conversion every other cache-facing
 /// path in this file goes through.
 async fn maybe_refresh_archive_listings(host: &VolumeHost, volume_id: &str, archive_path: &AppPath) {
-    let is_archive = archive_path.file_name().is_some_and(has_supported_archive_extension);
+    let is_archive = archive_path
+        .file_name()
+        .is_some_and(|name| has_supported_archive_extension(&name.wire()));
     if is_archive {
         host.listings().refresh_archive_listings(volume_id, archive_path).await;
     }

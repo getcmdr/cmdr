@@ -8,7 +8,7 @@
 //! volume through `bridge.rs`.
 //! `DETAILS.md` § "Byte sources".
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use std::collections::VecDeque;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -346,7 +346,7 @@ pub(super) fn open_on_volume(
     Ok(OpenedFile {
         source: Arc::new(source.reporting_replacement_to(replaced.clone())),
         total_bytes: size,
-        file_name: path.file_name().map_or_else(|| path.wire().into_owned(), str::to_owned),
+        file_name: path.file_name().map_or_else(|| path.wire(), AppName::wire).into_owned(),
     })
 }
 

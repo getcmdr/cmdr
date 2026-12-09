@@ -21,10 +21,10 @@ pub(crate) fn folder_of(path: &AppPath) -> Option<&AppPath> {
 
 /// The row path of `handle`, one of several objects in `folder` named `name`
 /// (the last name of the path they share, so already one plain name).
-pub(super) fn picked(folder: &AppPath, handle: ObjectHandle, name: &str) -> Option<AppPathBuf> {
+pub(super) fn picked(folder: &AppPath, handle: ObjectHandle, name: &AppName) -> Option<AppPathBuf> {
     let pick = twin_path::pick_segment(handle.0);
     let picked = folder.join(AppName::from_app_spelling(&pick).ok()?).ok()?;
-    picked.join(AppName::from_app_spelling(name).ok()?).ok()
+    picked.join(name).ok()
 }
 
 /// The folder `parent` names when a caller hands over a twin's row path minus

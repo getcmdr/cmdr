@@ -757,7 +757,7 @@ fn leaf(path: &Path) -> Option<Vec<u8>> {
 fn leaf_of(app: &AppPath) -> Option<Vec<u8>> {
     let name = cmdr_fs::app_path::PathArithmetic::file_name(app)?;
     // An escape that isn't bytes (a Windows unpaired surrogate) counts as its app text.
-    Some(cmdr_fs::app_path::unescape_bytes(name).map_or_else(|_| name.as_bytes().to_vec(), Cow::into_owned))
+    Some(name.native_bytes().into_owned())
 }
 
 /// The UTF-8 byte length of `path`'s last component.

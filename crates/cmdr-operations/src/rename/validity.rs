@@ -8,7 +8,7 @@
 //! counted ([`RenameValidityCheck`]), and the host prices it before the editor
 //! hears the answer.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use std::path::Path;
 
 use super::super::ScanCostFacts;
@@ -411,8 +411,8 @@ async fn found_the_source_itself(
     // Split by the app path: a POSIX server's `a\b.txt` is one name on every host.
     let ((old_app, _), (new_app, _), dir) = (ends.old, ends.new, ends.dir);
     let (Some(old_name), Some(new_name)) = (
-        old_app.file_name().and_then(crate::transfer::volume::native_text),
-        new_app.file_name().and_then(crate::transfer::volume::native_text),
+        old_app.file_name().and_then(AppName::native_text),
+        new_app.file_name().and_then(AppName::native_text),
     ) else {
         return false;
     };

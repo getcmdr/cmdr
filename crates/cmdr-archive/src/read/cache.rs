@@ -15,8 +15,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use cmdr_fs::archive_format::archive_name_text;
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::error::ArchiveError;
@@ -158,7 +157,7 @@ impl ArchiveIndexCache {
         };
         // The app spelling escapes a name that isn't text natively; read it as
         // its native text, the way the format was picked from it.
-        let name = at.path.file_name().and_then(archive_name_text).unwrap_or_default();
+        let name = at.path.file_name().and_then(AppName::native_text).unwrap_or_default();
         let open = || Ok(Arc::clone(&source));
         self.lookup(key, &name, format, password, &open, later_parts)
     }

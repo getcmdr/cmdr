@@ -38,7 +38,10 @@ fn a_source_that_is_a_root_lands_under_the_name_std_path_gave_it() {
         assert_eq!(at("/dst", "C:/", None), landed("/dst/C:"));
         assert_eq!(at("/dst", "//server/share", None), landed("/dst/share"));
     }
-    assert_eq!(own_name(app_path!("/a/b.txt")).as_deref(), Some("b.txt"));
+    assert_eq!(
+        own_name(app_path!("/a/b.txt")).as_deref().map(AppName::as_str),
+        Some("b.txt")
+    );
 }
 
 /// A chosen name is the person's pick, read as ONE name by the app path's rules on every

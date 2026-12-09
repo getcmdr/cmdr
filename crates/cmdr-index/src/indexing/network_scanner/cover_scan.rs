@@ -94,7 +94,7 @@ pub(crate) async fn cover_volume_subtree(
     // 10 TB volume), so the walk says "won't read" instead of "haven't read".
     if root
         .file_name()
-        .is_some_and(|name| !volume_walks_into(volume.as_ref(), &root, name, false))
+        .is_some_and(|name| !volume_walks_into(volume.as_ref(), &root, &name.wire(), false))
     {
         log::debug!(
             "network_scanner: not covering {} (a NAS system dir or a tree the volume keeps out of its walks); marking it as ground we won't read",

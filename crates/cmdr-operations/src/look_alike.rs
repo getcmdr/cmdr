@@ -23,7 +23,7 @@ use cmdr_fs::volume::{Volume, VolumeError};
 
 use cmdr_fs::volume::host::listings::ListingHost;
 
-use crate::transfer::volume::{native_text, std_of};
+use crate::transfer::volume::std_of;
 use crate::unique_name::sibling_in;
 use crate::wire_paths::seam_path;
 
@@ -87,7 +87,7 @@ pub(crate) fn is_look_alike_clash(source: &Path, destination: &Path) -> bool {
 pub(crate) fn folder_and_name(path: &Path) -> Option<(PathBuf, String)> {
     let app = seam_path(path);
     let (folder, name) = (app.parent()?, app.file_name()?);
-    Some((std_of(folder).into_owned(), native_text(name)?.into_owned()))
+    Some((std_of(folder).into_owned(), name.native_text()?.into_owned()))
 }
 
 /// `name`'s look-alike in `dir` on `volume`, for a caller whose exact lookup of

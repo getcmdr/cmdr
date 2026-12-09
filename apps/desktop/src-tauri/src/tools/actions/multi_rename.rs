@@ -564,7 +564,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
         .map(|p| {
             read_on_volume(p)
                 .ok()
-                .and_then(|path| path.file_name().map(str::to_owned))
+                .and_then(|path| path.file_name().map(|name| name.wire().into_owned()))
                 .ok_or_else(|| ToolError::internal(format!("'{p}' has no filename")))
         })
         .collect::<Result<_, _>>()?;

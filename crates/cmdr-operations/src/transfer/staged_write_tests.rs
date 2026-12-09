@@ -84,13 +84,13 @@ fn a_temp_beside_a_backslash_name_is_its_sibling_on_every_host() {
             "{name:?}: {temp}",
             temp = temp.wire()
         );
-        let temp_name = temp.file_name().expect("a temp has a name");
+        let temp_name = temp.file_name().expect("a temp has a name").wire();
         assert!(
             temp_name.starts_with(&format!("{name}.cmdr-tmp-")),
             "{name:?}: {temp_name:?}"
         );
         assert!(
-            cmdr_fs::staging::is_staging_temp_in_flight(temp_name),
+            cmdr_fs::staging::is_staging_temp_in_flight(&temp_name),
             "{name:?}: the pane hides the temp by its listed name"
         );
     }

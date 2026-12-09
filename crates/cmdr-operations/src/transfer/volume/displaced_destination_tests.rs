@@ -408,7 +408,7 @@ async fn an_aside_beside_a_backslash_name_is_its_sibling_on_every_host() {
             "{name:?}: {aside_app}",
             aside_app = aside_app.wire(),
         );
-        let aside_name = aside_app.file_name().expect("an aside has a name");
+        let aside_name = aside_app.file_name().expect("an aside has a name").wire();
         assert!(aside_name.contains(".cmdr-temp-"), "{name:?}: {aside_name:?}");
     }
 }

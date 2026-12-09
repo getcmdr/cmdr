@@ -261,7 +261,7 @@ fn resolve_upsert(conn: &rusqlite::Connection, upsert: &MtpUpsert) -> Option<Res
     // The storage root itself has no name and no parent: nothing to upsert. The path is
     // the app's spelling of the row; the index keys a walked row by its LISTED name, so
     // both cross back through `listed_text` (#1355). Text no device lists has no row.
-    let name = cmdr_fs::app_path::listed_text(upsert.path.file_name()?)?.into_owned();
+    let name = upsert.path.file_name()?.listed_text()?.into_owned();
     let parent_rel = upsert
         .path
         .parent()

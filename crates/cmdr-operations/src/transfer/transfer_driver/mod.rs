@@ -117,7 +117,7 @@ use std::collections::HashSet;
 use std::future::Future;
 use std::path::Path;
 
-use super::volume::{native_text, own_name};
+use super::volume::own_name;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use super::staged_write::Replaces;
@@ -366,7 +366,7 @@ pub(super) fn build_pre_skip_set(
             }
             // The source's own last name (`listed_name.rs::own_name`: a POSIX server's `a\b.txt` is
             // one name on Windows too), as the native text the conflict list names it by.
-            own_name(p).is_some_and(|own| native_text(&own).is_some_and(|text| names.contains(&*text)))
+            own_name(p).is_some_and(|own| own.native_text().is_some_and(|text| names.contains(&*text)))
         })
         .cloned()
         .collect()

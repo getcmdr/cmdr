@@ -9,7 +9,7 @@
 //! bytes on every host: a `\` or a `:` is part of a name, ❌ never a `std::path`
 //! separator or drive (on Windows `Path` would split `a\b` and read `C:` as a drive).
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, listed_row_name};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::VolumeError;
 
 use super::SmbVolume;
@@ -267,8 +267,8 @@ pub(super) fn parent_and_row_name(path: &AppPath) -> Option<(&AppPath, String)> 
 
 /// An app path's name as a listing row spells it (`listed_row_name`, `patching`'s
 /// rule, so every backend's patches name rows alike).
-pub(super) fn row_name(name: &str) -> String {
-    listed_row_name(name).into_owned()
+pub(super) fn row_name(name: &AppName) -> String {
+    name.listed_row_text().into_owned()
 }
 
 /// `smb_path` re-expressed relative to `share_root`, or `None` when it isn't

@@ -688,16 +688,16 @@ impl Volume for CaseFoldingVolume {
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let (Some(dir), Some(asked)) = (path.parent(), path.file_name()) else {
+            let (Some(dir), Some(asked)) = (path.parent(), path.file_name().map(app_path::AppName::wire)) else {
                 return self.inner.get_metadata(path).await;
             };
             let entries = self.inner.list_directory(dir, None).await?;
             let found = entries
                 .into_iter()
-                .find(|entry| entry.name.wire().eq_ignore_ascii_case(asked))
+                .find(|entry| entry.name.wire().eq_ignore_ascii_case(&asked))
                 .ok_or_else(|| VolumeError::NotFound(path.as_str().to_string()))?;
             Ok(FileEntry {
-                name: app_path::AppName::from_listed_text(asked)
+                name: app_path::AppName::from_listed_text(&asked)
                     .expect("a listed name")
                     .into_owned(),
                 ..found

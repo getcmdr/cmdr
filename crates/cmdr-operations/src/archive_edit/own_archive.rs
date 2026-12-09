@@ -1,10 +1,11 @@
 //! The refusal for an item out of an archive headed onto that archive itself
 //! (`DETAILS.md` § "Onto its own archive").
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use cmdr_fs::archive_format::{archive_name_text, has_supported_archive_extension};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::archive_format::has_supported_archive_extension;
 use cmdr_fs::volume::{RoutedKind, Volume, VolumeError};
 
 use super::super::transfer::volume::{failed_path_text, is_the_same_volume_path};
@@ -42,10 +43,14 @@ pub(crate) async fn refuse_landing_on_its_own_archive(
         return Ok(());
     }
     for source in sources {
-        let Some(leaf) = leaves.chosen_name_at(source).or_else(|| source.file_name()) else {
+        let Some(leaf) = leaves
+            .chosen_name_at(source)
+            .map(Cow::Borrowed)
+            .or_else(|| source.file_name().map(AppName::wire))
+        else {
             continue;
         };
-        let Ok(landing) = app_child(dest, leaf) else {
+        let Ok(landing) = app_child(dest, &leaf) else {
             continue;
         };
         // Every archive ABOVE the source: its own name may read as one
@@ -53,7 +58,7 @@ pub(crate) async fn refuse_landing_on_its_own_archive(
         let archives = std::iter::successors(source.parent(), |folder| folder.parent()).filter(|folder| {
             folder
                 .file_name()
-                .and_then(archive_name_text)
+                .and_then(AppName::native_text)
                 .is_some_and(|name| has_supported_archive_extension(&name))
         });
         for archive in archives {

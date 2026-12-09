@@ -82,7 +82,7 @@ pub fn leaf_name(path: &str) -> String {
     // `Path`'s (a trailing `/` or a `.` name drops); a climbing path has no last name.
     AppPath::from_listed_row(path)
         .ok()
-        .and_then(|at| at.file_name().map(str::to_owned))
+        .and_then(|at| at.file_name().map(|name| name.wire().into_owned()))
         .unwrap_or_else(|| path.to_string())
 }
 

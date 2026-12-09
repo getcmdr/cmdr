@@ -12,7 +12,7 @@ use std::borrow::Borrow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic, listed_row_name};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 
 use super::Outcome;
 use crate::local_disk::rename_exclusive as rename_local_exclusive;
@@ -271,7 +271,7 @@ impl Surface for VolumeSurface {
 
     /// The name's native text, lossy, as its `std::path` value's `to_string_lossy` read it.
     fn name_of(path: &AppPath) -> Option<String> {
-        path.file_name().map(|name| listed_row_name(name).into_owned())
+        path.file_name().map(|name| name.listed_row_text().into_owned())
     }
 
     fn log_text(path: &AppPath) -> &AppPath {

@@ -87,7 +87,7 @@ fn typed_scratch(final_path: &AppPath, scratch_name: impl FnOnce(&str) -> String
         return None;
     }
     let (folder, name) = (final_path.parent()?, final_path.file_name()?);
-    let scratch = scratch_name(name);
+    let scratch = scratch_name(&name.wire());
     let app = folder.join(AppName::from_app_spelling(&scratch).ok()?).ok()?;
     Some((app, scratch))
 }

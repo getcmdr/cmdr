@@ -507,8 +507,8 @@ pub(super) fn rename_warnings(source_path: &str, destination_name: &str) -> Vec<
     let source_name = source
         .as_deref()
         .and_then(PathArithmetic::file_name)
-        .unwrap_or(source_path);
-    if extensions_match(source_name, destination_name) {
+        .map_or(std::borrow::Cow::Borrowed(source_path), AppName::wire);
+    if extensions_match(&source_name, destination_name) {
         Vec::new()
     } else {
         vec![BulkRenameWarning::ExtensionChanged]

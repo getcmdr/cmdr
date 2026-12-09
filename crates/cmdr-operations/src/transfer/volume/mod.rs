@@ -70,7 +70,7 @@ pub(crate) use displaced_destination::{DisplacedDestination, displace_destinatio
 pub(crate) use item_identity::{is_the_same_item, is_the_same_volume_path};
 /// The one way a listed name joins under a folder (the remote zip edit's temp reap).
 pub(crate) use listed_name::{
-    ListedName, TopLevel, into_std, label_of, listed_path, native_text, on_volume, own_name, std_of, top_level,
+    ListedName, TopLevel, into_std, label_of, listed_path, on_volume, own_name, std_of, top_level,
 };
 /// Move ONE file across two volumes, staged and mid-file cancelable, with no
 /// driver above it (the operation-log rollback's cross-volume restore).

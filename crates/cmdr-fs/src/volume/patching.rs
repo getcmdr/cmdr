@@ -14,7 +14,7 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use crate::app_path::{AppNameBuf, AppPath, AppPathBuf, ListedFolder, Namer, PathArithmetic, listed_row_name};
+use crate::app_path::{AppNameBuf, AppPath, AppPathBuf, ListedFolder, Namer, PathArithmetic};
 use crate::entry::FileEntry;
 use crate::volume::host::listings::ListingHost;
 use crate::volume::scan_walk::Walking;
@@ -170,10 +170,10 @@ pub async fn patch_renamed_at(source: &dyn PatchSource, from: &AppPath, to: &App
 /// either is missing, which is the "nothing to patch" answer.
 ///
 /// Split by the app path's own arithmetic, so a remote name holding `\` stays one name on
-/// Windows. The name comes back as the backends' listings spell it ([`listed_row_name`]).
+/// Windows. The name comes back as the backends' listings spell it ([`AppName::listed_row_text`](crate::app_path::AppName::listed_row_text)).
 fn parent_and_name(source: &dyn PatchSource, path: &AppPath) -> Option<(AppPathBuf, String)> {
     let parent = source.patch_app_path(path.parent()?)?;
-    Some((parent, listed_row_name(path.file_name()?).into_owned()))
+    Some((parent, path.file_name()?.listed_row_text().into_owned()))
 }
 
 /// `name` (a backend's listed name, so any escape-range code point in it is literal) in

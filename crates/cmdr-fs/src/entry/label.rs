@@ -24,7 +24,9 @@ impl FileEntry {
         use crate::app_path::PathArithmetic as _;
         let label = label.into();
         let name = match path.file_name() {
-            Some(last) => AppName::from_app_spelling(last).map_err(NotARow::Name)?.to_owned(),
+            Some(last) => AppName::from_app_spelling(last.spelling())
+                .map_err(NotARow::Name)?
+                .to_owned(),
             None => match AppName::from_listed_text(&label) {
                 Ok(name) => name.into_owned(),
                 Err(refused) => authority_of(&path).ok_or(NotARow::Name(refused))?,

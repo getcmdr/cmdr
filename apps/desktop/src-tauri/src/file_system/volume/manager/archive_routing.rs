@@ -18,8 +18,8 @@ use crate::ignore_poison::IgnorePoison;
 use cmdr_archive::{
     ArchiveFormat, ArchiveVolume, confirm_archive_boundary_on_parent, confirm_remote_archive_boundary, format_for_name,
 };
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic, RelativeAppPathBuf};
-use cmdr_fs::archive_format::{archive_boundary_candidate_at, archive_name_text, has_supported_archive_extension};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, RelativeAppPathBuf};
+use cmdr_fs::archive_format::{archive_boundary_candidate_at, has_supported_archive_extension};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -256,7 +256,7 @@ impl VolumeManager {
         // yields `Some`; the `Zip` fallback only guards a future path shape.
         let format = zip_path
             .file_name()
-            .and_then(archive_name_text)
+            .and_then(AppName::native_text)
             .and_then(|name| format_for_name(&name))
             .unwrap_or(ArchiveFormat::Zip);
         let backing_path = zip_path.clone();
@@ -396,7 +396,7 @@ fn archive_below(view_root: &AppPath, path: &AppPath) -> Option<(AppPathBuf, Rel
             && *ancestor != view_root
             && ancestor
                 .file_name()
-                .and_then(archive_name_text)
+                .and_then(AppName::native_text)
                 .is_some_and(|name| has_supported_archive_extension(&name))
     })?;
     let inner = path.strip_prefix(archive)?.into_owned();

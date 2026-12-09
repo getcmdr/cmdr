@@ -339,8 +339,8 @@ fn job(kind: FactKind, through: Through, sub_jobs: SubJobs) -> Option<Job<AboutF
         // the name's claim, worded as one. The plan has this row only when the
         // name claims a kind.
         FactKind::RealType => Box::new(move || {
-            let extension = through.path.extension();
-            AboutFact::RealType(RealType::by_name(extension, UnknownWhy::VolumeCantTell))
+            let extension = through.path.extension().map(cmdr_fs::app_path::AppName::wire);
+            AboutFact::RealType(RealType::by_name(extension.as_deref(), UnknownWhy::VolumeCantTell))
         }),
         FactKind::Bundle
         | FactKind::Signature

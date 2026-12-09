@@ -456,10 +456,14 @@ impl Volume for MtpVolume {
             let to_parent = folder_or_root(&to_storage);
             let same_parent = folder_or_root(&from_storage) == to_parent;
 
-            let from_name = from_storage.file_name().ok_or_else(|| invalid("Invalid source path"))?;
+            let from_name = from_storage
+                .file_name()
+                .ok_or_else(|| invalid("Invalid source path"))?
+                .wire();
             let to_name = to_storage
                 .file_name()
-                .ok_or_else(|| invalid("Invalid destination path"))?;
+                .ok_or_else(|| invalid("Invalid destination path"))?
+                .wire();
             let same_name = from_name == to_name;
 
             if same_parent {
@@ -496,14 +500,14 @@ impl Volume for MtpVolume {
                 let to_parent_str = to_parent.wire();
                 let old_name_taken_there = !same_name
                     && match to.parent() {
-                        Some(folder) => match super::move_rename::sibling(folder, from_name) {
+                        Some(folder) => match super::move_rename::sibling(folder, &from_name) {
                             Some(sibling) => self.exists(&sibling).await,
                             None => true,
                         },
                         None => false,
                     };
                 if old_name_taken_there {
-                    self.rename_then_move(from, &from_storage, from_name, &to_parent_str, to_name)
+                    self.rename_then_move(from, &from_storage, &from_name, &to_parent_str, &to_name)
                         .await?;
                 } else {
                     self.manager
@@ -516,8 +520,8 @@ impl Volume for MtpVolume {
                             .rename_object(
                                 &self.device_id,
                                 self.storage_id,
-                                &super::move_rename::child_of(&to_parent_str, from_name),
-                                to_name,
+                                &super::move_rename::child_of(&to_parent_str, &from_name),
+                                &to_name,
                             )
                             .await
                             .map(|_| ())

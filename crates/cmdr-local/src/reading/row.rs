@@ -56,7 +56,7 @@ impl Row {
     /// path (`/`), or a path that climbs (`/x/link/..`).
     pub(crate) fn of(os: &Path, app: Option<&AppPath>) -> Result<Row, NotARow> {
         match app.filter(|app| rows_can_carry(app)) {
-            Some(app) => Row::from_text(app.file_name().unwrap_or(&*app.wire()), &app.wire()),
+            Some(app) => Row::from_text(&app.file_name().map_or_else(|| app.wire(), AppName::wire), &app.wire()),
             None => Row::from_text(
                 &os.file_name()
                     .map(|s| s.to_string_lossy().into_owned())

@@ -88,7 +88,6 @@ async fn walk_item(
     let volume = resolve(item).ok_or(LeftOut::VolumeGone)?;
     let volume: &dyn Volume = volume.as_ref();
     let leaf = item.file_name().ok_or(LeftOut::Unofferable)?;
-    let leaf = AppName::from_app_spelling(leaf).map_err(|_| LeftOut::Unofferable)?;
     let relative = descriptor_path(&[], &native_units(leaf)?).ok_or(LeftOut::Unofferable)?;
     let meta = volume.get_metadata(item).await?;
     entries.push(OfferedEntry {

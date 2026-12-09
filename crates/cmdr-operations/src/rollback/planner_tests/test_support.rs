@@ -382,7 +382,7 @@ pub(super) fn split(path: &str) -> (String, String) {
     let p = AppPath::from_normalized(path).expect("a canonical path");
     (
         p.parent().map(|d| d.as_str().to_owned()).unwrap_or_default(),
-        p.file_name().map(str::to_owned).unwrap_or_default(),
+        p.file_name().map(|n| n.as_str().to_owned()).unwrap_or_default(),
     )
 }
 

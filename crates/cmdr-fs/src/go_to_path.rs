@@ -128,7 +128,10 @@ async fn classify(typed: TypedPath, host: &impl GoToHost) -> GoToPathResolution 
         Some(FoundKind::File) => {
             // A path that exists has a parent except for a root, which is a folder.
             let parent_dir = path.parent().unwrap_or(&path).wire().into_owned();
-            let file_name = path.file_name().unwrap_or(&*path.wire()).to_string();
+            let file_name = path
+                .file_name()
+                .map_or_else(|| path.wire(), crate::app_path::AppName::wire)
+                .into_owned();
             GoToPathResolution::File {
                 path: path.wire().into_owned(),
                 parent_dir,

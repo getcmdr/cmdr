@@ -38,7 +38,7 @@ async fn run(events: Vec<(FileNotifyAction, &str)>, delay_for: fn(&str) -> Durat
             .collect(),
     )]);
     let stat = |path: AppPathBuf| async move {
-        let name = path.file_name()?.to_string();
+        let name = path.file_name()?.wire().into_owned();
         // allowed-test-sleep: the fake latency IS the server under test
         tokio::time::sleep(delay_for(&name)).await;
         Some(FileEntry::test_row(&name, &*path.wire(), false, false))

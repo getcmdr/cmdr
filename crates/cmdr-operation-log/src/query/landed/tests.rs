@@ -31,7 +31,7 @@ fn split(path: &str) -> (String, String) {
     let path = AppPath::from_normalized(path).expect("a canonical literal");
     (
         path.parent().expect("a folder").as_str().to_owned(),
-        path.file_name().expect("a name").to_owned(),
+        path.file_name().expect("a name").as_str().to_owned(),
     )
 }
 

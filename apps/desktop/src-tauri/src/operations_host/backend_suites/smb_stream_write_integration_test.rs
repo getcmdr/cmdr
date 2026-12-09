@@ -94,7 +94,7 @@ async fn smb_integration_write_from_stream_local_source_large_file() {
 /// sibling, joined typed under the same folder.
 fn temp_beside(final_path: &AppPath) -> AppPathBuf {
     let name = final_path.file_name().expect("a file, not a root");
-    let temp = cmdr_fs::staging::temp_sibling_name(name);
+    let temp = cmdr_fs::staging::temp_sibling_name(&name.wire());
     let temp = AppName::from_app_spelling(&temp).expect("a temp's name is one name");
     final_path
         .parent()

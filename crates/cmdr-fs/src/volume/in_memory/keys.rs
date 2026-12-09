@@ -117,7 +117,7 @@ pub(super) fn shown(path: &AppPath) -> String {
 
 /// `path`'s last name, as a listing shows it (empty at a root).
 pub(super) fn name_of(path: &AppPath) -> String {
-    path.file_name().map(lossy).unwrap_or_default()
+    path.file_name().map(|name| lossy(name.spelling())).unwrap_or_default()
 }
 
 /// The row an entry at `path` lists as: its [`name_of`] and [`shown`] text through the listed

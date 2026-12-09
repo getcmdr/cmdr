@@ -84,7 +84,7 @@ impl TagWrites {
                         .unwrap_or_default(),
                     source_name: path
                         .and_then(PathArithmetic::file_name)
-                        .map(str::to_owned)
+                        .map(|name| name.wire().into_owned())
                         .unwrap_or_default(),
                     dest_volume_id: None,
                     dest_dir: None,

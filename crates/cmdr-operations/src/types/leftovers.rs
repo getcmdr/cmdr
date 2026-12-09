@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use cmdr_fs::app_path::{AppPathBuf, PathArithmetic, listed_row_name};
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use serde::{Deserialize, Serialize};
 
 /// One group of Cmdr's own unfinished `.cmdr-tmp-*` writes that a stop's
@@ -103,6 +103,6 @@ impl LeftoverPath for PathBuf {
 impl LeftoverPath for AppPathBuf {
     /// The native name's lossy text, as its `std::path` value's `to_string_lossy` read it.
     fn shown_last_name(&self) -> Option<String> {
-        self.file_name().map(|name| listed_row_name(name).into_owned())
+        self.file_name().map(|name| name.listed_row_text().into_owned())
     }
 }

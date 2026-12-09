@@ -235,7 +235,12 @@ pub(crate) fn parent_and_name(text: &str) -> (Option<String>, String) {
         return (None, String::new());
     };
     let parent = path.parent().map(|parent| parent.wire().into_owned());
-    (parent, path.file_name().unwrap_or_default().to_owned())
+    (
+        parent,
+        path.file_name()
+            .map(|name| name.wire().into_owned())
+            .unwrap_or_default(),
+    )
 }
 
 /// Whether `text` holds an escape-range code point. Every one is in plane 16, whose UTF-8

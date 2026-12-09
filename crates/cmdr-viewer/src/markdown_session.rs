@@ -10,7 +10,7 @@
 //! (`markdown_images.rs`). The open stays as quick as any other; the render is its own
 //! call, and the images load after it.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic, PathFlavor, PathKind};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, PathFlavor, PathKind};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -47,7 +47,8 @@ pub struct MarkdownRender {
 /// Whether the file `opened` from `requested` opens in the rendered Markdown view. Reads
 /// the head only for a file with a Markdown name: every open passes through here.
 pub(super) fn is_markdown(requested: &AppPath, opened: &OpenedFile) -> bool {
-    let ext = requested.extension();
+    let ext = requested.extension().map(AppName::wire);
+    let ext = ext.as_deref();
     if !is_markdown_extension(ext) {
         return false;
     }

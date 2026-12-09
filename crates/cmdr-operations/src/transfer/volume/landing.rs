@@ -22,7 +22,7 @@
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
 use std::sync::Arc;
 
-use super::listed_name::{ListedName, join_under, native_text, std_of};
+use super::listed_name::{ListedName, join_under, std_of};
 use std::borrow::Cow;
 
 use super::super::super::look_alike::{LookAlike, look_alike_in};
@@ -165,12 +165,13 @@ pub(super) fn destination_refuses(state: &WriteOperationState, dest: &AppPath) -
 /// [`destination_refuses`] for one name: a listed child's, before anything is written for
 /// it (`merge.rs`).
 pub(super) fn destination_refuses_name(state: &WriteOperationState, name: &AppName) -> bool {
-    refuses_spelled(state, &name.wire())
+    refuses_spelled(state, name)
 }
 
 /// Whether the destination refuses the name `app` spells, read as the native text it spells.
-fn refuses_spelled(state: &WriteOperationState, app: &str) -> bool {
-    native_text(app).is_some_and(|text| state.destination_names.refuses(std::ffi::OsStr::new(&*text)))
+fn refuses_spelled(state: &WriteOperationState, app: &AppName) -> bool {
+    app.native_text()
+        .is_some_and(|text| state.destination_names.refuses(std::ffi::OsStr::new(&*text)))
 }
 
 /// Where a TOP-LEVEL destination path the driver hands in lands: its last name
@@ -186,7 +187,7 @@ pub(super) async fn landing_at(
     // Split by the app path's own arithmetic: a POSIX server's `a\b.txt` is one
     // name on every host (#1457), and a bridge value splits as `Path` split it there.
     if let (Some(dir), Some(name)) = (dest.parent(), dest.file_name()) {
-        let name = ListedName::app(name)?;
+        let name = ListedName::app(name);
         return where_it_lands(dest_volume, dir, &name, folder, new_name).await;
     }
     if matches!(folder, DestFolder::CreatedByUs) {

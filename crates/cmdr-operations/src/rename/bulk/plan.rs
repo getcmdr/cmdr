@@ -9,7 +9,6 @@ use std::collections::{HashMap, HashSet};
 use super::super::super::look_alike::{ListedFolders, NewEntry};
 use super::super::same_local_file;
 use super::{BulkRenameOutcome, BulkRenameRow, StdEnds};
-use crate::transfer::volume::native_text;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::{Volume, VolumeError};
@@ -35,7 +34,7 @@ fn spelled_new(volume: &dyn Volume, path: &AppPath) -> AppPathBuf {
     let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
         return path.to_owned();
     };
-    let Some(name) = native_text(name) else {
+    let Some(name) = name.native_text() else {
         return path.to_owned();
     };
     crate::wire_paths::app_child(folder, volume.spell_new_name(&name).as_ref()).unwrap_or_else(|_| path.to_owned())

@@ -138,7 +138,10 @@ impl Volume for OneFileVolume {
             if *path != *self.file {
                 return Err(VolumeError::NotFound(path.wire().into_owned()));
             }
-            let name = path.file_name().unwrap_or_default().to_string();
+            let name = path
+                .file_name()
+                .map(|name| name.wire().into_owned())
+                .unwrap_or_default();
             let mut entry = FileEntry::test_row(name, &*path.wire(), false, false);
             entry.size = Some(self.claimed_size);
             Ok(entry)

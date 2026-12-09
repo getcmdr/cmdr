@@ -85,8 +85,12 @@ fn the_arithmetic_borrows() {
     let base = AppPath::from_normalized("/Users/test_user_1").expect("canonical");
     let (count, ()) = allocations(|| {
         assert!(AppPath::from_normalized(&path.wire()).is_ok());
-        assert_eq!(path.parent().and_then(AppPath::file_name), Some("Documents"));
-        assert_eq!(path.file_name(), Some("notes.txt"));
+        assert!(
+            path.parent()
+                .and_then(AppPath::file_name)
+                .is_some_and(|name| name == "Documents")
+        );
+        assert!(path.file_name().is_some_and(|name| name == "notes.txt"));
         assert_eq!(path.names().count(), 4);
         assert!(path.starts_with(base));
         let rel = path.strip_prefix(base);

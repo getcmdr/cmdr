@@ -8,7 +8,7 @@ use super::dfs_links::link_stat;
 use super::links::stat_through_link;
 use super::mapping::{filetime_to_unix_secs, map_smb_error};
 use super::session::SessionLease;
-use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, ListedFolder, Namer, PathArithmetic, is_escape};
+use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, ListedFolder, Namer, PathArithmetic};
 use cmdr_fs::entry::{FileEntry, ListedNode};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::descent::{Descent, MAX_WALK_DEPTH, Refusal};
@@ -291,12 +291,12 @@ impl SmbVolume {
 
                     // A name holding an escape has no row text to match (it was not
                     // valid text natively): a real stat answers for it instead.
-                    let Some(name) = path.file_name().filter(|name| !name.chars().any(is_escape)) else {
+                    let Some(name) = path.file_name().filter(|name| !name.holds_escape()) else {
                         leftover_indices.push(idx);
                         continue;
                     };
 
-                    let Some(entry) = cached_entries.iter().find(|e| e.name == name) else {
+                    let Some(entry) = cached_entries.iter().find(|e| e.name.as_app_name() == name) else {
                         // Cache doesn't know this child (stale selection,
                         // encoding mismatch). Fall through to a real stat for
                         // safety rather than reporting it as missing.

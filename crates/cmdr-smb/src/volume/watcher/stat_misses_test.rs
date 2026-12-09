@@ -38,7 +38,7 @@ async fn stats_that_find_nothing_are_counted_once_per_batch() {
     )]);
     // The temps were renamed away before their stat; the landed file is there.
     let stat = |path: AppPathBuf| async move {
-        let name = path.file_name()?.to_string();
+        let name = path.file_name()?.wire().into_owned();
         (!name.starts_with(".cmdr-tmp-")).then(|| FileEntry::test_row(&name, &*path.wire(), false, false))
     };
 

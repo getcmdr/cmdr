@@ -484,7 +484,7 @@ impl Volume for FailOnNameVolume {
         stream: Box<dyn cmdr_fs::volume::VolumeReadStream>,
         on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
-        let fails = dest.file_name().is_some_and(|name| name == self.fail_name);
+        let fails = dest.file_name().is_some_and(|name| *name == self.fail_name);
         if fails {
             return Box::pin(async {
                 Err(VolumeError::IoError {

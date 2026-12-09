@@ -152,7 +152,7 @@ fn the_toggle_refresh_reaches_a_dot_git_pane_with_no_repo_subscription() {
         "and one inside it: {paths:?}"
     );
     assert!(
-        !paths.iter().any(|p| p.file_name() == Some("src")),
+        !paths.iter().any(|p| p.file_name().is_some_and(|name| name == "src")),
         "a listing outside any `.git` is left alone: {paths:?}"
     );
 
@@ -189,7 +189,7 @@ fn the_refresh_reaches_a_portal_listing_on_a_non_default_volume() {
         "the portal listing on the external disk is refreshed: {paths:?}"
     );
     assert!(
-        !paths.iter().any(|p| p.file_name() == Some("src")),
+        !paths.iter().any(|p| p.file_name().is_some_and(|name| name == "src")),
         "an unrelated listing is left alone: {paths:?}"
     );
 

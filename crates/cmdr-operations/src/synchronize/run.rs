@@ -31,7 +31,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId, SkipReason};
@@ -477,11 +477,7 @@ impl Runner {
             Ok(()) => {
                 let reason = match &item.via {
                     DeleteVia::Aside { into } => {
-                        let landing = item.path.file_name().and_then(|name| {
-                            AppName::from_app_spelling(name)
-                                .ok()
-                                .and_then(|name| into.join(name).ok())
-                        });
+                        let landing = item.path.file_name().and_then(|name| into.join(name).ok());
                         landing.and_then(|landing| self.skip_reason_at(&landing))
                     }
                     _ => None,

@@ -303,8 +303,8 @@ async fn materialize_sources(
         // originals). Such a source is refused, counted, and kept out of `carried`, so a
         // move never deletes an original it didn't copy; so is a name that isn't UTF-8, or
         // one a second source already pulled to. On macOS and Linux `x\a.txt` pulls whole.
-        let app_name =
-            cmdr_fs::app_path::PathArithmetic::file_name(&*crate::wire_paths::seam_path(src)).map(str::to_owned);
+        let app_name = cmdr_fs::app_path::PathArithmetic::file_name(&*crate::wire_paths::seam_path(src))
+            .map(|name| name.wire().into_owned());
         let name = src
             .file_name()
             .and_then(|n| n.to_str())

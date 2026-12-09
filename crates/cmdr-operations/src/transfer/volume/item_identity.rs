@@ -10,8 +10,7 @@
 use std::sync::Arc;
 
 use super::super::dest_name_index::fold;
-use super::listed_name::native_text;
-use cmdr_fs::app_path::{AppPath, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
 use cmdr_fs::volume::Volume;
 
 /// Whether `source_path` and `dest_path` name the same item: the question
@@ -68,8 +67,8 @@ pub(crate) fn is_the_same_volume_path(source_path: &AppPath, dest_path: &AppPath
         return false;
     }
     match (
-        source_path.file_name().and_then(native_text),
-        dest_path.file_name().and_then(native_text),
+        source_path.file_name().and_then(AppName::native_text),
+        dest_path.file_name().and_then(AppName::native_text),
     ) {
         (Some(source), Some(dest)) => fold(&source) == fold(&dest),
         _ => source_path == dest_path,

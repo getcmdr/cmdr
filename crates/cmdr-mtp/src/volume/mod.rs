@@ -68,7 +68,7 @@ pub use streams::volume_read_stream_to_chunk_stream;
 
 use crate::connection::MtpConnectionManager;
 use crate::connection::storage_path::{storage_path, storage_url, url_of};
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor, listed_row_name, listed_text};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathFlavor};
 use cmdr_fs::volume::VolumeError;
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -125,7 +125,7 @@ impl MtpVolume {
     /// `DCIM/Camera`). Text work on the path's own spelling, split on `/` alone, so
     /// it answers the same on every OS.
     ///
-    /// The text as the device lists it ([`listed_text`], #1310), or `NotFound` for text no
+    /// The text as the device lists it ([`AppPath::listed_text`], #1310), or `NotFound` for text no
     /// device lists (a live escape, a Linux name that isn't text joined onto a phone path):
     /// ❌ never its lossy spelling ([`device_spelling`]), which names a sibling the device
     /// may really hold (`caf\u{FFFD}.txt`), so a delete or an overwrite would reach it.
@@ -209,17 +209,17 @@ fn device_text(path: &AppPath) -> Cow<'_, str> {
 /// a phone path): ❌ never its lossy spelling, which could match a sibling the device
 /// really lists as `caf\u{FFFD}.txt`. What a lookup by name, a new folder's name, or an
 /// upload's name takes.
-fn device_name(name: &str) -> Option<Cow<'_, str>> {
-    listed_text(name)
+fn device_name(name: &AppName) -> Option<Cow<'_, str>> {
+    name.listed_text()
 }
 
-/// App text (a path, or one name) as a device spells it: a literal escape-range code
+/// One name as a device spells it: a literal escape-range code
 /// point the app escaped as the device lists it, and an escape no device spelled (joined in
 /// from a Linux disk) as the native bytes' lossy text, the text a `std::path` view of it
 /// gave (`listed_row_name`). A name compared with a listing's `FileEntry.name` goes through
 /// here, since a device lists the literal spelling.
-fn device_spelling(text: &str) -> Cow<'_, str> {
-    listed_row_name(text)
+fn device_spelling(name: &AppName) -> Cow<'_, str> {
+    name.listed_row_text()
 }
 
 /// A storage path (the session layer's literal text, `/DCIM/x`) as the app spells it, so a

@@ -40,7 +40,7 @@ pub(crate) const ARCHIVE_MAGIC_PREFIX_LEN: usize = 512;
 // re-exported so this module stays its import site; the split is named at
 // `cmdr_fs::archive_format` everywhere.
 pub use cmdr_fs::archive_format::has_supported_archive_extension;
-use cmdr_fs::archive_format::{archive_boundary_candidate, archive_boundary_candidate_at, archive_name_text};
+use cmdr_fs::archive_format::{archive_boundary_candidate, archive_boundary_candidate_at};
 
 /// The RAR 5 signature (technote § "RAR 5.0 signature").
 pub(crate) const RAR5_SIGNATURE: &[u8] = &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00];
@@ -210,7 +210,7 @@ pub fn path_targets_archive_file(path: &Path) -> bool {
 /// The archive format `path`'s last name denotes, read as its native text, as
 /// [`format_for_path`] reads a native one.
 pub(crate) fn format_at(path: &AppPath) -> Option<ArchiveFormat> {
-    format_for_name(&archive_name_text(path.file_name()?)?)
+    format_for_name(&path.file_name()?.native_text()?)
 }
 
 /// [`confirm_archive_boundary`] for an app path: the split when `path` crosses

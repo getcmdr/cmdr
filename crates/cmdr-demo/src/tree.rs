@@ -135,7 +135,10 @@ impl DemoTree {
         let mut entries = Vec::with_capacity(self.entries.len());
         for entry in &self.entries {
             let path = AppPath::from_listed_row(&entry.path).ok();
-            let name = path.as_deref().and_then(PathArithmetic::file_name).map(str::to_owned);
+            let name = path
+                .as_deref()
+                .and_then(PathArithmetic::file_name)
+                .map(|name| name.wire().into_owned());
             // `starts_with('/')`, ❌ not `Path::is_absolute`: that's `false` for every
             // path on `wasm32-unknown-unknown`, which has no notion of a filesystem.
             let absolute = entry.path.starts_with('/');

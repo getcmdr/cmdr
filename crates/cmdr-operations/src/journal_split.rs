@@ -52,7 +52,10 @@ fn journal_split_app_as(path: &AppPath, host: PathFlavor) -> (String, String) {
     // Canonical only: a bridge value still spelled natively (`C:\x\f.txt`, a Windows
     // suite's root) holds its `\` as separators, which `journal_split` reads as such.
     if host == PathFlavor::Windows && path.wire().contains('\\') && path.is_canonical() {
-        let name = path.file_name().unwrap_or_default().to_owned();
+        let name = path
+            .file_name()
+            .map(|name| name.wire().into_owned())
+            .unwrap_or_default();
         let dir = path
             .parent()
             .map(|parent| parent.wire().into_owned())
@@ -94,7 +97,10 @@ fn native_split(_path: &Path) -> Option<(String, String)> {
 /// `std::path` split always did: this runs once per journaled item.
 #[cfg(not(target_family = "wasm"))]
 fn app_split(path: AppPathBuf) -> (String, String) {
-    let name = path.file_name().unwrap_or_default().to_owned();
+    let name = path
+        .file_name()
+        .map(|name| name.wire().into_owned())
+        .unwrap_or_default();
     let dir_len = path.parent().map(|parent| {
         debug_assert!(path.wire().starts_with(&*parent.wire()), "a parent is a prefix");
         parent.wire().len()

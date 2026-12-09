@@ -136,7 +136,7 @@ pub(crate) fn no_preview_stand_in(path: &str) -> PathBuf {
     use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
     // A row's name is a name, not a path: it only ever names the stand-in's last component.
     let name = match AppPathBuf::from_wire(path) {
-        Ok(app_path) => app_path.file_name().map(str::to_owned),
+        Ok(app_path) => app_path.file_name().map(|name| name.wire().into_owned()),
         Err(_) => None,
     }
     .unwrap_or_else(|| path.rsplit('/').next().unwrap_or(path).to_owned());

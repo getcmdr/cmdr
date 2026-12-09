@@ -441,7 +441,7 @@ fn input(name: &str) -> SourceItemInput {
 
 fn stat(path: &str, is_dir: bool, bytes: u64) -> (app_path::AppPathBuf, FileEntry) {
     let app = AppPath::from_normalized(path).expect("canonical");
-    let name = app.file_name().unwrap_or_default().to_string();
+    let name = app.file_name().map(|name| name.wire().into_owned()).unwrap_or_default();
     (
         app.to_owned(),
         FileEntry {

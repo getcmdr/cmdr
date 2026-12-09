@@ -13,7 +13,7 @@
 //! the media session and returns the result; otherwise it returns `None` and the caller
 //! falls through to the text path.
 
-use cmdr_fs::app_path::{AppPath, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -50,7 +50,8 @@ pub(super) fn try_open_media(viewer: &Viewer, file: MediaOpen<'_>) -> Option<Res
         return None;
     }
     let head = read_head(file.opened.source.as_ref(), file.opened.total_bytes, CLASSIFY_HEAD_LEN).unwrap_or_default();
-    let ext = file.requested.extension();
+    let ext = file.requested.extension().map(AppName::wire);
+    let ext = ext.as_deref();
     let kind = classify_viewer_content(&head, ext);
     matches!(kind, ViewerContentKind::Image | ViewerContentKind::Pdf)
         .then(|| open_media_session(viewer, file, &head, kind))

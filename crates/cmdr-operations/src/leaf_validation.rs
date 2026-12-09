@@ -334,7 +334,11 @@ fn app_reading(path: &Path, identity: LeafIdentity) -> Option<&AppPath> {
 /// `path`'s last name, split as [`app_reading`] splits it.
 fn own_leaf(path: &Path, identity: LeafIdentity) -> Option<&OsStr> {
     match app_reading(path, identity) {
-        Some(app) => app.file_name().map(AsRef::as_ref),
+        // `app` holds no escape, so its name's wire text is a slice of `path`'s own text.
+        Some(app) => app.file_name().and_then(|name| match name.wire() {
+            std::borrow::Cow::Borrowed(text) => Some(OsStr::new(text)),
+            std::borrow::Cow::Owned(_) => None,
+        }),
         None => path.file_name(),
     }
 }

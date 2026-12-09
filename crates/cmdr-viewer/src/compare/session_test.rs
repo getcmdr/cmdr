@@ -534,7 +534,7 @@ impl ViewerPulls for TestPulls {
                 let mut temps = self.temps.lock_ignore_poison();
                 let dir = self.root.join(format!("pull-{}", temps.len()));
                 std::fs::create_dir_all(&dir)?;
-                let temp_file = dir.join(requested.file_name().expect("a file name"));
+                let temp_file = dir.join(&*requested.file_name().expect("a file name").wire());
                 let native = requested.to_native().expect("a pulled test file is local");
                 let copied = std::fs::copy(native, &temp_file)?;
                 open.record_pull(copied, Some(copied));

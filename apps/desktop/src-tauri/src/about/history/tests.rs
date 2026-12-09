@@ -66,7 +66,7 @@ impl Journal {
             let path = crate::app_text::parse_on_volume(text).expect("an app path");
             (
                 path.parent().expect("a folder").wire().into_owned(),
-                path.file_name().expect("a name").to_owned(),
+                path.file_name().expect("a name").wire().into_owned(),
             )
         };
         let (source_dir, source_name) = split(source);

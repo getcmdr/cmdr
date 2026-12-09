@@ -409,7 +409,7 @@ fn stats_from_watched_panes(
             .map(|entry| (entry.name.wire(), entry))
             .collect();
         for path in children {
-            match path.file_name().and_then(|name| by_name.get(name)) {
+            match path.file_name().and_then(|name| by_name.get(&*name.wire())) {
                 Some(entry) => answered.push((path.clone(), (*entry).clone())),
                 None => unanswered.push(path.clone()),
             }
@@ -432,9 +432,9 @@ fn merge_source_types_from_stats(
     single_source: Option<&AppPath>,
 ) {
     use std::collections::HashMap;
-    let by_name: HashMap<&str, &FileEntry> = stats
+    let by_name: HashMap<std::borrow::Cow<'_, str>, &FileEntry> = stats
         .iter()
-        .filter_map(|(path, entry)| path.file_name().map(|n| (n, entry)))
+        .filter_map(|(path, entry)| path.file_name().map(|n| (n.wire(), entry)))
         .collect();
     // One explicit target name may differ from its original source basename.
     // Bind that alias by the actual stat path, never by a guessed filename.

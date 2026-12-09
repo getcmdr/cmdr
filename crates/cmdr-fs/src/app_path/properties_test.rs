@@ -227,14 +227,14 @@ proptest! {
         let flavor = if windows { PathFlavor::Windows } else { PathFlavor::Posix };
         let Ok(path) = AppPathBuf::parse(&text, flavor) else { return Ok(()) };
         if let (Some(parent), Some(file)) = (path.parent(), path.file_name()) {
-            prop_assert_eq!(parent.join(AppName::from_app_spelling(file).expect("a canonical name")).expect("it was there"), path.clone());
+            prop_assert_eq!(parent.join(AppName::from_app_spelling(file.as_str()).expect("a canonical name")).expect("it was there"), path.clone());
         } else {
             prop_assert!(path.is_root());
         }
         if let Ok(child) = AppName::from_app_spelling(&child)
             && let Ok(joined) = path.join(child) {
                 prop_assert_eq!(joined.parent(), Some(path.as_app_path()));
-                prop_assert_eq!(joined.file_name(), Some(child.as_str()));
+                prop_assert_eq!(joined.file_name().map(AppName::as_str), Some(child.as_str()));
                 prop_assert!(joined.starts_with(&path));
                 prop_assert_eq!(AppPath::from_normalized_as(joined.as_str(), flavor).map(AppPath::as_str), Ok(joined.as_str()));
             }
@@ -581,9 +581,9 @@ mod bridge_arithmetic_unix {
             let parent = typed.parent().map(|p| AppPath::legacy_unchecked(Path::new(p.as_str())).into_owned());
             let std_parent = std_path.parent().map(|p| AppPath::legacy_unchecked(p).into_owned());
             prop_assert_eq!(parent, std_parent, "parent of {:?}", a);
-            prop_assert_eq!(typed.file_name(), std_path.file_name().and_then(|n| n.to_str()), "file name of {:?}", a);
-            prop_assert_eq!(typed.extension(), std_path.extension().and_then(|n| n.to_str()), "extension of {:?}", a);
-            prop_assert_eq!(typed.file_stem(), std_path.file_stem().and_then(|n| n.to_str()), "stem of {:?}", a);
+            prop_assert_eq!(typed.file_name().map(AppName::as_str), std_path.file_name().and_then(|n| n.to_str()), "file name of {:?}", a);
+            prop_assert_eq!(typed.extension().map(AppName::as_str), std_path.extension().and_then(|n| n.to_str()), "extension of {:?}", a);
+            prop_assert_eq!(typed.file_stem().map(AppName::as_str), std_path.file_stem().and_then(|n| n.to_str()), "stem of {:?}", a);
             // `with_file_name` names `Path`'s place, or refuses where that place climbs.
             let name = AppName::from_app_spelling("z").expect("a name");
             let std_renamed = std_path.with_file_name("z");

@@ -303,11 +303,8 @@ impl<'a> AppNameCandidates<'a> {
 }
 
 /// An app-spelled name part as the lossy text `Path`'s `to_string_lossy` gave it.
-fn lossy(part: &str) -> String {
-    match cmdr_fs::app_path::unescape_bytes(part) {
-        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
-        Err(_) => part.to_owned(),
-    }
+fn lossy(part: &AppName) -> String {
+    String::from_utf8_lossy(&part.native_bytes()).into_owned()
 }
 
 /// Finds a unique filename by appending " (1)", " (2)", etc., **atomically

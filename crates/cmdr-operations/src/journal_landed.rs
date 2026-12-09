@@ -10,7 +10,7 @@
 //! redirects the operation: a stat that fails records no identity, and the row
 //! keeps the checks a row from before identities gets.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::Metadata;
 use std::path::Path;
@@ -146,7 +146,7 @@ impl LandedReadBack {
         // Windows). A listed name is only ever matched against these, in the
         // walk's own spelling of a listed name (`AppName::from_listed_text`),
         // never joined onto a path.
-        let mut by_folder: BTreeMap<&AppPath, HashMap<&str, &WrittenFile<AppPathBuf>>> = BTreeMap::new();
+        let mut by_folder: BTreeMap<&AppPath, HashMap<&AppName, &WrittenFile<AppPathBuf>>> = BTreeMap::new();
         for file in files
             .iter()
             .filter(|file| file.landed_modified == LandedModified::Unknown)
@@ -161,7 +161,7 @@ impl LandedReadBack {
             };
             for entry in &entries {
                 let listed = entry.name.as_app_name();
-                let Some(file) = wanted.get(&*listed.wire()) else {
+                let Some(file) = wanted.get(listed) else {
                     continue;
                 };
                 // What landed has to be what's listed: a link for a link this

@@ -156,7 +156,7 @@ fn stored_split(path: &AppPath) -> Option<(String, String)> {
     // Literal text decodes name by name, so the folder's text leads the whole path's.
     let name = match whole.strip_prefix(&*folder) {
         Some(rest) => rest.trim_start_matches('/').to_owned(),
-        None => name.to_owned(),
+        None => name.wire().into_owned(),
     };
     Some((folder.into_owned(), name))
 }

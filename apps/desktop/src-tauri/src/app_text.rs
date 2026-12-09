@@ -56,7 +56,10 @@ pub(crate) fn routes_over_its_parent(text: &str) -> bool {
 /// a root and for text that is no app path.
 pub(crate) fn last_name(text: &str) -> Option<String> {
     use cmdr_fs::app_path::PathArithmetic;
-    parse_on_volume(text).ok()?.file_name().map(str::to_owned)
+    parse_on_volume(text)
+        .ok()?
+        .file_name()
+        .map(|name| name.wire().into_owned())
 }
 
 /// The native file `text` names: [`parse`], then `to_native`. `None` for text that's no app

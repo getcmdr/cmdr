@@ -57,7 +57,10 @@ impl PatchSource for FakeBackend {
             let key = path.as_str().to_string();
             match self.entries.get(&key) {
                 Some(is_dir) => {
-                    let name = path.file_name().map(str::to_string).unwrap_or_default();
+                    let name = path
+                        .file_name()
+                        .map(|name| name.as_str().to_owned())
+                        .unwrap_or_default();
                     Ok(FileEntry::test_row(name, key, *is_dir, false))
                 }
                 None => Err(VolumeError::NotFound(key)),

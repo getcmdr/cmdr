@@ -148,7 +148,10 @@ impl Volume for CancellingVolume {
             if path_str == "/dir" || path_str == "dir" {
                 return Ok(make_file_entry("dir", "/", true));
             }
-            let name = path.file_name().unwrap_or("");
+            let name = path
+                .file_name()
+                .map(cmdr_fs::app_path::AppName::wire)
+                .unwrap_or_default();
             if name.is_empty() {
                 return Err(VolumeError::NotFound(path_str.to_string()));
             }

@@ -118,7 +118,10 @@ impl Volume for MidStreamFailVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        let name = path.file_name().unwrap_or_default().to_string();
+        let name = path
+            .file_name()
+            .map(|name| name.wire().into_owned())
+            .unwrap_or_default();
         Box::pin(async move {
             Ok(FileEntry {
                 size: Some(4096),
@@ -376,7 +379,7 @@ impl Volume for PartialFailFolderVolume {
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         // The "bad.jpg" file fails mid-stream; everything else streams fine.
-        if path.file_name() == Some("bad.jpg") {
+        if path.file_name().is_some_and(|name| name == "bad.jpg") {
             Box::pin(async {
                 Ok(Box::new(FailingReadStream {
                     first_chunk_sent: false,

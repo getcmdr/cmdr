@@ -24,8 +24,8 @@ import (
 // ❗ `in_flight_sweep.rs` also has an unrelated private `async fn on_volume(ledger, ...)`; its
 // two calls count too, since no text scan can tell the two apart.
 //
-// Not wrappers: `label_of`, `native_text`, and `own_name` (`listed_name.rs`) read app text and
-// hand back text, no `std::path` (`own_name`'s root case crosses through `std_of`, counted at
+// Not wrappers: `label_of` and `own_name` (`listed_name.rs`) read an app name and hand
+// back text or a name, no `std::path` (`own_name`'s root case crosses through `std_of`, counted at
 // its definition); `as_std_legacy` is the bridge itself, in the `files` budget.
 var appPathBridgeWrappers = []string{"std_of", "into_std", "on_volume", "seam_path", "engine_path"}
 

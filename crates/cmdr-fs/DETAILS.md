@@ -417,11 +417,16 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   value's own spelling, which isn't the text a row, the wire, or a store holds for a name holding an escape-range code
   point (#1524), so `clippy.toml` bans them in every crate (`app-path-text-exit-ban` keeps each crate's copy whole), and
   `Display` is gone (`bridge_test.rs::no_app_path_type_displays`). Text leaves through `wire()` or `to_text()`. A
-  backend asking an escape question reads the typed views (`holds_escape`, `listed_text`, `listed_row_text`); this
-  crate's own escape-aware code reads the spelling through the crate-private `spelling()`; a store that writes the own
-  spelling on purpose (the index's `stored_text`, the journal's `literal_text`) carries a reasoned `#[expect]`. Not
-  covered yet: `PathArithmetic::file_name` / `extension` / `file_stem` answer own-spelling `&str`, and `RelativeAppPath`
-  keeps `as_str` and `Display`.
+  backend asking an escape question reads the typed views (`holds_escape`, `listed_text`, `listed_row_text`, and on a
+  name `native_text` / `native_bytes`, what a `std::path` name's `to_str` / bytes read); this crate's own escape-aware
+  code reads the spelling through the crate-private `spelling()`; a store that writes the own spelling on purpose (the
+  index's `stored_text`, the journal's `literal_text`) carries a reasoned `#[expect]`. Not covered yet:
+  `RelativeAppPath` keeps `as_str` and `Display`.
+- **`PathArithmetic::file_name`, `file_stem`, and `extension` answer `Option<&AppName>`** (Decision/Why, #1225 B4: a
+  bare `&str` was the path's own spelling, an unbanned exit), the type a row's name is: a slice of the path, no
+  allocation. A caller sends it with `wire()`, shows it with `shown()`, asks an escape question through the views above,
+  and checks a known extension with `AppName::eq_ignore_ascii_case` (an escape is never ASCII, so the own spelling
+  answers it). A `&str` keyed lookup takes `&*name.wire()`; a map built from these names keys by `&AppName`.
 - **`FileEntry.path` is an `AppPathBuf` and `.name` an `AppNameBuf`** (Decision/Why: the last untyped carriers of app
   text, the gate's first half). A row's text enters through the listed doors (`FileEntry::from_listed_text`, which is
   `AppName::from_listed_text` plus `AppPath::from_listed_row`; tests take `FileEntry::test_row` / `test_at`), so a loose

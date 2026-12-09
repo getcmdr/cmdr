@@ -31,7 +31,7 @@ fn a_leading_double_slash_is_the_posix_root_on_a_posix_host() {
         assert_eq!(sloppy.root().as_str(), "/");
         assert!(!sloppy.is_root());
         assert_eq!(sloppy.names().collect::<Vec<_>>(), ["a", "b", "c"]);
-        assert_eq!(sloppy.file_name(), Some("c"));
+        assert_eq!(sloppy.file_name().map(AppName::as_str), Some("c"));
         let parent = sloppy.parent().expect("a parent");
         assert_eq!(parent.to_canonical().as_deref(), Ok(posix("/a/b").as_app_path()));
         assert_eq!(sloppy.to_canonical().as_deref(), Ok(posix("/a/b/c").as_app_path()));

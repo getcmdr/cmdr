@@ -68,8 +68,8 @@ pub fn unpicked(path: &Path) -> Cow<'_, Path> {
 }
 
 /// The id `name` picks, or `None` for an ordinary name: [`pick_id`] for an app path's name.
-pub fn pick_id_of_name(name: &str) -> Option<u64> {
-    name.strip_prefix(PICK)?.parse().ok()
+pub fn pick_id_of_name(name: &AppName) -> Option<u64> {
+    name.spelling().strip_prefix(PICK)?.parse().ok()
 }
 
 /// [`folder_of`] for an app path: its parent, stepping over a pick, and `None` at its
@@ -77,7 +77,7 @@ pub fn pick_id_of_name(name: &str) -> Option<u64> {
 /// it).
 pub fn folder_of_app(path: &AppPath) -> Option<&AppPath> {
     let parent = path.parent()?;
-    if parent.file_name().is_some_and(|name| name.starts_with(PICK)) {
+    if parent.file_name().is_some_and(|name| name.spelling().starts_with(PICK)) {
         parent.parent()
     } else {
         Some(parent)
@@ -100,7 +100,7 @@ pub fn unpicked_app(path: &AppPath) -> Cow<'_, AppPath> {
     // path as it is, as `unpicked` leaves a path it can't split.
     let joined = folder_of_app(path).zip(path.file_name()).and_then(|(folder, name)| {
         ListedFolder::new(folder)
-            .join(AppName::from_app_spelling(name).ok()?)
+            .join(AppName::from_app_spelling(name.spelling()).ok()?)
             .ok()
     });
     joined.map_or(Cow::Borrowed(path), Cow::Owned)

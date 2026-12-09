@@ -82,7 +82,7 @@ impl InMemoryVolume {
     /// Whether a scan under `os_junk` leaves out the descendant at `path`.
     fn left_out(path: &AppPath, entry: &InMemoryEntry, os_junk: crate::os_junk_files::OsJunkFiles) -> bool {
         path.file_name()
-            .is_some_and(|name| os_junk.leaves_out_str(name, entry.metadata.is_directory))
+            .is_some_and(|name| os_junk.leaves_out_str(name.spelling(), entry.metadata.is_directory))
     }
 
     pub(super) fn record_subtree(

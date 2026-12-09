@@ -32,7 +32,7 @@ fn a_posix_bridge_value_answers_what_path_answers() {
     let sloppy = bridge("/a//b/");
     assert!(!sloppy.is_canonical());
     assert_eq!(sloppy.parent().map(AppPath::as_str), Some("/a"));
-    assert_eq!(sloppy.file_name(), Some("b"));
+    assert_eq!(sloppy.file_name().map(AppName::as_str), Some("b"));
     assert_eq!(sloppy.names().collect::<Vec<_>>(), ["a", "b"]);
     assert!(sloppy.starts_with(&posix("/a")));
     assert_eq!(
@@ -129,7 +129,7 @@ fn a_windows_bridge_value_answers_through_the_type() {
     let bridged = bridge(r"C:\x\y");
     assert!(bridged.starts_with(&win("C:/x")));
     assert_eq!(bridged.parent().map(AppPath::as_str), Some(r"C:\x"));
-    assert_eq!(bridged.file_name(), Some("y"));
+    assert_eq!(bridged.file_name().map(AppName::as_str), Some("y"));
     assert_eq!(bridged.kind(), PathKind::Drive);
     assert!(bridged.same_root(&win("C:/")));
     assert_eq!(
