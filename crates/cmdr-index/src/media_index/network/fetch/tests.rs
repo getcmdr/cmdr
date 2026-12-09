@@ -1,5 +1,6 @@
 use super::*;
 use cmdr_fs::app_path;
+use cmdr_fs::app_path::PathArithmetic;
 
 #[test]
 fn os_join_prepends_the_mount_root() {
@@ -250,6 +251,34 @@ fn volume_fetch_reads_the_joined_text_as_one_app_path() {
         .expect_err("no app path names a file to read");
         assert!(matches!(err, FetchError::Unreadable(_)), "{text:?}: got {err:?}");
     }
+}
+
+/// The joined text's shape picks its grammar, on either host: a POSIX `/x` (an in-memory or
+/// test volume's `/` root) reads as POSIX even on Windows, where a `\` in one of its names is a
+/// name character, ❌ never the Windows grammar's `Backslash` refusal; a drive or UNC path reads
+/// in the Windows grammar. Pinned for both hosts on every OS, since the Windows lane met it first.
+#[test]
+fn the_joined_text_reads_in_the_grammar_its_shape_names_on_either_host() {
+    for host in [PathFlavor::Posix, PathFlavor::Windows] {
+        let odd = mount_absolute_app_path_as("/DCIM/a\\b 12:00.jpg", host)
+            .unwrap_or_else(|why| panic!("{host:?}: a POSIX path with a `\\` name: {why:?}"));
+        assert_eq!(&*odd.wire(), "/DCIM/a\\b 12:00.jpg", "{host:?}");
+        assert_eq!(
+            odd.file_name().map(|name| name.wire().into_owned()).as_deref(),
+            Some("a\\b 12:00.jpg"),
+            "{host:?}: one name"
+        );
+        for refused in ["a.jpg", "/DCIM/../a.jpg", "/a\0.jpg", ""] {
+            assert!(
+                mount_absolute_app_path_as(refused, host).is_err(),
+                "{host:?}: {refused:?}"
+            );
+        }
+    }
+    let unc = mount_absolute_app_path_as("//nas/share/DCIM/a.jpg", PathFlavor::Windows).expect("a UNC path");
+    assert_eq!(&*unc.wire(), "//nas/share/DCIM/a.jpg");
+    let drive = mount_absolute_app_path_as("D:/DCIM/a.jpg", PathFlavor::Windows).expect("a drive path");
+    assert_eq!(&*drive.wire(), "D:/DCIM/a.jpg");
 }
 
 /// The `VolumeError` line between pause and skip: only a typed
