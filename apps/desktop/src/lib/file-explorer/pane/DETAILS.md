@@ -503,7 +503,8 @@ was. Both badges carry a hint naming the key (`TypeToJumpIndicator`, a `Shortcut
 hold a pattern. The escalation combo needs no intercept change: both `isTypeToJumpChar` and
 `isPrintableJumpContinuation` bail on a command modifier, and `routeFilterKey` lets a modified key fall through, so ⌘⇧F
 bubbles to the global dispatcher untouched: landmine L9 stays a two-line mirror. What happens after the handler (the
-prefill, the auto-promotion into a snapshot pane) is `apps/desktop/src/lib/search/DETAILS.md`.
+prefill, the auto-promotion into a snapshot pane in the CURRENT tab, `openSearchSnapshotInPane(…, { inPlace: true })`)
+is `apps/desktop/src/lib/search/DETAILS.md`.
 
 **"Up" out of a snapshot pane walks Back.** `navigateHistory`'s `'parent'` arm delegates to `navigateToParent()`, which
 can only no-op on a `search-results://<id>` path: `navigateSnapshot` commits the snapshot url as both path and

@@ -349,9 +349,9 @@ export interface ExplorerAPI {
    * caller is responsible for `getOrCreate` + `setLastAttemptId` (the
    * SearchDialog's "Open in pane" handler does both). Routes through
    * `navigate({ to: { snapshot } })` so pinned-tab fork, focus, and history push
-   * all apply.
+   * all apply. `inPlace` routes the current tab instead of opening the results in a tab of their own.
    */
-  openSearchSnapshotInPane: (snapshotId: string, pane?: 'left' | 'right') => void
+  openSearchSnapshotInPane: (snapshotId: string, pane?: 'left' | 'right', options?: { inPlace: boolean }) => void
   moveCursor: (pane: 'left' | 'right', to: number | string, by: PaneMoveBy) => Promise<void>
   scrollTo: (pane: 'left' | 'right', index: number) => void
   refreshPane: () => Promise<void>

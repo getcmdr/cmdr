@@ -298,9 +298,10 @@ Navigation routing:
 - `navigate()`'s `commitPathFromListing` drop-foreign-listings policy treats `'search-results'` like `'network'`: a
   landed path that doesn't start with `search-results://` is dropped (the two virtual namespaces are uniformly opaque to
   `isPathOnVolume`). See § "The stale-listing token + drop-foreign-listings policy" in Gotchas below.
-- `openSearchSnapshotInPane(snapshotId, pane?)` is the public entry point the SearchDialog calls (via +page.svelte's
-  `handleOpenSearchInPane`). It routes through `navigate({ to: { snapshot }, source: 'user' })` so pushed history
-  entries flow through `pushHistoryEntry`, which increments the snapshot refcount via the snapshot-store integration.
+- `openSearchSnapshotInPane(snapshotId, pane?, { inPlace }?)` is the public entry point the SearchDialog calls (via
+  +page.svelte's `handleOpenSearchInPane`). It opens a new tab first (⌥⏎) unless `inPlace` (quick find, which reuses the
+  current tab). It routes through `navigate({ to: { snapshot }, source: 'user' })` so pushed history entries flow
+  through `pushHistoryEntry`, which increments the snapshot refcount via the snapshot-store integration.
 
 Breadcrumb: `VolumeBreadcrumb` recognises `volumeId === 'search-results'` and reads the friendly label from
 `getSnapshot(id).label` (with "Search" as fallback). The label itself is the snapshot's `label` field, which the search

@@ -606,18 +606,20 @@ Click on the footer's "Open in pane" button promotes the current result set into
 4. Calls `addRecentSearch(historyEntry)`. **This is the one and only call site that adds to recent searches** (per plan
    §3.5: auto-applies and Enter-runs don't pollute the history). For AI mode, the entry's `query` carries the original
    natural-language prompt (via `getLastAiPrompt()`), not the AI's translated pattern.
-5. Returns the id, and the wrapper hands it to the host via `onShowAllInMainWindow?.(id)` (`+page.svelte` →
-   `DualPaneExplorer.openSearchSnapshotInPane`), which opens a NEW TAB and routes it through the
-   `navigate({ to: { snapshot }, source: 'user' })` transaction so pinned-tab fork / focus / history-push all apply
+5. Returns the id, and the wrapper hands it to the host via `onShowAllInMainWindow?.(id, { inPlace })` (`+page.svelte` →
+   `DualPaneExplorer.openSearchSnapshotInPane`), which opens a NEW TAB for ⌥⏎ (`inPlace: false`) and routes it through
+   the `navigate({ to: { snapshot }, source: 'user' })` transaction so pinned-tab fork / focus / history-push all apply
    uniformly.
 
-**The results get a tab of their own**, via the same clone trick `⌘T` uses: the copy goes to the LEFT holding the
-folder, and the active tab (the one that becomes the snapshot pane) is the one ⌘W closes. A user who has finished with a
-result set reaches for "close this", and before this they had only Back, which nothing on screen advertised. At the tab
-cap the clone refuses and the snapshot opens in place, which is still what was asked for. The clone copies the history
-stack, so `retainSnapshotRefs` claims a ref per `search-results://` entry in it (`../file-explorer/tabs/CLAUDE.md`). 6.
-The wrapper closes the dialog. State is preserved (module-level `$state` survives unmount); ⌘F reopens to the same
-place.
+**⌥⏎'s results get a tab of their own** (quick find reuses the current one, below), via the same clone trick `⌘T` uses:
+the copy goes to the LEFT holding the folder, and the active tab (the one that becomes the snapshot pane) is the one ⌘W
+closes. A user who has finished with a result set reaches for "close this", and before this they had only Back, which
+nothing on screen advertised. At the tab cap the clone refuses and the snapshot opens in place, which is still what was
+asked for. The clone copies the history stack, so `retainSnapshotRefs` claims a ref per `search-results://` entry in it
+(`../file-explorer/tabs/CLAUDE.md`).
+
+6. The wrapper closes the dialog. State is preserved (module-level `$state` survives unmount); ⌘F reopens to the same
+   place.
 
 The label shown in the pane breadcrumb (and the snapshot's `label` field) is built by
 `snapshot-label.ts::buildSnapshotLabel`:
@@ -643,8 +645,10 @@ adds no search machinery of its own:
    and auto-runs through the existing `runOnMount` path. Nothing typed starts no run, so it arms nothing.
 3. The run CLAIMS the arm the moment it starts (`SearchDialog`'s `onRunState`, `takeAutoPromote`), and its first rows on
    screen promote it through `showAllInMainWindow`, the same ⌥⏎ path, so the walk handoff and the
-   `releaseSearchIndex(handedOffRunId)` contract are untouched. The promotion is deferred by one microtask because
-   `onClose()` unmounts the component the effect belongs to.
+   `releaseSearchIndex(handedOffRunId)` contract are untouched. It passes `inPlace: true`, so the results take over the
+   CURRENT tab: the person asked to search this folder, and a new tab per quick find would pile up fast. `⌘↑` walks back
+   to the folder. The promotion is deferred by one microtask because `onClose()` unmounts the component the effect
+   belongs to.
 
 Four things about that are load-bearing:
 

@@ -161,7 +161,10 @@ afterEach(() => {
 
 /** Mounts the dialog and returns its overlay plus a close-and-unmount helper. */
 async function mountDialog(
-  props: { onShowAllInMainWindow?: (snapshotId: string) => void; onClose?: () => void } = {},
+  props: {
+    onShowAllInMainWindow?: (snapshotId: string, options: { inPlace: boolean }) => void
+    onClose?: () => void
+  } = {},
 ): Promise<{ overlay: Element; closeDialog: () => Promise<void> }> {
   const target = document.createElement('div')
   document.body.appendChild(target)
@@ -286,12 +289,13 @@ describe('quick find auto-promotion', () => {
     expect(takeAutoPromote()).toBe(false)
   })
 
-  it('promotes the first batch of an armed live run into a pane, and closes', async () => {
-    const promoted: string[] = []
+  it('promotes the first batch of an armed live run into the current tab, and closes', async () => {
+    const promoted: { snapshotId: string; inPlace: boolean }[] = []
     let closed = 0
     armAutoPromote()
     const { overlay } = await mountDialog({
-      onShowAllInMainWindow: (snapshotId: string) => promoted.push(snapshotId),
+      onShowAllInMainWindow: (snapshotId: string, options: { inPlace: boolean }) =>
+        promoted.push({ snapshotId, inPlace: options.inPlace }),
       onClose: () => {
         closed++
       },
@@ -300,6 +304,8 @@ describe('quick find auto-promotion', () => {
     await runWalkingSearch(overlay)
 
     expect(promoted).toHaveLength(1)
+    // Quick find's results replace the folder in its own tab; only ⌥⏎ opens a new one.
+    expect(promoted[0]?.inPlace).toBe(true)
     expect(closed).toBe(1)
     // The walk the pane is now being fed by must survive the close it just caused.
     expect(cancelSearchMock).not.toHaveBeenCalled()

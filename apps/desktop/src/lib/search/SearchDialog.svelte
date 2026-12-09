@@ -97,8 +97,10 @@
          * Receives the freshly-created snapshot id; the host
          * (`+page.svelte` → `DualPaneExplorer`) routes the active pane to
          * `search-results://<id>`. The wrapper closes itself; the handler doesn't need to.
+         * `inPlace` is quick find's promotion: the results replace the folder in its own tab,
+         * and ⌘↑ walks back to it. ⌥⏎ opens them in a tab of their own.
          */
-        onShowAllInMainWindow?: (snapshotId: string) => void
+        onShowAllInMainWindow?: (snapshotId: string, options: { inPlace: boolean }) => void
         /**
          * Reopens this dialog after it closed. Wired to the toast's "Reopen search"
          * button, for the case the dialog can't handle itself: "Open in pane" left a
@@ -223,14 +225,14 @@
      * host, and close. State is preserved (the module-level `$state` survives unmount), so
      * reopening with ⌘F lands the user back on the same results.
      */
-    async function showAllInMainWindow(): Promise<void> {
+    async function showAllInMainWindow(options: { inPlace: boolean }): Promise<void> {
         // Awaits the index's full-row answer (`snapshot-fill.ts`), so the pane opens with
         // every hit rather than the 30 this list renders. Milliseconds against the
         // in-memory index, and the dialog stays up meanwhile.
         const promotion = await promoteResultsToPane(() => liveRun, runners.buildFullRowQuery)
         if (!promotion) return
         if (promotion.handedOffRunId !== null) handedOffRun = promotion.handedOffRunId
-        onShowAllInMainWindow?.(promotion.snapshotId)
+        onShowAllInMainWindow?.(promotion.snapshotId, options)
         onClose()
     }
 
@@ -242,7 +244,7 @@
         const resultCount = searchQueryState.getResults().length
         if (resultCount === 0 || autoPromoteRunId === null) return
         autoPromoteRunId = null
-        queueMicrotask(() => void showAllInMainWindow())
+        queueMicrotask(() => void showAllInMainWindow({ inPlace: true }))
     })
 
     /**
@@ -403,7 +405,7 @@
             label: tString('search.action.showAll.label'),
             shortcut: 'primaryAction',
             tooltip: tString('search.action.showAll.tooltip'),
-            handler: showAllInMainWindow,
+            handler: () => showAllInMainWindow({ inPlace: false }),
         },
         secondaryAction: {
             label: tString('search.action.goToFile.label'),
