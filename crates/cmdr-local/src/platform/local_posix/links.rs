@@ -70,7 +70,8 @@ impl LinkReader for MachineLinks {
         })
     }
 
-    fn absolute_target(&self, target: &str) -> Option<AppPathBuf> {
-        AppPathBuf::from_native(Path::new(target)).ok()
+    fn absolute_target(&self, target: &[u8]) -> Option<AppPathBuf> {
+        use std::os::unix::ffi::OsStrExt;
+        AppPathBuf::from_native(Path::new(std::ffi::OsStr::from_bytes(target))).ok()
     }
 }

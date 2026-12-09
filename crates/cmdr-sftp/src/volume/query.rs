@@ -24,8 +24,8 @@ impl LinkReader for SftpVolume {
         Box::pin(self.read_link_target_impl(path))
     }
 
-    fn absolute_target(&self, target: &str) -> Option<AppPathBuf> {
-        self.root.to_app(target).ok()
+    fn absolute_target(&self, target: &[u8]) -> Option<AppPathBuf> {
+        self.root.to_app_bytes(target).ok()
     }
 }
 
@@ -193,15 +193,22 @@ impl SftpVolume {
 
 /// One directory entry as a `FileEntry`, or `None` for the two the protocol
 /// includes and a pane never shows, and for a name that would land off the root.
+///
+/// The name is the server's raw bytes, spelled through the bytes door (`Namer::Bytes`, inside
+/// `metadata_to_file_entry`), so a literal escape-range code point is literal and the row's
+/// path reaches the server as listed. ❗ Those bytes are always UTF-8 here:
+/// `openssh-sftp-client` deserializes a name strictly as UTF-8, and a server's non-UTF-8 name
+/// takes the whole session down before it reaches us (the header above). So a name that isn't
+/// UTF-8 is skipped, ❌ never spelled lossily, should a later client hand one up.
 fn file_entry(root: &RemoteRoot, entry: &DirEntry, parent: &str) -> Option<FileEntry> {
-    let name = entry.filename().to_string_lossy().into_owned();
+    let name = entry.filename().to_str()?;
     if name == "." || name == ".." {
         return None;
     }
-    let remote_path = join_remote(parent, &name);
+    let remote_path = join_remote(parent, name);
     let app_path = root.to_app_path(&remote_path)?;
-    let app_path = app_path.to_string_lossy();
-    metadata_to_file_entry(&name, &app_path, &entry.metadata())
-        .inspect_err(|why| why.skip_listed(&name, &app_path))
+    let app_path = app_path.to_str()?;
+    metadata_to_file_entry(name, app_path, &entry.metadata())
+        .inspect_err(|why| why.skip_listed(name, app_path))
         .ok()
 }

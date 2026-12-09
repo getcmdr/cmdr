@@ -728,6 +728,13 @@ and make `NameEntry::filename` byte-backed (1 594 and 1 162 lines of `src/` at t
 [#193](https://github.com/getcmdr/cmdr/issues/193). `a_name_that_is_not_utf8_takes_the_whole_session_down` pins the
 current behaviour so the day it changes is a visible day.
 
+So the listing reads a name's bytes through the bytes door (`query.rs::file_entry`), and they're always UTF-8 there; a
+non-UTF-8 name a later client hands up is skipped, ❌ never spelled lossily. The way back stays text:
+`RemoteRoot::to_remote` refuses an app path holding a byte escape (a copy of a Linux `caf\xE9.txt` onto this server
+answers `NotFound` for its destination). Decision/Why: writing such a name would leave a folder whose every listing
+takes the session down, so the refusal protects the server's folder until the client reads bytes. A link target is read
+as bytes (`dot_dot`), so following one costs nothing extra once that day comes.
+
 ## Host-key trust
 
 ### The two halves, and why one alone is a hole

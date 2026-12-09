@@ -198,8 +198,26 @@ impl RemoteRoot {
     /// [`RemoteAppRefusal::NotAppText`] for an answer whose text no app path holds (a NUL;
     /// that type's doc says what the caller does then).
     pub fn to_app(&self, remote: &str) -> Result<AppPathBuf, RemoteAppRefusal> {
-        let text = self.app_text_of(remote).ok_or(RemoteAppRefusal::OffRoot)?;
-        AppPathBuf::from_native_text(&text, Namer::Bytes, PathFlavor::Posix).map_err(RemoteAppRefusal::NotAppText)
+        self.to_app_bytes(remote.as_bytes())
+    }
+
+    /// [`Self::to_app`] for a server path the server handed over as raw BYTES (a link
+    /// target, a byte-named listing): the same containment check, and a byte that isn't UTF-8
+    /// spelled as its byte escape, ❌ never a lossy look-alike. For valid UTF-8 it's exactly
+    /// [`Self::to_app`]'s answer (the bytes door and the text door spell text alike).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::to_app`].
+    pub fn to_app_bytes(&self, remote: &[u8]) -> Result<AppPathBuf, RemoteAppRefusal> {
+        let normalized = normalized_bytes(&posix_names(remote));
+        if !is_under(&normalized, &self.remote) {
+            return Err(RemoteAppRefusal::OffRoot);
+        }
+        let mut native = Vec::with_capacity(self.prefix.len() + normalized.len());
+        native.extend_from_slice(self.prefix.as_bytes());
+        native.extend_from_slice(&normalized);
+        AppPathBuf::from_native_posix(&native, PathFlavor::Posix).map_err(RemoteAppRefusal::NotAppText)
     }
 
     /// `<prefix><normalized server path>`, or `None` off the root.

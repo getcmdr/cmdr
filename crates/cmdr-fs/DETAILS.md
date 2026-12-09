@@ -476,7 +476,10 @@ before the text becomes an `AppPathBuf` (`typed_path::resolve_typed_with`, behin
   shell's `cd ..` do, clamped at the volume root.
 - **Every other `..`** asks `Volume::parent_for_dot_dot` (`volume::dot_dot`). The default is the lexical parent. The
   POSIX local disk and SFTP override it: when the prefix's last name is a symlink (`lstat`, SFTP `LSTAT`), resolve that
-  ONE link and take the target's parent (`parent_across_links`).
+  ONE link and take the target's parent (`parent_across_links`). A target is read as POSIX bytes on every host (split on
+  `/`, its absolute head handed to `LinkReader::absolute_target` as bytes, each name below through
+  `AppNameBuf::from_native_bytes`), so a target that isn't UTF-8 is followed to the folder its bytes name, ❌ never
+  refused or spelled lossily, and an SFTP target spells through the server's alphabet even on a Windows host.
 - **Windows keeps the lexical default on purpose**: Win32 resolves `..` lexically before the filesystem sees it
   (`GetFullPathNameW`), so lexical IS what Windows means, and the verbatim form `to_native` emits refuses `..` outright
   (`ERROR_INVALID_NAME` on a drive, `ERROR_BAD_PATHNAME` over UNC). (Verified on Windows 10 22H2, the builder, by hand,

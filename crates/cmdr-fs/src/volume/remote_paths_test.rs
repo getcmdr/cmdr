@@ -585,3 +585,19 @@ fn a_server_answer_no_app_path_holds_is_a_typed_refusal() {
     );
     assert!(root.to_app_path("/srv/data/a\0b").is_some(), "the old spelling stays");
 }
+
+/// A server path handed over as BYTES (a link target) spells each byte that isn't UTF-8 as
+/// its byte escape, under the same containment check, and spells text exactly as `to_app`.
+#[test]
+fn a_server_path_in_bytes_spells_a_raw_byte_as_its_escape() {
+    let root = rooted_at("/srv/data");
+    let escaped = crate::app_path::escape_bytes(b"caf\xe9").into_owned();
+    assert_eq!(
+        root.to_app_bytes(b"/srv/data/caf\xe9/x").map(AppPathBuf::into_string),
+        Ok(format!("{PREFIX}/srv/data/{escaped}/x"))
+    );
+    for text in ["/srv/data/photos", "/srv/data/x\u{10FEFF}", "/srv/data/a\\b"] {
+        assert_eq!(root.to_app_bytes(text.as_bytes()), root.to_app(text), "{text:?}");
+    }
+    assert_eq!(root.to_app_bytes(b"/srv/other/\xe9"), Err(RemoteAppRefusal::OffRoot));
+}

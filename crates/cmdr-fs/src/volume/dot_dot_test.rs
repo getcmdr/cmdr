@@ -44,8 +44,8 @@ impl LinkReader for Links {
         })
     }
 
-    fn absolute_target(&self, target: &str) -> Option<AppPathBuf> {
-        AppPathBuf::parse(target, crate::app_path::PathFlavor::Posix).ok()
+    fn absolute_target(&self, target: &[u8]) -> Option<AppPathBuf> {
+        AppPathBuf::from_native_posix(target, crate::app_path::PathFlavor::Posix).ok()
     }
 }
 
@@ -106,4 +106,25 @@ async fn a_refusal_is_refused_never_guessed() {
 async fn a_link_loop_is_refused() {
     let links = Links::with(&[("/x/a", "/x/b"), ("/x/b", "/x/a")]);
     assert!(matches!(up(&links, "/x/a").await, Err(VolumeError::IoError { .. })));
+}
+
+/// A target whose names aren't UTF-8 is followed by its bytes, absolute head and relative
+/// names alike, and lands on the folder those bytes name, ❌ never refused or spelled lossily.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_target_that_isnt_utf8_is_followed_by_its_bytes() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let raw = |bytes: &[u8]| PathBuf::from(OsStr::from_bytes(bytes));
+    let posix = |bytes: &[u8]| {
+        AppPathBuf::from_native_posix(bytes, crate::app_path::PathFlavor::Posix)
+            .expect("a test path")
+            .into_string()
+    };
+    let mut links = Links::default();
+    links.links.insert("/x/abs".to_string(), raw(b"/caf\xE9/dir"));
+    links.links.insert("/x/rel".to_string(), raw(b"../caf\xE9/sub/dir"));
+    assert_eq!(up(&links, "/x/abs").await.expect("answers"), posix(b"/caf\xE9"));
+    assert_eq!(up(&links, "/x/rel").await.expect("answers"), posix(b"/caf\xE9/sub"));
 }

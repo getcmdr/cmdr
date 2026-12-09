@@ -14,7 +14,6 @@
 //!
 //! Design and the cells: `crates/cmdr-fs/DETAILS.md` § "Typed `..`: the volume answers it".
 
-use std::ffi::OsStr;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -39,9 +38,10 @@ pub trait LinkReader: Sync {
     /// there. A missing path answers `NotFound` or `Ok(None)`; both read as "no link".
     fn read_link<'a>(&'a self, path: &'a AppPath) -> LinkFuture<'a>;
 
-    /// The app path of an absolute target's native text (with no `..` in it), or
-    /// `None` when it names nothing this volume's app paths can spell.
-    fn absolute_target(&self, target: &str) -> Option<AppPathBuf>;
+    /// The app path of an absolute target's native POSIX bytes (with no `..` in them), or
+    /// `None` when they name nothing this volume's app paths can spell. Bytes, ❌ never text: a
+    /// target that isn't UTF-8 names a real folder a `..` must reach.
+    fn absolute_target(&self, target: &[u8]) -> Option<AppPathBuf>;
 }
 
 /// The lexical parent: the folder holding `path`, or `path` itself at a root. The
@@ -106,22 +106,24 @@ async fn target_path(
     target: &Path,
     hops: &mut u32,
 ) -> Result<AppPathBuf, VolumeError> {
-    // A target that isn't Unicode text is refused, ❌ never spelled lossily: its absolute head
-    // goes to the backend as text (`absolute_target`); each name below it crosses through
-    // `from_native_os`, a literal escape-range code point as literal. Split on `/` alone, on every host:
-    // a link is only followed on a POSIX disk or an SFTP server, where a `\` is part of a name.
-    let text = target.to_str().ok_or_else(|| unspellable(target))?;
-    let parts: Vec<&str> = text.split('/').collect();
-    let (mut at, rest) = if text.starts_with('/') {
+    // The target's POSIX bytes, split on `/` alone, on every host: a link is only followed on a
+    // POSIX disk or an SFTP server, where a `\` is part of a name and names are bytes. Its
+    // absolute head goes to the backend as bytes (`absolute_target`); each name below it crosses
+    // through the bytes door (`from_native_bytes`: both backends' alphabet, whatever the host's
+    // own), so a byte that isn't UTF-8 is escaped and a literal escape-range code point stays
+    // literal. A target that isn't Unicode text is followed, ❌ never spelled lossily.
+    let bytes = target.as_os_str().as_encoded_bytes();
+    let parts: Vec<&[u8]> = bytes.split(|&b| b == b'/').collect();
+    let (mut at, rest) = if bytes.first() == Some(&b'/') {
         // The leading run with no `..`, spelled as the backend spells it; the rest walks.
-        let split = parts.iter().position(|part| *part == "..").unwrap_or(parts.len());
+        let split = parts.iter().position(|part| *part == b"..").unwrap_or(parts.len());
         let head_len = parts[..split]
             .iter()
             .map(|part| part.len() + 1)
             .sum::<usize>()
             .saturating_sub(1);
         let start = reader
-            .absolute_target(&text[..head_len.max(1)])
+            .absolute_target(&bytes[..head_len.max(1)])
             .ok_or_else(|| unspellable(target))?;
         (start, &parts[split..])
     } else {
@@ -129,10 +131,10 @@ async fn target_path(
     };
     for part in rest {
         match *part {
-            "" | "." => {}
-            ".." => at = parent_of(reader, at, hops).await?,
+            b"" | b"." => {}
+            b".." => at = parent_of(reader, at, hops).await?,
             part => {
-                let child = AppNameBuf::from_native_os(OsStr::new(part)).map_err(|_| unspellable(target))?;
+                let child = AppNameBuf::from_native_bytes(part).map_err(|_| unspellable(target))?;
                 at = at.join(child.as_app_name()).map_err(|_| unspellable(target))?;
             }
         }

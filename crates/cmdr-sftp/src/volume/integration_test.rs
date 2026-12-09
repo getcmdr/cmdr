@@ -406,6 +406,34 @@ async fn a_name_holding_an_escape_range_code_point_round_trips_through_the_app()
     clean_scratch(&volume, &dir).await;
 }
 
+/// A name that isn't UTF-8 (a Linux `caf\xE9.txt` copied here) is refused before it reaches
+/// the server, ❌ never written: the client can't list such a name (the session-down pin above),
+/// so writing one would leave a folder that takes every later session down. The folder stays
+/// listable, and the session stays up.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
+async fn a_name_that_is_not_utf8_is_refused_before_the_server_and_the_folder_stays_listable() {
+    use cmdr_fs::app_path::{AppNameBuf, PathArithmetic};
+    let params = fixture_params("OPENSSH", 12480);
+    let host = fixture_host(&params, Some(FIXTURE_PASSWORD));
+    let volume = connect_fixture(&host, params).await;
+    let dir = scratch_dir("non-utf8-name");
+    clean_scratch(&volume, &dir).await;
+    let folder = app_at(&volume, &dir);
+    volume.create_directory(&folder).await.expect(FIXTURE);
+
+    let name = AppNameBuf::from_native_bytes(b"caf\xE9.txt").expect("a name");
+    let target = folder.join(&name).expect("an app path");
+    let refused = volume.create_file(&target, b"bytes").await;
+    assert!(
+        matches!(refused, Err(VolumeError::NotFound(_))),
+        "refused before the server, got {refused:?}"
+    );
+    let rows = volume.list_directory(&folder, None).await.expect(FIXTURE);
+    assert!(rows.is_empty(), "nothing was written: {rows:?}");
+    clean_scratch(&volume, &dir).await;
+}
+
 // ── The quirk servers still connect and list ─────────────────────────
 
 #[tokio::test]
