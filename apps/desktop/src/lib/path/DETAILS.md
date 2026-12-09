@@ -139,14 +139,19 @@ U+10FE80–U+10FEFF, unit escapes U+10E800–U+10EFFF. The design and its reject
   accessible name (`fileRowName`), the status bar (`SelectionInfo`), drag images and the drag overlay, tab labels, and
   the transfer and source-list dialogs' folder labels (`shownFolderName`; `getFolderName` stays the row's spelling for a
   prefill or a default leaf). The native context menu's labels are built in Rust from the name the frontend sends (an
-  address, which it also acts on), so they're Rust's to show through `shown_name` (`docs/specs/app-path-plan.md` § 10f,
-  B6). The Linux catch-all `apps/desktop/test/e2e-playwright/escape-catch-all.spec.ts` fails on a sink that forgot.
+  address, which it also acts on), so Rust shows them through `shown_name` (`menu_label_name`), as it does Brief's text
+  width measure and the "Open with" refusal's file name. The Linux catch-all
+  `apps/desktop/test/e2e-playwright/escape-catch-all.spec.ts` fails on a sink that forgot.
 - **Rename shows, then compares, the shown name.** The editor's prefill and its "unchanged" check are
   `shownOriginalName(target)`: an escaped `originalName` never equals its prefill, so comparing with the address would
   rename `caf\xe9.txt` to `caf\u{FFFD}.txt` on a bare Enter. `originalName` stays the address for everything sent back
   (validity, the rename itself, the sibling-name patch, the conflict check). A real edit lands the typed text, U+FFFD
   included. An extension never holds an escape (`file-extension.ts` takes ASCII letters and digits), so the extension
   checks read the address safely.
+- **The transfer box shows, then maps back.** The Copy / Move / Compress destination box holds the shown form of its
+  prefill, and `addressOfShownPath` maps the typed text back to an address against the prefill and the sources,
+  component by component, so an untouched or partly edited box never renames an escaped name. `transfer/DETAILS.md` §
+  "The box shows text, `editedPath` is the address".
 - **Arithmetic is safe.** An escape is one code point (a surrogate pair in UTF-16), never a `/`, so `parsePath`,
   `joinPath`, `parentInVolume`, `basenameInVolume`, and `pathRelativeTo` can't cut one. Private use has no case mapping
   or decomposition, so `foldedForCompare` leaves it alone. `shortenMiddle` runs on shown text, where every escape is

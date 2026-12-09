@@ -94,7 +94,7 @@
       "reason": "One ARIA grid row: every cell (status, the actions and their keyboard exports, the reason, scan, readout, and live-tree lines) reads the same handful of derived facts about the operation (lifecycle status, phase, the bound session, the reversal variant), and the page's keys reach through `show` / `cancelOrDismiss` / `focusControl` into the buttons. A cell component would take most of those as props and give no new boundary. The logic already lives outside (`row-tree.ts`, `failure-reason.ts`, `reversal-wording.ts`, `transfer-stall.ts`, the session, and the drag in `queue-drag.svelte.ts`); what's left is markup plus the dense rationale comments the row's data-safety calls lean on, and the drag-to-reorder look (grip, lifted card, drop line), which styles the row's own box and so can't move out."
     },
     "apps/desktop/src/lib/file-operations/transfer/TransferDialog.svelte": {
-      "lines": 1208,
+      "lines": 1329,
       "reason": "TODO: the script is orchestration only (`transfer-scan-state.svelte.ts`, `transfer-conflict-check.svelte.ts`, `transfer-dest-exists.svelte.ts`, and `transfer-dialog-logic.ts` hold the logic), and the conflicts block already lives in `TransferConflictsSection.svelte`. One presentational block can still follow the `ScanPhaseBody.svelte` and `CompressEstimateLine.svelte` precedent: a `TransferScanTallies.svelte` for the `.scan-stats` row plus the `scan.scanFailure` retry notice (about 45 markup and 50 style). That leaves `handleConfirm` and `handleCancel`, whose dense rationale comments are the part of this file worth protecting."
     },
     "apps/desktop/src/lib/file-operations/transfer/TransferProgressDialog.svelte": {

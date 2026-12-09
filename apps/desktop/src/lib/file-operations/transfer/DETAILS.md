@@ -898,6 +898,23 @@ clean.** That asymmetry is the whole point: `waitForConflictPolicy` can only eve
 test that legitimately accepts both (`conflict-edge-cases.spec.ts` › `directory-over-file`) has nothing to poll and
 reaches for a fixed `sleep`. `waitForConflictCheck` in `conflict-helpers.ts` polls this marker instead.
 
+### The box shows text, `editedPath` is the address
+
+The box is a `DestinationBox` (`destination-box.svelte.ts`). The `<input>` binds `box.text`, the SHOWN form of the
+address it was last set from (`withoutEscapes`, every escape as U+FFFD; `apps/desktop/src/lib/path/DETAILS.md` § "The
+escape"): an input would draw an escape's raw glyph, and the Linux catch-all reads field values. `editedPath`, which
+every logic read takes, is `box.path`, `addressOfShownPath(text, [address, ...sourcePaths])`
+(`transfer-dialog-utils.ts`): walking from the root, each typed component that equals a reference's shown component (the
+prefix so far matching) takes the reference's own, up to the first that differs, and a typed leaf equal to a reference's
+shown leaf takes that leaf. So an untouched box sends the exact prefill, an edited leaf keeps the folder's address, a
+retargeted folder keeps the file's own name (copying `caf\xe9.txt` never lands as `caf\u{FFFD}.txt`), and an edited
+component lands as typed, U+FFFD included (rename's rule). The compress suggestion rides the same map through the box's
+own address. With no escape in any reference it's the identity.
+
+- ❗ Every site that sets the box goes through `box.set(address)` (the initial path, an operation change, the compress
+  suffix, the root echo, `~`, the volume picker), ❌ never `displayPath`: its pick and S3-account removal would change
+  the path.
+
 ### Destination path: home shortcut, long-form display, and "will be created" warning
 
 The destination box (`editedPath`) accepts the home shortcut as well as absolute paths: `validateDirectoryPath` passes a

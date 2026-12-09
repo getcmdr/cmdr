@@ -78,6 +78,7 @@
     import { t, tString } from '#lib/intl/messages.svelte.js'
     import { isRenameInPlace, resolveTransferTarget, spaceFolderOf } from './transfer-target'
     import { joinPath } from '#lib/path/grammar.js'
+    import { DestinationBox } from './destination-box.svelte'
 
     const log = getAppLogger('transferDialog')
 
@@ -177,9 +178,11 @@
     )
     // A destination with no place on its volume stays an empty box (`toVolumeRelativePath`).
     const initialFolder = toVolumeRelativePath(destinationPath, initialVolumePath)
-    let editedPath = $state(
+    const box = new DestinationBox(
         newName === undefined ? initialFolderOrTarget : initialFolder === '' ? '' : joinPathLeaf(initialFolder, newName),
+        sourcePaths,
     )
+    const editedPath = $derived(box.path)
     /** Rename mode's path box, split back into the folder it lands in and the new name. */
     const renameTarget = $derived(splitPathLeaf(editedPath))
     log.debug(
@@ -298,7 +301,7 @@
         })
         selectedVolumeId = volumeId
         activeOperationType = nextOperationType
-        editedPath = nextPath
+        box.set(nextPath)
         // Leaving Compress drops the password section with its secret: it never lingers
         // behind a Copy or Move it doesn't apply to.
         if (nextOperationType !== 'compress') compress.resetPassword()
@@ -310,7 +313,7 @@
         // A confirm on its way already owns the destination: its suffix can't change under it.
         if (!format || format === compress.format || confirmPending) return
         compress.rememberFormat(format)
-        editedPath = withArchiveExtension(editedPath, format)
+        box.set(withArchiveExtension(editedPath, format))
     }
     // A typed `.7z` / `.zip` ending flips the toggle, so the box and the control never disagree.
     $effect(() => {
@@ -567,7 +570,7 @@
     const rootEcho = $derived(pathError || targetRefusal ? null : destExists.rootEcho)
 
     function useStrippedPath() {
-        if (rootEcho) editedPath = namedTarget ? joinPathLeaf(rootEcho.stripped, namedTarget.name) : rootEcho.stripped
+        if (rootEcho) box.set(namedTarget ? joinPathLeaf(rootEcho.stripped, namedTarget.name) : rootEcho.stripped)
         pathInputRef?.focus()
     }
 
@@ -641,7 +644,7 @@
             log.warn('Could not resolve home dir for the destination box: {error}', { error: err })
         }
         if (editedPath === '~' && userHomePath) {
-            editedPath = userHomePath
+            box.set(userHomePath)
         }
 
         // Focus and select the path input
@@ -898,7 +901,7 @@
                             onChange={(id: string) => {
                                 selectedVolumeId = id
                                 const root = volumes.find((v) => v.id === id)?.path ?? '/'
-                                editedPath = initialEditedPath(activeOperationType, root, root, sourcePaths, sourceFolderPath, compress.format)
+                                box.set(initialEditedPath(activeOperationType, root, root, sourcePaths, sourceFolderPath, compress.format))
                             }}
                         />
                     </div>
@@ -916,7 +919,7 @@
                 <div class="path-input-group">
                     <TextInput
                         bind:inputElement={pathInputRef}
-                        bind:value={editedPath}
+                        bind:value={box.text}
                         invalid={!!pathError || !!targetRefusal}
                         warning={!!rootEcho || !!targetWarning}
                         ariaLabel={tString('fileOperations.transferDialog.destPathAria')}
