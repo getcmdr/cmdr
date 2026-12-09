@@ -105,8 +105,9 @@ the copy. Decisions:
   rather than dropped, stops at its next chunk. Without that, two pulls hung inside a chunk held both slots for good
   and Quick Look stopped until a restart. Pinned by `platform/macos/resolve_test.rs`. The main-thread hop keeps its
   2 s `blocking_with_timeout`.
-- **A phone's or server's path has no native form** (`mtp://…`), so `resolve_now` hands the copy-out its text through
-  the viewer's bridge (`app_text::as_std_path_text`), as F3 does.
+- **The copy-out reads the app path** (`resolve_preview_target` takes `&AppPath`), as F3 does, so a phone's or
+  server's path (`mtp://…`), which has no native form, needs none. Only a file the OS opens where it is crosses
+  (`to_native`, in `decide`), once, for the panel's NSURL.
 - **The frontend debounces harder for a copy-out** (300 ms against 100 ms, `quick-look-follow.svelte.ts`, keyed on
   `rowHasFileOnThisMac`), so stepping through a zip or a phone's folder asks for the file the cursor rests on, not
   every one it passes.

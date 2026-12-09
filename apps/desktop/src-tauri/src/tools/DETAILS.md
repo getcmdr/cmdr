@@ -914,7 +914,7 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   that setting steers the Enter KEY, while this is the tool's own read. Egress is unchanged — entry names, as for any
   archive. If an Office reader ever lands, revisit this branch first.
 - **Archives** (`archive.rs`): the pane's own routing, before any `std::fs`. A path with an archive-named component
-  (`cmdr_fs::archive_format::archive_boundary_candidate`, a pure string check) goes through `VolumeManager::resolve(volume_id,
+  (`cmdr_fs::archive_format::archive_boundary_candidate_at` on the path's app path, a pure string check) goes through `VolumeManager::resolve(volume_id,
   path)` (`block_on` from the blocking thread, as `materialize` does): the shared boundary detector confirms the
   format by name and magic bytes and hands back the on-demand `ArchiveVolume`, or a passthrough for a mislabeled
   `.zip`, which then reads as text or binary. The row is then built from the archive's cached index
@@ -922,7 +922,8 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   `list_directory` is a thin map over the same nodes; the key is the inner path the boundary candidate split off): a
   directory node (the root, or one inside) →
   `Content::Archive` from `index.list(inner)`, cut at `MAX_ARCHIVE_ENTRIES` (200), dirs first as the pane lists them,
-  format from `ArchiveFormat::label()`; the archive root's row metadata is the `.zip` file's own `std::fs` stat, an
+  format from `ArchiveFormat::label()`; the archive root's row metadata is the `.zip` file's own `std::fs` stat (crossing `to_native`; an archive with
+  no native form, on a phone, reports none), an
   inner directory's `sizeBytes` is absent (never a zero). A file node → refused `unreadable { encrypted }` from the
   node's flag BEFORE extraction (the tool has no password path), else
   `materialize::extract_if_routed_for_inspect(path, volume_id, cancel)` streams it to the shared bounded temp (the same

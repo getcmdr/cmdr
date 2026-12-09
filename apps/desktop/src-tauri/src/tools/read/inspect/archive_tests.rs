@@ -95,7 +95,7 @@ fn inspect(path: &Path) -> FileRow {
 /// the temp and shrink the cap.
 fn inspect_extracting_to(path: &Path, extract_dir: &Path, cap: u64) -> FileRow {
     ensure_root_volume();
-    let extract = |requested: &Path, volume_id: &str, _cancel: &AtomicBool| {
+    let extract = |requested: &AppPath, volume_id: &str, _cancel: &AtomicBool| {
         extract_if_routed_with(requested, volume_id, extract_dir, cap)
     };
     inspect_path_with(
@@ -453,7 +453,8 @@ fn a_file_on_a_connected_remote_volume_is_inspected_through_its_stream() {
     .expect("seed remote file");
     let _registration = TestVolumeRegistration::install("inspect-file-remote", Arc::new(volume));
 
-    let row = inspect(&crate::app_text::as_std_path_text(&path));
+    ensure_root_volume();
+    let row = inspect_path(&path, &TextAsk::Window(WindowOpts::default()), &AtomicBool::new(false));
 
     let text = match &file_of(&row).content {
         Content::Text(text) => text,

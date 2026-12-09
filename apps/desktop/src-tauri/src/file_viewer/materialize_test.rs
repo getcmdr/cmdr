@@ -89,7 +89,8 @@ fn non_archive_path_returns_none() {
     std::fs::write(&plain, b"hi").expect("seed");
     let extract = tempfile::tempdir().expect("extract dir");
 
-    let got = extract_if_routed_with(&plain, "root", extract.path(), PREVIEW_CAP_BYTES).expect("resolve");
+    let got = extract_if_routed_with(&app_path_of_native(&plain), "root", extract.path(), PREVIEW_CAP_BYTES)
+        .expect("resolve");
     assert!(got.is_none(), "a non-archive path must not extract");
 }
 
@@ -105,13 +106,14 @@ fn the_zip_file_itself_returns_none_so_it_views_as_raw_bytes() {
     // The `.zip` FILE itself is NOT temp-extracted — it views as raw bytes like any
     // binary file. (Extracting inner "" would address the archive ROOT, a directory,
     // and error — so pre-fix this would panic here.)
-    let got = extract_if_routed_with(&zip, "root", extract.path(), PREVIEW_CAP_BYTES).expect("resolve the .zip file");
+    let got = extract_if_routed_with(&app_path_of_native(&zip), "root", extract.path(), PREVIEW_CAP_BYTES)
+        .expect("resolve the .zip file");
     assert!(got.is_none(), "the .zip file itself must not extract (raw-bytes view)");
 
     // A path INSIDE the archive DOES extract to a temp.
     let inner = zip.join("inner.txt");
-    let extracted =
-        extract_if_routed_with(&inner, "root", extract.path(), PREVIEW_CAP_BYTES).expect("resolve inner entry");
+    let extracted = extract_if_routed_with(&app_path_of_native(&inner), "root", extract.path(), PREVIEW_CAP_BYTES)
+        .expect("resolve inner entry");
     assert!(extracted.is_some(), "an inner path extracts to a temp");
 }
 
@@ -131,7 +133,8 @@ fn refuses_oversize_entry_before_extracting() {
     build_zip(&zip, &[("data.bin", &vec![0u8; entry_len])]);
 
     let inner = zip.join("data.bin");
-    let err = extract_if_routed_with(&inner, "root", extract.path(), 10).expect_err("oversize must be refused");
+    let err = extract_if_routed_with(&app_path_of_native(&inner), "root", extract.path(), 10)
+        .expect_err("oversize must be refused");
     assert!(
         matches!(err, ViewerError::TooLargeToPreview { size, cap: 10 } if size == entry_len as u64),
         "expected TooLargeToPreview with the full declared size (refused before extraction), got {err:?}"
@@ -158,7 +161,7 @@ fn directory_entry_in_zip_is_rejected() {
     build_zip(&zip, &[("sub/", b""), ("sub/f.txt", b"x")]);
 
     let inner = zip.join("sub");
-    let err = extract_if_routed_with(&inner, "root", extract.path(), PREVIEW_CAP_BYTES)
+    let err = extract_if_routed_with(&app_path_of_native(&inner), "root", extract.path(), PREVIEW_CAP_BYTES)
         .expect_err("a directory entry can't be previewed");
     assert!(
         matches!(err, ViewerError::IsDirectory),
@@ -496,7 +499,7 @@ fn an_inspection_cancel_stops_the_pull_and_removes_its_partial_temp() {
         let dir = extract.to_path_buf();
         std::thread::spawn(move || {
             materialize_cancellable_in(
-                &crate::app_text::as_std_path_text(&path),
+                &app_path_of_wire(&path),
                 "inspect-pull-cancel-cell",
                 &dir,
                 EXTRACT_CAP_FOR_TESTS,

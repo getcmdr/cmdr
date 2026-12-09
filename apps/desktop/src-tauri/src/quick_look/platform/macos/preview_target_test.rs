@@ -4,6 +4,9 @@ use std::io::Write as _;
 use std::path::Path;
 use std::sync::Arc;
 
+use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::testing::{app_path_of_native, app_path_of_wire};
+
 use super::{PreviewTarget, PullTickets, resolve_preview_target_in};
 use crate::quick_look::QuickLookOutcome;
 
@@ -47,7 +50,13 @@ fn a_file_of_its_own_previews_as_itself() {
     let extract = tempfile::tempdir().expect("extract dir");
     let tickets = PullTickets::new();
 
-    let got = resolve_preview_target_in(&plain, "root", extract.path(), 1_000, &tickets.begin());
+    let got = resolve_preview_target_in(
+        &app_path_of_native(&plain),
+        "root",
+        extract.path(),
+        1_000,
+        &tickets.begin(),
+    );
 
     assert!(matches!(&got, PreviewTarget::Path(p) if p == &plain), "got {got:?}");
     assert_eq!(entries_in(extract.path()), 0, "nothing copied");
@@ -63,7 +72,13 @@ fn an_entry_inside_a_zip_previews_as_a_temp_copy_that_goes_with_the_preview() {
     let extract = tempfile::tempdir().expect("extract dir");
     let tickets = PullTickets::new();
 
-    let got = resolve_preview_target_in(&zip.join("photo.txt"), "root", extract.path(), 1_000, &tickets.begin());
+    let got = resolve_preview_target_in(
+        &app_path_of_native(&zip.join("photo.txt")),
+        "root",
+        extract.path(),
+        1_000,
+        &tickets.begin(),
+    );
 
     let (shown, copy) = got.into_shown().expect("an entry under the limit shows");
     assert_eq!(
@@ -86,7 +101,13 @@ fn an_entry_over_the_limit_is_refused_with_its_size_before_anything_is_copied() 
     let extract = tempfile::tempdir().expect("extract dir");
     let tickets = PullTickets::new();
 
-    let got = resolve_preview_target_in(&zip.join("big.bin"), "root", extract.path(), 1_000, &tickets.begin());
+    let got = resolve_preview_target_in(
+        &app_path_of_native(&zip.join("big.bin")),
+        "root",
+        extract.path(),
+        1_000,
+        &tickets.begin(),
+    );
 
     assert!(
         matches!(
@@ -113,7 +134,13 @@ fn a_request_a_newer_one_took_over_copies_nothing() {
     let stale = tickets.begin();
     let _newer = tickets.begin();
 
-    let got = resolve_preview_target_in(&zip.join("a.txt"), "root", extract.path(), 1_000, &stale);
+    let got = resolve_preview_target_in(
+        &app_path_of_native(&zip.join("a.txt")),
+        "root",
+        extract.path(),
+        1_000,
+        &stale,
+    );
 
     assert!(
         matches!(got, PreviewTarget::Refused(QuickLookOutcome::Superseded)),
@@ -125,7 +152,7 @@ fn a_request_a_newer_one_took_over_copies_nothing() {
 /// Registers a volume whose paths macOS can't open (standing in for a phone over MTP or
 /// ADB, or an SFTP, S3, or WebDAV server) under `id`, holding one `name` with `content`,
 /// and returns that file's path as the pane hands it over.
-fn a_file_on_a_volume_macos_cant_open(id: &str, name: &str, content: &[u8]) -> std::path::PathBuf {
+fn a_file_on_a_volume_macos_cant_open(id: &str, name: &str, content: &[u8]) -> AppPathBuf {
     use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::volume::{InMemoryVolume, Volume as _};
     use cmdr_fs::app_path::AppPath;
@@ -142,7 +169,7 @@ fn a_file_on_a_volume_macos_cant_open(id: &str, name: &str, content: &[u8]) -> s
         "the fixture must model a protocol-only volume"
     );
     get_volume_manager().register(id, Arc::new(volume));
-    crate::app_text::as_std_path_text(&path)
+    app_path_of_wire(&path)
 }
 
 #[test]

@@ -15,9 +15,11 @@
 //! and goes on the next re-target or close; a crash leaves it to the viewer's startup
 //! reaper, since it's the same `.cmdr-viewer-*` family.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+
+use cmdr_fs::app_path::AppPath;
 
 use crate::file_viewer::host::pulls::PreviewTemp;
 use crate::file_viewer::materialize::{MaterializedFile, unkeyed_preview_temp};
@@ -54,7 +56,7 @@ impl PreviewTarget {
 /// IPC thread. `open` carries the pull's progress to the stall watch, and abandoning it
 /// stops the pull at its next chunk, as the ticket's cancel does.
 pub(crate) fn resolve_preview_target(
-    path: &Path,
+    path: &AppPath,
     volume_id: &str,
     limit: u64,
     open: &PendingOpen,
@@ -67,9 +69,9 @@ pub(crate) fn resolve_preview_target(
 /// [`resolve_preview_target`] copying into `dir`, for tests.
 #[cfg(test)]
 fn resolve_preview_target_in(
-    path: &Path,
+    path: &AppPath,
     volume_id: &str,
-    dir: &Path,
+    dir: &std::path::Path,
     limit: u64,
     ticket: &PullTicket,
 ) -> PreviewTarget {
@@ -85,21 +87,33 @@ fn resolve_preview_target_in(
 }
 
 fn decide(
-    path: &Path,
+    path: &AppPath,
     volume_id: &str,
     pulled: Result<Option<MaterializedFile>, ViewerError>,
     os_visible: impl FnOnce() -> bool,
 ) -> PreviewTarget {
     match pulled {
         Ok(Some(file)) => PreviewTarget::Copy(unkeyed_preview_temp(file)),
-        Ok(None) if os_visible() => PreviewTarget::Path(path.to_path_buf()),
+        // The panel opens the file where it is: the one crossing to its native form. An app
+        // path with none (a scheme path on a volume assumed visible) has no file to show.
+        Ok(None) if os_visible() => match path.to_native() {
+            Ok(native) => PreviewTarget::Path(native),
+            Err(_) => {
+                log::debug!(
+                    target: "quick_look",
+                    "nothing to preview: no native file for {}",
+                    cmdr_fs::log_private::LogPrivate::path(&*path.wire())
+                );
+                PreviewTarget::Refused(QuickLookOutcome::NotPreviewable)
+            }
+        },
         // The pull copies every file the OS can't open, so this is only a race: the
         // volume went from OS-visible to not between the pull's read and this one.
         Ok(None) => {
             log::debug!(
                 target: "quick_look",
                 "nothing to preview: volume {volume_id}'s paths aren't OS-visible (path={})",
-                cmdr_fs::log_private::LogPrivate::path(path)
+                cmdr_fs::log_private::LogPrivate::path(&*path.wire())
             );
             PreviewTarget::Refused(QuickLookOutcome::NotPreviewable)
         }
@@ -114,7 +128,7 @@ fn decide(
             log::debug!(
                 target: "quick_look",
                 "couldn't copy {} out to preview: {e:?}",
-                cmdr_fs::log_private::LogPrivate::path(path)
+                cmdr_fs::log_private::LogPrivate::path(&*path.wire())
             );
             PreviewTarget::Refused(QuickLookOutcome::NotPreviewable)
         }

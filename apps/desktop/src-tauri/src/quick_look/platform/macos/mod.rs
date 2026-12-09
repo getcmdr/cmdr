@@ -192,13 +192,9 @@ fn resolve_now(
         log::debug!(target: "quick_look", "not an app path: {}", cmdr_fs::log_private::LogPrivate::path(path));
         return Err(QuickLookOutcome::NotPreviewable);
     };
-    // A pane path crosses to the OS here, once: the panel needs its NSURL. A phone's or
-    // server's path (`mtp://…`) has no native form; the copy-out reads it by its text
-    // through the viewer's bridge, as F3 does.
-    let requested = app_path
-        .to_native()
-        .unwrap_or_else(|_| crate::app_text::as_std_path_text(path));
-    let target = resolve_preview_target(&requested, volume_id, limit, open, &ticket);
+    // The copy-out reads the app path through its volume, as F3 does; only a file the OS
+    // opens where it is crosses to its native form, once, for the panel's NSURL.
+    let target = resolve_preview_target(&app_path, volume_id, limit, open, &ticket);
     target.into_shown().map(|(shown, copy)| Resolved { shown, copy })
 }
 

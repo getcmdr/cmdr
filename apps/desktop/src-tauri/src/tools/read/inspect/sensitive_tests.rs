@@ -158,7 +158,7 @@ fn an_archive_path_is_refused_before_it_materializes() {
         build_zip(&[stored(".ssh/id_rsa", b"ordinary words".to_vec())]),
     );
     let inner = zip.join(".ssh/id_rsa");
-    let extract = |_: &Path, _: &str, _: &AtomicBool| -> Result<Option<_>, ViewerError> {
+    let extract = |_: &AppPath, _: &str, _: &AtomicBool| -> Result<Option<_>, ViewerError> {
         panic!("a protected archive path must not be extracted")
     };
 

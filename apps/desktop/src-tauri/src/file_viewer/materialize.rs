@@ -323,7 +323,7 @@ pub(crate) fn materialize_for_viewer_with(
 /// What `inspect_file` reads for `requested`: the same bounded temp the viewer uses,
 /// with the inspector's per-path deadline stopping a pull at its next chunk boundary.
 pub(crate) fn materialize_for_inspect(
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
     cancel: &AtomicBool,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
@@ -339,7 +339,7 @@ pub(crate) fn materialize_for_inspect(
 /// `cap`, the next cursor move as `cancel`, and the stall rule on `open`), which wraps
 /// the result in [`preview_temp`] so the copy goes when it's let go.
 pub(crate) fn materialize_cancellable(
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
     cap: u64,
     open: &PendingOpen,
@@ -350,14 +350,14 @@ pub(crate) fn materialize_cancellable(
 
 /// [`materialize_cancellable`] into `dir`, for tests.
 pub(crate) fn materialize_cancellable_in(
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
     dir: &Path,
     cap: u64,
     open: &PendingOpen,
     cancel: &AtomicBool,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
-    materialize_with(&requested_on_volume(requested), volume_id, dir, cap, open, Some(cancel))
+    materialize_with(requested, volume_id, dir, cap, open, Some(cancel))
 }
 
 fn materialize_with(
@@ -397,7 +397,7 @@ fn materialize_with(
 /// The route-only materializer for `inspect_file`, with its per-path cancellation.
 /// Uses the shared volume-manager routing, including archives on remote parents.
 pub(crate) fn extract_if_routed_for_inspect(
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
     cancel: &AtomicBool,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
@@ -408,13 +408,13 @@ pub(crate) fn extract_if_routed_for_inspect(
 /// viewer's own bounded temp, at most `cap` bytes, stopped at its next chunk when `cancel`
 /// flips: `inspect_file`'s look inside. `Ok(None)` for a path with a file of its own.
 fn extract_routed_cancellable(
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
     cap: u64,
     cancel: &AtomicBool,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
     extract_routed(
-        &requested_on_volume(requested),
+        requested,
         volume_id,
         TempSpot::viewer(&materialize_dir()),
         cap,
@@ -426,13 +426,13 @@ fn extract_routed_cancellable(
 /// Route extraction with an explicit dir + cap, for tests.
 #[cfg(test)]
 pub(crate) fn extract_if_routed_with(
-    requested: &Path,
+    requested: &AppPath,
     volume_id: &str,
     dir: &Path,
     cap: u64,
 ) -> Result<Option<MaterializedFile>, ViewerError> {
     extract_routed(
-        &requested_on_volume(requested),
+        requested,
         volume_id,
         TempSpot::viewer(dir),
         cap,
@@ -497,11 +497,11 @@ fn resolve_route(requested: &AppPath, volume_id: &str) -> Option<Route> {
 }
 
 /// `requested` as the routing seam and the pull's two volume calls read it, for the
-/// callers that still hand a `std::path` value (`inspect_file`, Quick Look, open-with,
-/// a Markdown document's picture), crossed here once through the bridge, byte for byte
-/// (an escape-range code point decodes and re-escapes, as it always did). The viewer
-/// core's `pulls` seam hands an app path and skips it. Goes when those callers hand app
-/// paths (10d's `inspect_file`).
+/// callers that still hand a `std::path` value (open-with, a Markdown document's
+/// picture), crossed here once through the bridge, byte for byte (an escape-range code
+/// point decodes and re-escapes, as it always did). The viewer core's `pulls` seam,
+/// `inspect_file`, and Quick Look hand an app path and skip it. Goes when those two
+/// callers hand app paths.
 fn requested_on_volume(requested: &Path) -> AppPathBuf {
     AppPath::legacy_unchecked(requested).into_owned()
 }

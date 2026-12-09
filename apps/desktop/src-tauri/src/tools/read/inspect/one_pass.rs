@@ -17,13 +17,13 @@
 //! today's row and today's error, word for word.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cmdr_archive::ArchiveNode;
-use cmdr_fs::app_path::AppPathBuf;
-use cmdr_fs::archive_format::{ArchiveFormat, archive_boundary_candidate, format_for_path};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::archive_format::{ArchiveFormat, archive_boundary_candidate_at, format_for_name};
 
 use super::TextAsk;
 use super::archive::{self, ArchiveRoute};
@@ -70,13 +70,16 @@ pub(super) fn passes(paths: &[String], ask: TextAsk) -> Passes {
 /// The paths sharing a pass: two or more inside one archive whose NAME says sequential
 /// access. Pure (no I/O); the pass confirms with the volume and drops what doesn't hold.
 pub(super) fn groups(paths: &[String]) -> Vec<Vec<usize>> {
-    let mut order: Vec<PathBuf> = Vec::new();
-    let mut by_archive: HashMap<PathBuf, Vec<usize>> = HashMap::new();
+    let mut order: Vec<AppPathBuf> = Vec::new();
+    let mut by_archive: HashMap<AppPathBuf, Vec<usize>> = HashMap::new();
     for (index, path) in paths.iter().enumerate() {
-        let Some((archive_path, inner)) = archive_boundary_candidate(&crate::app_text::as_std_path_text(path)) else {
+        let Some((archive_path, inner)) = crate::app_text::parse(path)
+            .ok()
+            .and_then(|path| archive_boundary_candidate_at(&path))
+        else {
             continue;
         };
-        if inner.as_os_str().is_empty() || !names_sequential(&archive_path) {
+        if inner.is_empty() || !names_sequential(&archive_path) {
             continue;
         }
         let members = by_archive.entry(archive_path.clone()).or_default();
@@ -94,8 +97,11 @@ pub(super) fn groups(paths: &[String]) -> Vec<Vec<usize>> {
 
 /// Whether `archive_path`'s name denotes a multi-member sequential format, the ones
 /// `ArchiveVolume::extraction_is_sequential` answers `true` for.
-fn names_sequential(archive_path: &Path) -> bool {
-    format_for_path(archive_path).is_some_and(|f| f.is_sequential() && !matches!(f, ArchiveFormat::Compressed(_)))
+fn names_sequential(archive_path: &AppPath) -> bool {
+    archive_path
+        .file_name()
+        .and_then(format_for_name)
+        .is_some_and(|f| f.is_sequential() && !matches!(f, ArchiveFormat::Compressed(_)))
 }
 
 /// A member the pass will extract.
@@ -104,6 +110,8 @@ struct Wanted {
     position: usize,
     /// The requested path.
     path: String,
+    /// It, read as the app path it spells.
+    at: AppPathBuf,
     /// Its path on the archive volume, as the extract names what it yields.
     entry: AppPathBuf,
     node: ArchiveNode,
@@ -152,8 +160,7 @@ pub(super) fn run_pass(paths: &[String], ask: &TextAsk, cancel: &AtomicBool, del
         let position = member.position;
         let ask = ask.clone();
         let read: MemberRead = Box::new(move |cancel| {
-            let p = crate::app_text::as_std_path_text(&member.path);
-            archive::row_from_extracted(member.path.clone(), &p, &member.node, extracted, &ask, cancel)
+            archive::row_from_extracted(member.path.clone(), &member.at, &member.node, extracted, &ask, cancel)
         });
         if !deliver(position, read) {
             return;
@@ -184,6 +191,7 @@ fn plan(paths: &[String], cancel: &AtomicBool, cap: u64) -> Option<(Arc<dyn Volu
         wanted.entry(route.entry.wire().into_owned()).or_insert_with(|| Wanted {
             position,
             path: path.clone(),
+            at: route.requested.clone(),
             entry: route.entry.clone(),
             node,
         });
