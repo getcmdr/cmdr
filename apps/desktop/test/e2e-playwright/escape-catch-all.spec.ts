@@ -11,20 +11,26 @@
  * editor, the delete dialog, the operation log, search), and asserts the DOM's text, its
  * attributes (but `data-*`, which hold addresses on purpose), and every field's value hold no
  * code point from either escape alphabet, while the name reads `caf\u{FFFD}.txt` (Full draws it in
- * two cells, `caf\u{FFFD}` and `txt`).
+ * two cells, `caf\u{FFFD}` and `txt`). A copy acts on the row's address: the file lands under
+ * its own raw bytes, and the operation log names it as U+FFFD (#1236).
  *
- * Until `cmdr_fs::app_path::ESCAPES_LIVE` flips, the backend spells such a name lossily, so the
- * display test passes for the plain reason that no escape exists yet, and the rename and delete
- * test can't run at all (the lossy address names no file, #1236); both guard from the flip on
- * (`docs/specs/app-path-plan.md` § 10f, Phase B's last commit). macOS can't hold such a name
- * (APFS refuses it), and Windows' twin (an unpaired surrogate) has no fixture here yet.
+ * macOS can't hold such a name (APFS refuses it), and Windows' twin (an unpaired surrogate) has
+ * no fixture here yet.
  */
 
 import fs from 'fs'
 import path from 'path'
 import { waitBudget } from './wait-budget.js'
 import { test, expect } from './fixtures.js'
-import { dismissOverlay, dispatchMenuCommand, ensureAppReady, getFixtureRoot, pressKey } from './helpers.js'
+import {
+  dismissOverlay,
+  dispatchMenuCommand,
+  ensureAppReady,
+  expectAndDismissToast,
+  getFixtureRoot,
+  pressKey,
+  waitForTransferUiToSettle,
+} from './helpers.js'
 import { defaultKey } from './helpers/registry-keys.js'
 import { ensureMcpClient, mcpCall, mcpNavToPath } from '../e2e-shared/mcp-client.js'
 import {
@@ -39,9 +45,14 @@ import { ensureLocalIndexAnswers } from './search-walk-ground.js'
 import type { TauriPage } from '@srsholmes/tauri-playwright'
 
 const DIR = 'escape-catch-all'
+/** Where the copy test lands its copy: a second folder under the spec's own, ❌ never `left/` or `right/`. */
+const COPY_DIR = 'copied'
+/** The file's folder, beside `COPY_DIR`, so its listing holds the one file. */
+const SOURCE_DIR = 'source'
 /** `caf\xe9.txt`: 0xE9 alone is no UTF-8. As bytes, so Node never spells it lossily on the way to the disk. */
 const NAME_BYTES = Buffer.concat([Buffer.from('caf'), Buffer.from([0xe9]), Buffer.from('.txt')])
 const SHOWN = 'caf\u{FFFD}.txt'
+const CONTENT = 'not UTF-8 by name\n'
 const DELETE_DIALOG = '[data-dialog-id="delete-confirmation"]'
 const RUN_BUTTON = `${SEARCH_OVERLAY} .query-bar button.btn`
 
@@ -49,9 +60,22 @@ function fixtureDir(): string {
   return path.join(getFixtureRoot(), DIR)
 }
 
+function sourceDir(): string {
+  return path.join(fixtureDir(), SOURCE_DIR)
+}
+
+function copyDir(): string {
+  return path.join(fixtureDir(), COPY_DIR)
+}
+
 /** The file's native path, as bytes. */
 function filePathBytes(): Buffer {
-  return Buffer.concat([Buffer.from(fixtureDir() + '/'), NAME_BYTES])
+  return Buffer.concat([Buffer.from(sourceDir() + '/'), NAME_BYTES])
+}
+
+/** Where the copy lands, as bytes: the source's own raw name. */
+function copiedPathBytes(): Buffer {
+  return Buffer.concat([Buffer.from(copyDir() + '/'), NAME_BYTES])
 }
 
 /**
@@ -124,7 +148,7 @@ function cursorRowName(page: TauriPage): Promise<string> {
 
 /** Opens the fixture folder in the left pane and puts the cursor on its one file. */
 async function openFixtureFolder(page: TauriPage): Promise<void> {
-  await mcpNavToPath('left', fixtureDir())
+  await mcpNavToPath('left', sourceDir())
   await expect.poll(() => rowCells(page), { timeout: waitBudget(10_000) }).not.toBeNull()
   // Row 0 is `..`; the folder holds one file.
   await mcpCall('move_cursor', { pane: 'left', index: 1 })
@@ -140,13 +164,15 @@ test.describe('The escape catch-all: a non-UTF-8 name shows as U+FFFD everywhere
   test.skip(process.platform !== 'linux', 'Only Linux disks hold a name that is not UTF-8')
 
   test.beforeAll(() => {
-    fs.mkdirSync(fixtureDir(), { recursive: true })
-    fs.writeFileSync(filePathBytes(), 'not UTF-8 by name\n')
+    fs.mkdirSync(sourceDir(), { recursive: true })
+    fs.mkdirSync(copyDir(), { recursive: true })
+    fs.writeFileSync(filePathBytes(), CONTENT)
   })
 
   test.afterAll(() => {
     // By bytes: `rmSync` reads the folder back as strings, which spell the name lossily and miss it.
     fs.rmSync(filePathBytes(), { force: true })
+    fs.rmSync(copiedPathBytes(), { force: true })
     fs.rmSync(fixtureDir(), { recursive: true, force: true })
   })
 
@@ -216,12 +242,9 @@ test.describe('The escape catch-all: a non-UTF-8 name shows as U+FFFD everywhere
     }
   })
 
-  // ❗ Off until 10f's B10 flips `ESCAPES_LIVE` (`docs/specs/app-path-plan.md` § 10f), then on for
-  // good: it acts on the row, and until the producers land the row's address is its lossy
-  // spelling, which names no file (#1236). The rename pre-flight then refuses with "not found"
-  // and no editor opens (seen on the Linux Docker E2E, 2026-12-09). That's the app's live bug,
-  // which this test pins the fix of, ❌ never a reason to weaken it.
-  test.fixme('rename and delete show the name as U+FFFD', async ({ tauriPage }) => {
+  // It acts on the row: before escapes went live the row's address was its lossy spelling, which
+  // named no file (#1236), so the rename pre-flight refused "not found" and no editor opened.
+  test('rename and delete show the name as U+FFFD', async ({ tauriPage }) => {
     const page = tauriPage as TauriPage
     await ensureAppReady(page)
     await ensureMcpClient(page)
@@ -242,5 +265,63 @@ test.describe('The escape catch-all: a non-UTF-8 name shows as U+FFFD everywhere
     await expectNoEscapeShown(page, 'the delete dialog')
     await dismissOverlay(page)
     expect(fs.existsSync(filePathBytes())).toBe(true)
+  })
+
+  // A copy acts on the row's address: the file lands under its own raw bytes (❌ never
+  // `caf\u{FFFD}.txt`, a different name), and the operation log names it as a person reads it.
+  test('a copy lands the raw name, and the operation log shows it as U+FFFD', async ({ tauriPage }) => {
+    const page = tauriPage as TauriPage
+    await ensureAppReady(page)
+    await ensureMcpClient(page)
+    await openFixtureFolder(page)
+    await mcpNavToPath('right', copyDir())
+
+    // By position, as the cursor was put there: row 0 is `..`, row 1 the one file.
+    await mcpCall('select', { pane: 'left', start: 1, count: 1 })
+    await mcpCall('copy', { pane: 'left' })
+    await mcpCall('dialog_confirm', { type: 'transfer-confirmation' })
+    // The folder holds the raw name and nothing else: no U+FFFD look-alike beside it. Polled as
+    // hex, so a miss prints the bytes that did land.
+    const landed = (): string[] => fs.readdirSync(copyDir(), { encoding: 'buffer' }).map((name) => name.toString('hex'))
+    await expect.poll(landed, { timeout: waitBudget(20_000) }).toEqual([NAME_BYTES.toString('hex')])
+    await waitForTransferUiToSettle(page)
+    await expectAndDismissToast(page, 'Copied')
+    expect(fs.readFileSync(copiedPathBytes(), 'utf8')).toBe(CONTENT)
+
+    const { operations } = JSON.parse(await mcpCall('operations_list', { limit: 1 })) as {
+      operations: { operationId: string }[]
+    }
+    const opId = operations[0].operationId
+    await dispatchMenuCommand(page, 'log.operationLog')
+    await expect
+      .poll(
+        () =>
+          page.evaluate<boolean>(
+            `document.querySelector('#operation-log-body .op-list, #operation-log-body .notice') !== null`,
+          ),
+        { timeout: waitBudget(5000) },
+      )
+      .toBe(true)
+    try {
+      // Show the copy: its row by its `data-op-id` hook, ❌ never by position.
+      const id = JSON.stringify(opId)
+      await expect
+        .poll(
+          () =>
+            page.evaluate<boolean>(`(function() {
+              var item = document.querySelector('#operation-log-body .op-list [data-op-id="' + ${id} + '"]');
+              var row = item && item.closest('.column-list-row');
+              if (!row) return false;
+              if (!document.getElementById('op-head-' + ${id})) row.click();
+              return document.getElementById('op-head-' + ${id}) !== null;
+            })()`),
+          { timeout: waitBudget(5000) },
+        )
+        .toBe(true)
+      await expect.poll(() => showsName(page, '#operation-log-body'), { timeout: waitBudget(5000) }).toBe(true)
+      await expectNoEscapeShown(page, 'the operation log')
+    } finally {
+      await dismissOverlay(page)
+    }
   })
 })

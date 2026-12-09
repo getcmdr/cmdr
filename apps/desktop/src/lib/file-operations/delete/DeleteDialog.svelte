@@ -25,6 +25,7 @@
     import { costRequestFor } from '../s3-cost-line'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import { displayPath } from '#lib/utils/display-path.js'
+    import { shownName } from '#lib/path/escape.js'
     import Trans from '#lib/intl/Trans.svelte'
     import { pathParam, t, tString } from '#lib/intl/messages.svelte.js'
     import type { ConfirmOptions, ConfirmOrigin, DeleteConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
@@ -447,11 +448,11 @@
                         <span class="item-icon" aria-hidden="true">
                             <Icon name={deletesAsFolder(item) ? 'folder' : 'file'} size={14} />
                         </span>
-                        <!-- `sourcePaths` is index-aligned with `sourceItems` at both call
-                             sites, so the row's own full path is what hovering reveals. -->
+                        <!-- `sourcePaths` aligns with `sourceItems`: hovering reveals the row's own path. -->
                         <span
                             class="item-name"
-                            use:tooltip={{ text: sourcePaths[index] ?? item.name, overflowOnly: true }}>{item.name}</span
+                            use:tooltip={{ text: displayPath(sourcePaths[index] ?? item.name), overflowOnly: true }}
+                            >{shownName(item.name)}</span
                         >
                         <span class="item-size">
                             {#if itemSizeBytes(item) != null}{#if itemSizeIsLowerBound(item)}<span
