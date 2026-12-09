@@ -57,7 +57,7 @@ pub use xattrs::{assert_a_copy_keeps_xattrs, assert_xattrs_keep_their_promises};
 /// remote path on Windows (`adb://…/notes.txt\inside`), one legal name on a phone.
 pub(crate) fn child(dir: &AppPath, name: &str) -> AppPathBuf {
     dir.join(AppName::from_app_spelling(name).expect("a plain name"))
-        .unwrap_or_else(|e| panic!("{name} joins under {}, got {e:?}", dir.wire()))
+        .unwrap_or_else(|e| panic!("can't join {name} under {}: {e:?}", dir.wire()))
 }
 
 /// The size `path` reports right now, for a fixture precondition or an
