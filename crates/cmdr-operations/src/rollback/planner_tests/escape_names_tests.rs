@@ -11,7 +11,8 @@
 use std::sync::Arc;
 
 use super::test_support::*;
-use cmdr_fs::app_path::{AppNameBuf, AppPathBuf, Namer, PathArithmetic};
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, Namer, PathArithmetic};
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_operation_log::store::{open_read_connection, read_typed_rollback_units};
 use cmdr_operation_log::types::{OpKind, RollbackState};
@@ -22,13 +23,10 @@ async fn an_undo_journals_a_name_that_needs_an_escape_as_itself() {
         AppNameBuf::from_native_bytes(b"caf\xE9.txt").expect("a name that isn't Unicode text"),
         AppNameBuf::from_native_text("x\u{10FEE9}.txt", Namer::Bytes).expect("a literal escape-range name"),
     ] {
-        let at = |dir: &str| -> AppPathBuf {
-            AppPathBuf::from_wire(dir)
-                .expect("a folder")
-                .join(&name)
-                .expect("a path")
-        };
-        let (from, to) = (at("/src"), at("/dst"));
+        // The in-memory volume's `/` root is a POSIX path on every host, which `from_wire` (the
+        // host's grammar) refuses on Windows by design, so the folders are literals.
+        let at = |dir: &AppPath| -> AppPathBuf { dir.join(&name).expect("a path") };
+        let (from, to) = (at(app_path!("/src")), at(app_path!("/dst")));
         let rig = Rig::new();
         let v = Arc::new(InMemoryVolume::new("V"));
         put(&v, &to.wire(), b"data").await;
