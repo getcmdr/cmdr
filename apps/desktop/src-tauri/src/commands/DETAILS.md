@@ -587,14 +587,13 @@ The rules at this edge:
   `env_path`) for a path the OS or the environment spelled (an env var, a settings value naming a binary or key file, a
   process's executable, a test's native fixture literal), and `volumes::os_mount_path` for mount-table text. ❌ Neither
   takes app text.
-- **A `std::path` API that reads the text lexically gets it as sent** (`as_sent_std_path` at the edge, `app_text::as_std_path_text`
-  below it, `pre_check_rows`): the scan preview, `get_name_rules`, the stored-spelling lookup, `root_echo`, the git
-  portal's rows (commit counts, the About card's snapshot), the operation log's lookup, the inspect tool's viewer and
-  archive seams, a promise drag's rows, and the git chip's `repo_root` (❌ never rows another app or the OS opens:
-  Open with, Services, a local drag, and the inspect tool's plain read cross through `app_text::native`) (Gotcha:
-  that's NATIVE text `RepoInfo` reported, `\\?\C:\…` on Windows, so `native` refused it and the chip went dark; Why:
-  the frontend hands back the root it was given). Byte for byte; it goes as each
-  engine's entry points take app paths.
+- **No app text crosses into `std::path` as text.** Each engine entry takes the app path (the scan preview, the git
+  portal's rows, the operation log's lookup, the inspect tool's route and materializer, a promise drag's rows, which
+  Finder's fulfillment reads back through the source volume), and `root_echo_at` takes the volume's typed root plus the
+  box's text as typed. A path another app or the OS opens (Open with, Services, a local drag, the inspect tool's plain
+  read, Quick Look's NSURL) crosses through `app_text::native` / `to_native`. The git chip's `repo_root` is the
+  exception that proves it: NATIVE text `RepoInfo` reported, handed back as is (`reported_root`) (Gotcha: `\\?\C:\…` on
+  Windows, so `native` refused it and the chip went dark; Why: the frontend hands back the root it was given).
 - **While escapes aren't live, an escape-range code point is literal** (`from_literal_store`), so a path crosses byte
   for byte.
 - **The transfer dialog's destination box is person-typed and VOLUME-RELATIVE.** Its probes (`path_exists` /

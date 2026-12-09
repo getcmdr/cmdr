@@ -1780,7 +1780,8 @@ send that copy somewhere else. `root_echo(root, path)` answers both readings (`r
 volume-relative) for the transfer dialog's warning and its "Use shorter path" button. It only fires for a scheme-shaped
 root with a folder below the server's `/`: a mounted root (`/Volumes/testshare`) is matched by `root_anchored`'s
 pass-through arm, and a root at `/` reads the same both ways. Folders match by whole components. `root_echo_at` is the
-same rule over a volume's typed root, read by its text (the browser demo's caller).
+same rule over a volume's typed root and the box's text as typed, both read by their text (the app's and the browser
+demo's callers): the box's text is a person's, volume-relative and unnormalized, so it never becomes an app path first.
 
 ## Extended attributes
 

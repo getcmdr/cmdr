@@ -264,7 +264,7 @@ pub struct DestinationRootEcho {
 #[specta::specta]
 pub async fn destination_root_echo(dest_volume_id: String, dest_path: String) -> Option<DestinationRootEcho> {
     let dest_volume = super::path_checks::box_volume(&dest_volume_id, &dest_path).await?;
-    let echo = cmdr_fs::volume::root_echo_at(dest_volume.root(), &wire_path::as_sent_std_path(&dest_path))?;
+    let echo = cmdr_fs::volume::root_echo_at(dest_volume.root(), &dest_path)?;
     Some(DestinationRootEcho {
         root_folder: echo.root_folder.as_std_legacy().to_string_lossy().into_owned(),
         resolved: echo.resolved.as_std_legacy().to_string_lossy().into_owned(),

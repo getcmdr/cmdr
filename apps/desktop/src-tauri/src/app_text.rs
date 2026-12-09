@@ -65,16 +65,6 @@ pub(crate) fn native(text: &str) -> Option<PathBuf> {
     parse(text).ok()?.to_native().ok()
 }
 
-/// App text handed, byte for byte, to an engine that still keys and answers by `std::path`
-/// TEXT (the git portal's rows, the listing engine's stored spelling, the write engine's
-/// pre-checks), so its answer lands back on the same row. The engine reads it lexically and
-/// hands it back; ❌ not for a path the OS opens: that's [`native`]. It goes as each engine's
-/// entry points take app paths. `commands::wire_path::as_sent_std_path` is this at the command
-/// edge.
-pub(crate) fn as_std_path_text(text: &str) -> PathBuf {
-    PathBuf::from(text)
-}
-
 /// [`native`] in the PLAIN form (no `\\?\` on Windows), for code that compares the path with
 /// spellings the OS hands out plain (the home folder, a pane's tab, a registered mount) or hands
 /// it to a crate that can't take a verbatim path; the verbatim form only where no plain one names

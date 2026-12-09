@@ -36,9 +36,10 @@ pub fn root_echo(root: &Path, path: &Path) -> Option<RootEcho> {
     echo_under(root.to_str()?, path)
 }
 
-/// [`root_echo`] for a volume's typed root, read by its text.
-pub fn root_echo_at(root: &AppPath, path: &Path) -> Option<RootEcho> {
-    echo_under(root.spelling(), path)
+/// [`root_echo`] for a volume's typed root and the box's `typed` text as the person typed
+/// it (volume-relative or absolute, unnormalized), both read by their text.
+pub fn root_echo_at(root: &AppPath, typed: &str) -> Option<RootEcho> {
+    echo_under(root.spelling(), Path::new(typed))
 }
 
 /// [`root_echo`] over the root's text: a `std::path` root that isn't text has no

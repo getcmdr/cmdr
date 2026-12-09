@@ -1,8 +1,6 @@
 //! The path questions a write's dialogs ask (`commands/file_system/{path_checks,stat}.rs` in the
 //! app), answered by the volume itself, so they see every write the engine made.
 
-use std::path::Path;
-
 use cmdr_fs::deadline::TimedOut;
 use serde::Deserialize;
 use serde_json::Value;
@@ -38,7 +36,7 @@ impl DemoOperations {
             "destination_root_echo" => {
                 let a: RootEchoArgs = parse(command, args)?;
                 let echo = (a.dest_volume_id == self.volume_id)
-                    .then(|| cmdr_fs::volume::root_echo_at(self.volume.root(), Path::new(&a.dest_path)))
+                    .then(|| cmdr_fs::volume::root_echo_at(self.volume.root(), &a.dest_path))
                     .flatten()
                     .map(|echo| RootEchoAnswer {
                         root_folder: echo.root_folder.wire().into_owned(),

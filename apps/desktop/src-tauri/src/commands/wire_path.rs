@@ -142,17 +142,6 @@ pub(crate) fn local(text: &str) -> Result<Option<PathBuf>, WirePathRefused> {
     Ok(app_path(text)?.and_then(|path| path.to_native().ok()))
 }
 
-/// Text a `std::path` API reads LEXICALLY, handed on as sent with no `..` check: the write
-/// engine's pre-checks and the transfer box's text (which [`destination`] answers where a
-/// `..` matters), the listing engine's stored-spelling lookup, `root_echo`, and the git chip's
-/// `repo_root` (native text `RepoInfo` reported, handed back). Those APIs
-/// still speak `std::path`, so this is their one crossing from the command edge, byte for
-/// byte; it goes as each engine's entry points take app paths (`cmdr-listing`'s with its typed
-/// listing locations, the write engine's in milestone 10d). ❌ Not for a path the OS opens: that's [`native`].
-pub(crate) fn as_sent_std_path(text: &str) -> PathBuf {
-    crate::app_text::as_std_path_text(text)
-}
-
 /// A pre-check's row (the home-folder guard, the scan preview) as an app path: read as
 /// [`start_path`] reads it, `~` expanded on the local volume only (a phone's or a share's
 /// path is volume-relative, `commands/CLAUDE.md`).
