@@ -275,11 +275,13 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   serialize their name and path fields through `read::shown` (every escape as U+FFFD, the text byte for byte when it
   holds none) and carry `unaddressable: true` (`cursorItemUnaddressable` for the cursor row), skipped when false, so
   every existing output and fixture stays as it was. The field keeps the real text: `list_dir`'s size join and sort read
-  it. The MCP docs tell a client to act on such an item in the app (`docs/tooling/mcp.md`).
+  it. `list_dir`'s and `list_pane_files`' `location` goes through `read::shown_location` (`Location`'s own shape plus
+  the flag), and `cmdr://state` (`resources/panes.rs`) shows its `path:`, the cursor's `name:`, each file line, and each
+  tab the same way, marked `unaddressable: true` or `[unaddressable]`. The MCP docs tell a client to act on such an item in the app (`docs/tooling/mcp.md`).
 - **An input holding U+FFFD is checked against its folder** (`refuse_an_ambiguous_name`): for each name of the resolved
   path holding U+FFFD, one listing of its folder (only then, so a plain path costs nothing), and when a sibling's
-  `shown()` equals the input name while its real name differs, the call refuses `ambiguousName` with its own JSON-RPC
-  code (`error_codes::AMBIGUOUS_NAME`, -32001), even when a file with the literal name exists: the agent saw both rows
+  `shown()` equals the input name while its real name differs, the call refuses `ambiguousName`, shaped like its
+  siblings (`invalid_params`, the kind in `data.reason`), even when a file with the literal name exists: the agent saw both rows
   as one spelling. A folder that isn't there holds no sibling; a volume that doesn't answer refuses `pathUnanswered`,
   ❌ never a guess that the literal was meant. It covers Windows' POSIX-shaped paths too. Cells: `agent_path_tests.rs`,
   over an `InMemoryVolume` whose escaped row is built by hand.

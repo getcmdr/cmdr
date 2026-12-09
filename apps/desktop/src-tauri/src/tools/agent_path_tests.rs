@@ -592,12 +592,12 @@ async fn a_literal_u_fffd_name_with_no_escaped_look_alike_crosses_as_sent() {
 }
 
 #[tokio::test]
-async fn an_ambiguous_name_is_a_tool_error_with_its_own_code() {
+async fn an_ambiguous_name_is_a_typed_refusal_like_its_siblings() {
     let params = json!({ "paths": ["/docs/caf\u{FFFD}.txt"] });
     let err = typed_params_over(fields("inspect_file"), &params, &escaped_sibling_host(&[]))
         .await
         .expect_err("ambiguous");
-    assert_eq!(err.code, crate::tools::error_codes::AMBIGUOUS_NAME);
+    assert_eq!(err.code, crate::tools::error_codes::INVALID_PARAMS);
     let data = err.data.expect("typed data");
     assert_eq!(data["reason"], json!("ambiguousName"));
     assert_eq!(data["field"], json!("/paths/0"));

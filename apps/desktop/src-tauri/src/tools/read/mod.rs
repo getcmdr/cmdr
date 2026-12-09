@@ -64,6 +64,32 @@ pub(crate) fn shown_opt<S: serde::Serializer>(text: &Option<String>, serializer:
     }
 }
 
+/// `serde(serialize_with)` for a result's `location`: `{ volumeId, path }` with `path` [`shown`]
+/// and `unaddressable: true` beside it when the path holds an escape, so a folder the agent can't
+/// name back says so. Byte for byte `Location`'s own shape for every path holding none.
+pub(crate) fn shown_location<S: serde::Serializer>(
+    location: &crate::location::Location,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    #[derive(serde::Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct ShownLocation<'a> {
+        volume_id: &'a str,
+        #[serde(serialize_with = "shown")]
+        path: &'a str,
+        #[serde(skip_serializing_if = "is_false")]
+        unaddressable: bool,
+    }
+    serde::Serialize::serialize(
+        &ShownLocation {
+            volume_id: &location.volume_id,
+            path: &location.path,
+            unaddressable: holds_escape(&location.path),
+        },
+        serializer,
+    )
+}
+
 /// `serde(skip_serializing_if)` predicate for a count that carries no information
 /// when it's zero (an `offset` nobody paged past).
 pub(crate) fn is_zero(n: &usize) -> bool {

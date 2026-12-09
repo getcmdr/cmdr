@@ -1,8 +1,11 @@
 //! The `cmdr://state` pane blocks: tabs, the summary fields, the cursor, and the compact file lines, plus the
 //! pane state used by ordinary MCP resources.
 
+use cmdr_fs::app_path::shown_name;
+
 use super::StateOptions;
 use crate::search::{format_local_datetime, format_size};
+use crate::tools::read::holds_escape;
 use crate::ui_state::pane_state::{DisplayedDate, PaneFileEntry, PaneListing, PaneState, TabInfo};
 
 /// The `listing:` value for a pane whose listing isn't settled, or `None` for one that is.
@@ -37,7 +40,9 @@ pub(crate) fn format_file_compact(
         "f"
     };
 
-    let mut parts = vec![format!("i:{} {} {}", index, file_type, file.name)];
+    // A name holding an escape reads shown (every escape as U+FFFD) and says it can't be sent
+    // back (`tools/DETAILS.md` § "An agent's path").
+    let mut parts = vec![format!("i:{} {} {}", index, file_type, shown_name(&file.name))];
     // A kind's trailing action row: its command as locale-independent tokens, two spaces
     // after the name like every row's facts (`mcp-row-name.ts`).
     if let Some(command) = &file.action {
@@ -85,6 +90,9 @@ pub(crate) fn format_file_compact(
     }
     if let Some(marker) = tags_marker(&file.tags) {
         parts.push(marker);
+    }
+    if holds_escape(&file.name) {
+        parts.push("[unaddressable]".to_string());
     }
 
     parts.join(" ")
@@ -205,7 +213,10 @@ pub(crate) fn build_pane_yaml_with_options(state: &PaneState, indent: &str, opts
     if let Some(ref vid) = state.volume_id {
         lines.push(format!("{}volumeId: {}", indent, vid));
     }
-    lines.push(format!("{}path: {}", indent, state.path));
+    lines.push(format!("{}path: {}", indent, shown_name(&state.path)));
+    if holds_escape(&state.path) {
+        lines.push(format!("{}unaddressable: true", indent));
+    }
     lines.push(format!("{}view: {}", indent, state.view_mode));
     // The pane always pushes both halves explicitly (`pane-mcp-sync.svelte.ts`),
     // INCLUDING the `relevance:desc` a search-results pane in the engine's ranked
@@ -252,7 +263,10 @@ pub(crate) fn build_pane_yaml_with_options(state: &PaneState, indent: &str, opts
     if state.view_mode == "brief"
         && let Some(cursor_file) = cursor_window_index.and_then(|i| state.files.get(i))
     {
-        lines.push(format!("{}  name: {}", indent, cursor_file.name));
+        lines.push(format!("{}  name: {}", indent, shown_name(&cursor_file.name)));
+        if holds_escape(&cursor_file.name) {
+            lines.push(format!("{}  unaddressable: true", indent));
+        }
         if let Some(size) = cursor_file.size {
             lines.push(format!("{}  size: {}", indent, format_size(size)));
         } else if let Some(recursive_size) = cursor_file.recursive_size {
@@ -280,7 +294,7 @@ pub(crate) fn build_pane_yaml_with_options(state: &PaneState, indent: &str, opts
         lines.push(format!("{}  indicatorVisible: {}", indent, ttj.indicator_visible));
         lines.push(format!("{}  indicatorStale: {}", indent, ttj.indicator_stale));
         if let Some(ref name) = ttj.last_matched_name {
-            lines.push(format!("{}  lastMatchedName: {}", indent, name));
+            lines.push(format!("{}  lastMatchedName: {}", indent, shown_name(name)));
         }
     }
 
@@ -331,7 +345,8 @@ pub(crate) fn build_pane_yaml_with_options(state: &PaneState, indent: &str, opts
 /// Format a tab entry in compact format.
 /// Format: `i:INDEX id:TAB_ID [active] [pinned] FolderName (/full/path)`
 pub(crate) fn format_tab_compact(tab: &TabInfo, index: usize) -> String {
-    let folder_name = tab.path.rsplit('/').find(|s| !s.is_empty()).unwrap_or(&tab.path);
+    let path = shown_name(&tab.path);
+    let folder_name = path.rsplit('/').find(|s| !s.is_empty()).unwrap_or(&path);
 
     let mut markers = Vec::new();
     if tab.active {
@@ -340,9 +355,12 @@ pub(crate) fn format_tab_compact(tab: &TabInfo, index: usize) -> String {
     if tab.pinned {
         markers.push("[pinned]");
     }
+    if holds_escape(&tab.path) {
+        markers.push("[unaddressable]");
+    }
 
     if markers.is_empty() {
-        format!("i:{} id:{} {} ({})", index, tab.id, folder_name, tab.path)
+        format!("i:{} id:{} {} ({})", index, tab.id, folder_name, path)
     } else {
         format!(
             "i:{} id:{} {} {} ({})",
@@ -350,7 +368,7 @@ pub(crate) fn format_tab_compact(tab: &TabInfo, index: usize) -> String {
             tab.id,
             markers.join(" "),
             folder_name,
-            tab.path
+            path
         )
     }
 }

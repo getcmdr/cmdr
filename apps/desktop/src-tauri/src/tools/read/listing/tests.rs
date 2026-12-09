@@ -107,6 +107,24 @@ fn an_escaped_child_reads_shown_and_unaddressable() {
     assert!(plain.get("unaddressable").is_none(), "{plain}");
 }
 
+/// A folder holding an escape reads shown, marked `unaddressable`, in the result's `location`;
+/// a plain one keeps `Location`'s own `{ volumeId, path }` shape.
+#[test]
+fn an_escaped_location_reads_shown_and_unaddressable() {
+    let escaped = cmdr_fs::app_path::escape_bytes(b"caf\xE9").into_owned();
+    let opts = ListOptions::default();
+    let shown = build_list_dir(&at(&format!("/data/{escaped}")), None, None, &fresh_volume(), &opts);
+    assert_eq!(
+        serde_json::to_value(&shown).expect("serializes")["location"],
+        serde_json::json!({ "volumeId": "root", "path": "/data/caf\u{FFFD}", "unaddressable": true })
+    );
+    let plain = build_list_dir(&at("/data/plain"), None, None, &fresh_volume(), &opts);
+    assert_eq!(
+        serde_json::to_value(&plain).expect("serializes")["location"],
+        serde_json::json!({ "volumeId": "root", "path": "/data/plain" })
+    );
+}
+
 #[test]
 fn a_huge_folder_listing_is_paged_not_shipped_whole() {
     use crate::agent::chat::budget::{MAX_TOOL_RESULT_TOKENS, estimate_serialized_tokens};

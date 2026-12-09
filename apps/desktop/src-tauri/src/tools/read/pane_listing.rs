@@ -69,7 +69,9 @@ pub enum PaneListingScope {
 #[serde(rename_all = "camelCase")]
 pub struct PaneListingResult {
     pub pane: String,
-    /// The pane's folder: the shared parent and volume a rename proposal needs.
+    /// The pane's folder: the shared parent and volume a rename proposal needs, shown
+    /// (`super::shown_location`).
+    #[serde(serialize_with = "super::shown_location")]
     pub location: Location,
     pub scope: PaneListingScope,
     pub total: usize,
@@ -224,13 +226,13 @@ mod tests {
         assert_eq!(result.entries[0].name, "shot-0.png");
     }
 
-    /// A name holding an escape (built by hand: escapes aren't live yet) reads shown and
-    /// `unaddressable`; a plain row carries no flag.
+    /// A name or folder holding an escape (built by hand: escapes aren't live yet) reads shown
+    /// and `unaddressable`, the `location` too; a plain row carries no flag.
     #[test]
     fn an_escaped_row_reads_shown_and_unaddressable() {
         let escaped = cmdr_fs::app_path::escape_bytes(b"caf\xE9.png").into_owned();
         let state = PaneState {
-            path: "/shots".to_string(),
+            path: format!("/shots/{escaped}"),
             volume_id: Some("root".to_string()),
             total_files: 2,
             ..Default::default()
@@ -244,6 +246,10 @@ mod tests {
             source(1),
         ];
         let wire = serde_json::to_value(build_pane_listing("left".to_string(), &state, sources).unwrap()).unwrap();
+        assert_eq!(
+            wire["location"],
+            serde_json::json!({ "volumeId": "root", "path": "/shots/caf\u{FFFD}.png", "unaddressable": true })
+        );
         assert_eq!(wire["entries"][0]["name"], serde_json::json!("caf\u{FFFD}.png"));
         assert_eq!(wire["entries"][0]["unaddressable"], serde_json::json!(true));
         assert_eq!(wire["entries"][1]["name"], serde_json::json!("shot-1.png"));

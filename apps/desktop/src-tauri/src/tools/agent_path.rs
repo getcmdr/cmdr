@@ -18,7 +18,7 @@
 //! - **A name holding U+FFFD is checked against its folder** (one listing per such name, only
 //!   then): an agent read a name holding an escape in its SHOWN form (every escape as U+FFFD),
 //!   so when a sibling's shown name equals the input while its real name differs, the input
-//!   can't say which file it means, and refuses typed (`ambiguousName`, its own code), even
+//!   can't say which file it means, and refuses typed (`ambiguousName`), even
 //!   when a file with the literal name exists.
 //! - **Which fields are paths** is [`fields`], per tool; `tests.rs` walks every schema so a
 //!   new path-shaped property can't slip past it.
@@ -209,13 +209,9 @@ impl Refusal {
                     resolved = resolved.wire(),
                 ))
             }
-            Self::AmbiguousName => ToolError {
-                code: super::error_codes::AMBIGUOUS_NAME,
-                message: format!(
-                    "At {field}, '{text}' matches a name Cmdr shows with a placeholder character (U+FFFD) for bytes that aren't text, so it can't tell which file you mean. Ask the user to act on it in Cmdr."
-                ),
-                data: None,
-            },
+            Self::AmbiguousName => ToolError::invalid_params(format!(
+                "At {field}, '{text}' matches a name Cmdr shows with a placeholder character (U+FFFD) for bytes that aren't text, so it can't tell which file you mean. Ask the user to act on it in Cmdr."
+            )),
         };
         error.with_data(data)
     }

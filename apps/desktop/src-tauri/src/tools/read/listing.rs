@@ -373,7 +373,9 @@ fn remainder(stats: &DirStats, rows: &[ChildEntry], total: usize, opts: &ListOpt
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListDirResult {
-    /// The folder this answers for, as a `{ volumeId, path }` a next call can take.
+    /// The folder this answers for, as a `{ volumeId, path }` a next call can take, unless it
+    /// says `unaddressable` (`super::shown_location`).
+    #[serde(serialize_with = "super::shown_location")]
     pub location: Location,
     pub coverage: Coverage,
     /// Which volume this folder is on, with its capacity and free space.
