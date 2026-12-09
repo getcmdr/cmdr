@@ -51,12 +51,16 @@ pub fn list_tree(
     for entry in tree.iter() {
         let entry =
             entry.map_err(|e| FriendlyGitError::with_source(FriendlyGitErrorKind::CorruptRepo, e.to_string(), e))?;
+        // The row's name is git's bytes through the bytes door, so a literal escape-range code
+        // point stays literal and a name that isn't UTF-8 lists as its escape. `name` is the
+        // text this module walks and keys dates by.
+        let raw: &[u8] = entry.filename();
         let name = entry.filename().to_string();
         let kind = entry.mode().kind();
         // A name that is no name (`..`, an empty one) is a hostile repo's: no row, since a
         // copy or delete of it would act on another folder.
-        let Some(mut fe) = display_parent.child(&name).and_then(|display_path| {
-            display_path.listed_row(&name, matches!(kind, EntryKind::Tree), matches!(kind, EntryKind::Link))
+        let Some(mut fe) = display_parent.child(raw).and_then(|display_path| {
+            display_path.listed_row(raw, matches!(kind, EntryKind::Tree), matches!(kind, EntryKind::Link))
         }) else {
             continue;
         };
@@ -104,7 +108,7 @@ pub fn get_tree_entry(
 ) -> Lookup<FileEntry> {
     let repo = handle.to_thread_local();
     if sub_path.is_empty() {
-        let Some(mut fe) = display_path.clone().row(&display_path.file_name(), true, false) else {
+        let Some(mut fe) = display_path.clone().row(display_path.file_name(), true, false) else {
             return Ok(None);
         };
         fe.permissions = 0o755;

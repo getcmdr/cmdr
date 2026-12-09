@@ -504,3 +504,41 @@ async fn the_portal_fills_in_counts_for_commit_rows_only() {
     }
     cleanup(&dir);
 }
+
+/// A tree name holding a literal escape-range code point lists through git's own alphabet
+/// (bytes): the row's name is the literal's byte escapes, ❌ never read as a LIVE escape (a
+/// different name, a byte `E9`), and the row's path stats and reads that same blob.
+#[tokio::test]
+async fn a_tree_name_holding_an_escape_range_code_point_round_trips_as_listed() {
+    use cmdr_fs::app_path::{AppNameBuf, Namer};
+    let dir = temp_dir("portal_volume", "escape_range_name");
+    let mut fixture = Fixture::init(dir.clone());
+    let name = "x\u{10FEE9}.txt";
+    fixture.commit_files_with_modes(&[(name, b"plane 16", EntryKind::Blob)], "initial", 1_700_000_000);
+    let parent: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Parent"));
+    let portal = Arc::new(GitPortal::new(
+        VolumeHost::detached(),
+        crate::state_sink::no_git_state_sink(),
+    ));
+    let volume = GitPortalVolume::new(portal, dir.clone(), parent);
+
+    let rows = volume
+        .list_directory(&portal_path(&dir, "branches/main"), None)
+        .await
+        .expect("the branch lists");
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    let row = &rows[0];
+    let spelled = AppNameBuf::from_native_bytes(name.as_bytes()).expect("a name");
+    assert_eq!(row.name, spelled, "the literal, spelled through the repo's alphabet");
+    assert_eq!(row.name.native_text_in(Namer::Bytes).as_deref(), Some(name));
+    let stat = volume.get_metadata(&row.path).await.expect("the row's path stats");
+    assert_eq!(stat.size, Some(8));
+    assert_eq!(stat.name, row.name, "a stat names the row as the listing did");
+    let mut stream = volume.open_read_stream(&row.path).await.expect("the row's path opens");
+    let mut bytes = Vec::new();
+    while let Some(chunk) = stream.next_chunk().await {
+        bytes.extend_from_slice(&chunk.expect("a chunk"));
+    }
+    assert_eq!(bytes, b"plane 16");
+    cleanup(&dir);
+}

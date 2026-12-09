@@ -6,10 +6,11 @@
 //! on every OS: `C:/x/.git/branches/main` on Windows, where `PathBuf::join` wrote
 //! `C:\x\.git\branches\main` and the app's own path rules couldn't read it back.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, RelativeAppPath};
-use cmdr_fs::entry::FileEntry;
+use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, Namer, PathArithmetic};
+use cmdr_fs::entry::{FileEntry, NotARow};
 use log::debug;
 
 use crate::path::Cat;
@@ -48,15 +49,22 @@ impl RowPath {
             .unwrap_or_else(|| unreachable!("a category segment is one plain name"))
     }
 
-    /// `rel` below this path: `/`-separated names (a ref name like `feature/foo`, a tree
-    /// path), `""` for this path itself. `None` for a name that is no name (`..`, an empty
-    /// one, a NUL), which only a hostile repo lists: logged, and no row.
+    /// `rel` below this path: `/`-separated names as git holds them (a ref name like
+    /// `feature/foo`, a tree path), `""` for this path itself. Each name crosses through the
+    /// bytes door ([`AppNameBuf::from_native_bytes`]: git names are bytes), so a literal
+    /// escape-range code point is literal and the row reaches the repo as listed. `None` for a
+    /// name that is no name (`..`, an empty one, a NUL), which only a hostile repo lists:
+    /// logged, and no row.
     pub(crate) fn under(&self, rel: &str) -> Option<Self> {
         match self {
             Self::App(path) => {
-                let joined = RelativeAppPath::new(rel)
-                    .ok()
-                    .and_then(|tail| path.join_relative(tail).ok());
+                if rel.is_empty() {
+                    return Some(self.clone());
+                }
+                let mut joined = Some(path.clone());
+                for name in rel.split('/') {
+                    joined = joined.and_then(|at| join_native(&at, name.as_bytes()));
+                }
                 if joined.is_none() {
                     refused(rel);
                 }
@@ -66,20 +74,19 @@ impl RowPath {
         }
     }
 
-    /// One listed `name` below this path, as [`under`](Self::under) but for a single name, so
-    /// a `/` in it is refused rather than read as two.
-    pub(crate) fn child(&self, name: &str) -> Option<Self> {
+    /// One listed `name` below this path, git's bytes, as [`under`](Self::under) but for a
+    /// single name, so a `/` in it is refused rather than read as two.
+    pub(crate) fn child(&self, name: impl AsRef<[u8]>) -> Option<Self> {
+        let name = name.as_ref();
         match self {
             Self::App(path) => {
-                let joined = AppName::from_app_spelling(name)
-                    .ok()
-                    .and_then(|name| path.join(name).ok());
+                let joined = join_native(path, name);
                 if joined.is_none() {
-                    refused(name);
+                    refused(&String::from_utf8_lossy(name));
                 }
                 joined.map(Self::App)
             }
-            Self::Lossy(path) => Some(Self::Lossy(path.join(name))),
+            Self::Lossy(path) => Some(Self::Lossy(path.join(String::from_utf8_lossy(name).as_ref()))),
         }
     }
 
@@ -91,12 +98,14 @@ impl RowPath {
         }
     }
 
-    /// The last name, as a row's `name` (`""` for a root).
+    /// The last name as git holds it, the text a row's `name` is made from (`""` for a root,
+    /// and for a name git holds no text for: a raw byte, which only a lossless listing makes).
     pub(crate) fn file_name(&self) -> String {
         match self {
             Self::App(path) => path
                 .file_name()
-                .map(|name| name.wire().into_owned())
+                .and_then(|name| name.native_text_in(Namer::Bytes))
+                .map(Cow::into_owned)
                 .unwrap_or_default(),
             Self::Lossy(path) => path
                 .file_name()
@@ -113,18 +122,44 @@ impl RowPath {
         }
     }
 
-    /// A LISTING's row named `name` at this path, its text read through the listed doors
-    /// (`FileEntry::listed_or_skipped`): `None` for one no row can hold, skipped and counted,
-    /// ❌ never failing the listing.
-    pub(crate) fn listed_row(self, name: &str, is_dir: bool, is_symlink: bool) -> Option<FileEntry> {
-        FileEntry::listed_or_skipped(name, &self.into_text(), is_dir, is_symlink)
+    /// A LISTING's row named `name` (git's bytes) at this path, the name through the bytes
+    /// door: `None` for one no row can hold, skipped and counted
+    /// (`NotARow::skip_listed`), ❌ never failing the listing.
+    pub(crate) fn listed_row(self, name: impl AsRef<[u8]>, is_dir: bool, is_symlink: bool) -> Option<FileEntry> {
+        let name = name.as_ref();
+        let text = String::from_utf8_lossy(name).into_owned();
+        let path = self.clone().into_text();
+        self.row_of(name, is_dir, is_symlink)
+            .inspect_err(|why| why.skip_listed(&text, &path))
+            .ok()
     }
 
     /// A one-row answer's row named `name` at this path (a stat, a lookup): `None` for one no
     /// row can hold, which the lookup answers as `NotFound`.
-    pub(crate) fn row(self, name: &str, is_dir: bool, is_symlink: bool) -> Option<FileEntry> {
-        FileEntry::from_listed_text(name, &self.into_text(), is_dir, is_symlink).ok()
+    pub(crate) fn row(self, name: impl AsRef<[u8]>, is_dir: bool, is_symlink: bool) -> Option<FileEntry> {
+        self.row_of(name.as_ref(), is_dir, is_symlink).ok()
     }
+
+    /// The row named `name` (git's bytes, through the bytes door) at this path. ❌ Never
+    /// `FileEntry::from_listed_text` of the name: that reads a literal escape-range code
+    /// point as a LIVE escape, a different name.
+    fn row_of(self, name: &[u8], is_dir: bool, is_symlink: bool) -> Result<FileEntry, NotARow> {
+        let name = AppNameBuf::from_native_bytes(name).map_err(NotARow::Name)?;
+        let path = match self {
+            Self::App(path) => path,
+            Self::Lossy(path) => AppPath::from_listed_row(&path.to_string_lossy())
+                .map_err(NotARow::Path)?
+                .into_owned(),
+        };
+        Ok(FileEntry::new(name, path, is_dir, is_symlink))
+    }
+}
+
+/// `name` (git's bytes) joined below `path` through the bytes door, or `None` for a name
+/// that is no name.
+fn join_native(path: &AppPath, name: &[u8]) -> Option<AppPathBuf> {
+    let name = AppNameBuf::from_native_bytes(name).ok()?;
+    path.join(name.as_app_name()).ok()
 }
 
 /// One debug line per name a portal listing can't address, which is the count.

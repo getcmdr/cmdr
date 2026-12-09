@@ -21,7 +21,9 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
+use std::borrow::Cow;
+
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, Namer, PathArithmetic};
 
 use crate::repo::{RepoCache, RepoHandle};
 
@@ -165,12 +167,22 @@ fn split_app_at_dot_git(path: &AppPath) -> Option<(AppPathBuf, Vec<String>)> {
         }
         worktree_root = worktree_root.join(AppName::from_app_spelling(name).ok()?).ok()?;
     }
+    // Each name after `.git` back to the text git holds: the exact inverse of the rows' bytes
+    // door (`row_path.rs`), so a literal escape-range code point a row spelled as its byte
+    // escapes asks git for the literal. A name git holds no text for (a raw byte a lossless
+    // tree row lists) asks for `"\0"`, which no ref or tree entry can be named (git refuses a
+    // NUL in both), so it answers `NotFound` inside the portal, ❌ never a lossy look-alike that
+    // could name another entry, and ❌ never a fall-through to the real `.git` folder.
     let mut after = Vec::new();
     for name in names {
         if matches!(name, "" | "." | "..") {
             return None;
         }
-        after.push(name.to_owned());
+        let name = AppName::from_app_spelling(name).ok()?;
+        after.push(
+            name.native_text_in(Namer::Bytes)
+                .map_or_else(|| "\0".to_owned(), Cow::into_owned),
+        );
     }
     Some((worktree_root, after))
 }

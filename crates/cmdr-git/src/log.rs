@@ -202,7 +202,7 @@ fn commit_row(
     let entry_path = parent
         .child(&short)
         .unwrap_or_else(|| unreachable!("a short sha is one plain name"));
-    let Ok(mut fe) = FileEntry::from_listed_text(&short, &entry_path.into_text(), true, false) else {
+    let Some(mut fe) = entry_path.row(&short, true, false) else {
         return Err(FriendlyGitError::new(FriendlyGitErrorKind::CorruptRepo, String::new()));
     };
     fe.icon_id = "git:commit".into();

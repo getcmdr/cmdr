@@ -65,7 +65,14 @@ volume physically storing the `.zip`), the archive path, the display name, and a
 
 **The namer is the format's, not the kind's**: `Volume::namer` answers `ArchiveFormat::namer` (a 7z stores UTF-16 names,
 a zip or tar bytes), where `BackendKind::Archive` alone would say bytes for all three. The operation log reads a
-pre-escape row on this volume through it.
+pre-escape row on this volume through it, and every row spells through it too: an index name (the text the reading core
+decoded) enters an app path through `AppNameBuf::from_native_text(name, namer)` (`ArchiveVolume::node_row`,
+`volume_paths::entry_path`), and a volume path goes back to the index's key through the exact inverse,
+`AppName::native_text_in(namer)` (`volume_paths::inner_path`). So a literal escape-range code point in an entry name
+stays literal, ❌ never read as a LIVE escape (a different name that an extract would write). A path holding a name with
+no text in that alphabet (a raw byte in a zip, an unpaired surrogate in a 7z) names no entry: `NotFound`, ❌ never a
+lossy look-alike. Pinned by `volume_escape_names_test.rs` (zip, tar, 7z). A tar or zip name the reading core decodes
+lossily (`tar.rs`'s `from_utf8_lossy`, a legacy code page) stays that text; the index keys on it.
 
 **The parent seam.** Two answers a read-only archive can't give itself come from the parent:
 
@@ -99,12 +106,12 @@ own filename and path.
   `boundary::native_of`; a browser build answers `NotLocal`): the `std::fs` stat and `pread` source of the local fast
   path and the content watch's `notify` arm read it. A refusal is kept and answered at the first local read, ❌ never a
   fallback to the app text. A remote archive's cache key is its app path (`ArchiveIndexCache::index_for_source`).
-- **Two shapes keep `Path`'s answer, so the wire stays byte-identical on macOS and Linux**: a non-canonical path (only
-  the bridge makes one: `new`'s `PathBuf`, a caller's relative or `//` text) and text holding an escape code point (a
-  name that isn't valid UTF-8, whose row is spelled lossily until escapes go live). `volume_paths.rs` routes both
-  through `std_view` (`volume.rs`), the crate's one `as_std_legacy`; the typed arithmetic answers every canonical,
-  escape-free path. Verified by a differential run of `main`'s bodies against these (3,873,528 generated cases: root
-  rows, entry rows, `NotFound` text, sequential-extract `source_path`s, and `inner_path`; 0 differences, 2026-11-21).
+- **A non-canonical path keeps `Path`'s answer, so the wire stays byte-identical on macOS and Linux** (only the bridge
+  makes one: `new`'s `PathBuf`, a caller's relative or `//` text). `volume_paths.rs` routes it through `std_view`
+  (`volume.rs`), the crate's one `as_std_legacy`; the typed arithmetic, through the archive's alphabet, answers every
+  canonical path, escapes included. Verified by a differential run of `main`'s bodies against these (3,873,528 generated
+  cases: root rows, entry rows, `NotFound` text, sequential-extract `source_path`s, and `inner_path`; 0 differences,
+  2026-11-21).
 - **What still bridges, and who takes it** (`app-path-std-bridge` counts six): `new`'s one `legacy_unchecked` (its
   callers' conversions), `std_view` and its way back `from_std_view` (the bridge shapes above, plus two seams that still
   speak `std::path`: the transfer engine's `ScanRecorder`, `record_subtree`'s one crossing, and the listing host's

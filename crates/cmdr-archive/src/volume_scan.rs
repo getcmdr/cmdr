@@ -20,7 +20,7 @@ impl ArchiveVolume {
         path: &AppPath,
         os_junk: OsJunkFiles,
     ) -> Result<CopyScanResult, VolumeError> {
-        let inner = self.inner_path(path);
+        let inner = self.inner_path(path)?;
         let index = self.index().await?;
         let node = index.get(&inner).ok_or_else(|| self.not_found(&inner))?;
         let top_level_modified_at = node.modified.and_then(|secs| u64::try_from(secs).ok());
@@ -114,7 +114,7 @@ impl ArchiveVolume {
         os_junk: OsJunkFiles,
     ) -> Result<(), VolumeError> {
         let index = self.index().await?;
-        let inner = self.inner_path(path);
+        let inner = self.inner_path(path)?;
         let Some(node) = index.get(&inner) else {
             return Ok(());
         };

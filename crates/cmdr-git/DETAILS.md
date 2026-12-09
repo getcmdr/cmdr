@@ -368,9 +368,16 @@ one named place:
   (`row_path::RowPath`, crossing once per listing with `from_native`), so on Windows a row reads
   `C:/x/.git/branches/main` where `PathBuf::join` wrote `C:\x\…`. A name that is no name (`..`, an empty one, a `/` in a
   tree name, a NUL: only a hostile repo lists one) is no row, logged at debug; `PathBuf::join` had made the parent
-  (`main/..`) or replaced the whole path (`/abs`). A root that isn't Unicode text (Linux bytes) keeps its rows' lossy
-  text (`RowPath::Lossy`) until escapes go live. A row's `redirectToPath` (a linked worktree, a submodule) crosses the
-  same way (`row_path::redirect_text`).
+  (`main/..`) or replaced the whole path (`/abs`). A root `from_native` refuses (relative, a `..`: gix never answers one
+  for a real worktree) keeps its rows' text (`RowPath::Lossy`); a root that isn't Unicode text crosses with its escape.
+  Every name below the `.git` is git's bytes through the bytes door (`AppNameBuf::from_native_bytes`: `RowPath::child`,
+  `under`, `listed_row`, `row`; ❌ never `FileEntry::from_listed_text`, which reads a literal escape-range code point as
+  a LIVE escape, a different name), and the split decodes each name after the `.git` back through
+  `native_text_in(Namer::Bytes)`, so a tree or ref name holding one round-trips as listed
+  (`volume_tests.rs::a_tree_name_holding_an_escape_range_code_point_round_trips_as_listed`). A name git holds no text
+  for (a tree name that isn't UTF-8, which lists by its escape) asks for `"\0"`, which no ref or tree entry can be
+  named, so it answers `NotFound` inside the portal. A row's `redirectToPath` (a linked worktree, a submodule) crosses
+  the same way (`row_path::redirect_text`).
 - **Tree paths walk by `/` alone** (`tree::tree_names`, gix's `peel_to_entry`), and a tree name's extension is
   `tree::extension_of`: both `Path`'s answers for POSIX text, on every OS, since a tree name may hold a `\`.
 - **Measured against the `std::path` mapping** (2026-11-21, 8,565 generated cases: the split, `root()`, every row and

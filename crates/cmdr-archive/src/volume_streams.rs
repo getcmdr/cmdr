@@ -5,7 +5,7 @@
 //! None of them touches `ArchiveVolume`'s fields; they depend only on the
 //! reading core's types and [`to_volume_error`].
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, is_escape};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, Namer, PathArithmetic, is_escape};
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
@@ -134,6 +134,8 @@ impl VolumeReadStream for ArchiveVolumeReadStream {
 pub(super) struct ArchiveSequentialExtract {
     reader: Arc<tokio::sync::Mutex<SubtreeExtractReader>>,
     archive_path: AppPathBuf,
+    /// The archive's alphabet, which spells a member's path as the listing spells its row.
+    namer: Namer,
     /// Uncompressed size of the member the last `next_file` returned, so
     /// `current_stream` can report `total_size()` without touching the reader.
     current_size: u64,
@@ -146,10 +148,11 @@ pub(super) struct ArchiveSequentialExtract {
 }
 
 impl ArchiveSequentialExtract {
-    pub(super) fn new(reader: SubtreeExtractReader, archive_path: AppPathBuf) -> Self {
+    pub(super) fn new(reader: SubtreeExtractReader, archive_path: AppPathBuf, namer: Namer) -> Self {
         Self {
             reader: Arc::new(tokio::sync::Mutex::new(reader)),
             archive_path,
+            namer,
             current_size: 0,
             current_modified_at: None,
             current_mode: None,
@@ -169,7 +172,7 @@ impl SequentialExtract for ArchiveSequentialExtract {
                     self.current_mode = member.mode;
                     self.current_xattrs = member.xattrs;
                     Ok(ExtractStep::File(ExtractedFile {
-                        source_path: entry_path(&self.archive_path, &member.inner_path).into_app(),
+                        source_path: entry_path(&self.archive_path, &member.inner_path, self.namer).into_app(),
                         size: member.size,
                     }))
                 }
