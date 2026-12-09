@@ -148,6 +148,20 @@ impl From<BriefColumnsError> for BriefColumnsIpcError {
     }
 }
 
+/// The text Brief's name cell draws for `entry`: its listed name with every escape shown as
+/// U+FFFD, as the frontend's `shownName` draws it. Measuring the escaped spelling would cost a
+/// glyph the cell never paints, and ask the frontend to measure a plane-16 code point.
+fn shown_listed_name(entry: &FileEntry) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    match entry.listed_name() {
+        Cow::Borrowed(text) => cmdr_fs::app_path::shown_name(text),
+        Cow::Owned(text) => match cmdr_fs::app_path::shown_name(&text) {
+            Cow::Borrowed(_) => Cow::Owned(text),
+            Cow::Owned(shown) => Cow::Owned(shown),
+        },
+    }
+}
+
 /// Colored tags (color index 1-7) on an entry; color 0 (colourless) is dotless.
 fn colored_tag_count(entry: &FileEntry) -> usize {
     entry.tags.iter().filter(|t| (1..=7).contains(&t.color)).count()
@@ -296,7 +310,7 @@ fn measure_columns(
         // directories, so this is negligible next to the width computation.
         let names: Vec<(std::borrow::Cow<'_, str>, f32)> = (start_idx..end_idx)
             .filter_map(|row| visible.get(row))
-            .map(|entry| (entry.listed_name(), tag_cluster_width(colored_tag_count(entry))))
+            .map(|entry| (shown_listed_name(entry), tag_cluster_width(colored_tag_count(entry))))
             .collect();
         let mut items: Vec<(&str, f32)> = Vec::with_capacity(names.len() + 1);
         if include_parent_literal {

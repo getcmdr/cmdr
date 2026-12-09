@@ -78,7 +78,8 @@ pub struct TargetFacts<'a> {
 /// Everything one right-click on a row decides the menu from.
 #[derive(Debug, Clone, Copy)]
 pub struct FileMenuFacts<'a> {
-    /// The primary right-clicked row's name.
+    /// The primary right-clicked row's name as a person reads it, which only the labels show:
+    /// the host maps the address it was sent through `shown_name` first (an escape as U+FFFD).
     pub filename: &'a str,
     pub is_directory: bool,
     /// Whether the row is a file Cmdr can step inside (an archive or a document package): the

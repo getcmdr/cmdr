@@ -49,6 +49,14 @@ use super::share_submenu::{build_pending_share_submenu, build_share_submenu};
 #[derive(Default)]
 pub struct FileContextInfo;
 
+/// The name a file menu's labels show for `filename`, the address the frontend sent
+/// (`MenuContext.filename`): every escape as U+FFFD, as the pane draws the row. Only the
+/// labels read this ([`FileMenuFacts::filename`]); the archive check, the Open rule, and the
+/// stash keep the address, which they act on.
+pub fn menu_label_name(filename: &str) -> std::borrow::Cow<'_, str> {
+    cmdr_fs::app_path::shown_name(filename)
+}
+
 /// Result of building a file context menu: the menu itself, plus (on macOS) a
 /// `bundle_id → app_path` map that the caller stores in `MenuState.context.open_with_apps`
 /// so `on_menu_event` can resolve `open-with:<bundle-id>` clicks back to an app URL.

@@ -489,6 +489,39 @@ fn fill_in_report_is_ascending_and_deduplicated() {
     );
 }
 
+/// An escaped name (a raw byte no text spells) measures as the cell draws it, U+FFFD per
+/// escape, ❌ never its plane-16 escape, which the cell never paints.
+#[test]
+fn an_escaped_name_measures_its_shown_text() {
+    use cmdr_fs::app_path::{AppNameBuf, AppPath, PathArithmetic};
+
+    let font = unique_test_id("brief-columns-font");
+    let mut widths: HashMap<u32, f32> = (0x20u32..=0x7Eu32).map(|cp| (cp, 4.0)).collect();
+    widths.insert(u32::from(char::REPLACEMENT_CHARACTER), 4.0);
+    store_metrics(font.clone(), widths);
+    let name = AppNameBuf::from_native_bytes(b"caf\xe9\x80.txt").expect("one plain name");
+    assert!(
+        name.wire().contains('\u{10FEE9}'),
+        "the row holds an escape: {:?}",
+        name.wire()
+    );
+    let path = AppPath::from_listed_row("/test")
+        .expect("a row")
+        .join(&name)
+        .expect("joins");
+    let listing = insert_listing("bc_escaped_name", vec![FileEntry::new(name, path, false, false)]);
+
+    let result = compute_brief_column_text_widths(listing.id(), 5, false, &font, false).expect("widths compute");
+
+    assert!(
+        result.missing_code_points.is_empty(),
+        "the shown text is measured, so no escape is reported: {:?}",
+        result.missing_code_points,
+    );
+    // `caf` + two U+FFFD + `.txt`: nine drawn characters.
+    assert_eq!(result.widths, vec![36.0]);
+}
+
 #[test]
 fn fully_measured_listing_reports_nothing_to_fill() {
     let font = seed_font(4.0);

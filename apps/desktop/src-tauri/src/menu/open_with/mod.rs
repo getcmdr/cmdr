@@ -223,14 +223,20 @@ fn announce_launch_refused<R: Runtime>(
     if why != OpenWithLaunchError::NoPlainPath {
         return;
     }
-    let file_name = paths
-        .first()
-        .and_then(|path| path.file_name())
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let file_name = paths.first().map(|path| shown_file_name(path)).unwrap_or_default();
     if let Err(e) = (OpenWithNoPlainPath { file_name }).emit(app) {
         log::warn!("Open with: couldn't tell the main window the path is too awkward to hand over: {e}");
     }
+}
+
+/// `path`'s last name as the pane draws it: the app spelling of the native name with every
+/// escape as U+FFFD, one per byte or unit the host's decoder rejects. `to_string_lossy` would
+/// fold a run of them into one, so the label wouldn't match the row. Empty with no name.
+fn shown_file_name(path: &std::path::Path) -> String {
+    path.file_name()
+        .and_then(|name| cmdr_fs::app_path::AppNameBuf::from_native_os(name).ok())
+        .map(|name| name.shown().into_owned())
+        .unwrap_or_default()
 }
 
 /// Tells the main window an "Open with" launch didn't happen, and why. A password refusal
@@ -260,3 +266,7 @@ fn announce_refused_copy<R: Runtime>(
         log::warn!("Open with: couldn't tell the main window the copy was refused: {e}");
     }
 }
+
+#[cfg(test)]
+#[path = "label_test.rs"]
+mod label_test;

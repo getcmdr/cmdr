@@ -129,8 +129,9 @@ pub async fn open_context_menu_in_page(
             } else {
                 None
             };
+            let label_name = crate::menu::menu_label_name(&filename);
             let facts = FileMenuFacts {
-                filename: &filename,
+                filename: &label_name,
                 is_directory,
                 is_archive,
                 rule_app_name: rule_app_name.as_deref(),

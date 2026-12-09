@@ -100,6 +100,8 @@ mod view_mode_items;
 
 #[cfg(test)]
 mod capability_rows_test;
+#[cfg(test)]
+mod file_context_menu_test;
 
 use std::collections::{HashMap, HashSet};
 
@@ -139,7 +141,7 @@ pub use date_sort_menu::{DateSortMenuPick, PaneSide};
 // On macOS the command builds its `FileContextInfo` through `context_menu_facts`, never by name.
 #[cfg(not(target_os = "macos"))]
 pub use file_context_menu::FileContextInfo;
-pub use file_context_menu::build_context_menu;
+pub use file_context_menu::{build_context_menu, menu_label_name};
 pub(crate) use item_states::{apply_menu_item_states, set_menu_context};
 #[cfg(target_os = "macos")]
 pub(crate) use item_states::{note_viewer_search_focus, swap_to_main_menu, swap_to_viewer_menu};
