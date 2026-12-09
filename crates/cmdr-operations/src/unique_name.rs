@@ -261,8 +261,7 @@ pub(super) struct AppNameCandidates<'a> {
 impl<'a> AppNameCandidates<'a> {
     /// Candidates for a FILE, as [`NameCandidates::for_file`].
     pub(super) fn for_file(path: &'a AppPath) -> Self {
-        let stem = path.file_stem().map(lossy).unwrap_or_default();
-        let extension = path.extension().map(lossy);
+        let (stem, extension) = stem_and_extension(path).unwrap_or_default();
         Self::from_parts(path, stem, extension)
     }
 
@@ -300,6 +299,23 @@ impl<'a> AppNameCandidates<'a> {
     pub(super) fn attempts(&self) -> u32 {
         self.counter.saturating_sub(self.start)
     }
+}
+
+/// `path`'s last name as the lossy text `Path` read, split at its extension's dot exactly as
+/// `Path::file_stem` and `Path::extension` split it, so a ` (N)` lands where the native
+/// [`NameCandidates`] puts it: `a.` keeps its empty extension (`a (1).`) and `..x` its `.` stem
+/// (`. (1).x`), two splits [`PathArithmetic`] answers differently, since an `AppName` is
+/// never empty or `.`. `None` at a root.
+fn stem_and_extension(path: &AppPath) -> Option<(String, Option<String>)> {
+    let name = lossy(path.file_name()?);
+    let split = match name.rsplit_once('.') {
+        Some((stem, extension)) if !stem.is_empty() && name != ".." => Some((stem.to_owned(), extension.to_owned())),
+        _ => None,
+    };
+    Some(match split {
+        Some((stem, extension)) => (stem, Some(extension)),
+        None => (name, None),
+    })
 }
 
 /// An app-spelled name part as the lossy text `Path`'s `to_string_lossy` gave it.
@@ -429,10 +445,10 @@ pub(super) fn recovered_sibling(orig: &Path) -> PathBuf {
 /// drive folder and a name holding `\`), which no ` (N)` fixes.
 pub(super) fn recovered_sibling_app(orig: &AppPath) -> Option<AppPathBuf> {
     let parent = orig.parent().unwrap_or(orig);
-    let name = match (orig.file_stem().map(lossy), orig.extension()) {
-        (Some(stem), Some(ext)) => format!("{stem}{RECOVERED_SUFFIX}.{}", lossy(ext)),
-        (Some(stem), None) => format!("{stem}{RECOVERED_SUFFIX}"),
-        (None, _) => format!("cmdr{RECOVERED_SUFFIX}"),
+    let name = match stem_and_extension(orig) {
+        Some((stem, Some(ext))) => format!("{stem}{RECOVERED_SUFFIX}.{ext}"),
+        Some((stem, None)) => format!("{stem}{RECOVERED_SUFFIX}"),
+        None => format!("cmdr{RECOVERED_SUFFIX}"),
     };
     ListedFolder::new(parent)
         .join(&AppName::from_listed_text(&name).ok()?)

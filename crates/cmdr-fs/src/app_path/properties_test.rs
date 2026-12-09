@@ -582,8 +582,14 @@ mod bridge_arithmetic_unix {
             let std_parent = std_path.parent().map(|p| AppPath::legacy_unchecked(p).into_owned());
             prop_assert_eq!(parent, std_parent, "parent of {:?}", a);
             prop_assert_eq!(typed.file_name().map(AppName::as_str), std_path.file_name().and_then(|n| n.to_str()), "file name of {:?}", a);
-            prop_assert_eq!(typed.extension().map(AppName::as_str), std_path.extension().and_then(|n| n.to_str()), "extension of {:?}", a);
-            prop_assert_eq!(typed.file_stem().map(AppName::as_str), std_path.file_stem().and_then(|n| n.to_str()), "stem of {:?}", a);
+            // `Path`'s two splits no `AppName` holds (`tests.rs` pins them): an empty extension
+            // (`a.`) is `None`, and a `.` or `..` stem (`..x`, `...`) is the whole name, with no extension.
+            let std_name = std_path.file_name().and_then(|n| n.to_str());
+            let dot_stem = matches!(std_path.file_stem().and_then(|n| n.to_str()), Some("." | ".."));
+            let std_extension = std_path.extension().and_then(|n| n.to_str()).filter(|e| !e.is_empty() && !dot_stem);
+            let std_stem = if dot_stem { std_name } else { std_path.file_stem().and_then(|n| n.to_str()) };
+            prop_assert_eq!(typed.extension().map(AppName::as_str), std_extension, "extension of {:?}", a);
+            prop_assert_eq!(typed.file_stem().map(AppName::as_str), std_stem, "stem of {:?}", a);
             // `with_file_name` names `Path`'s place, or refuses where that place climbs.
             let name = AppName::from_app_spelling("z").expect("a name");
             let std_renamed = std_path.with_file_name("z");

@@ -140,9 +140,13 @@ pub(crate) fn spelled(text: &str) -> Cow<'_, str> {
     }
 }
 
-/// [`spelled`] for a whole path: what an error names.
+/// [`spelled`] for a whole path: what an error names. The path's text (`to_text`) already
+/// spells a literal escape-range code point back, so it's taken as is: [`spelled`] over it would
+/// decode that code point a second time, into U+FFFD. Only a value no text spells (a bridge
+/// value while escapes are off) goes through [`spelled`], over its own spelling.
 pub(crate) fn text_of(path: &AppPath) -> String {
-    spelled(&path.wire()).into_owned()
+    path.to_text()
+        .map_or_else(|_| spelled(&path.wire()).into_owned(), Cow::into_owned)
 }
 
 /// `Path::join` on a POSIX host, over text: an absolute `name` replaces `dir`,

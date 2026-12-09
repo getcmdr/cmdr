@@ -5,7 +5,7 @@
 //! edit's) join through it without closing a module cycle through `landing.rs`.
 //! `DETAILS.md` § "Listed names are untrusted".
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic, is_escape, unescape_bytes};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{NotAChildName, VolumeError};
 use std::borrow::Cow;
@@ -63,29 +63,65 @@ impl<'a> ListedName<'a> {
 /// (a POSIX server's `a\b.txt` is one name), read as the lossy native text the
 /// `std::path` name showed, so a Linux name that isn't UTF-8 reads as it did.
 pub(crate) fn label_of(path: &AppPath) -> Option<String> {
-    let name = own_name(path)?;
-    Some(String::from_utf8_lossy(&name.native_bytes()).into_owned())
+    Some(own_name(path)?.lossy())
 }
 
-/// A top-level source's own last name, in the app's spelling: the app path's split
-/// (a POSIX server's `a\b.txt` is one name), and at a ROOT, which has no last name to
-/// the app path, the one `std::path` read there, so a root keeps the name it always
-/// landed under: `sftp://u@h:22/` lands as `u@h:22`, `smb://nas/share/` as `share`, and
-/// on macOS and Linux `C:/` as `C:` and `//server/share` as `share`. `/`, a Windows drive
-/// or UNC root, and a bridge value ending in `..` have none.
-pub(crate) fn own_name(path: &AppPath) -> Option<Cow<'_, AppName>> {
+/// A top-level source's own last name ([`own_name`]).
+#[derive(Debug)]
+pub(crate) enum OwnName<'a> {
+    /// One plain name: the app path's last name, or a root's `std::path` name an `AppName`
+    /// holds.
+    Name(Cow<'a, AppName>),
+    /// A root's `std::path` name no `AppName` holds, as its text: it lands nowhere
+    /// ([`TopLevel::Refused`]), ❌ never in the destination folder itself, which would merge
+    /// the root's contents into it.
+    Unholdable(String),
+}
+
+impl OwnName<'_> {
+    /// The native text this name spells, `None` for one that isn't UTF-8, as the bridge's
+    /// `std::path` name's `to_str` read it.
+    pub(crate) fn native_text(&self) -> Option<Cow<'_, str>> {
+        match self {
+            Self::Name(name) => name.native_text(),
+            Self::Unholdable(text) if !text.chars().any(is_escape) => Some(Cow::Borrowed(text)),
+            Self::Unholdable(text) => String::from_utf8(unescape_bytes(text).ok()?.into_owned())
+                .ok()
+                .map(Cow::Owned),
+        }
+    }
+
+    /// The lossy native text, as the `std::path` name's `to_string_lossy` read it.
+    fn lossy(&self) -> String {
+        match self {
+            Self::Name(name) => String::from_utf8_lossy(&name.native_bytes()).into_owned(),
+            Self::Unholdable(text) => match unescape_bytes(text) {
+                Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+                Err(_) => text.clone(),
+            },
+        }
+    }
+}
+
+/// A top-level source's own last name: the app path's split (a POSIX server's `a\b.txt` is
+/// one name), and at a ROOT, which has no last name to the app path, the one `std::path`
+/// read there, so a root keeps the name it always landed under: `sftp://u@h:22/` lands as
+/// `u@h:22`, `smb://nas/share/` as `share`, and on macOS and Linux `C:/` as `C:` and
+/// `//server/share` as `share`. `/`, a Windows drive or UNC root, and a bridge value ending
+/// in `..` have none.
+pub(crate) fn own_name(path: &AppPath) -> Option<OwnName<'_>> {
     if let Some(name) = path.file_name() {
-        return Some(Cow::Borrowed(name));
+        return Some(OwnName::Name(Cow::Borrowed(name)));
     }
     if !path.is_root() {
         return None;
     }
     let native = std_of(path);
-    // A root is app text with no escape in it (a scheme authority, a drive letter, a share), so its
-    // `std::path` name is that text, and one plain name (`std::path` hands out no `.`, `..`, `/`,
-    // or empty name).
     let name = native.file_name()?.to_str()?;
-    Some(Cow::Owned(AppName::from_app_spelling(name).ok()?.to_owned()))
+    Some(match AppName::from_app_spelling(name) {
+        Ok(typed) => OwnName::Name(Cow::Owned(typed.to_owned())),
+        Err(_) => OwnName::Unholdable(name.to_owned()),
+    })
 }
 
 /// `name` in `dir`. The join refuses only on Windows: a drive or UNC folder
@@ -118,19 +154,28 @@ pub(crate) enum TopLevel {
 /// [`TopLevel::Refused`], ❌ never the source's own name: landing it under a name the
 /// person didn't pick is worse than asking.
 pub(crate) fn top_level(dest_root: &AppPath, source: &AppPath, chosen: Option<&str>) -> TopLevel {
-    let (name, shown): (Option<Cow<'_, AppName>>, Cow<'_, str>) = match chosen {
-        Some(text) => (AppName::from_listed_text(text).ok(), Cow::Borrowed(text)),
-        None => match own_name(source) {
-            Some(own) => {
-                let shown = Cow::Owned(own.wire().into_owned());
-                (Some(own), shown)
-            }
-            None => return TopLevel::At(dest_root.to_owned()),
-        },
-    };
-    match name.and_then(|name| ListedFolder::new(dest_root).join(&name).ok()) {
+    match chosen {
+        Some(text) => landing(dest_root, AppName::from_listed_text(text).ok().as_deref(), text),
+        None => own_landing(dest_root, own_name(source)),
+    }
+}
+
+/// [`top_level`] for a source's own name: the folder itself for a source with none, and
+/// [`TopLevel::Refused`] for a root's name no `AppName` holds.
+fn own_landing(dest_root: &AppPath, own: Option<OwnName<'_>>) -> TopLevel {
+    match own {
+        Some(OwnName::Name(name)) => landing(dest_root, Some(&name), &name.wire()),
+        Some(OwnName::Unholdable(text)) => landing(dest_root, None, &text),
+        None => TopLevel::At(dest_root.to_owned()),
+    }
+}
+
+/// `name` joined under `dest_root`, or [`TopLevel::Refused`] (showing `shown`) when there's
+/// no name or the folder can't hold it.
+fn landing(dest_root: &AppPath, name: Option<&AppName>, shown: &str) -> TopLevel {
+    match name.and_then(|name| ListedFolder::new(dest_root).join(name).ok()) {
         Some(path) => TopLevel::At(path),
-        None => TopLevel::Refused(shown_under(dest_root, &shown)),
+        None => TopLevel::Refused(shown_under(dest_root, shown)),
     }
 }
 

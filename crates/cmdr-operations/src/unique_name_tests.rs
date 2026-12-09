@@ -364,6 +364,11 @@ fn app_name_candidates_number_a_name_holding_a_backslash_beside_it() {
         Some("/inbox/photo (2).jpg")
     );
     assert_eq!(next("/inbox/my.dir", true).as_deref(), Some("/inbox/my.dir (1)"));
+    // Split as `Path` splits, where `PathArithmetic` departs from it (an `AppName` is never
+    // empty, `.`, or `..`): the native namer numbers these the same way.
+    assert_eq!(next("/inbox/trail.", false).as_deref(), Some("/inbox/trail (1)."));
+    assert_eq!(next("/inbox/..x", false).as_deref(), Some("/inbox/. (1).x"));
+    assert_eq!(next("/inbox/...", false).as_deref(), Some("/inbox/.. (1)."));
     assert_eq!(
         next("sftp://h/x/notes.txt", false).as_deref(),
         Some("sftp://h/x/notes (1).txt")

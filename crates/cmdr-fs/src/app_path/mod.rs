@@ -613,11 +613,13 @@ pub trait PathArithmetic {
 
     /// The last name's extension, as `Path::extension` reads one: after the last `.`, `None`
     /// for a name with no `.` past its first character (`.bashrc`) and at a root. A check
-    /// against a known extension reads [`AppName::eq_ignore_ascii_case`]. ❗ Empty for a name
-    /// ending in `.` (`a.`), as `Path` reads it: a part of a name to compare, ❌ never one to join.
+    /// against a known extension reads [`AppName::eq_ignore_ascii_case`]. ❗ `None` for a name
+    /// ending in `.` (`a.`), where `Path` answers an empty extension: an `AppName` is never
+    /// empty.
     fn extension(&self) -> Option<&AppName>;
 
-    /// The last name without its extension, as `Path::file_stem` reads it.
+    /// The last name without its extension, as `Path::file_stem` reads it (`a` for `a.`). ❗ The
+    /// whole name for `..x` and `...`, whose `Path` stems `.` and `..` are no names.
     fn file_stem(&self) -> Option<&AppName>;
 
     /// This path with its last name replaced by `name` (at a root, `name` under it, as
@@ -732,7 +734,10 @@ fn split_at_dot(name: &str) -> (Option<&str>, Option<&str>) {
         return (Some(name), None);
     }
     match name.rsplit_once('.') {
-        Some(("", _)) | None => (Some(name), None),
+        // `.bashrc`, and `..x` or `...`, whose stem `.` or `..` would be no name.
+        Some(("" | "." | "..", _)) | None => (Some(name), None),
+        // `a.`: `Path` answers an empty extension, which no `AppName` holds.
+        Some((stem, "")) => (Some(stem), None),
         Some((stem, extension)) => (Some(stem), Some(extension)),
     }
 }

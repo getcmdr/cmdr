@@ -427,7 +427,11 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   bare `&str` was the path's own spelling, an unbanned exit), the type a row's name is: a slice of the path, no
   allocation. A caller sends it with `wire()`, shows it with `shown()`, asks an escape question through the views above,
   and checks a known extension with `AppName::eq_ignore_ascii_case` (an escape is never ASCII, so the own spelling
-  answers it). A `&str` keyed lookup takes `&*name.wire()`; a map built from these names keys by `&AppName`.
+  answers it). A `&str` keyed lookup takes `&*name.wire()`; a map built from these names keys by `&AppName`. Two splits
+  depart from `Path` (Decision/Why: an `AppName` is never empty, `.`, or `..`, so the invariant beats `Path`'s quirk):
+  `a.` has no extension (`Path`: an empty one), and `..x` / `...` are their own stem with no extension (`Path`: the
+  stems `.` and `..`). A caller that must number or rescue a name exactly as the native namer does splits the lossy text
+  itself (`cmdr-operations`' `unique_name::stem_and_extension`).
 - **`FileEntry.path` is an `AppPathBuf` and `.name` an `AppNameBuf`** (Decision/Why: the last untyped carriers of app
   text, the gate's first half). A row's text enters through the listed doors (`FileEntry::from_listed_text`, which is
   `AppName::from_listed_text` plus `AppPath::from_listed_row`; tests take `FileEntry::test_row` / `test_at`), so a loose

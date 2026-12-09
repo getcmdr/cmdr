@@ -529,7 +529,6 @@ fn extension_stem_and_with_file_name_read_as_path_does() {
     for (text, stem, ext) in [
         ("/d/a.tar.gz", Some("a.tar"), Some("gz")),
         ("/d/.bashrc", Some(".bashrc"), None),
-        ("/d/a.", Some("a"), Some("")),
         ("/d/a", Some("a"), None),
         ("/", None, None),
     ] {
@@ -546,6 +545,19 @@ fn extension_stem_and_with_file_name_read_as_path_does() {
             Path::new(text).extension().and_then(|s| s.to_str()),
             "{text}"
         );
+    }
+    // Where `Path` answers a part no `AppName` can hold, the typed split departs from it:
+    // `a.`'s empty extension is `None`, and `..x`'s `.` stem (`...`'s `..`) is the whole name.
+    for (text, stem, path_stem, path_ext) in [
+        ("/d/a.", "a", "a", ""),
+        ("/d/..x", "..x", ".", "x"),
+        ("/d/...", "...", "..", ""),
+    ] {
+        let path = posix(text);
+        assert_eq!(path.extension(), None, "{text}");
+        assert_eq!(path.file_stem().map(AppName::as_str), Some(stem), "{text}");
+        assert_eq!(Path::new(text).file_stem().and_then(|s| s.to_str()), Some(path_stem));
+        assert_eq!(Path::new(text).extension().and_then(|s| s.to_str()), Some(path_ext));
     }
     let renamed = posix("/d/a.txt").with_file_name(name("b.txt"));
     assert_eq!(renamed.map(AppPathBuf::into_string).as_deref(), Ok("/d/b.txt"));

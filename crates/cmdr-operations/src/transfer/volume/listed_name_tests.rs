@@ -38,9 +38,26 @@ fn a_source_that_is_a_root_lands_under_the_name_std_path_gave_it() {
         assert_eq!(at("/dst", "C:/", None), landed("/dst/C:"));
         assert_eq!(at("/dst", "//server/share", None), landed("/dst/share"));
     }
+    assert!(
+        matches!(own_name(app_path!("/a/b.txt")), Some(OwnName::Name(name)) if name.as_str() == "b.txt"),
+        "a last name is the app path's own"
+    );
+}
+
+/// A root whose `std::path` name no `AppName` holds is refused, as it was when the name was
+/// text, ❌ never landed as the destination folder itself, which would merge the root's
+/// contents into it.
+#[test]
+fn a_root_name_no_app_name_holds_is_refused_never_the_destination_itself() {
+    let dest = parse("/dst");
+    for unholdable in [".", "a\0b"] {
+        let landed = own_landing(&dest, Some(OwnName::Unholdable(unholdable.to_owned())));
+        assert!(matches!(landed, TopLevel::Refused(_)), "{unholdable:?}: {landed:?}");
+    }
     assert_eq!(
-        own_name(app_path!("/a/b.txt")).as_deref().map(AppName::as_str),
-        Some("b.txt")
+        own_landing(&dest, None),
+        TopLevel::At(dest.clone()),
+        "a nameless root lands as the folder"
     );
 }
 

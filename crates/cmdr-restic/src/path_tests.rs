@@ -1,6 +1,6 @@
-use super::{SnapshotRef, VIRTUAL_ENTRY_NAME, VirtualPath, child_text, classify, restic_route, short_id_of};
+use super::{SnapshotRef, VIRTUAL_ENTRY_NAME, VirtualPath, child_text, classify, restic_route, short_id_of, text_of};
 use crate::test_fixtures::{app, path_in as at};
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
 use std::path::Path;
 
 const VIEW: &str = "/Volumes/testshare/backups/test-restic/Browse snapshots";
@@ -163,4 +163,14 @@ fn a_row_joins_its_folder_as_the_path_join_did() {
     assert_eq!(child_text(&view(), "a/b"), format!("{VIEW}/a/b"));
     assert_eq!(child_text(&view(), ".."), format!("{VIEW}/.."));
     assert_eq!(child_text(&view(), "/etc"), "/etc");
+}
+
+/// A folder literally named with an escape-range code point (the wire carried it as text)
+/// keeps that code point in the text an error names: `text_of` reads the path's text once,
+/// ❌ never decodes the wire text a second time into U+FFFD.
+#[test]
+fn a_literal_escape_range_name_survives_in_the_text_an_error_names() {
+    let text = "/Volumes/testshare/caf\u{10FEE9}/repo";
+    let path = AppPathBuf::from_listed_text(text, PathFlavor::Posix).expect("a listed path");
+    assert_eq!(text_of(&path), text);
 }
