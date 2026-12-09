@@ -40,6 +40,15 @@ with `/` under it, so the paths the volume speaks are export-relative. No accoun
 - A server name no app path holds (a NUL) keeps today's row text; the patcher makes no patch for it. One holding an
   escape-range code point spells through the server's own alphabet (bytes) both ways, the row escaping it as literal
   (#1310, `crates/cmdr-fs/DETAILS.md` § "App paths"), so its patch and every request name it as listed.
+- **A server path inside this crate is SPELLED** (`paths.rs`'s header, Decision/Why): the bytes alphabet's app spelling
+  (`RemoteRoot::to_remote_spelled`), a name that isn't UTF-8 as its byte escape, a literal escape-range code point as
+  its four. Each name becomes the server's bytes only at the wire (`wire_name`, every LOOKUP, CREATE, MKDIR, REMOVE,
+  RMDIR, and RENAME), and a listed name or link target enters through `spelled_name` (`escape_bytes`). So the walk, the
+  handle cache, the poller, and the error paths keep one `String` per server path, and a listed `caf\xE9.txt` reads,
+  renames, and deletes as itself (`fake_volume_test.rs`'s
+  `a_name_that_isnt_utf8_is_read_renamed_and_deleted_by_its_own_bytes`). Rejected: `Vec<u8>` server paths, a rewrite of
+  every module for no gain over one decode at the wire. A link target that isn't UTF-8 is still not followed
+  (`follow_link`, pinned by `paths_test.rs`).
 
 ## Connecting
 
@@ -227,7 +236,7 @@ the length and date the caller wants.
 ### Listings and reads
 
 - **Listings**: `list_dir` pages of `dtpref` clamped to 8–128 KiB (about 600 entries each), `on_progress` per page, a
-  child folder's handle offered to the cache. A name that isn't UTF-8 is counted and left out (one `debug!`). A pane's
+  child folder's handle offered to the cache. A name that isn't UTF-8 lists by its byte escape (§ "App paths"). A pane's
   listing goes through `list_for_pane`, the poller's cue; a scan lists through `list_directory_impl` and never starts
   it.
 - **The read window** (`streams.rs`): `cmdr_fs`'s `ReadWindow` (shared with SFTP) over positioned READs of `rtpref`

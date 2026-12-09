@@ -3,7 +3,6 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use cmdr_fs::app_path::Namer;
 use cmdr_fs::entry::{FileEntry, ListedNode, NotARow};
 use cmdr_fs::file_identity::FileId;
 use cmdr_fs::volume::{EntryKind, SpaceInfo};
@@ -13,7 +12,9 @@ use crate::proto::nfs3::{Fattr3, FileType, FsStat, NfsTime};
 /// Builds a [`FileEntry`] from one `fattr3`.
 ///
 /// ❗ `app_path` is the APP spelling, prefix and all, ❌ never the
-/// export-relative path: a pane hands back what a listing gave it.
+/// export-relative path: a pane hands back what a listing gave it. `name` and `app_path` are
+/// both SPELLED already (`paths.rs`'s header: the bytes alphabet's escapes), so they're read
+/// as the app spelling they are, ❌ never escaped a second time.
 ///
 /// - `permissions` carries the `S_IF*` type bits beside the mode, the way
 ///   SFTP's mapping does, so a walker can skip a FIFO or a device unopened.
@@ -26,7 +27,7 @@ use crate::proto::nfs3::{Fattr3, FileType, FsStat, NfsTime};
 pub(super) fn attrs_to_file_entry(name: &str, app_path: &str, attrs: &Fattr3) -> Result<FileEntry, NotARow> {
     let is_directory = attrs.file_type == FileType::Directory;
     let is_symlink = attrs.file_type == FileType::Symlink;
-    let mut entry = FileEntry::from_native_text(name, app_path, Namer::Bytes, is_directory, is_symlink)?;
+    let mut entry = FileEntry::from_listed_text(name, app_path, is_directory, is_symlink)?;
     entry.node_id = Some(ListedNode::Whole(node_of(attrs)));
     entry.size = (!is_directory).then_some(attrs.size);
     entry.physical_size = (!is_directory).then_some(attrs.used);

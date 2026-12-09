@@ -35,7 +35,7 @@ use cmdr_fs::volume::VolumeError;
 use futures_util::future::join_all;
 
 use super::NfsVolume;
-use super::paths::{components, follow_link, path_of};
+use super::paths::{components, follow_link, path_of, wire_name};
 use super::reconnect::NfsClient;
 use crate::errors::map_nfs_error;
 use crate::proto::nfs3::{Fattr3, FileHandle, FileType, NfsError, NfsStat3, NfsTime, WccData};
@@ -402,7 +402,7 @@ impl NfsVolume {
                     }
                     continue;
                 }
-                let looked = client.nfs.lookup(&dir, name.as_bytes()).await;
+                let looked = client.nfs.lookup(&dir, &wire_name(name)).await;
                 let found = match looked {
                     Ok(found) => found,
                     Err(NfsError::Status(NfsStat3::Stale)) if index == 0 => {

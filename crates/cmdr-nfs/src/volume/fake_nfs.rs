@@ -492,6 +492,23 @@ impl FakeNfs {
         }
     }
 
+    /// The raw names in the folder at `parent`, sorted: what the server holds, bytes and all.
+    pub(super) fn names_in(&self, parent: &str) -> Vec<Vec<u8>> {
+        let tree = self.tree.lock_ignore_poison();
+        let dir = tree.by_path(parent).expect("the folder exists");
+        tree.children(dir).expect("a folder").keys().cloned().collect()
+    }
+
+    /// What the file `name` in the folder at `parent` holds, by its raw bytes.
+    pub(super) fn contents_named(&self, parent: &str, name: &[u8]) -> Option<Vec<u8>> {
+        let tree = self.tree.lock_ignore_poison();
+        let id = tree.child(tree.by_path(parent)?, name)?;
+        match &tree.nodes.get(&id)?.body {
+            Body::File(data) => Some(data.clone()),
+            _ => None,
+        }
+    }
+
     /// Whether anything is at `path`.
     pub(super) fn exists(&self, path: &str) -> bool {
         self.tree.lock_ignore_poison().by_path(path).is_some()

@@ -149,6 +149,28 @@ impl RemoteRoot {
         self.remote_of(path.native_text_in(Namer::Bytes)?.as_bytes())
     }
 
+    /// [`Self::to_remote`] for a backend that keeps its server paths in their APP spelling and
+    /// decodes each name only where it goes on the wire (NFS: `cmdr-nfs`'s `wire_name`), so a
+    /// name that isn't UTF-8 reaches the server as its own bytes: the same aliases, matching,
+    /// and refusals, every byte escape kept as it is. `None` also for a path holding a unit
+    /// escape (no POSIX server holds one), so the answer's escapes are all byte escapes and
+    /// [`crate::app_path::unescape_bytes`] decodes each name of it.
+    pub fn to_remote_spelled(&self, path: &AppPath) -> Option<String> {
+        path.to_native_bytes().ok()?;
+        self.remote_of(path.spelling().as_bytes())
+    }
+
+    /// The typed app path for a server path in [`Self::to_remote_spelled`]'s spelling: the
+    /// containment check of [`Self::to_app`], the text read as the app spelling it already is.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::to_app`].
+    pub fn spelled_to_app(&self, spelled: &str) -> Result<AppPathBuf, RemoteAppRefusal> {
+        let text = self.app_text_of(spelled).ok_or(RemoteAppRefusal::OffRoot)?;
+        AppPathBuf::parse(&text, PathFlavor::Posix).map_err(RemoteAppRefusal::NotAppText)
+    }
+
     /// The server path for `path`'s bytes: [`Self::to_remote_path`]'s rules, read the way
     /// `Path` reads a POSIX path (whole names, `.` dropped, `..` kept until normalized).
     fn remote_of(&self, path: &[u8]) -> Option<String> {

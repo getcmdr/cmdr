@@ -601,3 +601,23 @@ fn a_server_path_in_bytes_spells_a_raw_byte_as_its_escape() {
     }
     assert_eq!(root.to_app_bytes(b"/srv/other/\xe9"), Err(RemoteAppRefusal::OffRoot));
 }
+
+/// The spelled translation keeps every byte escape, refuses a unit escape (no POSIX server
+/// holds one) and what `to_remote` refuses for place, and reads back to the same app path.
+#[test]
+fn a_spelled_server_path_keeps_its_byte_escapes_and_reads_back() {
+    let root = rooted_at("/srv/data");
+    let escaped = crate::app_path::escape_bytes(b"caf\xe9.txt").into_owned();
+    let path = AppPathBuf::from_text(&format!("{PREFIX}/srv/data/{escaped}")).expect("an app path");
+    let spelled = root.to_remote_spelled(&path).expect("on this volume");
+    assert_eq!(spelled, format!("/srv/data/{escaped}"));
+    assert_eq!(root.spelled_to_app(&spelled), Ok(path));
+    let unit = crate::app_path::escape_units(&[0xD800]);
+    assert_eq!(root.to_remote_spelled(app(&format!("{PREFIX}/srv/data/{unit}"))), None);
+    assert_eq!(root.to_remote_spelled(app("/srv/data/photos")), None);
+    assert_eq!(
+        root.to_remote_spelled(app(&format!("{PREFIX}/srv/data/photos")))
+            .as_deref(),
+        Some("/srv/data/photos")
+    );
+}

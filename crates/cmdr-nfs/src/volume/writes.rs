@@ -46,6 +46,7 @@ use log::debug;
 
 use super::NfsVolume;
 use super::handles::MutationDir;
+use super::paths::wire_name;
 use super::reconnect::NfsClient;
 use crate::errors::map_nfs_error;
 use crate::proto::nfs3::{CreateHow, FileHandle, FsInfo, Nfs3Client, Sattr3, Stable, WriteVerifier};
@@ -352,7 +353,7 @@ impl NfsVolume {
         };
         let made = client
             .nfs
-            .create(&dir.handle, name.as_bytes(), &how)
+            .create(&dir.handle, &wire_name(name), &how)
             .await
             .map_err(|err| map_nfs_error(&err, remote))?;
         self.inner.handles.note_dir_changed(&dir.real, &made.dir_wcc);
@@ -361,7 +362,7 @@ impl NfsVolume {
             _ => {
                 let found = client
                     .nfs
-                    .lookup(&dir.handle, name.as_bytes())
+                    .lookup(&dir.handle, &wire_name(name))
                     .await
                     .map_err(|err| map_nfs_error(&err, remote))?;
                 let fileid = match found.attributes {

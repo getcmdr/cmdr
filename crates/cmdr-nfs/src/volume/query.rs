@@ -8,13 +8,12 @@ use cmdr_fs::volume::Presence;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::volume::{EntryKind, ListingProgress, SpaceInfo, UnwritableReason, VolumeError, WriteAccess};
-use log::debug;
 use tokio_util::sync::CancellationToken;
 
 use super::NfsVolume;
 use super::handles::{Follow, Stamp};
 use super::mapping::{attrs_to_file_entry, entry_kind, fsstat_to_space_info};
-use super::paths::{child_of, components};
+use super::paths::{child_of, components, spelled_name};
 use super::reconnect::NfsClient;
 use crate::errors::map_nfs_error;
 use crate::proto::nfs3::{FileHandle, FileType, ListedEntry, ListingEvent, NfsError, NfsStat3, access};
@@ -31,9 +30,6 @@ const PAGE_CEILING: u32 = 128 * 1024;
 struct Gathered {
     entries: Vec<FileEntry>,
     tally: ListingProgress,
-    /// Names that aren't UTF-8: listed nowhere, counted, logged once. A lossy
-    /// name would point every later call at bytes that don't exist.
-    skipped: usize,
     /// The folder's own `(mtime, ctime)` as the listing's first page saw it,
     /// when the server sent it: what the poller compares against.
     stamp: Option<Stamp>,
@@ -81,9 +77,6 @@ impl NfsVolume {
         };
         if cancel.is_some_and(CancellationToken::is_cancelled) {
             return Err(VolumeError::Cancelled(ErrorDetail::path(remote)));
-        }
-        if gathered.skipped > 0 {
-            debug!(target: "nfs", "left {} name(s) that aren't UTF-8 out of a listing", gathered.skipped);
         }
         Ok((gathered.entries, remote, gathered.stamp))
     }
@@ -142,15 +135,16 @@ impl NfsVolume {
     }
 
     fn gather(&self, gathered: &mut Gathered, real: &str, remote: &str, entry: ListedEntry) {
-        let Ok(name) = std::str::from_utf8(&entry.name) else {
-            gathered.skipped += 1;
-            return;
-        };
         // An entry a misbehaving server names off the export (`..`, a `/` in
         // the name) is dropped, ❌ never listed under a path we'd refuse.
-        if name.is_empty() || name == "." || name == ".." || name.contains('/') {
+        let raw = &entry.name[..];
+        if raw.is_empty() || raw == b"." || raw == b".." || raw.contains(&b'/') {
             return;
         }
+        // The server's bytes through the bytes door, so a name that isn't UTF-8 lists as its
+        // own escape and every later call sends its bytes back (`paths.rs`'s header).
+        let name = spelled_name(raw);
+        let name = name.as_ref();
         let Some(app_path) = self.app_path_of(&child_of(remote, name)) else {
             return;
         };
@@ -178,10 +172,11 @@ impl NfsVolume {
         let client = self.client().await?;
         let found = self.resolve(&client, &remote, Follow::IfInside, true).await?;
         let attrs = found.attributes.ok_or_else(|| VolumeError::NotFound(remote.clone()))?;
-        // The server path's own last name: a `\` or `:` in it is part of the name.
+        // The server path's own last name, spelled: a `\` or `:` in it is part of the name. The
+        // root's is the volume's name, plain text, so it spells through the bytes door too.
         let name = components(&remote)
             .last()
-            .map_or_else(|| self.name.clone(), str::to_owned);
+            .map_or_else(|| spelled_name(self.name.as_bytes()).into_owned(), str::to_owned);
         let app_path = self
             .app_path_of(&remote)
             .ok_or_else(|| VolumeError::NotFound(path.wire().into_owned()))?;

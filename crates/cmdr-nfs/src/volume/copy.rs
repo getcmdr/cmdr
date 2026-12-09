@@ -28,6 +28,7 @@ use cmdr_fs::volume::patching::patch_modified_at;
 use log::warn;
 
 use super::NfsVolume;
+use super::paths::wire_name;
 use super::reconnect::NfsClient;
 use crate::errors::map_nfs_error;
 use crate::proto::nfs3::{FileHandle, FileType, NfsTime, Sattr3, SetTime};
@@ -193,7 +194,7 @@ impl NfsVolume {
         let (dir, name) = self.parent_for_mutation(&client, &remote).await?;
         let found = client
             .nfs
-            .lookup(&dir.handle, name.as_bytes())
+            .lookup(&dir.handle, &wire_name(name))
             .await
             .map_err(|err| map_nfs_error(&err, &remote))?;
         let is_folder = found

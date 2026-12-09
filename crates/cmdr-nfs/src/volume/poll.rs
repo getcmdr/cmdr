@@ -166,7 +166,7 @@ impl NfsVolumeInner {
             .open_listing_paths(&self.volume_id)
             .into_iter()
             .map(|path| Shown {
-                remote: volume.root.to_remote(&path),
+                remote: volume.root.to_remote_spelled(&path),
                 path,
             })
             .collect();
