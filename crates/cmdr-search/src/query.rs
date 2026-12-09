@@ -375,7 +375,7 @@ pub(crate) fn to_index_relative(path: &str, index_root: Option<&str>) -> Option<
     let (root, flavor) = root_flavor(root)?;
     let path_buf = AppPathBuf::parse(path, flavor).ok()?;
     let rest = path_buf.strip_volume_prefix(&root)?;
-    Some(format!("/{}", rest.as_str()))
+    Some(format!("/{}", rest.wire()))
 }
 
 /// `root` as an app path, with the grammar its shape names: POSIX for a `/…` root,

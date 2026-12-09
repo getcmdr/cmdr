@@ -57,8 +57,8 @@ async fn nextcloud_with_scratch() -> (WebdavVolume, AppPathBuf) {
 fn server_relative(volume: &WebdavVolume, dir: &AppPath) -> String {
     dir.strip_prefix(volume.root())
         .expect("a scratch dir made under this volume's own root")
-        .as_str()
-        .to_owned()
+        .wire()
+        .into_owned()
 }
 
 /// Removes everything a cell built, deepest first, and the scratch dir itself.

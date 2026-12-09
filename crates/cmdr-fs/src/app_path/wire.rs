@@ -18,7 +18,7 @@
 use std::borrow::Cow;
 
 use super::text::spelled_text_in;
-use super::{AppName, AppNameBuf, AppPath, AppPathBuf, NotAnAppPath};
+use super::{AppName, AppNameBuf, AppPath, AppPathBuf, NotAnAppPath, RelativeAppPath};
 
 impl AppPath {
     /// The text this path crosses IPC and a store as: [`Self::to_text`], or for a name no
@@ -27,6 +27,15 @@ impl AppPath {
     /// person reads [`Self::shown`], a log takes `LogPrivate`, and an OS takes `to_native`.
     pub fn wire(&self) -> Cow<'_, str> {
         self.to_text().unwrap_or(Cow::Borrowed(self.spelling()))
+    }
+}
+
+impl RelativeAppPath {
+    /// [`AppPath::wire`] for a relative tail: its names' text as one `/`-joined string, or for
+    /// a name no literal text spells, its own escaped spelling. Borrowed for a tail holding no
+    /// escape.
+    pub fn wire(&self) -> Cow<'_, str> {
+        spelled_text_in(self.spelling(), super::ESCAPES_LIVE).unwrap_or(Cow::Borrowed(self.spelling()))
     }
 }
 

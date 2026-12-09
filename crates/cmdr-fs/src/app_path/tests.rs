@@ -402,6 +402,22 @@ fn rebase_moves_a_path_to_a_new_root() {
 }
 
 #[test]
+fn a_relative_tail_leaves_as_wire_text_and_steps_to_its_parent_typed() {
+    let rel = RelativeAppPath::new("a/b/c").expect("a tail");
+    assert_eq!(rel.wire(), "a/b/c");
+    assert!(matches!(rel.wire(), Cow::Borrowed(_)), "a tail with no escape borrows");
+    let parent = rel.parent().expect("a parent");
+    assert_eq!(parent.wire(), "a/b");
+    assert_eq!(parent.parent().map(RelativeAppPath::wire).as_deref(), Some("a"));
+    assert_eq!(RelativeAppPath::new("a").expect("a tail").parent(), None);
+    assert_eq!(RelativeAppPath::new("").expect("the empty tail").parent(), None);
+    // A literal escape-range code point leaves as the text it was listed as, as a path does.
+    let listed = AppPathBuf::from_listed_text("/d/caf\u{10FEE9}/x", PathFlavor::Posix).expect("a listed path");
+    let tail = listed.strip_prefix(&posix("/d")).expect("under /d");
+    assert_eq!(tail.wire(), "caf\u{10FEE9}/x");
+}
+
+#[test]
 fn a_unc_root_matches_without_case_and_equality_stays_exact() {
     let a = win("//NAS/Media/x");
     let b = win("//nas/media/y");

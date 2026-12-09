@@ -204,6 +204,8 @@ fn no_app_path_type_displays() {
     assert!(!implements!(AppPathBuf: std::fmt::Display));
     assert!(!implements!(AppName: std::fmt::Display));
     assert!(!implements!(AppNameBuf: std::fmt::Display));
+    assert!(!implements!(RelativeAppPath: std::fmt::Display));
+    assert!(!implements!(RelativeAppPathBuf: std::fmt::Display));
     assert!(
         implements!(std::borrow::Cow<'static, str>: std::fmt::Display),
         "`wire()` displays"

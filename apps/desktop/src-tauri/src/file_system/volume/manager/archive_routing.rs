@@ -675,7 +675,7 @@ mod tests {
         let (archive, inner) =
             archive_below(view_root, app_path!("/r/old.zip/Browse snapshots/latest/a.zip/d/f.txt")).expect("one below");
         assert_eq!(archive, *app_path!("/r/old.zip/Browse snapshots/latest/a.zip"));
-        assert_eq!(inner.as_str(), "d/f.txt");
+        assert_eq!(inner.wire(), "d/f.txt");
 
         let (archive, inner) = archive_below(view_root, app_path!("/r/old.zip/Browse snapshots/latest/a.zip"))
             .expect("the archive itself");

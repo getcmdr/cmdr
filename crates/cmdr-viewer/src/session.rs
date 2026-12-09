@@ -269,8 +269,8 @@ impl Viewer {
         // happened, which is exactly what the failure cases skip. It stays ARCHIVE-only
         // rather than "routed": `from_archive` is a shipped analytics dimension about
         // previewing inside a zip, and a portal open is honestly `false` for it.
-        let from_archive = cmdr_fs::archive_format::archive_boundary_candidate_at(path)
-            .is_some_and(|(_, inner)| !inner.as_str().is_empty());
+        let from_archive =
+            cmdr_fs::archive_format::archive_boundary_candidate_at(path).is_some_and(|(_, inner)| !inner.is_empty());
         let result = self.open_session_core(path, volume_id, force_text, rows, open, reuse);
         self.host().analytics.viewer_opened(&result, from_archive, force_text);
         result

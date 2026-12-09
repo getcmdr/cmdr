@@ -214,8 +214,8 @@ fn plan_of(run: &SyncRun) -> Result<Plan, WriteOperationError> {
                     SyncDeleteHow::MoveAside { folder_rel_path } => {
                         let folder = plain_rel_path(folder_rel_path)?;
                         let aside_root = joined(root, folder)?;
-                        let into = match parent_rel(rel) {
-                            Some(parent) => joined(&aside_root, plain_rel_path(parent)?)?,
+                        let into = match rel.parent() {
+                            Some(parent) => joined(&aside_root, parent)?,
                             None => aside_root,
                         };
                         DeleteVia::Aside { into }
@@ -242,8 +242,8 @@ fn plan_of(run: &SyncRun) -> Result<Plan, WriteOperationError> {
             } => {
                 let to = from.other();
                 let landing_rel = landing_of(rel, landing_rel_path.as_deref())?;
-                let dest_parent = match parent_rel(landing_rel) {
-                    Some(parent) => joined(root_of(run, to), plain_rel_path(parent)?)?,
+                let dest_parent = match landing_rel.parent() {
+                    Some(parent) => joined(root_of(run, to), parent)?,
                     None => root_of(run, to).clone(),
                 };
                 let item = CopyItem {
@@ -349,14 +349,9 @@ fn landing_of<'a>(
     }
 }
 
-/// The names of `rel` but its last, or `None` for a single name.
-fn parent_rel(rel: &RelativeAppPath) -> Option<&str> {
-    rel.as_str().rsplit_once('/').map(|(parent, _)| parent)
-}
-
 /// `rel` under `root`, by the typed join.
 fn joined(root: &AppPath, rel: &RelativeAppPath) -> Result<AppPathBuf, WriteOperationError> {
-    root.join_relative(rel).map_err(|_| not_under_its_root(rel.as_str()))
+    root.join_relative(rel).map_err(|_| not_under_its_root(&rel.wire()))
 }
 
 fn not_under_its_root(text: &str) -> WriteOperationError {

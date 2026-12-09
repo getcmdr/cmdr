@@ -16,6 +16,7 @@ var appPathTextExits = []string{
 	"cmdr_fs::app_path::AppName::as_str",
 	"cmdr_fs::app_path::AppPathBuf::into_string",
 	"cmdr_fs::app_path::AppNameBuf::into_string",
+	"cmdr_fs::app_path::RelativeAppPath::as_str",
 }
 
 // RunAppPathTextExitBan keeps the ban whole in every `clippy.toml`. Clippy reads the FIRST

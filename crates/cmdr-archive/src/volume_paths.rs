@@ -31,9 +31,8 @@ fn is_plain(path: &AppPath) -> bool {
 pub(super) fn inner_path(archive: &AppPath, path: &AppPath) -> String {
     if is_plain(archive) && is_plain(path) {
         let relative = path.strip_prefix(archive);
-        let whole = path.wire();
-        let text = relative.as_deref().map_or(&*whole, RelativeAppPath::as_str);
-        return trimmed(text);
+        let text = relative.as_deref().map_or_else(|| path.wire(), RelativeAppPath::wire);
+        return trimmed(&text);
     }
     let path = std_view(path);
     if path.as_os_str().is_empty() || path.as_ref() == Path::new(".") {

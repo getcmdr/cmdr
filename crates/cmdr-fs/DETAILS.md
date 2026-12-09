@@ -413,15 +413,16 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   bytes. The `PartialEq<str>` family compares that wire text exactly, as the `String` did (❌ never a path comparison:
   `Eq` between two app paths is component-wise), and `LogPrivate` takes the types directly (`log_private::LogText`),
   logging the wire text. Which site takes which form: `docs/specs/app-path-gate.md`.
-- **The exits are banned by type** (Decision/Why, the gate's second half, #1225): `as_str` and `into_string` are the
-  value's own spelling, which isn't the text a row, the wire, or a store holds for a name holding an escape-range code
-  point (#1524), so `clippy.toml` bans them in every crate (`app-path-text-exit-ban` keeps each crate's copy whole), and
-  `Display` is gone (`bridge_test.rs::no_app_path_type_displays`). Text leaves through `wire()` or `to_text()`. A
-  backend asking an escape question reads the typed views (`holds_escape`, `listed_text`, `listed_row_text`, and on a
-  name `native_text` / `native_bytes`, what a `std::path` name's `to_str` / bytes read); this crate's own escape-aware
-  code reads the spelling through the crate-private `spelling()`; a store that writes the own spelling on purpose (the
-  index's `stored_text`, the journal's `literal_text`) carries a reasoned `#[expect]`. Not covered yet:
-  `RelativeAppPath` keeps `as_str` and `Display`.
+- **The exits are banned by type** (Decision/Why, the gate's second half, #1225): `as_str` and `into_string` (and
+  `RelativeAppPath::as_str`, whose tail leaves through its own `wire()`) are the value's own spelling, which isn't the
+  text a row, the wire, or a store holds for a name holding an escape-range code point (#1524), so `clippy.toml` bans
+  them in every crate (`app-path-text-exit-ban` keeps each crate's copy whole), and `Display` is gone
+  (`bridge_test.rs::no_app_path_type_displays`). Text leaves through `wire()` or `to_text()`. A backend asking an escape
+  question reads the typed views (`holds_escape`, `listed_text`, `listed_row_text`, and on a name `native_text` /
+  `native_bytes`, what a `std::path` name's `to_str` / bytes read); this crate's own escape-aware code reads the
+  spelling through the crate-private `spelling()`; a store that writes the own spelling on purpose (the index's
+  `stored_text`, the journal's `literal_text`) carries a reasoned `#[expect]`. A relative tail steps up typed
+  (`RelativeAppPath::parent`), ❌ never by splitting its text.
 - **`PathArithmetic::file_name`, `file_stem`, and `extension` answer `Option<&AppName>`** (Decision/Why, #1225 B4: a
   bare `&str` was the path's own spelling, an unbanned exit), the type a row's name is: a slice of the path, no
   allocation. A caller sends it with `wire()`, shows it with `shown()`, asks an escape question through the views above,

@@ -405,8 +405,14 @@ impl RelativeAppPath {
         Ok(RelativeAppPath::new_unchecked(text))
     }
 
-    /// The text.
+    /// The tail's own spelling: [`AppPath::as_str`]'s rule, banned the same way; text out is
+    /// [`Self::wire`].
     pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// [`AppPath::spelling`] for a relative tail.
+    pub(crate) fn spelling(&self) -> &str {
         &self.0
     }
 
@@ -418,6 +424,14 @@ impl RelativeAppPath {
     /// The names, outermost first.
     pub fn names(&self) -> impl DoubleEndedIterator<Item = &str> {
         self.0.split('/').filter(|name| !name.is_empty())
+    }
+
+    /// Every name but the last (`a/b` of `a/b/c`), or `None` for a single name or the empty
+    /// tail. A slice, no allocation.
+    pub fn parent(&self) -> Option<&RelativeAppPath> {
+        self.0
+            .rsplit_once('/')
+            .map(|(parent, _)| RelativeAppPath::new_unchecked(parent))
     }
 }
 

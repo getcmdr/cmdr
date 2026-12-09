@@ -312,7 +312,7 @@ pub async fn cleanup_test_prefix(vol: &SmbVolume, mount_path: &Path, unique_pref
     }
     let rel_of = |abs: &AppPath| -> String {
         abs.strip_prefix(&mount)
-            .map_or_else(|| abs.wire().into_owned(), |rel| rel.as_str().to_string())
+            .map_or_else(|| abs.wire().into_owned(), |rel| rel.wire().into_owned())
     };
     match vol.list_directory(&dir, None).await {
         Ok(entries) => {

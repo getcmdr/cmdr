@@ -321,8 +321,6 @@ and every touched crate (18,700 tests) green.
 
 ### Not covered (follow-ups for the lead)
 
-- `PathArithmetic::file_name` / `extension` / `file_stem` answer the own spelling as `&str`, an unbanned exit.
-- `RelativeAppPath` keeps `as_str` and a `Display` of its own spelling.
 - `wire()` open means `Path::new(&*x.wire())` compiles: the soundness the plan asked of the gate (an escape reaches
   `std::path` only through a reviewed `expect`) holds only once `wire()` is banned too, or once `app-path-std-bridge`'s
   text tripwire matches a `.wire()` handed to a `std::path` constructor.

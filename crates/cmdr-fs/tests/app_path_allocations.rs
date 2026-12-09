@@ -12,7 +12,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, PathFlavor};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, PathFlavor, RelativeAppPath};
 
 thread_local! {
     // `const`-initialised and `Drop`-free: reading it never allocates, so the allocator below
@@ -98,7 +98,10 @@ fn the_arithmetic_borrows() {
             matches!(rel, Some(std::borrow::Cow::Borrowed(_))),
             "a canonical tail borrows"
         );
-        assert_eq!(rel.as_deref().map(|rel| rel.as_str()), Some("Documents/notes.txt"));
+        assert_eq!(
+            rel.as_deref().map(RelativeAppPath::wire).as_deref(),
+            Some("Documents/notes.txt")
+        );
         assert!(path.same_root(other));
         assert!(path != other && path < other);
         let mut hasher = DefaultHasher::new();

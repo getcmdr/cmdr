@@ -43,4 +43,5 @@ disallowed-methods = [
   { path = "cmdr_fs::app_path::AppName::as_str", reason = "the value's own escaped spelling: text goes out through `wire()`, a person reads `shown()`, the OS takes `to_native` (#1225)" },
   { path = "cmdr_fs::app_path::AppPathBuf::into_string", reason = "the value's own escaped spelling: text goes out through `wire().into_owned()` (#1225)" },
   { path = "cmdr_fs::app_path::AppNameBuf::into_string", reason = "the value's own escaped spelling: text goes out through `wire().into_owned()` (#1225)" },
+  { path = "cmdr_fs::app_path::RelativeAppPath::as_str", reason = "a relative tail's own escaped spelling: text goes out through `wire()` (#1225)" },
 ]

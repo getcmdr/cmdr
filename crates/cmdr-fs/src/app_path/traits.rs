@@ -1,6 +1,6 @@
 //! The app path types' standard traits: borrowing and ownership (`Deref`, `Borrow`,
-//! `ToOwned`), comparison (component-wise, `shape::components`), and text (`Display` is the
-//! wire spelling, `Debug` names the type). ❌ Nothing here converts to or from `std::path`:
+//! `ToOwned`), comparison (component-wise, `shape::components`), and text (`Debug` names the type;
+//! no type here has a `Display`: text leaves through `wire()`). ❌ Nothing here converts to or from `std::path`:
 //! `tests.rs` § "No conversion to `std::path`" holds that at compile time.
 
 use std::borrow::Borrow;
@@ -206,12 +206,6 @@ impl fmt::Debug for AppPath {
 impl fmt::Debug for AppPathBuf {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Debug::fmt(self.as_app_path(), f)
-    }
-}
-
-impl fmt::Display for RelativeAppPath {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
     }
 }
 
