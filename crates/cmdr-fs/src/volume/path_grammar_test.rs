@@ -205,11 +205,16 @@ fn a_lexical_join_never_leaves_the_volume() {
     assert_eq!(parent_in_volume("C:/", w), None);
 }
 
-/// The Windows arm of `host_app_path` swaps separators over UTF-16 units: an unpaired
-/// surrogate (and a literal escape-range code point) comes out as the very unit it went in as,
-/// ❌ never `to_string_lossy`'s U+FFFD, and every valid path spells as `app_spelling` does.
+/// The Windows arm of `host_app_path` swaps separators over the path's escaped spelling: an
+/// unpaired surrogate (and a literal escape-range code point) comes out as the very unit it went
+/// in as, ❌ never `to_string_lossy`'s U+FFFD, and every valid path spells as `app_spelling`
+/// does. Over the units here, so every host runs it.
 #[test]
 fn a_windows_app_spelling_over_units_keeps_an_unpaired_surrogate() {
+    use crate::app_path::{escape_units, unescape_units};
+    let windows_app_spelling_of_units = |units: &[u16]| {
+        unescape_units(&app_spelling(&escape_units(units), PathFlavor::Windows)).expect("unit escapes only")
+    };
     let wide = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
     let with_lone = |prefix: &str, suffix: &str| {
         let mut units = wide(prefix);

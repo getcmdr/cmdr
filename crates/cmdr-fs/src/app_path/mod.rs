@@ -56,6 +56,9 @@ pub use parse::NotAnAppPath;
 pub(crate) use parse::explorer_trimmed;
 #[cfg(cmdr_host)]
 pub use platform::expand_short_names;
+/// This host's `OsStr` as its lossless escaped spelling, and back: the grammar's text helpers
+/// run over the escaped text (`volume::path_grammar::host_app_path`).
+pub(crate) use platform::{app_to_os as os_of_text, os_name_to_app as os_text};
 #[cfg(any(test, feature = "testing"))]
 pub use reading::reading_as;
 pub use shape::is_scheme_url;

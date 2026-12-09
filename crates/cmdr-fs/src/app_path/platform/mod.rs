@@ -53,8 +53,8 @@ pub(super) use imp::HOST_NAMER;
 /// The app spelling of `os` (a name or a whole path): its text, every unit the host's
 /// decoder rejects escaped; borrowed when it's valid Unicode text holding no escape-range
 /// code point.
-pub(super) use imp::os_name_to_app;
+pub(crate) use imp::os_name_to_app;
 
 /// The `OsStr` an app spelling stands for, every escape of this host's alphabet decoded back
 /// to its byte or unit; borrowed when there's none.
-pub(super) use imp::app_to_os;
+pub(crate) use imp::app_to_os;
