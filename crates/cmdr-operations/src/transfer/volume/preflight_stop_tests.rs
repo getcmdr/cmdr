@@ -129,7 +129,6 @@ impl Volume for BoundaryWalkingVolume {
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let paths_std: Vec<PathBuf> = paths.iter().map(|p| p.as_std_legacy().into_owned()).collect();
-            let paths: &[PathBuf] = &paths_std;
             for _ in 0..ENTRIES {
                 if self.walked.fetch_add(1, Ordering::AcqRel) + 1 == TRIP_AT {
                     match self.action {
@@ -139,7 +138,7 @@ impl Volume for BoundaryWalkingVolume {
                         TripAction::Pause => self.state.pause_gate.pause(),
                     }
                 }
-                boundary.file(&paths[0].join("leaf"), 1).await?;
+                boundary.file(&paths_std[0].join("leaf"), 1).await?;
             }
             let per_path = paths
                 .iter()

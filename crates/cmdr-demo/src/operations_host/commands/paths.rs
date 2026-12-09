@@ -36,7 +36,7 @@ impl DemoOperations {
             "destination_root_echo" => {
                 let a: RootEchoArgs = parse(command, args)?;
                 let echo = (a.dest_volume_id == self.volume_id)
-                    .then(|| cmdr_fs::volume::root_echo_at(self.volume.root(), &a.dest_path))
+                    .then(|| cmdr_fs::volume::root_echo(self.volume.root(), &a.dest_path))
                     .flatten()
                     .map(|echo| RootEchoAnswer {
                         root_folder: echo.root_folder.wire().into_owned(),

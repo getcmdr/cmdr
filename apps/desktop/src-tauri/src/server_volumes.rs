@@ -94,7 +94,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
             state: registered(&id, BackendKind::Sftp).unwrap_or(ConnectionState::Saved),
             id,
             name: server.label(),
-            app_root: root.app_root().to_string_lossy().into_owned(),
+            app_root: root.app_root().wire().into_owned(),
             landing_path: landing_under(&root, &server.remote_root, server.start_folder.as_deref()),
             fs_type: "sftp",
             pinned: server.pinned,
@@ -116,7 +116,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
             state: registered(&id, BackendKind::Webdav).unwrap_or(ConnectionState::Saved),
             id,
             name: server.label(),
-            app_root: root.app_root().to_string_lossy().into_owned(),
+            app_root: root.app_root().wire().into_owned(),
             landing_path: landing_under(&root, &server.remote_root, server.start_folder.as_deref()),
             fs_type: "webdav",
             pinned: server.pinned,
@@ -138,7 +138,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
             id,
             // A bucket by its own name, the account root by its account's.
             name: s3_known_places::place_label(&entry),
-            app_root: root.app_root().to_string_lossy().into_owned(),
+            app_root: root.app_root().wire().into_owned(),
             // An S3 place has no start folder: a bucket place IS its landing.
             landing_path: None,
             fs_type: "s3",

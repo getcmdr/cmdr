@@ -537,7 +537,7 @@ impl Volume for ResticVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { scan_walk::scan_one_at(self, path).await })
+        Box::pin(async move { scan_walk::scan_one(self, path).await })
     }
 
     fn scan_for_copy_batch_with_boundary<'a>(
@@ -545,7 +545,7 @@ impl Volume for ResticVolume {
         paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { scan_walk::scan_trees_at(self, paths, boundary).await })
+        Box::pin(async move { scan_walk::scan_trees(self, paths, boundary).await })
     }
 
     // ---- Capability flags: answered explicitly, never inherited ------------

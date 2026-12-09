@@ -7,7 +7,7 @@
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::os_junk_files::OsJunkFiles;
-use cmdr_fs::volume::scan_walk::fold_batch_at;
+use cmdr_fs::volume::scan_walk::fold_batch;
 use cmdr_fs::volume::{BatchScanResult, CopyScanResult, ScanBoundary, ScanRecorder, VolumeError};
 
 use super::ArchiveVolume;
@@ -92,7 +92,7 @@ impl ArchiveVolume {
             boundary.counted(&scan).await?;
             per_path.push((path.clone(), scan));
         }
-        let mut batch = fold_batch_at(per_path);
+        let mut batch = fold_batch(per_path);
         // The default's aggregate, which never claims a type for the batch.
         batch.aggregate.top_level_is_directory = false;
         batch.aggregate.top_level_modified_at = None;

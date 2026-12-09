@@ -4,7 +4,6 @@
 
 use super::*;
 use crate::app_path;
-use std::path::{Path, PathBuf};
 
 // ============================================================================
 // scan_for_copy tests
@@ -89,19 +88,11 @@ async fn test_scan_for_copy_batch_multiple_files_same_dir() {
     volume.create_file(app_path!("/photos/c.jpg"), &[0; 300]).await.unwrap();
 
     let paths = [
-        PathBuf::from("/photos/a.jpg"),
-        PathBuf::from("/photos/b.jpg"),
-        PathBuf::from("/photos/c.jpg"),
+        crate::app_path!("/photos/a.jpg").to_owned(),
+        crate::app_path!("/photos/b.jpg").to_owned(),
+        crate::app_path!("/photos/c.jpg").to_owned(),
     ];
-    let result = volume
-        .scan_for_copy_batch(
-            &paths
-                .iter()
-                .map(|p| AppPath::legacy_unchecked(p).into_owned())
-                .collect::<Vec<_>>(),
-        )
-        .await
-        .unwrap();
+    let result = volume.scan_for_copy_batch(&paths).await.unwrap();
     assert_eq!(result.aggregate.file_count, 3);
     assert_eq!(result.aggregate.dir_count, 0);
     assert_eq!(result.aggregate.total_bytes, 600);
@@ -122,16 +113,11 @@ async fn test_scan_for_copy_batch_mixed_files_and_dirs() {
         .await
         .unwrap();
 
-    let paths = [PathBuf::from("/stuff/readme.txt"), PathBuf::from("/stuff/subdir")];
-    let result = volume
-        .scan_for_copy_batch(
-            &paths
-                .iter()
-                .map(|p| AppPath::legacy_unchecked(p).into_owned())
-                .collect::<Vec<_>>(),
-        )
-        .await
-        .unwrap();
+    let paths = [
+        crate::app_path!("/stuff/readme.txt").to_owned(),
+        crate::app_path!("/stuff/subdir").to_owned(),
+    ];
+    let result = volume.scan_for_copy_batch(&paths).await.unwrap();
     assert_eq!(result.aggregate.file_count, 2); // readme.txt + deep.txt
     assert_eq!(result.aggregate.dir_count, 0); // subdir's children don't include extra dirs
     assert_eq!(result.aggregate.total_bytes, 55); // 5 + 50
@@ -140,14 +126,14 @@ async fn test_scan_for_copy_batch_mixed_files_and_dirs() {
     let readme = result
         .per_path
         .iter()
-        .find(|(p, _)| p.as_std_legacy() == Path::new("/stuff/readme.txt"))
+        .find(|(p, _)| **p == *crate::app_path!("/stuff/readme.txt"))
         .unwrap();
     assert!(!readme.1.top_level_is_directory);
     assert_eq!(readme.1.total_bytes, 5);
     let subdir = result
         .per_path
         .iter()
-        .find(|(p, _)| p.as_std_legacy() == Path::new("/stuff/subdir"))
+        .find(|(p, _)| **p == *crate::app_path!("/stuff/subdir"))
         .unwrap();
     assert!(subdir.1.top_level_is_directory);
 }
@@ -174,15 +160,12 @@ async fn a_batch_scan_records_every_entry_under_the_callers_paths() {
     let recording = Arc::new(ScanRecording::default());
     let boundary = ScanBoundary::silent().recording_to(Arc::clone(&recording) as Arc<dyn ScanRecorder>);
 
-    let paths = [PathBuf::from("/stuff/readme.txt"), PathBuf::from("/stuff/subdir")];
+    let paths = [
+        crate::app_path!("/stuff/readme.txt").to_owned(),
+        crate::app_path!("/stuff/subdir").to_owned(),
+    ];
     let result = volume
-        .scan_for_copy_batch_with_boundary(
-            &paths
-                .iter()
-                .map(|p| AppPath::legacy_unchecked(p).into_owned())
-                .collect::<Vec<_>>(),
-            &boundary,
-        )
+        .scan_for_copy_batch_with_boundary(&paths, &boundary)
         .await
         .unwrap();
 
@@ -216,7 +199,7 @@ async fn test_scan_for_copy_batch_single_item_matches_single_scan() {
 
     let single = volume.scan_for_copy(app_path!("/docs/a.txt")).await.unwrap();
     let batch = volume
-        .scan_for_copy_batch(&[AppPath::legacy_unchecked(&PathBuf::from("/docs/a.txt")).into_owned()])
+        .scan_for_copy_batch(&[crate::app_path!("/docs/a.txt").to_owned()])
         .await
         .unwrap();
     assert_eq!(single.file_count, batch.aggregate.file_count);
@@ -233,16 +216,11 @@ async fn test_scan_for_copy_batch_files_from_different_dirs() {
     volume.create_file(app_path!("/a/file1.txt"), &[0; 10]).await.unwrap();
     volume.create_file(app_path!("/b/file2.txt"), &[0; 20]).await.unwrap();
 
-    let paths = [PathBuf::from("/a/file1.txt"), PathBuf::from("/b/file2.txt")];
-    let result = volume
-        .scan_for_copy_batch(
-            &paths
-                .iter()
-                .map(|p| AppPath::legacy_unchecked(p).into_owned())
-                .collect::<Vec<_>>(),
-        )
-        .await
-        .unwrap();
+    let paths = [
+        crate::app_path!("/a/file1.txt").to_owned(),
+        crate::app_path!("/b/file2.txt").to_owned(),
+    ];
+    let result = volume.scan_for_copy_batch(&paths).await.unwrap();
     assert_eq!(result.aggregate.file_count, 2);
     assert_eq!(result.aggregate.total_bytes, 30);
     assert_eq!(result.per_path.len(), 2);

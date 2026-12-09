@@ -458,11 +458,7 @@ impl Volume for OutageVolume {
         paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary<'a>,
     ) -> Fut<'a, Result<BatchScanResult, VolumeError>> {
-        Box::pin(async move {
-            let paths_std: Vec<PathBuf> = paths.iter().map(|p| p.as_std_legacy().into_owned()).collect();
-            let paths: &[PathBuf] = &paths_std;
-            scan_walk::scan_trees(self, paths, boundary).await
-        })
+        Box::pin(async move { scan_walk::scan_trees(self, paths, boundary).await })
     }
     fn create_directory_errors_on_existing_dir(&self) -> bool {
         self.inner.create_directory_errors_on_existing_dir()

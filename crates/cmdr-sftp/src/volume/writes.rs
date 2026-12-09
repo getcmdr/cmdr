@@ -268,7 +268,7 @@ impl SftpVolume {
                     return Err(e);
                 }
                 let report = keep_source_attrs(&session, &remote, stream.modified_at(), landed_mode).await;
-                cmdr_fs::volume::patching::patch_created_at(self, dest).await;
+                cmdr_fs::volume::patching::patch_created(self, dest).await;
                 let carried = CarriedMetadata {
                     mode: landed_mode,
                     ..CarriedMetadata::default()

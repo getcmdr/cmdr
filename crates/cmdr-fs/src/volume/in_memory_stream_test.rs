@@ -250,10 +250,7 @@ fn lane_key_defaults_to_root_when_unset() {
     // No `with_lane_key` ⇒ fall back to the root lane (the trait default), so
     // the ~169 existing `new(...)` sites keep their behavior.
     let volume = InMemoryVolume::new("Test");
-    assert_eq!(
-        volume.lane_key().as_str(),
-        volume.root().as_std_legacy().to_string_lossy()
-    );
+    assert_eq!(volume.lane_key().as_str(), volume.root().wire());
 }
 
 #[test]

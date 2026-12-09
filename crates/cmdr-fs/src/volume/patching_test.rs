@@ -68,9 +68,8 @@ impl PatchSource for FakeBackend {
         })
     }
 
-    fn patch_display_path(&self, path: &Path) -> Option<PathBuf> {
-        let key = path.to_string_lossy().into_owned();
-        (!self.off_volume.contains(&key)).then(|| path.to_path_buf())
+    fn patch_app_path(&self, path: &AppPath) -> Option<AppPathBuf> {
+        (!self.off_volume.iter().any(|off| *off == path.wire())).then(|| path.to_owned())
     }
 }
 
@@ -78,7 +77,7 @@ impl PatchSource for FakeBackend {
 async fn a_new_file_is_added_to_its_parents_listing() {
     let backend = FakeBackend::new(&[("/dir/new.txt", false)]);
 
-    patch_created(&backend, Path::new("/dir/new.txt")).await;
+    patch_created(&backend, crate::app_path!("/dir/new.txt")).await;
 
     let changes = backend.changes();
     assert_eq!(changes.len(), 1);
@@ -93,7 +92,7 @@ async fn a_deleted_file_needs_no_stat_to_leave_its_listing() {
     // succeed would mean a delete could never be patched at all.
     let backend = FakeBackend::new(&[]);
 
-    patch_deleted(&backend, Path::new("/dir/gone.txt")).await;
+    patch_deleted(&backend, crate::app_path!("/dir/gone.txt")).await;
 
     let changes = backend.changes();
     assert_eq!(changes.len(), 1);
@@ -104,7 +103,12 @@ async fn a_deleted_file_needs_no_stat_to_leave_its_listing() {
 async fn a_rename_inside_one_directory_is_a_single_renamed_change() {
     let backend = FakeBackend::new(&[("/dir/after.txt", false)]);
 
-    patch_renamed(&backend, Path::new("/dir/before.txt"), Path::new("/dir/after.txt")).await;
+    patch_renamed(
+        &backend,
+        crate::app_path!("/dir/before.txt"),
+        crate::app_path!("/dir/after.txt"),
+    )
+    .await;
 
     let changes = backend.changes();
     assert_eq!(changes.len(), 1, "one listing moved, so one change");
@@ -119,7 +123,12 @@ async fn a_rename_across_directories_is_a_loss_here_and_a_gain_there() {
     // ❗ A single `Renamed` would leave whichever pane it wasn't sent to stale.
     let backend = FakeBackend::new(&[("/to/moved.txt", false)]);
 
-    patch_renamed(&backend, Path::new("/from/moved.txt"), Path::new("/to/moved.txt")).await;
+    patch_renamed(
+        &backend,
+        crate::app_path!("/from/moved.txt"),
+        crate::app_path!("/to/moved.txt"),
+    )
+    .await;
 
     let changes = backend.changes();
     assert_eq!(changes.len(), 2);
@@ -135,7 +144,7 @@ async fn a_stat_that_does_not_answer_is_no_patch_rather_than_a_failure() {
     // has no way to report a problem even if it wanted to.
     let backend = FakeBackend::new(&[]);
 
-    patch_created(&backend, Path::new("/dir/never-stats.txt")).await;
+    patch_created(&backend, crate::app_path!("/dir/never-stats.txt")).await;
 
     assert!(backend.changes().is_empty());
 }
@@ -144,7 +153,7 @@ async fn a_stat_that_does_not_answer_is_no_patch_rather_than_a_failure() {
 async fn a_parent_that_is_not_on_this_volume_is_no_patch() {
     let backend = FakeBackend::new(&[("/elsewhere/f.txt", false)]).refusing("/elsewhere");
 
-    patch_created(&backend, Path::new("/elsewhere/f.txt")).await;
+    patch_created(&backend, crate::app_path!("/elsewhere/f.txt")).await;
 
     assert!(backend.changes().is_empty());
 }
@@ -153,7 +162,7 @@ async fn a_parent_that_is_not_on_this_volume_is_no_patch() {
 async fn a_path_with_no_parent_is_no_patch() {
     let backend = FakeBackend::new(&[("/", true)]);
 
-    patch_created(&backend, Path::new("/")).await;
+    patch_created(&backend, crate::app_path!("/")).await;
 
     assert!(backend.changes().is_empty());
 }
@@ -167,7 +176,12 @@ async fn a_path_with_no_parent_is_no_patch() {
 async fn a_rename_between_two_spellings_of_one_folder_is_a_single_renamed_change() {
     let backend = FakeBackend::new(&[("/dir/after.txt", false)]);
 
-    patch_renamed(&backend, Path::new("/dir/./before.txt"), Path::new("/dir//after.txt")).await;
+    patch_renamed(
+        &backend,
+        &AppPath::from_listed_row("/dir/./before.txt").expect("a row"),
+        &AppPath::from_listed_row("/dir//after.txt").expect("a row"),
+    )
+    .await;
 
     let changes = backend.changes();
     assert_eq!(changes.len(), 1, "one folder, two spellings, one change");
@@ -183,7 +197,7 @@ async fn a_rename_between_two_spellings_of_one_folder_is_a_single_renamed_change
 async fn a_scheme_paths_change_is_filed_under_its_folder() {
     let backend = FakeBackend::new(&[("sftp://test_user_1@nas:22/srv/new.txt", false)]);
 
-    patch_created(&backend, Path::new("sftp://test_user_1@nas:22/srv/new.txt")).await;
+    patch_created(&backend, crate::app_path!("sftp://test_user_1@nas:22/srv/new.txt")).await;
 
     let changes = backend.changes();
     assert_eq!(changes.len(), 1);
@@ -198,7 +212,7 @@ async fn a_remote_name_with_a_backslash_stays_one_name() {
         let child = format!("sftp://test_user_1@nas:22/srv/{name}");
         let backend = FakeBackend::new(&[(child.as_str(), false)]);
 
-        patch_created(&backend, Path::new(&child)).await;
+        patch_created(&backend, &crate::testing::app_path_of_wire(&child)).await;
 
         let changes = backend.changes();
         assert_eq!(changes.len(), 1, "{name:?}");
@@ -224,10 +238,15 @@ async fn a_parent_with_no_canonical_twin_still_patches_its_child() {
     let child = format!("{parent}/new.txt");
     let backend = FakeBackend::new(&[(child.as_str(), false), (format!("{parent}/after.txt").as_str(), false)]);
 
-    patch_mutation(&backend, Path::new(parent), MutationEvent::Created("new.txt".into())).await;
     patch_mutation(
         &backend,
-        Path::new(parent),
+        &AppPath::from_listed_row(parent).expect("a relative row"),
+        MutationEvent::Created("new.txt".into()),
+    )
+    .await;
+    patch_mutation(
+        &backend,
+        &AppPath::from_listed_row(parent).expect("a relative row"),
         MutationEvent::Renamed {
             from: "before.txt".into(),
             to: "after.txt".into(),

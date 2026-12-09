@@ -166,16 +166,15 @@ Going down, `WebdavVolume::to_remote_path` is `RemoteRoot::to_remote`; a server 
 (`mapping::href_name`), since `Path::file_name` on Windows also splits on `\`. Coming back, a row's `FileEntry.path`
 (and `get_metadata`'s) is `RemoteRoot::to_app_path`'s TEXT (`row_path_of`), ❌ never the typed `to_app`'s canonical
 spelling: panes, tabs, and the listing cache hold that exact text, and a name the app path can't hold yet (a NUL) keeps
-its row. `Volume::root` answers `app_root().app()` for the same reason. The typed `to_app` serves only where an
-`AppPathBuf` is the answer: `PatchSource::patch_app_path` (`app_path_for`). The scan, the patcher, and `mkdir -p` run
-through `cmdr-fs`'s typed twins (`scan_*_at`, `patch_*_at`, `create_directory_all_at`); `patch_display_path` stays,
-written over `RemoteRoot`'s `std::path` form, for the backends that still call the patcher's `std::path` forms. ❗ A
-listed member whose name isn't one plain name is no row, left out and counted (`mapping::members`, a `debug` line per
-listing): `.` or `..` (a `%2E%2E` href), where `child_of` plus `to_app_path` would resolve it to the folder itself or
-its parent and a delete of that row acts on a folder nobody picked, and a name holding an encoded `/` (`a%2Fb`), which
-decoded would list as `b`. `decode_href` keeps dot segments as sent, ❌ never a URL parser's resolution: an absolute-URL
-href (IIS) `…/box/%2e%2e` resolved to `box`'s parent and listed under its name. Pinned per server spelling (Nextcloud,
-Apache, nginx, IIS, and each hostile one) with crafted `multistatus` bodies in `members_test.rs`, and end to end by
+its row. `Volume::root` answers `app_root()`, that text as a listed app path, for the same reason. The typed `to_app`
+serves only where an `AppPathBuf` is the answer: `PatchSource::patch_app_path` (`app_path_for`). The scan, the patcher,
+and `mkdir -p` run through `cmdr-fs`'s typed bodies (`scan_*`, `patch_*`, `create_directory_all`). ❗ A listed member
+whose name isn't one plain name is no row, left out and counted (`mapping::members`, a `debug` line per listing): `.` or
+`..` (a `%2E%2E` href), where `child_of` plus `to_app_path` would resolve it to the folder itself or its parent and a
+delete of that row acts on a folder nobody picked, and a name holding an encoded `/` (`a%2Fb`), which decoded would list
+as `b`. `decode_href` keeps dot segments as sent, ❌ never a URL parser's resolution: an absolute-URL href (IIS)
+`…/box/%2e%2e` resolved to `box`'s parent and listed under its name. Pinned per server spelling (Nextcloud, Apache,
+nginx, IIS, and each hostile one) with crafted `multistatus` bodies in `members_test.rs`, and end to end by
 `paths_test::a_member_named_dot_or_dot_dot_is_no_row`. Tests name files through `volume::testing::{at, child}` (a
 relative spelling never reaches a volume) and `test_support::typed` for `format!`-built text; `testing::scratch_dir` is
 the crate's one bridge, for the app's suites, until they take app paths.

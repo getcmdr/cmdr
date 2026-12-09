@@ -35,7 +35,7 @@
 
 use std::borrow::Cow;
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::pin::Pin;
 
 use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder};
@@ -115,15 +115,6 @@ async fn unless_stopped<T>(
 /// A backend that grows one takes its own walk rather than a flag here.
 pub fn scan_tree<'a>(
     source: &'a dyn ScanSource,
-    path: &'a Path,
-    boundary: &'a ScanBoundary<'a>,
-) -> Walking<'a, CopyScanResult> {
-    Box::pin(async move { scan_tree_at(source, &bridged(path), boundary).await })
-}
-
-/// [`scan_tree`] for an app path.
-pub fn scan_tree_at<'a>(
-    source: &'a dyn ScanSource,
     path: &'a AppPath,
     boundary: &'a ScanBoundary<'a>,
 ) -> Walking<'a, CopyScanResult> {
@@ -131,11 +122,6 @@ pub fn scan_tree_at<'a>(
         let mut files = None;
         scan_tree_keeping(source, path, boundary, &mut files).await
     })
-}
-
-/// A `std::path` caller's path, as the app path the walk speaks.
-fn bridged(path: &Path) -> Cow<'_, AppPath> {
-    AppPath::legacy_unchecked(path)
 }
 
 /// The spelling the boundary's progress, recorder, and outage judge take: they still speak
@@ -242,15 +228,10 @@ fn keep(files: &mut Option<Vec<ScannedFile>>, entry: &FileEntry) {
 /// boundary here would have nowhere to send its counts and nothing to ask.
 /// [`scan_trees`] is the one a scan preview drives, and the one a person can
 /// cancel.
-pub fn scan_one<'a>(source: &'a dyn ScanSource, path: &'a Path) -> Walking<'a, CopyScanResult> {
-    Box::pin(async move { scan_one_at(source, &bridged(path)).await })
-}
-
-/// [`scan_one`] for an app path.
-pub fn scan_one_at<'a>(source: &'a dyn ScanSource, path: &'a AppPath) -> Walking<'a, CopyScanResult> {
+pub fn scan_one<'a>(source: &'a dyn ScanSource, path: &'a AppPath) -> Walking<'a, CopyScanResult> {
     Box::pin(async move {
         let boundary = ScanBoundary::silent();
-        scan_tree_at(source, path, &boundary).await
+        scan_tree(source, path, &boundary).await
     })
 }
 
@@ -261,18 +242,6 @@ pub fn scan_one_at<'a>(source: &'a dyn ScanSource, path: &'a AppPath) -> Walking
 /// trait promises. It is also what carries the stop, so every path in the batch
 /// answers to the same Cancel.
 pub fn scan_trees<'a>(
-    source: &'a dyn ScanSource,
-    paths: &'a [PathBuf],
-    boundary: &'a ScanBoundary<'a>,
-) -> Walking<'a, BatchScanResult> {
-    Box::pin(async move {
-        let paths: Vec<AppPathBuf> = paths.iter().map(|path| bridged(path).into_owned()).collect();
-        scan_trees_at(source, &paths, boundary).await
-    })
-}
-
-/// [`scan_trees`] for app paths.
-pub fn scan_trees_at<'a>(
     source: &'a dyn ScanSource,
     paths: &'a [AppPathBuf],
     boundary: &'a ScanBoundary<'a>,
@@ -286,7 +255,7 @@ pub fn scan_trees_at<'a>(
         }
         Ok(BatchScanResult {
             files,
-            ..fold_batch_at(per_path)
+            ..fold_batch(per_path)
         })
     })
 }
@@ -298,17 +267,7 @@ pub fn scan_trees_at<'a>(
 /// callers that need them read `per_path`. Public because a backend with its own
 /// batch strategy (SMB's oracle short-circuit, MTP's parent grouping) still owes
 /// the same fold.
-pub fn fold_batch(per_path: Vec<(PathBuf, CopyScanResult)>) -> BatchScanResult {
-    fold_batch_at(
-        per_path
-            .into_iter()
-            .map(|(path, scan)| (bridged(&path).into_owned(), scan))
-            .collect(),
-    )
-}
-
-/// [`fold_batch`] for app paths.
-pub fn fold_batch_at(per_path: Vec<(AppPathBuf, CopyScanResult)>) -> BatchScanResult {
+pub fn fold_batch(per_path: Vec<(AppPathBuf, CopyScanResult)>) -> BatchScanResult {
     let mut aggregate = CopyScanResult {
         file_count: 0,
         dir_count: 0,
@@ -380,15 +339,6 @@ pub fn conflicts_against(source_items: &[SourceItemInfo], dest_entries: &[FileEn
 /// promise that a destination which isn't there yet answers an empty list; that
 /// method's doc says why the promise exists.
 pub fn scan_conflicts<'a>(
-    source: &'a dyn ScanSource,
-    source_items: &'a [SourceItemInfo],
-    dest_path: &'a Path,
-) -> Walking<'a, Vec<ScanConflict>> {
-    Box::pin(async move { scan_conflicts_at(source, source_items, &bridged(dest_path)).await })
-}
-
-/// [`scan_conflicts`] for an app path.
-pub fn scan_conflicts_at<'a>(
     source: &'a dyn ScanSource,
     source_items: &'a [SourceItemInfo],
     dest_path: &'a AppPath,

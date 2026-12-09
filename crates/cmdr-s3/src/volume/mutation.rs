@@ -21,7 +21,6 @@
 //!   folder by accident.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::path::{Path, PathBuf};
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::error_detail::ErrorDetail;
@@ -30,7 +29,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::mkdir_all::{self, LeadsTo, MakesDirectories};
-use cmdr_fs::volume::patching::{PatchSource, patch_created_at, patch_deleted_at, patch_renamed_at};
+use cmdr_fs::volume::patching::{PatchSource, patch_created, patch_deleted, patch_renamed};
 use cmdr_fs::volume::scan_walk::Walking;
 use cmdr_fs::volume::{DirectoryCreation, RenameWork, VolumeError, WriteMode};
 use log::{debug, warn};
@@ -82,7 +81,7 @@ impl S3Volume {
             refuse_unstorable(&client, key, &remote)?;
         }
         self.make_folder(&client, &remote).await?;
-        patch_created_at(self, path).await;
+        patch_created(self, path).await;
         Ok(())
     }
 
@@ -90,7 +89,7 @@ impl S3Volume {
     pub(super) async fn create_directory_all_impl(&self, path: &AppPath) -> Result<DirectoryCreation, VolumeError> {
         let made = mkdir_all::create_directory_all_at(self, path).await?;
         if let Some(created) = made.shallowest_created {
-            patch_created_at(self, &created).await;
+            patch_created(self, &created).await;
         }
         Ok(made.leaf)
     }
@@ -196,7 +195,7 @@ impl S3Volume {
             }
             self.delete_key(&client, bucket, key, &remote).await?;
             self.forget_beside_folder(&remote);
-            patch_deleted_at(self, path).await;
+            patch_deleted(self, path).await;
             return Ok(());
         }
         let prefix = format!("{key}/");
@@ -239,7 +238,7 @@ impl S3Volume {
             }
         };
         self.delete_key(&client, bucket, &target_key, &remote).await?;
-        patch_deleted_at(self, path).await;
+        patch_deleted(self, path).await;
         Ok(())
     }
 
@@ -361,7 +360,7 @@ impl S3Volume {
             return Err(e);
         }
         self.forget_beside_folder(&remote_from);
-        patch_renamed_at(self, from, to).await;
+        patch_renamed(self, from, to).await;
         Ok(())
     }
 
@@ -464,13 +463,6 @@ impl PatchSource for S3Volume {
             }
             self.get_metadata_impl(path).await
         })
-    }
-
-    /// The `std::path` form, kept until the shared patcher stops asking it.
-    fn patch_display_path(&self, path: &Path) -> Option<PathBuf> {
-        self.root
-            .to_remote_path(path)
-            .and_then(|remote| self.root.to_app_path(&remote))
     }
 
     fn patch_app_path(&self, path: &AppPath) -> Option<AppPathBuf> {

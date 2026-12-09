@@ -22,7 +22,6 @@
 //!   the `MKDIR` claim work.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::path::{Path, PathBuf};
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::error_detail::ErrorDetail;
@@ -32,7 +31,7 @@ use cmdr_fs::metadata::default_folder_mode;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::mkdir_all::{self, LeadsTo, MakesDirectories};
-use cmdr_fs::volume::patching::{PatchSource, patch_created_at, patch_deleted_at, patch_renamed_at};
+use cmdr_fs::volume::patching::{PatchSource, patch_created, patch_deleted, patch_renamed};
 use cmdr_fs::volume::scan_walk::Walking;
 use cmdr_fs::volume::{DirectoryCreation, VolumeError};
 use log::debug;
@@ -173,7 +172,7 @@ impl NfsVolume {
     pub(super) async fn create_directory_impl(&self, path: &AppPath) -> Result<(), VolumeError> {
         let remote = self.to_remote_path(path)?;
         self.mkdir(&remote).await?;
-        patch_created_at(self, path).await;
+        patch_created(self, path).await;
         Ok(())
     }
 
@@ -182,7 +181,7 @@ impl NfsVolume {
     pub(super) async fn create_directory_all_impl(&self, path: &AppPath) -> Result<DirectoryCreation, VolumeError> {
         let made = mkdir_all::create_directory_all_at(self, path).await?;
         if let Some(created) = made.shallowest_created {
-            patch_created_at(self, &created).await;
+            patch_created(self, &created).await;
         }
         Ok(made.leaf)
     }
@@ -204,7 +203,7 @@ impl NfsVolume {
         let wcc = removed.map_err(|err| map_nfs_error(&err, &remote))?;
         self.inner.handles.note_dir_changed(&dir.real, &wcc);
         self.inner.handles.forget_subtree(&child_of(&dir.real, name));
-        patch_deleted_at(self, path).await;
+        patch_deleted(self, path).await;
         Ok(())
     }
 
@@ -260,7 +259,7 @@ impl NfsVolume {
                 // its NEW place: both spellings go.
                 self.inner.handles.forget_subtree(&child_of(&from_dir.real, from_name));
                 self.inner.handles.forget_subtree(&child_of(&to_dir.real, to_name));
-                patch_renamed_at(self, from, to).await;
+                patch_renamed(self, from, to).await;
                 Ok(())
             }
             Err(err) => {
@@ -365,10 +364,6 @@ impl PatchSource for NfsVolume {
 
     fn patch_stat<'a>(&'a self, path: &'a AppPath) -> Walking<'a, FileEntry> {
         Box::pin(self.get_metadata_impl(path))
-    }
-
-    fn patch_display_path(&self, path: &Path) -> Option<PathBuf> {
-        self.display_path_for(path)
     }
 
     fn patch_app_path(&self, path: &AppPath) -> Option<AppPathBuf> {

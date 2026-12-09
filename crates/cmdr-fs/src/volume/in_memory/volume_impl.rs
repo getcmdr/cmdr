@@ -292,7 +292,7 @@ impl Volume for InMemoryVolume {
             }
             .await;
             if result.is_ok() {
-                self.patch_created_at(&self.normalize(path)).await;
+                self.patch_created(&self.normalize(path)).await;
             }
             result
         })
@@ -341,7 +341,7 @@ impl Volume for InMemoryVolume {
             }
             .await;
             if result.is_ok() {
-                self.patch_created_at(&self.normalize(path)).await;
+                self.patch_created(&self.normalize(path)).await;
             }
             result
         })
@@ -482,7 +482,7 @@ impl Volume for InMemoryVolume {
             }
             .await;
             if result.is_ok() {
-                self.patch_deleted_at(&self.normalize(path)).await;
+                self.patch_deleted(&self.normalize(path)).await;
             }
             result
         })
@@ -605,7 +605,7 @@ impl Volume for InMemoryVolume {
             }
             .await;
             if result.is_ok() {
-                self.patch_renamed_at(&self.normalize(from), &self.normalize(to)).await;
+                self.patch_renamed(&self.normalize(from), &self.normalize(to)).await;
             }
             result
         })
@@ -663,7 +663,7 @@ impl Volume for InMemoryVolume {
                 boundary.counted(&scan).await?;
                 per_path.push((path.clone(), scan));
             }
-            let mut batch = crate::volume::scan_walk::fold_batch_at(per_path);
+            let mut batch = crate::volume::scan_walk::fold_batch(per_path);
             // The default's aggregate, which never claims a type for the batch.
             batch.aggregate.top_level_is_directory = false;
             batch.aggregate.top_level_modified_at = None;
@@ -909,7 +909,7 @@ impl Volume for InMemoryVolume {
             }
             .await;
             if result.is_ok() {
-                self.patch_created_at(&self.normalize(dest)).await;
+                self.patch_created(&self.normalize(dest)).await;
             }
             result
         })

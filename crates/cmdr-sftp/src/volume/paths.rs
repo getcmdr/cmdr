@@ -11,8 +11,6 @@
 //! Server paths are POSIX bytes on every host: split on `/` alone, so a `\` or a
 //! `:` the server lists is part of a name, ❌ never a `std::path` separator or drive.
 
-use std::path::{Path, PathBuf};
-
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::VolumeError;
 
@@ -52,15 +50,6 @@ impl SftpVolume {
         self.root
             .to_remote(path)
             .and_then(|remote| self.root.to_app(&remote).ok())
-    }
-
-    /// [`Self::display_path_for`] for the `std::path` value the patcher's
-    /// `PatchSource::patch_display_path` still hands in, over `RemoteRoot`'s
-    /// `std::path` forms (the same arithmetic, POSIX bytes split on `/`).
-    pub(super) fn display_path_for_std(&self, path: &Path) -> Option<PathBuf> {
-        self.root
-            .to_remote_path(path)
-            .and_then(|remote| self.root.to_app_path(&remote))
     }
 }
 

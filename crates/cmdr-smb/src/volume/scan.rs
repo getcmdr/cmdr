@@ -12,7 +12,7 @@ use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmet
 use cmdr_fs::entry::{FileEntry, ListedNode};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::descent::{Descent, MAX_WALK_DEPTH, Refusal};
-use cmdr_fs::volume::scan_walk::{conflicts_against, fold_batch_at};
+use cmdr_fs::volume::scan_walk::{conflicts_against, fold_batch};
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, NotAChildName, ScanBoundary, ScanConflict, SourceItemInfo, VolumeError,
 };
@@ -349,7 +349,7 @@ impl SmbVolume {
                         )
                     })
                     .collect();
-                return Ok(fold_batch_at(per_path));
+                return Ok(fold_batch(per_path));
             }
 
             // Pre-compute SMB paths so the pipelined stats can borrow strings
@@ -449,7 +449,7 @@ impl SmbVolume {
                 })
                 .collect();
 
-            Ok(fold_batch_at(per_path))
+            Ok(fold_batch(per_path))
         })
     }
 

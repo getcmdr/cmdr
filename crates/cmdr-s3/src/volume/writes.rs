@@ -38,7 +38,7 @@ use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::MetadataClasses;
-use cmdr_fs::volume::patching::patch_created_at;
+use cmdr_fs::volume::patching::patch_created;
 use cmdr_fs::volume::{StreamLength, StreamWriteProgress, StreamWritten, VolumeError, VolumeReadStream, WriteMode};
 use log::{debug, warn};
 use tokio_util::sync::CancellationToken;
@@ -632,7 +632,7 @@ impl S3Volume {
         }
         self.verify_landing(&client, &target, content.len() as u64, answer.header("etag"))
             .await?;
-        patch_created_at(self, path).await;
+        patch_created(self, path).await;
         Ok(())
     }
 }

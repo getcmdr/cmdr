@@ -76,7 +76,7 @@ cmdr	apps/desktop/src-tauri/src/native_drag/fulfillment.rs	51	lib	ListedFolder	P
 cmdr	apps/desktop/src-tauri/src/native_drag/fulfillment.rs	295	lib	legacy_unchecked	P1-std-in	&AppPath::legacy_unchecked(dest_path),
 cmdr	apps/desktop/src-tauri/src/native_drag/fulfillment.rs	369	lib	ListedFolder	P5-listed-folder	let child_source = ListedFolder::new(&folder.source).join(name).map_err(|_| refused())?;
 cmdr	apps/desktop/src-tauri/src/network/live_server_edit.rs	83	lib	as_std_legacy	P2-std-out	let old_root = place.live.root().as_std_legacy().to_path_buf();
-cmdr	apps/desktop/src-tauri/src/network/live_server_edit.rs	145	lib	legacy_unchecked	P1-std-in	let stat = tokio::spawn(async move { volume.is_directory(&AppPath::legacy_unchecked(&path)).await });
+cmdr	apps/desktop/src-tauri/src/network/live_server_edit.rs	151	lib	legacy_unchecked	P1-std-in	let stat = tokio::spawn(async move { volume.is_directory(&AppPath::legacy_unchecked(&path)).await });
 cmdr	apps/desktop/src-tauri/src/network/sftp_volume_wiring_test.rs	83	test	legacy_unchecked	T2-rel-literal	volume.exists(&AppPath::legacy_unchecked(Path::new("hello.txt"))).await,
 cmdr	apps/desktop/src-tauri/src/network/sftp_volume_wiring_test.rs	174	test	legacy_unchecked	T2-rel-literal	.list_directory(&AppPath::legacy_unchecked(Path::new(".")), None)
 cmdr	apps/desktop/src-tauri/src/network/smb_connect_directly.rs	166	lib	as_std_legacy	P2-std-out	let mount_path = volume.root().as_std_legacy().to_string_lossy().to_string();
@@ -223,86 +223,30 @@ cmdr-archive	crates/cmdr-archive/src/volume_test.rs	335	test	legacy_unchecked	T2
 cmdr-fs	crates/cmdr-fs/src/twin_path.rs	24	lib	ListedFolder	P5-listed-folder	use crate::app_path::{AppName, AppPath, ListedFolder, PathArithmetic};
 cmdr-fs	crates/cmdr-fs/src/twin_path.rs	97	lib	ListedFolder	def	// The name joins back onto its folder by `ListedFolder`'s rule: typed under a folder with
 cmdr-fs	crates/cmdr-fs/src/twin_path.rs	102	lib	ListedFolder	P5-listed-folder	ListedFolder::new(folder)
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory.rs	982	lib	legacy_unchecked	P1-std-in	AppPath::legacy_unchecked(path)
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory.rs	987	lib	std_of	def	fn std_of(path: &AppPath) -> PathBuf {
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory.rs	988	lib	as_std_legacy	P2-std-out	path.as_std_legacy().into_owned()
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory/device_tests.rs	28	test	legacy_unchecked	T3-std-in	.open_read_stream(&AppPath::legacy_unchecked(Path::new(from)))
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory/device_tests.rs	33	test	legacy_unchecked	T3-std-in	&AppPath::legacy_unchecked(Path::new(to)),
+cmdr-fs	crates/cmdr-fs/src/volume/in_memory.rs	984	lib	std_of	def	fn std_of(path: &AppPath) -> PathBuf {
+cmdr-fs	crates/cmdr-fs/src/volume/in_memory.rs	985	lib	as_std_legacy	P2-std-out	path.as_std_legacy().into_owned()
 cmdr-fs	crates/cmdr-fs/src/volume/in_memory/keys.rs	10	lib	ListedFolder	P5-listed-folder	use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic, PathFlavor, RelativeAppPath};
 cmdr-fs	crates/cmdr-fs/src/volume/in_memory/keys.rs	185	lib	ListedFolder	P5-listed-folder	at = ListedFolder::new(&at).join(name).ok()?;
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory/links.rs	74	lib	std_of	P3-engine-wrapper	.map(|resolved| std_of(&resolved))
 cmdr-fs	crates/cmdr-fs/src/volume/in_memory/scan.rs	99	lib	std_of	P3-engine-wrapper	recorder.file(&std_of(path), entry.metadata.size.unwrap_or(0));
 cmdr-fs	crates/cmdr-fs/src/volume/in_memory/scan.rs	102	lib	std_of	P3-engine-wrapper	_ => recorder.dir(&std_of(path)),
 cmdr-fs	crates/cmdr-fs/src/volume/in_memory/scan.rs	120	lib	std_of	P3-engine-wrapper	recorder.dir(&std_of(&as_called));
 cmdr-fs	crates/cmdr-fs/src/volume/in_memory/scan.rs	122	lib	std_of	P3-engine-wrapper	recorder.file(&std_of(&as_called), entry.metadata.size.unwrap_or(0));
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_scan_test.rs	100	test	legacy_unchecked	T3-std-in	.map(|p| AppPath::legacy_unchecked(p).into_owned())
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_scan_test.rs	130	test	legacy_unchecked	T3-std-in	.map(|p| AppPath::legacy_unchecked(p).into_owned())
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_scan_test.rs	143	test	as_std_legacy	T4-std-out	.find(|(p, _)| p.as_std_legacy() == Path::new("/stuff/readme.txt"))
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_scan_test.rs	150	test	as_std_legacy	T4-std-out	.find(|(p, _)| p.as_std_legacy() == Path::new("/stuff/subdir"))
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_scan_test.rs	182	test	legacy_unchecked	T3-std-in	.map(|p| AppPath::legacy_unchecked(p).into_owned())
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_scan_test.rs	219	test	legacy_unchecked	T3-std-in	.scan_for_copy_batch(&[AppPath::legacy_unchecked(&PathBuf::from("/docs/a.txt")).into_owned()])
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_scan_test.rs	241	test	legacy_unchecked	T3-std-in	.map(|p| AppPath::legacy_unchecked(p).into_owned())
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_stream_test.rs	255	test	as_std_legacy	T4-std-out	volume.root().as_std_legacy().to_string_lossy()
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	16	test	as_std_legacy	T4-std-out	assert_eq!(volume.root().as_std_legacy(), Path::new("/"));
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	19	test	legacy_unchecked	T2-rel-literal	.list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	49	test	legacy_unchecked	T2-rel-literal	.list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	65	test	legacy_unchecked	T2-rel-literal	.list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	78	test	legacy_unchecked	T2-rel-literal	.list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	98	test	legacy_unchecked	T2-rel-literal	assert!(volume.exists(&AppPath::legacy_unchecked(Path::new("test.txt"))).await); // Relative path
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	638	test	legacy_unchecked	T2-rel-literal	.list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	682	test	legacy_unchecked	T2-rel-literal	.list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	782	test	legacy_unchecked	T2-rel-literal	.list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	797	test	legacy_unchecked	T2-rel-literal	.list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	834	test	legacy_unchecked	T2-rel-literal	.list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-cmdr-fs	crates/cmdr-fs/src/volume/in_memory_test.rs	856	test	legacy_unchecked	T2-rel-literal	.list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-cmdr-fs	crates/cmdr-fs/src/volume/mkdir_all.rs	237	lib	legacy_unchecked	P1-std-in	match volume.is_directory(&AppPath::legacy_unchecked(path)).await {
-cmdr-fs	crates/cmdr-fs/src/volume/mkdir_all.rs	239	lib	legacy_unchecked	P1-std-in	Ok(false) => match volume.get_metadata(&AppPath::legacy_unchecked(path)).await {
-cmdr-fs	crates/cmdr-fs/src/volume/mod.rs	143	lib	as_std_legacy	P2-std-out	LaneKey::new(self.root().as_std_legacy().to_string_lossy().into_owned())
-cmdr-fs	crates/cmdr-fs/src/volume/mod.rs	611	lib	as_std_legacy	P2-std-out	let path_std = path.as_std_legacy();
-cmdr-fs	crates/cmdr-fs/src/volume/mod.rs	637	lib	legacy_unchecked	P1-std-in	match self.create_directory(&AppPath::legacy_unchecked(dir)).await {
 cmdr-fs	crates/cmdr-fs/src/volume/mod.rs	1644	lib	as_std_legacy	P2-std-out	boundary.subtree(&path.as_std_legacy(), &scan).await?;
-cmdr-fs	crates/cmdr-fs/src/volume/mod.rs	2036	lib	as_std_legacy	P2-std-out	_ => Err(VolumeError::SourceChanged(path.as_std_legacy().display().to_string())),
-cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	17	lib	ListedFolder	P5-listed-folder	use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
-cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	46	lib	std_of	P3-engine-wrapper	self.patch_display_path(&std_of(path))
-cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	181	lib	ListedFolder	def	/// `parent_path`, joined by [`ListedFolder`]'s rule (a parent with no canonical twin joins as
-cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	186	lib	ListedFolder	P5-listed-folder	ListedFolder::new(parent_path).join(&name).ok()
-cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	191	lib	legacy_unchecked	def	/// keeps the exact bytes. ❗ The one `legacy_unchecked` here, so the meter counts it once.
-cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	193	lib	legacy_unchecked	P1-std-in	AppPath::legacy_unchecked(path)
-cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	197	lib	as_std_legacy	def	/// takes, the exact bytes. ❗ The one `as_std_legacy` here.
-cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	198	lib	std_of	def	fn std_of(path: &AppPath) -> Cow<'_, Path> {
-cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	199	lib	as_std_legacy	P2-std-out	path.as_std_legacy()
-cmdr-fs	crates/cmdr-fs/src/volume/remote_paths.rs	40	lib	BridgedPath	P4-bridged-field	use crate::app_path::{AppPath, AppPathBuf, BridgedPath, Namer, NotAnAppPath, PathFlavor};
-cmdr-fs	crates/cmdr-fs/src/volume/remote_paths.rs	60	lib	BridgedPath	P4-bridged-field	app: BridgedPath,
-cmdr-fs	crates/cmdr-fs/src/volume/remote_paths.rs	92	lib	BridgedPath	P4-bridged-field	app: BridgedPath::new(PathBuf::from(app_text)),
-cmdr-fs	crates/cmdr-fs/src/volume/remote_paths.rs	101	lib	BridgedPath	P4-bridged-field	pub fn app_root(&self) -> &BridgedPath {
-cmdr-fs	crates/cmdr-fs/src/volume/remote_paths_test.rs	526	test	ListedFolder	T5-wrapper	use crate::app_path::{AppNameBuf, ListedFolder, Namer};
-cmdr-fs	crates/cmdr-fs/src/volume/remote_paths_test.rs	549	test	ListedFolder	T5-wrapper	let child = ListedFolder::new(&own)
-cmdr-fs	crates/cmdr-fs/src/volume/root_echo.rs	56	lib	legacy_unchecked	P1-std-in	resolved: AppPath::legacy_unchecked(&root_folder.join(relative)).into_owned(),
-cmdr-fs	crates/cmdr-fs/src/volume/root_echo.rs	57	lib	legacy_unchecked	P1-std-in	stripped: AppPath::legacy_unchecked(&Path::new("/").join(rest)).into_owned(),
-cmdr-fs	crates/cmdr-fs/src/volume/root_echo.rs	58	lib	legacy_unchecked	P1-std-in	root_folder: AppPath::legacy_unchecked(&root_folder).into_owned(),
-cmdr-fs	crates/cmdr-fs/src/volume/root_echo_test.rs	14	test	as_std_legacy	T4-std-out	assert_eq!(echo.root_folder.as_std_legacy(), Path::new("/srv/data"));
-cmdr-fs	crates/cmdr-fs/src/volume/root_echo_test.rs	15	test	as_std_legacy	T4-std-out	assert_eq!(echo.resolved.as_std_legacy(), Path::new("/srv/data/srv/data/photos"));
-cmdr-fs	crates/cmdr-fs/src/volume/root_echo_test.rs	16	test	as_std_legacy	T4-std-out	assert_eq!(echo.stripped.as_std_legacy(), Path::new("/photos"));
-cmdr-fs	crates/cmdr-fs/src/volume/root_echo_test.rs	22	test	as_std_legacy	T4-std-out	assert_eq!(echo.resolved.as_std_legacy(), Path::new("/srv/data/srv/data"));
-cmdr-fs	crates/cmdr-fs/src/volume/root_echo_test.rs	23	test	as_std_legacy	T4-std-out	assert_eq!(echo.stripped.as_std_legacy(), Path::new("/"));
-cmdr-fs	crates/cmdr-fs/src/volume/root_echo_test.rs	80	test	as_std_legacy	T4-std-out	assert_eq!(echo.root_folder.as_std_legacy(), Path::new("/dav/files"));
-cmdr-fs	crates/cmdr-fs/src/volume/root_echo_test.rs	81	test	as_std_legacy	T4-std-out	assert_eq!(echo.stripped.as_std_legacy(), Path::new("/a"));
+cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	14	lib	ListedFolder	P5-listed-folder	use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
+cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	143	lib	ListedFolder	def	/// `parent_path`, joined by [`ListedFolder`]'s rule (a parent with no canonical twin joins as
+cmdr-fs	crates/cmdr-fs/src/volume/patching.rs	148	lib	ListedFolder	P5-listed-folder	ListedFolder::new(parent_path).join(&name).ok()
+cmdr-fs	crates/cmdr-fs/src/volume/remote_paths_test.rs	523	test	ListedFolder	T5-wrapper	use crate::app_path::{AppNameBuf, ListedFolder, Namer};
+cmdr-fs	crates/cmdr-fs/src/volume/remote_paths_test.rs	546	test	ListedFolder	T5-wrapper	let child = ListedFolder::new(&own)
 cmdr-fs	crates/cmdr-fs/src/volume/scan_walk.rs	41	lib	ListedFolder	P5-listed-folder	use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder};
-cmdr-fs	crates/cmdr-fs/src/volume/scan_walk.rs	138	lib	legacy_unchecked	P1-std-in	AppPath::legacy_unchecked(path)
-cmdr-fs	crates/cmdr-fs/src/volume/scan_walk.rs	144	lib	as_std_legacy	P2-std-out	path.as_std_legacy()
-cmdr-fs	crates/cmdr-fs/src/volume/scan_walk.rs	148	lib	ListedFolder	def	/// [`ListedFolder`]'s join, so a remote or in-memory path never gains a Windows `\`, and a
-cmdr-fs	crates/cmdr-fs/src/volume/scan_walk.rs	157	lib	ListedFolder	P5-listed-folder	fn child_of(folder: &ListedFolder<'_>, dir: &AppPath, name: &str) -> Result<AppPathBuf, VolumeError> {
-cmdr-fs	crates/cmdr-fs/src/volume/scan_walk.rs	443	lib	ListedFolder	P5-listed-folder	let folder = ListedFolder::new(dir);
-cmdr-fs	crates/cmdr-fs/src/volume/scan_walk_test.rs	902	test	ListedFolder	T5-wrapper	let joined = child_of(&ListedFolder::new(top), top, hostile);
-cmdr-fs	crates/cmdr-fs/src/volume/scan_walk_test.rs	947	test	ListedFolder	T5-wrapper	let outcome = child_of(&ListedFolder::new(deep), deep, "a/b");
+cmdr-fs	crates/cmdr-fs/src/volume/scan_walk.rs	130	lib	as_std_legacy	P2-std-out	path.as_std_legacy()
+cmdr-fs	crates/cmdr-fs/src/volume/scan_walk.rs	134	lib	ListedFolder	def	/// [`ListedFolder`]'s join, so a remote or in-memory path never gains a Windows `\`, and a
+cmdr-fs	crates/cmdr-fs/src/volume/scan_walk.rs	143	lib	ListedFolder	P5-listed-folder	fn child_of(folder: &ListedFolder<'_>, dir: &AppPath, name: &str) -> Result<AppPathBuf, VolumeError> {
+cmdr-fs	crates/cmdr-fs/src/volume/scan_walk.rs	393	lib	ListedFolder	P5-listed-folder	let folder = ListedFolder::new(dir);
+cmdr-fs	crates/cmdr-fs/src/volume/scan_walk_test.rs	929	test	ListedFolder	T5-wrapper	let joined = child_of(&ListedFolder::new(top), top, hostile);
+cmdr-fs	crates/cmdr-fs/src/volume/scan_walk_test.rs	978	test	ListedFolder	T5-wrapper	let outcome = child_of(&ListedFolder::new(deep), deep, "a/b");
 cmdr-fs	crates/cmdr-fs/src/volume/server_side.rs	12	lib	ListedFolder	P5-listed-folder	use crate::app_path::{AppPath, AppPathBuf, ListedFolder};
 cmdr-fs	crates/cmdr-fs/src/volume/server_side.rs	72	lib	ListedFolder	def	/// A listed folder joins under its parent by its listed NAME ([`ListedFolder`]), the app path
 cmdr-fs	crates/cmdr-fs/src/volume/server_side.rs	103	lib	ListedFolder	P5-listed-folder	let folder = ListedFolder::new(&dir);
-cmdr-fs	crates/cmdr-fs/src/volume/server_side_test.rs	94	test	legacy_unchecked	T3-std-in	.map(|p| AppPath::legacy_unchecked(p).into_owned())
-cmdr-fs	crates/cmdr-fs/src/volume/server_side_test.rs	128	test	legacy_unchecked	T3-std-in	&AppPath::legacy_unchecked(from),
-cmdr-fs	crates/cmdr-fs/src/volume/server_side_test.rs	129	test	legacy_unchecked	T3-std-in	&AppPath::legacy_unchecked(to),
-cmdr-fs	crates/cmdr-fs/src/volume/server_side_test.rs	139	test	legacy_unchecked	T3-std-in	&AppPath::legacy_unchecked(from),
-cmdr-fs	crates/cmdr-fs/src/volume/server_side_test.rs	140	test	legacy_unchecked	T3-std-in	&AppPath::legacy_unchecked(to),
 cmdr-fs	crates/cmdr-fs/tests/app_path_allocations.rs	123	test	legacy_unchecked	T3-std-in	let bridged = AppPath::legacy_unchecked(&std_path);
 cmdr-fs	crates/cmdr-fs/tests/app_path_allocations.rs	125	test	as_std_legacy	T4-std-out	assert!(matches!(bridged.as_std_legacy(), std::borrow::Cow::Borrowed(_)));
 cmdr-git	crates/cmdr-git/src/volume.rs	387	lib	legacy_unchecked	P1-std-in	AppPath::legacy_unchecked(path).into_owned()
@@ -509,9 +453,8 @@ cmdr-operations	crates/cmdr-operations/src/transfer/outage_volume_test_support_i
 cmdr-operations	crates/cmdr-operations/src/transfer/outage_volume_test_support_impl.rs	338	test	as_std_legacy	T4-std-out	let from_std = from.as_std_legacy();
 cmdr-operations	crates/cmdr-operations/src/transfer/outage_volume_test_support_impl.rs	399	test	as_std_legacy	T4-std-out	let to_std = to.as_std_legacy();
 cmdr-operations	crates/cmdr-operations/src/transfer/outage_volume_test_support_impl.rs	407	test	legacy_unchecked	T3-std-in	&AppPath::legacy_unchecked(to),
-cmdr-operations	crates/cmdr-operations/src/transfer/outage_volume_test_support_impl.rs	462	test	as_std_legacy	T4-std-out	let paths_std: Vec<PathBuf> = paths.iter().map(|p| p.as_std_legacy().into_owned()).collect();
-cmdr-operations	crates/cmdr-operations/src/transfer/outage_volume_test_support_impl.rs	490	test	as_std_legacy	T4-std-out	let dest_std = dest.as_std_legacy();
-cmdr-operations	crates/cmdr-operations/src/transfer/outage_volume_test_support_impl.rs	526	test	as_std_legacy	T4-std-out	let path_std = path.as_std_legacy();
+cmdr-operations	crates/cmdr-operations/src/transfer/outage_volume_test_support_impl.rs	486	test	as_std_legacy	T4-std-out	let dest_std = dest.as_std_legacy();
+cmdr-operations	crates/cmdr-operations/src/transfer/outage_volume_test_support_impl.rs	522	test	as_std_legacy	T4-std-out	let path_std = path.as_std_legacy();
 cmdr-operations	crates/cmdr-operations/src/transfer/real_image.rs	634	lib	legacy_unchecked	P1-std-in	.exists(&AppPath::legacy_unchecked(std::path::Path::new(copied)))
 cmdr-operations	crates/cmdr-operations/src/transfer/recovered_name.rs	99	lib	legacy_unchecked	P1-std-in	let temp_app = AppPath::legacy_unchecked(temp);
 cmdr-operations	crates/cmdr-operations/src/transfer/recovered_name.rs	102	lib	legacy_unchecked	P1-std-in	let Some(recovered) = recovered_sibling_app(&AppPath::legacy_unchecked(orig)) else {
@@ -633,7 +576,6 @@ cmdr-operations	crates/cmdr-operations/src/transfer/volume/link_carry.rs	119	lib
 cmdr-operations	crates/cmdr-operations/src/transfer/volume/link_carry.rs	165	lib	on_volume	P3-engine-wrapper	name.under(&on_volume(folder))
 cmdr-operations	crates/cmdr-operations/src/transfer/volume/link_following_backend_tests.rs	106	test	as_std_legacy	T4-std-out	let from_std = from.as_std_legacy();
 cmdr-operations	crates/cmdr-operations/src/transfer/volume/link_following_backend_tests.rs	112	test	as_std_legacy	T4-std-out	cmdr_fs::testing::symlink(target, self.inner.root().as_std_legacy().join(name))
-cmdr-operations	crates/cmdr-operations/src/transfer/volume/link_following_backend_tests.rs	137	test	as_std_legacy	T4-std-out	let paths_std: Vec<PathBuf> = paths.iter().map(|p| p.as_std_legacy().into_owned()).collect();
 cmdr-operations	crates/cmdr-operations/src/transfer/volume/listed_name.rs	8	lib	ListedFolder	P5-listed-folder	use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic, is_escape, unescape_bytes};
 cmdr-operations	crates/cmdr-operations/src/transfer/volume/listed_name.rs	58	lib	ListedFolder	P5-listed-folder	join_under(&ListedFolder::new(dir), &self.app)
 cmdr-operations	crates/cmdr-operations/src/transfer/volume/listed_name.rs	119	lib	std_of	P3-engine-wrapper	let native = std_of(path);

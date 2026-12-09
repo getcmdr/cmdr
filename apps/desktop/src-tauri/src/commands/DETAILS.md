@@ -589,7 +589,7 @@ The rules at this edge:
   takes app text.
 - **No app text crosses into `std::path` as text.** Each engine entry takes the app path (the scan preview, the git
   portal's rows, the operation log's lookup, the inspect tool's route and materializer, a promise drag's rows, which
-  Finder's fulfillment reads back through the source volume), and `root_echo_at` takes the volume's typed root plus the
+  Finder's fulfillment reads back through the source volume), and `root_echo` takes the volume's typed root plus the
   box's text as typed. A path another app or the OS opens (Open with, Services, a local drag, the inspect tool's plain
   read, Quick Look's NSURL) crosses through `app_text::native` / `to_native`. The git chip's `repo_root` is the
   exception that proves it: NATIVE text `RepoInfo` reported, handed back as is (`reported_root`) (Gotcha: `\\?\C:\…` on

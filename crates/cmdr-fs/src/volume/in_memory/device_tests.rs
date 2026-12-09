@@ -1,6 +1,5 @@
 use crate::app_path;
 use crate::app_path::AppPath;
-use std::path::Path;
 use std::time::Duration;
 
 use super::super::InMemoryVolume;
@@ -24,13 +23,11 @@ fn device_with_photo(len: u64) -> InMemoryVolume {
 
 /// Streams `from` on `source` into `to` on `dest`, the way the copy engine does.
 async fn stream_copy(source: &InMemoryVolume, from: &str, dest: &InMemoryVolume, to: &str) -> Result<u64, VolumeError> {
-    let stream = source
-        .open_read_stream(&AppPath::legacy_unchecked(Path::new(from)))
-        .await?;
+    let stream = source.open_read_stream(&crate::testing::app_path_of_wire(from)).await?;
     let length = stream.total_size();
     let written = dest
         .write_from_stream(
-            &AppPath::legacy_unchecked(Path::new(to)),
+            &crate::testing::app_path_of_wire(to),
             WriteMode::CreateNew,
             length,
             stream,

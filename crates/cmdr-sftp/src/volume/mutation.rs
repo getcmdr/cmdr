@@ -23,7 +23,6 @@
 //! clobbering" the reasoning behind the claim.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -31,7 +30,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::mkdir_all::{self, LeadsTo, MakesDirectories};
-use cmdr_fs::volume::patching::{PatchSource, patch_created_at, patch_deleted_at, patch_modified_at, patch_renamed_at};
+use cmdr_fs::volume::patching::{PatchSource, patch_created, patch_deleted, patch_modified, patch_renamed};
 use cmdr_fs::volume::scan_walk::Walking;
 use cmdr_fs::volume::{DirectoryCreation, VolumeError};
 use log::debug;
@@ -85,7 +84,7 @@ impl SftpVolume {
             return Err(e);
         }
 
-        patch_created_at(self, path).await;
+        patch_created(self, path).await;
         Ok(())
     }
 
@@ -104,7 +103,7 @@ impl SftpVolume {
         );
 
         self.create_one_directory(&session, &remote).await?;
-        patch_created_at(self, path).await;
+        patch_created(self, path).await;
         Ok(())
     }
 
@@ -120,7 +119,7 @@ impl SftpVolume {
         debug!("SftpVolume::create_directory_all: {}", LogPrivate::dir_path(path));
         let made = mkdir_all::create_directory_all_at(self, path).await?;
         if let Some(created) = made.shallowest_created {
-            patch_created_at(self, &created).await;
+            patch_created(self, &created).await;
         }
         Ok(made.leaf)
     }
@@ -146,7 +145,7 @@ impl SftpVolume {
             .set_metadata(&remote, attrs)
             .await
             .map_err(|e| map_sftp_error(&e, &remote))?;
-        patch_modified_at(self, path).await;
+        patch_modified(self, path).await;
         Ok(())
     }
 
@@ -165,14 +164,14 @@ impl SftpVolume {
         // directory form is the second guess.
         let first = match session.sftp().fs().remove_file(&remote).await {
             Ok(()) => {
-                patch_deleted_at(self, path).await;
+                patch_deleted(self, path).await;
                 return Ok(());
             }
             Err(e) => e,
         };
         let second = match session.sftp().fs().remove_dir(&remote).await {
             Ok(()) => {
-                patch_deleted_at(self, path).await;
+                patch_deleted(self, path).await;
                 return Ok(());
             }
             Err(e) => e,
@@ -215,7 +214,7 @@ impl SftpVolume {
             self.rename_into_a_free_name(&session, &remote_from, &remote_to).await?;
         }
 
-        patch_renamed_at(self, from, to).await;
+        patch_renamed(self, from, to).await;
         Ok(())
     }
 
@@ -438,10 +437,6 @@ impl PatchSource for SftpVolume {
 
     fn patch_stat<'a>(&'a self, path: &'a AppPath) -> Walking<'a, FileEntry> {
         Box::pin(self.get_metadata_impl(path))
-    }
-
-    fn patch_display_path(&self, path: &Path) -> Option<PathBuf> {
-        self.display_path_for_std(path)
     }
 
     fn patch_app_path(&self, path: &AppPath) -> Option<AppPathBuf> {

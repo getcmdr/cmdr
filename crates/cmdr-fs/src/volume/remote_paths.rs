@@ -37,7 +37,7 @@ use std::borrow::Cow;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use crate::app_path::{AppPath, AppPathBuf, BridgedPath, Namer, NotAnAppPath, PathFlavor};
+use crate::app_path::{AppPath, AppPathBuf, Namer, NotAnAppPath, PathFlavor};
 
 use super::{canonical_nfs_export, nfs_volume_id, sftp_volume_id, webdav_volume_id};
 
@@ -55,9 +55,12 @@ pub struct RemoteRoot {
     /// with. From [`sftp_app_root`] or one of its twins, ❌ never
     /// hand-built, so a path and the id it resolves to can't disagree.
     prefix: String,
-    /// What the app addresses the root by, `<prefix><remote>`, in the `std::path` form the
-    /// backends' `Volume::root` still answers through ([`Self::app_root`]).
-    app: BridgedPath,
+    /// What the app addresses the root by, `<prefix><remote>`, spelled as a listed row (the
+    /// text kept as built, so a server-root `/` stays): what `Volume::root` answers.
+    app: AppPathBuf,
+    /// The same text as a `std::path` value, for the callers that still anchor and compare
+    /// `std::path` values ([`Self::app_root_path`]).
+    app_path: PathBuf,
     /// The same as a typed app path ([`Self::app`]), or why the server's root text has none.
     typed: Result<AppPathBuf, NotAnAppPath>,
     /// The server-side directory this volume is rooted at, normalized and
@@ -89,17 +92,26 @@ impl RemoteRoot {
         let typed = scheme_app_path(&app_text);
         Self {
             prefix,
-            app: BridgedPath::new(PathBuf::from(app_text)),
+            app: AppPath::from_listed_row(&app_text)
+                .expect("a remote root's text is normalized: never empty, and no `..`")
+                .into_owned(),
+            app_path: PathBuf::from(app_text),
             typed,
             remote_path: path_of_bytes(remote.clone()),
             remote,
         }
     }
 
-    /// What the app addresses this volume's root by, and what `Volume::root`
-    /// answers. The typed twin is [`Self::app`].
-    pub fn app_root(&self) -> &BridgedPath {
+    /// What the app addresses this volume's root by, and what `Volume::root` answers. The
+    /// canonical twin is [`Self::app`].
+    pub fn app_root(&self) -> &AppPath {
         &self.app
+    }
+
+    /// [`Self::app_root`]'s text as a `std::path` value, for a caller still anchoring or
+    /// comparing `std::path` values (`root_anchored`, a saved place's edit check).
+    pub fn app_root_path(&self) -> &Path {
+        &self.app_path
     }
 
     /// The root as a typed app path (`sftp://u@h:22/srv/data`, `sftp://u@h:22/` at the

@@ -32,7 +32,7 @@ with `/` under it, so the paths the volume speaks are export-relative. No accoun
 - **The bodies speak `AppPath`**: every one takes the typed path and gets its server path from `RemoteRoot::to_remote`;
   ❌ never `Path::file_name`/`parent`/`join` on an app or server path (on Windows they split `a\b`). A stat's name is
   the server path's last `/`-name. Server paths stay `String` (`paths::child_of`, `components`), POSIX on every host.
-- ❗ **The wire text keeps `RemoteRoot::to_app_path`'s spelling**: `Volume::root` (`app_root().app()`) and every row's
+- ❗ **The wire text keeps `RemoteRoot::to_app_path`'s spelling**: `Volume::root` (`app_root()`) and every row's
   `FileEntry.path` (`app_path_of`). Why: the export root's text is `nfs://h:2049/export/`, WITH its trailing `/`, and a
   canonical app path (`RemoteRoot::app`, `to_app`) drops it; the frontend compares root text (`path === root`). Pinned
   by `the_export_root_keeps_its_trailing_slash_on_the_wire`. The typed `to_app` serves only where an `AppPathBuf` is

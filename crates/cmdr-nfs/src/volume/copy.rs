@@ -24,7 +24,7 @@ use cmdr_fs::metadata::{
 };
 use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::http_session::HttpBackend;
-use cmdr_fs::volume::patching::patch_modified_at;
+use cmdr_fs::volume::patching::patch_modified;
 use log::warn;
 
 use super::NfsVolume;
@@ -169,7 +169,7 @@ impl NfsVolume {
             report.modified = set.modified;
         }
         if set.modified == ClassOutcome::Kept || set.mode == ClassOutcome::Kept {
-            patch_modified_at(self, path).await;
+            patch_modified(self, path).await;
         }
         report
     }

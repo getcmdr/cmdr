@@ -14,7 +14,6 @@
 //! and a listed `caf\xE9.txt` is read, written, renamed, and deleted as itself.
 
 use std::borrow::Cow;
-use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, escape_bytes, unescape_bytes};
 use cmdr_fs::volume::VolumeError;
@@ -42,17 +41,7 @@ impl NfsVolume {
             .map(|path| path.to_string_lossy().into_owned())
     }
 
-    /// The app spelling of `path`, for the listing-cache patcher. A refusal is
-    /// "no patch to make": a patch is a courtesy, and ❌ must never fail a
-    /// mutation that already landed.
-    pub(super) fn display_path_for(&self, path: &Path) -> Option<PathBuf> {
-        self.root
-            .to_remote_path(path)
-            .and_then(|remote| self.root.to_app_path(&remote))
-    }
-
-    /// [`display_path_for`](Self::display_path_for) for an app path, by the app
-    /// path's own arithmetic. A server name no app path holds (a NUL) is no patch
+    /// The app path the APP addresses `path` by, by the app path's own arithmetic. A server name no app path holds (a NUL) is no patch
     /// either.
     pub(super) fn app_path_for(&self, path: &AppPath) -> Option<AppPathBuf> {
         self.root

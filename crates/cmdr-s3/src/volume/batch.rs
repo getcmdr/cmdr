@@ -16,7 +16,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::{HashMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use cmdr_fs::volume::patching::patch_deleted_at;
+use cmdr_fs::volume::patching::patch_deleted;
 use cmdr_fs::volume::{ScannedFile, SubtreeTally, VolumeError};
 
 use super::S3Volume;
@@ -188,7 +188,7 @@ impl S3Volume {
         }
         for (path, result) in paths.iter().zip(&results) {
             if result.is_ok() {
-                patch_deleted_at(self, path).await;
+                patch_deleted(self, path).await;
             }
         }
         results

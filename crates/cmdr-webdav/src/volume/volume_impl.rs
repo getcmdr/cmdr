@@ -69,7 +69,7 @@ impl Volume for WebdavVolume {
     /// The root in the exact text every row and saved tab already carries, which is
     /// `RemoteRoot::app_root`'s (its typed twin `app` is canonical and could differ).
     fn root(&self) -> &AppPath {
-        self.root.app_root().app()
+        self.root.app_root()
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -354,7 +354,7 @@ impl Volume for WebdavVolume {
         parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-        Box::pin(async move { patching::patch_mutation_at(self, parent_path, mutation).await })
+        Box::pin(async move { patching::patch_mutation(self, parent_path, mutation).await })
     }
 
     // ── Scanning, before a copy runs ─────────────────────────────────
@@ -363,7 +363,7 @@ impl Volume for WebdavVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.noting(scan_walk::scan_one_at(self, path)).await })
+        Box::pin(async move { self.noting(scan_walk::scan_one(self, path)).await })
     }
 
     fn scan_for_copy_batch_with_boundary<'a>(
@@ -371,7 +371,7 @@ impl Volume for WebdavVolume {
         paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.noting(scan_walk::scan_trees_at(self, paths, boundary)).await })
+        Box::pin(async move { self.noting(scan_walk::scan_trees(self, paths, boundary)).await })
     }
 
     fn scan_for_conflicts<'a>(
@@ -380,7 +380,7 @@ impl Volume for WebdavVolume {
         dest_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<ScanConflict>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            self.noting(scan_walk::scan_conflicts_at(self, source_items, dest_path))
+            self.noting(scan_walk::scan_conflicts(self, source_items, dest_path))
                 .await
         })
     }

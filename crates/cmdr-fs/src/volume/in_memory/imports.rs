@@ -42,7 +42,7 @@ impl InMemoryVolume {
             self.touch_parent_of(&mut entries, &normalized);
             entries.insert(normalized.clone(), InMemoryEntry::new(metadata, None));
         }
-        self.patch_created_at(&normalized).await;
+        self.patch_created(&normalized).await;
         Ok(())
     }
 
@@ -80,7 +80,7 @@ impl InMemoryVolume {
             self.touch_parent_of(&mut entries, &normalized);
             entries.insert(normalized.clone(), InMemoryEntry::new(metadata, Some(content)));
         }
-        self.patch_created_at(&normalized).await;
+        self.patch_created(&normalized).await;
         Ok(())
     }
 

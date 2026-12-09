@@ -12,7 +12,6 @@
 //! by `cmdr-recents`' rules over `cmdr_search::history`'s key.
 
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -262,8 +261,8 @@ impl DemoSearch {
                 let expanded = query::expand_tilde(path, home).into_owned();
                 let canonical = self
                     .store
-                    .canonicalize(Path::new(&expanded))
-                    .map_or(expanded, |real| real.to_string_lossy().into_owned());
+                    .canonicalize(&expanded)
+                    .map_or(expanded, |real| real.wire().into_owned());
                 (path.clone(), canonical)
             })
             .collect();

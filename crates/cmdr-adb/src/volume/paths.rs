@@ -20,8 +20,6 @@
 //! so only a transition-bridge value (text a `std::path` caller still sends) can
 //! carry one.
 
-use std::path::{Path, PathBuf};
-
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::VolumeError;
 
@@ -80,21 +78,6 @@ impl AdbVolume {
             return Some(self.root.app().to_owned());
         }
         self.paths.to_app(&device).ok()
-    }
-
-    /// [`Self::display_path_for`] for the `std::path` value the patcher's
-    /// `PatchSource::patch_display_path` still names, over `RemoteRoot`'s
-    /// `std::path` forms (the same arithmetic, POSIX bytes split on `/`). Nothing
-    /// here calls it: every patch goes through the typed `patch_*_at` forms.
-    pub(super) fn display_path_for_std(&self, path: &Path) -> Option<PathBuf> {
-        if self.climbs_above_the_root(&path.to_string_lossy()) {
-            return None;
-        }
-        let device = self.paths.to_remote_path(path)?;
-        if device == "/" {
-            return Some(self.root.as_path().to_path_buf());
-        }
-        self.paths.to_app_path(&device)
     }
 }
 

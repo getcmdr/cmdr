@@ -416,7 +416,7 @@ here crosses at `to_native`.
 - **Into the store's own helpers**: the typed doors (`import_folder_at`, `import_file_at`, `with_link_target_at`,
   `subtree_totals`); `tree.rs` reads the page's paths through `AppPath::from_listed_row` (the bridge's value, so its
   `file_name` / `parent` checks answer as `Path`'s did).
-- **Asked through `cmdr-fs`**: the archive split (`archive_boundary_candidate_at`), the root echo (`root_echo_at`), the
+- **Asked through `cmdr-fs`**: the archive split (`archive_boundary_candidate_at`), the root echo (`root_echo`), the
   box's anchoring (`anchor_at_root`, the desktop's `resolve_dest_path` with no `~`), and go-to's link walk
   (`InMemoryVolume::canonical_app_path`).
 - **What still speaks `std::path`**: the engines' host seams (`OperationIndex`, `OperationVolumes`, `GoToHost`, the

@@ -101,7 +101,7 @@ impl Volume for SftpVolume {
     }
 
     fn root(&self) -> &AppPath {
-        self.root.app_root().app()
+        self.root.app_root()
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -404,7 +404,7 @@ impl Volume for SftpVolume {
         parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-        Box::pin(async move { patching::patch_mutation_at(self, parent_path, mutation).await })
+        Box::pin(async move { patching::patch_mutation(self, parent_path, mutation).await })
     }
 
     // ── Scanning, before a copy runs ─────────────────────────────────
@@ -416,7 +416,7 @@ impl Volume for SftpVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.noting(scan_walk::scan_one_at(self, path)).await })
+        Box::pin(async move { self.noting(scan_walk::scan_one(self, path)).await })
     }
 
     /// ❗ Overridden for the progress alone. The trait default reports only
@@ -427,7 +427,7 @@ impl Volume for SftpVolume {
         paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.noting(scan_walk::scan_trees_at(self, paths, boundary)).await })
+        Box::pin(async move { self.noting(scan_walk::scan_trees(self, paths, boundary)).await })
     }
 
     /// One listing of the destination, ❗ never one `exists()` per source item.
@@ -437,7 +437,7 @@ impl Volume for SftpVolume {
         dest_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<ScanConflict>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            self.noting(scan_walk::scan_conflicts_at(self, source_items, dest_path))
+            self.noting(scan_walk::scan_conflicts(self, source_items, dest_path))
                 .await
         })
     }

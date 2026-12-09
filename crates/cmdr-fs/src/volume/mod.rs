@@ -140,7 +140,7 @@ pub trait Volume: Send + Sync {
     /// mount root, `MtpVolume` → device serial (one USB pipe), `SmbVolume` →
     /// `server+port+share` id. Never parse a `volume_id` string here.
     fn lane_key(&self) -> LaneKey {
-        LaneKey::new(self.root().as_std_legacy().to_string_lossy().into_owned())
+        LaneKey::new(self.root().wire().into_owned())
     }
 
     // ========================================
@@ -608,8 +608,6 @@ pub trait Volume: Send + Sync {
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<DirectoryCreation, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let path_std = path.as_std_legacy();
-            let path: &Path = &path_std;
             // Collect the missing ancestors, walking leaf→root until we reach
             // one that already exists (or run out). A component with no
             // filename (the volume root `/`, an empty path, or `.`) has nothing to
@@ -617,16 +615,18 @@ pub trait Volume: Send + Sync {
             // ❗ "Exists" has to mean "leads to a directory": a bare `exists()`
             // stops at a FILE just as happily, and the walk then answers
             // `AlreadyExisted` for it or fails one level below it.
-            let mut missing: Vec<PathBuf> = Vec::new();
-            for ancestor in path.ancestors() {
-                if ancestor.file_name().is_none() {
+            let mut missing: Vec<AppPathBuf> = Vec::new();
+            let mut next = Some(path);
+            while let Some(ancestor) = next {
+                if crate::app_path::PathArithmetic::file_name(ancestor).is_none() {
                     break;
                 }
                 match mkdir_all::volume_path_leads_to(self, ancestor).await {
                     LeadsTo::Directory => break,
-                    LeadsTo::NotADirectory => return Err(VolumeError::NotADirectory(ancestor.display().to_string())),
-                    LeadsTo::Nothing => missing.push(ancestor.to_path_buf()),
+                    LeadsTo::NotADirectory => return Err(VolumeError::NotADirectory(ancestor.wire().into_owned())),
+                    LeadsTo::Nothing => missing.push(ancestor.to_owned()),
                 }
+                next = crate::app_path::PathArithmetic::parent(ancestor);
             }
 
             // `ancestors()` yields leaf→root, so `missing[0]` is the leaf and
@@ -634,7 +634,7 @@ pub trait Volume: Send + Sync {
             // be created before its parent.
             let mut leaf = DirectoryCreation::AlreadyExisted;
             for (index, dir) in missing.iter().enumerate().rev() {
-                match self.create_directory(&AppPath::legacy_unchecked(dir)).await {
+                match self.create_directory(dir).await {
                     Ok(()) => {
                         if index == 0 {
                             leaf = DirectoryCreation::Created;
@@ -647,7 +647,7 @@ pub trait Volume: Send + Sync {
                     // can be a file.
                     Err(VolumeError::AlreadyExists(_)) => {
                         if mkdir_all::volume_path_leads_to(self, dir).await == LeadsTo::NotADirectory {
-                            return Err(VolumeError::NotADirectory(dir.display().to_string()));
+                            return Err(VolumeError::NotADirectory(dir.wire().into_owned()));
                         }
                     }
                     Err(e) => return Err(e),
@@ -2033,7 +2033,7 @@ pub trait Volume: Send + Sync {
             let stream = self.open_read_stream_at_offset(path, offset).await?;
             match stream.source_version() {
                 Some(now) if version.is_same_as(&now) == Some(true) => Ok(stream),
-                _ => Err(VolumeError::SourceChanged(path.as_std_legacy().display().to_string())),
+                _ => Err(VolumeError::SourceChanged(path.wire().into_owned())),
             }
         })
     }
@@ -2764,17 +2764,14 @@ pub use locked_container::LockedContainer;
 pub use mkdir_all::{LeadsTo, MadeDirectories, MakesDirectories};
 pub use node_identity::NodeIdentity;
 pub use password_locked::{PasswordForgotten, PasswordLocked, UnlockOutcome};
-pub use patching::{
-    PatchSource, patch_created, patch_created_at, patch_deleted, patch_deleted_at, patch_modified_at, patch_mutation,
-    patch_mutation_at, patch_renamed, patch_renamed_at,
-};
+pub use patching::{PatchSource, patch_created, patch_deleted, patch_modified, patch_mutation, patch_renamed};
 pub use read_stream::{ExtractStep, SequentialExtract, StoredProgress, VolumeRandomReader, VolumeReadStream};
 pub use remote_paths::{
     RemoteRefuser, ServerPath, adb_app_root, adb_serial_of_path, nfs_app_root, refuser_of_path, s3_app_root,
     server_of_path, sftp_app_root, webdav_app_root, without_s3_key_ids,
 };
 pub use retirement::{Retirement, Retires, SelfHandle};
-pub use root_echo::{RootEcho, root_echo, root_echo_at};
+pub use root_echo::{RootEcho, root_echo};
 pub use routed::{ResolvedVolume, RoutedKind};
 pub use scan_boundary::{ScanBoundary, stopped as scan_stopped};
 pub use scan_listing_clock::{ScanListingClock, ScanListingClockPause};

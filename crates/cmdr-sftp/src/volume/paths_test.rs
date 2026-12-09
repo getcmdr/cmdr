@@ -8,6 +8,7 @@ use crate::volume::test_support::*;
 use crate::volume::testing::app_at;
 use cmdr_fs::app_path::{Namer, PathFlavor};
 use cmdr_fs::volume::Volume;
+use std::path::Path;
 
 /// A bare POSIX app path (`/srv/data/photos`), a value any host holds.
 fn posix(text: &str) -> AppPathBuf {

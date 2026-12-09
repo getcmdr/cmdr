@@ -200,7 +200,7 @@ pub(crate) fn scan_batch<'a>(
             boundary.counted(&scan).await?;
             per_path.push((path.clone(), scan));
         }
-        Ok(cmdr_fs::volume::scan_walk::fold_batch_at(per_path))
+        Ok(cmdr_fs::volume::scan_walk::fold_batch(per_path))
     })
 }
 

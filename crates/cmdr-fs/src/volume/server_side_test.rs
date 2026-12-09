@@ -1,9 +1,7 @@
 //! The default subtree tally and the trait defaults around a rename that copies.
 
 use crate::app_path;
-use crate::app_path::AppPath;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
 use super::*;
@@ -83,18 +81,11 @@ async fn a_volume_renames_in_one_call_unless_it_says_otherwise() {
 async fn the_default_batch_delete_answers_per_path_in_order() {
     let volume = volume_with_tree().await;
     let paths = [
-        PathBuf::from("/tree/a.txt"),
-        PathBuf::from("/tree/gone.txt"),
-        PathBuf::from("/tree/sub/b.txt"),
+        crate::app_path!("/tree/a.txt").to_owned(),
+        crate::app_path!("/tree/gone.txt").to_owned(),
+        crate::app_path!("/tree/sub/b.txt").to_owned(),
     ];
-    let results = volume
-        .delete_files(
-            &paths
-                .iter()
-                .map(|p| AppPath::legacy_unchecked(p).into_owned())
-                .collect::<Vec<_>>(),
-        )
-        .await;
+    let results = volume.delete_files(&paths).await;
     assert_eq!(results.len(), 3);
     assert!(results.iter().all(Result::is_ok), "{results:?}");
     assert!(!volume.exists(app_path!("/tree/a.txt")).await);
@@ -120,28 +111,15 @@ impl ServerCopyProgress for Silent {
 async fn the_default_server_copy_refuses_another_volume_and_a_no_overwrite_write() {
     let one = volume_with_tree().await;
     let other = volume_with_tree().await;
-    let from = Path::new("/tree/a.txt");
-    let to = Path::new("/tree/copy.txt");
+    let from = crate::app_path!("/tree/a.txt");
+    let to = crate::app_path!("/tree/copy.txt");
     assert!(matches!(
-        one.copy_on_server(
-            &other,
-            &AppPath::legacy_unchecked(from),
-            &AppPath::legacy_unchecked(to),
-            WriteMode::CreateOrReplace,
-            &Silent
-        )
-        .await,
+        one.copy_on_server(&other, from, to, WriteMode::CreateOrReplace, &Silent)
+            .await,
         Err(VolumeError::NotSupported)
     ));
     assert!(matches!(
-        one.copy_on_server(
-            &one,
-            &AppPath::legacy_unchecked(from),
-            &AppPath::legacy_unchecked(to),
-            WriteMode::CreateNew,
-            &Silent
-        )
-        .await,
+        one.copy_on_server(&one, from, to, WriteMode::CreateNew, &Silent).await,
         Err(VolumeError::NotSupported)
     ));
 }

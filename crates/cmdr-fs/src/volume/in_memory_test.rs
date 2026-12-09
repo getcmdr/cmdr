@@ -13,12 +13,9 @@ use std::path::Path;
 async fn test_new_creates_empty_volume() {
     let volume = InMemoryVolume::new("Test");
     assert_eq!(volume.name(), "Test");
-    assert_eq!(volume.root().as_std_legacy(), Path::new("/"));
+    assert_eq!(volume.root(), app_path!("/"));
 
-    let entries = volume
-        .list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-        .await
-        .unwrap();
+    let entries = volume.list_directory(app_path!("/"), None).await.unwrap();
     assert!(entries.is_empty());
 }
 
@@ -45,10 +42,7 @@ async fn test_with_entries_populates_volume() {
     ];
 
     let volume = InMemoryVolume::with_entries("Test", entries);
-    let result = volume
-        .list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-        .await
-        .unwrap();
+    let result = volume.list_directory(app_path!("/"), None).await.unwrap();
 
     assert_eq!(result.len(), 2);
     // Directories should be first (sorted)
@@ -61,10 +55,7 @@ async fn test_with_entries_populates_volume() {
 #[tokio::test]
 async fn test_with_file_count_creates_correct_number() {
     let volume = InMemoryVolume::with_file_count("Test", 100);
-    let entries = volume
-        .list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-        .await
-        .unwrap();
+    let entries = volume.list_directory(app_path!("/"), None).await.unwrap();
 
     assert_eq!(entries.len(), 100);
     assert!(entries[0].name.wire().starts_with("file_"));
@@ -74,10 +65,7 @@ async fn test_with_file_count_creates_correct_number() {
 async fn test_with_file_count_stress_test() {
     // Verify we can handle large file counts for stress testing
     let volume = InMemoryVolume::with_file_count("Test", 50_000);
-    let entries = volume
-        .list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-        .await
-        .unwrap();
+    let entries = volume.list_directory(app_path!("/"), None).await.unwrap();
 
     assert_eq!(entries.len(), 50_000);
 }
@@ -95,7 +83,11 @@ async fn test_exists_returns_true_for_existing() {
     let volume = InMemoryVolume::with_entries("Test", entries);
 
     assert!(volume.exists(app_path!("/test.txt")).await);
-    assert!(volume.exists(&AppPath::legacy_unchecked(Path::new("test.txt"))).await); // Relative path
+    assert!(
+        volume
+            .exists(&AppPath::from_listed_row("test.txt").expect("a relative row"))
+            .await
+    ); // Relative path
 }
 
 /// Regression anchor: the root has no stored entry, and `exists` once answered
@@ -634,10 +626,7 @@ async fn test_list_directory_sorts_correctly() {
     ];
 
     let volume = InMemoryVolume::with_entries("Test", entries);
-    let result = volume
-        .list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-        .await
-        .unwrap();
+    let result = volume.list_directory(app_path!("/"), None).await.unwrap();
 
     // Expected order: directories first (alpha, beta), then files (apple.txt, zebra.txt)
     assert_eq!(result[0].name, "alpha");
@@ -678,10 +667,7 @@ async fn test_list_subdirectory() {
     let volume = InMemoryVolume::with_entries("Test", entries);
 
     // List root - should only show subdir and root_file.txt
-    let root_entries = volume
-        .list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-        .await
-        .unwrap();
+    let root_entries = volume.list_directory(app_path!("/"), None).await.unwrap();
     assert_eq!(root_entries.len(), 2);
 
     // List subdir - should only show file_in_subdir.txt
@@ -778,9 +764,7 @@ async fn test_concurrent_reads() {
         let vol = Arc::clone(&volume);
         handles.push(tokio::spawn(async move {
             for _ in 0..25 {
-                let _ = vol
-                    .list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-                    .await;
+                let _ = vol.list_directory(app_path!("/"), None).await;
                 let _ = vol.exists(app_path!("/file_000001.txt")).await;
                 let _ = vol.get_metadata(app_path!("/file_000010.txt")).await;
             }
@@ -792,14 +776,7 @@ async fn test_concurrent_reads() {
     }
 
     // Volume should still be intact
-    assert_eq!(
-        volume
-            .list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-            .await
-            .unwrap()
-            .len(),
-        1000
-    );
+    assert_eq!(volume.list_directory(app_path!("/"), None).await.unwrap().len(), 1000);
 }
 
 #[tokio::test]
@@ -830,10 +807,7 @@ async fn test_concurrent_writes() {
     }
 
     // Should have all 100 files
-    let entries = volume
-        .list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-        .await
-        .unwrap();
+    let entries = volume.list_directory(app_path!("/"), None).await.unwrap();
     assert_eq!(entries.len(), 100);
 }
 
@@ -852,9 +826,7 @@ async fn test_concurrent_create_delete() {
         let vol = Arc::clone(&volume);
         handles.push(tokio::spawn(async move {
             for _ in 0..50 {
-                let _ = vol
-                    .list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
-                    .await;
+                let _ = vol.list_directory(app_path!("/"), None).await;
                 let _ = vol.exists(app_path!("/permanent.txt")).await;
                 tokio::task::yield_now().await;
             }
@@ -1030,13 +1002,13 @@ fn canonicalize_resolves_links_like_realpath() {
     .with_link_target(Path::new("/loop-a"), Path::new("/loop-b"))
     .with_link_target(Path::new("/loop-b"), Path::new("/loop-a"));
 
-    let resolved = |path: &str| volume.canonicalize(crate::native_text::os_path(path));
-    assert_eq!(resolved("/real/inner"), Some(PathBuf::from("/real/inner")));
-    assert_eq!(resolved("/abs/inner"), Some(PathBuf::from("/real/inner")));
-    assert_eq!(resolved("/real/rel"), Some(PathBuf::from("/other")));
-    assert_eq!(resolved("/hop/inner/"), Some(PathBuf::from("/real/inner")));
-    assert_eq!(resolved("/abs/inner/.."), Some(PathBuf::from("/real")));
-    assert_eq!(resolved("/"), Some(PathBuf::from("/")));
+    let resolved = |text: &str| volume.canonicalize(text);
+    assert_eq!(resolved("/real/inner"), Some(app_path!("/real/inner").to_owned()));
+    assert_eq!(resolved("/abs/inner"), Some(app_path!("/real/inner").to_owned()));
+    assert_eq!(resolved("/real/rel"), Some(app_path!("/other").to_owned()));
+    assert_eq!(resolved("/hop/inner/"), Some(app_path!("/real/inner").to_owned()));
+    assert_eq!(resolved("/abs/inner/.."), Some(app_path!("/real").to_owned()));
+    assert_eq!(resolved("/"), Some(app_path!("/").to_owned()));
     assert_eq!(resolved("/abs/missing"), None);
     assert_eq!(resolved("/loop-a"), None);
 
@@ -1051,10 +1023,8 @@ fn canonicalize_resolves_links_like_realpath() {
     ] {
         let typed = AppPath::from_normalized(asked).expect("a canonical test path");
         assert_eq!(
-            volume.canonical_app_path(typed).map(AppPathBuf::into_string),
-            volume
-                .canonicalize(Path::new(asked))
-                .map(|p| p.to_str().expect("UTF-8 text").to_owned()),
+            volume.canonical_app_path(typed),
+            volume.canonicalize(asked),
             "{asked:?}"
         );
     }
@@ -1076,12 +1046,12 @@ fn canonicalize_keeps_a_name_that_is_not_utf8() {
     volume.plant_symlink(Path::new("/to-cafe"), Path::new(OsStr::from_bytes(b"caf\xe9")));
 
     assert_eq!(
-        volume.canonicalize(&cafe.join("inner")),
-        Some(PathBuf::from("/real/inner"))
+        volume.canonical_app_path(&AppPathBuf::from_native(&cafe.join("inner")).expect("an absolute path")),
+        Some(app_path!("/real/inner").to_owned())
     );
     assert_eq!(
-        volume.canonicalize(Path::new("/to-cafe/inner")),
-        Some(PathBuf::from("/real/inner"))
+        volume.canonicalize("/to-cafe/inner"),
+        Some(app_path!("/real/inner").to_owned())
     );
 }
 

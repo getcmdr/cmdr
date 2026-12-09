@@ -46,7 +46,6 @@
 //! holds every backend that has links to it.
 
 use crate::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use std::path::Path;
 
 use crate::volume::scan_walk::Walking;
 use crate::volume::{DirectoryCreation, Volume, VolumeError};
@@ -233,10 +232,10 @@ async fn blamed_on_what_is_in_the_way(
 /// ❗ The second look is what follows a link: `is_directory` is an `lstat` on a
 /// local disk, where metadata reports a link to a folder as a directory. It
 /// only happens for a name that is there and isn't a directory in its own right.
-pub(super) async fn volume_path_leads_to<V: Volume + ?Sized>(volume: &V, path: &Path) -> LeadsTo {
-    match volume.is_directory(&AppPath::legacy_unchecked(path)).await {
+pub(super) async fn volume_path_leads_to<V: Volume + ?Sized>(volume: &V, path: &AppPath) -> LeadsTo {
+    match volume.is_directory(path).await {
         Ok(true) => LeadsTo::Directory,
-        Ok(false) => match volume.get_metadata(&AppPath::legacy_unchecked(path)).await {
+        Ok(false) => match volume.get_metadata(path).await {
             Ok(entry) if entry.is_directory => LeadsTo::Directory,
             _ => LeadsTo::NotADirectory,
         },

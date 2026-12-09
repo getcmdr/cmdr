@@ -1,9 +1,9 @@
 //! `InMemoryVolume`'s symlinks: the knobs that turn them on, and how one is stored.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use super::{InMemoryEntry, InMemoryVolume, app_of, app_verbatim, slash, std_of};
+use super::{InMemoryEntry, InMemoryVolume, app_of, slash};
 use crate::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use crate::entry::FileEntry;
 use crate::ignore_poison::RwLockIgnorePoison;
@@ -68,26 +68,28 @@ impl InMemoryVolume {
     /// and joins by the app path's own join, the same on every OS (a `Path` on Windows
     /// split `a\b` into two names). A name that isn't UTF-8 walks as its escapes, which
     /// key its row, ❌ never a lossy spelling that names no row (or a sibling).
-    pub fn canonicalize(&self, path: &Path) -> Option<PathBuf> {
-        let app = app_of(path);
-        self.resolve_links(&self.normalize(&app))
-            .map(|resolved| std_of(&resolved))
+    ///
+    /// `text` is app text as a page or an agent holds it (`~` already expanded), unnormalized:
+    /// a trailing `/`, a `.`, and a `..` name each read as `realpath` reads them, and relative
+    /// text resolves under `/`.
+    pub fn canonicalize(&self, text: &str) -> Option<AppPathBuf> {
+        self.resolve_spelled(text)
     }
 
-    /// [`Self::canonicalize`] for an app path, answered as one: the store's keys are
-    /// app paths, so the resolved key is the answer, on every host.
+    /// [`Self::canonicalize`] for an app path: the store's keys are app paths, so the resolved
+    /// key is the answer, on every host.
     pub fn canonical_app_path(&self, path: &AppPath) -> Option<AppPathBuf> {
-        self.resolve_links(path)
+        self.resolve_spelled(path.spelling())
     }
 
-    /// The walk behind [`Self::canonicalize`], over `path`'s `/`-separated names from `/`.
-    fn resolve_links(&self, path: &AppPath) -> Option<AppPathBuf> {
+    /// The walk behind [`Self::canonicalize`], over `text`'s `/`-separated names from `/`.
+    fn resolve_spelled(&self, text: &str) -> Option<AppPathBuf> {
         let entries = self.entries.read_ignore_poison();
         let mut pending: Vec<String> = Vec::new();
         let push_reversed = |pending: &mut Vec<String>, text: &str| {
             pending.extend(text.split('/').rev().map(str::to_owned));
         };
-        push_reversed(&mut pending, path.spelling());
+        push_reversed(&mut pending, text);
         let mut resolved: AppPathBuf = slash().to_owned();
         let mut hops = 0;
         while let Some(part) = pending.pop() {
@@ -107,11 +109,13 @@ impl InMemoryVolume {
                     if hops > MAX_LINK_HOPS {
                         return None;
                     }
-                    let target = app_verbatim(target);
-                    if target.spelling().starts_with('/') {
+                    // The target as the link holds it, every `\\` a name character (a POSIX
+                    // server stores the link's bytes), a name that isn't UTF-8 as its escapes.
+                    let target = crate::app_path::os_text(target.as_os_str());
+                    if target.starts_with('/') {
                         resolved = slash().to_owned();
                     }
-                    push_reversed(&mut pending, target.spelling());
+                    push_reversed(&mut pending, &target);
                 }
                 None => resolved = next,
             }

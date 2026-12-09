@@ -81,7 +81,7 @@ pub async fn check(
     let deadline = tokio::time::Instant::now() + budget;
     let new_root = RemoteRoot::new(place.app_prefix.clone(), Path::new(edit.remote_root));
     let old_root = place.live.root().as_std_legacy().to_path_buf();
-    let root_moved = *new_root.app_root().as_path() != old_root;
+    let root_moved = *new_root.app_root_path() != old_root;
     let successor =
         (root_moved || edit.label != place.live.name()).then(|| successor_for(edit.label, new_root.remote_root()));
 
@@ -100,12 +100,18 @@ pub async fn check(
     let new_landing = edit
         .start_folder
         .and_then(|folder| new_root.to_app_path(folder))
-        .unwrap_or_else(|| new_root.app_root().to_path_buf());
+        .unwrap_or_else(|| new_root.app_root_path().to_path_buf());
     let landing_moved = new_landing != old_landing;
 
     let asked = successor.as_ref().unwrap_or(&place.live);
     if root_moved {
-        confirm_folder(asked, new_root.app_root(), deadline, SavedServerOutcome::RootNotFound).await?;
+        confirm_folder(
+            asked,
+            new_root.app_root_path(),
+            deadline,
+            SavedServerOutcome::RootNotFound,
+        )
+        .await?;
     }
     if edit.start_folder.is_some() && (root_moved || landing_moved) {
         confirm_folder(asked, &new_landing, deadline, SavedServerOutcome::StartFolderNotFound).await?;
@@ -114,7 +120,7 @@ pub async fn check(
     let root_changed = (root_moved || landing_moved).then(|| VolumeRootChanged {
         volume_id: place.volume_id.clone(),
         old_root: old_root.to_string_lossy().into_owned(),
-        new_root: new_root.app_root().to_string_lossy().into_owned(),
+        new_root: new_root.app_root_path().to_string_lossy().into_owned(),
         old_landing: old_landing.to_string_lossy().into_owned(),
         new_landing: new_landing.to_string_lossy().into_owned(),
         kind: RootChangeKind::Edited,

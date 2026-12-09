@@ -347,7 +347,7 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
 - **The shared helpers have typed twins; the `std::path` forms stay until their callers move** (every backend calls
   them, so each backend's own conversion switches over and the old form goes with its last caller):
   `RemoteRoot::{app, to_remote, to_app}` beside `app_root`/`to_remote_path`/`to_app_path`; `volume::anchor_at_root`
-  beside `root_anchored`; `scan_walk::{scan_tree_at, scan_one_at, scan_trees_at, scan_conflicts_at, fold_batch_at}`;
+  beside `root_anchored`; `scan_walk::{scan_tree, scan_one, scan_trees, scan_conflicts, fold_batch}`;
   `twin_path::{folder_of_app, own_pick_app, unpicked_app}`; `patching::patch_*_at` with `PatchSource::patch_app_path` (a
   typed core; the `std::path` forms, for ADB, and the trait's default cross once each through a named helper, and the
   listing host takes the app path as is). `mkdir_all` is typed only (`create_directory_all_at`,
@@ -1792,12 +1792,13 @@ rooted at a server folder (`sftp://test_user_1@nas:22/srv/data`), a user typing 
 (`/srv/data/photos`) gets `/srv/data/srv/data/photos`. Decision: keep the anchoring and warn, ❌ never strip the prefix
 on our own. Why: the doubled folder can be real (a place rooted at `/home/test_user_5` holding
 `/home/test_user_5/home/test_user_5/folder`, which F5 prefills as `/home/test_user_5/folder`), so a silent strip would
-send that copy somewhere else. `root_echo(root, path)` answers both readings (`resolved`, server-side, and `stripped`,
+send that copy somewhere else. `root_echo(root, typed)` answers both readings (`resolved`, server-side, and `stripped`,
 volume-relative) for the transfer dialog's warning and its "Use shorter path" button. It only fires for a scheme-shaped
 root with a folder below the server's `/`: a mounted root (`/Volumes/testshare`) is matched by `root_anchored`'s
-pass-through arm, and a root at `/` reads the same both ways. Folders match by whole components. `root_echo_at` is the
-same rule over a volume's typed root and the box's text as typed, both read by their text (the app's and the browser
-demo's callers): the box's text is a person's, volume-relative and unnormalized, so it never becomes an app path first.
+pass-through arm, and a root at `/` reads the same both ways. Folders match by whole components. It takes the volume's
+typed root and the box's text as typed (the app's and the browser demo's callers): the box's text is a person's,
+volume-relative and unnormalized, so it never becomes an app path first; both readings are spelled by the app path's
+POSIX arithmetic, and text holding a `..` has none.
 
 ## Extended attributes
 

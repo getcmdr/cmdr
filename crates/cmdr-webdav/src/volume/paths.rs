@@ -6,7 +6,7 @@
 //! collection tree hangs under it, and a bare server-absolute path is ❌ REFUSED
 //! rather than anchored. That module's header has the reasoning.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::VolumeError;
@@ -53,20 +53,8 @@ impl WebdavVolume {
             .map(|path| path.to_string_lossy().into_owned())
     }
 
-    /// The path the APP addresses `path` by: the prefixed spelling the panes
-    /// hold, so the listing-cache patcher and a pane agree on what a file is
-    /// called.
-    ///
-    /// A refusal is "no patch to make": a listing-cache patch is a courtesy, and
-    /// ❌ must never fail a mutation that already landed.
-    pub(super) fn display_path_for(&self, path: &Path) -> Option<PathBuf> {
-        self.root
-            .to_remote_path(path)
-            .and_then(|remote| self.root.to_app_path(&remote))
-    }
-
-    /// [`Self::display_path_for`] for an app path: its canonical spelling on this volume,
-    /// the one a listing gave the pane. A server path no app path holds (a NUL) is no patch,
+    /// The app path the APP addresses `path` by: its canonical spelling on this volume, the
+    /// one a listing gave the pane. A server path no app path holds (a NUL) is no patch,
     /// like any other refusal here.
     pub(super) fn app_path_for(&self, path: &AppPath) -> Option<AppPathBuf> {
         self.root

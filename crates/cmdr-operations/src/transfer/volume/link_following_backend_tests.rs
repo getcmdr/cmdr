@@ -133,11 +133,7 @@ impl Volume for LinkFollowingVolume {
         boundary: &'a ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
         if self.shared_scan_walk {
-            Box::pin(async move {
-                let paths_std: Vec<PathBuf> = paths.iter().map(|p| p.as_std_legacy().into_owned()).collect();
-                let paths: &[PathBuf] = &paths_std;
-                scan_walk::scan_trees(self, paths, boundary).await
-            })
+            Box::pin(async move { scan_walk::scan_trees(self, paths, boundary).await })
         } else {
             self.inner.scan_for_copy_batch_with_boundary(paths, boundary)
         }
