@@ -171,6 +171,34 @@ fn a_hit_carries_both_the_raw_number_and_the_spoken_one() {
     assert!(json["entries"][0].get("iconId").is_none(), "{json}");
 }
 
+/// A hit holding an escape (built by hand: escapes aren't live yet) reads shown and
+/// `unaddressable`, its paths too; a plain hit carries no flag.
+#[test]
+fn an_escaped_hit_reads_shown_and_unaddressable() {
+    let escaped = cmdr_fs::app_path::escape_bytes(b"caf\xE9").into_owned();
+    let hit = |name: String, parent: &str| SearchResultEntry {
+        path: format!("/data/{parent}/{name}"),
+        parent_path: format!("/data/{parent}"),
+        name,
+        is_directory: false,
+        size: None,
+        modified_at: None,
+        icon_id: "file".to_string(),
+        entry_id: 3,
+        shown_size: Default::default(),
+    };
+    let mut fabricated = answer(settled(covered("root")), 0);
+    fabricated.entries = vec![hit("a.txt".to_string(), &escaped), hit("b.txt".to_string(), "plain")];
+
+    let json = serde_json::to_value(shape_answer(fabricated, true)).expect("the result serializes");
+    let (shown, plain) = (&json["entries"][0], &json["entries"][1]);
+    assert_eq!(shown["path"], serde_json::json!("/data/caf\u{FFFD}/a.txt"));
+    assert_eq!(shown["parentPath"], serde_json::json!("/data/caf\u{FFFD}"));
+    assert_eq!(shown["unaddressable"], serde_json::json!(true));
+    assert_eq!(plain["path"], serde_json::json!("/data/plain/b.txt"));
+    assert!(plain.get("unaddressable").is_none(), "{plain}");
+}
+
 #[test]
 fn a_size_the_index_has_no_number_for_stays_absent() {
     // A NULL logical size is a hardlink-deduped row, ❌ never a zero-byte file,

@@ -269,6 +269,20 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
 - **Two textual exceptions while `ESCAPES_LIVE` is false**: text holding an escape-range code point stays as sent (the
   typed spelling would escape it, and handlers read text), refusing only beside a `..`; on Windows a POSIX `/x` is a
   volume-relative path (a share, a phone), read with POSIX rules, a `..` there refused.
+- **Outputs show a name holding an escape, and say it can't be sent back.** A model can't be trusted to echo a plane-16
+  code point intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` would hit the sibling. So the DTOs
+  (`ChildEntry`, `PaneListingEntry`, `PaneSnapshot.path` and `cursor_item`, `SelectedEntrySnapshot`, `SearchHit`)
+  serialize their name and path fields through `read::shown` (every escape as U+FFFD, the text byte for byte when it
+  holds none) and carry `unaddressable: true` (`cursorItemUnaddressable` for the cursor row), skipped when false, so
+  every existing output and fixture stays as it was. The field keeps the real text: `list_dir`'s size join and sort read
+  it. The MCP docs tell a client to act on such an item in the app (`docs/tooling/mcp.md`).
+- **An input holding U+FFFD is checked against its folder** (`refuse_an_ambiguous_name`): for each name of the resolved
+  path holding U+FFFD, one listing of its folder (only then, so a plain path costs nothing), and when a sibling's
+  `shown()` equals the input name while its real name differs, the call refuses `ambiguousName` with its own JSON-RPC
+  code (`error_codes::AMBIGUOUS_NAME`, -32001), even when a file with the literal name exists: the agent saw both rows
+  as one spelling. A folder that isn't there holds no sibling; a volume that doesn't answer refuses `pathUnanswered`,
+  ❌ never a guess that the literal was meant. It covers Windows' POSIX-shaped paths too. Cells: `agent_path_tests.rs`,
+  over an `InMemoryVolume` whose escaped row is built by hand.
 - **The allowed-roots rule judges the resolved place.** `OffRoot` is a TEXT check and says nothing about where an
   answer lands, so the rules that keep a call inside a volume run on what the door hands on: the location resolver's
   named-volume check (`pathOutsideVolume`) sees the RESOLVED path, so naming volume `a` and stepping out through

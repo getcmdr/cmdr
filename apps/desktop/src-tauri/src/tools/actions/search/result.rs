@@ -30,12 +30,20 @@ use crate::search::{
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SearchHit {
+    /// Shown to the caller (every escape as U+FFFD), as are both paths.
+    #[serde(serialize_with = "crate::tools::read::shown")]
     pub name: String,
-    /// The absolute path, ready to hand to another tool.
+    /// The absolute path, ready to hand to another tool unless `unaddressable`.
+    #[serde(serialize_with = "crate::tools::read::shown")]
     pub path: String,
     /// The folder it sits in, as the index stores it (`~/Documents`, not the
     /// expanded home).
+    #[serde(serialize_with = "crate::tools::read::shown")]
     pub parent_path: String,
+    /// `true` when `path` holds an escape (a byte or unit no text spells), so its shown
+    /// spelling names no file: act on it in the app. Absent otherwise.
+    #[serde(skip_serializing_if = "crate::tools::read::is_false")]
+    pub unaddressable: bool,
     pub is_directory: bool,
     /// Absent when the index has no size for the row — a NULL logical size is a
     /// hardlink-deduped row, ❌ never a zero-byte file, so it stays absent
@@ -190,6 +198,7 @@ fn match_count_human(count: u32, lower_bound: bool) -> String {
 
 fn to_hit(entry: SearchResultEntry) -> SearchHit {
     SearchHit {
+        unaddressable: crate::tools::read::holds_escape(&entry.path),
         name: entry.name,
         path: entry.path,
         parent_path: entry.parent_path,

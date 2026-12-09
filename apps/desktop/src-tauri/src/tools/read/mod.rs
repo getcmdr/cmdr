@@ -40,6 +40,30 @@ pub(crate) fn is_false(b: &bool) -> bool {
     !*b
 }
 
+/// Whether an app path's or name's wire text holds an escape (a byte or unit no text spells), so
+/// an agent reads it in its shown form ([`shown`]) and can't address it by that text: the DTO
+/// marks the entry `unaddressable: true`. A model can't be trusted to echo a plane-16 code point
+/// back intact, and the shown form's U+FFFD names no file (`../agent_path.rs` refuses it typed when
+/// a sibling shows as it). `tools/DETAILS.md` § "An agent's path".
+pub(crate) fn holds_escape(text: &str) -> bool {
+    text.chars().any(cmdr_fs::app_path::is_escape)
+}
+
+/// `serde(serialize_with)` for an app path's or name's wire text an agent reads: every escape as
+/// U+FFFD (`cmdr_fs::app_path::shown_name`), byte for byte the text itself when it holds none.
+/// The field keeps the real text, so a size join or a sort still reads the row's own name.
+pub(crate) fn shown<S: serde::Serializer>(text: &str, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&cmdr_fs::app_path::shown_name(text))
+}
+
+/// [`shown`] for an optional name.
+pub(crate) fn shown_opt<S: serde::Serializer>(text: &Option<String>, serializer: S) -> Result<S::Ok, S::Error> {
+    match text {
+        Some(text) => shown(text, serializer),
+        None => serializer.serialize_none(),
+    }
+}
+
 /// `serde(skip_serializing_if)` predicate for a count that carries no information
 /// when it's zero (an `offset` nobody paged past).
 pub(crate) fn is_zero(n: &usize) -> bool {

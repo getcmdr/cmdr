@@ -15,6 +15,11 @@
 //!   the write would land on. A source's last name isn't followed: a trash or a move acts on
 //!   the link itself. Reads follow links as the OS does; the content gate
 //!   (`sensitive.rs`) realpaths on its own.
+//! - **A name holding U+FFFD is checked against its folder** (one listing per such name, only
+//!   then): an agent read a name holding an escape in its SHOWN form (every escape as U+FFFD),
+//!   so when a sibling's shown name equals the input while its real name differs, the input
+//!   can't say which file it means, and refuses typed (`ambiguousName`, its own code), even
+//!   when a file with the literal name exists.
 //! - **Which fields are paths** is [`fields`], per tool; `tests.rs` walks every schema so a
 //!   new path-shaped property can't slip past it.
 //!
@@ -25,7 +30,8 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::{
-    AppNameBuf, AppPath, AppPathBuf, ESCAPES_LIVE, NotAnAppPath, PathArithmetic, PathFlavor, is_escape, is_scheme_url,
+    AppName, AppNameBuf, AppPath, AppPathBuf, ESCAPES_LIVE, NotAnAppPath, PathArithmetic, PathFlavor, is_escape,
+    is_scheme_url,
 };
 use cmdr_fs::typed_path::{TypedBy, TypedPathHost, TypedPathRefusal};
 use cmdr_fs::volume::VolumeError;
@@ -157,6 +163,9 @@ pub(crate) enum Refusal {
     EscapeBesideDotDot,
     /// A write's place leads through a link onto another volume.
     LeadsOffVolume { resolved: AppPathBuf },
+    /// A name holding U+FFFD that a sibling SHOWS as while its real name differs: the agent
+    /// read both rows as one spelling, so the text can't say which it means.
+    AmbiguousName,
 }
 
 impl Refusal {
@@ -171,6 +180,7 @@ impl Refusal {
             Self::Typed(TypedPathRefusal::OffRoot) => "pathOffRoot",
             Self::Typed(TypedPathRefusal::Unanswered(_)) => "pathUnanswered",
             Self::LeadsOffVolume { .. } => "pathLeadsOffVolume",
+            Self::AmbiguousName => "ambiguousName",
         }
     }
 
@@ -199,6 +209,13 @@ impl Refusal {
                     resolved = resolved.wire(),
                 ))
             }
+            Self::AmbiguousName => ToolError {
+                code: super::error_codes::AMBIGUOUS_NAME,
+                message: format!(
+                    "At {field}, '{text}' matches a name Cmdr shows with a placeholder character (U+FFFD) for bytes that aren't text, so it can't tell which file you mean. Ask the user to act on it in Cmdr."
+                ),
+                data: None,
+            },
         };
         error.with_data(data)
     }
@@ -366,26 +383,67 @@ pub(crate) async fn agent_path(text: &str, using: Use, host: &AppHost) -> Result
         }
         return Ok(host.expand_tilde(text));
     }
-    // A POSIX `/x` on Windows is a volume-relative path (a share, a phone), never this
-    // host's: read with POSIX rules, and with no volume to ask, a `..` there is refused.
-    if PathFlavor::HOST == PathFlavor::Windows && posix_shaped(text) {
+    let path = if PathFlavor::HOST == PathFlavor::Windows && posix_shaped(text) {
+        // A POSIX `/x` on Windows is a volume-relative path (a share, a phone), never this
+        // host's: read with POSIX rules, and with no volume to ask, a `..` there is refused.
         if has_dot_dot {
             return Err(Refusal::Typed(TypedPathRefusal::NotAPath(NotAnAppPath::DotName)));
         }
-        return AppPathBuf::parse(text, PathFlavor::Posix)
-            .map(|path| path.wire().into_owned())
-            .map_err(|why| Refusal::Typed(TypedPathRefusal::NotAPath(why)));
+        AppPathBuf::parse(text, PathFlavor::Posix).map_err(|why| Refusal::Typed(TypedPathRefusal::NotAPath(why)))?
+    } else {
+        let typed = host
+            .resolve_typed(text, None, TypedBy::Agent)
+            .await
+            .map_err(Refusal::Typed)?;
+        if using != Use::Read
+            && let Some(resolved) = off_volume(&typed.path, using == Use::WriteTarget, host, ()).await?
+        {
+            return Err(Refusal::LeadsOffVolume { resolved });
+        }
+        typed.path
+    };
+    if text.contains(char::REPLACEMENT_CHARACTER) {
+        refuse_an_ambiguous_name(&path, host).await?;
     }
-    let typed = host
-        .resolve_typed(text, None, TypedBy::Agent)
-        .await
-        .map_err(Refusal::Typed)?;
-    if using != Use::Read
-        && let Some(resolved) = off_volume(&typed.path, using == Use::WriteTarget, host, ()).await?
-    {
-        return Err(Refusal::LeadsOffVolume { resolved });
+    Ok(path.wire().into_owned())
+}
+
+/// [`Refusal::AmbiguousName`] when a name of `path` holding U+FFFD has a sibling whose SHOWN
+/// name (every escape as U+FFFD) equals it while its real name differs, even when a file with
+/// the literal name exists too: the agent saw both rows as one spelling. One listing per name
+/// holding U+FFFD, and only for those, so a plain path costs nothing. A folder that isn't
+/// there holds no sibling; a volume that can't answer refuses `pathUnanswered`, ❌ never a
+/// guess that the name was meant literally.
+async fn refuse_an_ambiguous_name(path: &AppPath, host: &AppHost) -> Result<(), Refusal> {
+    let mut place = path;
+    while let (Some(name), Some(folder)) = (place.file_name(), place.parent()) {
+        if name.contains(char::REPLACEMENT_CHARACTER) {
+            let name = AppName::from_app_spelling(name)
+                .map_err(|_| Refusal::Typed(TypedPathRefusal::NotAName))?
+                .to_owned();
+            let volume = host
+                .volume(folder)
+                .map_err(|err| Refusal::Typed(TypedPathRefusal::Unanswered(err)))?;
+            let listed = folder.to_owned();
+            let siblings = host
+                .within(async move { volume.list_directory_with_cancel(&listed, None, None).await })
+                .await;
+            let siblings = match siblings {
+                Ok(siblings) => siblings,
+                Err(VolumeError::NotFound(_)) => Vec::new(),
+                Err(err) => return Err(Refusal::Typed(TypedPathRefusal::Unanswered(err))),
+            };
+            let shown = name.shown();
+            if siblings
+                .iter()
+                .any(|sibling| sibling.name.shown() == shown && *sibling.name != *name)
+            {
+                return Err(Refusal::AmbiguousName);
+            }
+        }
+        place = folder;
     }
-    Ok(typed.path.wire().into_owned())
+    Ok(())
 }
 
 /// Where a write INTO `path` really lands when a link leads it onto another volume than its

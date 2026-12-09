@@ -368,7 +368,8 @@ pub(super) mod tests {
         assert_eq!(error.data, Some(json!({"outcome": "unknown"})));
     }
 
-    /// `ToolError.code` is a plain `i32`, and these two carry every tool refusal. The 2026-07-28
+    /// `ToolError.code` is a plain `i32`, and these two carry every tool refusal but Cmdr's own
+    /// server-defined codes (`error_codes::AMBIGUOUS_NAME`). The 2026-07-28
     /// renumbering left them where JSON-RPC puts them, and `rmcp` agrees.
     #[test]
     fn the_codes_a_tool_answers_with_are_rmcps_too() {

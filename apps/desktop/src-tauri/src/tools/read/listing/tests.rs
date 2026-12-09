@@ -90,6 +90,23 @@ fn page_of(children: Vec<ChildEntry>) -> Page {
     Page { rows: children, total }
 }
 
+/// A child named with an escape (built by hand: escapes aren't live yet) reads shown and
+/// `unaddressable`, while the row keeps its real name for the size join; a plain child
+/// serializes as it always did, with no flag.
+#[test]
+fn an_escaped_child_reads_shown_and_unaddressable() {
+    let escaped = cmdr_fs::app_path::escape_bytes(b"caf\xE9").into_owned();
+    let child = row(&escaped, RowKind::Folder, Some(1));
+    assert_eq!(child.name, escaped, "the row keeps the name it's joined and sized by");
+    let wire = serde_json::to_value(&child).expect("serializes");
+    assert_eq!(wire["name"], serde_json::json!("caf\u{FFFD}"));
+    assert_eq!(wire["unaddressable"], serde_json::json!(true));
+
+    let plain = serde_json::to_value(row("plain", RowKind::File, Some(1))).expect("serializes");
+    assert_eq!(plain["name"], serde_json::json!("plain"));
+    assert!(plain.get("unaddressable").is_none(), "{plain}");
+}
+
 #[test]
 fn a_huge_folder_listing_is_paged_not_shipped_whole() {
     use crate::agent::chat::budget::{MAX_TOOL_RESULT_TOKENS, estimate_serialized_tokens};

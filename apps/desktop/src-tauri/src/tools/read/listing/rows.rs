@@ -143,7 +143,14 @@ impl SizeClaim {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChildEntry {
+    /// The row's own name; an agent reads it shown (every escape as U+FFFD), so `unaddressable`
+    /// marks one holding an escape.
+    #[serde(serialize_with = "crate::tools::read::shown")]
     pub name: String,
+    /// `true` when `name` holds an escape, so its shown spelling names no file: act on it in
+    /// the app. Absent otherwise.
+    #[serde(skip_serializing_if = "crate::tools::read::is_false")]
+    pub unaddressable: bool,
     #[serde(skip_serializing_if = "crate::tools::read::is_false")]
     pub is_directory: bool,
     #[serde(skip_serializing_if = "crate::tools::read::is_false")]
@@ -184,6 +191,7 @@ impl ChildEntry {
     /// never disagree.
     pub(crate) fn new(name: String, kind: RowKind, size: SizeClaim, modified: Option<u64>) -> Self {
         Self {
+            unaddressable: crate::tools::read::holds_escape(&name),
             name,
             is_directory: kind.is_directory(),
             is_symlink: kind.is_symlink(),

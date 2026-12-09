@@ -521,3 +521,84 @@ fn every_path_shaped_schema_property_is_a_declared_field() {
         "path-shaped properties no field declares: {missing:?}"
     );
 }
+
+/// An in-memory volume holding `/docs` with `caf<byte escape for 0xE9>.txt` in it (a row an
+/// escaping listing would make; escapes aren't live yet, so the cell builds it by hand), plus
+/// `extra` literal rows under `/docs`.
+fn escaped_sibling_host(extra: &[&str]) -> AppHost {
+    use cmdr_fs::app_path::AppNameBuf;
+    use cmdr_fs::entry::FileEntry;
+    use cmdr_fs::volume::InMemoryVolume;
+
+    let docs = AppPathBuf::parse("/docs", PathFlavor::Posix).expect("a path");
+    let escaped = AppNameBuf::from_native_bytes(b"caf\xE9.txt").expect("a name");
+    let mut entries = vec![
+        FileEntry::test_at("/docs", true, false),
+        FileEntry::new(escaped.clone(), docs.join(&escaped).expect("joins"), false, false),
+    ];
+    entries.extend(
+        extra
+            .iter()
+            .map(|name| FileEntry::test_row(name, format!("/docs/{name}"), false, false)),
+    );
+    let volume: Arc<dyn Volume> = Arc::new(InMemoryVolume::with_entries("Test", entries));
+    AppHost::over(move |_| Some(Arc::clone(&volume)), Duration::from_secs(10))
+}
+
+#[tokio::test]
+async fn a_shown_spelling_of_an_escaped_sibling_refuses_as_ambiguous() {
+    let host = escaped_sibling_host(&[]);
+    let refusal = door("/docs/caf\u{FFFD}.txt", Use::Read, &host)
+        .await
+        .expect_err("the agent's echo of a shown name");
+    assert!(matches!(refusal, Refusal::AmbiguousName));
+    assert_eq!(refusal.token(), "ambiguousName");
+}
+
+#[tokio::test]
+async fn a_shown_spelling_refuses_even_when_the_literal_name_exists_too() {
+    // The agent saw both rows as `caf\u{FFFD}.txt`, so the text can't say which it means.
+    let host = escaped_sibling_host(&["caf\u{FFFD}.txt"]);
+    let refusal = door("/docs/caf\u{FFFD}.txt", Use::WriteSource, &host)
+        .await
+        .expect_err("two rows, one spelling");
+    assert!(matches!(refusal, Refusal::AmbiguousName));
+}
+
+#[tokio::test]
+async fn a_folder_name_holding_u_fffd_is_checked_too() {
+    let host = escaped_sibling_host(&[]);
+    let refusal = door("/docs/caf\u{FFFD}.txt/inner", Use::Read, &host)
+        .await
+        .expect_err("an ancestor's name");
+    assert!(matches!(refusal, Refusal::AmbiguousName));
+}
+
+#[tokio::test]
+async fn a_literal_u_fffd_name_with_no_escaped_look_alike_crosses_as_sent() {
+    let host = escaped_sibling_host(&["other\u{FFFD}.txt"]);
+    assert_eq!(
+        door("/docs/other\u{FFFD}.txt", Use::Read, &host)
+            .await
+            .expect("unambiguous"),
+        "/docs/other\u{FFFD}.txt"
+    );
+    assert_eq!(
+        door("/missing/caf\u{FFFD}.txt", Use::Read, &host)
+            .await
+            .expect("no folder, no sibling"),
+        "/missing/caf\u{FFFD}.txt"
+    );
+}
+
+#[tokio::test]
+async fn an_ambiguous_name_is_a_tool_error_with_its_own_code() {
+    let params = json!({ "paths": ["/docs/caf\u{FFFD}.txt"] });
+    let err = typed_params_over(fields("inspect_file"), &params, &escaped_sibling_host(&[]))
+        .await
+        .expect_err("ambiguous");
+    assert_eq!(err.code, crate::tools::error_codes::AMBIGUOUS_NAME);
+    let data = err.data.expect("typed data");
+    assert_eq!(data["reason"], json!("ambiguousName"));
+    assert_eq!(data["field"], json!("/paths/0"));
+}

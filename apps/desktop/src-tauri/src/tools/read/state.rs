@@ -14,6 +14,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
+use super::holds_escape;
 use super::volumes::{VolumeSnapshot, snapshot_volume_map};
 use crate::tools::{ToolError, ToolResult};
 use crate::ui_state::PaneStateStore;
@@ -23,8 +24,13 @@ use crate::ui_state::pane_state::PaneState;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PaneSnapshot {
-    /// The pane's current folder.
+    /// The pane's current folder, shown to the agent (every escape as U+FFFD).
+    #[serde(serialize_with = "crate::tools::read::shown")]
     pub path: String,
+    /// `true` when `path` holds an escape, so its shown spelling names no folder: act on it in
+    /// the app. Absent otherwise.
+    #[serde(skip_serializing_if = "crate::tools::read::is_false")]
+    pub unaddressable: bool,
     /// The backing volume for this pane: the `volumeId` a rename plan for this pane's folder
     /// names.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -33,8 +39,14 @@ pub struct PaneSnapshot {
     pub volume_name: Option<String>,
     /// The item under the cursor, or `None` when the pane is empty or the cursor
     /// row isn't in the loaded window.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::tools::read::shown_opt"
+    )]
     pub cursor_item: Option<String>,
+    /// `true` when `cursor_item` holds an escape (`unaddressable`'s rule). Absent otherwise.
+    #[serde(skip_serializing_if = "crate::tools::read::is_false")]
+    pub cursor_item_unaddressable: bool,
     /// How many items are selected right now.
     pub selected_count: usize,
     /// The exact selected entries when every selected index is in the cached pane
@@ -74,9 +86,16 @@ pub enum SelectionOmitted {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SelectedEntrySnapshot {
+    /// Shown to the agent (every escape as U+FFFD), as is `path`.
+    #[serde(serialize_with = "crate::tools::read::shown")]
     pub name: String,
+    #[serde(serialize_with = "crate::tools::read::shown")]
     pub path: String,
     pub is_directory: bool,
+    /// `true` when `path` holds an escape (its name included), so neither shown spelling
+    /// names the file: act on it in the app. Absent otherwise.
+    #[serde(skip_serializing_if = "crate::tools::read::is_false")]
+    pub unaddressable: bool,
 }
 
 /// The whole app-state snapshot.
@@ -106,6 +125,7 @@ pub(crate) fn pane_snapshot(state: &PaneState) -> PaneSnapshot {
                 name: entry.name.clone(),
                 path: entry.path.clone(),
                 is_directory: entry.is_directory,
+                unaddressable: holds_escape(&entry.path) || holds_escape(&entry.name),
             })
         })
         .collect::<Option<Vec<_>>>();
@@ -124,11 +144,14 @@ pub(crate) fn pane_snapshot(state: &PaneState) -> PaneSnapshot {
             }
         }
     };
+    let cursor_item = window_row(state.cursor_index).map(|f| f.name.clone());
     PaneSnapshot {
         path: state.path.clone(),
+        unaddressable: holds_escape(&state.path),
+        cursor_item_unaddressable: cursor_item.as_deref().is_some_and(holds_escape),
         volume_id: state.volume_id.clone(),
         volume_name: state.volume_name.clone(),
-        cursor_item: window_row(state.cursor_index).map(|f| f.name.clone()),
+        cursor_item,
         selected_count: state.selected_indices.len(),
         selected_entries,
         selected_entries_omitted,
@@ -206,6 +229,50 @@ mod tests {
         assert_eq!(snap.path, "/Users/x/Documents");
         assert_eq!(snap.volume_name.as_deref(), Some("Macintosh HD"));
         assert!(snap.selected_entries.is_some());
+    }
+
+    /// A name holding an escape (built by hand: escapes aren't live yet) reads in its shown
+    /// form, marked `unaddressable`; a plain one keeps its bytes and carries no flag.
+    #[test]
+    fn an_escaped_name_reads_shown_and_unaddressable_while_a_plain_one_stays_as_is() {
+        let escaped = cmdr_fs::app_path::escape_bytes(b"caf\xE9").into_owned();
+        let state = PaneState {
+            path: format!("/x/{escaped}"),
+            files: vec![
+                PaneFileEntry {
+                    name: escaped.clone(),
+                    path: format!("/x/{escaped}/{escaped}"),
+                    ..Default::default()
+                },
+                file("plain"),
+            ],
+            cursor_index: 0,
+            selected_indices: vec![0, 1],
+            total_files: 2,
+            ..Default::default()
+        };
+        let wire = serde_json::to_value(pane_snapshot(&state)).expect("serializes");
+        assert_eq!(wire["path"], serde_json::json!("/x/caf\u{FFFD}"));
+        assert_eq!(wire["unaddressable"], serde_json::json!(true));
+        assert_eq!(wire["cursorItem"], serde_json::json!("caf\u{FFFD}"));
+        assert_eq!(wire["cursorItemUnaddressable"], serde_json::json!(true));
+        assert_eq!(
+            wire["selectedEntries"],
+            serde_json::json!([
+                { "name": "caf\u{FFFD}", "path": "/x/caf\u{FFFD}/caf\u{FFFD}", "isDirectory": false, "unaddressable": true },
+                { "name": "plain", "path": "/x/plain", "isDirectory": true },
+            ])
+        );
+
+        let plain = serde_json::to_value(pane_snapshot(&PaneState {
+            path: "/x".to_string(),
+            files: vec![file("plain")],
+            total_files: 1,
+            ..Default::default()
+        }))
+        .expect("serializes");
+        assert!(plain.get("unaddressable").is_none(), "{plain}");
+        assert!(plain.get("cursorItemUnaddressable").is_none(), "{plain}");
     }
 
     #[test]

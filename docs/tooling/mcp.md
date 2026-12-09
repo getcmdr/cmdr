@@ -259,6 +259,15 @@ keeps nothing, and leaves the prompt up; a right one answers with `verified: tru
 Keychain. The full contract: `apps/desktop/src-tauri/src/tools/actions/DETAILS.md` § "Answering the password prompt".
 `dialog close archive-password` cancels instead, and forgets the password.
 
+## A name with `unaddressable: true`: act on it in the app
+
+Some names hold bytes that aren't text (a Linux disk's Latin-1 name, a Windows name with a broken surrogate). Tool
+results show each such byte as U+FFFD (`caf�.txt`) and mark the entry `unaddressable: true` (`cursorItemUnaddressable`
+for `app_state`'s cursor row). That shown text names no file, so don't send it back to a tool: ask the person to act on
+the item in Cmdr's window. A path holding U+FFFD that a sibling shows as, while its real name differs, refuses with code
+-32001 and `data.reason: "ambiguousName"`, even when a file with that literal name exists too. The rules:
+`apps/desktop/src-tauri/src/tools/DETAILS.md` § "An agent's path".
+
 ## Quitting the app
 
 `quit` is `Sensitive`, so off direct mode a person confirms it first. Then it goes through the same gate ⌘Q does, so it

@@ -71,7 +71,7 @@ impl AppHost {
 
     /// The volume holding `path`, or `NotConnected` when none is registered (a server
     /// nobody connected): no volume to ask means no answer, ❌ never a lexical guess.
-    fn volume(&self, path: &AppPath) -> Result<Arc<dyn Volume>, VolumeError> {
+    pub(crate) fn volume(&self, path: &AppPath) -> Result<Arc<dyn Volume>, VolumeError> {
         (self.volume_for)(path).ok_or_else(|| VolumeError::NotConnected(path.wire().into_owned()))
     }
 

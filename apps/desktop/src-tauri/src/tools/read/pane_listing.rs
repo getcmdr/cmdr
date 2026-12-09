@@ -42,7 +42,12 @@ impl From<FileEntry> for PaneListingSource {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PaneListingEntry {
+    /// Shown to the agent (every escape as U+FFFD); `unaddressable` marks one holding an escape.
+    #[serde(serialize_with = "crate::tools::read::shown")]
     pub name: String,
+    /// `true` when `name` holds an escape: act on it in the app. Absent otherwise.
+    #[serde(skip_serializing_if = "crate::tools::read::is_false")]
+    pub unaddressable: bool,
     #[serde(skip_serializing_if = "crate::tools::read::is_false")]
     pub is_directory: bool,
     #[serde(skip_serializing_if = "crate::tools::read::is_false")]
@@ -115,6 +120,7 @@ pub(crate) fn build_pane_listing(
         .into_iter()
         .take(MAX_PANE_FILES)
         .map(|entry| PaneListingEntry {
+            unaddressable: crate::tools::read::holds_escape(&entry.name),
             name: entry.name,
             is_directory: entry.is_directory,
             is_symlink: entry.is_symlink,
@@ -216,6 +222,32 @@ mod tests {
         assert_eq!(result.returned, 200);
         assert!(result.truncated);
         assert_eq!(result.entries[0].name, "shot-0.png");
+    }
+
+    /// A name holding an escape (built by hand: escapes aren't live yet) reads shown and
+    /// `unaddressable`; a plain row carries no flag.
+    #[test]
+    fn an_escaped_row_reads_shown_and_unaddressable() {
+        let escaped = cmdr_fs::app_path::escape_bytes(b"caf\xE9.png").into_owned();
+        let state = PaneState {
+            path: "/shots".to_string(),
+            volume_id: Some("root".to_string()),
+            total_files: 2,
+            ..Default::default()
+        };
+        let sources = vec![
+            PaneListingSource {
+                path: format!("/shots/{escaped}"),
+                name: escaped,
+                ..source(0)
+            },
+            source(1),
+        ];
+        let wire = serde_json::to_value(build_pane_listing("left".to_string(), &state, sources).unwrap()).unwrap();
+        assert_eq!(wire["entries"][0]["name"], serde_json::json!("caf\u{FFFD}.png"));
+        assert_eq!(wire["entries"][0]["unaddressable"], serde_json::json!(true));
+        assert_eq!(wire["entries"][1]["name"], serde_json::json!("shot-1.png"));
+        assert!(wire["entries"][1].get("unaddressable").is_none());
     }
 
     #[test]

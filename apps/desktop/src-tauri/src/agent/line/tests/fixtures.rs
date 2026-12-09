@@ -40,6 +40,7 @@ pub(super) fn pane_listing(scope: PaneListingScope, names: &[&str], total: usize
             .iter()
             .map(|name| PaneListingEntry {
                 name: (*name).into(),
+                unaddressable: false,
                 is_directory: name.ends_with('/'),
                 is_symlink: false,
                 size: Some(10),
