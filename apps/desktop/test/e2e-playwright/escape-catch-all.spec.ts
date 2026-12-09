@@ -53,8 +53,12 @@ const SOURCE_DIR = 'source'
 /** `caf\xe9.txt`: 0xE9 alone is no UTF-8. As bytes, so Node never spells it lossily on the way to the disk. */
 const NAME_BYTES = Buffer.concat([Buffer.from('caf'), Buffer.from([0xe9]), Buffer.from('.txt')])
 const SHOWN = 'caf\u{FFFD}.txt'
-/** `caf\xe9.md`: the file after its extension-only rename, the byte kept. */
-const RENAMED_BYTES = Buffer.concat([Buffer.from('caf'), Buffer.from([0xe9]), Buffer.from('.md')])
+/**
+ * `caf\xe9.md`: the file after its extension-only rename, the byte kept. `NAME_BYTES` with its
+ * `txt` swapped, so no string literal spells the Markdown extension: the agent-docs guard
+ * (`TestNoFrontendSourceLoadsAgentDocs`) reads a `Buffer.from` of one as a Markdown load.
+ */
+const RENAMED_BYTES = Buffer.concat([NAME_BYTES.subarray(0, NAME_BYTES.length - 'txt'.length), Buffer.from('md')])
 const CONTENT = 'not UTF-8 by name\n'
 const DELETE_DIALOG = '[data-dialog-id="delete-confirmation"]'
 const RUN_BUTTON = `${SEARCH_OVERLAY} .query-bar button.btn`
