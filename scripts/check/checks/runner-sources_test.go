@@ -169,7 +169,8 @@ func TestRunnerCoreCoversWhatTheExecutorReaches(t *testing.T) {
 		"CargoFuzzVersion": "printed by `--print-cargo-fuzz-version` for the write-sequences job's cargo-fuzz install; no check run touches it",
 		// The lanes read the value it prints through `rustTestScopeFromEnv`, in the same file, so
 		// every lane that honors the scope already fingerprints it.
-		"ComputeRustTestScope": "printed by `--print-rust-test-scope` for CI to hand the Rust test lanes; no check run calls it",
+		"ComputeRustTestScope": "printed by `--print-rust-test-scope` for CI to hand the Rust test lanes, and set the same way by `pre-land --with-fixtures`; no check run calls it, and a narrowed run records no cache entry",
+		"RustTestScope":        "the type `ComputeRustTestScope` returns; `pre-land` reads its packages for a hint, so same path, same reasoning",
 		"HostCargoLaneArgs":    "printed by `--print-host-cargo-args` for the Windows test job's own cargo calls; every lane that calls it fingerprints `cargo-workspace.go` through its own `Run`",
 		"BuildDocGraph":        "the `--docs-graph` renderer, which draws a diagram instead of running checks",
 		"DocGraph":             "the type that renderer hands around; same path, same reasoning",

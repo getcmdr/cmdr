@@ -30,7 +30,10 @@ Lead's guardrails, learned the hard way:
 - **Strip milestone tags before merging.** "M1", "Milestone 3", "Phase 2" leak into comments, `reason` strings, test
   helper names, and `CLAUDE.md` text; `rg -n '\b(M[0-9][a-z]?|Milestone\s*[0-9]|Phase\s*[0-9])\b' <touched paths>` finds
   them, and each becomes a descriptive name ("the watcher", "the hook contract"). The plan file keeps its own.
-- **Only the lead lands** (`scripts/land/CLAUDE.md`): a subagent can't wait out CI.
+- **The lead decides when a branch lands; an agent with an open PR lands it itself** with `pnpm land` once told to, so
+  the lead never relands its commits from another branch (that opened a duplicate PR and a second CI run four times by
+  2026-12-09; `pnpm land` now adopts such a PR, `scripts/land/DETAILS.md` § Decision: adopt the open PR that carries the
+  same commits).
 - **A branch with a green land run lands as it is, one by one.** `pnpm land` on it skips the rebase and has GitHub merge
   it onto whatever `main` is now, with no new CI run (`scripts/land/DETAILS.md` § Decision: land a pushed head as it
   is). Batching it would throw that green away.
@@ -47,6 +50,16 @@ Lead's guardrails, learned the hard way:
   to a path computed at runtime ("names git in a form too complex to verify", seen 2026-11-12). Nothing here can relax
   it, so split the command up; to read another branch, name it (`git show <branch>:<path>`) from the agent's own
   worktree.
+
+Every brief carries these, since each cost a CI round trip when left out:
+
+- **Every added or changed E2E spec runs for real before a push** (Linux Docker for the Linux suite). A "not run" in a
+  report needs a reason.
+- **Long commands run in the foreground** with Bash `timeout` 600000, as `cmd > log 2>&1; echo "EXIT=$?" >> log`. Never
+  end the turn while your own command runs. A command that got backgrounded: wait with
+  `until grep -q '^EXIT=' log; do sleep 15; done`. A background command never wakes a subagent.
+- **`pnpm check pre-land` before pushing** (`pnpm land -no-wait`).
+- **An agent with an open PR lands it itself** with `pnpm land`, once the lead says so.
 
 ## Fan-out sweeps (parallel research or generation over a list)
 

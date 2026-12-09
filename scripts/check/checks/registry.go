@@ -76,6 +76,21 @@ var AllChecks = []CheckDefinition{
 		Run:          RunClippyMimalloc,
 	},
 	{
+		ID:          "desktop-rust-clippy-e2e-features",
+		CpuWeight:   8,
+		Nickname:    "clippy-e2e-features",
+		DisplayName: "clippy with the E2E features",
+		App:         AppDesktop,
+		Tech:        "🦀 Rust",
+		// Slow: a build directory of its own, cold on a fresh machine, so only
+		// `pnpm check pre-land` (and naming it) pays for it.
+		IsSlow:    true,
+		NotInCI:   "CI's E2E lanes build the app with these same features, so a break there is already red in CI; this lane catches it before the push, through `pnpm check pre-land`",
+		DependsOn: []string{"desktop-rust-clippy"},
+		Inputs:    inputs(rustCompileInputs, []string{"clippy.toml"}),
+		Run:       RunClippyE2EFeatures,
+	},
+	{
 		ID:          "desktop-rust-rustdoc",
 		CpuWeight:   4,
 		Nickname:    "rustdoc",

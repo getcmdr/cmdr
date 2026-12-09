@@ -47,6 +47,8 @@ type cliFlags struct {
 	onlySlow          bool
 	fast              bool
 	preRelease        bool // run only the IsPreRelease checks (before a release tag, and nightly in CI)
+	preLand           bool // the `pre-land` preset: `--fast` plus what CI catches beyond it, scoped to the branch (`preland.go`)
+	withFixtures      bool // with `pre-land`: add the Docker fixture lane, scoped to the branch's crates
 	failFast          bool
 	noLog             bool
 	quiet             bool   // the default: collapse passing checks into a one-line count; stream only warns, failures, skips, and changes. `-v` turns it off
@@ -165,6 +167,7 @@ func main() {
 	}
 
 	checksToRun = applyLaneFilters(checksToRun, flags)
+	checksToRun = scopePreLand(rootDir, flags, checksToRun)
 
 	// Plan the input-fingerprint cache BEFORE pnpm install and fixture bring-up, so
 	// a run whose container/node checks are all cache hits never starts containers
@@ -230,10 +233,10 @@ func ensurePnpmIfNeeded(ctx *checks.CheckContext, checksToRun []checks.CheckDefi
 // lane rules, in the established order. Extracted from main() to keep it under
 // the gocyclo threshold.
 func applyLaneFilters(checksToRun []checks.CheckDefinition, flags *cliFlags) []checks.CheckDefinition {
-	checksToRun = checks.FilterDisabledChecks(checksToRun, flags.checkNames)
+	checksToRun = checks.FilterDisabledChecks(checksToRun, laneFilterNames(flags))
 	checksToRun = checks.FilterPreReleaseChecks(checksToRun, flags.preRelease, flags.checkNames)
 	checksToRun = checks.FilterSlowChecks(checksToRun, flags.includeSlow)
-	checksToRun = checks.FilterCIOnlyChecks(checksToRun, flags.ciMode, flags.checkNames)
+	checksToRun = checks.FilterCIOnlyChecks(checksToRun, flags.ciMode, laneFilterNames(flags))
 	checksToRun = checks.FilterFastChecks(checksToRun, flags.fast, flags.checkNames)
 	return filterOnlySlow(checksToRun, flags.onlySlow)
 }
@@ -291,7 +294,7 @@ func setupStackOrchestratorIfNeeded(rootDir string, checksToRun []checks.CheckDe
 // positional selectors (and by --app / the group flags). ValidateCheckNames
 // rejects any check ID/nickname that would shadow one, because positional
 // resolution tries check names first.
-var reservedSelectorNames = []string{"desktop", "website", "api-server", "dashboard", "scripts", "crates", "rust", "svelte", "go"}
+var reservedSelectorNames = []string{"desktop", "website", "api-server", "dashboard", "scripts", "crates", "rust", "svelte", "go", preLandSelector}
 
 // parseFlags parses command-line flags and positional selectors (check
 // names, app names, and tech groups, in any order and mix; commas work too).
@@ -314,6 +317,7 @@ func parseFlags(args []string) (*cliFlags, error) {
 		onlySlow          = fs.Bool("only-slow", false, "Run only slow checks")
 		fast              = fs.Bool("fast", false, "Run only the curated fast pre-commit check set")
 		preRelease        = fs.Bool("pre-release", false, "Run only the pre-release gates (release.sh runs them before tagging)")
+		withFixtures      = fs.Bool("with-fixtures", false, "With pre-land: add the Docker fixture lane, scoped to the crates the branch touches")
 		failFast          = fs.Bool("fail-fast", false, "Stop on first failure")
 		noLog             = fs.Bool("no-log", false, "Disable CSV stats logging")
 		allowMain         = fs.Bool("allow-main", false, "Allow running in the main clone instead of a worktree")
@@ -358,17 +362,18 @@ func parseFlags(args []string) (*cliFlags, error) {
 	}
 
 	flags := &cliFlags{
-		rustOnly:   *rustOnly || *rustOnly2,
-		svelteOnly: *svelteOnly || *svelteOnly2,
-		goOnly:     *goOnly || *goOnly2,
-		appNames:   appNames,
-		checkNames: checkNames,
-		ciMode:     *ciMode,
-		onlySlow:   *onlySlow,
-		fast:       *fast,
-		preRelease: *preRelease,
-		failFast:   *failFast,
-		noLog:      *noLog || *ciMode,
+		rustOnly:     *rustOnly || *rustOnly2,
+		svelteOnly:   *svelteOnly || *svelteOnly2,
+		goOnly:       *goOnly || *goOnly2,
+		appNames:     appNames,
+		checkNames:   checkNames,
+		ciMode:       *ciMode,
+		onlySlow:     *onlySlow,
+		fast:         *fast,
+		preRelease:   *preRelease,
+		withFixtures: *withFixtures,
+		failFast:     *failFast,
+		noLog:        *noLog || *ciMode,
 		// Quiet is the default; `-v` / `--verbose` opts into the per-check lines.
 		// CI is verbose unconditionally: log volume is free there, and a collapsed
 		// run is much harder to debug after the fact from a job log.
@@ -395,24 +400,13 @@ func parseFlags(args []string) (*cliFlags, error) {
 		return nil, err
 	}
 
-	// Named checks (positional or --check) run even when slow, same escape
-	// hatch as before; group/app selectors keep the default lanes.
-	flags.includeSlow = *includeSlow || *onlySlow || len(flags.checkNames) > 0
-
+	// Named checks (positional or --check) run even when slow, and so do the
+	// pre-land preset's hand-picked lanes; group/app selectors keep the default lanes.
+	flags.includeSlow = slowIncluded(flags, *includeSlow || *onlySlow)
+	if err := validatePreLandFlags(flags); err != nil {
+		return nil, err
+	}
 	return flags, nil
-}
-
-// validateLaneFlags rejects lane flags that contradict each other: `--fast` and
-// `--pre-release` each name a lane of their own, and neither combines with the
-// slow lanes or with the other.
-func validateLaneFlags(fast, slow, preRelease bool) error {
-	if fast && slow {
-		return errors.New("--fast is mutually exclusive with --include-slow / --only-slow")
-	}
-	if preRelease && (fast || slow) {
-		return errors.New("--pre-release is a lane of its own: it doesn't combine with --fast / --include-slow / --only-slow")
-	}
-	return nil
 }
 
 // applyPositionalSelectors classifies each positional token (splitting on
@@ -487,6 +481,8 @@ func applySelector(flags *cliFlags, name string) bool {
 		flags.svelteOnly = true
 	case "go":
 		flags.goOnly = true
+	case preLandSelector:
+		flags.preLand = true
 	default:
 		return false
 	}
@@ -702,6 +698,7 @@ func showUsage() {
 	fmt.Println("    --only-slow              Run only slow checks")
 	fmt.Println("    --fast                   Run only the curated fast pre-commit check set")
 	fmt.Println("    --pre-release            Run only the pre-release gates (release.sh runs them before tagging)")
+	fmt.Println("    --with-fixtures          With pre-land: add the Docker fixture lane, scoped to the branch's crates")
 	fmt.Println("    --fresh                  Bypass the input-fingerprint cache: run everything selected, then refresh it")
 	fmt.Println("                             (named checks run fresh anyway, except svelte-tests-related and eslint-typecheck-*)")
 	fmt.Println("    --exact                  Run only the selected checks, without the doc lanes a scoped run adds")
@@ -732,6 +729,7 @@ func showUsage() {
 	fmt.Println("    pnpm check website -v            # Run website checks, one line per check")
 	fmt.Println("    pnpm check --include-slow        # Include slow checks")
 	fmt.Println("    pnpm check --fast                # Pre-commit lane (fastest)")
+	fmt.Println("    pnpm check pre-land              # Before pnpm land: --fast plus what CI catches beyond it, scoped to the branch")
 	fmt.Println("    pnpm check --ci --fail-fast      # CI mode, stop on first failure")
 	fmt.Println()
 	fmt.Println("Available checks:")

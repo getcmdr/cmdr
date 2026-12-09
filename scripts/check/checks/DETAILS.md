@@ -2502,7 +2502,9 @@ Checks by app and tech:
   (`mcp` imports no `agent`, `tools` imports no `mcp`, and `tools` imports only the `agent` modules on its list),
   rustfmt, clippy, finder-extension-compile (macOS only: both slices of the Swift Finder extension through
   `build.sh compile`, in the macOS lane), clippy-mimalloc (pre-release lane, macOS only, CI nightly; clippy with
-  `cmdr/mimalloc` in a private target dir, so the global-allocator path macOS doesn't ship can't rot), rustdoc
+  `cmdr/mimalloc` in a private target dir, so the global-allocator path macOS doesn't ship can't rot),
+  clippy-e2e-features (slow, local: `-p cmdr` with `virtual-mtp`, `smb-e2e`, and `playwright-e2e` in a private target
+  dir, the E2E builds' feature set, run by `pnpm check pre-land`), rustdoc
   (`cargo doc --all-features --document-private-items` over every first-party member, with every doc lint in
   `rustdocDeniedLints` denied and any leftover warning failing the check too; the vendored fork is skipped because
   `--all-features` turns on two mutually exclusive arms there), cargo-deny, cargo-machete, cargo-udeps (CI-only), fuzz

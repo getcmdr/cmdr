@@ -10,8 +10,7 @@ import (
 // selectChecks determines which checks to run based on flags.
 // Selectors are additive: `pnpm check clippy svelte` runs clippy plus all Svelte checks.
 func selectChecks(flags *cliFlags) ([]checks.CheckDefinition, error) {
-	hasFilter := len(flags.checkNames) > 0 || len(flags.appNames) > 0 || flags.rustOnly || flags.svelteOnly || flags.goOnly
-	if !hasFilter {
+	if !flags.hasSelector() {
 		return checks.AllChecks, nil
 	}
 
@@ -49,9 +48,16 @@ func selectChecks(flags *cliFlags) ([]checks.CheckDefinition, error) {
 	if flags.goOnly {
 		addUnique(checks.GetChecksByTech(checks.AppScripts, "🐹 Go"))
 	}
+	addUnique(preLandSelection(flags))
 	addUnique(scopedRunLanes(flags))
 
 	return result, nil
+}
+
+// hasSelector reports whether the run names anything (a check, an app, a tech
+// group, or the pre-land preset); a bare run selects every check.
+func (flags *cliFlags) hasSelector() bool {
+	return len(flags.checkNames) > 0 || len(flags.appNames) > 0 || flags.rustOnly || flags.svelteOnly || flags.goOnly || flags.preLand
 }
 
 // scopedRunLanes is the cheap whole-repo doc and size lanes a scoped local run

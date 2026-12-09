@@ -234,14 +234,14 @@ func landOnce(r runner, cfg config) error {
 	}
 	if landedMeanwhile(commits) {
 		say("%s reached origin/main while this run was starting (another land of it finished), so there is nothing left to land.", state.branch)
-		return finish(r, state.branch)
+		return finish(r, state.remote())
 	}
 	if cfg.squash && needsSquash(commits, cfg.message) {
 		if err := squash(r, commits, cfg.message); err != nil {
 			return err
 		}
 	}
-	pr, head, started, err := publish(r, state.branch, cfg)
+	pr, head, started, err := publish(r, state, cfg)
 	if err != nil {
 		return err
 	}
@@ -258,14 +258,16 @@ func landOnce(r runner, cfg config) error {
 	if err := landGreen(r, pr, head, state.hasMerges, cfg); err != nil {
 		return err
 	}
-	return finish(r, state.branch)
+	return finish(r, state.remote())
 }
 
 // publish pushes the branch and opens its PR, or reuses the open one, and returns the PR, the SHA
 // on origin, and how many CI runs that started on it (`runsToAwait`). `-no-wait` is a milestone
 // push, which runs light, so a `land` label left by an earlier land comes off before the push; a
-// land adds the label after, once those runs are listed (`askToLand`).
-func publish(r runner, branch string, cfg config) (pullRequest, string, int, error) {
+// land adds the label after, once those runs are listed (`askToLand`). An adopting land pushes to
+// the adopted PR's branch instead, and so reuses that PR (`adopt.go`).
+func publish(r runner, state branchState, cfg config) (pullRequest, string, int, error) {
+	branch := state.remote()
 	head, err := r.git("rev-parse", "HEAD")
 	if err != nil {
 		return pullRequest{}, "", 0, err
@@ -275,7 +277,12 @@ func publish(r runner, branch string, cfg config) (pullRequest, string, int, err
 			return pullRequest{}, "", 0, err
 		}
 	}
-	head, pushed, err := pushBranch(r, branch, head)
+	var pushed bool
+	if state.adopted.adopted() {
+		head, pushed, err = pushAdopted(r, state.adopted, head)
+	} else {
+		head, pushed, err = pushBranch(r, branch, head)
+	}
 	if err != nil {
 		return pullRequest{}, "", 0, err
 	}
@@ -340,6 +347,9 @@ func readState(r runner, cfg config) (branchState, error) {
 		hasMerges: merges != "",
 		tagged:    r.tagged("origin/main..HEAD"),
 	}
+	if state.adopted, err = adoptionFor(r, state); err != nil {
+		return branchState{}, err
+	}
 	if based || state.landed || branch == "" || cfg.merge {
 		return state, nil
 	}
@@ -351,7 +361,7 @@ func readState(r runner, cfg config) (branchState, error) {
 		state.squashing = needsSquash(commits, cfg.message)
 	}
 	if !state.squashing {
-		state.pushed = readPushedHead(r, branch, cfg)
+		state.pushed = readPushedHead(r, state.remote(), cfg)
 	}
 	return state, nil
 }

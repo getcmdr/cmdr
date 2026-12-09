@@ -36,6 +36,17 @@ type branchState struct {
 	// squashing: `-squash` would rewrite the branch (`needsSquash`). Its soft reset onto a moved
 	// `main` would revert `main`'s new commits, so a squashing land always rebases first.
 	squashing bool
+	// adopted: the open PR whose branch this land pushes to and lands, since it already carries
+	// HEAD's commits (`findAdoption`); zero when the land uses its own branch.
+	adopted adoption
+}
+
+// remote is the branch on origin this land pushes to: the adopted PR's, else its own.
+func (s branchState) remote() string {
+	if s.adopted.adopted() {
+		return s.adopted.branch
+	}
+	return s.branch
 }
 
 // pushedHead is GitHub's view of a HEAD that's already origin's branch.

@@ -214,6 +214,30 @@ func (data *RepoFingerprintData) PatternsFor(def *CheckDefinition) []string {
 	return patterns
 }
 
+// Touches reports whether any of paths (repo-relative) is in the check's full
+// input set (`PatternsFor`). `pnpm check pre-land` uses it to drop the lanes a
+// branch can't affect.
+func (data *RepoFingerprintData) Touches(def *CheckDefinition, paths []string) bool {
+	patterns := data.PatternsFor(def)
+	for _, p := range paths {
+		if matchesAny(p, patterns) {
+			return true
+		}
+	}
+	return false
+}
+
+// BranchChangedPaths is every path the branch changed since `BranchBase`:
+// committed, staged, dirty, and untracked, a move counting as both paths. The
+// Rust test scope reads the same list (`changedPathsSince`).
+func BranchChangedPaths(rootDir string) ([]string, error) {
+	base, err := BranchBase(rootDir)
+	if err != nil {
+		return nil, err
+	}
+	return changedPathsSince(rootDir, base)
+}
+
 // FingerprintFor computes the fingerprint of a single check's input set against
 // the shared repo data. The input set is the check's Inputs plus GlobalInputs.
 // The fingerprint is stable for an identical tree and changes on any content,

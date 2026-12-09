@@ -108,6 +108,7 @@ var rustCargoLanes = map[string]string{
 	"desktop-rust-rustfmt":              "`cargo fmt --all`",
 	"desktop-rust-clippy":               "`--workspace` via CargoSelectionArgs",
 	"desktop-rust-clippy-mimalloc":      "`--workspace` via CargoSelectionArgs, with `cmdr/mimalloc` in a private target dir",
+	"desktop-rust-clippy-e2e-features":  "`-p cmdr` with the app's E2E features, in a private target dir; the default clippy lane already sweeps the workspace, and only the app crate's feature-gated code is new here",
 	"desktop-rust-windows-breaks":       "`-p` each member that builds on Linux but isn't declared for Windows, in one `--keep-going` check; the complement of what `desktop-rust-clippy` selects on a Windows host, and a report, not a sweep",
 	"desktop-rust-rustdoc":              "every first-party member named explicitly; the vendored fork is skipped, since `--all-features` turns on two mutually exclusive arms there",
 	"desktop-rust-cargo-deny":           "reads the whole `cargo metadata` graph from the workspace root",

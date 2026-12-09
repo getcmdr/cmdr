@@ -1,6 +1,6 @@
 # Check runner
 
-Go CLI running the monorepo's 169 checks in parallel with dependency ordering, via `pnpm check` at the repo root.
+Go CLI running the monorepo's 170 checks in parallel with dependency ordering, via `pnpm check` at the repo root.
 Authoring a check: `checks/CLAUDE.md`.
 
 ## Module map
@@ -13,6 +13,8 @@ Authoring a check: `checks/CLAUDE.md`.
 
 - **Run from repo root via `pnpm check`.** A named check runs even if slow, CI-only, or disabled; an app or group
   selector keeps the default lanes.
+- **`pnpm check pre-land` runs before a push**: `--fast` plus the lanes CI caught beyond it, cache-aware, minus those
+  the branch can't touch; `--with-fixtures` adds Docker (`DETAILS.md` § "The pre-land preset").
 - **Named runs skip the cache, except `CachedWhenNamed` lanes** (`svelte-tests-related`, both `eslint-typecheck-*`):
   those print `OK (cached)` on identical inputs. `--fresh` forces a real run.
 - **Checks refuse to run in the main clone** (the auto-fixers rewrite tracked files): `--ci` is exempt, `--allow-main`

@@ -52,6 +52,8 @@ log").
 - **`--only-slow`**: Run only slow checks
 - **`--fast`**: Run only the curated fast pre-commit check set. Errors out with `--include-slow` / `--only-slow`; named
   checks bypass both
+- **`pre-land`** (positional): `--fast` plus what CI catches beyond it, scoped to the branch (§ "The pre-land preset").
+  **`--with-fixtures`** adds the Docker fixture lane to it
 - **`--fresh`**: Bypass the input-fingerprint cache: run everything selected, then refresh it. The way to re-run a named
   `CachedWhenNamed` lane on unchanged inputs
 - **`--exact`**: Run only the selected checks, without the whole-repo doc lanes a scoped run adds (§ "Scoped runs")
@@ -205,6 +207,8 @@ pnpm check [flags]
 
 - **`main.go`**: Entry point: flag parsing, root dir discovery, pnpm gating, runner delegation
 - **`select.go`**: Check selection: named checks, app and tech selectors, and the doc lanes a scoped run adds
+- **`preland.go`**: the `pre-land` preset and its branch scoping (§ "The pre-land preset"); `lane_flags.go` rejects lane
+  flags that don't combine
 - **`runner.go`**: Parallel executor: CPU-weighted admission gate, dependency graph, fail-fast, live TTY status line
 - **`graph.go`**: `--graph` renderer: dependency forest with CPU weights, size lanes, and median wall-time from the
   stats CSV (tree / mermaid / dot)
@@ -882,6 +886,33 @@ A check shows "BLOCKED" when its dependency failed. Fix the dependency first.
 ### Check needs a tool installed
 
 Use `CommandExists()` to check if a tool is installed, and auto-install if possible via `EnsureGoTool`.
+
+## The pre-land preset
+
+`pnpm check pre-land` (`preland.go`) is the run before `pnpm land` / a push: the `--fast` set plus `preLandChecks`, each
+a lane that went red in CI after a green `--fast` (one night, up to 2026-12-09): both `eslint-typecheck-*`,
+`svelte-check`, `svelte-tests-related`, clippy on macOS, Linux, and Windows, `clippy-e2e-features`, `module-cycles`,
+`fuzz-compile`, `mutant-records`, both `app-path-*` scanners, `index-isolation`, `demo-wasm`, `go-tests`, and
+`bindings-fresh`.
+
+- **A lane selection, never a named run.** Its lanes pass the named-only, slow, and CI-only filters the way named checks
+  do (`laneFilterNames`), but `checkNames` stays empty, so every lane reads the cache: a second pre-land on the same
+  tree is all `OK (cached)`.
+- **Scoped to the branch.** `scopePreLand` drops each preset lane whose full input set (`PatternsFor`, the same set the
+  fingerprint reads) holds none of `BranchChangedPaths` (since `BranchBase`, dirty and untracked included). Such a lane
+  can only repeat `main`'s green, so a docs-only branch builds no Rust; a Go-only one runs `go-tests` and the fast set.
+  The `--fast` set and anything named stay. If git can't say what changed, nothing is dropped. Gotcha: a branch that
+  edits the runner core (`GlobalInputs`, like `scripts/check/*.go`) touches every lane, so its pre-land runs them all
+  (13 min on the branch that added the preset, 2026-12-09); that's the fail-closed side, matching CI.
+- **Decision: the fixture lane is opt-in (`--with-fixtures`).** Why: `desktop-rust-integration-tests` starts five Docker
+  stacks (machine-wide leases other agents share) and a full nextest build, and its inputs are the whole Rust tree, so
+  "run it when a backend changed" isn't expressible per lane; it would start every stack on any Rust edit. Instead,
+  without the flag, pre-land prints a nudge when the branch's Rust test scope reaches a backend the stacks serve
+  (`fixtureBackendCrates`); with it, the lane runs under `CMDR_RUST_TEST_SCOPE` for the branch's crates (a narrowed run
+  writes no cache entry, `checks/DETAILS.md` § "The Rust test scope").
+- **Decision: `pnpm land` doesn't run it.** Why: land rebases onto a moved `main` first, which changes every Rust lane's
+  fingerprint, so it would rebuild clippy three times on most lands, on the shared Mac, right before CI runs the full
+  suite anyway. The run belongs to whoever pushes, before `pnpm land -no-wait` (`docs/guides/multi-agent-refactors.md`).
 
 ## Key decisions
 

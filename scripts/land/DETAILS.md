@@ -75,6 +75,24 @@ multi-agent batch with verbose messages reaches it). Past that, `prBody` lists t
 messages are in the commits, and cuts even that list on a rune boundary if it has to. It measures BYTES, never fewer
 than characters however GitHub counts them, so the fallback is never one character too long. Pinned in `state_test.go`.
 
+## Decision: adopt the open PR that carries the same commits
+
+A branch with no open PR of its own whose commits an open PR already carries lands THAT PR (`adopt.go`): the lead copied
+an agent's commits into its own worktree, and opening a second PR ran CI twice for one change (#1835/#1837, #1839/#1840,
+#1844–#1845/#1846, #1849/#1851, 2026-12-09). `findAdoption` lists open PRs into `main` and matches first by head
+(`headRefOid == HEAD`, which is also how a re-run finds the PR it pushed to), then by patch-ids: the commits past
+`origin/main` on each PR head, through `git patch-id --stable`, as a multiset with an equal commit count. Heads this
+clone lacks come in one fetch of `refs/pull/<n>/head`.
+
+- One match from this repo: `pushAdopted` pushes `HEAD:<its branch>` with `--force-with-lease=<branch>:<matched SHA>`.
+  The explicit lease, never the bare one plus `--force-if-includes`: the PR's commits are patch-identical but never in
+  this branch's history, so the backstop would always refuse. The rest of the land (label, CI, land, tidy-up) runs on
+  that branch and PR; the local branch never reaches origin.
+- A fork's PR, several matches, or a lease failure (the branch moved since the match): stop naming the PR(s)
+  (`errAdoptAmbiguous`). Guessing would leave the others open, and a fork's branch can't take the push.
+- A superset doesn't match: a lead branch combining two agent PRs (#1844–#1845) still opens its own PR. Close the
+  agents' PRs after it lands, or better, have each agent land its own (`docs/guides/multi-agent-refactors.md`).
+
 ## Decision: idempotent, no state of its own
 
 Each run reads the branch and GitHub and picks up from there (`nextStartStep`, `ciVerdict`): an already-pushed branch
