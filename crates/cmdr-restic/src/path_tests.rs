@@ -174,3 +174,12 @@ fn a_literal_escape_range_name_survives_in_the_text_an_error_names() {
     let path = AppPathBuf::from_listed_text(text, PathFlavor::Posix).expect("a listed path");
     assert_eq!(text_of(&path), text);
 }
+
+/// The same for a row's text: a child joined typed under a folder literally named with an
+/// escape-range code point keeps that code point, ❌ never U+FFFD.
+#[test]
+fn a_child_under_a_literal_escape_range_folder_keeps_its_folder_name() {
+    let dir =
+        AppPathBuf::from_listed_text("/Volumes/testshare/caf\u{10FEE9}", PathFlavor::Posix).expect("a listed path");
+    assert_eq!(child_text(&dir, "x"), "/Volumes/testshare/caf\u{10FEE9}/x");
+}

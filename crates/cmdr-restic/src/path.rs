@@ -110,14 +110,14 @@ pub(crate) fn child(dir: &AppPath, name: &str) -> AppPathBuf {
 /// bridge folder (a trailing `/`, a `scheme:/` route root) and a name a hostile
 /// repo stores (`a/b`, `..`) keep the row they had.
 pub(crate) fn child_text(dir: &AppPath, name: &str) -> String {
-    let joined = if dir.is_canonical()
+    if dir.is_canonical()
         && let Ok(plain) = AppName::from_app_spelling(name)
         && let Ok(joined) = dir.join(plain)
     {
-        joined.wire().into_owned()
-    } else {
-        posix_join_text(&dir.wire(), name)
-    };
+        // The typed path's text already spells a literal escape-range code point back.
+        return text_of(&joined);
+    }
+    let joined = posix_join_text(&dir.wire(), name);
     match spelled(&joined) {
         Cow::Borrowed(_) => joined,
         Cow::Owned(literal) => literal,
