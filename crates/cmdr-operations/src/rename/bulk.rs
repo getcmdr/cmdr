@@ -289,12 +289,11 @@ impl crate::Operations {
                 if uses_local_paths {
                     for (row, outcome) in rows_for_task.iter().zip(run.outcomes.iter()) {
                         if *outcome == BulkRenameOutcome::Done && row.source != row.destination {
-                            let ends = StdEnds::of(row);
                             super::notify_rename_in_listing(
                                 ops.host(),
                                 &volume_id_for_task,
-                                &ends.source,
-                                &ends.destination,
+                                &row.source,
+                                &row.destination,
                             )
                             .await;
                         }

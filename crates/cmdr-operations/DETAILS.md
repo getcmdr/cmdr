@@ -1283,6 +1283,9 @@ identical-looking twin beside the user's entry.
   (`look_alike.rs::folder_and_name`, `twin_path::folder_of_app` for the bulk rows, their names via `label_of`): on
   Windows `Path` read a POSIX volume's `/share/a\b.txt` as `b.txt` in `/share/a`, so a rename or bulk rename to it
   landed in that other folder, a bulk row to it was refused as changing folders, and a share that refuses `\` passed it.
+  Local root renames skip all of it. A target that matched the SOURCE in another case (Samba and a QNAP fold case) is
+  settled from the same listing (`ListedFolders::entries_in`): source's name listed, target's not, so it's a case-only
+  rename of one file and F2 asks nothing.
 - **❗ A name a person TYPED reads through the literal door** (Decision/Why, #1236): a new folder's or file's name and a
   numbered create's stem go through `wire_paths::typed_child` (`AppNameBuf::from_typed`, in the volume's alphabet,
   `Operations::namer_of_volume`), a rename's through `RenameTarget::edited` (`AppNameBuf::from_edit` over the source's
@@ -1290,10 +1293,11 @@ identical-looking twin beside the user's entry.
   (`app_child` is the door for a name a LISTING spelled). The create keeps that typed path, ❌ never the look-alike
   check's `std::path` one read back, and a respell (`look_alike::spelled_new_path`, the bulk plan's `spelled_new`)
   re-enters its native text through the native door (`wire_paths::seam_native_child`, `from_native_text` in the host's
-  alphabet): read as app spelling, `x\u{10FEE9}` became `x\xE9`. Pinned by `typed_new_name_tests.rs`. Local root renames
-  skip all of it. A target that matched the SOURCE in another case (Samba and a QNAP fold case) is settled from the same
-  listing (`ListedFolders::entries_in`): source's name listed, target's not, so it's a case-only rename of one file and
-  F2 asks nothing.
+  alphabet): read as app spelling, `x\u{10FEE9}` became `x\xE9`. Pinned by `typed_new_name_tests.rs`.
+- **A local rename hands the pane its names in app spelling** (`rename.rs::notify_rename_in_listing`, the single and the
+  bulk rename): each end's `AppName::wire()`, ❌ never the native name's `to_string_lossy`. The volume's patch re-stats
+  the name it's handed, so a lossy spelling (`caf\u{FFFD}.md`) stat'ed another file, found nothing, and left the pane
+  stale until the watcher re-read it. Pinned by `rename_listing_patch_tests.rs`.
 - **Respelling can land on an exact name.** `place_new_entry` answers `Free(spelled)` when the folder holds the SPELLED
   name byte for byte (`among` treats an exact entry as "no look-alike"); a create or rename then hears the backend's
   `AlreadyExists`. A write that would REPLACE silently instead must ask `look_alike_in` with the ASKED name, which finds

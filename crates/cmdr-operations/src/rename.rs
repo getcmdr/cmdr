@@ -364,7 +364,7 @@ async fn rename_managed_inner(
                 // Notify the listing cache about the rename (the volume path does
                 // this itself via `notify_mutation`; the local path must do it
                 // explicitly).
-                notify_rename_in_listing(host, &volume_id, &from, &to).await;
+                notify_rename_in_listing(host, &volume_id, &from_app, &to_app).await;
                 Ok(())
             }
         })
@@ -612,8 +612,13 @@ fn rename_descriptor(from: &Path, to: &Path, volume_id: &str, on_local_disk: boo
     }
 }
 
-/// Notifies the listing cache about a rename via the volume's `notify_mutation`.
-async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from: &Path, to: &Path) {
+/// Notifies the listing cache about a rename via the volume's `notify_mutation`, naming each
+/// end by its app spelling (`AppName::wire`), the text a row and the volume's patch read a
+/// name as. ❗ ❌ Never the native name's `to_string_lossy`: the patch re-stats the name it's
+/// handed, so a lossy or re-read spelling (`caf\u{FFFD}.md`, or a literal U+10FEE9 read back
+/// as the byte `E9`) stats another file, finds nothing, and leaves the pane stale until the
+/// watcher re-reads it.
+async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from: &AppPath, to: &AppPath) {
     use cmdr_fs::volume::MutationEvent;
 
     // Plain `get`, not `resolve`: a rename INSIDE an archive is rejected upstream,
@@ -624,39 +629,32 @@ async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from
         None => return,
     };
 
-    if let (Some(from_parent), Some(from_name), Some(to_name)) = (from.parent(), from.file_name(), to.file_name()) {
-        let from_parent_app = AppPath::legacy_unchecked(from_parent);
-        if from.parent() == to.parent() {
-            // Same-directory rename
-            volume
-                .notify_mutation(
-                    volume_id,
-                    &from_parent_app,
-                    MutationEvent::Renamed {
-                        from: from_name.to_string_lossy().to_string(),
-                        to: to_name.to_string_lossy().to_string(),
-                    },
-                )
-                .await;
-        } else {
-            // Cross-directory move
-            volume
-                .notify_mutation(
-                    volume_id,
-                    &from_parent_app,
-                    MutationEvent::Deleted(from_name.to_string_lossy().to_string()),
-                )
-                .await;
-            if let Some(to_parent) = to.parent() {
-                volume
-                    .notify_mutation(
-                        volume_id,
-                        &AppPath::legacy_unchecked(to_parent),
-                        MutationEvent::Created(to_name.to_string_lossy().to_string()),
-                    )
-                    .await;
-            }
-        }
+    let (Some(from_parent), Some(from_name), Some(to_parent), Some(to_name)) =
+        (from.parent(), from.file_name(), to.parent(), to.file_name())
+    else {
+        return;
+    };
+    let (from_name, to_name) = (from_name.wire().into_owned(), to_name.wire().into_owned());
+    if from_parent == to_parent {
+        // Same-directory rename
+        volume
+            .notify_mutation(
+                volume_id,
+                from_parent,
+                MutationEvent::Renamed {
+                    from: from_name,
+                    to: to_name,
+                },
+            )
+            .await;
+    } else {
+        // Cross-directory move
+        volume
+            .notify_mutation(volume_id, from_parent, MutationEvent::Deleted(from_name))
+            .await;
+        volume
+            .notify_mutation(volume_id, to_parent, MutationEvent::Created(to_name))
+            .await;
     }
 }
 

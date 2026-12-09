@@ -136,7 +136,7 @@
     "crates/cmdr-operations/src/named_leaves_volume_tests.rs": 1,
     "crates/cmdr-operations/src/non_utf8_name_tests.rs": 1,
     "crates/cmdr-operations/src/queued_sources.rs": 1,
-    "crates/cmdr-operations/src/rename.rs": 4,
+    "crates/cmdr-operations/src/rename.rs": 2,
     "crates/cmdr-operations/src/rename/validity.rs": 1,
     "crates/cmdr-operations/src/rollback.rs": 1,
     "crates/cmdr-operations/src/routed_writes.rs": 1,

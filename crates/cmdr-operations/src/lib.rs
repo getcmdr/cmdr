@@ -137,6 +137,8 @@ mod outage_slot;
 mod overwrite;
 mod placed_entries;
 #[cfg(test)]
+mod rename_listing_patch_tests;
+#[cfg(test)]
 mod typed_new_name_tests;
 // The engine half of "paste clipboard content as a file"; its only caller is macOS.
 #[cfg(target_os = "macos")]
