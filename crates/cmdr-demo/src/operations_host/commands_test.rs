@@ -229,7 +229,7 @@ async fn move_delete_rename_and_new_folder_reach_the_pane() {
     let renamed = call(
         &demo,
         "rename_file",
-        json!({ "from": "/Users/you/a.txt", "to": "/Users/you/z.txt", "force": false, "volumeId": "root", "initiator": "user" }),
+        json!({ "from": "/Users/you/a.txt", "editedName": "z.txt", "force": false, "volumeId": "root", "initiator": "user" }),
     )
     .await;
     assert_eq!(renamed["type"], "done", "{renamed}");
@@ -406,7 +406,7 @@ async fn a_rename_undoes() {
             &demo,
             "rename_file",
             json!({
-                "from": format!("/Users/you/{from}"), "to": format!("/Users/you/{to}"),
+                "from": format!("/Users/you/{from}"), "editedName": to,
                 "force": false, "volumeId": "root", "initiator": "user",
             }),
         )
@@ -427,19 +427,19 @@ async fn a_rename_undoes() {
     );
 }
 
-/// A forced rename "to" `/Users/you/.` or `..` is refused as the dot name it is, never read
-/// as a rename onto the folder holding the file (#1229): `demo_path` folds `/x/.` into `/x`,
-/// so the refusal reads the text first, through `RenameTarget::read`.
+/// A forced rename "to" `.` or `..` is refused as the dot name it is, never read as a rename
+/// onto the folder holding the file (#1229): the edited name is judged as the name it is
+/// (`RenameTarget::edited`), before any path could fold it away.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_forced_rename_to_a_dot_name_refuses_and_moves_nothing() {
     let (demo, events) = demo();
     open(&demo, &events, "home", "/Users/you").await;
-    for to in ["/Users/you/.", "/Users/you/..", "/Users/you/./"] {
+    for to in [".", "..", "./"] {
         let refused = demo
             .invoke(
                 "rename_file",
                 json!({
-                    "from": "/Users/you/a.txt", "to": to,
+                    "from": "/Users/you/a.txt", "editedName": to,
                     "force": true, "volumeId": "root", "initiator": "user",
                 }),
             )

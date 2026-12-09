@@ -60,15 +60,17 @@ impl DemoOperations {
             }
             "rename_file" => {
                 let a: RenameArgs = parse(command, args)?;
-                // The target through `RenameTarget::read`, as the desktop's: a new name of `.`
-                // or `..` refuses before `demo_path` could fold `/docs/.` into `/docs` (#1229).
-                let to = cmdr_operations::RenameTarget::read(&a.to, |text| self.wire_mutation_path(text));
-                let (from, to) = match (self.wire_mutation_path(&a.from), to) {
-                    (Ok(from), Ok(to)) => (from, to),
-                    (Err(refused), _) | (_, Err(refused)) => return answer(Err::<(), _>(refused)),
+                // The target is the edited name over the source's own, as the desktop's
+                // (`Operations::edited_rename_target`): `.` and `..` refuse in the rules' words.
+                let volume_id = a.volume_id.unwrap_or_else(|| self.volume_id.clone());
+                let ends = self
+                    .wire_mutation_path(&a.from)
+                    .and_then(|from| Ok((e.edited_rename_target(&from, &a.edited_name, &volume_id)?, from)));
+                let (to, from) = match ends {
+                    Ok(ends) => ends,
+                    Err(refused) => return answer(Err::<(), _>(refused)),
                 };
                 let engine = e.clone();
-                let volume_id = a.volume_id.unwrap_or_else(|| self.volume_id.clone());
                 answer(
                     reply_within(
                         MUTATION_REPLY_DEADLINE,
@@ -123,7 +125,7 @@ struct CreateArgs {
 #[serde(rename_all = "camelCase")]
 struct RenameArgs {
     from: String,
-    to: String,
+    edited_name: String,
     force: bool,
     volume_id: Option<String>,
     initiator: Initiator,

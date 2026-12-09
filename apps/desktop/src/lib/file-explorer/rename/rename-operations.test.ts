@@ -155,7 +155,7 @@ describe('a rename that copies', () => {
     expect(result).toEqual({ type: 'success', newName: 'renamed' })
     expect(renameFileSpy).toHaveBeenCalledWith(
       '/dir/notes',
-      '/dir/renamed',
+      'renamed',
       false,
       's3-1',
       'user',

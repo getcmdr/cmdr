@@ -484,6 +484,16 @@ export async function storedSpellings(volumeId: string, paths: string[]): Promis
 }
 
 /**
+ * The address the transfer box's text means. The box shows its prefill address with every
+ * escape as U+FFFD, so the text a person leaves there isn't an address: the backend maps it
+ * back against `prefill` and the sources' own names (`edited_destination`, over
+ * `AppNameBuf::from_edit`), keeping what they left untouched.
+ */
+export async function editedDestination(prefill: string, edited: string, sourcePaths: string[]): Promise<string> {
+  return commands.editedDestination(prefill, edited, sourcePaths)
+}
+
+/**
  * Creates a new directory. Resolves once it landed, however slow the volume is;
  * `wait.onStillRunning` says when it's being slow (`./mutation-reply.ts`).
  * @param parentPath - The parent directory path.

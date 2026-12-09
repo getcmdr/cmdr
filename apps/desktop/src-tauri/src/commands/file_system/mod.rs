@@ -3,6 +3,7 @@
 mod drag;
 #[cfg(any(feature = "playwright-e2e", debug_assertions))]
 mod e2e_support;
+mod edited_destination;
 mod git;
 mod listing;
 mod operations;
@@ -16,6 +17,7 @@ mod write_ops;
 pub use drag::*;
 #[cfg(any(feature = "playwright-e2e", debug_assertions))]
 pub use e2e_support::*;
+pub use edited_destination::*;
 pub use git::*;
 pub use listing::*;
 pub use operations::*;

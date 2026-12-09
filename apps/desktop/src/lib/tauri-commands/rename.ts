@@ -48,19 +48,21 @@ export async function checkRenameValidity(
 }
 
 /**
- * Renames, resolving once the rename landed however slow the volume is;
- * `wait.onStillRunning` says when it's being slow (`./mutation-reply.ts`). A
- * refusal throws typed, all the way to the surface that words it.
+ * Renames `from` to `editedName`, the text the person left in the inline editor (which
+ * showed the name's shown form): the backend builds the target over the name's own spelling
+ * (`AppNameBuf::from_edit`), so an untouched escape keeps its byte. Resolves once the rename
+ * landed however slow the volume is; `wait.onStillRunning` says when it's being slow
+ * (`./mutation-reply.ts`). A refusal throws typed, all the way to the surface that words it.
  */
 export async function renameFile(
   from: string,
-  to: string,
+  editedName: string,
   force: boolean,
   volumeId: string | undefined,
   initiator: Initiator,
   wait?: MutationWaitOptions,
 ): Promise<void> {
-  await awaitMutation(() => commands.renameFile(from, to, force, volumeId ?? null, initiator), wait)
+  await awaitMutation(() => commands.renameFile(from, editedName, force, volumeId ?? null, initiator), wait)
 }
 
 export const moveToTrash = unwrapVoidIpc(() => commands.moveToTrash, throwMutationError)

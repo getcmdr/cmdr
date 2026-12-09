@@ -129,6 +129,7 @@ export const LISTING_ENGINE_COMMANDS = [
   'check_scan_preview_status',
   'scan_volume_for_conflicts',
   'destination_write_access',
+  'edited_destination',
   'resolve_write_conflict',
   'continue_without_gone_sources',
   'answer_locked_sources',

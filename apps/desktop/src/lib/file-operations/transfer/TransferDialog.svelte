@@ -716,6 +716,9 @@
         // beats the refusal (MCP `dialog_confirm`) reaches the backend, which refuses it typed.
         // The password gate is here, not only on the buttons, so an MCP `dialog_confirm` can't
         // start a compress the person asked to protect with nothing (or a typo) as the password.
+        // The box's text read back to its address by the backend first (`destination-box.svelte.ts`):
+        // an Enter right after a keystroke must send what the person meant, ❌ never the shown text.
+        if (!(await box.whenSettled())) return false
         if (pathError || scan.sourceRefusal || confirmed || compressPasswordBlocksConfirm) return false
         // Taken NOW: a field edited while the confirm awaits the scan must never unprotect an archive.
         const compressFields = compress.forConfirm(activeOperationType === 'compress')

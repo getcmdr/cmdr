@@ -56,6 +56,12 @@ export const destinationWriteAccessMock = vi.fn<
   (payload: { volumeId: string; path: string }) => Promise<WriteAccessAnswer>
 >(() => Promise.resolve({ kind: 'unknown' }))
 
+// The backend's reading of the destination box (`edited_destination`). Defaults to what it
+// answers whenever no escape is involved: the box's text itself.
+export const editedDestinationMock = vi.fn<
+  (payload: { prefill: string; edited: string; sourcePaths: string[] }) => Promise<string>
+>((payload) => Promise.resolve(payload.edited))
+
 // Both readings of a destination that repeats the place's own root folder (#164).
 // Defaults to "reads one way" so most tests see no warning.
 interface RootEchoAnswer {
@@ -110,6 +116,8 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   destinationExists: (path: string, volumeId?: string) => destinationExistsMock({ path, volumeId }),
   destinationWriteAccess: (volumeId: string, path: string) => destinationWriteAccessMock({ volumeId, path }),
   destinationRootEcho: (volumeId: string, path: string) => destinationRootEchoMock({ volumeId, path }),
+  editedDestination: (prefill: string, edited: string, sourcePaths: string[]) =>
+    editedDestinationMock({ prefill, edited, sourcePaths }),
   DEFAULT_VOLUME_ID: 'root',
 }))
 
@@ -291,6 +299,8 @@ beforeEach(() => {
   destinationWriteAccessMock.mockResolvedValue({ kind: 'unknown' })
   destinationRootEchoMock.mockReset()
   destinationRootEchoMock.mockResolvedValue(null)
+  editedDestinationMock.mockReset()
+  editedDestinationMock.mockImplementation((payload) => Promise.resolve(payload.edited))
   startScanPreviewMock.mockClear()
   startScanPreviewMock.mockResolvedValue({ previewId: 'preview-1' })
   cancelScanPreviewMock.mockClear()

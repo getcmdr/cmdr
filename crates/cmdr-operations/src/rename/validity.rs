@@ -168,10 +168,18 @@ impl crate::Operations {
             });
         }
 
-        // Both ends joined typed (`app_child`): on Windows `Path::join` would ask a POSIX
-        // volume about `/docs\new`, one name in `/`. A name the join refuses is no valid name.
-        let joined = crate::wire_paths::app_child(&dir, trimmed)
-            .and_then(|new| Ok((new, crate::wire_paths::app_child(&dir, &old_name)?)));
+        // Both ends joined typed: on Windows `Path::join` would ask a POSIX volume about
+        // `/docs\new`, one name in `/`. The old name is the row's own (`app_child`); the new
+        // one is what the person made of its shown form (`RenameTarget::edited`), so an
+        // untouched escape keeps its byte. A name the join refuses is no valid name.
+        let namer = self.namer_of_volume(&volume_id);
+        let joined = crate::wire_paths::app_child(&dir, &old_name).and_then(|old| {
+            let new = crate::RenameTarget::edited(&old, trimmed, namer).map_err(|refusal| match refusal {
+                crate::MutationError::NameNotAllowed { reason } => reason,
+                _ => crate::wire_paths::name_refusal(trimmed),
+            })?;
+            Ok((new.into_app_path(), old))
+        });
         let (new_app, old_app) = match joined {
             Ok(ends) => ends,
             Err(error) => {

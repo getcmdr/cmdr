@@ -14,6 +14,7 @@ import {
   scanState,
   startScanPreviewMock,
   scanVolumeForConflictsMock,
+  editedDestinationMock,
   type ConfirmFn,
 } from './test-transfer-dialog-harness'
 
@@ -223,6 +224,34 @@ it('resolves a relative copy beside the selected source when it is outside the p
   await flushMicrotasks()
   expect(onConfirm).toHaveBeenCalledWith(
     expect.objectContaining({ destination: '/Users/other', destinationName: 'backup.txt' }),
+  )
+})
+
+// The box shows `caf\xE9.txt` as `caf\uFFFD.txt`; the backend reads the person's edit back to
+// its address (`edited_destination`), and a confirm sends that answer, ❌ never the shown text.
+it("confirms the backend's reading of the box, not its shown text", async () => {
+  const escaped = '/Users/test/caf\u{10FEE9}.txt'
+  editedDestinationMock.mockImplementation(({ edited }) =>
+    Promise.resolve(edited === '/Users/test/caf\uFFFD.txt' ? escaped : edited),
+  )
+  const onConfirm = vi.fn<ConfirmFn>()
+  const target = mountDialog({
+    sourcePaths: ['/Users/other/caf\u{10FEE9}.txt'],
+    sourceFolderPath: '/Users/other',
+    onConfirm,
+  })
+  await flushMicrotasks()
+  const input = pathInput(target)
+  input.value = '/Users/test/caf\uFFFD.txt'
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  // Enter right after the keystroke: the confirm waits for the backend's reading.
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  await flushMicrotasks()
+  expect(editedDestinationMock).toHaveBeenCalledWith(
+    expect.objectContaining({ edited: '/Users/test/caf\uFFFD.txt', sourcePaths: ['/Users/other/caf\u{10FEE9}.txt'] }),
+  )
+  expect(onConfirm).toHaveBeenCalledWith(
+    expect.objectContaining({ destination: '/Users/test', destinationName: 'caf\u{10FEE9}.txt' }),
   )
 })
 

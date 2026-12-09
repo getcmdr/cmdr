@@ -248,7 +248,7 @@ fn a_copied_renamed_and_moved_file_views_with_its_content() {
         .runtime
         .block_on(f.demo.invoke(
             "rename_file",
-            json!({ "from": "/out/notes.txt", "to": "/out/renamed.txt", "force": false, "volumeId": "root", "initiator": "user" }),
+            json!({ "from": "/out/notes.txt", "editedName": "renamed.txt", "force": false, "volumeId": "root", "initiator": "user" }),
         ))
         .expect("the rename");
     assert_eq!(renamed["type"], "done", "{renamed}");

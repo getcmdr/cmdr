@@ -142,16 +142,17 @@ U+10FE80–U+10FEFF, unit escapes U+10E800–U+10EFFF. The design and its reject
   address, which it also acts on), so Rust shows them through `shown_name` (`menu_label_name`), as it does Brief's text
   width measure and the "Open with" refusal's file name. The Linux catch-all
   `apps/desktop/test/e2e-playwright/escape-catch-all.spec.ts` fails on a sink that forgot.
-- **Rename shows, then compares, the shown name.** The editor's prefill and its "unchanged" check are
+- **Rename shows the shown name; the backend reads the edit.** The editor's prefill and its "unchanged" check are
   `shownOriginalName(target)`: an escaped `originalName` never equals its prefill, so comparing with the address would
-  rename `caf\xe9.txt` to `caf\u{FFFD}.txt` on a bare Enter. `originalName` stays the address for everything sent back
-  (validity, the rename itself, the sibling-name patch, the conflict check). A real edit lands the typed text, U+FFFD
-  included. An extension never holds an escape (`file-extension.ts` takes ASCII letters and digits), so the extension
-  checks read the address safely.
-- **The transfer box shows, then maps back.** The Copy / Move / Compress destination box holds the shown form of its
-  prefill, and `addressOfShownPath` maps the typed text back to an address against the prefill and the sources,
-  component by component, so an untouched or partly edited box never renames an escaped name. `transfer/DETAILS.md` §
-  "The box shows text, `editedPath` is the address".
+  rename `caf\xe9.txt` to `caf\u{FFFD}.txt` on a bare Enter. The rename and its validity check send the source's address
+  plus the edited TEXT, and the backend builds the name (`RenameTarget::edited`, over `AppNameBuf::from_edit`): what the
+  person left untouched keeps its own code points, so renaming only the extension of `caf\xe9.txt` lands `caf\xe9.md`,
+  and only what they typed is read literally. An extension never holds an escape (`file-extension.ts` takes ASCII
+  letters and digits), so the extension checks read the address safely.
+- **The transfer box shows; the backend maps back.** The Copy / Move / Compress destination box holds the shown form of
+  its prefill, and the backend reads the text back to an address against the prefill and the sources
+  (`edited_destination`), so an untouched or partly edited box never renames an escaped name. The frontend never maps
+  shown text to an address itself. `transfer/DETAILS.md` § "The box shows text, `editedPath` is the address".
 - **Arithmetic is safe.** An escape is one code point (a surrogate pair in UTF-16), never a `/`, so `parsePath`,
   `joinPath`, `parentInVolume`, `basenameInVolume`, and `pathRelativeTo` can't cut one. Private use has no case mapping
   or decomposition, so `foldedForCompare` leaves it alone. `shortenMiddle` runs on shown text, where every escape is

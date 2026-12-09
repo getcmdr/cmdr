@@ -169,6 +169,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::destination_exists,
                     crate::commands::file_system::stat_paths_kinds,
                     crate::commands::file_system::stored_spellings,
+                    crate::commands::file_system::edited_destination,
                     crate::commands::file_system::create_directory,
                     crate::commands::file_system::create_file,
                     crate::commands::file_system::unlock_container,

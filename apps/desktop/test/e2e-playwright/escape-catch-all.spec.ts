@@ -12,7 +12,8 @@
  * attributes (but `data-*`, which hold addresses on purpose), and every field's value hold no
  * code point from either escape alphabet, while the name reads `caf\u{FFFD}.txt` (Full draws it in
  * two cells, `caf\u{FFFD}` and `txt`). A copy acts on the row's address: the file lands under
- * its own raw bytes, and the operation log names it as U+FFFD (#1236).
+ * its own raw bytes, and the operation log names it as U+FFFD (#1236). An extension-only rename
+ * keeps the byte (`caf\xe9.md`).
  *
  * macOS can't hold such a name (APFS refuses it), and Windows' twin (an unpaired surrogate) has
  * no fixture here yet.
@@ -52,6 +53,8 @@ const SOURCE_DIR = 'source'
 /** `caf\xe9.txt`: 0xE9 alone is no UTF-8. As bytes, so Node never spells it lossily on the way to the disk. */
 const NAME_BYTES = Buffer.concat([Buffer.from('caf'), Buffer.from([0xe9]), Buffer.from('.txt')])
 const SHOWN = 'caf\u{FFFD}.txt'
+/** `caf\xe9.md`: the file after its extension-only rename, the byte kept. */
+const RENAMED_BYTES = Buffer.concat([Buffer.from('caf'), Buffer.from([0xe9]), Buffer.from('.md')])
 const CONTENT = 'not UTF-8 by name\n'
 const DELETE_DIALOG = '[data-dialog-id="delete-confirmation"]'
 const RUN_BUTTON = `${SEARCH_OVERLAY} .query-bar button.btn`
@@ -71,6 +74,11 @@ function copyDir(): string {
 /** The file's native path, as bytes. */
 function filePathBytes(): Buffer {
   return Buffer.concat([Buffer.from(sourceDir() + '/'), NAME_BYTES])
+}
+
+/** The renamed file's native path, as bytes. */
+function renamedPathBytes(): Buffer {
+  return Buffer.concat([Buffer.from(sourceDir() + '/'), RENAMED_BYTES])
 }
 
 /** Where the copy lands, as bytes: the source's own raw name. */
@@ -172,6 +180,7 @@ test.describe('The escape catch-all: a non-UTF-8 name shows as U+FFFD everywhere
   test.afterAll(() => {
     // By bytes: `rmSync` reads the folder back as strings, which spell the name lossily and miss it.
     fs.rmSync(filePathBytes(), { force: true })
+    fs.rmSync(renamedPathBytes(), { force: true })
     fs.rmSync(copiedPathBytes(), { force: true })
     fs.rmSync(fixtureDir(), { recursive: true, force: true })
   })
@@ -323,5 +332,43 @@ test.describe('The escape catch-all: a non-UTF-8 name shows as U+FFFD everywhere
     } finally {
       await dismissOverlay(page)
     }
+  })
+
+  // Renaming only the extension keeps the name's byte: the editor shows `caf\u{FFFD}.txt`, the
+  // person edits it to `caf\u{FFFD}.md`, and the backend reads that over the name's own spelling
+  // (`RenameTarget::edited`), so the disk holds `caf\xe9.md`, ❌ never `caf\u{FFFD}.md`. Last:
+  // it renames the fixture the tests above read.
+  test('an extension-only rename keeps the raw byte on disk', async ({ tauriPage }) => {
+    const page = tauriPage as TauriPage
+    await ensureAppReady(page)
+    await ensureMcpClient(page)
+    await openFixtureFolder(page)
+
+    await pressKey(page, defaultKey('file.rename'))
+    await page.waitForSelector('.rename-input', waitBudget(5000))
+    const edited = 'caf\u{FFFD}.md'
+    await page.evaluate(`(function () {
+      var input = document.querySelector('.rename-input');
+      if (!input) return;
+      input.focus();
+      var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      desc.set.call(input, ${JSON.stringify(edited)});
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`)
+    await expect
+      .poll(() => page.evaluate<string>(`document.querySelector('.rename-input')?.value ?? ''`), {
+        timeout: waitBudget(3000),
+      })
+      .toBe(edited)
+    await page.press('.rename-input', 'Enter')
+    await expect.poll(() => page.isVisible('.rename-input'), { timeout: waitBudget(5000) }).toBe(false)
+
+    // The folder holds the renamed raw bytes and nothing else. Polled as hex, so a miss prints
+    // the bytes that did land.
+    const names = (): string[] =>
+      fs.readdirSync(sourceDir(), { encoding: 'buffer' }).map((name) => name.toString('hex'))
+    await expect.poll(names, { timeout: waitBudget(10_000) }).toEqual([RENAMED_BYTES.toString('hex')])
+    expect(fs.readFileSync(renamedPathBytes(), 'utf8')).toBe(CONTENT)
+    await expectNoEscapeShown(page, 'the renamed row')
   })
 })

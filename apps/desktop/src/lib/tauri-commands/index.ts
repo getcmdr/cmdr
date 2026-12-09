@@ -37,6 +37,7 @@ export {
   destinationExists,
   statPathsKinds,
   storedSpellings,
+  editedDestination,
   createDirectory,
   createFile,
   getSyncStatus,

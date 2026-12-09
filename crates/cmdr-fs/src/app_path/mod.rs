@@ -31,6 +31,7 @@
 //! `crates/cmdr-fs/DETAILS.md` § "App paths" holds the design and its decisions.
 
 mod bridge;
+mod edit;
 mod escape;
 mod lenient;
 mod native;
@@ -46,6 +47,7 @@ mod wire;
 use std::borrow::Cow;
 
 pub use bridge::{BridgedPath, ListedFolder};
+pub use edit::edited_address;
 pub(crate) use escape::literal as literal_in;
 pub use escape::{
     EscapeRefusal, Namer, canonical_name, escape_bytes, escape_units, is_escape, native_name_length, shown_name,
@@ -763,6 +765,8 @@ mod backend_alphabet_test;
 mod bridge_test;
 #[cfg(test)]
 mod double_slash_test;
+#[cfg(test)]
+mod edit_test;
 #[cfg(test)]
 mod flip_shapes_test;
 #[cfg(test)]

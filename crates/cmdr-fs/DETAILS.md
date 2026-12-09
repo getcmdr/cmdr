@@ -278,6 +278,16 @@ boundaries. The design was argued in `docs/specs/app-path-plan.md` (issue #1225)
   (`to_str()`, `to_string_lossy()`) handed to an app-spelling door. Since 10f every typed crossing is `from_native` /
   `from_native_os`, which escapes a name that isn't Unicode text. `docs/specs/app-path-plan.md` § "Keeping it that way"
   holds the whole design.
+- **An edit keeps what the person left** (Decision/Why, `src/app_path/edit.rs`): the rename editor and the transfer box
+  show a name with every escape as U+FFFD, so the text they hand back isn't an address.
+  `AppNameBuf::from_edit(original, edited, namer)` compares `edited` with `original.shown()` by code point: the longest
+  common prefix and suffix (never overlapping) take the original's OWN code points, escapes included, and the middle
+  reads through the literal door (through the alphabet the original's escapes use), then the result is canonicalized
+  (two kept escapes the edit joined may spell text). `edited_address` does it name by name for the box's `/`-separated
+  text, a leaf equal to a source's shown name taking the source's own; it answers text, since the box holds partial,
+  relative, or `/`-ended text. With no escape in the original, the edit is the literal read of the text, byte-identical
+  for plain text. Rejected: mapping in the frontend, which sent a string mixing real escapes with typed text the backend
+  couldn't tell apart. Pinned by `src/app_path/edit_test.rs`.
 - **One spelling per native name**, so `to_native` is injective over canonical text: a code point of either alphabet a
   name holds as valid text is escaped through its own units, escapes that decode to valid text aren't canonical (the
   bytes of `é` spell `é`), and a name mixing the alphabets is refused. Typed text never carries a live escape

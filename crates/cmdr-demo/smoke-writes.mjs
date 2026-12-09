@@ -132,7 +132,7 @@ export async function smokeWrites(demo, bus) {
     (
       await demo.invoke('rename_file', {
         from: '/Users/w/a.txt',
-        to: '/Users/w/z.txt',
+        editedName: 'z.txt',
         force: false,
         volumeId: 'root',
         initiator: 'user',

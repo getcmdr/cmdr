@@ -8,7 +8,7 @@ import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { WriteConflictEvent } from '#lib/ipc/bindings.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { isPathOnVolume, isPlainFilesystemPath, parentOf, toCanonical } from '#lib/path/canonical.js'
-import { shownName, withoutEscapes } from '#lib/path/escape.js'
+import { shownName } from '#lib/path/escape.js'
 import { suggestCompressArchiveName } from './transfer-compress-name'
 import type { CompressFormat } from './compress-format'
 import { isLocalPath, joinPath, parsePath, rootOf, typedSeparators } from '#lib/path/grammar.js'
@@ -298,47 +298,6 @@ export function initialEditedPath(
     : suggestCompressArchiveName(sourcePaths, sourceFolderPath, compressFormat)
   const base = folder === '/' ? '' : folder.replace(/\/+$/, '')
   return `${base}/${name}`
-}
-
-/**
- * The address the destination box means. The box holds SHOWN text (`withoutEscapes` of
- * the address it was set from), so an escaped name reads as U+FFFD there; this maps the
- * typed text back, against `references`: the address the box was last set from, then the
- * source paths.
- *
- * Walking components from the root, each typed component equal to the shown form of a
- * reference's component at the same position (the prefix so far matching that same
- * reference) takes the reference's own component, up to the first that differs; the
- * longest such prefix wins, the earlier reference on a tie. The rest stays as typed, U+FFFD
- * included (rename's rule). A typed LEAF equal to the shown form of a reference's own leaf
- * takes that leaf, so a retargeted folder keeps the file's name (`caf\xe9.txt` never lands
- * as `caf\u{FFFD}.txt`). With no escape in any reference this is the identity.
- */
-export function addressOfShownPath(typed: string, references: readonly string[]): string {
-  const typedParts = typed.split('/')
-  let best: string[] = []
-  for (const reference of references) {
-    const parts = reference.split('/')
-    let matched = 0
-    while (
-      matched < typedParts.length &&
-      matched < parts.length &&
-      typedParts[matched] === withoutEscapes(parts[matched])
-    ) {
-      matched++
-    }
-    if (matched > best.length) best = parts.slice(0, matched)
-  }
-  const result = [...best, ...typedParts.slice(best.length)]
-  const last = result.length - 1
-  if (last >= best.length) {
-    const leaf = typedParts[last]
-    const own = references
-      .map((reference) => reference.split('/').at(-1) ?? '')
-      .find((name) => name !== '' && withoutEscapes(name) === leaf)
-    if (own !== undefined) result[last] = own
-  }
-  return result.join('/')
 }
 
 /** `folder` + `/` + `leaf`, with no doubled slash at the root or after a trailing one. */

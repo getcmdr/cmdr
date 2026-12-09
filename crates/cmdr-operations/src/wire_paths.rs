@@ -106,19 +106,40 @@ pub(crate) fn seam_child(dir: &Path, name: &str) -> Result<PathBuf, cmdr_fs::val
 ///
 /// As [`seam_child`].
 pub(crate) fn app_child(dir: &AppPath, name: &str) -> Result<AppPathBuf, cmdr_fs::validation::ValidationError> {
-    use cmdr_fs::app_path::{AppName, ListedFolder};
+    let app_name = cmdr_fs::app_path::AppName::from_listed_text(name).map_err(|_| name_refusal(name))?;
+    named_child(dir, &app_name)
+}
+
+/// The name `name`, already typed, inside `dir`, joined the app path's way.
+///
+/// # Errors
+///
+/// `DisallowedCharacter("\\")`: a `\` under a drive or UNC folder, the one name a canonical
+/// folder's join refuses.
+pub(crate) fn named_child(
+    dir: &AppPath,
+    name: &cmdr_fs::app_path::AppName,
+) -> Result<AppPathBuf, cmdr_fs::validation::ValidationError> {
+    cmdr_fs::app_path::ListedFolder::new(dir)
+        .join(name)
+        .map_err(|_| disallowed("\\"))
+}
+
+/// Why `text` is no plain name, in the validation rules' words.
+pub(crate) fn name_refusal(text: &str) -> cmdr_fs::validation::ValidationError {
     use cmdr_fs::validation::ValidationError;
-    let disallowed = |character: &str| ValidationError::DisallowedCharacter {
-        character: character.to_owned(),
-    };
-    let app_name = AppName::from_listed_text(name).map_err(|_| match name {
+    match text {
         "" => ValidationError::Empty,
         "." | ".." => ValidationError::DotName,
-        _ if name.contains('/') => disallowed("/"),
+        _ if text.contains('/') => disallowed("/"),
         _ => disallowed("\0"),
-    })?;
-    // A canonical folder's join refuses only a `\` under a drive or UNC root.
-    ListedFolder::new(dir).join(&app_name).map_err(|_| disallowed("\\"))
+    }
+}
+
+fn disallowed(character: &str) -> cmdr_fs::validation::ValidationError {
+    cmdr_fs::validation::ValidationError::DisallowedCharacter {
+        character: character.to_owned(),
+    }
 }
 
 /// [`engine_path`] over a start's sources.

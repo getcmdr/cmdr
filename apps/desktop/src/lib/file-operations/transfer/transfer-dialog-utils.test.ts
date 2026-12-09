@@ -7,7 +7,6 @@ import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { withPlatform } from '#lib/platform/test-platform.js'
 import type { VolumeInfo } from '#lib/file-explorer/types.js'
 import {
-  addressOfShownPath,
   conflictTitle,
   containingFolder,
   deriveTransferLabel,
@@ -629,62 +628,5 @@ describe('volumePickerItems', () => {
 
   it('adds nothing it has no name for', () => {
     expect(volumePickerItems([c], [c], { volumeId: 'gone', path: '/x' })).toHaveLength(1)
-  })
-})
-
-describe('addressOfShownPath', () => {
-  // `caf\xe9.txt` on a Linux disk: the byte 0xE9 as its byte escape, U+10FEE9.
-  const escapedLeaf = 'caf\u{10FEE9}.txt'
-  const shownLeaf = 'caf\uFFFD.txt'
-  const escapedFolder = 'd\u{10FEE9}r'
-  const shownFolder = 'd\uFFFDr'
-
-  it('is the identity when no reference holds an escape, byte for byte', () => {
-    const references = ['/Users/test_user_1/dest/report.pdf', '/Users/test_user_1/src/report.pdf']
-    for (const typed of [
-      '/Users/test_user_1/dest/report.pdf',
-      '/Users/test_user_1/dest/renamed.pdf',
-      '/elsewhere/report.pdf',
-      'relative/report.pdf',
-      '../up/report.pdf',
-      '~/report.pdf',
-      '/Users/test_user_1/dest/',
-      'C:\\Users\\x',
-      'sftp://test_user_1@testnas.local:22/home/report.pdf',
-      '/with/caf\uFFFD.txt',
-      '',
-    ]) {
-      expect(addressOfShownPath(typed, references)).toBe(typed)
-    }
-  })
-
-  it('sends the exact prefill for an untouched box holding escapes', () => {
-    const address = `/dest/${escapedFolder}/${escapedLeaf}`
-    expect(addressOfShownPath(`/dest/${shownFolder}/${shownLeaf}`, [address])).toBe(address)
-  })
-
-  it('keeps the folder address when only the leaf is edited', () => {
-    const address = `/dest/${escapedFolder}/${escapedLeaf}`
-    expect(addressOfShownPath(`/dest/${shownFolder}/new.txt`, [address])).toBe(`/dest/${escapedFolder}/new.txt`)
-  })
-
-  it("keeps the file's own escaped name when the folder is retargeted", () => {
-    const address = `/dest/${escapedLeaf}`
-    const source = `/src/${escapedLeaf}`
-    expect(addressOfShownPath(`/other/${shownLeaf}`, [address, source])).toBe(`/other/${escapedLeaf}`)
-  })
-
-  it('lands an edited component as typed, U+FFFD included, and stops the walk there', () => {
-    const address = `/dest/${escapedFolder}/${escapedLeaf}`
-    // The second name is edited; the third shows as the prefill's second, but the walk stopped.
-    const typed = `/dest/x${shownFolder}/${shownFolder}/a.txt`
-    expect(addressOfShownPath(typed, [address])).toBe(typed)
-  })
-
-  it("maps a compress suggestion's leaf back through the box's own address", () => {
-    const address = `/dest/${escapedLeaf}.zip`
-    expect(addressOfShownPath(`/other/${shownLeaf}.zip`, [address, `/src/${escapedLeaf}`])).toBe(
-      `/other/${escapedLeaf}.zip`,
-    )
   })
 })

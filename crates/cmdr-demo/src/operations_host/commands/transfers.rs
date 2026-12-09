@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use cmdr_fs::app_path::PathArithmetic;
 use cmdr_fs::deadline::{Deadline, TimedOut};
 use cmdr_fs::volume::{SpaceInfo, WriteAccess, anchor_at_root};
 use cmdr_operation_log::types::{Initiator, OperationId};
@@ -34,6 +35,7 @@ pub(super) const NAMES: &[&str] = &[
     "check_scan_preview_status",
     "scan_volume_for_conflicts",
     "destination_write_access",
+    "edited_destination",
     "resolve_write_conflict",
     "continue_without_gone_sources",
     "answer_locked_sources",
@@ -201,6 +203,23 @@ impl DemoOperations {
                     .await,
                 )
             }
+            // The desktop's `edited_destination`: the box's text back to its address.
+            "edited_destination" => {
+                let a: EditedDestinationArgs = parse(command, args)?;
+                let sources: Vec<cmdr_fs::app_path::AppNameBuf> = a
+                    .source_paths
+                    .iter()
+                    .filter_map(|path| self.wire_mutation_path(path).ok())
+                    .filter_map(|path| path.file_name().map(ToOwned::to_owned))
+                    .collect();
+                let sources: Vec<_> = sources.iter().map(cmdr_fs::app_path::AppNameBuf::as_app_name).collect();
+                ok(cmdr_fs::app_path::edited_address(
+                    &a.prefill,
+                    &a.edited,
+                    &sources,
+                    cmdr_fs::typed_path::namer_of(&a.edited),
+                ))
+            }
             "destination_write_access" => {
                 let a: DestArgs = parse(command, args)?;
                 if a.dest_volume_id != self.volume_id {
@@ -327,6 +346,14 @@ struct ConflictScanArgs {
     dest_path: String,
     source_volume_id: Option<String>,
     source_paths: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EditedDestinationArgs {
+    prefill: String,
+    edited: String,
+    source_paths: Vec<String>,
 }
 
 #[derive(Deserialize)]

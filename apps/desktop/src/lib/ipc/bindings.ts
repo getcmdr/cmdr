@@ -998,6 +998,13 @@ export const commands = {
   storedSpellings: (volumeId: string, paths: string[]) =>
     __TAURI_INVOKE<TimedOut<string[]>>('stored_spellings', { volumeId, paths }),
   /**
+   *  The address the box's text `edited` means, given the `prefill` address it was last set
+   *  from and the transfer's `source_paths`. Pure text work, no I/O; async so it never runs
+   *  on the main thread.
+   */
+  editedDestination: (prefill: string, edited: string, sourcePaths: string[]) =>
+    __TAURI_INVOKE<string>('edited_destination', { prefill, edited, sourcePaths }),
+  /**
    *  Creates a folder. Thin pass-through to the managed create op
    *  (`Operations::create_directory_managed`): expand tilde (root only), answer within
    *  `MUTATION_REPLY_DEADLINE`, and ship the typed `MutationError` the frontend
@@ -2452,7 +2459,11 @@ export const commands = {
       __TAURI_INVOKE('check_rename_validity', { dir, oldName, newName, volumeId }),
     ),
   /**
-   *  Renames a file or directory. When `force` is true, proceeds even if the destination exists.
+   *  Renames `from` to what the person made of its shown name in the inline editor
+   *  (`edited_name`): the backend builds the target (`Operations::edited_rename_target`, over
+   *  `AppNameBuf::from_edit`), so what they left untouched keeps its spelling and an escaped
+   *  name never lands as its U+FFFD look-alike. When `force` is true, proceeds even if the
+   *  destination exists.
    *
    *  When `volume_id` is provided and not `"root"`, routes through the Volume trait
    *  (needed for MTP and other non-local volumes). Otherwise uses `std::fs::rename`.
@@ -2461,8 +2472,10 @@ export const commands = {
    *  answers `StillRunning` and reports its end on `mutation-settled`
    *  (`crates/cmdr-operations/src/mutation_reply.rs`).
    */
-  renameFile: (from: string, to: string, force: boolean, volumeId: string | null, initiator: Initiator) =>
-    typedError<MutationReply, MutationError>(__TAURI_INVOKE('rename_file', { from, to, force, volumeId, initiator })),
+  renameFile: (from: string, editedName: string, force: boolean, volumeId: string | null, initiator: Initiator) =>
+    typedError<MutationReply, MutationError>(
+      __TAURI_INVOKE('rename_file', { from, editedName, force, volumeId, initiator }),
+    ),
   /**
    *  Opens a session over the pane's selection: `selected_indices` are backend row
    *  numbers in rename order (`None` for every row the pane shows), read at

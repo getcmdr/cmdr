@@ -181,7 +181,11 @@ async fn check_rename_validity_with(
     .await
 }
 
-/// Renames a file or directory. When `force` is true, proceeds even if the destination exists.
+/// Renames `from` to what the person made of its shown name in the inline editor
+/// (`edited_name`): the backend builds the target (`Operations::edited_rename_target`, over
+/// `AppNameBuf::from_edit`), so what they left untouched keeps its spelling and an escaped
+/// name never lands as its U+FFFD look-alike. When `force` is true, proceeds even if the
+/// destination exists.
 ///
 /// When `volume_id` is provided and not `"root"`, routes through the Volume trait
 /// (needed for MTP and other non-local volumes). Otherwise uses `std::fs::rename`.
@@ -194,14 +198,14 @@ async fn check_rename_validity_with(
 pub async fn rename_file(
     app: tauri::AppHandle,
     from: String,
-    to: String,
+    edited_name: String,
     force: bool,
     volume_id: Option<String>,
     initiator: cmdr_operation_log::types::Initiator,
 ) -> Result<MutationReply, MutationError> {
     rename_file_replying(
         from,
-        to,
+        edited_name,
         force,
         volume_id,
         initiator,
@@ -213,7 +217,7 @@ pub async fn rename_file(
 /// [`rename_file`] with the settle delivery passed in.
 pub(crate) async fn rename_file_replying(
     from: String,
-    to: String,
+    edited_name: String,
     force: bool,
     volume_id: Option<String>,
     initiator: cmdr_operation_log::types::Initiator,
@@ -222,17 +226,16 @@ pub(crate) async fn rename_file_replying(
     let engine = operations().map_err(refuse_instant_not_installed)?;
     let volume_id_str = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&from));
 
-    let (from, to) = if volume_id_str != "root" {
-        // Non-local volume paths are volume-relative; never tilde-expand them.
-        (from, to)
+    // Non-local volume paths are volume-relative; never tilde-expand them.
+    let from = if volume_id_str != "root" {
+        from
     } else {
-        (expand_tilde(&from), expand_tilde(&to))
+        expand_tilde(&from)
     };
-    // Read at the edge as app paths, like every start's: a `..` refuses. The target goes
-    // through `RenameTarget::read`, which refuses a new name of `.` or `..` in the rules'
-    // own words before the reading could fold it away (#1229).
+    // Read at the edge as an app path, like every start's: a `..` refuses. The target is the
+    // edited name over the source's own (`.` and `..` refused in the rules' own words, #1229).
     let from_path = crate::commands::wire_path::start_path(&from)?;
-    let to_path = cmdr_operations::RenameTarget::read(&to, |text| Ok(crate::commands::wire_path::start_path(text)?))?;
+    let to_path = engine.edited_rename_target(&from_path, &edited_name, &volume_id_str)?;
 
     // Detached: the deadline bounds the FE's wait, not the rename. On MTP the
     // rename is a PTP `SetObjectPropValue`, and dropping it mid-transaction
@@ -467,7 +470,7 @@ mod tests {
         let (tx, rx) = tokio::sync::oneshot::channel();
         let reply = rename_file_replying(
             "/docs/old.txt".to_string(),
-            "/docs/new.txt".to_string(),
+            "new.txt".to_string(),
             false,
             Some(volume_id.to_string()),
             cmdr_operation_log::types::Initiator::User,
@@ -539,7 +542,7 @@ mod tests {
         fs::write(&old, "content").unwrap();
         let result = rename_file_replying(
             wire(&old),
-            wire(&new),
+            "new.txt".to_string(),
             false,
             None,
             cmdr_operation_log::types::Initiator::User,
@@ -562,7 +565,7 @@ mod tests {
         fs::write(&new, "new").unwrap();
         let result = rename_file_replying(
             wire(&old),
-            wire(&new),
+            "new.txt".to_string(),
             false,
             None,
             cmdr_operation_log::types::Initiator::User,
@@ -586,7 +589,7 @@ mod tests {
         fs::write(&new, "old content").unwrap();
         let result = rename_file_replying(
             wire(&old),
-            wire(&new),
+            "new.txt".to_string(),
             true,
             None,
             cmdr_operation_log::types::Initiator::User,

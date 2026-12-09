@@ -903,13 +903,17 @@ reaches for a fixed `sleep`. `waitForConflictCheck` in `conflict-helpers.ts` pol
 The box is a `DestinationBox` (`destination-box.svelte.ts`). The `<input>` binds `box.text`, the SHOWN form of the
 address it was last set from (`withoutEscapes`, every escape as U+FFFD; `apps/desktop/src/lib/path/DETAILS.md` § "The
 escape"): an input would draw an escape's raw glyph, and the Linux catch-all reads field values. `editedPath`, which
-every logic read takes, is `box.path`, `addressOfShownPath(text, [address, ...sourcePaths])`
-(`transfer-dialog-utils.ts`): walking from the root, each typed component that equals a reference's shown component (the
-prefix so far matching) takes the reference's own, up to the first that differs, and a typed leaf equal to a reference's
-shown leaf takes that leaf. So an untouched box sends the exact prefill, an edited leaf keeps the folder's address, a
-retargeted folder keeps the file's own name (copying `caf\xe9.txt` never lands as `caf\u{FFFD}.txt`), and an edited
-component lands as typed, U+FFFD included (rename's rule). The compress suggestion rides the same map through the box's
-own address. With no escape in any reference it's the identity.
+every logic read takes, is `box.path`: the BACKEND's reading of the text (`edited_destination`, over
+`cmdr_fs::app_path::edited_address`, the one door rename shares; Decision/Why: smart backend, thin frontend, and only
+the backend can tell a kept escape from a pasted escape-range character). Name by name, a name at a place the prefill
+holds one keeps what the person left of it (`AppNameBuf::from_edit`), a leaf equal to a source's shown name takes the
+source's own, and every name past the prefill's reads as typed. So an untouched box sends the exact prefill, an edited
+leaf keeps the folder's address, a retargeted folder keeps the file's own name (copying `caf\xe9.txt` never lands as
+`caf\u{FFFD}.txt`), and an extension-only edit keeps the byte. The box asks from an `$effect` on every edit; until the
+answer for what's in it now lands, `path` is the text itself (what it is whenever no escape is involved), and a confirm
+waits for it (`box.whenSettled()`), so an Enter right after a keystroke sends what the person meant. Pinned by
+`crates/cmdr-fs/src/app_path/edit_test.rs` and `TransferDialog.targets.test.ts`'s "confirms the backend's reading of the
+box".
 
 - ❗ Every site that sets the box goes through `box.set(address)` (the initial path, an operation change, the compress
   suffix, the root echo, `~`, the volume picker), ❌ never `displayPath`: its pick and S3-account removal would change

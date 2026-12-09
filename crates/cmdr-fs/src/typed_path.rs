@@ -197,7 +197,7 @@ fn first_dot_dot(text: &str) -> Option<usize> {
 /// How the volume `text` names spells its names, which picks the escape alphabet a typed
 /// escape-range code point is escaped through: UTF-16 for SMB and MTP, bytes for the
 /// other servers, the host's own for a local path.
-fn namer_of(text: &str) -> Namer {
+pub fn namer_of(text: &str) -> Namer {
     if !is_scheme_url(text) {
         return Namer::HOST;
     }
