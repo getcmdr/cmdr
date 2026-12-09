@@ -8,7 +8,9 @@ breakage; the mechanism lives here.
 1. The FE starts a drag; the command resolves the session's **locality** (`locality_for_volume`, keyed on
    `Volume::paths_are_os_visible()`) and the source volume id, and calls `start_drag` with `DragRows`: native files for
    a local session, the rows' `AppPathBuf`s for a virtual one (each promise reads its row back through the source
-   volume, so none crosses to a native path).
+   volume, so none crosses to a native path). A row either reader refuses (`locality.rs`'s `drag_rows` / `local_rows`)
+   is left out with a warning and a `debug_assert`: no listed row should be, and a local session's row with no native
+   form means its locality was misjudged.
 2. `start_drag` (on the main thread) builds one `NSDraggingItem` per file:
    - **Local session** (local disks, OS-mounted shares, and direct SMB, whose share stays mounted alongside the smb2
      session): writer is an `NSPasteboardItem` filled from the pure type plan (file-url + legacy filenames, no path

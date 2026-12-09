@@ -21,7 +21,7 @@ use windows::Win32::System::Ole::{RegisterDragDrop, RevokeDragDrop};
 use windows::Win32::UI::WindowsAndMessaging::EnumChildWindows;
 use windows::core::BOOL;
 
-use super::locality::{SessionLocality, session_locality};
+use super::locality::{SessionLocality, drag_rows, local_rows, session_locality};
 use crate::system_events::{DragModifiers, DragPoint, NativeDragDrop};
 use cmdr_fs::app_path::AppPathBuf;
 use drag_out::DragItems;
@@ -40,10 +40,7 @@ pub(crate) fn start_drag(
 ) -> Result<(), String> {
     // The rows as app paths: the route check reads them, and a virtual session serves them
     // through the source volume.
-    let items: Vec<AppPathBuf> = paths
-        .iter()
-        .filter_map(|row| crate::commands::wire_path::start_path(row).ok())
-        .collect();
+    let items: Vec<AppPathBuf> = drag_rows(&paths);
     if items.is_empty() {
         return Err("No valid files to drag".to_string());
     }
@@ -53,7 +50,7 @@ pub(crate) fn start_drag(
     // goes virtual whole, its real files read through the volume like the rest.
     let items = match session_locality(&items, source_volume_id.as_deref()) {
         SessionLocality::Local => {
-            let natives: Vec<PathBuf> = paths.iter().filter_map(|row| crate::app_text::native(row)).collect();
+            let natives: Vec<PathBuf> = local_rows(&paths);
             if natives.is_empty() {
                 return Err("No valid files to drag".to_string());
             }

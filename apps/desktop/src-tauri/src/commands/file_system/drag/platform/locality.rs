@@ -39,6 +39,45 @@ fn locality_for_volume(volume_id: Option<&str>) -> SessionLocality {
     }
 }
 
+/// A drag's rows as the app paths a session carries (`wire_path::start_path`).
+///
+/// A refused row is DROPPED, and the drag goes on with the rest: no listed row is ever refused.
+/// The reader refuses only a `..` name and text that names no place (relative, empty), and a
+/// row's text is its listed `FileEntry.path` in wire form, which is neither. A refusal is a
+/// sender bug, so `start_path` already logs it as one (`log_error!`); this says what it cost the
+/// drag, and a debug build stops on it.
+pub(super) fn drag_rows(rows: &[String]) -> Vec<AppPathBuf> {
+    let items: Vec<AppPathBuf> = rows
+        .iter()
+        .filter_map(|row| crate::commands::wire_path::start_path(row).ok())
+        .collect();
+    let dropped = rows.len() - items.len();
+    if dropped > 0 {
+        log::warn!(target: "drag_out", "a drag left out {dropped} of {} rows no listing makes", rows.len());
+    }
+    debug_assert_eq!(dropped, 0, "a drag was sent rows no listing makes");
+    items
+}
+
+/// A LOCAL session's rows as the native files it hands out (`app_text::native`).
+///
+/// A row with no native form is DROPPED, and the drag goes on with the rest. In a session
+/// judged local that means its locality was misjudged (an `mtp://` row under an absent or
+/// unknown volume id, which defaults to `Local`), so it's logged, and a debug build stops on it.
+pub(super) fn local_rows(rows: &[String]) -> Vec<std::path::PathBuf> {
+    let natives: Vec<std::path::PathBuf> = rows.iter().filter_map(|row| crate::app_text::native(row)).collect();
+    let dropped = rows.len() - natives.len();
+    if dropped > 0 {
+        log::warn!(
+            target: "drag_out",
+            "a local drag left out {dropped} of {} rows with no native file: its locality was misjudged",
+            rows.len()
+        );
+    }
+    debug_assert_eq!(dropped, 0, "a local drag was sent rows with no native file");
+    natives
+}
+
 /// The locality of a session dragging `paths` (the rows as app paths) from `source_volume_id`.
 ///
 /// A path a ROUTE serves isn't a file the OS can open (it lives inside the `.zip`, or inside a

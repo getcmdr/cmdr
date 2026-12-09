@@ -2,7 +2,7 @@
 //! file-promise layout by the session's locality, and the self-drag image swap
 //! (`crate::drag_image_swap`).
 
-use super::locality::{SessionLocality, session_locality};
+use super::locality::{SessionLocality, drag_rows, local_rows, session_locality};
 use crate::native_drag::{self, DragRows};
 use cmdr_fs::app_path::AppPathBuf;
 use std::path::PathBuf;
@@ -18,17 +18,14 @@ pub(crate) fn start_drag(
 ) -> Result<(), String> {
     // The rows as app paths, for the route check and a promise session, which reads each one
     // back through the source volume (`native_drag/fulfillment.rs`).
-    let items: Vec<AppPathBuf> = paths
-        .iter()
-        .filter_map(|row| crate::commands::wire_path::start_path(row).ok())
-        .collect();
+    let items: Vec<AppPathBuf> = drag_rows(&paths);
     if items.is_empty() {
         return Err("No valid files to drag".to_string());
     }
     let rows = match session_locality(&items, source_volume_id.as_deref()) {
         // A local session hands the OS file URLs, so each row crosses to its native file.
         SessionLocality::Local => {
-            let natives: Vec<PathBuf> = paths.iter().filter_map(|row| crate::app_text::native(row)).collect();
+            let natives: Vec<PathBuf> = local_rows(&paths);
             if natives.is_empty() {
                 return Err("No valid files to drag".to_string());
             }
