@@ -25,6 +25,7 @@
     import { enterPressesFocusedButton } from '#lib/ui/dialog-keys.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
+    import { withoutEscapes } from '#lib/path/escape.js'
     import Icon from '#lib/ui/Icon.svelte'
     import Spinner from '#lib/ui/Spinner.svelte'
     import TransferProgressReadout from '../TransferProgressReadout.svelte'
@@ -358,7 +359,8 @@
     /** The scan-phase readout, computed by the operation's session so this
      *  dialog and a queue row watching the same walk can't disagree. */
     const scan = $derived(progress.scan)
-    const currentFile = $derived(progress.currentFile)
+    // What a person reads: an escaped name (one that isn't Unicode text) shows its U+FFFD.
+    const currentFile = $derived(progress.currentFile === null ? null : withoutEscapes(progress.currentFile))
     const filesDone = $derived(progress.filesDone)
     const filesTotal = $derived(progress.filesTotal)
     const bytesDone = $derived(progress.bytesDone)

@@ -8,6 +8,7 @@ import { t, tString, type TranslationParams } from '#lib/intl/messages.svelte.js
 import { formatConjunctionList } from '#lib/intl/list-format.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { formatMilliseconds } from '#lib/units/index.js'
+import { shownName } from '#lib/path/escape.js'
 import type { AskCmdrErrorKind, RenameEvidenceSource, SkipBreakdown, SkipReason } from '#lib/tauri-commands/index.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type {
@@ -569,6 +570,6 @@ const SKIP_REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: Message
 export function undoSkipMessage(group: SkipBreakdown): string | null {
   const keys = SKIP_REASON_KEYS[group.reason]
   if (!keys) return null
-  if (group.count === 1) return tString(keys.named, { name: group.exampleName })
+  if (group.count === 1) return tString(keys.named, { name: shownName(group.exampleName) })
   return tString(keys.counted, { countText: formatInteger(group.count), count: group.count })
 }

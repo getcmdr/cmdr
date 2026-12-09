@@ -17,6 +17,7 @@
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { pathParam, tString } from '#lib/intl/messages.svelte.js'
 import { addToast } from '#lib/ui/toast/index.js'
+import { shownName } from '#lib/path/escape.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { NonErrorToastLevel } from '#lib/ui/toast/index.js'
 import type {
@@ -117,7 +118,7 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
 function reasonLine(group: SkipBreakdown): string | null {
   const keys = REASON_KEYS[group.reason]
   if (keys === null) return null
-  if (group.count === 1) return tString(keys.named, { name: group.exampleName })
+  if (group.count === 1) return tString(keys.named, { name: shownName(group.exampleName) })
   return tString(keys.counted, { countText: formatNumber(group.count), count: group.count })
 }
 
@@ -173,7 +174,7 @@ const STAGED_KEYS: Record<StagedLeftoverFate, { named: MessageKey; counted: Mess
 function stagedLine(staged: StagedLeftovers): string {
   const keys = STAGED_KEYS[staged.fate]
   if (staged.count === 1) {
-    return tString(keys.named, { name: staged.exampleName, volumeName: staged.volumeName })
+    return tString(keys.named, { name: shownName(staged.exampleName), volumeName: staged.volumeName })
   }
   return tString(keys.counted, {
     countText: formatNumber(staged.count),

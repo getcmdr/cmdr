@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic, is_escape, shown_name, unescape_bytes, unescape_units};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::Volume;
 
 use super::super::store::RollbackUnit;
@@ -22,46 +22,24 @@ pub(super) fn removal_target<P>(unit: &RollbackUnit<P>) -> (&str, &P) {
 }
 
 /// A unit's path as the journal spells it, for the books the planner writes back (the
-/// inverse op's rows, a skip's example name, the progress line). A refused row holds its
-/// stored text; a typed path decodes each escape back to the literal text it stands for
-/// ([`literal_text`]).
+/// inverse op's rows, a skip's example name, the progress line, the confirm's places). A
+/// refused row holds its stored text; a typed path writes its own spelling (`wire()`), escapes
+/// and all, the text every row written since the escape mark holds. A person reads any of it
+/// through `shown()` / `shownName`.
 pub(super) trait StoredPath: PartialEq {
     /// The text the journal holds for this path.
     fn stored(&self) -> Cow<'_, str>;
 }
 
 impl StoredPath for AppPathBuf {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "store writer: the journal's text is the own spelling with each escape decoded back to its literal text (`literal_text`)"
-    )]
     fn stored(&self) -> Cow<'_, str> {
-        literal_text(self.as_str())
+        self.wire()
     }
 }
 
 impl StoredPath for String {
     fn stored(&self) -> Cow<'_, str> {
         Cow::Borrowed(self)
-    }
-}
-
-/// The journal's spelling of app text: while escapes aren't live, every escape in a unit's
-/// path came from a literal escape-range code point (`AppPathBuf::from_literal_store` made
-/// it, through either alphabet), so decoding it gives back exactly the text the row held;
-/// borrowed when there's none (nearly every path). Once escapes are live, an escape of a
-/// name that isn't text decodes lossily, as the journal's `to_string_lossy` spells one.
-fn literal_text(text: &str) -> Cow<'_, str> {
-    if !text.chars().any(is_escape) {
-        return Cow::Borrowed(text);
-    }
-    if let Ok(bytes) = unescape_bytes(text) {
-        return Cow::Owned(String::from_utf8_lossy(&bytes).into_owned());
-    }
-    match unescape_units(text) {
-        Ok(units) => Cow::Owned(String::from_utf16_lossy(&units)),
-        // Both alphabets in one path, which no namer makes: what a person reads.
-        Err(_) => shown_name(text),
     }
 }
 
@@ -155,10 +133,13 @@ mod tests {
         assert!(AppPathBuf::from_wire("/Volumes/x/../y").is_err());
     }
 
-    /// The journal's spelling of a typed path is the literal text the row held, whichever
-    /// alphabet its volume's namer escaped a literal escape-range code point with.
+    /// The journal's spelling of a typed path is its own spelling, escapes and all, so the
+    /// inverse op's rows (written after the escape mark, so read `Live`) read back as the very
+    /// path the planner acted on, whichever alphabet its volume's namer escaped a literal
+    /// escape-range code point with (#1831: they wrote the literal text, which a live reading
+    /// turns into a different name).
     #[test]
-    fn a_typed_path_spells_back_the_text_its_row_held() {
+    fn a_typed_path_is_stored_as_its_own_spelling_and_reads_back_live() {
         use cmdr_fs::app_path::Namer;
         // A device's scheme path, which reads as an app path on every host (a POSIX `/d`
         // is no app path on Windows).
@@ -166,8 +147,17 @@ mod tests {
         for namer in [Namer::Bytes, Namer::Units] {
             let typed = AppPathBuf::from_literal_store(held, namer).expect("an app path");
             assert_ne!(typed.as_str(), held, "{namer:?} escapes the literal code points");
-            assert_eq!(typed.stored(), held, "{namer:?}");
-            assert_eq!(stored_leaf(&typed).as_deref(), Some("caf\u{10FEC3}\u{10FEA9}.txt"));
+            assert_eq!(typed.stored(), typed.wire(), "{namer:?}");
+            assert_eq!(
+                AppPathBuf::from_wire(&typed.stored()).expect("reads back live"),
+                typed,
+                "{namer:?}"
+            );
+            let leaf = stored_leaf(&typed).expect("a leaf");
+            assert_eq!(
+                Some(leaf.as_str()),
+                typed.file_name().map(|name| name.wire()).as_deref()
+            );
         }
         let plain = AppPathBuf::from_wire("mtp://mtp-0-1/65537/d/a.txt").expect("an app path");
         assert!(matches!(plain.stored(), Cow::Borrowed("mtp://mtp-0-1/65537/d/a.txt")));

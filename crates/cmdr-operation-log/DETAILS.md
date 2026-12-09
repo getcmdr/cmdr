@@ -150,8 +150,12 @@ records as skipped with `reason` and ❌ never acts on (no pause, pace, or deepe
   (#1351, reproduced on Mami, Windows 10 22H2 NTFS, 2026-11-22). macOS and Linux rows keep their bytes (pinned by
   `journal_split_tests.rs`).
 - **The books keep the journal's spelling**: the inverse op's rows, a skip's example name, the progress line, the
-  dispatch summary, and the folder sweep's depth all read `rollback/target.rs`' `StoredPath` (a typed path decodes each
-  escape back to the literal text it stood for), split by `std::path` exactly as every row was made.
+  dispatch summary, and the folder sweep's depth all read `rollback/target.rs`' `StoredPath`, split by `std::path`
+  exactly as every row was made. A typed path writes its own spelling (`wire()`), escapes and all (Gotcha/Why, #1831):
+  the inverse op is written after the escape mark, so it reads `Live`, and the literal text it used to write turned a
+  name that isn't Unicode text into its U+FFFD look-alike and a literal U+10FEE9 into the byte `E9`, so the undo's own
+  history named other files. A person reads that text through `shown()` / `shownName`. Pinned by
+  `crates/cmdr-operations/src/rollback/planner_tests/escape_names_tests.rs`.
 - **Evidence** (throwaway differential on macOS, 2026-11-21: the old `PathBuf` reading against the typed one over
   1,000,000 generated rows through a real store; POSIX, scheme, MTP, and drive-shaped dirs; names with `..`, `.`, NUL,
   `\`, `:`, NFC/NFD, U+FFFD, and literal byte- and unit-escape code points): with the host's namer every canonical path

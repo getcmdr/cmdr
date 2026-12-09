@@ -2,6 +2,7 @@
     import Button from '#lib/ui/Button.svelte'
     import Checkbox from '#lib/ui/Checkbox.svelte'
     import Icon from '#lib/ui/Icon.svelte'
+    import { withoutEscapes } from '#lib/path/escape.js'
     import Spinner from '#lib/ui/Spinner.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
@@ -684,7 +685,7 @@
                 scanFilesPerSec={scanRates?.filesPerSecond ?? null}
                 scanBytesPerSec={scanRates?.bytesPerSecond ?? null}
                 scanCurrentDir={progress.currentDir ?? null}
-                currentFile={progress.currentFile}
+                currentFile={progress.currentFile == null ? null : withoutEscapes(progress.currentFile)}
                 paused={isPaused}
                 {waitLine}
             />
