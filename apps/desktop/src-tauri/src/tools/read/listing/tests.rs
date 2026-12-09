@@ -90,7 +90,7 @@ fn page_of(children: Vec<ChildEntry>) -> Page {
     Page { rows: children, total }
 }
 
-/// A child named with an escape (built by hand: escapes aren't live yet) reads shown and
+/// A child named with an escape (built by hand) reads shown and
 /// `unaddressable`, while the row keeps its real name for the size join; a plain child
 /// serializes as it always did, with no flag.
 #[test]

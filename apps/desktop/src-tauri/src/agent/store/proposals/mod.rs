@@ -59,7 +59,7 @@ pub use write::{
     repropose_group,
 };
 
-use cmdr_fs::app_path::{AppPathBuf, ESCAPES_LIVE, PathFlavor, is_escape};
+use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
 
 use crate::agent::types::{ProposalStatus, ProposalVerb, Reversibility};
 use crate::location::Location;
@@ -68,15 +68,7 @@ use crate::location::Location;
 /// and [`ProposalGroup::destination`] reads it back: this host's flavor, or a POSIX `/x` (a
 /// share's or a phone's path on Windows). `None` for a `..` (the MCP path door answers those
 /// before a group is built) and for text that's no app path.
-///
-/// Also `None`, while escapes aren't live (`ESCAPES_LIVE`), for text holding an escape-range
-/// code point: its typed spelling escapes it, and the write starts still read the text back
-/// as a `PathBuf`, which would name a different folder. Refused at creation, never a write to
-/// the wrong place; 10f lifts it with the escape gate.
 pub(crate) fn typed_place(text: &str) -> Option<AppPathBuf> {
-    if !ESCAPES_LIVE && text.chars().any(is_escape) {
-        return None;
-    }
     AppPathBuf::from_wire(text)
         .or_else(|_| AppPathBuf::parse(text, PathFlavor::Posix))
         .ok()
@@ -105,8 +97,6 @@ pub struct WritableDestination(Location);
 pub enum UnwritableDestination {
     /// A ROUTE serves it: inside an archive, or inside a repo's virtual `.git` trees.
     Routed,
-    /// While escapes aren't live, its text holds an escape-range code point ([`typed_place`]).
-    EscapeRangeName,
     /// Its text names no app path (relative, or holding a `..`).
     NotAPath,
 }
@@ -128,9 +118,6 @@ impl WritableDestination {
     ///
     /// [`UnwritableDestination`].
     pub fn new(location: Location) -> Result<Self, UnwritableDestination> {
-        if !ESCAPES_LIVE && location.path.chars().any(is_escape) {
-            return Err(UnwritableDestination::EscapeRangeName);
-        }
         let typed = typed_place(&location.path).ok_or(UnwritableDestination::NotAPath)?;
         if crate::file_system::volume::manager::app_path_routes_over_its_parent(&typed) {
             return Err(UnwritableDestination::Routed);

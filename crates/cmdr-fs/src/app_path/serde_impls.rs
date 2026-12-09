@@ -3,17 +3,10 @@
 //!
 //! Written as [`AppPath::to_text`] and read back through [`AppPathBuf::from_text`], the pair
 //! every store and the app's literal-reading doors use (#1524), so a path that crosses to the
-//! frontend and back is the path it was, whether a door or this impl reads it. While escapes
-//! aren't live a name literally holding an escape-range code point writes that code point,
-//! ❌ never its escaped spelling (which `from_text` would read as sixteen escapes, a path naming
-//! no file, as the desktop app's `app_text::parse` does).
-//!
-//! A name `to_text` refuses (not Unicode text, which only a bridge value holds while escapes
-//! are off) writes its own escaped spelling, losslessly: ❌ never a U+FFFD look-alike, which
-//! could name a different, real file. Read back before escapes are live, that text reads as
-//! literal and names no file (unless one literally named with those code points sits beside
-//! it, the reverse of the operation log's N7 case), so such a value is a miss, not a wrong
-//! hit. Once escapes are live both directions are the value's own spelling.
+//! frontend and back is the path it was, whether a door or this impl reads it. Both directions
+//! are the value's own spelling, escapes and all (live since 10f), so a name that isn't Unicode
+//! text crosses losslessly, ❌ never as a U+FFFD look-alike that could name a different, real
+//! file.
 //!
 //! `Deserialize` reads with this host's flavor, so an in-process format can't carry a path the
 //! type would refuse. Persisted DTOs keep their `String` fields (no store migrates).

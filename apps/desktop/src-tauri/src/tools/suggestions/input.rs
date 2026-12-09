@@ -541,7 +541,6 @@ fn explicit_naming(
 fn writable(location: Location) -> Result<WritableDestination, GroupProblem> {
     WritableDestination::new(location).map_err(|why| match why {
         UnwritableDestination::Routed => GroupProblem::DestinationTakesNoWrites,
-        UnwritableDestination::EscapeRangeName => GroupProblem::DestinationNameUnsupported,
         UnwritableDestination::NotAPath => GroupProblem::DestinationNotAPath,
     })
 }

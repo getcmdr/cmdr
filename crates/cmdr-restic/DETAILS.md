@@ -423,10 +423,8 @@ tests' `/Volumes/…` fixtures root the same on every OS.
   reads against the view's root as before.
 - **Text stays main's, byte for byte, on macOS and Linux** (a differential harness over 200,000 routed requests found 0
   differences, 2026-11-21): rows and errors spell through `path::child_text` (the typed join under a canonical folder,
-  else `Path::join`'s POSIX text, so a bridge folder and a hostile repo's `a/b` keep their row) and `path::text_of` /
-  `spelled`. Until escapes go live, an escape in app text is the bridge's lossless spelling of a literal escape-range
-  code point the wire carried, so `spelled` spells it back before a name match, a row, or an error, as `Path` did; once
-  live, the text stays.
+  else `Path::join`'s POSIX text, so a bridge folder and a hostile repo's `a/b` keep their row) and `path::text_of` (the
+  path's wire text, escapes kept).
 - **The route, the confirm, the memo, and the view are typed only**: `restic_route` / `restic_route_candidates` take an
   `&AppPath` and answer slices of it, `ResticRepos::{confirm_repo_at, serves_confirmed_at}`, `ResticVolume::new_at`.
   `overlay_row` and `FixtureRepo::{write_into, sync_into}` keep a `std::path` form beside their `*_at` twin, crossing

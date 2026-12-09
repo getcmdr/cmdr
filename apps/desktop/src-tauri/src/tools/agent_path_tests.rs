@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, is_escape};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::testing::{skip_without_symlinks, symlink};
 use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
@@ -132,22 +132,6 @@ async fn a_dot_dot_above_the_root_is_refused_typed() {
 async fn a_relative_path_is_refused_typed() {
     let refusal = door("Downloads/x", Use::Read, &disk()).await.expect_err("relative");
     assert_eq!(refusal.token(), "pathRelative");
-}
-
-#[tokio::test]
-async fn a_literal_escape_range_name_crosses_as_sent_while_escapes_are_not_live() {
-    let escape = (0x10_0000..=0x10_FFFF)
-        .filter_map(char::from_u32)
-        .find(|c| is_escape(*c))
-        .expect("an escape-range code point");
-    let dir = AppTestDir::new("agent_path_escape");
-    let text = format!("{}/caf{escape}.txt", dir.app_path().wire());
-    if !ESCAPES_LIVE {
-        assert_eq!(door(&text, Use::Read, &disk()).await.expect("as sent"), text);
-        let dotted = format!("{}/x/../caf{escape}.txt", dir.app_path().wire());
-        let refusal = door(&dotted, Use::Read, &disk()).await.expect_err("no typed spelling");
-        assert_eq!(refusal.token(), "pathNotAPath");
-    }
 }
 
 #[tokio::test]
@@ -522,7 +506,7 @@ fn every_path_shaped_schema_property_is_a_declared_field() {
 }
 
 /// An in-memory volume holding `/docs` with `caf<byte escape for 0xE9>.txt` in it (a row an
-/// escaping listing would make; escapes aren't live yet, so the cell builds it by hand), plus
+/// escaping listing makes, built by hand), plus
 /// `extra` literal rows under `/docs`.
 fn escaped_sibling_host(extra: &[&str]) -> AppHost {
     use cmdr_fs::app_path::AppNameBuf;

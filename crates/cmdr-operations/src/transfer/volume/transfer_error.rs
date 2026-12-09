@@ -274,8 +274,8 @@ impl FailedAt for AppPathBuf {
 /// included). Every text exit of a failure's path goes through here: the log's `LogPrivate`,
 /// a `Path ==` comparison that must keep `std::path`'s component rules, and
 /// [`failed_path_text`]. ❌ Never `as_str()` or `shown()` for those: an escaped name would
-/// read as its escape text, or with another count of U+FFFD. It goes in the app-path plan's
-/// 10f, once escapes are live and an app path's text is the person's.
+/// read as its escape text, or with another count of U+FFFD. It goes at milestone 11 of the
+/// app-path plan, with the bridge.
 pub(crate) fn failed_native(path: &AppPath) -> Cow<'_, Path> {
     path.as_std_legacy()
 }

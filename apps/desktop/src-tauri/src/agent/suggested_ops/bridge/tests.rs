@@ -27,8 +27,8 @@ use cmdr_operations::{
 
 /// A scratch path as the proposal store holds it: app text (`C:/…` on Windows), as the
 /// drive index hands the agent a path, ❌ never the native `C:\…` spelling, which the
-/// approval's command edge refuses. Its TEXT (`to_text`), ❌ never `into_string`: while escapes
-/// aren't live that spells an escape-range name as escapes the store reads back as another file.
+/// approval's command edge refuses. Its TEXT (`to_text`), the pair the store reads back, ❌
+/// never `into_string`.
 fn stored_text(path: &std::path::Path) -> String {
     AppPathBuf::from_native(path)
         .expect("a scratch path is an app path")
@@ -462,9 +462,8 @@ async fn one_present_file_leaves_something_to_run() {
 /// #1524's item-4 twin: preflight stats the path the review's live facts stat, the stored text
 /// decoded through the app path (`wire_path::read_on_volume`, then crossed at `to_native`), ❌
 /// never the text as a `PathBuf`. The cases are where the two could part: a name holding an
-/// escape-range code point (stored literally while escapes aren't live, as escapes once they
-/// are: `stored_text` writes the text either way), and a trailing `/`, which the app path drops
-/// and a stat of a file refuses.
+/// escape-range code point (stored as its escapes, which only the crossing decodes), and a
+/// trailing `/`, which the app path drops and a stat of a file refuses.
 #[cfg(unix)]
 #[tokio::test]
 async fn preflight_stats_the_path_the_live_facts_stat() {

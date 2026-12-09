@@ -23,7 +23,8 @@ groundwork (#1310's listed-text door, the per-volume namer, `to_text` / `from_te
 mark), and the listed hazards, the listing host seam, and the bulk rename's typed rows (#1225 part 3, #1766), and the
 text budgets nearly emptied, the serde pair, the viewer core, the suggestion binding, and most off-list hazards (#1768),
 and the text budgets at zero, the in-flight ledger's volume records typed end to end, and Multi-Rename's rows joined
-typed (#1225 part 3's last follow-up). Left: § "What's left" below.
+typed (#1225 part 3's last follow-up), and 10f's Phase B: escapes are LIVE (B1–B10, the escapes-live batch, 2026-12-09).
+Left: § "What's left" below.
 
 The durable design lives beside the code; this spec holds only what's still open:
 
@@ -44,8 +45,8 @@ These hold for every remaining step.
 
 1. **macOS and Linux behave byte-for-byte as before**: same listings, same paths on the wire, same rows in every store,
    same sort orders. ❌ Never edit a pinned expectation to green a conversion; if a pin is wrong, stop and tell the
-   lead. The deliberate exceptions each land as their own commit with a before/after pin (the lossless non-UTF-8 name in
-   10f is the one left).
+   lead. The deliberate exceptions each land as their own commit with a before/after pin (the last, the lossless
+   non-UTF-8 name, landed in 10f's B7 and B8).
 2. **❌ Never lossy past the OS boundary.** A native name or path the type can't hold losslessly is a typed refusal
    (`NotAnAppPath`, a counted skip in a walk), never a `to_string_lossy` spelling: a lossy path can name a DIFFERENT
    file. `FileEntry.name` carries the same spelling as the path's last name, because the listing protocols address rows
@@ -54,8 +55,8 @@ These hold for every remaining step.
 4. **No store migrations.** Persisted formats keep their exact serialized shape.
 5. **❌ No `From<PathBuf>`, `From<&Path>`, `AsRef<Path>`, `AsRef<OsStr>`, or `Deref<Target = Path>` on the app path
    types, ever**, not even "temporarily".
-6. **Escapes stay off until 10f's gate is in** (`ESCAPES_LIVE` is `false`), and turning them on is one-way in practice
-   (§ 10f).
+6. **Escapes are live since 10f** (`ESCAPES_LIVE` is `true`), one-way in practice (§ 10f): ❌ never ship an off build
+   after an on one.
 
 ## One file, several app paths (Windows)
 
@@ -117,7 +118,7 @@ recursion (#1639), live in `crates/cmdr-operations/src/transfer/volume/DETAILS.m
 
 ## What's left
 
-In one line each (2026-12-08), before 10f's producers:
+In one line each (2026-12-09), escapes live:
 
 - **The type-level gate**: typed `FileEntry.path` / `.name`, then the `disallowed-methods` ban (§ 10f). Half 1 is in
   progress: the vocabulary and the flip are in (`cmdr-fs` converted, the rest of the workspace red), and its sites,
@@ -128,6 +129,7 @@ In one line each (2026-12-08), before 10f's producers:
   tree's sources, the delete walker's entries, Quick Look's and the inspect tool's targets, `root_echo_at`, the promise
   drag's rows), so none is a per-site fix.
 - The text budgets are empty and stay empty (the check refuses a new site).
+- **Milestone 11's list** (§ 11): what the escapes-live batch left, each its own step.
 
 ### The write engine (10a's remainder)
 
@@ -282,16 +284,19 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
   producer goes live.
 - **Gate**: the type-level gate's two commits are in and clippy is green with them; `app-path-std-bridge`'s
   `appTextToPath` and `pathFromBareText` budgets are empty (the tripwire refuses a production escape producer
-  otherwise); and 10a–10e are landed. **Where it stands** (2026-12-08): both budgets are empty (5 sites before this
-  pass, 227 before #1768); the type-level gate's two commits aren't started (sized above).
+  otherwise); and 10a–10e are landed. **Where it stands** (2026-12-09): Phase B is done and escapes are live; both
+  budgets are empty; the type-level gate's half 2 (the `disallowed-methods` ban) is still open (§ "What's left").
 - **DONE**: #1236 closes; the escape gate's budget stays empty for good (the check keeps refusing a new site).
 - **Phase A, done** (frontend and tests, landed while the gate's half 2 ran on another branch): the frontend name sinks
   call `shownName` (the list cells and their measurer, Brief's tooltips, a row's accessible name, the status bar, drag
   images, tab labels, the transfer and source-list dialogs through `shownFolderName`), rename prefills and compares
   `shownOriginalName`, and `lengthIn` measures every limit natively (`apps/desktop/src/lib/path/DETAILS.md` § "The
-  escape"). The Linux catch-all is `apps/desktop/test/e2e-playwright/escape-catch-all.spec.ts`: it passes today because
-  no escape exists yet, and starts guarding at B10. Milestone 9's pins (f) flip in B7, with the producer.
-- **Phase B, the execution plan** (starts once half 2 is on `main`; every decision below is made, so each step is
+  escape"). The Linux catch-all is `apps/desktop/test/e2e-playwright/escape-catch-all.spec.ts`, guarding since B10.
+- **Phase B, done** (2026-12-09, the escapes-live batch; each step's commit body is its record). What it found beyond
+  the plan: the delete dialog drew a row's name raw (now `shownName`), a local copy named by the dialog joined its
+  leaf's app text (`TransferLeaves` decodes it now, `crates/cmdr-operations/src/transfer/DETAILS.md` § "Named
+  destinations"), and archive and repo rows read a literal escape-range code point as a live escape (each spells through
+  its own alphabet now). The plan as executed, kept until the wipe (every decision below is made, so each step is
   apply-and-verify). B2–B6 are behavior-neutral on macOS and Linux (no escape exists while the producers are off) and
   land one by one. ❗ B1 and B7–B10 land TOGETHER, in one `pnpm land`, B1 first: `from_native` escapes whatever
   `ESCAPES_LIVE` says, so a producer on `main` without the flip makes escapes that every text door still reads as
@@ -424,9 +429,9 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
     literally called `caf` + U+10FEE9: it opens nothing (`NotFound`), or, if such a folder exists, the wrong one. Saved
     off and read live is the mirror image. None of these stores feeds a write without a person's click on what it
     resolved to, so the failure is a wrong or missing place shown, ❌ never a silent write.
-  - **The agent's proposal store and the drive index**: proposals refuse escape-range destinations at creation while off
-    (`agent/store/proposals/mod.rs::typed_place`), so a live row read off refuses as `TargetMissing`; the index's stored
-    text (`crates/cmdr-index/src/indexing/paths/app_text.rs`) keeps today's lossy spelling until 10f decides it.
+  - **The agent's proposal store and the drive index**: a live proposal row holding an escape reads in an off build as
+    literal text (a missing or wrong destination, caught at approval as `TargetMissing` or the preflight); the index
+    keys by `wire()` live, so an off build re-indexes such a name (a cache, loud rule 4).
 - **The per-site list that gates 10f** (2026-11-23, this branch on top of `main` at `5b1c2b99ea`): every site the
   `app-path-std-bridge` tripwire counts, by the check's own regexes over its scanner roots (`apps/` and `crates/`, minus
   `examples/`, `build.rs`, and `crates/cmdr-fs/src/app_path/`). The budgets hold `appTextToPath` 42 and
@@ -556,4 +561,18 @@ point back intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` 
   `docs/notes/windows-port/build-progress.md` with the builder's full run. Then wipe this spec per
   `docs/specs/DETAILS.md`.
 - **Test plan**: the builder's full `cargo nextest run` over the workspace, totals logged; macOS/Linux full CI.
+- **Left from 10f** (the escapes-live batch, 2026-12-09), each its own step before the wipe:
+  - `AppPath::to_text` and `AppName::to_text` answer a `Result` that never errs: make them infallible and drop each
+    caller's off-state arm (`tags_io::refresh_rows`' left-out count, `cmdr-restic` `path::text_of`, the serde impl).
+  - `ESCAPES_LIVE` stays only for the operation log's escape mark (`store/connection.rs`) and the index's compile-time
+    pin; `AppPathBuf::from_literal_store` stays for the mark's pre-flip rows.
+  - The rollback planner writes its books in literal text (#1831).
+  - The archive write side crosses names as `std::path` text (#1832); `tar.rs` decodes a non-UTF-8 member name with
+    `from_utf8_lossy`, so two such names can collide in the index.
+  - SFTP can't list or write a name that isn't UTF-8: `openssh-sftp-client` deserializes names strictly and takes the
+    session down (#193), so `RemoteRoot::to_remote` keeps refusing a byte escape there.
+  - NFS doesn't follow a link whose target isn't UTF-8 (`paths::follow_link`, pinned); a git tree name that isn't UTF-8
+    lists by its escape but answers `NotFound` inside the portal (`path::split_app_at_dot_git`); `cmdr-restic` keeps its
+    lossy guard (its JSON tree holds text).
+  - The type-level gate's half 2, the `disallowed-methods` ban (§ "What's left").
 - **DONE**: `rg 'legacy_unchecked|as_std_legacy|#1225'` is empty; #1225 closes; #1232 holds only what's not paths.

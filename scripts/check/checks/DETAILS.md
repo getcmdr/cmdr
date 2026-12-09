@@ -2546,16 +2546,16 @@ Checks by app and tech:
   either is above zero, ❗ not a sound gate (no lexical rule sees app text arrive through a `let`, a closure, `.into()`,
   an `impl AsRef<Path>` parameter, or a `format!` join, so a zero proves nothing; the sound gate is the type's: no
   app-path type converts to `std::path` or its text, compile-asserted, plus a type-resolved `clippy.toml` ban on the
-  text exits before escapes go live; a line whose text is native or no path at all, an xattr key, an upstream API's
-  `OsStr` node name, or a local-only trash record, leaves both text budgets with `// allowed-native-text: <reason>` on
-  it or the line above, an unused one failing, while a native PATH arriving as text, an env var, a tool's output, or the
-  app's own file, crosses through `cmdr_fs::native_text` instead, which the scan doesn't match), and a zero-tolerance
-  refusal of OS text handed to an app-spelling door; `crates/cmdr-fs/DETAILS.md` § "App paths"), platform-cfg-placement
-  (negated OS cfgs, and OS cfgs outside a `platform/` seam, on a per-file ratchet; § "Platform cfg placement"),
-  os-test-gate-reason (an OS-gated test file or test module with no reason comment, on a shrink-only allowlist; §
-  "OS-gated tests say why"), log-private-values (an unmarked path, name, or identity in a log macro, strict with no
-  allowlist, and a marked value made into a `String`; § "The log-private-values check"), test-sleep (flags a fixed
-  `thread::sleep` / `tokio::time::sleep` in test code, where a condition-based `wait_until` belongs; opt out a genuine
+  text exits; a line whose text is native or no path at all, an xattr key, an upstream API's `OsStr` node name, or a
+  local-only trash record, leaves both text budgets with `// allowed-native-text: <reason>` on it or the line above, an
+  unused one failing, while a native PATH arriving as text, an env var, a tool's output, or the app's own file, crosses
+  through `cmdr_fs::native_text` instead, which the scan doesn't match), and a zero-tolerance refusal of OS text handed
+  to an app-spelling door; `crates/cmdr-fs/DETAILS.md` § "App paths"), platform-cfg-placement (negated OS cfgs, and OS
+  cfgs outside a `platform/` seam, on a per-file ratchet; § "Platform cfg placement"), os-test-gate-reason (an OS-gated
+  test file or test module with no reason comment, on a shrink-only allowlist; § "OS-gated tests say why"),
+  log-private-values (an unmarked path, name, or identity in a log macro, strict with no allowlist, and a marked value
+  made into a `String`; § "The log-private-values check"), test-sleep (flags a fixed `thread::sleep` /
+  `tokio::time::sleep` in test code, where a condition-based `wait_until` belongs; opt out a genuine
   sleep-is-the-subject site with `// allowed-test-sleep: <reason>`), fixed-temp-dir (flags a test fixture built on
   `std::env::temp_dir()`, where every process on the machine shares the path and two suite runs delete each other's live
   fixtures; the sanctioned fixture is `crate::test_support::TestDir`, and a site where the temp root is load bearing

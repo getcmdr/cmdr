@@ -231,7 +231,7 @@ mod tests {
         assert!(snap.selected_entries.is_some());
     }
 
-    /// A name holding an escape (built by hand: escapes aren't live yet) reads in its shown
+    /// A name holding an escape (built by hand) reads in its shown
     /// form, marked `unaddressable`; a plain one keeps its bytes and carries no flag.
     #[test]
     fn an_escaped_name_reads_shown_and_unaddressable_while_a_plain_one_stays_as_is() {

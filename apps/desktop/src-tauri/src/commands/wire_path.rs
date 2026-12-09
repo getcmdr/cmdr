@@ -20,15 +20,14 @@
 //!   the start ([`transfer_destination`]) all name the place `ls` names, and the engine never
 //!   sees a `..`. Text with no `..` crosses as it always did.
 //!
-//! While escapes aren't live ([`ESCAPES_LIVE`]), an escape-range code point in wire text is
-//! LITERAL (no producer made it), so it parses through `from_literal_store`, and the native
-//! path out is byte for byte the text in.
+//! An escape in wire text is LIVE: the lossless spelling of a native byte or unit that isn't
+//! Unicode text, decoded back at `to_native`.
 
 use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, ESCAPES_LIVE, NotAnAppPath, PathFlavor, is_escape, is_scheme_url};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, NotAnAppPath, PathFlavor, is_scheme_url};
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::typed_path::{TypedBy, TypedPathRefusal};
@@ -207,11 +206,10 @@ pub(crate) fn anchored(root: &AppPath, text: &str) -> Option<AppPathBuf> {
     if has_dot_dot_name(text) {
         return None;
     }
-    // `anchor_at_root` reads app spelling, so text that parses goes in as its literal
-    // spelling; other text holding an escape-range code point has none, so stays as typed.
+    // `anchor_at_root` reads app spelling, so text that parses goes in as its own spelling;
+    // other text (relative to the root) stays as typed.
     let spelled: Cow<'_, str> = match parsed(text) {
         Ok(path) => Cow::Owned(path.wire().into_owned()),
-        Err(_) if !ESCAPES_LIVE && text.chars().any(is_escape) => return None,
         Err(_) => Cow::Borrowed(text),
     };
     anchor_at_root(root, &spelled).ok()
@@ -234,8 +232,7 @@ pub(crate) fn start_destination(root: &AppPath, text: &str) -> Result<AppPathBuf
 /// Why a destination box's text names no place on its volume ([`destination`]).
 #[derive(Debug)]
 pub(crate) enum DestinationRefusal {
-    /// No path on this volume: another volume's, no app path at all, or (while escapes
-    /// aren't live) a `..` beside an escape-range code point, which has no typed spelling.
+    /// No path on this volume: another volume's, or no app path at all.
     NoAnchor,
     /// The volume couldn't say what a `..` means there (a hung mount, a link loop).
     Unresolved(TypedPathRefusal),
@@ -317,9 +314,6 @@ async fn destination_over(volume: &dyn Volume, text: &str, host: &AppHost) -> Re
     let root = volume.root();
     if !has_dot_dot_name(text) {
         return anchored(root, text).ok_or(DestinationRefusal::NoAnchor);
-    }
-    if !ESCAPES_LIVE && text.chars().any(is_escape) {
-        return Err(DestinationRefusal::NoAnchor);
     }
     let slashed = if PathFlavor::HOST == PathFlavor::Windows && !is_scheme_url(text) {
         text.replace('\\', "/")

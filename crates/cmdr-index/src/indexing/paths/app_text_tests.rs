@@ -53,8 +53,8 @@ fn stored_local_text_without_an_escape_is_its_own_native_path() {
     }
 }
 
-// Once escapes are live, stored text holding one crosses through `to_native`, so the OS gets
-// the byte the walk met, ❌ never the escape's own UTF-8; text no OS path spells is `None`.
+// Stored text holding an escape crosses through `to_native`, so the OS gets the byte the walk
+// met, ❌ never the escape's own UTF-8; text no OS path spells is `None`.
 #[cfg(unix)]
 #[test]
 fn stored_local_text_holding_an_escape_opens_the_native_name_it_stands_for() {

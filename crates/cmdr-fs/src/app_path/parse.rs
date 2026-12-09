@@ -57,9 +57,8 @@ pub enum NotAnAppPath {
     /// trailing dots and spaces, which leaves none.
     #[error("a name of only dots and spaces")]
     BlankName,
-    /// A name no literal text spells (it isn't valid Unicode text), refused by the text door
-    /// while escapes aren't live ([`AppPath::to_text`] in that mode, kept for the operation log's
-    /// pre-flip rows and the tests of both modes).
+    /// A native name that isn't valid Unicode text where a door takes only text (a remote root
+    /// holding an escape-range code point, a backend answering in text).
     #[error("a native name that isn't plain Unicode text")]
     NotUnicode,
     /// Text [`AppPath::from_normalized`] was given that isn't in canonical form: a trailing

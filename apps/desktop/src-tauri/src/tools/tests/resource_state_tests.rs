@@ -338,8 +338,8 @@ fn test_build_pane_yaml() {
     assert!(yaml.contains("i:1 id:tab-2 [pinned] Downloads (/Users/test/Downloads)"));
 }
 
-/// A pane whose folder, cursor row, and tab hold an escape (built by hand: escapes aren't live
-/// yet): each reads shown (every escape as U+FFFD) and says it can't be sent back.
+/// A pane whose folder, cursor row, and tab hold an escape (built by hand): each reads shown
+/// (every escape as U+FFFD) and says it can't be sent back.
 #[test]
 fn an_escaped_pane_reads_shown_and_marked_unaddressable() {
     let escaped = cmdr_fs::app_path::escape_bytes(b"caf\xE9").into_owned();

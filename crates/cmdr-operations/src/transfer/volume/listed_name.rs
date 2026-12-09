@@ -188,7 +188,7 @@ pub(crate) fn shown_under(dir: &AppPath, name: &str) -> AppPathBuf {
 /// A listed child's own path (`FileEntry.path`, which the backend that listed it
 /// built), typed: the one way a walk reads a child it descends into or acts on
 /// (`AppPath::from_listed_row`), ❌ never `Path::new(&entry.path)` and the bridge
-/// back, which re-escapes a live escape as literal text once escapes are live.
+/// back, which re-escapes a live escape as literal text.
 /// Borrowed for a plain row; byte for byte the bridge's value of canonical text.
 ///
 /// A row holding a `..` name (a climbing path a hostile server or archive listed) never

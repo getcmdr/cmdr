@@ -145,9 +145,8 @@ struct Landing {
 }
 
 /// `path`'s folder and name as the journal stores them: each one's TEXT (`AppPath::to_text`,
-/// the name's literal text while escapes aren't live, the spelling every store holds), split
-/// at the app path's own last `/`. `None` for a root, which names no item, and for a name no
-/// text spells (not Unicode), which no row records.
+/// the spelling every store holds), split at the app path's own last `/`. `None` for a root,
+/// which names no item.
 fn stored_split(path: &AppPath) -> Option<(String, String)> {
     let folder = path.parent()?;
     let name = path.file_name()?;

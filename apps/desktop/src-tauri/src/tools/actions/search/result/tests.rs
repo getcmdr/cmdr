@@ -171,7 +171,7 @@ fn a_hit_carries_both_the_raw_number_and_the_spoken_one() {
     assert!(json["entries"][0].get("iconId").is_none(), "{json}");
 }
 
-/// A hit holding an escape (built by hand: escapes aren't live yet) reads shown and
+/// A hit holding an escape (built by hand) reads shown and
 /// `unaddressable`, its paths too; a plain hit carries no flag.
 #[test]
 fn an_escaped_hit_reads_shown_and_unaddressable() {

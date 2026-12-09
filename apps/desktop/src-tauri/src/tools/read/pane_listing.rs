@@ -226,7 +226,7 @@ mod tests {
         assert_eq!(result.entries[0].name, "shot-0.png");
     }
 
-    /// A name or folder holding an escape (built by hand: escapes aren't live yet) reads shown
+    /// A name or folder holding an escape (built by hand) reads shown
     /// and `unaddressable`, the `location` too; a plain row carries no flag.
     #[test]
     fn an_escaped_row_reads_shown_and_unaddressable() {

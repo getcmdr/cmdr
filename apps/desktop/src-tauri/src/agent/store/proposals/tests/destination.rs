@@ -88,18 +88,13 @@ fn a_destination_is_stored_as_its_app_path() {
     );
 }
 
-/// While escapes aren't live, a destination whose name holds an escape-range code point has
-/// no typed spelling the starts read back as the same folder: refused with its OWN reason,
-/// not the archive one.
+/// A destination whose name holds an escape (a folder whose name isn't Unicode text) is a
+/// place like any other: its escaped spelling reaches the starts, which decode it at
+/// `to_native`.
 #[test]
-fn an_escape_range_destination_is_refused_as_such() {
+fn an_escape_range_destination_is_a_place_like_any_other() {
     let escape = char::from_u32(0x10_FEC3).expect("a private-use code point");
-    let refused = WritableDestination::new(at(&format!("/Users/someone/caf{escape}")));
-    if ESCAPES_LIVE {
-        assert!(refused.is_ok());
-    } else {
-        assert_eq!(refused, Err(UnwritableDestination::EscapeRangeName));
-    }
+    assert!(WritableDestination::new(at(&format!("/Users/someone/caf{escape}"))).is_ok());
 }
 
 /// A row an older build stored with a `..` names no place without its volume's answer: it

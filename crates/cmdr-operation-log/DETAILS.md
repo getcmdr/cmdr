@@ -105,9 +105,9 @@ read side), which is what actually happened.
 because their data is regenerable derived state. The operation log's data is the user's history — wiping it loses
 undo-ability, which is exactly what makes the log valuable. So it migrates.
 
-**The escape mark** (`src/store/escape_mark.rs`, Decision/Why; #1225's typed app path, review 2's N7): once the app
-path's escapes go live (`cmdr_fs::app_path::ESCAPES_LIVE`, milestone 10f), a stored path's plane-16 private-use code
-points mean raw bytes or units. A row written before then can hold one as LITERAL text, and read live,
+**The escape mark** (`src/store/escape_mark.rs`, Decision/Why; #1225's typed app path, review 2's N7): since the app
+path's escapes went live (`cmdr_fs::app_path::ESCAPES_LIVE`, milestone 10f, one-way), a stored path's plane-16
+private-use code points mean raw bytes or units. A row written before then can hold one as LITERAL text, and read live,
 `/d/\u{10FEC3}\u{10FEA9}.txt` names `/d/é.txt`, a real, different file, so a rollback could act on it (APFS too, not
 only Linux). So the first write open with escapes live stamps one `meta` row, `escape_mark_last_literal_op_id`, the
 newest op id then on record (`INSERT OR IGNORE`: once, ever), and `stored_path_reading(conn, op_id)` answers `Literal`

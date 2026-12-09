@@ -437,11 +437,11 @@ answer is always waiting when the marker comes up (`PendingImage`).
   Windows, so every cell answered `Blocked` there) and `url`'s file-path conversions are host-shaped too.
 - **A decoded name that is no name resolves nowhere** (`Blocked`): `..` (an escaped `/` hid it from the URL's dot rule,
   so `a%2F..%2F..` climbed past the volume root once the OS resolved the text), bytes that aren't UTF-8 (a link named
-  their U+FFFD sibling, an image read the raw bytes; an app path holds neither until escapes go live), a NUL, and
-  escapes that aren't canonical. An image also refuses a target holding an escape-range code point: the host's
-  `std::path` spelling would decode it as a live escape, another file. Measured against the old `std::path` resolution
-  over 2.4 million generated cases (document paths × volume roots × hrefs, 2026-11-21): no other answer differs, but a
-  link through an escaped `/` that left an empty name now names its file canonically (`a/b`, where it said `a//b`).
+  their U+FFFD sibling, an image read the raw bytes; a link's text is no address for either), a NUL, and escapes that
+  aren't canonical. An image also refuses a target holding an escape-range code point: the host's `std::path` spelling
+  would decode it as a live escape, another file. Measured against the old `std::path` resolution over 2.4 million
+  generated cases (document paths × volume roots × hrefs, 2026-11-21): no other answer differs, but a link through an
+  escaped `/` that left an empty name now names its file canonically (`a/b`, where it said `a//b`).
 - The path reaches the host's `DocumentImages::on_volume` as a `std::path` value through `volume_source::host_path_of`
   (lossless, `as_std_legacy`); the trait goes typed when the app's viewer host converts.
 - `http(s)`, and protocol-relative `//host/…` as `https`: remote.

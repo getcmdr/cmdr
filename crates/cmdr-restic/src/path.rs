@@ -6,10 +6,7 @@
 //! once, through the hub's memo.
 
 use crate::snapshots::{LATEST_FOLDER_NAME, SHORT_ID_LEN};
-use cmdr_fs::app_path::{
-    AppName, AppPath, AppPathBuf, ESCAPES_LIVE, ListedFolder, NotAnAppPath, PathArithmetic, is_escape, unescape_bytes,
-};
-use std::borrow::Cow;
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, NotAnAppPath, PathArithmetic};
 
 // The lexical naming lives in `cmdr-fs`, so the listing engine and the write
 // guards can ask it without linking `rustic_core`; one definition, re-exported.
@@ -48,18 +45,14 @@ pub(crate) enum VirtualPath {
 /// otherwise orphan every saved path.
 pub(crate) fn classify(view_root: &AppPath, path: &AppPath) -> Option<VirtualPath> {
     let names: Vec<String> = match path.to_canonical() {
-        Ok(_) => path
-            .strip_prefix(view_root)?
-            .names()
-            .map(|name| spelled(name).into_owned())
-            .collect(),
+        Ok(_) => path.strip_prefix(view_root)?.names().map(str::to_owned).collect(),
         Err(NotAnAppPath::Relative) => {
             let mut names = Vec::new();
             for name in path.names() {
                 match name {
                     "." => {}
                     ".." => return None,
-                    name => names.push(spelled(name).into_owned()),
+                    name => names.push(name.to_owned()),
                 }
             }
             names
@@ -114,39 +107,14 @@ pub(crate) fn child_text(dir: &AppPath, name: &str) -> String {
         && let Ok(plain) = AppName::from_app_spelling(name)
         && let Ok(joined) = dir.join(plain)
     {
-        // The typed path's text already spells a literal escape-range code point back.
         return text_of(&joined);
     }
-    let joined = posix_join_text(&dir.wire(), name);
-    match spelled(&joined) {
-        Cow::Borrowed(_) => joined,
-        Cow::Owned(literal) => literal,
-    }
+    posix_join_text(&dir.wire(), name)
 }
 
-/// The text a row, an error, or a name match spells for app text, until
-/// escapes go live (`cmdr_fs::app_path::ESCAPES_LIVE`): no app text holds a live
-/// escape yet, so an escape in it is the transition bridge's lossless spelling
-/// of a literal escape-range code point the wire carried (`caf\u{10FEE9}`), and
-/// this spells that code point back, as `Path` did. Borrowed when there's none.
-/// Once escapes go live an escape is a real name's byte, and the text stays.
-pub(crate) fn spelled(text: &str) -> Cow<'_, str> {
-    if ESCAPES_LIVE || !text.chars().any(is_escape) {
-        return Cow::Borrowed(text);
-    }
-    match unescape_bytes(text) {
-        Ok(bytes) => Cow::Owned(String::from_utf8_lossy(&bytes).into_owned()),
-        Err(_) => Cow::Borrowed(text),
-    }
-}
-
-/// [`spelled`] for a whole path: what an error names. The path's text (`to_text`) already
-/// spells a literal escape-range code point back, so it's taken as is: [`spelled`] over it would
-/// decode that code point a second time, into U+FFFD. Only a value no text spells (a bridge
-/// value while escapes are off) goes through [`spelled`], over its own spelling.
+/// The text a whole path spells, what an error names: its wire text, every escape kept.
 pub(crate) fn text_of(path: &AppPath) -> String {
-    path.to_text()
-        .map_or_else(|_| spelled(&path.wire()).into_owned(), Cow::into_owned)
+    path.wire().into_owned()
 }
 
 /// `Path::join` on a POSIX host, over text: an absolute `name` replaces `dir`,

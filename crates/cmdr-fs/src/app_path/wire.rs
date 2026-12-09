@@ -1,8 +1,8 @@
 //! The WIRE text of an app path or name, and the comparisons that read it.
 //!
 //! [`AppPath::wire`] and [`AppName::wire`] answer the text a value crosses IPC and a store as:
-//! [`AppPath::to_text`], or for a name no literal text spells (only a bridge value while escapes
-//! are off) the value's own escaped spelling, ❌ never a U+FFFD look-alike. It's what `Serialize`
+//! [`AppPath::to_text`], the value's own spelling, escapes and all, ❌ never a U+FFFD look-alike.
+//! It's what `Serialize`
 //! writes, and for every value a listed row's text made (`AppPath::from_listed_row`,
 //! `AppName::from_listed_text`) it's that text byte for byte, so a carrier that held a `String`
 //! and now holds the typed value hands out the same bytes (`wire_test.rs` pins it). It's the
@@ -17,12 +17,11 @@
 
 use std::borrow::Cow;
 
-use super::text::spelled_text_in;
 use super::{AppName, AppNameBuf, AppPath, AppPathBuf, NotAnAppPath, RelativeAppPath};
 
 impl AppPath {
-    /// The text this path crosses IPC and a store as: [`Self::to_text`], or for a name no
-    /// literal text spells, its own escaped spelling. Borrowed for every path holding no escape.
+    /// The text this path crosses IPC and a store as: [`Self::to_text`], its own spelling.
+    /// Borrowed.
     /// What a `FileEntry.path` row's `String` held, byte for byte. An exit back to text: a
     /// person reads [`Self::shown`], a log takes `LogPrivate`, and an OS takes `to_native`.
     pub fn wire(&self) -> Cow<'_, str> {
@@ -31,11 +30,10 @@ impl AppPath {
 }
 
 impl RelativeAppPath {
-    /// [`AppPath::wire`] for a relative tail: its names' text as one `/`-joined string, or for
-    /// a name no literal text spells, its own escaped spelling. Borrowed for a tail holding no
-    /// escape.
+    /// [`AppPath::wire`] for a relative tail: its names' own spelling as one `/`-joined
+    /// string. Borrowed.
     pub fn wire(&self) -> Cow<'_, str> {
-        spelled_text_in(self.spelling(), super::ESCAPES_LIVE).unwrap_or(Cow::Borrowed(self.spelling()))
+        Cow::Borrowed(self.spelling())
     }
 }
 
@@ -45,10 +43,9 @@ impl AppName {
     ///
     /// # Errors
     ///
-    /// [`NotAnAppPath::NotUnicode`] while escapes aren't live, for a name that isn't Unicode
-    /// text.
+    /// Never, as [`AppPath::to_text`].
     pub fn to_text(&self) -> Result<Cow<'_, str>, NotAnAppPath> {
-        spelled_text_in(self.spelling(), super::ESCAPES_LIVE)
+        Ok(Cow::Borrowed(self.spelling()))
     }
 
     /// [`AppPath::wire`] for one name: what a `FileEntry.name`'s `String` held, byte for byte.

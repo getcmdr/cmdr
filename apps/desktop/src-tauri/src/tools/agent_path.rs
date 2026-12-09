@@ -29,10 +29,8 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::{
-    AppNameBuf, AppPath, AppPathBuf, ESCAPES_LIVE, NotAnAppPath, PathArithmetic, PathFlavor, is_escape, is_scheme_url,
-};
-use cmdr_fs::typed_path::{TypedBy, TypedPathHost, TypedPathRefusal};
+use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, NotAnAppPath, PathArithmetic, PathFlavor, is_scheme_url};
+use cmdr_fs::typed_path::{TypedBy, TypedPathRefusal};
 use cmdr_fs::volume::VolumeError;
 use serde_json::{Value, json};
 
@@ -157,9 +155,6 @@ fn fields(tool: &str) -> &'static [Field] {
 pub(crate) enum Refusal {
     /// The resolver's own refusal (`OffRoot`, `Unanswered`, a relative path, …).
     Typed(TypedPathRefusal),
-    /// While escapes aren't live, a `..` beside an escape-range code point: no typed
-    /// spelling exists for it.
-    EscapeBesideDotDot,
     /// A write's place leads through a link onto another volume.
     LeadsOffVolume { resolved: AppPathBuf },
     /// A name holding U+FFFD that a sibling SHOWS as while its real name differs: the agent
@@ -173,9 +168,7 @@ impl Refusal {
         match self {
             Self::Typed(TypedPathRefusal::Empty) => "pathEmpty",
             Self::Typed(TypedPathRefusal::NoBase) => "pathRelative",
-            Self::Typed(TypedPathRefusal::NotAPath(_) | TypedPathRefusal::NotAName) | Self::EscapeBesideDotDot => {
-                "pathNotAPath"
-            }
+            Self::Typed(TypedPathRefusal::NotAPath(_) | TypedPathRefusal::NotAName) => "pathNotAPath",
             Self::Typed(TypedPathRefusal::OffRoot) => "pathOffRoot",
             Self::Typed(TypedPathRefusal::Unanswered(_)) => "pathUnanswered",
             Self::LeadsOffVolume { .. } => "pathLeadsOffVolume",
@@ -198,9 +191,6 @@ impl Refusal {
                 "Couldn't tell where '..' in '{text}' (at {field}) leads: the volume didn't answer ({err}). Retry, or send the folder's own path."
             )),
             Self::Typed(why) => ToolError::invalid_params(format!("At {field}, '{text}' names no place: {why}.")),
-            Self::EscapeBesideDotDot => ToolError::invalid_params(format!(
-                "At {field}, '{text}' holds a '..' beside a name Cmdr can't resolve it through. Send the folder's own path, as a listing shows it."
-            )),
             Self::LeadsOffVolume { resolved } => {
                 data["resolved"] = json!(&*resolved.wire());
                 ToolError::invalid_params(format!(
@@ -370,14 +360,6 @@ pub(crate) fn store_path(key: &str, text: &str) -> Result<String, ToolError> {
 /// [`Refusal`].
 pub(crate) async fn agent_path(text: &str, using: Use, host: &AppHost) -> Result<String, Refusal> {
     let has_dot_dot = crate::commands::wire_path::has_dot_dot_name(text);
-    // While no producer makes a live escape, an escape-range code point is LITERAL, and the
-    // resolver's typed spelling would escape it: the handlers read text, so it stays as sent.
-    if !ESCAPES_LIVE && text.chars().any(is_escape) {
-        if has_dot_dot {
-            return Err(Refusal::EscapeBesideDotDot);
-        }
-        return Ok(host.expand_tilde(text));
-    }
     let path = if PathFlavor::HOST == PathFlavor::Windows && posix_shaped(text) {
         // A POSIX `/x` on Windows is a volume-relative path (a share, a phone), never this
         // host's: read with POSIX rules, and with no volume to ask, a `..` there is refused.

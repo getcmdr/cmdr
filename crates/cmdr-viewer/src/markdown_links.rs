@@ -135,7 +135,7 @@ fn folder_url(folder: &RelativeAppPath) -> Option<url::Url> {
 /// `None` for a decoded name that is no name, where `std::path` handed the volume something
 /// else: `..` (an escaped `/` let `..%2F..` climb past the root, which the URL's own dot
 /// rule doesn't see), bytes that aren't UTF-8 (a link named their U+FFFD sibling, an image
-/// the raw bytes, and an app path holds neither until escapes go live), a NUL, or escapes
+/// the raw bytes, and a link's text is no address for either), a NUL, or escapes
 /// that aren't canonical. A canonical escape-range code point passes as the text it was
 /// (a link's answer is that text); an image refuses it ([`resolve_image_src`]).
 ///

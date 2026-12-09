@@ -376,9 +376,7 @@ pub(super) fn resolve_root_id(
     root: &AppPath,
 ) -> Result<i64, VolumeScanError> {
     // A cover root came FROM stored text (`app_text::app_path_of`, borrowed), so its wire
-    // text is that stored text back; once escapes are live it's `stored_text` too. ❌ Not
-    // `stored_text` while they're off: the borrowed spelling reads a row's literal
-    // escape-range code point as an escape, which the lossy decode would respell.
+    // text is that stored text back, `stored_text`'s own answer.
     let absolute = space.absolute(&root.wire());
     let index_relative = space
         .index_relative(&absolute)

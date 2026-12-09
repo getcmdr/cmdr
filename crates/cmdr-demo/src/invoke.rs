@@ -3,7 +3,7 @@
 //! (which dispatches to every family) and the families it dispatches to (`viewer.rs`,
 //! `operations_host/commands/`) all lean on it without leaning back on `commands.rs`.
 
-use cmdr_fs::app_path::{AppPathBuf, ESCAPES_LIVE, Namer, NotAnAppPath, PathFlavor};
+use cmdr_fs::app_path::{AppPathBuf, NotAnAppPath, PathFlavor};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -30,15 +30,10 @@ pub(crate) fn answer<T: Serialize, E: Serialize>(result: Result<T, E>) -> Result
 /// names. The demo's volume is POSIX on every host, so it parses as POSIX even where the tests
 /// run on Windows (where `from_wire` reads only drives). Normalized, as `Path`'s own compare read
 /// it (`//`, `.`, a trailing `/`); a `..` or relative text is refused, which no pane spells.
-/// ❗ The desktop's literal door, POSIX: while escapes aren't live (`ESCAPES_LIVE`) an
-/// escape-range code point in the text is LITERAL (no producer made it), spelled through
-/// this host's units as the listing door spells a listed name, ❌ never decoded as an escape
-/// (the desktop's `app_text::parse` → `from_literal_store`).
+/// An escape in the text is the address the volume's row spelled, read as is: the desktop's
+/// `app_text::parse`, POSIX.
 pub(crate) fn demo_path(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
-    if ESCAPES_LIVE {
-        return AppPathBuf::parse(text, PathFlavor::Posix);
-    }
-    AppPathBuf::from_external_text(text, PathFlavor::Posix, Namer::HOST)
+    AppPathBuf::parse(text, PathFlavor::Posix)
 }
 
 /// The runtime the engines' background work runs on (the viewer, the folder-size gather, Multi-Rename's media

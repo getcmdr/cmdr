@@ -223,8 +223,7 @@ pub async fn enrich_listing(listing_id: String, paths: Vec<String>) -> TimedOut<
 ///
 /// Each path goes on as the text a row carries (`AppPath::to_text`, the exact inverse of the
 /// door [`read_and_apply`] reads it back through), ❌ never a lossy spelling, which could name
-/// a sibling. A name no text spells yet (not Unicode, while escapes aren't live) has no row
-/// to refresh: it's left out and counted.
+/// a sibling.
 pub fn refresh_rows(volume_id: &str, parent: &AppPath, paths: Vec<AppPathBuf>) {
     let showing = crate::listing_host::listings().listings_for_path_on_volume(volume_id, parent);
     if showing.is_empty() {

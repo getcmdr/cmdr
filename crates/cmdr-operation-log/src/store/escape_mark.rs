@@ -116,8 +116,8 @@ pub(crate) fn stamp_escape_mark(conn: &Connection, escapes_live: bool) -> Result
 }
 
 /// How `op_id`'s stored paths read: [`StoredPathReading::Literal`] for every op while no mark
-/// is stamped (escapes aren't live yet, so no stored text holds one) and for an op at or below
-/// the mark; [`StoredPathReading::Live`] for one written since.
+/// is stamped (a store no live build opened yet) and for an op at or below the mark;
+/// [`StoredPathReading::Live`] for one written since.
 pub(crate) fn stored_path_reading(conn: &Connection, op_id: &str) -> Result<StoredPathReading, OperationLogStoreError> {
     let mark: Option<String> = conn
         .query_row(

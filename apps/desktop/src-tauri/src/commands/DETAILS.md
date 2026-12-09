@@ -594,8 +594,8 @@ The rules at this edge:
   read, Quick Look's NSURL) crosses through `app_text::native` / `to_native`. The git chip's `repo_root` is the
   exception that proves it: NATIVE text `RepoInfo` reported, handed back as is (`reported_root`) (Gotcha: `\\?\C:\…` on
   Windows, so `native` refused it and the chip went dark; Why: the frontend hands back the root it was given).
-- **While escapes aren't live, an escape-range code point is literal** (`from_literal_store`), so a path crosses byte
-  for byte.
+- **An escape in wire text is live**: the lossless spelling of a native byte or unit that isn't Unicode text, decoded
+  back at `to_native`.
 - **The transfer dialog's destination box is person-typed and VOLUME-RELATIVE.** Its probes (`path_exists` /
   `destination_exists`, `destination_write_access`) anchor through the typed `anchor_at_root` (`anchored`): `/photos`
   on a share is under its root. Another volume's path has no anchor, so the probe answers "couldn't tell". The writes

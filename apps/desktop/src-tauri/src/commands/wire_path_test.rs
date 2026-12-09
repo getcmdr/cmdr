@@ -2,7 +2,7 @@
 
 use super::*;
 use cmdr_fs::app_path;
-use cmdr_fs::app_path::{AppName, PathArithmetic};
+use cmdr_fs::app_path::{AppName, PathArithmetic, is_escape};
 
 /// The app path a volume call gets for `text`, as text.
 fn typed(text: &str) -> String {
@@ -194,21 +194,13 @@ fn only_an_app_path_a_route_serves_routes_over_its_parent() {
 }
 
 /// The production door whole, on this host's flavor: a write start's text through
-/// `start_path`, then the engine's crossing into its bodies (`engine_path`). While escapes
-/// aren't live, a literal escape-range code point the text holds reaches the body as its own
-/// UTF-8, byte for byte, ❌ never the byte `E9` an escape of the same code point names. A
-/// trailing `/` goes, so `x/link/` names the link.
+/// `start_path`, then the engine's crossing into its bodies (`engine_path`): a name's Unicode
+/// form reaches the body byte for byte, and a trailing `/` goes, so `x/link/` names the link.
+/// (An escape decodes to the byte it stands for: `an_escape_crosses_to_the_native_byte_it_stands_for`.)
 #[test]
-fn a_start_paths_literal_escape_range_code_point_reaches_the_engine_byte_for_byte() {
-    if ESCAPES_LIVE {
-        return;
-    }
+fn a_start_paths_text_reaches_the_engine_byte_for_byte() {
     let root = if cfg!(windows) { "C:/" } else { "/" };
     for (sent, body) in [
-        (
-            format!("{root}x/caf\u{10FEE9}.txt"),
-            format!("{root}x/caf\u{10FEE9}.txt"),
-        ),
         (format!("{root}x/cafe\u{301}/"), format!("{root}x/cafe\u{301}")),
         (format!("{root}x/link/"), format!("{root}x/link")),
     ] {
