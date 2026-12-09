@@ -25,3 +25,16 @@ impl super::super::AppPath {
         None
     }
 }
+
+impl super::super::AppName {
+    /// No name has a native spelling in the browser, so a code path shared with the hosts (a
+    /// transfer's chosen leaf, `cmdr-operations`' `TransferLeaves`) compiles here and never
+    /// crosses: [`super::super::NativeRefusal::NotLocal`], always.
+    ///
+    /// # Errors
+    ///
+    /// Always.
+    pub fn to_native(&self) -> Result<std::ffi::OsString, super::super::NativeRefusal> {
+        Err(super::super::NativeRefusal::NotLocal)
+    }
+}
