@@ -57,14 +57,24 @@ async fn the_seeded_root_lists_byte_exact_with_owners_dates_and_links() {
     assert!(by_name("photos").is_directory);
     assert!(by_name("link-inside").is_symlink && by_name("link-outside").is_symlink);
 
+    // The seeded latin-1 `caf\xE9.txt` lists by its byte escape, and that name reads the
+    // server's own bytes back.
     let odd = volume
         .list_directory(&app_path(&volume, "/oddnames"), None)
         .await
         .unwrap();
-    assert_eq!(
-        odd.iter().map(|e| e.name.wire().into_owned()).collect::<Vec<_>>(),
-        vec!["fine.txt"]
-    );
+    let mut odd_names = odd.iter().map(|e| e.name.wire().into_owned()).collect::<Vec<_>>();
+    odd_names.sort_unstable();
+    assert_eq!(odd_names, vec!["caf\u{10FEE9}.txt", "fine.txt"]);
+    let mut stream = volume
+        .open_read_stream(&app_path(&volume, "/oddnames/caf\u{10FEE9}.txt"))
+        .await
+        .unwrap();
+    let mut latin1 = Vec::new();
+    while let Some(chunk) = stream.next_chunk().await {
+        latin1.extend_from_slice(&chunk.unwrap());
+    }
+    assert_eq!(latin1, b"latin-1");
     let deep = volume
         .list_directory(&app_path(&volume, "/nested/deep/deeper"), None)
         .await
