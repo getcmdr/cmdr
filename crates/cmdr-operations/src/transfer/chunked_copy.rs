@@ -81,7 +81,7 @@ pub(crate) fn chunked_copy_with_metadata(
     );
 
     let read_error = |e: std::io::Error, what: &str| WriteOperationError::ReadError {
-        path: source.display().to_string(),
+        path: crate::wire_paths::path_text(source),
         message: format!("Failed to {what}: {e}").into(),
     };
     let mut src_file = std::fs::File::open(source).map_err(|e| read_error(e, "open source file"))?;
@@ -94,7 +94,7 @@ pub(crate) fn chunked_copy_with_metadata(
     )
     .open(dest)
     .map_err(|e| WriteOperationError::WriteError {
-        path: dest.display().to_string(),
+        path: crate::wire_paths::path_text(dest),
         message: format!("Failed to create destination file: {}", e).into(),
     })?;
 
@@ -125,7 +125,7 @@ pub(crate) fn chunked_copy_with_metadata(
         .barriers
         .note_written(&dst_file, dest)
         .map_err(|e| WriteOperationError::WriteError {
-            path: dest.display().to_string(),
+            path: crate::wire_paths::path_text(dest),
             message: format!("Couldn't flush destination to disk: {}", e).into(),
         })?;
 

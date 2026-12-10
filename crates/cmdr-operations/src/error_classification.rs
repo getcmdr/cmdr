@@ -113,7 +113,7 @@ pub(crate) fn volume_link_needs_privilege(e: &cmdr_fs::volume::VolumeError) -> b
 pub(super) fn classify_link_creation_error(e: &std::io::Error, link: &Path) -> WriteOperationError {
     if crate::local_disk::platform::link_needs_privilege(e) {
         return WriteOperationError::LinksNeedDeveloperMode {
-            path: link.display().to_string(),
+            path: crate::wire_paths::path_text(link),
         };
     }
     let holds_no_links = e.kind() == std::io::ErrorKind::Unsupported
@@ -123,10 +123,10 @@ pub(super) fn classify_link_creation_error(e: &std::io::Error, link: &Path) -> W
         );
     if holds_no_links {
         WriteOperationError::LinksNotSupported {
-            path: link.display().to_string(),
+            path: crate::wire_paths::path_text(link),
         }
     } else {
-        classify_io_error(e, link.display().to_string())
+        classify_io_error(e, crate::wire_paths::path_text(link))
     }
 }
 
@@ -154,7 +154,7 @@ pub(super) fn classify_copy_io_error(err: &std::io::Error, source: &Path, destin
         )
     );
     let path = if refused_by_destination { destination } else { source };
-    classify_io_error(err, path.display().to_string())
+    classify_io_error(err, crate::wire_paths::path_text(path))
 }
 
 /// Extension trait for converting `io::Result` to `Result<T, WriteOperationError>` with path
@@ -165,7 +165,7 @@ pub(super) trait IoResultExt<T> {
 
 impl<T> IoResultExt<T> for std::io::Result<T> {
     fn with_path(self, path: &Path) -> Result<T, WriteOperationError> {
-        self.map_err(|e| classify_io_error(&e, path.display().to_string()))
+        self.map_err(|e| classify_io_error(&e, crate::wire_paths::path_text(path)))
     }
 }
 

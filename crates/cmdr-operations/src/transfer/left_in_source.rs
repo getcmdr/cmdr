@@ -77,7 +77,7 @@ fn folder_holding(source: &Path, source_is_dir: bool) -> String {
     folder
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| folder.display().to_string())
+        .unwrap_or_else(|| crate::wire_paths::path_text(folder))
 }
 
 /// Whether a move's sweep may leave an OS junk file it skipped (#314, #1305) in

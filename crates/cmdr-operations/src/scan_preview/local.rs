@@ -161,12 +161,12 @@ pub(crate) fn run_scan_preview(
             park_while_paused: &|| pause.park_while_paused(),
             // Typed and naming the entry, because a confirmed transfer waiting on
             // this preview reports exactly this as its own failure.
-            on_io_error: &|path, e| classify_io_error(&e, path.display().to_string()),
+            on_io_error: &|path, e| classify_io_error(&e, crate::wire_paths::path_text(path)),
             on_cancelled: &|| WriteOperationError::Cancelled {
                 message: "Operation cancelled by user".into(),
             },
             on_symlink_loop: &|path| WriteOperationError::SymlinkLoop {
-                path: path.display().to_string(),
+                path: crate::wire_paths::path_text(path),
             },
             // A delete's preview stops where its delete would: the delete reuses
             // this walk's file list, so a list that crossed a mount would be

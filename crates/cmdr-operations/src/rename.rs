@@ -306,7 +306,7 @@ async fn rename_managed_inner(
                     return Err(super::mutation_error::unregistered_volume_refusal(
                         host.volumes(),
                         volume_id.clone(),
-                        from.display().to_string(),
+                        crate::wire_paths::path_text(&from),
                     )
                     .await);
                 };
@@ -444,7 +444,7 @@ async fn start_rename_as_move(
             events,
             volume_id.to_string(),
             vec![(from.to_owned(), name_of(to))],
-            parent.display().to_string(),
+            crate::wire_paths::path_text(parent),
             config,
             initiator,
             None,

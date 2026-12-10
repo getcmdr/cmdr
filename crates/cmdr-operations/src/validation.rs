@@ -17,7 +17,7 @@ pub(crate) fn validate_sources(sources: &[PathBuf]) -> Result<(), WriteOperation
         // Use symlink_metadata to check existence without following symlinks
         if fs::symlink_metadata(source).is_err() {
             return Err(WriteOperationError::SourceNotFound {
-                path: source.display().to_string(),
+                path: crate::wire_paths::path_text(source),
             });
         }
     }
@@ -53,7 +53,7 @@ pub(crate) fn validate_landings_are_distinct(
         // A chosen leaf no native name spells is refused, ❌ never joined as app text (`chosen_for`).
         if let Some(chosen) = leaves.chosen_text_without_native(source) {
             return Err(WriteOperationError::InvalidName {
-                path: source.display().to_string(),
+                path: crate::wire_paths::path_text(source),
                 message: format!("Not a name this disk can hold: {chosen:?}").into(),
             });
         }
@@ -65,8 +65,8 @@ pub(crate) fn validate_landings_are_distinct(
         if let Some(first) = seen.insert(leaf, source) {
             return Err(WriteOperationError::DuplicateSourceNames {
                 name: leaf.to_string_lossy().into_owned(),
-                first: first.display().to_string(),
-                second: source.display().to_string(),
+                first: crate::wire_paths::path_text(first),
+                second: crate::wire_paths::path_text(source),
             });
         }
     }
@@ -107,21 +107,21 @@ pub(crate) fn ensure_destination_dir(destination: &Path) -> Result<(), WriteOper
     // What a refusal becomes once it's known whether a file is in the way.
     let refused = |fallback: WriteOperationError| match file_in_the_way(destination) {
         Some(in_the_way) => WriteOperationError::DestinationNotAFolder {
-            path: in_the_way.display().to_string(),
+            path: crate::wire_paths::path_text(&in_the_way),
         },
         None => fallback,
     };
     match fs::metadata(destination) {
         Ok(meta) if meta.is_dir() => Ok(()),
         Ok(_) => Err(WriteOperationError::DestinationNotAFolder {
-            path: destination.display().to_string(),
+            path: crate::wire_paths::path_text(destination),
         }),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             fs::create_dir_all(destination).map_err(|e| match e.kind() {
                 // The folder that refused is an ANCESTOR (the deepest one that exists),
                 // never the one we failed to create, so the probe walks up to find it.
                 std::io::ErrorKind::PermissionDenied => WriteOperationError::permission_denied(
-                    destination.display().to_string(),
+                    crate::wire_paths::path_text(destination),
                     // The details text, read on every OS: the OS's own sentence. The
                     // advice is the catalog's, per OS (#1235).
                     format!("Couldn't create the destination folder: {e}"),
@@ -130,13 +130,13 @@ pub(crate) fn ensure_destination_dir(destination: &Path) -> Result<(), WriteOper
                     Some(PermissionSide::Destination),
                 ),
                 _ => refused(WriteOperationError::IoError {
-                    path: destination.display().to_string(),
+                    path: crate::wire_paths::path_text(destination),
                     message: format!("Couldn't create the destination folder: {e}").into(),
                 }),
             })
         }
         Err(e) => Err(refused(WriteOperationError::IoError {
-            path: destination.display().to_string(),
+            path: crate::wire_paths::path_text(destination),
             message: format!("Couldn't access the destination folder: {e}").into(),
         })),
     }
@@ -175,20 +175,20 @@ pub(crate) fn validate_destination_not_inside_source(
     // does (symlink shenanigans) would pass the check and the copy would
     // recurse into itself until disk-full. Fail closed instead.
     let canonical_dest = canonicalize_or_nearest_ancestor(destination).map_err(|e| WriteOperationError::IoError {
-        path: destination.display().to_string(),
+        path: crate::wire_paths::path_text(destination),
         message: format!("Couldn't resolve destination path: {e}").into(),
     })?;
 
     for source in sources {
         if source.is_dir() {
             let canonical_source = source.canonicalize().map_err(|e| WriteOperationError::IoError {
-                path: source.display().to_string(),
+                path: crate::wire_paths::path_text(source),
                 message: format!("Couldn't resolve source path: {e}").into(),
             })?;
             if canonical_dest.starts_with(&canonical_source) {
                 return Err(WriteOperationError::DestinationInsideSource {
-                    source: source.display().to_string(),
-                    destination: destination.display().to_string(),
+                    source: crate::wire_paths::path_text(source),
+                    destination: crate::wire_paths::path_text(destination),
                 });
             }
         }
@@ -200,13 +200,13 @@ pub(crate) fn validate_destination_not_inside_source(
     if crate::local_disk::CANONICAL_PATHS_MISS_ALIASES
         && let Some(source) =
             source_at_or_above_by_identity(sources, &canonical_dest).map_err(|e| WriteOperationError::IoError {
-                path: destination.display().to_string(),
+                path: crate::wire_paths::path_text(destination),
                 message: format!("Couldn't resolve destination path: {e}").into(),
             })?
     {
         return Err(WriteOperationError::DestinationInsideSource {
-            source: source.display().to_string(),
-            destination: destination.display().to_string(),
+            source: crate::wire_paths::path_text(source),
+            destination: crate::wire_paths::path_text(destination),
         });
     }
     Ok(())
@@ -337,14 +337,14 @@ pub(crate) fn refusing_folder(path: &Path) -> Option<String> {
         }
         if dir.exists() {
             if folder_write_refusal(dir).is_some() {
-                return Some(dir.display().to_string());
+                return Some(crate::wire_paths::path_text(dir));
             }
             break;
         }
         candidate = dir.parent();
     }
     if path.is_dir() && folder_write_refusal(path).is_some() {
-        return Some(path.display().to_string());
+        return Some(crate::wire_paths::path_text(path));
     }
     None
 }
@@ -357,7 +357,7 @@ pub(crate) fn validate_destination_writable(destination: &Path) -> Result<(), Wr
     };
     // The probe IS the proof here, so the folder is named with no second guess.
     Err(WriteOperationError::permission_denied(
-        destination.display().to_string(),
+        crate::wire_paths::path_text(destination),
         // The details text, read on every OS: the OS's own sentence. The advice is the
         // catalog's, per OS (#1235).
         format!(
@@ -365,7 +365,7 @@ pub(crate) fn validate_destination_writable(destination: &Path) -> Result<(), Wr
             std::io::Error::from_raw_os_error(errno)
         ),
         Some(errno),
-        Some(destination.display().to_string()),
+        Some(crate::wire_paths::path_text(destination)),
         Some(PermissionSide::Destination),
     ))
 }
@@ -463,7 +463,7 @@ pub(crate) fn file_sameness(source: &Path, destination: &Path) -> Option<Samenes
 pub(crate) fn refuse_if_cant_tell(incoming: &Path, existing: &Path) -> Result<(), WriteOperationError> {
     match file_sameness(incoming, existing) {
         Some(Sameness::Unknown) => Err(WriteOperationError::CantTellIfSameFile {
-            path: existing.display().to_string(),
+            path: crate::wire_paths::path_text(existing),
         }),
         _ => Ok(()),
     }
@@ -685,7 +685,7 @@ mod refusing_folder_tests {
 
         let err = super::super::error_classification::classify_io_error(
             &std::io::Error::from_raw_os_error(libc::EACCES),
-            file.display().to_string(),
+            crate::wire_paths::path_text(&file),
         );
 
         let WriteOperationError::PermissionDenied {

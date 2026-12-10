@@ -39,6 +39,7 @@ import { hasCapability } from '#lib/platform/index.js'
 import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 import { colorizeSize } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { escapeHtml } from '#lib/tooltip/tooltip.js'
+import { withoutEscapes } from '#lib/path/escape.js'
 import { formatByteSizeTiered } from '#lib/units/index.js'
 import { archiveEditMessage } from './archive-edit-error-messages.js'
 
@@ -931,11 +932,28 @@ const CANT_TELL_FAMILY: Partial<Record<TransferOperationType, string>> = {
  * `progressAtStop` rides on the `write-error` event rather than on the error, so
  * a surface that only kept the error (a retained failure in the queue) passes
  * nothing and gets the sentence that needs no counts.
+ *
+ * The error's paths and names arrive in the app path's wire spelling, a name that isn't
+ * UTF-8 as its escape, so every finished sentence reads through `withoutEscapes` (U+FFFD on
+ * screen), as `t()` reads a `pathParam` through `displayPath`.
  */
 export function getUserFriendlyMessage(
   error: WriteOperationError,
   operationType: TransferOperationType = 'copy',
   progressAtStop: ProgressAtStop | null = null,
+): FriendlyErrorMessage {
+  const friendly = friendlyMessageFor(error, operationType, progressAtStop)
+  return {
+    title: withoutEscapes(friendly.title),
+    message: withoutEscapes(friendly.message),
+    suggestion: withoutEscapes(friendly.suggestion),
+  }
+}
+
+function friendlyMessageFor(
+  error: WriteOperationError,
+  operationType: TransferOperationType,
+  progressAtStop: ProgressAtStop | null,
 ): FriendlyErrorMessage {
   const simpleFactory = simpleMessageFactories[error.type]
   if (simpleFactory) return simpleFactory(operationType)

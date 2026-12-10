@@ -138,7 +138,7 @@ pub(super) fn move_with_staging(
 
     // Create staging directory
     fs::create_dir(&staging_dir).map_err(|e| WriteOperationError::IoError {
-        path: staging_dir.display().to_string(),
+        path: crate::wire_paths::path_text(&staging_dir),
         message: format!("Failed to create staging directory: {}", e).into(),
     })?;
     // Hidden from the pane while this move owns it, and recorded so an ending
@@ -153,7 +153,7 @@ pub(super) fn move_with_staging(
     let (staged_at, apart_folders) = Landings::apart(sources, &staging_dir, &config.leaves);
     for folder in &apart_folders {
         fs::create_dir(folder).map_err(|e| WriteOperationError::IoError {
-            path: folder.display().to_string(),
+            path: crate::wire_paths::path_text(folder),
             message: format!("Failed to create staging directory: {}", e).into(),
         })?;
     }
@@ -308,7 +308,7 @@ pub(super) fn move_with_staging(
             if let Some(finished) = tracker.record(file_info, verdict) {
                 events.emit_source_item_done(WriteSourceItemDoneEvent {
                     operation_id: operation_id.to_string(),
-                    source_path: finished.source_path.display().to_string(),
+                    source_path: crate::wire_paths::path_text(&finished.source_path),
                     // Staging only: the source is still on disk, and a Skip in
                     // the rename phase can mean it stays for good. Phase 4 emits
                     // again with `source_removed: true` for the ones it deletes.
@@ -410,7 +410,7 @@ pub(super) fn move_with_staging(
                 .leaves
                 .leaf_of(source)
                 .ok_or_else(|| WriteOperationError::IoError {
-                    path: source.display().to_string(),
+                    path: crate::wire_paths::path_text(source),
                     message: "Invalid source path".into(),
                 })?;
             // Where the copy staged it (`Landings::apart`).
@@ -535,7 +535,7 @@ pub(super) fn move_with_staging(
                 // No conflict, just rename from staging to final
                 let landing = state.scope().host().announce(&final_path);
                 rename_onto_free_name(&staged_path, landing).map_err(|e| WriteOperationError::IoError {
-                    path: staged_path.display().to_string(),
+                    path: crate::wire_paths::path_text(&staged_path),
                     message: format!("Failed to move from staging: {}", e).into(),
                 })?;
                 state.placed.note(&final_path);
@@ -669,7 +669,7 @@ pub(super) fn move_with_staging(
         // generic failure: the errno and the path come straight from the flush,
         // and the destination's name from the sides captured at start.
         let e = WriteOperationError::MoveNotConfirmed {
-            path: failure.path.display().to_string(),
+            path: crate::wire_paths::path_text(&failure.path),
             errno: failure.errno,
             volume_name: state.sides.as_ref().map(|sides| sides.destination.volume_name.clone()),
         };
@@ -694,7 +694,7 @@ pub(super) fn move_with_staging(
             LogPrivate::volume(&sides.destination.volume_name)
         );
         let e = WriteOperationError::DeviceDisconnected {
-            path: sides.destination.root.display().to_string(),
+            path: crate::wire_paths::path_text(&sides.destination.root),
             side: None,
         };
         let event = transfer_stop_event(operation_id, WriteOperationType::Move, state, e, None);

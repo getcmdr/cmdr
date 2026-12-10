@@ -526,7 +526,7 @@ impl<E> Walk<'_, '_, E> {
         if matches!(dir.children, Children::Cached(_))
             && crate::rt::since(*self.last_progress_time) >= self.ctx.progress_interval
         {
-            let current_dir = Some(dir.path.display().to_string());
+            let current_dir = Some(crate::wire_paths::path_text(&dir.path));
             // Dedup'd running total — see the matching note in `tick_after`.
             (self.ctx.on_progress)(self.files.len(), self.dirs.len(), *self.dedup_bytes, None, current_dir);
             *self.last_progress_time = crate::rt::now();
@@ -538,7 +538,7 @@ impl<E> Walk<'_, '_, E> {
     fn tick_after(&mut self, path: &Path) {
         if crate::rt::since(*self.last_progress_time) >= self.ctx.progress_interval {
             let current_file = path.file_name().map(|n| n.to_string_lossy().to_string());
-            let current_dir = path.parent().map(|p| p.display().to_string());
+            let current_dir = path.parent().map(crate::wire_paths::path_text);
             // Report the dedup'd running total: the scan-phase bar compares this
             // against the index's inode-dedup'd estimate, so reporting the raw
             // write footprint would overshoot 100% on hardlink-heavy trees.

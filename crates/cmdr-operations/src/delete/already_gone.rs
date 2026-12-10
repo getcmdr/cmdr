@@ -60,7 +60,7 @@ impl GoneSplit {
 pub(crate) fn split_local(events: &dyn OperationEventSink, operation_id: &str, sources: &[PathBuf]) -> GoneSplit {
     let gone: Vec<bool> = sources.iter().map(|source| local_source_is_gone(source)).collect();
     let named = |source: &PathBuf| GoneName {
-        shown: source.display().to_string(),
+        shown: crate::wire_paths::path_text(source),
         name: display_name(source),
     };
     finish_split(events, operation_id, sources, &gone, named)
@@ -167,7 +167,7 @@ fn finish_split<P: LogText>(
 
 fn display_name(path: &Path) -> String {
     path.file_name().map_or_else(
-        || path.display().to_string(),
+        || crate::wire_paths::path_text(path),
         |name| name.to_string_lossy().into_owned(),
     )
 }

@@ -268,7 +268,7 @@ impl DryRun<'_> {
             // Check for symlink loop before descending
             if is_symlink_loop(path, self.visited) {
                 return Err(WriteOperationError::SymlinkLoop {
-                    path: path.display().to_string(),
+                    path: crate::wire_paths::path_text(path),
                 });
             }
 

@@ -357,7 +357,7 @@ fn move_resolved_into_place(
         let source_path = source.to_path_buf();
         safe_overwrite_dir(state, landing, |target| {
             fs::rename(&source_path, target).map_err(|e| WriteOperationError::IoError {
-                path: source_path.display().to_string(),
+                path: crate::wire_paths::path_text(&source_path),
                 message: format!("Failed to rename across types: {}", e).into(),
             })
         })?;
@@ -431,7 +431,7 @@ pub(crate) fn move_files_with_progress_inner(
         );
         events.emit_source_item_done(WriteSourceItemDoneEvent {
             operation_id: operation_id.to_string(),
-            source_path: source.display().to_string(),
+            source_path: crate::wire_paths::path_text(source),
             // Nothing moved, so the source is exactly where it always was.
             source_removed: false,
             outcome: SourceItemOutcome::Done,

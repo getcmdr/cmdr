@@ -84,7 +84,7 @@ fn build_copy_into_changeset_inner(
 ) -> Result<CopyIntoPlan, EditError> {
     let source = LocalFileSource::open(archive_path).map_err(|e| {
         EditError::Op(WriteOperationError::WriteError {
-            path: archive_path.display().to_string(),
+            path: crate::wire_paths::path_text(archive_path),
             message: cmdr_fs::error_detail::ErrorDetail::from_io(&e),
         })
     })?;
@@ -120,7 +120,7 @@ fn build_copy_into_changeset_inner(
         }
         let meta = std::fs::symlink_metadata(src).map_err(|e| {
             EditError::Op(WriteOperationError::ReadError {
-                path: src.display().to_string(),
+                path: crate::wire_paths::path_text(src),
                 message: cmdr_fs::error_detail::ErrorDetail::from_io(&e),
             })
         })?;
@@ -249,7 +249,7 @@ impl Views {
 /// The archive couldn't be read to plan against.
 fn unreadable_archive(archive_path: &Path, error: cmdr_archive::ArchiveError) -> EditError {
     EditError::Op(WriteOperationError::WriteError {
-        path: archive_path.display().to_string(),
+        path: crate::wire_paths::path_text(archive_path),
         message: cmdr_fs::error_detail::ErrorDetail::of(error),
     })
 }

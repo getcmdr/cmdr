@@ -92,7 +92,7 @@ fn check_rename_permission_sync(path: &Path) -> Result<(), MutationError> {
     // Check that the file itself exists
     if std::fs::symlink_metadata(path).is_err() {
         return Err(MutationError::NotFound {
-            path: path.display().to_string(),
+            path: crate::wire_paths::path_text(path),
         });
     }
 
@@ -122,7 +122,7 @@ fn check_dir_writable(dir: &Path) -> Result<(), MutationError> {
     match crate::local_disk::write_probe(dir) {
         crate::local_disk::WriteProbe::Allowed | crate::local_disk::WriteProbe::Unknown => Ok(()),
         crate::local_disk::WriteProbe::Refused(_) => Err(MutationError::ParentNotWritable {
-            path: dir.display().to_string(),
+            path: crate::wire_paths::path_text(dir),
         }),
         crate::local_disk::WriteProbe::Unrepresentable => Err(unrepresentable_name()),
     }
@@ -147,12 +147,12 @@ fn check_macos_flags(path: &Path) -> Result<(), MutationError> {
 
     if (flags & UF_IMMUTABLE) != 0 {
         return Err(MutationError::FileLocked {
-            path: path.display().to_string(),
+            path: crate::wire_paths::path_text(path),
         });
     }
     if (flags & SF_IMMUTABLE) != 0 {
         return Err(MutationError::SipProtected {
-            path: path.display().to_string(),
+            path: crate::wire_paths::path_text(path),
         });
     }
 

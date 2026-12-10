@@ -196,7 +196,7 @@ async fn create_directory_managed_inner(
     if should_emit_synthetic_diff(engine.host(), volume_id_for_diff.as_deref()) {
         created.patch_listings(engine.host(), volume_id_for_diff.as_deref());
     }
-    (Ok(created.native.to_string_lossy().to_string()), InstantTarget::Volume)
+    (Ok(crate::wire_paths::path_text(&created.native)), InstantTarget::Volume)
 }
 
 /// The create itself. Returns where the new entry landed alongside its result, so
@@ -268,7 +268,7 @@ async fn create_file_managed_inner(
     if should_emit_synthetic_diff(engine.host(), volume_id_for_diff.as_deref()) {
         created.patch_listings(engine.host(), volume_id_for_diff.as_deref());
     }
-    (Ok(created.native.to_string_lossy().to_string()), InstantTarget::Volume)
+    (Ok(crate::wire_paths::path_text(&created.native)), InstantTarget::Volume)
 }
 
 /// Routes an in-archive mkdir/mkfile to the managed archive-edit driver. Builds

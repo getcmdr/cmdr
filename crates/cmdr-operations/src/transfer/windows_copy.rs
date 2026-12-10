@@ -150,7 +150,7 @@ pub(super) fn copy_single_file_windows(
         .barriers
         .note_written(&dst_file, temp)
         .map_err(|e| WriteOperationError::WriteError {
-            path: temp.display().to_string(),
+            path: crate::wire_paths::path_text(temp),
             message: format!("Couldn't flush destination to disk: {e}").into(),
         })?;
     // `CopyFileExW` keeps the mtime but stamps a new creation date; the source's

@@ -22,8 +22,8 @@ pub struct RecoveredOriginal {
 impl RecoveredOriginal {
     pub(crate) fn new(path: &std::path::Path, kept_at: &std::path::Path, reason: KeptAsideReason) -> Self {
         Self {
-            path: path.display().to_string(),
-            kept_at: kept_at.display().to_string(),
+            path: crate::wire_paths::path_text(path),
+            kept_at: crate::wire_paths::path_text(kept_at),
             reason,
         }
     }

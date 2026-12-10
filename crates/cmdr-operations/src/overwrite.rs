@@ -138,7 +138,7 @@ where
     // stays, refused before a byte is written, as macOS's own rename refusal keeps one.
     if replacing && crate::local_disk::locked_against_removal(dest) {
         return Err(WriteOperationError::FileLocked {
-            path: dest.display().to_string(),
+            path: crate::wire_paths::path_text(dest),
         });
     }
     // The temp's guard lives to the end of this function (and the aside's too,
@@ -184,7 +184,7 @@ where
     if replacing && let Err(e) = state.barriers.hand_over(temp_path) {
         discard_temp(state, &temp_record);
         return Err(WriteOperationError::WriteError {
-            path: dest.display().to_string(),
+            path: crate::wire_paths::path_text(dest),
             message: format!("Couldn't flush destination to disk: {e}").into(),
         });
     }
@@ -223,11 +223,11 @@ where
         // violation; no Unix code has the class) is the typed, retryable refusal.
         if cmdr_fs::os_error::OsErrorClass::of_io(&e) == Some(cmdr_fs::os_error::OsErrorClass::InUseByAnotherApp) {
             return Err(WriteOperationError::FileInUse {
-                path: dest.display().to_string(),
+                path: crate::wire_paths::path_text(dest),
             });
         }
         return Err(WriteOperationError::IoError {
-            path: dest.display().to_string(),
+            path: crate::wire_paths::path_text(dest),
             message: format!("Failed to set aside existing destination: {}", e).into(),
         });
     }
@@ -286,11 +286,11 @@ where
         // and it must still tell the user to pick a shorter one.
         return Err(match e.kind() {
             std::io::ErrorKind::AlreadyExists => WriteOperationError::DestinationExists {
-                path: dest.display().to_string(),
+                path: crate::wire_paths::path_text(dest),
             },
-            std::io::ErrorKind::InvalidFilename => classify_io_error(&e, dest.display().to_string()),
+            std::io::ErrorKind::InvalidFilename => classify_io_error(&e, crate::wire_paths::path_text(dest)),
             _ => WriteOperationError::IoError {
-                path: dest.display().to_string(),
+                path: crate::wire_paths::path_text(dest),
                 message: format!("Failed to finalize the copy: {}", e).into(),
             },
         });
@@ -393,7 +393,7 @@ where
     if let Err(e) = fs::rename(temp_path, dest) {
         discard_temp(state, &temp_record);
         return Err(WriteOperationError::IoError {
-            path: dest.display().to_string(),
+            path: crate::wire_paths::path_text(dest),
             message: format!("Failed to finalize the copy: {e}").into(),
         });
     }
@@ -555,7 +555,7 @@ where
     if let Err(e) = fs::rename(dest, aside_path) {
         in_flight_temps::retire(state, &record);
         return Err(WriteOperationError::IoError {
-            path: dest.display().to_string(),
+            path: crate::wire_paths::path_text(dest),
             message: format!("Failed to set aside existing destination: {}", e).into(),
         });
     }

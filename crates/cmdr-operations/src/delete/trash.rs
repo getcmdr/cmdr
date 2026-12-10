@@ -71,7 +71,7 @@ impl super::super::Operations {
         let source = &*crate::wire_paths::without_trailing_separators(source);
 
         let source_meta = fs::symlink_metadata(source).map_err(|_| MutationError::NotFound {
-            path: source.display().to_string(),
+            path: crate::wire_paths::path_text(source),
         })?;
 
         // Journaled under the drive holding it, as the batch trash is (#1433): `root` on a
@@ -334,7 +334,7 @@ pub(crate) fn trash_files_with_progress(
 
                 events.emit_source_item_done(WriteSourceItemDoneEvent {
                     operation_id: operation_id.to_string(),
-                    source_path: source.display().to_string(),
+                    source_path: crate::wire_paths::path_text(source),
                     // `trashItemAtURL` moved the whole tree, so the original path
                     // is gone.
                     source_removed: true,
@@ -546,7 +546,7 @@ fn strongest_refusal(errors: &[TrashItemError]) -> TrashRefusalKind {
 fn emit_item_failed(events: &dyn OperationEventSink, operation_id: &str, source: &Path, source_removed: bool) {
     events.emit_source_item_done(WriteSourceItemDoneEvent {
         operation_id: operation_id.to_string(),
-        source_path: source.display().to_string(),
+        source_path: crate::wire_paths::path_text(source),
         source_removed,
         outcome: SourceItemOutcome::Failed,
         skip_reason: None,

@@ -140,7 +140,7 @@ where
 /// Maps a mutator failure onto the typed `WriteOperationError` the FE renders.
 /// `Cancelled` never reaches here (it's handled as a `write-cancelled`).
 pub(super) fn to_write_error(archive_path: &Path, err: MutationError) -> WriteOperationError {
-    let path = archive_path.display().to_string();
+    let path = crate::wire_paths::path_text(archive_path);
     match err {
         MutationError::Cancelled => WriteOperationError::Cancelled {
             message: "the archive edit was cancelled".into(),

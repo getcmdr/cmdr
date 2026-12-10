@@ -213,7 +213,7 @@ impl SourceDrive<'_> {
         self.side
             .filter(|side| side.has_left())
             .map(|_| WriteOperationError::DeviceDisconnected {
-                path: path.display().to_string(),
+                path: crate::wire_paths::path_text(path),
                 side: None,
             })
     }
@@ -330,7 +330,7 @@ pub(super) fn delete_sources_after_move(
         if sweep.skipped.contains(source) {
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
-                source_path: source.display().to_string(),
+                source_path: crate::wire_paths::path_text(source),
                 source_removed: false,
                 outcome: SourceItemOutcome::Skipped,
                 skip_reason: None,
@@ -373,7 +373,7 @@ pub(super) fn delete_sources_after_move(
             }
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
-                source_path: source.display().to_string(),
+                source_path: crate::wire_paths::path_text(source),
                 source_removed,
                 outcome: if source_removed {
                     SourceItemOutcome::Done
@@ -475,7 +475,7 @@ fn changed_since_copy(original: &LandedOriginal) -> Result<bool, WriteOperationE
 fn remove_landed_file(path: &Path, drive: &SourceDrive<'_>) -> Result<(), WriteOperationError> {
     if crate::local_disk::locked_against_removal(path) {
         return Err(WriteOperationError::FileLocked {
-            path: path.display().to_string(),
+            path: crate::wire_paths::path_text(path),
         });
     }
     match crate::local_disk::remove_leaf(path) {

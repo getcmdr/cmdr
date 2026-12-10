@@ -79,7 +79,10 @@ impl ScanTarget {
     /// on: enough to tell two concurrent previews apart and to know which share
     /// went quiet, without printing a whole selection.
     pub fn of(sources: &[PathBuf], volume_id: &str) -> Self {
-        let first_source = sources.first().map(|p| p.display().to_string()).unwrap_or_default();
+        let first_source = sources
+            .first()
+            .map(|p| crate::wire_paths::path_text(p))
+            .unwrap_or_default();
         let (first, first_logged) = if first_source.is_empty() {
             (String::from("nothing"), String::from("nothing"))
         } else {

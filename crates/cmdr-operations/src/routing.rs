@@ -248,9 +248,9 @@ pub(super) fn std_root(root: &AppPath) -> Cow<'_, Path> {
     root.as_std_legacy()
 }
 
-/// A volume's root as a refusal names it: the `Path::display` text it always gave.
+/// A volume's root as a refusal names it, as the volume engine names a path (`failed_path_text`).
 fn shown_root(root: &AppPath) -> String {
-    root.as_std_legacy().display().to_string()
+    failed_path_text(root)
 }
 
 /// Refuses a MOVE whose sources sit on a read-only routed volume that has no

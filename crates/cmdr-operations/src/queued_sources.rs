@@ -161,7 +161,7 @@ fn plan(
             .zip(gone)
             .filter(|(_, gone)| **gone)
             .take(GONE_SAMPLE_LEN)
-            .map(|(source, _)| source.display().to_string())
+            .map(|(source, _)| crate::wire_paths::path_text(source))
             .collect(),
         next,
     };
@@ -227,7 +227,7 @@ fn announce_gone(events: &dyn OperationEventSink, operation_id: &str, sources: &
     for (source, _) in sources.iter().zip(gone).filter(|(_, gone)| **gone) {
         events.emit_source_item_done(WriteSourceItemDoneEvent {
             operation_id: operation_id.to_string(),
-            source_path: source.display().to_string(),
+            source_path: crate::wire_paths::path_text(source),
             source_removed: true,
             outcome: SourceItemOutcome::Skipped,
             skip_reason: None,

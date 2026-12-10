@@ -614,13 +614,13 @@ pub(super) async fn validate_aliases(
                     match super::super::validation::file_sameness(source_path, &absolute_dest) {
                         Some(Sameness::Same) => {
                             return Err(WriteOperationError::DestinationInsideSource {
-                                source: source_path.display().to_string(),
-                                destination: absolute_dest.display().to_string(),
+                                source: crate::wire_paths::path_text(source_path),
+                                destination: crate::wire_paths::path_text(&absolute_dest),
                             });
                         }
                         Some(Sameness::Unknown) => {
                             return Err(WriteOperationError::CantTellIfSameFile {
-                                path: absolute_dest.display().to_string(),
+                                path: crate::wire_paths::path_text(&absolute_dest),
                             });
                         }
                         Some(Sameness::Different) | None => {}

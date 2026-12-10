@@ -98,9 +98,8 @@
     "crates/cmdr-operations/src/queued_sources.rs": 1,
     "crates/cmdr-operations/src/rename.rs": 2,
     "crates/cmdr-operations/src/rename/validity.rs": 1,
-    "crates/cmdr-operations/src/routed_writes.rs": 1,
     "crates/cmdr-operations/src/routed_writes_tests.rs": 1,
-    "crates/cmdr-operations/src/routing.rs": 2,
+    "crates/cmdr-operations/src/routing.rs": 1,
     "crates/cmdr-operations/src/routing_table_tests.rs": 1,
     "crates/cmdr-operations/src/scan_failure_tests.rs": 1,
     "crates/cmdr-operations/src/source_binding.rs": 1,
@@ -205,7 +204,7 @@
     "crates/cmdr-operations/src/transfer/volume/move.rs": 1,
     "crates/cmdr-operations/src/transfer/volume/move_by_copy_tests.rs": 1,
     "crates/cmdr-operations/src/transfer/volume/move_same.rs": 2,
-    "crates/cmdr-operations/src/wire_paths.rs": 6,
+    "crates/cmdr-operations/src/wire_paths.rs": 7,
     "crates/cmdr-operations/src/write_start.rs": 2
   },
   "stdJoin": {

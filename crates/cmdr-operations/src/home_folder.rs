@@ -132,7 +132,7 @@ pub(crate) fn home_folder_hit(home: &Path, sources: &[PathBuf], on_disk: bool) -
             identities.as_ref().and_then(|ids| ids.relation_of(&expanded))
         }?;
         Some(HomeFolderHit {
-            path: expanded.display().to_string(),
+            path: crate::wire_paths::path_text(&expanded),
             relation,
         })
     })

@@ -6,11 +6,11 @@ Milestone 11 of `docs/specs/app-path-plan.md` (§ 11) as work for many agents, i
 
 ## Next decider: start here
 
-- **Where we are**: waves 1–3c landed, and 3e (the volume delete and the rollback executor, § "Wave 3e"). Left in wave
-  3: item 6 (the local crossing), (f) (`cmdr-local`'s non-canonical branch), `ArchiveVolume::new`'s test sites, and
-  `cmdr-operations`' test-site tail (about 260 `T3`/`T4` sites, mostly fault-injection wrappers keyed by `std::path`).
-- **Next**: item 6 in § "Handoff: wave 3 and on". Its exits go through ONE named helper (a wrapper call per site would
-  raise `wrapperCalls`, which needs David's OK). Then (f).
+- **Where we are**: waves 1–3c landed, then 3e (the volume delete and the rollback executor, § "Wave 3e") and item 6
+  (the local crossing, § "Item 6"). Left in wave 3: (f) (`cmdr-local`'s non-canonical branch), `ArchiveVolume::new`'s
+  test sites, the staged-write layer's volume bridge, and `cmdr-operations`' test-site tail (about 260 `T3`/`T4` sites,
+  mostly fault-injection wrappers keyed by `std::path`).
+- **Next**: (f) in § "Handoff: wave 3 and on", item 7.
 - **How**: decide in your own worktree, cut the table with `cut-decisions.pl` and `classes.pl`, have one Sonnet applier
   replay it byte for byte, land through `pnpm land`. Before each land: `pnpm check pre-land --with-fixtures`, nextest
   over the workspace but the app and the whole app suite, and Windows nextest on mami (§ "Gotchas").
@@ -267,6 +267,31 @@ in `classes.pl`.
 - Left: `staged_paths::native_text`, the aside mint's fallback, and `recovered_name`'s rescue (item 6's staged-write
   part); the `T3`/`T4` test tail.
 
+## Item 6 (the local crossing): decided, validated
+
+`app-path-close/wave3-item6-decisions.tsv`, cut and replayed byte for byte against wave 3e's commit. Classes C15–C16 in
+`classes.pl`. One new file the table can't make: `transfer-error-messages.escapes.test.ts`.
+
+- **C15 text-exit**: about 150 native text exits (`X.display().to_string()` into an error's or an event's path field,
+  plus create's returned path) read `wire_paths::path_text(X)`: `seam_path(X).wire()`, the ONE new wrapper call
+  (`wrapperCalls` for `wire_paths.rs` 6 → 7, the lead's OK for David, 2026-12-10; its why is on the function's doc, as
+  the allowlist has no `reason` field). Rewritten by script (`exits.pl`, production code only), then `clippy --fix` for
+  the borrows. A volume root a refusal names (`routing.rs::shown_root`, `routed_writes.rs`) reads `failed_path_text`
+  instead, as the volume engine does. Names (`current_file`, a leaf) stay lossy: they hold no separator.
+- **The frontend sinks** (surveyed: progress `current_file` / scan dir, the conflict dialog, the cancel toast already
+  read through `withoutEscapes`; `source_path` only matches): the one raw sink was the write-error copy, so
+  `getUserFriendlyMessage` reads its finished title, message, and suggestion through `withoutEscapes`
+  (`transfer-error-messages.test.ts` pins an escaped byte showing as U+FFFD). The technical-details box stays raw (it's
+  diagnostic).
+- **C16 flip**: `engine_path` crosses a canonical path this host spells at `os_key` (plain native: `C:\x` on Windows,
+  the same bytes on macOS and Linux), anything else through the bridge; `seam_path` reads `from_native` first (so
+  `stored_key` and `native_key` follow). macOS: `cmdr-operations` 3,103 green unchanged.
+- **Left**: the staged-write layer's bridge (`staged_paths::native_text`, `Temp::adopt`, the aside mint's fallback,
+  `recovered_name`'s rescue) crosses VOLUME app paths, POSIX on Windows too, for ledgers and logs: it isn't the local
+  crossing, and goes with the ledgers' typing. `summary.rs`'s location text (`tildify`, the queue row) still reads the
+  native value lossily, so on Windows a local item's row shows `C:\…`; cosmetic, wave 4 (the summary's callers).
+- **Wave 5 adds**: `path_text` goes with `seam_path`.
+
 ## Handoff: wave 3 and on
 
 For the next decider. Re-derive the sites first (`perl docs/specs/app-path-close/inventory.pl`); line numbers drift.
@@ -295,10 +320,11 @@ For the next decider. Re-derive the sites first (`perl docs/specs/app-path-close
 5. **(e) The delete walker and rollback**: done (§ "Wave 3e"). Left for item 6: the staged-write layer
    (`staged_paths::native_text`, `Temp::adopt`, the aside mint's `std::path` fallback, and `recovered_name`'s rescue,
    `native_spelling`).
-6. **Step 4 of (b), the local crossing, after (e)**: `engine_path` crosses a path this host spells at `to_native` (else
-   the bridge), and `seam_path` reads `from_native` first, so the native engines hold `C:\x` on Windows. Tried and
-   reverted (2026-12-09): byte-identical on macOS and Linux (3,100 cells green), but every text exit that `display()`s a
-   native body's `std` value would show `\` on Windows where the app spells `/` (create's returned path, pinned by
+6. **Step 4 of (b), the local crossing**: done (§ "Item 6"). The text below is its record. `engine_path` crosses a path
+   this host spells at `to_native` (else the bridge), and `seam_path` reads `from_native` first, so the native engines
+   hold `C:\x` on Windows. Tried and reverted (2026-12-09): byte-identical on macOS and Linux (3,100 cells green), but
+   every text exit that `display()`s a native body's `std` value would show `\` on Windows where the app spells `/`
+   (create's returned path, pinned by
    `create/tests.rs::a_create_under_a_drive_folder_answers_the_path_the_listing_spells`, the row the cursor lands on;
    error and event paths). So:
    - **First the exits**: about 279 production `display().to_string()` / `to_string_lossy()` sites in `cmdr-operations`
@@ -333,8 +359,9 @@ promotion (a POSIX fixture root has no Windows `to_native`, so the registry must
 
 **The close**: the benches and examples (`cmdr-smb/examples`, `cmdr-restic/examples/open_cost.rs`, `cmdr-operations`'
 bench and example); `cmdr-fs` `tests/app_path_allocations.rs`' bridge cell, `bridge_test.rs`, `flip_shapes_test.rs`;
-then delete `legacy_unchecked`, `as_std_legacy`, `BridgedPath`; move `ListedFolder` out of `bridge.rs`; the permanent
-ban, `app-path-native-crossing`, the `#1225` ignores, the docs, the spec wipe.
+then delete `legacy_unchecked`, `as_std_legacy`, `BridgedPath` (with `wire_paths::seam_path` and its `path_text`); move
+`ListedFolder` out of `bridge.rs`; the permanent ban, `app-path-native-crossing`, the `#1225` ignores, the docs, the
+spec wipe.
 
 **Gotchas**
 

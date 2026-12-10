@@ -8,6 +8,11 @@ use warnings;
 our $classify = sub {
     my ($before, $after) = @_;
     my @rules = (
+        # Item 6, the local crossing: the flip, then the text exits.
+        [qr/match os_key\(path\)|AppPathBuf::from_native\(path\)|A start's typed path as the engine|a path this host reported reads/,
+            'C16-local-flip', '`engine_path` crosses a canonical path this host spells at `os_key`, `seam_path` reads `from_native` first'],
+        [qr/path_text|withoutEscapes|friendlyMessageFor|failed_path_text\((?:root|routed)/,
+            'C15-text-exit', 'a native body\'s path text leaves through `wire_paths::path_text` (the wire spelling), ❌ never `display()`'],
         # Wave 3e, the volume delete and the rollback executor.
         [qr/VolumeDeleteEntry|SourceCountdown|source_of|scan_volume_recursive|delete_volume_files|top_level_entry|listed_in_parent_listing|split_on|split_local|GoneName|finish_split|named\(|first_locked_file|delete_batch|delete_entry|into_error|open_folder|snapshot\(|current_dir_str|current_file|start_volume_delete|DeferredDelete|run_volume_delete|path_summary_at|retain_bound_sources_on|retain_bound_app_sources_on|kept_positions_on|kept_app_positions_on|matches_on|record_volume_leaf|forget_restored|std_seam_path|impl FailedAt|refuse_deleting_a_volume_mount|refuse_a_volume_mount_point|on_local_disk|entry_in_parent_listing|take_cached_scan_result|from_native_row\(native\)|kept\.of|original_app\.clone|delete_volume\(|deletes_on_a_workers_stack|typed_sources\.iter\(\)\.map\(\|source\| start_key|start_key\(&item\.path\)|path_app|child_path|descend|volume_location|volume_items/,
             'C14-delete-typed', 'the volume delete and the rollback executor hold their app paths end to end (keyed by `start_key`); a text exit reads `failed_path_text`, an OS call `os_key_under`'],

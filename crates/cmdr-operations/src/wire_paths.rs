@@ -52,26 +52,52 @@ pub(crate) fn owned_without_trailing_separators(path: PathBuf) -> PathBuf {
     }
 }
 
-/// A start's typed path as the engine's `std::path` bodies take it: through the bridge,
-/// byte for byte, then trimmed as [`without_trailing_separators`] trims. The public starts
-/// take app paths (`AppPathBuf`, read at the caller's edge) and ask their route gates
+/// A start's typed path as the engine's `std::path` bodies take it. The public starts take
+/// app paths (`AppPathBuf`, read at the caller's edge) and ask their route gates
 /// (`OperationVolumes`) with them; this is where each one hands its paths on to the bodies
-/// behind it, which still do `std::path` arithmetic. ❗ The bridge, ❌ never `to_native`:
-/// these paths are a remote volume's as often as the local disk's, and the split between
-/// the two comes after. Goes as those bodies take app paths (#1225).
+/// behind it, which still do `std::path` arithmetic.
+///
+/// A path this host spells (a canonical path on the local disk) crosses at its plain native
+/// spelling ([`os_key`]: on Windows `C:\x`, what a walk, a watcher, and the mount table
+/// report; on macOS and Linux the same bytes the bridge gave). Anything else (a remote
+/// volume's path no drive holds, a relative or non-canonical spelling) goes through the
+/// bridge, byte for byte, then trimmed as [`without_trailing_separators`] trims. Its text
+/// leaves through [`path_text`], ❌ never `display()`, or Windows would show `\` where the
+/// app spells `/`. Goes as those bodies take app paths (#1225).
 #[must_use]
 pub(crate) fn engine_path(path: &AppPath) -> PathBuf {
-    owned_without_trailing_separators(path.as_std_legacy().into_owned())
+    match os_key(path) {
+        Some(native) => native,
+        None => owned_without_trailing_separators(path.as_std_legacy().into_owned()),
+    }
 }
 
 /// A `std::path` value the engine holds, as its host's route questions take it
-/// (`OperationVolumes::resolve` and friends): through the bridge, byte for byte. The way
-/// back from [`engine_path`] for the values a body made itself (a ledger row, a create's
-/// parent, a destination it anchored), so every such crossing is this one call. Goes with
-/// [`engine_path`] (#1225).
+/// (`OperationVolumes::resolve` and friends): a path this host reported reads at
+/// `from_native` (on Windows `C:\x` reads as `C:/x`, the listing's spelling), anything else
+/// through the bridge, byte for byte. The way back from [`engine_path`] for the values a
+/// body made itself (a ledger row, a create's parent, a destination it anchored), so every
+/// such crossing is this one call. Goes with [`engine_path`] (#1225).
 #[must_use]
 pub(crate) fn seam_path(path: &Path) -> Cow<'_, AppPath> {
+    #[cfg(not(target_family = "wasm"))]
+    if let Ok(native) = AppPathBuf::from_native(path) {
+        return Cow::Owned(native);
+    }
     AppPath::legacy_unchecked(path)
+}
+
+/// A native body's path as the TEXT an error or an event carries: its app path's wire
+/// spelling ([`seam_path`], then `wire()`), escapes and all, as every typed carrier spells a
+/// path. On Windows the native engines hold `C:\x`, and this reads `C:/x`, the spelling the
+/// listing shows; on macOS and Linux it's the `display()` text, but for a name that isn't
+/// UTF-8, which keeps its escape (the frontend renders it as U+FFFD, `withoutEscapes`).
+/// ❌ Never `display()` for such a text. The ONE wrapper crossing every native text exit
+/// takes (a budgeted `wrapperCalls` entry, the lead's OK for David, 2026-12-10); it goes with
+/// [`seam_path`] at step 11's close.
+#[must_use]
+pub(crate) fn path_text(path: &Path) -> String {
+    seam_path(path).wire().into_owned()
 }
 
 /// A start's path as the typed value the drivers carry and the key a start files

@@ -759,9 +759,11 @@ branch.
 bridge call per site. Each goes when its module's inputs become app paths. The volume transfer engine, the volume
 delete, the rollback executor, and the archive edit hold app paths end to end: a text exit reads
 `transfer::volume::failed_path_text`, an OS call `AppPath::native_if_any` (or `to_native`), and a local archive's
-working copy crosses at the start's `wire_paths::engine_path` until item 6 of `docs/specs/app-path-close.md`. The
-rollback executor's `InverseAct` carries the planner's app paths, so `rollback.rs` crosses only for the callees that
-still speak `std::path` (the trash bookkeeping, the listings seam, which keeps `Path::parent` as its key).
+working copy crosses at the start's `wire_paths::engine_path` (a canonical local path at its plain native spelling,
+`os_key`). A native body's text exit reads `wire_paths::path_text` (the wire spelling, so Windows shows `C:/x`), ❌
+never `display()`. The rollback executor's `InverseAct` carries the planner's app paths, so `rollback.rs` crosses only
+for the callees that still speak `std::path` (the trash bookkeeping, the listings seam, which keeps `Path::parent` as
+its key).
 
 **`OperationIntent` state machine.** Replaces the old `cancelled: AtomicBool` + `skip_rollback: AtomicBool` pair with a
 single atomic-backed enum, held in an `IntentCell`: `Running → RollingBack` (user clicks Rollback), `Running → Stopped`

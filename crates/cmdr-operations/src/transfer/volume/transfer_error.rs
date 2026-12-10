@@ -67,7 +67,7 @@ impl WriteFailure {
 impl From<(VolumeError, PathBuf)> for WriteFailure {
     fn from(ctx: (VolumeError, PathBuf)) -> Self {
         let (volume_error, path) = ctx;
-        let error = map_volume_error(&path.display().to_string(), PathRole::Source, volume_error);
+        let error = map_volume_error(&crate::wire_paths::path_text(&path), PathRole::Source, volume_error);
         Self { error }
     }
 }
@@ -196,7 +196,7 @@ impl From<PathedVolumeError> for WriteFailure {
             (None, None) if too_long => WriteOperationError::NameTooLong { path },
             (Some(LandingAftermath::NewDataKeptAt(kept_at)), _) => WriteOperationError::NewDataKeptAt {
                 path,
-                kept_at: kept_at.display().to_string(),
+                kept_at: crate::wire_paths::path_text(&kept_at),
                 message: ErrorDetail::of(e.error),
             },
             (Some(LandingAftermath::NotRecorded), _) => WriteOperationError::LandingNotRecorded { path },

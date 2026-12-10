@@ -154,7 +154,7 @@ where
         .spawn_blocking(move || plan_and_apply(&working_for_blocking));
     let value = match applying.await {
         Ok(result) => result?,
-        Err(join) => return Err(io_op(&working.display().to_string(), &join.to_string())),
+        Err(join) => return Err(io_op(&crate::wire_paths::path_text(&working), &join.to_string())),
     };
 
     if state.intent().is_cancelled() {
@@ -195,13 +195,13 @@ async fn place_local_file(
     progress: Option<&RemoteProgressObserver>,
 ) -> Result<(), EditError> {
     let size = std::fs::metadata(local_file)
-        .map_err(|e| io_op(&local_file.display().to_string(), &e.to_string()))?
+        .map_err(|e| io_op(&crate::wire_paths::path_text(local_file), &e.to_string()))?
         .len();
     // The working copy as the local volume below addresses it: its native path, read at
     // the native row door (the OS spelled it, so its text is kept as given).
     let local_app = crate::wire_paths::os_reported(local_file).ok_or_else(|| {
         io_op(
-            &local_file.display().to_string(),
+            &crate::wire_paths::path_text(local_file),
             "the working copy has no path the local disk reads",
         )
     })?;
@@ -277,7 +277,8 @@ async fn pull_archive(
     local_working: &Path,
     state: &WriteOperationState,
 ) -> Result<(), StepError> {
-    let local_error = |e: std::io::Error| StepError::Ended(io_op(&local_working.display().to_string(), &e.to_string()));
+    let local_error =
+        |e: std::io::Error| StepError::Ended(io_op(&crate::wire_paths::path_text(local_working), &e.to_string()));
     let remote_error = |e: VolumeError| StepError::at(remote_path, PathRole::Source, e);
     let mut stream = parent.open_read_stream(remote_path).await.map_err(remote_error)?;
     let mut file = tokio::fs::File::create(local_working).await.map_err(local_error)?;
@@ -304,7 +305,7 @@ async fn pull_archive(
     _state: &WriteOperationState,
 ) -> Result<(), StepError> {
     Err(StepError::Ended(io_op(
-        &local_working.display().to_string(),
+        &crate::wire_paths::path_text(&local_working),
         "no local disk",
     )))
 }
@@ -329,7 +330,7 @@ async fn upload_archive(
     let stream = local
         .open_read_stream(local_app)
         .await
-        .map_err(|e| StepError::Ended(io_op(&local_working.display().to_string(), &e.to_string())))?;
+        .map_err(|e| StepError::Ended(io_op(&crate::wire_paths::path_text(local_working), &e.to_string())))?;
 
     if let Some(observer) = progress_observer {
         observer(RemoteCommitProgress::Transferring {

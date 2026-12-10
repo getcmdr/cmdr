@@ -304,7 +304,7 @@ impl LeafPath for Path {
     }
 
     fn landing_text(&self, leaf: &str) -> String {
-        sibling_in(self, leaf).display().to_string()
+        crate::wire_paths::path_text(&sibling_in(self, leaf))
     }
 
     fn own_landing(&self, source: &Path, identity: LeafIdentity) -> Option<(PathBuf, String)> {
@@ -331,7 +331,7 @@ impl LeafPath for Path {
     }
 
     fn shown_text(&self) -> String {
-        self.display().to_string()
+        crate::wire_paths::path_text(self)
     }
 
     fn landing_length_ok(&self, leaf: &str) -> Result<(), WriteOperationError> {

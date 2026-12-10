@@ -251,7 +251,7 @@ impl KeptAside {
     pub(crate) fn of(&self, path: &(impl FailedAt + ?Sized)) -> RecoveredOriginal {
         RecoveredOriginal {
             path: failed_path_text(&path.failed_at()),
-            kept_at: self.at.display().to_string(),
+            kept_at: crate::wire_paths::path_text(&self.at),
             reason: self.reason,
         }
     }

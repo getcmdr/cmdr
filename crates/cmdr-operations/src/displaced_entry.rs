@@ -202,7 +202,7 @@ pub(super) fn displace_with_directory(
     if let Err(e) = fs::rename(dest, aside.path()) {
         in_flight_temps::retire(state, &record);
         return Err(WriteOperationError::IoError {
-            path: dest.display().to_string(),
+            path: crate::wire_paths::path_text(dest),
             message: format!("Failed to set aside existing destination: {}", e).into(),
         });
     }
@@ -215,7 +215,7 @@ pub(super) fn displace_with_directory(
     if let Err(e) = fs::create_dir(dest) {
         displaced.restore();
         return Err(WriteOperationError::IoError {
-            path: dest.display().to_string(),
+            path: crate::wire_paths::path_text(dest),
             message: format!(
                 "Failed to create directory after setting the blocking file aside: {}",
                 e

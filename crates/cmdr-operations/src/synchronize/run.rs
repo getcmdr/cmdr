@@ -725,7 +725,7 @@ async fn trash_one(
     let runtime = part.scope().host().runtime();
     let state = Arc::clone(part);
     let operation_id = operation_id.to_string();
-    let shown = path.display().to_string();
+    let shown = crate::wire_paths::path_text(&path);
     runtime
         .spawn_blocking(move || {
             crate::delete::trash::trash_files_with_progress(&*sink, &operation_id, &state, &[path], None)
@@ -748,6 +748,6 @@ async fn trash_one(
     path: std::path::PathBuf,
 ) -> Result<(), WriteOperationError> {
     Err(WriteOperationError::TrashNotSupported {
-        path: path.display().to_string(),
+        path: crate::wire_paths::path_text(&path),
     })
 }

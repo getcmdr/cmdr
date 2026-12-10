@@ -35,7 +35,7 @@ fn remove_one_leaf(
     // here, as Locked, the way the OS's own refusal stops it on macOS.
     if crate::local_disk::locked_against_removal(path) {
         return Err(WriteOperationError::FileLocked {
-            path: path.display().to_string(),
+            path: crate::wire_paths::path_text(path),
         });
     }
     // A leaf is a file or a link, the link removed as itself: a Windows folder link
@@ -213,7 +213,7 @@ pub(crate) fn delete_files_with_progress_inner(
         if let Some(finished) = tracker.record(file_info, FileVerdict::CarriedOut) {
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
-                source_path: finished.source_path.display().to_string(),
+                source_path: crate::wire_paths::path_text(&finished.source_path),
                 // Every file under this top-level item is unlinked. Delete has no
                 // Skip, so there is no way for it to still be there.
                 source_removed: true,

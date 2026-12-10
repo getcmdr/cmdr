@@ -220,7 +220,7 @@ pub(crate) fn name_the_vanished_drive(
     WriteOperationError::DeviceDisconnected {
         path: path
             .map(str::to_string)
-            .unwrap_or_else(|| sides.side(role).root.display().to_string()),
+            .unwrap_or_else(|| crate::wire_paths::path_text(&sides.side(role).root)),
         side: Some(sides.disconnected(role)),
     }
 }

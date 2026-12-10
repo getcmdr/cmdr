@@ -307,12 +307,12 @@ pub(crate) fn copy_file_native(
     if !options.exclusive && destination.exists() {
         if destination.is_dir() {
             cmdr_fs::dir_read::remove_dir_all(destination).map_err(|e| WriteOperationError::IoError {
-                path: destination.display().to_string(),
+                path: crate::wire_paths::path_text(destination),
                 message: format!("Failed to remove existing destination: {}", e).into(),
             })?;
         } else {
             std::fs::remove_file(destination).map_err(|e| WriteOperationError::IoError {
-                path: destination.display().to_string(),
+                path: crate::wire_paths::path_text(destination),
                 message: format!("Failed to remove existing destination: {}", e).into(),
             })?;
         }
@@ -324,7 +324,7 @@ pub(crate) fn copy_file_native(
     let state = unsafe { copyfile_state_alloc() };
     if state.is_null() {
         return Err(WriteOperationError::IoError {
-            path: source.display().to_string(),
+            path: crate::wire_paths::path_text(source),
             message: "Failed to allocate copyfile state".into(),
         });
     }
@@ -417,7 +417,7 @@ pub(crate) fn copy_symlink(source: &Path, destination: &Path) -> Result<(), Writ
     use cmdr_fs::metadata::{CarriedMetadata, StagedItem, StagedTimes, apply_staged};
 
     let target = std::fs::read_link(source).map_err(|e| WriteOperationError::IoError {
-        path: source.display().to_string(),
+        path: crate::wire_paths::path_text(source),
         message: format!("Failed to read symlink: {}", e).into(),
     })?;
 
@@ -453,12 +453,12 @@ pub(crate) fn copy_symlink(source: &Path, destination: &Path) -> Result<(), Writ
 /// Converts a Path to a CString for FFI.
 fn path_to_cstring(path: &Path) -> Result<CString, WriteOperationError> {
     let path_str = path.to_str().ok_or_else(|| WriteOperationError::IoError {
-        path: path.display().to_string(),
+        path: crate::wire_paths::path_text(path),
         message: "Path contains invalid UTF-8".into(),
     })?;
 
     CString::new(path_str).map_err(|_| WriteOperationError::IoError {
-        path: path.display().to_string(),
+        path: crate::wire_paths::path_text(path),
         message: "Path contains null byte".into(),
     })
 }

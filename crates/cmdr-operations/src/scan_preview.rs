@@ -183,7 +183,7 @@ impl Operations {
                 if watchdog.claim_outcome() {
                     let path = engine_sources
                         .first()
-                        .map(|p| p.display().to_string())
+                        .map(|p| crate::wire_paths::path_text(&p))
                         .unwrap_or_default();
                     let error = WriteOperationError::SourceNoLongerConnected { path };
                     settle_failed_preview(self.stores().previews(), &*events, &watchdog, preview_id.clone(), error);

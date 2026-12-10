@@ -307,7 +307,7 @@ pub(crate) fn copy_files_with_progress_inner(
             // the reservation. Recorded so rollback owns it.
             let claimed =
                 create_unique_dir(&original_dest, &state.claimed_names).map_err(|e| WriteOperationError::IoError {
-                    path: original_dest.display().to_string(),
+                    path: crate::wire_paths::path_text(&original_dest),
                     message: format!("Couldn't create the copy's folder: {e}").into(),
                 })?;
             folder_metadata::narrow_like_its_source(&claimed, source);
@@ -444,7 +444,7 @@ pub(crate) fn copy_files_with_progress_inner(
             tree.skip_whole(tree.native_source(source));
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
-                source_path: source.display().to_string(),
+                source_path: crate::wire_paths::path_text(source),
                 // A skipped copy wrote nothing and touched no source.
                 source_removed: false,
                 outcome: SourceItemOutcome::Skipped,
@@ -549,7 +549,7 @@ pub(crate) fn copy_files_with_progress_inner(
             if let Some(finished) = tracker.record(file_info, landed) {
                 ctx.events.emit_source_item_done(WriteSourceItemDoneEvent {
                     operation_id: operation_id.to_string(),
-                    source_path: finished.source_path.display().to_string(),
+                    source_path: crate::wire_paths::path_text(&finished.source_path),
                     // A copy leaves its source exactly where it was.
                     source_removed: false,
                     outcome: finished.outcome,

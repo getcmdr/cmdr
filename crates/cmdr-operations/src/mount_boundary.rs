@@ -217,7 +217,7 @@ fn refuse(mount_point: Option<PathBuf>, action: MountedVolumeAction) -> Result<(
 /// to the drive there.
 pub(crate) fn refused_at(mount_point: &Path, action: MountedVolumeAction) -> WriteOperationError {
     WriteOperationError::MountedVolumeInside {
-        mount_point: mount_point.display().to_string(),
+        mount_point: crate::wire_paths::path_text(mount_point),
         action,
     }
 }

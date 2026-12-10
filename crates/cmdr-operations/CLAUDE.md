@@ -33,7 +33,8 @@ The full text of each, with its why: DETAILS § "Must-knows, in full".
 - **A public mutating start takes `AppPathBuf`s and crosses them once, through `wire_paths::engine_path`** (a seam
   caller holding a `std::path` value crosses back through `seam_path`, ❌ never a bare `legacy_unchecked`): it trims a
   trailing `/` too, as `x/link/` resolves THROUGH the link, so without it a delete empties the target. A start's source
-  list, the preview's, and the conflict check's first collapse repeats (`wire_paths::distinct_sources`).
+  list, the preview's, and the conflict check's first collapse repeats (`wire_paths::distinct_sources`). A native body's
+  path TEXT (an error's, an event's) leaves through `wire_paths::path_text`, ❌ never `display()` (Windows `\`).
 - **Emit through `OperationEventSink`**; `write-settled` fires once, AFTER the terminal event.
 - **EVERY local write lands via `overwrite::stage_and_land_file`**, its destination announced (`host::Announced`). ❌
   Only a `temp` leftover goes on sight.

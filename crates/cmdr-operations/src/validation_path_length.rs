@@ -13,7 +13,7 @@ use super::WriteOperationError;
 /// (`ENAMETOOLONG` → `NameTooLong`) and asks per item like any refused name.
 pub(crate) fn validate_path_length(dest_path: &Path) -> Result<(), WriteOperationError> {
     let name = dest_path.file_name().map(|name| name.to_string_lossy());
-    validate_path_length_text(&dest_path.display().to_string(), name.as_deref())
+    validate_path_length_text(&crate::wire_paths::path_text(dest_path), name.as_deref())
 }
 
 /// [`validate_path_length`] for a landing named as text (a typed start's, `leaf_validation::LeafPath`).

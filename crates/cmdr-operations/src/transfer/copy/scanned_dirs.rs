@@ -90,7 +90,7 @@ pub(in crate::transfer) fn create_scanned_dirs_at_destination(
             source_leaf: dir,
         };
         create_dirs_like_their_sources(&dirs_to_create, &mapping).map_err(|e| WriteOperationError::IoError {
-            path: dest.display().to_string(),
+            path: crate::wire_paths::path_text(&dest),
             message: format!("Failed to create directory: {}", e).into(),
         })?;
         for created in dirs_to_create {

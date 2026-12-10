@@ -101,8 +101,8 @@ pub(super) fn skip_if_refused(
     };
     let item = RefusedItem {
         operation_id: ctx.operation_id,
-        source_path: source.display().to_string(),
-        dest_path: dest.display().to_string(),
+        source_path: crate::wire_paths::path_text(source),
+        dest_path: crate::wire_paths::path_text(dest),
         source_size: Some(write_weight),
         source_is_directory: false,
         reason,
@@ -145,8 +145,8 @@ pub(super) fn skip_folder_if_refused(
     };
     let item = RefusedItem {
         operation_id: ctx.operation_id,
-        source_path: source_folder.display().to_string(),
-        dest_path: dest_folder.display().to_string(),
+        source_path: crate::wire_paths::path_text(source_folder),
+        dest_path: crate::wire_paths::path_text(dest_folder),
         source_size: None,
         source_is_directory: true,
         reason,

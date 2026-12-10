@@ -558,7 +558,7 @@ fn announce_skip(events: &dyn OperationEventSink, operation_id: &str, source: &P
     );
     events.emit_source_item_done(WriteSourceItemDoneEvent {
         operation_id: operation_id.to_string(),
-        source_path: source.display().to_string(),
+        source_path: crate::wire_paths::path_text(source),
         source_removed,
         outcome: SourceItemOutcome::Skipped,
         // Changed or gone, it's no longer what was reviewed; `source_removed` says which.

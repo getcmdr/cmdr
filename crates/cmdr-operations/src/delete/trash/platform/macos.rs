@@ -29,7 +29,7 @@ pub fn move_to_trash_sync(path: &Path) -> Result<Option<PathBuf>, MutationError>
 
     if fs::symlink_metadata(path).is_err() {
         return Err(MutationError::NotFound {
-            path: path.display().to_string(),
+            path: crate::wire_paths::path_text(path),
         });
     }
 

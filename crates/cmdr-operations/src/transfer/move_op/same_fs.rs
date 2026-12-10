@@ -102,7 +102,7 @@ pub(super) fn move_with_rename(
             }
 
             let file_name = source.file_name().ok_or_else(|| WriteOperationError::IoError {
-                path: source.display().to_string(),
+                path: crate::wire_paths::path_text(source),
                 message: "Invalid source path".into(),
             })?;
             let leaf = config.leaves.chosen_for(source).unwrap_or(file_name);
@@ -121,7 +121,7 @@ pub(super) fn move_with_rename(
                 }
                 events.emit_source_item_done(WriteSourceItemDoneEvent {
                     operation_id: operation_id.to_string(),
-                    source_path: source.display().to_string(),
+                    source_path: crate::wire_paths::path_text(source),
                     source_removed: false,
                     outcome: SourceItemOutcome::Skipped,
                     skip_reason: None,
@@ -309,7 +309,7 @@ pub(super) fn move_with_rename(
 
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
-                source_path: source.display().to_string(),
+                source_path: crate::wire_paths::path_text(source),
                 // Usually true (the rename took the whole item), but a directory
                 // MERGE whose children were partly skipped leaves the source dir
                 // standing. One `lstat` per top-level item is cheap next to the

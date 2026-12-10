@@ -81,7 +81,7 @@ impl Operations {
             root.into(),
             sources,
             root.into(),
-            engine_path(&destination).display().to_string(),
+            crate::wire_paths::path_text(&engine_path(&destination)),
             VolumeCopyConfig::from(&config),
             initiator,
             expected_sources,
@@ -237,7 +237,10 @@ impl Operations {
         // no Trash, which is exactly what a share without one answers.
         let _ = (events, item_sizes, initiator, expected_sources);
         Err(WriteOperationError::TrashNotSupported {
-            path: sources.first().map(|p| p.display().to_string()).unwrap_or_default(),
+            path: sources
+                .first()
+                .map(|p| crate::wire_paths::path_text(p))
+                .unwrap_or_default(),
         })
     }
 }

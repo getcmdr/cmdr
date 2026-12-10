@@ -101,14 +101,14 @@ fn scan_sources_internal(
         is_cancelled: &|| state.intent().is_cancelled(),
         park_while_paused: &|| pause.park_while_paused(),
         on_io_error: &|path, e| WriteOperationError::IoError {
-            path: path.display().to_string(),
+            path: crate::wire_paths::path_text(path),
             message: cmdr_fs::error_detail::ErrorDetail::from_io(&e),
         },
         on_cancelled: &|| WriteOperationError::Cancelled {
             message: "Operation cancelled by user".into(),
         },
         on_symlink_loop: &|path| WriteOperationError::SymlinkLoop {
-            path: path.display().to_string(),
+            path: crate::wire_paths::path_text(path),
         },
         on_mount_boundary: (operation_type == WriteOperationType::Delete).then_some(&refuse_mounted_volume),
         on_progress: &|files_done, dirs_done, bytes_done, current_file, current_dir| {

@@ -43,7 +43,7 @@ pub(crate) fn copy_single_file_linux(
     let src_file = fs::File::open(source).map_err(|e| classify_copy_io_error(&e, source, destination))?;
 
     let src_metadata = src_file.metadata().map_err(|e| WriteOperationError::ReadError {
-        path: source.display().to_string(),
+        path: crate::wire_paths::path_text(source),
         message: format!("Failed to read source metadata: {}", e).into(),
     })?;
     let total_size = src_metadata.len();

@@ -96,7 +96,7 @@ fn refuse_a_refused_segment(
         }
     }
     let error = WriteOperationError::InvalidName {
-        path: refused_at.display().to_string(),
+        path: crate::wire_paths::path_text(&refused_at),
         message: "The destination's filesystem doesn't take this name".into(),
     };
     let verdict = if refused_at == dest_path {
@@ -320,7 +320,7 @@ pub(in crate::transfer) fn copy_single_item(
                     let _ = fs::remove_file(&renamed_root);
                     let incoming = incoming_folder_for(source, &dest_path, &blocking);
                     create_dir_like_its_source(&renamed_root, &incoming).map_err(|e| WriteOperationError::IoError {
-                        path: renamed_root.display().to_string(),
+                        path: crate::wire_paths::path_text(&renamed_root),
                         message: format!("Failed to create renamed directory: {}", e).into(),
                     })?;
                     transaction.record_dir(renamed_root.clone());
@@ -383,7 +383,7 @@ pub(in crate::transfer) fn copy_single_item(
                 source_leaf: source,
             };
             create_dirs_like_their_sources(&dirs_to_create, &mapping).map_err(|e| WriteOperationError::IoError {
-                path: parent.display().to_string(),
+                path: crate::wire_paths::path_text(parent),
                 message: format!("Failed to create directory: {}", e).into(),
             })?;
 
@@ -469,7 +469,7 @@ pub(in crate::transfer) fn copy_single_item(
                 use crate::local_disk::platform::{LinkCopyFailure, copy_link};
                 copy_link(&source_for_symlink, target).map_err(|failure| match failure {
                     LinkCopyFailure::Read(e) => WriteOperationError::IoError {
-                        path: source_for_symlink.display().to_string(),
+                        path: crate::wire_paths::path_text(&source_for_symlink),
                         message: format!("Failed to read symlink: {}", e).into(),
                     },
                     LinkCopyFailure::Make(e) => crate::error_classification::classify_link_creation_error(&e, target),
@@ -570,7 +570,7 @@ pub(in crate::transfer) fn copy_single_item(
             .flatten();
         if sameness == Some(Sameness::Unknown) {
             return Err(WriteOperationError::CantTellIfSameFile {
-                path: actual_dest.display().to_string(),
+                path: crate::wire_paths::path_text(&actual_dest),
             });
         }
         if sameness == Some(Sameness::Same) {
