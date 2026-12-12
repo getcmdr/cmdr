@@ -951,6 +951,10 @@ so the page shows how far it got. Backend half: `apps/desktop/src-tauri/src/file
   (`stoppedResponding`, after 45 s), and it lands as a retryable error.
 - Cancel and Escape call `closeWindow()`, which works mid-pull because `canClose` flips right after mount. The window's
   destruction abandons the backend's pending open, which stops the pull and removes its temp.
+- A cloud-only file's open waits for its provider instead (backend: `apps/desktop/src-tauri/src/file_viewer/DETAILS.md`
+  § "A cloud-only file"). `onViewerCloudDownload` sets `pull.cloudDownload(...)`, which makes the panel visible after
+  the same second with no bytes, and `PullProgressPanel` names the provider ("Downloading big.log from OneDrive", or
+  "from the cloud") over a `Spinner`, without a byte line.
 
 ## Gotchas
 

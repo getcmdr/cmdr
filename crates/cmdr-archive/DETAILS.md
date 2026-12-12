@@ -194,18 +194,20 @@ pinned for this phase. Raise it later if a real workload wants parallel extract.
 **Why**: `to_volume_error` maps the path-shaped errors to their `VolumeError` twins (`NotFound → NotFound`,
 `IsADirectory → IsADirectory`) so path-aware callers keep working, damaged data (`Corrupt → ArchiveDamaged`, typed so a
 copy says "this archive entry is damaged" with no Retry and no auto-sent report, cmdr-reports#142), a faulted byte
-source (`Io → IoError`), the encryption pair (`Encrypted → NeedsPassword { container: Archive, wrong_attempt: false }`,
+source (`Io → IoError`, with the OS's errno), the encryption pair
+(`Encrypted → NeedsPassword { container: Archive, wrong_attempt: false }`,
 `WrongPassword → NeedsPassword { container: Archive, wrong_attempt: true }` — the typed signal the frontend prompts on,
 see below), and the rejection family (`NotAnArchive` / `Unsupported` / the `TooLarge` DoS cap `→ NotSupported`). This is
 a **mid-browse backstop** (the archive was swapped or corrupted after navigation). The user-facing "damaged archive"
 copy is NOT produced here: the listing seam (`apps/desktop/src-tauri/src/listing_host/events.rs`) turns a failed `.zip`
-browse into `ListingErrorReason::ArchiveUnreadable`: `ArchiveDamaged` by its type, and from the PATH + the collapsed
-error kind (an integrity collapse, `NotSupported`/`IoError`, on a path that
-`archive::boundary::path_targets_archive_file` says targets a real archive file). A valid archive with a missing inner
-path stays `NotFound` (not an integrity fault). This mapping stays message-string-free and keeps only the coarse family
-the FE needs, because a SINGLE combined message ("damaged, encrypted, or an unsupported format") covers the whole family
-— the same wording the viewer uses (`viewer.error.archiveUnreadable`), so recovering the fine `ArchiveError` distinction
-downstream isn't needed.
+browse into `ListingErrorReason::ArchiveUnreadable`: `ArchiveDamaged` by its type, and from the PATH + the error
+(`NotSupported`, or `ENOTDIR` from a mislabeled file the sniff didn't route, on a path that targets a real archive file;
+`events.rs::reads_as_unreadable_archive`). Any other `IoError` is a read that failed, not the archive's fault, so it
+takes the generic errno path with its Retry and cloud-provider hint (getcmdr/cmdr#1934). A valid archive with a missing
+inner path stays `NotFound` (not an integrity fault). This mapping stays message-string-free and keeps only the coarse
+family the FE needs, because a SINGLE combined message ("damaged, encrypted, or an unsupported format") covers the whole
+family — the same wording the viewer uses (`viewer.error.archiveUnreadable`), so recovering the fine `ArchiveError`
+distinction downstream isn't needed.
 
 The match is **exhaustive on purpose — no wildcard**. It's a compile-time tripwire (the repo convention, per
 `apps/desktop/src-tauri/src/analytics/mod.rs`): a new `ArchiveError` variant must fail to compile here and force a
@@ -369,10 +371,10 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
   calls into these two functions. Tests: `src/boundary_on_parent_test.rs`, on `InMemoryVolume` parents.
   - **Refuse-typed when the primitive is missing.** If `read_range` is `NotSupported` (a backend without a positioned
     read) or hits a transient remote fault, we can't rule the file out, so we route it anyway. The archive layer then
-    re-attempts the read while parsing and surfaces a clean typed "unreadable archive" (`NotSupported`/`IoError` →
-    `ArchiveUnreadable`) rather than mis-listing the `.zip` as a plain file — and it starts browsing for real, with no
-    code change, the moment the backend's `read_range` works. Only a _successful_ read whose bytes AREN'T a zip
-    signature (a genuinely mislabeled remote file) declines the route.
+    re-attempts the read while parsing and surfaces it typed (`NotSupported` → `ArchiveUnreadable`; a read fault stays
+    `IoError`, with its errno's Retry) rather than mis-listing the `.zip` as a plain file — and it starts browsing for
+    real, with no code change, the moment the backend's `read_range` works. Only a _successful_ read whose bytes AREN'T
+    a zip signature (a genuinely mislabeled remote file) declines the route.
   - **The sync `resolve_local_only`** confirms only LOCAL boundaries (no async I/O) for the one caller that can't
     `.await`: the write-op fresh-listing oracle (`cmdr_listing::Listings::authoritative_listing`), which runs on sync
     recursive scan walkers. That oracle guards a REMOTE archive-inner path itself (a non-local parent's volume-level
@@ -408,6 +410,14 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
   `the_typed_split_takes_the_first_archive_name_and_keeps_a_remote_root_spelled_exactly`.
 - **`SUPPORTED_ARCHIVE_EXTENSIONS` is the one source of truth** shared by `is_archive` and boundary detection; confirm's
   magic check carries a sibling signature per format.
+- **The local sniff reads only what's cheap, and a failed read isn't a verdict** (`boundary.rs::sniff_verdict`,
+  getcmdr/cmdr#1934). A cloud-only file (`cmdr_fs::cloud_files::is_online_only_at`: `SF_DATALESS`, or a Windows
+  online-only placeholder, read off metadata) is confirmed by its name, unread: its first bytes would make the provider
+  download the whole file to check four of them, so the archive's own load, which the person asked for, does the
+  download. A read that FAILS confirms by name too, logged with its errno, so the load meets the same fault and reports
+  it typed. Before, it said "not an archive", the parent listed the `.zip` as a folder, and `ENOTDIR` showed as a
+  damaged archive: a OneDrive stub's first read fails fast (verified from a tester's log, macOS + OneDrive, 2026-12-11).
+  Only bytes that were READ decide against an archive (a mislabeled file, an empty one).
 - **Write-routing reuses the same parent-aware confirm.** The write seams (delete / rename / create / copy-out-source)
   don't `resolve` — they need only a yes/no "is this archive-inner?" — so they call
   `VolumeManager::path_is_inside_archive` / `path_crosses_archive_boundary` (in

@@ -19,6 +19,7 @@ import {
   type SearchPollResult,
   type SearchStatus as ViewerSearchStatus,
   type TotalRows,
+  type ViewerCloudDownload,
   type ViewerContentKind,
   type ViewerError,
   type ViewerPullProgress,
@@ -37,6 +38,7 @@ export type {
   SavedAs,
   SearchPollResult,
   TotalRows,
+  ViewerCloudDownload,
   ViewerContentKind,
   ViewerError,
   ViewerPullProgress,
@@ -57,6 +59,20 @@ export function onViewerPullProgress(
   handler: (progress: ViewerPullProgress) => void,
 ): Promise<UnlistenFn> {
   return events.viewerPullProgress(window).listen((event) => {
+    handler(event.payload)
+  })
+}
+
+/**
+ * Listens for `viewer-cloud-download` on ONE viewer window: its file is only in the cloud,
+ * so the open waits, with no deadline, while the provider downloads it (getcmdr/cmdr#1934).
+ * Heard once, as the wait starts; `provider` names who holds the file, or is `null`.
+ */
+export function onViewerCloudDownload(
+  window: Window,
+  handler: (news: ViewerCloudDownload) => void,
+): Promise<UnlistenFn> {
+  return events.viewerCloudDownload(window).listen((event) => {
     handler(event.payload)
   })
 }

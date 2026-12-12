@@ -445,3 +445,29 @@ fn a_sent_tilde_path_opens_under_the_home_folder() {
 fn a_sent_relative_path_is_refused_typed() {
     assert!(matches!(sent_path("notes.txt"), Err(ViewerError::Io { .. })));
 }
+
+/// getcmdr/cmdr#1934: a cloud-only file's open waits for its provider with no deadline. The
+/// waiting branch opens through the same core open as every other, so a local file opens
+/// there exactly as it would through the timed one.
+#[tokio::test]
+async fn the_cloud_wait_opens_a_local_file_through_the_ordinary_open() {
+    let dir = crate::test_support::TestDir::new("viewer_cloud_wait");
+    let file = dir.join("notes.txt");
+    std::fs::write(&file, b"line one\nline two\n").expect("write the file");
+    let request = OpenRequest {
+        path: crate::test_support::native_app_path(&file),
+        volume_id: "root".to_string(),
+        window_label: String::new(),
+        force_text: false,
+        rows: RowText::Raw,
+    };
+
+    let opened = open_waiting_on_provider(&Arc::new(PendingOpen::new()), request)
+        .await
+        .expect("the file opens");
+
+    assert_eq!(opened.file_name, "notes.txt");
+    file_viewer::app_viewer()
+        .close_session(&opened.session_id)
+        .expect("close");
+}

@@ -27,6 +27,8 @@ Must-knows: `CLAUDE.md`.
   through (`SharedCopies::copy_out`). § "Kept copies".
 - `markdown_image_fetch.rs`: `VolumeImage` and `RemoteImage`, how a rendered document's pictures are reached.
 - `open_with_extract.rs`, `open_with_copies.rs`: "Open with" on a routed file. § "Open with on a routed file".
+- `cloud_wait.rs`: a local file that's only in the cloud waits for its provider with no deadline. § "A cloud-only
+  file".
 - `analytics.rs`: `viewer_opened`, ❌ never a filename or extension.
 - Tests here need the app (its volume manager, routes, log markers, scheme): `snapshot_open_test.rs`,
   `smb_open_test.rs`, `log_view_test.rs`, `markdown_session_test.rs`, `media_volume_test.rs`, and the rest beside
@@ -295,6 +297,25 @@ matching the write-path guards. Covered by `commands/file_viewer.rs` tests; the 
 paths by `materialize_test.rs`, and the git half by
 `file_viewer::session_test::opens_a_file_out_of_a_git_snapshot_and_reads_its_lines` plus
 `tools::read::inspect::git_snapshot_tests`.
+
+### A cloud-only file
+
+A local file whose bytes live only in the cloud (a File Provider stub, `SF_DATALESS`; a Windows online-only placeholder)
+makes its provider download the whole file on its first read, and the read blocks meanwhile. Under the plain open's 2 s
+`VIEWER_TIMEOUT` every big one answered "timed out", and a Retry worked once the bytes had arrived: an iCloud Drive
+file of 400 MB missed the deadline by about 0.4 s (verified by the maintainer on macOS + iCloud Drive, 2026-12-12,
+getcmdr/cmdr#1934). So `open_viewer` asks `cloud_wait::cloud_download_of` (metadata only,
+`cmdr_fs::cloud_files::is_online_only_at`, which downloads nothing) and, for such a file, runs the open with NO
+deadline (`open_waiting_on_provider`): the person asked for this file, and only they know how long is too long.
+
+- The window hears `viewer-cloud-download` once, naming the provider where Cmdr knows the folder
+  (`platform::cloud_provider_name`, macOS's `cloud_provider::locate`), and shows it over a spinner with Cancel. No
+  bytes: the provider reports none Cmdr can count.
+- Cancel or closing the window abandons the pending open, as for every open, so a session that lands late is closed.
+  The blocking read itself can't be taken back, so its thread is detached, ❌ never dropped.
+- A provider whose first read FAILS rather than blocks (OneDrive, from a tester's log) answers that failure, typed and
+  retryable (`cmdr-viewer`'s `map_volume_error`). Making such a provider download first is getcmdr/cmdr#1934's third
+  part.
 
 ## Tauri commands
 

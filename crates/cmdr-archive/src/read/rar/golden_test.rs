@@ -475,7 +475,7 @@ async fn check_one_pass_copy(golden: &Golden) {
         Err(err) => {
             assert!(!all_servable, "{fixture}: the one-pass copy refused {err:?}");
             assert!(
-                !matches!(err, ArchiveError::Io(_) | ArchiveError::NotFound(_)),
+                !matches!(err, ArchiveError::Io { .. } | ArchiveError::NotFound(_)),
                 "{fixture}: {err:?}"
             );
         }

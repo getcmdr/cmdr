@@ -1,7 +1,8 @@
 <script lang="ts">
     /**
      * The viewer's mid-screen "fetching this file" state, shown in place of content while
-     * an open has pulled its file into a preview temp for more than a second.
+     * an open has pulled its file into a preview temp for more than a second, or while a
+     * cloud provider downloads a cloud-only file the open waits on.
      * Presentational: `createViewerPull` decides when it shows and what it draws.
      */
     import Button from '#lib/ui/Button.svelte'
@@ -9,6 +10,7 @@
     import Spinner from '#lib/ui/Spinner.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatByteSize } from '#lib/units/index.js'
+    import type { CloudWait } from './viewer-pull.svelte'
 
     interface Props {
         fileName: string
@@ -18,17 +20,26 @@
         fraction: number | null
         /** No new bytes for a while, so the bar stops shimmering. */
         stalled: boolean
+        /** Set while a cloud provider downloads the file: it reports no bytes, so a spinner and its name. */
+        cloud?: CloudWait | null
         onCancel: () => void
     }
 
-    const { fileName, bytesDone, bytesTotal, fraction, stalled, onCancel }: Props = $props()
+    const { fileName, bytesDone, bytesTotal, fraction, stalled, cloud = null, onCancel }: Props = $props()
 
-    const title = $derived(tString('viewer.pull.title', { fileName }))
+    const title = $derived.by(() => {
+        if (cloud === null) return tString('viewer.pull.title', { fileName })
+        return cloud.provider === null
+            ? tString('viewer.pull.cloudTitleUnknownProvider', { fileName })
+            : tString('viewer.pull.cloudTitle', { fileName, provider: cloud.provider })
+    })
 </script>
 
 <div class="pull-panel">
     <p class="pull-title">{title}</p>
-    {#if fraction !== null && bytesTotal !== null}
+    {#if cloud !== null}
+        <Spinner size="md" />
+    {:else if fraction !== null && bytesTotal !== null}
         <div class="pull-bar">
             <ProgressBar value={fraction} ariaLabel={title} animated={!stalled} />
         </div>

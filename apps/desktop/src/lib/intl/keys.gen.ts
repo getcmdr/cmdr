@@ -6731,6 +6731,8 @@ export type MessageKey =
   | 'viewer.markdown.remoteImages.notice'
   | 'viewer.media.dimensions'
   | 'viewer.pdf.loading'
+  | 'viewer.pull.cloudTitle'
+  | 'viewer.pull.cloudTitleUnknownProvider'
   | 'viewer.pull.progress'
   | 'viewer.pull.progressUnknownTotal'
   | 'viewer.pull.title'

@@ -106,10 +106,12 @@ export {
   viewerReload,
   viewerGetEncodingOptions,
   onViewerPullProgress,
+  onViewerCloudDownload,
   onViewerMediaLoad,
 } from './file-viewer'
 export type {
   ViewerPullProgress,
+  ViewerCloudDownload,
   ChunkEnd,
   LineChunk,
   TotalRows,

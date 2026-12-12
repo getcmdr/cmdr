@@ -8,6 +8,7 @@ pub use cmdr_viewer::*;
 
 pub(crate) mod analytics;
 mod app_host;
+pub(crate) mod cloud_wait;
 pub(crate) mod copy_cache;
 mod events;
 mod markdown_image_fetch;
@@ -21,6 +22,8 @@ mod source_stamp;
 
 #[cfg(test)]
 mod analytics_test;
+#[cfg(test)]
+mod cloud_wait_test;
 #[cfg(test)]
 mod compare_open_test;
 #[cfg(test)]
@@ -45,6 +48,6 @@ mod snapshot_open_test;
 mod wire_events_test;
 
 pub use app_host::{app_viewer, init_app_handle};
-pub use events::{CompareOpenProgress, ViewerMediaLoad, ViewerPullProgress};
+pub use events::{CompareOpenProgress, ViewerCloudDownload, ViewerMediaLoad, ViewerPullProgress};
 pub use materialize::init_materialize_dir;
 pub use open_with_extract::init_open_with_extract_dir;

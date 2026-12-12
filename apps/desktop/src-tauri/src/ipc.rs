@@ -60,7 +60,7 @@ use crate::events::index_mapping::{
 use crate::file_system::git::wiring::GitStateChangedPayload;
 use crate::file_system::volume::eject::VolumesEjectingChanged;
 use crate::file_viewer::open_with_extract::{OpenWithCopyLaunched, OpenWithCopyRefused};
-use crate::file_viewer::{CompareOpenProgress, ViewerMediaLoad, ViewerPullProgress};
+use crate::file_viewer::{CompareOpenProgress, ViewerCloudDownload, ViewerMediaLoad, ViewerPullProgress};
 use crate::listing_host::events::{
     DirectoryDiff, ListingCancelledEvent, ListingCompleteEvent, ListingErrorEvent, ListingOpeningEvent,
     ListingProgressEvent, ListingReadCompleteEvent, ListingRespelledEvent, ListingStalledEvent,
@@ -1408,6 +1408,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             QueueRowContextAction,
             // emit_to(viewer label): how far a viewer's pull into its preview temp got.
             ViewerPullProgress,
+            ViewerCloudDownload,
             // emit_to(viewer label): how a volume-served picture's or PDF's request is going.
             ViewerMediaLoad,
             // emit_to(compare label): how far a compare window's open has got.

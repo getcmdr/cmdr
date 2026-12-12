@@ -122,7 +122,8 @@ the next section.
   without linking `rustic_core`; `cmdr-restic` confirms), `benchmark.rs` (the env-gated `[TIMELINE]` stderr events,
   `docs/guides/benchmarking-file-loading.md`), `cloud_provider.rs` (macOS: which cloud provider owns a path, and what it
   can do; pure path rules, its module docs say why it's a type), `cloud_files.rs` (Windows' Cloud Files placeholder
-  state, off an item's attributes and reparse tag, never by opening it; the rule is pure and pinned on every OS),
+  state, off an item's attributes and reparse tag, never by opening it; the rule is pure and pinned on every OS; and
+  `is_online_only_at`, the one cross-OS "would reading this download it?" check, `SF_DATALESS` on macOS, metadata only),
   `validation.rs` (`NameRules`, which names a destination's filesystem takes and which it warns about, § "Name rules",
   with `validation/platform/` for how this host's drivers write a Windows-format disk; the name and path-length limits
   in each filesystem's unit; `ValidationError`, the typed refusal a rename's validity check carries over IPC, and

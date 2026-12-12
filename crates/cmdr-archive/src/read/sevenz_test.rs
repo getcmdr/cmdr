@@ -79,5 +79,8 @@ fn byte_source_io_classifies_by_io_kind() {
     ));
     // A real I/O fault stays Io.
     let denied = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied");
-    assert!(matches!(map_sevenz_err(E::Io(denied, "".into())), ArchiveError::Io(_)));
+    assert!(matches!(
+        map_sevenz_err(E::Io(denied, "".into())),
+        ArchiveError::Io { .. }
+    ));
 }

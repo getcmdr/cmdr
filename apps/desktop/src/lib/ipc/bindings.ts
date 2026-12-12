@@ -7355,6 +7355,7 @@ export const events = {
   toolAskRequested: makeEvent<ToolAskRequested>('tool-ask-requested'),
   unsavedListQueued: makeEvent<UnsavedListQueued>('unsaved-list-queued'),
   viewModeChanged: makeEvent<ViewModeChanged>('view-mode-changed'),
+  viewerCloudDownload: makeEvent<ViewerCloudDownload>('viewer-cloud-download'),
   viewerContextMenuAction: makeEvent<ViewerContextMenuAction>('viewer-context-menu-action'),
   viewerEditAction: makeEvent<ViewerEditAction>('viewer-edit-action'),
   viewerHistoryAction: makeEvent<ViewerHistoryAction>('viewer-history-action'),
@@ -28304,6 +28305,20 @@ export type ViewerBarInputs = {
    *  the `appearance.menuBar` setting. Its pick runs `view.toggleMenuBar`, as the main bar's does.
    */
   showMenuBar: boolean
+}
+
+/**
+ *  `viewer-cloud-download`: the file a viewer opens is only in the cloud (a File Provider
+ *  stub, a Windows online-only placeholder), so the open waits, with no deadline, while its
+ *  provider downloads it. Emitted once, to the window that asked, as the wait starts. The
+ *  provider reports no bytes Cmdr could count, so there's no progress beside it.
+ */
+export type ViewerCloudDownload = {
+  /**
+   *  Who holds the file, as the person knows it ("OneDrive", "iCloud Drive"), or `None`
+   *  when Cmdr doesn't know the folder's provider.
+   */
+  provider: string | null
 }
 
 /**

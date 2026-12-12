@@ -36,3 +36,7 @@ pub(crate) fn placeholder_state_at(path: &Path) -> Option<PlaceholderState> {
     unsafe { FindClose(handle) };
     Some(placeholder_state(found.dwFileAttributes, found.dwReserved0))
 }
+
+pub(crate) fn is_online_only_at(path: &Path) -> bool {
+    placeholder_state_at(path) == Some(PlaceholderState::OnlineOnly)
+}

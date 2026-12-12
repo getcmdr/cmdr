@@ -28,7 +28,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::friendly_error::{ErrorCategory, listing_error_at};
-use cmdr_fs::volume::{BackendKind, ListingPhase, ListingProgress, Volume, VolumeError};
+use cmdr_fs::volume::{BackendKind, ListingPhase, ListingProgress, RoutedKind, Volume, VolumeError};
 
 /// When a listing counts as stalled, and how it retries once it has.
 #[derive(Debug, Clone, Copy)]
@@ -288,9 +288,28 @@ pub(crate) struct ListingRead<'a> {
     pub on_progress: Arc<dyn Fn(ListingProgress) + Send + Sync>,
     pub listing_id: &'a str,
     pub volume_id: &'a str,
+    /// What the hung-volume gate counts this read against: the volume that would hang
+    /// with it. `volume_id` for an ordinary folder; the archive for a read inside one,
+    /// which blocks on that one file, never on its drive ([`gate_key_for`]).
+    pub gate_key: &'a str,
     pub volume: &'a Arc<dyn Volume>,
     pub path: &'a AppPath,
     pub cancel: &'a CancellationToken,
+}
+
+/// The key the hung-volume gate counts a listing's reads against. A read inside an
+/// archive blocks on that one file (a large cloud-only zip downloads for minutes, and a
+/// read of it blocks the whole time), not on the drive it sits on, so its hang is the
+/// archive's: counted against the drive, a few tries into the zip held every other folder
+/// on the drive, the way back out included, until the download ended (getcmdr/cmdr#1934).
+/// Every other read is its volume's.
+pub(crate) fn gate_key_for(volume_id: &str, routed: Option<RoutedKind>, volume: &dyn Volume) -> String {
+    match routed {
+        Some(RoutedKind::Archive | RoutedKind::ArchiveInSnapshot) => {
+            format!("{volume_id}\u{0}{}", volume.root().wire())
+        }
+        Some(RoutedKind::GitPortal | RoutedKind::Restic) | None => volume_id.to_string(),
+    }
 }
 
 /// Reads `path` until the volume answers, reporting a stall the moment the read
@@ -323,7 +342,7 @@ pub(crate) async fn read_until_answered(read: ListingRead<'_>, watch: &StallWatc
     let _stop_attempts_on_return = attempts_cancel.clone().drop_guard();
 
     let spawn_attempt = |in_flight: &mut FuturesUnordered<AttemptFuture>, attempts: &mut HashMap<u64, Attempt>| {
-        let slot = watch.reads.register(read.volume_id);
+        let slot = watch.reads.register(read.gate_key);
         attempts.insert(
             slot.read_id,
             Attempt {
@@ -376,7 +395,7 @@ pub(crate) async fn read_until_answered(read: ListingRead<'_>, watch: &StallWatc
                 // progress line has already replaced the stalled notice.
                 for (read_id, attempt) in attempts.iter_mut().filter(|(_, a)| a.hung) {
                     attempt.hung = false;
-                    watch.reads.set_hung(read.volume_id, *read_id, false);
+                    watch.reads.set_hung(read.gate_key, *read_id, false);
                 }
                 stalled = false;
             }
@@ -386,7 +405,7 @@ pub(crate) async fn read_until_answered(read: ListingRead<'_>, watch: &StallWatc
                 for (read_id, attempt) in attempts.iter_mut().filter(|(_, a)| !a.hung) {
                     if now >= attempt.started.max(last_moved) + policy.stall_after {
                         attempt.hung = true;
-                        watch.reads.set_hung(read.volume_id, *read_id, true);
+                        watch.reads.set_hung(read.gate_key, *read_id, true);
                     }
                 }
                 if !stalled && !attempts.is_empty() && attempts.values().all(|a| a.hung) {

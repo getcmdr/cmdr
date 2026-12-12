@@ -18,6 +18,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use serde::{Deserialize, Serialize};
 use tauri_specta::Event;
 
+use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::friendly_error::{
     ListingError, archive_needs_password_listing_error, archive_unreadable_listing_error, enrich_with_provider_at,
     listing_error_at, listing_error_for_restricted_empty_root_at,
@@ -452,13 +453,12 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
     /// A failed read: classified into a `listing-error`, with the app bookkeeping
     /// around it.
     fn failed(&self, listing_id: &str, volume_id: &str, path: &AppPath, e: VolumeError) {
-        // A failed `.zip` browse: damaged data arrives typed (`ArchiveDamaged`),
-        // while an unsupported format, a file with an archive extension that
-        // isn't really an archive, or a faulted read collapses to
-        // `NotSupported`/`IoError` at the `ArchiveVolume` layer. Swap in the dedicated "damaged archive" copy
-        // so the pane doesn't show a generic listing error. A valid archive
-        // with a missing inner path stays `NotFound` (not an integrity fault),
-        // and the archive case skips provider enrichment (no cloud suggestion).
+        // A failed `.zip` browse gets the dedicated "this archive can't be
+        // opened" copy only when the archive itself is the problem
+        // ([`reads_as_unreadable_archive`]). A faulted read (a timeout, a cloud
+        // provider that didn't deliver) takes the generic path, with its errno's
+        // Retry and the provider's name (getcmdr/cmdr#1934). A valid archive with
+        // a missing inner path stays `NotFound` (not an integrity fault).
         let listing_error = if let VolumeError::NeedsPassword {
             container,
             wrong_attempt,
@@ -468,9 +468,7 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
             // even list; the FE renders a password prompt, not an error pane.
             // Skip provider enrichment (no cloud suggestion on a password prompt).
             archive_needs_password_listing_error(container, wrong_attempt)
-        } else if matches!(e, VolumeError::ArchiveDamaged(_))
-            || (matches!(e, VolumeError::NotSupported | VolumeError::IoError { .. }) && targets_archive_file(path))
-        {
+        } else if reads_as_unreadable_archive(&e, || targets_archive_file(path)) {
             archive_unreadable_listing_error()
         } else {
             let mut generic = listing_error_at(&e, path);
@@ -511,6 +509,27 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
             error: Some(listing_error),
             top_folder_parent,
         });
+    }
+}
+
+/// Whether a failed listing gets the "this archive can't be opened" pane, which
+/// offers no Retry and names no cloud provider, because reading again reads the
+/// same bytes. `targets_archive` (a stat) is asked only when the error could be one.
+///
+/// - `ArchiveDamaged`: bytes that don't decode.
+/// - `NotSupported` at an archive file: a format or feature Cmdr can't read.
+/// - `ENOTDIR` at an archive file: the sniff found its first bytes aren't an
+///   archive, so the path wasn't routed and the parent listed a file as a folder.
+///
+/// ❌ Never any other `IoError`: a read that failed (a timeout, a cloud stub its
+/// provider didn't deliver) is a fault to retry, and the archive may be fine
+/// (getcmdr/cmdr#1934, where a OneDrive zip read as damaged on its first open).
+fn reads_as_unreadable_archive(e: &VolumeError, targets_archive: impl FnOnce() -> bool) -> bool {
+    match e {
+        VolumeError::ArchiveDamaged(_) => true,
+        VolumeError::NotSupported => targets_archive(),
+        VolumeError::IoError { .. } => e.os_class() == Some(OsErrorClass::NotADirectory) && targets_archive(),
+        _ => false,
     }
 }
 

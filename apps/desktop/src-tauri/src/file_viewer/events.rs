@@ -48,6 +48,18 @@ pub struct ViewerPullProgress {
     pub bytes_total: Option<u64>,
 }
 
+/// `viewer-cloud-download`: the file a viewer opens is only in the cloud (a File Provider
+/// stub, a Windows online-only placeholder), so the open waits, with no deadline, while its
+/// provider downloads it. Emitted once, to the window that asked, as the wait starts. The
+/// provider reports no bytes Cmdr could count, so there's no progress beside it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewerCloudDownload {
+    /// Who holds the file, as the person knows it ("OneDrive", "iCloud Drive"), or `None`
+    /// when Cmdr doesn't know the folder's provider.
+    pub provider: Option<String>,
+}
+
 impl From<PullProgress> for ViewerPullProgress {
     fn from(progress: PullProgress) -> Self {
         Self {

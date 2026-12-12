@@ -40,8 +40,11 @@ pub trait ArchiveByteSource: Send + Sync {
     fn size(&self) -> u64;
 
     /// Read into `buf` starting at `offset`, returning the number of bytes
-    /// read. A return of `0` means end of file. Like `pread`, this may return a
-    /// short read; callers loop as needed (the fsm drivers do).
+    /// read. A return of `0` means end of file, so only at or past [`size`](Self::size):
+    /// below it a source returns at least one byte or an error. A file that ends
+    /// early is a source fault (`SourceCameUpShort`), ❌ never a `0` the decoders
+    /// would read as a truncated, damaged archive. Like `pread`, this may return
+    /// a short read; callers loop as needed (the fsm drivers do).
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize>;
 
     /// Opens the file named `name` in the same folder as this one: a later part
@@ -99,6 +102,26 @@ impl<T: ArchiveByteSource + ?Sized> ArchiveByteSource for Arc<T> {
     }
 }
 
+/// A local file that ended at `offset`, short of the `size` it had when it was
+/// opened: it shrank under us, or a cloud provider didn't deliver its bytes
+/// (getcmdr/cmdr#1934). A fault of the source, so it reads as `ArchiveError::Io`
+/// with a Retry, ❌ never as the archive being damaged: the archive's own bytes
+/// never said it ends there.
+#[cfg(not(target_family = "wasm"))]
+#[derive(Debug, thiserror::Error)]
+#[error("the file ended at byte {offset} of the {size} it had when opened")]
+pub(crate) struct SourceCameUpShort {
+    offset: u64,
+    size: u64,
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl From<SourceCameUpShort> for io::Error {
+    fn from(short: SourceCameUpShort) -> Self {
+        io::Error::other(short)
+    }
+}
+
 /// A local-file archive source: a `pread` over the real file via
 /// `positioned-io`. Opened read-only; holds the file handle for the source's
 /// lifetime.
@@ -136,7 +159,15 @@ impl ArchiveByteSource for LocalFileSource {
     }
     #[cfg(not(target_family = "wasm"))]
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
-        self.file.read_at(offset, buf)
+        let read = self.file.read_at(offset, buf)?;
+        if read == 0 && !buf.is_empty() && offset < self.size {
+            return Err(SourceCameUpShort {
+                offset,
+                size: self.size,
+            }
+            .into());
+        }
+        Ok(read)
     }
     #[cfg(target_family = "wasm")]
     fn read_at(&self, _offset: u64, _buf: &mut [u8]) -> io::Result<usize> {

@@ -13,6 +13,7 @@
         viewerSetWordWrap,
         viewerSetSearchInputFocused,
         onViewerPullProgress,
+        onViewerCloudDownload,
         onViewerMediaLoad,
         onViewerWordWrapToggled,
         onViewerEditAction,
@@ -246,6 +247,7 @@
     // The "fetching this file" bar for an open that pulls first (phone, server, zip).
     const pull = createViewerPull()
     let unlistenPull: UnlistenFn | undefined
+    let unlistenCloudDownload: UnlistenFn | undefined
     /** A picture or PDF on a volume, on its way to the webview after the open returned. */
     const mediaLoad = createViewerPull()
     let unlistenMediaLoad: UnlistenFn | undefined
@@ -1156,6 +1158,9 @@
         unlistenPull = await onViewerPullProgress(getCurrentWindow(), (progress) => {
             pull.report(progress)
         })
+        unlistenCloudDownload = await onViewerCloudDownload(getCurrentWindow(), (news) => {
+            pull.cloudDownload(news)
+        })
 
         unlistenMediaLoad = await onViewerMediaLoad(getCurrentWindow(), (load) => {
             if (followMediaLoad(mediaLoad, media.mediaToken, load) && viewMode === 'media') {
@@ -1207,6 +1212,7 @@
         indexingPoll.stop()
         viewerTail.destroy()
         unlistenPull?.()
+        unlistenCloudDownload?.()
         pull.destroy()
         unlistenMediaLoad?.()
         mediaLoad.destroy()
@@ -1333,6 +1339,7 @@
             bytesTotal={pull.bytesTotal}
             fraction={pull.fraction}
             stalled={pull.stalled}
+            cloud={pull.cloud}
             onCancel={closeWindow}
         />
     {:else if loading}

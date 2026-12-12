@@ -111,7 +111,7 @@ fn a_dropped_reader_stops_a_running_kdf() {
     let err = rar5_keys("pw", &[1; 16], RAR_KDF_MAX_LG2_COUNT, &gone)
         .err()
         .expect("stopped");
-    assert!(matches!(err, ArchiveError::Io(_)), "{err:?}");
+    assert!(matches!(err, ArchiveError::Io { .. }), "{err:?}");
     assert_eq!(asked.get(), 1);
     assert!(rar4_key("pw", &[1; 8], &gone).is_err());
     assert!(started.elapsed() < std::time::Duration::from_secs(1));
