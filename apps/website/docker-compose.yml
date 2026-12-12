@@ -27,7 +27,7 @@ services:
     # extractor. Deploy deliberately; the open-redirect fix wires
     # `AllowedRedirectHosts`, so verify Google/GitHub sign-in still completes
     # after the first deploy.
-    image: umputun/remark42:v1.18.0@sha256:aa61f7d97e0a2cbadf07ed06e0f3384c6b6f8ab5b8782f052eff56a3a72cd98e
+    image: umputun/remark42:v1.19.0@sha256:280d40b4d18f61e5ef256740f5ad14630f181f23fabce2f6ce53811b9a20e999
     container_name: remark42
     restart: unless-stopped
     volumes:
