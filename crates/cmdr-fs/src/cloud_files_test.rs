@@ -125,3 +125,16 @@ mod windows {
         assert_eq!(placeholder_state_at(&dir.path().join("gone.txt")), None);
     }
 }
+
+/// Only a cloud provider can make a stub (`SF_DATALESS`, a recall bit), so no test can make one:
+/// what's pinned here is that an ordinary file, and one that isn't there, never read as online-only,
+/// so no caller trusts a name or waits on a download for a file that's on the disk.
+#[test]
+fn an_ordinary_file_and_a_missing_one_are_not_online_only() {
+    let dir = tempfile::tempdir().expect("a scratch dir");
+    let file = dir.path().join("photos.zip");
+    std::fs::write(&file, b"PK\x03\x04").expect("a plain file");
+    assert!(!is_online_only_at(&file));
+    assert!(!is_online_only_at(dir.path()));
+    assert!(!is_online_only_at(&dir.path().join("gone.zip")));
+}

@@ -150,7 +150,7 @@ fn a_source_failure_mid_stream_stays_an_io_fault() {
                 Ok(out)
             });
             assert!(
-                matches!(result, Err(ArchiveError::Io(_))),
+                matches!(result, Err(ArchiveError::Io { .. })),
                 "{name} failing from {fails_from}: {result:?}"
             );
         }

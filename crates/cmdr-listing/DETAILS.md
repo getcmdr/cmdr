@@ -1139,6 +1139,13 @@ never a thread. That leaves a stalled listing's two reads plus a user's Retry ro
 back, and caps what mashing Retry or opening one folder after another can pin. A read's slot lives in its own task, so
 it frees when the KERNEL lets go, however long after its listing moved on.
 
+**A read inside an archive counts against the archive, not its drive** (`stall::gate_key_for`). It blocks on that one
+file, never on the drive: a large cloud-only zip's first read waits while its provider downloads the whole file, for
+minutes. Counted against the drive, a few tries into such a zip held every other folder on the drive behind the gate, Go
+back included, until the download ended (getcmdr/cmdr#1934, a tester's OneDrive backup zip, 2026-12-12). Its own key
+(the drive's id plus the archive's root) still caps the threads tries into that one zip can pin. Pinned by
+`stall_test.rs`' `reads_stuck_inside_an_archive_never_hold_the_drives_other_folders`.
+
 **What it's stalled on (`stalled_on.rs`).** The event carries `stalled_on: StalledOn` (`server` / `drive` / `unknown`),
 which picks the screen's wording, so it says "server" or "drive" only when the mount proves it and keeps the combined
 line otherwise. Classified once per listing, at its first stall:

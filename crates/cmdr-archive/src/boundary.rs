@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, NativeRefusal, PathArithmetic, RelativeAppPathBuf};
 use cmdr_fs::archive_format::Compression;
+use cmdr_fs::log_private::LogPrivate;
 
 use super::read::{ArchiveFormat, TarCodec, format_for_name, format_for_path};
 
@@ -146,7 +147,8 @@ fn brotli_prefix_decodes(header: &[u8]) -> bool {
 /// archive: (a) the component is a FILE — a directory literally named `foo.zip`
 /// must lose to normal directory navigation — and (b) its bytes carry the
 /// format's magic ([`bytes_match_archive_magic`]), so a mislabeled non-archive
-/// isn't routed. Returns the split only when both hold.
+/// isn't routed. Returns the split only when both hold. A cloud-only file, and
+/// one whose first bytes can't be read, go by their name ([`sniff_verdict`]).
 ///
 /// Blocking (a local stat + a few-byte read). Callers on the async executor
 /// accept it because it runs once per navigation and only when a path component
@@ -286,25 +288,68 @@ pub(crate) fn path_targets_archive_file_at(path: &AppPath) -> bool {
     native_of(&archive).is_ok_and(|native| std::fs::metadata(native).is_ok_and(|meta| meta.is_file()))
 }
 
-/// Reads up to [`ARCHIVE_MAGIC_PREFIX_LEN`] bytes and checks them against
-/// `format`'s magic ([`bytes_match_archive_magic`]). Best-effort read: a file
-/// shorter than the prefix (a tiny zip) yields fewer bytes, and the magic check
-/// tolerates that. A file that can't be opened isn't an archive.
+/// Whether the local file at `path` is a `format` archive by its first bytes
+/// ([`bytes_match_archive_magic`]), as [`sniff_verdict`] rules.
 fn file_matches_archive_magic(path: &Path, format: ArchiveFormat) -> bool {
+    let online_only = cmdr_fs::cloud_files::is_online_only_at(path);
+    sniff_verdict(format, online_only, || read_magic_prefix(path), path)
+}
+
+/// Reads up to [`ARCHIVE_MAGIC_PREFIX_LEN`] bytes from the start of `path`. A
+/// file shorter than the prefix (a tiny zip) yields fewer bytes, which the magic
+/// check tolerates.
+fn read_magic_prefix(path: &Path) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
-    let Ok(mut file) = std::fs::File::open(path) else {
-        return false;
-    };
-    let mut buf = [0u8; ARCHIVE_MAGIC_PREFIX_LEN];
+    let mut file = std::fs::File::open(path)?;
+    let mut buf = vec![0u8; ARCHIVE_MAGIC_PREFIX_LEN];
     let mut filled = 0;
     while filled < buf.len() {
         match file.read(&mut buf[filled..]) {
             Ok(0) => break,
             Ok(n) => filled += n,
-            Err(_) => return false,
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(err) => return Err(err),
         }
     }
-    bytes_match_archive_magic(format, &buf[..filled])
+    buf.truncate(filled);
+    Ok(buf)
+}
+
+/// The sniff's rule, apart from the disk: whether a local file whose name says
+/// `format` is confirmed as one.
+///
+/// - **A cloud-only file is confirmed by its name, unread** (`online_only`). Reading
+///   its first bytes would make the provider download the whole file just to
+///   check four of them, so the archive's own load, which the person asked for,
+///   does the download instead (getcmdr/cmdr#1934).
+/// - **Bytes that were read decide**: they match the format's magic or they
+///   don't, and an empty file doesn't.
+/// - **A read that failed is not "not an archive"**: the name says archive, so
+///   it's confirmed, and the load meets the same fault and reports it typed with
+///   its errno. Calling it "not an archive" sent the path to the parent volume,
+///   which listed a file as a folder and answered `ENOTDIR`, shown as a damaged
+///   archive (getcmdr/cmdr#1934: a OneDrive file's first read fails fast).
+fn sniff_verdict(
+    format: ArchiveFormat,
+    online_only: bool,
+    read: impl FnOnce() -> std::io::Result<Vec<u8>>,
+    path: &Path,
+) -> bool {
+    if online_only {
+        return true;
+    }
+    match read() {
+        Ok(bytes) => bytes_match_archive_magic(format, &bytes),
+        Err(err) => {
+            log::warn!(
+                target: "archive",
+                "Couldn't read the start of {} to check it's an archive, so its name decides: {err} (errno {:?})",
+                LogPrivate::file_path(path),
+                err.raw_os_error()
+            );
+            true
+        }
+    }
 }
 
 /// Whether `bytes` (a file's first four bytes) match one of the three zip

@@ -158,3 +158,36 @@ fn an_unsupported_archive_entry_stays_an_archive_failure() {
         "got {mapped:?}"
     );
 }
+
+/// getcmdr/cmdr#1934: a read that failed inside an archive (a cloud stub its provider
+/// didn't deliver, a file that came up short) read as "may be damaged", with no Retry.
+/// It's a plain `Io` on every route now, and damaged bytes stay `Archive`.
+#[test]
+fn a_failed_read_inside_an_archive_is_a_retryable_io_fault_not_a_damaged_archive() {
+    for routed in [Some(RoutedKind::Archive), Some(RoutedKind::ArchiveInSnapshot), None] {
+        let mapped = map_volume_error(
+            VolumeError::IoError {
+                message: "Operation timed out".into(),
+                raw_os_error: Some(60),
+            },
+            routed,
+            app("/tmp/cmdr-viewer-test/photos.zip/beach.jpg"),
+        );
+        assert!(matches!(mapped, ViewerError::Io { .. }), "{routed:?}: got {mapped:?}");
+    }
+    let damaged = map_volume_error(
+        VolumeError::ArchiveDamaged("bad crc".into()),
+        Some(RoutedKind::Archive),
+        app("/tmp/cmdr-viewer-test/photos.zip/beach.jpg"),
+    );
+    assert!(
+        matches!(
+            damaged,
+            ViewerError::Archive {
+                failure: ArchiveFailureKind::Unreadable,
+                ..
+            }
+        ),
+        "got {damaged:?}"
+    );
+}

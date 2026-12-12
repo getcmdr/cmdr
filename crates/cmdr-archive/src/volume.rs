@@ -893,9 +893,9 @@ fn to_volume_error(err: ArchiveError) -> VolumeError {
         // sends no error report (cmdr-reports#142).
         ArchiveError::Corrupt(message) => VolumeError::ArchiveDamaged(message.into()),
         // A live byte-source fault: a serious I/O condition on the path being read.
-        ArchiveError::Io(message) => VolumeError::IoError {
-            message,
-            raw_os_error: None,
+        ArchiveError::Io { detail, raw_os_error } => VolumeError::IoError {
+            message: detail,
+            raw_os_error,
         },
         // Password-protected: a typed signal the frontend prompts on (distinct
         // from the rejection family below so it never reads as "damaged"). No

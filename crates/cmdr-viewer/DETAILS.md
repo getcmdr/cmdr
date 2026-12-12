@@ -319,6 +319,10 @@ third surface for the same typed signal a copy (`WriteOperationError::ArchiveNee
 parked launch (`apps/desktop/src-tauri/src/file_viewer/DETAILS.md`). ❌ Never fold it into `Archive`'s
 `ArchiveFailureKind`: that's the dead end the window renders without a way in.
 
+A read that FAILED (`VolumeError::IoError`) maps to `ViewerError::Io`, with Retry, on every route, an archive's
+included: the archive may be fine and its file only came up short or didn't arrive (a cloud stub's first read,
+getcmdr/cmdr#1934). `Archive` keeps what the archive's own bytes or format decided (`ArchiveDamaged`, `NotSupported`).
+
 `try_open_media` reads through the session's `OpenedFile` in all three, and through `LocalFileSource` for a local path
 too, so there is one classifier call and one place for dimensions.
 

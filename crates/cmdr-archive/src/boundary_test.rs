@@ -319,3 +319,88 @@ fn the_std_path_forms_answer_as_the_typed_ones() {
     assert!(path_targets_archive_file(&zip.join("inner")));
     assert!(!path_targets_archive_file(&dir.native().join("ghost.zip")));
 }
+
+/// A stand-in for the first-bytes read that a test can watch: whether the sniff
+/// called it, and what it answered.
+fn read_answering(
+    answer: std::io::Result<Vec<u8>>,
+) -> (
+    impl FnOnce() -> std::io::Result<Vec<u8>>,
+    std::rc::Rc<std::cell::Cell<bool>>,
+) {
+    let called = std::rc::Rc::new(std::cell::Cell::new(false));
+    let seen = std::rc::Rc::clone(&called);
+    (
+        move || {
+            seen.set(true);
+            answer
+        },
+        called,
+    )
+}
+
+/// getcmdr/cmdr#1934: a cloud-only zip goes by its name, unread. Reading its first
+/// bytes would make the provider download the whole file to check four of them;
+/// the archive's load, which the person asked for, downloads it instead.
+#[test]
+fn a_cloud_only_archive_is_confirmed_by_its_name_without_reading_it() {
+    let (read, called) = read_answering(Ok(b"not a zip".to_vec()));
+
+    assert!(sniff_verdict(
+        ArchiveFormat::Zip,
+        true,
+        read,
+        Path::new("/cloud/photos.zip")
+    ));
+    assert!(!called.get(), "a cloud-only file must not be read to sniff it");
+}
+
+/// getcmdr/cmdr#1934: a OneDrive file's first read failed fast, the sniff said "not
+/// an archive", and the parent volume listed the zip as a folder (`ENOTDIR`), shown
+/// as a damaged archive. A failed read now leaves the name in charge, so the load
+/// reports the real fault.
+#[test]
+fn a_read_that_fails_leaves_the_name_in_charge() {
+    use std::io::ErrorKind;
+    for kind in [
+        ErrorKind::Other,
+        ErrorKind::TimedOut,
+        ErrorKind::WouldBlock,
+        ErrorKind::PermissionDenied,
+    ] {
+        let (read, called) = read_answering(Err(std::io::Error::from(kind)));
+
+        assert!(
+            sniff_verdict(ArchiveFormat::Zip, false, read, Path::new("/cloud/photos.zip")),
+            "{kind:?}"
+        );
+        assert!(called.get());
+    }
+}
+
+/// Bytes that were read still decide: a mislabeled file, and an empty one, aren't
+/// routed, so a text file named `.zip` keeps its "this archive can't be opened".
+#[test]
+fn bytes_that_were_read_decide() {
+    for (bytes, expected) in [
+        (b"PK\x03\x04rest".to_vec(), true),
+        (b"just some text".to_vec(), false),
+        (Vec::new(), false),
+    ] {
+        let (read, _called) = read_answering(Ok(bytes.clone()));
+        assert_eq!(
+            sniff_verdict(ArchiveFormat::Zip, false, read, Path::new("/disk/a.zip")),
+            expected,
+            "{bytes:?}"
+        );
+    }
+}
+
+/// On a real, local, ordinary file the whole confirm still reads and rules by magic.
+#[test]
+fn an_ordinary_local_file_is_still_sniffed() {
+    let (_dir, fake) = on_disk("notes.zip", b"just some text");
+    assert!(confirm_archive_boundary_at(&fake).is_none());
+    let (_dir, real) = on_disk("real.zip", b"PK\x03\x04rest");
+    assert!(confirm_archive_boundary_at(&real).is_some());
+}

@@ -63,9 +63,17 @@ pub enum ArchiveError {
     /// listing (or the read that needed the part) fails with it.
     MissingVolume(String),
 
-    /// The underlying byte source failed (dead mount, read error, permission). A parent
-    /// volume's typed error stays typed in the detail, so a log line marks its path.
-    Io(ErrorDetail),
+    /// The underlying byte source failed (dead mount, read error, permission, a
+    /// file that came up short of its size). A parent volume's typed error stays
+    /// typed in the detail, so a log line marks its path.
+    Io {
+        /// What failed, typed where a volume said it.
+        detail: ErrorDetail,
+        /// The OS's error number when the source was a local read, so the listing
+        /// and the viewer can classify it (a timeout retries) instead of calling
+        /// every fault "damaged" (getcmdr/cmdr#1934).
+        raw_os_error: Option<i32>,
+    },
 }
 
 impl std::fmt::Display for ArchiveError {
@@ -97,7 +105,7 @@ impl ErrorLogText for ArchiveError {
                 out.write_str("a part of the archive is missing: ")?;
                 out.value(LogPrivate::file_name(name))
             }
-            Self::Io(detail) => {
+            Self::Io { detail, .. } => {
                 out.write_str("archive I/O error: ")?;
                 out.error(detail)
             }
@@ -124,7 +132,10 @@ impl From<std::io::Error> for ArchiveError {
         } else if DamagedStream::marks(&err) {
             Self::Corrupt(err.to_string())
         } else {
-            Self::Io(ErrorDetail::from_io(&err))
+            Self::Io {
+                detail: ErrorDetail::from_io(&err),
+                raw_os_error: err.raw_os_error(),
+            }
         }
     }
 }
@@ -145,7 +156,10 @@ impl From<RcZipError> for ArchiveError {
             // Decompression failure (bad compressed bytes) shows up mid-read.
             RcZipError::Decompression { method, msg } => Self::Corrupt(format!("{method:?}: {msg}")),
             RcZipError::IO(io) => Self::from(io),
-            RcZipError::UnknownSize => Self::Io("archive size could not be determined".into()),
+            RcZipError::UnknownSize => Self::Io {
+                detail: "archive size could not be determined".into(),
+                raw_os_error: None,
+            },
         }
     }
 }

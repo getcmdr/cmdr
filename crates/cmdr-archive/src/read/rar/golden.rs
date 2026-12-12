@@ -183,7 +183,7 @@ pub(super) fn error_kind(err: &ArchiveError) -> &'static str {
         ArchiveError::NotFound(_) => "NotFound",
         ArchiveError::IsADirectory(_) => "IsADirectory",
         ArchiveError::MissingVolume(_) => "MissingVolume",
-        ArchiveError::Io(_) => "Io",
+        ArchiveError::Io { .. } => "Io",
     }
 }
 

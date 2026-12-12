@@ -242,6 +242,7 @@ impl Inner {
         // from `(volume_id, path)` — eviction-safe (see `refresh.rs`).
         let resolved = self.volumes.resolve(volume_id, path).await;
         let is_routed = resolved.is_routed();
+        let routed = resolved.routed;
         let volume = match resolved.volume {
             Some(volume) => volume,
             // Nothing serves this ID. Before calling it gone, ask the host once
@@ -268,6 +269,7 @@ impl Inner {
             let id = id.clone();
             Arc::new(move |progress| events.progress(&id, progress))
         };
+        let gate_key = crate::stall::gate_key_for(volume_id, routed, volume.as_ref());
         let outcome = read_until_answered(
             ListingRead {
                 runtime: &self.runtime,
@@ -276,6 +278,7 @@ impl Inner {
                 on_progress,
                 listing_id,
                 volume_id,
+                gate_key: &gate_key,
                 volume: &volume,
                 path,
                 cancel: session.cancel(),
