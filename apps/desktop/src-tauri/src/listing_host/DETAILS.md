@@ -36,7 +36,8 @@ before `index_host::install`, and capturing `index()` would win its slot with an
   asks `unregistered_volumes::why_unregistered`.
 - `events.rs`, `TauriListingEvents`: the only place the engine's facts become wire events, and every policy on them.
   `finished(Failed)` classifies the error into the typed `listing-error` (with the damaged-archive, password, and
-  cloud-provider readings), computes the PII-free analytics category, records into the MCP recent-errors ring
+  cloud-provider readings; only bytes or a format the archive itself decided read as a damaged archive, a failed read
+  never does: `reads_as_unreadable_archive`, getcmdr/cmdr#1934), computes the PII-free analytics category, records into the MCP recent-errors ring
   (`ui_state/DETAILS.md`), records a TCC denial, and asks `note_root_failure` whether the mount went stale.
   `finished(Complete)` adds the TCC restricted-empty-root hint and clears the path from the restricted set, as a cancel
   does. The hint keys on the engine's `empty_at_volume_root`, which is false when the root holds only hidden items: the

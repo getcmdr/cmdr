@@ -82,6 +82,17 @@ pub fn placeholder_state_at(path: &Path) -> Option<PlaceholderState> {
     platform::placeholder_state_at(path)
 }
 
+/// Whether the file at native `path` holds no local bytes, so reading it would make its cloud
+/// provider download it: a macOS File Provider stub (`SF_DATALESS`: iCloud Drive, OneDrive,
+/// Dropbox, Box, Google Drive) or a Windows Cloud Files online-only placeholder.
+///
+/// ❗ Metadata only: the macOS flag comes from `symlink_metadata` and the Windows one from the
+/// folder record, so asking never downloads anything. `false` when the item can't be read and
+/// on an OS without cloud stubs.
+pub fn is_online_only_at(path: &Path) -> bool {
+    platform::is_online_only_at(path)
+}
+
 #[cfg(test)]
 #[path = "cloud_files_test.rs"]
 mod tests;

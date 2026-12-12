@@ -35,7 +35,8 @@ pub enum ReadRefusal {
 ///
 /// The archive family has its own frontend copy under `ViewerError::Archive`, which
 /// the FE renders without inspecting the typed failure or message string. The typed
-/// failure preserves `NotSupported` for non-UI consumers. A portal read and a plain
+/// failure preserves `NotSupported` for non-UI consumers. A failed READ is never in
+/// that family: an `IoError` is `Io` on every route, with the window's Retry. A portal read and a plain
 /// pull have no such family (a repository, git or restic, that can't be opened is a
 /// fault, not a kind of file), so they stay a plain `Io`.
 pub fn map_volume_error(err: VolumeError, routed: Option<RoutedKind>, path: &AppPath) -> ViewerError {
@@ -64,6 +65,12 @@ pub fn map_volume_error(err: VolumeError, routed: Option<RoutedKind>, path: &App
         } => ViewerError::NeedsPassword {
             container,
             wrong_attempt,
+        },
+        // A read that failed is a fault to retry on any route, ❌ never "this archive
+        // may be damaged": the archive may be fine, and its file only came up short
+        // or didn't arrive (a cloud stub's first read, getcmdr/cmdr#1934).
+        VolumeError::IoError { .. } => ViewerError::Io {
+            message: ErrorDetail::of(err),
         },
         other => match routed {
             Some(RoutedKind::Archive | RoutedKind::ArchiveInSnapshot) => ViewerError::Archive {

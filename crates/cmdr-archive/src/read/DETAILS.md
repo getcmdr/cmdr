@@ -266,6 +266,15 @@ tar parser (`tar::open_archive`) tap their INPUT: an error while the input never
 Typed by origin and downcast, never by message. Tests: `a_truncated_tar_in_every_codec_is_corrupt`,
 `a_source_fault_mid_tar_stays_io_in_every_codec`, and the single-file pair in `format_test.rs`.
 
+**A source answers below its size, or fails** (`ArchiveByteSource::read_at`'s contract). A `0` means end of file, so
+`LocalFileSource` turns a `0` below the size it opened at into a `SourceCameUpShort` error: the file shrank under the
+reader, or a cloud provider didn't deliver its bytes (getcmdr/cmdr#1934). Passed up as a `0`, every decoder would have
+read it as the archive ending early, `Corrupt`, "damaged"; as an error it's an input fault, so the tap above passes it
+as `Io` in every format. A file that IS short when opened still reads as `Corrupt`: its own size says it ends there.
+`ArchiveError::Io` keeps the OS's `raw_os_error`, which `to_volume_error` carries onto `VolumeError::IoError`, so the
+listing and the viewer classify it (a timeout retries). Tests: `multiformat_test.rs` § "A local file that comes up
+short".
+
 **Encryption** isn't in `rc_zip::Error` — we detect it ourselves from general-purpose flag bit 0 or the AE-x marker
 method. Browsing an encrypted archive always works (names live in the central directory). Extraction is covered below.
 

@@ -15,7 +15,7 @@ fn a_byte_source_failure_marks_the_path_its_volume_error_names() {
         raw_os_error: None,
     };
     let error = ArchiveError::from(std::io::Error::other(ErrorDetail::of(cause.clone())));
-    assert!(matches!(error, ArchiveError::Io(_)), "{error:?}");
+    assert!(matches!(error, ArchiveError::Io { .. }), "{error:?}");
     let logged = LogError(&error).to_string();
     assert!(logged.contains(&LogPrivate::path(path).to_string()), "{logged:?}");
     assert_eq!(error.to_string(), format!("archive I/O error: {cause}"));

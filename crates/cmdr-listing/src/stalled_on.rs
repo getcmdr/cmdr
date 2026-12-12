@@ -41,6 +41,16 @@ pub(crate) async fn stalled_on(
         return StalledOn::Unknown;
     };
     let path = native.as_path();
+    if volume.backend_kind() == BackendKind::Archive {
+        // Metadata reads only, off-thread and bounded like the symlink probe below: the
+        // archive's file is a plain entry on a working drive, so this answers at once.
+        let archive_path = path.to_path_buf();
+        let cloud = runtime
+            .spawn_blocking(move || in_a_cloud_only_file(&archive_path, cmdr_fs::cloud_files::is_online_only_at));
+        if let Ok(Ok(true)) = crate::rt::time::timeout(RESOLVE_TIMEOUT, cloud).await {
+            return StalledOn::CloudFile;
+        }
+    }
     let lexical = stalled_on_mount_of(mounts.as_ref(), path);
     if lexical != StalledOn::Drive {
         return lexical;
@@ -70,6 +80,15 @@ fn stalled_on_backend(backend: BackendKind) -> Option<StalledOn> {
         // A real filesystem, or a view inside a file on one: the mount knows.
         BackendKind::Local | BackendKind::Archive | BackendKind::GitPortal | BackendKind::Restic => None,
     }
+}
+
+/// Whether a listing inside an archive at native `path` (its root, or an inner path
+/// below it) reads a file that's only in the cloud: the archive's own file, the first
+/// ancestor that `online_only` calls a stub. An inner path has no entry of its own, so it
+/// never matches; walking up reaches the archive. `online_only` reads metadata only
+/// (`cmdr_fs::cloud_files::is_online_only_at`), so asking downloads nothing.
+fn in_a_cloud_only_file(path: &Path, online_only: impl Fn(&Path) -> bool) -> bool {
+    path.ancestors().any(online_only)
 }
 
 /// Classifies a mount from its filesystem type and source, as the kernel's table lists them.
@@ -127,6 +146,20 @@ fn stalled_on_mount_of(mounts: &dyn MountTable, path: &Path) -> StalledOn {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only a cloud provider can make a stub, so the metadata check is a stand-in.
+    #[test]
+    fn a_listing_inside_a_cloud_only_archive_is_a_cloud_file() {
+        let stub = Path::new("/cloud/backups/backup.zip");
+        let online_only = |p: &Path| p == stub;
+
+        assert!(in_a_cloud_only_file(stub, online_only));
+        assert!(in_a_cloud_only_file(&stub.join("photos/2020"), online_only));
+        assert!(!in_a_cloud_only_file(
+            Path::new("/cloud/backups/other.zip"),
+            online_only
+        ));
+    }
 
     #[test]
     fn direct_server_backends_are_servers() {

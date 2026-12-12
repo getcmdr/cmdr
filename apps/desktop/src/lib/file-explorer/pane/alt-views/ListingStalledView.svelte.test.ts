@@ -69,4 +69,17 @@ describe('ListingStalledView', () => {
       'The server or drive it’s on isn’t answering. Cmdr keeps trying in the background and opens the folder as soon as it answers.',
     )
   })
+
+  // getcmdr/cmdr#1934: a cloud-only zip downloads for minutes before it opens. Nothing is
+  // stuck, so the screen says it's downloading, ❌ never that a drive isn't answering.
+  it('says a cloud-only archive is downloading, not that its drive is silent', async () => {
+    const { target } = mountView('cloudFile')
+    await tick()
+
+    expect(target.querySelector('.title')?.textContent).toBe('Downloading this file from the cloud')
+    expect(target.querySelector('.detail')?.textContent).toBe(
+      'It’s stored only in the cloud, so it has to download first. Cmdr opens it as soon as it’s here, and you can go back and keep working meanwhile.',
+    )
+    button(target, 'Go back')
+  })
 })

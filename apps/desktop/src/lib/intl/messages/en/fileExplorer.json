@@ -1127,6 +1127,18 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "This shows a different screen in the same place: your string is on the screen a file pane shows while a folder’s volume has gone quiet mid-read, with a spinner, Try again, and Go back."
   },
+  "fileExplorer.listingStalled.titleCloudFile": "Downloading this file from the cloud",
+  "@fileExplorer.listingStalled.titleCloudFile": {
+    "description": "Heading shown in place of a file list while an archive (a zip, 7z, or similar file the person opened like a folder) is stored only in the cloud (OneDrive, iCloud Drive, Dropbox, and so on), so the cloud service downloads it before Cmdr can show what's inside. A large file can take minutes. Nothing is wrong. Takes the place of fileExplorer.listingStalled.title on the same screen. Calm, not alarming.",
+    "screenshot": "listing-stalled.png",
+    "screenshotNote": "This shows a different screen in the same place: your string is on the screen a file pane shows while a folder’s volume has gone quiet mid-read, with a spinner, Try again, and Go back."
+  },
+  "fileExplorer.listingStalled.detailCloudFile": "It’s stored only in the cloud, so it has to download first. Cmdr opens it as soon as it’s here, and you can go back and keep working meanwhile.",
+  "@fileExplorer.listingStalled.detailCloudFile": {
+    "description": "Explanation under the “Downloading this file from the cloud” heading (fileExplorer.listingStalled.titleCloudFile). “It” is the archive file (a zip or similar) the person opened like a folder; its cloud service (OneDrive, iCloud Drive, Dropbox, and so on) downloads it while this shows. Promises that it opens by itself once downloaded, and that going back (the Go back button, or Esc) doesn't stop the download. Word it like the sibling lines fileExplorer.listingStalled.detail, detailServer, and detailDrive.",
+    "screenshot": "listing-stalled.png",
+    "screenshotNote": "This shows a different screen in the same place: your string is on the screen a file pane shows while a folder’s volume has gone quiet mid-read, with a spinner, Try again, and Go back."
+  },
   "fileExplorer.listingStalled.tryAgain": "Try again",
   "@fileExplorer.listingStalled.tryAgain": {
     "description": "Button on the “Still waiting for this folder” screen. Starts opening the folder again right away instead of waiting for the next automatic attempt.",

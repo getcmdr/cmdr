@@ -354,7 +354,7 @@ async fn a_source_fault_mid_tar_stays_io_in_every_codec() {
         let err = browse_and_read_all(codec, Arc::new(FaultingSource { bytes, fails_from }))
             .await
             .expect_err(&format!("{codec:?}: a failing source read without an error"));
-        assert!(matches!(err, ArchiveError::Io(_)), "{codec:?}: got {err:?}");
+        assert!(matches!(err, ArchiveError::Io { .. }), "{codec:?}: got {err:?}");
     }
 }
 
@@ -770,4 +770,87 @@ async fn sevenz_encrypted_solid_subtree_extract_with_password() {
     assert_eq!(got.get("docs/a.txt").map(Vec::as_slice), Some(b"alpha".as_ref()));
     assert_eq!(got.get("docs/b.txt").map(Vec::as_slice), Some(b"bravo".as_ref()));
     assert!(!got.contains_key("other.txt"), "only the requested subtree is yielded");
+}
+
+// ---- A local file that comes up short of its size (getcmdr/cmdr#1934) ------
+
+/// `bytes` written to a scratch file and opened as a [`LocalFileSource`], then
+/// cut to `keep` bytes UNDER the open source: what a file that shrank, or a cloud
+/// stub its provider didn't deliver, looks like to the reader.
+fn local_source_cut_after_open(bytes: &[u8], keep: u64) -> (tempfile::TempDir, Arc<dyn ArchiveByteSource>) {
+    let dir = tempfile::tempdir().expect("a scratch dir");
+    let path = dir.path().join("archive.bin");
+    std::fs::write(&path, bytes).expect("write the archive");
+    let source: Arc<dyn ArchiveByteSource> = Arc::new(LocalFileSource::open(&path).expect("open the archive"));
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .and_then(|file| file.set_len(keep))
+        .expect("cut the file short");
+    (dir, source)
+}
+
+#[tokio::test]
+async fn a_local_file_cut_short_after_opening_is_io_not_damage_in_every_tar_codec() {
+    // The archive's own bytes never said it ends there: the source came up short,
+    // so it's a fault to retry, ❌ never "this archive is damaged".
+    for codec in EVERY_TAR_CODEC {
+        let bytes = tar_with_noise(codec);
+        let (_dir, source) = local_source_cut_after_open(&bytes, bytes.len() as u64 / 2);
+        let err = browse_and_read_all(codec, source)
+            .await
+            .expect_err(&format!("{codec:?}: a file cut short read without an error"));
+        assert!(matches!(err, ArchiveError::Io { .. }), "{codec:?}: got {err:?}");
+    }
+}
+
+#[test]
+fn a_local_zip_or_7z_cut_short_after_opening_is_io_not_damage() {
+    use crate::test_fixtures::{build_zip, stored};
+    let zip = build_zip(&[
+        stored("a.txt", b"first".as_slice()),
+        stored("z.txt", b"last".as_slice()),
+    ]);
+    let sevenz = build_7z(&[("a.txt", b"first"), ("z.txt", b"last")]);
+    for (format, bytes) in [(ArchiveFormat::Zip, zip), (ArchiveFormat::SevenZ, sevenz)] {
+        // Both formats read their directory from the END of the file first, which
+        // is exactly the part a cut leaves missing.
+        let (_dir, source) = local_source_cut_after_open(&bytes, 0);
+        let err =
+            ArchiveIndex::parse(source, format, None).expect_err(&format!("{format:?}: parsed a file cut to nothing"));
+        assert!(matches!(err, ArchiveError::Io { .. }), "{format:?}: got {err:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_local_file_truncated_before_opening_is_still_damage() {
+    // The other half: a file that IS short, opened at its short size, is a
+    // truncated archive, whatever reads it.
+    for codec in EVERY_TAR_CODEC {
+        let mut bytes = tar_with_noise(codec);
+        bytes.truncate(bytes.len() / 2);
+        let dir = tempfile::tempdir().expect("a scratch dir");
+        let path = dir.path().join("archive.bin");
+        std::fs::write(&path, &bytes).expect("write the archive");
+        let source: Arc<dyn ArchiveByteSource> = Arc::new(LocalFileSource::open(&path).expect("open the archive"));
+        let err = browse_and_read_all(codec, source)
+            .await
+            .expect_err(&format!("{codec:?}: a truncated tar read without an error"));
+        assert!(matches!(err, ArchiveError::Corrupt(_)), "{codec:?}: got {err:?}");
+    }
+}
+
+#[test]
+fn a_local_read_fault_keeps_its_errno() {
+    let err = ArchiveError::from(std::io::Error::from_raw_os_error(5));
+    assert!(
+        matches!(
+            err,
+            ArchiveError::Io {
+                raw_os_error: Some(5),
+                ..
+            }
+        ),
+        "{err:?}"
+    );
 }

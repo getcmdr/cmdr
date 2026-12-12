@@ -21,18 +21,24 @@
 
     const { folderPath, stalledOn, onRetry, onGoBack }: Props = $props()
 
-    // `unknown` (a phone, a FUSE or cloud mount) keeps the line that names both.
+    // `unknown` (a phone, a FUSE or cloud mount) keeps the line that names both. A
+    // cloud-only archive isn't stuck at all: its provider downloads it, so it gets its own
+    // heading too (getcmdr/cmdr#1934).
     const detailKey: Record<StalledOn, MessageKey> = {
         server: 'fileExplorer.listingStalled.detailServer',
         drive: 'fileExplorer.listingStalled.detailDrive',
         unknown: 'fileExplorer.listingStalled.detail',
+        cloudFile: 'fileExplorer.listingStalled.detailCloudFile',
     }
+    const titleKey: MessageKey = $derived(
+        stalledOn === 'cloudFile' ? 'fileExplorer.listingStalled.titleCloudFile' : 'fileExplorer.listingStalled.title',
+    )
 </script>
 
 <div class="stalled" role="status" aria-live="polite">
     <div class="content">
         <Spinner size="lg" />
-        <h2 class="title">{tString('fileExplorer.listingStalled.title')}</h2>
+        <h2 class="title">{tString(titleKey)}</h2>
         <p class="folder-path">{folderPath}</p>
         <p class="detail">{tString(detailKey[stalledOn])}</p>
         <div class="actions">

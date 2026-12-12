@@ -95,6 +95,11 @@ pub enum StalledOn {
     Drive,
     /// Anything else: a phone, a FUSE or cloud mount, or a mount we couldn't read.
     Unknown,
+    /// An archive whose file is only in the cloud (a File Provider stub, a Windows
+    /// online-only placeholder): its first read waits while the provider downloads the
+    /// whole file, which takes minutes for a large one. Nothing is stuck, so the pane says
+    /// it's downloading rather than that a drive isn't answering (getcmdr/cmdr#1934).
+    CloudFile,
 }
 
 /// Where the engine reports what happened to a listing.

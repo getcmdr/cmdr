@@ -150,7 +150,7 @@ fn a_part_that_fails_to_open_is_an_io_error_not_a_missing_part() {
     }
     let first = Unreachable(BytesSource::new(fixture_bytes(STORED_SET)));
     let err = parse(&first, STORED_SET).err();
-    assert!(matches!(err, Some(ArchiveError::Io(_))), "{err:?}");
+    assert!(matches!(err, Some(ArchiveError::Io { .. })), "{err:?}");
 }
 
 /// A set parsed without its file name (a caller that didn't say) can't name
