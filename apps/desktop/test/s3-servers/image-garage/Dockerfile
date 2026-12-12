@@ -6,9 +6,9 @@
 # to run a bootstrap in. This copies that binary onto Alpine. Both pinned to an
 # exact release: the cells assert on server behaviour, and a bump is a fixture
 # change to review.
-FROM dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5 AS garage
+FROM dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013 AS garage
 
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 # The bootstrap sets each bucket's lifecycle rule through the S3 API, which the
 # `garage` CLI doesn't reach; curl's `--aws-sigv4` signs it.
