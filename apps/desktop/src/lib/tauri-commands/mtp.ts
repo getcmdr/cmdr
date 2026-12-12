@@ -176,6 +176,8 @@ export interface VolumeCopyConfig {
   sourceKinds?: ItemKinds
   /** Whether the transfer leaves OS junk files (`cmdr_fs::os_junk_files`) out of its destination. */
   osJunkFiles?: OsJunkFiles
+  /** Skip a clashing file whose destination already holds the same bytes, before anyone is asked. */
+  skipIdentical?: boolean
 }
 
 /** Input for source item in conflict scanning. */

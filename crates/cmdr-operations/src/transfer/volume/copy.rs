@@ -1207,6 +1207,7 @@ pub async fn copy_volumes_with_progress(
             operation_type: WriteOperationType::Copy,
             files_processed: files_done,
             files_skipped,
+            files_skipped_identical: state.skipped_identical(),
             bytes_processed: bytes_done,
             appeared_during_move: None,
             top_level_skipped: None,

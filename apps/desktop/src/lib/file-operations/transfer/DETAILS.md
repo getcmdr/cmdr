@@ -328,7 +328,7 @@ destinations".
      conflict-section footer and the main footer) render the button `aria-disabled` with a tooltip that says why, and
      the press is guarded so a blocked click asks nothing. `aria-disabled` rather than `disabled`, in both spots and for
      both reasons: a disabled button leaves the tab order and takes its explanation with it. Plain Cancel stays
-     reachable throughout: the conflict footer always shows one (stop, keep what is written, key C) beside Rollback,
+     reachable throughout: the conflict footer always shows one (stop, keep what is written, Escape) beside Rollback,
      live or blocked, so a clash never forces a choice between answering it and undoing the whole operation. Two reasons
      reach the state, and the dialog folds them into one `rollbackBlockedTooltip`:
      - **The strategy can't reverse at all**: the operation's `rollbackSupport` names a reason, plus the props-only
@@ -794,6 +794,14 @@ came from (`ConflictPolicySource`: `remembered`, `picked`, `preset`, or `explici
   person picks anything, including another overwriting option, since that's no longer an unnoticed carry-over. A preset
   has its own wording: nobody saved it.
 
+- **"Skip identical files" rides the same box.** It starts on `fileOperations.skipIdenticalFiles` (also a switch in
+  Settings), the box starts ticked when either is saved (`rememberStartsTicked`), and the box shows when the policy
+  isn't "Ask later" or "Skip identical files" is ticked (`rememberOffered`), so "ask, compare nothing" stays the one
+  unsaved state. Unlike the policy, a remembered "Skip identical files" goes out while the radios are off screen: it
+  only ever skips identical bytes, so one nobody saw can't cost a file. An MCP caller's `skipIdentical` (on `copy`,
+  `move`, or `dialog_confirm`) has a source of its own (`preset` / `explicit`) and is never saved, even when the
+  person's tick saves their policy beside it.
+
 E2E specs share one app per shard, so a saved policy would leak into the next spec; the conflict-family specs reset it
 through `resetRememberedConflictPolicy` (`test/e2e-playwright/conflict-helpers.ts`).
 
@@ -1014,6 +1022,47 @@ Every button of `TransferConflictDialog` and `TransferErrorDialog` has a fixed b
 with Enter as the safe answer (Skip, Close). The progress dialog forwards its keydowns to the conflict body's exported
 `handleKeydown`, and the body takes focus back when the swap from the progress body dropped it. Key map, guards, and the
 "typing elsewhere" decision: `../DETAILS.md` § "Letter keys on decision prompts".
+
+### Comparing a clash's files, and skipping identical ones (#778)
+
+The engine reads and compares; this side offers, shows, and answers. Backend: `crates/cmdr-operations/DETAILS.md` §
+"Comparing a clash's files".
+
+- **Three files**: `conflict-compare-view.ts` (pure: what shows when), `conflict-compare-state.svelte.ts` (the prompt's
+  controller: binds the session, words the run, sends start / stop, and hands the C, I, and V letters to the prompt's
+  key table), and `ConflictCompareLine.svelte` (the line itself and its `LiveAnnouncer`). The controller sits in
+  `TransferConflictDialog` rather than the line because the prompt's letter keys read it too.
+- **On the prompt, offered only where it can say something** (`conflict-compare-view.ts`): a mini "Compare contents"
+  button (C) under the comparison grid, when the clash is `comparable` (two plain files the engine can read) and its two
+  exact sizes don't already differ. Running: "Comparing… 1 MB of 4 MB" with a `ProgressBar` (a `Spinner` when the total
+  is unknown) and "Stop comparing" (C again). Then "Same contents" with "Skip all identical" (I), "Different contents",
+  or "Couldn't read the new file" / "… the existing file": an unreadable side is never read as "differs". A stop offers
+  the button again. Every other answer stays live throughout (answering stops the run, backend-side), and a verdict is
+  spoken once per clash through a `LiveAnnouncer`.
+- **"Show differences…" (V) opens the two files in Compare by content** (`openCompareWindow`, #1135), the existing file
+  (destination) on the left and the new one (source) on the right, whenever the clash is `comparable` and both volume
+  ids are present, whether or not a byte compare ran. It sits beside the verdict (or "Compare contents", or alone when
+  differing sizes hide that button), and ❌ doesn't answer the clash: the prompt stays.
+- **The run lives on the session, ❌ never in the dialog** (`../operation-session/operation-session-compare.svelte.ts`):
+  the progress dialog, the main window's prompt, and an agent comparing over MCP all read one run, fed by the fan-out's
+  two compare streams and seeded from `pending_write_conflict_compare` when a prompt opens on a clash already being
+  compared. The view shows it only when it NAMES the clash on screen, so a late event for the last clash never paints
+  the next.
+- **A `not_comparable` refusal takes the button away** for that clash. Every other refusal leaves the screen alone: a
+  stale clash is coming down through its own retraction, and `already_running` re-reads the run another surface began.
+- **"Skip all identical" is `skip` plus `skipIdenticalFromNow`, ❌ not an apply-to-all.** It skips this file and from
+  then on every clash whose two files hold the same bytes, while the other clashes keep asking. It rides
+  `ConflictAnswerOptions` through every host to `resolveWriteConflict`: an options object, because a third positional
+  boolean beside `applyToAll` is what `cmdr/no-confusable-callback-params` exists to stop.
+- **The setup dialog's "Skip identical files" box** (`TransferConflictsSection`) sets `skipIdentical` on the copy and
+  move configs. It hides under Skip, which skips identical files anyway (`dispatchedSkipIdentical` then sends `false`),
+  and a rename or a compress always sends `false`. It's remembered beside the policy (§ "The remembered conflict
+  policy"); a confirm nobody saw ("Skip confirmation") reads the saved setting in `transfer-dispatch.ts`.
+- **The ending says it**: the done state's skipped line counts identical skips (`doneSkippedIdentical`), and the toast
+  adds a sentence (`transfer.skippedIdentical`), both off `WriteCompleteEvent.filesSkippedIdentical`, a SUBSET of
+  `filesSkipped`, ❌ never added to it.
+- **Not yet**: the progress dialog's conflict-policy caption (§ "The conflict-policy caption") doesn't mention skipping
+  identical files; the registry row doesn't carry the flag.
 
 ### Index conversion for ".." entry
 
@@ -1485,8 +1534,9 @@ keep their own flows, and a backgrounded operation has no dialog to keep. It app
   ("Copied 1,234 files", "Nothing copied" when all were skipped); both bars full from the completion's own counts, with
   no rate or time left; the #483 caption; the tree, when it was showing; then `TransferDoneSummary`: size, time, and
   average speed (time from the snapshot's `startedAt`, the admission stamp, so an adopted dialog has it too; under a
-  second or unknown, the size alone), the conflict skips ("Skipped 12 files that already existed"), and what the OS
-  refused to trash, in the trash toast's own words.
+  second or unknown, the size alone), the conflict skips ("Skipped 12 files that already existed", with how many held
+  the same contents when "Skip identical files" left some alone), and what the OS refused to trash, in the trash toast's
+  own words.
 - **Toasts stay quiet about what the dialog says** (`planCompletionToasts`, shared by the started and adopted arms): no
   plain completion toast and no refused-trash toast while kept open, but one that carries something the dialog doesn't
   (items a move left behind, metadata the destination couldn't keep, Locked items) still raises, and so does the

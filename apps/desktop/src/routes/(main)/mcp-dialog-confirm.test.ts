@@ -43,6 +43,24 @@ describe('a confirm over MCP', () => {
     expect(emit).not.toHaveBeenCalled()
   })
 
+  it('hands the agent’s skipIdentical to the press, beside its policy', async () => {
+    const explorer = explorerAnswering({ pressed: true })
+
+    await confirmDialogForMcp({
+      explorer,
+      type: 'transfer-confirmation',
+      onConflict: 'overwrite_all',
+      skipIdentical: true,
+      requestId: 'req-2',
+    })
+
+    expect(explorer.confirmDialog).toHaveBeenCalledWith(
+      'transfer-confirmation',
+      'overwrite_all',
+      expect.objectContaining({ skipIdentical: true, mcpRequestId: 'req-2' }),
+    )
+  })
+
   it('presses a foreground Confirm with the round-trip id too', async () => {
     const explorer = explorerAnswering({ pressed: true })
 

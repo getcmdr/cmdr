@@ -330,6 +330,7 @@ pub(super) fn emit_archive_terminal(
             operation_type,
             files_processed: final_progress.entries_changed,
             files_skipped: skipped_count,
+            files_skipped_identical: 0,
             bytes_processed: final_progress.bytes_total,
             appeared_during_move: left.appeared_during_move,
             top_level_skipped: None,

@@ -18,6 +18,9 @@
     import { answerDecisionKey, CONFLICT_KEYS, DECISION_KEYS_ARM_MS, type DecisionChoice } from '../decision-keys'
     import { rollbackBlockedTooltipKey } from '../reversal-wording'
     import { lastName } from '#lib/path/grammar.js'
+    import type { ConflictAnswerOptions } from '../operation-session/operation-session-commands.svelte'
+    import ConflictCompareLine from './ConflictCompareLine.svelte'
+    import { createConflictCompareState } from './conflict-compare-state.svelte'
     import { shownName } from '#lib/path/escape.js'
     import { displayPath } from '#lib/utils/display-path.js'
 
@@ -36,8 +39,9 @@
         isCancelling: boolean
         /** Disables every resolution button while a resolution IPC is in flight. */
         isResolvingConflict: boolean
-        /** Resolve this clash (skip/rename/overwrite/…), optionally applying to all. */
-        onResolve: (resolution: ConflictResolution, applyToAll: boolean) => void
+        /** Resolve this clash (skip/rename/overwrite/…), optionally applying to all.
+         *  `options` carries "Skip all identical" (`skipIdenticalFromNow`). */
+        onResolve: (resolution: ConflictResolution, applyToAll: boolean, options?: ConflictAnswerOptions) => void
         /** Back out of the operation. `rollback` reverses already-written files. */
         onCancel: (rollback: boolean) => void
     }
@@ -154,6 +158,12 @@
         return size === null ? '' : formatByteSize(size.bytes)
     }
 
+    /** "Compare contents": its line and its C / I letters read this. */
+    const compare = createConflictCompareState({
+        conflict: () => conflictEvent,
+        sizesDiffer: () => exactPair !== null && !exactPair.same,
+    })
+
     // One function per answer, shared by the button and its letter key.
     const skip = () => { onResolve('skip', false) }
     const skipAll = () => { onResolve('skip', true) }
@@ -163,6 +173,8 @@
     const overwriteAll = () => { onResolve('overwrite', true) }
     const overwriteAllSmaller = () => { onResolve('overwrite_smaller', true) }
     const overwriteAllOlder = () => { onResolve('overwrite_older', true) }
+    /** Skips this clash, and every LATER one whose two files hold the same bytes. */
+    const skipAllIdentical = () => { onResolve('skip', false, { skipIdenticalFromNow: true }) }
     const cancel = () => { onCancel(false) }
     const rollBack = () => { onCancel(true) }
 
@@ -186,6 +198,7 @@
             run: overwriteAllSmaller,
         },
         { key: CONFLICT_KEYS.overwriteAllOlder, enabled: clashAnswersLive, run: overwriteAllOlder },
+        ...compare.keyChoices({ isResolving: isResolvingConflict, skipAllIdentical }),
         { key: CONFLICT_KEYS.cancel, enabled: !exitLocked, run: cancel },
         { key: CONFLICT_KEYS.rollback, enabled: offersRollback && !exitLocked, run: rollBack },
     ])
@@ -331,6 +344,13 @@
         </div>
     </div>
     {/if}
+
+    <ConflictCompareLine
+        {compare}
+        conflictId={conflictEvent.conflictId}
+        {isResolvingConflict}
+        onSkipAllIdentical={skipAllIdentical}
+    />
 
     <!-- Buttons. One grid, two columns, every button (the ways out too) as wide
          as the widest label and as tall as the rest (CSS below). The answers:

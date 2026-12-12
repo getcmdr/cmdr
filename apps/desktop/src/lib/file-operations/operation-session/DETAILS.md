@@ -4,13 +4,15 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
 
 ## File map
 
-- `operation-event-fanout.ts`: the demultiplexer. Subscribes the eight broadcast streams once per window, seeds the
+- `operation-event-fanout.ts`: the demultiplexer. Subscribes the ten broadcast streams once per window, seeds the
   registry snapshot, and routes each event to the session that claimed its `operationId`, buffering for ids nobody has
   claimed yet.
 - `operation-session.svelte.ts`: `createOperationSession(id, fanout)` — the derived read state, plus the
   `list_operations` seed.
 - `operation-session-commands.svelte.ts`: the five commands, their in-flight guards, and their IPC. Composed into every
   session; ❌ never built on its own.
+- `operation-session-compare.svelte.ts`: comparing the parked clash's two files (§ "Comparing a clash's files"): the
+  status, fed by two of the streams, and its start / stop / sync commands. Composed into every session the same way.
 - `operation-session-registry.ts`: `createOperationSessionRegistry()` — refcounted `acquire` / `release`.
 - `bind-operation-session.svelte.ts`: `bindOperationSession(() => id)` — how a view binds, and how it lets go without
   having to remember to. What the queue rows, the corner chip, and the progress dialog use.
@@ -86,7 +88,7 @@ so folding the queue into the main window as a popup would simply make its sessi
 
 ## Why sessions read a fan-out, not their own listeners
 
-Eight streams carry everything about one operation. Ten sessions must not mean eighty subscriptions, but listener count
+Ten streams carry everything about one operation. Ten sessions must not mean a hundred subscriptions, but listener count
 is the least of it: the fan-out is a **correctness boundary**. One place buffers events arriving for an id no session
 has claimed yet, and one place defines arrival order.
 
@@ -94,8 +96,8 @@ That buffer is load-bearing rather than defensive. The progress dialog dispatche
 session on the next effect flush; everything the backend emits in between belongs to an id nobody has claimed. The
 buffer is what makes that gap harmless, and it is why the dialog needs no event buffer of its own.
 
-It is a new module rather than an extension of `createOperationsStore()`, which subscribes to two of the eight streams,
-is a reducer over all operations at once, and has no per-id attach API to extend. The demultiplexer sits underneath
+It is a new module rather than an extension of `createOperationsStore()`, which subscribes to two of the ten streams, is
+a reducer over all operations at once, and has no per-id attach API to extend. The demultiplexer sits underneath
 instead, and both can be its consumers.
 
 ### Two fates for one event
@@ -181,8 +183,8 @@ here are async.
 - **(a) The fan-out subscribes at window init, before any session can exist.** `listen()` is async, so subscribing
   lazily on the first session would leave events arriving before that promise resolves unbuffered and unheard. That is
   exactly the dispatch → dialog → session sequence on a cold main window. The window's one `list_operations()` seed is
-  taken there too, immediately after those subscriptions resolve (§ Seeding). The eight `listen()` calls are SETTLED,
-  not raced with `Promise.all`: one refused subscription must not strand the seven that landed where `dispose()` can't
+  taken there too, immediately after those subscriptions resolve (§ Seeding). The ten `listen()` calls are SETTLED, not
+  raced with `Promise.all`: one refused subscription must not strand the nine that landed where `dispose()` can't
   release them. The ones that landed stay live and route, and the refusal logs a warn.
 - **(b) Claim, flush, and go live are one synchronous block, with no `await` between them.** Seeding is async, so a
   session that claims its id and then awaits `list_operations()` would overwrite live events with an older seed. The
@@ -383,6 +385,28 @@ Three rules follow, and all three are guardrails rather than observations:
   can't be locked out of answering.
 - ❌ **Never clear the clash on "an answer came back".** Clear the clash that was answered, by id. The difference is one
   `===`, and it is the difference between a transfer that carries on and one that parks with an empty screen.
+
+### Comparing a clash's files
+
+`operation-session-compare.svelte.ts` holds where comparing the parked clash's two files stands (#778): one
+`ConflictCompareStatus | null` per operation, read as `session.conflictCompare`, plus `compareConflict`,
+`cancelConflictCompare`, and `syncConflictCompare`. What the prompt makes of it: `../transfer/DETAILS.md` § "Comparing a
+clash's files, and skipping identical ones". The engine side: `crates/cmdr-operations/DETAILS.md` § "Comparing a clash's
+files".
+
+- **On the session, for the reason the answer is**: the progress dialog and the main window's prompt are two views of
+  one clash, and an agent's `compare_conflict` over MCP starts a run neither asked for. So the run arrives through the
+  fan-out (`compareProgress`, `compared`) like every other word about the operation, and a prompt that opens after its
+  events went by seeds from `pending_write_conflict_compare`.
+- **The status NAMES its clash, and a word about an older clash is dropped.** Clash ids rise within an operation, so a
+  late tick or verdict for the last clash must never paint the next one; the view also shows the status only for the
+  clash on its screen. Neither delivery counts as an ending in the fan-out: a comparison happens inside a pause, so it
+  keeps the operation's last tick for a later session, like the clash itself.
+- **A verdict is final, a stop isn't.** `same`, `differs`, and `unreadable` settle their clash, so a late tick or a
+  stale seed can't reopen it; `cancelled` only says it stopped, and the next run's ticks replace it.
+- **Nothing throws**, as with the commands: a start that never landed answers `null`, a refusal answers its typed
+  `CompareRefusal` (`already_running` re-reads the run another surface began), and a stop the backend says found nothing
+  re-reads rather than guesses. An ended operation reads `null`, like `conflict`.
 
 ### Where an archive password belongs, and why it is NOT a session concern
 

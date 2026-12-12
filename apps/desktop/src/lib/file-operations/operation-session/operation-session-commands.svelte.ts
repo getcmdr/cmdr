@@ -41,6 +41,13 @@ import { getAppLogger } from '#lib/logging/logger.js'
 
 const log = getAppLogger('operationSession')
 
+/** What an answer can say beyond how to settle its own clash. */
+export interface ConflictAnswerOptions {
+  /** Also skip, unasked, every LATER clash whose two files hold the same bytes
+   *  (the prompt's "Skip all identical"). This clash still takes the resolution. */
+  skipIdenticalFromNow?: boolean
+}
+
 export interface OperationSessionCommands {
   /** Park the operation at its next between-files boundary. It keeps its lane. */
   pause: () => Promise<boolean>
@@ -63,6 +70,7 @@ export interface OperationSessionCommands {
     conflictId: ConflictId,
     resolution: ConflictResolution,
     applyToAll: boolean,
+    options?: ConflictAnswerOptions,
   ) => Promise<ConflictResolutionOutcome | null>
 
   /** A pause or resume is on its way to the backend. */
@@ -147,11 +155,19 @@ export function createOperationSessionCommands(operationId: string, isPaused: ()
       conflictId: ConflictId,
       resolution: ConflictResolution,
       applyToAll: boolean,
+      options: ConflictAnswerOptions = {},
     ): Promise<ConflictResolutionOutcome | null> {
       if (resolvingConflict) return null
       resolvingConflict = true
+      const skipIdenticalFromNow = options.skipIdenticalFromNow ?? false
       try {
-        const outcome = await resolveWriteConflict(operationId, conflictId, resolution, applyToAll)
+        const outcome = await resolveWriteConflict(
+          operationId,
+          conflictId,
+          resolution,
+          applyToAll,
+          skipIdenticalFromNow,
+        )
         if (outcome !== 'resolved') {
           log.info('The clash on op={operationId} was settled without this answer ({outcome})', {
             operationId,

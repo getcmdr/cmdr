@@ -46,6 +46,7 @@ impl OperationEventSink for AnswerThenRollBack {
             ConflictResolutionResponse {
                 resolution: ConflictResolution::Overwrite,
                 apply_to_all: false,
+                skip_identical_from_now: false,
             },
         );
     }

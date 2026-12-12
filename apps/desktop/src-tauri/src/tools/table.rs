@@ -445,7 +445,7 @@ mcp_tools! {
         id: ResolveConflict,
         brief: "Answer one name clash a running operation is parked on.",
         desc: "Answer ONE name clash a running operation is parked on: skip / overwrite / rename that file, \
-               applyToAll for the rest. Read cmdr://state operations first for the pendingConflict block. \
+               applyToAll for the rest, skipIdenticalFromNow to skip later clashes whose files hold the same bytes. Read cmdr://state operations first for the pendingConflict block. \
                Returns a typed outcome; refuses rather than pretending.",
         schema: schemas::resolve_conflict_schema(),
         subject: SubjectSpec::Operation("operationId"),

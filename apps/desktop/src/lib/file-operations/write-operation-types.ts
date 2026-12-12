@@ -91,6 +91,8 @@ export interface WriteOperationConfig {
   sourceKinds?: ItemKinds
   /** Whether the transfer leaves OS junk files (`cmdr_fs::os_junk_files`) out of its destination. */
   osJunkFiles?: OsJunkFiles
+  /** Skip a clashing file whose destination already holds the same bytes, before anyone is asked. */
+  skipIdentical?: boolean
 }
 
 /** Result of starting a write operation. */

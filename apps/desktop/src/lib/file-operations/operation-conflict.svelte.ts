@@ -67,6 +67,7 @@ import { getForegroundOperationId, isForegroundClaimPending } from './foreground
 import { conflictOwner, operationsToPauseFor } from './operation-conflict-rules'
 import { getOperationSessions } from './operation-session/window-operation-sessions.svelte'
 import type { OperationSession } from './operation-session/operation-session.svelte'
+import type { ConflictAnswerOptions } from './operation-session/operation-session-commands.svelte'
 
 const log = getAppLogger('operation-conflict')
 
@@ -340,14 +341,18 @@ function dropPrompt(operationId: string, answeredConflictId: ConflictId | null):
  * exactly as if this answer had won. Leaving it up would ask the user a question
  * that no longer has an answer to give.
  */
-export async function resolveConflictPrompt(resolution: ConflictResolution, applyToAll: boolean): Promise<void> {
+export async function resolveConflictPrompt(
+  resolution: ConflictResolution,
+  applyToAll: boolean,
+  options?: ConflictAnswerOptions,
+): Promise<void> {
   if (promptQueue.length === 0) return
   const answered = promptQueue[0].event
   const operationId = answered.operationId
   const session = sessionFor(operationId)
   if (!session) return
 
-  const outcome = await session.resolveConflict(answered.conflictId, resolution, applyToAll)
+  const outcome = await session.resolveConflict(answered.conflictId, resolution, applyToAll, options)
   if (outcome === null) return
 
   dropPrompt(operationId, answered.conflictId)

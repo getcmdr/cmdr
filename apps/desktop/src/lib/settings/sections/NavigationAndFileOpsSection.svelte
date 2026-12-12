@@ -14,7 +14,9 @@
      *      dialog's toggle starts from), the switch that skips the
      *      copy/move/trash confirmations, and the copy/move dialog's starting "files
      *      already exist" choice (`fileOperations.defaultConflictPolicy`, which the
-     *      dialog's "Remember this choice" box also sets). The conflict-preview and progress tuning settings live in
+     *      dialog's "Remember this choice" box also sets), and whether that dialog
+     *      starts with "Skip identical files" on (`fileOperations.skipIdenticalFiles`,
+     *      which the same box sets). The conflict-preview and progress tuning settings live in
      *      Advanced (their single home); this page holds only its own settings,
      *      never a mirror.
      *   3. **Text editor** — which app F4 opens files in (`TextEditorSelect`).
@@ -74,6 +76,7 @@
     const osJunkFilesDef = getSettingDefinition('fileOperations.osJunkFiles') ?? defaultDef
     const skipConfirmationDef = getSettingDefinition('fileOperations.skipConfirmation') ?? defaultDef
     const conflictPolicyDef = getSettingDefinition('fileOperations.defaultConflictPolicy') ?? defaultDef
+    const skipIdenticalDef = getSettingDefinition('fileOperations.skipIdenticalFiles') ?? defaultDef
     const keepProgressOpenDef = getSettingDefinition('fileOperations.keepProgressOpenWhenDone') ?? defaultDef
     const textEditorAppDef = getSettingDefinition('behavior.textEditorApp') ?? defaultDef
     const openTerminalHereAppDef = getSettingDefinition('behavior.openTerminalHereApp') ?? defaultDef
@@ -125,6 +128,7 @@
         'fileOperations.osJunkFiles',
         'fileOperations.skipConfirmation',
         'fileOperations.defaultConflictPolicy',
+        'fileOperations.skipIdenticalFiles',
         'fileOperations.keepProgressOpenWhenDone',
     )}
         <SectionCard label={tString('settings.navigationAndFileOps.card.fileOperations')}>
@@ -176,6 +180,16 @@
                     {searchQuery}
                 >
                     <SettingSelect id="fileOperations.defaultConflictPolicy" />
+                </SettingRow>
+            {/if}
+            {#if shouldShow('fileOperations.skipIdenticalFiles')}
+                <SettingRow
+                    id="fileOperations.skipIdenticalFiles"
+                    label={skipIdenticalDef.label}
+                    description={skipIdenticalDef.description}
+                    {searchQuery}
+                >
+                    <SettingSwitch id="fileOperations.skipIdenticalFiles" />
                 </SettingRow>
             {/if}
             {#if shouldShow('fileOperations.keepProgressOpenWhenDone')}

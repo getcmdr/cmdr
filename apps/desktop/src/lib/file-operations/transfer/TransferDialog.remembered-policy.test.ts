@@ -15,8 +15,9 @@ import type { ConflictResolution } from '#lib/file-explorer/types.js'
 import type { TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 
 const POLICY_SETTING = 'fileOperations.defaultConflictPolicy'
+const SKIP_IDENTICAL_SETTING = 'fileOperations.skipIdenticalFiles'
 
-const settingsState: { policy: unknown } = { policy: 'stop' }
+const settingsState: { policy: unknown; skipIdentical: unknown } = { policy: 'stop', skipIdentical: false }
 const setSettingMock = vi.fn<(id: string, value: unknown) => void>()
 const getSettingMock = vi.fn<(id: string) => unknown>()
 
@@ -76,6 +77,7 @@ const FILE_CLASH: VolumeConflictInfo = {
 
 interface MountOpts {
   presetOnConflict?: string
+  presetSkipIdentical?: boolean
   onConfirm?: (payload: TransferConfirmPayload) => void
   onCancel?: () => void
   registerConfirmer?: (confirm: TransferConfirmer) => () => void
@@ -97,6 +99,7 @@ function mountDialog(opts: MountOpts = {}): HTMLDivElement {
       sourceVolumeId: 'root',
       destVolumeId: 'root',
       presetOnConflict: opts.presetOnConflict,
+      presetSkipIdentical: opts.presetSkipIdentical,
       registerConfirmer: opts.registerConfirmer,
       onConfirm: opts.onConfirm ?? (() => {}),
       onCancel: opts.onCancel ?? (() => {}),
@@ -128,6 +131,10 @@ function rememberBox(target: HTMLElement): HTMLInputElement | null {
   return target.querySelector<HTMLInputElement>('.remember-choice input[type="checkbox"]')
 }
 
+function skipIdenticalBox(target: HTMLElement): HTMLInputElement | null {
+  return target.querySelector<HTMLInputElement>('.skip-identical-choice input[type="checkbox"]')
+}
+
 function note(target: HTMLElement): HTMLElement | null {
   return target.querySelector('.remembered-overwrite-note')
 }
@@ -150,24 +157,33 @@ function cancelButton(target: HTMLElement): HTMLButtonElement {
 async function mountWithClash(opts: MountOpts = {}): Promise<{
   target: HTMLDivElement
   sent: () => ConflictResolution | null
+  /** The "Skip identical files" answer the confirm sent, `null` before one. */
+  sentSkipIdentical: () => boolean | null
 }> {
   scanVolumeForConflictsMock.mockResolvedValue([FILE_CLASH])
-  const captured: { resolution: ConflictResolution | null } = { resolution: null }
+  const captured: { resolution: ConflictResolution | null; skipIdentical: boolean | null } = {
+    resolution: null,
+    skipIdentical: null,
+  }
   const target = mountDialog({
     ...opts,
     onConfirm: (payload) => {
       captured.resolution = payload.conflictResolution
+      captured.skipIdentical = payload.skipIdentical ?? false
       opts.onConfirm?.(payload)
     },
   })
   await flushMicrotasks()
-  return { target, sent: () => captured.resolution }
+  return { target, sent: () => captured.resolution, sentSkipIdentical: () => captured.skipIdentical }
 }
 
 beforeEach(() => {
   settingsState.policy = 'stop'
+  settingsState.skipIdentical = false
   getSettingMock.mockReset()
-  getSettingMock.mockImplementation((id) => (id === POLICY_SETTING ? settingsState.policy : 500))
+  getSettingMock.mockImplementation((id) =>
+    id === POLICY_SETTING ? settingsState.policy : id === SKIP_IDENTICAL_SETTING ? settingsState.skipIdentical : 500,
+  )
   setSettingMock.mockReset()
   scanVolumeForConflictsMock.mockReset()
   scanVolumeForConflictsMock.mockResolvedValue([])
@@ -415,6 +431,92 @@ describe('TransferDialog MCP paths keep their own policy', () => {
     void confirmer.press?.('overwrite_smaller')
     await flushMicrotasks()
     expect(sent()).toBe('overwrite_smaller')
+    expect(setSettingMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('TransferDialog’s “Skip identical files” box', () => {
+  it('starts unticked and sends nothing to compare until the person ticks it', async () => {
+    const { target, sentSkipIdentical } = await mountWithClash()
+    expect(skipIdenticalBox(target)?.checked).toBe(false)
+    confirmButton(target).click()
+    await flushMicrotasks()
+    expect(sentSkipIdentical()).toBe(false)
+  })
+
+  it('sends a tick under “Ask later”, and offers “Remember this choice” for it', async () => {
+    const { target, sent, sentSkipIdentical } = await mountWithClash()
+    expect(rememberBox(target)).toBeNull()
+    skipIdenticalBox(target)?.click()
+    await tick()
+    expect(rememberBox(target)).not.toBeNull()
+    confirmButton(target).click()
+    await flushMicrotasks()
+    expect(sent()).toBe('stop')
+    expect(sentSkipIdentical()).toBe(true)
+    expect(setSettingMock).not.toHaveBeenCalled()
+  })
+
+  it('hides under Skip, which skips identical files anyway, and sends nothing extra', async () => {
+    settingsState.skipIdentical = true
+    const { target, sentSkipIdentical } = await mountWithClash()
+    radio(target, 'skip').click()
+    await tick()
+    expect(skipIdenticalBox(target)).toBeNull()
+    confirmButton(target).click()
+    await flushMicrotasks()
+    expect(sentSkipIdentical()).toBe(false)
+  })
+
+  it('opens on the saved choice, with “Remember this choice” ticked', async () => {
+    settingsState.skipIdentical = true
+    const { target, sentSkipIdentical } = await mountWithClash()
+    expect(skipIdenticalBox(target)?.checked).toBe(true)
+    expect(rememberBox(target)?.checked).toBe(true)
+    confirmButton(target).click()
+    await flushMicrotasks()
+    expect(sentSkipIdentical()).toBe(true)
+    expect(setSettingMock).not.toHaveBeenCalled()
+  })
+
+  it('saves the tick under “Remember this choice”', async () => {
+    const { target } = await mountWithClash()
+    skipIdenticalBox(target)?.click()
+    await tick()
+    rememberBox(target)?.click()
+    await tick()
+    confirmButton(target).click()
+    await flushMicrotasks()
+    expect(setSettingMock).toHaveBeenCalledExactlyOnceWith(SKIP_IDENTICAL_SETTING, true)
+  })
+
+  it('opens on an MCP caller’s preset, sends it, and never saves it', async () => {
+    const { target, sent, sentSkipIdentical } = await mountWithClash({ presetSkipIdentical: true })
+    expect(skipIdenticalBox(target)?.checked).toBe(true)
+    radio(target, 'overwrite_older').click()
+    await tick()
+    rememberBox(target)?.click()
+    await tick()
+    confirmButton(target).click()
+    await flushMicrotasks()
+    expect(sent()).toBe('overwrite_older')
+    expect(sentSkipIdentical()).toBe(true)
+    // The person's policy is theirs to save; the agent's box isn't.
+    expect(setSettingMock).toHaveBeenCalledExactlyOnceWith(POLICY_SETTING, 'overwrite_older')
+  })
+
+  it('a `dialog_confirm` naming `skipIdentical` sets the box for that press and writes nothing', async () => {
+    settingsState.skipIdentical = true
+    const confirmer: { press: TransferConfirmer | null } = { press: null }
+    const { sentSkipIdentical } = await mountWithClash({
+      registerConfirmer: (confirm) => {
+        confirmer.press = confirm
+        return () => {}
+      },
+    })
+    void confirmer.press?.(undefined, { skipIdentical: false })
+    await flushMicrotasks()
+    expect(sentSkipIdentical()).toBe(false)
     expect(setSettingMock).not.toHaveBeenCalled()
   })
 })

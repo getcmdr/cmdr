@@ -272,9 +272,9 @@ impl RunningCopy {
     /// Answers that clash the way a person clicking the dialog would, and
     /// insists the answer actually reached the parked operation.
     fn answer(&self, conflict: &WriteConflictEvent, resolution: ConflictResolution) {
-        let outcome = self
-            .engine
-            .resolve_write_conflict(&self.operation_id, conflict.conflict_id, resolution, false);
+        let outcome =
+            self.engine
+                .resolve_write_conflict(&self.operation_id, conflict.conflict_id, resolution, false, false);
         assert_eq!(
             outcome,
             ConflictResolutionOutcome::Resolved,

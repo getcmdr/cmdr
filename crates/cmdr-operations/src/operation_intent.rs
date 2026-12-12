@@ -233,6 +233,9 @@ pub struct PauseGate {
     condvar_mutex: Mutex<()>,
     condvar: Condvar,
     notify: tokio::sync::Notify,
+    /// Wakes [`until_paused`](PauseGate::until_paused): a step that can't park
+    /// where it stands (comparing two files) stops when a pause lands.
+    paused_notify: tokio::sync::Notify,
     /// How many times a sync waiter parked, for a test harness whose paused
     /// clock can't advance while a blocking thread sits on the condvar: it
     /// releases a pause on the park instead of on a timer that can't fire
@@ -253,6 +256,7 @@ impl PauseGate {
             condvar_mutex: Mutex::new(()),
             condvar: Condvar::new(),
             notify: tokio::sync::Notify::new(),
+            paused_notify: tokio::sync::Notify::new(),
             #[cfg(any(test, feature = "testing"))]
             sync_parks: tokio::sync::watch::Sender::new(0),
             human_wait,
@@ -276,6 +280,24 @@ impl PauseGate {
     pub fn pause(&self) {
         self.paused.store(true, Ordering::Release);
         self.human_wait.set(HumanWaitSource::Pause, true);
+        self.paused_notify.notify_waiters();
+    }
+
+    /// Resolves once the op is paused (at once when it already is). For a step
+    /// with no boundary of its own to park at, which stops when this resolves
+    /// and parks at the boundary before it.
+    pub(crate) async fn until_paused(&self) {
+        loop {
+            let notified = self.paused_notify.notified();
+            tokio::pin!(notified);
+            // Registered before the flag is read, so a pause landing between
+            // the two still wakes this waiter.
+            notified.as_mut().enable();
+            if self.is_paused() {
+                return;
+            }
+            notified.await;
+        }
     }
 
     /// Clears the paused flag and wakes any waiter (sync condvar + async

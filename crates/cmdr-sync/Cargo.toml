@@ -37,9 +37,8 @@ cmdr-platform-cfg = { path = "../cmdr-platform-cfg" }
 # `FuturesUnordered`: each side's listings in flight, and the content pairs in flight.
 futures-util = "0.3"
 log = "0.4"
-# `select!` for a wait that Cancel ends, `sync` for the content pass's read-ahead
-# channel, `time` through `cmdr_fs::rt::time`. Same features `cmdr-listing` takes.
-tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+# `select!` for a wait that Cancel ends, `time` through `cmdr_fs::rt::time`.
+tokio = { version = "1", features = ["macros", "rt", "time"] }
 # `CancellationToken`, the one cancel every layer speaks: a listing or a read stops
 # between round trips, ❌ never mid-transaction. Same shape as `cmdr-fs`'s.
 tokio-util = { version = "0.7.18", default-features = false }

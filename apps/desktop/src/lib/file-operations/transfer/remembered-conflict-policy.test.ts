@@ -8,11 +8,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { DefaultConflictPolicy } from '#lib/settings/index.js'
 
-const stored: { value: unknown } = { value: 'stop' }
+/** The two settings the dialog remembers, by id; `value` is the policy's, kept short for the many tests about it. */
+const stored: { value: unknown; skipIdentical: unknown } = { value: 'stop', skipIdentical: false }
 const setSettingMock = vi.fn<(id: string, value: unknown) => void>()
 
 vi.mock('#lib/settings/index.js', () => ({
-  getSetting: () => stored.value,
+  getSetting: (id: string) => (id === 'fileOperations.skipIdenticalFiles' ? stored.skipIdentical : stored.value),
   setSetting: (id: string, value: unknown) => {
     setSettingMock(id, value)
   },
@@ -20,15 +21,21 @@ vi.mock('#lib/settings/index.js', () => ({
 
 import {
   dispatchedConflictPolicy,
+  dispatchedSkipIdentical,
   overwriteNoteReach,
   readRememberedConflictPolicy,
+  readRememberedSkipIdentical,
   rememberConflictPolicy,
+  rememberOffered,
   rememberStartsTicked,
+  skipIdenticalOffered,
   REMEMBERED_CONFLICT_POLICY_SETTING,
+  REMEMBERED_SKIP_IDENTICAL_SETTING,
 } from './remembered-conflict-policy'
 
 beforeEach(() => {
   stored.value = 'stop'
+  stored.skipIdentical = false
   setSettingMock.mockReset()
 })
 
@@ -72,6 +79,8 @@ describe('rememberConflictPolicy', () => {
     rememberConflictPolicy({
       policy: 'skip',
       source: 'picked',
+      skipIdentical: false,
+      skipIdenticalSource: 'remembered',
       remember: true,
       choiceVisible: true,
       operationType: 'copy',
@@ -141,14 +150,82 @@ describe('rememberConflictPolicy', () => {
     confirm({ policy: 'rename' })
     expect(setSettingMock).not.toHaveBeenCalled()
   })
+
+  it('saves “Skip identical files” beside the policy under the tick', () => {
+    confirm({ policy: 'stop', skipIdentical: true })
+    expect(setSettingMock).toHaveBeenCalledWith(REMEMBERED_SKIP_IDENTICAL_SETTING, true)
+    expect(setSettingMock).not.toHaveBeenCalledWith(REMEMBERED_CONFLICT_POLICY_SETTING, expect.anything())
+  })
+
+  it('never saves “Skip identical files” without the tick, and forgets it on an unticked confirm', () => {
+    confirm({ policy: 'overwrite', skipIdentical: true, remember: false })
+    expect(setSettingMock).not.toHaveBeenCalledWith(REMEMBERED_SKIP_IDENTICAL_SETTING, true)
+
+    stored.skipIdentical = true
+    setSettingMock.mockReset()
+    confirm({ policy: 'stop', skipIdentical: true, remember: false })
+    expect(setSettingMock).toHaveBeenCalledWith(REMEMBERED_SKIP_IDENTICAL_SETTING, false)
+  })
+
+  it('never saves an agent’s skip-identical box, while the person’s policy under it still is', () => {
+    confirm({ policy: 'overwrite', skipIdentical: true, skipIdenticalSource: 'preset' })
+    confirm({ policy: 'overwrite', skipIdentical: true, skipIdenticalSource: 'explicit' })
+    expect(setSettingMock).toHaveBeenCalledWith(REMEMBERED_CONFLICT_POLICY_SETTING, 'overwrite')
+    expect(setSettingMock).not.toHaveBeenCalledWith(REMEMBERED_SKIP_IDENTICAL_SETTING, expect.anything())
+  })
+
+  it('saves the box once the person ticks the box themselves', () => {
+    confirm({ policy: 'stop', skipIdentical: true, skipIdenticalSource: 'picked' })
+    expect(setSettingMock).toHaveBeenCalledWith(REMEMBERED_SKIP_IDENTICAL_SETTING, true)
+  })
+
+  it('leaves the skip-identical setting alone when it already matches, and for an MCP-named policy', () => {
+    stored.skipIdentical = true
+    confirm({ policy: 'overwrite', skipIdentical: true })
+    expect(setSettingMock).not.toHaveBeenCalledWith(REMEMBERED_SKIP_IDENTICAL_SETTING, expect.anything())
+    confirm({ policy: 'overwrite', source: 'explicit', skipIdentical: false, remember: false })
+    confirm({ policy: 'overwrite', source: 'preset', skipIdentical: false, remember: false })
+    expect(setSettingMock).not.toHaveBeenCalledWith(REMEMBERED_SKIP_IDENTICAL_SETTING, expect.anything())
+  })
+})
+
+describe('skip identical files', () => {
+  it('reads the saved box, off for anything but `true`', () => {
+    stored.skipIdentical = true
+    expect(readRememberedSkipIdentical()).toBe(true)
+    for (const value of [false, 'true', 1, undefined, null]) {
+      stored.skipIdentical = value
+      expect(readRememberedSkipIdentical()).toBe(false)
+    }
+  })
+
+  it('is offered and sent under every policy but Skip, which skips identical files anyway', () => {
+    for (const policy of ['stop', 'overwrite', 'overwrite_smaller', 'overwrite_older', 'rename'] as const) {
+      expect(skipIdenticalOffered(policy)).toBe(true)
+      expect(dispatchedSkipIdentical({ policy, skipIdentical: true })).toBe(true)
+      expect(dispatchedSkipIdentical({ policy, skipIdentical: false })).toBe(false)
+    }
+    expect(skipIdenticalOffered('skip')).toBe(false)
+    expect(dispatchedSkipIdentical({ policy: 'skip', skipIdentical: true })).toBe(false)
+  })
+
+  it('offers “Remember this choice” once either answer differs from “ask, compare nothing”', () => {
+    expect(rememberOffered({ policy: 'stop', skipIdentical: false })).toBe(false)
+    expect(rememberOffered({ policy: 'stop', skipIdentical: true })).toBe(true)
+    expect(rememberOffered({ policy: 'skip', skipIdentical: false })).toBe(true)
+  })
 })
 
 describe('rememberStartsTicked', () => {
   it('ticks the box exactly when a choice other than “Ask later” is saved', () => {
-    expect(rememberStartsTicked('stop')).toBe(false)
+    expect(rememberStartsTicked({ policy: 'stop', skipIdentical: false })).toBe(false)
     for (const policy of ['skip', 'overwrite', 'overwrite_smaller', 'overwrite_older'] as const) {
-      expect(rememberStartsTicked(policy)).toBe(true)
+      expect(rememberStartsTicked({ policy, skipIdentical: false })).toBe(true)
     }
+  })
+
+  it('ticks the box for a saved “Skip identical files” under “Ask later”', () => {
+    expect(rememberStartsTicked({ policy: 'stop', skipIdentical: true })).toBe(true)
   })
 })
 

@@ -72,12 +72,14 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
 - **`conflict.rs` DECIDES; two thin siblings act and answer.** The resolver keeps the policy (`resolve_volume_conflict`,
   `apply_volume_conflict_resolution`, the conditional reduction). `top_level_conflict.rs` is the serial copy's and
   cross-volume move's top-level resolver closure, built from ONE capture set (`TopLevelConflicts`) so the two drivers
-  can't drift on what it reads. `landing.rs` answers where a name lands before any of that (§ "Look-alike names and
-  new-name spelling"). A file Overwrite's swap is no resolver's business either: the resolver answers `Replaces::Swap`,
-  and the write's own landing makes it (`../staged_write.rs`, `WriteStaging::StageOverOriginal`), at every write site
-  alike. `item_identity.rs` holds `is_the_same_item` / `is_the_same_volume_path`, asked by three callers that resolve no
-  conflict at all (`copy.rs`'s bulk skip, `move_same.rs`, `../../routing.rs`'s pre-flight). Neither belongs behind a
-  policy module the callers don't want.
+  can't drift on what it reads. `conflict_identical.rs` is its half of comparing a clash's two files: skip identical's
+  check, the files a Stop prompt keeps for a requested comparison, and the volume ids the prompt names
+  (`../../../DETAILS.md` § "Comparing a clash's files"). `landing.rs` answers where a name lands before any of that (§
+  "Look-alike names and new-name spelling"). A file Overwrite's swap is no resolver's business either: the resolver
+  answers `Replaces::Swap`, and the write's own landing makes it (`../staged_write.rs`,
+  `WriteStaging::StageOverOriginal`), at every write site alike. `item_identity.rs` holds `is_the_same_item` /
+  `is_the_same_volume_path`, asked by three callers that resolve no conflict at all (`copy.rs`'s bulk skip,
+  `move_same.rs`, `../../routing.rs`'s pre-flight). Neither belongs behind a policy module the callers don't want.
 - **`conflict.rs`'s tests are three `#[path]` children, one per question the resolver answers**: `conflict_tests.rs`
   (merge safety, what a file Overwrite resolves to), `conflict_conditional_tests.rs` (`OverwriteSmaller` /
   `OverwriteOlder`, on hints and on `get_metadata`), and `conflict_cross_type_tests.rs` (a blanket policy never crosses
@@ -830,6 +832,9 @@ the initial `starting` for the whole transfer, which tells a dump's reader nothi
 
 - **Concurrent** (`copy_concurrent*.rs`): `PreparingNext` before the destination pre-check, `ResolvingConflict` before
   the resolver, `AwaitingTasks` on the window await, `PostLoop` in `finish`.
+- **Both**: `ComparingContents` while the resolver compares a top-level clash's two files for skip identical
+  (`conflict.rs::compare_in_phase`, back to `ResolvingConflict` after); inside a merge walker the TASK says it instead
+  (`TaskPhase::ComparingContents`). `crates/cmdr-operations/DETAILS.md` § "Comparing a clash's files".
 - **Serial** (`copy_serial.rs`, `move_cross.rs`): the same `PreparingNext` and `ResolvingConflict` inside the shared
   driver's `dest_meta_fetcher` and `conflict_resolver` closures, then `TransferringSource` for the whole of
   `transfer_one`, then `PostLoop` once `drive_transfer_serial_async` returns. There is no `AwaitingTasks` here: this

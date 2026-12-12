@@ -251,6 +251,10 @@
               "overwrite_older_all"
             ],
             "description": "What the dialog's 'files already exist' choice opens on, for clashing FILES. A person still confirms, and can change it. Omit for their saved choice. Folders always merge. 'stop' asks per file. overwrite_smaller_all / overwrite_older_all overwrite only when the destination is strictly smaller / older, and skip otherwise."
+          },
+          "skipIdentical": {
+            "type": "boolean",
+            "description": "What the dialog's 'Skip identical files' checkbox opens on: clashing files whose two copies hold exactly the same bytes are skipped without asking, whatever the conflict choice. A person still confirms, and can change it. Omit for their saved choice."
           }
         },
         "required": [
@@ -287,6 +291,10 @@
               "overwrite_older_all"
             ],
             "description": "What the dialog's 'files already exist' choice opens on, for clashing FILES. A person still confirms, and can change it. Omit for their saved choice. Folders always merge. 'stop' asks per file. overwrite_smaller_all / overwrite_older_all overwrite only when the destination is strictly smaller / older, and skip otherwise."
+          },
+          "skipIdentical": {
+            "type": "boolean",
+            "description": "What the dialog's 'Skip identical files' checkbox opens on: clashing files whose two copies hold exactly the same bytes are skipped without asking, whatever the conflict choice. A person still confirms, and can change it. Omit for their saved choice."
           }
         },
         "required": [
@@ -846,6 +854,10 @@
               "overwrite_older_all"
             ],
             "description": "For transfer-confirmation: conflict resolution policy for clashing FILES. Folders always merge (a source folder landing on a same-named dest folder merges into it), and this policy governs the files inside. 'stop' decides nothing upfront: the operation asks per file and parks until you answer each one with resolve_conflict (watch cmdr://state operations for the pendingConflict block). The *_all policies decide every clash upfront. overwrite_smaller_all / overwrite_older_all overwrite only when the destination is strictly smaller / strictly older, and skip otherwise. Default: the policy the dialog shows."
+          },
+          "skipIdentical": {
+            "type": "boolean",
+            "description": "For transfer-confirmation: skip, without asking, clashing files whose two copies hold exactly the same bytes, whatever onConflict says. Default: what the dialog shows."
           }
         },
         "required": [
@@ -1410,7 +1422,7 @@
     },
     {
       "name": "resolve_conflict",
-      "description": "Answer ONE name clash a running operation is parked on: skip / overwrite / rename that file, applyToAll for the rest. Read cmdr://state operations first for the pendingConflict block. Returns a typed outcome; refuses rather than pretending.",
+      "description": "Answer ONE name clash a running operation is parked on: skip / overwrite / rename that file, applyToAll for the rest, skipIdenticalFromNow to skip later clashes whose files hold the same bytes. Read cmdr://state operations first for the pendingConflict block. Returns a typed outcome; refuses rather than pretending.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1436,6 +1448,10 @@
           "applyToAll": {
             "type": "boolean",
             "description": "Apply this answer to every later clash in the same operation, so it stops asking. Default false: this answers one file."
+          },
+          "skipIdenticalFromNow": {
+            "type": "boolean",
+            "description": "Also skip, without asking, every later clash in this operation whose two files hold exactly the same bytes (compared byte for byte; links and unreadable files are never skipped this way). Your resolution still decides THIS clash. Default false."
           }
         },
         "required": [

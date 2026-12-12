@@ -65,6 +65,7 @@ impl OperationEventSink for OverwriteThenMaybeRollback {
             ConflictResolutionResponse {
                 resolution: ConflictResolution::Overwrite,
                 apply_to_all: false,
+                skip_identical_from_now: false,
             },
         );
     }

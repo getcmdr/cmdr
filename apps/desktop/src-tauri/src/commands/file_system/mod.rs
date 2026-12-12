@@ -1,5 +1,6 @@
 //! Tauri commands for file system operations.
 
+mod conflict_ops;
 mod drag;
 #[cfg(any(feature = "playwright-e2e", debug_assertions))]
 mod e2e_support;
@@ -14,6 +15,7 @@ mod unlock;
 mod volume_copy;
 mod write_ops;
 
+pub use conflict_ops::*;
 pub use drag::*;
 #[cfg(any(feature = "playwright-e2e", debug_assertions))]
 pub use e2e_support::*;

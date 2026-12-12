@@ -599,6 +599,37 @@ describe('derived read state', () => {
     dispose()
   })
 
+  it('holds where comparing the parked clash’s files stands, naming the clash', () => {
+    const { fanout, session, dispose } = harness()
+    fanout._testEmit({ kind: 'conflict', event: conflict('a', { conflictId: 2 }) })
+
+    fanout._testEmit({
+      kind: 'compareProgress',
+      event: { operationId: 'a', conflictId: 2, bytesCompared: 300, totalBytes: 1_000 },
+    })
+    expect(session.conflictCompare).toEqual({ conflictId: 2, bytesCompared: 300, totalBytes: 1_000, verdict: null })
+
+    fanout._testEmit({ kind: 'compared', event: { operationId: 'a', conflictId: 2, verdict: { type: 'same' } } })
+    expect(session.conflictCompare?.verdict).toEqual({ type: 'same' })
+    dispose()
+  })
+
+  it('says nothing about a comparison once the operation has ended', () => {
+    const { fanout, session, dispose } = harness()
+    fanout._testEmit({
+      kind: 'compareProgress',
+      event: { operationId: 'a', conflictId: 1, bytesCompared: 300, totalBytes: 1_000 },
+    })
+
+    fanout._testEmit({
+      kind: 'complete',
+      event: { operationId: 'a', operationType: 'copy', filesProcessed: 1, filesSkipped: 1, bytesProcessed: 0 },
+    })
+
+    expect(session.conflictCompare).toBeNull()
+    dispose()
+  })
+
   it('stops reading the stream once disposed', () => {
     const { fanout, session } = harness()
     fanout._testEmit({ kind: 'progress', event: progress('a', { bytesDone: 10 }) })

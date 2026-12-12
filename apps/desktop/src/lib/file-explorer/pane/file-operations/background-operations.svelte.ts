@@ -97,6 +97,7 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
           {
             filesProcessed: event.filesProcessed,
             filesSkipped: event.filesSkipped,
+            filesSkippedIdentical: event.filesSkippedIdentical ?? 0,
             bytesProcessed: event.bytesProcessed,
             appearedDuringMove: event.appearedDuringMove ?? null,
             topLevelSkipped: event.topLevelSkipped ?? null,

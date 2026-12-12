@@ -86,6 +86,11 @@ fn preset_on_conflict(params: &Value) -> Result<Option<&str>, ToolError> {
     Ok(on_conflict)
 }
 
+/// Reads `copy` and `move`'s `skipIdentical`. ❌ No default, same as `onConflict`.
+fn preset_skip_identical(params: &Value) -> Option<bool> {
+    params.get("skipIdentical").and_then(Value::as_bool)
+}
+
 /// The shared body of `copy` and `move`: open the transfer dialog on the named pane's selection.
 async fn open_transfer_dialog<R: Runtime>(
     app: &AppHandle<R>,
@@ -101,6 +106,9 @@ async fn open_transfer_dialog<R: Runtime>(
     let mut payload = json!({ "pane": pane });
     if let Some(policy) = on_conflict {
         payload["onConflict"] = policy.into();
+    }
+    if let Some(skip_identical) = preset_skip_identical(params) {
+        payload["skipIdentical"] = skip_identical.into();
     }
     open_dialog(app, verb, event, ctx.stamp(payload), TRANSFER_DIALOG).await
 }

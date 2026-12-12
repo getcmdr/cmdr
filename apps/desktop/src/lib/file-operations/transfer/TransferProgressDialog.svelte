@@ -19,6 +19,7 @@
     import { conflictDialogWidthStyle, conflictTitle, deriveTransferLabel } from './transfer-dialog-utils'
     import ScanPhaseBody from './ScanPhaseBody.svelte'
     import TransferConflictDialog from './TransferConflictDialog.svelte'
+    import type { ConflictAnswerOptions } from '../operation-session/operation-session-commands.svelte'
     import { createTransferProgressState } from './transfer-progress-state.svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
     import Button from '#lib/ui/Button.svelte'
@@ -94,6 +95,8 @@
         preKnownConflicts?: string[]
         /** Copy, move, compress: the setup dialog's "skip system clutter files" answer. */
         osJunkFiles?: OsJunkFiles
+        /** Copy and move: the setup dialog's "Skip identical files" answer. */
+        skipIdentical?: boolean
         /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
         spaceShortfall?: SpaceShortfall
         /** Compress only: the zip's password, handed to the dispatch. ❌ Never logged or shown. */
@@ -149,6 +152,7 @@
         conflictResolution,
         preKnownConflicts,
         osJunkFiles,
+        skipIdentical,
         spaceShortfall,
         compressPassword,
         compressEncryptFilenames,
@@ -250,6 +254,7 @@
         conflictResolution,
         preKnownConflicts,
         osJunkFiles,
+        skipIdentical,
         spaceShortfall,
         compressPassword,
         compressEncryptFilenames,
@@ -718,8 +723,8 @@
             {rollbackSupport}
             {isCancelling}
             {isResolvingConflict}
-            onResolve={(resolution: ConflictResolution, applyToAll: boolean) => {
-                void progress.handleConflictResolution(resolution, applyToAll)
+            onResolve={(resolution: ConflictResolution, applyToAll: boolean, options?: ConflictAnswerOptions) => {
+                void progress.handleConflictResolution(resolution, applyToAll, options)
             }}
             onCancel={(wantsRollback: boolean) => {
                 if (wantsRollback) {

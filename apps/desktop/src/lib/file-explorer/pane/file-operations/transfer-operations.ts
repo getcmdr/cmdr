@@ -29,6 +29,8 @@ export interface TransferDialogPropsData {
   destVolumeId: string
   /** An MCP caller's `onConflict`: the policy the dialog opens on, as a preset. */
   presetOnConflict?: string
+  /** An MCP caller's `skipIdentical`: what the "Skip identical files" box opens on, as a preset. */
+  presetSkipIdentical?: boolean
   /** Who started this operation. Carried into the progress dialog's write config so
    *  the backend records provenance, and only `user` may skip the confirmation.
    *  Required, like `duplicateFollowUp`: each trigger states it. */

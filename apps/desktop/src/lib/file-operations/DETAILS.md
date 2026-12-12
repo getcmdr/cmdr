@@ -445,9 +445,10 @@ shown by both the progress dialog and `OperationConflictDialog`) and on `transfe
 letters live in `decision-keys.ts` (`CONFLICT_KEYS`, `ERROR_KEYS`):
 
 - Clash: S Skip, K Skip all, R Rename, N Rename all, O Overwrite, A Overwrite all, M Overwrite all smaller, L Overwrite
-  all older, Escape Cancel, B Rollback. Enter = Skip (this file): the safe default, never an overwrite. Cancel is
-  Escape, not a letter, because Escape is what stops a transfer everywhere else (the progress dialog's own Escape is its
-  Cancel too), and its chip reads "Esc".
+  all older, C Compare contents (and Stop comparing), I Skip all identical, Escape Cancel, B Rollback. C and I live only
+  while their button shows (`transfer/DETAILS.md` § "Comparing a clash's files"). Enter = Skip (this file): the safe
+  default, never an overwrite. Cancel is Escape, not a letter, because Escape is what stops a transfer everywhere else
+  (the progress dialog's own Escape is its Cancel too), and its chip reads "Esc".
 - Error: R Retry, A Copy anyway, C Close. Enter = Close, as before.
 - The operation queue's row buttons read their letters the same way (`QUEUE_ROW_KEYS`: S Show, P Pause / Resume, C
   Cancel, B Rollback), on the row under the queue's cursor and without an arming delay (`queue/DETAILS.md` § Keyboard).

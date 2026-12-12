@@ -22,13 +22,15 @@ export async function confirmDialogForMcp(args: {
   explorer: ExplorerAPI | undefined
   type: ConfirmDialogType
   onConflict?: string
+  /** Sets the transfer dialog's "Skip identical files" box before the press. */
+  skipIdentical?: boolean
   startInBackground?: boolean
   /** The name to commit, for the rename editor and the naming dialogs. */
   name?: string
   /** The MCP round-trip id. */
   requestId: string | undefined
 }): Promise<void> {
-  const { explorer, type, onConflict, startInBackground, name, requestId } = args
+  const { explorer, type, onConflict, skipIdentical, startInBackground, name, requestId } = args
   const reply = async (body: Record<string, unknown>): Promise<void> => {
     if (requestId === undefined) return
     const { emit } = await import('@tauri-apps/api/event')
@@ -51,7 +53,12 @@ export async function confirmDialogForMcp(args: {
     await reply({ ok: false, error: 'Explorer is not ready' })
     return
   }
-  const verdict = await explorer.confirmDialog(type, onConflict, { startInBackground, name, mcpRequestId: requestId })
+  const verdict = await explorer.confirmDialog(type, onConflict, {
+    startInBackground,
+    name,
+    skipIdentical,
+    mcpRequestId: requestId,
+  })
   if (verdict.pressed) {
     if ('committed' in verdict) await reply({ ok: true, committed: true, stillRunning: verdict.stillRunning })
     return

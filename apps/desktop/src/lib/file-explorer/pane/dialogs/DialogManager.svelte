@@ -194,6 +194,7 @@
                     sourceVolumeId={shownTransferProps.sourceVolumeId}
                     destVolumeId={shownTransferProps.destVolumeId}
                     presetOnConflict={shownTransferProps.presetOnConflict}
+                    presetSkipIdentical={shownTransferProps.presetSkipIdentical}
                     startedBy={startedByWhenGuarded(shownTransferProps.initiator, shownTransferProps.guard)}
                     newName={shownTransferProps.newName}
                     queuedKey={shownTransferProps.queuedKey}
@@ -245,6 +246,7 @@
             conflictResolution={transferProgressProps.conflictResolution}
             preKnownConflicts={transferProgressProps.preKnownConflicts}
             osJunkFiles={transferProgressProps.osJunkFiles}
+            skipIdentical={transferProgressProps.skipIdentical}
             compressPassword={transferProgressProps.compressPassword}
             compressEncryptFilenames={transferProgressProps.compressEncryptFilenames}
             spaceShortfall={transferProgressProps.spaceShortfall}

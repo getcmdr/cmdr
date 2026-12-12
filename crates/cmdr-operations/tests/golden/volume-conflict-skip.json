@@ -19,6 +19,7 @@
             "durabilityUnconfirmed": null,
             "filesProcessed": 4,
             "filesSkipped": 1,
+            "filesSkippedIdentical": 0,
             "lockedKept": null,
             "metadataLeftBehind": null,
             "operationId": "<volatile>",

@@ -60,6 +60,10 @@ pub fn resolve_conflict_schema() -> Value {
             "applyToAll": {
                 "type": "boolean",
                 "description": "Apply this answer to every later clash in the same operation, so it stops asking. Default false: this answers one file."
+            },
+            "skipIdenticalFromNow": {
+                "type": "boolean",
+                "description": "Also skip, without asking, every later clash in this operation whose two files hold exactly the same bytes (compared byte for byte; links and unreadable files are never skipped this way). Your resolution still decides THIS clash. Default false."
             }
         },
         "required": ["operationId", "conflictId", "resolution"],

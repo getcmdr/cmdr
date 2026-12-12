@@ -17,6 +17,8 @@ const unlisteners = {
   settled: vi.fn(),
   conflict: vi.fn(),
   conflictResolved: vi.fn(),
+  compareProgress: vi.fn(),
+  compared: vi.fn(),
   operations: vi.fn(),
 }
 
@@ -35,6 +37,8 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   onWriteSettled: vi.fn(() => Promise.resolve(unlisteners.settled)),
   onWriteConflict: vi.fn(() => Promise.resolve(unlisteners.conflict)),
   onWriteConflictResolved: vi.fn(() => Promise.resolve(unlisteners.conflictResolved)),
+  onWriteConflictCompareProgress: vi.fn(() => Promise.resolve(unlisteners.compareProgress)),
+  onWriteConflictCompared: vi.fn(() => Promise.resolve(unlisteners.compared)),
   onOperationsChanged: vi.fn(() => Promise.resolve(unlisteners.operations)),
 }))
 
@@ -45,6 +49,8 @@ import {
   onWriteCancelled,
   onWriteSettled,
   onWriteConflict,
+  onWriteConflictCompareProgress,
+  onWriteConflictCompared,
   onOperationsChanged,
 } from '#lib/tauri-commands/index.js'
 import { createOperationEventFanout, UNCLAIMED_BUFFER_TTL_MS, type OperationDelivery } from './operation-event-fanout'
@@ -131,6 +137,24 @@ afterEach(() => {
 })
 
 describe('routing', () => {
+  it('routes a clash comparison to its own operation only', () => {
+    const fanout = createOperationEventFanout()
+    const a = recorder()
+    const b = recorder()
+    fanout.attach('a', a.sink)
+    fanout.attach('b', b.sink)
+
+    fanout._testEmit({
+      kind: 'compareProgress',
+      event: { operationId: 'b', conflictId: 2, bytesCompared: 5, totalBytes: null },
+    })
+    fanout._testEmit({ kind: 'compared', event: { operationId: 'b', conflictId: 2, verdict: { type: 'differs' } } })
+
+    expect(a.deliveries).toHaveLength(0)
+    expect(b.deliveries.map((d) => d.kind)).toEqual(['compareProgress', 'compared'])
+    fanout.dispose()
+  })
+
   it('delivers an event only to the session attached to its operation', () => {
     const fanout = createOperationEventFanout()
     const a = recorder()
@@ -217,6 +241,8 @@ describe('subscriptions', () => {
       onWriteCancelled,
       onWriteSettled,
       onWriteConflict,
+      onWriteConflictCompareProgress,
+      onWriteConflictCompared,
       onOperationsChanged,
     ]) {
       expect(subscribe).toHaveBeenCalledTimes(1)
@@ -561,6 +587,29 @@ describe('where an operation had got to, for a session that arrives later', () =
 
     expect(second.deliveries).toHaveLength(1)
     expect(second.deliveries[0]).toMatchObject({ kind: 'progress', event: { bytesDone: 90 } })
+    fanout.dispose()
+  })
+
+  it('keeps it through a clash being compared, which is a pause, not an ending', () => {
+    const fanout = createOperationEventFanout()
+    const first = recorder()
+    const held = fanout.attach('a', first.sink)
+    fanout._testEmit({ kind: 'progress', event: progress('a', { bytesDone: 50 }) })
+    fanout._testEmit({
+      kind: 'compareProgress',
+      event: { operationId: 'a', conflictId: 1, bytesCompared: 10, totalBytes: 20 },
+    })
+    fanout._testEmit({
+      kind: 'compared',
+      event: { operationId: 'a', conflictId: 1, verdict: { type: 'same' } },
+    })
+    held.detach()
+
+    const second = recorder()
+    fanout.attach('a', second.sink)
+
+    expect(second.deliveries).toHaveLength(1)
+    expect(second.deliveries[0]).toMatchObject({ kind: 'progress', event: { bytesDone: 50 } })
     fanout.dispose()
   })
 

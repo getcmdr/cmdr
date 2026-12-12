@@ -15,9 +15,9 @@ pub(crate) use super::host::SinkDecorator;
 pub use super::host::{OperationEventSink, ScanPreviewEventSink};
 #[cfg(any(test, feature = "testing"))]
 use super::types::{
-    ConflictInfo, DryRunResult, ScanProgressEvent, WriteCancelledEvent, WriteCompleteEvent, WriteConflictEvent,
-    WriteConflictResolvedEvent, WriteLockedSourcesEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
-    WriteSourcesGoneEvent,
+    ConflictInfo, DryRunResult, ScanProgressEvent, WriteCancelledEvent, WriteCompleteEvent,
+    WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent, WriteConflictResolvedEvent,
+    WriteLockedSourcesEvent, WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
 };
 #[cfg(test)]
 use super::types::{
@@ -190,6 +190,8 @@ pub struct CollectorEventSink {
     pub source_items_done: std::sync::Mutex<Vec<WriteSourceItemDoneEvent>>,
     pub sources_gone: std::sync::Mutex<Vec<WriteSourcesGoneEvent>>,
     pub locked_sources: std::sync::Mutex<Vec<WriteLockedSourcesEvent>>,
+    pub compare_progress: std::sync::Mutex<Vec<WriteConflictCompareProgressEvent>>,
+    pub compared: std::sync::Mutex<Vec<WriteConflictComparedEvent>>,
     /// Answers a Locked-items question from inside its emit, the way a surface
     /// may: the slot is armed before the question goes out. `None` leaves the
     /// move parked until something else answers or cancels it.
@@ -230,6 +232,8 @@ impl CollectorEventSink {
             source_items_done: std::sync::Mutex::new(Vec::new()),
             sources_gone: std::sync::Mutex::new(Vec::new()),
             locked_sources: std::sync::Mutex::new(Vec::new()),
+            compare_progress: std::sync::Mutex::new(Vec::new()),
+            compared: std::sync::Mutex::new(Vec::new()),
             locked_responder: std::sync::Mutex::new(None),
         }
     }
@@ -266,6 +270,12 @@ impl OperationEventSink for CollectorEventSink {
         if let Some(respond) = self.locked_responder.lock_ignore_poison().as_ref() {
             respond(&event);
         }
+    }
+    fn emit_conflict_compare_progress(&self, event: WriteConflictCompareProgressEvent) {
+        self.compare_progress.lock_ignore_poison().push(event);
+    }
+    fn emit_conflict_compared(&self, event: WriteConflictComparedEvent) {
+        self.compared.lock_ignore_poison().push(event);
     }
     fn emit_scan_progress(&self, event: ScanProgressEvent) {
         self.scan_progress.lock_ignore_poison().push(event);

@@ -3,7 +3,8 @@
  * compose: the compression controls, the direction arrow, the scan-phase body,
  * the variant-derived error copy, the cancelled-rollback summary, the
  * progress dialog's Rollback button, its stalled-transfer notice, its done
- * state's summary, and the setup dialog's "files already exist" block.
+ * state's summary, the setup dialog's "files already exist" block, and the
+ * clash prompt's "Compare contents" line.
  *
  * One file per component would cost about five times as much: `svelte-tests`
  * charges per test FILE, not per test (`docs/testing.md` § "What a test actually
@@ -71,6 +72,9 @@ import TransferRollbackControls from './TransferRollbackControls.svelte'
 import TransferStallNotice from './TransferStallNotice.svelte'
 import TransferConflictsSection from './TransferConflictsSection.svelte'
 import TransferDoneSummary from './TransferDoneSummary.svelte'
+import ConflictCompareLine from './ConflictCompareLine.svelte'
+import type { ConflictCompareState } from './conflict-compare-state.svelte'
+import type { CompareView } from './conflict-compare-view'
 import type { TransferRollback } from './transfer-rollback.svelte'
 
 /** A fresh container, appended to the document and ready to mount into. */
@@ -544,6 +548,8 @@ describe('TransferConflictsSection a11y', () => {
     onPick: () => {},
     remember: true,
     onRememberChange: () => {},
+    skipIdentical: true,
+    onSkipIdenticalChange: () => {},
     rememberedOverwriteReach: 'all' as const,
     overwriteNoteIsPreset: false,
   }
@@ -584,4 +590,44 @@ describe('TransferDoneSummary a11y', () => {
     await tick()
     await expectNoA11yViolations(target)
   })
+})
+
+/**
+ * Tier 3 a11y tests for `ConflictCompareLine.svelte`: the clash prompt's
+ * "Compare contents" line in each state, driven by a fixed state object.
+ */
+describe('ConflictCompareLine a11y', () => {
+  function stateFor(view: CompareView, verdictText: string | null = null): ConflictCompareState {
+    return {
+      view,
+      verdictText,
+      progressText: view.kind === 'running' ? 'Comparing… 1 MB of 4 MB' : '',
+      requestPending: false,
+      toggle: () => {},
+      canShowDifferences: view.kind !== 'running',
+      showDifferences: () => {},
+      keyChoices: () => [],
+    }
+  }
+
+  const states: [string, ConflictCompareState][] = [
+    ['idle', stateFor({ kind: 'idle' })],
+    ['running with a known total', stateFor({ kind: 'running', bytesCompared: 1_000_000, totalBytes: 4_000_000 })],
+    ['running with an unknown total', stateFor({ kind: 'running', bytesCompared: 1_000_000, totalBytes: null })],
+    ['same', stateFor({ kind: 'same' }, 'Same contents')],
+    ['differs', stateFor({ kind: 'differs' }, 'Different contents')],
+    ['unreadable', stateFor({ kind: 'unreadable', side: 'destination' }, "Couldn't read the existing file")],
+  ]
+
+  for (const [name, compare] of states) {
+    it(`has no a11y violations ${name}`, async () => {
+      const target = container()
+      mount(ConflictCompareLine, {
+        target,
+        props: { compare, conflictId: 1, isResolvingConflict: false, onSkipAllIdentical: () => {} },
+      })
+      await tick()
+      await expectNoA11yViolations(target)
+    })
+  }
 })

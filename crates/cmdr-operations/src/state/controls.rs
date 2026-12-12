@@ -187,12 +187,15 @@ impl Operations {
     /// * `conflict_id` - Which clash of that operation is being answered
     /// * `resolution` - How to resolve the conflict (Skip, Overwrite, or Rename)
     /// * `apply_to_all` - If true, apply this resolution to all future conflicts in this operation
+    /// * `skip_identical_from_now` - If true, every later clash whose two files hold the same
+    ///   bytes is skipped without asking (`resolution` still decides this one)
     pub fn resolve_write_conflict(
         &self,
         operation_id: &OperationId,
         conflict_id: ConflictId,
         resolution: ConflictResolution,
         apply_to_all: bool,
+        skip_identical_from_now: bool,
     ) -> ConflictResolutionOutcome {
         let Some(state) = self.registry().get(operation_id) else {
             log::info!("resolve_write_conflict: op={operation_id}: no such operation, ignoring");
@@ -203,10 +206,11 @@ impl Operations {
             ConflictResolutionResponse {
                 resolution,
                 apply_to_all,
+                skip_identical_from_now,
             },
         );
         log::info!(
-            "resolve_write_conflict: op={operation_id} clash={conflict_id:?} {resolution:?} apply_to_all={apply_to_all} -> {outcome:?}"
+            "resolve_write_conflict: op={operation_id} clash={conflict_id:?} {resolution:?} apply_to_all={apply_to_all} skip_identical_from_now={skip_identical_from_now} -> {outcome:?}"
         );
         outcome
     }

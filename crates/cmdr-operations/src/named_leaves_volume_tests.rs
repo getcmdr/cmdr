@@ -687,6 +687,7 @@ async fn a_clash_at_a_renamed_leaf_meets_the_policy_at_the_renamed_path(route: R
                     prompt.conflict_id,
                     answer,
                     false,
+                    false,
                 );
                 assert_eq!(outcome, ConflictResolutionOutcome::Resolved, "{ctx}");
             }

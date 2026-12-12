@@ -240,6 +240,7 @@ fn every_driver_phase_round_trips_through_the_stored_byte() {
         DriverPhase::PostLoop,
         DriverPhase::TransferringSource,
         DriverPhase::ResolvingConflict,
+        DriverPhase::ComparingContents,
     ] {
         assert_eq!(DriverPhase::from_u8(phase as u8), phase, "{}", phase.label());
     }

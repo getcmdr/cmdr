@@ -95,6 +95,7 @@ fn yaml_for(tree: TransferTreeView) -> String {
         },
         progress: None,
         pending_conflict: None,
+        pending_conflict_compare: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
         tree: Some(tree),

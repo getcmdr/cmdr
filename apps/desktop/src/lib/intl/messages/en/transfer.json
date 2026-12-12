@@ -71,6 +71,17 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
+  "transfer.skippedIdentical": "{all, select, yes {{count, plural, one {The skipped file had the same contents as the one already there.} other {All {countText} skipped files had the same contents as the ones already there.}}} other {{count, plural, one {{countText} skipped file had the same contents as the one already there.} other {{countText} skipped files had the same contents as the ones already there.}}}}",
+  "@transfer.skippedIdentical": {
+    "description": "Extra sentence at the end of the toast after a copy or move that skipped some files because the file already at the destination held exactly the same contents (“Skip identical files”). It follows the sentence that says how many files were skipped. \"the one already there\" is the file at the destination.",
+    "placeholders": {
+      "all": "“yes” when every skipped file was identical, which picks the first form; anything else picks the second",
+      "count": "how many skipped files were identical (decides the singular/plural form)",
+      "countText": "the same number, ready to drop into the sentence (e.g. 1,234)"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
   "transfer.fileOnly.allDone": "{verb, select, copy {Copy} other {Move}} complete: {verb, select, copy {copied} other {moved}} {transferredText} {transferred, plural, one {file} other {files}}.",
   "@transfer.fileOnly.allDone": {
     "description": "Success toast after a copy or move where everything went through and nothing was skipped, used when Cmdr only has a flat file count (a clipboard paste, with no folder breakdown). Counts everything as files. {verb} appears twice: once capitalized to open the sentence (\"Copy complete\") and once lowercase inside it (\"copied\"); keep both natural in your language.",

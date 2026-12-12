@@ -17,12 +17,21 @@ fn on_conflict_prop() -> Value {
     })
 }
 
+/// `copy` and `move`'s `skipIdentical`: a preset for the dialog's "Skip identical files" checkbox.
+fn skip_identical_prop() -> Value {
+    json!({
+        "type": "boolean",
+        "description": "What the dialog's 'Skip identical files' checkbox opens on: clashing files whose two copies hold exactly the same bytes are skipped without asking, whatever the conflict choice. A person still confirms, and can change it. Omit for their saved choice."
+    })
+}
+
 pub fn copy_schema() -> Value {
     json!({
         "type": "object",
         "properties": {
             "pane": pane_prop("The pane to copy from; the other pane's folder is the destination."),
-            "onConflict": on_conflict_prop()
+            "onConflict": on_conflict_prop(),
+            "skipIdentical": skip_identical_prop()
         },
         "required": ["pane"],
         "additionalProperties": false
@@ -34,7 +43,8 @@ pub fn move_schema() -> Value {
         "type": "object",
         "properties": {
             "pane": pane_prop("The pane to move from; the other pane's folder is the destination."),
-            "onConflict": on_conflict_prop()
+            "onConflict": on_conflict_prop(),
+            "skipIdentical": skip_identical_prop()
         },
         "required": ["pane"],
         "additionalProperties": false

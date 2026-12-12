@@ -48,10 +48,20 @@ pub async fn execute_resolve_conflict(params: &Value) -> ToolResult {
 
     let resolution = parse_resolution(params.get("resolution").and_then(|v| v.as_str()))?;
     let apply_to_all = params.get("applyToAll").and_then(Value::as_bool).unwrap_or(false);
+    let skip_identical_from_now = params
+        .get("skipIdenticalFromNow")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
 
     // Before `install` nothing is registered, so the id is unknown.
     let outcome = crate::operations_host::operations().map_or(ConflictResolutionOutcome::UnknownOperation, |ops| {
-        ops.resolve_write_conflict(&OperationId::from(operation_id), conflict_id, resolution, apply_to_all)
+        ops.resolve_write_conflict(
+            &OperationId::from(operation_id),
+            conflict_id,
+            resolution,
+            apply_to_all,
+            skip_identical_from_now,
+        )
     });
     report(operation_id, conflict_id, outcome)
 }

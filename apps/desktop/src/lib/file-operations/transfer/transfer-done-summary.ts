@@ -26,12 +26,27 @@ export function doneTitle(operationType: TransferOperationType, event: WriteComp
   })
 }
 
-/** "Skipped 12 files that already existed", or `null` with nothing skipped. */
+/**
+ * "Skipped 12 files that already existed", or `null` with nothing skipped. When
+ * "Skip identical files" left some of them alone, it says how many: those are a
+ * subset of the skips (`filesSkippedIdentical`), never extra ones.
+ */
 export function doneSkippedLine(event: WriteCompleteEvent): string | null {
-  if (event.filesSkipped <= 0) return null
+  const skipped = event.filesSkipped
+  if (skipped <= 0) return null
+  const identical = Math.min(skipped, event.filesSkippedIdentical ?? 0)
+  if (identical > 0) {
+    return tString('fileOperations.transferProgress.doneSkippedIdentical', {
+      all: identical === skipped ? 'yes' : 'no',
+      count: skipped,
+      countText: formatInteger(skipped),
+      identical,
+      identicalText: formatInteger(identical),
+    })
+  }
   return tString('fileOperations.transferProgress.doneSkipped', {
-    count: event.filesSkipped,
-    countText: formatInteger(event.filesSkipped),
+    count: skipped,
+    countText: formatInteger(skipped),
   })
 }
 

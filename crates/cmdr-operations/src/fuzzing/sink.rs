@@ -152,6 +152,7 @@ impl OperationEventSink for StepSink {
                 event.conflict_id,
                 self.answer,
                 self.apply_to_all,
+                false,
             );
         }
     }

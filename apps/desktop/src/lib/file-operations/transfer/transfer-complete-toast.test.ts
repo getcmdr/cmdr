@@ -301,6 +301,58 @@ describe('composeTransferCompleteToast', () => {
     })
   })
 
+  describe('files “Skip identical files” left alone', () => {
+    it('adds a sentence when every skip held the same contents', () => {
+      expect(
+        composeTransferCompleteToast({
+          operationType: 'copy',
+          filesProcessed: 1_500,
+          filesSkipped: 1_200,
+          filesSkippedIdentical: 1_200,
+          fileCount: 1_500,
+          folderCount: 0,
+        }),
+      ).toBe(
+        'Copied 300 files, skipped 1,200 files (already at the target). All 1,200 skipped files had the same contents as the ones already there.',
+      )
+    })
+
+    it('counts the identical ones when only some skips were', () => {
+      expect(
+        composeTransferCompleteToast({
+          operationType: 'move',
+          filesProcessed: 5,
+          filesSkipped: 3,
+          filesSkippedIdentical: 1,
+        }),
+      ).toMatch(/ 1 skipped file had the same contents as the one already there\.$/)
+    })
+
+    it('says it of the one file a single skip left alone', () => {
+      expect(
+        composeTransferCompleteToast({
+          operationType: 'copy',
+          filesProcessed: 1,
+          filesSkipped: 1,
+          filesSkippedIdentical: 1,
+        }),
+      ).toBe(
+        'Copy complete: file already at the target, not copied. The skipped file had the same contents as the one already there.',
+      )
+    })
+
+    it('adds nothing when no skip was identical', () => {
+      expect(
+        composeTransferCompleteToast({
+          operationType: 'copy',
+          filesProcessed: 5,
+          filesSkipped: 5,
+          filesSkippedIdentical: 0,
+        }),
+      ).toBe('Copy complete: skipped all 5 files (already at the target), nothing was copied.')
+    })
+  })
+
   describe('copy fallback (no selection counts — clipboard paste)', () => {
     it('all copied, multi-file', () => {
       expect(composeTransferCompleteToast({ operationType: 'copy', filesProcessed: 5, filesSkipped: 0 })).toBe(

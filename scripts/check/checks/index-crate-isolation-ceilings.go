@@ -608,6 +608,17 @@ var surfaceGuardedCrates = []struct {
 		// to exactly what the crate exposes, with no headroom (David approved the
 		// rule in the #415 plan).
 		//
+		// Raised to 99 root promises and 63 handle methods on 2026-12-06 for
+		// comparing a clash's two files (#778), designed as one concept: the verbs
+		// `compare_conflict`, `cancel_conflict_compare`, and
+		// `pending_conflict_compare` (the late reader's, like
+		// `pending_write_conflict`), and the six types they and the two new sink
+		// methods speak (`CompareStarted`, `CompareRefusal`,
+		// `ConflictCompareVerdict`, `ConflictCompareStatus`, and the
+		// `write-conflict-compare-progress` / `write-conflict-compared` payloads).
+		// No existing verb compares, and the work must run on the engine's runtime
+		// with its cancel tied to the clash's slot, which only the engine holds.
+		//
 		// Raised to 60 handle methods on 2026-11-18 for `name_rules_at` (#942, task
 		// 14): which names a folder's filesystem takes. The engine's create and
 		// rename refuse by it, and the rename editor's and New folder's keystroke
@@ -676,8 +687,8 @@ var surfaceGuardedCrates = []struct {
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   99,
-			HandleMethods:  61,
+			RootPromises:   105,
+			HandleMethods:  64,
 			PublicModules:  1,
 			SubsystemItems: 25,
 		},

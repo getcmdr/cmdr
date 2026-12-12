@@ -39,6 +39,7 @@ const { startedState } = useTransferProgressState(createTransferProgressState)
 const PAYLOAD = {
   filesProcessed: 5,
   filesSkipped: 1,
+  filesSkippedIdentical: 0,
   bytesProcessed: 999,
   appearedDuringMove: null,
   topLevelSkipped: null,

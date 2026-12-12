@@ -51,6 +51,9 @@ export interface TransferCompleteToastInput {
   filesProcessed: number
   /** Subset of `filesProcessed` that the user (or upfront policy) chose to skip via conflict resolution. */
   filesSkipped: number
+  /** The part of `filesSkipped` "Skip identical files" left alone: the destination already held
+   *  the same bytes. A subset, never extra skips. Absent or 0 adds nothing. */
+  filesSkippedIdentical?: number
   /** Top-level files the operation transferred (not interior counts). Supplied by F5/F6,
    *  drag-and-drop, and clipboard paste; omitted only when a top-level kind probe came
    *  back partial, where the composer falls back to the flattened file-count wording. */
@@ -82,7 +85,7 @@ export interface TransferCompleteToastInput {
 
 /** Composes the copy/move/trash/delete completion toast from catalog keys. */
 export function composeTransferCompleteToast(input: TransferCompleteToastInput): string {
-  const toast = withLeftBehind(composeOutcome(input), input.appearedDuringMove)
+  const toast = withLeftBehind(withSkippedIdentical(composeOutcome(input), input), input.appearedDuringMove)
   return withLockedKept(withMetadataLeftBehind(toast, input.metadataLeftBehind), input.lockedKept)
 }
 
@@ -147,6 +150,22 @@ function completionToastCarriesMore(
     (lockedKept?.skipped ?? 0) > 0 ||
     (lockedKept?.systemLocked ?? 0) > 0
   )
+}
+
+/** Appends how many of a copy's or move's skips held the same contents as the file already there. */
+function withSkippedIdentical(
+  toast: string,
+  input: Pick<TransferCompleteToastInput, 'operationType' | 'filesSkipped' | 'filesSkippedIdentical'>,
+): string {
+  if (input.operationType !== 'copy' && input.operationType !== 'move') return toast
+  const identical = Math.min(input.filesSkipped, input.filesSkippedIdentical ?? 0)
+  if (identical <= 0) return toast
+  const sentence = tString('transfer.skippedIdentical', {
+    all: identical === input.filesSkipped ? 'yes' : 'no',
+    count: identical,
+    countText: formatNumber(identical),
+  })
+  return joinSentences([toast, sentence])
 }
 
 /** Appends what a move left in place because it was Locked: what the person chose to skip, then

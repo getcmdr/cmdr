@@ -770,6 +770,7 @@ pub(super) fn move_with_staging(
         operation_type: WriteOperationType::Move,
         files_processed: files_done + already_in_place - locked_skipped_files,
         files_skipped: files_skipped + locked_skipped_files,
+        files_skipped_identical: state.skipped_identical(),
         bytes_processed: bytes_done,
         appeared_during_move: leftovers.appeared_during_move(),
         // The STAGING phase's verdict, which is where a conflict is resolved.

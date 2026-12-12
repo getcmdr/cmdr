@@ -28,11 +28,20 @@ const { sharedLogger } = vi.hoisted(() => ({
 }))
 vi.mock('#lib/logging/logger.js', () => ({ getAppLogger: () => sharedLogger }))
 
+/** The saved "Skip identical files" choice, read lazily by the settings mock. */
+const rememberedSkipIdentical = { value: false }
+
 vi.mock('#lib/settings/index.js', () => ({
   // Key-aware so the archive compression level is distinguishable from the
   // progress-interval / max-conflicts settings (all others resolve to 200).
   getSetting: vi.fn((key: string) =>
-    key === 'behavior.archiveCompressionLevel' ? 6 : key === 'fileOperations.osJunkFiles' ? 'ask' : 200,
+    key === 'behavior.archiveCompressionLevel'
+      ? 6
+      : key === 'fileOperations.osJunkFiles'
+        ? 'ask'
+        : key === 'fileOperations.skipIdenticalFiles'
+          ? rememberedSkipIdentical.value
+          : 200,
   ),
 }))
 
@@ -66,6 +75,53 @@ function makeConfig(over: Partial<TransferDispatchConfig> = {}): TransferDispatc
 
 beforeEach(() => {
   vi.clearAllMocks()
+  rememberedSkipIdentical.value = false
+})
+
+/** The `skipIdentical` a start command was handed, wherever its config sits among the arguments. */
+function sentSkipIdentical(command: (...args: never[]) => unknown): unknown {
+  const args = (vi.mocked(command).mock.calls[0] ?? []) as unknown[]
+  const config = args.find((arg) => typeof arg === 'object' && arg !== null && 'skipIdentical' in arg)
+  return (config as { skipIdentical?: unknown } | undefined)?.skipIdentical
+}
+
+describe('dispatchTransferOperation: skip identical files', () => {
+  it('hands the dialog’s answer to a copy and to both kinds of move', async () => {
+    await dispatchTransferOperation(makeConfig({ operationType: 'copy', skipIdentical: true }))
+    await dispatchTransferOperation(makeConfig({ operationType: 'move', skipIdentical: true }))
+    await dispatchTransferOperation(
+      makeConfig({ operationType: 'move', sourceVolumeId: 'mtp-1', destVolumeId: 'root', skipIdentical: true }),
+    )
+    expect(sentSkipIdentical(copyBetweenVolumes)).toBe(true)
+    expect(sentSkipIdentical(moveFiles)).toBe(true)
+    expect(sentSkipIdentical(moveBetweenVolumes)).toBe(true)
+  })
+
+  it('reads the saved choice for a confirm nobody saw', async () => {
+    rememberedSkipIdentical.value = true
+    await dispatchTransferOperation(makeConfig({ operationType: 'copy' }))
+    expect(sentSkipIdentical(copyBetweenVolumes)).toBe(true)
+  })
+
+  it('keeps a dialog’s explicit “no” over the saved choice', async () => {
+    rememberedSkipIdentical.value = true
+    await dispatchTransferOperation(makeConfig({ operationType: 'copy', skipIdentical: false }))
+    expect(sentSkipIdentical(copyBetweenVolumes)).toBe(false)
+  })
+
+  it('never compares for a rename, whatever was saved', async () => {
+    rememberedSkipIdentical.value = true
+    await dispatchTransferOperation(
+      makeConfig({
+        operationType: 'move',
+        sourceVolumeId: 's3-acct',
+        destVolumeId: 's3-acct',
+        newName: 'pictures',
+        skipIdentical: true,
+      }),
+    )
+    expect(sentSkipIdentical(renameByMove)).toBe(false)
+  })
 })
 
 describe('dispatchTransferOperation: routing', () => {
@@ -95,6 +151,8 @@ describe('dispatchTransferOperation: routing', () => {
         preKnownConflicts: [],
         compressionLevel: 6,
         osJunkFiles: 'include',
+        // A rename never compares: the one clash it can raise is the name itself.
+        skipIdentical: false,
       },
       'user',
     )

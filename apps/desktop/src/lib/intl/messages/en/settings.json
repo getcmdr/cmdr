@@ -881,6 +881,20 @@
   "@settings.fileOperations.defaultConflictPolicy.keywords": {
     "description": "Search keywords for the “When files already exist” setting (settings.fileOperations.defaultConflictPolicy.label) in Settings > Behavior > Navigation & file ops. What it does: picks which “files already exist” option the copy and move dialog starts on (skip, overwrite, overwrite if smaller or older, or ask later). Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
+  "settings.fileOperations.skipIdenticalFiles.label": "Skip identical files",
+  "@settings.fileOperations.skipIdenticalFiles.label": {
+    "description": "Label for the checkbox in Settings > Behavior > Navigation & file ops > File operations that makes the copy and move dialog start with “Skip identical files” (fileOperations.transferDialog.skipIdentical) checked. Use the same words as that checkbox.",
+    "screenshot": "settings-behavior-navigation-and-file-ops.png"
+  },
+  "settings.fileOperations.skipIdenticalFiles.description": "When a file you copy or move is already there with exactly the same contents, Cmdr leaves it alone instead of asking. “Remember this choice” in the copy and move dialog changes it too.",
+  "@settings.fileOperations.skipIdenticalFiles.description": {
+    "description": "Help text for the 'Skip identical files' setting. Explains that a clashing file whose contents match the one already at the destination is skipped without a question, and that the copy/move dialog's 'Remember this choice' checkbox (fileOperations.transferDialog.rememberChoice) also sets it. Quote that checkbox label exactly as translated. 'there' = at the destination.",
+    "screenshot": "settings-behavior-navigation-and-file-ops.png"
+  },
+  "settings.fileOperations.skipIdenticalFiles.keywords": "same, duplicate, unchanged, compare, contents, conflict, clash, exists, copy, move, skip",
+  "@settings.fileOperations.skipIdenticalFiles.keywords": {
+    "description": "Search keywords for the “Skip identical files” setting (settings.fileOperations.skipIdenticalFiles.label) in Settings > Behavior > Navigation & file ops. What it does: when copying or moving, skips a file whose contents are exactly the same as the file already at the destination, without asking. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
   "settings.fileOperations.keepProgressOpenWhenDone.label": "Keep the progress window open when a file operation finishes",
   "@settings.fileOperations.keepProgressOpenWhenDone.label": {
     "description": "Settings switch label in Settings > Behavior > Navigation & file ops > File operations. When on, the progress window of a copy, move, delete, or move to trash stays on screen after the operation finishes, showing what it did, until the person closes it. \"Progress window\" is the dialog with the progress bars.",

@@ -236,6 +236,7 @@ async fn stop_policy_prompts_for_duplicate_source_names_and_honors_overwrite() {
         clash,
         ConflictResolution::Overwrite,
         false,
+        false,
     );
     wait_until_async(Duration::from_secs(5), "duplicate-name compress completion", || {
         !events.complete.lock_ignore_poison().is_empty()

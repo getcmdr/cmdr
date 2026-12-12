@@ -138,6 +138,7 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
       {
         filesProcessed,
         filesSkipped,
+        filesSkippedIdentical,
         bytesProcessed,
         appearedDuringMove,
         refused,
@@ -168,6 +169,7 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
           operationType: op,
           filesProcessed,
           filesSkipped,
+          filesSkippedIdentical,
           appearedDuringMove,
           metadataLeftBehind,
           lockedKept,

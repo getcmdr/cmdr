@@ -222,6 +222,7 @@ async fn test_stop_conflict_does_not_rescan_source_when_hint_provided() {
             crate::state::ConflictResolutionResponse {
                 resolution: ConflictResolution::Skip,
                 apply_to_all: true,
+                skip_identical_from_now: false,
             },
         );
     });
@@ -416,6 +417,7 @@ async fn test_stop_mode_does_not_bulk_skip_pre_known_conflicts() {
             crate::state::ConflictResolutionResponse {
                 resolution: ConflictResolution::Skip,
                 apply_to_all: true,
+                skip_identical_from_now: false,
             },
         );
     });

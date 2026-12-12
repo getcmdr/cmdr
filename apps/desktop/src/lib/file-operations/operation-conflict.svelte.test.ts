@@ -315,14 +315,14 @@ describe('answering', () => {
     await deliver()
     await resolveConflictPrompt('overwrite', false)
 
-    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'overwrite', false)
+    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'overwrite', false, false)
   })
 
   it('carries an apply-to-all through untouched', async () => {
     await deliver()
     await resolveConflictPrompt('skip', true)
 
-    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'skip', true)
+    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'skip', true, false)
   })
 
   it('closes the prompt and resumes exactly what it paused', async () => {
@@ -435,7 +435,7 @@ describe('several operations clashing at once', () => {
     expect(getConflictPrompt()?.event.destinationPath).toBe('/dst/folder/two.txt')
 
     await resolveConflictPrompt('skip', false)
-    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 2, 'skip', false)
+    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 2, 'skip', false, false)
     expect(getConflictPrompt()).toBeNull()
   })
 
@@ -458,7 +458,7 @@ describe('several operations clashing at once', () => {
 
     // And the person can answer the one they are now looking at.
     await resolveConflictPrompt('skip', false)
-    expect(resolveWriteConflict).toHaveBeenLastCalledWith('op-1', 2, 'skip', false)
+    expect(resolveWriteConflict).toHaveBeenLastCalledWith('op-1', 2, 'skip', false, false)
     expect(getConflictPrompt()).toBeNull()
     expect(resumeOperation).toHaveBeenCalledWith('op-2')
   })

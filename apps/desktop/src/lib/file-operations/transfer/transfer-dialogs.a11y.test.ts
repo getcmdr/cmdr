@@ -37,7 +37,20 @@ const stubs = vi.hoisted(() => ({
   // merge-info and cross-type-warning cases can drive specific collision shapes.
   conflictResult: [] as unknown[],
   formatFileSize: null as ((n: number) => string) | null,
+  // A stand-in session for the clash prompt's "Compare contents" line, whose states come
+  // off the operation's session. `null` binds the real one, as every other dialog here does.
+  compareSession: null as { conflictCompare: unknown } | null,
 }))
+
+vi.mock('#lib/file-operations/operation-session/bind-operation-session.svelte.js', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>()
+  const realBind = actual.bindOperationSession as (id: () => string | null) => unknown
+  return {
+    ...actual,
+    bindOperationSession: (id: () => string | null) =>
+      stubs.compareSession ? { current: stubs.compareSession } : realBind(id),
+  }
+})
 
 // The union of what these five dialogs reach for, over the real module: each
 // source file stubbed a different slice, so a bare union would hand a dialog a
@@ -126,6 +139,7 @@ beforeEach(() => {
   stubs.volumes = null
   stubs.formatFileSize = null
   stubs.conflictResult = []
+  stubs.compareSession = null
 })
 
 /**
@@ -592,6 +606,54 @@ describe('TransferConflictDialog a11y', () => {
     })
     await tick()
     await expectNoA11yViolations(target)
+  })
+
+  describe('comparing the two files', () => {
+    const sameSize = {
+      sourceSize: { kind: 'exact', bytes: 2048 },
+      destinationSize: { kind: 'exact', bytes: 2048 },
+      sizeDifference: 0,
+      comparable: true,
+      sourceVolumeId: 'root',
+      destinationVolumeId: 'root',
+    } as const
+
+    function withComparison(conflictCompare: unknown): void {
+      stubs.compareSession = {
+        conflictCompare,
+        compareConflict: vi.fn(() => Promise.resolve('started')),
+        cancelConflictCompare: vi.fn(() => Promise.resolve(true)),
+        syncConflictCompare: vi.fn(() => Promise.resolve()),
+      } as { conflictCompare: unknown }
+    }
+
+    it.each([
+      ['offered', null, 'idle'],
+      ['running', { conflictId: 1, bytesCompared: 512, totalBytes: 2048, verdict: null }, 'running'],
+      [
+        'running with no known total',
+        { conflictId: 1, bytesCompared: 512, totalBytes: null, verdict: null },
+        'running',
+      ],
+      ['differs', { conflictId: 1, bytesCompared: 2048, totalBytes: 2048, verdict: { type: 'differs' } }, 'differs'],
+      ['same', { conflictId: 1, bytesCompared: 2048, totalBytes: 2048, verdict: { type: 'same' } }, 'same'],
+      [
+        'unreadable',
+        { conflictId: 1, bytesCompared: 0, totalBytes: 2048, verdict: { type: 'unreadable', side: 'source' } },
+        'unreadable',
+      ],
+    ])('the %s state has no a11y violations', async (_name, status, kind) => {
+      withComparison(status)
+      const target = mountDialog({
+        conflictEvent: fileConflict(sameSize),
+        isCopy: true,
+        isMove: false,
+        rollbackSupport: 'supported',
+      })
+      await tick()
+      expect(target.querySelector<HTMLElement>('.conflict-compare')?.dataset.compareState).toBe(kind)
+      await expectNoA11yViolations(target)
+    })
   })
 
   it('unknown sizes (network/MTP destination) conflict has no a11y violations', async () => {

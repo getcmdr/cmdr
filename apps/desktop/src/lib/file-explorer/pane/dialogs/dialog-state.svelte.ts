@@ -274,6 +274,7 @@ export function createDialogState(deps: DialogStateDeps) {
     {
       filesProcessed,
       filesSkipped,
+      filesSkippedIdentical,
       bytesProcessed,
       appearedDuringMove,
       topLevelSkipped,
@@ -311,6 +312,7 @@ export function createDialogState(deps: DialogStateDeps) {
         operationType: op,
         filesProcessed,
         filesSkipped,
+        filesSkippedIdentical,
         fileCount: props?.fileCount,
         folderCount: props?.folderCount,
         appearedDuringMove,
@@ -744,6 +746,7 @@ export function createDialogState(deps: DialogStateDeps) {
       operationType,
       preKnownConflicts,
       osJunkFiles,
+      skipIdentical,
       compressPassword,
       compressEncryptFilenames,
       newName,
@@ -779,6 +782,7 @@ export function createDialogState(deps: DialogStateDeps) {
         conflictResolution,
         preKnownConflicts,
         osJunkFiles,
+        skipIdentical,
         // Only a compress the person protected carries one (absent key otherwise).
         ...(operationType === 'compress' && compressPassword
           ? { compressPassword, ...(compressEncryptFilenames ? { compressEncryptFilenames } : {}) }

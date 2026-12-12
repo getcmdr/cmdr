@@ -243,6 +243,7 @@ async fn cross_volume_move_conflict_stop_resolves_via_oneshot() {
             ConflictResolutionResponse {
                 resolution: ConflictResolution::Skip,
                 apply_to_all: true,
+                skip_identical_from_now: false,
             },
         );
     });

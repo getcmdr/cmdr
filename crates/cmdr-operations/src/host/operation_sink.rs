@@ -2,9 +2,9 @@
 
 use super::super::conflict_slot::ArmedConflict;
 use super::super::types::{
-    ConflictInfo, DryRunResult, ScanProgressEvent, WriteCancelledEvent, WriteCompleteEvent, WriteConflictResolvedEvent,
-    WriteErrorEvent, WriteLockedSourcesEvent, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
-    WriteSourcesGoneEvent,
+    ConflictInfo, DryRunResult, ScanProgressEvent, WriteCancelledEvent, WriteCompleteEvent,
+    WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictResolvedEvent, WriteErrorEvent,
+    WriteLockedSourcesEvent, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
 };
 
 /// Abstraction for emitting write operation events.
@@ -41,6 +41,14 @@ pub trait OperationEventSink: Send + Sync {
     /// (`locked_sources.rs`). Default no-op like [`emit_sources_gone`](Self::emit_sources_gone),
     /// and ❗ for the same reason a sink that WRAPS another must forward it.
     fn emit_locked_sources(&self, _event: WriteLockedSourcesEvent) {}
+    /// How far comparing a clash's two files has got
+    /// (`Operations::compare_conflict`, `write-conflict-compare-progress`).
+    /// Default no-op like [`emit_sources_gone`](Self::emit_sources_gone), and ❗
+    /// a sink that WRAPS another must forward it.
+    fn emit_conflict_compare_progress(&self, _event: WriteConflictCompareProgressEvent) {}
+    /// Comparing a clash's two files ended (`write-conflict-compared`). Default
+    /// no-op; ❗ a sink that WRAPS another must forward it.
+    fn emit_conflict_compared(&self, _event: WriteConflictComparedEvent) {}
     /// Per-iteration progress during dry-run scanning (separate from `write-progress`).
     fn emit_scan_progress(&self, event: ScanProgressEvent);
     /// One `ConflictInfo` per conflicting file during dry-run scanning.
@@ -105,6 +113,14 @@ pub(crate) trait SinkDecorator: Send + Sync {
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         self.inner().emit_locked_sources(event);
     }
+    /// [`OperationEventSink::emit_conflict_compare_progress`], forwarded unless overridden.
+    fn emit_conflict_compare_progress(&self, event: WriteConflictCompareProgressEvent) {
+        self.inner().emit_conflict_compare_progress(event);
+    }
+    /// [`OperationEventSink::emit_conflict_compared`], forwarded unless overridden.
+    fn emit_conflict_compared(&self, event: WriteConflictComparedEvent) {
+        self.inner().emit_conflict_compared(event);
+    }
     /// [`OperationEventSink::emit_scan_progress`], forwarded unless overridden.
     fn emit_scan_progress(&self, event: ScanProgressEvent) {
         self.inner().emit_scan_progress(event);
@@ -154,6 +170,12 @@ impl<T: SinkDecorator> OperationEventSink for T {
     }
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         SinkDecorator::emit_locked_sources(self, event);
+    }
+    fn emit_conflict_compare_progress(&self, event: WriteConflictCompareProgressEvent) {
+        SinkDecorator::emit_conflict_compare_progress(self, event);
+    }
+    fn emit_conflict_compared(&self, event: WriteConflictComparedEvent) {
+        SinkDecorator::emit_conflict_compared(self, event);
     }
     fn emit_scan_progress(&self, event: ScanProgressEvent) {
         SinkDecorator::emit_scan_progress(self, event);

@@ -645,17 +645,19 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     const raw = asRecord(event.payload)
     const pane = parsePane(raw.pane)
     const onConflict = typeof raw.onConflict === 'string' ? raw.onConflict : undefined
+    const skipIdentical = typeof raw.skipIdentical === 'boolean' ? raw.skipIdentical : undefined
     // The opener answers this round trip once the dialog is up, or says why it isn't.
     const mcpRequestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
-    void dispatch(fileCopyCommand, { pane, onConflict, mcpRequestId, ...parseStartedBy(raw) })
+    void dispatch(fileCopyCommand, { pane, onConflict, skipIdentical, mcpRequestId, ...parseStartedBy(raw) })
   })
 
   await listenTauri('mcp-move', (event) => {
     const raw = asRecord(event.payload)
     const pane = parsePane(raw.pane)
     const onConflict = typeof raw.onConflict === 'string' ? raw.onConflict : undefined
+    const skipIdentical = typeof raw.skipIdentical === 'boolean' ? raw.skipIdentical : undefined
     const mcpRequestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
-    void dispatch(fileMoveCommand, { pane, onConflict, mcpRequestId, ...parseStartedBy(raw) })
+    void dispatch(fileMoveCommand, { pane, onConflict, skipIdentical, mcpRequestId, ...parseStartedBy(raw) })
   })
 
   await listenTauri('mcp-compress', (event) => {
@@ -770,12 +772,13 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     const raw = asRecord(event.payload)
     const type = parseConfirmDialogType(raw.type)
     const onConflict = typeof raw.onConflict === 'string' ? raw.onConflict : undefined
+    const skipIdentical = typeof raw.skipIdentical === 'boolean' ? raw.skipIdentical : undefined
     // A background confirm is a round-trip, so it carries a request id to answer on.
     const startInBackground = raw.startInBackground === true ? true : undefined
     const mcpRequestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
     const name = typeof raw.name === 'string' ? raw.name : undefined
     if (!type) return
-    void dispatch(dialogConfirmCommand, { type, onConflict, startInBackground, name, mcpRequestId })
+    void dispatch(dialogConfirmCommand, { type, onConflict, skipIdentical, startInBackground, name, mcpRequestId })
   })
 
   await listenTauri('mcp-tab', (event) => {

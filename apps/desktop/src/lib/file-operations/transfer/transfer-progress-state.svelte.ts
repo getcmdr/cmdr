@@ -80,6 +80,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import type { BytesPerSecond, Seconds } from '#lib/units/index.js'
 import { bindOperationSession } from '../operation-session/bind-operation-session.svelte'
 import type { OperationOutcome, ScanReadout } from '../operation-session/operation-session.svelte'
+import type { ConflictAnswerOptions } from '../operation-session/operation-session-commands.svelte'
 import { startTransferOperation, type TransferStartConfig, type TransferStartResult } from './transfer-dispatch'
 import { raiseCancelRollbackToast } from './cancel-rollback-toast'
 import { logLevelFor } from './transfer-error-log-level'
@@ -142,6 +143,7 @@ function completionPayload(event: WriteCompleteEvent): TransferCompletePayload {
   return {
     filesProcessed: event.filesProcessed,
     filesSkipped: event.filesSkipped,
+    filesSkippedIdentical: event.filesSkippedIdentical ?? 0,
     bytesProcessed: event.bytesProcessed,
     appearedDuringMove: event.appearedDuringMove ?? null,
     topLevelSkipped: event.topLevelSkipped ?? null,
@@ -752,12 +754,16 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
    *  arbitrates and reports its verdict; the session lets go of the answered
    *  clash on any of them, so only a call that never landed leaves the prompt
    *  up. */
-  async function handleConflictResolution(resolution: ConflictResolution, applyToAll: boolean): Promise<void> {
+  async function handleConflictResolution(
+    resolution: ConflictResolution,
+    applyToAll: boolean,
+    options?: ConflictAnswerOptions,
+  ): Promise<void> {
     const op = bound.current
     const clash = op?.conflict
     if (op === null || !clash) return
-    log.info('Resolving conflict with {resolution}, applyToAll={applyToAll}', { resolution, applyToAll })
-    await op.resolveConflict(clash.conflictId, resolution, applyToAll)
+    log.info('Resolving conflict: {resolution}, applyToAll={applyToAll} {options}', { resolution, applyToAll, options })
+    await op.resolveConflict(clash.conflictId, resolution, applyToAll, options)
   }
 
   /** Sends this operation to the background: keep it running, say so in a

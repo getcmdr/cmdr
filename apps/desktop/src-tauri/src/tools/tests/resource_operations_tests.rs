@@ -24,6 +24,9 @@ fn clash(conflict_id: u64, destination_size: Option<KnownSize>) -> WriteConflict
         destination_is_directory: false,
         destination_is_look_alike: false,
         refused_name: None,
+        source_volume_id: None,
+        destination_volume_id: None,
+        comparable: false,
     }
 }
 
@@ -102,6 +105,7 @@ fn running_op_shows_status_progress_speed_and_eta() {
         snapshot: snapshot("op-1", LifecycleStatus::Running),
         progress: Some(progress("op-1", LifecycleStatus::Running, 200 * mb, 1_024 * mb, 3, 10)),
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -137,6 +141,7 @@ fn a_size_estimate_reads_as_the_bytes_written_and_says_so() {
         snapshot: snapshot("op-gz", LifecycleStatus::Running),
         progress: Some(progress),
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -187,6 +192,7 @@ fn operation_summaries_and_current_file_render_verbatim() {
             snapshot: operation,
             progress: Some(live),
             pending_conflict: None,
+            pending_conflict_compare: None,
             tree: None,
             pending_sources_gone: None,
             pending_locked_sources: None,
@@ -217,6 +223,7 @@ fn paused_op_keeps_its_progress_but_reports_paused() {
         snapshot: snapshot("op-2", LifecycleStatus::Paused),
         progress: Some(progress("op-2", LifecycleStatus::Paused, 100 * mb, 1_024 * mb, 1, 10)),
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -234,6 +241,7 @@ fn queued_op_has_status_but_no_progress_fields() {
         snapshot: snapshot("op-3", LifecycleStatus::Queued),
         progress: None,
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -256,6 +264,7 @@ fn a_running_paused_queued_mix_renders_every_row() {
             snapshot: snapshot("op-run", LifecycleStatus::Running),
             progress: Some(progress("op-run", LifecycleStatus::Running, 50 * mb, 100 * mb, 2, 4)),
             pending_conflict: None,
+            pending_conflict_compare: None,
             tree: None,
             pending_sources_gone: None,
             pending_locked_sources: None,
@@ -264,6 +273,7 @@ fn a_running_paused_queued_mix_renders_every_row() {
             snapshot: snapshot("op-pause", LifecycleStatus::Paused),
             progress: Some(progress("op-pause", LifecycleStatus::Paused, 10 * mb, 100 * mb, 1, 4)),
             pending_conflict: None,
+            pending_conflict_compare: None,
             tree: None,
             pending_sources_gone: None,
             pending_locked_sources: None,
@@ -272,6 +282,7 @@ fn a_running_paused_queued_mix_renders_every_row() {
             snapshot: snapshot("op-queue", LifecycleStatus::Queued),
             progress: None,
             pending_conflict: None,
+            pending_conflict_compare: None,
             tree: None,
             pending_sources_gone: None,
             pending_locked_sources: None,
@@ -297,6 +308,7 @@ fn an_operation_parked_on_a_clash_says_which_clash_and_how_to_answer_it() {
         snapshot: snapshot("op-1", LifecycleStatus::Running),
         progress: Some(progress("op-1", LifecycleStatus::Running, 50 * mb, 100 * mb, 2, 4)),
         pending_conflict: Some(clash(3, Some(KnownSize::Exact { bytes: 4_096 }))),
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -314,6 +326,65 @@ fn an_operation_parked_on_a_clash_says_which_clash_and_how_to_answer_it() {
 }
 
 #[test]
+fn a_compared_clash_says_it_is_comparable_and_what_the_comparison_found() {
+    use cmdr_operations::{ConflictCompareStatus, ConflictCompareVerdict};
+    let mut conflict = clash(2, Some(KnownSize::Exact { bytes: 2_048 }));
+    conflict.comparable = true;
+    let row = |status| OperationRow {
+        snapshot: snapshot("op-1", LifecycleStatus::Running),
+        progress: None,
+        pending_conflict: Some(conflict.clone()),
+        pending_conflict_compare: status,
+        tree: None,
+        pending_sources_gone: None,
+        pending_locked_sources: None,
+    };
+    let status = |verdict| {
+        Some(ConflictCompareStatus {
+            conflict_id: ConflictId(2),
+            bytes_compared: 1_024,
+            total_bytes: Some(2_048),
+            verdict,
+        })
+    };
+
+    let never_compared = build_operations_yaml(&[row(None)], 12_000);
+    assert!(never_compared.contains("comparable: true"), "yaml: {never_compared}");
+    assert!(!never_compared.contains("compare:"), "yaml: {never_compared}");
+    assert!(
+        never_compared.contains("skipIdenticalFromNow"),
+        "yaml: {never_compared}"
+    );
+
+    // Read apart from the clash: a comparison naming another clash isn't this one's.
+    let other_clash = status(None).map(|status| ConflictCompareStatus {
+        conflict_id: ConflictId(3),
+        ..status
+    });
+    let elsewhere = build_operations_yaml(&[row(other_clash)], 12_000);
+    assert!(!elsewhere.contains("compare:"), "yaml: {elsewhere}");
+
+    let running = build_operations_yaml(&[row(status(None))], 12_000);
+    assert!(running.contains("bytesCompared: 1024"), "yaml: {running}");
+    assert!(running.contains("totalBytes: 2048"), "yaml: {running}");
+    assert!(running.contains("verdict: running"), "yaml: {running}");
+
+    for (verdict, expected) in [
+        (ConflictCompareVerdict::Same, "verdict: same"),
+        (ConflictCompareVerdict::Differs, "verdict: differs"),
+        (ConflictCompareVerdict::Cancelled, "verdict: cancelled"),
+        (
+            serde_json::from_value(serde_json::json!({ "type": "unreadable", "side": "destination" }))
+                .expect("the wire shape of an unreadable verdict"),
+            "verdict: unreadable (destination side)",
+        ),
+    ] {
+        let yaml = build_operations_yaml(&[row(status(Some(verdict)))], 12_000);
+        assert!(yaml.contains(expected), "{expected}; yaml: {yaml}");
+    }
+}
+
+#[test]
 fn a_look_alike_clash_says_the_names_only_look_the_same() {
     // The two paths print identically, so without the flag an agent can't tell
     // that an overwrite lands on an entry spelled another way.
@@ -325,6 +396,7 @@ fn a_look_alike_clash_says_the_names_only_look_the_same() {
         snapshot: snapshot("op-1", LifecycleStatus::Running),
         progress: None,
         pending_conflict: Some(conflict),
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -343,6 +415,7 @@ fn a_refused_name_says_so_and_how_to_answer_it() {
         snapshot: snapshot("op-1", LifecycleStatus::Running),
         progress: None,
         pending_conflict: Some(conflict),
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -361,6 +434,7 @@ fn a_size_the_backend_could_not_read_says_unknown_rather_than_zero() {
         snapshot: snapshot("op-1", LifecycleStatus::Running),
         progress: None,
         pending_conflict: Some(clash(1, None)),
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -378,6 +452,7 @@ fn a_partly_counted_folder_size_reads_as_a_floor() {
         snapshot: snapshot("op-1", LifecycleStatus::Running),
         progress: None,
         pending_conflict: Some(clash(1, Some(KnownSize::AtLeast { bytes: 12_288 }))),
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -395,6 +470,7 @@ fn a_queued_operation_asking_about_sources_that_left_says_how_many_and_how_to_an
         snapshot: snapshot("op-1", LifecycleStatus::Running),
         progress: None,
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: Some(WriteSourcesGoneEvent {
             operation_id: "op-1".to_string(),
@@ -423,6 +499,7 @@ fn a_move_asking_about_locked_items_says_how_many_and_how_to_answer() {
         snapshot: snapshot("op-1", LifecycleStatus::Running),
         progress: None,
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: Some(WriteLockedSourcesEvent {
@@ -455,6 +532,7 @@ fn a_retained_failure_says_why_it_stopped() {
         snapshot: failed,
         progress: None,
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -470,6 +548,7 @@ fn a_live_operation_carries_no_error_line() {
         snapshot: snapshot("op-1", LifecycleStatus::Running),
         progress: None,
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -483,6 +562,7 @@ fn an_operation_that_is_not_asking_anything_carries_no_conflict_block() {
         snapshot: snapshot("op-1", LifecycleStatus::Running),
         progress: None,
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -504,6 +584,7 @@ fn stalled_row(waiting_on: TransferWaitReason, still_for_seconds: u32, in_flight
             in_flight,
         )),
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -582,6 +663,7 @@ fn a_backend_that_cannot_classify_its_wait_says_nothing_rather_than_moving() {
         snapshot: snapshot("op-1", LifecycleStatus::Running),
         progress: Some(progress("op-1", LifecycleStatus::Running, 50 * mb, 100 * mb, 2, 4)),
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,
@@ -599,6 +681,7 @@ fn scanning_op_has_no_bogus_numbers() {
         snapshot: snapshot("op-scan", LifecycleStatus::Running),
         progress: Some(scanning),
         pending_conflict: None,
+        pending_conflict_compare: None,
         tree: None,
         pending_sources_gone: None,
         pending_locked_sources: None,

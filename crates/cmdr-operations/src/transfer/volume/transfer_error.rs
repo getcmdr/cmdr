@@ -285,6 +285,17 @@ impl PathedVolumeError {
         }
     }
 
+    /// The cancel that ended a clash at `dest_path`, as the walk and the
+    /// drivers expect it: `VolumeError::Cancelled`, which the post-loop
+    /// reclassifies as a cancel.
+    pub(super) fn cancelled_at(dest_path: &AppPath) -> Self {
+        Self::new(
+            PathRole::Destination,
+            dest_path,
+            VolumeError::Cancelled("Operation cancelled by user".into()),
+        )
+    }
+
     /// Labels a failed landing (a staged write's rename, a safe-replace's
     /// swap) with the destination name the new bytes were meant to take. It
     /// is entirely the destination's, and its `aftermath` says where the bytes

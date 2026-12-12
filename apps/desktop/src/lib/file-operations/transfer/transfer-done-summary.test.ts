@@ -35,6 +35,27 @@ describe('doneSkippedLine', () => {
   it('says nothing about skips that didn’t happen', () => {
     expect(doneSkippedLine(event({ filesSkipped: 0 }))).toBeNull()
   })
+
+  it('says when every skip held the same contents as the file already there', () => {
+    expect(doneSkippedLine(event({ filesSkipped: 1_204, filesSkippedIdentical: 1_204 }))).toBe(
+      'Skipped 1,204 files that already existed with the same contents',
+    )
+    expect(doneSkippedLine(event({ filesSkipped: 1, filesSkippedIdentical: 1 }))).toBe(
+      'Skipped 1 file that already existed with the same contents',
+    )
+  })
+
+  it('names how many of the skips were identical when only some were', () => {
+    expect(doneSkippedLine(event({ filesSkipped: 12, filesSkippedIdentical: 5 }))).toBe(
+      'Skipped 12 files that already existed, 5 with the same contents',
+    )
+  })
+
+  it('reads an absent or zero identical count as the plain line', () => {
+    expect(doneSkippedLine(event({ filesSkipped: 12, filesSkippedIdentical: 0 }))).toBe(
+      'Skipped 12 files that already existed',
+    )
+  })
 })
 
 describe('doneFigures', () => {

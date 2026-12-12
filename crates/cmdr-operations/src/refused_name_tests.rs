@@ -33,6 +33,7 @@ impl OperationEventSink for AnsweringSink {
             ConflictResolutionResponse {
                 resolution: self.resolution,
                 apply_to_all: self.apply_to_all,
+                skip_identical_from_now: false,
             },
         );
     }

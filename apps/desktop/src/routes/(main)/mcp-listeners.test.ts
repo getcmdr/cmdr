@@ -452,6 +452,17 @@ describe('MCP write dispatches tag initiator: aiClient', () => {
     })
   })
 
+  it('mcp-copy and mcp-move forward an agent’s skipIdentical, and only a boolean one', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const handlers = await setupWithHandlers(dispatch)
+
+    getHandler(handlers, 'mcp-copy')({ payload: { pane: 'left', skipIdentical: true } })
+    getHandler(handlers, 'mcp-move')({ payload: { pane: 'left', skipIdentical: 'yes' } })
+
+    expect(dispatch).toHaveBeenNthCalledWith(1, 'file.copy', expect.objectContaining({ skipIdentical: true }))
+    expect(dispatch).toHaveBeenNthCalledWith(2, 'file.move', expect.objectContaining({ skipIdentical: undefined }))
+  })
+
   it('mcp-compress forwards initiator (no onConflict for compress)', async () => {
     const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
     const handlers = await setupWithHandlers(dispatch)

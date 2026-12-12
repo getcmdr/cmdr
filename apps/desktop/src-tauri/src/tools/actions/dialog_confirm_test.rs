@@ -385,6 +385,25 @@ async fn a_named_policy_rides_the_press() {
 }
 
 #[tokio::test]
+async fn skip_identical_rides_the_press_only_when_named() {
+    let app = app_with_stores();
+    let handle = app.handle().clone();
+    handle.state::<SoftDialogTracker>().open(TRANSFER.to_string());
+    let seen = answer_confirm(&handle, TRANSFER, json!({ "ok": true, "operationId": "op-1" }));
+    execute_dialog_confirm(&handle, &json!({ "type": TRANSFER }))
+        .await
+        .unwrap_or_else(|e| panic!("{}", e.message));
+    assert!(seen.lock().expect("unpoisoned")[0].get("skipIdentical").is_none());
+
+    handle.state::<SoftDialogTracker>().open(TRANSFER.to_string());
+    let seen = answer_confirm(&handle, TRANSFER, json!({ "ok": true, "operationId": "op-1" }));
+    execute_dialog_confirm(&handle, &json!({ "type": TRANSFER, "skipIdentical": true }))
+        .await
+        .unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!(seen.lock().expect("unpoisoned")[0]["skipIdentical"], json!(true));
+}
+
+#[tokio::test]
 async fn a_bad_policy_refuses_whatever_the_dialog() {
     let app = app_with_stores();
     let handle = app.handle().clone();

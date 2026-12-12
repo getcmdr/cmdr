@@ -13,6 +13,7 @@
 
 mod cleanup;
 mod conflict;
+mod conflict_identical;
 mod copy;
 mod copy_concurrent;
 mod copy_concurrent_source;

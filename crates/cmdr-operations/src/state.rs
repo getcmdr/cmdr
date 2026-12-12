@@ -123,6 +123,10 @@ pub struct WriteOperationState {
     /// child alike — so `enrich_progress` can do the subtraction in ONE place.
     skipped_files: AtomicUsize,
     skipped_bytes: AtomicU64,
+    /// Of the skips, how many were files whose destination already held the
+    /// same bytes (skip identical): the completion's `files_skipped_identical`.
+    /// The skip itself is counted wherever every skip is.
+    skipped_identical: AtomicUsize,
     /// `true` once a reversal that DRAINS the progress bar has started. Set by
     /// the in-flight reversals; left `false` for the history dialog's, whose bar
     /// fills. See [`ReversalBar`].
@@ -378,6 +382,7 @@ impl WriteOperationState {
             estimator: std::sync::Mutex::new(EtaEstimator::new()),
             skipped_files: AtomicUsize::new(0),
             skipped_bytes: AtomicU64::new(0),
+            skipped_identical: AtomicUsize::new(0),
             reversal_drains: AtomicBool::new(false),
             backend_cancel,
             backend_abort: CancellationToken::new(),
@@ -673,6 +678,18 @@ impl WriteOperationState {
     pub fn note_skipped(&self, files: usize, bytes: u64) {
         self.skipped_files.fetch_add(files, Ordering::Relaxed);
         self.skipped_bytes.fetch_add(bytes, Ordering::Relaxed);
+    }
+
+    /// Records one file skipped because its destination already held the same
+    /// bytes. The skip is still reported as a skip; this is which kind.
+    pub(crate) fn note_skipped_identical(&self) {
+        self.skipped_identical.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// How many files this operation skipped as identical
+    /// (`WriteCompleteEvent::files_skipped_identical`).
+    pub(crate) fn skipped_identical(&self) -> usize {
+        self.skipped_identical.load(Ordering::Relaxed)
     }
 
     /// What this operation has skipped so far: `(files, bytes)`.

@@ -21,8 +21,10 @@
     import { conflictPolicyFromMcpName } from './conflict-policy'
     import {
         dispatchedConflictPolicy,
+        dispatchedSkipIdentical,
         overwriteNoteReach,
         readRememberedConflictPolicy,
+        readRememberedSkipIdentical,
         rememberConflictPolicy,
         rememberStartsTicked,
         type ConflictPolicySource,
@@ -99,6 +101,8 @@
         destVolumeId: string
         /** An MCP caller's `onConflict`: the policy this dialog opens on, as a preset. */
         presetOnConflict?: string
+        /** An MCP caller's `skipIdentical`: what the "Skip identical files" box opens on, as a preset. */
+        presetSkipIdentical?: boolean
         /** Who to name when this opened by itself under the arming guard (`ModalDialog`). */
         startedBy?: ToolInitiator
         /**
@@ -135,6 +139,7 @@
         // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Part of Props interface, used by parent
         destVolumeId,
         presetOnConflict,
+        presetSkipIdentical,
         startedBy,
         newName,
         queuedKey,
@@ -228,8 +233,15 @@
     const savedConflictPolicy = readRememberedConflictPolicy()
     let conflictPolicy = $state<ConflictResolution>(presetConflictPolicy ?? savedConflictPolicy)
     let conflictPolicySource = $state<ConflictPolicySource>(presetConflictPolicy ? 'preset' : 'remembered')
+    // "Skip identical files": starts on the saved choice (or an MCP caller's preset), and
+    // "Remember this choice" saves it too, unless an agent set it.
+    const savedSkipIdentical = readRememberedSkipIdentical()
+    let skipIdentical = $state(presetSkipIdentical ?? savedSkipIdentical)
+    let skipIdenticalSource = $state<ConflictPolicySource>(presetSkipIdentical === undefined ? 'remembered' : 'preset')
     // "Remember this choice": ticked when a choice is saved; a confirm saves by it.
-    let rememberConflictChoice = $state(rememberStartsTicked(savedConflictPolicy))
+    let rememberConflictChoice = $state(
+        rememberStartsTicked({ policy: savedConflictPolicy, skipIdentical: savedSkipIdentical }),
+    )
 
     // "skip system clutter files" (#314): starts from the setting, and is always a one-off
     // override for this operation (flipping it never writes the setting; the link opens it).
@@ -720,6 +732,8 @@
         rememberConflictPolicy({
             policy: conflictPolicy,
             source: conflictPolicySource,
+            skipIdentical: dispatchedSkipIdentical({ policy: conflictPolicy, skipIdentical }),
+            skipIdenticalSource,
             remember: rememberConflictChoice,
             choiceVisible: conflictChoiceVisible,
             operationType: activeOperationType,
@@ -793,6 +807,12 @@
             volumeId: targetVolumeId,
             previewId,
             conflictResolution: commitConflictPolicy(),
+            // Only ever skips, so it goes out even while unseen. A rename moves its one item, and a
+            // compress makes a new archive: neither has anything to compare.
+            skipIdentical:
+                !isRenameMode &&
+                activeOperationType !== 'compress' &&
+                dispatchedSkipIdentical({ policy: dispatchPolicy, skipIdentical }),
             operationType: activeOperationType,
             preKnownConflicts: conflicts.conflictNames,
             // Rename mode shows no toggle: a rename leaves nothing out, whatever the default.
@@ -819,6 +839,10 @@
         if (policy !== undefined) {
             conflictPolicy = policy
             conflictPolicySource = 'explicit'
+        }
+        if (options?.skipIdentical !== undefined) {
+            skipIdentical = options.skipIdentical
+            skipIdenticalSource = 'explicit'
         }
         return (await handleConfirm(options)) ? 'pressed' : 'notStarted'
     })
@@ -1131,6 +1155,11 @@
             remember={rememberConflictChoice}
             onRememberChange={(remember: boolean) => {
                 rememberConflictChoice = remember
+            }}
+            {skipIdentical}
+            onSkipIdenticalChange={(checked: boolean) => {
+                skipIdentical = checked
+                skipIdenticalSource = 'picked'
             }}
             {rememberedOverwriteReach}
             overwriteNoteIsPreset={conflictPolicySource === 'preset'}

@@ -440,6 +440,7 @@ async fn answering_a_deep_prompt_frees_a_driver_queued_behind_it() {
                 ConflictResolutionResponse {
                     resolution: ConflictResolution::Skip,
                     apply_to_all: true,
+                    skip_identical_from_now: false,
                 },
             );
         }
@@ -578,6 +579,7 @@ async fn a_task_failing_while_the_driver_is_queued_behind_a_deep_prompt_still_fr
                 ConflictResolutionResponse {
                     resolution: ConflictResolution::Skip,
                     apply_to_all: true,
+                    skip_identical_from_now: false,
                 },
             );
         }

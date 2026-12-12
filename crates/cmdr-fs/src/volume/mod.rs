@@ -2677,6 +2677,7 @@ mod child_name;
 mod connection;
 mod connection_cell;
 mod connection_reporter;
+pub mod content_compare;
 pub mod descent;
 pub mod dot_dot;
 mod entry_kind;
@@ -2792,6 +2793,8 @@ mod capabilities_test;
 mod connection_cell_test;
 #[cfg(test)]
 mod connection_reporter_test;
+#[cfg(test)]
+mod content_compare_test;
 #[cfg(test)]
 mod entry_kind_test;
 #[cfg(test)]

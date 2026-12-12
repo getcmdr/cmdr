@@ -324,6 +324,7 @@ impl crate::Operations {
                         operation_type: WriteOperationType::Rename,
                         files_processed: rows_for_task.len(),
                         files_skipped: run.skipped(),
+                        files_skipped_identical: 0,
                         bytes_processed: 0,
                         appeared_during_move: None,
                         top_level_skipped: None,

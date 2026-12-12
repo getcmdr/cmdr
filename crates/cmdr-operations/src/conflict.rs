@@ -12,6 +12,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use super::conflict_compare::{LocalClash, identical_for_skip_blocking, skip_identical_on};
+use super::conflict_compare_cell::identical_candidate;
+use super::conflict_slot::ConflictResolutionResponse;
 use super::error_classification::classify_io_error;
 use super::event_sinks::OperationEventSink;
 use super::host::EngineHost;
@@ -108,6 +111,10 @@ pub(super) struct ApplyToAll {
     same_kind: Option<ConflictResolution>,
     file_over_folder: Option<ConflictResolution>,
     folder_over_file: Option<ConflictResolution>,
+    /// A person asked, on an answer, to skip every later clash whose two files
+    /// hold the same bytes (`ConflictResolutionResponse::skip_identical_from_now`).
+    /// Shape-free: it only ever applies to two plain files.
+    skip_identical: bool,
     /// `false` until the first clash (any kind) has been resolved. Used to
     /// decide whether a "* all" choice in a cross-type dialog should spread to
     /// the same-kind bucket — only if that clash was the very first one the
@@ -123,6 +130,11 @@ impl ApplyToAll {
     pub(super) const fn blanket(&self) -> Option<ConflictResolution> {
         self.same_kind
     }
+
+    /// Whether a person latched "skip identical" on an answer.
+    pub(super) const fn skips_identical(&self) -> bool {
+        self.skip_identical
+    }
 }
 
 /// Records a person's answer AND reports the policy it latched, if any: every
@@ -131,10 +143,12 @@ pub(super) fn record_answer(
     state: &WriteOperationState,
     latches: &mut ApplyToAll,
     kind: ClashKind,
-    resolution: ConflictResolution,
-    apply_to_all: bool,
+    response: &ConflictResolutionResponse,
 ) {
-    apply_to_all_record(latches, kind, resolution, apply_to_all);
+    apply_to_all_record(latches, kind, response.resolution, response.apply_to_all);
+    if response.skip_identical_from_now {
+        latches.skip_identical = true;
+    }
     if let Some(policy) = latches.blanket() {
         state.conflict_policy.latch(policy);
     }
@@ -399,8 +413,19 @@ pub(super) fn resolve_conflict(
     // real directory is a cross-type clash. `dest_meta` follows links and would
     // call that pair folder-on-folder, which is the one answer that walks into
     // the link. `validation::is_real_directory` holds the why.
-    let destination_is_real_dir = fs::symlink_metadata(dest_path).map(|m| m.is_dir()).ok();
+    let dest_entry = fs::symlink_metadata(dest_path);
+    let destination_is_real_dir = dest_entry.as_ref().map(|m| m.is_dir()).ok();
     let kind = ClashKind::of(incoming, destination_is_real_dir);
+    // The volumes both ends live on, for the prompt (a compare window opens
+    // them) and for reading the two files.
+    let (source_volume_id, destination_volume_id) = state.scope().local_ids_for(source, Some(dest_path));
+    let read_sides = LocalClash {
+        source: (source, source_meta),
+        destination: (dest_path, dest_entry.as_ref().ok(), dest_meta),
+        incoming_leaf: incoming == IncomingItem::Leaf,
+        volume_ids: (source_volume_id, destination_volume_id),
+    }
+    .readable_sides(state);
 
     // Determine effective conflict resolution. A policy nobody looked at per
     // item — the config's, or a same-kind "* all" reaching across types — never
@@ -420,6 +445,30 @@ pub(super) fn resolve_conflict(
         state.expected_targets.is_none(),
         "the local engine runs no target binding"
     );
+    // Two files holding the same bytes are skipped before anyone is asked, when
+    // the operation skips identical files (`conflict_compare.rs`).
+    if resolution != ConflictResolution::Skip
+        && skip_identical_on(config.skip_identical, apply_to_all_resolution.skips_identical())
+        && let Some(sides) = identical_candidate(read_sides.clone())
+    {
+        match identical_for_skip_blocking(state, &sides) {
+            None => {
+                return Err(WriteOperationError::Cancelled {
+                    message: "Operation cancelled by user".into(),
+                });
+            }
+            Some(true) => {
+                state.note_skipped_identical();
+                log::info!(
+                    target: "conflict_resolution",
+                    "skipping {}: the destination already holds the same bytes",
+                    LogPrivate::path(dest_path)
+                );
+                return Ok(None);
+            }
+            Some(false) => {}
+        }
+    }
 
     match resolution {
         ConflictResolution::Stop => {
@@ -467,9 +516,13 @@ pub(super) fn resolve_conflict(
             // clash this operation has already left behind can't decide the
             // next one.
             let (tx, rx) = tokio::sync::oneshot::channel();
-            let event = state.conflict_slot.arm(tx, |conflict_id| {
-                build_conflict_event(operation_id, conflict_id, &source_side, &destination_side)
-            });
+            let prompt = |conflict_id| {
+                let mut event = build_conflict_event(operation_id, conflict_id, &source_side, &destination_side);
+                event.source_volume_id = Some(source_volume_id.to_owned());
+                event.destination_volume_id = Some(destination_volume_id.to_owned());
+                event
+            };
+            let event = state.conflict_slot.arm_with(tx, read_sides, prompt);
             let event_conflict_id = event.conflict_id;
 
             // The operation has parked on a person, and from here it emits
@@ -509,13 +562,7 @@ pub(super) fn resolve_conflict(
                     // Save the original (unreduced) variant under the right bucket so
                     // subsequent conflicts re-evaluate the conditional variants against
                     // their own metadata, not the file that originally prompted.
-                    record_answer(
-                        state,
-                        apply_to_all_resolution,
-                        kind,
-                        response.resolution,
-                        response.apply_to_all,
-                    );
+                    record_answer(state, apply_to_all_resolution, kind, &response);
                     // Hold the answer to what it can consent to at this shape,
                     // then reduce conditional variants to Overwrite / Skip
                     // against this file's already-fetched metadata, and apply.
@@ -776,6 +823,9 @@ fn build_conflict_event(
         destination_is_directory: destination.is_directory,
         destination_is_look_alike: is_look_alike_clash(source.path, destination.path),
         refused_name: None,
+        source_volume_id: None,
+        destination_volume_id: None,
+        comparable: false,
     }
 }
 

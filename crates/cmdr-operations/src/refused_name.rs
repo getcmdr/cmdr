@@ -99,6 +99,9 @@ impl RefusedItem<'_> {
             destination_is_directory: false,
             destination_is_look_alike: false,
             refused_name: Some(self.reason),
+            source_volume_id: None,
+            destination_volume_id: None,
+            comparable: false,
         }
     }
 }

@@ -19,6 +19,7 @@ use cmdr_operation_log::types::OpKind;
 use serde::{Deserialize, Serialize};
 
 mod archive_password;
+mod conflict;
 mod errors;
 mod events;
 mod kept_aside;
@@ -28,6 +29,7 @@ mod queue_row;
 mod transfer_leaves;
 pub use archive_password::{ArchivePassword, CompressEncryption};
 pub(crate) use archive_password::{CompressFormat, CompressSettings};
+pub use conflict::*;
 pub use errors::*;
 pub use events::*;
 pub(crate) use kept_aside::*;
@@ -251,31 +253,8 @@ pub struct OperationSnapshot {
 }
 
 // ============================================================================
-// Conflict resolution
+// Space
 // ============================================================================
-
-/// How to handle conflicts when destination files already exist.
-// DEFAULT-OK: the zero value is `Stop`, the most conservative policy there is — it asks
-// the user instead of deciding for them.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum ConflictResolution {
-    /// Stop operation on first conflict (default behavior)
-    #[default]
-    Stop,
-    /// Skip conflicting files, continue with others
-    Skip,
-    /// Overwrite all conflicts
-    Overwrite,
-    /// Rename conflicting files (append " (1)", " (2)", etc.)
-    Rename,
-    /// Overwrite only when the destination is strictly smaller than the source.
-    /// All other conflicts (equal or larger destination, or unknown sizes) are skipped.
-    OverwriteSmaller,
-    /// Overwrite only when the destination is strictly older than the source.
-    /// All other conflicts (equal or newer destination, or unknown timestamps) are skipped.
-    OverwriteOlder,
-}
 
 /// What a copy does when the destination looks too small for it.
 ///
@@ -295,81 +274,6 @@ pub enum SpaceShortfall {
     Refuse,
     /// Skip the check: the person chose to copy anyway.
     Proceed,
-}
-
-/// Which clash an answer is for.
-///
-/// An operation raises many Stop-mode clashes over its life, one at a time, and
-/// the answer to each one travels out through a broadcast event, past a person,
-/// and back through IPC. That round trip can outlast the clash: by the time the
-/// answer arrives the operation may already be parked on the NEXT one. Without
-/// an identity the two are indistinguishable and the late answer silently
-/// decides a question nobody was shown.
-///
-/// So every clash carries one. `ConflictSlot` mints it as it arms, the
-/// `write-conflict` event carries it to every surface, and
-/// `resolve_write_conflict` requires it back. Ids count from 1 per operation;
-/// an answer is only ever matched against the slot of the operation it names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(transparent)]
-pub struct ConflictId(pub u64);
-
-/// What the backend did with one answer to a Stop-mode conflict. Produced by
-/// `conflict_slot::ConflictSlot::answer`.
-///
-/// `write-conflict` broadcasts to every webview, so several surfaces can render
-/// the same prompt and each of them can be answered. Exactly one answer reaches
-/// the parked operation (the slot hands out its sender once, under its lock);
-/// this is how the surfaces that lost learn they lost, and can take their own
-/// prompt down instead of believing they did something.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum ConflictResolutionOutcome {
-    /// This answer reached the parked operation, which carried on with it.
-    Resolved,
-    /// Somebody answered this conflict first. The operation carried on with
-    /// THEIR answer; this one changed nothing.
-    AlreadyResolved,
-    /// This answer names a clash the operation has left behind. It was raised,
-    /// it was settled (by an answer, an apply-to-all latch, or a cancel), and
-    /// the operation has moved on — possibly onto a different clash, which this
-    /// answer must NOT decide. Nothing changed.
-    StaleAnswer,
-    /// The operation is live but isn't waiting on a conflict: it hasn't raised
-    /// one, or a cancel took the pending one away.
-    NoPendingConflict,
-    /// Nothing is registered under this operation id. It settled, it was
-    /// cancelled, or it never existed.
-    UnknownOperation,
-}
-
-/// What the backend did with an answer to "these items are Locked, move them
-/// anyway?". Produced by `locked_sources::answer_locked_sources`.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum LockedSourcesAnswerOutcome {
-    /// The move was waiting on this question and carries on with the answer.
-    Answered,
-    /// The operation is live but isn't asking: somebody answered first, or a
-    /// cancel took the question away.
-    NotAsking,
-    /// Nothing is registered under this operation id.
-    UnknownOperation,
-}
-
-/// What the backend did with "carry on without the sources that left".
-/// Produced by `queued_sources::continue_without_gone_sources`.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum SourcesGoneAnswerOutcome {
-    /// The operation was waiting on this question and carries on with the
-    /// sources that are still there.
-    Continued,
-    /// The operation is live but isn't asking: somebody answered first, or a
-    /// cancel took the question away.
-    NotAsking,
-    /// Nothing is registered under this operation id.
-    UnknownOperation,
 }
 
 // ============================================================================
@@ -629,6 +533,11 @@ pub struct WriteOperationConfig {
     /// out of its destination. See `cmdr_fs::os_junk_files`.
     #[serde(default)]
     pub os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// Skip a file whose destination already holds the same bytes, whatever
+    /// `conflict_resolution` says, before anyone is asked. A move keeps that
+    /// item's source. `false` unless the person asked.
+    #[serde(default)]
+    pub skip_identical: bool,
 }
 
 impl Default for WriteOperationConfig {
@@ -644,6 +553,7 @@ impl Default for WriteOperationConfig {
             space_shortfall: SpaceShortfall::Refuse,
             source_kinds: None,
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            skip_identical: false,
         }
     }
 }
@@ -833,6 +743,10 @@ pub struct VolumeCopyConfig {
     /// out of its destination. See `cmdr_fs::os_junk_files`.
     #[serde(default)]
     pub os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// Skip a file whose destination already holds the same bytes. See
+    /// [`WriteOperationConfig::skip_identical`].
+    #[serde(default)]
+    pub skip_identical: bool,
 }
 
 impl Default for VolumeCopyConfig {
@@ -848,6 +762,7 @@ impl Default for VolumeCopyConfig {
             space_shortfall: SpaceShortfall::Refuse,
             source_kinds: None,
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            skip_identical: false,
         }
     }
 }
@@ -867,6 +782,7 @@ impl From<&WriteOperationConfig> for VolumeCopyConfig {
             space_shortfall: config.space_shortfall,
             source_kinds: config.source_kinds,
             os_junk_files: config.os_junk_files,
+            skip_identical: config.skip_identical,
         }
     }
 }

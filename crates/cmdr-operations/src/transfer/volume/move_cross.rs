@@ -720,6 +720,7 @@ pub async fn move_volumes_with_progress(
                 operation_type: WriteOperationType::Move,
                 files_processed: files_done,
                 files_skipped,
+                files_skipped_identical: state.skipped_identical(),
                 bytes_processed: bytes_done,
                 appeared_during_move: left_in_source.lock_ignore_poison().appeared_during_move(),
                 top_level_skipped: None,

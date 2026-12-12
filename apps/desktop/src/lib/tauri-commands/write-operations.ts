@@ -216,6 +216,20 @@ export const cancelWriteOperation = forwardIpc(() => commands.cancelWriteOperati
  */
 export const resolveWriteConflict = forwardIpc(() => commands.resolveWriteConflict)
 
+/**
+ * Starts comparing the two files of the clash `conflictId` names, while the
+ * person decides (#778). Returns at once; the work reports through
+ * `onWriteConflictCompareProgress` and exactly one `onWriteConflictCompared`.
+ * A refusal is typed (`CompareRefusal`), never thrown.
+ */
+export const compareWriteConflict = forwardIpc(() => commands.compareWriteConflict)
+
+/** Stops a running comparison. `true` when one was running; its verdict then says `cancelled`. */
+export const cancelWriteConflictCompare = forwardIpc(() => commands.cancelWriteConflictCompare)
+
+/** Where comparing the pending clash's files stands, for a surface that arrives after the events. */
+export const pendingWriteConflictCompare = forwardIpc(() => commands.pendingWriteConflictCompare)
+
 // ============================================================================
 // Write operation event helpers
 // ============================================================================
@@ -255,6 +269,12 @@ export const onWriteConflict = listenEvent(() => events.writeConflict)
  * be parked on the next one.
  */
 export const onWriteConflictResolved = listenEvent(() => events.writeConflictResolved)
+
+/** Comparing a clash's files moved on. Throttled by the engine; names its clash. */
+export const onWriteConflictCompareProgress = listenEvent(() => events.writeConflictCompareProgress)
+
+/** Comparing a clash's files ended: exactly one per started comparison, naming its clash. */
+export const onWriteConflictCompared = listenEvent(() => events.writeConflictCompared)
 
 /** Emitted as each top-level source item finishes, for gradual deselection. */
 export const onWriteSourceItemDone = listenEvent(() => events.writeSourceItemDone)

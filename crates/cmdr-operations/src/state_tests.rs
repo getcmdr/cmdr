@@ -607,7 +607,7 @@ async fn resolve_write_conflict_delivers_response_to_waiter() {
     let clash = op.state().conflict_slot.arm(tx, placeholder_conflict).conflict_id;
 
     assert_eq!(
-        engine.resolve_write_conflict(op.id(), clash, ConflictResolution::Overwrite, true),
+        engine.resolve_write_conflict(op.id(), clash, ConflictResolution::Overwrite, true, false),
         ConflictResolutionOutcome::Resolved
     );
 
@@ -627,11 +627,11 @@ async fn a_second_answer_to_one_conflict_is_reported_as_already_resolved() {
     let clash = op.state().conflict_slot.arm(tx, placeholder_conflict).conflict_id;
 
     assert_eq!(
-        engine.resolve_write_conflict(op.id(), clash, ConflictResolution::Overwrite, false),
+        engine.resolve_write_conflict(op.id(), clash, ConflictResolution::Overwrite, false, false),
         ConflictResolutionOutcome::Resolved
     );
     assert_eq!(
-        engine.resolve_write_conflict(op.id(), clash, ConflictResolution::Skip, true),
+        engine.resolve_write_conflict(op.id(), clash, ConflictResolution::Skip, true, false),
         ConflictResolutionOutcome::AlreadyResolved
     );
 
@@ -656,7 +656,7 @@ async fn an_answer_for_a_retired_conflict_is_refused_and_reported_as_stale() {
     let (first_tx, first_rx) = tokio::sync::oneshot::channel::<ConflictResolutionResponse>();
     let first = op.state().conflict_slot.arm(first_tx, placeholder_conflict).conflict_id;
     assert_eq!(
-        engine.resolve_write_conflict(op.id(), first, ConflictResolution::Overwrite, false),
+        engine.resolve_write_conflict(op.id(), first, ConflictResolution::Overwrite, false, false),
         ConflictResolutionOutcome::Resolved
     );
     first_rx.await.expect("the first clash gets its own answer");
@@ -666,7 +666,7 @@ async fn an_answer_for_a_retired_conflict_is_refused_and_reported_as_stale() {
     op.state().conflict_slot.arm(second_tx, placeholder_conflict);
 
     assert_eq!(
-        engine.resolve_write_conflict(op.id(), first, ConflictResolution::Skip, true),
+        engine.resolve_write_conflict(op.id(), first, ConflictResolution::Skip, true, false),
         ConflictResolutionOutcome::StaleAnswer,
         "an answer naming the retired clash must not be reported as resolving anything"
     );
@@ -683,7 +683,7 @@ fn resolve_write_conflict_on_an_operation_with_no_conflict_says_so() {
     let op = install_state(&engine, "resolve-no-conflict", OperationIntent::Running);
     // The operation is live but has never raised a conflict.
     assert_eq!(
-        engine.resolve_write_conflict(op.id(), ConflictId(1), ConflictResolution::Skip, false),
+        engine.resolve_write_conflict(op.id(), ConflictId(1), ConflictResolution::Skip, false, false),
         ConflictResolutionOutcome::NoPendingConflict
     );
 }
@@ -698,6 +698,7 @@ fn resolve_write_conflict_on_an_unknown_operation_says_so() {
             &OperationId::from("resolve-gone"),
             ConflictId(1),
             ConflictResolution::Skip,
+            false,
             false
         ),
         ConflictResolutionOutcome::UnknownOperation
@@ -715,7 +716,7 @@ fn cancelling_takes_the_pending_conflict_away() {
 
     assert!(!op.state().conflict_slot.is_awaiting());
     assert_eq!(
-        engine.resolve_write_conflict(op.id(), clash, ConflictResolution::Skip, false),
+        engine.resolve_write_conflict(op.id(), clash, ConflictResolution::Skip, false, false),
         ConflictResolutionOutcome::NoPendingConflict
     );
 }

@@ -213,6 +213,7 @@ pub(super) async fn drive(op: Admitted) {
             operation_type: WriteOperationType::Sync,
             files_processed: tally.done + tally.skipped + tally.failed,
             files_skipped: tally.skipped,
+            files_skipped_identical: 0,
             bytes_processed: tally.bytes,
             appeared_during_move: None,
             top_level_skipped: None,

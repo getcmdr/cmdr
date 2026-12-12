@@ -26,6 +26,8 @@ The full text of each, with its why: DETAILS § "Must-knows, in full".
   PERSON owes the `human_wait.rs` clock AND `announce_human_wait`.
 - **`write-conflict` takes an `ArmedConflict`**; ❌ the dispatch mutex never spans a write; ❌ never fuse
   `AlreadyResolved`, `StaleAnswer`, or `NoPendingConflict`.
+- **Comparing a clash's files goes through `conflict_compare.rs`**: sides kept in the slot, ❌ never on the wire; skip
+  identical is a modifier, ❌ never a `ConflictResolution` variant.
 - **Crossing types takes a person's consent, per SHAPE** (`conflict::resolution_for_clash`); ❌ never reduce a
   conditional before it.
 - **A clash with an entry THIS op placed is skipped, never replaced** (`placed_entries.rs`; Rename keeps both). Every

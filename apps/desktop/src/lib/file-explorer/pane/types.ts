@@ -134,13 +134,15 @@ export interface CopyPathBetweenPanesArgs {
  * Shared args for the copy / move / compress dialog openers. Used by
  * `ExplorerAPI.openCopyDialog` / `.openMoveDialog` / `.openCompressDialog`.
  * `pane` is the source, defaulting to the focused one. `onConflict` is an MCP
- * policy name the dialog opens on as a preset (`remembered-conflict-policy.ts`).
+ * policy name the dialog opens on as a preset (`remembered-conflict-policy.ts`), and
+ * `skipIdentical` presets its "Skip identical files" box the same way.
  * `mcpRequestId` is the round trip that asked: the opener answers it when the
  * dialog is up, or says why nothing opened.
  */
 export interface OpenTransferDialogArgs {
   pane?: 'left' | 'right'
   onConflict?: string
+  skipIdentical?: boolean
   mcpRequestId?: string
   initiator: Initiator
   /** It opened by itself, so it must arm before a keystroke can touch it (`ModalDialog`). */

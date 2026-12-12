@@ -156,7 +156,7 @@ describe('OperationConflictDialog', () => {
     const skipAll = buttons.find((b) => buttonLabel(b) === 'Skip all')
     skipAll?.click()
 
-    expect(resolveConflictPrompt).toHaveBeenCalledWith('skip', true)
+    expect(resolveConflictPrompt).toHaveBeenCalledWith('skip', true, undefined)
   })
 
   it('offers Rollback for a copy the backend can reverse, and asks before it deletes anything', () => {
@@ -270,7 +270,7 @@ describe('OperationConflictDialog answered from the keyboard', () => {
     press(host, { key: 'a', code: 'KeyA' })
 
     expect(resolveConflictPrompt).toHaveBeenCalledTimes(1)
-    expect(resolveConflictPrompt).toHaveBeenCalledWith('overwrite', true)
+    expect(resolveConflictPrompt).toHaveBeenCalledWith('overwrite', true, undefined)
   })
 
   it('skips on Enter', () => {
@@ -278,7 +278,7 @@ describe('OperationConflictDialog answered from the keyboard', () => {
     const host = renderArmed()
 
     press(host, { key: 'Enter', code: 'Enter' })
-    expect(resolveConflictPrompt).toHaveBeenCalledWith('skip', false)
+    expect(resolveConflictPrompt).toHaveBeenCalledWith('skip', false, undefined)
   })
 
   it('cancels on Escape, keeping what was written', () => {

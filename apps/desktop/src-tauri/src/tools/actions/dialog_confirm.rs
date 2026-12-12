@@ -140,6 +140,13 @@ pub async fn execute_dialog_confirm<R: Runtime>(app: &AppHandle<R>, params: &Val
             if let Some(policy) = on_conflict.filter(|_| dialog_type == TRANSFER) {
                 payload["onConflict"] = policy.into();
             }
+            if let Some(skip_identical) = params
+                .get("skipIdentical")
+                .and_then(Value::as_bool)
+                .filter(|_| dialog_type == TRANSFER)
+            {
+                payload["skipIdentical"] = skip_identical.into();
+            }
             if background {
                 payload["startInBackground"] = true.into();
             }

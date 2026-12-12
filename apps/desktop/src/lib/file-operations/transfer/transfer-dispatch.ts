@@ -33,6 +33,7 @@ import { pluralize } from '#lib/utils/pluralize.js'
 import { logLevelFor } from './transfer-error-log-level'
 import { writeErrorForLog } from './write-error-for-log'
 import { OS_JUNK_FILES_SETTING, defaultOsJunkFiles } from './os-junk-files'
+import { readRememberedSkipIdentical } from './remembered-conflict-policy'
 
 const log = getAppLogger('transferProgress')
 
@@ -59,6 +60,9 @@ export interface TransferDispatchConfig {
    *  said. Absent (nobody saw the toggle), the `fileOperations.osJunkFiles` default
    *  decides (`os-junk-files.ts`). */
   osJunkFiles?: OsJunkFiles
+  /** Copy and move: skip a clashing file whose contents match the one already there, as the
+   *  dialog's box said. Absent (nobody saw the box), `fileOperations.skipIdenticalFiles` decides. */
+  skipIdentical?: boolean
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
   /** Compress only: the password the new zip is locked with; absent means unencrypted.
@@ -206,6 +210,13 @@ function resolveOsJunkFiles(config: TransferDispatchConfig): OsJunkFiles {
   return config.osJunkFiles ?? defaultOsJunkFiles(getSetting(OS_JUNK_FILES_SETTING))
 }
 
+/** The box's answer, or for a confirm nobody saw, the remembered choice. A rename moves its one
+ *  item under a new name, so it compares nothing. */
+function resolveSkipIdentical(config: TransferDispatchConfig): boolean {
+  if (config.newName !== undefined) return false
+  return config.skipIdentical ?? readRememberedSkipIdentical()
+}
+
 /** Starts the operation and resolves with the id the backend gave it. Rejects
  *  with the backend's structured `WriteOperationError` on a validation failure. */
 export function dispatchTransferOperation(config: TransferDispatchConfig): Promise<{ operationId: string }> {
@@ -216,6 +227,7 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
   // copies.
   const compressionLevel = getSetting('behavior.archiveCompressionLevel')
   const osJunkFiles = resolveOsJunkFiles(config)
+  const skipIdentical = resolveSkipIdentical(config)
   const sourceKinds = sourceKindsOf(config)
 
   if (config.operationType === 'trash') {
@@ -245,6 +257,7 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
       compressionLevel,
       sourceKinds,
       osJunkFiles,
+      skipIdentical,
     }
     // A rename that copies, confirmed in the Move dialog: one source, one volume.
     if (config.newName !== undefined) {
@@ -281,6 +294,7 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
         destinationName: config.destinationName,
         sourceKinds,
         osJunkFiles,
+        skipIdentical,
       },
       config.initiator,
     )
@@ -316,6 +330,7 @@ function dispatchCopy(
       spaceShortfall: config.spaceShortfall ?? 'refuse',
       sourceKinds,
       osJunkFiles,
+      skipIdentical: resolveSkipIdentical(config),
     },
     config.initiator,
   )

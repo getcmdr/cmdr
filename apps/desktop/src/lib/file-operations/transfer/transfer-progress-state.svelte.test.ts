@@ -137,6 +137,7 @@ describe('createTransferProgressState: progress + complete', () => {
       {
         filesProcessed: 5,
         filesSkipped: 1,
+        filesSkippedIdentical: 0,
         bytesProcessed: 999,
         appearedDuringMove: null,
         topLevelSkipped: null,
@@ -384,7 +385,7 @@ describe('createTransferProgressState: conflict resolution', () => {
     expect(state.conflict).not.toBeNull()
 
     await state.handleConflictResolution('skip', true)
-    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'skip', true)
+    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'skip', true, false)
     expect(state.conflict).toBeNull()
   })
 
@@ -393,7 +394,7 @@ describe('createTransferProgressState: conflict resolution', () => {
     if (!listeners.conflict) throw new Error('conflict subscriber never registered')
     listeners.conflict(conflictEvent())
     await state.handleConflictResolution('overwrite', false)
-    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'overwrite', false)
+    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'overwrite', false, false)
     expect(state.conflict).toBeNull()
   })
 
@@ -927,6 +928,7 @@ describe('createTransferProgressState: disposal', () => {
       {
         filesProcessed: 3,
         filesSkipped: 0,
+        filesSkippedIdentical: 0,
         bytesProcessed: 9,
         appearedDuringMove: null,
         topLevelSkipped: null,

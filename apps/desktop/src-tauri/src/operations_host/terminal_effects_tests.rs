@@ -86,6 +86,7 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         operation_type,
         files_processed: 3,
         files_skipped: 0,
+        files_skipped_identical: 0,
         bytes_processed: 30,
         appeared_during_move: None,
         top_level_skipped: None,

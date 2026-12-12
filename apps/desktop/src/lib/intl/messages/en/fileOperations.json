@@ -732,7 +732,7 @@
   },
   "fileOperations.transferDialog.rememberChoice": "Remember this choice",
   "@fileOperations.transferDialog.rememberChoice": {
-    "description": "Checkbox label right under the 'files already exist' options (Skip, Overwrite, and so on) in the copy/move dialog. When checked, copying or moving makes the selected option the one the dialog starts on next time; unchecked, the dialog goes back to asking. Hidden while 'Ask later' is selected. Short control label."
+    "description": "Checkbox label right under the 'files already exist' options (Skip, Overwrite, and so on) in the copy/move dialog. When checked, copying or moving makes the selected option the one the dialog starts on next time; unchecked, the dialog goes back to asking. It remembers the 'Skip identical files' checkbox (fileOperations.transferDialog.skipIdentical) the same way. Hidden while 'Ask later' is selected and that checkbox is off. Short control label."
   },
   "fileOperations.transferDialog.rememberChoiceInfoLabel": "More about “Remember this choice”",
   "@fileOperations.transferDialog.rememberChoiceInfoLabel": {
@@ -745,6 +745,20 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
+    "visibility": "tooltip"
+  },
+  "fileOperations.transferDialog.skipIdentical": "Skip identical files",
+  "@fileOperations.transferDialog.skipIdentical": {
+    "description": "Checkbox under the 'files already exist' options (Skip, Overwrite, and so on) in the copy/move dialog. When checked, a clashing file whose contents are exactly the same as the file already at the destination is left alone, whatever option is picked, and nobody is asked about it. Hidden while 'Skip' is picked, since that skips them anyway. 'Remember this choice' (fileOperations.transferDialog.rememberChoice) remembers it too. Short control label."
+  },
+  "fileOperations.transferDialog.skipIdenticalInfoLabel": "More about “Skip identical files”",
+  "@fileOperations.transferDialog.skipIdenticalInfoLabel": {
+    "description": "Accessible name (read by screen readers) of the ⓘ button beside the 'Skip identical files' checkbox (fileOperations.transferDialog.skipIdentical) in the copy/move dialog. Hovering or focusing it shows fileOperations.transferDialog.skipIdenticalHelp. Quote the checkbox label exactly as translated.",
+    "visibility": "screenReader"
+  },
+  "fileOperations.transferDialog.skipIdenticalHelp": "Before asking about or overwriting a file that’s already there, Cmdr compares the two. When they’re the same, it leaves the file alone. Comparing big files takes a moment.",
+  "@fileOperations.transferDialog.skipIdenticalHelp": {
+    "description": "Tooltip behind the ⓘ beside the 'Skip identical files' checkbox in the copy/move dialog. Explains that Cmdr reads both files (the one being copied and the one already at the destination) and skips the copy when their contents match exactly; reading big files takes some time. 'the two' = those two files.",
     "visibility": "tooltip"
   },
   "fileOperations.transferDialog.typeMismatchWarning": "Some clashes mix a file and a folder by the same name. Overwriting will replace items of a different type, including the entire contents of a folder.",
@@ -1203,6 +1217,19 @@
     "screenshot": "transfer-dialog.png",
     "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
+  "fileOperations.transferProgress.doneSkippedIdentical": "{all, select, yes {{count, plural, one {Skipped {countText} file that already existed with the same contents} other {Skipped {countText} files that already existed with the same contents}}} other {{count, plural, one {Skipped {countText} file that already existed, {identicalText} with the same contents} other {Skipped {countText} files that already existed, {identicalText} with the same contents}}}}",
+  "@fileOperations.transferProgress.doneSkippedIdentical": {
+    "description": "Line in a finished copy or move's progress dialog, used instead of fileOperations.transferProgress.doneSkipped when some of the skipped files were skipped because the file at the destination already had exactly the same contents (“Skip identical files”). Says how many files were left alone, and how many of those were identical. A neutral fact, not a warning.",
+    "placeholders": {
+      "all": "“yes” when every skipped file was identical, which picks the first form; anything else picks the form that names both counts",
+      "count": "how many files were skipped in all (drives the singular/plural form)",
+      "countText": "the same number, already formatted for display (e.g. 1,234)",
+      "identical": "how many of the skipped files were identical (use it if your language inflects “with the same contents” by number)",
+      "identicalText": "the same number, already formatted for display"
+    },
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
+  },
   "fileOperations.transferProgress.undo": "Undo",
   "@fileOperations.transferProgress.undo": {
     "description": "Button in a finished operation's progress dialog that reverses what the operation did (asks for confirmation first). Short control label, a verb.",
@@ -1450,6 +1477,71 @@
   "@fileOperations.transferProgress.conflictRollback": {
     "description": "Button in the conflict step that stops and undoes the operation so far (deletes the partial files it created). 'Rollback' means undoing the work done so far.",
     "screenshot": "conflict-dialog.png"
+  },
+  "fileOperations.transferProgress.compareContents": "Compare contents",
+  "@fileOperations.transferProgress.compareContents": {
+    "description": "Small button in the “File already exists” step of the copy/move progress dialog, under the size and date rows of the existing and the new file. Reads both files and checks whether they hold exactly the same bytes, so the person can tell whether overwriting changes anything. Only shown for two files of the same size. Short control label: a verb plus what it acts on.",
+    "screenshot": "conflict-dialog.png"
+  },
+  "fileOperations.transferProgress.compareStop": "Stop comparing",
+  "@fileOperations.transferProgress.compareStop": {
+    "description": "Small button that replaces “Compare contents” (fileOperations.transferProgress.compareContents) while the two files are being compared, in the “File already exists” step of the copy/move progress dialog. Stops the comparison; the clash stays on screen and the other answers keep working. Short control label.",
+    "screenshot": "conflict-dialog.png"
+  },
+  "fileOperations.transferProgress.compareProgress": "{hasTotal, select, yes {Comparing… {doneText} of {totalText}} other {Comparing… {doneText}}}",
+  "@fileOperations.transferProgress.compareProgress": {
+    "description": "Status beside a small progress bar while Cmdr compares the existing file with the new one, byte for byte, in the “File already exists” step of the copy/move progress dialog. Also what a screen reader says for that bar. Keep the ellipsis.",
+    "placeholders": {
+      "hasTotal": "“yes” when Cmdr knows how much there is to compare, which picks the “of {totalText}” form; anything else picks the short form",
+      "doneText": "how much of each file has been compared so far, already formatted with its unit (e.g. 1.2 GB)",
+      "totalText": "the size of each file, already formatted with its unit (e.g. 3 GB); empty in the short form"
+    },
+    "screenshot": "conflict-dialog.png"
+  },
+  "fileOperations.transferProgress.compareProgressAria": "Comparing contents",
+  "@fileOperations.transferProgress.compareProgressAria": {
+    "description": "Accessible name of the small progress bar shown while Cmdr compares the existing file with the new one in the “File already exists” step of the copy/move progress dialog. Screen-reader only, never shown.",
+    "visibility": "screenReader"
+  },
+  "fileOperations.transferProgress.compareSame": "Same contents",
+  "@fileOperations.transferProgress.compareSame": {
+    "description": "Result of comparing the existing file with the new one in the “File already exists” step of the copy/move progress dialog: the two hold exactly the same bytes, so skipping loses nothing. A calm statement about the two files, not a command. Short; sits on one line beside a small button.",
+    "screenshot": "conflict-dialog.png"
+  },
+  "fileOperations.transferProgress.compareDiffers": "Different contents",
+  "@fileOperations.transferProgress.compareDiffers": {
+    "description": "Result of comparing the existing file with the new one in the “File already exists” step of the copy/move progress dialog: their bytes differ, even though their sizes match. A calm statement about the two files, not a warning. Short.",
+    "screenshot": "conflict-dialog.png"
+  },
+  "fileOperations.transferProgress.compareUnreadableNew": "Couldn’t read the new file",
+  "@fileOperations.transferProgress.compareUnreadableNew": {
+    "description": "Result of comparing the two files in the “File already exists” step of the copy/move progress dialog when Cmdr couldn’t read the NEW file (the one being copied or moved in), so it can’t say whether they match. “New” matches the dialog’s own row label for that file (fileOperations.transferProgress.newLabel). Short; the person can still answer the clash as usual.",
+    "screenshot": "conflict-dialog.png"
+  },
+  "fileOperations.transferProgress.compareUnreadableExisting": "Couldn’t read the existing file",
+  "@fileOperations.transferProgress.compareUnreadableExisting": {
+    "description": "Result of comparing the two files in the “File already exists” step of the copy/move progress dialog when Cmdr couldn’t read the EXISTING file (the one already at the destination), so it can’t say whether they match. “Existing” matches the dialog’s own row label for that file (fileOperations.transferProgress.existingLabel). Short; the person can still answer the clash as usual.",
+    "screenshot": "conflict-dialog.png"
+  },
+  "fileOperations.transferProgress.showDifferences": "Show differences…",
+  "@fileOperations.transferProgress.showDifferences": {
+    "description": "Small button in the “File already exists” step of the copy/move progress dialog, next to “Compare contents” (fileOperations.transferProgress.compareContents) or the “Different contents” verdict. Opens the two clashing files side by side in a separate Compare by content window, with the existing file on the left and the new one on the right. It doesn't answer the prompt. Short control label; the ellipsis says it opens another window.",
+    "screenshot": "conflict-dialog.png"
+  },
+  "fileOperations.transferProgress.showDifferencesTooltip": "Opens the existing file (left) and the new file (right) side by side. This prompt stays open.",
+  "@fileOperations.transferProgress.showDifferencesTooltip": {
+    "description": "Tooltip on the “Show differences…” button (fileOperations.transferProgress.showDifferences) in the “File already exists” step of the copy/move progress dialog. Says which file is on which side of the Compare by content window and that the question is still waiting for an answer. Third person, like a help tag.",
+    "visibility": "tooltip"
+  },
+  "fileOperations.transferProgress.skipAllIdentical": "Skip all identical",
+  "@fileOperations.transferProgress.skipAllIdentical": {
+    "description": "Small button beside “Same contents” (fileOperations.transferProgress.compareSame) in the “File already exists” step of the copy/move progress dialog, once a comparison found the two files identical. Skips this file, and from then on skips every later clashing file whose contents match the one already there without asking. Short control label, like “Skip all” (fileOperations.transferProgress.conflictSkipAll).",
+    "screenshot": "conflict-dialog.png"
+  },
+  "fileOperations.transferProgress.skipAllIdenticalTooltip": "Skips this file, and from now on every file that’s identical to the one already there.",
+  "@fileOperations.transferProgress.skipAllIdenticalTooltip": {
+    "description": "Tooltip on the “Skip all identical” button (fileOperations.transferProgress.skipAllIdentical) in the “File already exists” step of the copy/move progress dialog. Explains that it skips the file on screen AND, for the rest of this copy or move, every clashing file whose contents are the same as the file already at the destination. Clashing files that differ are still asked about. Third person, like a help tag.",
+    "visibility": "tooltip"
   },
   "fileOperations.operationConflict.context": "{hasDestination, select, yes {{type, select, copy {Copying to {destination}} move {Moving to {destination}} archive_edit {Editing {destination}} other {Working in {destination}}}} other {{type, select, copy {Copying} move {Moving} archive_edit {Editing an archive} other {Working}}}}",
   "@fileOperations.operationConflict.context": {

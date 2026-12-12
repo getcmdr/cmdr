@@ -13,6 +13,7 @@
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import type { ConflictResolution } from '#lib/file-explorer/types.js'
+    import type { ConflictAnswerOptions } from './operation-session/operation-session-commands.svelte'
     import TransferConflictDialog from './transfer/TransferConflictDialog.svelte'
     import { conflictDialogWidthStyle, conflictTitle } from './transfer/transfer-dialog-utils'
     import RollbackConfirmDialog from './RollbackConfirmDialog.svelte'
@@ -101,8 +102,8 @@
             {rollbackSupport}
             isCancelling={isCancellingConflictPrompt()}
             isResolvingConflict={isResolvingConflictPrompt()}
-            onResolve={(resolution: ConflictResolution, applyToAll: boolean) => {
-                void resolveConflictPrompt(resolution, applyToAll)
+            onResolve={(resolution: ConflictResolution, applyToAll: boolean, options?: ConflictAnswerOptions) => {
+                void resolveConflictPrompt(resolution, applyToAll, options)
             }}
             onCancel={(rollback: boolean) => {
                 if (rollback) {

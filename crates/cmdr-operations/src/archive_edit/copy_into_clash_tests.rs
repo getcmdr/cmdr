@@ -188,7 +188,7 @@ async fn stop_prompts_for_the_folder_and_an_answered_overwrite_replaces_the_file
         assert!(!conflict.destination_is_directory, "and the archive file it meets");
         (OperationId::from(conflict.operation_id.as_str()), conflict.conflict_id)
     };
-    engine.resolve_write_conflict(&op_id, conflict_id, ConflictResolution::Overwrite, false);
+    engine.resolve_write_conflict(&op_id, conflict_id, ConflictResolution::Overwrite, false, false);
     let skipped = wait_complete(&events).await;
 
     assert_eq!(
@@ -229,7 +229,7 @@ async fn an_answered_overwrite_on_a_move_lands_the_folder_and_removes_the_source
             conflicts[0].conflict_id,
         )
     };
-    engine.resolve_write_conflict(&op_id, conflict_id, ConflictResolution::Overwrite, false);
+    engine.resolve_write_conflict(&op_id, conflict_id, ConflictResolution::Overwrite, false, false);
     assert_eq!(wait_complete(&events).await, 0);
 
     assert_eq!(read_entry(&archive, "notes"), None, "the file is replaced");
@@ -325,7 +325,7 @@ async fn a_folder_meeting_a_file_of_its_name_earlier_in_the_batch_asks_folder_vs
     let (op_id, conflict_id, source_is_directory, destination_is_directory) = the_prompt(&events).await;
     assert!(source_is_directory, "the prompt names the incoming folder");
     assert!(!destination_is_directory, "and the file this batch put at its name");
-    engine.resolve_write_conflict(&op_id, conflict_id, ConflictResolution::Skip, false);
+    engine.resolve_write_conflict(&op_id, conflict_id, ConflictResolution::Skip, false, false);
     let skipped = wait_complete(&events).await;
 
     assert!(events.errors.lock_ignore_poison().is_empty(), "no backstop refusal");
@@ -363,7 +363,7 @@ async fn a_file_meeting_a_folder_of_its_name_earlier_in_the_batch_asks_file_vs_f
     let (op_id, conflict_id, source_is_directory, destination_is_directory) = the_prompt(&events).await;
     assert!(!source_is_directory, "the prompt names the incoming file");
     assert!(destination_is_directory, "and the folder this batch put at its name");
-    engine.resolve_write_conflict(&op_id, conflict_id, ConflictResolution::Overwrite, false);
+    engine.resolve_write_conflict(&op_id, conflict_id, ConflictResolution::Overwrite, false, false);
     let skipped = wait_complete(&events).await;
 
     assert!(events.errors.lock_ignore_poison().is_empty(), "no backstop refusal");
@@ -473,7 +473,7 @@ async fn answer_prompt(engine: &TestOperations, events: &CollectorEventSink, nth
             conflicts[nth].conflict_id,
         )
     };
-    engine.resolve_write_conflict(&op_id, conflict_id, answer, false);
+    engine.resolve_write_conflict(&op_id, conflict_id, answer, false, false);
 }
 
 /// ❗ #591: a folder answered Overwrite onto an archive FILE takes that file,

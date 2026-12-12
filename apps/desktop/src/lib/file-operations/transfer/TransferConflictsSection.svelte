@@ -2,12 +2,12 @@
     /**
      * The copy/move dialog's "files already exist" block: the "couldn't find out"
      * notice, or the card with the merge and clash lines, the policy radios with
-     * their "Remember this choice" box, the remembered-overwrite note, and the
-     * mixed-type guardrail.
+     * their "Skip identical files" and "Remember this choice" boxes, the
+     * remembered-overwrite note, and the mixed-type guardrail.
      *
      * Presentational: the dialog owns the conflict check and every policy rule
      * (`remembered-conflict-policy.ts`); a pick goes back through `onPick`, the
-     * box through `onRememberChange`. Kept out of `TransferDialog.svelte`, which
+     * boxes through `onSkipIdenticalChange` and `onRememberChange`. Kept out of `TransferDialog.svelte`, which
      * keeps the confirm path.
      */
     import type { ConflictResolution } from '#lib/file-explorer/types.js'
@@ -18,7 +18,7 @@
     import InfoTip from '#lib/ui/InfoTip.svelte'
     import Icon from '#lib/ui/Icon.svelte'
     import { t, tString } from '#lib/intl/messages.svelte.js'
-    import type { OverwriteNoteReach } from './remembered-conflict-policy'
+    import { rememberOffered, skipIdenticalOffered, type OverwriteNoteReach } from './remembered-conflict-policy'
     import { CONFLICT_POLICY_OPTIONS } from './conflict-policy-labels'
 
     interface Props {
@@ -37,6 +37,9 @@
         /** The "Remember this choice" box: a confirm saves the selected policy as the default. */
         remember: boolean
         onRememberChange: (remember: boolean) => void
+        /** The "Skip identical files" box: a clashing file that matches the one already there is skipped, unasked. */
+        skipIdentical: boolean
+        onSkipIdenticalChange: (skipIdentical: boolean) => void
         /** Set while the radios sit on a remembered policy that overwrites. */
         rememberedOverwriteReach: OverwriteNoteReach | null
         /** The note's policy is the one an MCP caller opened the dialog on, not the person's saved one. */
@@ -54,6 +57,8 @@
         onPick,
         remember,
         onRememberChange,
+        skipIdentical,
+        onSkipIdenticalChange,
         rememberedOverwriteReach,
         overwriteNoteIsPreset,
     }: Props = $props()
@@ -136,9 +141,21 @@
                 columns={3}
                 ariaDescribedBy={rememberedOverwriteReach ? 'transfer-remembered-overwrite' : undefined}
             />
-            <!-- Hidden, not disabled, on "Ask later": remembering "ask" is what an
-             unticked box already saves, so there's nothing to choose. -->
-            {#if policy !== 'stop'}
+            <!-- Hidden, not disabled, under Skip, which leaves identical files alone anyway. -->
+            {#if skipIdenticalOffered(policy)}
+                <div class="skip-identical-choice type-small">
+                    <Checkbox checked={skipIdentical} onCheckedChange={onSkipIdenticalChange}>
+                        {tString('fileOperations.transferDialog.skipIdentical')}
+                    </Checkbox>
+                    <InfoTip
+                        label={tString('fileOperations.transferDialog.skipIdenticalInfoLabel')}
+                        text={tString('fileOperations.transferDialog.skipIdenticalHelp')}
+                    />
+                </div>
+            {/if}
+            <!-- Hidden, not disabled, on "Ask later" with nothing to skip: remembering that is
+             what an unticked box already saves, so there's nothing to choose. -->
+            {#if rememberOffered({ policy, skipIdentical })}
                 <div class="remember-choice type-small">
                     <Checkbox checked={remember} onCheckedChange={onRememberChange}>
                         {tString('fileOperations.transferDialog.rememberChoice')}
@@ -276,9 +293,10 @@
         flex-direction: column;
     }
 
-    /* The box and its info glyph on one line under the radios. `flex-start` keeps
+    /* Each box and its info glyph on one line under the radios. `flex-start` keeps
        the box at its own width, so the empty card space beside it isn't a click
        target. */
+    .skip-identical-choice,
     .remember-choice {
         display: flex;
         align-items: center;

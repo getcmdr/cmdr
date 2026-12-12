@@ -590,6 +590,7 @@ export interface SettingsValues {
   'fileOperations.osJunkFiles': OsJunkFilesPolicy
   'fileOperations.skipConfirmation': boolean
   'fileOperations.defaultConflictPolicy': DefaultConflictPolicy
+  'fileOperations.skipIdenticalFiles': boolean
   'fileOperations.keepProgressOpenWhenDone': boolean
   'fileOperations.progressUpdateInterval': number
   'fileOperations.maxConflictsToShow': number

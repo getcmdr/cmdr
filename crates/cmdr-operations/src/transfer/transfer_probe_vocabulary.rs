@@ -68,6 +68,10 @@ pub(crate) enum TaskPhase {
     /// `Streaming`. Without it a slow NAS's 15–22 s checkpoints read as
     /// `streaming`, and the notice blamed nothing (ERR-Z3MBR).
     FlushingDestination = 13,
+    /// Comparing a nested clash's two files byte for byte before deciding it
+    /// (skip identical, `conflict_compare.rs`). Reading both sides is working,
+    /// like [`Self::Measuring`], and it moves no transfer counter.
+    ComparingContents = 14,
 }
 
 impl TaskPhase {
@@ -87,6 +91,7 @@ impl TaskPhase {
             Self::WaitingForVolume => "waiting-for-volume",
             Self::Measuring => "measuring",
             Self::FlushingDestination => "flushing-destination",
+            Self::ComparingContents => "comparing-contents",
         }
     }
 
@@ -125,7 +130,9 @@ impl TaskPhase {
             // either one would be a guess.
             | Self::Walking
             // Measuring is reading the source to its end: working, like streaming.
-            | Self::Measuring => None,
+            | Self::Measuring
+            // Comparing reads both sides: working, and no one side to name.
+            | Self::ComparingContents => None,
         }
     }
 
@@ -164,6 +171,7 @@ impl TaskPhase {
             11 => Self::WaitingForVolume,
             12 => Self::Measuring,
             13 => Self::FlushingDestination,
+            14 => Self::ComparingContents,
             _ => Self::Spawned,
         }
     }
@@ -198,6 +206,10 @@ pub(crate) enum DriverPhase {
     /// though the tasks already in flight run on. Unbounded by design, so a
     /// dump naming it has explained why nothing new is starting.
     ResolvingConflict = 5,
+    /// Comparing a top-level clash's two files byte for byte before deciding
+    /// it (skip identical, `conflict_compare.rs`): bounded by the files' size,
+    /// and no counter moves while it runs, so a dump has to name it.
+    ComparingContents = 6,
 }
 
 impl DriverPhase {
@@ -209,6 +221,7 @@ impl DriverPhase {
             Self::PostLoop => "post-loop",
             Self::TransferringSource => "transferring-source",
             Self::ResolvingConflict => "resolving-conflict",
+            Self::ComparingContents => "comparing-contents",
         }
     }
 
@@ -219,6 +232,7 @@ impl DriverPhase {
             3 => Self::PostLoop,
             4 => Self::TransferringSource,
             5 => Self::ResolvingConflict,
+            6 => Self::ComparingContents,
             _ => Self::Starting,
         }
     }

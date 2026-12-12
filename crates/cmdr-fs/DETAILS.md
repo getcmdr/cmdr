@@ -24,8 +24,9 @@ the next section.
   eject by which route, pure so every OS tests them); `capabilities.rs`; `share_link.rs` (`ShareLink`, a URL that's a
   credential and so prints nothing in `Debug`, and `ShareLinkExpiry`); `entry_kind.rs` (`File` / `Directory` /
   `Symlink`, the answer `Volume::entry_kind` gives, a link reported as the link, where `is_directory` may follow it);
-  `child_name.rs` (`ChildName`, a listed name proven to be one plain path component, the only way a source listing's
-  name may join a destination path; a refusal is `VolumeError::InvalidName`. Why and who calls it:
+  `content_compare.rs` (`compare_files`: two files on any two volumes, byte for byte, § "Comparing two files'
+  contents"); `child_name.rs` (`ChildName`, a listed name proven to be one plain path component, the only way a source
+  listing's name may join a destination path; a refusal is `VolumeError::InvalidName`. Why and who calls it:
   `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Listed names are untrusted"); `transport_fault.rs`
   (`VolumeError::transport_fault`: the ONE answer to "did the link fail, or did the other end say no?", an exhaustive
   match plus `OsErrorClass::is_transport`, which the write engine's retry, outage wait, and local error mapping all ask;
@@ -2504,6 +2505,37 @@ would drift apart.
     warning names `diskutil image attach` as the successor, so this is the next step once Apple removes the verb.
   - **`info` stays**: `diskutil image info` takes one image, and nothing lists every attached one, which the ownership
     guard needs.
+
+## Comparing two files' contents
+
+`volume::content_compare::compare_files` answers "do these two files hold the same bytes?" for any two volumes: the
+transfer conflict prompt's "Compare contents" and the transfer's "skip identical" (`crates/cmdr-operations/DETAILS.md` §
+"Comparing a clash's files"), and folder sync's content pass (`crates/cmdr-sync/DETAILS.md` § "The content pass"). The
+module doc holds the contract; the decisions:
+
+- **`open_read_stream_with_hint`, ❌ not `_for_scan`**: `_for_scan` belongs inside a scan session, which a comparison
+  isn't, and the hint still buys SMB's one-round-trip compound read for a small file.
+
+- **Every read runs in a detached task on the caller's runtime; the comparison waits only on a channel.** The stall
+  limit (120 s per chunk or window) is `rt::time::timeout` around a `recv`, ❌ never around a read, and a stop (a
+  difference, Cancel, a stall) drops only the receiving end: the task finishes the read in flight and lets go of the
+  stream with `cancel_and_release`. Dropping an MTP read mid-chunk wedges the phone until a replug
+  (`crates/cmdr-mtp/CLAUDE.md`), which is why `deadline`'s helpers race a join handle too.
+- **Each side reads two chunks ahead** of the comparison and the chunks are re-sliced, so a backend's chunk size never
+  has to match the other's.
+- **A declared length that disagrees is `Differs` unread**, and two files expected empty are `Same` unopened. An
+  unreadable side is `Unreadable(side)`, ❌ never `Differs`: "can't tell" must not read as an answer.
+- **Two sides that end together short of the length promised are `Unreadable`, ❌ never `Same`** (the declared length,
+  else the caller's expected size; in turns, the expected size). A read that stops early on both at the same byte (a
+  backend capping its reads, MTP's `read_range` taking an empty chunk as its end) would otherwise vouch for bytes nobody
+  compared, and skip identical would skip a file that differs past that point.
+- **Two sides that may share one serial pipe read in turns** (`shares_one_pipe`: a `max_concurrent_ops() == 1` volume
+  facing itself or another volume of its kind, like two storages of one phone). An MTP read session holds the device
+  between chunks, so a second live stream on it would wait on the first forever. In turns, each side reads one 4 MiB
+  window to its end (`read_range`, else a stream from the offset read to the window and let go), then the other side the
+  same window. ❗ Not "either side is serial": a phone facing the Mac's disk shares no pipe, and reading an archive
+  (also serial) in windows would decompress it from the start once per window.
+- **It builds for the browser too**: it needs only `rt`'s spawn and clock, so the write engine calls it with no `cfg`.
 
 ## Mapped-file faults: a dead page reads as zeros
 

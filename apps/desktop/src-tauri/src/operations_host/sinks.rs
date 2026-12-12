@@ -13,8 +13,9 @@ use super::wire;
 use cmdr_operations::{
     ArmedConflict, ConflictInfo, DryRunResult, OperationEventSink, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent,
     ScanPreviewErrorEvent, ScanPreviewEventSink, ScanPreviewProgressEvent, ScanProgressEvent, WriteCancelledEvent,
-    WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent, WriteProgressEvent,
-    WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
+    WriteCompleteEvent, WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictResolvedEvent,
+    WriteErrorEvent, WriteLockedSourcesEvent, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
+    WriteSourcesGoneEvent,
 };
 
 /// Logs a terminal event that didn't go out: the frontend's view then waits for an ending that
@@ -80,6 +81,12 @@ impl OperationEventSink for TauriEventSink {
     }
     fn emit_conflict_resolved(&self, event: WriteConflictResolvedEvent) {
         let _ = wire::WriteConflictResolved(event).emit(&self.app);
+    }
+    fn emit_conflict_compare_progress(&self, event: WriteConflictCompareProgressEvent) {
+        let _ = wire::WriteConflictCompareProgress(event).emit(&self.app);
+    }
+    fn emit_conflict_compared(&self, event: WriteConflictComparedEvent) {
+        let _ = wire::WriteConflictCompared(event).emit(&self.app);
     }
     fn emit_source_item_done(&self, event: WriteSourceItemDoneEvent) {
         let _ = wire::WriteSourceItemDone(event).emit(&self.app);

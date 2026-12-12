@@ -446,6 +446,7 @@ pub(crate) fn trash_files_with_progress(
         operation_type: WriteOperationType::Trash,
         files_processed: items_done,
         files_skipped: 0,
+        files_skipped_identical: 0,
         bytes_processed: bytes_done,
         appeared_during_move: None,
         top_level_skipped: None,

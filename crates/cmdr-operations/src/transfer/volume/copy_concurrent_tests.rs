@@ -438,6 +438,7 @@ async fn a_top_level_conflict_prompt_holds_back_its_source_and_every_later_one()
         ConflictResolutionResponse {
             resolution: ConflictResolution::Overwrite,
             apply_to_all: false,
+            skip_identical_from_now: false,
         },
     );
     let result = copy.await.unwrap();

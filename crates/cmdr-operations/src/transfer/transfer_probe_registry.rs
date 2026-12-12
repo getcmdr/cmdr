@@ -41,7 +41,7 @@ impl Probes {
         self.live.lock_ignore_poison().remove(operation_id);
     }
 
-    pub(super) fn get(&self, operation_id: &str) -> Option<Arc<OperationProbe>> {
+    pub(in crate::transfer) fn get(&self, operation_id: &str) -> Option<Arc<OperationProbe>> {
         self.live.lock_ignore_poison().get(operation_id).cloned()
     }
 

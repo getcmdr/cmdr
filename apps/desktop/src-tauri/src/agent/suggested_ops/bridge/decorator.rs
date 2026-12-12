@@ -23,8 +23,9 @@ use crate::agent::types::OpStatus;
 use crate::ignore_poison::IgnorePoison;
 use cmdr_operations::{
     ArmedConflict, ConflictInfo, DryRunResult, OperationEventSink, ScanProgressEvent, SourceItemOutcome,
-    WriteCancelledEvent, WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent,
-    WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
+    WriteCancelledEvent, WriteCompleteEvent, WriteConflictCompareProgressEvent, WriteConflictComparedEvent,
+    WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent, WriteProgressEvent, WriteSettledEvent,
+    WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
 };
 
 /// Wraps the sink an approved group executes through, recording each source outcome and the
@@ -173,6 +174,12 @@ impl OperationEventSink for ProposalReportingSink {
     }
     fn emit_conflict_resolved(&self, event: WriteConflictResolvedEvent) {
         self.inner.emit_conflict_resolved(event);
+    }
+    fn emit_conflict_compare_progress(&self, event: WriteConflictCompareProgressEvent) {
+        self.inner.emit_conflict_compare_progress(event);
+    }
+    fn emit_conflict_compared(&self, event: WriteConflictComparedEvent) {
+        self.inner.emit_conflict_compared(event);
     }
     fn emit_sources_gone(&self, event: WriteSourcesGoneEvent) {
         self.inner.emit_sources_gone(event);

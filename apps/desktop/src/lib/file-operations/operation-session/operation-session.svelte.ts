@@ -26,7 +26,12 @@
  * own `$derived`, in their own scope, where the ownership is correct.
  */
 
-import { listOperations, type OperationSnapshot, type WriteProgressEvent } from '#lib/tauri-commands/index.js'
+import {
+  listOperations,
+  type ConflictCompareStatus,
+  type OperationSnapshot,
+  type WriteProgressEvent,
+} from '#lib/tauri-commands/index.js'
 import type {
   WriteCancelledEvent,
   WriteCompleteEvent,
@@ -40,7 +45,12 @@ import { ScanThroughput } from '../scan-throughput'
 import type { BytesPerSecond, Seconds } from '#lib/units/index.js'
 import type { ConflictResolution } from '#lib/file-explorer/types.js'
 import type { OperationDelivery, OperationEventFanout } from './operation-event-fanout'
-import { createOperationSessionCommands, type OperationSessionCommands } from './operation-session-commands.svelte'
+import {
+  createOperationSessionCommands,
+  type ConflictAnswerOptions,
+  type OperationSessionCommands,
+} from './operation-session-commands.svelte'
+import { createConflictCompareState, type ConflictCompareCommands } from './operation-session-compare.svelte'
 import type { ConflictId, ConflictResolutionOutcome } from '#lib/tauri-commands/index.js'
 
 const log = getAppLogger('operationSession')
@@ -75,7 +85,7 @@ export interface ScanReadout {
   bytesPerSecond: number | null
 }
 
-export interface OperationSession extends OperationSessionCommands {
+export interface OperationSession extends OperationSessionCommands, ConflictCompareCommands {
   readonly operationId: string
   /** The operation's row in the registry snapshot, or `null` until one arrives.
    *  Holds its LAST known row after the operation leaves the snapshot. */
@@ -262,6 +272,31 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     }
   }
 
+  /** The clash on screen and its comparison. */
+  function applyClash(
+    delivery: Extract<OperationDelivery, { kind: 'conflict' | 'conflictResolved' | 'compareProgress' | 'compared' }>,
+  ): void {
+    switch (delivery.kind) {
+      case 'conflict':
+        conflict = delivery.event
+        break
+      case 'conflictResolved':
+        // Somebody answered it: this window, another window, or an agent over
+        // MCP. Only the clash it NAMES goes — the operation raises its next one
+        // the moment it takes an answer, and dropping "whatever we're holding"
+        // would throw away a live question and park the transfer with nothing
+        // on screen.
+        if (conflict?.conflictId === delivery.event.conflictId) conflict = null
+        break
+      case 'compareProgress':
+        compare.applyProgress(delivery.event)
+        break
+      case 'compared':
+        compare.applyCompared(delivery.event)
+        break
+    }
+  }
+
   function apply(delivery: OperationDelivery): void {
     if (disposed) return
     receivedDelivery = true
@@ -290,17 +325,8 @@ export function createOperationSession(operationId: string, fanout: OperationEve
       case 'settled':
         settleEventReceived = true
         break
-      case 'conflict':
-        conflict = delivery.event
-        break
-      case 'conflictResolved':
-        // Somebody answered it: this window, another window, or an agent over
-        // MCP. Only the clash it NAMES goes — the operation raises its next one
-        // the moment it takes an answer, and dropping "whatever we're holding"
-        // would throw away a live question and park the transfer with nothing
-        // on screen.
-        if (conflict?.conflictId === delivery.event.conflictId) conflict = null
-        break
+      default:
+        applyClash(delivery)
     }
   }
 
@@ -308,6 +334,9 @@ export function createOperationSession(operationId: string, fanout: OperationEve
   // a round trip: the answer is on screen, and one asked for would arrive
   // describing a state the user may have changed while it was in flight.
   const commands = createOperationSessionCommands(operationId, () => snapshot?.status === 'paused')
+  // Comparing the parked clash's two files: one value per operation, so every
+  // view of the clash shows the same run (`operation-session-compare.svelte.ts`).
+  const compare = createConflictCompareState(operationId)
 
   // Claim, flush, and go live are ONE synchronous block. Nothing may `await`
   // between the attach and the return: an event that arrived while a promise
@@ -441,8 +470,9 @@ export function createOperationSession(operationId: string, fanout: OperationEve
       conflictId: ConflictId,
       resolution: ConflictResolution,
       applyToAll: boolean,
+      options?: ConflictAnswerOptions,
     ): Promise<ConflictResolutionOutcome | null> {
-      const outcome = await commands.resolveConflict(conflictId, resolution, applyToAll)
+      const outcome = await commands.resolveConflict(conflictId, resolution, applyToAll, options)
       if (outcome !== null && conflict?.conflictId === conflictId) conflict = null
       return outcome
     },
@@ -458,6 +488,13 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     get resolvingConflict(): boolean {
       return commands.resolvingConflict
     },
+    /** Like `conflict`, nothing once the operation has ended: an ended operation asks nothing. */
+    get conflictCompare(): ConflictCompareStatus | null {
+      return outcome === null ? compare.conflictCompare : null
+    },
+    compareConflict: compare.compareConflict,
+    cancelConflictCompare: compare.cancelConflictCompare,
+    syncConflictCompare: compare.syncConflictCompare,
 
     dispose(): void {
       disposed = true

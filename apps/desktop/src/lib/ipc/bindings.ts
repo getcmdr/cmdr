@@ -1107,6 +1107,12 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Skip a file whose destination already holds the same bytes, whatever
+       *  `conflict_resolution` says, before anyone is asked. A move keeps that
+       *  item's source. `false` unless the person asked.
+       */
+      skipIdentical?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -1152,6 +1158,12 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Skip a file whose destination already holds the same bytes, whatever
+       *  `conflict_resolution` says, before anyone is asked. A move keeps that
+       *  item's source. `false` unless the person asked.
+       */
+      skipIdentical?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -1194,6 +1206,12 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Skip a file whose destination already holds the same bytes, whatever
+       *  `conflict_resolution` says, before anyone is asked. A move keeps that
+       *  item's source. `false` unless the person asked.
+       */
+      skipIdentical?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -1887,19 +1905,54 @@ export const commands = {
    *  `conflict_id` names the clash being answered (it arrives on the event). An
    *  answer for a clash the operation has already moved past is refused as
    *  `stale_answer` rather than applied to whatever it is parked on now.
+   *
+   *  `skip_identical_from_now` (absent means `false`) also skips, unasked, every
+   *  later clash whose two files hold the same bytes; `resolution` still decides
+   *  this one.
    */
   resolveWriteConflict: (
     operationId: string,
     conflictId: ConflictId,
     resolution: ConflictResolution,
     applyToAll: boolean,
+    skipIdenticalFromNow: boolean | null,
   ) =>
     __TAURI_INVOKE<ConflictResolutionOutcome>('resolve_write_conflict', {
       operationId,
       conflictId,
       resolution,
       applyToAll,
+      skipIdenticalFromNow,
     }),
+  /**
+   *  Compares the two files of the clash `operation_id` is parked on, byte for
+   *  byte, while the person decides. Returns at once; the work runs on the
+   *  engine's runtime and reports `write-conflict-compare-progress` (throttled)
+   *  and exactly one `write-conflict-compared`. A refusal is typed: the clash
+   *  isn't the one parked on, has nothing comparable, or is already compared.
+   */
+  compareWriteConflict: (operationId: string, conflictId: ConflictId) =>
+    typedError<CompareStarted, CompareRefusal>(__TAURI_INVOKE('compare_write_conflict', { operationId, conflictId })),
+  /**
+   *  Stops a running comparison of `conflict_id`'s files. `true` when one was
+   *  running; its `write-conflict-compared` then says `cancelled`.
+   */
+  cancelWriteConflictCompare: (operationId: string, conflictId: ConflictId) =>
+    __TAURI_INVOKE<boolean>('cancel_write_conflict_compare', { operationId, conflictId }),
+  /**
+   *  Where comparing the pending clash's files stands, for a surface that
+   *  arrives after the events. `None` when nothing is pending or it was never
+   *  compared.
+   */
+  pendingWriteConflictCompare: (operationId: string) =>
+    __TAURI_INVOKE<{
+      // The clash compared: the one the operation is parked on.
+      conflictId: ConflictId
+      bytesCompared: number
+      totalBytes: number | null
+      // `None` while the comparison runs.
+      verdict: ConflictCompareVerdict | null
+    } | null>('pending_write_conflict_compare', { operationId }),
   /**
    *  Carries a queued operation on without the sources that left while it waited
    *  (the person's "Move the rest"). It asked through `write-sources-gone`;
@@ -2078,6 +2131,11 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Skip a file whose destination already holds the same bytes. See
+       *  [`WriteOperationConfig::skip_identical`].
+       */
+      skipIdentical?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2142,6 +2200,11 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Skip a file whose destination already holds the same bytes. See
+       *  [`WriteOperationConfig::skip_identical`].
+       */
+      skipIdentical?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2207,6 +2270,11 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Skip a file whose destination already holds the same bytes. See
+       *  [`WriteOperationConfig::skip_identical`].
+       */
+      skipIdentical?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2268,6 +2336,11 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Skip a file whose destination already holds the same bytes. See
+       *  [`WriteOperationConfig::skip_identical`].
+       */
+      skipIdentical?: boolean
     } | null,
     encryption: {
       // Encrypts every entry with AES-256 (WinZip AES in a zip, 7-Zip's own in a 7z). Never empty.
@@ -7374,6 +7447,8 @@ export const events = {
   writeCancelled: makeEvent<WriteCancelledEvent>('write-cancelled'),
   writeComplete: makeEvent<WriteCompleteEvent>('write-complete'),
   writeConflict: makeEvent<WriteConflictEvent>('write-conflict'),
+  writeConflictCompareProgress: makeEvent<WriteConflictCompareProgressEvent>('write-conflict-compare-progress'),
+  writeConflictCompared: makeEvent<WriteConflictComparedEvent>('write-conflict-compared'),
   writeConflictResolved: makeEvent<WriteConflictResolvedEvent>('write-conflict-resolved'),
   writeError: makeEvent<WriteErrorEvent>('write-error'),
   writeLockedSources: makeEvent<WriteLockedSourcesEvent>('write-locked-sources'),
@@ -10082,6 +10157,25 @@ export type CompareProgress =
   // Scanning both sides byte for byte.
   | { stage: 'scanning'; bytesDone: number; bytesTotal: number }
 
+// Why `Operations::compare_conflict` started nothing. Nothing is read.
+export type CompareRefusal =
+  // Nothing is registered under this operation id.
+  | 'unknown_operation'
+  // The operation is live but isn't parked on a clash.
+  | 'no_pending_conflict'
+  /**
+   *  The operation is parked on a DIFFERENT clash than the one named: the
+   *  named one is over.
+   */
+  | 'stale_conflict'
+  /**
+   *  The clash isn't two plain files the engine can read: a folder, a link,
+   *  an archive edit, or a refused name.
+   */
+  | 'not_comparable'
+  // This clash is already being compared.
+  | 'already_running'
+
 /**
  *  The row a line shows on (`compare_row_of_line`): the row that starts it, or the fold
  *  row hiding it. Lines are 1-based, like `CompareLine::line_number`.
@@ -10118,6 +10212,16 @@ export type CompareSegmentsChunk = {
 
 // Which side of the compare a value belongs to.
 export type CompareSide = 'left' | 'right'
+
+/**
+ *  A comparison of a clash's two files has started
+ *  (`Operations::compare_conflict`). Its progress and its verdict arrive as
+ *  `write-conflict-compare-progress` and `write-conflict-compared`.
+ */
+export type CompareStarted = {
+  // The size both files share, when known: the progress events' total.
+  totalBytes: number | null
+}
 
 /**
  *  How the text diff is computed and laid out. Changing these re-lays out (and,
@@ -10171,6 +10275,36 @@ export type CompressionInfoDto = {
   requested: boolean
   negotiated: boolean
 }
+
+/**
+ *  Where comparing the pending clash's files stands, for a reader that arrives
+ *  after the events (`cmdr://state`).
+ */
+export type ConflictCompareStatus = {
+  // The clash compared: the one the operation is parked on.
+  conflictId: ConflictId
+  bytesCompared: number
+  totalBytes: number | null
+  // `None` while the comparison runs.
+  verdict: ConflictCompareVerdict | null
+}
+
+// What comparing a clash's two files found.
+export type ConflictCompareVerdict =
+  // Every byte matched.
+  | { type: 'same' }
+  // A byte or the length differs.
+  | { type: 'differs' }
+  /**
+   *  This side couldn't be read, so nothing is known about the bytes. ❌
+   *  Never read as "differs".
+   */
+  | { type: 'unreadable'; side: TransferRole }
+  /**
+   *  Stopped before it knew: cancelled, or the clash was answered or went
+   *  away first.
+   */
+  | { type: 'cancelled' }
 
 // Metadata about a conflicting sibling file.
 export type ConflictFileInfo = {
@@ -28818,6 +28952,11 @@ export type VolumeCopyConfig = {
    *  out of its destination. See `cmdr_fs::os_junk_files`.
    */
   osJunkFiles?: OsJunkFiles
+  /**
+   *  Skip a file whose destination already holds the same bytes. See
+   *  [`WriteOperationConfig::skip_identical`].
+   */
+  skipIdentical?: boolean
 }
 
 /**
@@ -29823,6 +29962,12 @@ export type WriteCompleteEvent = {
   operationType: WriteOperationType
   filesProcessed: number
   filesSkipped: number
+  /**
+   *  The part of `files_skipped` skipped because the destination already
+   *  held the same bytes (the transfer's "skip identical"). A subset, ❌ never
+   *  added to `files_skipped`.
+   */
+  filesSkippedIdentical?: number
   bytesProcessed: number
   /**
    *  What a cross-filesystem move found in the source that its copy phase
@@ -29870,6 +30015,33 @@ export type WriteCompleteEvent = {
    *  the ordinary case, means every item was there. See [`AlreadyGone`].
    */
   alreadyGone?: AlreadyGone | null
+}
+
+/**
+ *  `write-conflict-compare-progress`: how far comparing a clash's two files has
+ *  got. Throttled; the last one before [`WriteConflictComparedEvent`] may not
+ *  reach `total_bytes`.
+ */
+export type WriteConflictCompareProgressEvent = {
+  operationId: string
+  conflictId: ConflictId
+  // Bytes compared on both sides so far.
+  bytesCompared: number
+  /**
+   *  The size both files share, when known. `None` when either side's size
+   *  is unknown.
+   */
+  totalBytes: number | null
+}
+
+/**
+ *  `write-conflict-compared`: comparing a clash's two files ended. Exactly one
+ *  per started comparison.
+ */
+export type WriteConflictComparedEvent = {
+  operationId: string
+  conflictId: ConflictId
+  verdict: ConflictCompareVerdict
 }
 
 // Conflict event payload (emitted when Stop mode encounters a conflict).
@@ -29946,6 +30118,21 @@ export type WriteConflictEvent = {
    *  `refused_name.rs`.
    */
   refusedName?: RefusedNameReason | null
+  /**
+   *  The volume the source is on, so a surface can open both files in a
+   *  compare window. `None` where the clash isn't between two volume files
+   *  (an archive edit's, a refused name).
+   */
+  sourceVolumeId?: string | null
+  // The volume the destination is on. See `source_volume_id`.
+  destinationVolumeId?: string | null
+  /**
+   *  `true` when both sides are plain files the engine can read, so their
+   *  bytes can be compared while the person decides (the dialog shows
+   *  "Compare contents" only then). Never for a folder, a link, an archive
+   *  edit, or a refused name.
+   */
+  comparable?: boolean
 }
 
 /**
@@ -30052,6 +30239,12 @@ export type WriteOperationConfig = {
    *  out of its destination. See `cmdr_fs::os_junk_files`.
    */
   osJunkFiles?: OsJunkFiles
+  /**
+   *  Skip a file whose destination already holds the same bytes, whatever
+   *  `conflict_resolution` says, before anyone is asked. A move keeps that
+   *  item's source. `false` unless the person asked.
+   */
+  skipIdentical?: boolean
 }
 
 // Errors that can occur during write operations.

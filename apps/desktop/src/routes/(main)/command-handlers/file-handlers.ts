@@ -274,7 +274,7 @@ export const fileHandlers = {
 
   'file.copy': ({ explorerRef, dispatchArgs }) => {
     // Arg-less from the F-bar / palette / keyboard (open the dialog with no
-    // preset); the MCP `copy` tool passes `{ pane, onConflict, mcpRequestId, initiator }`
+    // preset); the MCP `copy` tool passes `{ pane, onConflict, skipIdentical, mcpRequestId, initiator }`
     // to aim it, preset the conflict policy, hear the dialog opened, and tag provenance.
     const copyArgs = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.copy']
     detached(explorerRef?.openCopyDialog(copyArgs))
@@ -347,12 +347,14 @@ export const fileHandlers = {
 
   'dialog.confirm': ({ explorerRef, dispatchArgs }) => {
     // The MCP `dialog_confirm` tool: programmatically confirm what's open.
-    const { type, onConflict, startInBackground, name, mcpRequestId } = dispatchArgs as CommandArgs['dialog.confirm']
+    const { type, onConflict, skipIdentical, startInBackground, name, mcpRequestId } =
+      dispatchArgs as CommandArgs['dialog.confirm']
     detached(
       confirmDialogForMcp({
         explorer: explorerRef,
         type,
         onConflict,
+        skipIdentical,
         startInBackground,
         name,
         requestId: mcpRequestId,

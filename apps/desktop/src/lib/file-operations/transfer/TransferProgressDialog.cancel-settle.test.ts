@@ -354,6 +354,7 @@ describe('TransferProgressDialog cancel-settle gate', () => {
         {
           filesProcessed: 5,
           filesSkipped: 0,
+          filesSkippedIdentical: 0,
           bytesProcessed: 1234,
           appearedDuringMove: null,
           topLevelSkipped: null,

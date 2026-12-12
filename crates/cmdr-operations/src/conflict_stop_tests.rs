@@ -57,6 +57,7 @@ impl OperationEventSink for AnswerOnConflictSink {
             ConflictResolutionResponse {
                 resolution: self.resolution,
                 apply_to_all: false,
+                skip_identical_from_now: false,
             },
         );
     }

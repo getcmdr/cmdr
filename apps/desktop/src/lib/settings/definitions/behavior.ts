@@ -273,6 +273,21 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     },
   },
   {
+    // FE-owned: `TransferDialog`'s "Skip identical files" box starts on this, and a
+    // confirm under a ticked "Remember this choice" saves the box here beside the
+    // policy above (`file-operations/transfer/remembered-conflict-policy.ts`). A
+    // start nobody confirmed in a dialog sends it as is (`transfer-dispatch.ts`).
+    id: 'fileOperations.skipIdenticalFiles',
+    section: ['Behavior', 'Navigation & file ops'],
+    cardKey: 'settings.navigationAndFileOps.card.fileOperations',
+    labelKey: 'settings.fileOperations.skipIdenticalFiles.label',
+    descriptionKey: 'settings.fileOperations.skipIdenticalFiles.description',
+    keywordsKey: 'settings.fileOperations.skipIdenticalFiles.keywords',
+    type: 'boolean',
+    default: false,
+    component: 'switch',
+  },
+  {
     // FE-owned: `TransferProgressDialog` reads it when its operation completes,
     // and stays up on a summary of what it did instead of closing
     // (`file-operations/transfer/DETAILS.md` § "The done state").

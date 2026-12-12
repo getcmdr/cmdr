@@ -48,6 +48,10 @@ export interface TransferConfirmPayload {
   /** Whether to leave OS junk files out, as the dialog's toggle said. Absent from a
    *  confirm the dialog never showed: the setting's default then decides. */
   osJunkFiles?: OsJunkFiles
+  /** Copy and move: skip a clashing file whose contents match the one already there, as the
+   *  dialog's "Skip identical files" box said. Absent from a confirm the dialog never showed:
+   *  `fileOperations.skipIdenticalFiles` then decides. */
+  skipIdentical?: boolean
   /** Compress only: the password the new zip is locked with, set only when the
    *  person ticked "Protect with a password". Local state of the dialog until this
    *  one payload: ❌ never logged, stored, or mirrored to MCP. */
@@ -78,6 +82,9 @@ export interface ConfirmOrigin {
  *  `startInBackground`) the Background button beside it. */
 export interface ConfirmOptions extends ConfirmOrigin {
   startInBackground?: boolean
+  /** MCP `dialog_confirm`'s `skipIdentical`: the transfer dialog's "Skip identical files" box,
+   *  set before the press. Omitted, the box as shown. */
+  skipIdentical?: boolean
   /** The name to commit, for the rename editor and the naming dialogs. Omitted, what the field holds. */
   name?: string
 }
@@ -142,6 +149,8 @@ export interface CompletionView {
 export interface TransferCompletePayload {
   filesProcessed: number
   filesSkipped: number
+  /** The part of `filesSkipped` "Skip identical files" left alone (same contents). Absent or 0 when none. */
+  filesSkippedIdentical?: number
   bytesProcessed: number
   /** What a cross-filesystem move left in the source because it never carried it there. `null`
    *  on every other ending, which is the ordinary case. */
@@ -200,6 +209,8 @@ export interface TransferProgressPropsData {
   preKnownConflicts?: string[]
   /** Copy, move, compress: the dialog's "skip system clutter files" answer, if it showed. */
   osJunkFiles?: OsJunkFiles
+  /** Copy and move: the dialog's "Skip identical files" answer, if it showed. */
+  skipIdentical?: boolean
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
   /** Compress only: the zip's password. Lives in this birth slot until it's nulled on

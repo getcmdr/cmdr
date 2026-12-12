@@ -243,14 +243,15 @@ The full top-level inventory is here:
   transfer dialog's BEFORE-the-write check, § "The pre-flight conflict check"), `unique_name.rs` (the ` (N)` namer),
   `placed_entries.rs` (what the operation placed itself, which no later item of it replaces: `src/transfer/DETAILS.md` §
   "An item the batch itself placed"), `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`),
-  `conflict_policy_cell.rs` (the policy a running copy or move reports, § "The live policy and the start time a row
-  reports"), `overwrite.rs` (tests in `overwrite_tests.rs`), `look_alike.rs` (a name a byte-exact volume holds in
-  another Unicode spelling, and where a new folder, file, or rename target goes; § "Look-alike names"). Cancellation and
-  durability: `cancellable.rs`, `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's
-  reversal, and the executor the operation-log engine injects. `dispatch_rollback` takes the Operation log tree's
-  `RollbackSelection` (`None` = the whole operation, which MCP and undo always pass) and hands it to the log's gate and
-  its executor, which normalize it and only drop rows from the stream (`crates/cmdr-operation-log/DETAILS.md` § "The
-  selection").
+  `conflict_compare.rs` (comparing a clash's two files: on request, and as skip identical, § "Comparing a clash's
+  files") with `conflict_compare_cell.rs` (the sides and run state the slot keeps), `conflict_policy_cell.rs` (the
+  policy a running copy or move reports, § "The live policy and the start time a row reports"), `overwrite.rs` (tests in
+  `overwrite_tests.rs`), `look_alike.rs` (a name a byte-exact volume holds in another Unicode spelling, and where a new
+  folder, file, or rename target goes; § "Look-alike names"). Cancellation and durability: `cancellable.rs`,
+  `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the executor the
+  operation-log engine injects. `dispatch_rollback` takes the Operation log tree's `RollbackSelection` (`None` = the
+  whole operation, which MCP and undo always pass) and hands it to the log's gate and its executor, which normalize it
+  and only drop rows from the stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
 - Vocabulary and edges: `types.rs` (+ `types/events.rs`, every event payload the app broadcasts, and `types/errors.rs`,
   `WriteOperationError` with the typed payloads its variants carry, and `types/kept_aside.rs`, `RecoveredOriginal` and
   its `KeptAsideReason` — all re-exported through `types`), `event_sinks.rs` (the collector sinks and the event
@@ -807,11 +808,12 @@ conflict it has observed, so if the event reached `resolve_write_conflict` (or a
 was armed, the answer would land on nothing and the recv would hang. The type holds it: `ConflictSlot::arm` returns the
 only `ArmedConflict`, the one thing `OperationEventSink::emit_conflict` accepts. Arming also MINTS the clash's
 `ConflictId`, which is why every emit site arms before it builds the event: the id rides out on it. Frontend calls
-`resolve_write_conflict(operation_id, conflict_id, resolution, apply_to_all)`, which answers through the slot.
-`cancel_write_operation` calls `conflict_slot.abandon()`, dropping the sender so the receiver returns `Err` (interpreted
-as cancellation, and carried to the loop's CANCELLED ending, never a failure: `src/transfer/transfer_driver/DETAILS.md`
-§ "A `Cancelled` from any closure is a cancel, ❌ never a failure"). No polling, no safety timeout, immediate unblock on
-cancel. Pinned by `conflict_stop_tests.rs` (local) and the `ConflictResponderSink` suites (volume).
+`resolve_write_conflict(operation_id, conflict_id, resolution, apply_to_all, skip_identical_from_now)`, which answers
+through the slot. `cancel_write_operation` calls `conflict_slot.abandon()`, dropping the sender so the receiver returns
+`Err` (interpreted as cancellation, and carried to the loop's CANCELLED ending, never a failure:
+`src/transfer/transfer_driver/DETAILS.md` § "A `Cancelled` from any closure is a cancel, ❌ never a failure"). No
+polling, no safety timeout, immediate unblock on cancel. Pinned by `conflict_stop_tests.rs` (local) and the
+`ConflictResponderSink` suites (volume).
 
 **Answering a conflict is arbitrated, the answer NAMES the conflict it is for, and the arbitration is REPORTED.**
 `write-conflict` broadcasts to every webview, so several surfaces can render one prompt and each of them can be answered
@@ -1127,6 +1129,51 @@ it costs nothing because every local write stages, so a wedged worker is only ev
 rename.
 
 **Special files skipped.** Sockets, FIFOs, and device files are filtered out during scan.
+
+## Comparing a clash's files
+
+Two answers to "are these the same file?" for a file-over-file clash, on both engines (`conflict_compare.rs`; the bytes
+are `cmdr_fs::volume::content_compare`'s, `crates/cmdr-fs/DETAILS.md` § "Comparing two files' contents"):
+
+- **On request, while the person decides.** A resolver arms a clash between two plain files with
+  `ConflictSlot::arm_with`, keeping both files (volume, path, size) in the slot, ❌ never on the wire; the event's
+  `comparable` is set by the arm itself, so the flag and the kept sides can't disagree. `Operations::compare_conflict`
+  checks the clash is the one parked on (typed `CompareRefusal`: unknown operation, nothing pending, a stale clash,
+  nothing comparable, already running), spawns the work on the host's runtime (❌ never in the IPC command's future),
+  and reports `write-conflict-compare-progress` (throttled to 200 ms) and one `write-conflict-compared` (`same` /
+  `differs` / `unreadable { side }` / `cancelled`). The verdict stays in the slot beside the question
+  (`pending_conflict_compare`, for `cmdr://state`). Every way a clash ends, answered, abandoned, re-armed, or its
+  operation cancelled or failed, cancels a running comparison, which then reports `cancelled`.
+- **Skip identical, before anyone is asked.** `skip_identical` on the config, or the `ApplyToAll` latch an answer sets
+  with `skip_identical_from_now` (that answer still decides its own clash). In both resolvers, after the own-landing
+  rule and before the Stop arm: when the clash resolves to anything but `Skip`, both sides are plain files (links are
+  never compared: the engine carries a link as itself, so its target's bytes say nothing), and both sizes are known and
+  equal, the two are compared; identical ⇒ `Skip`, counted in `state.skipped_identical` and reported as
+  `WriteCompleteEvent::files_skipped_identical` (a subset of `files_skipped`, which counts it already). Anything else,
+  an unreadable side included, falls through to the policy or the prompt. The sizes are the stats the resolver takes
+  right then, ❌ never the preview scan's (a source scanned empty that has bytes now would pair with an empty
+  destination as two empty files, `Same` unread). A Stop prompt queued on the volume engine's dispatch mutex re-checks
+  the latch once its turn comes, like the `ApplyToAll` re-check beside it: the answer ahead of it may have latched skip
+  identical after this clash was checked without it.
+- **A skipped identical item is a skip like any other, so a move keeps its source.** The destination already holds those
+  bytes, but the move didn't carry them, and its sweep deletes only what it carried.
+- **Decision: the slot's half is its own leaf module** (`conflict_compare_cell.rs`: the readable sides and
+  `CompareCell`). The slot holds them, and the driver reaches the slot through `state`, so keeping them beside the
+  driver welds `conflict_compare` → `state` → `conflict_slot` → `conflict_compare` into a module cycle.
+- **Decision: a modifier, ❌ not a `ConflictResolution` variant.** "Skip identical" composes with every policy (Stop,
+  Overwrite, Rename, the conditionals), and a variant would have to be threaded through every exhaustive match of the
+  policy for what is really a pre-check.
+- **Decision: archive edits and refused names never compare.** An archive edit's clash isn't between two readable volume
+  files, and a refused name has nothing at the destination; both arm without sides.
+- **Cancel and pause hold during a skip-identical comparison.** It runs under a child of `stop_work`; a pause stops it
+  (`PauseGate::until_paused`), parks, and starts it again on resume. A comparison is a check, not a transfer: no
+  progress counter moves while it runs, and the volume drivers name it in the probe dump
+  (`DriverPhase::ComparingContents` on the driver, `TaskPhase::ComparingContents` in a merge walker), neither of which
+  the stall watchdog may abort. A requested comparison runs while the clash is on screen, where the watchdog already
+  accrues nothing (`conflict_slot.is_awaiting()`) and the human-wait clock already covers the time.
+- **The prompt names both volumes** (`source_volume_id` / `destination_volume_id`), so a surface can open the two files
+  in a compare window: the volume engine's from the sides captured at start (else its journal target), the local
+  engine's from `OpScope::local_ids_for` (`root` on a Mac), `None` for an archive edit or a refused name.
 
 ## Who speaks `MutationError`
 
@@ -1473,12 +1520,12 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 99 root promises, 61 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 105 root promises, 64 `Operations` methods, one public module (`host`), and
 25 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (99), by who needs them:
+Root promises (105), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -1528,9 +1575,13 @@ Root promises (99), by who needs them:
   is `Debug` and rides retry recipes, and this carries a password (its `ArchivePassword` has a redacting `Debug` and no
   `Serialize`, and is reachable only through the field, so it costs no promise). `ipc.rs` registers them; `bindings.ts`
   is generated from them, so none can go private without the frontend losing a type.
+- **Comparing a clash's files** (6, #778): `CompareStarted` and `CompareRefusal` (`compare_conflict`'s answers),
+  `ConflictCompareVerdict` and `ConflictCompareStatus` (the verdict, and where a comparison stands for a late reader),
+  and the two payloads the new sink methods take (`WriteConflictCompareProgressEvent`, `WriteConflictComparedEvent`). §
+  "Comparing a clash's files".
 - **`host`** (1): the public module below.
 
-`Operations` methods (61), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
+`Operations` methods (64), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
 `route_archive_copy_into`) count apart. Each IPC command, MCP tool, and quit step is a one-line pass-through, so the
 verbs read one-to-one:
 
@@ -1558,8 +1609,9 @@ verbs read one-to-one:
   `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,
   `retry_failed_operation`, `dismiss_failed_operation`, `dismiss_all_failed_operations`, `resolve_write_conflict`,
   `pending_write_conflict`, `continue_without_gone_sources`, `pending_sources_gone`, `answer_locked_sources`,
-  `pending_locked_sources` (the two parked questions, each an answer plus a read for a surface that arrives late), and
-  `transfer_trees` (a facade: `view` a window, `release` a settled one's kept tree).
+  `pending_locked_sources` (the two parked questions, each an answer plus a read for a surface that arrives late),
+  `compare_conflict`, `cancel_conflict_compare`, and `pending_conflict_compare` (comparing the parked clash's files,
+  with the same late read), and `transfer_trees` (a facade: `view` a window, `release` a settled one's kept tree).
 - **Busy volumes and the sink adapter**: `busy_volume_ids` (Eject's guard), `register_external_volume_op` /
   `release_external_volume_op` (drag-out's busy volume, macOS), and `retain_failure` (the app's sink adapter keeps a
   failed op on the queue).
@@ -1589,7 +1641,10 @@ the host's test surface, never a promise to a shipped build.
 ## Events emitted
 
 - **`write-progress`**: Every ~200 ms during copy/move/delete/trash
-- **`write-conflict`**: Stop mode hit a conflicting destination file
+- **`write-conflict`**: Stop mode hit a conflicting destination file. Carries both sides' volume ids and `comparable` (§
+  "Comparing a clash's files").
+- **`write-conflict-compare-progress`** / **`write-conflict-compared`**: a requested comparison of the pending clash's
+  two files, its throttled progress and its one verdict (§ "Comparing a clash's files").
 - **`write-complete`**: Operation finished successfully. A cross-volume copy or move also carries `metadata_left_behind`
   when the destination couldn't keep something a source item had (`metadata_losses.rs`), and a local copy carries
   `durability_unconfirmed` when its closing flush couldn't confirm the files are on the disk (`src/transfer/DETAILS.md`

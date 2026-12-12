@@ -33,14 +33,22 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use std::sync::{Arc, Mutex};
 use tokio::sync::oneshot;
 
+use super::conflict_compare_cell::{ClashReadSides, CompareCell, CompareTicket};
 use super::human_wait::{HumanWaitClock, HumanWaitSource};
-use super::types::{ConflictId, ConflictResolution, ConflictResolutionOutcome, WriteConflictEvent};
+use super::types::{
+    CompareRefusal, ConflictCompareStatus, ConflictCompareVerdict, ConflictId, ConflictResolution,
+    ConflictResolutionOutcome, WriteConflictEvent,
+};
 
 /// Response to a conflict resolution request.
 #[derive(Debug, Clone)]
 pub struct ConflictResolutionResponse {
     pub resolution: ConflictResolution,
     pub apply_to_all: bool,
+    /// From here on, a clash whose two files hold the same bytes is skipped
+    /// without asking (the "skip identical" latch). `resolution` still decides
+    /// THIS clash.
+    pub skip_identical_from_now: bool,
 }
 
 /// A `write-conflict` question whose operation's slot is already armed with it.
@@ -81,6 +89,9 @@ enum SlotState {
         id: ConflictId,
         tx: oneshot::Sender<ConflictResolutionResponse>,
         prompt: Box<WriteConflictEvent>,
+        /// The clash's two files, when they can be compared, and where a
+        /// comparison of them stands. Private: ❌ never on the wire.
+        compare: CompareCell,
     },
     /// The conflict was answered, and the operation carried on with that
     /// answer. Another answer naming it is a second opinion; one naming
@@ -95,6 +106,9 @@ enum SlotState {
 struct Slot {
     state: SlotState,
     raised: u64,
+    /// How many comparisons this operation has started, so a comparison's
+    /// late word can't land on a later one of the same clash.
+    compares: u64,
 }
 
 /// Holds the sender a parked operation is listening on, and answers "did MY
@@ -114,6 +128,7 @@ impl ConflictSlot {
             inner: Mutex::new(Slot {
                 state: SlotState::Idle,
                 raised: 0,
+                compares: 0,
             }),
             human_wait,
         }
@@ -145,17 +160,89 @@ impl ConflictSlot {
         tx: oneshot::Sender<ConflictResolutionResponse>,
         prompt: impl FnOnce(ConflictId) -> WriteConflictEvent,
     ) -> ArmedConflict {
+        self.arm_with(tx, None, prompt)
+    }
+
+    /// [`arm`](Self::arm) for a clash whose two files the engine can read
+    /// (`Some` only for two plain files), kept here so
+    /// `Operations::compare_conflict` can compare them while the person
+    /// decides. The event goes out `comparable` exactly when they're kept, set
+    /// here so the flag and the kept sides can't disagree.
+    pub(crate) fn arm_with(
+        &self,
+        tx: oneshot::Sender<ConflictResolutionResponse>,
+        sides: Option<ClashReadSides>,
+        prompt: impl FnOnce(ConflictId) -> WriteConflictEvent,
+    ) -> ArmedConflict {
         let mut inner = self.inner.lock_ignore_poison();
         inner.raised = inner.raised.saturating_add(1);
         let id = ConflictId(inner.raised);
-        let event = prompt(id);
-        inner.state = SlotState::Awaiting {
-            id,
-            tx,
-            prompt: Box::new(event.clone()),
-        };
+        let mut event = prompt(id);
+        event.comparable = sides.is_some();
+        let previous = std::mem::replace(
+            &mut inner.state,
+            SlotState::Awaiting {
+                id,
+                tx,
+                prompt: Box::new(event.clone()),
+                compare: CompareCell::new(sides),
+            },
+        );
+        stop_compare(&previous);
         self.sync_human_wait(&inner);
         ArmedConflict(event)
+    }
+
+    /// Starts comparing the files of `conflict`, the clash on screen: the
+    /// ticket the comparison runs under, or why there is nothing to compare.
+    pub(crate) fn begin_compare(&self, conflict: ConflictId) -> Result<CompareTicket, CompareRefusal> {
+        let mut inner = self.inner.lock_ignore_poison();
+        inner.compares = inner.compares.saturating_add(1);
+        let run = inner.compares;
+        match &mut inner.state {
+            SlotState::Awaiting { id, compare, .. } if *id == conflict => compare.begin(run),
+            SlotState::Awaiting { .. } | SlotState::Answered { .. } => Err(CompareRefusal::StaleConflict),
+            SlotState::Idle => Err(CompareRefusal::NoPendingConflict),
+        }
+    }
+
+    /// Notes how far comparison `run` of `conflict` has got, while it is still
+    /// the one running.
+    pub(crate) fn compare_progress(&self, conflict: ConflictId, run: u64, bytes_compared: u64) {
+        if let SlotState::Awaiting { id, compare, .. } = &mut self.inner.lock_ignore_poison().state
+            && *id == conflict
+        {
+            compare.progress(run, bytes_compared);
+        }
+    }
+
+    /// Records comparison `run`'s verdict for `conflict`, so a late reader
+    /// ([`compare_status`](Self::compare_status)) sees it. Nothing once the
+    /// clash is over.
+    pub(crate) fn settle_compare(&self, conflict: ConflictId, run: u64, verdict: ConflictCompareVerdict) {
+        if let SlotState::Awaiting { id, compare, .. } = &mut self.inner.lock_ignore_poison().state
+            && *id == conflict
+        {
+            compare.settle(run, verdict);
+        }
+    }
+
+    /// Stops the comparison running for `conflict`, if one is. `true` when one
+    /// was; its verdict then arrives as `Cancelled`.
+    pub(crate) fn cancel_compare(&self, conflict: ConflictId) -> bool {
+        match &self.inner.lock_ignore_poison().state {
+            SlotState::Awaiting { id, compare, .. } if *id == conflict => compare.cancel(),
+            _ => false,
+        }
+    }
+
+    /// Where comparing the pending clash's files stands, `None` when nothing
+    /// is pending or it was never compared.
+    pub(crate) fn compare_status(&self) -> Option<ConflictCompareStatus> {
+        match &self.inner.lock_ignore_poison().state {
+            SlotState::Awaiting { id, compare, .. } => compare.status(*id),
+            SlotState::Idle | SlotState::Answered { .. } => None,
+        }
     }
 
     /// Whether a conflict is waiting for an answer right now, i.e. whether the
@@ -180,7 +267,8 @@ impl ConflictSlot {
     /// truthfully told there's nothing to answer.
     pub fn abandon(&self) {
         let mut inner = self.inner.lock_ignore_poison();
-        inner.state = SlotState::Idle;
+        let previous = std::mem::replace(&mut inner.state, SlotState::Idle);
+        stop_compare(&previous);
         self.sync_human_wait(&inner);
     }
 
@@ -192,7 +280,9 @@ impl ConflictSlot {
         let (outcome, refused) = {
             let mut inner = self.inner.lock_ignore_poison();
             let decided = match std::mem::replace(&mut inner.state, SlotState::Idle) {
-                SlotState::Awaiting { id, tx, .. } if id == conflict => {
+                SlotState::Awaiting { id, tx, compare, .. } if id == conflict => {
+                    // The answer ends the question, and any comparison of it.
+                    compare.cancel();
                     if tx.send(response).is_err() {
                         // The waiting task went away without disarming the slot, so
                         // this answer reached nothing and resolved nothing. Leaves
@@ -209,8 +299,18 @@ impl ConflictSlot {
                 // A different question is on screen. Put it back untouched: this
                 // answer was never about it, and the person it IS on screen for
                 // hasn't clicked yet.
-                SlotState::Awaiting { id, tx, prompt } => {
-                    inner.state = SlotState::Awaiting { id, tx, prompt };
+                SlotState::Awaiting {
+                    id,
+                    tx,
+                    prompt,
+                    compare,
+                } => {
+                    inner.state = SlotState::Awaiting {
+                        id,
+                        tx,
+                        prompt,
+                        compare,
+                    };
                     (ConflictResolutionOutcome::StaleAnswer, Some(Refused::ParkedOn(id)))
                 }
                 SlotState::Answered { id } => {
@@ -249,6 +349,13 @@ impl ConflictSlot {
     }
 }
 
+/// Stops a comparison of a clash that is over (a re-arm, an abandon).
+fn stop_compare(state: &SlotState) {
+    if let SlotState::Awaiting { compare, .. } = state {
+        compare.cancel();
+    }
+}
+
 /// Why [`ConflictSlot::answer`] turned an answer away, for the log line it
 /// writes once the slot is released.
 enum Refused {
@@ -279,6 +386,7 @@ mod tests {
         ConflictResolutionResponse {
             resolution: ConflictResolution::Overwrite,
             apply_to_all: false,
+            skip_identical_from_now: false,
         }
     }
 
@@ -286,6 +394,7 @@ mod tests {
         ConflictResolutionResponse {
             resolution: ConflictResolution::Skip,
             apply_to_all: true,
+            skip_identical_from_now: false,
         }
     }
 

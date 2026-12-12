@@ -1,10 +1,10 @@
 /**
- * The window's event demultiplexer: seven app-wide streams in, one per-operation
+ * The window's event demultiplexer: ten app-wide streams in, one per-operation
  * delivery out.
  *
  * Everything the backend emits about write operations is broadcast to every
  * webview with no addressee, so each interested party would otherwise subscribe
- * to all of them and filter by `operationId`. Ten sessions would mean seventy
+ * to all of them and filter by `operationId`. Ten sessions would mean a hundred
  * subscriptions, but listener count is the least of it: the fan-out is a
  * correctness boundary. It is the one place that holds events arriving for an
  * operation no session has claimed yet, the one place that defines arrival
@@ -31,6 +31,8 @@ import {
   onWriteSettled,
   onWriteConflict,
   onWriteConflictResolved,
+  onWriteConflictCompareProgress,
+  onWriteConflictCompared,
   onOperationsChanged,
   type OperationSnapshot,
   type UnlistenFn,
@@ -38,6 +40,8 @@ import {
   type WriteCompleteEvent,
   type WriteConflictEvent,
   type WriteConflictResolvedEvent,
+  type WriteConflictCompareProgressEvent,
+  type WriteConflictComparedEvent,
   type WriteErrorEvent,
   type WriteProgressEvent,
   type WriteSettledEvent,
@@ -55,6 +59,8 @@ export type OperationEventDelivery =
   | { kind: 'settled'; event: WriteSettledEvent }
   | { kind: 'conflict'; event: WriteConflictEvent }
   | { kind: 'conflictResolved'; event: WriteConflictResolvedEvent }
+  | { kind: 'compareProgress'; event: WriteConflictCompareProgressEvent }
+  | { kind: 'compared'; event: WriteConflictComparedEvent }
 
 /** What a session receives: a write-stream event, its own row out of the registry
  *  snapshot, or word that a snapshot came without it.
@@ -128,6 +134,11 @@ function isEnding(kind: OperationEventDelivery['kind']): kind is EndingKind {
   return kind === 'complete' || kind === 'error' || kind === 'cancelled' || kind === 'settled'
 }
 
+/** The deliveries about the clash an operation is parked on, which leave where it had got to alone. */
+function isClashDelivery(kind: OperationEventDelivery['kind']): boolean {
+  return kind === 'conflict' || kind === 'conflictResolved' || kind === 'compareProgress' || kind === 'compared'
+}
+
 /** How an operation ended, kept for EVERY session that attaches afterwards, not
  *  only the first: the terminal event (first one wins, as in a session) and the
  *  settle. Separate from the buffer, which is dropped on the first claim. */
@@ -185,10 +196,11 @@ export function createOperationEventFanout(): OperationEventFanout {
     if (isEnding(delivery.kind)) rememberEnding(operationId, delivery)
     if (delivery.kind === 'progress') {
       lastProgress.set(operationId, { delivery, atMs: Date.now() })
-    } else if (delivery.kind !== 'conflict' && delivery.kind !== 'conflictResolved') {
-      // A clash and its answer bracket a pause, ❌ not an ending: the operation
-      // is exactly where its last tick left it, and a session arriving after
-      // either one still needs that tick to paint anything at all.
+    } else if (!isClashDelivery(delivery.kind)) {
+      // A clash, its comparison, and its answer bracket a pause, ❌ not an
+      // ending: the operation is exactly where its last tick left it, and a
+      // session arriving after any of them still needs that tick to paint
+      // anything at all.
       lastProgress.delete(operationId)
     }
   }
@@ -355,6 +367,14 @@ export function createOperationEventFanout(): OperationEventFanout {
         () =>
           onWriteConflictResolved((event) => {
             route({ kind: 'conflictResolved', event })
+          }),
+        () =>
+          onWriteConflictCompareProgress((event) => {
+            route({ kind: 'compareProgress', event })
+          }),
+        () =>
+          onWriteConflictCompared((event) => {
+            route({ kind: 'compared', event })
           }),
         () =>
           onOperationsChanged((event) => {

@@ -712,6 +712,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 operation_type: WriteOperationType::Copy,
                 files_processed: files_done,
                 files_skipped: outcome.files_skipped,
+                files_skipped_identical: state.skipped_identical(),
                 bytes_processed: bytes_done,
                 appeared_during_move: None,
                 top_level_skipped: Some(top_level_skipped),

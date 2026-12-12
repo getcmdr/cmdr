@@ -903,6 +903,7 @@ pub async fn move_within_same_volume_with_progress(
                 operation_type: WriteOperationType::Move,
                 files_processed: files_moved + already_in_place,
                 files_skipped,
+                files_skipped_identical: state.skipped_identical(),
                 bytes_processed: bytes_moved,
                 appeared_during_move: None,
                 top_level_skipped: None,

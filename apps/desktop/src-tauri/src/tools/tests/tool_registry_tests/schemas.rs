@@ -395,9 +395,26 @@ fn test_resolve_conflict_schema() {
     }
     assert!(!resolutions.contains(&json!("stop")));
 
+    assert_eq!(props["skipIdenticalFromNow"]["type"], json!("boolean"));
     let required = schema.get("required").unwrap().as_array().unwrap();
+    assert!(!required.contains(&json!("skipIdenticalFromNow")));
     for param in ["operationId", "conflictId", "resolution"] {
         assert!(required.contains(&json!(param)), "'{param}' must be required");
+    }
+}
+
+#[test]
+fn test_transfer_tools_offer_skip_identical_as_an_optional_boolean() {
+    let tools = every_listed_tool();
+    for tool_name in ["dialog_confirm", "copy", "move"] {
+        let schema = &tool(&tools, tool_name).input_schema;
+        assert_eq!(
+            schema["properties"]["skipIdentical"]["type"],
+            json!("boolean"),
+            "{tool_name}"
+        );
+        let required = schema["required"].as_array().unwrap();
+        assert!(!required.contains(&json!("skipIdentical")), "{tool_name}");
     }
 }
 

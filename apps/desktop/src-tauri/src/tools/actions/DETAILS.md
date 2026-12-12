@@ -346,7 +346,7 @@ The semantic tools, grouped by category:
   `rollback: true` cancel deletes already-copied files and therefore remains an explicit opt-in. Discover ids + status
   in `cmdr://state` `operations:`. `connect_to_server` (add a manual SMB server by address, checks TCP reachability), `remove_manual_server` (remove a manually-added server by host ID), `upgrade_smb_to_direct` (upgrade an OS-mounted SMB volume to a direct smb2 session for faster I/O; runs the same `network::smb_connect_directly::connect_directly` as the "Connect directly" button: tries Keychain creds, answers OK or needs-credentials, and refuses a server it can't reach as an internal error, and a volume that's gone or isn't an SMB mount as invalid params, since the `volumeId` is what's wrong)
 - Conflicts (1): `resolve_conflict` (`operationId` + `conflictId` + `resolution` = `skip` | `overwrite` | `rename` |
-  `overwrite_smaller` | `overwrite_older`, optional `applyToAll`). Answers ONE name clash a running
+  `overwrite_smaller` | `overwrite_older`, optional `applyToAll`, optional `skipIdenticalFromNow`). Answers ONE name clash a running
   operation is parked on, the state a person reaches by leaving the transfer dialog on "Ask for each" and clicking Skip
   on one file. See § "Answering one clash" below for how it's reached, what it returns, and why the id is required.
 - Locked containers (1): `unlock` (`path` + `password`). Answers the password prompt of an encrypted archive or a
@@ -387,6 +387,8 @@ The loop, all MCP: `copy` → `dialog_confirm transfer-confirmation` with **`onC
 - `Resolved` → `OK` + `outcome: "resolved"`. This answer is the one the operation carried on with.
 - `AlreadyResolved` → `OK` + `outcome: "already_resolved"`. Somebody answered the SAME clash first; the clash is settled, but with THEIR answer.
 - `StaleAnswer` / `NoPendingConflict` / `UnknownOperation` → `INVALID_PARAMS`, with the same token in `data.outcome`. Nothing happened, and the caller's picture of the operation is wrong — the `queue` `pause_reply` mapping, for the same reason: an `OK` for something that didn't happen sends an agent on acting against a transfer that never moved.
+
+**Identical files (#778).** `skipIdenticalFromNow` also skips, unasked, every later clash whose two files hold the same bytes (`crates/cmdr-operations/DETAILS.md` § "Comparing a clash's files"); `resolution` still decides this clash. `copy`, `move`, and `dialog_confirm` take `skipIdentical` the same way `onConflict` rides: a preset the dialog's "Skip identical files" checkbox opens on, in the payload the frontend reads, absent meaning the person's saved choice. The `pendingConflict:` block says `comparable` and, once someone compared the two files in the dialog, a `compare:` block (`bytesCompared`, `totalBytes`, `verdict: running | same | differs | unreadable (<side> side) | cancelled`). No tool starts a comparison: it's a dialog affordance, and `unreadable` or `cancelled` say nothing about the bytes.
 
 ❌ Never branch on the message; branch on `outcome` / `data.outcome`. `stop` is rejected as a resolution (it's the policy that raises the question). `DevOnly`: this answers, with no dialog, a question that was put to the user, and `overwrite` destroys a file. Proven end to end by `apps/desktop/test/e2e-playwright/mcp-conflicts.spec.ts`, which drives a Stop-mode clash entirely through MCP, answers one file, and shows the second clash surviving the first one's answer.
 

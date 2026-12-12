@@ -134,6 +134,7 @@ export function createTransferDialogOpener(
     dialogs.showTransfer({
       ...props,
       presetOnConflict: trigger.onConflict,
+      presetSkipIdentical: trigger.skipIdentical,
       initiator: trigger.initiator,
       guard: trigger.guard,
       duplicateFollowUp,

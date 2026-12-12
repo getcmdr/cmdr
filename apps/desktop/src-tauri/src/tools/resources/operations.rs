@@ -38,9 +38,9 @@ use crate::pluralize::pluralize;
 use crate::search::query::format_size;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operations::{
-    KnownSize, LifecycleStatus, OperationSnapshot, OperationStatus, TransferActivity, TransferTreeRow,
-    TransferTreeView, TransferTreeViewRequest, TreeRowKind, TreeRowState, WriteConflictEvent, WriteLockedSourcesEvent,
-    WriteSourcesGoneEvent,
+    ConflictCompareStatus, ConflictCompareVerdict, KnownSize, LifecycleStatus, OperationSnapshot, OperationStatus,
+    TransferActivity, TransferTreeRow, TransferTreeView, TransferTreeViewRequest, TreeRowKind, TreeRowState,
+    WriteConflictEvent, WriteLockedSourcesEvent, WriteSourcesGoneEvent,
 };
 
 /// One row of the `operations:` section: the registry's membership / status /
@@ -50,6 +50,8 @@ pub(crate) struct OperationRow {
     pub snapshot: OperationSnapshot,
     pub progress: Option<OperationStatus>,
     pub pending_conflict: Option<WriteConflictEvent>,
+    /// Where comparing that clash's two files stands, once someone asked.
+    pub pending_conflict_compare: Option<ConflictCompareStatus>,
     /// The sources-gone question a queued operation is parked on, if any.
     pub pending_sources_gone: Option<WriteSourcesGoneEvent>,
     /// The Locked-items question a move is parked on, if any.
@@ -74,6 +76,7 @@ pub(crate) fn snapshot_operations() -> Vec<OperationRow> {
             let operation_id = OperationId::from(snapshot.operation_id.as_str());
             let progress = engine.get_operation_status(&operation_id);
             let pending_conflict = engine.pending_write_conflict(&operation_id);
+            let pending_conflict_compare = engine.pending_conflict_compare(&operation_id);
             let pending_sources_gone = engine.pending_sources_gone(&operation_id);
             let pending_locked_sources = engine.pending_locked_sources(&operation_id);
             // Only while it runs or is paused: a queued or failed op has no tree to
@@ -91,6 +94,7 @@ pub(crate) fn snapshot_operations() -> Vec<OperationRow> {
                 snapshot,
                 progress,
                 pending_conflict,
+                pending_conflict_compare,
                 pending_sources_gone,
                 pending_locked_sources,
                 tree,
@@ -181,7 +185,7 @@ pub(crate) fn build_operations_yaml(rows: &[OperationRow], now_ms: u64) -> Strin
         // there IS a question; this says which one, and carries the id an answer
         // has to name.
         if let Some(conflict) = &row.pending_conflict {
-            yaml.push_str(&pending_conflict_yaml(conflict));
+            yaml.push_str(&pending_conflict_yaml(conflict, row.pending_conflict_compare.as_ref()));
         }
         if let Some(tree) = &row.tree {
             yaml.push_str(&active_folders_yaml(tree));
@@ -249,7 +253,7 @@ fn activity_lines(activity: Option<&TransferActivity>) -> String {
 /// to name. The `conflictId` is the load-bearing part — `resolve_conflict`
 /// requires it, so an answer can't land on a clash the operation has since
 /// moved past.
-fn pending_conflict_yaml(conflict: &WriteConflictEvent) -> String {
+fn pending_conflict_yaml(conflict: &WriteConflictEvent, compare: Option<&ConflictCompareStatus>) -> String {
     let mut yaml = String::from("    pendingConflict:\n");
     yaml.push_str(&format!("      conflictId: {}\n", conflict.conflict_id.0));
     // Verbatim, like the pane's own `path:` and `files:` in this same resource
@@ -289,9 +293,41 @@ fn pending_conflict_yaml(conflict: &WriteConflictEvent) -> String {
         );
         return yaml;
     }
+    // Whether the two files can be compared byte for byte (two plain files), and, once
+    // someone compared them, how that stands. `differs` is a fact about the bytes;
+    // `unreadable` and `cancelled` say nothing about them.
+    yaml.push_str(&format!("      comparable: {}\n", conflict.comparable));
+    // Read apart from the clash, so a comparison of the next clash can't sit under this one.
+    if let Some(status) = compare.filter(|status| status.conflict_id == conflict.conflict_id) {
+        yaml.push_str(&compare_yaml(status));
+    }
     yaml.push_str(
-        "      answerWith: resolve_conflict (operationId + conflictId + resolution skip|overwrite|rename|overwrite_smaller|overwrite_older, optional applyToAll)\n",
+        "      answerWith: resolve_conflict (operationId + conflictId + resolution skip|overwrite|rename|overwrite_smaller|overwrite_older, optional applyToAll, optional skipIdenticalFromNow to skip later clashes whose files hold the same bytes)\n",
     );
+    yaml
+}
+
+/// The `compare:` lines under `pendingConflict:`: progress while it runs, the verdict after.
+fn compare_yaml(status: &ConflictCompareStatus) -> String {
+    let mut yaml = String::from("      compare:\n");
+    yaml.push_str(&format!("        bytesCompared: {}\n", status.bytes_compared));
+    if let Some(total) = status.total_bytes {
+        yaml.push_str(&format!("        totalBytes: {total}\n"));
+    }
+    let verdict = match status.verdict {
+        None => "running".to_string(),
+        Some(ConflictCompareVerdict::Same) => "same".to_string(),
+        Some(ConflictCompareVerdict::Differs) => "differs".to_string(),
+        Some(ConflictCompareVerdict::Unreadable { side }) => format!(
+            "unreadable ({} side)",
+            serde_json::to_value(side)
+                .ok()
+                .and_then(|wire| wire.as_str().map(str::to_owned))
+                .unwrap_or_default()
+        ),
+        Some(ConflictCompareVerdict::Cancelled) => "cancelled".to_string(),
+    };
+    yaml.push_str(&format!("        verdict: {verdict}\n"));
     yaml
 }
 

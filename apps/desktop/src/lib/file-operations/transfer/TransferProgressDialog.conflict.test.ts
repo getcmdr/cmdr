@@ -552,7 +552,7 @@ describe('TransferProgressDialog conflict answered from the keyboard', () => {
     pressAtFocus({ key: 'k', code: 'KeyK' })
     await flushMicrotasks()
     expect(resolveWriteConflict).toHaveBeenCalledTimes(1)
-    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'skip', true)
+    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'skip', true, false)
   })
 
   it('skips on Enter', async () => {
@@ -561,7 +561,7 @@ describe('TransferProgressDialog conflict answered from the keyboard', () => {
 
     target.querySelector('.modal-overlay')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await flushMicrotasks()
-    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'skip', false)
+    expect(resolveWriteConflict).toHaveBeenCalledWith('op-1', 1, 'skip', false, false)
   })
 
   it('cancels on Escape, keeping what was written, and answers no clash', async () => {

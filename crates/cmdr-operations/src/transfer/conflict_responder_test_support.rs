@@ -139,6 +139,7 @@ impl OperationEventSink for ConflictResponderSink {
                     ConflictResolutionResponse {
                         resolution: *resolution,
                         apply_to_all: *apply_to_all,
+                        skip_identical_from_now: false,
                     },
                 );
             }

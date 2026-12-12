@@ -6,7 +6,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
  *  silently swap `conflictId` and `applyToAll`. */
 const { commandMocks, resolveWriteConflictMock } = vi.hoisted(() => {
   const resolveWriteConflictMock = vi.fn<
-    (payload: { operationId: string; conflictId: number; resolution: string; applyToAll: boolean }) => Promise<string>
+    (payload: {
+      operationId: string
+      conflictId: number
+      resolution: string
+      applyToAll: boolean
+      skipIdenticalFromNow: boolean | null
+    }) => Promise<string>
   >(() => Promise.resolve('resolved'))
   return {
     resolveWriteConflictMock,
@@ -15,8 +21,13 @@ const { commandMocks, resolveWriteConflictMock } = vi.hoisted(() => {
       resumeOperation: vi.fn<(id: string) => Promise<void>>(() => Promise.resolve()),
       cancelOperation: vi.fn<(id: string) => Promise<void>>(() => Promise.resolve()),
       cancelWriteOperation: vi.fn<(id: string, rollback: boolean) => Promise<void>>(() => Promise.resolve()),
-      resolveWriteConflict: (operationId: string, conflictId: number, resolution: string, applyToAll: boolean) =>
-        resolveWriteConflictMock({ operationId, conflictId, resolution, applyToAll }),
+      resolveWriteConflict: (
+        operationId: string,
+        conflictId: number,
+        resolution: string,
+        applyToAll: boolean,
+        skipIdenticalFromNow: boolean | null,
+      ) => resolveWriteConflictMock({ operationId, conflictId, resolution, applyToAll, skipIdenticalFromNow }),
     },
   }
 })
@@ -252,8 +263,24 @@ describe('resolving a conflict', () => {
       conflictId: 4,
       resolution: 'overwrite',
       applyToAll: false,
+      skipIdenticalFromNow: false,
     })
     expect(commands.resolvingConflict).toBe(false)
+    dispose()
+  })
+
+  it('carries “Skip all identical” as its own flag beside a one-off skip', async () => {
+    const { commands, dispose } = harness()
+
+    expect(await commands.resolveConflict(4, 'skip', false, { skipIdenticalFromNow: true })).toBe('resolved')
+
+    expect(resolveWriteConflictMock).toHaveBeenCalledWith({
+      operationId: 'op-1',
+      conflictId: 4,
+      resolution: 'skip',
+      applyToAll: false,
+      skipIdenticalFromNow: true,
+    })
     dispose()
   })
 

@@ -6,11 +6,10 @@ use crate::operations_host::{
     refuse_scan_preview_not_installed, wire,
 };
 use cmdr_operations::{
-    ConflictId, ConflictResolution, ConflictResolutionOutcome, HomeFolderAction, LockedSourcesAnswer,
-    LockedSourcesAnswerOutcome, MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled,
-    OperationEventSink, ReadOnlySide, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult,
-    ScanPreviewTotals, SourcesGoneAnswerOutcome, TrashRoutingAnswer, WriteOperationConfig, WriteOperationError,
-    WriteOperationStartResult, reply_within, trash_routing_for_selection,
+    HomeFolderAction, MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled, OperationEventSink,
+    ReadOnlySide, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanPreviewTotals,
+    TrashRoutingAnswer, WriteOperationConfig, WriteOperationError, WriteOperationStartResult, reply_within,
+    trash_routing_for_selection,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -510,52 +509,6 @@ pub fn cancel_scan_preview(preview_id: String) {
 #[specta::specta]
 pub fn check_scan_preview_status(preview_id: String) -> Option<ScanPreviewTotals> {
     operations().ok()?.get_scan_preview_totals(&preview_id)
-}
-
-/// In Stop mode, the operation pauses on conflict and waits for this call to
-/// proceed. The `write-conflict` event reaches every webview, so several
-/// surfaces can be showing the same prompt; the returned outcome tells this
-/// caller whether ITS answer is the one the operation acted on, so a surface
-/// that lost the race takes its prompt down instead of hanging on it.
-///
-/// `conflict_id` names the clash being answered (it arrives on the event). An
-/// answer for a clash the operation has already moved past is refused as
-/// `stale_answer` rather than applied to whatever it is parked on now.
-#[tauri::command]
-#[specta::specta]
-pub fn resolve_write_conflict(
-    operation_id: String,
-    conflict_id: ConflictId,
-    resolution: ConflictResolution,
-    apply_to_all: bool,
-) -> ConflictResolutionOutcome {
-    operations().map_or(ConflictResolutionOutcome::UnknownOperation, |engine| {
-        engine.resolve_write_conflict(&OperationId::from(operation_id), conflict_id, resolution, apply_to_all)
-    })
-}
-
-/// Carries a queued operation on without the sources that left while it waited
-/// (the person's "Move the rest"). It asked through `write-sources-gone`;
-/// cancelling instead is the ordinary `cancel_operation`. The outcome says
-/// whether this answer is the one that reached it.
-#[tauri::command]
-#[specta::specta]
-pub fn continue_without_gone_sources(operation_id: String) -> SourcesGoneAnswerOutcome {
-    operations().map_or(SourcesGoneAnswerOutcome::UnknownOperation, |engine| {
-        engine.continue_without_gone_sources(&OperationId::from(operation_id))
-    })
-}
-
-/// Answers a move that asked, through `write-locked-sources`, whether to unlock
-/// its Locked items: Move anyway or Skip them. Cancelling instead is the ordinary
-/// `cancel_operation`. The outcome says whether this answer is the one that
-/// reached it.
-#[tauri::command]
-#[specta::specta]
-pub fn answer_locked_sources(operation_id: String, answer: LockedSourcesAnswer) -> LockedSourcesAnswerOutcome {
-    operations().map_or(LockedSourcesAnswerOutcome::UnknownOperation, |engine| {
-        engine.answer_locked_sources(&OperationId::from(operation_id), answer)
-    })
 }
 
 #[cfg(test)]

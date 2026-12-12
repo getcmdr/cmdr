@@ -3595,6 +3595,7 @@
     "fileOperations.progressUpdateInterval": 500,
     "fileOperations.showAlreadyGoneToast": true,
     "fileOperations.skipConfirmation": false,
+    "fileOperations.skipIdenticalFiles": false,
     "fileViewer.suppressBinaryWarning": false,
     "indexing.askForEachDrive": true,
     "indexing.enabled": true,
