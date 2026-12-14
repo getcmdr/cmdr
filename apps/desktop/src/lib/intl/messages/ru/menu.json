@@ -223,6 +223,10 @@
   "@menu.edit.searchFiles": {
     "sourceHash": "149a9d1"
   },
+  "menu.edit.quickFind": "Найти в этой папке и вложенных папках…",
+  "@menu.edit.quickFind": {
+    "sourceHash": "bd112f1"
+  },
   "menu.select.all": "Выделить все",
   "@menu.select.all": {
     "sourceHash": "1fc9a38"

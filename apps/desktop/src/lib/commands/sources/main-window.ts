@@ -26,6 +26,15 @@ export const mainWindowCommands: CommandSource[] = [
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     status: getBadgeStatus('search'),
   },
+  {
+    id: 'search.quickFind',
+    nameKey: 'commands.searchQuickFind.label',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: cmdOrCtrl('⌘⇧F'),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    status: getBadgeStatus('search'),
+  },
 
   // ============================================================================
   // Main window - Navigation (Go to path)

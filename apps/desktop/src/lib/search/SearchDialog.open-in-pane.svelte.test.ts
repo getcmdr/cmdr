@@ -49,13 +49,15 @@ describe('SearchDialog "Open in pane"', () => {
 
   it('calls onOpenInPane with the new snapshot id, persists to recent searches, and closes the dialog', async () => {
     let openedId: string | null = null
+    let openedInPlace: boolean | null = null
     let closed = false
     const { cleanup } = await mountDialog({
       onClose: () => {
         closed = true
       },
-      onShowAllInMainWindow: (id) => {
+      onShowAllInMainWindow: (id, options) => {
         openedId = id
+        openedInPlace = options.inPlace
       },
     })
     setQuery('*.pdf')
@@ -73,6 +75,8 @@ describe('SearchDialog "Open in pane"', () => {
 
     expect(openedId).toMatch(/^sr-\d+$/)
     expect(closed).toBe(true)
+    // ⌥⏎ keeps the searched folder one tab away; only quick find replaces it in place.
+    expect(openedInPlace).toBe(false)
     expect(addRecentSearchMock).toHaveBeenCalledTimes(1)
     const firstCall = addRecentSearchMock.mock.calls[0] as unknown[] | undefined
     expect(firstCall).toBeDefined()

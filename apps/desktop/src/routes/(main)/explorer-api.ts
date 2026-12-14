@@ -215,6 +215,12 @@ export interface ExplorerAPI {
   ) => Promise<void>
   getFocusedPane: () => 'left' | 'right'
   /**
+   * What the person typed in the focused pane, the quick filter's pattern or the
+   * jump buffer (taken whole, so its indicator goes), for quick find to carry into
+   * the search. Empty string when nothing was typed.
+   */
+  takeTypedPattern: () => string
+  /**
    * Shifts keyboard focus to `pane`. Same store update the pane-switch paths use,
    * without re-anchoring DOM focus. The downloads "jump to file" flow uses it to
    * focus a pane that already shows the target dir instead of navigating.
@@ -343,9 +349,9 @@ export interface ExplorerAPI {
    * caller is responsible for `getOrCreate` + `setLastAttemptId` (the
    * SearchDialog's "Open in pane" handler does both). Routes through
    * `navigate({ to: { snapshot } })` so pinned-tab fork, focus, and history push
-   * all apply.
+   * all apply. `inPlace` routes the current tab instead of opening the results in a tab of their own.
    */
-  openSearchSnapshotInPane: (snapshotId: string, pane?: 'left' | 'right') => void
+  openSearchSnapshotInPane: (snapshotId: string, pane?: 'left' | 'right', options?: { inPlace: boolean }) => void
   moveCursor: (pane: 'left' | 'right', to: number | string, by: PaneMoveBy) => Promise<void>
   scrollTo: (pane: 'left' | 'right', index: number) => void
   refreshPane: () => Promise<void>

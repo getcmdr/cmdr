@@ -422,6 +422,10 @@
     "sourceHash": "b549365",
     "sameAsSourceJustification": "'Filter' is the Dutch word too (catalog: Filter recente selecties, Groottefilter actief; nl terms.json filter); the badge names the Filter typing mode, beside the shipped 'Ga naar: '."
   },
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> om in submappen te zoeken",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "fc1802c"
+  },
   "fileExplorer.searchResults.unavailableTitle": "Zoekresultaten zijn niet meer beschikbaar",
   "@fileExplorer.searchResults.unavailableTitle": {
     "sourceHash": "ebcc5a7"

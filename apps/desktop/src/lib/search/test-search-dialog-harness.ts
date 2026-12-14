@@ -306,7 +306,7 @@ export function dispatchKey(target: Element, key: string, primary = false, shift
 
 export interface MountDialogOptions {
   onClose?: () => void
-  onShowAllInMainWindow?: (snapshotId: string) => void
+  onShowAllInMainWindow?: (snapshotId: string, options: { inPlace: boolean }) => void
   onNavigate?: (path: string) => void
   searchVolume?: { volumeId: string; mountRoot: string; isNetwork: boolean }
   scopePresets?: { currentFolder: string | null; currentFolderUnavailableReason: string; volumeRoot: string }

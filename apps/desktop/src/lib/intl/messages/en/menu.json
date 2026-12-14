@@ -269,6 +269,10 @@
   "@menu.edit.searchFiles": {
     "description": "VERB phrase (imperative). Opens the search dialog to find files by name and content under the current folder (⌘F). \"Search\" is the verb and \"files\" is its object. The trailing … is U+2026 and must stay: the dialog decides what gets searched."
   },
+  "menu.edit.quickFind": "Find in this folder and subfolders…",
+  "@menu.edit.quickFind": {
+    "description": "VERB phrase (imperative). Item in the menu bar's Edit menu, right below menu.edit.searchFiles (⌘⇧F). Searches the folder shown in the active pane and everything under it for what the user typed into the pane, and shows the matches in that pane; with nothing typed, it opens the search dialog first. \"Find\" is the verb. Word it the same way as commands.searchQuickFind.label, which names the same command in the command palette, plus the trailing … (U+2026, keep it). This is a native menu, so no screenshot can show it."
+  },
   "menu.select.all": "Select all",
   "@menu.select.all": {
     "description": "VERB phrase (imperative). Selects every file and folder in the active pane (⌘A on macOS, Ctrl+A elsewhere). ❗ In a focused text field, and in a text field's right-click menu, it selects all the text instead, so the wording must work for both. Use your language's standard phrasing for \"Select all\", the one the OS's own Edit menus show."

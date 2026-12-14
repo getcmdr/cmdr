@@ -223,6 +223,10 @@
   "@menu.edit.searchFiles": {
     "sourceHash": "149a9d1"
   },
+  "menu.edit.quickFind": "在此資料夾及子資料夾中搜尋⋯",
+  "@menu.edit.quickFind": {
+    "sourceHash": "bd112f1"
+  },
   "menu.select.all": "全選",
   "@menu.select.all": {
     "sourceHash": "1fc9a38"

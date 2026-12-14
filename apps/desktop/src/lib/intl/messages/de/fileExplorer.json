@@ -418,6 +418,10 @@
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"
   },
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> durchsucht Unterordner",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "fc1802c"
+  },
   "fileExplorer.searchResults.unavailableTitle": "Suchergebnisse nicht mehr verfügbar",
   "@fileExplorer.searchResults.unavailableTitle": {
     "sourceHash": "ebcc5a7"

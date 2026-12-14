@@ -206,6 +206,11 @@
     "description": "Command name that opens the file search. Appears in the command palette.",
     "screenshot": "settings-keyboard-shortcuts-page-3.png"
   },
+  "commands.searchQuickFind.label": "Find in this folder and subfolders",
+  "@commands.searchQuickFind.label": {
+    "description": "Command name that searches the current folder and everything under it. Carries over what the user already typed in the pane. Appears in the command palette.",
+    "screenshot": "settings-keyboard-shortcuts.png"
+  },
   "commands.navGoToPath.label": "Go to folder…",
   "@commands.navGoToPath.label": {
     "description": "Command name that opens a dialog to jump to a typed path. Matches Finder's Go > Go to Folder… on purpose; word it exactly like the menu item menu.go.goToPath, in your language's standard phrasing for that item. The trailing ellipsis (…) signals it opens a dialog; keep it.",

@@ -223,6 +223,10 @@
   "@menu.edit.searchFiles": {
     "sourceHash": "149a9d1"
   },
+  "menu.edit.quickFind": "Buscar en esta carpeta y subcarpetas…",
+  "@menu.edit.quickFind": {
+    "sourceHash": "bd112f1"
+  },
   "menu.select.all": "Seleccionar todo",
   "@menu.select.all": {
     "sourceHash": "1fc9a38"

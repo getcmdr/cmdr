@@ -75,6 +75,8 @@ export interface SearchRunnersDeps {
    * run the dialog is finished with: handing it to a pane (`walk-handoff.svelte.ts`).
    */
   onRunState: (state: { runId: string; view: LiveRunView } | null) => void
+  /** An index answer (the auto-apply debounce) is replacing whatever the dialog showed. */
+  onIndexRun?: () => void
 }
 
 export interface SearchRunners {
@@ -110,6 +112,7 @@ export function createSearchRunners(deps: SearchRunnersDeps): SearchRunners {
     // An index answer replaces whatever live run the dialog was following: its rows are
     // about to leave the screen, so it's no longer the run "Open in pane" may hand off.
     streamingSource.forgetRun()
+    deps.onIndexRun?.()
     // The note belongs to the run that produced it. Dropping it up front (rather than
     // only on the way out) means a run that throws can't leave the previous run's
     // caveat sitting under a fresh answer.

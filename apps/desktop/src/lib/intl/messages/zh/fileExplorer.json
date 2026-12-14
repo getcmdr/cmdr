@@ -415,6 +415,10 @@
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"
   },
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> 搜索子文件夹",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "fc1802c"
+  },
   "fileExplorer.searchResults.unavailableTitle": "搜索结果已不可用",
   "@fileExplorer.searchResults.unavailableTitle": {
     "sourceHash": "ebcc5a7"

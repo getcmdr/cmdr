@@ -109,6 +109,7 @@ export const COMMAND_IDS = [
 
   // Search
   'search.open',
+  'search.quickFind',
   // The search and selection dialog's own fixed keys (`sources/search-dialog.ts`)
   'search.newQuery',
   'search.toggleRecent',

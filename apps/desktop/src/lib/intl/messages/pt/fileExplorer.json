@@ -418,6 +418,10 @@
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"
   },
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> para buscar nas subpastas",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "fc1802c"
+  },
   "fileExplorer.searchResults.unavailableTitle": "Os resultados da busca não estão mais disponíveis",
   "@fileExplorer.searchResults.unavailableTitle": {
     "sourceHash": "ebcc5a7"

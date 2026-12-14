@@ -92,6 +92,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'search.newQuery': 'Start a new search',
   'search.toggleRecent': 'Show or hide recent searches',
   'search.modeByNumber': 'Switch to the search mode with that number',
+  'search.quickFind': 'Find in this folder and subfolders',
   'nav.goToPath': 'Go to folder…',
   'favorites.add': 'Add to favorites',
   'favorites.open': 'Show favorites',

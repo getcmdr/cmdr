@@ -68,6 +68,7 @@ macos	pane.swap	⌘U
 macos	pane.clone	⌘⇧C
 macos	view.calculateFolderSizes	⌥⇧Enter
 macos	search.open	⌘F
+macos	search.quickFind	⌘⇧F
 macos	sort.byName	⌘3
 macos	sort.byExtension	⌘4
 macos	sort.byModified	⌘5
@@ -151,6 +152,7 @@ windows	pane.swap	Ctrl+U
 windows	pane.clone	Ctrl+Shift+M
 windows	view.calculateFolderSizes	Alt+Shift+Enter
 windows	search.open	Ctrl+F
+windows	search.quickFind	Ctrl+Shift+F
 windows	sort.byName	Ctrl+3
 windows	sort.byExtension	Ctrl+4
 windows	sort.byModified	Ctrl+5
@@ -233,6 +235,7 @@ linux	pane.swap	Ctrl+U
 linux	pane.clone	Ctrl+Shift+M
 linux	view.calculateFolderSizes	Alt+Shift+Enter
 linux	search.open	Ctrl+F
+linux	search.quickFind	Ctrl+Shift+F
 linux	sort.byName	Ctrl+3
 linux	sort.byExtension	Ctrl+4
 linux	sort.byModified	Ctrl+5

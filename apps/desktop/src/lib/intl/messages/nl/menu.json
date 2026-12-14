@@ -226,6 +226,10 @@
   "@menu.edit.searchFiles": {
     "sourceHash": "149a9d1"
   },
+  "menu.edit.quickFind": "Zoek in deze map en submappen…",
+  "@menu.edit.quickFind": {
+    "sourceHash": "bd112f1"
+  },
   "menu.select.all": "Selecteer alles",
   "@menu.select.all": {
     "sourceHash": "1fc9a38"

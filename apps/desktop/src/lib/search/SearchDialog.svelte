@@ -60,7 +60,7 @@
     import { createSearchRunners } from './search-runners'
     import { createCoverageCta } from './coverage-cta.svelte'
     import { createIndexLoadHint } from './index-load-hint.svelte'
-    import { persistRecentSearch, promoteResultsToPane } from './snapshot-promotion'
+    import { persistRecentSearch, promoteResultsToPane, takeAutoPromote } from './snapshot-promotion'
     import {
         activateHistoryEntry,
         removeHistoryEntry,
@@ -97,8 +97,10 @@
          * Receives the freshly-created snapshot id; the host
          * (`+page.svelte` → `DualPaneExplorer`) routes the active pane to
          * `search-results://<id>`. The wrapper closes itself; the handler doesn't need to.
+         * `inPlace` is quick find's promotion: the results replace the folder in its own tab,
+         * and ⌘↑ walks back to it. ⌥⏎ opens them in a tab of their own.
          */
-        onShowAllInMainWindow?: (snapshotId: string) => void
+        onShowAllInMainWindow?: (snapshotId: string, options: { inPlace: boolean }) => void
         /**
          * Reopens this dialog after it closed. Wired to the toast's "Reopen search"
          * button, for the case the dialog can't handle itself: "Open in pane" left a
@@ -174,10 +176,28 @@
         getHandedOffRunId: () => handedOffRun,
     })
 
+    /**
+     * The run quick find (⌘⇧F) asked to land in a pane, or `null`. A live run CLAIMS the
+     * one-shot arm the moment it starts (`takeAutoPromote`), and its first rows on screen
+     * promote it through the same ⌥⏎ path, whether the run is still walking (the walk is
+     * handed over) or already over. A small folder's run can end inside its own start call,
+     * before the dialog sees a row while following it, so following ❌ can't be the gate.
+     * Any other run, a newer live one or the auto-apply debounce's index answer, means the
+     * person changed the question, and drops the claim: closing the dialog under someone
+     * still typing would be a trap.
+     */
+    let autoPromoteRunId: string | null = null
+
     const runners = createSearchRunners({
         getDefaultScopePath: () => defaultScope.path,
         onRunState: (state) => {
             liveRun = state
+            if (state === null) return
+            if (takeAutoPromote()) autoPromoteRunId = state.runId
+            else if (state.runId !== autoPromoteRunId) autoPromoteRunId = null
+        },
+        onIndexRun: () => {
+            autoPromoteRunId = null
         },
     })
 
@@ -205,16 +225,27 @@
      * host, and close. State is preserved (the module-level `$state` survives unmount), so
      * reopening with ⌘F lands the user back on the same results.
      */
-    async function showAllInMainWindow(): Promise<void> {
+    async function showAllInMainWindow(options: { inPlace: boolean }): Promise<void> {
         // Awaits the index's full-row answer (`snapshot-fill.ts`), so the pane opens with
         // every hit rather than the 30 this list renders. Milliseconds against the
         // in-memory index, and the dialog stays up meanwhile.
         const promotion = await promoteResultsToPane(() => liveRun, runners.buildFullRowQuery)
         if (!promotion) return
         if (promotion.handedOffRunId !== null) handedOffRun = promotion.handedOffRunId
-        onShowAllInMainWindow?.(promotion.snapshotId)
+        onShowAllInMainWindow?.(promotion.snapshotId, options)
         onClose()
     }
+
+    /**
+     * Quick find's promotion (`autoPromoteRunId` above): the claimed run's first rows on
+     * screen. In a microtask, since `onClose()` unmounts the component this effect belongs to.
+     */
+    $effect(() => {
+        const resultCount = searchQueryState.getResults().length
+        if (resultCount === 0 || autoPromoteRunId === null) return
+        autoPromoteRunId = null
+        queueMicrotask(() => void showAllInMainWindow({ inPlace: true }))
+    })
 
     /**
      * "Go to file" (⏎ / click / button when results are present): persist the search,
@@ -281,6 +312,8 @@
     onDestroy(() => {
         unlistenAiProvider?.()
         unlistenAiProvider = undefined
+        // An arm no run claimed (closed before the run started) must not promote the next search.
+        takeAutoPromote()
     })
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -372,7 +405,7 @@
             label: tString('search.action.showAll.label'),
             shortcut: 'primaryAction',
             tooltip: tString('search.action.showAll.tooltip'),
-            handler: showAllInMainWindow,
+            handler: () => showAllInMainWindow({ inPlace: false }),
         },
         secondaryAction: {
             label: tString('search.action.goToFile.label'),

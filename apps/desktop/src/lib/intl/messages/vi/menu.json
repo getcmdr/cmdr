@@ -224,6 +224,10 @@
   "@menu.edit.searchFiles": {
     "sourceHash": "149a9d1"
   },
+  "menu.edit.quickFind": "Tìm trong thư mục này và thư mục con…",
+  "@menu.edit.quickFind": {
+    "sourceHash": "bd112f1"
+  },
   "menu.select.all": "Chọn tất cả",
   "@menu.select.all": {
     "sourceHash": "1fc9a38"

@@ -204,6 +204,9 @@ pub const SHOW_MENU_BAR_ID: &str = "show_menu_bar";
 /// Menu item ID for Search files.
 pub const SEARCH_FILES_ID: &str = "search_files";
 
+/// Menu item ID for Quick find (search this folder and its subfolders for what was typed in the pane).
+pub const QUICK_FIND_ID: &str = "quick_find";
+
 /// Menu item ID for Switch Pane.
 pub const SWITCH_PANE_ID: &str = "switch_pane";
 
@@ -407,6 +410,7 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         SETTINGS_ID => Some(("app.settings", CommandScope::App)),
         COMMAND_PALETTE_ID => Some(("app.commandPalette", CommandScope::FileScoped)),
         SEARCH_FILES_ID => Some(("search.open", CommandScope::FileScoped)),
+        QUICK_FIND_ID => Some(("search.quickFind", CommandScope::FileScoped)),
         HELP_SHORTCUTS_ID => Some(("help.openShortcuts", CommandScope::App)),
         HELP_ACCESSIBILITY_ID => Some(("help.accessibility", CommandScope::App)),
         HELP_DEBUG_LOG_ID => Some(("help.viewDebugLog", CommandScope::App)),
@@ -553,6 +557,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "app.settings" => Some(SETTINGS_ID),
         "app.commandPalette" => Some(COMMAND_PALETTE_ID),
         "search.open" => Some(SEARCH_FILES_ID),
+        "search.quickFind" => Some(QUICK_FIND_ID),
         "help.openShortcuts" => Some(HELP_SHORTCUTS_ID),
         "help.accessibility" => Some(HELP_ACCESSIBILITY_ID),
         "help.viewDebugLog" => Some(HELP_DEBUG_LOG_ID),

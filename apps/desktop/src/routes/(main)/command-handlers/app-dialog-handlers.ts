@@ -19,6 +19,8 @@ import { openWhatsNew } from '#lib/whats-new/whats-new-trigger.svelte.js'
 import { openOperationLog } from '#lib/operation-log/operation-log-trigger.svelte.js'
 import { openSuggestedOps } from '#lib/suggested-ops/suggested-ops-trigger.svelte.js'
 import { openNewChat, toggleRail } from '#lib/ask-cmdr/ask-cmdr-trigger.svelte.js'
+import { applySearchPrefill } from '#lib/search/search-state.svelte.js'
+import { armAutoPromote } from '#lib/search/snapshot-promotion.js'
 import { runMenuTriggeredCheck } from '#lib/updates/updater.svelte.js'
 import { toggleCliCommand } from '#lib/cli-command/toggle-cli-command.js'
 import { isTextInputFocused } from '#lib/utils/text-input-focus.js'
@@ -31,6 +33,23 @@ export const appDialogHandlers = {
   },
 
   'search.open': ({ ctx }) => {
+    ctx.dialogs.showSearchDialog(true)
+  },
+
+  /**
+   * Quick find (⌘⇧F): carry what was typed in the pane (filter or jump) into a
+   * filename search of the current folder and everything under it, and let the
+   * first live batch promote itself into the pane. An empty scope keeps the
+   * default (the focused pane's current folder, resolved per run), so no
+   * machine-specific path reaches a saved recent search; nothing typed is the
+   * same flow with nothing typed yet, and rests on the dialog's empty state.
+   */
+  'search.quickFind': ({ ctx, explorerRef }) => {
+    const query = explorerRef?.takeTypedPattern() ?? ''
+    applySearchPrefill({ query, mode: 'filename', scope: '', isDirectory: null, autoRun: true })
+    // Nothing typed starts no run, so nothing would claim the arm: the search the person
+    // types next is theirs, and stays in the dialog.
+    if (query !== '') armAutoPromote()
     ctx.dialogs.showSearchDialog(true)
   },
 

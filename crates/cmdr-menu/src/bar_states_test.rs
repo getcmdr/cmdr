@@ -160,6 +160,7 @@ edit_paste_move edit.pasteAsMove@file 1 0 0 1
 copy_path file.copyPath@file 1 0 1 1
 copy_filename file.copyFilename@file 1 0 1 1
 search_files search.open@file 1 0 1 1
+quick_find search.quickFind@file 1 0 1 1
 select_all_files selection.selectAll@file 1 0 1 1
 deselect_all selection.deselectAll@file 1 0 1 1
 select_same_kind selection.selectSameKind@file 1 0 1 1
@@ -253,6 +254,7 @@ edit_paste_move edit.pasteAsMove@file 1 0 0 1
 copy_path file.copyPath@file 1 0 1 1
 copy_filename file.copyFilename@file 1 0 1 1
 search_files search.open@file 1 0 1 1
+quick_find search.quickFind@file 1 0 1 1
 settings app.settings@app 1 1 0 1
 enter_license_key app.licenseKey@app 1 1 0 1
 check_for_updates app.checkForUpdates@app 1 1 1 1
@@ -356,6 +358,7 @@ edit_paste_move edit.pasteAsMove@file 1 0 0 1
 copy_path file.copyPath@file 1 0 1 1
 copy_filename file.copyFilename@file 1 0 1 1
 search_files search.open@file 1 0 1 1
+quick_find search.quickFind@file 1 0 1 1
 settings app.settings@app 1 1 0 1
 enter_license_key app.licenseKey@app 1 1 0 1
 check_for_updates app.checkForUpdates@app 1 1 1 1

@@ -46,6 +46,7 @@ menu menu_edit menu.bar.edit
   item copy_filename menu.edit.copyFilename
   separator
   item search_files menu.edit.searchFiles [Ctrl+F|Control+F]
+  item quick_find menu.edit.quickFind [Ctrl+Shift+F|Control+Shift+F]
   separator
   item settings menu.app.settings [Ctrl+,|Control+,]
   item enter_license_key menu.app.licenseEnter
