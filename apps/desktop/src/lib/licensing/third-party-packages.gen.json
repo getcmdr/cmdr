@@ -5239,7 +5239,7 @@
     },
     {
       "name": "@typescript-eslint/types",
-      "version": "8.74.0",
+      "version": "8.75.0",
       "license": "MIT",
       "url": "https://typescript-eslint.io"
     },
