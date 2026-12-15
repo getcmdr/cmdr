@@ -510,12 +510,14 @@ fn every_listed_tool_carries_its_class_as_annotations() {
 #[test]
 fn the_core_stays_small_and_holds_what_the_everyday_flows_name() {
     let core = names_of_load(Load::Core);
-    assert!(core.len() <= 19, "{core:?}");
+    assert!(core.len() <= 20, "{core:?}");
     for name in [
         "list_pane_files",
         "image_facts",
         "propose_rename_plan",
         "memory_write",
+        // The prompt names it for pruning; deferred, models guessed `old_string` and were refused (#1925).
+        "memory_edit",
         "nothing_to_suggest",
         "propose_suggestions",
         "nav_to_path",

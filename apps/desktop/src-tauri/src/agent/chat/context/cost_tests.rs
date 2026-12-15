@@ -31,11 +31,11 @@ const FILES: usize = 100;
 // them, and divides the reply's own ceiling by the plan row), so they're imported rather than
 // restated: this file is what keeps them honest against the real shapes.
 
-/// Every call: the system prompt with its one line per deferred tool, plus the 21 declarations (the core
+/// Every call: the system prompt with its one line per deferred tool, plus the 22 declarations (the core
 /// and the tool-search pair), before the user has said a word.
 const FIXED_OVERHEAD: usize = FIXED_PROMPT_OVERHEAD_TOKENS;
-const SYSTEM_PROMPT_TOKENS: usize = 4_426;
-const TOOL_DECLARATION_TOKENS: usize = 4_711;
+const SYSTEM_PROMPT_TOKENS: usize = 4_412;
+const TOOL_DECLARATION_TOKENS: usize = 4_913;
 
 /// One `image_facts` row at [`OCR_CHARS`] of recognized text: the dominant per-file cost, and
 /// the reason a window has to be sized for the facts rather than for the plan.
@@ -108,13 +108,13 @@ fn assert_near(measured: usize, documented: usize, what: &str) {
 #[test]
 fn every_call_pays_the_pinned_fixed_overhead() {
     let tools = crate::tools::agent_tool_declarations();
-    assert_eq!(tools.len(), 21, "the overhead below is the cost of THESE declarations");
+    assert_eq!(tools.len(), 22, "the overhead below is the cost of THESE declarations");
 
     let system = estimate_prompt_tokens(&crate::agent::chat::system_prompt::system_prompt(), &[], &[]);
     let declarations = estimate_prompt_tokens("", &tools, &[]);
 
     assert_near(system, SYSTEM_PROMPT_TOKENS, "the system prompt");
-    assert_near(declarations, TOOL_DECLARATION_TOKENS, "the 21 tool declarations");
+    assert_near(declarations, TOOL_DECLARATION_TOKENS, "the 22 tool declarations");
     assert_near(system + declarations, FIXED_OVERHEAD, "the fixed per-call overhead");
 }
 

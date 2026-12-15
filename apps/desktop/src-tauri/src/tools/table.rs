@@ -813,7 +813,7 @@ mcp_tools! {
         schema: crate::tools::memory::memory_edit_schema(),
         subject: SubjectSpec::Custom,
         access: Access::Memory,
-        load: Load::Deferred,
+        load: Load::Core,
         run: app_params crate::tools::memory::execute_memory_edit
     },
     "list_volumes" => {

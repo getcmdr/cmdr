@@ -814,7 +814,7 @@ delete lives on the wake path, after the turn (`agent/wake/`), and a rail turn c
 auto-dispatched ones the user never previews, and `redact::RedactionContext::redact_line` is path-shaped, so it does
 nothing to a sentence about which of the user's folders were boring. Log that a wake was quiet, never what it said.
 
-**What it costs everyone else.** The schema is prefix, so all 21 declarations are paid on every rail turn: this one is
+**What it costs everyone else.** The schema is prefix, so all 22 declarations are paid on every rail turn: this one is
 97 tokens of the fixed overhead (`agent/chat/DETAILS.md` § What the budgets buy). That's the price of the wake
 being able to stay silent, and it's why the description is two sentences.
 
@@ -833,6 +833,8 @@ verbatim. Same rule as `error-string-match`, pointed at the model instead of at 
 
 A landed write answers `{ saved: true, path, bytes, remainingBytes }`. `remainingBytes` is what the folder has left
 against its 64 KB disk cap, so the model can see pruning coming rather than discovering it at a refusal.
+
+**Decision: both are `Load::Core`.** Why: the prompt names both (save, then prune). Deferred, `memory_edit` was reached through `use_tool` with no `tool_details` first, so the model guessed the file-edit tools' `old_string` / `new_string` and was refused once per thread (#1925). Its schema costs about 200 tokens a call; aliasing the snake_case names instead would have broken the camelCase rule for one tool and still left the schema unseen.
 
 ⚠️ **Both are callable from the RAIL, not only from a wake.** "Remember that I keep invoices by year" is what the
 folder is for. It is also the mechanism behind the injection risk the prompt fences against
