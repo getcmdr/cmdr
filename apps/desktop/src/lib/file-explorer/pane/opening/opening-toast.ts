@@ -20,6 +20,9 @@ import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { FileEntry } from '../../types'
 
+/** What opening a file reads of its row: a pane's `FileEntry`, or any list's file (an AI suggestion's). */
+export type OpenableEntry = Pick<FileEntry, 'path' | 'name' | 'isDirectory'>
+
 /** How long the toast stays. Long enough to read, short enough to never pile up. */
 export const OPENING_TOAST_MS = 2000
 
@@ -34,7 +37,7 @@ export interface AnnounceOptions {
   ignoreRules?: boolean
 }
 
-export async function announceOpening(entry: FileEntry, options: AnnounceOptions = {}): Promise<void> {
+export async function announceOpening(entry: OpenableEntry, options: AnnounceOptions = {}): Promise<void> {
   const ignoreRules = options.ignoreRules === true
   // `defaultAppName` answers `null` rather than throwing (off macOS, or no app).
   const appName = entry.isDirectory ? null : await defaultAppName(entry.path, { ignoreRules })
@@ -49,7 +52,7 @@ export async function announceOpening(entry: FileEntry, options: AnnounceOptions
  * archive: the same wording and id as the launch's own toast, so the launch (or the browse
  * that dismisses it) replaces it. Names no app, since it isn't known yet whether this opens one.
  */
-export function announceProbing(entry: FileEntry): void {
+export function announceProbing(entry: OpenableEntry): void {
   addToast(tString('fileExplorer.openingToast.noApp', { fileName: entry.name }), {
     id: OPENING_TOAST_ID,
     dismissal: 'transient',

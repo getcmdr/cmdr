@@ -88,7 +88,7 @@ async function mountWithRows(): Promise<{ host: HTMLElement; dialog: ReturnType<
   await openSuggestedOps()
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const dialog = mount(SuggestedOpsDialog, { target: host })
+  const dialog = mount(SuggestedOpsDialog, { target: host, props: { revealPath: () => Promise.resolve() } })
   flushSync()
   expect(host.querySelectorAll('.op-row.is-data').length).toBe(3)
   return { host, dialog }
@@ -137,7 +137,7 @@ describe('a drawn row whose op vanishes', () => {
     const undoFirst = first.apply()
     const host = document.createElement('div')
     document.body.appendChild(host)
-    const dialog = mount(SuggestedOpsDialog, { target: host })
+    const dialog = mount(SuggestedOpsDialog, { target: host, props: { revealPath: () => Promise.resolve() } })
     flushSync()
     expect(host.textContent).toContain('Installers you’ve already run')
 

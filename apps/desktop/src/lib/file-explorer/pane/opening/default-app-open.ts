@@ -26,8 +26,7 @@ import RuleAppMissingToastContent from '#lib/open-rules/RuleAppMissingToastConte
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
-import type { FileEntry } from '../../types'
-import { announceOpening, OPENING_TOAST_ID } from './opening-toast'
+import { announceOpening, OPENING_TOAST_ID, type OpenableEntry } from './opening-toast'
 import { rowHasFileOnThisMac } from '../volume/row-capabilities'
 
 const log = getAppLogger('fileExplorer')
@@ -66,7 +65,7 @@ export interface DefaultAppOpenOptions {
  */
 export async function openWithDefaultAppOrExplain(
   volumeId: string,
-  entry: FileEntry,
+  entry: OpenableEntry,
   options: DefaultAppOpenOptions = {},
 ): Promise<DefaultAppOpenOutcome> {
   if (!rowHasFileOnThisMac(volumeId, entry.path)) {
@@ -90,7 +89,7 @@ export async function openWithDefaultAppOrExplain(
   }
 }
 
-async function explainRefusal(volumeId: string, entry: FileEntry, error: unknown): Promise<DefaultAppOpenOutcome> {
+async function explainRefusal(volumeId: string, entry: OpenableEntry, error: unknown): Promise<DefaultAppOpenOutcome> {
   const failure = asOpenPathError(error)
   log.info('{fileName} didn’t open: {reason}', { fileName: entry.name, reason: failure?.type ?? error })
   if (failure?.type === 'notOnThisMac') {
@@ -120,7 +119,7 @@ async function explainRefusal(volumeId: string, entry: FileEntry, error: unknown
 
 async function explainRuleAppMissing(
   volumeId: string,
-  entry: FileEntry,
+  entry: OpenableEntry,
   missing: { extension: string; appName: string },
 ): Promise<void> {
   // The button names the app it opens, the OS's own pick: "default app" alone read like ⇧⏎'s

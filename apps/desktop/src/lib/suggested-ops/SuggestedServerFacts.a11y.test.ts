@@ -165,6 +165,7 @@ describe('a refused card', () => {
           server: addServer,
         } as never,
         actionLabels: [],
+        revealPath: () => Promise.resolve(),
       },
     })
     flushSync()

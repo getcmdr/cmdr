@@ -23,6 +23,14 @@
     import { approveKey, shownVerb, sweepHeadingHidden, sweepWhen } from './suggested-ops-copy'
     import AgentReason from './AgentReason.svelte'
     import SuggestedOpsGroup from './SuggestedOpsGroup.svelte'
+    import type { RevealSuggestedPath } from './suggested-ops-row-actions'
+
+    interface Props {
+        /** Shows a row's file in a pane (Enter or a double-click on a row), from the main window's explorer. */
+        revealPath: RevealSuggestedPath
+    }
+
+    const { revealPath }: Props = $props()
 
     /** The "nothing runs until you approve it" note, until the user closes it for good. Its
      *  reset is the `suggestedOps.suppressApprovalNotice` switch in Settings > Advanced. */
@@ -135,7 +143,7 @@
                 {/if}
 
                 {#each sweep.groups as group (group.groupId)}
-                    <SuggestedOpsGroup {group} {actionLabels} />
+                    <SuggestedOpsGroup {group} {actionLabels} {revealPath} />
                 {/each}
             </section>
         {/each}

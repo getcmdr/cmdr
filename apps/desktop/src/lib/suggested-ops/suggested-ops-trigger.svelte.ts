@@ -50,6 +50,7 @@ import {
   suggestedOpsState,
 } from './suggested-ops-reviews.svelte'
 import { flippedOn, isRetiredOp, selectionWire, storedSelection } from './suggested-ops-selection.svelte'
+import { loadPlace, rememberedPlace, restoreCursor, setLiveGroups, startPlaceRound } from './suggested-ops-place.svelte'
 
 // The registry the dialog, its gallery, and their tests reach through this module.
 export {
@@ -232,8 +233,11 @@ function forgetLastReview(): void {
  */
 export async function openSuggestedOps(): Promise<void> {
   if (suggestedOpsState.open) return
+  // Where the dialog was last time (#1929). Never fails the open: an unreadable place is empty.
+  await loadPlace()
   // Before `open` flips, so the dialog mounts over a clean slate and never sees the old one.
   forgetLastReview()
+  startPlaceRound()
   suggestedOpsState.open = true
   await subscribeWhileOpen()
   await refreshSuggestions()
@@ -320,6 +324,7 @@ export async function refreshSuggestions(): Promise<void> {
     for (const groupId of suggestedOpsState.reviews.keys()) {
       if (!live.has(groupId)) gone.push(groupId)
     }
+    setLiveGroups([...live])
   } catch (e) {
     suggestedOpsState.loadError = true
     log.warn("Couldn't read the waiting suggestions: {error}", { error: e })
@@ -335,9 +340,23 @@ export async function refreshSuggestions(): Promise<void> {
   // group already on screen re-checks its drawn rows: whatever moved the pending set (an
   // approval, a refusal that gave a group back) may have moved its files too (#1524).
   await Promise.all([
-    ...fresh.map((groupId) => ensureOpWindow(groupId, 0)),
+    ...fresh.map((groupId) => loadFirstWindow(groupId)),
     recheckLiveFacts(held.filter((groupId) => reviewOf(groupId) !== undefined)),
   ])
+}
+
+/**
+ * A new group's first page: around the row the person was on last time, if there's one, then
+ * the cursor goes back on it (`suggested-ops-place.svelte.ts`), and the list grows to show it.
+ */
+async function loadFirstWindow(groupId: number): Promise<void> {
+  await ensureOpWindow(groupId, rememberedPlace(groupId)?.index ?? 0)
+  const review = reviewOf(groupId)
+  const group = groupById(groupId)
+  if (!review || !group || group.server) return
+  const total = totalRows(group)
+  const index = restoreCursor(groupId, total, review.window ?? { offset: 0, ops: [] })
+  if (index >= 0) review.shown = Math.min(Math.max(review.shown, index + 1), total)
 }
 
 function dropReview(groupId: number): void {

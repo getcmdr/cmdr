@@ -6377,6 +6377,7 @@ export type MessageKey =
   | 'suggestedOps.reversible.removeExtracted'
   | 'suggestedOps.reversible.renameBack'
   | 'suggestedOps.reversible.trash'
+  | 'suggestedOps.rowGone'
   | 'suggestedOps.server.add'
   | 'suggestedOps.server.change'
   | 'suggestedOps.server.changesTo'

@@ -6,7 +6,7 @@
     // because a group of 60,000 ops is legitimate. Size and Last modified are what the disk says
     // NOW; a value that moved since the suggestion shows both, a file that's gone says so, and
     // one Cmdr couldn't check falls back to the creation snapshot, labelled as that.
-    import type { Snippet } from 'svelte'
+    import { untrack, type Snippet } from 'svelte'
     import ColumnList from '#lib/ui/ColumnList.svelte'
     import Checkbox from '#lib/ui/Checkbox.svelte'
     import Icon from '#lib/ui/Icon.svelte'
@@ -16,6 +16,7 @@
     import Button from '#lib/ui/Button.svelte'
     import {
         columnListProps,
+        type ColumnListApi,
         type ColumnListCellContext,
         type ColumnListColumn,
         type ColumnListWindowedSource,
@@ -52,6 +53,16 @@
     } from './suggested-ops-trigger.svelte'
     import { fileIconId, fileName, parentFolder, rowFacts } from './suggested-ops-copy'
     import { isRetiredOp } from './suggested-ops-selection.svelte'
+    import {
+        cursorOf,
+        isPlaceRestored,
+        rememberScroll,
+        rememberedActiveGroup,
+        rememberedPlace,
+        setCursor,
+    } from './suggested-ops-place.svelte'
+    import { rowActionForKey, runRowAction, type RevealSuggestedPath, type RowAction } from './suggested-ops-row-actions'
+    import { claimKey } from '#lib/shortcuts/claim-key.js'
 
     /** The list grows with "Show more" up to this many rows, then scrolls. */
     const MAX_VISIBLE_ROWS = 20
@@ -63,9 +74,54 @@
         undoNote: Snippet
         /** The group's decision buttons, right-aligned on the row under the list. */
         actions: Snippet
+        /** Shows a row's file in a pane (Enter, double-click), handed down from the main window. */
+        revealPath: RevealSuggestedPath
     }
 
-    const { group, undoNote, actions }: Props = $props()
+    const { group, undoNote, actions, revealPath }: Props = $props()
+
+    let list = $state<ColumnListApi | undefined>()
+
+    /** The row under the cursor; remembered by path across opens and restarts (#1929). */
+    const cursorIndex = $derived(cursorOf(group.groupId))
+
+    function moveCursor(index: number): void {
+        setCursor(group.groupId, index, opAt(group.groupId, index)?.sourcePath ?? null)
+    }
+
+    function act(action: RowAction, index: number): void {
+        const op = opAt(group.groupId, index)
+        if (op) void runRowAction(action, { group, op, revealPath })
+    }
+
+    /** The list's own keys beyond the cursor keys: the panes' Enter, F3, F4, ⇧⏎, and Space. */
+    function onListKeydown(event: KeyboardEvent): void {
+        const action = rowActionForKey(event)
+        if (action === null) return
+        // Claimed, so the dialog's Return (its default button) and the panes behind never see it.
+        claimKey(event)
+        if (action !== 'toggle') {
+            act(action, cursorIndex)
+            return
+        }
+        const op = opAt(group.groupId, cursorIndex)
+        if (op) toggleOp(group.groupId, op)
+    }
+
+    // Once this open put the cursor back, the list scrolls to where it was, and the group the
+    // person was last in takes focus. Once per mount: after that, the person drives it.
+    let placeApplied = false
+    $effect(() => {
+        const api = list
+        if (!api || placeApplied || !isPlaceRestored(group.groupId)) return
+        placeApplied = true
+        untrack(() => {
+            const scrollTop = rememberedPlace(group.groupId)?.scrollTop ?? 0
+            if (scrollTop > 0) api.scrollToOffset(scrollTop)
+            api.scrollIndexIntoView(cursorOf(group.groupId))
+            if (rememberedActiveGroup() === group.groupId) api.focus()
+        })
+    })
 
     const review = $derived(reviewOf(group.groupId))
     const shown = $derived(shownRows(group))
@@ -363,12 +419,22 @@
 
 <div class="files" style:height={frameHeight}>
     <ColumnList
+        bind:this={list}
         {...columnListProps({
             columns,
             rows: source,
-            semantics: 'table',
+            semantics: 'grid',
             ariaLabel: tString('suggestedOps.filesLabel', { name: group.displayName }),
             rowClass: 'op-row',
+            cursorIndex,
+            onCursorChange: moveCursor,
+            onKeydown: onListKeydown,
+            onRowDoubleClick: (index) => {
+                act('reveal', index)
+            },
+            onScroll: (scrollTop) => {
+                rememberScroll(group.groupId, scrollTop)
+            },
         })}
     />
 </div>

@@ -15,8 +15,9 @@ and per-op selection. Backend: `apps/desktop/src-tauri/src/commands/agent/sugges
   `SuggestedServerFacts.svelte` (what the click saves, no files). `AgentReason`: the labelled AI words; `VolumePill`: a
   volume with the picker's icon.
 - `suggested-ops-copy.ts`: pure verb → button / undo-reason keys, a row's live-vs-snapshot facts, a sweep's age.
+- `suggested-ops-row-actions.ts`: row keys; `suggested-ops-place.svelte.ts`: the remembered cursor.
 - `suggested-ops-badge.svelte.ts` / `SuggestedOpsIndicator.svelte`: the status-corner count and its subscription.
-- `suggested-ops-failure.ts` / `suggested-ops-refusal.ts`: the typed failure, and a refused approval's reason.
+- `suggested-ops-failure.ts` / `suggested-ops-refusal.ts`: the typed failure; a refusal's reason.
 
 ## Must-knows
 
@@ -48,4 +49,4 @@ and per-op selection. Backend: `apps/desktop/src-tauri/src/commands/agent/sugges
 - **A server card takes no input and pages nothing.** ❌ No field that types, least of all a password; no `GroupReview`
   window (`ensureOpWindow` skips it). Its refusals read through the servers sheet's own sentences.
 
-Flows, decisions, and the gallery preview: `DETAILS.md`.
+Flows and decisions: `DETAILS.md`.

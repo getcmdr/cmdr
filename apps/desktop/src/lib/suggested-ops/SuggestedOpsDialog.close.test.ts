@@ -76,7 +76,7 @@ describe('closing the dialog', () => {
     await openSuggestedOps()
     const host = document.createElement('div')
     document.body.appendChild(host)
-    const dialog = mount(SuggestedOpsDialog, { target: host })
+    const dialog = mount(SuggestedOpsDialog, { target: host, props: { revealPath: () => Promise.resolve() } })
     flushSync()
     expect(host.querySelectorAll('.op-row').length).toBe(3)
 

@@ -181,8 +181,8 @@
     function readSelectionAttachments(): Promise<SelectionAttachmentsRead> {
         return explorerRef?.readSelectionAttachments() ?? Promise.resolve({ kind: 'refs', refs: [], leftOut: 0 })
     }
-    /** An Ask Cmdr tool line's path link shows its folder or file in the best pane. */
-    async function revealAskCmdrPath(target: PathTarget): Promise<void> {
+    /** An Ask Cmdr tool line's path link, or an AI suggestion's row, shows its folder or file in the best pane. */
+    async function revealInPanes(target: PathTarget): Promise<void> {
         if (explorerRef) await revealPathInBestPane(explorerRef, target)
     }
     /**
@@ -991,7 +991,7 @@
 
         <DialogBoundary name="suggestedOps" onClose={closeSuggestedOps}>
             {#if suggestedOpsState.open}
-                <SuggestedOpsDialog />
+                <SuggestedOpsDialog revealPath={revealInPanes} />
             {/if}
         </DialogBoundary>
 
@@ -1036,7 +1036,7 @@
                     closedMessage={tString('askCmdr.railBoundary.closedToast')}
                 >
                     {#if askCmdrState.open}
-                        <AskCmdrRail readSelection={readSelectionAttachments} revealPath={revealAskCmdrPath} />
+                        <AskCmdrRail readSelection={readSelectionAttachments} revealPath={revealInPanes} />
                     {/if}
                 </DialogBoundary>
             </div>

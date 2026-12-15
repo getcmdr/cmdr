@@ -74,10 +74,10 @@ target folder" follow the target path in the `To` row rather than crowding the h
 
 Every group shows its files right away (`SuggestedOpFiles.svelte`): the first `INITIAL_ROWS` (10), then "Show 20 more"
 and "Show all N" right under the list, then the group's footer row: the undo note and the buttons (the group hands them
-in as the `undoNote` and `actions` snippets). The list is a `ColumnList` with `table` semantics (its rows hold
-checkboxes) over a windowed source whose `count` is the rows shown. The frame is sized to exactly the shown rows up to
-`MAX_VISIBLE_ROWS` (20) and scrolls past that, so "Show all" on 60,000 rows is a 20-row viewport drawing a window, never
-60,000 DOM rows.
+in as the `undoNote` and `actions` snippets). The list is a `ColumnList` with `grid` semantics (a Tab stop with a
+cursor; its rows hold checkboxes, which the grid keeps from taking focus) over a windowed source whose `count` is the
+rows shown. The frame is sized to exactly the shown rows up to `MAX_VISIBLE_ROWS` (20) and scrolls past that, so "Show
+all" on 60,000 rows is a 20-row viewport drawing a window, never 60,000 DOM rows.
 
 **Rows read like file rows**: the icon from the shared icon cache (keyed `ext:<ext>` like the backend's
 `derive_icon_id`), the name mid-truncated to keep the extension, then the facts. When every op shares one folder
@@ -128,6 +128,31 @@ read"): the backend tells the two apart from the stats themselves
 **Decision: the snapshot is the fallback, not the column.** The columns used to show only the creation snapshot, headed
 "Size when suggested", which was honest but answered the wrong question: the user is deciding about the file as it is
 NOW. The snapshot stays as the comparison point and the fallback, always labelled when it's what's on screen.
+
+## The cursor, its keys, and where the dialog was
+
+Each group's list has a cursor (#1929): ↑/↓ and the page keys move it, a click puts it on a row, and the list answers
+the panes' own keys through the shortcuts system (`rowActionForKey` in `suggested-ops-row-actions.ts`, ❌ never raw key
+checks, so a rebind applies). The pane commands act on the PANE cursor and are refused behind a dialog anyway, so the
+list claims the keys itself and calls the path-based helpers:
+
+- **Enter (`nav.open`) or a double-click**: close the dialog, then show the file in a pane (`revealPathInBestPane`,
+  handed down from `+page.svelte` as `revealPath`, the same reveal as Ask Cmdr's tool lines). **Decision (David,
+  2026-12-11): reveal closes the dialog.** The place memory below is what makes that cheap.
+- **F3 / F4 / ⇧⏎** (`file.view` / `file.edit` / `nav.openInDefaultApp`): `openFileViewer`, `openInEditorOrExplain`, and
+  `openWithDefaultAppOrExplain`, on the group's `sourceVolumeId`. The dialog stays up.
+- **Space (`selection.toggle`)**: ticks or unticks the cursor row, through `toggleOp`, so a gone or taken-over row stays
+  off.
+- **A gone file opens nothing**: a toast says so (`suggestedOps.rowGone`).
+
+**Where the dialog was survives a reveal and a restart** (`suggested-ops-place.svelte.ts`, persisted as
+`suggestedOpsPlace` in `app-status.json`, debounced). Per group: the cursor row's PATH with its index as a hint, and the
+list's scroll; plus the group last worked in. ❌ Never the index alone: rows load in windows and groups change as
+they're decided. On open, a new group's first page loads around the remembered index (`loadFirstWindow`), then
+`resolveRememberedIndex` puts the cursor on the path if that page has it, else on the old index, clamped (the nearest
+row left). The list grows to show the row (`shown`), restores its scroll once, and the group last worked in takes focus.
+A gone group is pruned on the next save; an unreadable place is an empty one, so an open never fails. Tests:
+`suggested-ops-place.test.ts`, `suggested-ops-row-actions.test.ts`, `SuggestedOpsDialog.cursor.test.ts`.
 
 ## Scale: windows, live facts, and the wire
 

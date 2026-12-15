@@ -112,7 +112,7 @@ const SuggestedOpsDialog = (await import('./SuggestedOpsDialog.svelte')).default
 function mountDialog(): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  mount(SuggestedOpsDialog, { target: host })
+  mount(SuggestedOpsDialog, { target: host, props: { revealPath: () => Promise.resolve() } })
   flushSync()
   return host
 }
@@ -695,7 +695,10 @@ describe('the parts on their own', () => {
   it('SuggestedOpsGroup renders a group with no violations', async () => {
     const SuggestedOpsGroup = (await import('./SuggestedOpsGroup.svelte')).default
     const host = freshHost()
-    mount(SuggestedOpsGroup, { target: host, props: { group: group() as never, actionLabels: [] } })
+    mount(SuggestedOpsGroup, {
+      target: host,
+      props: { group: group() as never, actionLabels: [], revealPath: () => Promise.resolve() },
+    })
     flushSync()
     await expectNoA11yViolations(host)
     expect(host.textContent).toContain('Move 3 files')
@@ -715,7 +718,10 @@ describe('the parts on their own', () => {
     const { createRawSnippet } = await import('svelte')
     const actions = createRawSnippet(() => ({ render: () => '<span></span>' }))
     const host = freshHost()
-    mount(SuggestedOpFiles, { target: host, props: { group: group() as never, undoNote: actions, actions } })
+    mount(SuggestedOpFiles, {
+      target: host,
+      props: { group: group() as never, undoNote: actions, actions, revealPath: () => Promise.resolve() },
+    })
     flushSync()
     await expectNoA11yViolations(host)
     expect(host.textContent).toContain('invoice-jan.pdf')

@@ -176,6 +176,10 @@ interface ColumnListBaseProps<T> {
    */
   onKeydown?: (event: KeyboardEvent) => void
   onRowClick?: (index: number) => void
+  /** Double-click on a data row (the AI suggestions list reveals the file). The click before it already moved the cursor. */
+  onRowDoubleClick?: (index: number) => void
+  /** The list scrolled, with the viewport's new `scrollTop`, for a consumer that remembers where it was. */
+  onScroll?: (scrollTop: number) => void
   /** Right-click on a data row. The list calls `preventDefault` when this is set. */
   onRowContextMenu?: (payload: ColumnListRowEvent<T>) => void
   /**
@@ -226,6 +230,10 @@ export interface ColumnListApi {
   scrollIndexIntoView: (index: number) => void
   /** Row `index`'s option id while it's drawn, else `undefined` (needs the `id` prop). Reactive. */
   activeDescendantId: (index: number) => string | undefined
+  /** Gives a `grid` focus, as a consumer putting the person back where they were. */
+  focus: () => void
+  /** Scrolls the viewport to `scrollTop` px (what `onScroll` reported), clamped by the browser to what the rows allow. */
+  scrollToOffset: (scrollTop: number) => void
   /** How many rows fit on screen: what a page key moves by (less one). */
   visibleRowCount: () => number
   /**

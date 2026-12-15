@@ -34,6 +34,7 @@
     import AgentReason from './AgentReason.svelte'
     import SizedLabel from './SizedLabel.svelte'
     import SuggestedOpFiles from './SuggestedOpFiles.svelte'
+    import type { RevealSuggestedPath } from './suggested-ops-row-actions'
     import SuggestedServerFacts from './SuggestedServerFacts.svelte'
     import VolumePill from './VolumePill.svelte'
 
@@ -42,9 +43,11 @@
         /** Every group's action-button label right now, so each button is as wide as the widest
          *  and the buttons line up down the dialog. */
         actionLabels: string[]
+        /** Shows a row's file in a pane, handed down from the main window. */
+        revealPath: RevealSuggestedPath
     }
 
-    const { group, actionLabels }: Props = $props()
+    const { group, actionLabels, revealPath }: Props = $props()
 
     const review = $derived(reviewOf(group.groupId))
     const count = $derived(approvableCount(group.groupId))
@@ -194,7 +197,7 @@
                 {@render actions()}
             </div>
         {:else}
-            <SuggestedOpFiles {group} {undoNote} {actions} />
+            <SuggestedOpFiles {group} {undoNote} {actions} {revealPath} />
         {/if}
 
         {#if refusal}

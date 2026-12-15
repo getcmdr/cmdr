@@ -376,6 +376,10 @@
     "screenshot": "suggested-ops-downloads-cleanup.png",
     "visibility": "tooltip"
   },
+  "suggestedOps.rowGone": "“{name}” isn’t there anymore: something moved or deleted it since the suggestion.",
+  "@suggestedOps.rowGone": {
+    "description": "A short notice when the user tries to view, edit, open, or show a file from the AI suggestions list, but the file was moved or deleted since the AI suggested it. {name} is the file's name. Use your language's quotation marks."
+  },
   "suggestedOps.fileMissing": "Moved or deleted",
   "@suggestedOps.fileMissing": {
     "description": "Shown in a file's Size column when the file isn't where the suggestion says any more: something moved or deleted it since. Approving skips it. The row can be a file or a folder.",

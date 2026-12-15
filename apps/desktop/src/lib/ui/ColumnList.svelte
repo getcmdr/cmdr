@@ -52,6 +52,8 @@
         hoverMovesCursor = false,
         onKeydown,
         onRowClick,
+        onRowDoubleClick,
+        onScroll,
         onRowContextMenu,
         onReachEnd,
         isGroupHeading,
@@ -357,6 +359,19 @@
         scrollIndexIntoView(next)
     }
 
+    /** Gives the list focus (a `grid` is the focused element itself), without scrolling the page. */
+    export function focus(): void {
+        rootEl?.focus({ preventScroll: true })
+    }
+
+    /** Scrolls to `next` px, as a consumer restoring where the list was. */
+    export function scrollToOffset(next: number): void {
+        const viewport = viewportEl
+        if (!viewport) return
+        viewport.scrollTop = next
+        scrollTop = viewport.scrollTop
+    }
+
     /** Brings row `index` fully into view. The parent calls it after moving the cursor by key. */
     export function scrollIndexIntoView(index: number): void {
         const viewport = viewportEl
@@ -436,6 +451,7 @@
         aria-label={isTable ? undefined : ariaLabel}
         onscroll={() => {
             scrollTop = viewportEl?.scrollTop ?? 0
+            onScroll?.(scrollTop)
         }}
     >
         <div
@@ -505,6 +521,7 @@
                             onCursorChange?.(index)
                             onRowClick?.(index)
                         }}
+                        ondblclick={onRowDoubleClick ? () => onRowDoubleClick(index) : undefined}
                         oncontextmenu={(event) => {
                             if (!onRowContextMenu) return
                             event.preventDefault()
