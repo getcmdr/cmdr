@@ -599,9 +599,9 @@ halves, and the checks are tripwires and meters on top.
   open, as far as a line scan can see. Native text stays off it two ways, each per site, ❌ never a path-wide exemption:
   a native PATH arriving as text crosses a named door (`cmdr_fs::native_text`: `os_path`, `os_path_buf`, `env_path`, or
   the app's `src/native_text.rs`), and text that's native or no path at all takes `// allowed-native-text: <reason>` (an
-  unused one fails). Its `stdJoin` budget meters the write engine's untyped `std::path` joins of a name onto a folder
-  (on Windows `/share` joined with a name gives `/share\name`, one name to a POSIX volume); a native local join takes
-  `// allowed-std-join: <reason>`.
+  unused one fails). Its `stdJoin` budget, empty since every remaining site was typed or reasoned native, refuses the
+  write engine's untyped `std::path` joins of a name onto a folder (on Windows `/share` joined with a name gives
+  `/share\name`, one name to a POSIX volume); a native local join takes `// allowed-std-join: <reason>`.
 - **`app-path-native-crossing`, the meter**: every call of a native door (`to_native`, `to_native_plain`,
   `to_native_row`, `native_if_any`, `from_native`, `from_native_row`) in production code outside this module counts per
   file, on a ratchet that only shrinks, so a new crossing is a reviewed decision.

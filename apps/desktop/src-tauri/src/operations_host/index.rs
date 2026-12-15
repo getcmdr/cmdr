@@ -124,6 +124,7 @@ fn enumerate_from_id(conn: &Connection, root_id: i64, cap: usize) -> BufferedLea
             return BufferedLeaves::downgraded(SearchCoverageReason::Capped);
         }
         for child in children {
+            // allowed-std-join: the local drive index's own names, relative to a local subtree.
             let child_rel = rel.join(&child.name);
             let entry_type = if child.is_directory {
                 EntryType::Dir

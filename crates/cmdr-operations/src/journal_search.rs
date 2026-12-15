@@ -84,7 +84,9 @@ pub(super) fn persist_and_note(
     buffered: &BufferedLeaves,
 ) {
     for leaf in &buffered.leaves {
+        // allowed-std-join: a local trash or same-FS move's native roots and the drive index's names.
         let source = abs_source.join(&leaf.rel);
+        // allowed-std-join: a local trash or same-FS move's native roots and the drive index's names.
         let dest = top_level_dest.map(|d| d.join(&leaf.rel));
         super::journal::record_search_leaf(
             scope,

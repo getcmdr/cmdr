@@ -71,6 +71,13 @@ async fn interactive_copy_into_prompts_on_a_file_collision_and_overwrite_replace
         !events.conflicts.lock_ignore_poison().is_empty()
     })
     .await;
+    // The prompt names the clash as the archive's app path plus the inner names, `/`-joined
+    // on every OS (a Windows `Path::join` put a `\` after the archive).
+    let destination_path = events.conflicts.lock_ignore_poison()[0].destination_path.clone();
+    assert_eq!(
+        destination_path,
+        format!("{}/d/existing.txt", crate::wire_paths::engine_text(&archive))
+    );
     engine.resolve_write_conflict(&op_id, pending_clash(&events), ConflictResolution::Overwrite, false);
 
     wait_until_async(Duration::from_secs(5), "the write-complete event", || {

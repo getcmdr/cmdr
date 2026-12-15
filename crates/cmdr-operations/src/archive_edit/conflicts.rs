@@ -14,11 +14,12 @@ use super::super::conflict::{
     ApplyToAll, ClashKind, IncomingItem, answered_resolution_for_clash, apply_to_all_effective, apply_to_all_record,
     resolution_for_clash,
 };
-use super::super::look_alike::is_look_alike_clash;
+use super::super::look_alike::is_look_alike_clash_at;
 use super::super::state::{ConflictResolutionResponse, WriteOperationState};
 use super::super::types::{ConflictResolution, KnownSize, WriteConflictEvent, WriteConflictResolvedEvent};
 use super::edit_error::EditError;
 use cmdr_archive::ArchiveIndex;
+use cmdr_fs::app_path::{AppPathBuf, RelativeAppPath};
 use cmdr_fs::log_private::LogPrivate;
 
 /// How a copy/move-into resolves collisions with existing archive entries.
@@ -133,12 +134,13 @@ fn prompt_archive_conflict(
     // statement ends, never held across the emit or the blocking recv. Arming
     // mints this clash's id and builds the event around it, and the answer has
     // to name that id back.
+    let destination = destination_in_archive(archive_path, inner);
     let (tx, rx) = tokio::sync::oneshot::channel();
     let event = state.conflict_slot.arm(tx, |conflict_id| WriteConflictEvent {
         operation_id: operation_id.to_string(),
         conflict_id,
         source_path: crate::wire_paths::engine_text(src_path),
-        destination_path: crate::wire_paths::engine_text(&archive_path.join(inner)),
+        destination_path: destination.text.clone(),
         source_size: source_size.map(|bytes| KnownSize::Exact { bytes }),
         destination_size: dest_size.map(|bytes| KnownSize::Exact { bytes }),
         source_modified,
@@ -147,7 +149,11 @@ fn prompt_archive_conflict(
         size_difference,
         source_is_directory,
         destination_is_directory,
-        destination_is_look_alike: is_look_alike_clash(src_path, &archive_path.join(inner)),
+        destination_is_look_alike: destination
+            .path
+            .as_deref()
+            .zip(crate::wire_paths::engine_app(src_path).ok())
+            .is_some_and(|(destination, source)| is_look_alike_clash_at(&source, destination)),
         refused_name: None,
     });
 
@@ -171,6 +177,34 @@ fn prompt_archive_conflict(
 /// A local item's size and modified time (Unix seconds). A folder's `len()`
 /// is its inode's own size, which says nothing about what's in it, so a folder
 /// has no size rather than a wrong one.
+/// Where a clash lands, for its prompt: the local archive's app path with the inner path's
+/// names joined typed, so the text is the archive's own spelling plus `/name` on every OS
+/// (a `Path::join` leaned on Windows reading the inner `/` as a separator).
+struct ArchiveDestination {
+    /// `None` when the archive has no app path or the inner path no typed join takes.
+    path: Option<AppPathBuf>,
+    /// The event's text: the path's wire spelling, else the archive's text and the inner path.
+    text: String,
+}
+
+fn destination_in_archive(archive_path: &Path, inner: &str) -> ArchiveDestination {
+    let path = crate::wire_paths::engine_app(archive_path).ok().and_then(|archive| {
+        let rel = RelativeAppPath::new(inner.trim_matches('/')).ok()?;
+        archive.join_relative(rel).ok()
+    });
+    let text = path.as_ref().map_or_else(
+        || {
+            format!(
+                "{}/{}",
+                crate::wire_paths::engine_text(archive_path),
+                inner.trim_start_matches('/')
+            )
+        },
+        |path| path.wire().into_owned(),
+    );
+    ArchiveDestination { path, text }
+}
+
 fn local_facts(path: &Path, is_directory: bool) -> (Option<u64>, Option<i64>) {
     let meta = std::fs::metadata(path).ok();
     let size = meta.as_ref().filter(|_| !is_directory).map(std::fs::Metadata::len);

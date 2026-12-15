@@ -42,6 +42,7 @@ pub(crate) fn without_trailing_separators(path: &Path) -> Cow<'_, Path> {
     // `parent` is the original text before that name, so the join is the kept text.
     // `None` is a trailing `..`, which already names what the OS resolves.
     match (path.parent(), path.file_name()) {
+        // allowed-std-join: a path that isn't UTF-8 is a native one (a macOS or Linux name).
         (Some(parent), Some(name)) => Cow::Owned(parent.join(name)),
         _ => Cow::Borrowed(path),
     }
