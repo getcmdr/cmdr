@@ -401,6 +401,93 @@ mod tests {
         assert!(precious.join("photo.jpg").exists(), "the linked folder survives");
     }
 
+    /// The Finder extension's container, the shape macOS makes (verified on macOS 27.0.1,
+    /// `ls -la` and `readlink` in `~/Library/Containers/com.veszelovszki.cmdr.finder-extension`,
+    /// 2026-12-15): `Data/` links to the person's real folders and to `~/Library` ones. The
+    /// wipe takes the container and every link in it, and never a file behind a link.
+    #[cfg(unix)]
+    #[test]
+    fn the_finder_extension_container_goes_and_the_folders_it_links_to_stay() {
+        use std::os::unix::fs::symlink;
+        let root = TestDir::new("wipe-finder-extension");
+        let home = root.join("home");
+        let library = home.join("Library");
+        let id = "com.veszelovszki.cmdr";
+        let sentinels = [
+            home.join("Desktop").join("note.txt"),
+            home.join("Downloads").join("invoice.pdf"),
+            home.join("Movies").join("trip.mov"),
+            home.join("Music").join("song.mp3"),
+            home.join("Pictures").join("photo.jpg"),
+            library.join("Keychains").join("login.keychain-db"),
+            library
+                .join("Application Support")
+                .join("AddressBook")
+                .join("contacts.db"),
+        ];
+        for file in &sentinels {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, b"theirs").unwrap();
+        }
+        std::fs::write(home.join(".CFUserTextEncoding"), b"0x0:0:0").unwrap();
+        let container = library.join("Containers").join(format!("{id}.finder-extension"));
+        let data = container.join("Data");
+        std::fs::create_dir_all(data.join("Library").join("Preferences")).unwrap();
+        std::fs::create_dir_all(data.join("Library").join("Application Support")).unwrap();
+        std::fs::write(container.join(".com.apple.containermanagerd.metadata.plist"), b"plist").unwrap();
+        for name in [
+            "Desktop",
+            "Downloads",
+            "Movies",
+            "Music",
+            "Pictures",
+            ".CFUserTextEncoding",
+        ] {
+            symlink(format!("../../../../{name}"), data.join(name)).unwrap();
+        }
+        symlink("../../../../Keychains", data.join("Library").join("Keychains")).unwrap();
+        symlink(
+            "../../../../../Application Support/AddressBook",
+            data.join("Library").join("Application Support").join("AddressBook"),
+        )
+        .unwrap();
+        // The links resolve to the sentinels, so the fixture really is the dangerous shape.
+        assert!(data.join("Desktop").join("note.txt").exists());
+        assert!(
+            data.join("Library")
+                .join("Keychains")
+                .join("login.keychain-db")
+                .exists()
+        );
+        let scripts = library
+            .join("Application Scripts")
+            .join(format!("{id}.finder-extension"));
+        std::fs::create_dir_all(&scripts).unwrap();
+
+        let plan = crate::data_wipe::plan::build_plan(&crate::data_wipe::plan::WipeRoots {
+            data_dir: library.join("Application Support").join(id),
+            cache_dir: None,
+            log_dir: None,
+            library_dir: Some(library.clone()),
+            identifier: id.to_string(),
+            home_dir: Some(home.clone()),
+        });
+        assert_eq!(
+            crate::data_wipe::summary::measure(&plan, &library.join("Application Support").join(id)).total,
+            5,
+            "only the container's own plist counts, never what its links point at"
+        );
+        let report = wipe(&plan, id, &FakeSecrets::default(), "Cmdr", &FakeHost::default());
+
+        assert_eq!(report, WipeReport::default());
+        assert!(!exists(&container), "the container goes");
+        assert!(!exists(&scripts), "the Application Scripts folder goes");
+        for file in &sentinels {
+            assert_eq!(std::fs::read(file).unwrap(), b"theirs", "{} survives", file.display());
+        }
+        assert!(home.join(".CFUserTextEncoding").exists());
+    }
+
     /// A wipe that crashed after the rename leaves a tombstone; the next launch removes it, and
     /// only it.
     #[test]

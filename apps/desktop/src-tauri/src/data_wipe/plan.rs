@@ -39,6 +39,12 @@ pub enum TargetKind {
     LibraryCache,
     /// `~/Library/Logs/<identifier>` when this session logs elsewhere.
     LibraryLogs,
+    /// `~/Library/Containers/<identifier>.finder-extension`: the "Open in Cmdr" Finder
+    /// extension's sandbox, made by macOS when it first loads. Holds links to the person's
+    /// Desktop, Downloads, and `~/Library` folders, which the removal never follows.
+    FinderExtensionContainer,
+    /// `~/Library/Application Scripts/<identifier>.finder-extension`, made beside the container.
+    FinderExtensionScripts,
 }
 
 /// One file or folder, removed whole.
@@ -74,6 +80,19 @@ pub fn build_plan(roots: &WipeRoots) -> Vec<WipeTarget> {
             whole(TargetKind::HttpStorage, library.join("HTTPStorages").join(id)),
             whole(TargetKind::LibraryCache, library.join("Caches").join(id)),
             whole(TargetKind::LibraryLogs, library.join("Logs").join(id)),
+            // The release pipeline signs the extension as `<app identifier>.finder-extension`
+            // (`finder-extension/build.sh assemble`), so a dev instance plans its own,
+            // never-made paths and never production's.
+            whole(
+                TargetKind::FinderExtensionContainer,
+                library.join("Containers").join(format!("{id}.finder-extension")),
+            ),
+            whole(
+                TargetKind::FinderExtensionScripts,
+                library
+                    .join("Application Scripts")
+                    .join(format!("{id}.finder-extension")),
+            ),
         ]);
     }
     let safe: Vec<WipeTarget> = candidates
@@ -185,6 +204,8 @@ mod tests {
                 lib.join("Saved Application State").join(format!("{ID}.savedState")),
                 lib.join("WebKit").join(ID),
                 lib.join("HTTPStorages").join(ID),
+                lib.join("Containers").join(format!("{ID}.finder-extension")),
+                lib.join("Application Scripts").join(format!("{ID}.finder-extension")),
             ]
         );
     }
@@ -227,6 +248,11 @@ mod tests {
         assert!(
             !plan.iter().any(|t| t.kind == TargetKind::Logs),
             "logs inside the data dir go with it, so they aren't a separate target"
+        );
+        assert!(
+            plan.iter()
+                .any(|t| t.path == lib.join("Containers").join(format!("{id}.finder-extension"))),
+            "the Finder extension's container is planned under this instance's identifier"
         );
     }
 

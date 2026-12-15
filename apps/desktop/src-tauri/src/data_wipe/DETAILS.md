@@ -34,6 +34,16 @@ From `WipeRoots` (`plan::build_plan`), in order, minus unsafe ones and ones nest
 - macOS `~/Library`: `Preferences/<id>.plist`, `Saved Application State/<id>.savedState`, `WebKit/<id>`,
   `HTTPStorages/<id>`, and `Caches/<id>` / `Logs/<id>` when the cache or log dir lives elsewhere (an E2E run), since
   WebKit still writes there.
+- macOS `~/Library`, the "Open in Cmdr" Finder extension's: `Containers/<id>.finder-extension` (its sandbox, ~32 KB:
+  containermanagerd's metadata plist and a skeleton `Data/`) and `Application Scripts/<id>.finder-extension` (empty).
+  macOS makes both the first time the extension loads. The release pipeline signs the extension as
+  `<app identifier>.finder-extension` (`finder-extension/build.sh assemble` in `release-pipeline.yml`), so the names
+  derive from `roots.identifier`; dev and E2E bundles carry no extension, so their paths never exist.
+  - **Gotcha/Why:** the container's `Data/` links to the person's real folders: `Desktop`, `Downloads`, `Movies`,
+    `Music`, `Pictures`, `.CFUserTextEncoding`, and `Data/Library/Keychains`, `Fonts`, `Application Support/AddressBook`,
+    and more under `~/Library` (verified on macOS 27.0.1, `readlink` in the container, 2026-12-15). Following one would
+    delete them. `remove_any` and `summary::size_of` never follow a link; the
+    `the_finder_extension_container_goes_and_the_folders_it_links_to_stay` test builds this exact shape.
 
 ## Decisions
 
@@ -69,5 +79,11 @@ From `WipeRoots` (`plan::build_plan`), in order, minus unsafe ones and ones nest
   last folder) if something touches `NSUserDefaults` during teardown. Nothing personal beyond the last folder an open
   panel showed. Unverified in practice: David's QA checks for a plist after a wipe.
 - `$TMPDIR/cmdr-update` (the last update's tarball) holds no personal data, and macOS empties `$TMPDIR` on its own.
+- **The Finder extension's container under a live extension (unverified).** With the extension switched on, Finder
+  keeps its process alive. The wipe doesn't switch it off (its `pluginkit` election is OS state, like `NSFileViewer`,
+  which the wipe also leaves), so if containermanagerd recreates the container at once, the dialog lists it as a
+  leftover. Also unverified: whether macOS 14+'s app-data protection prompts ("Cmdr would like to access data from
+  other apps") when Cmdr removes it; the app and the extension share team `83H6YAQMNP`, which should exempt it. Both
+  wait on a QA pass on a release build in `/Applications` with the extension on (#1852).
 - Anything on Cmdr's servers (telemetry, crash reports, license records): the privacy policy's erasure process
   (`docs/guides/privacy-requests.md`).

@@ -22,7 +22,8 @@ quits the app. Meets the CRA's Annex I Part I (2)(m). Commands: `../commands/dat
   original or a tombstone nothing reads; `sweep_interrupted` (launch) finishes it. ❌ Never delete in place first.
 - **Secrets go through `SecretStore::keys` + `delete`**, so the file store (dev, E2E) is covered too. The leftover count
   is a re-list at the END, so a file store's items gone with the data dir don't read as leftovers.
-- **Symlinks are removed as links, never followed** (`remove_any`): one pointing at the person's folder must not take it.
+- **Symlinks are removed as links, never followed** (`remove_any`, and `summary` never sizes through one): the Finder
+  extension's container links to the person's Desktop, Downloads, and `~/Library/Keychains` (`DETAILS.md` § Targets).
 - **After a wipe the app must quit, and exit writers check `has_wiped()`.** The store plugin saves every store on
   `RunEvent::Exit` before our handler runs, so `on_exit` removes the targets once more, last.
 - **Refuses while a file operation runs** (`FileOperationsRunning`, the quit gate's `blocks_quit`); no deadline on the

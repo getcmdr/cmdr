@@ -629,8 +629,10 @@ const toc = [
         <code>~/Library/Caches/com.veszelovszki.cmdr/</code>, <code>~/Library/Logs/com.veszelovszki.cmdr/</code>,
         <code>~/Library/Preferences/com.veszelovszki.cmdr.plist</code>,
         <code>~/Library/Saved Application State/com.veszelovszki.cmdr.savedState</code>,
-        <code>~/Library/HTTPStorages/com.veszelovszki.cmdr/</code>, and
-        <code>~/Library/WebKit/com.veszelovszki.cmdr/</code>. With Homebrew,
+        <code>~/Library/HTTPStorages/com.veszelovszki.cmdr/</code>,
+        <code>~/Library/WebKit/com.veszelovszki.cmdr/</code>, and the Finder extension's
+        <code>~/Library/Containers/com.veszelovszki.cmdr.finder-extension/</code> and
+        <code>~/Library/Application Scripts/com.veszelovszki.cmdr.finder-extension/</code>. With Homebrew,
         <code>brew uninstall --zap --cask cmdr</code> does all of that. Then open Keychain Access and delete
         the items named "Cmdr", which hold the saved passwords, API keys, and the license key. If "Show in Finder"
         stopped working in other apps, run <code>defaults delete -g NSFileViewer</code>.
