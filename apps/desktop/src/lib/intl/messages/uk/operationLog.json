@@ -432,6 +432,10 @@
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Система Windows не повідомила, куди саме у Кошику потрапили ці елементи, тож Cmdr не може повернути їх назад. Але ви можете самостійно відновити їх із Кошика.} other {Система не повідомила, куди саме у Смітнику потрапили ці елементи, тож Cmdr не може повернути їх назад. Але ви можете самостійно відновити їх зі Смітника.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Підʼєднайте диск, який використовувала ця операція, а потім спробуйте ще раз.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

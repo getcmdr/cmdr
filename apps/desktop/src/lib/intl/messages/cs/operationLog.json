@@ -433,6 +433,10 @@
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Systém Windows nesdělil, kde v koši tyto položky skončily, takže je Cmdr nemůže vrátit zpět. Z koše je ale můžete obnovit sami.} other {Systém nesdělil, kde v koši tyto položky skončily, takže je Cmdr nemůže vrátit zpět. Z koše je ale můžete obnovit sami.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Připojte disk, který tato operace používala, a zkuste to znovu.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

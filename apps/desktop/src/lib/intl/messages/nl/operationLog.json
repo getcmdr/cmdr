@@ -435,6 +435,10 @@
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows heeft niet doorgegeven waar in de prullenbak deze onderdelen terecht zijn gekomen, dus Cmdr kan ze niet terugzetten. Je kunt ze wel zelf herstellen vanuit de prullenbak.} other {Het systeem heeft niet doorgegeven waar in de prullenmand deze onderdelen terecht zijn gekomen, dus Cmdr kan ze niet terugzetten. Je kunt ze wel zelf herstellen vanuit de prullenmand.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Sluit de schijf aan die deze bewerking gebruikte en probeer het opnieuw.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

@@ -2520,7 +2520,8 @@
       "errors.write.archiveMissingPart.suggestion": "The ruled đưa trở lại wraps its object: đưa {part} trở lại, so the form is split around the filename."
     },
     "forms": "trashed files moving back; the old names coming back (askCmdr.renameUndo.*) → đặt lại tên cũ",
-    "sources": "macOS Finder N153.1 (Put Back → Đưa trở lại), PE130_V1/V2"
+    "sources": "macOS Finder N153.1 (Put Back → Đưa trở lại), PE130_V1/V2",
+    "accept": ["đưa chúng trở lại"]
   },
   "query": {
     "chosen": "truy vấn",

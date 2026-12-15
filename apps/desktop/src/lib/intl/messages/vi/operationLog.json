@@ -432,6 +432,10 @@
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows không cho biết các mục này đã nằm ở đâu trong Thùng rác, nên Cmdr không thể đưa chúng trở lại. Bạn vẫn có thể tự khôi phục chúng từ Thùng rác.} other {Hệ thống không cho biết các mục này đã nằm ở đâu trong thùng rác, nên Cmdr không thể đưa chúng trở lại. Bạn vẫn có thể tự khôi phục chúng từ thùng rác.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Hãy kết nối ổ đĩa mà thao tác này đã dùng, rồi thử lại.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

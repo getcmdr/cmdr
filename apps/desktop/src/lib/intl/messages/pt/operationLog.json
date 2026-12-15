@@ -433,6 +433,10 @@
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {O Windows não informou em que lugar da Lixeira esses itens foram parar, então o Cmdr não consegue colocá-los de volta. Você ainda pode restaurá-los da Lixeira por conta própria.} other {O sistema não informou em que lugar do Lixo esses itens foram parar, então o Cmdr não consegue colocá-los de volta. Você ainda pode restaurá-los do Lixo por conta própria.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Conecte o disco que esta operação usou e tente novamente.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

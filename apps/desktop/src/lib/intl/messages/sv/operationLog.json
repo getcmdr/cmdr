@@ -434,6 +434,10 @@
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows talade inte om var i Papperskorgen de här objekten hamnade, så Cmdr kan inte lägga tillbaka dem. Du kan fortfarande återställa dem från Papperskorgen själv.} other {Systemet talade inte om var i papperskorgen de här objekten hamnade, så Cmdr kan inte lägga tillbaka dem. Du kan fortfarande återställa dem från papperskorgen själv.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Anslut enheten som åtgärden använde och försök igen.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

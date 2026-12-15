@@ -431,6 +431,10 @@
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows 没有告知这些项目被放到了回收站中的哪个位置，所以 Cmdr 无法把它们放回原处。你仍然可以自己从回收站中恢复它们。} other {系统没有告知这些项目被放到了废纸篓中的哪个位置，所以 Cmdr 无法把它们放回原处。你仍然可以自己从废纸篓中恢复它们。}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "请连接这项操作用过的驱动器，然后重试。",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

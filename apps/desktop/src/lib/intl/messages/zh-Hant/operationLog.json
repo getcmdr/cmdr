@@ -431,6 +431,10 @@
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows 沒有說明這些項目被放到資源回收筒的哪個位置，所以 Cmdr 無法把它們放回原處。你還是可以自己從資源回收筒回復這些項目。} other {系統沒有說明這些項目被放到垃圾桶的哪個位置，所以 Cmdr 無法把它們放回原處。你還是可以自己從垃圾桶回復這些項目。}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "請連接這項操作用過的磁碟機，然後再試一次。",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

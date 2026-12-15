@@ -164,6 +164,11 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
   `功能鍵列`); a distinct English for the toolbar aria ("Function key bar") would end the clash. (zh-Hant)
 - Nested-archive batch: `errors.volume.nestedArchiveTooLarge`'s description says a copy/move/extract toast or dialog,
   but its `screenshotNote` says the red line under the rename/new-folder name field. Align the note. (all)
+- Trash-location refusal (`operationLog.rollback.refusalTrashLocationUnknown`): "restore them from the trash yourself"
+  hits the `restore` concept, but the user's act there is the desktop's own Put Back / Restore, which hu's `put-back`
+  ruling keeps apart (`visszaállítás` avoided for trashed items). hu shipped `visszaállíthatod` per the `restore`
+  ruling; decide whether trashed-item recovery by the user is `restore` or `put-back`, and add a notMatch if the latter.
+  (hu, all)
 - Nested-archive batch: the `extract` concept matches `unpack` but not `unpacks` / `unpacking` / `unpacked`, so
   `ui.loadingIcon.unpackingArchive` and its aria escape the termbase check; add the forms (sv's runtime exception).
   (all)
@@ -375,3 +380,7 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   (all)
 - Nested-archive batch: `i18n:check-locale` reports `citations (repo-wide)` as ✗ in a main clone (the Go runner wants
   `-m`); it should pass `-m` through. Wrote 13 `terms-patch.json` inputs with a one-off Python script. (all)
+- Trash-location refusal batch (`--lang all`): vi termbase flagged `đưa chúng trở lại` (an object pronoun splitting the
+  `put-back` ruling `đưa trở lại`); fixed by adding it to `accept`, but the termbase match could allow a short gap for
+  separable or pronoun-split verbs. The es-419 values file again had no slot in a run directory (wrote
+  `es-419-values.json` in the es one). Ran 14 separate `i18n:check-locale` calls; no scripts written. (vi, es)

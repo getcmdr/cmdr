@@ -15,6 +15,10 @@
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "84404d9"
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows no indicó en qué parte de la Papelera de reciclaje acabaron estos elementos, así que Cmdr no puede devolverlos a su lugar. Aun así, puedes restaurarlos por tu cuenta desde la Papelera de reciclaje.} other {El sistema no indicó en qué parte del basurero acabaron estos elementos, así que Cmdr no puede devolverlos a su lugar. Aun así, puedes restaurarlos por tu cuenta desde el basurero.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "9ea2e28"
+  },
   "operationLog.rollback.refusalUnexpected": "Cmdr no pudo iniciar la reversión. Inténtalo de nuevo en un momento.",
   "@operationLog.rollback.refusalUnexpected": {
     "sourceHash": "80d3906"

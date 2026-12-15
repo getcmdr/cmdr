@@ -432,6 +432,10 @@
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {A Windows nem jelezte, hová kerültek ezek az elemek a Lomtárban, ezért a Cmdr nem tudja visszahelyezni őket. A Lomtárból viszont magad is visszaállíthatod őket.} other {A rendszer nem jelezte, hová kerültek ezek az elemek a Kukában, ezért a Cmdr nem tudja visszahelyezni őket. A Kukából viszont magad is visszaállíthatod őket.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Csatlakoztasd a meghajtót, amit ez a művelet használt, aztán próbáld újra.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"

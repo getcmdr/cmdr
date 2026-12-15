@@ -433,6 +433,10 @@
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows n’a pas indiqué où ces éléments ont atterri dans la Corbeille, Cmdr ne peut donc pas les remettre en place. Vous pouvez toujours les restaurer vous-même depuis la Corbeille.} other {Le système n’a pas indiqué où ces éléments ont atterri dans la corbeille, Cmdr ne peut donc pas les remettre en place. Vous pouvez toujours les restaurer vous-même depuis la corbeille.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Connectez le disque utilisé par cette opération, puis réessayez.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "sourceHash": "935d109"
