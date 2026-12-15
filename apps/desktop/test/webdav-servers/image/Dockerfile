@@ -6,7 +6,7 @@
 # ❗ Pinned to the 2.4 line, not `latest`: the cells assert on server behaviour
 # (COPY/MOVE semantics, `Depth: infinity` PROPFIND, Range on GET), and a major
 # bump is a fixture change to review, not to inherit.
-FROM httpd:2.4@sha256:32e9403360ab2f1047523e72f256527fb9aee68b342abf6ad03f0d629157f3d9
+FROM httpd:2.4@sha256:9cf7522cf82993ba13c53f0a81ff3b4fff5ae2a7e50daaa95421fbf13f8ec82f
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY seed.sh /usr/local/bin/seed.sh

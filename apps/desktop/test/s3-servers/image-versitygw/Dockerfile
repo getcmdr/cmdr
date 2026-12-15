@@ -5,7 +5,7 @@
 # behaviour (conditional writes, multipart, `UploadPartCopy`), and a bump is a
 # fixture change to review, not to inherit. The README records what this
 # version answered.
-FROM versity/versitygw:v1.11.0@sha256:8319a530d08d537426e2f855bae5280709795dc73a3f0c347973ef915d6343c5
+FROM versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
 
 # The base image is Alpine with `wget` only. The bootstrap needs a SigV4-signing
 # client to create the buckets through the API (a bucket made by `mkdir` lacks

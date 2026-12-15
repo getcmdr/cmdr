@@ -6,7 +6,7 @@
 # ❗ Pinned to the same Alpine as the SFTP fixture. The cells assert on server
 # behaviour (READDIRPLUS, the per-call `secure` check, wcc_data), and a base bump
 # is a fixture change to review, not to inherit.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 # `python3` writes `large.bin` and the one name that isn't UTF-8.
 RUN apk add --no-cache nfs-utils rpcbind python3
