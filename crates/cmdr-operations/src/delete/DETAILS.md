@@ -414,8 +414,34 @@ and "Go to trash" silently stops working. `trash_dir_for_path_answers_for_a_path
 `trash_dir_for_path_matches_where_the_item_actually_landed` pins the resolved directory against where a real trash move
 puts a file.
 
-`None` stays the ordinary answer for a volume with no trash (FAT32, SMB) and on non-macOS, so callers say "nowhere to
-go" rather than reporting something went wrong.
+`None` stays the ordinary answer for a volume with no trash (FAT32, SMB) and on Linux, so callers say "nowhere to go"
+rather than reporting something went wrong.
+
+## Linux: the XDG trash (`trash/platform/linux.rs`, `xdg.rs`)
+
+The `trash` crate does the move (freedesktop.org Trash spec: the mount's `.Trash/<uid>` or `.Trash-<uid>`, else the home
+trash `$XDG_DATA_HOME/Trash`) but doesn't say where the item went, so the arm reads it back from the layout it writes
+(`xdg.rs`). A trash folder holds `files/<slot>` and `info/<slot>.trashinfo` (`Path=` the original, percent-encoded); the
+crate's slot is the item's name on its first try, then `<name>.2`, `<name>.3`, …, the first whose record AND entry are
+both free (`trash` 5.4 `freedesktop.rs::move_to_trash`).
+
+- **Before the move**, each candidate trash folder's next free slot: the home trash plus every ancestor's `.Trash/<uid>`
+  and `.Trash-<uid>`. Every ancestor rather than the mount table's pick, so the arm can't disagree with the crate about
+  which mount holds the item; it costs a few `lstat`s per item.
+- **After**, the one slot that now holds an entry and a record naming the item's canonical path (canonical parent plus
+  its own name, as the crate records it) is the in-trash location, journaled as the row's dest like macOS's, so the undo
+  is the same rename back. None, or two (a race with another trash of the same path), answer `None`.
+- **A trash row with no location makes the op not rollbackable** (`journal::record_trashed` notes
+  `TrashLocationUnknown`), so History says why instead of offering a Roll back that can only skip every item (#1737).
+  Any OS: macOS and Windows report a location, so it fires there only when theirs doesn't.
+- **A restore drops the record** (`forget_restored` → `xdg::record_of`), or the desktop's trash lists an item that's
+  gone. Shape-checked hard, since the rollback runner calls it after every same-volume restore rename: only an entry in
+  `files/` of a folder named like a trash (`Trash`, `.Trash-<uid>`, `.Trash/<uid>`), whose `info/` record starts
+  `[Trash Info]`.
+- `trash_dir_for_path` stays `None` here: which trash an item WILL go to depends on the crate's mount-table pick, and
+  "Go to trash" has nothing to show for a volume.
+- (verified against `trash` 5.4.0's source, 2026-12-15; `linux_tests.rs` pins it against the real crate on the Linux
+  lanes, `xdg_tests.rs` pins the layout rules on every Unix.)
 
 ## Windows: the Recycle Bin (`trash/platform/windows/`)
 

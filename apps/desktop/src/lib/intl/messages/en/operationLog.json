@@ -736,6 +736,12 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
   },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows didn’t say where in the Recycle Bin these items went, so Cmdr can’t put them back. You can still restore them from the Recycle Bin yourself.} other {The system didn’t say where in the trash these items went, so Cmdr can’t put them back. You can still restore them from the trash yourself.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "description": "Shown on a row of the Operation log for a move-to-trash operation whose items Cmdr can’t restore: the operating system (mostly Linux) didn’t report where in the trash each item landed, so Cmdr has no location to move them back from. The items are still in the system trash, and the person can restore them there with their desktop’s own trash window. Apostrophes are curly typographic apostrophes (U+2019).",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
+  },
   "operationLog.rollback.refusalVolumeUnavailable": "Connect the drive this operation used, then try again.",
   "@operationLog.rollback.refusalVolumeUnavailable": {
     "description": "Shown on a row of the Operation log when the user presses Roll back but a disk, phone, or network share the operation touched isn’t connected right now. Actionable: reconnect it and press the button again. \"Drive\" covers external disks and network shares alike.",

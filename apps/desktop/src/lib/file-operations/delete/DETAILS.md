@@ -275,8 +275,10 @@ in the right trash, only the cursor didn't land.
 folder to fall back to and no business acting on panes it didn't aim. It reports the trash and stops there; the undo
 stays reachable from the operation that started it.
 
-**Platform reality.** Linux's trash backend surfaces no in-trash location, so neither action has anything to work with
-there; both degrade to their fallbacks rather than being gated on the platform.
+**Platform reality.** Linux has no single trash per volume before an item lands (`get_trash_dir` answers none there), so
+`goToTrash` has nothing to open; the toast's `goToTrashedItems` lands on the recorded in-trash item when Linux's arm
+read it back (`crates/cmdr-operations/src/delete/DETAILS.md` § "Linux: the XDG trash"). Both degrade to their fallbacks
+rather than being gated on the platform.
 
 ## Cloud storage: when a trash opens the delete dialog
 

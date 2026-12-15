@@ -18582,6 +18582,12 @@ export type NotRollbackableReason =
    *  recorded destinations aren't where the files landed.
    */
   | 'stagedConflictResolved'
+  /**
+   *  A trash whose in-trash location the OS didn't report (Linux's XDG
+   *  trash when the layout doesn't show it unambiguously), so there's
+   *  nowhere recorded to restore it from.
+   */
+  | 'trashLocationUnknown'
 
 // Whether the OS will show Cmdr's notifications.
 export type NotificationPermission =

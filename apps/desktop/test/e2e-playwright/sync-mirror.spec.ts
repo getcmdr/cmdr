@@ -110,9 +110,6 @@ test.describe('Synchronize folders: Mirror →', () => {
   })
 
   test('History undoes the run: the copies go and the trashed files come back', async ({ tauriPage }) => {
-    // Linux records no in-Trash location for a trashed item (the `trash` crate doesn't say where it put
-    // it: `crates/cmdr-operations/src/delete/trash/platform/linux.rs`), so a trash can't be undone there.
-    test.skip(process.platform === 'linux', 'Undoing a trash needs its in-Trash location, which Linux never records.')
     const sides = fixture as SyncFixture
     const parts = await runMirror(tauriPage, sides)
     expect(readFlatTree(sides.right)).toEqual(LEFT)

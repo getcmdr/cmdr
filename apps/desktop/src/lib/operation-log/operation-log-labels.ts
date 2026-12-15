@@ -438,5 +438,7 @@ export function notRollbackableNotice(reason: NotRollbackableReason): MessageKey
       return 'operationLog.rollback.refusalDirectoryMerge'
     case 'stagedConflictResolved':
       return 'operationLog.rollback.refusalStagedConflictResolved'
+    case 'trashLocationUnknown':
+      return 'operationLog.rollback.refusalTrashLocationUnknown'
   }
 }

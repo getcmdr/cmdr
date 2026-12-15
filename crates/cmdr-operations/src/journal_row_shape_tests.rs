@@ -427,6 +427,32 @@ fn a_search_leaf_with_no_known_landing_is_recorded_source_only() {
     );
 }
 
+/// A trashed item the OS didn't report an in-trash location for (Linux's XDG trash when
+/// the layout doesn't show it) leaves the whole op not rollbackable, with a reason the
+/// Operation log can say, ❌ never a Roll back that can only skip it (#1737).
+#[test]
+fn a_trash_with_no_known_landing_is_not_rollbackable() {
+    use cmdr_operation_log::store::read_operation;
+    use cmdr_operation_log::types::{NotRollbackableReason, RollbackState};
+
+    let (engine, log) = journaled();
+    let (_keep, root) = work();
+    let src = root.join("gone.txt");
+
+    let st = state(&engine);
+    journal::open_local_op(st.scope(), "op", OpKind::Trash, Initiator::User, 1, None);
+    journal::record_trashed(st.scope(), EntryType::File, &src, None, Some(1), None);
+    journal::finalize_op(st.scope(), OpKind::Trash, ExecutionStatus::Done);
+
+    let conn = open_read_connection(log.db()).expect("read conn");
+    let op = read_operation(&conn, "op").expect("read").expect("row");
+    assert_eq!(op.rollback_state, RollbackState::NotRollbackable);
+    assert_eq!(
+        op.not_rollbackable_reason,
+        Some(NotRollbackableReason::TrashLocationUnknown)
+    );
+}
+
 /// A volume item's `search_only` leaves join under its app paths by the app path's join, so
 /// a share's leaves journal as the share spells them on every host (the index hands each
 /// leaf's path as native names); a leaf no app path names is dropped, ❌ never written as a

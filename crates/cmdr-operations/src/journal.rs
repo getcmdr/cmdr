@@ -194,14 +194,13 @@ pub(super) fn record_local_leaf(
     );
 }
 
-/// Record the `rollback_unit` row of one top-level item the OS moved to the Trash,
-/// with its in-Trash location `in_trash` as the dest.
+/// Record the `rollback_unit` row of one top-level item the OS moved to the Trash, with its in-Trash location
+/// `in_trash` as the dest. Without one there's no way back, so the op is noted not rollbackable (#1737).
 ///
-/// Also records WHICH node landed there, read with one `lstat` right after the
-/// trash, so an undo moves back only that node: the Trash hands a freed name to the
-/// next item trashed under it (`cmdr-operation-log` DETAILS § "A trashed item must
-/// still be the one trashed"). A stat that fails here records no identity, and the
-/// undo keeps the checks a row from before identities gets.
+/// Also records WHICH node landed there, read with one `lstat` right after the trash, so an undo moves back only
+/// that node: the Trash hands a freed name to the next item trashed under it (`cmdr-operation-log` DETAILS § "A
+/// trashed item must still be the one trashed"). A stat that fails here records no identity, and the undo keeps the
+/// checks a row from before identities gets.
 pub(super) fn record_trashed(
     scope: &OpScope,
     entry_type: EntryType,
@@ -210,11 +209,13 @@ pub(super) fn record_trashed(
     size: Option<i64>,
     mtime: Option<i64>,
 ) {
+    if in_trash.is_none() {
+        note_not_rollbackable(scope, NotRollbackableReason::TrashLocationUnknown);
+    }
     let dest_identity = in_trash
         .and_then(|path| Some((path, std::fs::symlink_metadata(path).ok()?)))
         .and_then(|(path, metadata)| NodeIdentity::of_at(&metadata, path));
-    // Under the op's own volume, as the header names it: `root` on a Mac, the drive on
-    // Windows' `D:` (#1433). An undo reads each row's volume id.
+    // Under the op's own volume, as the header names it: `root` on a Mac, Windows' `D:` drive (#1433).
     record_row(
         scope,
         entry_type,

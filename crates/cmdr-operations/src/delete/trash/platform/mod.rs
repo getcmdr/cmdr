@@ -12,6 +12,11 @@ use super::super::super::mutation_error::MutationError;
 #[cfg_attr(target_os = "windows", path = "windows/mod.rs")]
 mod imp;
 
+/// The freedesktop.org trash layout Linux's arm reads back; plain file layout, so its tests
+/// run on every Unix.
+#[cfg(any(target_os = "linux", all(test, unix)))]
+mod xdg;
+
 const _: fn(&Path) -> Result<Option<PathBuf>, MutationError> = move_to_trash_sync;
 const _: fn(&Path) -> Option<PathBuf> = trash_dir_for_path;
 const _: fn(&Path) = forget_restored;
@@ -24,8 +29,8 @@ const _: fn(&Path) -> String = trash_folder_facts;
 pub(super) use imp::trash_folder_facts;
 
 /// Tidies what the OS keeps beside an item it trashed, once a restore has renamed
-/// the item at `in_trash` back out. Only Windows keeps anything (the `$I` record
-/// beside a `$R` item); the others do nothing.
+/// the item at `in_trash` back out: Windows' `$I` record beside a `$R` item, and
+/// Linux's `info/<name>.trashinfo` beside `files/<name>`. macOS keeps nothing.
 pub(crate) use imp::forget_restored;
 /// Moves ONE item (a whole tree for a folder) to the OS's trash, atomically: a
 /// refusal leaves it exactly where it was. Returns the item's **in-trash location**

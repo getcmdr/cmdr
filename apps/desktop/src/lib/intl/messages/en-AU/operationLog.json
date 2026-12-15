@@ -22,5 +22,9 @@
   "operationLog.route.fromToTrash": "{platform, select, windows {From {from} to the Recycle Bin} other {From {from} to the Bin}}",
   "@operationLog.route.fromToTrash": {
     "sourceHash": "2e133c1"
+  },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows didn’t say where in the Recycle Bin these items went, so Cmdr can’t put them back. You can still restore them from the Recycle Bin yourself.} other {The system didn’t say where in the Bin these items went, so Cmdr can’t put them back. You can still restore them from the Bin yourself.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
   }
 }

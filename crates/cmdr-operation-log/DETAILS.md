@@ -333,10 +333,12 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
   yet (`zip_edit_unsupported`). `execution_status` is deliberately NOT an input — a failed/canceled op stays
   rollbackable for what it reached.
 - **A driver's note beats the rule, `note_not_rollbackable`** — some reasons aren't derivable from the item rows at all,
-  so the DRIVER states them and `finalize` takes the note over `compute_eligibility`. Both of today's reasons are
-  move-shaped: `directory_merge` and `staged_conflict_resolved` (see §§ "Why a directory merge isn't reversible" and "A
-  staged write records where the file will LIVE"). First note wins, and it's op-wide, like every other eligibility
-  input: one merged item makes the whole operation unreversible.
+  so the DRIVER states them and `finalize` takes the note over `compute_eligibility`. Two are move-shaped:
+  `directory_merge` and `staged_conflict_resolved` (see §§ "Why a directory merge isn't reversible" and "A staged write
+  records where the file will LIVE"). The third, `trash_location_unknown`, is a trash row with no in-trash location to
+  restore from (`cmdr-operations` `journal::record_trashed`; Linux's XDG trash when the layout doesn't show it). First
+  note wins, and it's op-wide, like every other eligibility input: one merged item makes the whole operation
+  unreversible.
 - **Completeness, `apply_completeness`** — the per-`row_role` issued-vs-written check. The `WriterJournal` accumulates
   the count of `record_item` calls it ISSUED per role; `finalize` compares them to the writer's durable counts and, on a
   shortfall, downgrades: a missing `rollback_unit` row ⇒ `not_rollbackable(journal_incomplete)` (a lossy journal must

@@ -145,6 +145,10 @@ token_enum! {
         /// its rows were already journaled against the staging area — so the
         /// recorded destinations aren't where the files landed.
         StagedConflictResolved => "staged_conflict_resolved",
+        /// A trash whose in-trash location the OS didn't report (Linux's XDG
+        /// trash when the layout doesn't show it unambiguously), so there's
+        /// nowhere recorded to restore it from.
+        TrashLocationUnknown => "trash_location_unknown",
     }
 }
 

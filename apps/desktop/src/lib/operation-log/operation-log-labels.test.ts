@@ -220,6 +220,10 @@ describe('rollbackRefusalNotice', () => {
         'stagedConflictResolved',
         'This move ran into a name that was already taken and asked what to do about it. That answer is part of the result now, so there’s no single way back.',
       ],
+      [
+        'trashLocationUnknown',
+        'The system didn’t say where in the trash these items went, so Cmdr can’t put them back. You can still restore them from the trash yourself.',
+      ],
     ]
     for (const [reason, notice] of cases) {
       expect(tString(rollbackRefusalNotice({ kind: 'notRollbackable', detail: reason }))).toBe(notice)
@@ -235,6 +239,7 @@ describe('rollbackRefusalNotice', () => {
       'journalIncomplete',
       'directoryMerge',
       'stagedConflictResolved',
+      'trashLocationUnknown',
     ]
     for (const reason of reasons) {
       const sentence = tString(rollbackRefusalNotice({ kind: 'notRollbackable', detail: reason })).toLowerCase()
