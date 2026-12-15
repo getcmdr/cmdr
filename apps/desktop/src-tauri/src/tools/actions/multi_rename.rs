@@ -406,7 +406,8 @@ fn gated(loader: Loader, refused: &RefusedReads) -> Loader {
     let refused = refused.clone();
     Loader {
         reader: Arc::new(move |job: &FileJob| {
-            match job_app_text(job).map_or(Err(GateStop::Unresolved), |text| path_gate_within(&text, GATE_BUDGET)) {
+            // The file's app path, joined typed under the session folder by the media engine.
+            match path_gate_within(&job.path.to_text(), GATE_BUDGET) {
                 Ok(()) => match inner(job) {
                     Ok(facts) if holds_a_private_key(&facts) => {
                         refused.0.lock_ignore_poison().push(Protected::PrivateKey);
@@ -424,13 +425,6 @@ fn gated(loader: Loader, refused: &RefusedReads) -> Loader {
         }),
         ..loader
     }
-}
-
-/// The app text the gate reads for `job`: the file's app path, joined typed under the
-/// session folder by the media engine. `None` for one with no Unicode text, which the gate
-/// refuses, fail closed.
-fn job_app_text(job: &FileJob) -> Option<String> {
-    Some(job.path.to_text().ok()?.into_owned())
 }
 
 /// Whether any text a file's media facts carry holds a private key's armor. Every text field: a

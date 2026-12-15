@@ -71,7 +71,7 @@ fn a_listed_row_name_hands_back_its_own_text_on_the_wire() {
     for text in row_names() {
         let name = AppName::from_listed_text(&text).unwrap_or_else(|e| panic!("{text:?}: {e}"));
         assert_eq!(name.wire(), text.as_str(), "{text:?}");
-        assert_eq!(name.to_text().as_deref(), Ok(text.as_str()), "{text:?}");
+        assert_eq!(name.to_text(), text.as_str(), "{text:?}");
         let owned = name.into_owned();
         assert!(owned == text, "{text:?} compares equal to its own text");
         let json = serde_json::to_string(&owned).expect("serializes");
@@ -86,7 +86,7 @@ fn a_listed_row_name_hands_back_its_own_text_on_the_wire() {
 #[test]
 fn a_name_that_isnt_unicode_text_round_trips_as_its_own_escaped_spelling() {
     let name = AppNameBuf::from_native_bytes(b"caf\xe9").expect("one plain name");
-    assert_eq!(name.to_text().as_deref(), Ok(name.as_str()));
+    assert_eq!(name.to_text(), name.as_str());
     assert_eq!(name.wire(), name.as_str());
     assert!(!name.wire().contains('\u{FFFD}'));
     let back = AppName::from_listed_text(&name.wire())

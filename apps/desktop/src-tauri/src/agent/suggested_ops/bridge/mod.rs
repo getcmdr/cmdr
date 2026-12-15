@@ -21,7 +21,6 @@ mod decorator;
 #[cfg(test)]
 mod tests;
 
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -176,10 +175,7 @@ pub async fn approve_and_execute(
         // The path's text, as the refusal words a clicked copy's source.
         let first = sources
             .first()
-            .map(|path| {
-                path.to_text()
-                    .map_or_else(|_| path.shown().into_owned(), Cow::into_owned)
-            })
+            .map(|path| path.to_text().into_owned())
             .unwrap_or_default();
         let refusal = engine.unregistered_source_error(&volume_id, &first).await;
         return Ok(ApprovalOutcome::Refused(ApprovalRefusal::SourceUnavailable(refusal)));

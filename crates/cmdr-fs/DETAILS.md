@@ -261,8 +261,8 @@ the decisions it rests on, and how it's kept that way (§ "Keeping it that way")
   reading stored or wire text read an escape-range code point as LITERAL, so a name holding one written out by `as_str`
   read back as a path naming no file (the AI-suggestions preflight called such a file gone). The operation log still
   reads its pre-flip rows that way (`from_literal_store`, its escape mark). Pinned by `src/app_path/text_test.rs` in
-  both modes (`text_in` / `from_text_in` take the mode). The serde pair is the same pair (Wire, below). `to_text`
-  answers a `Result` that never errs.
+  both modes (`text_in` / `from_text_in` take the mode). The serde pair is the same pair (Wire, below). `to_text` is
+  infallible: every value has text.
 - **`ESCAPES_LIVE` is one-way** (Decision/Why, David 2026-12-07): ❌ never ship a build with it `false` after one with
   it `true` without first giving every store below its own mark. What each store does with text from the other side:
   - **The operation log** stamps `escape_mark_last_literal_op_id` once, at its first live open, and reads rows at or

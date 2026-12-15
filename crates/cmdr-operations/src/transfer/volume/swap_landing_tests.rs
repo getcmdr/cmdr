@@ -540,7 +540,7 @@ struct LandsThenCantSayAboutTheTemp {
 }
 
 fn is_a_temp(path: &AppPath) -> bool {
-    path.to_text().is_ok_and(|text| text.contains(".cmdr-tmp-"))
+    path.to_text().contains(".cmdr-tmp-")
 }
 
 impl Volume for LandsThenCantSayAboutTheTemp {

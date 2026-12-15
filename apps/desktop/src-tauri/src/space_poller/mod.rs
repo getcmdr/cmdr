@@ -272,7 +272,7 @@ fn resolve_watch(volume_id: &str, volume_root: &str, folder: &str) -> SpaceWatch
             .unwrap_or_default()
             .iter()
             .filter_map(|native| cmdr_fs::app_path::AppPathBuf::from_native(native).ok())
-            .filter_map(|app| app.to_text().ok().map(|text| text.into_owned()))
+            .map(|app| app.to_text().into_owned())
             .collect(),
         false => Vec::new(),
     };

@@ -150,8 +150,8 @@ struct Landing {
 fn stored_split(path: &AppPath) -> Option<(String, String)> {
     let folder = path.parent()?;
     let name = path.file_name()?;
-    let whole = path.to_text().ok()?;
-    let folder = folder.to_text().ok()?;
+    let whole = path.to_text();
+    let folder = folder.to_text();
     // Literal text decodes name by name, so the folder's text leads the whole path's.
     let name = match whole.strip_prefix(&*folder) {
         Some(rest) => rest.trim_start_matches('/').to_owned(),

@@ -2,7 +2,6 @@
 //! volume's positioned reads ([`super::volume_source`]). Sits above both readers, which
 //! know nothing of each other. `DETAILS.md` § "Byte sources".
 
-use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -141,9 +140,7 @@ pub(super) fn open_local_for_viewer(
 /// (`to_text`, the wire door's inverse).
 fn not_found(requested: &AppPath) -> ViewerError {
     ViewerError::NotFound {
-        path: requested
-            .to_text()
-            .map_or_else(|_| requested.shown().into_owned(), Cow::into_owned),
+        path: requested.to_text().into_owned(),
     }
 }
 

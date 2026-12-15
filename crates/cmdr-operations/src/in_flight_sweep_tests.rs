@@ -782,7 +782,7 @@ impl CaseInsensitiveServer {
     /// The entry `path` names as this server reads it: its stored spelling.
     async fn stored(&self, path: &AppPath) -> Option<AppPathBuf> {
         let parent = path.parent()?;
-        let name = path.to_text().ok()?.rsplit('/').next()?.to_string();
+        let name = path.to_text().rsplit('/').next()?.to_string();
         let entries = self.inner.list_directory(parent, None).await.ok()?;
         let entry = entries
             .into_iter()
@@ -818,9 +818,7 @@ impl Volume for CaseInsensitiveServer {
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             if !force && self.stored(to).await.is_some() {
-                return Err(VolumeError::AlreadyExists(
-                    to.to_text().unwrap_or_default().into_owned(),
-                ));
+                return Err(VolumeError::AlreadyExists(to.to_text().into_owned()));
             }
             self.inner.rename(from, to, force).await
         })

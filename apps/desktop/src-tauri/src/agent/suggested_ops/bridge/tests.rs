@@ -33,7 +33,6 @@ fn stored_text(path: &std::path::Path) -> String {
     AppPathBuf::from_native(path)
         .expect("a scratch path is an app path")
         .to_text()
-        .expect("a Unicode scratch path has text")
         .into_owned()
 }
 

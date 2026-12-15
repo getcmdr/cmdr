@@ -231,20 +231,7 @@ pub fn refresh_rows(volume_id: &str, parent: &AppPath, paths: Vec<AppPathBuf>) {
     }
     let volume_id = volume_id.to_string();
     // A batch names one file per event, and one stream write is several events.
-    let mut unspelled = 0_usize;
-    let paths: std::collections::BTreeSet<String> = paths
-        .iter()
-        .filter_map(|path| match path.to_text() {
-            Ok(text) => Some(text.into_owned()),
-            Err(_) => {
-                unspelled += 1;
-                None
-            }
-        })
-        .collect();
-    if unspelled > 0 {
-        log::debug!(target: "tags", "{unspelled} retagged path(s) with no row text to refresh");
-    }
+    let paths: std::collections::BTreeSet<String> = paths.iter().map(|path| path.to_text().into_owned()).collect();
     let paths = paths.into_iter().collect();
     tauri::async_runtime::spawn(read_and_apply(Some(volume_id), paths, showing));
 }

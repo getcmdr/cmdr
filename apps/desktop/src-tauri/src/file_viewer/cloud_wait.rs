@@ -36,7 +36,7 @@ pub(crate) fn cloud_download_for(
 ) -> Option<ViewerCloudDownload> {
     // A scheme path (a server's, a phone's) has no native file, so it's never asked about.
     // Asked through the app's one text door (`app_text::native`), ❌ never a crossing of our own.
-    path.to_text().ok().and_then(|text| crate::app_text::native(&text))?;
+    crate::app_text::native(&path.to_text())?;
     let file = file_behind(path)?;
     Some(ViewerCloudDownload {
         download: CloudDownload::of(&file, home),
@@ -54,7 +54,7 @@ pub(crate) async fn cloud_download_of(path: &AppPath) -> Option<ViewerCloudDownl
             |path| {
                 cmdr_fs::cloud_files::online_only_file_behind(
                     path,
-                    |file| file.to_text().ok().and_then(|text| crate::app_text::native(&text)),
+                    |file| crate::app_text::native(&file.to_text()),
                     cmdr_fs::cloud_files::online_only_size_at,
                 )
             },

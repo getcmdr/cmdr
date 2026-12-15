@@ -1040,7 +1040,7 @@ FOLDER is a Python venv. `com.veszelovszki.cmdr*` matches every instance's data 
   OS answers it, and the agent's path door (`agent_path.rs`) resolves it first, so one reaching the gate is a bug. A
   scheme path is the one typed `ComponentsOnly` reach: its names are the whole check. `inspect_file` answers an
   unresolved row `unreadable`; `multi_rename` refuses the media read (its job's path is read back from the session's
-  folder plus the listed name, `job_app_text`); the card reads it as `unresolved`.
+  folder plus the listed name); the card reads it as `unresolved`.
 - `path_gate_within(path, budget)`: the same on a thread it abandons at `budget`, failing closed, for a caller with no
   deadline of its own. `multi_rename`'s loader joins its reads, so a hung resolve there would wedge the call.
 - `names_gate(path)`: `path_gate` minus the realpath (the rules plus Cmdr's data dir on the path as given), pure, for a

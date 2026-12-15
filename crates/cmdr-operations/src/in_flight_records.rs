@@ -269,10 +269,9 @@ impl std::fmt::Debug for RecordPath {
     }
 }
 
-/// The line's text: a native path's own (`PathBuf`'s, which refuses one that isn't UTF-8),
-/// a volume path's literal text ([`AppPath::to_text`], which refuses one that isn't Unicode
-/// text). Either refusal leaves the record off the log (`Record::encode`'s `None`), ❌
-/// never a lossy look-alike.
+/// The line's text: a native path's own (`PathBuf`'s, which refuses one that isn't UTF-8, leaving the
+/// record off the log: `Record::encode`'s `None`, ❌ never a lossy look-alike), a volume path's
+/// text ([`AppPath::to_text`], its own spelling, escapes and all).
 impl Serialize for RecordPath {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
@@ -286,10 +285,7 @@ impl Serialize for RecordPath {
 
 /// A volume path's line text ([`RecordPath`]'s `Serialize`).
 fn serialize_app<S: Serializer>(path: &AppPath, serializer: S) -> Result<S::Ok, S::Error> {
-    let text = path
-        .to_text()
-        .map_err(|_| serde::ser::Error::custom("the path isn't Unicode text"))?;
-    serializer.serialize_str(&text)
+    serializer.serialize_str(&path.to_text())
 }
 
 #[path = "in_flight_record_lines.rs"]

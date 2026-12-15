@@ -550,10 +550,7 @@ fn a_pdf_inside_a_zip_reads_as_a_pdf() {
     );
     // The app text an agent sends: the zip's app path, then the entry's names.
     let zip_text = crate::test_support::native_app_path(&zip);
-    let inner = format!(
-        "{}/docs/report.pdf",
-        zip_text.to_text().expect("a fixture path is text")
-    );
+    let inner = format!("{}/docs/report.pdf", zip_text.to_text());
 
     let row = inspect_path(&inner, &TextAsk::Window(WindowOpts::default()), &AtomicBool::new(false));
     let pdf = pdf_of(&row);

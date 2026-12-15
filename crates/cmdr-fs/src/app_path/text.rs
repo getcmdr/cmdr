@@ -14,14 +14,9 @@ use super::{AppPath, AppPathBuf, NotAnAppPath};
 
 impl AppPath {
     /// The text this path is stored and sent as, for [`AppPathBuf::from_text`] to read back:
-    /// the value's own spelling, escapes and all. Borrowed.
-    ///
-    /// # Errors
-    ///
-    /// Never: every app path has text since escapes went live. The `Result` goes with its
-    /// callers' off-state handling (#1896).
-    pub fn to_text(&self) -> Result<Cow<'_, str>, NotAnAppPath> {
-        Ok(Cow::Borrowed(self.spelling()))
+    /// the value's own spelling, escapes and all, so every path has text. Borrowed.
+    pub fn to_text(&self) -> Cow<'_, str> {
+        Cow::Borrowed(self.spelling())
     }
 }
 

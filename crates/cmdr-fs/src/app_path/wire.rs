@@ -17,7 +17,7 @@
 
 use std::borrow::Cow;
 
-use super::{AppName, AppNameBuf, AppPath, AppPathBuf, NotAnAppPath, RelativeAppPath};
+use super::{AppName, AppNameBuf, AppPath, AppPathBuf, RelativeAppPath};
 
 impl AppPath {
     /// The text this path crosses IPC and a store as: [`Self::to_text`], its own spelling.
@@ -25,7 +25,7 @@ impl AppPath {
     /// What a `FileEntry.path` row's `String` held, byte for byte. An exit back to text: a
     /// person reads [`Self::shown`], a log takes `LogPrivate`, and an OS takes `to_native`.
     pub fn wire(&self) -> Cow<'_, str> {
-        self.to_text().unwrap_or(Cow::Borrowed(self.spelling()))
+        self.to_text()
     }
 }
 
@@ -40,17 +40,13 @@ impl RelativeAppPath {
 impl AppName {
     /// The text this name is stored and sent as, [`AppPath::to_text`]'s rule for one name: the
     /// name's own spelling (escapes live), which [`AppName::from_listed_text`] reads back.
-    ///
-    /// # Errors
-    ///
-    /// Never, as [`AppPath::to_text`].
-    pub fn to_text(&self) -> Result<Cow<'_, str>, NotAnAppPath> {
-        Ok(Cow::Borrowed(self.spelling()))
+    pub fn to_text(&self) -> Cow<'_, str> {
+        Cow::Borrowed(self.spelling())
     }
 
     /// [`AppPath::wire`] for one name: what a `FileEntry.name`'s `String` held, byte for byte.
     pub fn wire(&self) -> Cow<'_, str> {
-        self.to_text().unwrap_or(Cow::Borrowed(self.spelling()))
+        self.to_text()
     }
 }
 

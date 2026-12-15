@@ -42,7 +42,7 @@ fn a_native_name_round_trips_through_its_text() {
         let native = native_with(&name);
         let app = AppPathBuf::from_native(&native).expect("an absolute native path");
 
-        let text = app.to_text().expect("every name has text");
+        let text = app.to_text();
         let back = AppPathBuf::from_text(&text).expect("its own text reads back");
 
         assert_eq!(back, app, "{name:?}");
@@ -58,7 +58,7 @@ fn a_name_that_isnt_unicode_round_trips_through_its_text() {
     let native = PathBuf::from(std::ffi::OsStr::from_bytes(b"/scratch/caf\xff.txt"));
     let app = AppPathBuf::from_native(&native).expect("an absolute native path");
 
-    let text = app.to_text().expect("every name has text");
+    let text = app.to_text();
     assert_eq!(AppPathBuf::from_text(&text).expect("reads back"), app);
 }
 
@@ -69,7 +69,7 @@ fn the_wire_writes_and_reads_the_text_pair() {
     for name in tricky_names() {
         let app = AppPathBuf::from_native(&native_with(&name)).expect("an absolute native path");
         let json = serde_json::to_string(&app).expect("serializes");
-        let text = app.to_text().expect("every name has text");
+        let text = app.to_text();
         assert_eq!(json, serde_json::to_string(&*text).expect("serializes"), "{name:?}");
         let back: AppPathBuf = serde_json::from_str(&json).expect("its own text reads back");
         assert_eq!(back, app, "{name:?}");
@@ -125,7 +125,7 @@ mod any_bytes {
             let native = PathBuf::from(std::ffi::OsStr::from_bytes(&bytes));
             let app = AppPathBuf::from_native(&native).expect("an absolute native path");
 
-            let text = app.to_text().expect("every name has text");
+            let text = app.to_text();
             let back = AppPathBuf::from_text(&text).expect("its own text reads back");
             prop_assert_eq!(back.to_native().expect("local"), native);
         }

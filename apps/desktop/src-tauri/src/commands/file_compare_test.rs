@@ -65,10 +65,7 @@ async fn a_compare_reports_a_pulling_sides_progress_and_lets_go_of_its_temp_on_c
             request(
                 phone,
                 "compare-emit-cell",
-                crate::test_support::native_app_path(&right)
-                    .to_text()
-                    .expect("a fixture path is text")
-                    .into_owned(),
+                crate::test_support::native_app_path(&right).to_text().into_owned(),
             ),
             Duration::from_secs(5),
             move |progress| heard.lock_ignore_poison().push(progress),
@@ -124,10 +121,7 @@ async fn a_side_that_goes_quiet_answers_stopped_responding_and_leaves_no_temp() 
         request(
             phone,
             "compare-stall-cell",
-            crate::test_support::native_app_path(&right)
-                .to_text()
-                .expect("a fixture path is text")
-                .into_owned(),
+            crate::test_support::native_app_path(&right).to_text().into_owned(),
         ),
         Duration::from_millis(250),
         |_| {},
