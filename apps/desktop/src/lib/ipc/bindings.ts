@@ -5222,14 +5222,15 @@ export const commands = {
       __TAURI_INVOKE('suggested_ops_live_facts', { groupId, offset, limit }),
     ),
   /**
-   *  The user said no to a group.
+   *  The user said no to a group, with the reason they typed when they used "Reject with reason…"
+   *  (capped and cleaned by `RejectReason`; a blank one is a plain rejection).
    *
    *  Conditional on `pending`, like every other transition: a group that already left it keeps
    *  the answer it has, and the dialog is told which so it can say what happened rather than
    *  silently doing nothing.
    */
-  suggestedOpsReject: (groupId: number) =>
-    typedError<RejectResultView, SuggestedOpsError>(__TAURI_INVOKE('suggested_ops_reject', { groupId })),
+  suggestedOpsReject: (groupId: number, reason: string | null) =>
+    typedError<RejectResultView, SuggestedOpsError>(__TAURI_INVOKE('suggested_ops_reject', { groupId, reason })),
   /**
    *  Approve a group: claim it and hand its ops to the queue.
    *
@@ -20376,9 +20377,11 @@ export type PromiseDropStarted = {
  *  user message, AND across IPC as a display block. So a field rename here is a change to data
  *  already on disk, not a refactor.
  *
- *  ❌ **No rationale, no filenames, no op paths.** A decision line goes into the agent's memory
- *  ring, which reaches every later thread; the group's own display text (a path or a
- *  pattern the user already saw) plus a count is the whole of what a lesson needs.
+ *  ❌ **No rationale and no full op paths.** A decision line goes into the agent's memory ring,
+ *  which reaches every later thread and is capped at a few KB, so it carries the group's display
+ *  text, a count, the first few file NAMES ([`DECISION_FILES_MAX`], so the next run can tell which
+ *  file a lesson was about), and the user's own reason when they gave one. Both of the last two
+ *  are written by the user or the disk, never by us: [`ProposalDecision::render`] quotes them.
  */
 export type ProposalDecision = {
   verb: ProposalVerb
@@ -20392,6 +20395,17 @@ export type ProposalDecision = {
    *  too, so a line written before servers could be proposed still reads.
    */
   protocol?: DraftProtocol | null
+  /**
+   *  The names (not paths) of the first few files the group named, at most
+   *  [`DECISION_FILES_MAX`], each at most [`DECISION_FILE_NAME_MAX_CHARS`]. `ops` says how many
+   *  there were in all. Empty for a server group, and on a line stored before names were kept.
+   */
+  files?: string[]
+  /**
+   *  What the user typed when they turned the group down ("Reject with reason…"), already
+   *  capped (`agent::outcomes::RejectReason`). User text: rendered quoted, as data.
+   */
+  reason?: string | null
 }
 
 /**

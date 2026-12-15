@@ -117,6 +117,11 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "the reserved about-this thread, which holds what \"Tell me about this\" verdicts spent",
         up: migrate_v15_about_this_thread,
     },
+    Migration {
+        version: 16,
+        description: "proposals.reject_reason: what the user typed when they turned a group down",
+        up: migrate_v16_proposal_reject_reason,
+    },
 ];
 
 /// The meta key holding the integer schema version (as text). Absent ⇒ 0 (a fresh DB
@@ -637,4 +642,12 @@ fn migrate_v15_about_this_thread(tx: &Transaction<'_>) -> rusqlite::Result<()> {
         rusqlite::params![now],
     )?;
     Ok(())
+}
+
+/// Version 16: `proposals.reject_reason`, what the user typed when they turned a group down with
+/// "Reject with reason…" (#1927). NULL for every other answer and for every group decided before.
+/// A column, not only the memory line, because the follow-up turn rebuilds its decisions from the
+/// rows (`decision_of`), and the reason is what keeps it from asking the user why all over again.
+fn migrate_v16_proposal_reject_reason(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    tx.execute_batch("ALTER TABLE proposals ADD COLUMN reject_reason TEXT;")
 }

@@ -34,8 +34,9 @@ export async function liveSuggestedOpFacts(
   return res.status === 'error' ? { kind: 'refused', reason: res.error } : { kind: 'facts', facts: res.data }
 }
 
-/** The user said no to a group. Answers what actually happened: a group somebody already
- *  decided keeps its answer, and the dialog re-reads rather than insisting. */
+/** The user said no to a group, with the reason they typed or `null`. Answers what actually
+ *  happened: a group somebody already decided keeps its answer, and the dialog re-reads rather
+ *  than insisting. */
 export const rejectSuggestedGroup = unwrapIpc(() => commands.suggestedOpsReject, throwSuggestedOpsError)
 
 /** Approve a group: claim it and hand its ops to the queue. Send whichever ids are fewer: the ones

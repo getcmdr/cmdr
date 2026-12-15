@@ -246,13 +246,13 @@ fn rejecting_is_conditional_on_pending_too() {
     let group_id = group_with_ops(&conn, 2);
 
     assert_eq!(
-        reject_group(&conn, group_id, 300).expect("reject"),
+        reject_group(&conn, group_id, 300, None).expect("reject"),
         RejectOutcome::Rejected
     );
     assert_eq!(status_of(&conn, group_id), ProposalStatus::Rejected);
 
     assert_eq!(
-        reject_group(&conn, group_id, 400).expect("second reject"),
+        reject_group(&conn, group_id, 400, None).expect("second reject"),
         RejectOutcome::NotPending {
             found: ProposalStatus::Rejected
         },
@@ -267,7 +267,7 @@ fn a_rejected_group_cannot_be_claimed() {
     let conn = migrated_conn();
     let group_id = group_with_ops(&conn, 2);
     record_acceptance(&conn, group_id, 0, &OpSelection::all_except(&[]), 200).expect("preflight");
-    reject_group(&conn, group_id, 300).expect("reject");
+    reject_group(&conn, group_id, 300, None).expect("reject");
 
     let outcome = claim_group_for_execution(&conn, group_id, 400).expect("claim");
     assert!(
@@ -330,7 +330,7 @@ fn only_an_approved_group_can_be_released() {
     assert!(!release_claim(&conn, pending).expect("release"));
 
     let rejected = group_with_ops(&conn, 1);
-    reject_group(&conn, rejected, 200).expect("reject");
+    reject_group(&conn, rejected, 200, None).expect("reject");
     assert!(!release_claim(&conn, rejected).expect("release"));
     assert_eq!(status_of(&conn, rejected), ProposalStatus::Rejected);
 }

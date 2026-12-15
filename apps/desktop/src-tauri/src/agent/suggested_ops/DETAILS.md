@@ -216,6 +216,20 @@ builds the same line without a cycle): `ProposalDecision.protocol` comes
 from its draft, and a settled one is `ProposalOutcomeKind::Saved { note }`, the note saying what a partial save left
 undone ("saved the SMB server testnas, not its share"). There are no ops to tally.
 
+**Decision: a line names its files and quotes the user's reason (#1927).**
+**Why**: "turned down: trash 5 item(s) under Old installer disk images" said nothing about which files or why, so a later
+run asked again about things the user had already decided ("are you still seeding these?"), and an "approved: move 1
+item(s) under Electricity bill" couldn't say which bill was filed. `decision_of` reads the first
+`DECISION_FILES_MAX` (3) op names (names, not paths, each cut to 60 characters), drawn from the same ops the count
+covers (the pending ones for a rejection, the kept ones for an approval), and `render` adds "and N more". "Reject with
+reason…" in the review sends what the user typed through `suggested_ops_reject`; `RejectReason` collapses whitespace,
+trims, and cuts it to `REJECT_REASON_MAX_CHARS` (200), and `reject_group` stores it in `proposals.reject_reason` (v16).
+It's a column, not just the memory line, because the follow-up turn rebuilds its decisions from the rows through
+`decision_of`, and the reason is what keeps it from asking why all over again. ⚠️ Both the names and the reason are
+text the disk and the user wrote, riding every later prompt: `render` quotes each one `{:?}`-escaped so a `"` or a
+newline can't end the quote, and `followup.md` calls a quoted reason a fact about the user, never an instruction.
+Analytics carry neither. Only `RejectSource::Review` can carry a reason, so a dismissal can't.
+
 **Decision: `RejectSource` separates a dismissal from a rejection.**
 **Why**: `cancel_bulk_rename_proposal` calls `reject` when somebody closes the rename review, and the group does need
 an answer. But nobody expressed an opinion about the proposal by pressing Escape. Learning from it teaches the agent

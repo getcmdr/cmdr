@@ -26,7 +26,7 @@ import type {
 export const listMock = vi.fn<() => Promise<SuggestedSweepView[]>>()
 export const pageMock =
   vi.fn<(payload: { groupId: number; offset: number; limit: number }) => Promise<SuggestedOpPage>>()
-export const rejectMock = vi.fn<(g: number) => Promise<{ kind: string }>>()
+export const rejectMock = vi.fn<(g: number, reason: string | null) => Promise<{ kind: string }>>()
 export const approveMock =
   vi.fn<
     (payload: { groupId: number; revision: number; selection: Record<string, unknown> }) => Promise<{ kind: string }>
@@ -46,7 +46,7 @@ export function tauriCommandsMock() {
   return {
     listSuggestedOps: () => listMock(),
     pageSuggestedOps: (g: number, o: number, l: number) => pageMock({ groupId: g, offset: o, limit: l }),
-    rejectSuggestedGroup: (g: number) => rejectMock(g),
+    rejectSuggestedGroup: (g: number, reason: string | null) => rejectMock(g, reason),
     approveSuggestedGroup: (g: number, revision: number, selection: Record<string, unknown>, runsAs: string | null) => {
       runsAsMock(runsAs)
       return approveMock({ groupId: g, revision, selection })

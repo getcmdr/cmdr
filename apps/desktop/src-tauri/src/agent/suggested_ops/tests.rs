@@ -178,12 +178,71 @@ fn saying_no_in_the_review_teaches_the_agent() {
     let (_dir, memory) = memory_store();
     let group_id = a_trashable_group(&conn);
 
-    let outcome = reject(&conn, group_id, 200, RejectSource::Review, Some(&memory)).expect("reject");
+    let outcome = reject(
+        &conn,
+        group_id,
+        200,
+        RejectSource::Review { reason: None },
+        Some(&memory),
+    )
+    .expect("reject");
 
     assert!(matches!(outcome, RejectOutcome::Rejected), "{outcome:?}");
     let learned = remembered(&memory);
     assert!(learned.contains("turned down"), "nothing was learned: {learned:?}");
     assert!(learned.contains("trash"), "the verb is part of the lesson: {learned:?}");
+}
+
+/// #1927's "done when": "still seeding these" reaches the memory ring quoted, beside the files
+/// it was about, and the follow-up turn (which rebuilds its decisions from the rows through
+/// `decision_of`) reads the same reason, so it doesn't ask the user why all over again.
+#[test]
+fn a_reason_given_in_the_review_reaches_the_agent_with_the_files_it_was_about() {
+    let conn = migrated_conn();
+    let (_dir, memory) = memory_store();
+    let index = FakeIndex::holding(&[
+        "/Users/someone/Downloads/one.dmg",
+        "/Users/someone/Downloads/two.dmg",
+        "/Users/someone/Downloads/three.dmg",
+        "/Users/someone/Downloads/four.dmg",
+        "/Users/someone/Downloads/five.dmg",
+    ]);
+    let selector = downloads_dmgs();
+    let ops = resolve_selector_ops(&index, &selector, &[]).expect("resolve").ops;
+    let group = selector_group(&selector, GroupIntent::Trash { sources: ops }, None).expect("build group");
+    let group_id = propose(&conn, &NewSweep::default(), std::slice::from_ref(&group), 100)
+        .expect("propose")
+        .group_ids[0];
+
+    let reason = outcomes::RejectReason::new("  still seeding\nthese  ");
+    reject(&conn, group_id, 200, RejectSource::Review { reason }, Some(&memory)).expect("reject");
+
+    let learned = remembered(&memory);
+    assert!(
+        learned.contains(r#"files: "one.dmg", "two.dmg", "three.dmg", and 2 more"#),
+        "{learned:?}"
+    );
+    assert!(
+        learned.contains(r#"the user's reason, quoted: "still seeding these""#),
+        "{learned:?}"
+    );
+    let rejected = get_group(&conn, group_id).expect("read").expect("the group");
+    let followup = crate::agent::store::proposals::decision_of(
+        &conn,
+        &rejected,
+        5,
+        crate::agent::types::ProposalOutcomeKind::Rejected,
+    );
+    assert_eq!(followup.reason.as_deref(), Some("still seeding these"));
+}
+
+/// A blank reason is a plain rejection: nothing quoted, nothing stored.
+#[test]
+fn a_blank_reason_is_a_plain_rejection() {
+    assert_eq!(outcomes::RejectReason::new(" \n\t "), None);
+    let long = "x".repeat(outcomes::REJECT_REASON_MAX_CHARS + 50);
+    let capped = outcomes::RejectReason::new(&long).expect("a reason");
+    assert_eq!(capped.as_str().chars().count(), outcomes::REJECT_REASON_MAX_CHARS);
 }
 
 /// ⚠️ **Escape on a rename review is recorded as a rejection, and it is NOT one.**
@@ -220,7 +279,7 @@ fn a_decision_shows_up_in_the_thread_that_suggested_it() {
     let conversation_id = crate::agent::store::create_conversation(&conn, "Downloads", 50, None).expect("thread");
     let group_id = a_trashable_group_from(&conn, Some(conversation_id));
 
-    reject(&conn, group_id, 200, RejectSource::Review, None).expect("reject");
+    reject(&conn, group_id, 200, RejectSource::Review { reason: None }, None).expect("reject");
 
     let timeline = crate::agent::store::list_messages(&conn, conversation_id, 100, 0).expect("messages");
     let decided = timeline.iter().find_map(|message| match &message.content {
@@ -282,7 +341,7 @@ fn a_rejection_is_announced_to_the_thread_that_suggested_it() {
     let group_id = a_trashable_group_from(&conn, Some(conversation_id));
     announced_decisions();
 
-    reject(&conn, group_id, 200, RejectSource::Review, None).expect("reject");
+    reject(&conn, group_id, 200, RejectSource::Review { reason: None }, None).expect("reject");
 
     let announced = announced_decisions();
     assert_eq!(announced.len(), 1, "{announced:?}");
@@ -466,8 +525,8 @@ fn a_decision_with_no_thread_to_land_in_is_announced_to_nobody() {
     crate::agent::store::delete_conversation(&conn, conversation_id).expect("delete the thread");
     announced_decisions();
 
-    reject(&conn, never_had_one, 200, RejectSource::Review, None).expect("reject");
-    reject(&conn, thread_deleted, 200, RejectSource::Review, None).expect("reject");
+    reject(&conn, never_had_one, 200, RejectSource::Review { reason: None }, None).expect("reject");
+    reject(&conn, thread_deleted, 200, RejectSource::Review { reason: None }, None).expect("reject");
 
     assert_eq!(announced_decisions(), Vec::<Announced>::new());
 }
@@ -494,9 +553,23 @@ fn a_second_rejection_of_the_same_group_teaches_nothing_more() {
     let (_dir, memory) = memory_store();
     let group_id = a_trashable_group(&conn);
 
-    reject(&conn, group_id, 200, RejectSource::Review, Some(&memory)).expect("reject");
+    reject(
+        &conn,
+        group_id,
+        200,
+        RejectSource::Review { reason: None },
+        Some(&memory),
+    )
+    .expect("reject");
     let after_first = remembered(&memory);
-    reject(&conn, group_id, 300, RejectSource::Review, Some(&memory)).expect("reject again");
+    reject(
+        &conn,
+        group_id,
+        300,
+        RejectSource::Review { reason: None },
+        Some(&memory),
+    )
+    .expect("reject again");
 
     assert_eq!(remembered(&memory), after_first);
 }
@@ -765,7 +838,14 @@ fn rejecting_a_server_group_teaches_the_agent_which_server() {
     let (_dir, memory) = memory_store();
     let (conversation_id, group_id) = a_server_group_in_a_thread(&conn);
 
-    reject(&conn, group_id, 200, RejectSource::Review, Some(&memory)).expect("reject");
+    reject(
+        &conn,
+        group_id,
+        200,
+        RejectSource::Review { reason: None },
+        Some(&memory),
+    )
+    .expect("reject");
 
     let learned = remembered(&memory);
     assert!(

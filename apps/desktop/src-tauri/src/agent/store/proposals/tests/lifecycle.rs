@@ -122,7 +122,7 @@ fn every_amend_bumps_the_revision() {
     repropose_group(&conn, group_id, &amended_group("/b.pdf"), 210).expect("re-propose");
     assert_eq!(revision(&conn), 2);
 
-    reject_group(&conn, group_id, 220).expect("reject");
+    reject_group(&conn, group_id, 220, None).expect("reject");
     repropose_group(&conn, group_id, &amended_group("/c.pdf"), 230).expect("refused re-propose");
     assert_eq!(
         revision(&conn),
@@ -197,7 +197,7 @@ fn the_recovery_sweep_is_idempotent_and_leaves_other_statuses_alone() {
     let completed = group_with_ops(&conn, 1);
     record_acceptance(&conn, approved, 0, &OpSelection::all_except(&[]), 200).expect("preflight");
     claim_group_for_execution(&conn, approved, 300).expect("claim");
-    reject_group(&conn, rejected, 300).expect("reject");
+    reject_group(&conn, rejected, 300, None).expect("reject");
     conn.execute(
         "UPDATE proposals SET status = ?2 WHERE id = ?1",
         rusqlite::params![completed, ProposalStatus::Completed.as_token()],
@@ -245,7 +245,7 @@ fn an_interrupted_group_cannot_be_claimed() {
 fn preflighting_a_frozen_group_is_refused() {
     let conn = migrated_conn();
     let group_id = group_with_ops(&conn, 2);
-    reject_group(&conn, group_id, 300).expect("reject");
+    reject_group(&conn, group_id, 300, None).expect("reject");
 
     assert_eq!(
         record_acceptance(&conn, group_id, 0, &OpSelection::all_except(&[]), 400).expect("preflight"),

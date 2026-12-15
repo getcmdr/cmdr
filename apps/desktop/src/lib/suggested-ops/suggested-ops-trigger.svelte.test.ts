@@ -775,10 +775,18 @@ describe('rejecting', () => {
 
     await rejectGroup(BIG)
 
-    expect(rejectMock).toHaveBeenCalledWith(BIG)
+    expect(rejectMock).toHaveBeenCalledWith(BIG, null)
     expect(reviewOf(BIG)).toBeUndefined()
     expect(suggestedOpsState.sweeps).toEqual([])
     expect(suggestedOpsState.busyGroupId).toBeNull()
+  })
+
+  it('sends the reason the user typed with the no', async () => {
+    await openSuggestedOps()
+
+    await rejectGroup(BIG, 'still seeding these')
+
+    expect(rejectMock).toHaveBeenCalledWith(BIG, 'still seeding these')
   })
 
   it('re-reads rather than insisting when somebody already answered the group', async () => {

@@ -17,7 +17,9 @@ use super::super::events::{ConversationEvent, EVENT_ROLE_TOKEN};
 use super::super::rows::insert_message_row_in;
 use super::read::read_server_proposal;
 use super::{ProposalGroup, decode_token};
-use crate::agent::types::{ProposalDecision, ProposalOutcomeKind, ProposalStatus};
+use crate::agent::types::{
+    DECISION_FILE_NAME_MAX_CHARS, DECISION_FILES_MAX, OpStatus, ProposalDecision, ProposalOutcomeKind, ProposalStatus,
+};
 
 /// A line written: its `messages` row and that row's place in the thread.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -184,13 +186,77 @@ pub fn decision_of(
     } else {
         None
     };
+    let files = if group.verb.is_server() {
+        Vec::new()
+    } else {
+        first_file_names(conn, group.id, outcome).unwrap_or_else(|e| {
+            log::warn!(target: "agent::store", "group {}'s line names no files: {e}", group.id);
+            Vec::new()
+        })
+    };
+    let reason = reject_reason(conn, group.id).unwrap_or_else(|e| {
+        log::warn!(target: "agent::store", "group {}'s line carries no reason: {e}", group.id);
+        None
+    });
     ProposalDecision {
         verb: group.verb,
         what: group.display_name.clone(),
         ops,
         outcome,
         protocol,
+        files,
+        reason,
     }
+}
+
+/// The names of the first few files a decision is about, in `seq` order, each cut to
+/// [`DECISION_FILE_NAME_MAX_CHARS`]. Drawn from the same ops the caller counted: the still
+/// pending ones for a rejection (what the user was looking at), every op the user kept for an
+/// approval.
+fn first_file_names(
+    conn: &Connection,
+    group_id: i64,
+    outcome: ProposalOutcomeKind,
+) -> Result<Vec<String>, AgentStoreError> {
+    let (sql, status) = match outcome {
+        ProposalOutcomeKind::Rejected => (
+            "SELECT source_path FROM proposal_ops WHERE group_id = ?1 AND status = ?2 ORDER BY seq LIMIT ?3",
+            OpStatus::Pending,
+        ),
+        _ => (
+            "SELECT source_path FROM proposal_ops WHERE group_id = ?1 AND status != ?2 ORDER BY seq LIMIT ?3",
+            OpStatus::Excluded,
+        ),
+    };
+    let mut stmt = conn.prepare_cached(sql)?;
+    let rows = stmt.query_map(params![group_id, status.as_token(), DECISION_FILES_MAX as i64], |row| {
+        row.get::<_, String>(0)
+    })?;
+    let mut names = Vec::new();
+    for path in rows {
+        names.push(shortened_name(&path?));
+    }
+    Ok(names)
+}
+
+/// A path's last component, cut to [`DECISION_FILE_NAME_MAX_CHARS`] with an ellipsis.
+fn shortened_name(path: &str) -> String {
+    let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or(path);
+    if name.chars().count() <= DECISION_FILE_NAME_MAX_CHARS {
+        return name.to_string();
+    }
+    let mut cut: String = name.chars().take(DECISION_FILE_NAME_MAX_CHARS - 1).collect();
+    cut.push('…');
+    cut
+}
+
+/// The reason the user gave when they turned the group down, if they gave one (v16).
+fn reject_reason(conn: &Connection, group_id: i64) -> Result<Option<String>, AgentStoreError> {
+    Ok(conn
+        .prepare_cached("SELECT reject_reason FROM proposals WHERE id = ?1")?
+        .query_row(params![group_id], |row| row.get::<_, Option<String>>(0))
+        .optional()?
+        .flatten())
 }
 
 fn event_json(decision: ProposalDecision) -> Result<String, AgentStoreError> {

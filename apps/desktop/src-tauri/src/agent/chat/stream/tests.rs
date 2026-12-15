@@ -440,6 +440,8 @@ fn a_decision_crosses_with_its_row_and_no_authored_sentence() {
                 failed: 0,
             },
             protocol: None,
+            files: Vec::new(),
+            reason: None,
         },
     };
 
@@ -455,6 +457,8 @@ fn a_decision_crosses_with_its_row_and_no_authored_sentence() {
                 "ops": 3,
                 "outcome": { "kind": "ran", "done": 2, "skipped": 1, "failed": 0 },
                 "protocol": null,
+                "files": [],
+                "reason": null,
             },
         })
     );

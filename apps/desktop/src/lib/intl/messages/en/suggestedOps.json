@@ -165,6 +165,38 @@
     "description": "Button that turns one suggestion down. Nothing happens to the files.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
+  "suggestedOps.rejectWithReason": "Reject with reason…",
+  "@suggestedOps.rejectWithReason": {
+    "description": "Button beside suggestedOps.reject that turns one suggestion down and first opens a small box to type why. Nothing happens to the files. The ellipsis (U+2026) says more input follows before anything happens. Sentence case."
+  },
+  "suggestedOps.rejectWithReason.info": "Say why, and Ask Cmdr remembers it. Its next suggestions follow your reason, so it won’t suggest the same thing again.",
+  "@suggestedOps.rejectWithReason.info": {
+    "description": "Tooltip on the small info glyph beside suggestedOps.rejectWithReason. Explains why typing a reason helps: the AI assistant (Ask Cmdr, a product name, keep it as is) keeps the reason and steers its future suggestions by it. Friendly and short.",
+    "visibility": "tooltip"
+  },
+  "suggestedOps.rejectWithReason.infoLabel": "Why give a reason",
+  "@suggestedOps.rejectWithReason.infoLabel": {
+    "description": "Spoken name of the small info glyph beside suggestedOps.rejectWithReason, read by screen readers. Not shown on screen. A short phrase, no question mark. Sentence case.",
+    "visibility": "screenReader"
+  },
+  "suggestedOps.rejectWithReason.popoverLabel": "Your reason for rejecting",
+  "@suggestedOps.rejectWithReason.popoverLabel": {
+    "description": "Spoken name of the small floating box that opens under suggestedOps.rejectWithReason, read by screen readers. Not shown on screen. Sentence case.",
+    "visibility": "screenReader"
+  },
+  "suggestedOps.rejectWithReason.fieldLabel": "Why you’re rejecting this",
+  "@suggestedOps.rejectWithReason.fieldLabel": {
+    "description": "Spoken name of the text box where the user types why they turned a suggestion down, read by screen readers. Not shown on screen. The apostrophe is U+2019. Sentence case.",
+    "visibility": "screenReader"
+  },
+  "suggestedOps.rejectWithReason.placeholder": "For example: I’m still seeding these",
+  "@suggestedOps.rejectWithReason.placeholder": {
+    "description": "Grey hint text inside the empty box where the user types why they turned a suggestion down. A sample reason in the user's own voice: \"seeding\" means still sharing the files over BitTorrent, so they must stay where they are. Use whatever a person in your language would type for that. The apostrophe is U+2019."
+  },
+  "suggestedOps.rejectWithReason.cancel": "Cancel",
+  "@suggestedOps.rejectWithReason.cancel": {
+    "description": "Button in the small box for typing a reason. Closes the box without turning the suggestion down; the typed text stays for next time."
+  },
   "suggestedOps.facts.from": "From",
   "@suggestedOps.facts.from": {
     "description": "Short label before the folder the suggested files are in now, in the fact lines under a suggestion's title. Followed by a folder path. The label sits in its own column with no colon or other separator after it, the way Finder's Get Info labels do.",

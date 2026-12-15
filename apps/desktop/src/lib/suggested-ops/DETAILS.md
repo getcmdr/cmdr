@@ -19,8 +19,17 @@ invent. An unlabelled rationale would read as a finding, which is exactly the fa
 
 **Top to bottom is the order a decision is made in** (`SuggestedOpsGroup.svelte`): the action and the title, the file
 count, and the pills that change the answer on one header row (wrapping inside a pill when a reason runs long); the
-facts; the AI's reason; the file list; then, on one row under it, the undo note on the left and Reject and the action
-button on the right.
+facts; the AI's reason; the file list; then, on one row under it, the undo note on the left and Reject with reason…,
+Reject, and the action button on the right.
+
+**"Reject with reason…" tells Ask Cmdr why** (`RejectWithReason.svelte`, #1927, file groups only: a server card takes no
+typed input). The button opens a `Popover` holding a `TextArea` that takes focus; ⌘⏎ (Ctrl+Enter off the Mac, exactly
+that combo, `holdsOnlyPrimaryModifier`) or the popover's Reject sends the reason through `rejectGroup(groupId, reason)`,
+and Escape or a click outside closes it without saying no. Its keydown stops propagation, since the dialog reads ⌘⏎ as
+its own key. An `InfoTip` beside the button says why a reason helps. The field's `maxlength` is
+`REJECT_REASON_MAX_CHARS` (`suggested-ops-copy.ts`), mirroring the backend cap that actually gates it. Where the reason
+goes and how it's kept from reading as instructions: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § What
+the user's answer teaches the agent.
 
 **The title leads with the action** (`actionKey`, through the `suggestedOps.groupTitle` frame so a verb-final language
 can reorder it, in the accent text color: "Move", "Move to Trash", "Delete", "Add a server"), so what happens reads from

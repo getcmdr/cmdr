@@ -320,14 +320,20 @@ pub async fn suggested_ops_page(
     .map_err(|detail| SuggestedOpsError::Store { detail })
 }
 
-/// The user said no to a group.
+/// The user said no to a group, with the reason they typed when they used "Reject with reason…"
+/// (capped and cleaned by `RejectReason`; a blank one is a plain rejection).
 ///
 /// Conditional on `pending`, like every other transition: a group that already left it keeps
 /// the answer it has, and the dialog is told which so it can say what happened rather than
 /// silently doing nothing.
 #[tauri::command]
 #[specta::specta]
-pub async fn suggested_ops_reject(app: AppHandle, group_id: i64) -> Result<RejectResultView, SuggestedOpsError> {
+pub async fn suggested_ops_reject(
+    app: AppHandle,
+    group_id: i64,
+    reason: Option<String>,
+) -> Result<RejectResultView, SuggestedOpsError> {
+    let reason = reason.as_deref().and_then(crate::agent::outcomes::RejectReason::new);
     let db_path = super::db_path(&app).ok_or(SuggestedOpsError::StoreNotOpen)?;
     let now = now_secs();
     // Resolved here because the agent's own seams are pure: the store is parameterized on a
@@ -341,7 +347,7 @@ pub async fn suggested_ops_reject(app: AppHandle, group_id: i64) -> Result<Rejec
             &conn,
             group_id,
             now,
-            crate::agent::outcomes::RejectSource::Review,
+            crate::agent::outcomes::RejectSource::Review { reason },
             memory.as_ref(),
         )
         .map_err(|e| SuggestedOpsError::Store { detail: e.to_string() })?;

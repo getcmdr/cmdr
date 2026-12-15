@@ -44,15 +44,54 @@ const LOG_TARGET: &str = "agent::outcomes";
 ///
 /// ⚠️ The two are the same store transition and a completely different signal. Only
 /// [`RejectSource::Review`] is a judgment about the proposal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RejectSource {
-    /// The user said no in the review. A judgment: worth remembering, worth asking about.
-    Review,
+    /// The user said no in the review. A judgment: worth remembering, worth asking about. With
+    /// "Reject with reason…" it carries what they typed; a dismissal has no way to.
+    Review { reason: Option<RejectReason> },
     /// A review dialog closed without an answer (`cancel_bulk_rename_proposal`). The group
     /// needs an answer and gets one, but there is nothing here to learn from, and the sweep's
     /// conversation is the user's ACTIVE RAIL THREAD, so a follow-up turn would land in the
     /// middle of whatever they were doing.
     DialogDismissed,
+}
+
+impl RejectSource {
+    /// The reason to store with the rejection, when the user gave one.
+    pub fn reason(&self) -> Option<&str> {
+        match self {
+            RejectSource::Review { reason } => reason.as_ref().map(RejectReason::as_str),
+            RejectSource::DialogDismissed => None,
+        }
+    }
+}
+
+/// The longest reason a rejection keeps, in characters. The review's field stops there too
+/// (`REJECT_REASON_MAX_CHARS` in `suggested-ops-copy.ts`); this is the gate, since the
+/// reason rides every later prompt through the memory ring.
+pub const REJECT_REASON_MAX_CHARS: usize = 200;
+
+/// What the user typed when they turned a group down, made fit to store: whitespace runs
+/// (newlines included) collapsed to one space, trimmed, and cut to [`REJECT_REASON_MAX_CHARS`].
+///
+/// ⚠️ User text that reaches every later prompt, so it's an injection surface
+/// (`memory/CLAUDE.md`). The cap bounds it here; `ProposalDecision::render` quotes it as data.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RejectReason(String);
+
+impl RejectReason {
+    /// `None` for a reason with nothing in it, so an empty field is a plain rejection.
+    pub fn new(raw: &str) -> Option<Self> {
+        let collapsed = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+        if collapsed.is_empty() {
+            return None;
+        }
+        Some(Self(collapsed.chars().take(REJECT_REASON_MAX_CHARS).collect()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 /// Record a rejection on both channels and ask for the follow-up turn.
@@ -62,16 +101,18 @@ pub enum RejectSource {
 pub fn record_rejection(
     conn: &Connection,
     memory: Option<&MemoryStore>,
-    source: RejectSource,
+    source: &RejectSource,
     group: &ProposalGroup,
     ops: u32,
     now: i64,
 ) {
     // ⚠️ The whole point of the parameter. A dismissal is the same store transition and no
     // signal at all: nothing to remember, nothing on the timeline, and above all no turn.
-    if source == RejectSource::DialogDismissed {
+    if matches!(source, RejectSource::DialogDismissed) {
         return;
     }
+    // The reason, like the file names, comes back off the row `reject_group` just wrote, the
+    // same read the follow-up turn makes.
     let decision = decision_of(conn, group, ops, ProposalOutcomeKind::Rejected);
     record(conn, memory, group, decision, now, true);
 }
@@ -194,19 +235,16 @@ fn completed_decision(conn: &Connection, group: &ProposalGroup) -> Result<Propos
             ops: 0,
             outcome: ProposalOutcomeKind::Saved { note: proposal.note },
             protocol: Some(proposal.draft.protocol),
+            files: Vec::new(),
+            reason: None,
         });
     }
-    Ok(ProposalDecision {
-        verb: group.verb,
-        what: group.display_name.clone(),
-        ops: accepted_ops(conn, group)?,
-        outcome: ProposalOutcomeKind::Ran {
-            done: count_ops(conn, group.id, Some(OpStatus::Done))? as u32,
-            skipped: count_ops(conn, group.id, Some(OpStatus::Skipped))? as u32,
-            failed: count_ops(conn, group.id, Some(OpStatus::Failed))? as u32,
-        },
-        protocol: None,
-    })
+    let outcome = ProposalOutcomeKind::Ran {
+        done: count_ops(conn, group.id, Some(OpStatus::Done))? as u32,
+        skipped: count_ops(conn, group.id, Some(OpStatus::Skipped))? as u32,
+        failed: count_ops(conn, group.id, Some(OpStatus::Failed))? as u32,
+    };
+    Ok(decision_of(conn, group, accepted_ops(conn, group)?, outcome))
 }
 
 /// Both channels, and the follow-up ask. Every failure here is logged and swallowed: the user's

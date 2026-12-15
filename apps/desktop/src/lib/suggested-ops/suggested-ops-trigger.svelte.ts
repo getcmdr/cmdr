@@ -541,18 +541,19 @@ function markChangedUnderReview(groupId: number): void {
 }
 
 /**
- * Record the user's "no" for a group, then re-read.
+ * Record the user's "no" for a group, with the reason they typed ("Reject with reason…"), then
+ * re-read. The backend trims and caps the reason, and a blank one is a plain no.
  *
  * A group somebody already answered isn't an error: the dialog reloads so the user sees the
  * state that actually exists rather than being told their click failed.
  */
-export async function rejectGroup(groupId: number): Promise<void> {
+export async function rejectGroup(groupId: number, reason?: string): Promise<void> {
   if (suggestedOpsState.busyGroupId !== null) return
   suggestedOpsState.busyGroupId = groupId
   suggestedOpsState.decisionNotice = null
   suggestedOpsState.refusals.delete(groupId)
   try {
-    const result = await rejectSuggestedGroup(groupId)
+    const result = await rejectSuggestedGroup(groupId, reason ?? null)
     if (result.kind !== 'rejected') {
       log.info('A suggestion group was already answered before this rejection: {kind}', { kind: result.kind })
     }

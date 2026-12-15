@@ -231,6 +231,10 @@ filters (`list_conversations`, `search_conversations`) exclude the whole list, w
 by joining `LEDGERS`. The wake loop's daily ceiling counts the two proactive origins only, so a verdict's spend never
 holds a wake back; it still shows in the day's total (`cost_summary`).
 
+## v16: `proposals.reject_reason`
+
+What the user typed when they turned a group down with "Reject with reason…", NULL for every other answer. Written by `reject_group`, read back by `decision_of` for the memory line and the follow-up turn alike. Why a column: `../suggested_ops/DETAILS.md` § What the user's answer teaches the agent.
+
 ## The `meta` table's app-state rows
 
 Beside `schema_version`, `meta` holds app state that isn't a preference: the consent records (`consent.rs`) and the wake

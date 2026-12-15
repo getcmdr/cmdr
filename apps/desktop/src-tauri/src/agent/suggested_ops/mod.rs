@@ -187,11 +187,12 @@ pub fn reject(
     memory: Option<&MemoryStore>,
 ) -> Result<RejectOutcome, AgentStoreError> {
     let before = get_group(conn, group_id)?;
-    let outcome = super::store::proposals::reject_group(conn, group_id, now)?;
+    let outcome = super::store::proposals::reject_group(conn, group_id, now, source.reason())?;
     if let (RejectOutcome::Rejected, Some(group)) = (&outcome, before) {
         let op_count = count_ops(conn, group_id, Some(crate::agent::types::OpStatus::Pending))?;
+        // ❌ Never the reason: analytics carry a verb and a bucketed count, nothing the user wrote.
         analytics::group_rejected(group.verb, op_count);
-        outcomes::record_rejection(conn, memory, source, &group, op_count as u32, now);
+        outcomes::record_rejection(conn, memory, &source, &group, op_count as u32, now);
         changed::announce(conn, SuggestionChange::Rejected, Some(group_id));
     }
     Ok(outcome)

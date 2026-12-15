@@ -166,7 +166,7 @@ describe('rejectSuggestedGroup', () => {
       data: { kind: 'alreadyAnswered', found: 'approved' },
     } as never)
 
-    await expect(rejectSuggestedGroup(7)).resolves.toEqual({ kind: 'alreadyAnswered', found: 'approved' })
+    await expect(rejectSuggestedGroup(7, null)).resolves.toEqual({ kind: 'alreadyAnswered', found: 'approved' })
   })
 
   it('throws when the call itself failed', async () => {
@@ -175,7 +175,7 @@ describe('rejectSuggestedGroup', () => {
       error: { message: 'no store' },
     } as never)
 
-    await expect(rejectSuggestedGroup(7)).rejects.toThrow()
+    await expect(rejectSuggestedGroup(7, null)).rejects.toThrow()
   })
 })
 

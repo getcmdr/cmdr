@@ -285,17 +285,26 @@ pub fn release_claim(conn: &Connection, group_id: i64) -> Result<bool, AgentStor
     Ok(updated == 1)
 }
 
-/// Reject a group. The same conditional shape as the claim: only a `pending` group moves, so
-/// a rejection can never overwrite an answer already given.
-pub fn reject_group(conn: &Connection, group_id: i64, now: i64) -> Result<RejectOutcome, AgentStoreError> {
+/// Reject a group, with the reason the user typed when they gave one. The same conditional shape
+/// as the claim: only a `pending` group moves, so a rejection can never overwrite an answer
+/// already given, nor its reason.
+pub fn reject_group(
+    conn: &Connection,
+    group_id: i64,
+    now: i64,
+    reason: Option<&str>,
+) -> Result<RejectOutcome, AgentStoreError> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let updated = tx
-        .prepare_cached("UPDATE proposals SET status = ?3, decided_at = ?4 WHERE id = ?1 AND status = ?2")?
+        .prepare_cached(
+            "UPDATE proposals SET status = ?3, decided_at = ?4, reject_reason = ?5 WHERE id = ?1 AND status = ?2",
+        )?
         .execute(params![
             group_id,
             ProposalStatus::Pending.as_token(),
             ProposalStatus::Rejected.as_token(),
-            now
+            now,
+            reason
         ])?;
     if updated == 0 {
         let outcome = match read_status(&tx, group_id)? {

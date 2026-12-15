@@ -32,6 +32,7 @@
         shownVerb,
     } from './suggested-ops-copy'
     import AgentReason from './AgentReason.svelte'
+    import RejectWithReason from './RejectWithReason.svelte'
     import SizedLabel from './SizedLabel.svelte'
     import SuggestedOpFiles from './SuggestedOpFiles.svelte'
     import SuggestedServerFacts from './SuggestedServerFacts.svelte'
@@ -226,8 +227,12 @@
 {/snippet}
 
 {#snippet actions()}
-    <!-- eslint-disable-next-line cmdr/dialog-buttons-in-footer -- each suggestion's own Reject / approve pair, one per group in the list; the dialog has no footer actions of its own -->
+    <!-- eslint-disable-next-line cmdr/dialog-buttons-in-footer -- each suggestion's own Reject with reason / Reject / approve row, one per group in the list; the dialog has no footer actions of its own -->
     <div class="actions">
+        <!-- A server card takes no typed input (CLAUDE.md), so the reason is a file group's. -->
+        {#if !group.server}
+            <RejectWithReason groupId={group.groupId} disabled={busy} />
+        {/if}
         <Button disabled={busy} onclick={() => void rejectGroup(group.groupId)}>
             {tString('suggestedOps.reject')}
         </Button>

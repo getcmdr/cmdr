@@ -13,7 +13,7 @@ and per-op selection. Backend: `apps/desktop/src-tauri/src/commands/agent/sugges
 - `SuggestedOpsDialog.svelte` → `SuggestedOpsGroup.svelte` (one `SectionCard` per group; `SizedLabel` evens its button)
   → `SuggestedOpFiles.svelte` (the `ColumnList`, Show more / Show all), or for a server card
   `SuggestedServerFacts.svelte` (what the click saves, no files). `AgentReason`: the labelled AI words; `VolumePill`: a
-  volume with the picker's icon.
+  volume with its icon. `RejectWithReason`: a no plus why.
 - `suggested-ops-copy.ts`: pure verb → button / undo-reason keys, a row's live-vs-snapshot facts, a sweep's age.
 - `suggested-ops-badge.svelte.ts` / `SuggestedOpsIndicator.svelte`: the status-corner count and its subscription.
 - `suggested-ops-failure.ts` / `suggested-ops-refusal.ts`: the typed failure, and a refused approval's reason.
