@@ -67,6 +67,9 @@ mod coordinator;
 use coordinator::{BeginOutcome, FinishOutcome, PassCoordinator};
 
 mod lifecycle;
+// `ImageLook` (`../look.rs`) takes the engine a pass runs on, so the two can't disagree about
+// which platforms have one.
+pub(crate) use lifecycle::platform_backends;
 use lifecycle::{PassOutcome, should_retry_when_idle};
 // `local_should_enrich` is the enrichment coverage gate; the file-status command reuses
 // it (via this re-export) to tell `pending` from `excluded` for an un-enriched image.

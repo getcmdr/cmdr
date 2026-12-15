@@ -697,7 +697,7 @@ slow-timeout = { period = "600s", terminate-after = 1 }
 # `what_one_vision_analyze_leaves_resident` is `#[ignore]`d and hand-run, but it
 # calls Vision the same way, so it belongs to the same group and cap.
 # allowed-unmatched-nextest-filter: macos-only, the Vision framework has no Linux counterpart
-filter = 'test(media_index::backend::vision::tests::real_) + test(media_index::backend::vision::tests::what_one_vision_analyze_leaves_resident)'
+filter = 'test(media_index::backend::vision::tests::real_) + test(media_index::look::tests::real_) + test(media_index::backend::vision::tests::what_one_vision_analyze_leaves_resident)'
 test-group = 'vision-model'
 slow-timeout = { period = "90s", terminate-after = 1 }
 

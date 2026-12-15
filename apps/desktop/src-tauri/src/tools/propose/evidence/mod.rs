@@ -274,7 +274,7 @@ pub struct ImageFactsLedger {
 }
 
 impl ImageFactsLedger {
-    /// Record what one `image_facts` result delivered. Only `indexed` rows land: a
+    /// Record what one `image_facts` result delivered. Only `indexed` and `analyzed` rows land: a
     /// `notIndexed` row tells the model "nothing is stored", which is the opposite of
     /// evidence. Called by the agent dispatcher for a result that reached the model.
     pub fn record_delivered(&self, scope: EvidenceScope, call_id: &str, content: &Value) {
@@ -284,7 +284,8 @@ impl ImageFactsLedger {
         let mut entries = self.entries.lock_ignore_poison();
         entries.retain(|_, delivered| delivered.at.elapsed() < FACTS_TTL);
         for row in facts {
-            if row.get("state").and_then(Value::as_str) != Some("indexed") {
+            // `analyzed` is the same content, looked at live with indexing off.
+            if !matches!(row.get("state").and_then(Value::as_str), Some("indexed" | "analyzed")) {
                 continue;
             }
             let Some(path) = row.get("path").and_then(Value::as_str) else {

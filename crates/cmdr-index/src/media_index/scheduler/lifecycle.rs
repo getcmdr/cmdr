@@ -213,7 +213,7 @@ pub(super) fn start() -> Option<Arc<MediaScheduler>> {
 /// E2E build (`playwright-e2e`, never shipped), so the image-indexing specs keep running
 /// there against a throwaway data dir. Unit tests inject their own fake via
 /// `MediaScheduler::new`, never through `start`.
-fn platform_backends() -> Option<(Arc<dyn VisionBackend>, BackendFactory)> {
+pub(crate) fn platform_backends() -> Option<(Arc<dyn VisionBackend>, BackendFactory)> {
     #[cfg(target_os = "macos")]
     {
         use crate::media_index::backend::vision::VisionOcrBackend;

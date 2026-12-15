@@ -13,7 +13,7 @@ Eight area subdirs, each with its own `CLAUDE.md` + `DETAILS.md`; read the area'
 
 This file owns the leaves: `coverage/`, `gate.rs` (toggle / scope / threshold / parallelism atomics), `paths.rs`,
 `writer/` + `writer_registry.rs` (ONE writer thread per volume), `events.rs`, `progress.rs`, `thermal.rs`,
-`predicate.rs` (`qualify_dir` stays PURE).
+`predicate.rs` (`qualify_dir` stays PURE), `look.rs` (`ImageLook`).
 
 ## Subsystem-wide must-knows
 

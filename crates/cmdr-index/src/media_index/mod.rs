@@ -17,6 +17,7 @@ pub mod clip;
 pub mod coverage;
 pub mod events;
 pub mod gate;
+pub(crate) mod look;
 pub mod network;
 pub(crate) mod paths;
 pub mod predicate;

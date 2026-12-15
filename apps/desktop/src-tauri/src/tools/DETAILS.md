@@ -710,7 +710,12 @@ tool-result JSON the model reads.
   size contract), reporting `total` / `returned` / `truncated` so the caller batches the rest. Backs naming/describing files the user is looking at. Same text-only DTO, same coverage
   honesty (it reuses `photos.rs`'s helpers), and a typed per-path `indexed` / `notIndexed` so a not-yet-enriched file
   is never read as an empty one. Privacy: this is the widest derived-content egress the agent has (full recognized
-  text, not a snippet) — same cloud consent gate, same disclosure.
+  text, not a snippet) — same cloud consent gate, same disclosure. With image indexing OFF it looks instead
+  (`actions/image_look.rs`): the first 20 paths go through `cmdr_index::ImageLook`, the indexing engine with nothing
+  stored, each passing `path_gate_within` and the image-search exclusions before a decode. Rows answer `analyzed` /
+  `unreadable` / `excluded` / `protected`, the rest a visible cut. Stop ends the batch, and a look past 60 s (a cold
+  model load is ~34 s) ends it too, since its engine thread may be stuck. Same content kinds, so no consent bump. A
+  platform with no engine answers `imageIndexingOff` with a note saying so.
 
 - **`list_suggestions` / `get_suggestion_group` / `propose_suggestions`** (`suggestions/`) — the suggested-ops surface
   over the proposal spine: what the agent has already put in front of the user (summaries and counts, never op rows),
@@ -1055,7 +1060,8 @@ FOLDER is a Python venv. `com.veszelovszki.cmdr*` matches every instance's data 
   `unreachable`, which reads nothing either.
 - `image_facts`, `search_photos`: `classify` on stored paths. They run DB-only and promise a dead NAS can't hang them, and
   that's enough: `facts_for_paths` matches paths exactly, so a symlink's path only finds what the index stored under that
-  same path. `image_facts` answers a `protected` row. `search_photos` drops the hit and reports `protectedHidden`, since a
+  same path (with indexing off, `image_facts` looks live instead, and runs `path_gate_within` on each path before the
+  engine opens it). `image_facts` answers a `protected` row. `search_photos` drops the hit and reports `protectedHidden`, since a
   snippet in a hit would leak, and widens its read when hiding left a volume short: the read API's own limit would
   otherwise let a hidden hit eat the answer.
 - `about_item` (no contents, but name-level facts only for a protected path): `about::model::gate_within`, the one

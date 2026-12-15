@@ -22,7 +22,7 @@ use std::path::Path;
 
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 use super::{ToolError, ToolResult};
 use crate::commands::media_index::MediaIndexVolumeState;
@@ -41,11 +41,18 @@ const MAX_HIDING_FETCH: usize = 4 * MAX_LIMIT;
 
 /// Honest note when image indexing is off entirely.
 /// Names the settings window the way this system titles it (`crate::intl::settings_window_name_en`).
-fn off_note() -> String {
-    format!(
-        "Image indexing is off, so there are no photos to search. The user can turn it on under {} › AI › Image search.",
-        crate::intl::settings_window_name_en()
-    )
+/// Where there's no image engine (shipped Windows and Linux builds, where the scheduler never
+/// starts), there's nothing to turn on, so the note says that instead of pointing at a setting
+/// that can't help.
+fn off_note(has_engine: bool) -> String {
+    if has_engine {
+        format!(
+            "Image indexing is off, so there are no photos to search. The user can turn it on under {} › AI › Image search. For a few images whose paths you have, image_facts still looks inside them.",
+            crate::intl::settings_window_name_en()
+        )
+    } else {
+        "Cmdr can't search photos by content on this platform: it has no on-device image engine.".to_string()
+    }
 }
 /// Honest note when a description (semantic) search was asked for but no CLIP model is installed.
 fn model_missing_note() -> String {
@@ -367,7 +374,13 @@ pub async fn execute_search_photos<R: Runtime>(app: &AppHandle<R>, params: &Valu
 
     // Feature off ⇒ nothing is enriched. Voice it honestly rather than an empty list.
     if !cmdr_index::media_index::gate::is_enabled() {
-        return shape(&SearchPhotosResult::ImageIndexingOff { note: off_note() });
+        // The scheduler is managed exactly when this platform has an image engine (`lib.rs`).
+        let has_engine = app
+            .try_state::<std::sync::Arc<cmdr_index::media_index::scheduler::MediaScheduler>>()
+            .is_some();
+        return shape(&SearchPhotosResult::ImageIndexingOff {
+            note: off_note(has_engine),
+        });
     }
 
     let data_dir = crate::config::resolved_app_data_dir(app).map_err(ToolError::internal)?;

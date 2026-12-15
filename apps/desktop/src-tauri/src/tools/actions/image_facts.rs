@@ -7,6 +7,9 @@
 //! [`MediaIndex::facts_for_paths`] read API (the reuse-the-core rule) and reuses
 //! `photos.rs`'s coverage derivation, so honesty can't drift between the two tools.
 //!
+//! With image indexing off there's nothing stored, so it looks at the first few images live
+//! instead, storing nothing: [`super::image_look`].
+//!
 //! ## Privacy: the FULL recognized text egresses, not a snippet
 //!
 //! `search_photos` returns a highlighted snippet around a match; this returns the whole
@@ -27,6 +30,7 @@ use tauri::{AppHandle, Runtime};
 use super::photos::{VolumeCoverage, build_note, derive_coverage, resolve_search_volumes};
 use super::{ToolError, ToolResult};
 use crate::security_log::ContentTool;
+use crate::tools::policy::ToolCtx;
 use crate::tools::sensitive::{PROTECTED_NOTE, Protected, classify, note_refusal, refuse_private_key_text};
 use cmdr_index::media_index::read::{ImageFacts, ImageTag, MediaIndex};
 
@@ -44,16 +48,11 @@ const MAX_PATHS: usize = 200;
 /// contents, and small enough that a dozen dense receipts still fit one answer (~500
 /// estimated tokens per row against the tool-result ceiling). A cut is always flagged
 /// (`textTruncated`), never silent.
-const MAX_TEXT_CHARS: usize = 2_000;
+pub(super) const MAX_TEXT_CHARS: usize = 2_000;
 
-/// Honest note when image indexing is off entirely.
-/// Names the settings window the way this system titles it (`crate::intl::settings_window_name_en`).
-fn off_note() -> String {
-    format!(
-        "Image indexing is off, so there's nothing stored about these images. The user can turn it on under {} › AI › Image search.",
-        crate::intl::settings_window_name_en()
-    )
-}
+/// Honest note on a platform with no on-device image engine (shipped Windows and Linux
+/// builds), where nothing can say what an image shows, indexed or not.
+const NO_ENGINE_NOTE: &str = "Cmdr can't see what's inside images on this platform: it has no on-device image engine. Name or sort these by filename and metadata.";
 
 // ── Result DTOs ─────────────────────────────────────────────────────────────
 
@@ -68,6 +67,14 @@ pub enum FactsState {
     NotIndexed,
     /// The sensitive-content gate refused it: `reason` says why, and no text or tags cross.
     Protected,
+    /// Image indexing is off, so Cmdr looked at the image just now (`image_look.rs`) and kept
+    /// nothing. `text`/`tags` may still be empty (nothing found).
+    Analyzed,
+    /// Image indexing is off and Cmdr couldn't look: gone, not an image format it reads,
+    /// unreadable, or the look ran out of time.
+    Unreadable,
+    /// The user excluded the image's folder from image search, so Cmdr didn't look.
+    Excluded,
 }
 
 /// One stored tag: label + confidence.
@@ -164,7 +171,7 @@ fn parse_paths(params: &Value) -> Result<Vec<String>, ToolError> {
 
 /// One unresolved row per requested path. Every path gets an answer, so a caller can join
 /// results back to its own list without guessing which ones went missing.
-fn not_indexed_slots(paths: &[String]) -> Vec<FileFacts> {
+pub(super) fn not_indexed_slots(paths: &[String]) -> Vec<FileFacts> {
     paths
         .iter()
         .map(|path| FileFacts {
@@ -181,7 +188,7 @@ fn not_indexed_slots(paths: &[String]) -> Vec<FileFacts> {
 }
 
 /// Turn a slot into a refusal, clearing anything it held.
-fn mark_protected(slot: &mut FileFacts, reason: Protected) {
+pub(super) fn mark_protected(slot: &mut FileFacts, reason: Protected) {
     *slot = FileFacts {
         path: std::mem::take(&mut slot.path),
         state: FactsState::Protected,
@@ -212,28 +219,36 @@ fn merge_volume(out: &mut [FileFacts], volume: &str, facts: Vec<ImageFacts>, tex
         if slot.state != FactsState::NotIndexed || !found.indexed {
             continue;
         }
-        // Over the whole stored text, before the cap: a key past it still refuses the file.
-        if let Some(Err(reason)) = found.ocr_text.as_deref().map(refuse_private_key_text) {
-            mark_protected(slot, reason);
-            continue;
+        if fill_slot(slot, found, FactsState::Indexed, text_cap) {
+            slot.volume = Some(volume.to_string());
         }
-        let (text, text_truncated) = match found.ocr_text {
-            Some(t) => {
-                let (t, cut) = truncate_text(t, text_cap);
-                (Some(t), cut)
-            }
-            None => (None, false),
-        };
-        slot.state = FactsState::Indexed;
-        slot.volume = Some(volume.to_string());
-        slot.text = text;
-        slot.text_truncated = text_truncated;
-        slot.tags = found
-            .tags
-            .into_iter()
-            .map(|ImageTag { label, score }| FactTag { label, score })
-            .collect();
     }
+}
+
+/// Fill `slot` with what `found` says an image shows, as `state`, its text capped at
+/// `text_cap`. A text holding a private key refuses the slot instead, checked over the WHOLE
+/// text before the cap, so a key past it still refuses the file. `true` when filled.
+pub(super) fn fill_slot(slot: &mut FileFacts, found: ImageFacts, state: FactsState, text_cap: usize) -> bool {
+    if let Some(Err(reason)) = found.ocr_text.as_deref().map(refuse_private_key_text) {
+        mark_protected(slot, reason);
+        return false;
+    }
+    let (text, text_truncated) = match found.ocr_text {
+        Some(t) => {
+            let (t, cut) = truncate_text(t, text_cap);
+            (Some(t), cut)
+        }
+        None => (None, false),
+    };
+    slot.state = state;
+    slot.text = text;
+    slot.text_truncated = text_truncated;
+    slot.tags = found
+        .tags
+        .into_iter()
+        .map(|ImageTag { label, score }| FactTag { label, score })
+        .collect();
+    true
 }
 
 // ── Schema + handler ──────────────────────────────────────────────────────────
@@ -254,14 +269,21 @@ pub fn image_facts_schema() -> Value {
     })
 }
 
-pub async fn execute_image_facts<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
+pub async fn execute_image_facts<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     let paths = parse_paths(params)?;
     let volume_filter = params.get("volumeId").and_then(|v| v.as_str()).map(str::to_string);
 
-    // Feature off ⇒ nothing is stored. Voice it honestly rather than a wall of
-    // "not indexed" rows the model would read as "these images are empty".
+    // Feature off ⇒ nothing is stored, so look at the first few images now through the
+    // indexing engine, storing nothing. With no engine on this platform, say so honestly
+    // rather than a wall of "not indexed" rows the model would read as "these are empty".
     if !cmdr_index::media_index::gate::is_enabled() {
-        return shape(&ImageFactsResult::ImageIndexingOff { note: off_note() });
+        let Some(look) = cmdr_index::ImageLook::on_this_platform() else {
+            return shape(&ImageFactsResult::ImageIndexingOff {
+                note: NO_ENGINE_NOTE.to_string(),
+            });
+        };
+        let look = std::sync::Arc::new(move |native: &Path| look.look(native));
+        return shape(&super::image_look::look_now(look, paths, &ctx.cancel).await);
     }
 
     let data_dir = crate::config::resolved_app_data_dir(app).map_err(ToolError::internal)?;

@@ -141,6 +141,26 @@ fn photo_tools_show_their_recognized_text_and_not_indexed_paths() {
     assert_eq!(facts.rows[2].status, Some(ToolPreviewRowStatus::Protected));
 }
 
+/// With image indexing off, `image_facts` looks live: an analyzed row reads like an indexed
+/// one, and the rows it couldn't answer say why.
+#[test]
+fn a_live_look_shows_its_text_and_the_rows_it_couldnt_answer() {
+    let content = serde_json::json!({
+        "status": "ok",
+        "facts": [
+            { "path": u("/Pics/a.jpg"), "state": "analyzed", "text": "TOTAL 42.00" },
+            { "path": u("/Pics/b.jpg"), "state": "unreadable" },
+            { "path": u("/Pics/private/c.jpg"), "state": "excluded" },
+        ],
+        "total": 3, "returned": 3, "truncated": false, "coverage": [],
+    });
+    let facts = preview(ToolId::ImageFacts, content);
+    assert_eq!(facts.rows[0].snippet.as_deref(), Some("TOTAL 42.00"));
+    assert_eq!(facts.rows[0].status, None);
+    assert_eq!(facts.rows[1].status, Some(ToolPreviewRowStatus::Unreadable));
+    assert_eq!(facts.rows[2].status, Some(ToolPreviewRowStatus::Protected));
+}
+
 #[test]
 fn the_other_lists_show_their_rows() {
     assert_eq!(

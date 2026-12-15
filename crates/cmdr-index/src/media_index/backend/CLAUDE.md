@@ -10,8 +10,9 @@ print), `vision/spike.rs` the throughput measurement harness.
   dispatches every image to it over a channel: Vision/ImageIO do synchronous XPC round-trips into system daemons that
   overrun a small worker stack, and every `Retained`/`CFRetained` object stays confined to that thread (nothing `!Send`
   crosses a boundary — only the path `String` + bytes in, the analysis out). ❌ Never call one backend concurrently;
-  parallelism is N whole backends (`../scheduler/CLAUDE.md`). Each job runs inside an `objc2::rc::autoreleasepool`, so
-  framework temporaries free per image, not per pass.
+  parallelism is N whole backends (`../scheduler/CLAUDE.md`). `../look.rs` owns its own backend per look, never a
+  scheduler one. Each job runs inside an `objc2::rc::autoreleasepool`, so framework temporaries free per image, not per
+  pass.
 - **One decode, three outputs.** `analyze` decodes the downscaled thumbnail ONCE and runs all three Vision requests on a
   single `VNImageRequestHandler`. ❌ Don't add a request that re-decodes; the decode dominates cost. The downscale cap
   (`kCGImageSourceThumbnailMaxPixelSize` = 3072 long edge) is the memory guard: it holds the decoded bitmap near ~36 MB

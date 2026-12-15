@@ -179,6 +179,26 @@ fn indexed_but_empty_facts_refuse_a_content_claim() {
     );
 }
 
+/// With image indexing off, `image_facts` looks live and answers `analyzed`: the same
+/// content, so it backs a claim exactly as an `indexed` row does.
+#[test]
+fn an_analyzed_row_backs_a_quote_like_an_indexed_one() {
+    let ledger = ImageFactsLedger::default();
+    let mut row = indexed("/x/receipt.jpg", Some("Receipt from the corner bakery, TOTAL 42"), &[]);
+    row["state"] = json!("analyzed");
+    ledger.record_delivered(THREAD, "call-1", &image_facts_result(vec![row]));
+
+    assert!(
+        ledger
+            .check(
+                THREAD,
+                "/x/receipt.jpg",
+                &evidence(EvidenceSource::ImageText, "receipt from the corner bakery")
+            )
+            .is_ok()
+    );
+}
+
 /// A `notIndexed` row means the index has nothing for the path, so it must not become
 /// evidence — otherwise "we don't know" would silently back a content name.
 #[test]

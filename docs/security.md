@@ -437,8 +437,10 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
 - **The photo tools send image-derived TEXT, not "just metadata".** `search_photos` (`tools/actions/photos.rs`) returns
   matched image paths plus the in-image OCR snippet and Vision tags; `image_facts` (`tools/actions/image_facts.rs`)
   returns the FULL stored OCR text (up to 2,000 characters per file, for up to 200 files) plus tags for paths the caller
-  names. A passport scan's OCR text IS the passport number, so this is sensitive derived content, gated by the same
-  consent above and named in its disclosure.
+  names. With image indexing off it computes the same text and tags on demand for up to 20 files a call
+  (`tools/actions/image_look.rs`), storing nothing: the same content kinds, so the same disclosure covers it. A passport
+  scan's OCR text IS the passport number, so this is sensitive derived content, gated by the same consent above and
+  named in its disclosure.
 - **`inspect_file` sends bounded parts of a file's contents, on request.** The one tool that reads inside a file
   (`apps/desktop/src-tauri/src/tools/read/inspect/`), for up to 200 paths per call, each row typed by what the bytes
   really are. What egresses, per kind:

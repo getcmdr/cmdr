@@ -110,6 +110,11 @@ pub use indexing::scanner::CoveredEntry;
 pub use indexing::store::IndexFailure;
 pub use indexing::volume::{IndexVolumeKind, ROOT_VOLUME_ID};
 
+/// A look at a few images through the indexing engine with nothing stored: what Ask Cmdr sees
+/// in a photo while image indexing is off. At the root because `media_index`'s public files
+/// are at their item ceiling, and the module behind it promises nothing else.
+pub use media_index::look::ImageLook;
+
 /// The file index's test-only surface. ❌ Not part of the API; see the module docs.
 #[cfg(any(test, feature = "testing"))]
 #[doc(hidden)]

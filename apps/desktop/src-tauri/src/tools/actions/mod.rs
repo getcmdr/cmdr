@@ -19,6 +19,7 @@ pub(crate) mod eject;
 pub(crate) mod favorites;
 pub(crate) mod file_ops;
 pub(crate) mod image_facts;
+mod image_look;
 pub(crate) mod indexing;
 pub(crate) mod memory;
 pub(crate) mod multi_rename;

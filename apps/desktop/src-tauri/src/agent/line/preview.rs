@@ -133,7 +133,9 @@ pub(super) fn hand_rows(tool: &ToolId, content: &Value) -> Arm<Vec<ToolPreviewRo
             .filter_map(|facts| {
                 let status = match facts.get("state").and_then(Value::as_str) {
                     Some("notIndexed") => Some(ToolPreviewRowStatus::NotIndexed),
-                    Some("protected") => Some(ToolPreviewRowStatus::Protected),
+                    // An image-search exclusion is the user keeping it private, too.
+                    Some("protected" | "excluded") => Some(ToolPreviewRowStatus::Protected),
+                    Some("unreadable") => Some(ToolPreviewRowStatus::Unreadable),
                     _ => None,
                 };
                 Some(ToolPreviewRow {

@@ -136,6 +136,13 @@ var surfaceGuardedCrates = []struct {
 		// lists would fork the policy. Why, in the audit doc below under "Ground the scanner
 		// skips".
 		//
+		// The free `RootPromises` slot (52 of 53) went on 2026-12-15 to ONE item, no raise:
+		// `ImageLook`, a look at a few images through the indexing engine with nothing
+		// stored, so Ask Cmdr can see a photo while image indexing is off (#1923). The
+		// engine is crate-private, so a host can't build one itself, and a scheduler
+		// method would feed a look into the passes' own backends, which must never be
+		// called concurrently.
+		//
 		// ⚠️ WHICH BUCKET a grant lands in is not a choice, so read the right counter
 		// before assuming you have headroom. A value an event carries always spends a
 		// ROOT PROMISE, never `SubsystemItems`. Why, in the audit doc below, under

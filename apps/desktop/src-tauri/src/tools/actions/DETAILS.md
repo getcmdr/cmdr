@@ -79,7 +79,8 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   `search_photos` queries: the caller already has the paths and needs to know what's IN each image (a natural-language
   bulk rename). Shapes `MediaIndex::facts_for_paths` into the same kind of TEXT-ONLY DTO, and imports `photos.rs`'s
   `resolve_search_volumes` / `derive_coverage` / `build_note` rather than re-deriving them, so the two tools can't drift
-  on volume resolution or coverage honesty. Per-path `state` is a typed `indexed` / `notIndexed`, never an absent
+  on volume resolution or coverage honesty. With image indexing off, `image_look.rs` answers instead: a live look at the first
+  20 paths through `cmdr_index::ImageLook`, nothing stored (`../DETAILS.md` has the contract). Per-path `state` is a typed `indexed` / `notIndexed`, never an absent
   field the caller has to sniff for. Bounded twice: at most 200 paths (over that is `INVALID_PARAMS`, never a silent
   cut) and 2,000 characters of text per file (a cut sets `textTruncated`). Params parse, truncation, the
   first-volume-wins merge, and the no-bytes property are unit-tested in-file.

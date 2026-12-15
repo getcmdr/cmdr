@@ -605,16 +605,17 @@ mcp_tools! {
     // The LOOKUP direction of the same index (`search_photos` is the query direction): the
     // caller already has the paths and needs to know what's IN each image. Same access and gate as
     // its sibling. PRIVACY: it returns the FULL stored OCR text, not a snippet: the most sensitive
-    // thing either photo tool emits. See `actions/image_facts.rs`.
+    // thing either photo tool emits. See `actions/image_facts.rs`. With indexing off it looks at
+    // a few images live, storing nothing, and emits the same kinds: `actions/image_look.rs`.
     "image_facts" => {
         id: ImageFacts,
-        brief: "Read the recognized text and tags the index stored for given images.",
-        desc: "What the image index stored for given images: the recognized text (OCR) plus Vision tags, per path, to name or describe files you already know. Up to 200 paths; each answers indexed or notIndexed. Needs image indexing on.",
+        brief: "Read the recognized text and tags for given images.",
+        desc: "What given images show: the recognized text (OCR) plus Vision tags, per path, to name, sort, or describe files you already know. Up to 200 paths from the image index; each answers indexed or notIndexed. With image indexing off, Cmdr looks at the first 20 now and keeps nothing; those answer analyzed, unreadable, or excluded.",
         schema: image_facts::image_facts_schema(),
         subject: SubjectSpec::Custom,
         access: Access::ReadContents,
         load: Load::Core,
-        run: app_params image_facts::execute_image_facts
+        run: ctx_params image_facts::execute_image_facts
     },
 
     // ── Diagnostics ───────────────────────────────────────────────────────────

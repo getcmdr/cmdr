@@ -1845,7 +1845,7 @@
     },
     {
       "name": "image_facts",
-      "description": "What the image index stored for given images: the recognized text (OCR) plus Vision tags, per path, to name or describe files you already know. Up to 200 paths; each answers indexed or notIndexed. Needs image indexing on.",
+      "description": "What given images show: the recognized text (OCR) plus Vision tags, per path, to name, sort, or describe files you already know. Up to 200 paths from the image index; each answers indexed or notIndexed. With image indexing off, Cmdr looks at the first 20 now and keeps nothing; those answer analyzed, unreadable, or excluded.",
       "inputSchema": {
         "type": "object",
         "properties": {
