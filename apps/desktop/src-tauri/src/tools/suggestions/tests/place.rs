@@ -15,7 +15,7 @@ use crate::location::same_share::Via;
 use crate::location::share_identity::ShareIdentity;
 use crate::network::server_guid::GuidProof;
 use crate::tools::resources::volumes::VolumeKind;
-use crate::tools::suggestions::input::{GroupProblem, PlanRefusal, PlannedOps, PlannedSources, plan_sweep};
+use crate::tools::suggestions::input::{GroupProblem, PlannedOps, PlannedSources, plan_sweep};
 use crate::tools::suggestions::problem::PlaceField;
 use crate::tools::suggestions::propose::{ApplyRefusal, plan_refusal_content};
 use crate::tools::transcript_179_tests::{
@@ -91,10 +91,7 @@ fn move_into(destination: Value) -> Value {
 }
 
 fn refused_at(call: &Value, facts: &VolumeFacts) -> (usize, GroupProblem) {
-    match plan_sweep(call, NOW, facts).expect_err("refused") {
-        PlanRefusal::Group { group, problem } => (group, problem),
-        other => panic!("a group refusal, got {other:?}"),
-    }
+    super::sole(plan_sweep(call, NOW, facts).expect_err("refused"))
 }
 
 fn location_miss(call: &Value, facts: &VolumeFacts) -> (usize, PlaceField, LocationMissResult) {
@@ -207,6 +204,8 @@ fn a_place_on_a_volume_that_isnt_connected_refuses_the_whole_call() {
     // The wire: the read tools' miss shape, plus the refusal envelope, the group, and the field.
     let wire = plan_refusal_content(&plan_sweep(&call, NOW, &facts).expect_err("refused"));
     assert_eq!(wire["readyForReview"], json!(false));
+    assert_eq!(wire["refusal"], json!("groups"));
+    let wire = &wire["groups"][0];
     assert_eq!(wire["refusal"], json!("location"));
     assert_eq!(wire["group"], json!(1));
     assert_eq!(wire["field"], json!("destination"));
@@ -385,7 +384,7 @@ fn a_group_never_re_addresses_onto_two_members() {
     assert_eq!(refused_at(&half_and_half, &facts), (0, GroupProblem::MixedReaddress));
 
     let wire = plan_refusal_content(&plan_sweep(&half_and_half, NOW, &facts).expect_err("refused"));
-    assert_eq!(wire["refusal"], json!("mixedReaddress"));
+    assert_eq!(wire["groups"][0]["refusal"], json!("mixedReaddress"));
 }
 
 /// A selector re-addressed onto a sibling reads THAT sibling's index; with none there and no

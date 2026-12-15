@@ -24,7 +24,8 @@ does. Depth: `DETAILS.md`.
 ## Must-knows
 
 - **Validation runs to completion before the first write.** One bad group stages none of them, because a half-applied
-  sweep leaves the user reading a mix of what the agent meant and what it managed.
+  sweep leaves the user reading a mix of what the agent meant and what it managed. A refusal names every bad group at
+  once.
 - **A proposal names only places that can run now.** Every place resolves first (`plan_sweep`); a miss refuses the
   whole call in the read tools' miss shape, and a dead volume's signed-in live sibling takes the group, stored there
   with one `via`. ❌ Never store the id asked when a sibling took it. `DETAILS.md` § Where a proposal may point.
@@ -44,7 +45,7 @@ does. Depth: `DETAILS.md`.
 - **`propose_server` refuses on a turn the user didn't start, in its own handler** (❌ not in `admit`), and an edit
   can't change where a server is or which account it signs in as: the app's edit would MOVE the stored password there.
   `DETAILS.md` § Proposing a server.
-- **A schema here is prefix**: it rides in every cached turn, so keep it terse and say the rest once, in the registry
-  line or the system prompt (`agent/chat/DETAILS.md` § What the budgets buy).
+- **A schema here is prefix** (it rides every cached turn): keep it terse, and say the rest once, in the registry line
+  or the system prompt.
 
 The store beneath: `../../agent/store/proposals/CLAUDE.md`. The service between: `../../agent/suggested_ops/CLAUDE.md`.

@@ -3,12 +3,13 @@
 
 use serde_json::json;
 
-use super::{NOW, local_facts, selector_call};
+use super::{NOW, local_facts, selector_call, sole};
 use crate::tools::resources::volumes::VolumeKind;
 use crate::tools::suggestions::input::{
     GroupProblem, PlanRefusal, PlannedOps, PlannedSources, SourceShape, plan_sweep,
 };
 use crate::tools::suggestions::problem::NameRule;
+use crate::tools::suggestions::propose::plan_refusal_content;
 use cmdr_fs::validation::PlainLeafRefusal;
 
 // ── The input contract ────────────────────────────────────────────────────────
@@ -22,13 +23,7 @@ fn a_group_needs_exactly_one_source_shape() {
         &local_facts(),
     )
     .expect_err("no sources");
-    assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::NoSources
-        }
-    );
+    assert_eq!(sole(refusal), (0, GroupProblem::NoSources));
 
     // Both: which one the user would be reviewing is a coin toss, so it's refused rather
     // than resolved by precedence.
@@ -44,13 +39,7 @@ fn a_group_needs_exactly_one_source_shape() {
         &local_facts(),
     )
     .expect_err("two source shapes");
-    assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::AmbiguousSources
-        }
-    );
+    assert_eq!(sole(refusal), (0, GroupProblem::AmbiguousSources));
 }
 
 #[test]
@@ -68,13 +57,7 @@ fn a_verb_only_takes_the_target_its_executor_binds() {
         &local_facts(),
     )
     .expect_err("trash binds no destination");
-    assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::UnboundField { field: "destination" }
-        }
-    );
+    assert_eq!(sole(refusal), (0, GroupProblem::UnboundField { field: "destination" }));
 
     // Move binds one shared destination directory, and can't do without it.
     let refusal = plan_sweep(
@@ -83,13 +66,7 @@ fn a_verb_only_takes_the_target_its_executor_binds() {
         &local_facts(),
     )
     .expect_err("move needs a destination");
-    assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::MissingField { field: "destination" }
-        }
-    );
+    assert_eq!(sole(refusal), (0, GroupProblem::MissingField { field: "destination" }));
 }
 
 #[test]
@@ -106,13 +83,7 @@ fn rename_carries_its_own_names_and_refuses_a_pattern() {
         &local_facts(),
     )
     .expect_err("a rename can't come from a pattern");
-    assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::AmbiguousSources
-        }
-    );
+    assert_eq!(sole(refusal), (0, GroupProblem::AmbiguousSources));
 
     // A rename destination is a NAME: `start_bulk_rename` refuses a row that would change
     // the parent, so a path here would be staged only to be rejected at apply.
@@ -129,14 +100,14 @@ fn rename_carries_its_own_names_and_refuses_a_pattern() {
     )
     .expect_err("a new name can't be a path");
     assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::NotABareName {
+        sole(refusal),
+        (
+            0,
+            GroupProblem::NotABareName {
                 name: "/elsewhere/b.jpg".to_string(),
                 rule: NameRule::Plain(PlainLeafRefusal::Separator),
             }
-        }
+        )
     );
 
     // And renames belong to the verbs that can name a file: rename, move, and copy
@@ -153,13 +124,7 @@ fn rename_carries_its_own_names_and_refuses_a_pattern() {
         &local_facts(),
     )
     .expect_err("extract takes no renames");
-    assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::RenamesVerbMismatch
-        }
-    );
+    assert_eq!(sole(refusal), (0, GroupProblem::RenamesVerbMismatch));
 }
 
 /// The verb type is the store's, so a server verb deserializes; this tool still never stages
@@ -178,14 +143,7 @@ fn a_server_verb_is_not_a_file_suggestion() {
             &local_facts(),
         )
         .expect_err("a server verb refuses");
-        assert_eq!(
-            refusal,
-            PlanRefusal::Group {
-                group: 0,
-                problem: GroupProblem::NotAFileVerb
-            },
-            "{verb}"
-        );
+        assert_eq!(sole(refusal), (0, GroupProblem::NotAFileVerb), "{verb}");
     }
 }
 
@@ -200,13 +158,7 @@ fn a_selector_supplies_the_volume_and_the_title_itself() {
         });
         group[field] = json!("something");
         let refusal = plan_sweep(&json!({ "groups": [group] }), NOW, &local_facts()).expect_err("the selector owns it");
-        assert_eq!(
-            refusal,
-            PlanRefusal::Group {
-                group: 0,
-                problem: GroupProblem::SelectorSuppliesField { field }
-            }
-        );
+        assert_eq!(sole(refusal), (0, GroupProblem::SelectorSuppliesField { field }));
     }
 
     // And a hand-listed group has to supply both, since nothing else can.
@@ -217,13 +169,13 @@ fn a_selector_supplies_the_volume_and_the_title_itself() {
     )
     .expect_err("a listed group needs a volume");
     assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::MissingField {
+        sole(refusal),
+        (
+            0,
+            GroupProblem::MissingField {
                 field: "sourceVolumeId"
             }
-        }
+        )
     );
 }
 
@@ -263,13 +215,7 @@ fn a_window_nothing_can_satisfy_is_refused_rather_than_proposed() {
         &local_facts(),
     )
     .expect_err("empty age window");
-    assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::ImpossibleWindow
-        }
-    );
+    assert_eq!(sole(refusal), (0, GroupProblem::ImpossibleWindow));
 
     // Same for a size window with its bounds the wrong way round.
     let refusal = plan_sweep(
@@ -281,13 +227,7 @@ fn a_window_nothing_can_satisfy_is_refused_rather_than_proposed() {
         &local_facts(),
     )
     .expect_err("empty size window");
-    assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::ImpossibleWindow
-        }
-    );
+    assert_eq!(sole(refusal), (0, GroupProblem::ImpossibleWindow));
 
     // The band between two ages is legitimate, and both bounds survive into the selector.
     let planned = plan_sweep(
@@ -316,13 +256,13 @@ fn a_relative_path_is_refused_because_nothing_here_has_a_working_directory() {
         &json!({ "groups": [{ "verb": "trash", "sourceVolumeId": "root", "displayName": "x", "paths": ["Downloads/a.dmg"] }] }), NOW, &local_facts())
     .expect_err("relative path");
     assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::RelativePath {
+        sole(refusal),
+        (
+            0,
+            GroupProblem::RelativePath {
                 path: "Downloads/a.dmg".to_string()
             }
-        }
+        )
     );
 
     // A phone's folder is a `scheme://` path and stays legal.
@@ -356,13 +296,7 @@ fn an_explicit_list_is_capped_and_the_refusal_names_the_way_out() {
         &local_facts(),
     )
     .expect_err("over the cap");
-    assert_eq!(
-        refusal,
-        PlanRefusal::Group {
-            group: 0,
-            problem: GroupProblem::TooManyPaths { sent: 201 }
-        }
-    );
+    assert_eq!(sole(refusal), (0, GroupProblem::TooManyPaths { sent: 201 }));
 }
 
 #[test]
@@ -372,7 +306,73 @@ fn amending_a_group_needs_the_sweep_it_belongs_to() {
     let refusal = plan_sweep(
         &json!({ "groups": [{ "groupId": 7, "verb": "trash", "sourceVolumeId": "root", "displayName": "x", "paths": ["/a"] }] }), NOW, &local_facts())
     .expect_err("a group id needs a sweep id");
-    assert_eq!(refusal, PlanRefusal::GroupIdWithoutSweep { group: 0 });
+    assert_eq!(sole(refusal), (0, GroupProblem::GroupIdWithoutSweep));
+}
+
+/// #1926: one call with a bad group answered only `"group": 14`, so the model fixed that one
+/// and couldn't tell whether the other fifteen had landed. One refusal now names every bad
+/// group by index, title, and first path, and says nothing was staged.
+#[test]
+fn every_bad_group_is_named_in_one_refusal_and_nothing_stages() {
+    let call = json!({ "groups": [
+        { "verb": "move", "sourceVolumeId": "root", "displayName": "Bank statements", "paths": ["/Users/someone/Downloads/a.pdf"] },
+        { "verb": "trash", "sourceVolumeId": "root", "displayName": "Old installers", "paths": ["/Users/someone/Downloads/b.dmg"] },
+        { "verb": "trash", "sourceVolumeId": "root", "displayName": "Notes", "paths": ["Downloads/c.txt"] },
+    ] });
+    let refusal = plan_sweep(&call, NOW, &local_facts()).expect_err("two bad groups");
+    let PlanRefusal::Groups { sent, refused } = &refusal else {
+        panic!("a group refusal, got {refusal:?}");
+    };
+    assert_eq!(*sent, 3);
+    let named: Vec<_> = refused
+        .iter()
+        .map(|bad| (bad.group, bad.label.display_name.as_deref(), bad.problem.clone()))
+        .collect();
+    assert_eq!(
+        named,
+        vec![
+            (
+                0,
+                Some("Bank statements"),
+                GroupProblem::MissingField { field: "destination" }
+            ),
+            (
+                2,
+                Some("Notes"),
+                GroupProblem::RelativePath {
+                    path: "Downloads/c.txt".to_string()
+                }
+            ),
+        ],
+        "both bad groups, in call order, and not the good one"
+    );
+
+    let wire = plan_refusal_content(&refusal);
+    assert_eq!(wire["readyForReview"], json!(false));
+    assert_eq!(wire["refusal"], json!("groups"));
+    assert!(
+        wire["problem"]
+            .as_str()
+            .is_some_and(|problem| problem.contains("Nothing was staged") && problem.contains("send the whole call")),
+        "the model must hear that the good group didn't land either: {wire}"
+    );
+    assert_eq!(wire["groups"][0]["group"], json!(0));
+    assert_eq!(wire["groups"][0]["displayName"], json!("Bank statements"));
+    assert_eq!(wire["groups"][0]["firstPath"], json!("/Users/someone/Downloads/a.pdf"));
+    assert_eq!(wire["groups"][0]["refusal"], json!("missingField"));
+    assert_eq!(wire["groups"][1]["group"], json!(2));
+    assert_eq!(wire["groups"][1]["firstPath"], json!("Downloads/c.txt"));
+    assert_eq!(wire["groups"][1]["refusal"], json!("relativePath"));
+}
+
+/// A selector group has no title of its own, so its root is what names it.
+#[test]
+fn a_refused_selector_group_is_named_by_its_root() {
+    let mut call = selector_call();
+    call["groups"][0]["displayName"] = json!("x");
+    let wire = plan_refusal_content(&plan_sweep(&call, NOW, &local_facts()).expect_err("refused"));
+    assert_eq!(wire["groups"][0]["refusal"], json!("selectorSuppliesField"));
+    assert_eq!(wire["groups"][0]["firstPath"], json!("~/Downloads"), "{wire}");
 }
 
 #[test]
@@ -405,11 +405,8 @@ fn a_group_cannot_be_proposed_to_write_inside_an_archive() {
         )
         .expect_err("a destination inside an archive is not proposable");
         assert_eq!(
-            refusal,
-            PlanRefusal::Group {
-                group: 0,
-                problem: GroupProblem::DestinationTakesNoWrites
-            },
+            sole(refusal),
+            (0, GroupProblem::DestinationTakesNoWrites),
             "{verb} must be refused at the boundary"
         );
     }

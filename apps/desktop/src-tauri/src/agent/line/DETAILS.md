@@ -80,9 +80,9 @@ Taking it as a value keeps the function pure; a caller with no root passes `None
    `ok()`.
 6. A propose tool (`tool_access` says `Propose`) with `readyForReview` → `Staged { count }` or `NotStaged`.
    `ensure_review_verdict` stamps `false` onto every propose problem, so a propose problem is `NotStaged`, its sentence
-   still in the preview. A `propose_suggestions` location refusal carries the read tools' `miss` instead of a `problem`
-   (`suggestions/DETAILS.md` § Where a proposal may point), so it reads as `LocationMiss { miss }`: still not staged, and
-   the line says why.
+   still in the preview. A `propose_suggestions` refusal lists each bad group in `groups`, a location miss in the read
+   tools' `miss` shape (`suggestions/DETAILS.md` § The refusal vocabulary). When every listed group is the same miss, it
+   reads as `LocationMiss { miss }`: still not staged, and the line says why. Mixed problems stay `NotStaged`.
 7. `problem` → `Refused(Problem)`: the schema gate and a handler problem look the same, and we won't add a key.
 8. `refused: <token>` → `Refused(Memory { refusal })` via `MemoryRefusalKind::from_token` (unknown → `Other`).
 9. `miss: <token>` → `LocationMiss { miss }`, the location contract's typed miss (`location/miss.rs::MissToken`), on

@@ -21,7 +21,7 @@ use crate::tools::{Access, tool_access};
 ///    `problem`, then `awaitingPerson`, then `outcomeUnknown`.
 /// 5. `readyForReview` on a propose tool: `ensure_review_verdict` stamps `false` onto every
 ///    propose problem, so a propose problem is `NotStaged`, or `LocationMiss` when it's a
-///    place that can't run now (it carries the read tools' `miss`).
+///    place that can't run now (it, or every bad group it lists, carries the read tools' `miss`).
 /// 6. `problem`, then 7. `refused` (memory), then 8. `miss` (the location contract's typed
 ///    miss, any tool that takes a place), then the per-tool success shapes.
 ///
@@ -56,7 +56,7 @@ pub fn outcome_of(tool: &ToolId, result: &AgentToolResult) -> ToolOutcome {
     {
         return if ready {
             staged(tool, content)
-        } else if let Some(miss) = miss_of(content) {
+        } else if let Some(miss) = miss_of(content).or_else(|| every_group_missed(content)) {
             // A place that can't run now refuses in the read tools' miss shape.
             ToolOutcome::LocationMiss { miss }
         } else {
@@ -75,6 +75,18 @@ pub fn outcome_of(tool: &ToolId, result: &AgentToolResult) -> ToolOutcome {
         return ToolOutcome::LocationMiss { miss };
     }
     answered(tool, content).unwrap_or(ToolOutcome::Answered)
+}
+
+/// A `propose_suggestions` refusal whose every bad group is the same location miss (`groups`, each
+/// in the read tools' miss shape): the line says why the way a read's does. Mixed problems read as
+/// plain `NotStaged`, since one reason would misname the rest.
+fn every_group_missed(content: &Value) -> Option<MissToken> {
+    let groups = content.get("groups")?.as_array()?;
+    let first = miss_of(groups.first()?)?;
+    groups
+        .iter()
+        .all(|group| miss_of(group) == Some(first))
+        .then_some(first)
 }
 
 /// The location contract's typed miss, when the result carries a token this build knows.

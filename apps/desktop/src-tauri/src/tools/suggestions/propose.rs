@@ -26,8 +26,8 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::input::{
-    ExplicitNaming, GroupProblem, MAX_GROUPS, MAX_PATHS, PlanRefusal, PlannedGroup, PlannedOps, PlannedSources,
-    PlannedSweep, check_own_names, plan_sweep,
+    ExplicitNaming, GroupProblem, GroupRefusal, MAX_GROUPS, MAX_PATHS, PlanRefusal, PlannedGroup, PlannedOps,
+    PlannedSources, PlannedSweep, check_own_names, plan_sweep,
 };
 use super::problem::PlaceField;
 use crate::agent::AgentDb;
@@ -320,20 +320,45 @@ pub(super) fn plan_refusal_content(refusal: &PlanRefusal) -> Value {
                 crate::pluralize::pluralize(*sent as u64, "group")
             ),
         ),
-        PlanRefusal::GroupIdWithoutSweep { group } => refusal_content(
-            "groupIdWithoutSweep",
-            Some(*group),
-            "Amending a group needs the sweepId it belongs to as well.".into(),
-        ),
-        PlanRefusal::Group {
-            group,
-            problem: GroupProblem::Location { field, miss },
-        } => location_refusal_content(*group, *field, miss),
-        PlanRefusal::Group { group, problem } => {
-            let (token, sentence) = group_problem_content(problem);
-            refusal_content(token, Some(*group), sentence)
-        }
+        PlanRefusal::Groups { sent, refused } => groups_refusal_content(*sent, refused),
     }
+}
+
+/// Every bad group in one answer, each named by its index, its title, and its first path, under
+/// one sentence saying nothing was staged: a model reading only "group 14" fixes that one,
+/// resends, and meets the next refusal, or assumes the other fifteen went through.
+fn groups_refusal_content(sent: usize, refused: &[GroupRefusal]) -> Value {
+    let groups: Vec<Value> = refused.iter().map(group_refusal_entry).collect();
+    let problem = format!(
+        "Nothing was staged: {} of {} {} fixing, listed in groups. Fix every one and send the whole call \
+         again, every group in it.",
+        refused.len(),
+        crate::pluralize::pluralize(sent as u64, "group"),
+        if refused.len() == 1 { "needs" } else { "need" },
+    );
+    let mut content = refusal_content("groups", None, problem);
+    content["groups"] = Value::Array(groups);
+    content
+}
+
+/// One bad group: `{ group, displayName?, firstPath?, refusal, problem }`, or a location miss in
+/// the read tools' shape with the same three identifying keys beside it.
+fn group_refusal_entry(refusal: &GroupRefusal) -> Value {
+    let mut entry = match &refusal.problem {
+        GroupProblem::Location { field, miss } => location_refusal_entry(*field, miss),
+        problem => {
+            let (token, sentence) = group_problem_content(problem);
+            json!({ "refusal": token, "problem": sentence })
+        }
+    };
+    entry["group"] = json!(refusal.group);
+    if let Some(name) = &refusal.label.display_name {
+        entry["displayName"] = json!(name);
+    }
+    if let Some(path) = &refusal.label.first_path {
+        entry["firstPath"] = json!(path);
+    }
+    entry
 }
 
 fn group_problem_content(problem: &GroupProblem) -> (&'static str, String) {
@@ -429,7 +454,7 @@ fn group_problem_content(problem: &GroupProblem) -> (&'static str, String) {
             "impossibleWindow",
             "That size or age window can't match anything. Check which bound is which.".into(),
         ),
-        // `plan_refusal_content` answers this one in the read tools' miss shape; the arm
+        // `group_refusal_entry` answers this one in the read tools' miss shape; the arm
         // keeps the match total.
         GroupProblem::Location { miss, .. } => ("location", miss.detail.clone()),
         GroupProblem::MixedReaddress => (
@@ -438,16 +463,18 @@ fn group_problem_content(problem: &GroupProblem) -> (&'static str, String) {
              connected volume (list_volumes says which is connected), so it writes through one."
                 .into(),
         ),
+        GroupProblem::GroupIdWithoutSweep => (
+            "groupIdWithoutSweep",
+            "Amending a group needs the sweepId it belongs to as well.".into(),
+        ),
     }
 }
 
 /// A place that couldn't be put on a live volume, in the shape every read tool answers a miss
-/// with, plus which group and field it came from.
-fn location_refusal_content(group: usize, field: PlaceField, miss: &LocationMissResult) -> Value {
+/// with, plus which field it came from.
+fn location_refusal_entry(field: PlaceField, miss: &LocationMissResult) -> Value {
     let mut content = serde_json::to_value(miss).unwrap_or_else(|_| json!({}));
-    content["readyForReview"] = json!(false);
     content["refusal"] = json!("location");
-    content["group"] = json!(group);
     content["field"] = json!(field.token());
     content
 }

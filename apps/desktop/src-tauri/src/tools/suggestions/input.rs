@@ -131,6 +131,8 @@ pub(super) struct PlannedGroup {
     pub ops: PlannedOps,
     /// The volume the model named, when the group was re-addressed onto a live sibling of it.
     pub via: Option<Via>,
+    /// How a refusal after placing (`check_own_names`) names the group.
+    pub label: GroupLabel,
 }
 
 /// The two op shapes, split the way the executors split them: rename carries its own
@@ -277,9 +279,9 @@ impl SourceShape {
 
 // ── Refusals ──────────────────────────────────────────────────────────────────
 
-/// Why a call staged nothing. Typed, and every group-level variant carries the group's
-/// position in the call, because the model's only recovery is to send the whole call again
-/// and it needs to know which group to fix.
+/// Why a call staged nothing. Typed, and a group-level refusal names EVERY bad group, by
+/// position and by what the model called it, because the model's only recovery is to send the
+/// whole call again and one retry should fix them all.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum PlanRefusal {
     /// The JSON didn't parse into the tool's shape at all.
@@ -288,14 +290,57 @@ pub(super) enum PlanRefusal {
     TooManyGroups {
         sent: usize,
     },
-    /// A `groupId` with no `sweepId`: an amendment has to say which sweep it amends.
-    GroupIdWithoutSweep {
-        group: usize,
+    /// Every group that's wrong, in call order (never empty), out of the `sent` the call carried.
+    Groups {
+        sent: usize,
+        refused: Vec<GroupRefusal>,
     },
-    Group {
-        group: usize,
-        problem: GroupProblem,
-    },
+}
+
+/// One bad group: where it sits in the call, what it's called, and what's wrong with it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct GroupRefusal {
+    pub group: usize,
+    pub label: GroupLabel,
+    pub problem: GroupProblem,
+}
+
+/// How the model, and a person reading the transcript, recognize a group past its index: its
+/// title and the first place it names, as the model sent them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct GroupLabel {
+    pub display_name: Option<String>,
+    /// The first hand-listed source, or a selector's root.
+    pub first_path: Option<String>,
+}
+
+impl GroupLabel {
+    fn of(group: &GroupInput) -> Self {
+        let first_path = group
+            .paths
+            .as_ref()
+            .and_then(|paths| paths.first().cloned())
+            .or_else(|| {
+                group
+                    .renames
+                    .as_ref()
+                    .and_then(|renames| renames.first().map(|rename| rename.path.clone()))
+            })
+            .or_else(|| group.selector.as_ref().map(|selector| selector.root.path.clone()));
+        Self {
+            display_name: group.display_name.clone(),
+            first_path,
+        }
+    }
+}
+
+/// `Ok` when no group was refused, else every refusal at once.
+fn refuse_all(sent: usize, refused: Vec<GroupRefusal>) -> Result<(), PlanRefusal> {
+    if refused.is_empty() {
+        Ok(())
+    } else {
+        Err(PlanRefusal::Groups { sent, refused })
+    }
 }
 
 // ── Validation ────────────────────────────────────────────────────────────────
@@ -317,13 +362,27 @@ pub(super) fn plan_sweep(
             sent: input.groups.len(),
         });
     }
-    let mut groups = Vec::with_capacity(input.groups.len());
+    // Every group is checked, so one refusal names them all and one retry can fix them all.
+    let sent = input.groups.len();
+    let mut groups = Vec::with_capacity(sent);
+    let mut refusals = Vec::new();
     for (index, group) in input.groups.into_iter().enumerate() {
-        if group.group_id.is_some() && input.sweep_id.is_none() {
-            return Err(PlanRefusal::GroupIdWithoutSweep { group: index });
+        let label = GroupLabel::of(&group);
+        let planned = if group.group_id.is_some() && input.sweep_id.is_none() {
+            Err(GroupProblem::GroupIdWithoutSweep)
+        } else {
+            plan_group(group, now, facts, label.clone())
+        };
+        match planned {
+            Ok(planned) => groups.push(planned),
+            Err(problem) => refusals.push(GroupRefusal {
+                group: index,
+                label,
+                problem,
+            }),
         }
-        groups.push(plan_group(group, now, facts).map_err(|problem| PlanRefusal::Group { group: index, problem })?);
     }
+    refuse_all(sent, refusals)?;
     Ok(PlannedSweep {
         sweep_id: input.sweep_id,
         rationale: input.rationale,
@@ -342,6 +401,7 @@ pub(super) fn check_own_names(
     planned: &PlannedSweep,
     volume_for: impl Fn(&str) -> Option<Arc<dyn Volume>>,
 ) -> Result<(), PlanRefusal> {
+    let mut refusals = Vec::new();
     for (index, group) in planned.groups.iter().enumerate() {
         let (sources, source_volume_id, destination): (Vec<&Path>, _, _) = match &group.ops {
             PlannedOps::Named { shape, ops, naming } => (
@@ -369,13 +429,23 @@ pub(super) fn check_own_names(
         ) else {
             continue;
         };
-        own_names(&sources, source_volume.as_ref(), dest_volume.as_ref())
-            .map_err(|problem| PlanRefusal::Group { group: index, problem })?;
+        if let Err(problem) = own_names(&sources, source_volume.as_ref(), dest_volume.as_ref()) {
+            refusals.push(GroupRefusal {
+                group: index,
+                label: group.label.clone(),
+                problem,
+            });
+        }
     }
-    Ok(())
+    refuse_all(planned.groups.len(), refusals)
 }
 
-fn plan_group(group: GroupInput, now: i64, facts: &VolumeFacts) -> Result<PlannedGroup, GroupProblem> {
+fn plan_group(
+    group: GroupInput,
+    now: i64,
+    facts: &VolumeFacts,
+    label: GroupLabel,
+) -> Result<PlannedGroup, GroupProblem> {
     let is_rename = group.verb == ProposalVerb::Rename;
     let sources_given = [group.paths.is_some(), group.renames.is_some(), group.selector.is_some()]
         .into_iter()
@@ -521,6 +591,7 @@ fn plan_group(group: GroupInput, now: i64, facts: &VolumeFacts) -> Result<Planne
         rationale: group.rationale,
         ops,
         via: placer.finish()?,
+        label,
     })
 }
 

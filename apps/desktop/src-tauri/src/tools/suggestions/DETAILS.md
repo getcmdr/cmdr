@@ -51,11 +51,21 @@ report names what landed, so a partial application is a stated outcome rather th
 
 ### The refusal vocabulary
 
-Every refusal crosses the wire as `{ readyForReview: false, refusal: <token>, group: <index>, problem: <sentence> }`,
-except a location miss, which speaks the read tools' miss shape instead (§ Where a proposal may point).
-The token is the typed classification (nothing downstream matches on the sentence, per the repo's no-error-string-match
-rule); the sentence is what the model relays, and it says what to send instead. The group index is the position in the
-call, because the model's only recovery is to send the whole call again and it needs to know which group to fix.
+Every refusal crosses the wire as `{ readyForReview: false, refusal: <token>, problem: <sentence> }`. The token is the
+typed classification (nothing downstream matches on the sentence, per the repo's no-error-string-match rule); the
+sentence is what the model relays, and it says what to send instead.
+
+A group-level refusal is `refusal: "groups"`, and its `problem` says nothing was staged and the whole call goes again.
+Its `groups` lists EVERY bad group, in call order, each `{ group, displayName?, firstPath?, refusal, problem }` (a
+location miss speaks the read tools' miss shape instead, § Where a proposal may point). Validation (`plan_sweep`) and
+the own-name check (`check_own_names`) each run every group before refusing.
+
+- **Decision: name every bad group at once, by index AND by title and first path.** Why: a 16-group call refused as
+  `"group": 14` alone, so the model fixed one group per round and couldn't tell whether the other 15 had landed (#1926).
+  The index is the position in the call; `displayName` (or, for a selector, the root as `firstPath`) is what the model
+  and a person reading the transcript recognize.
+- The write-path refusals (`ApplyRefusal`: a selector, an amendment's target) still stop at the first one: they need the
+  database or the index, and run only once validation passed.
 
 ## Where a proposal may point
 
@@ -69,8 +79,8 @@ while it was still talking (`place.rs`, over the location resolver: `../DETAILS.
   `destination` and `selector.root`: a bare path resolves to the live volume holding it, or misses.
 - **One snapshot per call**: `VolumeFacts::now()` once, in memory, before anything else; 200 pure resolves per group
   cost nothing. A path under a root the volume held earlier stores the rebased path.
-- **A miss refuses the whole call** in the read tools' shape, flattened beside the envelope:
-  `{ readyForReview: false, refusal: "location", group, field, miss, location, detail, nearby?, sameShareAs?, root? }`.
+- **A miss refuses the whole call** in the read tools' shape, as that group's entry in the refusal's `groups`:
+  `{ refusal: "location", group, displayName?, firstPath?, field, miss, location, detail, nearby?, sameShareAs?, root? }`.
   `field` is `destination` / `selector.root` / `paths` / `renames` / `parent`. A place on a volume that isn't live, with
   no sibling to take it, is `volumeNotConnected` (`location::miss::volume_not_connected`), carrying `nearby` (each with
   its `candidate`) and `sameShareAs`, which is how the model offers `connect_volume`.

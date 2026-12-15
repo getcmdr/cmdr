@@ -92,6 +92,8 @@ pub(super) enum GroupProblem {
     /// Re-addressing would take the group onto two members of a share, or re-address one
     /// place while another names a member of that share directly: one `via` can't say it.
     MixedReaddress,
+    /// A `groupId` with no `sweepId`: an amendment has to say which sweep it amends.
+    GroupIdWithoutSweep,
 }
 
 /// Which field of a group a place came from, so a refusal says which one to fix.

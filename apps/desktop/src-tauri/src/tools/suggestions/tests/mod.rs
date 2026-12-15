@@ -21,7 +21,7 @@ mod server;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use super::input::plan_sweep;
+use super::input::{GroupProblem, PlanRefusal, plan_sweep};
 use super::propose::{ApplyRefusal, apply_planned_sweep};
 use crate::agent::store::{MIGRATIONS, run_migrations};
 use crate::agent::suggested_ops::{IndexedFile, OpSelector, SelectorIndex, SelectorRefusal};
@@ -168,5 +168,17 @@ fn volume(id: &str, kind: VolumeKind, root: &str, live: bool) -> VolumeFact {
         earlier_roots: Vec::new(),
         index: IndexSources::none(id),
         share: None,
+    }
+}
+
+/// The one bad group a refusal names, by position and problem. Panics on any other shape, so a
+/// test that expects one problem also proves nothing else was refused.
+fn sole(refusal: PlanRefusal) -> (usize, GroupProblem) {
+    match refusal {
+        PlanRefusal::Groups { mut refused, .. } if refused.len() == 1 => {
+            let only = refused.remove(0);
+            (only.group, only.problem)
+        }
+        other => panic!("one refused group, got {other:?}"),
     }
 }

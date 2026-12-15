@@ -406,11 +406,12 @@ fn a_server_suggestion_counts_its_card_not_its_ops() {
 /// line says why ("that drive isn't connected") the way a read's does, still never as staged.
 #[test]
 fn a_propose_location_refusal_reads_as_its_miss() {
-    let mut refused = fixtures::location_miss();
-    refused["readyForReview"] = json!(false);
-    refused["refusal"] = json!("location");
-    refused["group"] = json!(0);
-    refused["field"] = json!("destination");
+    let mut entry = fixtures::location_miss();
+    entry["refusal"] = json!("location");
+    entry["group"] = json!(0);
+    entry["field"] = json!("destination");
+    let refused =
+        json!({ "readyForReview": false, "refusal": "groups", "problem": "…", "groups": [entry.clone(), entry] });
     let read = outcome(ToolId::ProposeSuggestions, refused);
     assert_eq!(
         read,
@@ -419,6 +420,16 @@ fn a_propose_location_refusal_reads_as_its_miss() {
         }
     );
     assert!(!read.ok());
+}
+
+/// When the bad groups were refused for different reasons, one miss would misname the rest.
+#[test]
+fn a_propose_refusal_with_mixed_problems_reads_as_not_staged() {
+    let mut entry = fixtures::location_miss();
+    entry["refusal"] = json!("location");
+    let other = json!({ "group": 1, "refusal": "missingField", "problem": "This group needs destination." });
+    let refused = json!({ "readyForReview": false, "refusal": "groups", "problem": "…", "groups": [entry, other] });
+    assert_eq!(outcome(ToolId::ProposeSuggestions, refused), ToolOutcome::NotStaged);
 }
 
 #[test]

@@ -9,7 +9,7 @@ use crate::agent::store::proposals::{
 };
 use crate::location::resolve::VolumeFacts;
 use crate::tools::resources::volumes::VolumeKind;
-use crate::tools::suggestions::input::{GroupProblem, PlanRefusal, PlannedOps, plan_sweep};
+use crate::tools::suggestions::input::{GroupProblem, PlannedOps, plan_sweep};
 use crate::tools::suggestions::problem::NameRule;
 use cmdr_fs::validation::PlainLeafRefusal;
 
@@ -37,10 +37,7 @@ fn named_call_into(verb: &str, renames: &[(&str, &str)], destination: Value) -> 
 }
 
 fn problem_of(call: &Value, facts: &VolumeFacts) -> GroupProblem {
-    match plan_sweep(call, NOW, facts).expect_err("refused") {
-        PlanRefusal::Group { problem, .. } => problem,
-        other => panic!("a group refusal, got {other:?}"),
-    }
+    super::sole(plan_sweep(call, NOW, facts).expect_err("refused")).1
 }
 
 /// The names a planned move or copy carries, in order.
@@ -199,15 +196,15 @@ fn two_files_sharing_a_name_refuse_where_the_route_cant_tell_them_apart() {
         let call = paths_call(verb);
         let planned = plan_sweep(&call, NOW, &local_facts()).expect("the shape is valid");
         assert_eq!(
-            check_own_names(&planned, |_| Some(Arc::clone(&disk))),
-            Err(PlanRefusal::Group {
-                group: 0,
-                problem: GroupProblem::SharedName {
+            super::sole(check_own_names(&planned, |_| Some(Arc::clone(&disk))).expect_err("refused")),
+            (
+                0,
+                GroupProblem::SharedName {
                     name: "report.pdf".to_string(),
                     first: first.clone(),
                     second: second.clone(),
-                },
-            }),
+                }
+            ),
             "{verb} {call}"
         );
         assert_eq!(
