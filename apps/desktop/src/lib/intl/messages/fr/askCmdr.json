@@ -1706,6 +1706,14 @@
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
   },
+  "askCmdr.tool.findCopies.doing": "Recherche de copies exactes",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "A cherché des copies exactes",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
+  },
   "askCmdr.tool.proposeSync.doing": "Ouverture de la boîte de dialogue Synchroniser les dossiers",
   "@askCmdr.tool.proposeSync.doing": {
     "sourceHash": "24dcf7a"

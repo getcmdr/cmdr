@@ -1701,6 +1701,14 @@
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
   },
+  "askCmdr.tool.findCopies.doing": "正在检查是否有完全相同的副本",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "已检查是否有完全相同的副本",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
+  },
   "askCmdr.tool.proposeSync.doing": "正在打开“同步文件夹”对话框",
   "@askCmdr.tool.proposeSync.doing": {
     "sourceHash": "24dcf7a"

@@ -585,7 +585,7 @@
     "sources": "MS terminology FRA (conversation); the EN source uses chat and conversation for the same entity"
   },
   "check": {
-    "accept": ["vérifiez", "vérification", "vérifié", "vérifie", "vérifiant", "recherche", "compar"],
+    "accept": ["vérifiez", "vérification", "vérifié", "vérifie", "vérifiant", "recherche", "compar", "a cherché"],
     "chosen": "vérifier",
     "confidence": "high",
     "exceptions": {

@@ -1708,6 +1708,14 @@
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
   },
+  "askCmdr.tool.findCopies.doing": "Controleert op exacte kopieën",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "Op exacte kopieën gecontroleerd",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
+  },
   "askCmdr.tool.proposeSync.doing": "Opent het venster ‘Synchroniseer mappen’",
   "@askCmdr.tool.proposeSync.doing": {
     "sourceHash": "24dcf7a"

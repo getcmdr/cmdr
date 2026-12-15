@@ -1702,6 +1702,14 @@
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
   },
+  "askCmdr.tool.findCopies.doing": "Kontroluje se, zda existují přesné kopie",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "Zkontrolováno, zda existují přesné kopie",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
+  },
   "askCmdr.tool.proposeSync.doing": "Otevírá se dialog synchronizace složek",
   "@askCmdr.tool.proposeSync.doing": {
     "sourceHash": "24dcf7a"

@@ -1706,6 +1706,14 @@
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
   },
+  "askCmdr.tool.findCopies.doing": "Conferindo se há cópias exatas",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "Conferiu se há cópias exatas",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
+  },
   "askCmdr.tool.proposeSync.doing": "Abrindo o diálogo Sincronizar pastas",
   "@askCmdr.tool.proposeSync.doing": {
     "sourceHash": "24dcf7a"

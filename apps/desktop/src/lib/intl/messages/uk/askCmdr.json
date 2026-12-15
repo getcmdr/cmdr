@@ -1702,6 +1702,14 @@
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
   },
+  "askCmdr.tool.findCopies.doing": "Перевірка, чи є точні копії",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "Перевірено, чи є точні копії",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
+  },
   "askCmdr.tool.proposeSync.doing": "Відкриття діалогового вікна синхронізації папок",
   "@askCmdr.tool.proposeSync.doing": {
     "sourceHash": "24dcf7a"
