@@ -123,6 +123,10 @@ Deleted with the fan-out (❌ don't reintroduce): the k-way merge, `ColdVolumePo
 `volumes::warm_in_background` (the "answer now, fold the NAS in on `search-index-ready`" path), and
 `volumes::all_indexed_volume_ids` with its `distinct_mount_roots_in` dedupe.
 
+The one per-volume door a caller loops over itself is `run_blocking_on` (index only, no walk, `None` for no searchable
+index): `find_copies` asks each connected, indexed volume for files of one exact size and names every volume it skipped
+in its answer (`notSearched`), so no drive drops out quietly. It never merges or ranks across volumes.
+
 ### Two SMB indexes for one NAS: routing picks, nothing dedupes
 
 An SMB volume id is `smb_volume_id(server, port, share)`, keyed on the ADDRESS the share was mounted from, so one NAS

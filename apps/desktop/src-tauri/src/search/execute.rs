@@ -223,14 +223,35 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
 /// an arena nobody else uses in memory.
 pub(crate) fn run_if_loaded(query: &SearchQuery, volume_id: &str) -> Option<Result<SearchResult, String>> {
     let loaded = volumes::get_loaded(volume_id)?;
+    Some(run_on_loaded(query, volume_id, &loaded))
+}
+
+/// Run a search on `volume_id`'s index, loading its arena when it isn't warm, for a
+/// caller that asks each volume itself and names every one it skipped (`find_copies`).
+/// Index only: nothing is walked. `None`: no searchable index there (not indexed, or
+/// a database that wouldn't open, logged), which the caller reports as such, ❌ never
+/// as "nothing found". Synchronous, like [`run_blocking`].
+pub(crate) fn run_blocking_on(query: &SearchQuery, volume_id: &str) -> Option<Result<SearchResult, String>> {
+    volumes::touch_activity();
+    let loaded = match volumes::ensure_volume(volume_id) {
+        VolumeLoad::Loaded(v) => v,
+        VolumeLoad::NotIndexed => return None,
+        VolumeLoad::Failed(e) => {
+            log::warn!("search: volume '{volume_id}' isn't searchable: {e}");
+            return None;
+        }
+    };
+    Some(run_on_loaded(query, volume_id, &loaded))
+}
+
+/// The covered half on an arena already in hand, as a whole result.
+fn run_on_loaded(query: &SearchQuery, volume_id: &str, loaded: &LoadedVolume) -> Result<SearchResult, String> {
     let target = target_on(query, volume_id);
     let weights = volumes::weights_for(volume_id);
     let home_dir = super::host_home_dir();
-    let half = match search_covered_half(query, &target, &loaded, &host_context(&weights, home_dir.as_deref())) {
-        Ok(half) => half,
-        Err(error) => return Some(Err(error.to_string())),
-    };
-    Some(Ok(SearchResult {
+    let half = search_covered_half(query, &target, loaded, &host_context(&weights, home_dir.as_deref()))
+        .map_err(|error| error.to_string())?;
+    Ok(SearchResult {
         entries: half.entries,
         total_count: half.total,
         uncovered_scopes: Vec::new(),
@@ -238,7 +259,7 @@ pub(crate) fn run_if_loaded(query: &SearchQuery, volume_id: &str) -> Option<Resu
         target_volume_id: target.volume_id,
         hidden_by_excludes: half.hidden.by_excludes,
         hidden_in_system_dirs: half.hidden.in_system_dirs,
-    }))
+    })
 }
 
 /// Run one volume's search through the seam: the loaded volume answers as an

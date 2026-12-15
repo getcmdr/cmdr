@@ -1,6 +1,6 @@
 //! The `compare_folders` tool: two folder trees, compared the way Synchronize folders (⌘S)
 //! compares them, answered as counts per verdict plus a page of rows. It reads names, sizes, and
-//! dates only; comparing bytes is out of scope for the agent (`../DETAILS.md` § Adding a tool).
+//! dates only; bytes are `find_copies`' job (`../DETAILS.md` § The tool catalog).
 //!
 //! The comparison is `sync::oneshot::compare_once`: the SAME walk and `classify` the dialog's
 //! sessions run, with no session kept. A walk past [`COMPARE_BUDGET`] is cancelled and answers

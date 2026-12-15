@@ -159,8 +159,8 @@ opens the sync dialog filled in, with nothing running until a person confirms, i
 - A wake gets `refusedInBackground`, and the name joins `EXPECTED_INITIATE_TOOL_NAMES`.
 
 It'd be `Propose` only if it staged a card on the spine, which a wake could do: then `EXPECTED_PROPOSE_TOOL_NAMES`, a capped
-payload, and `readyForReview`. `compare_folders` compares names, sizes, and dates, so it stays `Read`. Comparing bytes is out
-of scope for the agent's entries; a tool that returned file text would be `ReadContents`, through `sensitive.rs`.
+payload, and `readyForReview`. `compare_folders` compares names, sizes, and dates, so it stays `Read`. Bytes are `find_copies`'
+job (§ The tool catalog), which is `ReadContents`; a tool that returned file text would be too, through `sensitive.rs`.
 
 ## Lazy loading (`meta.rs`)
 
@@ -616,6 +616,25 @@ tool-result JSON the model reads.
   - **❌ No drive-wide content index**, until something measures the gap the `search` → `inspect_file` chain leaves. It
     would be a second index with its own enrichment pass, storage budget, and incremental reconcile, on the scale of
     `media_index`.
+- **`find_copies`** (`actions/find_copies.rs`): for up to 20 files (each `path` + optional `volumeId`), the files elsewhere
+  holding the same bytes, so "a duplicate" or "already on the NAS" is proved before a trash group (`system.md` § Filing
+  and cleanup).
+  - **Candidates by size from the index, proof by bytes.** Each connected, indexed volume (or each `scope` place's index)
+    gets one index-only size search (`search::run_blocking_on`: the arena, exact `min_size` = `max_size`, files only),
+    so there's no size index, no migration, and no stored hash; a NULL-size row (hardlink-deduped) never matches, as a
+    second link holds no second copy. Same size only nominates: `cmdr_sync::content::compare_content` (⌘S's own
+    byte compare) decides, so a stall or failed read is `unreadable`, ❌ never `sameSizeDifferent`. Another volume's
+    candidates go first.
+  - **❗ A copy must keep the bytes.** The search's system tier stays on (it holds `.Trash` and the caches), recycle
+    folders (``, `#recycle`, `$RECYCLE.BIN`, …) are excluded on top, and a symlink on a local disk isn't a copy
+    (its bytes are its target's: trashing the target breaks it). Remote backends aren't asked (their metadata read
+    can't be dropped early).
+  - **Bounded and honest.** At most 200 rows per volume search, 50 comparisons per file, 1 GiB of candidate bytes and
+    45 s per call, all cancelable with the turn's Stop; whatever those leave is `notChecked`, with `stopped` naming the
+    budget. `notSearched` names every volume skipped (`notConnected`, `notIndexed`, `indexUnreadable`), ❌ never a
+    silent omission: it fans out across volumes where `search` refuses to, because it names each one.
+  - **`ReadContents`, `Load::Deferred`.** It returns no byte or hash, but through Cmdr's access it would answer "same
+    bytes as that file?" about files an outside client can't read, so an outside client gets it only in direct mode.
 - **`important_folders`** (`read/importance.rs`) — top-N or above-threshold across scored volumes, reusing
   `tools::resources::importance::{snapshot_top, snapshot_threshold, snapshot_overview}` (which read offline volumes too).
   Every row is a `location` on its volume's root (§ The location contract), with a terse `why` (its top three signals)

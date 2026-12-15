@@ -853,11 +853,16 @@ var surfaceGuardedCrates = []struct {
 		// `UndecidedReason`, the wire type that says why a row shows `?`. The
 		// deviation's count itself (`plan::deviation`) stays crate-private: the
 		// guards are its one caller.
+		//
+		// Raised 2026-12-15 by one for Ask Cmdr's `find_copies` (#1922): `content`'s
+		// one-pair `compare_content`. The tool proves a file against candidates on
+		// several volumes, one pair at a time, which the batch (one left and one right
+		// volume, rows keyed by a sync session's `ItemId`) can't express.
 		Name: "cmdr-sync",
 		Ceilings: surfaceCeilings{
 			RootPromises:   8,
 			PublicModules:  8,
-			SubsystemItems: 96,
+			SubsystemItems: 97,
 		},
 	},
 	{

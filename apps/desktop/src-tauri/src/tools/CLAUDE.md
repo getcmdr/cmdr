@@ -44,8 +44,7 @@ transport for outside clients; `../agent/` is the in-process runtime, with the g
   declared property needs a `type`, or llama-server refuses the request. `DETAILS.md` § Lazy loading.
 - **Every result voices its coverage**: a typed field, never a wrong zero.
 - **A proposal claiming file CONTENTS proves it** via `ImageFactsLedger` (`propose/DETAILS.md`).
-- **Only `inspect_file`, `list_dir`'s live read, and `about_item` read a live filesystem**, bounded. Contents pass
-  `sensitive.rs`. A new content KIND is a copy change plus a `CLOUD_AI_CONSENT_VERSION` bump.
+- **Only `inspect_file`, `list_dir`'s live read, `about_item`, and `find_copies` read files**, bounded. Contents pass `sensitive.rs`. A new content KIND is a copy change plus a `CLOUD_AI_CONSENT_VERSION` bump.
 - **New tool** = table entry + handler and schema + its class's `EXPECTED_*_TOOL_NAMES` + a rail label + the wire fixture.
   `DETAILS.md` § Adding a tool.
 

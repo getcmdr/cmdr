@@ -129,6 +129,10 @@ export const TOOL_LABEL_KEYS: Partial<Record<string, PhaseKeys>> = {
     doing: 'askCmdr.tool.compareFolders.doing',
     done: 'askCmdr.tool.compareFolders.done',
   },
+  find_copies: {
+    doing: 'askCmdr.tool.findCopies.doing',
+    done: 'askCmdr.tool.findCopies.done',
+  },
   propose_sync: {
     doing: 'askCmdr.tool.proposeSync.doing',
     done: 'askCmdr.tool.proposeSync.done',

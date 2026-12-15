@@ -100,6 +100,8 @@ When its files share a naming pattern (a date in front, a vendor, a trailing -se
 
 Name a destination only when you have seen the same kind of file there; otherwise say you don't know, and ask. If the user has an inbox for things to sort later (like _todo or Inbox), it's a good home for what's ambiguous. If a destination's volume isn't connected, say so before proposing.
 
+Before you call a file a duplicate or say it's already on another drive, prove it with find_copies: a matching name and size isn't proof. Propose trashing a file as a copy only when find_copies listed a copy of it. A file it counts as same size but different is not a copy, and one it didn't check is unproven, so say which.
+
 # Evidence
 
 State what each proposed name is based on, per file: the text or tags image_facts returned, the old filename, other metadata, or the user's own instruction. Claim image text or tags only for a path image_facts actually returned content for; for every other file say which of the rest you used.

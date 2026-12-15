@@ -801,6 +801,8 @@ export type MessageKey =
   | 'askCmdr.tool.favorites.doing'
   | 'askCmdr.tool.favorites.done'
   | 'askCmdr.tool.favorites.tried'
+  | 'askCmdr.tool.findCopies.doing'
+  | 'askCmdr.tool.findCopies.done'
   | 'askCmdr.tool.folderImportance.doing'
   | 'askCmdr.tool.folderImportance.done'
   | 'askCmdr.tool.folderImportance.folder.doing'

@@ -304,8 +304,10 @@ a new item beyond those is argued here first.
   two rules (`row_allows`, `keeps_promise`) stay crate-private: the guards are their only caller outside `plan`.
 - **The host half adds six**: `walk_pair` and what it answers (`WalkProgress`, `WalkError`), and `compare_contents` with
   its input and events (`ContentPair`, `ContentEvent`). The walk takes `CompareOptions` rather than an options type of
-  its own (it reads `subfolders` and `include_hidden`), and the one-pair comparison stays private: the dialog only ever
-  runs a batch.
+  its own (it reads `subfolders` and `include_hidden`). The dialog only ever runs a batch.
+- **Ask Cmdr adds one** (2026-12-15, #1922): the one-pair `compare_content`. `find_copies` proves one file against
+  candidates spread over several volumes, which a batch (one left and one right volume, rows keyed by `ItemId`) can't
+  say; it bounds its own concurrency by both volumes' `max_concurrent_ops`, as the batch does.
 
 ## The browser build
 

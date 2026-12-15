@@ -444,6 +444,8 @@ const NOT_APP_PATHS: &[(&str, &str)] = &[
     ("eject", "/scope"),
     // A server's remote root, on the server's own namespace (checked by the server plan).
     ("propose_server", "/path"),
+    // Place objects, not path strings: each one's `path` is declared at `/scope/*/path`.
+    ("find_copies", "/scope/*"),
 ];
 
 /// Every property in `schema` (pointer form, `*` for array items) whose name is path-shaped.

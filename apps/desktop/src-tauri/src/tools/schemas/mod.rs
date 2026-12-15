@@ -8,6 +8,7 @@
 use serde_json::{Value, json};
 
 mod async_tools;
+mod copies;
 mod cpu;
 mod dialogs;
 mod favorites;
@@ -27,6 +28,7 @@ mod unlock;
 mod view;
 
 pub use async_tools::*;
+pub use copies::*;
 pub use cpu::*;
 pub use dialogs::*;
 pub use favorites::*;

@@ -10,8 +10,8 @@ use serde_json::Value;
 use super::actions::{ToolError, ToolResult};
 use super::actions::{
     app, async_tools, compare, conflicts, cpu, dialog_confirm, dialogs, downloads, eject, favorites, file_ops,
-    image_facts, indexing, memory, multi_rename, nav, operation_log, photos, queue, quit, search, sync, tags, unlock,
-    view,
+    find_copies, image_facts, indexing, memory, multi_rename, nav, operation_log, photos, queue, quit, search, sync,
+    tags, unlock, view,
 };
 use super::ask_plans;
 use super::params;
@@ -374,6 +374,16 @@ mcp_tools! {
         access: Access::Read,
         load: Load::Deferred,
         run: ctx_params compare::execute_compare_folders
+    },
+    "find_copies" => {
+        id: FindCopies,
+        brief: "Prove which files elsewhere hold exactly the same bytes as the files you name.",
+        desc: "For each file (a path plus optional volumeId, up to 20), find the files with the same bytes: the drive index finds same-size files, and a byte-for-byte comparison proves each one. Use it before calling a file a duplicate or \"already backed up\": same name and size isn't proof. Looks on every connected, indexed volume unless scope names folders; notSearched names each volume it skipped and why. Trash, recycle, system, build, and cache folders don't count as copies. Per file: copies (locations, copyCount for all), sameSizeDifferent, unreadable, and notChecked (found but not compared: past the per-file cap or the call's byte or time budget, see stopped). status is checked, empty (nothing to prove), notAFile, unreadable, notReached, or miss. Reads bytes but returns none, and changes nothing.",
+        schema: schemas::find_copies_schema(),
+        subject: SubjectSpec::None,
+        access: Access::ReadContents,
+        load: Load::Deferred,
+        run: ctx_params find_copies::execute_find_copies
     },
     "propose_sync" => {
         id: ProposeSync,

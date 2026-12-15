@@ -81,8 +81,10 @@ pub enum ContentEvent {
 
 /// Compares `left` and `right` (each a volume and a file on it), both listed at
 /// `expected_size` bytes. `None` when `cancel` fired first; `on_bytes` hears each
-/// run of bytes compared.
-async fn compare_content(
+/// run of bytes compared. One pair, under the same contract as
+/// [`compare_contents`]; a caller running several bounds its own concurrency by
+/// both volumes' `max_concurrent_ops` (Ask Cmdr's `find_copies` does).
+pub async fn compare_content(
     left: (&Arc<dyn Volume>, &AppPath),
     right: (&Arc<dyn Volume>, &AppPath),
     expected_size: u64,

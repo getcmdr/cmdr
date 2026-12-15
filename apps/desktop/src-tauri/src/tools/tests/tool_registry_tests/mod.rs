@@ -93,5 +93,6 @@ const EXPECTED_TOOL_NAMES: &[&str] = &[
     "list_volumes",
     "connect_volume",
     "compare_folders",
+    "find_copies",
     "propose_sync",
 ];

@@ -109,6 +109,10 @@ fn fields(tool: &str) -> &'static [Field] {
             const F: &[Field] = &[read("/left/path"), read("/right/path")];
             F
         }
+        "find_copies" => {
+            const F: &[Field] = &[read("/files/*/path"), read("/scope/*/path")];
+            F
+        }
         "important_folders" => {
             const F: &[Field] = &[read("/under")];
             F

@@ -1194,6 +1194,64 @@
       }
     },
     {
+      "name": "find_copies",
+      "description": "For each file (a path plus optional volumeId, up to 20), find the files with the same bytes: the drive index finds same-size files, and a byte-for-byte comparison proves each one. Use it before calling a file a duplicate or \"already backed up\": same name and size isn't proof. Looks on every connected, indexed volume unless scope names folders; notSearched names each volume it skipped and why. Trash, recycle, system, build, and cache folders don't count as copies. Per file: copies (locations, copyCount for all), sameSizeDifferent, unreadable, and notChecked (found but not compared: past the per-file cap or the call's byte or time budget, see stopped). status is checked, empty (nothing to prove), notAFile, unreadable, notReached, or miss. Reads bytes but returns none, and changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "description": "The files to find copies of, 1 to 20",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Absolute file path (a leading ~ is this machine's home)"
+                },
+                "volumeId": {
+                  "type": "string",
+                  "description": "The volume's ID, from list_volumes or a location. Omit to find it from the path"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "scope": {
+            "type": "array",
+            "description": "Where to look. Default: every connected, indexed volume",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Absolute folder path (a leading ~ is this machine's home)"
+                },
+                "volumeId": {
+                  "type": "string",
+                  "description": "The volume's ID, from list_volumes or a location. Omit to find it from the path"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
       "name": "propose_sync",
       "description": "Open the Synchronize folders dialog on two folders (each a path plus optional volumeId), in the given mode, for a person to review and start. Nothing is copied or deleted until they press Start, so nothing has happened when this returns. compare_folders says what differs first. mirrorRight makes the right folder match the left, deleting what the left lacks.",
       "inputSchema": {

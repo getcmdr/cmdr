@@ -2830,6 +2830,18 @@
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
+  "askCmdr.tool.findCopies.doing": "Checking for exact copies",
+  "@askCmdr.tool.findCopies.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant looks for other files that hold exactly the same bytes as the files it named: it finds files of the same size on the user's drives, then compares their contents byte by byte to prove they're identical. It only reads: nothing is copied, changed, or deleted. \"Copies\" means identical duplicate files, not a copy operation. Pairs with askCmdr.tool.findCopies.done.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.findCopies.done": "Checked for exact copies",
+  "@askCmdr.tool.findCopies.done": {
+    "description": "Past-tense label on the same tool line once the check came back. Pairs with askCmdr.tool.findCopies.doing. \"Copies\" means identical duplicate files, not a copy operation.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
   "askCmdr.tool.proposeSync.doing": "Opening the Synchronize folders dialog",
   "@askCmdr.tool.proposeSync.doing": {
     "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the Synchronize folders dialog on two folders, for the person to review. It says “opening” on purpose: nothing has been copied or deleted at this point, and only the person can start it. Pairs with askCmdr.tool.proposeSync.done.",
