@@ -134,6 +134,7 @@ function scheduleSave(): void {
 /** Writes the place now, keeping only the groups in `live`. */
 export async function flushPlaceSave(live: readonly number[]): Promise<void> {
   clearTimeout(saveTimer)
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- transient local for one save; nothing renders from it
   const keep = new Set(live.map(String))
   const groups: Record<string, SuggestedOpsGroupPlace> = {}
   for (const [id, place] of Object.entries(remembered.groups)) if (keep.has(id)) groups[id] = place

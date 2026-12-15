@@ -4,7 +4,10 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const disk = vi.hoisted(() => ({ place: null as unknown, saves: 0 }))
+const disk = vi.hoisted(() => {
+  const state: { place: unknown; saves: number } = { place: null, saves: 0 }
+  return state
+})
 vi.mock('#lib/app-status-store.js', () => ({
   loadSuggestedOpsPlace: vi.fn(() => Promise.resolve(disk.place ?? { activeGroupId: null, groups: {} })),
   saveSuggestedOpsPlace: vi.fn((place: unknown) => {

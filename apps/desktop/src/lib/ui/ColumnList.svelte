@@ -521,7 +521,11 @@
                             onCursorChange?.(index)
                             onRowClick?.(index)
                         }}
-                        ondblclick={onRowDoubleClick ? () => onRowDoubleClick(index) : undefined}
+                        ondblclick={onRowDoubleClick
+                            ? () => {
+                                  onRowDoubleClick(index)
+                              }
+                            : undefined}
                         oncontextmenu={(event) => {
                             if (!onRowContextMenu) return
                             event.preventDefault()
