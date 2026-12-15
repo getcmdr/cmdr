@@ -298,7 +298,10 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   is by volume: the same registry root holds both places, or the physical place sits under the text volume's OWN
   physical root with no other registered root nested between (a root registered behind a link, `/tmp/x` on macOS, a
   `subst` drive or a mapped share on Windows, still holds its own folders). A non-Unicode physical name compares by
-  its nearest Unicode ancestor, and a walk that can't finish refuses `pathUnanswered`.
+  its nearest Unicode ancestor, and a walk that can't finish refuses `pathUnanswered`. A dangling link in the walk
+  (`canonicalize` fails on it) is followed by its `read_link` text, relative to its folder, so a create through it (a
+  folder made below it, an `O_CREAT` on the link itself) is judged where it lands; more than 32 in a row (a loop) fails
+  closed as `pathUnanswered` (#1354).
 - **A review re-checks a stored destination** (#1354): a link can appear under it while the group waits, so the review
   read (`commands/agent/suggested_ops_checks.rs::destination_lands_on`, every render) re-runs the `WriteTarget` walk through
   `write_lands_off_volume` and the card names `destinationLandsOn`, where the files really go. Disclosed, ❌ never

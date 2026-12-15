@@ -9,7 +9,8 @@
 //!   ❌ never a silent re-anchor and ❌ never classified by its message.
 //! - **A write's place is checked where it really is** ([`Use::WriteTarget`],
 //!   [`Use::WriteSource`]): a local path whose PHYSICAL place (links followed, by a
-//!   `canonicalize` of its longest existing prefix, compared only, ❌ never echoed) sits on
+//!   `canonicalize` of its longest existing prefix, a dangling link followed by what it
+//!   reads, compared only, ❌ never echoed) sits on
 //!   another volume than its text says is `pathLeadsOffVolume`, carrying `resolved`. So a
 //!   proposal's own rules (the named volume's root, writable, mount areas) judge the place
 //!   the write would land on. A source's last name isn't followed: a trash or a move acts on
@@ -492,6 +493,12 @@ async fn off_volume(
         })
         .await
         .map_err(unanswered)?;
+    let physical = physical.map_err(|LinkLoop| {
+        unanswered(VolumeError::IoError {
+            message: format!("more than {MAX_LINK_HOPS} links in a row").into(), // allowed-pluralize-noun: a constant past one
+            raw_os_error: None,
+        })
+    })?;
     let Some(physical) = physical.and_then(|p| physical_app_path(&p)) else {
         return Ok(None);
     };
@@ -508,31 +515,61 @@ async fn off_volume(
     Ok(Some(physical))
 }
 
+/// How many dangling links one walk follows before it gives up: the OS's own bound
+/// (`MAXSYMLINKS` on macOS and Linux).
+const MAX_LINK_HOPS: usize = 32;
+
 /// `native` with every link in its longest existing prefix followed (`canonicalize`), the
 /// missing rest joined on as named; `follow_last: false` keeps the last name as the item
-/// itself. `None` when nothing of it exists.
-fn physical_native(native: &Path, follow_last: bool) -> Option<PathBuf> {
+/// itself. `Ok(None)` when nothing of it exists.
+///
+/// A dangling link (`canonicalize` fails on it, while `read_link` reads it) is followed by
+/// what it reads, relative to its own folder, so a create through it (a folder made below
+/// it, an `O_CREAT` on the link itself) is judged where it lands. More than
+/// [`MAX_LINK_HOPS`] of them in a row (a loop) is [`LinkLoop`]: the caller fails closed.
+fn physical_native(native: &Path, follow_last: bool) -> Result<Option<PathBuf>, LinkLoop> {
     let (start, last) = if follow_last {
         (native, None)
     } else {
-        (native.parent()?, native.file_name())
+        let Some(parent) = native.parent() else { return Ok(None) };
+        (parent, native.file_name())
     };
-    let mut probe = start;
+    let mut probe = start.to_path_buf();
     let mut missing = Vec::new();
+    let mut hops = 0;
     let mut physical = loop {
-        match std::fs::canonicalize(probe) {
+        match std::fs::canonicalize(&probe) {
             Ok(found) => break found,
             Err(_) => {
-                missing.push(probe.file_name()?);
-                probe = probe.parent()?;
+                if let Ok(target) = std::fs::read_link(&probe) {
+                    hops += 1;
+                    if hops > MAX_LINK_HOPS {
+                        return Err(LinkLoop);
+                    }
+                    // An absolute target replaces the folder; a relative one reads from it.
+                    probe = match probe.parent() {
+                        Some(folder) => folder.join(target),
+                        None => target,
+                    };
+                    continue;
+                }
+                let (Some(name), Some(parent)) = (probe.file_name(), probe.parent()) else {
+                    return Ok(None);
+                };
+                missing.push(name.to_owned());
+                probe = parent.to_path_buf();
             }
         }
     };
-    for name in missing.into_iter().rev().chain(last) {
+    for name in missing.into_iter().rev().chain(last.map(ToOwned::to_owned)) {
         physical.push(name);
     }
-    Some(physical)
+    Ok(Some(physical))
 }
+
+/// More than [`MAX_LINK_HOPS`] dangling links in a row: a loop, or as good as one.
+#[derive(Debug)]
+struct LinkLoop;
 
 /// A physical native path as an app path, for the comparison only: a name that isn't Unicode
 /// (a share's or an ext4 disk's raw bytes) crosses with its escape, so a link onto another

@@ -179,6 +179,69 @@ async fn a_write_through_a_link_onto_another_volume_is_refused_with_where_it_lea
     );
 }
 
+/// A dangling link is followed by what it reads (#1354): `canonicalize` fails on it, and
+/// climbing past it as a missing name read `a/dangle` as on `a` while a create through it
+/// (an `O_CREAT` on the link itself, or a folder made below it) lands on `b`.
+#[tokio::test]
+async fn a_write_through_a_dangling_link_onto_another_volume_is_refused_with_where_it_leads() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let (dir, a, b) = linked_volumes("agent_path_dangling");
+    let native = fs::canonicalize(dir.native()).expect("canonical");
+    let host = two_volumes(&a, &b);
+    // Absolute, relative, and a chain of two, each ending at a name `b` doesn't hold yet.
+    symlink(native.join("b").join("new"), native.join("a").join("dangle")).expect("a/dangle");
+    symlink(Path::new("..").join("b").join("rel"), native.join("a").join("relative")).expect("a/relative");
+    symlink(native.join("a").join("dangle"), native.join("a").join("chained")).expect("a/chained");
+
+    for (text, lands) in [
+        ("dangle/x", "new/x"),
+        ("dangle", "new"),
+        ("relative/x/y", "rel/x/y"),
+        ("chained/x", "new/x"),
+    ] {
+        match door(&at(&a, text).wire(), Use::WriteTarget, &host).await {
+            Err(Refusal::LeadsOffVolume { resolved }) => assert_eq!(resolved, at(&b, lands), "{text}"),
+            other => panic!("{text}: expected a refusal, got {other:?}"),
+        }
+    }
+    // The link itself is a source on `a`: a trash or a move acts on the link.
+    let link = at(&a, "dangle");
+    assert_eq!(
+        door(&link.wire(), Use::WriteSource, &host).await.expect("the link"),
+        link.wire()
+    );
+    // And the review names where it lands.
+    assert_eq!(
+        write_lands_off_volume(&at(&a, "dangle/x"), &host, ()).await,
+        Landing::OffVolume(at(&b, "new/x"))
+    );
+}
+
+/// A link loop has no place to compare, so the walk fails closed: a write refuses
+/// `pathUnanswered` and a review says it couldn't check, ❌ never "on the volume named".
+#[tokio::test]
+async fn a_write_through_a_link_loop_fails_closed() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let (dir, a, b) = linked_volumes("agent_path_link_loop");
+    let native = fs::canonicalize(dir.native()).expect("canonical");
+    let host = two_volumes(&a, &b);
+    symlink(native.join("a").join("loop2"), native.join("a").join("loop1")).expect("a/loop1");
+    symlink(native.join("a").join("loop1"), native.join("a").join("loop2")).expect("a/loop2");
+
+    let refusal = door(&at(&a, "loop1/x").wire(), Use::WriteTarget, &host)
+        .await
+        .expect_err("a loop");
+    assert_eq!(refusal.token(), "pathUnanswered");
+    assert_eq!(
+        write_lands_off_volume(&at(&a, "loop1/x"), &host, ()).await,
+        Landing::Unchecked
+    );
+}
+
 /// A review re-reads where a stored destination lands (#1354): a link that appeared under it
 /// after the proposal passed the door shows the place on the other volume, and a plain folder
 /// shows nothing.
