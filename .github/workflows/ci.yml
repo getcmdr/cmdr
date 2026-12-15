@@ -432,6 +432,7 @@ jobs:
               # `bindings-fresh` formats its regen with the locked `oxfmt`.
               - 'pnpm-lock.yaml'
               - '.github/actions/pinned-rust-toolchain/**'
+              - '.github/actions/fseventsd-health/**'
             rust-windows:
               - *rust-inputs
               - '.github/workflows/windows-lane.yml'
@@ -448,6 +449,7 @@ jobs:
               - '.github/actions/lane-marker/**'
               - '.github/actions/pinned-rust-toolchain/**'
               - '.github/actions/rust-test-scope/**'
+              - '.github/actions/fseventsd-health/**'
               - '.mise.toml'
               - '.github/actions/install-mise/**'
               - '.github/workflows/ci.yml'

@@ -98,6 +98,13 @@ jobs:
         with:
           fetch-depth: 2
 
+      # Self-hosted only: a hosted VM is fresh per job, while the M1 runs for weeks, and a stuck
+      # `fseventsd` there turned the FSEvents tests red as if they were flaky (#1887). First, so a
+      # sick box fails in seconds, as a runner problem.
+      - name: Check fseventsd is healthy
+        if: inputs.self-hosted
+        uses: ./.github/actions/fseventsd-health
+
       # The M1 keeps mise's tools between jobs, so it skips the Actions cache. Hosted saves only
       # from `main`, like every other mise cache, so a PR reads `main`'s entry and adds none
       # (`docs/tooling/ci.md` § Build caching).

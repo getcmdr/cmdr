@@ -1,0 +1,68 @@
+name: Check fseventsd is healthy
+description: >-
+  Fails the job with a "runner unhealthy" error when `fseventsd` is stuck pegging a core, before any test runs: its CPU
+  time over a short window is at least `max-percent` of a core while the box is otherwise quiet. Report-only: restarting
+  a system daemon needs root, which the job's user doesn't have. Run it right after checkout on macOS.
+
+# Why: a stuck `fseventsd` (100% CPU on the M1 after 71 days up, 2026-12-10) made every FSEvents-dependent test time
+# out (`cmdr-viewer`'s `watcher_test`, `themes::watch::tests`), and three land runs in a row read as flaky tests, which
+# cost hours of retries (#1887). The box was quiet then (load ~3 on 10 cores), and that's the tell: under heavy build
+# churn a healthy `fseventsd` also nears 100% (measured on a laptop at load 80, 2026-12-15), so a busy box passes, and
+# only the stuck pattern fails the job. A miss costs what it did before; a false "runner unhealthy" would cost more.
+# `docs/tooling/ci.md` § The M1 runner.
+inputs:
+  max-percent:
+    description: The share of one core (percent) over the window at or above which the daemon counts as stuck.
+    default: '90'
+  window-seconds:
+    description: How long to measure.
+    default: '5'
+  quiet-load:
+    description: The 1-minute load average under which the box counts as quiet. Default, empty, is half its cores.
+    default: ''
+  process:
+    description: The process name to measure. Only for testing the check against a stand-in.
+    default: fseventsd
+runs:
+  using: composite
+  steps:
+    - name: Check fseventsd is healthy
+      shell: bash
+      env:
+        MAX_PERCENT: ${{ inputs.max-percent }}
+        WINDOW: ${{ inputs.window-seconds }}
+        QUIET_LOAD: ${{ inputs.quiet-load }}
+        PROCESS: ${{ inputs.process }}
+      run: |
+        # Total CPU seconds of every process named $PROCESS. macOS `ps` prints `time` as
+        # [[hh:]mm:]ss.cc; `comm` is the full path, so match its last part.
+        cpu_seconds() {
+          ps -A -o time=,comm= | awk -v name="$PROCESS" '{
+            comm = $0; sub(/^ *[^ ]+ +/, "", comm); n = split(comm, part, "/")
+            if (part[n] != name) next
+            found = 1; k = split($1, t, ":"); s = 0
+            for (i = 1; i <= k; i++) s = s * 60 + t[i]
+            total += s
+          } END { if (found) printf "%.2f", total }'
+        }
+        before=$(cpu_seconds)
+        if [ -z "$before" ]; then
+          echo "No $PROCESS process running, so nothing to check."
+          exit 0
+        fi
+        sleep "$WINDOW"
+        after=$(cpu_seconds)
+        percent=$(awk -v a="$before" -v b="$after" -v w="$WINDOW" 'BEGIN { printf "%d", (b - a) / w * 100 }')
+        # `vm.loadavg` reads like "{ 3.12 2.90 2.51 }".
+        load=$(sysctl -n vm.loadavg | awk '{ print $2 }')
+        quiet=${QUIET_LOAD:-$(( $(sysctl -n hw.ncpu) / 2 ))}
+        if [ "$percent" -lt "$MAX_PERCENT" ]; then
+          echo "$PROCESS used ${percent}% of a core over ${WINDOW} s: healthy."
+          exit 0
+        fi
+        if awk -v l="$load" -v q="$quiet" 'BEGIN { exit !(l >= q) }'; then
+          echo "::warning title=fseventsd busy::$PROCESS used ${percent}% of a core over ${WINDOW} s, but the box is busy too (load $load), so it may be catching up on file changes. If FSEvents tests time out, check it on the box."
+          exit 0
+        fi
+        echo "::error title=Runner unhealthy::$PROCESS used ${percent}% of a core over ${WINDOW} s while the box is quiet (load $load), so it's stuck, and every FSEvents-dependent test would time out. This is the runner, not the change. Restart it on the box as root (\`killall $PROCESS\`; launchd starts it again and it settles within a minute), then re-run the failed jobs."
+        exit 1

@@ -705,6 +705,12 @@ tests 154 s, module cycles 174 s). Hosted, the same lane took 29–50 min, media
   cherry-picked onto David's branch (`docs/guides/handling-prs.md`) rides a trusted run. The box itself is protected
   regardless: the jobs run as a separate non-admin user that can't read David's home, and pf blocks that user from the
   LAN and the tailnet.
+- **A stuck `fseventsd` fails the lane as a runner problem**, before any test: the `fseventsd-health` action
+  (`.github/actions/`, M1 only) measures the daemon's CPU time over 5 s and fails with "Runner unhealthy" when it's at
+  90%+ of a core while the box is quiet (1-min load under half its cores); pegged on a busy box, it only warns. Why: on
+  2026-12-10 a stuck `fseventsd` (100% CPU at load ~3, 71 days up) timed out the FSEvents tests in three land runs in a
+  row, which read as flakes (#1887). Heal it as root with `killall fseventsd` (launchd respawns it, settled within ~50
+  s), then re-run the failed jobs. Why the load condition, and how the check was verified: the action's header.
 - **The box side** (the user, the slots, pf, the job hooks, the runner-down email, how to pause it) lives in David's
   private infra repo: the `ci_runner` Ansible role of its M1 host, and that host's CLAUDE.md § CI runner.
 
