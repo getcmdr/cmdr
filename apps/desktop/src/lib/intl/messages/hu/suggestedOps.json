@@ -128,6 +128,34 @@
   "@suggestedOps.reject": {
     "sourceHash": "ab604a3"
   },
+  "suggestedOps.rejectWithReason": "Elutasítás indoklással…",
+  "@suggestedOps.rejectWithReason": {
+    "sourceHash": "f24a68c"
+  },
+  "suggestedOps.rejectWithReason.info": "Írd meg, miért, és az Ask Cmdr megjegyzi. A következő javaslatai ehhez igazodnak, így nem javasolja újra ugyanazt.",
+  "@suggestedOps.rejectWithReason.info": {
+    "sourceHash": "4607c34"
+  },
+  "suggestedOps.rejectWithReason.infoLabel": "Miért érdemes indokot megadni",
+  "@suggestedOps.rejectWithReason.infoLabel": {
+    "sourceHash": "a4e54d0"
+  },
+  "suggestedOps.rejectWithReason.popoverLabel": "Az elutasítás indoka",
+  "@suggestedOps.rejectWithReason.popoverLabel": {
+    "sourceHash": "5de5d02"
+  },
+  "suggestedOps.rejectWithReason.fieldLabel": "Miért utasítod el ezt a javaslatot",
+  "@suggestedOps.rejectWithReason.fieldLabel": {
+    "sourceHash": "198b26c"
+  },
+  "suggestedOps.rejectWithReason.placeholder": "Példa: még seedelem őket",
+  "@suggestedOps.rejectWithReason.placeholder": {
+    "sourceHash": "2f41b7a"
+  },
+  "suggestedOps.rejectWithReason.cancel": "Mégsem",
+  "@suggestedOps.rejectWithReason.cancel": {
+    "sourceHash": "19766ed"
+  },
   "suggestedOps.facts.from": "Forrás",
   "@suggestedOps.facts.from": {
     "sourceHash": "2181976"

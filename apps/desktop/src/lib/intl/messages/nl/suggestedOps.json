@@ -128,6 +128,34 @@
   "@suggestedOps.reject": {
     "sourceHash": "ab604a3"
   },
+  "suggestedOps.rejectWithReason": "Weiger met reden…",
+  "@suggestedOps.rejectWithReason": {
+    "sourceHash": "f24a68c"
+  },
+  "suggestedOps.rejectWithReason.info": "Zeg waarom, en Ask Cmdr onthoudt het. De volgende suggesties houden rekening met je reden, dus je krijgt niet nog een keer hetzelfde voorgesteld.",
+  "@suggestedOps.rejectWithReason.info": {
+    "sourceHash": "4607c34"
+  },
+  "suggestedOps.rejectWithReason.infoLabel": "Waarom een reden opgeven",
+  "@suggestedOps.rejectWithReason.infoLabel": {
+    "sourceHash": "a4e54d0"
+  },
+  "suggestedOps.rejectWithReason.popoverLabel": "Je reden om te weigeren",
+  "@suggestedOps.rejectWithReason.popoverLabel": {
+    "sourceHash": "5de5d02"
+  },
+  "suggestedOps.rejectWithReason.fieldLabel": "Waarom je dit weigert",
+  "@suggestedOps.rejectWithReason.fieldLabel": {
+    "sourceHash": "198b26c"
+  },
+  "suggestedOps.rejectWithReason.placeholder": "Bijvoorbeeld: ik ben ze nog aan het seeden",
+  "@suggestedOps.rejectWithReason.placeholder": {
+    "sourceHash": "2f41b7a"
+  },
+  "suggestedOps.rejectWithReason.cancel": "Annuleer",
+  "@suggestedOps.rejectWithReason.cancel": {
+    "sourceHash": "19766ed"
+  },
   "suggestedOps.facts.from": "Van",
   "@suggestedOps.facts.from": {
     "sourceHash": "2181976"

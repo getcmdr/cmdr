@@ -128,6 +128,34 @@
   "@suggestedOps.reject": {
     "sourceHash": "ab604a3"
   },
+  "suggestedOps.rejectWithReason": "Odmítnout s důvodem…",
+  "@suggestedOps.rejectWithReason": {
+    "sourceHash": "f24a68c"
+  },
+  "suggestedOps.rejectWithReason.info": "Napište důvod a Ask Cmdr si ho zapamatuje. Jeho další návrhy se jím budou řídit, takže vám totéž znovu nenavrhne.",
+  "@suggestedOps.rejectWithReason.info": {
+    "sourceHash": "4607c34"
+  },
+  "suggestedOps.rejectWithReason.infoLabel": "Proč uvést důvod",
+  "@suggestedOps.rejectWithReason.infoLabel": {
+    "sourceHash": "a4e54d0"
+  },
+  "suggestedOps.rejectWithReason.popoverLabel": "Váš důvod k odmítnutí",
+  "@suggestedOps.rejectWithReason.popoverLabel": {
+    "sourceHash": "5de5d02"
+  },
+  "suggestedOps.rejectWithReason.fieldLabel": "Proč tento návrh odmítáte",
+  "@suggestedOps.rejectWithReason.fieldLabel": {
+    "sourceHash": "198b26c"
+  },
+  "suggestedOps.rejectWithReason.placeholder": "Například: tyhle soubory pořád seeduju",
+  "@suggestedOps.rejectWithReason.placeholder": {
+    "sourceHash": "2f41b7a"
+  },
+  "suggestedOps.rejectWithReason.cancel": "Zrušit",
+  "@suggestedOps.rejectWithReason.cancel": {
+    "sourceHash": "19766ed"
+  },
   "suggestedOps.facts.from": "Odkud",
   "@suggestedOps.facts.from": {
     "sourceHash": "2181976"
