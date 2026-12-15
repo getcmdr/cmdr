@@ -17,7 +17,9 @@ Must-knows are in `CLAUDE.md`. This file holds the flow, the decisions, and what
       read connection under a target (`sqlite_util::retire_read_connections_under`), since Windows won't move a folder
       with a file open in it (#1226).
    3. `execute::wipe`: delete every secret-store key; `defaults delete <identifier>` (so `cfprefsd` drops its
-      in-memory copy rather than writing the plist back); each target through its tombstone; re-list the secret store.
+      in-memory copy rather than writing the plist back); clear Windows' taskbar jump list, whose recent paths live in
+      the shell's own store (`shell_open/DETAILS.md` § The jump list); each target through its tombstone; re-list the
+      secret store.
    4. Keep the plan in `WIPED` for the exit pass and return the `WipeReport`.
 3. The dialog shows the outcome and offers only "Quit Cmdr", which calls `quit_after_data_wipe`: the quit gate, then
    `app.exit(0)`. On `RunEvent::Exit` the window-state flush is skipped and `on_exit` removes every target again.

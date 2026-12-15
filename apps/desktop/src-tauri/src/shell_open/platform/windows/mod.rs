@@ -147,7 +147,15 @@ fn run_task(app: &AppHandle<Wry>, task: JumpTask) {
 }
 
 /// One refresh at a time, so two in a row can't interleave their `BeginList` / `CommitList`.
-static JUMP_LIST_TURN: Mutex<()> = Mutex::new(());
+/// Holds whether "Delete all Cmdr data" cleared the list: from then on, refreshes draw nothing.
+static JUMP_LIST_TURN: Mutex<JumpListState> = Mutex::new(JumpListState { cleared: false });
+
+struct JumpListState {
+    cleared: bool,
+}
+
+/// How long the wipe waits for the shell to drop the list; it answers in milliseconds.
+const CLEAR_DEADLINE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Redraws the jump list from the recents and the current language. Call after the recents
 /// load, after each change to them, and on a language change. Runs on a thread of its own
@@ -160,7 +168,10 @@ pub(crate) fn refresh_jump_list() {
         .collect();
     let list = jump_list::build(&recents, &crate::intl::menu_t);
     let spawned = std::thread::Builder::new().name("jump-list".into()).spawn(move || {
-        let _turn = JUMP_LIST_TURN.lock_ignore_poison();
+        let turn = JUMP_LIST_TURN.lock_ignore_poison();
+        if turn.cleared {
+            return;
+        }
         match crate::platform::apartment::in_apartment(|| taskbar::apply(&list)) {
             Ok(Ok(())) => log::debug!(target: "shell_open", "Jump list drawn: {} recent path(s)", list.recent.len()),
             Ok(Err(err)) => log::warn!(target: "shell_open", "Couldn't draw the jump list: {err}"),
@@ -169,5 +180,34 @@ pub(crate) fn refresh_jump_list() {
     });
     if let Err(err) = spawned {
         log::warn!(target: "shell_open", "Couldn't start the jump list thread: {err}");
+    }
+}
+
+/// Empties the jump list and marks it cleared under the refresh turn, so a refresh queued
+/// behind it, or started after, can't put the recent paths back before the app quits. Waits
+/// up to `CLEAR_DEADLINE`, on a thread of its own for the fresh single-threaded apartment.
+pub(crate) fn clear_jump_list() {
+    let (done, finished) = std::sync::mpsc::channel();
+    let spawned = std::thread::Builder::new()
+        .name("jump-list-clear".into())
+        .spawn(move || {
+            let mut turn = JUMP_LIST_TURN.lock_ignore_poison();
+            turn.cleared = true;
+            match crate::platform::apartment::in_apartment(taskbar::clear) {
+                Ok(Ok(())) => log::info!(target: "shell_open", "Jump list cleared"),
+                Ok(Err(err)) => log::warn!(target: "shell_open", "Couldn't clear the jump list: {err}"),
+                Err(hresult) => {
+                    log::warn!(target: "shell_open", "No COM apartment to clear the jump list: {hresult:#010x}")
+                }
+            }
+            let _ = done.send(());
+        });
+    match spawned {
+        Ok(_) => {
+            if finished.recv_timeout(CLEAR_DEADLINE).is_err() {
+                log::warn!(target: "shell_open", "The shell took too long to clear the jump list");
+            }
+        }
+        Err(err) => log::warn!(target: "shell_open", "Couldn't start the jump list clear: {err}"),
     }
 }

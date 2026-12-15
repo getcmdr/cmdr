@@ -7,7 +7,7 @@ nothing.
 
 ## Module map
 
-- `mod.rs` + `platform/mod.rs`: the seam (five calls). `platform/windows/mod.rs`: the glue startup, the reveal drain,
+- `mod.rs` + `platform/mod.rs`: the seam (six calls). `platform/windows/mod.rs`: the glue startup, the reveal drain,
   the menu rebuild, and exit call.
 - Pure, tested on every host: `request.rs` (`--open <path>`, `--task <name>` → `ShellRequest`), `wire.rs` (the framed
   JSON message, the per-data-dir pipe name), `jump_list.rs` (the list as data).

@@ -186,7 +186,8 @@ pub fn sweep_interrupted<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// The real outside world: macOS preferences go through `defaults`, which tells `cfprefsd` to
-/// drop its in-memory copy (deleting the plist alone, it writes the file straight back).
+/// drop its in-memory copy (deleting the plist alone, it writes the file straight back), and
+/// Windows' jump list through `shell_open`.
 struct OsHost;
 
 /// `defaults` answers in milliseconds; this only bounds a wedged `cfprefsd`.
@@ -209,5 +210,9 @@ impl execute::WipeHost for OsHost {
             Ok(_) => {}
             Err(e) => log::warn!(target: "data_wipe", "`defaults delete` didn't run: {e}"),
         }
+    }
+
+    fn clear_jump_list(&self) {
+        crate::shell_open::clear_jump_list();
     }
 }

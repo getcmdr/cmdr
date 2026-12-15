@@ -1,4 +1,5 @@
-//! Hands a `JumpList` to the shell: `ICustomDestinationList`, one shell link per item.
+//! Hands a `JumpList` to the shell: `ICustomDestinationList`, one shell link per item; `clear`
+//! takes it all back for "Delete all Cmdr data".
 //!
 //! ❗ No `SetAppID`: the list then belongs to the process's own AppUserModelID, which is the
 //! one its taskbar button groups under (the NSIS shortcut's, or the MSIX package's), so the two
@@ -48,6 +49,17 @@ pub(super) fn apply(list: &JumpList) -> windows::core::Result<()> {
     unsafe { destinations.AddUserTasks(&tasks) }?;
     // SAFETY: ends the session `BeginList` started on this same object.
     unsafe { destinations.CommitList() }
+}
+
+/// Removes the whole list, tasks included: the recent paths in it are Cmdr data the shell
+/// keeps. `None` means the process's own AppUserModelID, the one `apply` draws under. Call
+/// inside a single-threaded apartment.
+pub(super) fn clear() -> windows::core::Result<()> {
+    // SAFETY: creating the Shell's own in-process destination list; no outer object.
+    let destinations: ICustomDestinationList =
+        unsafe { CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER) }?;
+    // SAFETY: a null app id is documented to mean the calling process's own.
+    unsafe { destinations.DeleteList(None) }
 }
 
 /// The items as one object array of shell links.

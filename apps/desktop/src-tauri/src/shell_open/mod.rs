@@ -11,5 +11,5 @@
 mod platform;
 
 // A glob, so a call only some OSes make (`drain_pending_task`: the drain command doesn't exist
-// on Linux) doesn't leave an unused import on the others. The five calls: `platform/mod.rs`.
+// on Linux) doesn't leave an unused import on the others. The six calls: `platform/mod.rs`.
 pub(crate) use platform::*;

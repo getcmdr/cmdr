@@ -13,4 +13,6 @@ pub(crate) fn drain_pending_task(_app: &AppHandle<Wry>) {}
 
 pub(crate) fn refresh_jump_list() {}
 
+pub(crate) fn clear_jump_list() {}
+
 pub(crate) fn stop_answering() {}

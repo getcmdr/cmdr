@@ -73,6 +73,10 @@ package's AppUserModelID). The COM handler, which would also give Windows 11's t
 - A removed item (the person's "Remove from this list") is honored by leaving it out (`without_removed`); Cmdr's own
   recents keep it. With "Show recently opened items" off, Windows refuses the category and the tasks still go up.
 - Each refresh runs on a fresh thread in its own STA (`platform::apartment::in_apartment`), one at a time.
+- **"Delete all Cmdr data" clears it** (`clear_jump_list`, from `data_wipe`'s `WipeHost`): `DeleteList` for the
+  process's own AppUserModelID, waited on for up to 5 s since the app quits right after. It sets `cleared` under the
+  refresh turn first, so a refresh queued behind it or started later draws nothing: the recents are still in memory
+  until the quit.
 
 ## Windows checklist (unverified until run on a real desktop)
 
@@ -93,3 +97,5 @@ On an NSIS install (Windows 10 and 11):
 9. Remove one recent from the jump list: it stays gone after the next Go to path jump, and the rest still show.
 10. Switch Cmdr's language: the jump list's heading and tasks follow.
 11. The MSIX dev package: the jump list shows and works; no Explorer verb (expected).
+12. With recent paths in the jump list, run Settings › Updates & privacy › "Delete all Cmdr data", then quit: the
+    taskbar button's jump list (pinned, with Cmdr closed) shows no recent paths and no tasks.

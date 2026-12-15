@@ -111,11 +111,29 @@ const noCloudKey = policyNamed('DisableCloudAI', 'bool')
 </p>
 <p>
     <strong>Removing Cmdr and all its data</strong>: in Cmdr, open Settings › Updates &amp; privacy and click
-    <strong>Delete all Cmdr data</strong>. It removes both folders and every <code>Cmdr:</code> credential from
-    Credential Manager, then quits, and leaves your own files alone. Then uninstall Cmdr in Windows Settings › Apps.
+    <strong>Delete all Cmdr data</strong>. It removes both folders, every <code>Cmdr:</code> credential from
+    Credential Manager, and the recent folders in Cmdr's taskbar jump list, then quits, and leaves your own files alone. Then uninstall Cmdr in Windows Settings › Apps.
     Already uninstalled it? Delete the two folders by hand, then open Credential Manager › Windows Credentials and
     remove the generic credentials whose names start with <code>Cmdr:</code>.
 </p>
+
+<h3 id="windows-shell">"Open in Cmdr" and the taskbar</h3>
+<ul>
+    <li>
+        <strong>"Open in Cmdr" in Explorer</strong>: the installer adds it to the right-click menu of folders, drives,
+        and the empty space inside a folder, as per-user entries under <code>HKCU\Software\Classes</code>.
+        Uninstalling Cmdr removes them.
+    </li>
+    <li>
+        <strong>Passing a folder to a running Cmdr</strong>: when Cmdr already runs, a new launch hands it the folder
+        through a named pipe, then closes. The pipe refuses connections from other computers, and a message on it can
+        only do what a launch can: open a folder or run a jump list task.
+    </li>
+    <li>
+        <strong>The taskbar jump list</strong>: right-clicking Cmdr's taskbar button shows up to 10 folders you recently
+        opened with Go to path, which Windows keeps for Cmdr. <strong>Delete all Cmdr data</strong> clears the list.
+    </li>
+</ul>
 
 <h3 id="windows-privacy">Usage stats, crash reports, and license checks</h3>
 <ul>
