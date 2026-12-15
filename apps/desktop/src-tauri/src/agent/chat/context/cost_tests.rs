@@ -34,7 +34,7 @@ const FILES: usize = 100;
 /// Every call: the system prompt with its one line per deferred tool, plus the 22 declarations (the core
 /// and the tool-search pair), before the user has said a word.
 const FIXED_OVERHEAD: usize = FIXED_PROMPT_OVERHEAD_TOKENS;
-const SYSTEM_PROMPT_TOKENS: usize = 4_412;
+const SYSTEM_PROMPT_TOKENS: usize = 4_621;
 const TOOL_DECLARATION_TOKENS: usize = 4_913;
 
 /// One `image_facts` row at [`OCR_CHARS`] of recognized text: the dominant per-file cost, and

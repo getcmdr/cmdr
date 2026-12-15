@@ -67,6 +67,11 @@
 //!   `MAX_GROUPS`, which the prompt names and a test holds equal), and the reply ends with a
 //!   coverage line in real counts. Without it a 195-item cleanup staged 20 and asked about the
 //!   rest (#1920),
+//! - **a dated map of where things live**: discover before filing, save one line per kind of
+//!   file with the date it was last checked plus a "No home found for:" line, re-check a line
+//!   weeks or months old, and offer a new folder (a move group the user approves) where a kind
+//!   has no home. The date rides in the note's text, never here: the context line says today
+//!   (#1921),
 //! - **how to read an elided result again**, so a set-aside result is a re-fetch rather
 //!   than a gap the model fills in,
 //! - a short style note so replies match the app's friendly, concise voice.
@@ -716,6 +721,35 @@ mod tests {
         assert!(
             SYSTEM_PROMPT.contains("where things live"),
             "a filing conversation must end with the learned map saved"
+        );
+    }
+
+    /// #1921: Claude Code started the Downloads test from the user's own "where I keep things"
+    /// note; Ask Cmdr rebuilt the layout from listings and proposed moving a folder a torrent
+    /// client saves into. So the agent keeps that note itself: it discovers before filing,
+    /// records what it found AND what has no home, dates each line so it can tell a stale one,
+    /// re-checks old lines, and offers structure where there is none, as a plan the user decides.
+    #[test]
+    fn prompt_keeps_a_dated_structure_map_and_offers_structure_where_none_exists() {
+        assert!(
+            SYSTEM_PROMPT.contains("Before you file or clean up, find out where things already live"),
+            "discovery comes before filing"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("the date you last checked it"),
+            "each line carries its own date, the only staleness signal the notes have"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("No home found for:"),
+            "what has no structure is recorded too"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("checked weeks or months ago"),
+            "an old line is re-checked before it's relied on"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("offer one as a move group into a new folder"),
+            "missing structure is offered as a plan the user approves, never made outright"
         );
     }
 

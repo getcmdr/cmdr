@@ -21,6 +21,17 @@ are auto-fed, which is what keeps the "**no read or list tool**" decision true w
 discovered to be read, and every tool schema would ride in the cached prefix of every turn, the rail's included. Add
 both the moment a file arrives that isn't auto-fed.
 
+## The structure map in the hub
+
+The system prompt (`../prompts/system.md` § Memory and § Filing and cleanup) has the model keep a map of where the user's
+things live in `AGENTS.md`: one line per kind of file with its folder, naming pattern, and "(checked YYYY-MM-DD)", plus
+a "No home found for:" line.
+
+- **Decision: the date rides in each line's text.** Why: `MemoryNote` carries only `file` and `text`, and a per-file
+  modified time would date the whole file, not the line that went stale. Today's date comes from the turn's envelope,
+  never the system prompt, which is the cache key (#1921).
+- A line weeks or months old is re-checked (its folder listed) before the model relies on it.
+
 ## The decision ring (`outcomes.rs`)
 
 Every other write here happens because a model chose to make it. `outcomes.md` is written MECHANICALLY, once per

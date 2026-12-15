@@ -260,9 +260,9 @@ fn a_large_window_keeps_the_full_reply_room() {
 /// under a usable minimum: a tiny window then overruns honestly rather than replying in nothing.
 #[test]
 fn a_tiny_window_shrinks_the_reply_to_keep_the_prompt_floor() {
-    let reply = fit_reply_to_window(AGENT_MAX_OUTPUT_TOKENS, Some(26_000));
+    let reply = fit_reply_to_window(AGENT_MAX_OUTPUT_TOKENS, Some(28_000));
     assert!(reply < AGENT_MAX_OUTPUT_TOKENS);
-    assert!((26_000 - reply as usize) * 85 / 100 >= MIN_CLOUD_PROMPT_TOKENS);
+    assert!((28_000 - reply as usize) * 85 / 100 >= MIN_CLOUD_PROMPT_TOKENS);
     assert_eq!(
         fit_reply_to_window(AGENT_MAX_OUTPUT_TOKENS, Some(8_192)),
         MIN_REPLY_TOKENS
