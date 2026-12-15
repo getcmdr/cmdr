@@ -64,3 +64,9 @@ user who'd selected five files and got one path.
   name and extension are exactly what must never cross.
 
 Props and rationale: `apps/desktop/src-tauri/src/analytics/DETAILS.md` § "Starter event set".
+
+## `tab.close` yields to a focused Ask Cmdr rail
+
+⌘W closes what has focus: with the rail focused (`explorerState.getRailFocused()`), `tab.close` calls `closeRail` and
+touches no tab. It's checked in the handler because macOS's native accelerator reaches it with no DOM keydown to claim.
+`apps/desktop/src/lib/ask-cmdr/DETAILS.md` § Layout, persistence, focus.

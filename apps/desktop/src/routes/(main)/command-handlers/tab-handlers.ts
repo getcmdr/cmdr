@@ -1,12 +1,17 @@
 /**
  * Tab handlers: open / close / reopen, cycle, pin, close others, move, and the per-pane
  * MCP tab action. `tab.close` awaits the close (and, on the last-tab branch,
- * awaits the window close after a lazy `@tauri-apps/api/window` import).
+ * awaits the window close after a lazy `@tauri-apps/api/window` import). With the Ask Cmdr
+ * rail focused, `tab.close` (⌘W) closes the rail instead: ⌘W closes what has focus. The check
+ * lives here, not in a rail keydown claim, because the native menu's accelerator sends
+ * `execute-command tab.close` without any DOM keydown.
  */
 import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { CommandArgs } from '#lib/commands/index.js'
 import type { CommandHandlerRecord } from './types'
+import { explorerState } from '#lib/file-explorer/pane/explorer-state.svelte.js'
+import { closeRail } from '#lib/ask-cmdr/ask-cmdr-trigger.svelte.js'
 import { moveTabForMcp } from '../mcp-tab-move'
 import { openTabForMcp } from '../mcp-tab-open'
 
@@ -19,6 +24,10 @@ export const tabHandlers = {
   },
 
   'tab.close': async ({ explorerRef }) => {
+    if (explorerState.getRailFocused()) {
+      closeRail()
+      return
+    }
     const result = await explorerRef?.closeActiveTabWithConfirmation()
     if (result === 'last-tab') {
       const { getCurrentWindow } = await import('@tauri-apps/api/window')

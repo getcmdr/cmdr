@@ -25,6 +25,12 @@ vi.mock('#lib/file-explorer/pane/focused-pane-reads.js', () => ({
   getFocusedPanePath: vi.fn(() => '/Users/me/Documents'),
   getFocusedPaneVolumeId: vi.fn(() => 'default'),
 }))
+// `tab.close` asks whether the Ask Cmdr rail has focus; the real explorer state would need the
+// whole `tauri-commands` module this file mocks narrowly.
+vi.mock('#lib/file-explorer/pane/explorer-state.svelte.js', () => ({
+  explorerState: { getRailFocused: () => false },
+}))
+vi.mock('#lib/ask-cmdr/ask-cmdr-trigger.svelte.js', () => ({ closeRail: vi.fn() }))
 vi.mock('#lib/file-explorer/quick-look/quick-look-state.svelte.js', () => ({
   quickLookState: { isOpen: false },
 }))

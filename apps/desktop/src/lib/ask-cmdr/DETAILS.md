@@ -652,6 +652,10 @@ registry lives below `commands/` rather than inside the chat command.
     focus to its row.
   - "Load earlier" vanishes with the last page: the rail takes focus back. The watchdog's log names the cause of any
     leak ("… left the page while it had focus"), so a new one points at its component.
+- **⌘W with the rail focused closes the rail**, not the pane's tab (#1931): the `tab.close` handler checks
+  `getRailFocused()` first and calls `closeRail`. ❌ Not a rail keydown claim: macOS's native Close tab accelerator
+  sends `execute-command tab.close` with no DOM keydown. Close tab stays enabled while the rail has focus (`enabled.rs`
+  greys it only for the dialog gate). Test: `apps/desktop/src/routes/(main)/command-handlers/tab-handlers.rail.test.ts`.
 - **New chat** (`openNewChat`: the header button, the getting-long nudge, the sessions panel, and `askCmdr.newChat`,
   default ⌘N) resets the thread, marks it `freshChat`, opens a closed rail on it, and bumps `composerFocusRequest`,
   which the composer's focus effect follows. `ensureThreadLoaded` never bootstraps the last thread over a `freshChat`
