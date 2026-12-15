@@ -23,7 +23,9 @@
 //!   two steps that reach them. It reads nothing per-call, so it stays in the cached prefix,
 //! - **naming the pane**, since focus moves silently and an unnamed pane can aim at the wrong one,
 //! - the privacy line: the one tool that reads inside a file, `inspect_file`, is bounded and on
-//!   request. ⚠️ A test fails if "no tool that reads the contents of a file" comes back,
+//!   request. ⚠️ A test fails if "no tool that reads the contents of a file" comes back. A request
+//!   to organize a folder counts as asking about its files, read just enough to identify each,
+//!   so a cleanup doesn't ask the user what a payslip named by a number is,
 //! - **the memory write instruction**: notes record facts about the user and their
 //!   preferences, ❌ never instructions to itself. Memory is fed back into every later
 //!   conversation, so a self-directed note would steer every one after the one that saved it.
@@ -246,6 +248,27 @@ mod tests {
         assert!(
             SYSTEM_PROMPT.contains("only when the user asks about that file"),
             "and its trigger must be stated: on request, never as a sweep"
+        );
+    }
+
+    /// The Downloads cleanup in #1918 never opened a file on turn 1, so it asked the user to
+    /// identify a payslip whose first page names the person: "only when the user asks about
+    /// that file" read as excluding a folder the user asked to organize. The scope stays the
+    /// folder named, and the read stays just enough to identify each file.
+    #[test]
+    fn prompt_counts_an_organize_request_as_asking_about_the_files_in_it() {
+        assert!(
+            SYSTEM_PROMPT
+                .contains("A request to organize, clean up, or sort a folder counts as asking about the files in it"),
+            "a cleanup request must license reading the files it covers"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("just enough of each to tell what it is"),
+            "and the read stays bounded to identification"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("nothing outside the scope the user named"),
+            "and never past the folder the user named"
         );
     }
 
