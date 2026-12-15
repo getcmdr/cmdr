@@ -45,12 +45,14 @@ func desktopBundleOutDir(rootDir string) string {
 // buildDesktopFrontend produces a PRODUCTION-shaped bundle: neither
 // `CMDR_E2E_BUILD` nor anything else that flips a harness define is set, so the dialog gallery
 // and the capture instrumentation drop out exactly as they do in a release.
+// `TAURI_ENV_PLATFORM=darwin` stands in for the Tauri CLI, so the catalogs ship only macOS's branch
+// of each per-OS value, as a macOS release's do (`apps/desktop/scripts/vite-locale-catalogs.ts`).
 // Roughly six seconds; the lane's `Inputs` keep it off the hot path.
 func buildDesktopFrontend(ctx *CheckContext) error {
 	outDir := desktopBundleOutDir(ctx.RootDir)
 	cmd := exec.Command("pnpm", "--filter", "@cmdr/desktop", "build")
 	cmd.Dir = ctx.RootDir
-	cmd.Env = append(os.Environ(), "CMDR_FRONTEND_BUILD_DIR="+outDir)
+	cmd.Env = append(os.Environ(), "CMDR_FRONTEND_BUILD_DIR="+outDir, "TAURI_ENV_PLATFORM=darwin", "TAURI_ENV_DEBUG=false")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("desktop frontend build failed: %w\n%s", err, out)
 	}

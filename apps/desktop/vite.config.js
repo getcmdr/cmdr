@@ -13,7 +13,7 @@ import Icons from 'unplugin-icons/vite'
 import { buildBootGuardData, injectBootGuardData } from './scripts/gen-boot-guard-lib.ts'
 import { listLocales } from './scripts/i18n-catalog-lib.ts'
 import { frontendSbom } from './scripts/vite-frontend-sbom.ts'
-import { localeCatalogs } from './scripts/vite-locale-catalogs.ts'
+import { copyTargetFor, localeCatalogs } from './scripts/vite-locale-catalogs.ts'
 import { demoVoidCommands } from './scripts/vite-demo-void-commands.ts'
 import { webkitFloor } from './scripts/vite-webkit-floor.ts'
 import { refuseLegacyComponents, runesForOwnSource } from './scripts/svelte-runes-mode.ts'
@@ -148,12 +148,13 @@ const worktreeLabel = process.env.CMDR_WORKTREE_LABEL ?? ''
 // it unset, so the shipped app carries no SBOM file.
 const withFrontendSbom = process.env.CMDR_FRONTEND_SBOM === '1'
 
-export default defineConfig(async () => ({
+export default defineConfig(async ({ command }) => ({
   // `localeCatalogs` serves the message catalogs: one chunk per locale, metadata
   // stripped, plus the always-loaded manifest. `vitest.config.ts` loads it too, so
-  // tests read the same catalogs the app does.
+  // tests read the same catalogs the app does. A release Tauri build ships only its
+  // own OS's branch of each per-OS value (the plugin's header, "One OS's copy per build").
   plugins: [
-    localeCatalogs(),
+    localeCatalogs({ copyTarget: copyTargetFor(command, process.env) }),
     // The demo's void commands (`virtual:cmdr-demo-void-commands`), read off `bindings.ts`.
     ...(demoBuild ? [demoVoidCommands()] : []),
     Icons({ compiler: 'svelte' }),

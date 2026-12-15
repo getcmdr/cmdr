@@ -258,6 +258,10 @@ space after each comma). Never a block inside a sentence, never `{platform}` int
   `errors.*` and any ICU key read raw get this system's branch. A raw body therefore never has a lone `'` before `{`,
   `}`, `<`, or `>`: ICU would quote there and the raw reader wouldn't, and a native key (`menu.*`) is read both ways
   (`row-menu.ts` formats `menu.volume.eject` through `t()`).
+- **A release ships one OS's branches**: a release Tauri build collapses each block to its OS's branch in the catalog
+  chunks (Linux keeps its desktop branches), about 1.9 MB less across all catalogs; dev, debug, E2E, the demo, and
+  Vitest keep whole blocks, and every reader takes both shapes (`scripts/vite-locale-catalogs.ts` § "One OS's copy per
+  build"). So ❌ never read another OS's branch at run time: a release doesn't have it.
 - **The old-WebKit boot guard** runs before this runtime exists, so the build bakes each block's branches and the ES5
   guard picks one from `window.__CMDR_PLATFORM__` plus, on Linux, `__CMDR_CONVENTIONS__.linuxDesktop`
   (`../utils/DETAILS.md` § Old-WebKit boot guard).

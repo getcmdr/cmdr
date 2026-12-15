@@ -14,9 +14,11 @@ import {
   CATALOG_MODULE_PREFIX,
   MANIFEST_MODULE_ID,
   catalogModuleCode,
+  copyTargetFor,
   localeCatalogs,
   manifestModuleCode,
   mergedCatalog,
+  resolveForTarget,
   shippedLocaleTags,
 } from './vite-locale-catalogs.ts'
 
@@ -137,5 +139,57 @@ describe('the plugin', () => {
     expect(own.load.call(ctx, `\0${CATALOG_MODULE_PREFIX}de`)).toBe(catalogModuleCode(root, 'de'))
     expect(watched).toEqual([join(root, 'de', 'menu.json'), join(root, 'de', 'settings.json')])
     expect(() => own.load.call(ctx, `\0${CATALOG_MODULE_PREFIX}screenshots`)).toThrow()
+  })
+})
+
+describe("one OS's copy per build", () => {
+  const block = '{platform, select, macos {Show in Finder} windows {Show in File Explorer} other {Show in Files}}'
+  const desktops = '{platform, select, macos {Trash} windows {Recycle Bin} linuxKde {Wastebin} other {Trash}}'
+
+  it('collapses a block to the branch its OS reads, and leaves other values alone', () => {
+    expect(resolveForTarget(block, 'macos')).toBe('Show in Finder')
+    expect(resolveForTarget(block, 'windows')).toBe('Show in File Explorer')
+    expect(resolveForTarget(block, 'linux')).toBe('Show in Files')
+    expect(resolveForTarget('{platform, select, windows {Recycle Bin} other {Trash}}', 'macos')).toBe('Trash')
+    const plural = '{count, plural, one {# file} other {# files}}'
+    expect(resolveForTarget(plural, 'macos')).toBe(plural)
+  })
+
+  it('keeps the Linux desktop branches on Linux, where only run time knows the desktop', () => {
+    expect(resolveForTarget(desktops, 'linux')).toBe('{platform, select, linuxKde {Wastebin} other {Trash}}')
+    expect(resolveForTarget(desktops, 'macos')).toBe('Trash')
+  })
+
+  it('serves collapsed catalogs and manifest for a target, and full blocks without one', async () => {
+    write('sv', 'settings.json', { 'settings.appearance.language.label': block, 'x.y': block })
+    try {
+      expect((await evaluate(catalogModuleCode(root, 'sv', 'windows'))).default).toEqual({
+        'settings.appearance.language.label': 'Show in File Explorer',
+        'x.y': 'Show in File Explorer',
+      })
+      expect((await evaluate(catalogModuleCode(root, 'sv'))).default).toEqual({
+        'settings.appearance.language.label': block,
+        'x.y': block,
+      })
+      const manifest = await evaluate(manifestModuleCode(root, 'macos'))
+      expect((manifest.manifestMessages as Record<string, Record<string, string>>).sv).toEqual({
+        'settings.appearance.language.label': 'Show in Finder',
+      })
+    } finally {
+      rmSync(join(root, 'sv'), { recursive: true })
+    }
+  })
+
+  it('targets only a release Tauri build, so dev, Vitest, the demo, E2E, and debug builds keep every branch', () => {
+    const release = { TAURI_ENV_PLATFORM: 'darwin', TAURI_ENV_DEBUG: 'false' }
+    expect(copyTargetFor('build', release)).toBe('macos')
+    expect(copyTargetFor('build', { TAURI_ENV_PLATFORM: 'windows' })).toBe('windows')
+    expect(copyTargetFor('build', { TAURI_ENV_PLATFORM: 'linux' })).toBe('linux')
+    expect(copyTargetFor('serve', release)).toBeNull()
+    expect(copyTargetFor('build', {})).toBeNull()
+    expect(copyTargetFor('build', { ...release, TAURI_ENV_DEBUG: 'true' })).toBeNull()
+    expect(copyTargetFor('build', { ...release, CMDR_DEMO_BUILD: '1' })).toBeNull()
+    expect(copyTargetFor('build', { ...release, CMDR_E2E_BUILD: '1' })).toBeNull()
+    expect(copyTargetFor('build', { TAURI_ENV_PLATFORM: 'android' })).toBeNull()
   })
 })

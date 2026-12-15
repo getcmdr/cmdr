@@ -1,16 +1,16 @@
 {
   "$comment": "Baseline for the desktop-bundle-size check (warn-only). Measures the SvelteKit output the Tauri app embeds, built fresh into a private dir so it never touches apps/desktop/build/. Asset names are content-hash-normalized (chunks/AbC12345.js → chunks/*.js) so rebuilds compare stably. A local run ratchets totalBytes down when the bundle shrinks. Raising it is FINE without asking, unlike most allowlists here: delete this file and run `pnpm check desktop-bundle-size` to regenerate. The warn at the moment of growth is the signal; the number is only a record of where the bundle stands.",
-  "totalBytes": 17456854,
+  "totalBytes": 15353446,
   "topAssets": {
-    "_app/immutable/assets/0.*.css": 101307,
-    "_app/immutable/assets/13.*.css": 38851,
-    "_app/immutable/assets/7.*.css": 185607,
-    "_app/immutable/chunks/*.js": 14922947,
-    "_app/immutable/nodes/12.*.js": 31579,
-    "_app/immutable/nodes/13.*.js": 228163,
-    "_app/immutable/nodes/15.*.js": 94525,
-    "_app/immutable/nodes/2.*.js": 160709,
-    "_app/immutable/nodes/7.*.js": 1412861,
-    "_app/immutable/nodes/8.*.js": 52599
+    "_app/immutable/assets/0.*.css": 101547,
+    "_app/immutable/assets/13.*.css": 39925,
+    "_app/immutable/assets/7.*.css": 185455,
+    "_app/immutable/chunks/*.js": 12790977,
+    "_app/immutable/nodes/12.*.js": 31663,
+    "_app/immutable/nodes/13.*.js": 232704,
+    "_app/immutable/nodes/15.*.js": 102179,
+    "_app/immutable/nodes/2.*.js": 160885,
+    "_app/immutable/nodes/7.*.js": 1425706,
+    "_app/immutable/nodes/8.*.js": 52606
   }
 }
