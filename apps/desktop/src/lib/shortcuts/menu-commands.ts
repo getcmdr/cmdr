@@ -39,9 +39,9 @@ export const menuCommands = [
   'queue.show',
   // View > Operation log (default ⌥⌘L; registered so a custom binding syncs its accelerator)
   'log.operationLog',
-  // View > Suggested ops (no default; registered so a binding the user adds syncs its accelerator)
+  // View > Suggested ops (default ⇧F10 on macOS, none elsewhere; registered so a custom binding syncs its accelerator)
   'suggestedOps.show',
-  // View > Ask Cmdr (default ⌥⌘A; registered so a custom binding syncs its accelerator)
+  // View > Ask Cmdr (default F10 on macOS, then ⌥⌘A; registered so a custom binding syncs its accelerator)
   'askCmdr.toggle',
   // Edit menu (custom MenuItems; the focus-routed dispatch exception in
   // handle_menu_event doesn't change that their accelerators sync generically).

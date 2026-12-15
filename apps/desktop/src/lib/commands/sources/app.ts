@@ -291,25 +291,27 @@ export const appCommands: CommandSource[] = [
     descriptionKey: 'commands.editUndo.description',
   },
   {
-    // No default shortcut. The indicator in the status corner is the everyday way in, and the
-    // suggestions wait indefinitely, so this isn't a key anyone reaches for mid-task; a user
-    // who wants one can bind it.
+    // ⇧F10 on macOS, beside Ask Cmdr's F10: the AI actions share one key (David, #1930). Off
+    // macOS ⇧F10 is the context-menu key (`file.contextMenu`), so there's no default there.
     id: 'suggestedOps.show',
     nameKey: 'commands.suggestedOpsShow.label',
     scope: 'App',
     showInPalette: true,
-    shortcuts: sameOnAll(),
+    shortcuts: macOnly('⇧F10'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.suggestedOpsShow.description',
   },
   {
-    // Default ⌘⌥A ("A for Ask"). Command-then-Option order (⌘⌥), matching what
-    // `formatKeyCombo` emits; macOS still renders it ⌥⌘A in the native menu.
+    // F10 on macOS opens the rail, or focuses it when it's open (`openOrFocusRail`, #1930). ⌘⌥A
+    // ("A for Ask") stays as the second key, because many Macs send a media key for F10 unless
+    // Fn is held. Command-then-Option order (⌘⌥), matching what `formatKeyCombo` emits; macOS
+    // still renders it ⌥⌘A. Off macOS F10 reaches the menu bar (Windows' hidden bar, GNOME's
+    // main-menu button), so it stays Ctrl+Shift+K there.
     id: 'askCmdr.toggle',
     nameKey: 'commands.askCmdrToggle.label',
     scope: 'App',
     showInPalette: true,
-    shortcuts: { macos: ['⌘⌥A'], windows: ['Ctrl+Shift+K'], linux: ['Ctrl+Shift+K'] },
+    shortcuts: { macos: ['F10', '⌘⌥A'], windows: ['Ctrl+Shift+K'], linux: ['Ctrl+Shift+K'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.askCmdrToggle.description',
     status: getBadgeStatus('ask-cmdr'),

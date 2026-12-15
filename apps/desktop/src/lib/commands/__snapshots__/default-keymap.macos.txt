@@ -19,8 +19,8 @@ help.whatsNew
 feedback.send	
 log.operationLog	⌘⌥L
 edit.undo	⌘Z
-suggestedOps.show	
-askCmdr.toggle	⌘⌥A
+suggestedOps.show	⇧F10
+askCmdr.toggle	F10, ⌘⌥A
 search.open	⌘F, ⌥F7
 nav.goToPath	⌘G, ⌘⇧G
 favorites.add	

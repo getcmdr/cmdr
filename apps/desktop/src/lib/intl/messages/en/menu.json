@@ -382,7 +382,7 @@
   },
   "menu.view.askCmdr": "Ask Cmdr",
   "@menu.view.askCmdr": {
-    "description": "VERB phrase (imperative). Opens the built-in AI assistant panel, where the user types a request in their own words (⌥⌘A). ❗ \"Cmdr\" is the product name and must stay verbatim with its capital C. \"Ask\" is the verb, addressed to the app."
+    "description": "VERB phrase (imperative). Opens the built-in AI assistant panel, where the user types a request in their own words (F10, or ⌥⌘A). ❗ \"Cmdr\" is the product name and must stay verbatim with its capital C. \"Ask\" is the verb, addressed to the app."
   },
   "menu.sort.name": "Name",
   "@menu.sort.name": {

@@ -19,8 +19,8 @@ macos	help.viewDebugLog
 macos	help.accessibility	
 macos	queue.show	⌘⌥Q
 macos	log.operationLog	⌘⌥L
-macos	suggestedOps.show	
-macos	askCmdr.toggle	⌘⌥A
+macos	suggestedOps.show	⇧F10
+macos	askCmdr.toggle	F10
 macos	edit.undo	⌘Z
 macos	edit.cut	⌘X
 macos	edit.copy	⌘C

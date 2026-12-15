@@ -160,17 +160,37 @@ export function closeRail(): void {
   returnFocusToPane()
 }
 
-export function toggleRail(): void {
-  if (askCmdrState.open) {
-    closeRail()
-  } else {
+/**
+ * The `askCmdr.toggle` command (F10 on macOS, and ⌥⌘A): open a closed rail, focus an open one,
+ * and leave a focused one alone, so the key is a fast "go to Ask Cmdr" that never closes
+ * anything (David, #1930). Closing is the rail's close button, ⌘W while it has focus, and Escape
+ * hands focus back to the pane.
+ */
+export function openOrFocusRail(): void {
+  if (!askCmdrState.open) {
     void openRail()
+    return
   }
+  if (explorerState.getRailFocused()) return
+  explorerState.setRailFocused(true)
+  // The composer takes it; behind a gate there's no composer, and the rail takes it itself.
+  requestComposerFocus()
 }
 
 /** Mark the rail as holding focus (the composer gained it). */
 export function markRailFocused(): void {
   explorerState.setRailFocused(true)
+}
+
+/**
+ * Focus left an element in `rail` for `next`. Clears the rail-focused flag when `next` is an
+ * element outside the rail (a click into a pane, a dialog, the palette), so ⌘W and the File
+ * menu's gate stop treating the rail as focused. A `null` `next` keeps the flag: the window lost
+ * focus (it comes back to the rail), or a removed control dropped it to `<body>` (the rail's own
+ * handlers put it back). A return trip to the rail sets the flag again through its `focusin`.
+ */
+export function noteRailFocusOut(rail: Element, next: EventTarget | null): void {
+  if (next instanceof Node && !rail.contains(next)) explorerState.setRailFocused(false)
 }
 
 /** Return focus from the rail to the dual-pane explorer, on the focused pane's list (the Esc affordance). */

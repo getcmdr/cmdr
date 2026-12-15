@@ -620,14 +620,14 @@ pub const MENU_BAR: &[BarMenu] = &[
                 "menu.view.operationLog",
                 split("Cmd+Alt+L", "Ctrl+Shift+L", "Ctrl+Shift+L"),
             ),
-            // No default: the status-corner indicator is the everyday way in, and a suggestion waits
-            // indefinitely, so this isn't a key anyone reaches for mid-task. A user who wants one
-            // binds it.
-            item(SUGGESTED_OPS_ID, "menu.view.suggestedOps", NONE),
+            // The AI actions share F10 on macOS (#1930). Off macOS, F10 reaches the menu bar and
+            // Shift+F10 is the context-menu key, so suggestions have no default there and Ask
+            // Cmdr keeps Ctrl+Shift+K.
+            item(SUGGESTED_OPS_ID, "menu.view.suggestedOps", macos("Shift+F10")),
             item(
                 ASK_CMDR_ID,
                 "menu.view.askCmdr",
-                split("Cmd+Alt+A", "Ctrl+Shift+K", "Ctrl+Shift+K"),
+                split("F10", "Ctrl+Shift+K", "Ctrl+Shift+K"),
             ),
         ],
     ),

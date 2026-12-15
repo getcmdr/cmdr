@@ -527,8 +527,8 @@ registry lives below `commands/` rather than inside the chat command.
   filter and the viewer's search bar follow: a typed search clears first, and Escape in an empty box closes the panel.
   The rename field's own Escape claims the key, so that press only cancels the rename. Closing the whole rail closes the
   panel too: `AskCmdrRail` calls `dismissSessions` (`closeSessions` minus the composer focus, since the pane takes it)
-  as it unmounts, which every close path does (⌘⌥A, the close button, the error boundary). It's the rail's teardown and
-  not `closeRail` because the trigger can't import the sessions slice.
+  as it unmounts, which every close path does (⌘W while the rail has focus, the close button, the error boundary). It's
+  the rail's teardown and not `closeRail` because the trigger can't import the sessions slice.
 - **A thread the agent opened wears a `bot` glyph**, the same one the status corner shows while a wake thinks, in the
   list AND in search results (`ConversationSearchHit.origin` exists for that second half: a hit that lost the mark reads
   as a thread the user started and forgot). ❌ The test is `origin === 'notification'`, never "origin is not null": the
@@ -652,6 +652,10 @@ registry lives below `commands/` rather than inside the chat command.
     focus to its row.
   - "Load earlier" vanishes with the last page: the rail takes focus back. The watchdog's log names the cause of any
     leak ("… left the page while it had focus"), so a new one points at its component.
+- **The rail-focused flag follows real focus.** The rail's `focusin` sets it; its `focusout` to an element OUTSIDE the
+  rail (a click into a pane, a dialog, the palette) clears it (`noteRailFocusOut`). A focusout to nowhere keeps it: the
+  window lost focus, or a removed control dropped it to `<body>`. Without the clear, a click into a pane left the rail
+  "focused", so ⌘W closed the rail and the File menu's operations stayed greyed out.
 - **⌘W with the rail focused closes the rail**, not the pane's tab (#1931): the `tab.close` handler checks
   `getRailFocused()` first and calls `closeRail`. ❌ Not a rail keydown claim: macOS's native Close tab accelerator
   sends `execute-command tab.close` with no DOM keydown. Close tab stays enabled while the rail has focus (`enabled.rs`
@@ -674,8 +678,15 @@ nothing):
 - Its row in the View menu in `crates/cmdr-menu/src/bar.rs`.
 - `shortcuts-store.ts` `menuCommands`.
 
-The default is `⌘⌥A`, registered **Command-then-Option**: `⌥⌘`-order strings are native-menu-only, so writing the
-shortcut that way in the registry leaves it unmatched. `ask-cmdr-shortcut.test.ts` pins all of it.
+The defaults on macOS are `F10`, then `⌘⌥A` (many Macs send a media key for F10 unless Fn is held); Windows and Linux
+keep `Ctrl+Shift+K`, because F10 reaches the menu bar there. `⌘⌥A` is registered **Command-then-Option**: `⌥⌘`-order
+strings are native-menu-only, so writing the shortcut that way in the registry leaves it unmatched.
+`ask-cmdr-shortcut.test.ts` pins all of it. AI suggestions (`suggestedOps.show`) sits beside it on `⇧F10`, macOS only:
+off macOS `⇧F10` is the context-menu key (decided by David, #1930).
+
+**It opens or focuses, never closes** (`openOrFocusRail`): a closed rail opens, an open one that lost focus takes it
+(the composer, or the rail itself behind a gate), and a focused one is left alone. The command is a fast "go to Ask
+Cmdr"; closing is the close button, or ⌘W while the rail has focus. Test: `ask-cmdr-rail-focus.test.ts`.
 
 ## Window growth (panes keep their size)
 

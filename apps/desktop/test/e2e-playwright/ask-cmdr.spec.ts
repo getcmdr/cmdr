@@ -1,6 +1,6 @@
 /**
  * E2E for the beta "Ask Cmdr" chat rail: it toggles open from BOTH the View menu item and
- * the ⌘⌥A keyboard shortcut (with the BETA badge), focuses the composer on open and
+ * its keyboard shortcut (with the BETA badge), focuses the composer on open and
  * returns focus to the panes on Escape, streams a reply end-to-end, and shows a tool-running turn the
  * same live and after reopening its thread.
  *
@@ -8,7 +8,7 @@
  * `CMDR_E2E_ASK_CMDR_FAKE=1`; see the e2e-playwright check + commands/agent.rs), so the
  * reply text is fixed and no provider is needed. The menu path uses `dispatchMenuCommand`
  * (native menu → execute-command); the shortcut path dispatches a real keydown through
- * `handleGlobalKeyDown` → `lookupCommand('⌘⌥A')` → the `askCmdr.toggle` handler.
+ * `handleGlobalKeyDown` → `lookupCommand` (F10 on macOS) → the `askCmdr.toggle` handler.
  */
 
 import { waitBudget } from './wait-budget.js'
@@ -48,7 +48,7 @@ function paneFocused(page: TauriPage): Promise<boolean> {
   )
 }
 
-/** Dispatches Ask Cmdr's default key on this OS (⌘⌥A on macOS, Ctrl+Shift+K elsewhere). */
+/** Dispatches Ask Cmdr's first default key on this OS (F10 on macOS, Ctrl+Shift+K elsewhere). */
 function pressToggleShortcut(page: TauriPage): Promise<void> {
   return page.evaluate(
     `document.dispatchEvent(new KeyboardEvent('keydown', ${keyEventInit(defaultKeyInit('askCmdr.toggle'))}))`,

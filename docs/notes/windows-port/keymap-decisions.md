@@ -77,7 +77,8 @@ Registry order, primary key first. W = Windows, L = Linux. Only commands that ex
   lives. Redo stays predefined, since there's no file redo. Its own command (not a second key on Operation log) because
   the menu row and the key must tell "undo here" from "open the log", which one command id can't. Out of the palette,
   where its input would take the text undo.
-- `askCmdr.toggle` (Ask Cmdr): macOS `⌘⌥A`; W `Ctrl+Shift+K`; L `Ctrl+Shift+K`. No Ctrl+Alt letter.
+- `askCmdr.toggle` (Ask Cmdr): macOS `F10`, then `⌘⌥A`; W `Ctrl+Shift+K`; L `Ctrl+Shift+K`. No Ctrl+Alt letter. F10
+  stays macOS-only: it reaches the menu bar on Windows and Linux.
 - `view.briefMode` (Switch to Brief view): macOS `⌘2`; W `Ctrl+F1`, `Ctrl+2`; L `Ctrl+2`, `Ctrl+F1`. TC's key; Linux
   keeps `Ctrl+2` first because KDE and Xfce take `Ctrl+F1`.
 - `view.fullMode` (Switch to Full view): macOS `⌘1`; W `Ctrl+F2`, `Ctrl+1`; L `Ctrl+1`, `Ctrl+F2`. Same.

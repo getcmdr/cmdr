@@ -30,6 +30,7 @@
         loadOlderMessages,
         markRailFocused,
         newChatShortcutText,
+        noteRailFocusOut,
         openNewChat,
         setRailWidth,
         stopStreaming,
@@ -133,6 +134,15 @@
     // focusable ancestor it drops focus to `<body>`, where the keyboard reaches nothing.
     let railElement = $state<HTMLElement | null>(null)
 
+    // A focus request (`openOrFocusRail`, New chat) lands on the composer. Behind a gate there's no
+    // composer, so the rail takes it, keeping focus where the rail-focused flag says it is.
+    $effect(() => {
+        dependOn(askCmdrState.composerFocusRequest)
+        if (chatting) return
+        const rail = railElement
+        untrack(() => rail?.focus())
+    })
+
     const newChatShortcut = $derived(newChatShortcutText())
 
     // Left-edge resize: dragging left widens (the rail hugs the right edge).
@@ -160,6 +170,9 @@
     tabindex="-1"
     bind:this={railElement}
     onfocusin={markRailFocused}
+    onfocusout={(event) => {
+        noteRailFocusOut(event.currentTarget, event.relatedTarget)
+    }}
 >
     <div
         class="resize-handle"

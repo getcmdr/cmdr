@@ -66,6 +66,7 @@ vi.mock('./ask-cmdr-trigger.svelte', () => ({
   sendMessage: vi.fn(),
   stopStreaming: vi.fn(),
   markRailFocused: vi.fn(),
+  noteRailFocusOut: vi.fn(),
   returnFocusToPane: vi.fn(),
   addAttachments: vi.fn(),
   removeAttachment: vi.fn(),
