@@ -778,6 +778,30 @@
       "valueKind": "color"
     },
     {
+      "cssToken": "--color-pane-text-muted",
+      "input": "--theme-house-pane-text-muted",
+      "key": "house-pane-text-muted",
+      "public": false,
+      "type": "color",
+      "valueKind": "color"
+    },
+    {
+      "cssToken": "--color-pane-text-muted",
+      "input": "--theme-house-pane-text-muted-ic",
+      "key": "house-pane-text-muted-ic",
+      "public": false,
+      "type": "color",
+      "valueKind": "color"
+    },
+    {
+      "cssToken": "--color-pane-text-muted",
+      "input": "--theme-house-pane-text-muted-ic-dark",
+      "key": "house-pane-text-muted-ic-dark",
+      "public": false,
+      "type": "color",
+      "valueKind": "color"
+    },
+    {
       "cssToken": "--color-pane-text-quiet",
       "input": "--theme-house-pane-text-quiet",
       "key": "house-pane-text-quiet",

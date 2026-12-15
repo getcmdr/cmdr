@@ -99,7 +99,7 @@ func TestTheTierGatesComponentRules(t *testing.T) {
 
 // The pane's muted text is a row role under themes, and only there: the
 // house look's own muted text misses it today (#1872).
-func TestTheMutedPaneTextIsARowRoleUnderThemesOnly(t *testing.T) {
+func TestTheMutedPaneTextIsARowRoleInEveryLook(t *testing.T) {
 	house := mustLoadResolvedThemes(t)[themeTierHouseID]
 	inputs := onCanvas(house, "text-muted")
 	tier := runTier(t, map[string]resolvedTheme{themeTierHouseID: house, "invisible-muted": {Appearance: "system", Inputs: inputs}})
@@ -110,10 +110,20 @@ func TestTheMutedPaneTextIsARowRoleUnderThemesOnly(t *testing.T) {
 	if !caught {
 		t.Error("a theme whose muted text is its canvas passed the row matrix")
 	}
+	// The house look is gated too (#1872): its muted text clears AA on every row bg,
+	// the purple-accent cursor on a brown tint included.
+	checked := false
 	for _, f := range NewAnalyzer(loadHouseCascade(t).Table(HouseLook)).AnalyzeRowStates() {
-		if strings.Contains(f.Selector, "color-pane-text-muted") {
-			t.Fatalf("the house look's row matrix checks %s", f.Selector)
+		if !strings.Contains(f.Selector, "color-pane-text-muted") {
+			continue
 		}
+		checked = true
+		if !f.IsPassing {
+			t.Errorf("the house muted text fails %s in %s: %.2f", f.Selector, f.Mode, f.Ratio)
+		}
+	}
+	if !checked {
+		t.Error("the house look's row matrix doesn't check the muted pane text")
 	}
 }
 

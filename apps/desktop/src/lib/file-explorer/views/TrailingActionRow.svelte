@@ -68,14 +68,25 @@
     .trailing-icon {
         display: inline-flex;
         flex-shrink: 0;
-        color: var(--color-text-tertiary);
+        color: var(--color-pane-text-muted);
     }
 
     .trailing-label {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        color: var(--color-text-tertiary);
+        color: var(--color-pane-text-muted);
         font-style: italic;
     }
+
+    /* A custom theme's cursor text on the focused cursor row, as `FullList`'s muted cells take it
+       (`src/app-file-list.css`). The house look leaves the token unset, so the fallback paints. */
+    /* stylelint-disable declaration-property-value-disallowed-list -- unset in the house look; the fallback is the house color */
+    :global(.full-list-container.is-focused) .trailing-row.is-under-cursor .trailing-icon,
+    :global(.full-list-container.is-focused) .trailing-row.is-under-cursor .trailing-label,
+    :global(.brief-list-container.is-focused) .trailing-row.is-under-cursor .trailing-icon,
+    :global(.brief-list-container.is-focused) .trailing-row.is-under-cursor .trailing-label {
+        color: var(--color-cursor-fg, var(--color-pane-text-muted));
+    }
+    /* stylelint-enable declaration-property-value-disallowed-list */
 </style>

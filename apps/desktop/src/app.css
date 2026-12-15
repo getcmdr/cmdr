@@ -145,9 +145,14 @@
   --color-pane-base-bg: var(--color-bg-primary);
   /* File names, and any default-colored text on the pane canvas. */
   --color-pane-fg: var(--color-text-primary);
-  /* Muted text on the pane: Full's extension, folder size, and date cells, and the size and
-     date tiers under their None palettes. */
-  --color-pane-text-muted: var(--color-text-secondary);
+  /* Muted text on the pane: Full's extension, folder size, and date cells, the size and date
+     tiers under their None palettes, and the trailing action row. A fifth of the way from
+     `--color-text-secondary` to `--color-text-primary` (#595959 in light): the plain #666666
+     falls under AA on the focused cursor row with a purple accent on a tinted pane (3.8:1 on
+     brown) and on brown's striped rows. #595959 clears 4.66:1 on the worst row bg. The mix
+     follows every variant block (dark, Increase contrast, forced colors) with no copied hex;
+     gated by the contrast checker's row matrix (`rowMutedTextRoles`). */
+  --color-pane-text-muted: color-mix(in srgb, var(--color-text-secondary) 80%, var(--color-text-primary));
   /* Hidden and restricted names on the pane (`FullList`, `BriefList`). */
   --color-pane-text-quiet: var(--color-text-quiet);
   /* The unfocused pane's cursor fill (`app-file-list.css`). The transfer tree and the
@@ -514,11 +519,12 @@
   --color-size-gb: #c01e1e;
   --color-size-tb: #7a30b0;
 
-  /* === Size tier colors: selected state (gold depth progression) === */
-  --color-size-bytes-selected: color-mix(in srgb, var(--color-text-secondary) 40%, var(--color-selection-fg));
-  --color-size-kb-selected: color-mix(in srgb, var(--color-text-secondary) 25%, var(--color-selection-fg));
-  --color-size-mb-selected: color-mix(in srgb, var(--color-text-secondary) 15%, var(--color-selection-fg));
-  --color-size-gb-selected: color-mix(in srgb, var(--color-text-secondary) 5%, var(--color-selection-fg));
+  /* === Size tier colors: selected state (gold depth progression) ===
+     The pane's muted text mixed into the selection color, like the theme sheet's. */
+  --color-size-bytes-selected: color-mix(in srgb, var(--color-pane-text-muted) 40%, var(--color-selection-fg));
+  --color-size-kb-selected: color-mix(in srgb, var(--color-pane-text-muted) 25%, var(--color-selection-fg));
+  --color-size-mb-selected: color-mix(in srgb, var(--color-pane-text-muted) 15%, var(--color-selection-fg));
+  --color-size-gb-selected: color-mix(in srgb, var(--color-pane-text-muted) 5%, var(--color-selection-fg));
   --color-size-tb-selected: var(--color-selection-fg);
 
   /* === Date age tier colors ===

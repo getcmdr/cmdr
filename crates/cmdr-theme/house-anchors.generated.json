@@ -335,6 +335,31 @@
         "reads": ["pane-text", "text"]
       }
     },
+    "house-pane-text-muted": {
+      "token": "--color-pane-text-muted",
+      "light": {
+        "value": "#595959ff",
+        "reads": ["text-muted"]
+      },
+      "dark": {
+        "value": "#c9c9c9ff",
+        "reads": ["text-muted"]
+      }
+    },
+    "house-pane-text-muted-ic": {
+      "token": "--color-pane-text-muted",
+      "light": {
+        "value": "#474747ff",
+        "reads": ["pane-text", "pane-text-muted", "text", "text-muted"]
+      }
+    },
+    "house-pane-text-muted-ic-dark": {
+      "token": "--color-pane-text-muted",
+      "dark": {
+        "value": "#dcdcdcff",
+        "reads": ["pane-text", "pane-text-muted", "text", "text-muted"]
+      }
+    },
     "house-pane-text-quiet": {
       "token": "--color-pane-text-quiet",
       "dark": {

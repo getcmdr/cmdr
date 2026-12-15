@@ -151,9 +151,10 @@ rule with a reason. The row's own color (names) is the shared rule in `src/app-f
 `.col-ext`, `.size-dir`, the `≥` prefix, `.col-git`, and the five size tiers at it, and the existing "full-strength
 under the cursor" rules (restricted cells, age-tinted dates) fall back to `--color-pane-fg`. A new colored cell on the
 row needs the same fallback rule, or a theme's cursor bar shows it in its own color. Full's muted cells (extension,
-folder size, `≥`, date) read `--color-pane-text-muted`, and its container re-points the size and date tiers to it under
-the None palettes, so a theme's panes keep their own muted text (`docs/design-system.md` § Pane surfaces). Status glyphs
-(paused, mismatch, the accent indicator) keep their meaning colors. Token map: `docs/design-system.md` § Pane surfaces.
+folder size, `≥`, date) and the trailing action row read `--color-pane-text-muted`, and its container re-points the size
+and date tiers to it under the None palettes, so a theme's panes keep their own muted text (`docs/design-system.md` §
+Pane surfaces). Status glyphs (paused, mismatch, the accent indicator) keep their meaning colors. Token map:
+`docs/design-system.md` § Pane surfaces.
 
 Don't move the per-view cascade into a row component either: that's ~50 component instances per frame on the app's
 hottest render path.

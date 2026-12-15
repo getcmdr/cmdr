@@ -255,7 +255,6 @@ func (r *ThemeTierResult) analyzeTheme(house *Cascade, sheet *ThemeSheet, id str
 	for _, look := range themeTierLooks {
 		a := NewAnalyzer(themed.Table(look))
 		a.modes = modes
-		a.themed = true
 		if theme.setsAccent() {
 			a.accents = []AccentVariant{{Name: "theme", IsDefault: true}}
 		}

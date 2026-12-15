@@ -61,15 +61,16 @@ text color and the background are set on different selectors — cases the walke
 
 - **Row state matrix** (`row_state_matrix.go`): the file-list's selected-row text colors (`--color-selection-fg` and the
   `--color-size-*-selected` mixes, on `.is-selected` descendants) and its unselected-row text colors (today:
-  `--color-pane-text-quiet`, shared by the hidden-entry dim and the TCC-restricted row treatment) are both set on a
-  descendant selector while the row bg is set elsewhere (the pane, the stripe rule, or the cursor rules). The
-  synthesizer composites the bg the row will actually render with — pane tint × stripe × cursor state × accent variant —
-  and pairs each text role in `rowRoleGroups` against it. It sweeps twice: the default look, and the macOS Increase
-  contrast look (the `html.increase-contrast` token blocks, which raise the pane tints to 15% / 25% and deepen the light
-  reds); the tint share comes from `--pane-tint-fg-pct`, never a constant. About 2000 pairs evaluated;
-  worst-case-per-(role, mode, tint, variant, tier) reported, the Increase contrast ones tagged `[increase-contrast]`.
-  Mirrors the selection-fg cascade in `app.css` (primary → cursor → fallback) for selected roles, so the synthesizer's
-  verdict matches what the runtime actually paints.
+  `--color-pane-text-quiet`, shared by the hidden-entry dim and the TCC-restricted row treatment, and
+  `--color-pane-text-muted`, the sizes and dates) are both set on a descendant selector while the row bg is set
+  elsewhere (the pane, the stripe rule, or the cursor rules). The synthesizer composites the bg the row will actually
+  render with — pane tint × stripe × cursor state × accent variant — and pairs each text role in `rowRoleGroups` against
+  it. It sweeps twice: the default look, and the macOS Increase contrast look (the `html.increase-contrast` token
+  blocks, which raise the pane tints to 15% / 25% and deepen the light reds); the tint share comes from
+  `--pane-tint-fg-pct`, never a constant. About 2000 pairs evaluated; worst-case-per-(role, mode, tint, variant, tier)
+  reported, the Increase contrast ones tagged `[increase-contrast]`. Mirrors the selection-fg cascade in `app.css`
+  (primary → cursor → fallback) for selected roles, so the synthesizer's verdict matches what the runtime actually
+  paints.
 - **Dropdown ancestor-bg matrix** (`dropdown_states.go`): hand-listed `(descendant-text-var, ancestor-bg-var)` tuples
   for cases where bg comes from an ancestor selector and `[data-highlighted]` (the dropdown options today; designed for
   easy extension). Runs every entry against the accent matrix + both modes. Each tuple supports a `FgExpr` / `BgExpr`
@@ -296,10 +297,10 @@ Gated at AA, component pairs included; the APCA floor stays the house look's (bu
 `crates/cmdr-theme/DETAILS.md` § Design decisions). A failure is fixed in the built-in's TOML, a sheet formula,
 completion, or the component (one reading a token the theme layer doesn't derive), never by an exemption.
 
-The row-state matrix runs one role for themes only (`rowRoleGroup.themesOnly`, set by the tier's `Analyzer.themed`): the
-pane's muted text, `--color-pane-text-muted` (sizes, dates, extensions), on every row bg, the focused cursor included,
-where a theme's `cursor-text` takes over (`cursorText`). The house look's own muted text misses it on the focused cursor
-and tinted panes (#1872), and this tier doesn't move house pixels.
+The row-state matrix's muted role, `--color-pane-text-muted` (sizes, dates, extensions, the trailing action row), runs
+for the house look and every theme alike, on every row bg, the focused cursor included, where a theme's `cursor-text`
+takes over (`cursorText`). The house value is a mix toward the primary text because the plain `#666666` fell under AA on
+the purple-accent cursor over a tint (3.82:1 at worst, on brown; verified with this checker, 2026-12-15).
 
 The row matrix and the row marks read the pane twins, not the window tokens they alias: the quiet role is
 `--color-pane-text-quiet`, the stripe `--color-pane-stripe`, and the unfocused cursor fill

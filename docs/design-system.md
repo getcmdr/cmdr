@@ -252,11 +252,13 @@ contrast, the Windows look) with no entry of its own. A new pane surface reads t
   (`volume-tint.svelte.ts`, `FilePane`'s `--color-pane-bg`).
 - `--color-pane-fg` (= `--color-text-primary`): file names and any default-colored text on the canvas (`FilePane`'s
   `.content`), plus the full-strength text a cursor row returns to (restricted rows, age-tinted dates).
-- `--color-pane-text-muted` (= `--color-text-secondary`): Full's extension, folder size, `≥` prefix, and date cells,
-  plus the size and date tiers under their None palettes (`FullList` re-points those tiers on its container). Under a
-  theme that colors its panes it's completion's `pane-text-muted` (the pane text stepped toward the pane canvas,
+- `--color-pane-text-muted` (`--color-text-secondary` a fifth of the way to `--color-text-primary`, `#595959` in light,
+  so it clears AA on the focused cursor over a tinted pane): Full's extension, folder size, `≥` prefix, and date cells,
+  the trailing action row, the size and date tiers under their None palettes (`FullList` re-points those tiers on its
+  container), and the mix inside the selected-row size tiers (`--color-size-*-selected`). Under a theme that colors its
+  panes it's completion's `pane-text-muted` (the pane text stepped toward the pane canvas,
   `crates/cmdr-theme/DETAILS.md` § Completion), lifted by Increase contrast as the window's is; a theme that colors
-  neither keeps the window's muted text exactly.
+  neither keeps the window's muted text exactly (house anchors give the house inputs the house mix).
 - `--color-pane-text-quiet` (= `--color-text-quiet`): hidden and restricted names (`FullList`, `BriefList`).
   `TypeToJumpIndicator` and the sidebar keep the window's token: they sit on the window's surfaces.
 - `--color-pane-cursor-inactive` (= `--color-cursor-inactive`): the unfocused pane's cursor fill (`app-file-list.css`).

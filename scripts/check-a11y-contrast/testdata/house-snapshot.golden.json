@@ -686,10 +686,10 @@
     "color-pane-text-muted": {
       "switches": ["increase-contrast"],
       "values": {
-        "dark": "#c4c4c4ff",
-        "dark+increase-contrast": "#d9d9d9ff",
-        "light": "#666666ff",
-        "light+increase-contrast": "#4f4f4fff"
+        "dark": "#c9c9c9ff",
+        "dark+increase-contrast": "#dcdcdcff",
+        "light": "#595959ff",
+        "light+increase-contrast": "#474747ff"
       }
     },
     "color-pane-text-quiet": {
@@ -809,14 +809,14 @@
     "color-size-bytes-selected": {
       "switches": ["increase-contrast", "size-colors"],
       "values": {
-        "dark": "#e7aeaeff",
-        "dark+increase-contrast": "#f0b7b7ff",
-        "dark+increase-contrast+size-colors=app": "#f0b7b7ff",
+        "dark": "#e9b0b0ff",
+        "dark+increase-contrast": "#f1b8b8ff",
+        "dark+increase-contrast+size-colors=app": "#f1b8b8ff",
         "dark+increase-contrast+size-colors=none": "#ffa0a0ff",
         "dark+size-colors=none": "#ffa0a0ff",
-        "light": "#a32929ff",
-        "light+increase-contrast": "#842020ff",
-        "light+increase-contrast+size-colors=app": "#842020ff",
+        "light": "#9e2424ff",
+        "light+increase-contrast": "#811c1cff",
+        "light+increase-contrast+size-colors=app": "#811c1cff",
         "light+increase-contrast+size-colors=none": "#a80000ff",
         "light+size-colors=none": "#cc0000ff"
       }
@@ -845,9 +845,9 @@
         "dark+increase-contrast+size-colors=app": "#fda3a3ff",
         "dark+increase-contrast+size-colors=none": "#ffa0a0ff",
         "dark+size-colors=none": "#ffa0a0ff",
-        "light": "#c70505ff",
-        "light+increase-contrast": "#a40404ff",
-        "light+increase-contrast+size-colors=app": "#a40404ff",
+        "light": "#c60404ff",
+        "light+increase-contrast": "#a30404ff",
+        "light+increase-contrast+size-colors=app": "#a30404ff",
         "light+increase-contrast+size-colors=none": "#a80000ff",
         "light+size-colors=none": "#cc0000ff"
       }
@@ -871,14 +871,14 @@
     "color-size-kb-selected": {
       "switches": ["increase-contrast", "size-colors"],
       "values": {
-        "dark": "#f0a9a9ff",
-        "dark+increase-contrast": "#f6aeaeff",
-        "dark+increase-contrast+size-colors=app": "#f6aeaeff",
+        "dark": "#f2aaaaff",
+        "dark+increase-contrast": "#f6afafff",
+        "dark+increase-contrast+size-colors=app": "#f6afafff",
         "dark+increase-contrast+size-colors=none": "#ffa0a0ff",
         "dark+size-colors=none": "#ffa0a0ff",
-        "light": "#b31a1aff",
-        "light+increase-contrast": "#921414ff",
-        "light+increase-contrast+size-colors=app": "#921414ff",
+        "light": "#af1616ff",
+        "light+increase-contrast": "#901212ff",
+        "light+increase-contrast+size-colors=app": "#901212ff",
         "light+increase-contrast+size-colors=none": "#a80000ff",
         "light+size-colors=none": "#cc0000ff"
       }
@@ -902,14 +902,14 @@
     "color-size-mb-selected": {
       "switches": ["increase-contrast", "size-colors"],
       "values": {
-        "dark": "#f6a5a5ff",
-        "dark+increase-contrast": "#f9a9a9ff",
-        "dark+increase-contrast+size-colors=app": "#f9a9a9ff",
+        "dark": "#f7a6a6ff",
+        "dark+increase-contrast": "#faa9a9ff",
+        "dark+increase-contrast+size-colors=app": "#faa9a9ff",
         "dark+increase-contrast+size-colors=none": "#ffa0a0ff",
         "dark+size-colors=none": "#ffa0a0ff",
-        "light": "#bd0f0fff",
-        "light+increase-contrast": "#9b0c0cff",
-        "light+increase-contrast+size-colors=app": "#9b0c0cff",
+        "light": "#bb0d0dff",
+        "light+increase-contrast": "#990b0bff",
+        "light+increase-contrast+size-colors=app": "#990b0bff",
         "light+increase-contrast+size-colors=none": "#a80000ff",
         "light+size-colors=none": "#cc0000ff"
       }

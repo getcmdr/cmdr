@@ -52,9 +52,6 @@ type Analyzer struct {
 	// AccentVariant, the house look's sweep.
 	modes   []Mode
 	accents []AccentVariant
-	// themed marks the theme tier's analyzers, which also run the passes
-	// gated for custom themes only (rowRoleGroup.themesOnly).
-	themed bool
 }
 
 // NewAnalyzer creates an Analyzer bound to a variable table.

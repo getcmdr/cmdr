@@ -51,7 +51,10 @@
   /* The pane's muted text: completion's step from the pane text toward the pane canvas,
      sized by how dark that canvas reads. A theme that colors neither keeps the window's
      muted text, which increase contrast lifts. */
-  --color-pane-text-muted: var(--theme-pane-text-muted, var(--color-text-secondary));
+  --color-pane-text-muted: var(
+    --theme-pane-text-muted,
+    var(--theme-house-pane-text-muted, var(--color-text-secondary))
+  );
   /* Pane twins: the window token's formula on the pane's text and canvas (see the header) */
   --color-pane-text-quiet: color-mix(
     in srgb,
@@ -390,10 +393,13 @@
   --color-text-secondary: color-mix(in srgb, var(--theme-text-muted), var(--theme-text) 36%);
   /* The same lift on the pane. Without pane keys both sides are the window's (lifted) muted
      text, so that's what shows; a pane with no text of its own lifts nothing. */
-  --color-pane-text-muted: color-mix(
-    in srgb,
-    var(--theme-pane-text-muted, var(--color-text-secondary)),
-    var(--theme-pane-text, var(--theme-pane-text-muted, var(--color-text-secondary))) 36%
+  --color-pane-text-muted: var(
+    --theme-house-pane-text-muted-ic,
+    color-mix(
+      in srgb,
+      var(--theme-pane-text-muted, var(--color-text-secondary)),
+      var(--theme-pane-text, var(--theme-pane-text-muted, var(--color-text-secondary))) 36%
+    )
   );
   --color-text-tertiary: var(--theme-text-faint, color-mix(in srgb, var(--theme-text-muted), var(--theme-text) 36%));
   --color-cursor-outline: var(--theme-cursor-outline, var(--color-pane-accent-pop));
@@ -465,10 +471,13 @@
   );
   --color-text-primary: color-mix(in srgb, var(--theme-text), white 32%);
   --color-text-secondary: color-mix(in srgb, var(--theme-text-muted), var(--theme-text) 84%);
-  --color-pane-text-muted: color-mix(
-    in srgb,
-    var(--theme-pane-text-muted, var(--color-text-secondary)),
-    var(--theme-pane-text, var(--theme-pane-text-muted, var(--color-text-secondary))) 84%
+  --color-pane-text-muted: var(
+    --theme-house-pane-text-muted-ic-dark,
+    color-mix(
+      in srgb,
+      var(--theme-pane-text-muted, var(--color-text-secondary)),
+      var(--theme-pane-text, var(--theme-pane-text-muted, var(--color-text-secondary))) 84%
+    )
   );
   --color-text-tertiary: var(--theme-text-faint, color-mix(in srgb, var(--theme-text-muted), var(--theme-text) 16%));
   /* No dim: a 25% tint lifts a saturated dark canvas (Retro blue's) so far that only the
