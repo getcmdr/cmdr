@@ -41,6 +41,9 @@ pub use list::{execute_list_suggestions, list_suggestions_schema};
 #[cfg(feature = "playwright-e2e")]
 pub(crate) use propose::propose_in_thread;
 pub use propose::{execute_propose_suggestions, propose_suggestions_schema};
+// The system prompt names this cap, and its test holds the two together.
+#[cfg(test)]
+pub(crate) use input::MAX_GROUPS;
 #[cfg(feature = "playwright-e2e")]
 pub(crate) use server::propose_server_in_thread;
 pub use server::{execute_propose_server, propose_server_schema};

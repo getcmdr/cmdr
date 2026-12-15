@@ -62,6 +62,11 @@
 //!   a step to ask about, name only destinations it has seen, and save the "where things
 //!   live" map to memory afterwards. A Downloads cleanup without these filed by folder NAME,
 //!   guessed an unseen photo destination, and saved nothing (#749),
+//! - **covering a whole cleanup**: every item in the named scope lands in a group, a question,
+//!   or "left alone because", everything decidable is staged that turn (past one call's
+//!   `MAX_GROUPS`, which the prompt names and a test holds equal), and the reply ends with a
+//!   coverage line in real counts. Without it a 195-item cleanup staged 20 and asked about the
+//!   rest (#1920),
 //! - **how to read an elided result again**, so a set-aside result is a re-fetch rather
 //!   than a gap the model fills in,
 //! - a short style note so replies match the app's friendly, concise voice.
@@ -674,6 +679,33 @@ mod tests {
         assert!(
             SYSTEM_PROMPT.contains("an inbox"),
             "ambiguous items need a default home other than staying put"
+        );
+    }
+
+    /// Asked to clean up a ~195-item Downloads folder (#1918), the model staged about 20 items
+    /// and turned the rest into questions, some of which its own reads could have settled.
+    /// Every item has to land somewhere, everything decidable goes out in the same turn (past
+    /// one call's group cap), and the reply ends with real counts.
+    #[test]
+    fn prompt_covers_every_item_of_a_cleanup_and_ends_with_a_coverage_line() {
+        assert!(
+            SYSTEM_PROMPT.contains("account for every item in the scope the user named"),
+            "a cleanup must cover the whole scope, not a sample of it"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains(&format!(
+                "propose_suggestions takes up to {} groups per call",
+                crate::tools::suggestions::MAX_GROUPS
+            )),
+            "the cap the prompt names must be the tool's own"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("Ask only what reading the files can't settle"),
+            "questions are for what only the user knows"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("End the reply with a coverage line"),
+            "the reply must show its own coverage"
         );
     }
 

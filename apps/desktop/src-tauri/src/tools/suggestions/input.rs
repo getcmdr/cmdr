@@ -36,7 +36,7 @@ use crate::location::same_share::Via;
 use crate::tools::read::expand_tilde;
 
 /// How many groups one call may propose: a sweep is what the user reads in one sitting.
-pub(super) const MAX_GROUPS: usize = 16;
+pub(crate) const MAX_GROUPS: usize = 16;
 /// How many paths one group may name explicitly. Past this a selector is the answer, and
 /// the tool description says so — a list the model can't hold is one it starts inventing.
 pub(super) const MAX_PATHS: usize = 200;
