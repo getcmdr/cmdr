@@ -95,7 +95,8 @@ pub enum VirtualGitPath {
     /// `.git/<category>/<ref>` – a specific ref / sha / stash entry.
     Ref(Cat, String),
     /// `.git/<category>/<ref>/<sub_path>` – a sub-path inside a ref's tree.
-    /// `sub_path` uses forward slashes, never starts with `/`.
+    /// `sub_path` uses forward slashes, never starts with `/`, and is SPELLED: each name its
+    /// app spelling (bytes alphabet), decoded to git's bytes only at the tree walk.
     RefTree(Cat, String, String),
 }
 
@@ -152,7 +153,7 @@ pub fn classify_in(repos: &RepoCache, path: &AppPath) -> Option<(VirtualGitPath,
 }
 
 /// Splits a path at its first `.git` name: the worktree root (the names before it, under the
-/// path's own root) and the names after it, each as the text git holds. `<root>/.git` itself
+/// path's own root) and the names after it, each SPELLED (its app spelling). `<root>/.git` itself
 /// answers no names after.
 ///
 /// `None` with no `.git`, and for a path with no canonical twin (no app path a door makes
@@ -168,22 +169,16 @@ fn split_app_at_dot_git(path: &AppPath) -> Option<(AppPathBuf, Vec<String>)> {
         }
         worktree_root = worktree_root.join(AppName::from_app_spelling(name).ok()?).ok()?;
     }
-    // Each name after `.git` back to the text git holds: the exact inverse of the rows' bytes
-    // door (`row_path.rs`), so a literal escape-range code point a row spelled as its byte
-    // escapes asks git for the literal. A name git holds no text for (a raw byte a lossless
-    // tree row lists) asks for `"\0"`, which no ref or tree entry can be named (git refuses a
-    // NUL in both), so it answers `NotFound` inside the portal, ❌ never a lossy look-alike that
-    // could name another entry, and ❌ never a fall-through to the real `.git` folder.
+    // Each name after `.git` stays SPELLED (the bytes alphabet's app spelling, the rows' own):
+    // a tree sub-path reaches git's bytes only at the tree walk (`tree::tree_names`), so a name
+    // that isn't UTF-8 opens as itself. `parse_after_dot_git` decodes the category and ref
+    // names, which git holds as text.
     let mut after = Vec::new();
     for name in names {
         if matches!(name, "" | "." | "..") {
             return None;
         }
-        let name = AppName::from_app_spelling(name).ok()?;
-        after.push(
-            name.native_text_in(Namer::Bytes)
-                .map_or_else(|| "\0".to_owned(), Cow::into_owned),
-        );
+        after.push(AppName::from_app_spelling(name).ok()?.to_text().into_owned());
     }
     Some((worktree_root, after))
 }
@@ -198,10 +193,12 @@ fn parse_after_dot_git(segments: &[String], handle: &RepoHandle) -> Option<Virtu
         return Some(VirtualGitPath::Root);
     }
 
-    let cat_seg = &segments[0];
-    let cat = Cat::from_segment(cat_seg)?;
+    let cat = Cat::from_segment(&native_text(&segments[0]))?;
 
     let rest = &segments[1..];
+    // A ref, a SHA, an index, or a worktree name is text git holds; the tree sub-path below
+    // it stays spelled.
+    let native: Vec<String> = rest.iter().map(|segment| native_text(segment)).collect();
     if rest.is_empty() {
         return Some(VirtualGitPath::Category(cat));
     }
@@ -212,7 +209,8 @@ fn parse_after_dot_git(segments: &[String], handle: &RepoHandle) -> Option<Virtu
     // `worktrees/` and `submodules/`).
     if matches!(cat, Cat::Branches | Cat::Tags) {
         let known = ref_names_for_cat(handle, cat);
-        if let Some((ref_name, sub)) = match_ref_name(rest, &known) {
+        if let Some((ref_name, _)) = match_ref_name(&native, &known) {
+            let sub = rest[ref_name.split('/').count()..].join("/");
             return Some(if sub.is_empty() {
                 VirtualGitPath::Ref(cat, ref_name)
             } else {
@@ -222,13 +220,25 @@ fn parse_after_dot_git(segments: &[String], handle: &RepoHandle) -> Option<Virtu
     }
 
     // Default shape: first segment = entry, remainder = sub-path.
-    let entry = rest[0].clone();
+    let entry = native[0].clone();
     let sub = rest[1..].join("/");
     Some(if sub.is_empty() {
         VirtualGitPath::Ref(cat, entry)
     } else {
         VirtualGitPath::RefTree(cat, entry, sub)
     })
+}
+
+/// A spelled name as the text git holds: the exact inverse of the rows' bytes door
+/// (`row_path.rs`), so a literal escape-range code point a row spelled as its byte escapes
+/// asks git for the literal. A name git holds no text for (a raw byte) is `"\0"`, which no ref
+/// can be named (git refuses a NUL), so it answers `NotFound`, ❌ never a lossy look-alike that
+/// could name another ref, and ❌ never a fall-through to the real `.git` folder.
+fn native_text(spelled: &str) -> String {
+    AppName::from_app_spelling(spelled)
+        .ok()
+        .and_then(|name| name.native_text_in(Namer::Bytes).map(Cow::into_owned))
+        .unwrap_or_else(|| "\0".to_owned())
 }
 
 fn match_ref_name(segments: &[String], known: &[String]) -> Option<(String, String)> {

@@ -265,7 +265,16 @@ impl Fixture {
             }
             std::fs::write(&abs, content).expect("write fixture file");
         }
+        let entries: Vec<(&[u8], &[u8], EntryKind)> = files
+            .iter()
+            .map(|(rel, content, kind)| (rel.as_bytes(), *content, *kind))
+            .collect();
+        self.commit_tree_entries(&entries, message, secs)
+    }
 
+    /// Commits `files` (raw tree paths, git's bytes) into the tree alone, ❌ no working-tree
+    /// file: a name that isn't UTF-8 can't be written to APFS, but a Linux-made repo holds one.
+    pub fn commit_tree_entries(&mut self, files: &[(&[u8], &[u8], EntryKind)], message: &str, secs: u64) -> ObjectId {
         // Start the tree edit from the current branch's tree if one
         // exists, otherwise from an empty tree. This makes commits
         // additive, matching how `git commit` would behave after
@@ -285,7 +294,7 @@ impl Fixture {
         let mut editor = self.repo.edit_tree(base_tree_id).expect("edit_tree");
         for (rel, content, kind) in files {
             let blob = self.repo.write_blob(content).expect("write_blob").detach();
-            editor.upsert(rel.to_string(), *kind, blob).expect("upsert into tree");
+            editor.upsert(BStr::new(*rel), *kind, blob).expect("upsert into tree");
         }
         // allowed-lock-poison: test fixture; this is a gix tree write, not a std-lock acquire
         let tree_id = editor.write().expect("write tree").detach();

@@ -9,7 +9,7 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, Namer, PathArithmetic};
+use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, Namer, PathArithmetic, unescape_bytes};
 use cmdr_fs::entry::{FileEntry, NotARow};
 use log::debug;
 
@@ -72,6 +72,20 @@ impl RowPath {
             }
             Self::Lossy(path) => Some(Self::Lossy(path.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR)))),
         }
+    }
+
+    /// [`under`](Self::under) for a SPELLED tree sub-path (`VirtualGitPath::RefTree`'s): each
+    /// name decoded to git's bytes first, so a name that isn't UTF-8 joins as itself. A
+    /// foreign (unit) escape is no git name: `None`.
+    pub(crate) fn under_spelled(&self, rel: &str) -> Option<Self> {
+        if rel.is_empty() {
+            return Some(self.clone());
+        }
+        let mut at = self.clone();
+        for name in rel.split('/') {
+            at = at.child(unescape_bytes(name).ok()?)?;
+        }
+        Some(at)
     }
 
     /// One listed `name` below this path, git's bytes, as [`under`](Self::under) but for a

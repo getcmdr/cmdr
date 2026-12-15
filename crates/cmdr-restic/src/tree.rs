@@ -9,7 +9,6 @@ use crate::path::child_text;
 use crate::repo::{IndexedRepo, ResticError};
 use cmdr_fs::app_path::{AppNameBuf, AppPath};
 use cmdr_fs::entry::{FileEntry, NotARow};
-use cmdr_fs::volume::VolumeError;
 use rustic_core::TreeId;
 use rustic_core::repofile::{Node, NodeType, Tree};
 
@@ -33,12 +32,11 @@ pub(crate) fn modified_secs(node: &Node) -> Option<u64> {
 /// The row a node lists as, inside the folder at `dir`.
 ///
 /// The name is read through `Node::name()` (rustic stores names escaped) and
-/// crosses into app spelling at `from_native_os`. A name that would need an
-/// escape (a Linux machine's backup) keeps its lossy row: this volume's paths are
-/// its repository's text, which holds no escape (restic stays out of the
-/// escape). A symlink is a row of
-/// its own, ❌ never followed. Devices, fifos, and sockets are plain rows with no
-/// bytes.
+/// crosses into app spelling at `from_native_os`, losslessly: a name that isn't UTF-8
+/// (a Linux machine's backup) lists by its byte escapes, a literal escape-range code
+/// point escaped as literal, and [`child`] finds the node by that same spelling. A
+/// symlink is a row of its own, ❌ never followed. Devices, fifos, and sockets are
+/// plain rows with no bytes.
 ///
 /// A name no row can hold (a hostile repo's `a/b` or `..`) is refused as [`NotARow`]: a
 /// listing skips and counts it ([`listed_entry_of`]), a stat answers `InvalidName`.
@@ -58,13 +56,18 @@ pub(crate) fn listed_entry_of(node: &Node, dir: &AppPath) -> Option<FileEntry> {
 
 /// The name and path text a node's row carries, inside the folder at `dir`.
 fn row_text_of(node: &Node, dir: &AppPath) -> (String, String) {
-    let stored = node.name();
-    let name = match AppNameBuf::from_native_os(&stored) {
-        Ok(name) if !name.holds_escape() => name.wire().into_owned(),
-        _ => stored.to_string_lossy().into_owned(),
+    let name = match spelled_name(node) {
+        Some(name) => name.wire().into_owned(),
+        // No plain name (`a/b`, `..`): the row door refuses this text.
+        None => node.name().to_string_lossy().into_owned(),
     };
     let path = child_text(dir, &name);
     (name, path)
+}
+
+/// A node's stored name in app spelling, lossless, or `None` for one that is no plain name.
+fn spelled_name(node: &Node) -> Option<AppNameBuf> {
+    AppNameBuf::from_native_os(&node.name()).ok()
 }
 
 /// `row` filled with the rest of what `node` says.
@@ -85,23 +88,13 @@ fn with_node_facts(node: &Node, row: FileEntry) -> FileEntry {
     }
 }
 
-/// The node named `name` in `tree`. `dir` is the folder's path, for the error.
-///
-/// Matches the stored name exactly. A sibling whose name isn't UTF-8 lists under
-/// its lossy spelling, so when one lists as `name` too, the two are one row name
-/// for two files: the lookup answers `AmbiguousName` rather than guess.
-pub(crate) fn child<'t>(tree: &'t Tree, name: &str, dir: &AppPath) -> Result<Option<&'t Node>, VolumeError> {
-    let found = tree.nodes.iter().find(|node| *node.name() == *name);
-    let lossy_twin = || {
-        tree.nodes.iter().any(|node| {
-            let stored = node.name();
-            stored.to_str().is_none() && stored.to_string_lossy() == name
-        })
-    };
-    match found {
-        Some(_) if lossy_twin() => Err(VolumeError::AmbiguousName(child_text(dir, name))),
-        found => Ok(found),
-    }
+/// The node named `name` in `tree`: `name` is the app spelling a row listed (escapes
+/// included), and matches the node whose stored name spells exactly that, so a name
+/// that isn't UTF-8 finds its own node, ❌ never a look-alike.
+pub(crate) fn child<'t>(tree: &'t Tree, name: &str) -> Option<&'t Node> {
+    tree.nodes
+        .iter()
+        .find(|node| spelled_name(node).is_some_and(|spelled| spelled == name))
 }
 
 /// Reads one tree blob.
@@ -112,34 +105,24 @@ fn tree_at(repo: &IndexedRepo, id: TreeId) -> Result<Tree, ResticError> {
 /// The node at `inner` below the snapshot tree `root`, or `None` when a name on
 /// the way isn't there (or a file stands where a folder should). `inner` must
 /// not be empty: the snapshot folder itself has no node. Blocking.
-pub(crate) fn node_at(
-    repo: &IndexedRepo,
-    root: TreeId,
-    inner: &[String],
-    path: &AppPath,
-) -> Result<Option<Node>, ResticError> {
+pub(crate) fn node_at(repo: &IndexedRepo, root: TreeId, inner: &[String]) -> Result<Option<Node>, ResticError> {
     let Some((last, folders)) = inner.split_last() else {
         return Ok(None);
     };
-    let Some(tree) = folder_tree(repo, root, folders, path)? else {
+    let Some(tree) = folder_tree(repo, root, folders)? else {
         return Ok(None);
     };
-    Ok(child(&tree, last, path).map_err(ResticError::Volume)?.cloned())
+    Ok(child(&tree, last).cloned())
 }
 
 /// The tree of the folder at `inner` below the snapshot tree `root` (`inner`
 /// empty for the snapshot's own top level), or `None` when it isn't a folder in
 /// this snapshot. Blocking. Typed as a [`ResticError`], so a caller tells a
 /// pack gone under a stale index from any other failure.
-pub(crate) fn folder_tree(
-    repo: &IndexedRepo,
-    root: TreeId,
-    inner: &[String],
-    path: &AppPath,
-) -> Result<Option<Tree>, ResticError> {
+pub(crate) fn folder_tree(repo: &IndexedRepo, root: TreeId, inner: &[String]) -> Result<Option<Tree>, ResticError> {
     let mut tree = tree_at(repo, root)?;
     for name in inner {
-        let subtree = match child(&tree, name, path).map_err(ResticError::Volume)? {
+        let subtree = match child(&tree, name) {
             Some(node) if node.is_dir() => node.subtree,
             _ => None,
         };

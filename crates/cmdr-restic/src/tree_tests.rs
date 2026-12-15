@@ -143,40 +143,64 @@ fn odd_names_pass_through_as_stored() {
         assert_eq!(entry.name, name);
         assert_eq!(entry.path, format!("{DIR}/{name}"));
         let listing = tree(vec![file(name, 1)]);
-        let found = child(&listing, name, &dir()).expect("no error");
+        let found = child(&listing, name);
         assert!(found.is_some(), "{name:?} is found by its stored name");
     }
 }
 
-/// A Linux machine's backup can hold a name that isn't UTF-8. It lists the way
-/// `LocalPosixVolume` lists one (lossy), and the lossy name never reaches a file.
+/// A Linux machine's backup can hold a name that isn't UTF-8 (#1898). It lists by its byte
+/// escapes, as `LocalPosixVolume` lists one, and that row name finds its own node, so two
+/// names that differ only in their invalid bytes list and open apart, ❌ never as one U+FFFD
+/// look-alike.
 #[cfg(unix)] // A raw byte name is a POSIX `OsStr`; Windows names are UTF-16.
 #[test]
-fn a_non_utf8_name_lists_lossily_and_its_lossy_name_finds_nothing() {
-    let raw = OsStr::from_bytes(b"caf\xe9.txt");
-    let n = node(raw, NodeType::File, Metadata::default());
-    let entry = entry_of(&n, &dir()).expect("a plain row");
-    assert_eq!(entry.name, "caf\u{FFFD}.txt");
+fn a_non_utf8_name_lists_by_its_escapes_and_opens_its_own_node() {
+    let e9 = node(OsStr::from_bytes(b"caf\xe9.txt"), NodeType::File, Metadata::default());
+    let e8 = file_bytes(b"caf\xe8.txt", 2);
+    let row_e9 = entry_of(&e9, &dir()).expect("a plain row");
+    let row_e8 = entry_of(&e8, &dir()).expect("a plain row");
+    assert_eq!(
+        row_e9.name,
+        cmdr_fs::app_path::AppNameBuf::from_native_bytes(b"caf\xe9.txt").expect("a name")
+    );
+    assert_ne!(row_e9.name, row_e8.name);
+    assert!(!row_e9.name.wire().contains('\u{FFFD}'));
 
-    let listing = tree(vec![n]);
-    let found = child(&listing, &entry.name.wire(), &dir()).expect("no error");
-    assert!(found.is_none(), "the lossy name is not the stored one");
+    let listing = tree(vec![e9, e8, file("caf\u{FFFD}.txt", 3)]);
+    let found = child(&listing, &row_e8.name.wire());
+    assert_eq!(found.map(|n| n.meta.size), Some(2), "the row's own node");
+    let lossy = child(&listing, "caf\u{FFFD}.txt");
+    assert_eq!(
+        lossy.map(|n| n.meta.size),
+        Some(3),
+        "the real U+FFFD sibling, unambiguous"
+    );
 }
 
-/// ❗ The one way a lossy name could reach ANOTHER file: a real sibling whose
-/// stored name IS the lossy spelling. Both list under one name, so the lookup
-/// refuses rather than guess.
-#[cfg(unix)] // A raw byte name is a POSIX `OsStr`.
+/// A name holding a literal escape-range code point (valid UTF-8) lists escaped as literal,
+/// and that row name finds it.
 #[test]
-fn a_lossy_name_shared_with_a_real_sibling_is_ambiguous() {
-    let raw = node(OsStr::from_bytes(b"caf\xe9.txt"), NodeType::File, Metadata::default());
-    let real = file("caf\u{FFFD}.txt", 1);
-    let listing = tree(vec![raw, real]);
-    let result = child(&listing, "caf\u{FFFD}.txt", &dir());
-    assert!(
-        matches!(&result, Err(cmdr_fs::volume::VolumeError::AmbiguousName(path)) if *path == format!("{DIR}/caf\u{FFFD}.txt")),
-        "got {result:?}"
-    );
+fn a_literal_escape_range_name_lists_and_opens_as_itself() {
+    let name = "caf\u{10FEE9}.txt";
+    let row = entry_of(&file(name, 4), &dir()).expect("a plain row");
+    // allowed-native-text: a test name, crossing the way the backend's own name does
+    let expected = cmdr_fs::app_path::AppNameBuf::from_native_os(OsStr::new(name)).expect("a name");
+    assert_eq!(row.name, expected);
+    let listing = tree(vec![file(name, 4)]);
+    let found = child(&listing, &row.name.wire());
+    assert_eq!(found.map(|n| n.meta.size), Some(4));
+}
+
+#[cfg(unix)]
+fn file_bytes(name: &[u8], size: u64) -> Node {
+    node(
+        OsStr::from_bytes(name),
+        NodeType::File,
+        Metadata {
+            size,
+            ..Metadata::default()
+        },
+    )
 }
 
 /// A name a Linux backup stores with `\` or `:` lists as one name, under its

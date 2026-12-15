@@ -372,12 +372,14 @@ one named place:
   for a real worktree) keeps its rows' text (`RowPath::Lossy`); a root that isn't Unicode text crosses with its escape.
   Every name below the `.git` is git's bytes through the bytes door (`AppNameBuf::from_native_bytes`: `RowPath::child`,
   `under`, `listed_row`, `row`; ❌ never `FileEntry::from_listed_text`, which reads a literal escape-range code point as
-  a LIVE escape, a different name), and the split decodes each name after the `.git` back through
-  `native_text_in(Namer::Bytes)`, so a tree or ref name holding one round-trips as listed
-  (`volume_tests.rs::a_tree_name_holding_an_escape_range_code_point_round_trips_as_listed`). A name git holds no text
-  for (a tree name that isn't UTF-8, which lists by its escape) asks for `"\0"`, which no ref or tree entry can be
-  named, so it answers `NotFound` inside the portal. A row's `redirectToPath` (a linked worktree, a submodule) crosses
-  the same way (`row_path::redirect_text`).
+  a LIVE escape, a different name). The split keeps each name after the `.git` SPELLED (its app spelling): a category,
+  ref, SHA, or worktree name decodes through `native_text_in(Namer::Bytes)` (`path::native_text`; a raw byte asks for
+  `"\0"`, which no ref can be named, so `NotFound`), and a tree sub-path stays spelled until the tree walk decodes each
+  name to git's bytes (`tree::tree_names`, `RowPath::under_spelled`, `snapshot_dates`' keys). So a tree name holding a
+  literal escape-range code point or one that isn't UTF-8 round-trips as listed
+  (`volume_tests.rs::a_tree_name_holding_an_escape_range_code_point_round_trips_as_listed`,
+  `tree_names_that_arent_utf8_list_and_open_as_themselves`, #1898). A row's `redirectToPath` (a linked worktree, a
+  submodule) crosses the same way (`row_path::redirect_text`).
 - **Tree paths walk by `/` alone** (`tree::tree_names`, gix's `peel_to_entry`), and a tree name's extension is
   `tree::extension_of`: both `Path`'s answers for POSIX text, on every OS, since a tree name may hold a `\`.
 - **Measured against the `std::path` mapping** (2026-11-21, 8,565 generated cases: the split, `root()`, every row and

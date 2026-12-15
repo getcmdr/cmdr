@@ -47,8 +47,8 @@ with `/` under it, so the paths the volume speaks are export-relative. No accoun
   handle cache, the poller, and the error paths keep one `String` per server path, and a listed `caf\xE9.txt` reads,
   renames, and deletes as itself (`fake_volume_test.rs`'s
   `a_name_that_isnt_utf8_is_read_renamed_and_deleted_by_its_own_bytes`). Rejected: `Vec<u8>` server paths, a rewrite of
-  every module for no gain over one decode at the wire. A link target that isn't UTF-8 is still not followed
-  (`follow_link`, pinned by `paths_test.rs`).
+  every module for no gain over one decode at the wire. A link target that isn't UTF-8 is followed by its byte escapes
+  like any name (`follow_link`, pinned by `paths_test.rs`).
 
 ## Connecting
 

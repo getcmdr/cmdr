@@ -173,7 +173,10 @@ fn list_ref_tree(handle: &RepoHandle, root: &Path, cat: path::Cat, name: &str, s
     let Some(commit_id) = resolve_commit_for_cat(handle, cat, name)? else {
         return Ok(None);
     };
-    let Some(display_parent) = RowPath::category_of(root, cat).under(name).and_then(|at| at.under(sub)) else {
+    let Some(display_parent) = RowPath::category_of(root, cat)
+        .under(name)
+        .and_then(|at| at.under_spelled(sub))
+    else {
         return Ok(None);
     };
     tree::list_tree(handle, commit_id, sub, &display_parent)

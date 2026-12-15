@@ -8,7 +8,11 @@
 //! this snapshot", which the portal turns into `VolumeError::NotFound`, while
 //! `Err` is reserved for a repo that couldn't answer at all.
 
+use std::borrow::Cow;
+
 use crate::row_path::RowPath;
+use cmdr_fs::app_path::{escape_bytes, unescape_bytes};
+use gix::bstr::BString;
 
 use gix::object::tree::EntryKind;
 
@@ -52,10 +56,10 @@ pub fn list_tree(
         let entry =
             entry.map_err(|e| FriendlyGitError::with_source(FriendlyGitErrorKind::CorruptRepo, e.to_string(), e))?;
         // The row's name is git's bytes through the bytes door, so a literal escape-range code
-        // point stays literal and a name that isn't UTF-8 lists as its escape. `name` is the
-        // text this module walks and keys dates by.
+        // point stays literal and a name that isn't UTF-8 lists as its escape. `name` is its
+        // SPELLED text, what this module walks and keys dates by.
         let raw: &[u8] = entry.filename();
-        let name = entry.filename().to_string();
+        let name = escape_bytes(raw).into_owned();
         let kind = entry.mode().kind();
         // A name that is no name (`..`, an empty one) is a hostile repo's: no row, since a
         // copy or delete of it would act on another folder.
@@ -132,10 +136,8 @@ pub fn get_tree_entry(
     };
 
     let kind = entry.mode().kind();
-    let mut name = display_path.file_name();
-    if name.is_empty() {
-        name = sub_path.split('/').next_back().unwrap_or("").to_string();
-    }
+    // The entry's own name is the sub-path's last, as git's bytes.
+    let name = tree_names(sub_path).last().unwrap_or_default();
     let Some(mut fe) =
         display_path
             .clone()
@@ -332,14 +334,16 @@ pub(crate) fn extension_of(name: &str) -> Option<&str> {
     (!stem.is_empty()).then_some(extension)
 }
 
-/// The names of a `/`-separated path inside a tree, as gix's `peel_to_entry` walks them:
+/// The names of a `/`-separated SPELLED path inside a tree (each name its app spelling), as
+/// gix's `peel_to_entry` walks them, each decoded to git's bytes:
 /// what `Path::components` read from it on macOS and Linux (an empty name and a `.` past
 /// the first drop), with `/` as the only separator on every OS, since a tree name may
 /// hold a `\`.
-pub(crate) fn tree_names(sub_path: &str) -> impl Iterator<Item = &[u8]> {
+pub(crate) fn tree_names(sub_path: &str) -> impl Iterator<Item = BString> + '_ {
     sub_path
         .split('/')
         .enumerate()
         .filter(|(at, name)| !name.is_empty() && (*at == 0 || *name != "."))
-        .map(|(_, name)| name.as_bytes())
+        // A foreign (unit) escape names no git entry: an empty name, which matches none.
+        .map(|(_, name)| BString::from(unescape_bytes(name).map(Cow::into_owned).unwrap_or_default()))
 }

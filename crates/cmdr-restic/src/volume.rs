@@ -194,10 +194,10 @@ impl ResticVolume {
             }
             VirtualPath::Snapshot(which, inner) => {
                 let resolved = self.resolve(&which, path, false).await?;
-                let (tree_root, at) = (resolved.snapshot.tree, dir.clone().into_owned());
+                let tree_root = resolved.snapshot.tree;
                 let (tree, _) = self
                     .on_index(&resolved.snapshot, on_progress, path, move |repo| {
-                        folder_tree(repo, tree_root, &inner, &at)
+                        folder_tree(repo, tree_root, &inner)
                     })
                     .await?;
                 let tree = tree.ok_or_else(|| not_found(path))?;
@@ -241,10 +241,10 @@ impl ResticVolume {
         path: &AppPath,
     ) -> Result<(Node, Arc<IndexedRepo>, Resolved), VolumeError> {
         let resolved = self.resolve(which, path, false).await?;
-        let (tree_root, at) = (resolved.snapshot.tree, self.absolute(path).into_owned());
+        let tree_root = resolved.snapshot.tree;
         let (node, repo) = self
             .on_index(&resolved.snapshot, None, path, move |repo| {
-                node_at(repo, tree_root, &inner, &at)
+                node_at(repo, tree_root, &inner)
             })
             .await?;
         let node = node.ok_or_else(|| not_found(path))?;

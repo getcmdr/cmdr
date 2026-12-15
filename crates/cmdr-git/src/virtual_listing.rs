@@ -481,7 +481,7 @@ pub fn get_metadata_for(
             };
             let Some(display_path) = RowPath::category_of(repo_root, *cat)
                 .under(name)
-                .and_then(|at| at.under(sub))
+                .and_then(|at| at.under_spelled(sub))
             else {
                 return Ok(None);
             };

@@ -535,3 +535,58 @@ async fn a_tree_name_holding_an_escape_range_code_point_round_trips_as_listed() 
     assert_eq!(bytes, b"plane 16");
     cleanup(&dir);
 }
+
+/// Tree names that aren't UTF-8 (a Linux-made repo) list by their byte escapes and open
+/// inside the portal (#1898): a folder and two files whose names differ only in their
+/// invalid bytes list, stat, and read apart, ❌ never as one U+FFFD look-alike.
+#[tokio::test]
+async fn tree_names_that_arent_utf8_list_and_open_as_themselves() {
+    use cmdr_fs::app_path::AppNameBuf;
+    let dir = temp_dir("portal_volume", "non_utf8_names");
+    let mut fixture = Fixture::init(dir.clone());
+    fixture.commit_tree_entries(
+        &[
+            (b"d\xE9/x\xE9.txt", b"e9", EntryKind::Blob),
+            (b"d\xE9/x\xE8.txt", b"e8", EntryKind::Blob),
+        ],
+        "initial",
+        1_700_000_000,
+    );
+    let parent: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Parent"));
+    let portal = Arc::new(GitPortal::new(
+        VolumeHost::detached(),
+        crate::state_sink::no_git_state_sink(),
+    ));
+    let volume = GitPortalVolume::new(portal, dir.clone(), parent);
+
+    let top = volume
+        .list_directory(&portal_path(&dir, "branches/main"), None)
+        .await
+        .expect("the branch lists");
+    assert_eq!(top.len(), 1, "{top:?}");
+    assert_eq!(top[0].name, AppNameBuf::from_native_bytes(b"d\xE9").expect("a name"));
+    let folder = volume.get_metadata(&top[0].path).await.expect("the folder stats");
+    assert!(folder.is_directory);
+
+    let mut rows = volume
+        .list_directory(&top[0].path, None)
+        .await
+        .expect("the folder lists");
+    rows.sort_by(|a, b| a.name.wire().cmp(&b.name.wire()));
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    for (row, raw, body) in [
+        (&rows[0], &b"x\xE8.txt"[..], b"e8"),
+        (&rows[1], &b"x\xE9.txt"[..], b"e9"),
+    ] {
+        assert_eq!(row.name, AppNameBuf::from_native_bytes(raw).expect("a name"));
+        let stat = volume.get_metadata(&row.path).await.expect("the row's path stats");
+        assert_eq!(stat.name, row.name);
+        let mut stream = volume.open_read_stream(&row.path).await.expect("the row's path opens");
+        let mut bytes = Vec::new();
+        while let Some(chunk) = stream.next_chunk().await {
+            bytes.extend_from_slice(&chunk.expect("a chunk"));
+        }
+        assert_eq!(bytes, body, "{raw:?} reads its own blob");
+    }
+    cleanup(&dir);
+}

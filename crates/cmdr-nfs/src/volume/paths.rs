@@ -98,14 +98,14 @@ pub(super) fn path_of(parts: &[&str]) -> String {
 /// Where a symlink in `parent` pointing at `target` leads, followed by `rest`,
 /// as one export-relative path. `None` when the link can't be followed here:
 /// its target is absolute (it names the SERVER's tree, which the export may
-/// not even contain), it climbs out of the export, or it isn't UTF-8.
+/// not even contain), or it climbs out of the export.
 ///
 /// ❗ Lexical, the way the server's own `..` would read inside the export, and
 /// checked as it goes: `../../etc` from `/a` leaves at its second `..`, ❌
 /// never silently absorbed at the root the way a path's own `..` is. The answer is SPELLED
-/// (the module header): a literal escape-range code point in the target is its byte escapes.
+/// (the module header): a byte that isn't UTF-8 in the target is its byte escape (#1898), a
+/// literal escape-range code point its four.
 pub(super) fn follow_link(parent: &[&str], target: &[u8], rest: &[&str]) -> Option<String> {
-    std::str::from_utf8(target).ok()?;
     let target = spelled_name(target);
     let target = target.as_ref();
     if target.starts_with('/') || target.is_empty() {

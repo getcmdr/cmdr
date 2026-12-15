@@ -49,11 +49,11 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use gix::ObjectId;
-use gix::bstr::ByteSlice;
 use gix::revision::walk::Sorting;
 use gix::traverse::commit::simple::CommitTimeOrder;
 
 use crate::repo::RepoHandle;
+use cmdr_fs::app_path::escape_bytes;
 use cmdr_fs::volume::git_error::{FriendlyGitError, FriendlyGitErrorKind};
 
 /// How many commits we'll walk back per listing before falling back to the
@@ -261,14 +261,13 @@ fn diff_into_dates(
     let _ = platform.for_each_to_obtain_tree(&commit_tree, |change| {
         let location = change_location(&change);
         // gix doesn't include a leading slash on `location`. We rebuilt the
-        // dir prefix to include the trailing slash up front.
-        let path_str = match location.to_str() {
-            Ok(s) => s,
-            Err(_) => return Ok::<_, gix::Error>(std::ops::ControlFlow::Continue(())),
-        };
+        // dir prefix to include the trailing slash up front. SPELLED, as the names and the
+        // prefix are, so a name that isn't UTF-8 dates like any other.
+        let spelled = escape_bytes(location);
+        let path_str: &str = &spelled;
 
         if !prefix.is_empty() && !path_str.starts_with(prefix) {
-            return Ok(std::ops::ControlFlow::Continue(()));
+            return Ok::<_, gix::Error>(std::ops::ControlFlow::Continue(()));
         }
         let rel = &path_str[prefix.len()..];
         // Top-level segment is everything up to the first `/`.
@@ -318,7 +317,7 @@ fn collect_top_level_names(
     for entry in tree.iter() {
         let entry =
             entry.map_err(|e| FriendlyGitError::with_source(FriendlyGitErrorKind::CorruptRepo, e.to_string(), e))?;
-        out.push(entry.filename().to_string());
+        out.push(escape_bytes(entry.filename()).into_owned());
     }
     Ok(out)
 }

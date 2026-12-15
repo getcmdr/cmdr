@@ -120,7 +120,7 @@ fn a_tree_names_extension_is_read_as_one_posix_name() {
 fn a_tree_path_walks_by_slash_alone() {
     let names = |sub: &str| {
         tree::tree_names(sub)
-            .map(|name| String::from_utf8_lossy(name).into_owned())
+            .map(|name| String::from_utf8_lossy(&name).into_owned())
             .collect::<Vec<_>>()
     };
     assert_eq!(names("src/lib.rs"), ["src", "lib.rs"]);
