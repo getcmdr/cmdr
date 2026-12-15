@@ -561,6 +561,18 @@ registry lives below `commands/` rather than inside the chat command.
   drops its page the same way when any thread load happened since it asked, because its offset tiled against a list that
   is no longer on screen. ❌ Don't add a read that writes thread state after an `await` without this check.
 
+## Copying a message as Markdown
+
+Each user prompt and each settled reply carries a `CopyButton` (#1928): over the prompt bubble's top-right corner, and
+below a reply, left-aligned. It shows while the pointer is over the message or focus is inside it, and it's in the tab
+order, so Tab reaches it and reveals it. `messageMarkdown` (`ask-cmdr-message-copy.ts`) decides what it copies: the
+prompt exactly as typed, and a reply's rounds' raw model text, trimmed and joined one blank line apart. No tool lines,
+no rendered HTML, so the copy never goes near `renderAssistantMarkdown`. A reply still streaming, or one with no prose,
+has no button. Test: `ask-cmdr-message-copy.test.ts`.
+
+The tool preview's own Copy (`AskCmdrToolPreview.svelte`) stays hand-rolled: it shows a refusal state and logs nothing
+on purpose, since its text is the private raw result.
+
 ## In-chat find
 
 - **⌘F while the rail has focus** opens a find bar over the open conversation (`AskCmdrFind.svelte`, the house

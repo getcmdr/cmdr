@@ -47,6 +47,14 @@
   "@askCmdr.thinking": {
     "description": "Shown while the assistant is reasoning before it starts replying. Ends with an ellipsis character (…)."
   },
+  "askCmdr.copyMessage.prompt": "Copy your message as Markdown",
+  "@askCmdr.copyMessage.prompt": {
+    "description": "Accessible name and hover hint of a small copy icon button on one of the user's own messages in the Ask Cmdr chat. It copies the message text exactly as the user typed it. Keep \"Markdown\" as is (a text format)."
+  },
+  "askCmdr.copyMessage.reply": "Copy this reply as Markdown",
+  "@askCmdr.copyMessage.reply": {
+    "description": "Accessible name and hover hint of a small copy icon button below one of the AI's replies in the Ask Cmdr chat. It copies the reply's text, without the tool steps. Keep \"Markdown\" as is (a text format)."
+  },
   "askCmdr.stalled": "This is taking longer than usual. You can keep waiting or stop.",
   "@askCmdr.stalled": {
     "description": "Ask Cmdr status shown after 30 seconds with no visible assistant text or tool progress. It reassures the user and points to the existing Stop control; avoid the words error and failed."

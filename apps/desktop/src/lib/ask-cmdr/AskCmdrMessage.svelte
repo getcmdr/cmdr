@@ -26,6 +26,8 @@
     import { formatInteger } from '#lib/intl/number-format.js'
     import { askCmdrState, sendMessage, undoRename, type RailMessage } from './ask-cmdr-trigger.svelte'
     import AskCmdrLimitNotice from './AskCmdrLimitNotice.svelte'
+    import CopyButton from '#lib/ui/CopyButton.svelte'
+    import { messageMarkdown } from './ask-cmdr-message-copy'
 
     interface Props {
         message: RailMessage
@@ -33,6 +35,9 @@
         revealPath: RevealPath
     }
     const { message, revealPath }: Props = $props()
+
+    /** What the copy button puts on the clipboard; `null` hides the button (`ask-cmdr-message-copy.ts`). */
+    const markdown = $derived(messageMarkdown(message))
 
     const segments = $derived(message.kind === 'assistant' ? displaySegments(message.rounds) : [])
 
@@ -96,7 +101,14 @@
 {#if message.kind === 'user'}
     <div class="msg user">
         <div class="user-stack">
-            <div class="bubble type-small" data-text-region data-find-region>{message.text}</div>
+            <div class="bubble-wrap">
+                <div class="bubble type-small" data-text-region data-find-region>{message.text}</div>
+                {#if markdown !== null}
+                    <span class="copy-slot on-bubble">
+                        <CopyButton text={markdown} label={tString('askCmdr.copyMessage.prompt')} />
+                    </span>
+                {/if}
+            </div>
             {#if message.attachments.length > 0}
                 <div class="user-attachments">
                     {#each message.attachments as attachment (attachment.path)}
@@ -163,6 +175,11 @@
             />
         {/if}
         <AskCmdrTurnStats stats={message.stats} />
+        {#if markdown !== null}
+            <div class="copy-slot below-reply">
+                <CopyButton text={markdown} label={tString('askCmdr.copyMessage.reply')} />
+            </div>
+        {/if}
         <!-- The bubble's one word on its groups: each group's summary, once, when it settles. The
              headers themselves stay quiet, so a 12-call turn doesn't chatter. -->
         <span class="sr-only" role="status">{groupAnnouncement}</span>
@@ -293,6 +310,44 @@
         flex-wrap: wrap;
         justify-content: flex-end;
         gap: var(--spacing-xxs);
+    }
+
+    .bubble-wrap {
+        position: relative;
+        max-width: 100%;
+    }
+
+    /* The copy button shows while the pointer is over its message or focus is inside it (Tab
+       reaches the button itself, so keyboard users see it as it takes focus). */
+    .copy-slot {
+        display: flex;
+        opacity: 0;
+        transition: opacity var(--transition-fast);
+    }
+
+    .msg:hover .copy-slot,
+    .msg:focus-within .copy-slot {
+        opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .copy-slot {
+            transition: none;
+        }
+    }
+
+    /* Over the bubble's top-right corner, on the rail's own background so it never sits on the text. */
+    .copy-slot.on-bubble {
+        position: absolute;
+        top: calc(-1 * var(--spacing-xs));
+        right: calc(-1 * var(--spacing-xs));
+        background: var(--color-bg-secondary);
+        border-radius: var(--radius-xs);
+    }
+
+    .copy-slot.below-reply {
+        justify-content: flex-start;
+        margin-top: var(--spacing-xxs);
     }
 
     .user .bubble {

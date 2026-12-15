@@ -561,6 +561,8 @@ export type MessageKey =
   | 'askCmdr.context.baselineTooltip'
   | 'askCmdr.context.label'
   | 'askCmdr.context.tooltip'
+  | 'askCmdr.copyMessage.prompt'
+  | 'askCmdr.copyMessage.reply'
   | 'askCmdr.cost.estimate'
   | 'askCmdr.cost.estimateTooltip'
   | 'askCmdr.cost.free'
