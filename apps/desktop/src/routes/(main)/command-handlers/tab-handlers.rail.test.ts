@@ -28,7 +28,7 @@ function runTabClose(closeResult: 'closed' | 'last-tab') {
     ctx: {},
     dispatchArgs: undefined,
   } as unknown as CommandHandlerContext
-  const done = (tabHandlers['tab.close'] as (h: CommandHandlerContext) => Promise<void>)(hctx)
+  const done = tabHandlers['tab.close'](hctx)
   return { done, closeActiveTabWithConfirmation }
 }
 
