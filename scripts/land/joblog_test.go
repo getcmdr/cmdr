@@ -127,7 +127,7 @@ func TestCIFailurePrintsEachJobsSummaryUnderIt(t *testing.T) {
 	if !strings.Contains(msg, want) {
 		t.Errorf("the summary isn't under its job:\n%s", msg)
 	}
-	if !strings.Contains(msg, "gh run cancel 7 -R "+repo) {
-		t.Errorf("an early stop doesn't offer to cancel the rest:\n%s", msg)
+	if strings.Contains(msg, "gh run cancel") || !strings.Contains(msg, "reports whatever else failed") {
+		t.Errorf("an early stop should leave the rest of the run to the next land, never a manual cancel:\n%s", msg)
 	}
 }

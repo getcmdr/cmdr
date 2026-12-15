@@ -53,7 +53,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"strings"
 	"time"
 )
 
@@ -240,6 +239,9 @@ func landOnce(r runner, cfg config) error {
 		if err := squash(r, commits, cfg.message); err != nil {
 			return err
 		}
+	}
+	if err := settlePreviousRun(r, state, cfg); err != nil {
+		return err
 	}
 	pr, head, started, err := publish(r, state, cfg)
 	if err != nil {
@@ -497,7 +499,7 @@ func waitForCI(r runner, pr pullRequest, head string, cfg config) error {
 		case verdictRed:
 			jobs, _ := runJobs(r, run.ID)
 			// `CI OK` can be red while GitHub still calls the run in progress.
-			return ciFailure(run, jobs, jobLogSummaries(r, jobs), run.Status != "completed", cfg.command())
+			return reportRed(r, pr, run, jobs, run.Status != "completed", cfg)
 		case verdictMissing:
 			if delay, err = watch.missing(r, pr, head, runs, seen, time.Since(start), delay, cfg); err != nil {
 				return err
@@ -509,7 +511,7 @@ func waitForCI(r runner, pr pullRequest, head string, cfg config) error {
 				announced = true
 			}
 			if jobs, red := earlyRed(r, head, run, required, &eta); red {
-				return ciFailure(run, jobs, jobLogSummaries(r, jobs), true, cfg.command())
+				return reportRed(r, pr, run, jobs, true, cfg)
 			}
 		}
 		if err := waitBounds(start, eta.printed, cfg); err != nil {
@@ -613,33 +615,6 @@ func runJobs(r runner, runID int64) ([]runJob, error) {
 	}
 	err := r.ghAPI(&page, fmt.Sprintf("repos/%s/actions/runs/%d/jobs?filter=latest&per_page=100", repo, runID))
 	return page.Jobs, err
-}
-
-// ciFailure names the failed jobs, each with why it failed (summaries, by job ID, from
-// `jobLogSummaries`), and how to re-run them; flakes are expected, so that's the first thing to
-// try. early: a job `CI OK` needs failed while the rest still run. The run goes on, so every
-// failure still shows on the PR, and GitHub re-runs only a finished run.
-func ciFailure(run workflowRun, jobs []runJob, summaries map[int64][]string, early bool, again string) error {
-	// A cancelled land run with no newer one beside it (`newestLandRun`): a person stopped it.
-	if run.cancelled() {
-		return fmt.Errorf("CI was cancelled before %s reported, and no newer run is on this head: https://github.com/%s/actions/runs/%d\nRun it again, then land again:\n  gh run rerun %d -R %s && %s", ciCheck, repo, run.ID, run.ID, repo, again)
-	}
-	msg := fmt.Sprintf("CI is red: https://github.com/%s/actions/runs/%d\n", repo, run.ID)
-	for _, job := range jobs {
-		if job.Status == "completed" && job.Conclusion != "success" && job.Conclusion != "skipped" {
-			msg += fmt.Sprintf("  %s: %s %s\n", job.Name, job.Conclusion, job.URL)
-			for _, line := range summaries[job.ID] {
-				msg += strings.TrimRight("      "+line, " ") + "\n"
-			}
-		}
-	}
-	if early {
-		msg += fmt.Sprintf("%s will fail, so I stopped waiting. The other jobs keep running, so one push can fix every failure they find.\nClearly real, and the rest can't tell you more? Free the runners: gh run cancel %d -R %s\nA flake? Once the run finishes, re-run the failed jobs, then land again:\n", ciCheck, run.ID, repo)
-	} else {
-		msg += "A flake? Re-run the failed jobs, then land again:\n"
-	}
-	msg += fmt.Sprintf("  gh run rerun %d --failed -R %s && %s\nA real failure? Fix it, commit, and land again.", run.ID, repo, again)
-	return errors.New(msg)
 }
 
 // landGreen takes the green head onto `main` (`nextLandPath`): a fast-forward push while it still

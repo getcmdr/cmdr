@@ -341,11 +341,8 @@ from minute four at minute 20.
   macOS lane logs (2026-11-05), pinned in `joblog_test.go`. One extra call per failed job, only when the wait ends red.
 - **The run isn't cancelled**: the other jobs keep going, so their failures still show on the PR, and one re-run of the
   failed jobs covers them all.
-- **When to cancel it yourself** (`gh run cancel <id>`, which the early report offers): when the failure is clearly real
-  (a compile error, a test that fails for the reason the summary shows) and the jobs still running can't tell you
-  anything new, cancel to free the runners (five macOS at most for the whole account). Keep it running when another
-  failure is plausible (other lanes touch what you changed, or the red one stopped early), so one fix-up push covers
-  both instead of costing a second full round.
+- **Relaunching after a fix** is the next section's: `land` settles this run before it pushes over it, so cancelling it
+  by hand is rarely right.
 - **Required jobs come from head's own `ci.yml`** (`git show <head>:.github/workflows/ci.yml`, `requiredJobNames`): the
   `ci-ok` job's `needs`, mapped to each job's `name:` (else its ID), which is what the jobs API reports. A line-based
   read, the same layout `scripts/check/checks/ci-ok-gate.go` relies on. No hardcoded list: `ci-coverage` keeps those
@@ -361,6 +358,35 @@ from minute four at minute 20.
   hold the red jobs that re-run replaces, so a re-run then `pnpm land` waits as before.
 - **Cost**: one more call per poll at the same cadence, and an unchanged jobs list is a free 304 (`responseCache`). A
   failed jobs read skips only that poll's early look.
+
+## Decision: collect every failure before relaunching
+
+Decision: when a land is about to push a new head over the PR's land run on the older head, and that run has failed
+jobs, `settlePreviousRun` (`relaunch.go`) settles it first (`nextRelaunchStep`):
+
+1. **Failures `land` hasn't reported yet**: it names them (with log summaries, like the red report) and stops, so the
+   agent fixes them in the same push.
+2. **Every failure known, run finished**: push.
+3. **Every failure known, other lanes still going**: wait for them (polling every `relaunchPoll`) when they should
+   report within `relaunchWaitShare` (45%) of the run's own expected time from its start to `CI OK` (`estimate`, the
+   same ETA the wait prints), then back to step 1. Past that, or with no estimate, push at once, which cancels the old
+   run through the PR's concurrency group.
+
+Why: the first red stops the wait (§ Decision: stop waiting at the first required failure), and an agent used to fix and
+relaunch right away, cancelling the slower lanes before they reported. Landing Fredrik's PRs #1982–#1989 (2026-12-15),
+run 1 already held a Rust test failure, a Windows timeout, and an E2E failure; each relaunch cancelled the next one, for
+two extra rounds of about 25 min each (#2015). The cutoff is relative to this land's own ETA, so a light-ish run and a
+full macOS run each get a sensible wait.
+
+- **"Reported" is a small record**, `<git common dir>/land/reported/pr-<N>.json`: the run, its attempt, and the failed
+  job IDs every red report named (`noteReported`). A missing or unreadable one makes every failure news once, so the
+  worst case is one extra stop. A new attempt (`gh run rerun`) starts the record over.
+- **The gate's own red (`CI OK`, `CI light`) never counts**: it only echoes the lanes'.
+- **Only a waiting land settles**: `-no-wait` milestone pushes and an adopted PR's push go as before. A plain re-run on
+  the same head (exit 75, a flake re-run) has nothing to settle.
+- **Best effort**: a failed read lets the push go. It only saves CI rounds; it never guards `main`. The wait honors the
+  yield (exit 75) and `-timeout`.
+- Unit-tested in `TestNextRelaunchStep`, `TestReportedFailuresAdd`, and `TestMoreFailuresMessage`.
 
 ## Gotcha: the branch push must never overwrite commits only origin has
 

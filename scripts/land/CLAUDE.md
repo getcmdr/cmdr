@@ -8,8 +8,9 @@ nobody, admin included, lands a SHA without a green `CI OK`.
 - `main.go`: the flow (push, PR, wait, land, sync). `record.go`: `-record N`. `finish.go`: the tidy-up.
 - `state.go`: the pure decisions. `ask.go`: the `land` label. `push.go`: the branch push. `adopt.go`: landing the open
   PR that carries HEAD's commits. `exec.go`: git and gh plumbing. `yield.go`: the Claude Code yield. `ghbudget.go`:
-  rate-limit waits and the ETag cache. `merge.go`: GitHub merges. `joblog.go`: why a red job failed. `lock.go`: one land
-  per branch. `rulesets.go`: `pnpm land rulesets [-apply]`. `eta.go`, `etagh.go`: the CI ETA.
+  rate-limit waits and the ETag cache. `merge.go`: GitHub merges. `joblog.go`: why a red job failed. `relaunch.go`: red
+  reports and relaunching. `lock.go`: one land per branch. `rulesets.go`: `pnpm land rulesets [-apply]`. `eta.go`,
+  `etagh.go`: the CI ETA.
 
 ## Usage
 
@@ -24,21 +25,21 @@ nobody, admin included, lands a SHA without a green `CI OK`.
 
 ## Must-knows
 
-- **Before telling David how long landing takes, run `pnpm land eta`**; while landing, quote the ETA `land` printed
-  (`DETAILS.md` § Decision: the ETA comes from recent runs).
+- **Before telling David how long landing takes, run `pnpm land eta`**; while landing, quote `land`'s ETA (`DETAILS.md`
+  § Decision: the ETA comes from recent runs).
 - **A green head lands one of two ways, both signed.** On top of `origin/main`: `git push origin <sha>:main`. `main`
   moved: GitHub's REST merge, no second suite (`DETAILS.md` § Decision: merge a green PR onto a moved `main`).
 - **HTTP status, never wording, tells GitHub failing from a refusal** (`DETAILS.md` § Gotcha: GitHub's own failures).
 - ❌ **Never a GitHub rebase merge**: it rewrites commits unsigned (`DETAILS.md` § Decision: every commit on `main` is
   signed).
-- **Re-run it at any stage.** A red `ci-ok` job prints why and `gh run rerun <id> --failed`; cancel the rest only for a
-  clearly real failure (`DETAILS.md` § Decision: stop waiting at the first required failure). ❌ Never toggle `land` by
-  hand: each extra land run cancels the last (`DETAILS.md` § Gotcha: GitHub lists a land run late).
+- **Re-run it at any stage.** A red job prints why and `gh run rerun <id> --failed`. After a fix, it first reports later
+  failures, then waits or relaunches (`DETAILS.md` § Decision: collect every failure before relaunching). ❌ Never
+  toggle `land` by hand: each extra land run cancels the last (`DETAILS.md` § Gotcha: GitHub lists a land run late).
 - **It never rebases a merge or a tagged commit**: a merge stops on conflict; a release needs `-merge`.
 - **It never overwrites commits only origin's branch has**: keep the bare lease plus `--force-if-includes` (`DETAILS.md`
   § Gotcha: the branch push).
-- **No duplicate PRs**: an open PR carrying HEAD's commits gets the push and lands (`DETAILS.md` § Decision: adopt the
-  open PR that carries the same commits).
+- **No duplicate PRs**: an open PR with HEAD's commits gets the push (`DETAILS.md` § Decision: adopt the open PR that
+  carries the same commits).
 - ❌ **No PR-page merge button**: `land` syncs `main` and tidies up.
 - **The NEWEST CI run on the commit must be the land run; its current attempt's `CI OK` decides** (`DETAILS.md` §
   Gotcha: GitHub reads only the newest run on a commit).
