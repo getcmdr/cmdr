@@ -11,6 +11,7 @@
 //! The same-volume (`Volume::rename`) half of the merge-move story lives in
 //! `volume/rename_merge_tests.rs`, next to that path's rig.
 
+use cmdr_operation_log::types::OperationId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -104,7 +105,7 @@ impl MoveLoop {
         let state = Arc::new(self.engine.new_operation_state(Duration::from_millis(0)));
         journal::open_local_op(
             state.scope(),
-            &self.op_id,
+            &OperationId::from_wire(self.op_id.as_str()),
             OpKind::Move,
             Initiator::User,
             sources.len() as u64,
@@ -127,7 +128,7 @@ impl MoveLoop {
         let state = Arc::new(self.engine.new_operation_state(Duration::from_millis(0)));
         journal::open_local_op(
             state.scope(),
-            &self.op_id,
+            &OperationId::from_wire(self.op_id.as_str()),
             OpKind::Move,
             Initiator::User,
             sources.len() as u64,
@@ -165,7 +166,12 @@ impl MoveLoop {
     /// files alone, which is exactly what these tests check.
     async fn attempt_rollback(&self) -> Result<RollbackReport, RollbackRefusal> {
         let writer = self.log.writer();
-        let plan = rollback_operation(&self.vm, writer, &self.op_id, |_plan| Ok(()))?;
+        let plan = rollback_operation(
+            &self.vm,
+            writer,
+            &OperationId::from_wire(self.op_id.as_str()),
+            |_plan| Ok(()),
+        )?;
         let reversal = Reversal::on(&self.engine, "move-journal-test");
         Ok(execute_rollback(
             &self.vm,

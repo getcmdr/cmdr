@@ -134,7 +134,7 @@ impl TestOperations {
     /// `operation_id`. Build it on this engine (`new_operation_state`), so its
     /// scope reports to the same recorders.
     pub fn register_state(&self, operation_id: &str, state: Arc<WriteOperationState>) -> RegisteredOperation {
-        let id = OperationId::from(operation_id);
+        let id = OperationId::from_wire(operation_id);
         self.registry().insert(id.clone(), Arc::clone(&state));
         RegisteredOperation { id, state }
     }

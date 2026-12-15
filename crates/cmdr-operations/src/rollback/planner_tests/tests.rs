@@ -11,6 +11,7 @@
 //!
 //! The rig and its seeding helpers live in `test_support`, shared with `undo_tests`.
 
+use cmdr_operation_log::types::OperationId;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -712,7 +713,7 @@ async fn a_canceled_original_op_rolls_back_exactly_its_completed_items() {
     rig.register("dst", dst.clone());
     rig.writer
         .open_operation(OpenOperation {
-            op_id: "op".into(),
+            op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
@@ -725,11 +726,14 @@ async fn a_canceled_original_op_rolls_back_exactly_its_completed_items() {
         .expect("open");
     // ...but only one completed before the cancel, so only one row exists.
     rig.writer
-        .record_items("op", vec![file_unit(0, "src", "/done.txt", "dst", "/done.txt", 1)])
+        .record_items(
+            &OperationId::from_wire("op"),
+            vec![file_unit(0, "src", "/done.txt", "dst", "/done.txt", 1)],
+        )
         .expect("record");
     rig.writer
         .finalize_operation(FinalizeOperation {
-            op_id: "op".into(),
+            op_id: OperationId::from_wire("op"),
             execution_status: ExecutionStatus::Canceled,
             rollback_state: RollbackState::Rollbackable,
             not_rollbackable_reason: None,
@@ -854,7 +858,7 @@ async fn a_folder_copy_and_its_rollback_report_the_same_item_count() {
     rig.register("dst", dst.clone());
     rig.writer
         .open_operation(OpenOperation {
-            op_id: "op".into(),
+            op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
@@ -867,7 +871,7 @@ async fn a_folder_copy_and_its_rollback_report_the_same_item_count() {
         .expect("open");
     rig.writer
         .record_items(
-            "op",
+            &OperationId::from_wire("op"),
             vec![
                 file_unit(0, "src", "/album/one.txt", "dst", "/album/one.txt", 1),
                 file_unit(1, "src", "/album/two.txt", "dst", "/album/two.txt", 2),
@@ -877,7 +881,7 @@ async fn a_folder_copy_and_its_rollback_report_the_same_item_count() {
         .expect("record");
     rig.writer
         .finalize_operation(FinalizeOperation {
-            op_id: "op".into(),
+            op_id: OperationId::from_wire("op"),
             execution_status: ExecutionStatus::Done,
             rollback_state: RollbackState::Rollbackable,
             not_rollbackable_reason: None,
@@ -945,7 +949,7 @@ async fn a_housekeeping_directory_does_not_hide_a_skipped_file_in_the_inverse_he
     rig.register("dst", dst.clone());
     rig.writer
         .open_operation(OpenOperation {
-            op_id: "op".into(),
+            op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
@@ -958,7 +962,7 @@ async fn a_housekeeping_directory_does_not_hide_a_skipped_file_in_the_inverse_he
         .expect("open");
     rig.writer
         .record_items(
-            "op",
+            &OperationId::from_wire("op"),
             vec![
                 file_unit(0, "src", "/album/changed.txt", "dst", "/album/changed.txt", 4),
                 file_unit(1, "src", "/album/removed.txt", "dst", "/album/removed.txt", 4),
@@ -969,7 +973,7 @@ async fn a_housekeeping_directory_does_not_hide_a_skipped_file_in_the_inverse_he
         .expect("record");
     rig.writer
         .finalize_operation(FinalizeOperation {
-            op_id: "op".into(),
+            op_id: OperationId::from_wire("op"),
             execution_status: ExecutionStatus::Done,
             rollback_state: RollbackState::Rollbackable,
             not_rollbackable_reason: None,

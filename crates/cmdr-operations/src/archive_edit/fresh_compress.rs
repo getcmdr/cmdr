@@ -38,7 +38,7 @@ use cmdr_fs::volume::{
     BackendKind, LaneKey, MutationEvent, StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeReadStream,
     WriteMode,
 };
-use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator, OperationId};
+use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator};
 
 struct PausableSpoolStream {
     inner: Box<dyn VolumeReadStream>,
@@ -126,7 +126,7 @@ pub(super) async fn start(
     )
     .await?;
 
-    let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+    let operation_id = cmdr_operation_log::new_operation_id();
     let registered_source = engine
         .host()
         .volumes()
@@ -216,7 +216,7 @@ pub(super) async fn start(
 
             super::super::journal::open_compress_op(
                 state.scope(),
-                op_id.as_str(),
+                &op_id,
                 initiator,
                 &source_volume_id,
                 &parent_volume_id,

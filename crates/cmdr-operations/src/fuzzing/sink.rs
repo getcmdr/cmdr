@@ -148,7 +148,7 @@ impl OperationEventSink for StepSink {
         self.log.record("write-conflict", &event);
         if let Some(engine) = self.engine() {
             let _ = engine.resolve_write_conflict(
-                &OperationId::from(event.operation_id),
+                &OperationId::from_wire(event.operation_id),
                 event.conflict_id,
                 self.answer,
                 self.apply_to_all,
@@ -160,14 +160,16 @@ impl OperationEventSink for StepSink {
     fn emit_sources_gone(&self, event: WriteSourcesGoneEvent) {
         self.log.record("write-sources-gone", &event);
         if let (SourcesGoneNext::AwaitingAnswer, Some(engine)) = (&event.next, self.engine()) {
-            let _ = engine.continue_without_gone_sources(&OperationId::from(event.operation_id));
+            let _ = engine.continue_without_gone_sources(&OperationId::from_wire(event.operation_id));
         }
     }
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         self.log.record("write-locked-sources", &event);
         if let Some(engine) = self.engine() {
-            let _ =
-                engine.answer_locked_sources(&OperationId::from(event.operation_id), LockedSourcesAnswer::MoveAnyway);
+            let _ = engine.answer_locked_sources(
+                &OperationId::from_wire(event.operation_id),
+                LockedSourcesAnswer::MoveAnyway,
+            );
         }
     }
     fn emit_scan_progress(&self, _event: ScanProgressEvent) {}

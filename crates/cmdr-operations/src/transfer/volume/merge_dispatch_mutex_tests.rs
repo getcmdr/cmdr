@@ -21,6 +21,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::state::ConflictResolutionResponse;
 use crate::testing::TestOperations;
 use cmdr_fs::app_path;
+use cmdr_operation_log::types::OperationId;
 use std::path::Path;
 
 use crate::types::ConflictResolution;
@@ -490,7 +491,7 @@ async fn cancel_frees_a_driver_queued_behind_a_deep_prompt() {
 
     let canceller = tokio::spawn({
         let events = Arc::clone(&events);
-        let op_id = OperationId::from(op_id.clone());
+        let op_id = OperationId::from_wire(op_id.clone());
         async move {
             await_prompted_clash(&events).await;
             until_the_driver_queues_behind_the_deep_prompt(&events).await;

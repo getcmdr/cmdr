@@ -10,6 +10,7 @@ use super::prune::{
 use super::tests::fresh;
 use super::*;
 use crate::store::{operation_log_db_path, read_operation, read_operation_items};
+use crate::types::OperationId;
 
 /// Journal a whole op of `item_count` file rows under a per-op directory, so each
 /// op both adds bulk and interns a unique dir. `ended_at = op_index` orders ops by
@@ -19,7 +20,7 @@ fn journal_bulk_op(writer: &OperationLogWriter, op_index: i64, item_count: i64) 
     let dir = format!("/vol/tree-{op_index}");
     writer
         .open_operation(OpenOperation {
-            op_id: op_id.clone().into(),
+            op_id: OperationId::from_wire(op_id.clone()),
             kind: OpKind::Delete,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
@@ -50,10 +51,12 @@ fn journal_bulk_op(writer: &OperationLogWriter, op_index: i64, item_count: i64) 
             tags: None,
         })
         .collect();
-    writer.record_items(&op_id, items).expect("record");
+    writer
+        .record_items(&OperationId::from_wire(op_id.as_str()), items)
+        .expect("record");
     writer
         .finalize_operation(FinalizeOperation {
-            op_id,
+            op_id: OperationId::from_wire(op_id.as_str()),
             execution_status: ExecutionStatus::Done,
             rollback_state: RollbackState::NotRollbackable,
             not_rollbackable_reason: Some(NotRollbackableReason::PermanentDelete),
@@ -86,7 +89,7 @@ fn prune_removes_old_operation_and_gcs_its_dirs() {
     ] {
         writer
             .open_operation(OpenOperation {
-                op_id: op_id.into(),
+                op_id: OperationId::from_wire(op_id),
                 kind: OpKind::Delete,
                 initiator: Initiator::User,
                 source_volume_id: Some("vol-1".to_string()),
@@ -99,7 +102,7 @@ fn prune_removes_old_operation_and_gcs_its_dirs() {
             .expect("open");
         writer
             .record_items(
-                op_id,
+                &OperationId::from_wire(op_id),
                 vec![JournalItem {
                     seq: 0,
                     entry_type: EntryType::File,
@@ -121,7 +124,7 @@ fn prune_removes_old_operation_and_gcs_its_dirs() {
             .expect("record");
         writer
             .finalize_operation(FinalizeOperation {
-                op_id: op_id.to_string(),
+                op_id: OperationId::from_wire(op_id),
                 execution_status: ExecutionStatus::Done,
                 rollback_state: RollbackState::NotRollbackable,
                 not_rollbackable_reason: Some(NotRollbackableReason::PermanentDelete),
@@ -194,18 +197,18 @@ fn age_prune_takes_an_originals_inverse_with_it() {
 
     // An old original op, and a recent inverse op that rolled it back.
     let open = |op_id: &str, ended: i64, rolls_back: Option<String>| OpenOperation {
-        op_id: op_id.into(),
+        op_id: OperationId::from_wire(op_id),
         kind: OpKind::Copy,
         initiator: Initiator::User,
         source_volume_id: Some("vol-1".to_string()),
         dest_volume_id: Some("vol-1".to_string()),
         item_count: 0,
         started_at: ended - 1,
-        rolls_back_op_id: rolls_back.map(Into::into),
+        rolls_back_op_id: rolls_back.map(OperationId::from_wire),
         execution_status: ExecutionStatus::Running,
     };
     let finalize = |op_id: &str, ended: i64| FinalizeOperation {
-        op_id: op_id.to_string(),
+        op_id: OperationId::from_wire(op_id),
         execution_status: ExecutionStatus::Done,
         rollback_state: RollbackState::RolledBack,
         not_rollbackable_reason: None,
@@ -332,7 +335,7 @@ fn size_prune_skips_a_rolling_back_op() {
     // The oldest op is mid-rollback; two newer ops add bulk.
     journal_bulk_op(&writer, 0, 200);
     writer
-        .set_rollback_state("op-0", RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op-0"), RollbackState::RollingBack, None)
         .expect("set rolling_back");
     journal_bulk_op(&writer, 1, 200);
     journal_bulk_op(&writer, 2, 200);
@@ -373,18 +376,18 @@ fn size_prune_removes_a_rolled_back_pair_together() {
     // Original (oldest), then its inverse (references the original), then a newer
     // unrelated op.
     let open = |op_id: &str, started: i64, rolls_back: Option<String>| OpenOperation {
-        op_id: op_id.into(),
+        op_id: OperationId::from_wire(op_id),
         kind: OpKind::Copy,
         initiator: Initiator::User,
         source_volume_id: Some("vol-1".to_string()),
         dest_volume_id: Some("vol-1".to_string()),
         item_count: 0,
         started_at: started,
-        rolls_back_op_id: rolls_back.map(Into::into),
+        rolls_back_op_id: rolls_back.map(OperationId::from_wire),
         execution_status: ExecutionStatus::Running,
     };
     let finalize = |op_id: &str, ended: i64, state: RollbackState| FinalizeOperation {
-        op_id: op_id.to_string(),
+        op_id: OperationId::from_wire(op_id),
         execution_status: ExecutionStatus::Done,
         rollback_state: state,
         not_rollbackable_reason: None,
@@ -419,7 +422,9 @@ fn size_prune_removes_a_rolled_back_pair_together() {
             tags: None,
         })
         .collect();
-    writer.record_items("original", bulk).expect("record orig");
+    writer
+        .record_items(&OperationId::from_wire("original"), bulk)
+        .expect("record orig");
     writer
         .finalize_operation(finalize("original", 0, RollbackState::RolledBack))
         .expect("fin orig");

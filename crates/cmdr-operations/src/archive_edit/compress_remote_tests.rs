@@ -216,7 +216,7 @@ async fn cancel_during_remote_close_does_not_publish_or_complete() {
         || events.entered(),
     )
     .await;
-    engine.cancel_operation(&OperationId::from(start.operation_id.as_str()));
+    engine.cancel_operation(&OperationId::from_wire(start.operation_id.as_str()));
     events.release();
 
     wait_until_async(Duration::from_secs(5), "cancelled terminal event", || {

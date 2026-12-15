@@ -32,7 +32,7 @@ struct LaneHolder {
 
 impl LaneHolder {
     fn hold(engine: &TestOperations, lane: &LaneKey) -> Self {
-        let id = OperationId::from("holder");
+        let id = OperationId::from_wire("holder");
         let (release, released) = oneshot::channel::<()>();
         let settle_id = id.clone();
         engine.manager().spawn_managed(
@@ -148,7 +148,7 @@ async fn a_queued_move_whose_sources_partly_left_asks_then_moves_the_rest() {
     let lane = LaneKey::new("lane");
     let mut holder = LaneHolder::hold(&engine, &lane);
     let collector = Arc::new(CollectorEventSink::new());
-    let op_id = OperationId::from(start_move(&engine, &collector, &fx, &lane).await);
+    let op_id = OperationId::from_wire(start_move(&engine, &collector, &fx, &lane).await);
     assert_eq!(engine.manager().lifecycle_status(&op_id), Some(LifecycleStatus::Queued));
 
     // The person moves one of the files away while the move waits its turn.
@@ -201,7 +201,7 @@ async fn cancelling_a_queued_move_while_it_asks_ends_it_as_cancelled() {
     let lane = LaneKey::new("lane");
     let mut holder = LaneHolder::hold(&engine, &lane);
     let collector = Arc::new(CollectorEventSink::new());
-    let op_id = OperationId::from(start_move(&engine, &collector, &fx, &lane).await);
+    let op_id = OperationId::from_wire(start_move(&engine, &collector, &fx, &lane).await);
 
     std::fs::remove_file(&fx.sources[0]).expect("move a away");
     holder.release();
@@ -236,7 +236,7 @@ async fn a_queued_move_whose_sources_all_left_completes_and_says_why() {
     let lane = LaneKey::new("lane");
     let mut holder = LaneHolder::hold(&engine, &lane);
     let collector = Arc::new(CollectorEventSink::new());
-    let op_id = OperationId::from(start_move(&engine, &collector, &fx, &lane).await);
+    let op_id = OperationId::from_wire(start_move(&engine, &collector, &fx, &lane).await);
 
     for source in &fx.sources {
         std::fs::remove_file(source).expect("move it away");
@@ -291,7 +291,7 @@ fn an_answer_to_an_operation_that_is_not_asking_changes_nothing() {
         SourcesGoneAnswerOutcome::NotAsking
     );
     assert_eq!(
-        engine.continue_without_gone_sources(&OperationId::from("never-registered")),
+        engine.continue_without_gone_sources(&OperationId::from_wire("never-registered")),
         SourcesGoneAnswerOutcome::UnknownOperation
     );
 }

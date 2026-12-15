@@ -344,7 +344,7 @@ async fn a_source_pruned_after_admission_leaves_the_rest_landing_named() {
 
     let lane = LaneKey::new("lane");
     let (release, released) = tokio::sync::oneshot::channel::<()>();
-    let holder = OperationId::from("holder");
+    let holder = OperationId::from_wire("holder");
     let settle_holder = holder.clone();
     engine.manager().spawn_managed(
         OperationDescriptor {
@@ -389,7 +389,7 @@ async fn a_source_pruned_after_admission_leaves_the_rest_landing_named() {
         )
         .await
         .expect("admitted, queued");
-    let op_id = OperationId::from(started.operation_id);
+    let op_id = OperationId::from_wire(started.operation_id);
     assert_eq!(engine.manager().lifecycle_status(&op_id), Some(LifecycleStatus::Queued));
 
     // A renamed source leaves while the move waits its turn.

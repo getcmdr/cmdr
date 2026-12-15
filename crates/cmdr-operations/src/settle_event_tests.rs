@@ -326,7 +326,7 @@ fn recording_pair(
         log.lock_ignore_poison().push(Seen {
             moment,
             journal,
-            record_live: manager.lifecycle_status(&OperationId::from(op_id)).is_some(),
+            record_live: manager.lifecycle_status(&OperationId::from_wire(op_id)).is_some(),
             lane_held: manager.lane_use_snapshot().contains_key(&lane),
         });
     });
@@ -379,7 +379,7 @@ async fn a_completed_op_emits_complete_then_finalizes_then_frees_then_settles() 
     let lane = "settle-order-ok".to_string();
     let (sink, collector, seen) = recording_pair(&engine, journal.db().to_path_buf(), lane.clone());
 
-    let op_id = OperationId::from(start_copy(&engine, sink, dir.join("a.txt"), &dir.join("dst"), &lane).await);
+    let op_id = OperationId::from_wire(start_copy(&engine, sink, dir.join("a.txt"), &dir.join("dst"), &lane).await);
     wait_settled(&collector).await;
 
     assert_eq!(
@@ -496,20 +496,20 @@ async fn an_op_queued_behind_a_copy_reads_its_row_finalized_when_admitted() {
     let lane = "settle-order-queue".to_string();
 
     // A blocker holds the lane so the copy queues; the reader queues behind it.
-    let blocker = OperationId::from("settle-order-blocker");
+    let blocker = OperationId::from_wire("settle-order-blocker");
     let (release_blocker, blocker_released) = oneshot::channel::<()>();
     spawn_on_lane(&engine, &blocker, &lane, || {}, async move {
         let _ = blocker_released.await;
     });
 
     let (sink, collector) = pair();
-    let copy_id = OperationId::from(start_copy(&engine, sink, dir.join("a.txt"), &dir.join("dst"), &lane).await);
+    let copy_id = OperationId::from_wire(start_copy(&engine, sink, dir.join("a.txt"), &dir.join("dst"), &lane).await);
     assert_eq!(
         engine.manager().lifecycle_status(&copy_id),
         Some(LifecycleStatus::Queued)
     );
 
-    let reader = OperationId::from("settle-order-reader");
+    let reader = OperationId::from_wire("settle-order-reader");
     let (row_tx, row_rx) = oneshot::channel::<Option<(ExecutionStatus, RollbackState)>>();
     let db = journal.db().to_path_buf();
     let read_id = copy_id.clone();

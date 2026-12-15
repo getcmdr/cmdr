@@ -14,6 +14,7 @@
 #![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
 
 use cmdr_fs::app_path;
+use cmdr_operation_log::types::OperationId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -109,7 +110,14 @@ fn unit_landing_at<'a>(units: &'a [RollbackUnit], path: &Path) -> &'a RollbackUn
 
 fn local_copy(engine: &TestOperations, op_id: &str, source: &Path, dest: &Path, config: &WriteOperationConfig) {
     let st = state(engine);
-    journal::open_local_op(st.scope(), op_id, OpKind::Copy, Initiator::User, 0, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Copy,
+        Initiator::User,
+        0,
+        Some("root"),
+    );
     copy_files_with_progress_inner(
         &CollectorEventSink::new(),
         op_id,
@@ -124,7 +132,14 @@ fn local_copy(engine: &TestOperations, op_id: &str, source: &Path, dest: &Path, 
 
 fn local_move(engine: &TestOperations, op_id: &str, source: &Path, dest: &Path) {
     let st = state(engine);
-    journal::open_local_op(st.scope(), op_id, OpKind::Move, Initiator::User, 0, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Move,
+        Initiator::User,
+        0,
+        Some("root"),
+    );
     move_files_with_progress_inner(
         &CollectorEventSink::new(),
         op_id,
@@ -228,7 +243,14 @@ fn a_copy_onto_a_filesystem_with_no_lasting_identity_records_none() {
     std::fs::create_dir_all(&dst).expect("mk dst");
 
     let st = state(&engine);
-    journal::open_local_op(st.scope(), "op", OpKind::Copy, Initiator::User, 0, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire("op"),
+        OpKind::Copy,
+        Initiator::User,
+        0,
+        Some("root"),
+    );
     assert!(!st.scope().records_landed_nodes(|| false));
     copy_files_with_progress_inner(
         &CollectorEventSink::new(),
@@ -372,7 +394,15 @@ async fn volume_transfer_with(
             .new_operation_state(Duration::ZERO)
             .with_journal_volumes("share".into(), "disk".into()),
     );
-    journal::open_volume_op(state.scope(), op_id, kind, Initiator::User, "share", Some("disk"), 0);
+    journal::open_volume_op(
+        state.scope(),
+        &OperationId::from_wire(op_id),
+        kind,
+        Initiator::User,
+        "share",
+        Some("disk"),
+        0,
+    );
     let events = Arc::new(CollectorEventSink::new());
     if kind == OpKind::Move {
         move_volumes_with_progress(

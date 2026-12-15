@@ -12,6 +12,7 @@
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
+use cmdr_operation_log::types::OperationId;
 use std::collections::HashMap;
 use std::future::Future;
 use std::io::{Cursor, Write};
@@ -593,7 +594,7 @@ async fn a_remote_edit_journals_as_a_zip_edit_never_as_an_overwrite() {
     let log = TestOperationLog::new(op_id);
     let engine = TestOperations::journaling_into(&log);
     let state = Arc::new(engine.new_operation_state(Duration::from_millis(0)));
-    journal::open_archive_op(state.scope(), op_id, Initiator::User, "remote");
+    journal::open_archive_op(state.scope(), &OperationId::from_wire(op_id), Initiator::User, "remote");
 
     let result = pull_apply_upload_swap(
         parent.clone() as Arc<dyn Volume>,

@@ -12,8 +12,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_operation_log::types::OperationId;
-
 use super::super::OperationEventSink;
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::super::state::WriteSettledGuard;
@@ -117,7 +115,7 @@ impl crate::Operations {
         request: ArchiveEditRequest,
         progress_interval_ms: u64,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
         let state = Arc::new(self.new_operation_state(Duration::from_millis(progress_interval_ms)));
 
         // Share the parent drive's lane so the op serializes against other work on

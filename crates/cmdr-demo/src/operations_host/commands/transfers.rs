@@ -160,7 +160,7 @@ impl DemoOperations {
             }
             "cancel_write_operation" => {
                 let a: CancelArgs = parse(command, args)?;
-                e.cancel_write_operation(&OperationId::from(a.operation_id), a.rollback);
+                e.cancel_write_operation(&OperationId::from_wire(a.operation_id), a.rollback);
                 Ok(Value::Null)
             }
             "start_scan_preview" => {
@@ -238,7 +238,7 @@ impl DemoOperations {
             "resolve_write_conflict" => {
                 let a: ResolveConflictArgs = parse(command, args)?;
                 let outcome: ConflictResolutionOutcome = e.resolve_write_conflict(
-                    &OperationId::from(a.operation_id),
+                    &OperationId::from_wire(a.operation_id),
                     a.conflict_id,
                     a.resolution,
                     a.apply_to_all,
@@ -248,13 +248,13 @@ impl DemoOperations {
             "continue_without_gone_sources" => {
                 let a: OperationIdArgs = parse(command, args)?;
                 let outcome: SourcesGoneAnswerOutcome =
-                    e.continue_without_gone_sources(&OperationId::from(a.operation_id));
+                    e.continue_without_gone_sources(&OperationId::from_wire(a.operation_id));
                 ok(outcome)
             }
             "answer_locked_sources" => {
                 let a: LockedArgs = parse(command, args)?;
                 let outcome: LockedSourcesAnswerOutcome =
-                    e.answer_locked_sources(&OperationId::from(a.operation_id), a.answer);
+                    e.answer_locked_sources(&OperationId::from_wire(a.operation_id), a.answer);
                 ok(outcome)
             }
             // The page has one volume, so every path's space is its space.

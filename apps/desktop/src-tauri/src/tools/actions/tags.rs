@@ -90,7 +90,9 @@ async fn execute_tag_macos<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params
         &pane,
         changed,
         &skipped_note(&outcome.skipped),
-        operation_id.as_deref(),
+        operation_id
+            .as_ref()
+            .map(cmdr_operation_log::types::OperationId::as_str),
     )
 }
 

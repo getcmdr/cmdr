@@ -1022,7 +1022,7 @@ impl OperationManager {
         // is released. A retained failure has neither left, so its row keeps
         // `None` for both.
         for row in rows.iter_mut().filter(|row| row.status != LifecycleStatus::Failed) {
-            if let Some(state) = self.registry.get(&OperationId::from(row.operation_id.as_str())) {
+            if let Some(state) = self.registry.get(&OperationId::from_wire(row.operation_id.as_str())) {
                 row.conflict_policy = state.conflict_policy.current();
             }
             row.started_at = self.status.snapshot(&row.operation_id, None).map(|s| s.started_at);

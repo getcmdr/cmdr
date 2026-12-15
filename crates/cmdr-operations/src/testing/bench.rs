@@ -102,7 +102,7 @@ impl BenchEngine {
         let op_id = cmdr_operation_log::new_operation_id();
         copy_files_with_progress_inner(
             &DiscardEvents,
-            &op_id,
+            op_id.as_str(),
             &fresh_state(&self.engine),
             sources,
             destination,
@@ -115,7 +115,7 @@ impl BenchEngine {
         let op_id = cmdr_operation_log::new_operation_id();
         delete_files_with_progress_inner(
             &DiscardEvents,
-            &op_id,
+            op_id.as_str(),
             &fresh_state(&self.engine),
             sources,
             &WriteOperationConfig::default(),
@@ -141,7 +141,7 @@ impl BenchEngine {
         let op_id = cmdr_operation_log::new_operation_id();
         copy_volumes_with_progress(
             Arc::new(DiscardEvents),
-            &op_id,
+            op_id.as_str(),
             &fresh_state(&self.engine),
             source_volume,
             &super::app_paths_of(sources),
@@ -167,7 +167,7 @@ impl BenchEngine {
             volume,
             volume_id,
             &DiscardEvents,
-            &op_id,
+            op_id.as_str(),
             &fresh_state(&self.engine),
             sources,
             &WriteOperationConfig::default(),
@@ -239,7 +239,11 @@ impl BenchJournal {
     /// [`BenchEngine::copy_local`], bracketed by the journal's open and finalize
     /// exactly as `start_write_operation` brackets it. Returns the operation's
     /// id, for [`Self::journaled_files`].
-    pub fn copy_local(&self, sources: &[PathBuf], destination: &Path) -> Result<String, WriteOperationError> {
+    pub fn copy_local(
+        &self,
+        sources: &[PathBuf],
+        destination: &Path,
+    ) -> Result<cmdr_operation_log::types::OperationId, WriteOperationError> {
         let op_id = cmdr_operation_log::new_operation_id();
         let state = fresh_state(&self.engine);
         journal::open_local_op(
@@ -252,7 +256,7 @@ impl BenchJournal {
         );
         let result = copy_files_with_progress_inner(
             &DiscardEvents,
-            &op_id,
+            op_id.as_str(),
             &state,
             sources,
             destination,
@@ -269,9 +273,12 @@ impl BenchJournal {
 
     /// How many file rows the journal holds for `op_id`: the proof a bench
     /// iteration journaled at all.
-    pub fn journaled_files(&self, op_id: &str) -> Result<usize, OperationLogStoreError> {
+    pub fn journaled_files(
+        &self,
+        op_id: &cmdr_operation_log::types::OperationId,
+    ) -> Result<usize, OperationLogStoreError> {
         let conn = open_read_connection(&self.db_path)?;
-        let items = read_operation_items(&conn, op_id, u32::MAX)?;
+        let items = read_operation_items(&conn, op_id.as_str(), u32::MAX)?;
         Ok(items.iter().filter(|item| item.entry_type == EntryType::File).count())
     }
 }

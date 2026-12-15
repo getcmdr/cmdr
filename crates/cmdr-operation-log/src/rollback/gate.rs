@@ -10,7 +10,7 @@ use super::super::store::{
 };
 use super::super::tree::rollback_filter::{Narrowed, RollbackFilter, narrow};
 use super::super::tree::selection::RollbackSelection;
-use super::super::types::{EntryType, NotRollbackableReason, RollbackState};
+use super::super::types::{EntryType, NotRollbackableReason, OperationId, RollbackState};
 use super::super::writer::OperationLogWriter;
 use super::target::{StoredPath, stored_split};
 use super::{
@@ -70,7 +70,7 @@ pub struct InversePlan {
     /// The operation being reversed, as it read when the gate passed.
     pub original: OperationRow,
     /// The id the inverse operation journals under.
-    pub inverse_op_id: String,
+    pub inverse_op_id: OperationId,
     /// The rows it takes, normalized by the gate; `None` takes every row. Hand it to
     /// [`execute_rollback_with_selection`](super::execute_rollback_with_selection), which normalizes it again.
     pub selection: Option<RollbackSelection>,
@@ -148,7 +148,7 @@ fn summarize_inverse(
 pub fn rollback_operation<F>(
     volumes: &dyn VolumeLookup,
     writer: &OperationLogWriter,
-    op_id: &str,
+    op_id: &OperationId,
     spawn: F,
 ) -> Result<InversePlan, RollbackRefusal>
 where
@@ -180,7 +180,7 @@ where
 pub fn rollback_operation_with_selection<F>(
     volumes: &dyn VolumeLookup,
     writer: &OperationLogWriter,
-    op_id: &str,
+    op_id: &OperationId,
     selection: Option<&RollbackSelection>,
     spawn: F,
 ) -> Result<InversePlan, RollbackRefusal>
@@ -188,13 +188,13 @@ where
     F: FnOnce(&InversePlan) -> Result<(), RollbackRefusal>,
 {
     let conn = open_read_connection(writer.db_path()).map_err(|_| RollbackRefusal::UnknownOperation)?;
-    let op = read_operation(&conn, op_id)
+    let op = read_operation(&conn, op_id.as_str())
         .map_err(|_| RollbackRefusal::UnknownOperation)?
         .ok_or(RollbackRefusal::UnknownOperation)?;
 
     check_rollbackable(volumes, &op)?;
 
-    let filter = match selection.map(|wire| narrow(&conn, op_id, wire)) {
+    let filter = match selection.map(|wire| narrow(&conn, op_id.as_str(), wire)) {
         None | Some(Ok(Narrowed::Everything)) => None,
         Some(Ok(Narrowed::Some(filter))) => Some(*filter),
         Some(Ok(Narrowed::Refused(refusal))) => return Err(RollbackRefusal::Selection(refusal)),

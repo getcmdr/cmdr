@@ -59,7 +59,7 @@ async fn a_cancel_mid_run_stops_before_the_next_item() {
     wait_until_async(WAIT, "the first item to land", || done_count(&events) >= 1).await;
 
     rig.engine
-        .cancel_write_operation(&OperationId::from(started.operation_id.clone()), false);
+        .cancel_write_operation(&OperationId::from_wire(started.operation_id.clone()), false);
     settled(&events).await;
 
     assert_eq!(events.cancelled.lock_ignore_poison().len(), 1, "one write-cancelled");
@@ -80,7 +80,7 @@ async fn a_cancel_mid_run_stops_before_the_next_item() {
 async fn a_pause_parks_the_run_and_a_resume_finishes_it() {
     let (rig, steps) = slow_rig().await;
     let (events, started) = rig.start(steps).await;
-    let id = OperationId::from(started.operation_id.clone());
+    let id = OperationId::from_wire(started.operation_id.clone());
     wait_until_async(WAIT, "the first item to land", || done_count(&events) >= 1).await;
 
     rig.engine.pause_operation(&id);

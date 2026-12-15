@@ -10,6 +10,7 @@
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
+use cmdr_operation_log::types::OperationId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -46,7 +47,8 @@ impl UndoRig {
     /// Ask for the reversal the way the app does: the gate decides, then the engine runs.
     async fn undo(&self, op_id: &str) -> RollbackReport {
         let writer = self.log.writer();
-        let plan = rollback_operation(&self.vm, writer, op_id, |_plan| Ok(())).expect("the named transfer reverses");
+        let plan = rollback_operation(&self.vm, writer, &OperationId::from_wire(op_id), |_plan| Ok(()))
+            .expect("the named transfer reverses");
         let reversal = Reversal::on(&self.engine, "named-leaf-undo");
         execute_rollback(
             &self.vm,
@@ -101,7 +103,14 @@ async fn undoing_a_named_local_copy_deletes_exactly_the_named_copy() {
             "named-local-copy"
         };
         let state = Arc::new(rig.engine.new_operation_state(Duration::ZERO));
-        journal::open_local_op(state.scope(), op_id, OpKind::Copy, Initiator::User, 1, Some("root"));
+        journal::open_local_op(
+            state.scope(),
+            &OperationId::from_wire(op_id),
+            OpKind::Copy,
+            Initiator::User,
+            1,
+            Some("root"),
+        );
         let config = WriteOperationConfig {
             leaves: crate::types::TransferLeaves::single("backup"),
             ..Default::default()
@@ -149,7 +158,14 @@ async fn undoing_a_copy_naming_each_item_deletes_exactly_its_copies() {
 
     let op_id = "per-source-local-copy";
     let state = Arc::new(rig.engine.new_operation_state(Duration::ZERO));
-    journal::open_local_op(state.scope(), op_id, OpKind::Copy, Initiator::User, 3, Some("root"));
+    journal::open_local_op(
+        state.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Copy,
+        Initiator::User,
+        3,
+        Some("root"),
+    );
     let config = WriteOperationConfig {
         leaves: crate::types::TransferLeaves::per_source([
             (
@@ -213,7 +229,7 @@ async fn undoing_a_named_volume_copy_deletes_exactly_the_named_copy() {
     );
     journal::open_volume_op(
         state.scope(),
-        op_id,
+        &OperationId::from_wire(op_id),
         OpKind::Copy,
         Initiator::User,
         "smb-src",
@@ -287,7 +303,7 @@ async fn undoing_a_named_volume_move_restores_the_original_name() {
         );
         journal::open_volume_op(
             state.scope(),
-            op_id,
+            &OperationId::from_wire(op_id),
             OpKind::Move,
             Initiator::User,
             source_id,

@@ -322,7 +322,7 @@ async fn copy_into_from_a_remote_source_cancelled_before_the_pull_leaves_the_zip
         .expect("start remote-source copy-into");
 
     // Cancel before yielding to the spawned op.
-    engine.cancel_write_operation(&OperationId::from(start.operation_id.as_str()), false);
+    engine.cancel_write_operation(&OperationId::from_wire(start.operation_id.as_str()), false);
 
     wait_until_async(
         Duration::from_secs(5),

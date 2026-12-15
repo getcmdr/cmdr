@@ -23,7 +23,7 @@ const WAIT: Duration = Duration::from_secs(5);
 /// Runs a copy of `/a.txt` and `/b.txt` that lands both files and settles, the
 /// way a real one does, with nobody having viewed its tree yet.
 async fn run_copy_to_settle(engine: &TestOperations, id: &str) -> OperationId {
-    let op = OperationId::from(id);
+    let op = OperationId::from_wire(id);
     let state = engine.new_state();
     let sources = [PathBuf::from("/a.txt"), PathBuf::from("/b.txt")];
     let tree = from_sources::<Path>(&sources, |_| false, &english());

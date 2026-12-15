@@ -14,7 +14,7 @@ use std::time::Duration;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::LaneKey;
-use cmdr_operation_log::types::{Initiator, OperationId};
+use cmdr_operation_log::types::Initiator;
 
 use super::delete::already_gone::{self, AlreadyGoneSink};
 use super::delete::delete_files_with_progress_inner;
@@ -88,7 +88,7 @@ impl Operations {
             + Send
             + 'static,
     {
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
         let mut state = self
             .new_operation_state(Duration::from_millis(progress_interval_ms))
             .with_sides(sides)
@@ -165,14 +165,7 @@ impl Operations {
                 } else if let Some((volume_id, root)) = &one_side {
                     state.scope().journal_local_sides((volume_id, root), (volume_id, root));
                 }
-                journal::open_local_op(
-                    state.scope(),
-                    op_id.as_str(),
-                    op_kind,
-                    initiator,
-                    item_count,
-                    dest_volume_id,
-                );
+                journal::open_local_op(state.scope(), &op_id, op_kind, initiator, item_count, dest_volume_id);
 
                 let op_id_for_blocking = op_id.to_string();
                 let completed = Arc::new(AtomicUsize::new(0));

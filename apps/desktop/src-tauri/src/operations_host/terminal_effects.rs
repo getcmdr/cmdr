@@ -89,7 +89,7 @@ impl TerminalEffects for AppTerminalEffects<'_> {
         // and emits nothing while the op's record is live.
         if let Some(operations) = self.operations {
             operations.retain_failure(
-                &OperationId::from(event.operation_id.as_str()),
+                &OperationId::from_wire(event.operation_id.as_str()),
                 event.operation_type,
                 &event.error,
             );

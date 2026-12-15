@@ -239,7 +239,7 @@ mod tests {
     use cmdr_fs::ignore_poison::IgnorePoison;
     use cmdr_operation_log::OperationLog;
     use cmdr_operation_log::capture::CapturingJournal;
-    use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
+    use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
     use cmdr_operation_log::writer::OpenOperation;
 
     use cmdr_operations::Operations;
@@ -247,7 +247,7 @@ mod tests {
 
     fn header(op_id: &str) -> OpenOperation {
         OpenOperation {
-            op_id: op_id.into(),
+            op_id: OperationId::from_wire(op_id),
             kind: OpKind::Copy,
             initiator: Initiator::User,
             source_volume_id: None,

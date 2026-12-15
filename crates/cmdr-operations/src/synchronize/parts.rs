@@ -87,7 +87,7 @@ impl Parts {
                 .into_iter()
                 .map(|(kind, planned)| Part {
                     kind,
-                    id: OperationId::from(cmdr_operation_log::new_operation_id()),
+                    id: cmdr_operation_log::new_operation_id(),
                     planned,
                     state: None,
                     done: 0,
@@ -127,7 +127,7 @@ impl Parts {
             PartKind::Delete(_) | PartKind::Trash(_) => child,
         });
         let scope = state.scope();
-        let id = part.id.as_str();
+        let id = &part.id;
         match kind {
             PartKind::Copy { from, .. } => journal::open_volume_op(
                 scope,
@@ -192,7 +192,7 @@ impl Parts {
             None => {
                 self.parts.push(Part {
                     kind,
-                    id: OperationId::from(cmdr_operation_log::new_operation_id()),
+                    id: cmdr_operation_log::new_operation_id(),
                     planned: 0,
                     state: None,
                     done: 0,

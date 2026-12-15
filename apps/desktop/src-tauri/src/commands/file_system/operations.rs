@@ -49,7 +49,7 @@ pub async fn get_transfer_tree_view(
     operations()
         .map_err(|_| TransferTreeViewError::UnknownOperation)?
         .transfer_trees()
-        .view(&OperationId::from(operation_id), &request)
+        .view(&OperationId::from_wire(operation_id), &request)
 }
 
 /// The progress dialog showing this operation's tree closed. A settled
@@ -59,7 +59,7 @@ pub async fn get_transfer_tree_view(
 #[specta::specta]
 pub fn release_transfer_tree(operation_id: String) {
     if let Ok(engine) = operations() {
-        engine.transfer_trees().release(&OperationId::from(operation_id));
+        engine.transfer_trees().release(&OperationId::from_wire(operation_id));
     }
 }
 
@@ -70,7 +70,7 @@ pub fn release_transfer_tree(operation_id: String) {
 #[specta::specta]
 pub fn cancel_operation(operation_id: String) {
     if let Ok(engine) = operations() {
-        engine.cancel_operation(&OperationId::from(operation_id));
+        engine.cancel_operation(&OperationId::from_wire(operation_id));
     }
 }
 
@@ -80,7 +80,7 @@ pub fn cancel_operation(operation_id: String) {
 #[specta::specta]
 pub fn cancel_operations(operation_ids: Vec<String>) {
     if let Ok(engine) = operations() {
-        let operation_ids: Vec<OperationId> = operation_ids.into_iter().map(OperationId::from).collect();
+        let operation_ids: Vec<OperationId> = operation_ids.into_iter().map(OperationId::from_wire).collect();
         engine.cancel_operations(&operation_ids);
     }
 }
@@ -94,7 +94,7 @@ pub fn cancel_operations(operation_ids: Vec<String>) {
 #[specta::specta]
 pub fn pause_operation(operation_id: String) -> PauseOutcome {
     operations().map_or(PauseOutcome::NotApplicable, |engine| {
-        engine.pause_operation(&OperationId::from(operation_id))
+        engine.pause_operation(&OperationId::from_wire(operation_id))
     })
 }
 
@@ -106,7 +106,7 @@ pub fn pause_operation(operation_id: String) -> PauseOutcome {
 #[specta::specta]
 pub fn resume_operation(operation_id: String) -> PauseOutcome {
     operations().map_or(PauseOutcome::NotApplicable, |engine| {
-        engine.resume_operation(&OperationId::from(operation_id))
+        engine.resume_operation(&OperationId::from_wire(operation_id))
     })
 }
 
@@ -141,7 +141,7 @@ pub fn resume_all() -> PauseAllOutcome {
 #[specta::specta]
 pub fn move_queued_operation(operation_id: String, direction: QueueMoveDirection) -> QueueMoveOutcome {
     operations().map_or(QueueMoveOutcome::NotQueued, |engine| {
-        engine.move_queued_operation(&OperationId::from(operation_id), direction)
+        engine.move_queued_operation(&OperationId::from_wire(operation_id), direction)
     })
 }
 
@@ -155,7 +155,7 @@ pub fn move_queued_operation(operation_id: String, direction: QueueMoveDirection
 #[specta::specta]
 pub fn place_queued_operation(operation_id: String, position: u32) -> QueueMoveOutcome {
     operations().map_or(QueueMoveOutcome::NotQueued, |engine| {
-        engine.place_queued_operation(&OperationId::from(operation_id), position)
+        engine.place_queued_operation(&OperationId::from_wire(operation_id), position)
     })
 }
 
@@ -166,7 +166,7 @@ pub fn place_queued_operation(operation_id: String, position: u32) -> QueueMoveO
 #[specta::specta]
 pub fn dismiss_failed_operation(operation_id: String) {
     if let Ok(engine) = operations() {
-        engine.dismiss_failed_operation(&OperationId::from(operation_id));
+        engine.dismiss_failed_operation(&OperationId::from_wire(operation_id));
     }
 }
 
@@ -179,7 +179,11 @@ pub fn dismiss_failed_operation(operation_id: String) {
 pub async fn retry_failed_operation(operation_id: String) -> Result<RetryOutcome, WriteOperationError> {
     // Before `install` no failure is retained, so there's nothing to retry.
     match operations() {
-        Ok(engine) => engine.retry_failed_operation(&OperationId::from(operation_id)).await,
+        Ok(engine) => {
+            engine
+                .retry_failed_operation(&OperationId::from_wire(operation_id))
+                .await
+        }
         Err(_) => Ok(RetryOutcome::NothingToRetry),
     }
 }

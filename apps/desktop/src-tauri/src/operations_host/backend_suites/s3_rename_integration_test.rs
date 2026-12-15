@@ -75,7 +75,7 @@ async fn start(volume_id: &str, from: PathBuf, new_name: &str) -> (Arc<Collector
         .await
         .expect("the rename starts");
     assert_eq!(started.operation_type, WriteOperationType::Move);
-    (events, OperationId::from(started.operation_id))
+    (events, OperationId::from_wire(started.operation_id))
 }
 
 async fn settle(events: &CollectorEventSink, what: &str) {

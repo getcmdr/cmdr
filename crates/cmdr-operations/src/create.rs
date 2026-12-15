@@ -25,8 +25,6 @@ use std::path::Path;
 #[cfg(any(test, feature = "testing"))]
 use std::path::PathBuf;
 
-use cmdr_operation_log::types::OperationId;
-
 use super::Operations;
 use super::archive_edit::{self, ArchiveEditRequest};
 use super::host::{EngineHost, InstantMutationFact, InstantOp, InstantTarget};
@@ -164,7 +162,7 @@ async fn create_directory_managed_inner(
     let scope = engine.op_scope();
     super::journal::open_volume_op(
         &scope,
-        op_id.as_str(),
+        &op_id,
         cmdr_operation_log::types::OpKind::CreateFolder,
         initiator,
         &journal_volume_id,
@@ -240,7 +238,7 @@ async fn create_file_managed_inner(
     let scope = engine.op_scope();
     super::journal::open_volume_op(
         &scope,
-        op_id.as_str(),
+        &op_id,
         cmdr_operation_log::types::OpKind::CreateFile,
         initiator,
         &journal_volume_id,
@@ -371,7 +369,7 @@ pub(super) fn instant_descriptor(
         vec![id.to_string()]
     };
     OperationDescriptor {
-        operation_id: OperationId::from(cmdr_operation_log::new_operation_id()),
+        operation_id: cmdr_operation_log::new_operation_id(),
         operation_type: op_type,
         lanes: vec![],
         volume_ids,

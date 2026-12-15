@@ -63,7 +63,7 @@ fn a_settle_racing_its_own_registration_reports_the_empty_queue_last() {
         Arc::clone(&events) as Arc<dyn EngineEvents>,
     )
     .build();
-    let op = OperationId::from("quick-op");
+    let op = OperationId::from_wire("quick-op");
     let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
     let (settled_tx, settled_rx) = mpsc::channel();
     let start: DeferredStart = {

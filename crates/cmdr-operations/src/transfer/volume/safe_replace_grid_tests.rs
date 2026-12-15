@@ -33,6 +33,7 @@
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_operation_log::types::OperationId;
 use std::future::Future;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -277,7 +278,7 @@ async fn run(site: Site, arm: Arm) -> Ran {
     );
     journal::open_volume_op(
         state.scope(),
-        &op_id,
+        &OperationId::from_wire(op_id.as_str()),
         site.kind(),
         Initiator::User,
         "src-vol",

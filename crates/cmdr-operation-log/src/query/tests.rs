@@ -3,6 +3,7 @@
 //! `top_level_only` known-gap flag, composed filters, stable paging, and the
 //! paged operation detail.
 
+use crate::types::OperationId;
 use rusqlite::Connection;
 
 use super::*;
@@ -43,7 +44,7 @@ fn journal_op(
 ) {
     writer
         .open_operation(OpenOperation {
-            op_id: op_id.into(),
+            op_id: OperationId::from_wire(op_id),
             kind,
             initiator,
             source_volume_id: Some("vol-1".to_string()),
@@ -56,11 +57,13 @@ fn journal_op(
         .expect("open");
     let count = items.len() as u64;
     if !items.is_empty() {
-        writer.record_items(op_id, items).expect("record");
+        writer
+            .record_items(&OperationId::from_wire(op_id), items)
+            .expect("record");
     }
     writer
         .finalize_operation(FinalizeOperation {
-            op_id: op_id.to_string(),
+            op_id: OperationId::from_wire(op_id),
             execution_status: ExecutionStatus::Done,
             rollback_state: RollbackState::NotRollbackable,
             not_rollbackable_reason: Some(NotRollbackableReason::PermanentDelete),
@@ -83,14 +86,14 @@ fn journal_op(
 fn journal_inverse_of(writer: &OperationLogWriter, inverse_op_id: &str, original: &str, started_at: i64) {
     writer
         .open_operation(OpenOperation {
-            op_id: inverse_op_id.into(),
+            op_id: OperationId::from_wire(inverse_op_id),
             kind: OpKind::Delete,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: None,
             item_count: 0,
             started_at,
-            rolls_back_op_id: Some(Into::into(original.to_string())),
+            rolls_back_op_id: Some(OperationId::from_wire(original)),
             execution_status: ExecutionStatus::Running,
         })
         .expect("open the inverse");
@@ -458,7 +461,10 @@ fn neither_the_feed_nor_a_search_lists_a_rollback() {
     );
     journal_inverse_of(&writer, "inv", "op-move", 3);
     writer
-        .record_items("inv", vec![leaf(0, "/home/pics", "dog.jpg", RowRole::RollbackUnit)])
+        .record_items(
+            &OperationId::from_wire("inv"),
+            vec![leaf(0, "/home/pics", "dog.jpg", RowRole::RollbackUnit)],
+        )
         .expect("the inverse's row");
     writer.flush_blocking().expect("flush");
 
@@ -504,7 +510,7 @@ fn same_second_operations_come_back_newest_first() {
     let (store, writer, _dir) = fresh();
     // Six, not two: a random id would land in the right order half the time with
     // two, and once in 720 runs with six.
-    let minted: Vec<String> = (0..6).map(|_| crate::new_operation_id()).collect();
+    let minted: Vec<String> = (0..6).map(|_| crate::new_operation_id().to_string()).collect();
     for id in &minted {
         journal_op(
             &writer,

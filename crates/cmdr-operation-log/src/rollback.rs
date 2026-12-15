@@ -54,7 +54,8 @@ use super::tree::rollback_filter::{Narrowed, RollbackFilter, narrow};
 use super::tree::selection::RollbackSelection;
 use super::tree::{UnitRole, unit_role};
 use super::types::{
-    EntryType, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, RollbackState, RowRole, SkipReason,
+    EntryType, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole,
+    SkipReason,
 };
 use super::writer::{OpenOperation, OperationLogWriter};
 
@@ -321,7 +322,7 @@ pub async fn execute_rollback(
     volumes: &dyn VolumeLookup,
     writer: &OperationLogWriter,
     original: &OperationRow,
-    inverse_op_id: &str,
+    inverse_op_id: &OperationId,
     initiator: Initiator,
     runner: &dyn RollbackRunner,
 ) -> RollbackReport {
@@ -345,7 +346,7 @@ pub async fn execute_rollback_with_selection(
     volumes: &dyn VolumeLookup,
     writer: &OperationLogWriter,
     original: &OperationRow,
-    inverse_op_id: &str,
+    inverse_op_id: &OperationId,
     initiator: Initiator,
     selection: Option<&RollbackSelection>,
     runner: &dyn RollbackRunner,
@@ -355,14 +356,14 @@ pub async fn execute_rollback_with_selection(
     // Open the inverse op's journal row (Running). It carries the same volumes as
     // the original and links back via `rolls_back_op_id` (drives crash-reconcile).
     if let Err(e) = writer.open_operation(OpenOperation {
-        op_id: inverse_op_id.into(),
+        op_id: inverse_op_id.clone(),
         kind: inv_kind,
         initiator,
         source_volume_id: original.source_volume_id.clone(),
         dest_volume_id: original.dest_volume_id.clone(),
         item_count: inverse_planned_item_count(original),
         started_at: super::now_secs(),
-        rolls_back_op_id: Some(original.op_id.as_str().into()),
+        rolls_back_op_id: Some(OperationId::from_wire(original.op_id.as_str())),
         execution_status: ExecutionStatus::Running,
     }) {
         log::warn!(target: "operation_log", "rollback: open inverse op failed: {e}");
@@ -528,7 +529,7 @@ pub async fn execute_rollback_with_selection(
         // Flush this page's side-effects durably (bounded memory: never buffer the
         // whole op's inverse rows; and a crash mid-stream leaves the inverse op's
         // recorded outcomes for the reconcile to read).
-        acc.flush(writer, inverse_op_id, &original.op_id);
+        acc.flush(writer, inverse_op_id, &original.operation_id());
     }
 
     // Phase two: the buffered directory rows, deepest path first (so a child dir is
@@ -544,7 +545,7 @@ pub async fn execute_rollback_with_selection(
         deferred_dirs.sort_by_key(|u| std::cmp::Reverse(stored_depth(&u.source_path)));
         for (swept, unit) in deferred_dirs.iter().enumerate() {
             if swept > 0 && swept % ROLLBACK_PAGE as usize == 0 {
-                acc.flush(writer, inverse_op_id, &original.op_id);
+                acc.flush(writer, inverse_op_id, &original.operation_id());
             }
             if runner.should_stop() {
                 canceled = true;
@@ -572,7 +573,7 @@ pub async fn execute_rollback_with_selection(
             acc.record(unit, result);
         }
     }
-    acc.flush(writer, inverse_op_id, &original.op_id);
+    acc.flush(writer, inverse_op_id, &original.operation_id());
     // The frame that lands on the total (or wherever a stop left it), so a bar that
     // was throttled mid-item still ends where the run ended.
     stand.announce::<cmdr_fs::app_path::AppPathBuf>(runner, None);
@@ -593,7 +594,7 @@ pub async fn execute_rollback_with_selection(
         left_out,
     };
     let final_state = resolve_final_state(tally, stopped, original.rollback_state);
-    if let Err(e) = writer.set_rollback_state(&original.op_id, final_state, None) {
+    if let Err(e) = writer.set_rollback_state(&original.operation_id(), final_state, None) {
         log::warn!(target: "operation_log", "rollback: resolve original state failed: {e}");
     }
 
@@ -612,7 +613,7 @@ pub async fn execute_rollback_with_selection(
 fn abandon_run(
     writer: &OperationLogWriter,
     original: &OperationRow,
-    inverse_op_id: &str,
+    inverse_op_id: &OperationId,
     inv_kind: OpKind,
 ) -> RollbackReport {
     finalize_inverse(
@@ -623,7 +624,7 @@ fn abandon_run(
         InverseTotals::default(),
     );
     let final_state = untouched_state(original.rollback_state);
-    let _ = writer.set_rollback_state(&original.op_id, final_state, None);
+    let _ = writer.set_rollback_state(&original.operation_id(), final_state, None);
     RollbackReport {
         reversed: 0,
         skipped: 0,

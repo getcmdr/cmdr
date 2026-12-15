@@ -41,8 +41,8 @@ pub(crate) use rollback_unit::{UnitReader, UnitReading};
 pub(crate) use tree_indexes::{build_tree_item_indexes, tree_item_indexes_exist};
 
 use super::types::{
-    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, RollbackState,
-    RowRole, SearchCoverage, SearchCoverageReason, SkipReason,
+    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationId,
+    RollbackState, RowRole, SearchCoverage, SearchCoverageReason, SkipReason,
 };
 
 /// The durable journal's filename in the app data dir. Single (not per-volume):
@@ -144,6 +144,13 @@ pub struct OperationRow {
     pub search_coverage: SearchCoverage,
     pub search_coverage_reason: Option<SearchCoverageReason>,
     pub dev_summary: Option<String>,
+}
+
+impl OperationRow {
+    /// The row's id, typed: the one door from this wire row's text to an [`OperationId`].
+    pub(crate) fn operation_id(&self) -> OperationId {
+        OperationId::from_wire(self.op_id.as_str())
+    }
 }
 
 /// A read of one `operation_items` row. Dir prefixes are ids; call

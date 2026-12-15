@@ -379,7 +379,7 @@ impl OperationProbe {
                 .host()
                 .events()
                 .error_report(OperationErrorReport::StalledTaskAbandoned {
-                    operation_id: self.operation_id.as_str().into(),
+                    operation_id: cmdr_operation_log::types::OperationId::from_wire(self.operation_id.as_str()),
                     still_for_secs: still_for_ms / 1_000,
                     task: task.render(),
                 });

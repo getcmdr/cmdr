@@ -18,7 +18,7 @@ fn policy_of(engine: &TestOperations, op: &OperationId) -> Option<ConflictResolu
 async fn a_row_reports_its_policy_and_a_latched_change_is_broadcast_once() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
-    let op = OperationId::from("policy-op");
+    let op = OperationId::from_wire("policy-op");
     let (started_tx, started_rx) = oneshot::channel();
     let (release_tx, release_rx) = oneshot::channel();
     let state = Arc::new(
@@ -59,7 +59,7 @@ async fn a_row_reports_its_policy_and_a_latched_change_is_broadcast_once() {
 async fn a_running_row_says_when_it_started_and_a_queued_one_does_not() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
-    let (running, queued) = (OperationId::from("started-a"), OperationId::from("started-b"));
+    let (running, queued) = (OperationId::from_wire("started-a"), OperationId::from_wire("started-b"));
     let (a_started_tx, a_started_rx) = oneshot::channel();
     let (a_release_tx, a_release_rx) = oneshot::channel();
     let (b_started_tx, _b_started_rx) = oneshot::channel();
@@ -95,7 +95,7 @@ async fn a_running_row_says_when_it_started_and_a_queued_one_does_not() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_operation_with_no_policy_reports_none() {
     let engine = TestOperations::new();
-    let op = OperationId::from("no-policy-op");
+    let op = OperationId::from_wire("no-policy-op");
     let (started_tx, started_rx) = oneshot::channel();
     let (release_tx, release_rx) = oneshot::channel();
     engine.manager().spawn_managed(

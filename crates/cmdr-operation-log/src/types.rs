@@ -291,25 +291,24 @@ token_enum! {
 /// key. The journal's API takes this, so an id can't be swapped with a volume
 /// id or a path where both are strings; a plain `String` only crosses IPC and
 /// sits in the store's rows.
+///
+/// Two doors in, both named: [`new_operation_id`](crate::new_operation_id) mints
+/// one, and [`OperationId::from_wire`] adopts text that already IS an op id (an
+/// IPC argument, a store row, an event's field). ❌ No blanket `From<String>`:
+/// that would let a volume id or a path become an op id by `.into()`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct OperationId(String);
 
 impl OperationId {
+    /// An op id that arrives as text: an IPC argument, a store row, or an
+    /// event's field. Never a fresh id (that's [`new_operation_id`](crate::new_operation_id)).
+    pub fn from_wire(id: impl Into<String>) -> Self {
+        Self(id.into())
+    }
+
     /// The id as text, for the store, a log line, or the wire.
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-}
-
-impl From<String> for OperationId {
-    fn from(id: String) -> Self {
-        Self(id)
-    }
-}
-
-impl From<&str> for OperationId {
-    fn from(id: &str) -> Self {
-        Self(id.to_string())
     }
 }
 

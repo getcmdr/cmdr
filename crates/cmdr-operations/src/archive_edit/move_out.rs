@@ -11,8 +11,6 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use cmdr_operation_log::types::OperationId;
-
 use super::super::OperationEventSink;
 use super::super::event_sinks::SinkDecorator;
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
@@ -109,7 +107,7 @@ impl crate::Operations {
             inner_by_source.push((source.clone(), inner));
         }
 
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
         let progress_interval_ms = config.progress_interval_ms;
         let state = Arc::new(self.new_operation_state(Duration::from_millis(progress_interval_ms)));
 

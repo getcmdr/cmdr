@@ -34,7 +34,7 @@ use cmdr_archive::mutator::{self, MutationError};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{LaneKey, Volume, VolumeError};
-use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, OperationId};
+use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus};
 
 impl crate::Operations {
     /// Routes a copy/move INTO a zip (a source dropped onto an archive destination)
@@ -415,7 +415,7 @@ impl crate::Operations {
         prov: super::super::journal::ArchiveProvenance,
         leaves: TransferLeaves,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
         let operation_type = if prov.subkind == ArchiveSubkind::Compress {
             WriteOperationType::Compress
         } else {
@@ -482,12 +482,7 @@ impl crate::Operations {
                 // Open the journal row when the op actually starts. Archive edits
                 // spawn directly (not through `start_write_operation`), so this is
                 // their own open/finalize bracket, mirroring the generic one.
-                super::super::journal::open_archive_op(
-                    state.scope(),
-                    op_id.as_str(),
-                    prov.initiator,
-                    &parent_volume_id,
-                );
+                super::super::journal::open_archive_op(state.scope(), &op_id, prov.initiator, &parent_volume_id);
 
                 let hooks = Arc::new(MutatorHooks::new(
                     Arc::clone(&state),

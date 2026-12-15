@@ -3,6 +3,7 @@ use crate::scope::OpScope;
 use crate::state::IntentCell;
 use crate::testing::{TestOperationLog, TestOperations};
 use cmdr_operation_log::types::ItemOutcome;
+use cmdr_operation_log::types::OperationId;
 use std::fs;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
@@ -84,7 +85,14 @@ fn an_applied_bulk_rename_journals_the_mtime_undo_verifies_on() {
 
     let op_id = "op-bulk-rename-mtime";
     let scope = Arc::new(engine.op_scope());
-    super::super::super::journal::open_local_op(&scope, op_id, OpKind::Rename, Initiator::User, 1, Some("root"));
+    super::super::super::journal::open_local_op(
+        &scope,
+        &OperationId::from_wire(op_id),
+        OpKind::Rename,
+        Initiator::User,
+        1,
+        Some("root"),
+    );
     BulkRenameRecorder::new(Arc::clone(&scope), "root".to_string()).record_hop(&row, &row.source, &row.destination);
     super::super::super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Done);
 
@@ -162,7 +170,7 @@ impl UndoLoop {
         let scope = Arc::new(self.engine.op_scope());
         super::super::super::journal::open_local_op(
             &scope,
-            &self.op_id,
+            &OperationId::from_wire(self.op_id.as_str()),
             OpKind::Rename,
             Initiator::User,
             1,
@@ -199,7 +207,7 @@ impl UndoLoop {
             &self.vm,
             writer,
             &original,
-            "inv-undo",
+            &OperationId::from_wire("inv-undo"),
             Initiator::User,
             reversal.runner(),
         )
@@ -535,7 +543,14 @@ impl LandingJournal {
         let log = TestOperationLog::new(&format!("bulk_rename_test_{name}_journal"));
         let op_id = format!("op-{name}");
         let scope = Arc::new(TestOperations::journaling_into(&log).op_scope());
-        super::super::super::journal::open_local_op(&scope, &op_id, OpKind::Rename, Initiator::Agent, 1, Some("root"));
+        super::super::super::journal::open_local_op(
+            &scope,
+            &OperationId::from_wire(op_id.as_str()),
+            OpKind::Rename,
+            Initiator::Agent,
+            1,
+            Some("root"),
+        );
         Self { log, op_id, scope }
     }
 

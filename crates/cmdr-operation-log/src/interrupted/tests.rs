@@ -1,6 +1,7 @@
 //! Every op a crash left `queued` or `running` ends at the next open: `failed`, ended
 //! when it started, and only as rollbackable as the facts it journaled allow.
 
+use crate::types::OperationId;
 use std::path::{Path, PathBuf};
 
 use crate::OperationLog;
@@ -37,18 +38,20 @@ impl Crashed {
     fn left(&self, op_id: &str, kind: OpKind, status: ExecutionStatus, rolls_back: Option<&str>, overwrote: bool) {
         self.writer
             .open_operation(OpenOperation {
-                op_id: op_id.into(),
+                op_id: OperationId::from_wire(op_id),
                 kind,
                 initiator: Initiator::User,
                 source_volume_id: Some("v".to_string()),
                 dest_volume_id: Some("v".to_string()),
                 item_count: 1,
                 started_at: STARTED,
-                rolls_back_op_id: rolls_back.map(Into::into),
+                rolls_back_op_id: rolls_back.map(OperationId::from_wire),
                 execution_status: status,
             })
             .expect("open");
-        self.writer.record_items(op_id, vec![row(overwrote)]).expect("record");
+        self.writer
+            .record_items(&OperationId::from_wire(op_id), vec![row(overwrote)])
+            .expect("record");
     }
 
     /// The next launch: the handle opens the journal the crash left.
@@ -141,7 +144,7 @@ fn an_interrupted_rollback_ends_but_never_becomes_rollbackable_and_its_original_
     crashed.left("op", OpKind::Move, ExecutionStatus::Done, None, false);
     crashed
         .writer
-        .set_rollback_state("op", RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("rolling back");
     // The inverse reversed the one row and crashed before it finalized.
     crashed.left("undo", OpKind::Move, ExecutionStatus::Running, Some("op"), false);
@@ -178,7 +181,7 @@ fn an_op_this_launch_journals_is_never_taken_for_an_interrupted_one() {
     let (log, path, _dir) = crashed.relaunch();
 
     let journal = log.journal_open(OpenOperation {
-        op_id: "fresh".into(),
+        op_id: OperationId::from_wire("fresh"),
         kind: OpKind::Copy,
         initiator: Initiator::User,
         source_volume_id: Some("v".to_string()),
@@ -204,7 +207,7 @@ fn a_finalize_that_landed_first_wins() {
     crashed
         .writer
         .finalize_operation(FinalizeOperation {
-            op_id: "op".to_string(),
+            op_id: OperationId::from_wire("op"),
             execution_status: ExecutionStatus::Canceled,
             rollback_state: RollbackState::Rollbackable,
             not_rollbackable_reason: None,
@@ -221,7 +224,10 @@ fn a_finalize_that_landed_first_wins() {
 
     crashed
         .writer
-        .end_interrupted("op", Some((RollbackState::NotRollbackable, None)))
+        .end_interrupted(
+            &OperationId::from_wire("op"),
+            Some((RollbackState::NotRollbackable, None)),
+        )
         .expect("end");
 
     let op = read(&crashed.path, "op");

@@ -47,7 +47,7 @@ use super::preflight::{scan_volume_sources, sources_in_tree_order};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{DirectoryCreation, SpaceInfo, Volume, VolumeError};
-use cmdr_operation_log::types::{OpKind, OperationId};
+use cmdr_operation_log::types::OpKind;
 
 use super::super::super::ledger::WrittenFile;
 use super::cleanup::volume_rollback_with_progress;
@@ -270,7 +270,7 @@ impl crate::Operations {
             });
         }
 
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
         log::info!(
             "copy_between_volumes: operation_id={}, source_volume_id={}, dest_volume_id={}, {} sources, dest={}",
             operation_id,
@@ -360,7 +360,7 @@ impl crate::Operations {
                 // `copy_volumes_with_progress`; this brackets the op.
                 journal::open_volume_op(
                     state.scope(),
-                    op_id.as_str(),
+                    &op_id,
                     OpKind::Copy,
                     initiator,
                     &journal_source_volume_id,

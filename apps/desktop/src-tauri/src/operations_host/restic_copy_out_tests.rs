@@ -8,6 +8,7 @@
 #![cfg(unix)] // Builds on `restic::test_repo`, which is POSIX (modes, symlinks, a FIFO)
 
 use cmdr_fs::app_path;
+use cmdr_operation_log::types::OperationId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -209,7 +210,7 @@ async fn cancelling_the_pre_scan_of_a_whole_snapshot_ends_the_copy_with_nothing_
     })
     .await;
 
-    engine.cancel_write_operation(&started.operation_id.as_str().into(), false);
+    engine.cancel_write_operation(&OperationId::from_wire(started.operation_id.as_str()), false);
     wait_until_async(Duration::from_secs(5), "the copy ends on the cancel", || {
         !events.cancelled.lock().expect("events").is_empty() || !events.errors.lock().expect("events").is_empty()
     })

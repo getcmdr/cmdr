@@ -325,7 +325,7 @@ fn act_once_it_waits(
     let nas = Arc::clone(nas);
     let dest_inner = Arc::clone(dest_inner);
     let engine = crate::Operations::clone(engine);
-    let op_id = OperationId::from(op_id);
+    let op_id = OperationId::from_wire(op_id);
     tokio::spawn(async move {
         wait_until_async(WAIT, "the copy to wait for the share", || {
             state.outage.waiting_for().is_some()

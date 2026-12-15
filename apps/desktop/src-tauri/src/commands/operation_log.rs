@@ -184,7 +184,12 @@ pub async fn rollback_operation(
     let engine = operations().map_err(|_| RollbackRefusal::UnknownOperation)?;
     let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
     tauri::async_runtime::spawn_blocking(move || {
-        engine.dispatch_rollback(&OperationId::from(operation_id), initiator, selection.as_ref(), events)
+        engine.dispatch_rollback(
+            &OperationId::from_wire(operation_id),
+            initiator,
+            selection.as_ref(),
+            events,
+        )
     })
     .await
     // The gate panicked, so nothing was dispatched and nothing changed on disk.
@@ -208,7 +213,7 @@ pub async fn rollback_operation(
 #[tauri::command]
 #[specta::specta]
 pub async fn undo_operations(app: AppHandle, operation_ids: Vec<String>) -> Result<UndoReport, String> {
-    let operation_ids: Vec<OperationId> = operation_ids.into_iter().map(OperationId::from).collect();
+    let operation_ids: Vec<OperationId> = operation_ids.into_iter().map(OperationId::from_wire).collect();
     let Ok(engine) = operations() else {
         return Ok(UndoReport::all_refused(
             &operation_ids,

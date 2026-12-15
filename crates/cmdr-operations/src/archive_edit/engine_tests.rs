@@ -30,7 +30,7 @@ fn paced_sleep_runs_its_full_length_without_a_cancel() {
 /// What a query API (the MCP `cmdr://state` resource) reads for this op.
 fn cached(engine: &TestOperations, id: &str) -> (WriteOperationPhase, usize, usize, u64, u64) {
     let status = engine
-        .get_operation_status(&cmdr_operation_log::types::OperationId::from(id))
+        .get_operation_status(&cmdr_operation_log::types::OperationId::from_wire(id))
         .expect("the op is registered");
     (
         status.phase,

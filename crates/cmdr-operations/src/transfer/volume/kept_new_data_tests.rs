@@ -276,7 +276,7 @@ async fn a_cancel_names_the_new_files_its_stop_kept() {
         let dest = Arc::new(CancelsAtTheFirstWrite {
             inner: dest().await,
             engine: Operations::clone(&engine),
-            operation_id: OperationId::from(operation_id),
+            operation_id: OperationId::from_wire(operation_id),
         });
 
         let _ = run(driver, &state, &events, dest as Arc<dyn Volume>).await;

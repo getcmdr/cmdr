@@ -474,7 +474,7 @@ fn sync_driver_status_cache_matches_emitted_progress() {
     // Every progress event the driver emits must come paired with an
     // `update_operation_status` call so query APIs (the menu-bar overlay,
     // the global progress list) see the same numbers as the dialog.
-    let op_id = OperationId::from("sync-status-cache");
+    let op_id = OperationId::from_wire("sync-status-cache");
     let state = make_state(&engine);
     engine.register_state(op_id.as_str(), Arc::clone(&state));
     engine
@@ -606,7 +606,7 @@ async fn sync_driver_parks_while_paused_then_resumes_to_completion() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sync_driver_cancel_while_paused_unblocks_and_cancels() {
     let engine = TestOperations::new();
-    let op_id = OperationId::from("sync-pause-cancel");
+    let op_id = OperationId::from_wire("sync-pause-cancel");
     let state = make_state(&engine);
     engine.register_state(op_id.as_str(), Arc::clone(&state));
     engine

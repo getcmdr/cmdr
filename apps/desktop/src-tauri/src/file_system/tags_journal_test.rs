@@ -84,13 +84,13 @@ async fn a_tag_write_journals_each_files_exact_prior_value() {
     let op = recent_operations(&conn, 10)
         .unwrap()
         .into_iter()
-        .find(|op| op.op_id == op_id)
+        .find(|op| op.op_id == op_id.as_str())
         .expect("the tag op");
     assert_eq!(op.kind, OpKind::Tag);
     assert_eq!(op.initiator, Initiator::AiClient);
     assert_eq!(op.rollback_state, RollbackState::Rollbackable);
     assert_eq!(op.source_volume_id.as_deref(), Some(DISK));
-    let items = read_operation_items(&conn, &op_id, 10).unwrap();
+    let items = read_operation_items(&conn, op_id.as_str(), 10).unwrap();
     assert_eq!(items.len(), 2);
     let custom_row = items[0].tags.as_ref().expect("tag values");
     assert_eq!(

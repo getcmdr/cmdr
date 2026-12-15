@@ -4,6 +4,7 @@
 //! root. Undo reads exactly these two ends, so a row whose destination reads as its
 //! source (an earlier pass's first CI run) makes undo skip every file.
 
+use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -240,7 +241,7 @@ async fn journaled_rows(
     };
     journal::open_volume_op(
         state.scope(),
-        &op_id,
+        &OperationId::from_wire(op_id.as_str()),
         kind,
         Initiator::User,
         "src",

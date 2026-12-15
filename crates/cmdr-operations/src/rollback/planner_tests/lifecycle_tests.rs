@@ -7,6 +7,7 @@
 //! Same rig as its siblings (`test_support`), so a reversal is driven the same
 //! way here as anywhere else.
 
+use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
 
 use super::test_support::*;
@@ -120,12 +121,12 @@ async fn rig_with_rollbackable_op(op_id: &str) -> Rig {
 async fn double_rollback_is_refused_with_already_rolling_back() {
     let rig = rig_with_rollbackable_op("op").await;
     // First rollback: gate passes, the op is set rolling_back.
-    let first = rollback_operation(&rig.vm, &rig.writer, "op", |_plan| Ok(()));
+    let first = rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("op"), |_plan| Ok(()));
     assert!(first.is_ok(), "first rollback accepted");
     assert_eq!(rig.read_op("op").rollback_state, RollbackState::RollingBack);
     // Second rollback while still rolling_back ⇒ typed refusal, and the spawn
     // closure is never reached.
-    let second = rollback_operation(&rig.vm, &rig.writer, "op", |_plan| {
+    let second = rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("op"), |_plan| {
         panic!("spawn must not run for an already-rolling-back op")
     });
     assert_eq!(second.unwrap_err(), RollbackRefusal::AlreadyRollingBack);
@@ -170,7 +171,7 @@ async fn simultaneous_dispatches_spawn_exactly_one_reversal() {
                 .map(|_| {
                     scope.spawn(|| {
                         start.wait();
-                        rollback_operation(&rig.vm, &rig.writer, &op_id, |_plan| {
+                        rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire(op_id.as_str()), |_plan| {
                             spawned.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                             Ok(())
                         })
@@ -199,7 +200,7 @@ async fn simultaneous_dispatches_spawn_exactly_one_reversal() {
 async fn synchronous_spawn_failure_resets_to_rollbackable_and_a_retry_is_accepted() {
     let rig = rig_with_rollbackable_op("op").await;
     // The spawn fails synchronously (a volume dropped between the gate and spawn).
-    let failed = rollback_operation(&rig.vm, &rig.writer, "op", |_plan| {
+    let failed = rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("op"), |_plan| {
         Err(RollbackRefusal::VolumeUnavailable {
             volume_id: "dst".into(),
         })
@@ -216,7 +217,7 @@ async fn synchronous_spawn_failure_resets_to_rollbackable_and_a_retry_is_accepte
         RollbackState::Rollbackable,
         "a failed spawn must not leave the op stuck rolling_back"
     );
-    let retry = rollback_operation(&rig.vm, &rig.writer, "op", |_plan| Ok(()));
+    let retry = rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("op"), |_plan| Ok(()));
     assert!(retry.is_ok(), "the retry is accepted after the reset");
 }
 
@@ -226,7 +227,7 @@ async fn entry_refuses_unknown_and_not_rollbackable_and_disconnected() {
     rig.register("v", Arc::new(InMemoryVolume::new("V")));
     // Unknown op.
     assert_eq!(
-        rollback_operation(&rig.vm, &rig.writer, "nope", |_| Ok(())).unwrap_err(),
+        rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("nope"), |_| Ok(())).unwrap_err(),
         RollbackRefusal::UnknownOperation
     );
     // A delete is never rollbackable — refused with the stored reason.
@@ -241,7 +242,7 @@ async fn entry_refuses_unknown_and_not_rollbackable_and_disconnected() {
     // (Delete finalizes not_rollbackable via the pipeline; seed sets the state, but
     // the reason column is nulled by seed, so the gate reports a default reason.)
     assert!(matches!(
-        rollback_operation(&rig.vm, &rig.writer, "del", |_| Ok(())).unwrap_err(),
+        rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("del"), |_| Ok(())).unwrap_err(),
         RollbackRefusal::NotRollbackable(_)
     ));
     // A rollbackable op whose volume isn't registered ⇒ unavailable.
@@ -254,7 +255,7 @@ async fn entry_refuses_unknown_and_not_rollbackable_and_disconnected() {
         vec![file_unit(0, "gonevol", "/f", "gonevol", "/f", 1)],
     );
     assert_eq!(
-        rollback_operation(&rig.vm, &rig.writer, "x", |_| Ok(())).unwrap_err(),
+        rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("x"), |_| Ok(())).unwrap_err(),
         RollbackRefusal::VolumeUnavailable {
             volume_id: "gonevol".into()
         }
@@ -284,7 +285,7 @@ type Inverse<'a> = (&'a str, i64, &'a [ItemOutcome]);
 fn seed_rolling_back(rig: &Rig, original: &[Row], inverses: &[Inverse<'_>]) {
     rig.writer
         .open_operation(OpenOperation {
-            op_id: "op".into(),
+            op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
@@ -306,21 +307,23 @@ fn seed_rolling_back(rig: &Rig, original: &[Row], inverses: &[Inverse<'_>]) {
             ..file_unit(i as i64, "src", &format!("/f{i}"), "dst", &format!("/f{i}"), 1)
         })
         .collect();
-    rig.writer.record_items("op", rows).expect("record original items");
     rig.writer
-        .set_rollback_state("op", RollbackState::RollingBack, None)
+        .record_items(&OperationId::from_wire("op"), rows)
+        .expect("record original items");
+    rig.writer
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("set rolling_back");
     for &(inv_id, started_at, outcomes) in inverses {
         rig.writer
             .open_operation(OpenOperation {
-                op_id: inv_id.into(),
+                op_id: OperationId::from_wire(inv_id),
                 kind: OpKind::Delete,
                 initiator: Initiator::User,
                 source_volume_id: Some("dst".into()),
                 dest_volume_id: None,
                 item_count: outcomes.len() as u64,
                 started_at,
-                rolls_back_op_id: Some("op".into()),
+                rolls_back_op_id: Some(OperationId::from_wire("op")),
                 execution_status: ExecutionStatus::Running,
             })
             .expect("open inverse");
@@ -346,7 +349,9 @@ fn seed_rolling_back(rig: &Rig, original: &[Row], inverses: &[Inverse<'_>]) {
             })
             .collect();
         if !items.is_empty() {
-            rig.writer.record_items(inv_id, items).expect("record inverse items");
+            rig.writer
+                .record_items(&OperationId::from_wire(inv_id), items)
+                .expect("record inverse items");
         }
         // Deliberately NOT finalized: it crashed mid-stream.
     }
@@ -495,7 +500,7 @@ async fn reconcile_with_no_inverse_row_returns_to_rollbackable_and_a_reissue_res
     // op still has real rollback_unit rows to reverse.
     rig.writer
         .open_operation(OpenOperation {
-            op_id: "op".into(),
+            op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
@@ -507,10 +512,13 @@ async fn reconcile_with_no_inverse_row_returns_to_rollbackable_and_a_reissue_res
         })
         .expect("open");
     rig.writer
-        .record_items("op", vec![file_unit(0, "src", "/f.txt", "dst", "/f.txt", 1)])
+        .record_items(
+            &OperationId::from_wire("op"),
+            vec![file_unit(0, "src", "/f.txt", "dst", "/f.txt", 1)],
+        )
         .expect("record");
     rig.writer
-        .set_rollback_state("op", RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("set");
     rig.writer.flush_blocking().expect("flush");
     rig.put_originals("op").await;
@@ -551,7 +559,7 @@ async fn retention_cannot_prune_a_rollbacks_source_mid_stream() {
     rig.put_originals("op").await;
     // The op is mid-rollback...
     rig.writer
-        .set_rollback_state("op", RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("set");
     // ...and a retention pass runs that WOULD prune it by age (ended_at 200 is well
     // before the cutoff). It must skip a `rolling_back` op so the source rows a live
@@ -582,7 +590,7 @@ async fn retention_cannot_prune_a_rollbacks_source_mid_stream() {
     // Reset to rollbackable (as the reconcile would) and run the rollback to
     // completion: it restores every item because the rows were never pruned.
     rig.writer
-        .set_rollback_state("op", RollbackState::Rollbackable, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::Rollbackable, None)
         .expect("reset");
     let report = rig.rollback("op").await;
     assert_eq!(report.reversed, 2, "both source rows were still there to reverse");
@@ -622,8 +630,9 @@ async fn a_copy_a_crash_interrupted_rolls_back_what_it_recorded() {
     assert_eq!(op.execution_status, ExecutionStatus::Failed);
     assert_eq!(op.ended_at, Some(op.started_at));
     assert_eq!(op.rollback_state, RollbackState::Rollbackable);
-    let plan = rollback_operation(&rig.vm, &rig.writer, "op", |_plan| Ok(())).expect("the gate admits it");
-    let report = rig.rollback_as("op", &plan.inverse_op_id).await;
+    let plan = rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("op"), |_plan| Ok(()))
+        .expect("the gate admits it");
+    let report = rig.rollback_as("op", plan.inverse_op_id.as_str()).await;
     assert_eq!((report.reversed, report.skipped), (2, 0), "{report:?}");
     assert_eq!(report.final_state, RollbackState::RolledBack);
     assert!(!exists(&dst, "/one.txt").await);

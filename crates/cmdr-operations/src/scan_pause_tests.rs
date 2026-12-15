@@ -192,7 +192,7 @@ async fn start_copy_with_a_real_scan(engine: &TestOperations, label: &str) -> Ru
         )
         .await
         .expect("copy starts");
-    let operation_id = OperationId::from(start.operation_id.clone());
+    let operation_id = OperationId::from_wire(start.operation_id.clone());
 
     let sink = Arc::new(PauseOnFirstTick::new(Operations::clone(engine), operation_id.clone()));
     let events: Arc<dyn ScanPreviewEventSink> = Arc::clone(&sink) as Arc<dyn ScanPreviewEventSink>;
@@ -451,7 +451,7 @@ impl OperationEventSink for PauseOnFirstScanTick {
         if !self.fired.swap(true, Ordering::SeqCst) {
             assert_eq!(
                 self.engine
-                    .pause_operation(&OperationId::from(event.operation_id.as_str())),
+                    .pause_operation(&OperationId::from_wire(event.operation_id.as_str())),
                 PauseOutcome::Applied
             );
         }
@@ -506,7 +506,7 @@ async fn an_operations_own_scan_parks_too() {
         )
         .await
         .expect("copy starts");
-    let op_id = OperationId::from(start.operation_id.clone());
+    let op_id = OperationId::from_wire(start.operation_id.clone());
 
     // The walk stops climbing: two reads of the same count with a beat between
     // them, which a walk over 80 files would blow past in microseconds.

@@ -235,7 +235,7 @@ async fn move_start_scale_cancelled_right_after_the_start() {
     // allowed-test-sleep: the person's reaction time is the subject
     tokio::time::sleep(Duration::from_millis(100)).await;
     let cancel_at = timings.start.elapsed();
-    engine.cancel_write_operation(&OperationId::from(started.operation_id), false);
+    engine.cancel_write_operation(&OperationId::from_wire(started.operation_id), false);
     wait_settled(&timings).await;
     report("cancelled move", &timings, returned, Some(cancel_at));
 }

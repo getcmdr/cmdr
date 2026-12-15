@@ -12,6 +12,7 @@
 
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses, UserFlags};
 use cmdr_fs::testing::metadata_fixture::{HIDDEN_FLAG, LOCKED_FLAG, MetadataFixture, flags, set_flags};
+use cmdr_operation_log::types::OperationId;
 
 use super::network_transfer_test_support::{clean_deep, run_copy, run_copy_on, self_describing_bytes};
 use super::smb_test_support::*;
@@ -258,8 +259,13 @@ async fn smb_integration_a_rollback_removes_a_locked_copy_on_the_share() {
 
     let writer = journal.writer();
     writer.flush_blocking().expect("the journal flushes");
-    let plan = rollback_operation(&vm, writer, running.operation_id.as_str(), |_plan| Ok(()))
-        .unwrap_or_else(|refusal| panic!("the finished copy must be reversible, got {refusal:?}"));
+    let plan = rollback_operation(
+        &vm,
+        writer,
+        &OperationId::from_wire(running.operation_id.as_str()),
+        |_plan| Ok(()),
+    )
+    .unwrap_or_else(|refusal| panic!("the finished copy must be reversible, got {refusal:?}"));
     let reversal = Reversal::on(&engine, "smb-flags-rollback");
     let report = execute_rollback(
         &vm,

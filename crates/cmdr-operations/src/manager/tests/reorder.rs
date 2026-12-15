@@ -12,7 +12,7 @@ use super::*;
 fn order_of(mgr: &OperationManager) -> Vec<OperationId> {
     mgr.list()
         .into_iter()
-        .map(|row| OperationId::from(row.operation_id))
+        .map(|row| OperationId::from_wire(row.operation_id))
         .collect()
 }
 
@@ -25,7 +25,7 @@ struct Held {
 }
 
 fn hold(engine: &TestOperations, label: &str, lanes: Vec<&str>) -> Held {
-    let id = OperationId::from(label);
+    let id = OperationId::from_wire(label);
     let (started_tx, started_rx) = oneshot::channel();
     let (release_tx, release_rx) = oneshot::channel();
     engine.manager().spawn_managed(
@@ -153,7 +153,7 @@ async fn a_running_or_unknown_op_does_not_move() {
         QueueMoveOutcome::NotQueued
     );
     assert_eq!(
-        mgr.move_queued(&OperationId::from("no-such-op"), QueueMoveDirection::Earlier),
+        mgr.move_queued(&OperationId::from_wire("no-such-op"), QueueMoveDirection::Earlier),
         QueueMoveOutcome::NotQueued
     );
     assert_eq!(order_of(mgr), before);
@@ -324,7 +324,7 @@ async fn placing_a_running_or_unknown_op_does_nothing() {
 
     assert_eq!(mgr.place_queued(&running.id, 1), QueueMoveOutcome::NotQueued);
     assert_eq!(
-        mgr.place_queued(&OperationId::from("no-such-op"), 1),
+        mgr.place_queued(&OperationId::from_wire("no-such-op"), 1),
         QueueMoveOutcome::NotQueued
     );
     assert_eq!(order_of(mgr), before);

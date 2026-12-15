@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, RelativeAppPath};
 use cmdr_fs::volume::{Volume, WriteAccess};
-use cmdr_operation_log::types::{Initiator, OperationId};
+use cmdr_operation_log::types::Initiator;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::{OperationDescriptor, OperationSummaryText};
@@ -73,7 +73,7 @@ impl crate::Operations {
         let plan = plan_of(&run)?;
         self.refuse_unsafe_sides(&run, &plan, [&left, &right]).await?;
 
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
         let parts = Parts::minted(plan.part_order());
         let part_operation_ids = parts.ids();
         let targets = Arc::new(ExpectedTargets::new(plan.copy_landings()));

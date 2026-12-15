@@ -53,7 +53,14 @@ fn grouped_copy_journals_leaf_files_and_created_dir_rows() {
 
     let op_id = "op-copy-smoke";
     let st = state(&engine);
-    journal::open_local_op(st.scope(), op_id, OpKind::Copy, Initiator::User, 0, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Copy,
+        Initiator::User,
+        0,
+        Some("root"),
+    );
     let events = CollectorEventSink::new();
     let cfg = WriteOperationConfig::default();
     copy_files_with_progress_inner(&events, op_id, &st, std::slice::from_ref(&src), &dst, &cfg).expect("copy");
@@ -105,7 +112,14 @@ fn a_finished_same_fs_move_reports_the_items_it_moved() {
     let op_id = "op-move-header";
     engine.status().register(op_id, WriteOperationType::Move, vec![]);
     let st = state(&engine);
-    journal::open_local_op(st.scope(), op_id, OpKind::Move, Initiator::User, 1, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Move,
+        Initiator::User,
+        1,
+        Some("root"),
+    );
     let events = CollectorEventSink::new();
     let cfg = WriteOperationConfig::default();
     move_files_with_progress_inner(&events, op_id, &st, std::slice::from_ref(&src), &dst, &cfg).expect("move");
@@ -150,12 +164,19 @@ fn local_copy_header_carries_planned_count_items_done_and_dest_volume() {
     engine.status().register(op_id, WriteOperationType::Copy, vec![]);
     // Open with the provisional top-level count (1 source dir), dest on "root".
     let st = state(&engine);
-    journal::open_local_op(st.scope(), op_id, OpKind::Copy, Initiator::User, 1, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Copy,
+        Initiator::User,
+        1,
+        Some("root"),
+    );
     let events = CollectorEventSink::new();
     let cfg = WriteOperationConfig::default();
     copy_files_with_progress_inner(&events, op_id, &st, std::slice::from_ref(&src), &dst, &cfg).expect("copy");
     let status = engine
-        .get_operation_status(&OperationId::from(op_id))
+        .get_operation_status(&OperationId::from_wire(op_id))
         .expect("status present after copy");
     journal::finalize_op(st.scope(), OpKind::Copy, ExecutionStatus::Done);
     engine.status().unregister(op_id);
@@ -201,7 +222,14 @@ fn overwriting_copy_finalizes_not_rollbackable() {
 
     let op_id = "op-copy-overwrite";
     let st = state(&engine);
-    journal::open_local_op(st.scope(), op_id, OpKind::Copy, Initiator::User, 0, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Copy,
+        Initiator::User,
+        0,
+        Some("root"),
+    );
     let events = CollectorEventSink::new();
     let cfg = WriteOperationConfig {
         conflict_resolution: super::ConflictResolution::Overwrite,
@@ -233,7 +261,14 @@ fn same_fs_move_journals_the_top_level_item_as_rollback_unit() {
 
     let op_id = "op-move-smoke";
     let st = state(&engine);
-    journal::open_local_op(st.scope(), op_id, OpKind::Move, Initiator::User, 0, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Move,
+        Initiator::User,
+        0,
+        Some("root"),
+    );
     let events = CollectorEventSink::new();
     let cfg = WriteOperationConfig::default();
     move_files_with_progress_inner(&events, op_id, &st, std::slice::from_ref(&src), &dst, &cfg).expect("move");
@@ -269,7 +304,14 @@ fn initiator_threads_from_the_op_into_the_journal_row() {
 
         let op_id = "op-initiator";
         let st = state(&engine);
-        journal::open_local_op(st.scope(), op_id, OpKind::Copy, initiator, 0, Some("root"));
+        journal::open_local_op(
+            st.scope(),
+            &OperationId::from_wire(op_id),
+            OpKind::Copy,
+            initiator,
+            0,
+            Some("root"),
+        );
         let events = CollectorEventSink::new();
         copy_files_with_progress_inner(&events, op_id, &st, &[src], &dst, &WriteOperationConfig::default())
             .expect("copy");
@@ -293,7 +335,14 @@ fn delete_journals_search_leaves_and_stays_not_rollbackable() {
 
     let op_id = "op-delete-smoke";
     let st = state(&engine);
-    journal::open_local_op(st.scope(), op_id, OpKind::Delete, Initiator::User, 0, None);
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Delete,
+        Initiator::User,
+        0,
+        None,
+    );
     let events = CollectorEventSink::new();
     let cfg = WriteOperationConfig::default();
     delete_files_with_progress_inner(&events, op_id, &st, &[a.clone(), b.clone()], &cfg).expect("delete");
@@ -348,7 +397,14 @@ fn trash(engine: &TestOperations, op_id: &str, sources: &[std::path::PathBuf]) -
     use super::delete::trash::trash_files_with_progress;
     let cleanup = crate::testing::TrashCleanup::of(sources);
     let st = state(engine);
-    journal::open_local_op(st.scope(), op_id, OpKind::Trash, Initiator::User, 0, None);
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Trash,
+        Initiator::User,
+        0,
+        None,
+    );
     let events = CollectorEventSink::new();
     // A missing source in the batch is a per-item failure, not a whole-op failure.
     let _ = trash_files_with_progress(&events, op_id, &st, sources, None);
@@ -478,7 +534,14 @@ fn make_files(n: usize) -> (tempfile::TempDir, Vec<std::path::PathBuf>) {
 /// Time a delete of `paths` with the op id already opened/finalized around it.
 fn time_delete(engine: &TestOperations, op_id: &str, paths: &[std::path::PathBuf]) -> Duration {
     let st = state(engine);
-    journal::open_local_op(st.scope(), op_id, OpKind::Delete, Initiator::User, 0, None);
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Delete,
+        Initiator::User,
+        0,
+        None,
+    );
     let events = CollectorEventSink::new();
     let t = std::time::Instant::now();
     delete_files_with_progress_inner(&events, op_id, &st, paths, &WriteOperationConfig::default()).expect("delete");
@@ -542,7 +605,7 @@ fn capture_stays_off_the_hot_path_under_writer_load() {
         let id = format!("seed-{i}");
         writer
             .open_operation(cmdr_operation_log::writer::OpenOperation {
-                op_id: id.clone().into(),
+                op_id: OperationId::from_wire(id.clone()),
                 kind: OpKind::Delete,
                 initiator: Initiator::User,
                 source_volume_id: Some("root".into()),
@@ -605,7 +668,7 @@ fn bench_persist_throughput() {
     let writer = OperationLogWriter::spawn(&db).expect("spawn");
     writer
         .open_operation(cmdr_operation_log::writer::OpenOperation {
-            op_id: "bench".into(),
+            op_id: OperationId::from_wire("bench"),
             kind: OpKind::Delete,
             initiator: Initiator::User,
             source_volume_id: Some("root".into()),
@@ -638,7 +701,9 @@ fn bench_persist_throughput() {
     let t = std::time::Instant::now();
     // Batch as the capture layer does, then flush (barrier) for the true drain time.
     for chunk in items.chunks(512) {
-        writer.record_items("bench", chunk.to_vec()).expect("record");
+        writer
+            .record_items(&OperationId::from_wire("bench"), chunk.to_vec())
+            .expect("record");
     }
     writer.flush_blocking().expect("flush");
     let elapsed = t.elapsed();
@@ -710,7 +775,14 @@ fn bench_same_fs_move_latency_delta() {
         for (i, s) in srcs.iter().enumerate() {
             let id = format!("on-{i}");
             let st = state(&engine);
-            journal::open_local_op(st.scope(), &id, OpKind::Move, Initiator::User, 0, Some("root"));
+            journal::open_local_op(
+                st.scope(),
+                &OperationId::from_wire(id.as_str()),
+                OpKind::Move,
+                Initiator::User,
+                0,
+                Some("root"),
+            );
             move_files_with_progress_inner(
                 &events,
                 &id,
@@ -749,7 +821,14 @@ fn same_fs_move_dir_records_search_leaves() {
     install_canned_leaves(SearchCoverage::Full, None, &["p.jpg"]);
     let op_id = "op-move-leaves";
     let st = state(&engine);
-    journal::open_local_op(st.scope(), op_id, OpKind::Move, Initiator::User, 0, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire(op_id),
+        OpKind::Move,
+        Initiator::User,
+        0,
+        Some("root"),
+    );
     let events = CollectorEventSink::new();
     move_files_with_progress_inner(
         &events,

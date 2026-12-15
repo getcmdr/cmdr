@@ -29,7 +29,7 @@ use crate::local_disk::rename_exclusive as rename_local_exclusive;
 use crate::transfer::volume::label_of;
 use cmdr_fs::twin_path;
 use cmdr_fs::volume::LaneKey;
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
 
 mod by_move;
 mod plan;
@@ -208,7 +208,7 @@ impl crate::Operations {
             )
         };
 
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
         let summary = OperationSummaryText {
             source: Some(format!("{} files", rows.len())),
             destination: None,
@@ -244,7 +244,7 @@ impl crate::Operations {
                 );
                 super::super::journal::open_volume_op(
                     state_for_task.scope(),
-                    operation_id_for_task.as_str(),
+                    &operation_id_for_task,
                     OpKind::Rename,
                     initiator,
                     &volume_id_for_task,

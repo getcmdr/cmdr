@@ -3,6 +3,7 @@
 //! exit, with who asked, whether the gate narrowed it, and the run's own report. A
 //! refusal at the gate ran nothing and reports nothing.
 
+use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,7 +24,7 @@ fn seed_rename(writer: &OperationLogWriter, op_id: &str, items: Vec<JournalItem>
     let n = items.len() as u64;
     writer
         .open_operation(OpenOperation {
-            op_id: op_id.into(),
+            op_id: OperationId::from_wire(op_id),
             kind: OpKind::Rename,
             initiator: Initiator::User,
             source_volume_id: Some("v".to_string()),
@@ -34,10 +35,12 @@ fn seed_rename(writer: &OperationLogWriter, op_id: &str, items: Vec<JournalItem>
             execution_status: ExecutionStatus::Running,
         })
         .expect("open");
-    writer.record_items(op_id, items).expect("record");
+    writer
+        .record_items(&OperationId::from_wire(op_id), items)
+        .expect("record");
     writer
         .finalize_operation(FinalizeOperation {
-            op_id: op_id.to_string(),
+            op_id: OperationId::from_wire(op_id),
             execution_status: ExecutionStatus::Done,
             rollback_state: RollbackState::Rollbackable,
             not_rollbackable_reason: None,
@@ -83,7 +86,9 @@ async fn a_whole_reversal_reports_once_unnarrowed_with_its_report() {
     put(&v, "/b.txt", b"data").await;
     seed_rename(&writer, "op", vec![file_unit(0, "v", "/a.txt", "v", "/b.txt", 4)]);
 
-    let undo = engine.undo_operations(&["op".into()], Initiator::User, sink()).await;
+    let undo = engine
+        .undo_operations(&[OperationId::from_wire("op")], Initiator::User, sink())
+        .await;
     assert_eq!(undo.restored, 1, "the rename came back: {undo:?}");
 
     let recorded = engine.events().rollbacks.lock_ignore_poison().clone();
@@ -111,7 +116,7 @@ async fn a_narrowed_dispatch_reports_narrowed() {
 
     engine
         .dispatch_rollback(
-            &"op".into(),
+            &OperationId::from_wire("op"),
             Initiator::Agent,
             Some(&only(vec![Item { seq: 0, on: true }])),
             sink(),
@@ -137,7 +142,9 @@ async fn a_narrowed_dispatch_reports_narrowed() {
 async fn a_refused_rollback_ran_nothing_and_reports_nothing() {
     let (engine, _writer, _v, _dir) = rig().await;
 
-    let undo = engine.undo_operations(&["nope".into()], Initiator::User, sink()).await;
+    let undo = engine
+        .undo_operations(&[OperationId::from_wire("nope")], Initiator::User, sink())
+        .await;
     assert!(undo.operations[0].refusal.is_some());
 
     assert!(engine.events().rollbacks.lock_ignore_poison().is_empty());

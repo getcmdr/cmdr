@@ -8,6 +8,7 @@
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::PathArithmetic;
+use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -397,7 +398,7 @@ async fn contents_rows_and_foreign_folders_are_normalized_away() {
     let (dest_dir, dest_name) = split("/.Trash/A/f.txt");
     rig.writer
         .record_items(
-            "op",
+            &OperationId::from_wire("op"),
             vec![JournalItem {
                 seq: 2,
                 entry_type: EntryType::File,
@@ -488,7 +489,7 @@ async fn a_crash_after_a_selective_pass_never_reads_as_untouched() {
         .expect("the gate takes it");
     // A second pass set the op rolling back, then the app died before it wrote anything.
     rig.writer
-        .set_rollback_state("op", RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("set");
     rig.writer.flush_blocking().expect("flush");
 
@@ -679,7 +680,7 @@ async fn a_stop_lands_while_the_selection_skips_whole_pages() {
         &rig.vm,
         &rig.writer,
         &original,
-        "inv-1",
+        &OperationId::from_wire("inv-1"),
         Initiator::User,
         Some(&only(vec![Item { seq: 599, on: true }])),
         &runner,
@@ -712,10 +713,16 @@ async fn the_dispatch_names_where_the_selection_will_act() {
     // fresh one; only the plan it built matters, which `spawn` sees.
     let named = |selection: RollbackSelection| {
         let mut from = None;
-        let refused = rollback_operation_with_selection(&rig.vm, &rig.writer, "op", Some(&selection), |plan| {
-            from = plan.summary.from.clone();
-            Err(RollbackRefusal::UnknownOperation)
-        });
+        let refused = rollback_operation_with_selection(
+            &rig.vm,
+            &rig.writer,
+            &OperationId::from_wire("op"),
+            Some(&selection),
+            |plan| {
+                from = plan.summary.from.clone();
+                Err(RollbackRefusal::UnknownOperation)
+            },
+        );
         assert!(refused.is_err(), "the spawn refused on purpose");
         from
     };
@@ -810,7 +817,7 @@ async fn the_folder_sweep_parks_before_each_folder_and_skips_the_left_out_one() 
         &rig.vm,
         &rig.writer,
         &original,
-        "inv-1",
+        &OperationId::from_wire("inv-1"),
         Initiator::User,
         Some(&selection),
         &runner,

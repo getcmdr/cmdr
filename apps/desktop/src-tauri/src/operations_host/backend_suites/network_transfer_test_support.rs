@@ -355,7 +355,7 @@ pub(super) async fn start_copy_on<S: CopySource>(
     RunningCopy {
         engine: Operations::clone(engine),
         events: collector,
-        operation_id: OperationId::from(started.operation_id),
+        operation_id: OperationId::from_wire(started.operation_id),
         label: label.to_string(),
     }
 }
@@ -391,7 +391,7 @@ pub(super) async fn start_copy_by_id(
     RunningCopy {
         engine: app_engine().clone(),
         events: collector,
-        operation_id: OperationId::from(started.operation_id),
+        operation_id: OperationId::from_wire(started.operation_id),
         label: label.to_string(),
     }
 }

@@ -49,7 +49,7 @@ async fn start_interactive_copy_into(
         )
         .await
         .expect("start interactive copy-into");
-    (events, OperationId::from(start.operation_id))
+    (events, OperationId::from_wire(start.operation_id))
 }
 
 #[tokio::test]
@@ -291,7 +291,7 @@ async fn interactive_move_into_with_a_skipped_collision_keeps_the_source() {
     })
     .await;
     engine.resolve_write_conflict(
-        &OperationId::from(start.operation_id.as_str()),
+        &OperationId::from_wire(start.operation_id.as_str()),
         pending_clash(&events),
         ConflictResolution::Skip,
         false,

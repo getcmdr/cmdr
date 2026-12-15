@@ -44,7 +44,7 @@ impl super::super::Operations {
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> WriteOperationStartResult {
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
         let state = Arc::new(self.new_operation_state(Duration::from_millis(config.progress_interval_ms)));
 
         // Plain `get`: the drive's lane and how it names the items; `delete_files_start`
@@ -155,7 +155,7 @@ async fn drive_volume_delete(op: DeferredDelete) {
     // helpers bake in). Per-leaf rows are recorded inside the walker.
     journal::open_volume_op(
         state.scope(),
-        operation_id.as_str(),
+        &operation_id,
         OpKind::Delete,
         initiator,
         &volume_id,

@@ -38,7 +38,7 @@ use cmdr_fs::app_path::AppPathBuf;
 use super::transfer_error::{WriteFailure, failed_path_text, write_error_event_from};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
-use cmdr_operation_log::types::{OpKind, OperationId};
+use cmdr_operation_log::types::OpKind;
 
 impl crate::Operations {
     /// Unified move across volume types.
@@ -184,7 +184,7 @@ impl crate::Operations {
             source_paths.len()
         );
 
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
 
         // The per-leaf record points inside `move_volumes_with_progress` journal under
         // these REAL volume ids (carried on the op state so the test call sites stay
@@ -259,7 +259,7 @@ impl crate::Operations {
                 // rows land inside `move_volumes_with_progress`; this brackets the op).
                 journal::open_volume_op(
                     state.scope(),
-                    op_id.as_str(),
+                    &op_id,
                     OpKind::Move,
                     initiator,
                     &journal_source_volume_id,

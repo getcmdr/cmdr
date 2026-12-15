@@ -21,6 +21,7 @@ use crate::Operations;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use cmdr_fs::app_path;
+use cmdr_operation_log::types::OperationId;
 use std::path::Path;
 
 use crate::types::{

@@ -232,7 +232,7 @@ async fn stop_policy_prompts_for_duplicate_source_names_and_honors_overwrite() {
     assert!(events.errors.lock_ignore_poison().is_empty());
     let clash = events.conflicts.lock_ignore_poison()[0].conflict_id;
     engine.resolve_write_conflict(
-        &OperationId::from(started.operation_id.as_str()),
+        &OperationId::from_wire(started.operation_id.as_str()),
         clash,
         ConflictResolution::Overwrite,
         false,

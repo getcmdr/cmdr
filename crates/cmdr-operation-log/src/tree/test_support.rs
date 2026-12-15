@@ -1,6 +1,7 @@
 //! A temp journal driven through the real writer, and readers that render an op's
 //! summary rows by path, so a golden fixture names folders instead of dir ids.
 
+use crate::types::OperationId;
 use std::path::PathBuf;
 
 use rusqlite::Connection;
@@ -48,21 +49,23 @@ impl Journal {
     pub(super) fn open_with(&self, op_id: &str, kind: OpKind, rolls_back: Option<&str>) {
         self.writer
             .open_operation(OpenOperation {
-                op_id: op_id.into(),
+                op_id: OperationId::from_wire(op_id),
                 kind,
                 initiator: Initiator::User,
                 source_volume_id: Some("v".into()),
                 dest_volume_id: None,
                 item_count: 0,
                 started_at: 1,
-                rolls_back_op_id: rolls_back.map(Into::into),
+                rolls_back_op_id: rolls_back.map(OperationId::from_wire),
                 execution_status: ExecutionStatus::Running,
             })
             .expect("open");
     }
 
     pub(super) fn record(&self, op_id: &str, items: Vec<JournalItem>) {
-        self.writer.record_items(op_id, items).expect("record");
+        self.writer
+            .record_items(&OperationId::from_wire(op_id), items)
+            .expect("record");
     }
 
     pub(super) fn outcomes(&self, op_id: &str, updates: &[(i64, ItemOutcome, Option<SkipReason>)]) {
@@ -74,13 +77,15 @@ impl Journal {
                 skip_reason,
             })
             .collect();
-        self.writer.set_item_outcomes(op_id, updates).expect("outcomes");
+        self.writer
+            .set_item_outcomes(&OperationId::from_wire(op_id), updates)
+            .expect("outcomes");
     }
 
     pub(super) fn finalize(&self, op_id: &str, state: RollbackState, ended_at: i64) {
         self.writer
             .finalize_operation(FinalizeOperation {
-                op_id: op_id.into(),
+                op_id: OperationId::from_wire(op_id),
                 execution_status: ExecutionStatus::Done,
                 rollback_state: state,
                 not_rollbackable_reason: None,

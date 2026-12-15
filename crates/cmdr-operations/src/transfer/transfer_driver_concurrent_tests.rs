@@ -28,7 +28,7 @@ async fn concurrent_per_file_callback_is_cancel_only_not_pause_aware() {
     use super::LeafProgressLedger;
     use std::sync::atomic::AtomicUsize;
 
-    let op_id = OperationId::from("concurrent-pause-noop");
+    let op_id = OperationId::from_wire("concurrent-pause-noop");
     let state = make_state(&engine);
     engine.register_state(op_id.as_str(), Arc::clone(&state));
     engine

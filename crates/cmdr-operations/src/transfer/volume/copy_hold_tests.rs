@@ -45,7 +45,7 @@ async fn volumes(name: &str) -> (Arc<InMemoryVolume>, Arc<dyn Volume>) {
 /// Holds `source`'s lane with a placeholder operation until the returned sender
 /// fires, so a copy started meanwhile waits Queued.
 async fn hold_the_lane(engine: &TestOperations, source: &InMemoryVolume) -> oneshot::Sender<()> {
-    let id = OperationId::from(format!("lane-holder-{}", source.lane_key().as_str()));
+    let id = OperationId::from_wire(format!("lane-holder-{}", source.lane_key().as_str()));
     let (started_tx, started_rx) = oneshot::channel();
     let (release_tx, release_rx) = oneshot::channel::<()>();
     let descriptor = OperationDescriptor {
@@ -98,7 +98,7 @@ async fn paused_copy(
         )
         .await
         .expect("the copy starts");
-    let id = OperationId::from(started.operation_id);
+    let id = OperationId::from_wire(started.operation_id);
     assert!(pause_write_operation(engine, &id), "the copy is live");
     lane.send(()).expect("the placeholder still holds the lane");
     id

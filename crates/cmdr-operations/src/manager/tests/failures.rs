@@ -33,7 +33,7 @@ async fn retained_failure_stays_hidden_until_the_record_settles() {
     // op. Every broadcast this one makes is this test's own.
     let engine = TestOperations::new();
     let mgr = engine.manager();
-    let op = OperationId::from("fail-live");
+    let op = OperationId::from_wire("fail-live");
     let lane = "lane".to_string();
     let (started_tx, started_rx) = oneshot::channel();
     let (rel_tx, rel_rx) = oneshot::channel();
@@ -108,9 +108,9 @@ fn a_second_failure_for_one_operation_keeps_the_first_error() {
         device_name: Some("stick".to_string()),
         side: crate::ReadOnlySide::Destination,
     };
-    mgr.retain_failure(&OperationId::from("op-double"), WriteOperationType::Delete, &first);
+    mgr.retain_failure(&OperationId::from_wire("op-double"), WriteOperationType::Delete, &first);
     mgr.retain_failure(
-        &OperationId::from("op-double"),
+        &OperationId::from_wire("op-double"),
         WriteOperationType::Delete,
         &io_error("/Volumes/stick/a.txt"),
     );
@@ -138,14 +138,14 @@ fn cancels_and_password_prompts_are_not_retained_as_failures() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
     mgr.retain_failure(
-        &OperationId::from("op-cancelled"),
+        &OperationId::from_wire("op-cancelled"),
         WriteOperationType::Copy,
         &WriteOperationError::Cancelled {
             message: "cancelled".into(),
         },
     );
     mgr.retain_failure(
-        &OperationId::from("op-password"),
+        &OperationId::from_wire("op-password"),
         WriteOperationType::Copy,
         &WriteOperationError::ArchiveNeedsPassword {
             path: "/Users/me/locked.zip".to_string(),
@@ -161,7 +161,7 @@ fn cancels_and_password_prompts_are_not_retained_as_failures() {
     // ...and a real failure alongside them still lands, so this is a filter and
     // not a blanket refusal.
     mgr.retain_failure(
-        &OperationId::from("op-real"),
+        &OperationId::from_wire("op-real"),
         WriteOperationType::Copy,
         &io_error("/Users/me/a.txt"),
     );
@@ -179,7 +179,7 @@ fn a_failure_with_no_live_record_broadcasts_itself() {
     let emits_before = mgr.emit_count();
 
     mgr.retain_failure(
-        &OperationId::from("op-orphan"),
+        &OperationId::from_wire("op-orphan"),
         WriteOperationType::Copy,
         &io_error("/a"),
     );
@@ -196,7 +196,7 @@ fn retained_failures_evict_the_oldest_past_capacity() {
     let mgr = engine.manager();
     for i in 0..(FAILURE_CAPACITY + 5) {
         mgr.retain_failure(
-            &OperationId::from(format!("op-{i}")),
+            &OperationId::from_wire(format!("op-{i}")),
             WriteOperationType::Copy,
             &io_error("/x"),
         );
@@ -215,11 +215,19 @@ fn retained_failures_evict_the_oldest_past_capacity() {
 fn dismissing_one_failure_removes_exactly_it_and_re_emits() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
-    mgr.retain_failure(&OperationId::from("op-a"), WriteOperationType::Copy, &io_error("/a"));
-    mgr.retain_failure(&OperationId::from("op-b"), WriteOperationType::Move, &io_error("/b"));
+    mgr.retain_failure(
+        &OperationId::from_wire("op-a"),
+        WriteOperationType::Copy,
+        &io_error("/a"),
+    );
+    mgr.retain_failure(
+        &OperationId::from_wire("op-b"),
+        WriteOperationType::Move,
+        &io_error("/b"),
+    );
 
     let emits_before = mgr.emit_count();
-    mgr.dismiss_failure(&OperationId::from("op-a"));
+    mgr.dismiss_failure(&OperationId::from_wire("op-a"));
     let ids: Vec<String> = mgr.list().into_iter().map(|row| row.operation_id).collect();
     assert_eq!(ids, vec!["op-b".to_string()], "only the dismissed row goes");
     assert!(
@@ -227,7 +235,7 @@ fn dismissing_one_failure_removes_exactly_it_and_re_emits() {
         "both windows have to be told the row is gone"
     );
 
-    mgr.dismiss_failure(&OperationId::from("op-never-existed"));
+    mgr.dismiss_failure(&OperationId::from_wire("op-never-existed"));
     assert_eq!(mgr.list().len(), 1, "dismissing an unknown id changes nothing");
 }
 
@@ -235,8 +243,16 @@ fn dismissing_one_failure_removes_exactly_it_and_re_emits() {
 fn dismissing_all_failures_empties_the_list_and_re_emits() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
-    mgr.retain_failure(&OperationId::from("op-a"), WriteOperationType::Copy, &io_error("/a"));
-    mgr.retain_failure(&OperationId::from("op-b"), WriteOperationType::Trash, &io_error("/b"));
+    mgr.retain_failure(
+        &OperationId::from_wire("op-a"),
+        WriteOperationType::Copy,
+        &io_error("/a"),
+    );
+    mgr.retain_failure(
+        &OperationId::from_wire("op-b"),
+        WriteOperationType::Trash,
+        &io_error("/b"),
+    );
 
     let emits_before = mgr.emit_count();
     mgr.dismiss_all_failures();
@@ -251,8 +267,8 @@ async fn a_failed_op_frees_its_lane_and_admits_the_next_exactly_as_before() {
     // `on_settled` still admits the next op.
     let engine = TestOperations::new();
     let lane = "lane".to_string();
-    let op_a = OperationId::from("fail-lane-a");
-    let op_b = OperationId::from("fail-lane-b");
+    let op_a = OperationId::from_wire("fail-lane-a");
+    let op_b = OperationId::from_wire("fail-lane-b");
 
     let (a_started_tx, a_started_rx) = oneshot::channel();
     let (a_rel_tx, a_rel_rx) = oneshot::channel();
@@ -311,7 +327,7 @@ async fn a_failed_op_frees_its_lane_and_admits_the_next_exactly_as_before() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_successful_operation_settles_clean_and_retains_nothing() {
     let engine = TestOperations::new();
-    let op = OperationId::from("ok-settle");
+    let op = OperationId::from_wire("ok-settle");
     let lane = "lane".to_string();
     let (started_tx, started_rx) = oneshot::channel();
     let (rel_tx, rel_rx) = oneshot::channel();
@@ -383,8 +399,8 @@ impl StartAgain for FakeStart {
 fn only_a_failure_with_a_way_to_start_again_offers_retry() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
-    let with = OperationId::from("retry-with");
-    let without = OperationId::from("retry-without");
+    let with = OperationId::from_wire("retry-with");
+    let without = OperationId::from_wire("retry-without");
     mgr.retain_failure(&with, WriteOperationType::Copy, &io_error("/a"));
     mgr.retain_failure(&without, WriteOperationType::Copy, &io_error("/b"));
     // The routing attaches the recipe right after the start returns, which can
@@ -400,7 +416,7 @@ fn only_a_failure_with_a_way_to_start_again_offers_retry() {
 async fn a_retry_starts_again_and_drops_the_failed_row() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
-    let op = OperationId::from("retry-start");
+    let op = OperationId::from_wire("retry-start");
     let start = FakeStart::starting("op-again");
     mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/a"));
     mgr.attach_retry(op.as_str(), Arc::clone(&start) as Arc<dyn StartAgain>);
@@ -426,7 +442,7 @@ async fn a_retry_starts_again_and_drops_the_failed_row() {
 async fn a_refused_retry_keeps_the_row_and_its_retry() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
-    let op = OperationId::from("retry-refused");
+    let op = OperationId::from_wire("retry-refused");
     mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/a"));
     mgr.attach_retry(op.as_str(), FakeStart::refusing(io_error("/gone")));
 
@@ -443,7 +459,7 @@ async fn a_refused_retry_keeps_the_row_and_its_retry() {
 async fn a_retry_with_nothing_behind_it_says_so() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
-    let op = OperationId::from("retry-nothing");
+    let op = OperationId::from_wire("retry-nothing");
     mgr.retain_failure(&op, WriteOperationType::Copy, &io_error("/a"));
 
     assert!(matches!(
@@ -451,7 +467,8 @@ async fn a_retry_with_nothing_behind_it_says_so() {
         Ok(RetryOutcome::NothingToRetry)
     ));
     assert!(matches!(
-        mgr.retry_failure(&engine, &OperationId::from("retry-unknown")).await,
+        mgr.retry_failure(&engine, &OperationId::from_wire("retry-unknown"))
+            .await,
         Ok(RetryOutcome::NothingToRetry)
     ));
     assert_eq!(rows_for(mgr, op.as_str()).len(), 1, "and changes nothing");
@@ -462,7 +479,7 @@ async fn a_retry_with_nothing_behind_it_says_so() {
 async fn a_live_operations_recipe_carries_onto_its_failure() {
     let engine = TestOperations::new();
     let mgr = engine.manager();
-    let op = OperationId::from("retry-live");
+    let op = OperationId::from_wire("retry-live");
     let lane = "lane".to_string();
     let (started_tx, started_rx) = oneshot::channel();
     let (rel_tx, rel_rx) = oneshot::channel();

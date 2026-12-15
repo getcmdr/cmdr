@@ -70,7 +70,7 @@ impl ManagedOperationFixture {
     /// Same, on a caller-supplied lane, so a second operation can be made to
     /// queue behind the first.
     fn start_on_lane(engine: &TestOperations, tag: &str, lane: LaneKey) -> Self {
-        let id = OperationId::from(tag);
+        let id = OperationId::from_wire(tag);
         let (release_tx, release_rx) = oneshot::channel::<()>();
         let settle_id = id.clone();
         engine.manager().spawn_managed(
@@ -155,7 +155,7 @@ fn a_queued_operation_reports_queued() {
 #[test]
 fn update_operation_status_overwrites_fields() {
     let engine = TestOperations::new();
-    let id = OperationId::from("update");
+    let id = OperationId::from_wire("update");
     engine.status().register(id.as_str(), WriteOperationType::Move, vec![]);
     engine.status().update(
         id.as_str(),
@@ -266,7 +266,7 @@ fn update_unknown_id_is_a_silent_noop() {
 #[test]
 fn indeterminate_compress_phases_clear_both_percent_fallback_axes() {
     let engine = TestOperations::new();
-    let id = OperationId::from("compress-finishing");
+    let id = OperationId::from_wire("compress-finishing");
     engine
         .status()
         .register(id.as_str(), WriteOperationType::Compress, vec![]);
@@ -502,7 +502,7 @@ async fn a_panicking_op_task_finishes_its_transfer_start_exactly_once() {
 
     let engine = TestOperations::new();
     let volume = vec!["gauge-panic-volume".to_string()];
-    let op = OperationId::from("gauge-panic-op");
+    let op = OperationId::from_wire("gauge-panic-op");
     let id = op.clone();
     engine.manager().spawn_managed(
         OperationDescriptor {

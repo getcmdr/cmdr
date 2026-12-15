@@ -3,6 +3,7 @@
 //! first, whatever order their `seq`s put them in the stream; and what a sweep
 //! leaves durable when it's stopped or dropped inside.
 
+use cmdr_operation_log::types::OperationId;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -138,7 +139,7 @@ async fn a_sweep_dropped_midway_leaves_the_op_partly_rolled_back_after_relaunch(
     );
     // What the gate leaves behind when it lets a run start.
     rig.writer
-        .set_rollback_state("op", RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("flip to rolling back");
 
     let runner = HangMidSweep {
@@ -146,8 +147,9 @@ async fn a_sweep_dropped_midway_leaves_the_op_partly_rolled_back_after_relaunch(
         parked: tokio::sync::Notify::new(),
     };
     let original = rig.read_op("op");
+    let inverse = OperationId::from_wire("inv-1");
     tokio::select! {
-        _ = execute_rollback(&rig.vm, &rig.writer, &original, "inv-1", Initiator::User, &runner) => {
+        _ = execute_rollback(&rig.vm, &rig.writer, &original, &inverse, Initiator::User, &runner) => {
             panic!("the runner parks forever, so the run can't finish");
         }
         () = runner.parked.notified() => {}
@@ -209,7 +211,15 @@ async fn a_stop_inside_a_sweep_item_records_no_skip() {
         stopped: AtomicBool::new(false),
     };
     let original = rig.read_op("op");
-    let report = execute_rollback(&rig.vm, &rig.writer, &original, "inv-1", Initiator::User, &runner).await;
+    let report = execute_rollback(
+        &rig.vm,
+        &rig.writer,
+        &original,
+        &OperationId::from_wire("inv-1"),
+        Initiator::User,
+        &runner,
+    )
+    .await;
 
     assert!(report.canceled, "the stop is observed");
     assert_eq!(report.skipped, 0, "nothing counts as held back: {report:?}");

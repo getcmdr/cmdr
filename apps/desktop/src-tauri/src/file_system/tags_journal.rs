@@ -11,7 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use cmdr_fs::entry::TagsChange;
 use cmdr_operation_log::OperationLog;
 use cmdr_operation_log::capture::FinalizeInputs;
-use cmdr_operation_log::types::{EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RowRole};
+use cmdr_operation_log::types::{EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, OperationId, RowRole};
 use cmdr_operation_log::writer::{JournalItem, OpenOperation};
 
 use super::tags::encode_tags_plist;
@@ -107,13 +107,13 @@ impl TagWrites {
     /// Answers the operation's id when it reached the log (nothing changed, recording
     /// is off, or the log never opened ⇒ `None`). Blocks on the log's writer, so an
     /// async caller goes through [`Self::journal_off_thread`].
-    pub(crate) fn journal(self, log: &OperationLog, initiator: Initiator, finished: bool) -> Option<String> {
+    pub(crate) fn journal(self, log: &OperationLog, initiator: Initiator, finished: bool) -> Option<OperationId> {
         let rows = self.rows();
         let first = rows.first()?;
         let op_id = cmdr_operation_log::new_operation_id();
         let count = rows.len() as u64;
         let journal = log.journal_open(OpenOperation {
-            op_id: op_id.clone().into(),
+            op_id: op_id.clone(),
             kind: OpKind::Tag,
             initiator,
             source_volume_id: Some(first.source_volume_id.clone()),
@@ -144,7 +144,7 @@ impl TagWrites {
 
     /// [`Self::journal`] on the app's log, off the async worker (the finalize waits on
     /// the writer thread's reply).
-    pub(crate) async fn journal_off_thread(self, initiator: Initiator, finished: bool) -> Option<String> {
+    pub(crate) async fn journal_off_thread(self, initiator: Initiator, finished: bool) -> Option<OperationId> {
         if self.files.is_empty() {
             return None;
         }

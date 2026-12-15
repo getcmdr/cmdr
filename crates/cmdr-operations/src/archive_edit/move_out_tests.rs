@@ -322,7 +322,7 @@ async fn move_out_cancel_leaves_the_archive_untouched() {
     // Cancel synchronously before yielding, so the extract observes Stopped at
     // its first cancellation check (the deferred can't run until this task
     // awaits). `false` = keep already-copied files, no rollback.
-    engine.cancel_write_operation(&OperationId::from(start.operation_id.as_str()), false);
+    engine.cancel_write_operation(&OperationId::from_wire(start.operation_id.as_str()), false);
 
     wait_until_async(
         Duration::from_secs(5),
@@ -659,7 +659,7 @@ async fn move_out_rollback_deletes_nothing_from_the_archive() {
 
     // `true` = rollback (delete already-copied files). The archive must stay intact
     // regardless: a rolled-back extraction leaves nothing durable to move out.
-    engine.cancel_write_operation(&OperationId::from(start.operation_id.as_str()), true);
+    engine.cancel_write_operation(&OperationId::from_wire(start.operation_id.as_str()), true);
 
     wait_until_async(
         Duration::from_secs(5),
@@ -979,7 +979,7 @@ async fn move_out_whose_rewrite_stops_names_the_temp_it_left() {
         nas.reconnect_attempts() > 0
     })
     .await;
-    engine.cancel_write_operation(&OperationId::from(start.operation_id.as_str()), false);
+    engine.cancel_write_operation(&OperationId::from_wire(start.operation_id.as_str()), false);
     wait_until_async(Duration::from_secs(5), "a terminal event", || {
         !events.cancelled.lock_ignore_poison().is_empty()
             || !events.complete.lock_ignore_poison().is_empty()

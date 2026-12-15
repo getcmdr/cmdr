@@ -38,29 +38,30 @@ impl DemoOperations {
             "latest_operation_progress" => ok(e.latest_operation_progress()),
             "get_transfer_tree_view" => {
                 let a: TreeViewArgs = parse(command, args)?;
-                let view: Result<_, TransferTreeViewError> =
-                    e.transfer_trees().view(&OperationId::from(a.operation_id), &a.request);
+                let view: Result<_, TransferTreeViewError> = e
+                    .transfer_trees()
+                    .view(&OperationId::from_wire(a.operation_id), &a.request);
                 answer(view)
             }
             "release_transfer_tree" => {
                 let a: OperationIdArgs = parse(command, args)?;
-                e.transfer_trees().release(&OperationId::from(a.operation_id));
+                e.transfer_trees().release(&OperationId::from_wire(a.operation_id));
                 Ok(Value::Null)
             }
             "cancel_operation" => {
                 let a: OperationIdArgs = parse(command, args)?;
-                e.cancel_operation(&OperationId::from(a.operation_id));
+                e.cancel_operation(&OperationId::from_wire(a.operation_id));
                 Ok(Value::Null)
             }
             "cancel_operations" => {
                 let a: OperationIdsArgs = parse(command, args)?;
-                let ids: Vec<OperationId> = a.operation_ids.into_iter().map(OperationId::from).collect();
+                let ids: Vec<OperationId> = a.operation_ids.into_iter().map(OperationId::from_wire).collect();
                 e.cancel_operations(&ids);
                 Ok(Value::Null)
             }
             "pause_operation" | "resume_operation" => {
                 let a: OperationIdArgs = parse(command, args)?;
-                let id = OperationId::from(a.operation_id);
+                let id = OperationId::from_wire(a.operation_id);
                 let outcome: PauseOutcome = if command == "pause_operation" {
                     e.pause_operation(&id)
                 } else {
@@ -73,24 +74,24 @@ impl DemoOperations {
             "move_queued_operation" => {
                 let a: QueueMoveArgs = parse(command, args)?;
                 let outcome: QueueMoveOutcome =
-                    e.move_queued_operation(&OperationId::from(a.operation_id), a.direction);
+                    e.move_queued_operation(&OperationId::from_wire(a.operation_id), a.direction);
                 ok(outcome)
             }
             "place_queued_operation" => {
                 let a: QueuePlaceArgs = parse(command, args)?;
                 let outcome: QueueMoveOutcome =
-                    e.place_queued_operation(&OperationId::from(a.operation_id), a.position);
+                    e.place_queued_operation(&OperationId::from_wire(a.operation_id), a.position);
                 ok(outcome)
             }
             "dismiss_failed_operation" => {
                 let a: OperationIdArgs = parse(command, args)?;
-                e.dismiss_failed_operation(&OperationId::from(a.operation_id));
+                e.dismiss_failed_operation(&OperationId::from_wire(a.operation_id));
                 Ok(Value::Null)
             }
             "retry_failed_operation" => {
                 let a: OperationIdArgs = parse(command, args)?;
                 let outcome: Result<RetryOutcome, _> =
-                    e.retry_failed_operation(&OperationId::from(a.operation_id)).await;
+                    e.retry_failed_operation(&OperationId::from_wire(a.operation_id)).await;
                 answer(outcome)
             }
             "dismiss_all_failed_operations" => {

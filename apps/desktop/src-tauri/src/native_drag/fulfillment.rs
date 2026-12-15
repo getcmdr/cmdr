@@ -166,7 +166,7 @@ struct BusyGuard {
 
 impl BusyGuard {
     fn new(volume_id: &str) -> Self {
-        let op_id = OperationId::from(format!("drag-out-{}", uuid::Uuid::new_v4()));
+        let op_id = OperationId::from_wire(format!("drag-out-{}", uuid::Uuid::new_v4()));
         // Before `install` nothing can be ejected mid-transfer either, so there's
         // nothing to guard.
         if let Ok(engine) = crate::operations_host::operations() {

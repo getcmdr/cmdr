@@ -28,6 +28,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
 use cmdr_fs::volume::Volume;
+use cmdr_operation_log::types::OperationId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -521,7 +522,7 @@ async fn journaled_same_volume_move(
     );
     journal::open_volume_op(
         state.scope(),
-        op_id,
+        &OperationId::from_wire(op_id),
         OpKind::Move,
         Initiator::User,
         "v",

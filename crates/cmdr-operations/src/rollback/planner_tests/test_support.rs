@@ -6,6 +6,7 @@
 //! file has to carry 200 lines of scaffolding.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
 
 use crate::host::testing::FakeVolumes;
@@ -110,7 +111,7 @@ impl Rig {
     ) {
         self.writer
             .open_operation(OpenOperation {
-                op_id: op_id.into(),
+                op_id: OperationId::from_wire(op_id),
                 kind,
                 initiator: Initiator::User,
                 source_volume_id: Some(src_vol.to_string()),
@@ -123,11 +124,13 @@ impl Rig {
             .expect("open");
         let n = items.len() as u64;
         if !items.is_empty() {
-            self.writer.record_items(op_id, items).expect("record");
+            self.writer
+                .record_items(&OperationId::from_wire(op_id), items)
+                .expect("record");
         }
         self.writer
             .finalize_operation(FinalizeOperation {
-                op_id: op_id.to_string(),
+                op_id: OperationId::from_wire(op_id),
                 execution_status: ExecutionStatus::Done,
                 rollback_state: state,
                 not_rollbackable_reason: None,
@@ -156,7 +159,7 @@ impl Rig {
     ) {
         self.writer
             .open_operation(OpenOperation {
-                op_id: op_id.into(),
+                op_id: OperationId::from_wire(op_id),
                 kind,
                 initiator: Initiator::User,
                 source_volume_id: Some(src_vol.to_string()),
@@ -167,7 +170,9 @@ impl Rig {
                 execution_status: ExecutionStatus::Running,
             })
             .expect("open");
-        self.writer.record_items(op_id, items).expect("record");
+        self.writer
+            .record_items(&OperationId::from_wire(op_id), items)
+            .expect("record");
         self.writer.flush_blocking().expect("flush");
     }
 
@@ -236,7 +241,7 @@ impl Rig {
             &self.vm,
             &self.writer,
             &original,
-            inverse_op_id,
+            &OperationId::from_wire(inverse_op_id),
             Initiator::User,
             reversal.runner(),
         )
@@ -248,7 +253,7 @@ impl Rig {
     /// Ask the gate to roll `op_id` back and answer its refusal; a gate that lets it
     /// through fails the test without starting anything.
     pub(super) fn refusal_of(&self, op_id: &str) -> RollbackRefusal {
-        match rollback_operation(&self.vm, &self.writer, op_id, |_plan| {
+        match rollback_operation(&self.vm, &self.writer, &OperationId::from_wire(op_id), |_plan| {
             panic!("the gate let {op_id} through to a spawn")
         }) {
             Ok(plan) => panic!("the gate admitted {op_id}: {plan:?}"),
@@ -275,7 +280,13 @@ impl Rig {
         selection: &RollbackSelection,
         reversal: &Reversal,
     ) -> Result<RollbackReport, RollbackRefusal> {
-        let plan = rollback_operation_with_selection(&self.vm, &self.writer, op_id, Some(selection), |_plan| Ok(()))?;
+        let plan = rollback_operation_with_selection(
+            &self.vm,
+            &self.writer,
+            &OperationId::from_wire(op_id),
+            Some(selection),
+            |_plan| Ok(()),
+        )?;
         Ok(execute_rollback_with_selection(
             &self.vm,
             &self.writer,

@@ -137,7 +137,7 @@ pub struct JournalItem {
 #[derive(Debug, Clone)]
 pub struct FinalizeOperation {
     /// The operation to finalize.
-    pub op_id: String,
+    pub op_id: OperationId,
     /// How it ended.
     pub execution_status: ExecutionStatus,
     /// Whether it can be rolled back, as the capture layer computed it.
@@ -320,7 +320,7 @@ impl OperationLogWriter {
     /// Record a batch of items for an open operation. Coalesced into one
     /// transaction; a per-row DB error logs and drops that row (never fails the
     /// caller). Blocks briefly under backpressure.
-    pub fn record_items(&self, op_id: &str, items: Vec<JournalItem>) -> Result<(), OperationLogStoreError> {
+    pub fn record_items(&self, op_id: &OperationId, items: Vec<JournalItem>) -> Result<(), OperationLogStoreError> {
         self.send(WriteMessage::RecordItems {
             op_id: op_id.to_string(),
             items,
@@ -346,7 +346,7 @@ impl OperationLogWriter {
     /// the original op when the inverse finalizes.
     pub fn set_rollback_state(
         &self,
-        op_id: &str,
+        op_id: &OperationId,
         state: RollbackState,
         reason: Option<NotRollbackableReason>,
     ) -> Result<(), OperationLogStoreError> {
@@ -364,7 +364,11 @@ impl OperationLogWriter {
     /// gate read), as one compare-and-set on the writer thread. `Ok(true)` means
     /// this call claimed it; `Ok(false)` means another dispatch (or a state change)
     /// got there first, so the caller refuses instead of running a second reversal.
-    pub(crate) fn claim_rollback(&self, op_id: &str, from: RollbackState) -> Result<bool, OperationLogStoreError> {
+    pub(crate) fn claim_rollback(
+        &self,
+        op_id: &OperationId,
+        from: RollbackState,
+    ) -> Result<bool, OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::ClaimRollback {
             op_id: op_id.to_string(),
@@ -380,7 +384,7 @@ impl OperationLogWriter {
     /// reply (a barrier).
     pub(crate) fn set_item_outcomes(
         &self,
-        op_id: &str,
+        op_id: &OperationId,
         updates: Vec<ItemOutcomeUpdate>,
     ) -> Result<(), OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
@@ -398,7 +402,7 @@ impl OperationLogWriter {
     /// has ended. Blocks for the reply (a barrier).
     pub(crate) fn end_interrupted(
         &self,
-        op_id: &str,
+        op_id: &OperationId,
         eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
     ) -> Result<(), OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();

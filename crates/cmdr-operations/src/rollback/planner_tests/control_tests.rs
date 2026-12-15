@@ -21,6 +21,7 @@
 //! live half of `pause_operation` / `resume_operation`, by operation id.
 
 use cmdr_fs::app_path;
+use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -369,7 +370,15 @@ async fn a_stop_during_the_directory_sweep_ends_the_run() {
         dirs_removed: AtomicUsize::new(0),
     };
     let original = rig.read_op("op");
-    let report = execute_rollback(&rig.vm, &rig.writer, &original, "inv-1", Initiator::User, &runner).await;
+    let report = execute_rollback(
+        &rig.vm,
+        &rig.writer,
+        &original,
+        &OperationId::from_wire("inv-1"),
+        Initiator::User,
+        &runner,
+    )
+    .await;
 
     assert!(report.canceled, "the sweep must notice the stop");
     assert_eq!(report.reversed, 1, "the folder it was already removing still counts");
@@ -389,7 +398,15 @@ async fn the_inverse_row_records_the_initiator_it_was_given() {
         let reversal = rig.reversal("rollback");
         let original = rig.read_op("op");
 
-        execute_rollback(&rig.vm, &rig.writer, &original, "inv-1", initiator, reversal.runner()).await;
+        execute_rollback(
+            &rig.vm,
+            &rig.writer,
+            &original,
+            &OperationId::from_wire("inv-1"),
+            initiator,
+            reversal.runner(),
+        )
+        .await;
 
         assert_eq!(rig.read_op("inv-1").initiator, initiator);
     }
@@ -418,7 +435,8 @@ async fn the_dispatch_names_where_the_reversal_will_act() {
             dir_unit(1, "dst", "/landed"),
         ],
     );
-    let plan = rollback_operation(&rig.vm, &rig.writer, "copy-op", |_plan| Ok(())).expect("dispatch");
+    let plan =
+        rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("copy-op"), |_plan| Ok(())).expect("dispatch");
     assert_eq!(plan.summary.from.as_deref(), Some("/landed"));
     assert_eq!(plan.summary.to, None, "a removal has nowhere to put anything");
 
@@ -435,13 +453,15 @@ async fn the_dispatch_names_where_the_reversal_will_act() {
             dir_unit(1, "dst", "/landed"),
         ],
     );
-    let plan = rollback_operation(&rig.vm, &rig.writer, "move-op", |_plan| Ok(())).expect("dispatch");
+    let plan =
+        rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("move-op"), |_plan| Ok(())).expect("dispatch");
     assert_eq!(plan.summary.from.as_deref(), Some("/landed"));
     assert_eq!(plan.summary.to, None, "a created folder is removed, never moved back");
 
     // A move undo takes items FROM where they landed and puts them back.
     let (rig, _src, _dst) = moved_across(1, Duration::ZERO).await;
-    let plan = rollback_operation(&rig.vm, &rig.writer, "op", |_plan| Ok(())).expect("dispatch");
+    let plan =
+        rollback_operation(&rig.vm, &rig.writer, &OperationId::from_wire("op"), |_plan| Ok(())).expect("dispatch");
     assert_eq!(plan.summary.from.as_deref(), Some("/"));
     assert_eq!(plan.summary.to.as_deref(), Some("/"));
 }

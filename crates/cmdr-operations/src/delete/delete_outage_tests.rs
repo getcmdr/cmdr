@@ -288,7 +288,7 @@ async fn a_cancel_during_the_wait_ends_the_delete_at_once() {
     nas.drop_at_delete_of(Path::new("/dir/b.txt"), RenameDrop::BeforeTheServerSeesIt);
     let canceller = crate::Operations::clone(&engine);
     when_waited_for(&state, async move {
-        canceller.cancel_write_operation(&OperationId::from("delete-cancel-wait"), false);
+        canceller.cancel_write_operation(&OperationId::from_wire("delete-cancel-wait"), false);
     });
 
     let run = delete(&engine, "delete-cancel-wait", &state, nas.clone(), &["/dir"]).await;

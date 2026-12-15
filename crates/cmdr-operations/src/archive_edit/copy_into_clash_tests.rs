@@ -186,7 +186,10 @@ async fn stop_prompts_for_the_folder_and_an_answered_overwrite_replaces_the_file
         let conflict = &conflicts[0];
         assert!(conflict.source_is_directory, "the prompt names the incoming folder");
         assert!(!conflict.destination_is_directory, "and the archive file it meets");
-        (OperationId::from(conflict.operation_id.as_str()), conflict.conflict_id)
+        (
+            OperationId::from_wire(conflict.operation_id.as_str()),
+            conflict.conflict_id,
+        )
     };
     engine.resolve_write_conflict(&op_id, conflict_id, ConflictResolution::Overwrite, false);
     let skipped = wait_complete(&events).await;
@@ -225,7 +228,7 @@ async fn an_answered_overwrite_on_a_move_lands_the_folder_and_removes_the_source
     let (op_id, conflict_id) = {
         let conflicts = events.conflicts.lock_ignore_poison();
         (
-            OperationId::from(conflicts[0].operation_id.as_str()),
+            OperationId::from_wire(conflicts[0].operation_id.as_str()),
             conflicts[0].conflict_id,
         )
     };
@@ -292,7 +295,7 @@ async fn the_prompt(events: &CollectorEventSink) -> (OperationId, ConflictId, bo
     let conflicts = events.conflicts.lock_ignore_poison();
     let conflict = &conflicts[0];
     (
-        OperationId::from(conflict.operation_id.as_str()),
+        OperationId::from_wire(conflict.operation_id.as_str()),
         conflict.conflict_id,
         conflict.source_is_directory,
         conflict.destination_is_directory,
@@ -469,7 +472,7 @@ async fn answer_prompt(engine: &TestOperations, events: &CollectorEventSink, nth
     let (op_id, conflict_id) = {
         let conflicts = events.conflicts.lock_ignore_poison();
         (
-            OperationId::from(conflicts[nth].operation_id.as_str()),
+            OperationId::from_wire(conflicts[nth].operation_id.as_str()),
             conflicts[nth].conflict_id,
         )
     };

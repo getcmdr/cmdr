@@ -367,7 +367,7 @@ async fn run_tier_a_copy(engine: &TestOperations, cache: CacheState, cell: &str,
         engine: Operations::clone(engine),
         op_id: guard
             .as_ref()
-            .map_or_else(|| OperationId::from(op_id.as_str()), |g| g.id().clone()),
+            .map_or_else(|| OperationId::from_wire(op_id.as_str()), |g| g.id().clone()),
         fired: AtomicU8::new(if cancel { 0 } else { 1 }),
     });
 
@@ -455,7 +455,7 @@ async fn run_tier_a_move(engine: &TestOperations, cache: CacheState, cell: &str,
         engine: Operations::clone(engine),
         op_id: guard
             .as_ref()
-            .map_or_else(|| OperationId::from(op_id.as_str()), |g| g.id().clone()),
+            .map_or_else(|| OperationId::from_wire(op_id.as_str()), |g| g.id().clone()),
         fired: AtomicU8::new(if cancel { 0 } else { 1 }),
     });
 
@@ -580,7 +580,7 @@ async fn run_tier_a_delete(engine: &TestOperations, cache: CacheState, cell: &st
         engine: Operations::clone(engine),
         op_id: guard
             .as_ref()
-            .map_or_else(|| OperationId::from(op_id.as_str()), |g| g.id().clone()),
+            .map_or_else(|| OperationId::from_wire(op_id.as_str()), |g| g.id().clone()),
         fired: AtomicU8::new(if cancel { 0 } else { 1 }),
     });
 

@@ -46,7 +46,7 @@ use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, RenameWork, Volume, VolumeError};
-use cmdr_operation_log::types::{OpKind, OperationId};
+use cmdr_operation_log::types::OpKind;
 
 /// One item's rename landed: its row is done, and its verdict says whether the
 /// source is gone. The caller answers that: a plain rename that returned `Ok`
@@ -87,7 +87,7 @@ impl crate::Operations {
         initiator: cmdr_operation_log::types::Initiator,
         expected_sources: Option<crate::source_binding::ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
 
         log::info!(
             "move_within_same_volume: operation_id={}, volume={}, {} sources, dest={}",
@@ -163,7 +163,7 @@ impl crate::Operations {
                 // rename rows + search leaves land inside `_with_progress`.
                 journal::open_volume_op(
                     state.scope(),
-                    op_id.as_str(),
+                    &op_id,
                     OpKind::Move,
                     initiator,
                     &journal_volume_id,

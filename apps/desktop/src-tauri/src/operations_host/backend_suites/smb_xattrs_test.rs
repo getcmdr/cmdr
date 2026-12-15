@@ -13,6 +13,7 @@
 
 use cmdr_fs::ignore_poison::IgnorePoison as _;
 use cmdr_fs::volume::XattrReadMode;
+use cmdr_operation_log::types::OperationId;
 use cmdr_operations::testing::{LostMetadata, LostMetadataClass, MetadataLeftBehind};
 
 use super::network_transfer_test_support::{RunningCopy, clean_deep, run_copy, run_copy_on, self_describing_bytes};
@@ -225,8 +226,13 @@ async fn smb_integration_a_rollback_takes_back_tagged_copies_on_the_share() {
 
     let writer = log.writer();
     writer.flush_blocking().expect("the journal flushes");
-    let plan = rollback_operation(&vm, writer, running.operation_id.as_str(), |_plan| Ok(()))
-        .unwrap_or_else(|refusal| panic!("the finished copy must be reversible, got {refusal:?}"));
+    let plan = rollback_operation(
+        &vm,
+        writer,
+        &OperationId::from_wire(running.operation_id.as_str()),
+        |_plan| Ok(()),
+    )
+    .unwrap_or_else(|refusal| panic!("the finished copy must be reversible, got {refusal:?}"));
     let reversal = Reversal::on(&engine, "smb-xattrs-rollback");
     let report = execute_rollback(
         &vm,

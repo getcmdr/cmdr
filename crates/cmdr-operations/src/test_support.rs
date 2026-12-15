@@ -127,8 +127,8 @@ impl QueuedOperationFixture {
     pub fn park_naming_on(engine: &Operations, tag: &str, holder: Vec<String>, queued: Vec<String>) -> Self {
         let manager = engine.manager();
         let lane = LaneKey::new(unique_op_id(&format!("{tag}-lane")));
-        let holder_id = OperationId::from(unique_op_id(&format!("{tag}-holder")));
-        let queued_id = OperationId::from(unique_op_id(&format!("{tag}-queued")));
+        let holder_id = OperationId::from_wire(unique_op_id(&format!("{tag}-holder")));
+        let queued_id = OperationId::from_wire(unique_op_id(&format!("{tag}-queued")));
 
         let mut releases = Vec::new();
         for (id, volume_ids) in [(&holder_id, holder), (&queued_id, queued)] {

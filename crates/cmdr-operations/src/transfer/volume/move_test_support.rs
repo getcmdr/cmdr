@@ -103,7 +103,7 @@ impl SampleInFlightTableSink {
         Self {
             inner: CollectorEventSink::new(),
             engine: engine.clone(),
-            operation_id: OperationId::from(operation_id),
+            operation_id: OperationId::from_wire(operation_id),
             dump: std::sync::Mutex::new(None),
         }
     }

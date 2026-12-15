@@ -692,7 +692,7 @@ async fn async_driver_skip_counters_zero_when_nothing_skipped() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn async_driver_status_cache_matches_emitted_progress() {
     let engine = TestOperations::new();
-    let op_id = OperationId::from("async-status-cache");
+    let op_id = OperationId::from_wire("async-status-cache");
     let state = make_state(&engine);
     engine.register_state(op_id.as_str(), Arc::clone(&state));
     engine
@@ -1143,7 +1143,7 @@ async fn async_driver_parks_while_paused_then_resumes_to_completion() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn async_driver_cancel_while_paused_unblocks_and_cancels() {
     let engine = TestOperations::new();
-    let op_id = OperationId::from("async-pause-cancel");
+    let op_id = OperationId::from_wire("async-pause-cancel");
     let state = make_state(&engine);
     engine.register_state(op_id.as_str(), Arc::clone(&state));
     engine

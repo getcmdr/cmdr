@@ -71,7 +71,7 @@ impl TablePhotographingDest {
         Arc::new(Self {
             inner: Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000)),
             engine: engine.clone(),
-            operation_id: OperationId::from(operation_id),
+            operation_id: OperationId::from_wire(operation_id),
             cap,
             rendezvous,
             live: Arc::new(AtomicUsize::new(0)),

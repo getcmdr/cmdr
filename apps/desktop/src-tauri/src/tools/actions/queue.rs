@@ -266,7 +266,7 @@ fn locked_reply(
 /// `operations_rollback`.
 fn execute_cancel(params: &Value) -> ToolResult {
     if let Some(names) = crate::tools::params::string_list_param(params, "operationIds")? {
-        let ids: Vec<OperationId> = names.iter().map(|id| OperationId::from(id.as_str())).collect();
+        let ids: Vec<OperationId> = names.iter().map(|id| OperationId::from_wire(id.as_str())).collect();
         if ids.is_empty() {
             return Err(ToolError::invalid_params(
                 "'operationIds' must be a non-empty array of operation id strings",
@@ -293,7 +293,7 @@ fn require_operation_id(params: &Value) -> Result<OperationId, ToolError> {
     params
         .get("operationId")
         .and_then(|v| v.as_str())
-        .map(OperationId::from)
+        .map(OperationId::from_wire)
         .ok_or_else(|| ToolError::invalid_params("This action requires an 'operationId' parameter"))
 }
 
@@ -356,7 +356,7 @@ mod tests {
 
     impl RetainedFailureGuard {
         fn record(operation_id: &str) -> Self {
-            let operation_id = OperationId::from(operation_id);
+            let operation_id = OperationId::from_wire(operation_id);
             app_engine().retain_failure(
                 &operation_id,
                 WriteOperationType::Copy,
@@ -457,12 +457,12 @@ mod tests {
             (PauseOutcome::NotApplicable, false),
         ] {
             assert_eq!(
-                pause_reply(&OperationId::from("op-1"), outcome).is_ok(),
+                pause_reply(&OperationId::from_wire("op-1"), outcome).is_ok(),
                 expected_ok,
                 "pause reply for {outcome:?}"
             );
             assert_eq!(
-                resume_reply(&OperationId::from("op-1"), outcome).is_ok(),
+                resume_reply(&OperationId::from_wire("op-1"), outcome).is_ok(),
                 expected_ok,
                 "resume reply for {outcome:?}"
             );
@@ -474,7 +474,8 @@ mod tests {
     /// hedged version told users a pause was coming that never arrived.
     #[test]
     fn a_pause_that_happened_says_so_without_hedging() {
-        let reply = pause_reply(&OperationId::from("op-1"), PauseOutcome::Applied).expect("an applied pause is an OK");
+        let reply =
+            pause_reply(&OperationId::from_wire("op-1"), PauseOutcome::Applied).expect("an applied pause is an OK");
         let text = reply.as_str().expect("the reply is a string");
         assert_eq!(text, "OK: Paused operation op-1.");
     }
@@ -589,7 +590,7 @@ mod tests {
             "the retained failure should be on the snapshot"
         );
         assert!(
-            require_operation_exists(&OperationId::from(id.as_str())).is_err(),
+            require_operation_exists(&OperationId::from_wire(id.as_str())).is_err(),
             "the guard must refuse it"
         );
     }

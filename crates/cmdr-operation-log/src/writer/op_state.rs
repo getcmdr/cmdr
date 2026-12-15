@@ -31,7 +31,7 @@ pub(super) fn apply_finalize(
             dev_summary = ?12
          WHERE op_id = ?1",
         rusqlite::params![
-            f.op_id,
+            f.op_id.as_str(),
             f.execution_status.as_token(),
             f.rollback_state.as_token(),
             f.not_rollbackable_reason.map(|r| r.as_token()),
@@ -45,7 +45,7 @@ pub(super) fn apply_finalize(
             f.dev_summary,
         ],
     )?;
-    count_rows_by_role(conn, &f.op_id)
+    count_rows_by_role(conn, f.op_id.as_str())
 }
 
 fn count_rows_by_role(conn: &Connection, op_id: &str) -> Result<FinalizeOutcome, OperationLogStoreError> {

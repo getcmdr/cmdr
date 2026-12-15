@@ -76,7 +76,7 @@ fn gated_deferred(op_id: OperationId, started: oneshot::Sender<()>, release: one
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn admits_immediately_when_lanes_free() {
     let engine = TestOperations::new();
-    let op = OperationId::from("admit-free");
+    let op = OperationId::from_wire("admit-free");
     let lane = "lane".to_string();
     let (started_tx, started_rx) = oneshot::channel();
     let (rel_tx, rel_rx) = oneshot::channel();
@@ -102,7 +102,7 @@ async fn an_op_on_a_volume_being_ejected_waits_and_starts_once_the_eject_ends() 
     // A copy started mid-eject would be cut off between two files, when nothing holds the
     // drive for the OS to refuse: it waits in the queue instead, and starts when the eject ends.
     let engine = TestOperations::new();
-    let op = OperationId::from("ejecting-wait");
+    let op = OperationId::from_wire("ejecting-wait");
     let stick = "vol-stick".to_string();
     engine.volumes().set_ejecting(&stick, true);
     let (started_tx, mut started_rx) = oneshot::channel();
@@ -134,8 +134,8 @@ async fn an_op_on_a_volume_being_ejected_waits_and_starts_once_the_eject_ends() 
 async fn queues_when_a_needed_lane_is_busy() {
     let engine = TestOperations::new();
     let lane = "lane".to_string();
-    let op_a = OperationId::from("busy-a");
-    let op_b = OperationId::from("busy-b");
+    let op_a = OperationId::from_wire("busy-a");
+    let op_b = OperationId::from_wire("busy-b");
     let (a_started_tx, a_started_rx) = oneshot::channel();
     let (a_rel_tx, a_rel_rx) = oneshot::channel();
 
@@ -175,8 +175,8 @@ async fn queues_when_a_needed_lane_is_busy() {
 async fn fifo_dequeue_on_settle_serializes_same_lane_ops() {
     let engine = TestOperations::new();
     let lane = "lane".to_string();
-    let op_a = OperationId::from("serial-a");
-    let op_b = OperationId::from("serial-b");
+    let op_a = OperationId::from_wire("serial-a");
+    let op_b = OperationId::from_wire("serial-b");
 
     let (a_started_tx, a_started_rx) = oneshot::channel();
     let (a_rel_tx, a_rel_rx) = oneshot::channel();
@@ -213,8 +213,8 @@ async fn disjoint_lane_ops_both_run_in_parallel() {
     let engine = TestOperations::new();
     let lane_a = "lane-a".to_string();
     let lane_b = "lane-b".to_string();
-    let op_a = OperationId::from("par-a");
-    let op_b = OperationId::from("par-b");
+    let op_a = OperationId::from_wire("par-a");
+    let op_b = OperationId::from_wire("par-b");
 
     let (a_started_tx, a_started_rx) = oneshot::channel();
     let (a_rel_tx, a_rel_rx) = oneshot::channel();
@@ -250,9 +250,9 @@ async fn two_lane_op_waits_until_both_lanes_free_and_does_not_starve() {
     let engine = TestOperations::new();
     let lane_x = "lane-x".to_string();
     let lane_y = "lane-y".to_string();
-    let op_a = OperationId::from("two-a"); // holds X
-    let op_c = OperationId::from("two-c"); // holds Y
-    let op_b = OperationId::from("two-b"); // needs X + Y
+    let op_a = OperationId::from_wire("two-a"); // holds X
+    let op_c = OperationId::from_wire("two-c"); // holds Y
+    let op_b = OperationId::from_wire("two-b"); // needs X + Y
 
     let (a_started_tx, a_started_rx) = oneshot::channel();
     let (a_rel_tx, a_rel_rx) = oneshot::channel();
@@ -312,8 +312,8 @@ async fn cancel_queued_op_removes_it_without_spawning() {
 
     let engine = TestOperations::new();
     let lane = "lane".to_string();
-    let op_a = OperationId::from("cancelq-a");
-    let op_b = OperationId::from("cancelq-b");
+    let op_a = OperationId::from_wire("cancelq-a");
+    let op_b = OperationId::from_wire("cancelq-b");
 
     let (a_started_tx, a_started_rx) = oneshot::channel();
     let (a_rel_tx, a_rel_rx) = oneshot::channel();
@@ -375,7 +375,7 @@ async fn cancel_if_queued_returns_false_for_running_op() {
     // caller routes through the existing intent-based cancel path.
     let engine = TestOperations::new();
     let lane = "lane".to_string();
-    let op = OperationId::from("cancel-running");
+    let op = OperationId::from_wire("cancel-running");
     let (started_tx, started_rx) = oneshot::channel();
     let (rel_tx, rel_rx) = oneshot::channel();
     engine.manager().spawn_managed(
@@ -403,8 +403,8 @@ async fn panicking_op_releases_its_lane_without_spawning_next() {
     // direct result of the panic.
     let engine = TestOperations::new();
     let lane = "lane".to_string();
-    let op_a = OperationId::from("panic-a");
-    let op_b = OperationId::from("panic-b");
+    let op_a = OperationId::from_wire("panic-a");
+    let op_b = OperationId::from_wire("panic-b");
 
     // A: a deferred that panics WITHOUT calling on_settled (guard armed).
     let a_id = op_a.clone();
@@ -455,7 +455,7 @@ async fn set_paused_flips_running_op_to_paused_and_keeps_its_lane() {
     // back and still holds the lane.
     let engine = TestOperations::new();
     let lane = "lane".to_string();
-    let op = OperationId::from("pause-op");
+    let op = OperationId::from_wire("pause-op");
     let (started_tx, started_rx) = oneshot::channel();
     let (rel_tx, rel_rx) = oneshot::channel();
     engine.manager().spawn_managed(
@@ -505,8 +505,8 @@ async fn paused_running_op_does_not_admit_a_queued_same_lane_op() {
     // must NOT start (it would fight the paused op on resume).
     let engine = TestOperations::new();
     let lane = "lane".to_string();
-    let op_a = OperationId::from("paused-holder");
-    let op_b = OperationId::from("waiting");
+    let op_a = OperationId::from_wire("paused-holder");
+    let op_b = OperationId::from_wire("waiting");
 
     let (a_started_tx, a_started_rx) = oneshot::channel();
     let (a_rel_tx, a_rel_rx) = oneshot::channel();
@@ -549,8 +549,8 @@ async fn set_paused_is_noop_for_queued_or_absent_ops() {
     // above (queue window, IPC, the MCP `queue` tool) turns into an honest answer.
     let engine = TestOperations::new();
     let lane = "lane".to_string();
-    let op_a = OperationId::from("holder");
-    let op_b = OperationId::from("queued");
+    let op_a = OperationId::from_wire("holder");
+    let op_b = OperationId::from_wire("queued");
 
     let (a_started_tx, a_started_rx) = oneshot::channel();
     let (a_rel_tx, a_rel_rx) = oneshot::channel();
@@ -583,7 +583,7 @@ async fn set_paused_is_noop_for_queued_or_absent_ops() {
     assert_eq!(
         engine
             .manager()
-            .set_paused(&OperationId::from("does-not-exist-zzz"), true),
+            .set_paused(&OperationId::from_wire("does-not-exist-zzz"), true),
         PauseOutcome::NotApplicable
     );
 
@@ -638,7 +638,7 @@ async fn single_op_with_free_lanes_behaves_like_immediate_spawn() {
     // The common case: nothing else running, the op spawns at once and settles
     // cleanly, leaving the registry empty.
     let engine = TestOperations::new();
-    let op = OperationId::from("solo");
+    let op = OperationId::from_wire("solo");
     let lane = "lane".to_string();
     let (started_tx, started_rx) = oneshot::channel();
     let (rel_tx, rel_rx) = oneshot::channel();
@@ -678,7 +678,7 @@ async fn admitted_op_runs_even_if_the_admitting_runtime_is_dropped() {
 
     let engine = TestOperations::new();
 
-    let op = OperationId::from("survives-runtime-drop");
+    let op = OperationId::from_wire("survives-runtime-drop");
     let lane = "lane".to_string();
     let ran = Arc::new(AtomicBool::new(false));
 
@@ -741,7 +741,7 @@ async fn run_instant_marks_volume_busy_and_registers_record_for_op_duration() {
     // whole duration, then both clear once it finishes; the result is returned.
     let engine = TestOperations::new();
     let vol = "inst-vol".to_string();
-    let op = OperationId::from("inst-busy");
+    let op = OperationId::from_wire("inst-busy");
     let started = Arc::new(tokio::sync::Notify::new());
     let release = Arc::new(tokio::sync::Notify::new());
     let started_in = Arc::clone(&started);
@@ -798,7 +798,7 @@ async fn run_instant_marks_only_nonroot_volumes_busy() {
     let engine = TestOperations::new();
     // Non-root volume → busy while running.
     let vol = "inst-nonroot".to_string();
-    let op = OperationId::from("inst-nonroot-op");
+    let op = OperationId::from_wire("inst-nonroot-op");
     let started = Arc::new(tokio::sync::Notify::new());
     let release = Arc::new(tokio::sync::Notify::new());
     let (s_in, r_in) = (Arc::clone(&started), Arc::clone(&release));
@@ -822,7 +822,7 @@ async fn run_instant_marks_only_nonroot_volumes_busy() {
     assert!(!engine.busy_volume_ids().contains(&vol));
 
     // Root volume → never in the busy set (root is excluded from the busy set).
-    let op_root = OperationId::from("inst-root-op");
+    let op_root = OperationId::from_wire("inst-root-op");
     let started2 = Arc::new(tokio::sync::Notify::new());
     let release2 = Arc::new(tokio::sync::Notify::new());
     let (s2, r2) = (Arc::clone(&started2), Arc::clone(&release2));
@@ -864,8 +864,8 @@ async fn run_instant_does_not_reserve_a_lane() {
     // Queued).
     let engine = TestOperations::new();
     let lane = "inst-lane".to_string();
-    let inst = OperationId::from("inst-op");
-    let xfer = OperationId::from("xfer-op");
+    let inst = OperationId::from_wire("inst-op");
+    let xfer = OperationId::from_wire("xfer-op");
 
     let started = Arc::new(tokio::sync::Notify::new());
     let release = Arc::new(tokio::sync::Notify::new());
@@ -923,7 +923,7 @@ async fn run_instant_releases_busy_and_record_when_dropped_midflight() {
     // the eject guard sticks ON forever and a phantom row lingers.
     let engine = TestOperations::new();
     let vol = "drop-vol".to_string();
-    let op = OperationId::from("inst-drop");
+    let op = OperationId::from_wire("inst-drop");
     let started = Arc::new(tokio::sync::Notify::new());
     let parked = Arc::new(tokio::sync::Notify::new()); // never fired → op parks forever
     let (s_in, p_in) = (Arc::clone(&started), Arc::clone(&parked));
@@ -965,7 +965,7 @@ async fn run_instant_releases_busy_and_record_when_op_panics() {
     // remove the record on unwind.
     let engine = TestOperations::new();
     let vol = "panic-vol".to_string();
-    let op = OperationId::from("inst-panic");
+    let op = OperationId::from_wire("inst-panic");
     let desc = instant_descriptor(&op, WriteOperationType::CreateFile, vec![vol.clone()]);
 
     let manager = Arc::clone(engine.manager());
@@ -991,7 +991,7 @@ async fn run_instant_returns_the_ops_result_unchanged() {
     // (e) Both Ok and Err propagate to the caller verbatim, and the record is
     // cleaned up either way.
     let engine = TestOperations::new();
-    let op_ok = OperationId::from("inst-ok");
+    let op_ok = OperationId::from_wire("inst-ok");
     let ok: Result<u32, String> = engine
         .manager()
         .run_instant(
@@ -1005,7 +1005,7 @@ async fn run_instant_returns_the_ops_result_unchanged() {
         "record removed after a successful instant op"
     );
 
-    let op_err = OperationId::from("inst-err");
+    let op_err = OperationId::from_wire("inst-err");
     let err: Result<u32, String> = engine
         .manager()
         .run_instant(instant_descriptor(&op_err, WriteOperationType::Rename, vec![]), async {
@@ -1033,7 +1033,7 @@ async fn operations_changed_fires_on_register_admit_and_settle_with_todays_count
     let engine = TestOperations::new();
     let mgr = engine.manager();
     let lane = "lane".to_string();
-    let (a, b) = (OperationId::from("emits-a"), OperationId::from("emits-b"));
+    let (a, b) = (OperationId::from_wire("emits-a"), OperationId::from_wire("emits-b"));
     let (a_started_tx, a_started_rx) = oneshot::channel();
     let (a_release_tx, a_release_rx) = oneshot::channel();
     let (b_started_tx, b_started_rx) = oneshot::channel();
@@ -1070,7 +1070,7 @@ async fn operations_changed_fires_on_register_admit_and_settle_with_todays_count
     assert_eq!(mgr.lifecycle_status(&b), None);
     assert_eq!(mgr.emit_count(), base + 4, "B's settle");
 
-    let instant = OperationId::from("emits-instant");
+    let instant = OperationId::from_wire("emits-instant");
     mgr.run_instant(
         instant_descriptor(&instant, WriteOperationType::Rename, vec![]),
         async {},

@@ -9,7 +9,7 @@ use cmdr_fs::entry::TagsChange;
 
 use super::super::capture::compute_eligibility;
 use super::super::store::{OperationRow, RollbackUnit};
-use super::super::types::{EntryType, ExecutionStatus, ItemOutcome, OpKind, RowRole, SearchCoverage};
+use super::super::types::{EntryType, ExecutionStatus, ItemOutcome, OpKind, OperationId, RowRole, SearchCoverage};
 use super::super::writer::{FinalizeOperation, ItemOutcomeUpdate, JournalItem, OperationLogWriter};
 use super::ItemResult;
 use super::skips::SkipTally;
@@ -91,7 +91,12 @@ impl RunAcc {
     /// rollback never buffers more than one page in memory, and a crash mid-stream
     /// leaves durable progress for the reconcile. The running tallies + `seq`
     /// counter persist across flushes.
-    pub(super) fn flush(&mut self, writer: &OperationLogWriter, inverse_op_id: &str, original_op_id: &str) {
+    pub(super) fn flush(
+        &mut self,
+        writer: &OperationLogWriter,
+        inverse_op_id: &OperationId,
+        original_op_id: &OperationId,
+    ) {
         if !self.inverse_items.is_empty()
             && let Err(e) = writer.record_items(inverse_op_id, std::mem::take(&mut self.inverse_items))
         {
@@ -130,7 +135,7 @@ pub(super) struct InverseTotals {
 /// rollbackable, which the gate overrides: a rollback is never rolled back).
 pub(super) fn finalize_inverse(
     writer: &OperationLogWriter,
-    inverse_op_id: &str,
+    inverse_op_id: &OperationId,
     inv_kind: OpKind,
     execution_status: ExecutionStatus,
     totals: InverseTotals,
@@ -138,7 +143,7 @@ pub(super) fn finalize_inverse(
     // The inverse never overwrites (pinned Skip), so `any_overwrote = false`.
     let (state, reason) = compute_eligibility(inv_kind, false, None, false);
     if let Err(e) = writer.finalize_operation(FinalizeOperation {
-        op_id: inverse_op_id.to_string(),
+        op_id: inverse_op_id.clone(),
         execution_status,
         rollback_state: state,
         not_rollbackable_reason: reason,

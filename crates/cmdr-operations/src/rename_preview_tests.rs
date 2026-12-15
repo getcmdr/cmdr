@@ -71,7 +71,7 @@ async fn start_move(
         )
         .await
         .expect("move starts");
-    OperationId::from(start.operation_id)
+    OperationId::from_wire(start.operation_id)
 }
 
 /// The preview never settles here, so a move that waited on it would never finish.
@@ -100,7 +100,7 @@ async fn a_rename_frees_its_preview_and_moves_without_waiting() {
             engine
                 .stores()
                 .previews()
-                .claim_preview(&preview_id, &OperationId::from(unique("anyone"))),
+                .claim_preview(&preview_id, &OperationId::from_wire(unique("anyone"))),
             PreviewClaim::Unknown
         ),
         "the preview must be freed, not left walking for nobody"

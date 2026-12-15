@@ -2,6 +2,7 @@
 //! reconciles before anything can journal, and an operation is journaled wholly
 //! or not at all, whichever way it reaches the journal.
 
+use crate::types::OperationId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -29,7 +30,7 @@ fn opened(path: &Path) -> OperationLog {
 
 fn header(op_id: &str) -> OpenOperation {
     OpenOperation {
-        op_id: op_id.into(),
+        op_id: OperationId::from_wire(op_id),
         kind: OpKind::Copy,
         initiator: Initiator::User,
         source_volume_id: Some("root".to_string()),
@@ -124,7 +125,7 @@ fn open_resolves_an_operation_a_crash_left_rolling_back() {
     let crashed = OperationLogWriter::spawn(&path).expect("spawn writer");
     crashed.open_operation(header("op")).expect("open op");
     crashed
-        .set_rollback_state("op", RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("mark rolling back");
     crashed.shutdown();
 

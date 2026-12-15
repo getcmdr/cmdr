@@ -2,6 +2,7 @@
 //! lookup is served by the destination-name index, and every way of not knowing
 //! (replaced since, no node recorded, nothing at the path) has its own answer.
 
+use crate::types::OperationId;
 use cmdr_fs::volume::NodeIdentity;
 use rusqlite::Connection;
 
@@ -62,7 +63,7 @@ fn item(source: &str, dest: &str, landed: Option<NodeIdentity>) -> JournalItem {
 fn open(writer: &OperationLogWriter, op_id: &str, kind: OpKind, initiator: Initiator, started_at: i64) {
     writer
         .open_operation(OpenOperation {
-            op_id: op_id.into(),
+            op_id: OperationId::from_wire(op_id),
             kind,
             initiator,
             source_volume_id: Some("nas".to_string()),
@@ -85,10 +86,12 @@ fn journal(
     items: Vec<JournalItem>,
 ) {
     open(writer, op_id, kind, initiator, started_at);
-    writer.record_items(op_id, items).expect("record");
+    writer
+        .record_items(&OperationId::from_wire(op_id), items)
+        .expect("record");
     writer
         .finalize_operation(FinalizeOperation {
-            op_id: op_id.to_string(),
+            op_id: OperationId::from_wire(op_id),
             execution_status: ExecutionStatus::Done,
             rollback_state: RollbackState::Rollbackable,
             not_rollbackable_reason: None,
@@ -314,7 +317,7 @@ fn an_unfinished_operation_answers_with_its_start() {
     open(&writer, "op", OpKind::Copy, Initiator::User, 100);
     writer
         .record_items(
-            "op",
+            &OperationId::from_wire("op"),
             vec![item("smb://nas/share/reports/report.pdf", LANDED, Some(node(7)))],
         )
         .expect("record");
@@ -343,20 +346,20 @@ fn a_rollbacks_row_is_never_how_an_item_got_somewhere() {
     );
     writer
         .open_operation(OpenOperation {
-            op_id: "inverse".into(),
+            op_id: OperationId::from_wire("inverse"),
             kind: OpKind::Move,
             initiator: Initiator::User,
             source_volume_id: Some("nas".to_string()),
             dest_volume_id: Some("root".to_string()),
             item_count: 1,
             started_at: 100,
-            rolls_back_op_id: Some(Into::into("original".to_string())),
+            rolls_back_op_id: Some(OperationId::from_wire("original")),
             execution_status: ExecutionStatus::Running,
         })
         .expect("open the inverse");
     writer
         .record_items(
-            "inverse",
+            &OperationId::from_wire("inverse"),
             vec![item("/Users/me/Desktop/report.pdf", LANDED, Some(node(7)))],
         )
         .expect("record");

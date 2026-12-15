@@ -9,6 +9,7 @@
 //! redirects an operation.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_operation_log::types::OperationId;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -266,7 +267,14 @@ fn copy_stopped_after_one(engine: &TestOperations, work: &Path) -> (bool, Vec<St
     let dst = work.join("dst");
     std::fs::create_dir_all(&dst).expect("mk dst");
     let st = state(engine);
-    journal::open_local_op(st.scope(), "op", OpKind::Copy, Initiator::User, 0, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire("op"),
+        OpKind::Copy,
+        Initiator::User,
+        0,
+        Some("root"),
+    );
     let sink = StopAfterFirstItem {
         inner: CollectorEventSink::new(),
         state: Arc::clone(&st),

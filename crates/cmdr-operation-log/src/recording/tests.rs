@@ -1,6 +1,7 @@
 //! The `operationLog.enabled` switch, driven through an operation's journal on a
 //! handle of the test's own, opened over a real temp DB.
 
+use crate::types::OperationId;
 use std::sync::Arc;
 
 use crate::capture::FinalizeInputs;
@@ -50,7 +51,7 @@ impl Rig {
 
     fn open(&self, op_id: &str) -> OpJournal {
         self.log.journal_open(OpenOperation {
-            op_id: op_id.into(),
+            op_id: OperationId::from_wire(op_id),
             kind: OpKind::Copy,
             initiator: Initiator::User,
             source_volume_id: Some("root".to_string()),
@@ -168,7 +169,8 @@ fn an_operation_run_while_off_is_not_offered_for_undo() {
     rig.log.set_recording(false);
     rig.run_whole("op-off");
 
-    let refusal = rollback_operation(&NoVolumes, &rig.writer, "op-off", |_| Ok(())).unwrap_err();
+    let refusal =
+        rollback_operation(&NoVolumes, &rig.writer, &OperationId::from_wire("op-off"), |_| Ok(())).unwrap_err();
     assert_eq!(refusal, RollbackRefusal::UnknownOperation);
 }
 

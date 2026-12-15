@@ -7,6 +7,7 @@ use super::test_support::Journal;
 use super::view::{
     OperationTreeRequest, OperationTreeRow, OperationTreeView, TreeCheckbox, TreeRowKey, operation_tree,
 };
+use crate::types::OperationId;
 use crate::types::{ExecutionStatus, RollbackState, SearchCoverage, SearchCoverageReason};
 use crate::writer::FinalizeOperation;
 
@@ -110,7 +111,7 @@ pub(super) fn finish(
 ) {
     j.writer
         .finalize_operation(FinalizeOperation {
-            op_id: op_id.into(),
+            op_id: OperationId::from_wire(op_id),
             execution_status: ExecutionStatus::Done,
             rollback_state: state,
             not_rollbackable_reason: None,

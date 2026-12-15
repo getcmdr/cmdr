@@ -6,6 +6,7 @@ use cmdr_about::provenance::{CmdrOperation, LandedBy, StartedBy};
 use cmdr_about::text::ItemText;
 use cmdr_fs::volume::NodeIdentity;
 use cmdr_operation_log::store::{OperationLogStore, operation_log_db_path};
+use cmdr_operation_log::types::OperationId;
 use cmdr_operation_log::types::{
     EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole, SearchCoverage,
 };
@@ -73,7 +74,7 @@ impl Journal {
         let (dest_dir, dest_name) = split(dest);
         self.writer
             .open_operation(OpenOperation {
-                op_id: op_id.into(),
+                op_id: OperationId::from_wire(op_id),
                 kind,
                 initiator,
                 source_volume_id: Some(source_volume.to_string()),
@@ -86,7 +87,7 @@ impl Journal {
             .expect("open");
         self.writer
             .record_items(
-                op_id,
+                &OperationId::from_wire(op_id),
                 vec![JournalItem {
                     seq: 0,
                     entry_type: EntryType::File,
@@ -108,7 +109,7 @@ impl Journal {
             .expect("record");
         self.writer
             .finalize_operation(FinalizeOperation {
-                op_id: op_id.to_string(),
+                op_id: OperationId::from_wire(op_id),
                 execution_status: ExecutionStatus::Done,
                 rollback_state: RollbackState::Rollbackable,
                 not_rollbackable_reason: None,

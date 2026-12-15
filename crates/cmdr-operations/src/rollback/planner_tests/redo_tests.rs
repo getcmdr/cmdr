@@ -3,6 +3,7 @@
 //! set or started, whatever state the inverse stored, and the files and the journal
 //! stay as the undo left them. The tag kind's cell is `tag_tests.rs`.
 
+use cmdr_operation_log::types::OperationId;
 use std::sync::Arc;
 
 use super::test_support::*;
@@ -69,19 +70,19 @@ fn an_undo_that_stored_rollbackable_is_still_refused_first() {
     );
     rig.writer
         .open_operation(OpenOperation {
-            op_id: "undo".into(),
+            op_id: OperationId::from_wire("undo"),
             kind: OpKind::Move,
             initiator: Initiator::User,
             source_volume_id: Some("gone".to_string()),
             dest_volume_id: Some("gone".to_string()),
             item_count: 0,
             started_at: 100,
-            rolls_back_op_id: Some("op".into()),
+            rolls_back_op_id: Some(OperationId::from_wire("op")),
             execution_status: ExecutionStatus::Done,
         })
         .expect("open");
     rig.writer
-        .set_rollback_state("undo", RollbackState::Rollbackable, None)
+        .set_rollback_state(&OperationId::from_wire("undo"), RollbackState::Rollbackable, None)
         .expect("store the old shape");
 
     assert_eq!(rig.refusal_of("undo"), RollbackRefusal::IsARollback);

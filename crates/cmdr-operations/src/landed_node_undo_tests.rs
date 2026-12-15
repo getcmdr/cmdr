@@ -9,6 +9,7 @@
 //! before nodes were kept, or on a filesystem that keeps none) undoes exactly as
 //! it always did.
 
+use cmdr_operation_log::types::OperationId;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -56,7 +57,14 @@ impl UndoRig {
     /// Runs `kind` (a copy or a move) of `source` into `dest` on the local disk.
     fn run(&self, kind: OpKind, rows: Rows, source: &Path, dest: &Path) {
         let state = Arc::new(self.engine.new_operation_state(Duration::ZERO));
-        journal::open_local_op(state.scope(), "op", kind, Initiator::User, 1, Some("root"));
+        journal::open_local_op(
+            state.scope(),
+            &OperationId::from_wire("op"),
+            kind,
+            Initiator::User,
+            1,
+            Some("root"),
+        );
         if rows == Rows::WithoutNode {
             // Settles the scope's once-per-operation answer the way a filesystem
             // with no lasting identity would.
@@ -84,7 +92,8 @@ impl UndoRig {
     /// Asks for the reversal the way the app does: the gate decides, then the engine runs.
     async fn undo(&self) -> RollbackReport {
         let writer = self.log.writer();
-        let plan = rollback_operation(&self.vm, writer, "op", |_plan| Ok(())).expect("the operation reverses");
+        let plan = rollback_operation(&self.vm, writer, &OperationId::from_wire("op"), |_plan| Ok(()))
+            .expect("the operation reverses");
         let reversal = Reversal::on(&self.engine, "landed-node-undo");
         execute_rollback(
             &self.vm,

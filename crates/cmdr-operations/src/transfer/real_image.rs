@@ -768,7 +768,7 @@ async fn undoing_a_move_onto_another_drive_puts_every_item_back() {
     );
 
     let vm = engine.volumes();
-    let op_id = started.operation_id.to_string();
+    let op_id = cmdr_operation_log::types::OperationId::from_wire(started.operation_id.as_str());
     let plan = rollback_operation(vm.as_ref(), log.writer(), &op_id, |_plan| Ok(())).expect("the gate passes");
     let reversal = Reversal::on(&engine, "cross-device-undo");
     let undone = execute_rollback(

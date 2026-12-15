@@ -352,7 +352,7 @@ impl OperationJournal for WriterJournal {
         // writer backpressure, and holding the per-op map lock across that would
         // serialize unrelated ops.
         if let Some(batch) = batch
-            && let Err(e) = self.writer.record_items(op_id.as_str(), batch)
+            && let Err(e) = self.writer.record_items(op_id, batch)
         {
             log::warn!(target: "operation_log", "journal record_items failed: {e}");
         }
@@ -389,7 +389,7 @@ impl OperationJournal for WriterJournal {
         // Flush the buffered tail BEFORE finalize so the writer commits every
         // record before it counts rows (messages are processed in FIFO order).
         if !accum.buffer.is_empty()
-            && let Err(e) = self.writer.record_items(op_id.as_str(), accum.buffer)
+            && let Err(e) = self.writer.record_items(op_id, accum.buffer)
         {
             log::warn!(target: "operation_log", "journal finalize flush failed: {e}");
         }
@@ -403,7 +403,7 @@ impl OperationJournal for WriterJournal {
         };
 
         let finalize = FinalizeOperation {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             execution_status: inputs.execution_status,
             rollback_state: state,
             not_rollbackable_reason: reason,

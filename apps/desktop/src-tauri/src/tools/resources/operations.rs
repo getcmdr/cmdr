@@ -71,7 +71,7 @@ pub(crate) fn snapshot_operations() -> Vec<OperationRow> {
         .list_operations()
         .into_iter()
         .map(|snapshot| {
-            let operation_id = OperationId::from(snapshot.operation_id.as_str());
+            let operation_id = OperationId::from_wire(snapshot.operation_id.as_str());
             let progress = engine.get_operation_status(&operation_id);
             let pending_conflict = engine.pending_write_conflict(&operation_id);
             let pending_sources_gone = engine.pending_sources_gone(&operation_id);

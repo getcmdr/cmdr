@@ -4,6 +4,7 @@
 //! the native test's own (`golden_trace_tests.rs`).
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
+use cmdr_operation_log::types::OperationId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -258,7 +259,7 @@ async fn undo_copy(world: &impl World) -> Value {
     let report = world
         .engine()
         .undo_operations(
-            &[op.as_str().into()],
+            &[OperationId::from_wire(op.as_str())],
             Initiator::User,
             Arc::clone(&undo_sink) as Arc<dyn OperationEventSink>,
         )

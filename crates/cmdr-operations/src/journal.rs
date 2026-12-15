@@ -16,7 +16,7 @@ use cmdr_fs::volume::{DEFAULT_VOLUME_ID, LandedModified, NodeIdentity};
 use cmdr_operation_log::capture::FinalizeInputs;
 use cmdr_operation_log::types::RowRole;
 use cmdr_operation_log::types::{
-    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind,
+    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationId,
 };
 use cmdr_operation_log::writer::{JournalItem, OpenOperation};
 
@@ -113,14 +113,14 @@ use split::{journal_split, journal_split_app};
 /// delete/trash (no destination volume).
 pub(super) fn open_local_op(
     scope: &OpScope,
-    op_id: &str,
+    op_id: &OperationId,
     kind: OpKind,
     initiator: Initiator,
     item_count: u64,
     dest_volume_id: Option<&str>,
 ) {
     scope.open_journal(OpenOperation {
-        op_id: op_id.into(),
+        op_id: op_id.clone(),
         kind,
         initiator,
         source_volume_id: Some(scope.local_header_ids().0.to_string()),
@@ -141,7 +141,7 @@ pub(super) fn open_local_op(
 /// which bakes in `"root"`. A same-volume move passes the one id as both.
 pub(super) fn open_volume_op(
     scope: &OpScope,
-    op_id: &str,
+    op_id: &OperationId,
     kind: OpKind,
     initiator: Initiator,
     source_volume_id: &str,
@@ -149,7 +149,7 @@ pub(super) fn open_volume_op(
     item_count: u64,
 ) {
     scope.open_journal(OpenOperation {
-        op_id: op_id.into(),
+        op_id: op_id.clone(),
         kind,
         initiator,
         source_volume_id: Some(source_volume_id.to_string()),
@@ -723,7 +723,7 @@ impl ArchiveProvenance {
 /// records the parent (archive) volume, which may be remote (SMB / MTP). The
 /// op opens `not_rollbackable` until [`finalize_archive_op`] computes eligibility
 /// from the subkind + net-new flag.
-pub(super) fn open_archive_op(scope: &OpScope, op_id: &str, initiator: Initiator, parent_volume_id: &str) {
+pub(super) fn open_archive_op(scope: &OpScope, op_id: &OperationId, initiator: Initiator, parent_volume_id: &str) {
     open_archive_op_between(scope, op_id, initiator, parent_volume_id, parent_volume_id, 0);
 }
 
@@ -733,7 +733,7 @@ pub(super) fn open_archive_op(scope: &OpScope, op_id: &str, initiator: Initiator
 /// [`finalize_archive_op`] refines it to what was packed.
 pub(super) fn open_compress_op(
     scope: &OpScope,
-    op_id: &str,
+    op_id: &OperationId,
     initiator: Initiator,
     source_volume_id: &str,
     parent_volume_id: &str,
@@ -744,14 +744,14 @@ pub(super) fn open_compress_op(
 
 fn open_archive_op_between(
     scope: &OpScope,
-    op_id: &str,
+    op_id: &OperationId,
     initiator: Initiator,
     source_volume_id: &str,
     dest_volume_id: &str,
     item_count: u64,
 ) {
     scope.open_journal(OpenOperation {
-        op_id: op_id.into(),
+        op_id: op_id.clone(),
         kind: OpKind::ArchiveEdit,
         initiator,
         source_volume_id: Some(source_volume_id.to_string()),

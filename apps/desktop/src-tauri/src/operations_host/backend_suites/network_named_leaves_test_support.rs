@@ -8,6 +8,7 @@
 //! destination, so a landing or an undo that read the original name instead of
 //! the chosen one would touch the wrong file.
 
+use cmdr_operation_log::types::OperationId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -126,7 +127,7 @@ impl Rig {
         let writer = self.log.writer();
         writer.flush_blocking().expect("the journal flushes");
         let vm = get_volume_manager();
-        let plan = rollback_operation(vm, writer, op_id, |_plan| Ok(()))
+        let plan = rollback_operation(vm, writer, &OperationId::from_wire(op_id), |_plan| Ok(()))
             .unwrap_or_else(|refusal| panic!("{}: the named transfer must reverse: {refusal:?}", self.label));
         let reversal = Reversal::on(&self.engine, &self.label);
         let report = execute_rollback(

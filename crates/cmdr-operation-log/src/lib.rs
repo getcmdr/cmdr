@@ -82,6 +82,6 @@ pub(crate) fn now_secs() -> i64 {
 /// read the WRONG inverse op's outcomes.
 ///
 /// Every managed operation, and every inverse operation, takes its id from here.
-pub fn new_operation_id() -> String {
-    uuid::Uuid::now_v7().to_string()
+pub fn new_operation_id() -> types::OperationId {
+    types::OperationId::from_wire(uuid::Uuid::now_v7().to_string())
 }

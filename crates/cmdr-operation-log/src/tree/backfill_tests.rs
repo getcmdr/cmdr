@@ -2,6 +2,7 @@
 //! equals what the writer would have kept, and every race (a cancel, a rollback, a
 //! prune, a second ask) ends with an exact summary or none at all.
 
+use crate::types::OperationId;
 use std::sync::Arc;
 
 use super::status::{BackfillProgress, BackfillRegistry, UnbuiltReason};
@@ -353,7 +354,7 @@ fn a_rollback_that_starts_mid_backfill_stops_it() {
     let mut job = started(&j, &registry, "op");
     job.step();
     j.writer
-        .set_rollback_state("op", RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("rolling back");
     j.outcomes("op", &[(0, ItemOutcome::RolledBack, None)]);
     assert_eq!(drive(&mut job).0, TreeBackfillEnd::Unbuilt(UnbuiltReason::RollingBack));

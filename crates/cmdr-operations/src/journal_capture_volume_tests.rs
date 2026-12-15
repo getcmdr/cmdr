@@ -15,6 +15,7 @@
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
+use cmdr_operation_log::types::OperationId;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -83,7 +84,7 @@ async fn volume_copy_journals_under_the_real_volume_ids_not_root() {
     );
     journal::open_volume_op(
         state.scope(),
-        op_id,
+        &OperationId::from_wire(op_id),
         OpKind::Copy,
         Initiator::AiClient,
         "smb-src",
@@ -156,7 +157,7 @@ async fn overwriting_volume_copy_finalizes_not_rollbackable() {
     );
     journal::open_volume_op(
         state.scope(),
-        op_id,
+        &OperationId::from_wire(op_id),
         OpKind::Copy,
         Initiator::User,
         "smb-src",
@@ -206,7 +207,7 @@ async fn cross_volume_move_journals_per_leaf_move_rows() {
     );
     journal::open_volume_op(
         state.scope(),
-        op_id,
+        &OperationId::from_wire(op_id),
         OpKind::Move,
         Initiator::User,
         "smb-src",
@@ -263,7 +264,7 @@ async fn volume_delete_journals_per_leaf_under_the_real_volume_id() {
     let state = state(&engine);
     journal::open_volume_op(
         state.scope(),
-        op_id,
+        &OperationId::from_wire(op_id),
         OpKind::Delete,
         Initiator::User,
         "smb-src",
@@ -418,7 +419,7 @@ impl VolumeLoop {
         let events = make_events(state.intent().clone());
         journal::open_volume_op(
             state.scope(),
-            &self.op_id,
+            &OperationId::from_wire(self.op_id.as_str()),
             OpKind::Copy,
             Initiator::User,
             "smb-src",
@@ -471,7 +472,13 @@ impl VolumeLoop {
     /// Ask for the reversal the way the app does: the gate decides, then the engine runs.
     async fn rollback(&self) -> RollbackReport {
         let writer = self.log.writer();
-        let plan = rollback_operation(&self.vm, writer, &self.op_id, |_plan| Ok(())).expect("the copy is reversible");
+        let plan = rollback_operation(
+            &self.vm,
+            writer,
+            &OperationId::from_wire(self.op_id.as_str()),
+            |_plan| Ok(()),
+        )
+        .expect("the copy is reversible");
         let reversal = Reversal::on(&self.engine, "volume-journal-test");
         execute_rollback(
             &self.vm,

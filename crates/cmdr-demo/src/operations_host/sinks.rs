@@ -36,7 +36,7 @@ impl OperationEventSink for DemoOperationSink {
         // Before the event: a queue window reading on the event finds the
         // retained row already there.
         self.engine.retain_failure(
-            &OperationId::from(event.operation_id.as_str()),
+            &OperationId::from_wire(event.operation_id.as_str()),
             event.operation_type,
             &event.error,
         );

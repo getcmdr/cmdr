@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::store::{open_read_connection, operation_log_db_path, read_operation};
+use crate::types::OperationId;
 use crate::types::{EntryType, Initiator, ItemOutcome};
 
 // ── Pure eligibility (the per-kind table) ───────────────────────────────────
@@ -181,7 +182,7 @@ fn temp_writer() -> (tempfile::TempDir, OperationLogWriter, std::path::PathBuf) 
 
 fn open_op(op_id: &str, kind: OpKind) -> OpenOperation {
     OpenOperation {
-        op_id: op_id.into(),
+        op_id: OperationId::from_wire(op_id),
         kind,
         initiator: Initiator::User,
         source_volume_id: Some("root".to_string()),
@@ -234,10 +235,10 @@ fn writer_journal_round_trips_a_clean_copy() {
 
     journal.open(open_op("op-copy", OpKind::Copy));
     journal.record_items(
-        &"op-copy".into(),
+        &OperationId::from_wire("op-copy"),
         vec![leaf(0, "a.txt", false), leaf(1, "b.txt", false)],
     );
-    let outcome = journal.finalize(&"op-copy".into(), done_inputs(OpKind::Copy));
+    let outcome = journal.finalize(&OperationId::from_wire("op-copy"), done_inputs(OpKind::Copy));
     writer.flush_blocking().expect("flush");
 
     assert_eq!(outcome.rollback_unit_rows, 2);
@@ -256,8 +257,11 @@ fn writer_journal_overwrite_finalizes_not_rollbackable() {
     let journal = WriterJournal::new(writer.clone());
 
     journal.open(open_op("op-ow", OpKind::Copy));
-    journal.record_items(&"op-ow".into(), vec![leaf(0, "a.txt", false), leaf(1, "b.txt", true)]);
-    journal.finalize(&"op-ow".into(), done_inputs(OpKind::Copy));
+    journal.record_items(
+        &OperationId::from_wire("op-ow"),
+        vec![leaf(0, "a.txt", false), leaf(1, "b.txt", true)],
+    );
+    journal.finalize(&OperationId::from_wire("op-ow"), done_inputs(OpKind::Copy));
     writer.flush_blocking().expect("flush");
 
     let conn = open_read_connection(&path).expect("read conn");
@@ -276,10 +280,10 @@ fn writer_journal_dropped_rollback_row_finalizes_journal_incomplete() {
     journal.open(open_op("op-drop", OpKind::Copy));
     journal.arm_drop_next_rollback_row();
     journal.record_items(
-        &"op-drop".into(),
+        &OperationId::from_wire("op-drop"),
         vec![leaf(0, "a.txt", false), leaf(1, "b.txt", false)],
     );
-    journal.finalize(&"op-drop".into(), done_inputs(OpKind::Copy));
+    journal.finalize(&OperationId::from_wire("op-drop"), done_inputs(OpKind::Copy));
     writer.flush_blocking().expect("flush");
 
     let conn = open_read_connection(&path).expect("read conn");
@@ -303,11 +307,11 @@ fn writer_journal_canceled_op_stays_rollbackable_for_reached_items() {
     open.item_count = 1000; // planned
     journal.open(open);
     let items: Vec<JournalItem> = (0..300).map(|i| leaf(i, &format!("f{i}.txt"), false)).collect();
-    journal.record_items(&"op-cancel".into(), items);
+    journal.record_items(&OperationId::from_wire("op-cancel"), items);
     let mut inputs = done_inputs(OpKind::Copy);
     inputs.execution_status = ExecutionStatus::Canceled;
     inputs.items_done = 300;
-    journal.finalize(&"op-cancel".into(), inputs);
+    journal.finalize(&OperationId::from_wire("op-cancel"), inputs);
     writer.flush_blocking().expect("flush");
 
     let conn = open_read_connection(&path).expect("read conn");
@@ -332,7 +336,7 @@ fn writer_journal_search_leaf_drop_downgrades_coverage_only() {
         entry_type: EntryType::Dir,
         ..leaf(0, "photos", false)
     };
-    journal.record_items(&"op-trash".into(), vec![top]);
+    journal.record_items(&OperationId::from_wire("op-trash"), vec![top]);
     // Three search-only leaves; drop one by recording only two but reporting three
     // issued via a note is not how it works — instead record three and use the
     // FK-drop path. Here we simulate a genuine drop by recording a search_only row
@@ -344,8 +348,8 @@ fn writer_journal_search_leaf_drop_downgrades_coverage_only() {
             ..leaf(i, &format!("p{i}.jpg"), false)
         })
         .collect();
-    journal.record_items(&"op-trash".into(), leaves);
-    let outcome = journal.finalize(&"op-trash".into(), done_inputs(OpKind::Trash));
+    journal.record_items(&OperationId::from_wire("op-trash"), leaves);
+    let outcome = journal.finalize(&OperationId::from_wire("op-trash"), done_inputs(OpKind::Trash));
     writer.flush_blocking().expect("flush");
 
     assert_eq!(outcome.rollback_unit_rows, 1);
@@ -365,18 +369,18 @@ fn writer_journal_note_coverage_downgrade_reaches_finalize() {
 
     journal.open(open_op("op-capped", OpKind::Trash));
     journal.record_items(
-        &"op-capped".into(),
+        &OperationId::from_wire("op-capped"),
         vec![JournalItem {
             entry_type: EntryType::Dir,
             ..leaf(0, "huge", false)
         }],
     );
     journal.note_search_coverage(
-        &"op-capped".into(),
+        &OperationId::from_wire("op-capped"),
         SearchCoverage::TopLevelOnly,
         Some(SearchCoverageReason::Capped),
     );
-    journal.finalize(&"op-capped".into(), done_inputs(OpKind::Trash));
+    journal.finalize(&OperationId::from_wire("op-capped"), done_inputs(OpKind::Trash));
     writer.flush_blocking().expect("flush");
 
     let conn = open_read_connection(&path).expect("read conn");
@@ -406,7 +410,10 @@ fn a_crash_mid_batch_keeps_whole_batches_and_no_move_claims_a_rollback() {
         journal.open(open_op(op_id, kind));
         // One row per item, the way the engine records them.
         for i in 0..reached {
-            journal.record_items(&op_id.into(), vec![leaf(0, &format!("f-{i}.txt"), false)]);
+            journal.record_items(
+                &OperationId::from_wire(op_id),
+                vec![leaf(0, &format!("f-{i}.txt"), false)],
+            );
         }
     }
     // The crash: the first batch reached the writer, the buffered half never did, and

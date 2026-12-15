@@ -424,7 +424,7 @@ pub async fn trash_routing_for_paths(sources: Vec<String>) -> TrashRoutingAnswer
 pub fn cancel_write_operation(operation_id: String, rollback: bool) {
     // Before `install` nothing is registered to cancel.
     if let Ok(engine) = operations() {
-        engine.cancel_write_operation(&OperationId::from(operation_id), rollback);
+        engine.cancel_write_operation(&OperationId::from_wire(operation_id), rollback);
     }
 }
 
@@ -510,7 +510,12 @@ pub fn resolve_write_conflict(
     apply_to_all: bool,
 ) -> ConflictResolutionOutcome {
     operations().map_or(ConflictResolutionOutcome::UnknownOperation, |engine| {
-        engine.resolve_write_conflict(&OperationId::from(operation_id), conflict_id, resolution, apply_to_all)
+        engine.resolve_write_conflict(
+            &OperationId::from_wire(operation_id),
+            conflict_id,
+            resolution,
+            apply_to_all,
+        )
     })
 }
 
@@ -522,7 +527,7 @@ pub fn resolve_write_conflict(
 #[specta::specta]
 pub fn continue_without_gone_sources(operation_id: String) -> SourcesGoneAnswerOutcome {
     operations().map_or(SourcesGoneAnswerOutcome::UnknownOperation, |engine| {
-        engine.continue_without_gone_sources(&OperationId::from(operation_id))
+        engine.continue_without_gone_sources(&OperationId::from_wire(operation_id))
     })
 }
 
@@ -534,7 +539,7 @@ pub fn continue_without_gone_sources(operation_id: String) -> SourcesGoneAnswerO
 #[specta::specta]
 pub fn answer_locked_sources(operation_id: String, answer: LockedSourcesAnswer) -> LockedSourcesAnswerOutcome {
     operations().map_or(LockedSourcesAnswerOutcome::UnknownOperation, |engine| {
-        engine.answer_locked_sources(&OperationId::from(operation_id), answer)
+        engine.answer_locked_sources(&OperationId::from_wire(operation_id), answer)
     })
 }
 

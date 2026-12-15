@@ -7,6 +7,7 @@ use super::summary::read_tree_dirs;
 use super::test_support::{Journal, created_dir, item, journal};
 use crate::rollback::reconcile_rolling_back_on_open;
 use crate::store::{read_operation, read_operation_items};
+use crate::types::OperationId;
 use crate::types::{EntryType, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason};
 use crate::writer::{JournalItem, PruneRequest};
 
@@ -301,7 +302,7 @@ fn prune_takes_an_ops_summary_and_gc_keeps_a_survivors_own_folders() {
 
 fn reconciled(j: &Journal, op_id: &str) -> RollbackState {
     j.writer
-        .set_rollback_state(op_id, RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire(op_id), RollbackState::RollingBack, None)
         .expect("rolling back");
     reconcile_rolling_back_on_open(&j.writer);
     read_operation(&j.read(), op_id)
@@ -366,7 +367,7 @@ fn the_status_says_why_a_summary_cant_be_read_yet() {
     registry.report("op", progress);
     assert_eq!(status("op"), Some(TreeSummaryStatus::Building(progress)));
     j.writer
-        .set_rollback_state("op", RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("rolling back");
     assert_eq!(
         status("op"),

@@ -343,8 +343,8 @@ fn a_rollback_click_racing_a_cancel_click_leaves_the_cancel_standing() {
 fn cancel_unknown_operation_is_a_silent_noop() {
     // No installed state; must not panic, must not affect anything.
     let engine = TestOperations::new();
-    engine.cancel_write_operation(&OperationId::from("does-not-exist-xyzzy"), true);
-    engine.cancel_write_operation(&OperationId::from("does-not-exist-xyzzy"), false);
+    engine.cancel_write_operation(&OperationId::from_wire("does-not-exist-xyzzy"), true);
+    engine.cancel_write_operation(&OperationId::from_wire("does-not-exist-xyzzy"), false);
 }
 
 // ---- cancel_all: the frontend-teardown safety net -------------------------
@@ -557,7 +557,7 @@ fn abort_reaches_an_operation_that_was_already_cancelled() {
 #[test]
 fn abort_unknown_operation_is_a_silent_noop() {
     let engine = TestOperations::new();
-    engine.abort_write_operation(&OperationId::from("does-not-exist-xyzzy"));
+    engine.abort_write_operation(&OperationId::from_wire("does-not-exist-xyzzy"));
 }
 
 #[test]
@@ -695,7 +695,7 @@ fn resolve_write_conflict_on_an_unknown_operation_says_so() {
     let engine = TestOperations::new();
     assert_eq!(
         engine.resolve_write_conflict(
-            &OperationId::from("resolve-gone"),
+            &OperationId::from_wire("resolve-gone"),
             ConflictId(1),
             ConflictResolution::Skip,
             false
@@ -849,8 +849,8 @@ fn pause_resume_write_operation_flip_the_live_gate() {
 #[test]
 fn pause_resume_unknown_operation_returns_false() {
     let engine = TestOperations::new();
-    assert!(!engine.pause_write_operation(&OperationId::from("does-not-exist-pause")));
-    assert!(!engine.resume_write_operation(&OperationId::from("does-not-exist-pause")));
+    assert!(!engine.pause_write_operation(&OperationId::from_wire("does-not-exist-pause")));
+    assert!(!engine.resume_write_operation(&OperationId::from_wire("does-not-exist-pause")));
 }
 
 // ---- the newest tick, for a window that opens late -------------------------

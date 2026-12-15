@@ -347,7 +347,7 @@ impl Rig {
     async fn undo(&self, op_id: &str) {
         let writer = self.log().writer();
         let vm = self.engine.volumes();
-        let plan = rollback_operation(vm.as_ref(), writer, op_id, |_plan| Ok(()))
+        let plan = rollback_operation(vm.as_ref(), writer, &OperationId::from_wire(op_id), |_plan| Ok(()))
             .unwrap_or_else(|refusal| panic!("{:?}: the named transfer reverses: {refusal:?}", self.route));
         let reversal = Reversal::on(&self.engine, "named-leaves-volume-undo");
         let report = execute_rollback(
@@ -683,7 +683,7 @@ async fn a_clash_at_a_renamed_leaf_meets_the_policy_at_the_renamed_path(route: R
                     "{ctx}: asked at the renamed path"
                 );
                 let outcome = rig.engine.resolve_write_conflict(
-                    &OperationId::from(started.operation_id.clone()),
+                    &OperationId::from_wire(started.operation_id.clone()),
                     prompt.conflict_id,
                     answer,
                     false,
@@ -721,7 +721,7 @@ async fn a_source_pruned_after_admission_leaves_the_rest_landing_named() {
         let c = rig.file("c.pdf", b"c").await;
 
         let (release, released) = tokio::sync::oneshot::channel::<()>();
-        let holder = OperationId::from("holder");
+        let holder = OperationId::from_wire("holder");
         let settle_holder = holder.clone();
         rig.engine.manager().spawn_managed(
             OperationDescriptor {
@@ -749,7 +749,7 @@ async fn a_source_pruned_after_admission_leaves_the_rest_landing_named() {
             .start(events.clone(), vec![a, b.clone(), c], leaves, ConflictResolution::Stop)
             .await
             .unwrap_or_else(|e| panic!("{route:?}: admitted, queued: {e:?}"));
-        let op_id = OperationId::from(started.operation_id);
+        let op_id = OperationId::from_wire(started.operation_id);
         assert_eq!(
             rig.engine.manager().lifecycle_status(&op_id),
             Some(LifecycleStatus::Queued),

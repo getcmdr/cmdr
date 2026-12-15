@@ -37,14 +37,14 @@ impl DemoOperations {
         match command {
             "undo_operations" => {
                 let a: OperationIdsArgs = parse(command, args)?;
-                let ids: Vec<OperationId> = a.operation_ids.into_iter().map(OperationId::from).collect();
+                let ids: Vec<OperationId> = a.operation_ids.into_iter().map(OperationId::from_wire).collect();
                 let report: UndoReport = e.undo_operations(&ids, Initiator::User, self.op_sink()).await;
                 ok(report)
             }
             "rollback_operation" => {
                 let a: RollbackArgs = parse(command, args)?;
                 let dispatched: Result<_, RollbackRefusal> = e.dispatch_rollback(
-                    &OperationId::from(a.operation_id),
+                    &OperationId::from_wire(a.operation_id),
                     a.initiator,
                     a.selection.as_ref(),
                     self.op_sink(),

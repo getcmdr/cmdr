@@ -9,6 +9,7 @@
 //! runs the same bodies against real accounts. Multipart cells cut 5 MiB parts
 //! (`S3Volume::set_part_floor`), so a few megabytes make several parts.
 
+use cmdr_operation_log::types::OperationId;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -302,8 +303,13 @@ pub(super) async fn a_finished_copy_onto_a_bucket_rolls_back(target: &S3Target) 
 
     let writer = journal.writer();
     writer.flush_blocking().expect("the journal flushes");
-    let plan = rollback_operation(&vm, writer, running.operation_id.as_str(), |_plan| Ok(()))
-        .unwrap_or_else(|refusal| panic!("the finished copy must be reversible, got {refusal:?}"));
+    let plan = rollback_operation(
+        &vm,
+        writer,
+        &OperationId::from_wire(running.operation_id.as_str()),
+        |_plan| Ok(()),
+    )
+    .unwrap_or_else(|refusal| panic!("the finished copy must be reversible, got {refusal:?}"));
     let reversal = Reversal::on(&engine, "s3-rollback-finished");
     let report = execute_rollback(
         &vm,

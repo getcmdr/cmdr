@@ -20,7 +20,7 @@ use cmdr_fs::testing::wait_until_async;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_operation_registered_in_one_engine_is_invisible_to_another() {
     let (a, b) = (Operations::detached(), Operations::detached());
-    let op = OperationId::from(format!("side-by-side-{}", uuid::Uuid::new_v4()));
+    let op = OperationId::from_wire(format!("side-by-side-{}", uuid::Uuid::new_v4()));
     let (started_tx, started_rx) = oneshot::channel();
     let (release_tx, release_rx) = oneshot::channel::<()>();
     let id = op.clone();
@@ -90,7 +90,7 @@ fn each_engine_journals_into_its_own_log() {
     let _b = builder().operation_log(log_b).build();
 
     a.op_scope().open_journal(OpenOperation {
-        op_id: "journaled-in-a".into(),
+        op_id: OperationId::from_wire("journaled-in-a"),
         kind: OpKind::Copy,
         initiator: Initiator::User,
         source_volume_id: None,

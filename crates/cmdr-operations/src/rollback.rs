@@ -358,7 +358,7 @@ impl crate::Operations {
         selection: Option<&RollbackSelection>,
         events: Arc<dyn OperationEventSink>,
     ) -> Result<RollbackDispatch, RollbackRefusal> {
-        self.dispatch_inverse(op_id.as_str(), initiator, selection, events, None)
+        self.dispatch_inverse(op_id, initiator, selection, events, None)
     }
 
     /// [`Self::dispatch_rollback`] plus a channel that resolves with the inverse's
@@ -371,7 +371,7 @@ impl crate::Operations {
     /// awaiting it also waits out anything already holding the lane.
     fn dispatch_inverse_reported(
         &self,
-        op_id: &str,
+        op_id: &OperationId,
         initiator: Initiator,
         events: Arc<dyn OperationEventSink>,
     ) -> Result<oneshot::Receiver<RollbackReport>, RollbackRefusal> {
@@ -383,7 +383,7 @@ impl crate::Operations {
 
     fn dispatch_inverse(
         &self,
-        op_id: &str,
+        op_id: &OperationId,
         initiator: Initiator,
         selection: Option<&RollbackSelection>,
         events: Arc<dyn OperationEventSink>,
@@ -397,7 +397,7 @@ impl crate::Operations {
             self.spawn_managed_inverse(&writer, plan, initiator, Arc::clone(&events), report)
         })?;
         Ok(RollbackDispatch {
-            inverse_op_id: plan.inverse_op_id,
+            inverse_op_id: plan.inverse_op_id.to_string(),
         })
     }
 
@@ -417,7 +417,7 @@ impl crate::Operations {
         let original = plan.original.clone();
         // The gate's normalized selection; the engine normalizes it again before it runs.
         let selection = plan.selection.clone();
-        let inverse_op_id = OperationId::from(plan.inverse_op_id.clone());
+        let inverse_op_id = plan.inverse_op_id.clone();
 
         // Resolve the lanes + ejectable volume ids from the volumes the op touches.
         // A missing volume here is the sync spawn failure.
@@ -492,7 +492,7 @@ impl crate::Operations {
                     vm,
                     &writer,
                     &original,
-                    inverse_op_id.as_str(),
+                    &inverse_op_id,
                     initiator,
                     selection.as_ref(),
                     &runner,
@@ -602,7 +602,11 @@ impl crate::Operations {
         let (rows, mut unknown) = self.read_undoable_rows(operation_ids);
 
         for op in undo_order(rows) {
-            let outcome = match self.dispatch_inverse_reported(&op.op_id, initiator, Arc::clone(&events)) {
+            let outcome = match self.dispatch_inverse_reported(
+                &OperationId::from_wire(op.op_id.as_str()),
+                initiator,
+                Arc::clone(&events),
+            ) {
                 // A dropped sender means the inverse task died without reporting (a
                 // panic). The reversal's own journaling is authoritative either way, so
                 // report nothing reversed rather than inventing a tally.
@@ -715,7 +719,9 @@ impl Reversal {
     /// [`Self::on`] with an explicit progress interval.
     pub(crate) fn emitting_every(engine: &super::Operations, tag: &str, progress_interval: Duration) -> Self {
         let state = Arc::new(engine.new_operation_state(progress_interval));
-        engine.registry().insert(tag.into(), Arc::clone(&state));
+        engine
+            .registry()
+            .insert(OperationId::from_wire(tag), Arc::clone(&state));
         Self::running(super::Operations::clone(engine), tag.to_string(), state)
     }
 
@@ -729,7 +735,7 @@ impl Reversal {
         );
         Reversal {
             engine,
-            operation_id: operation_id.into(),
+            operation_id: OperationId::from_wire(operation_id),
             events,
             runner,
         }

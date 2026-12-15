@@ -31,7 +31,7 @@ use cmdr_archive::mutator::Changeset;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{RenameWork, Volume};
-use cmdr_operation_log::types::{Initiator, OpKind, OperationId};
+use cmdr_operation_log::types::{Initiator, OpKind};
 
 mod bulk;
 mod preflight;
@@ -280,15 +280,7 @@ async fn rename_managed_inner(
     // The op's own scope on the engine, which journals it: an instant op has no
     // state to carry one.
     let scope = engine.op_scope();
-    super::journal::open_volume_op(
-        &scope,
-        op_id.as_str(),
-        OpKind::Rename,
-        initiator,
-        &journal_volume_id,
-        None,
-        1,
-    );
+    super::journal::open_volume_op(&scope, &op_id, OpKind::Rename, initiator, &journal_volume_id, None, 1);
     let journal_snapshot = Some((from_app.clone(), to_app.clone(), local_meta, volume_snapshot));
 
     let result = engine
@@ -619,7 +611,7 @@ fn rename_descriptor(from: &AppPath, to: &AppPath, volume_id: &str, on_local_dis
         vec![volume_id.to_string()]
     };
     OperationDescriptor {
-        operation_id: OperationId::from(cmdr_operation_log::new_operation_id()),
+        operation_id: cmdr_operation_log::new_operation_id(),
         operation_type: WriteOperationType::Rename,
         lanes: vec![],
         volume_ids,
