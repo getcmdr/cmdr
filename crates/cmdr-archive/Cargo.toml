@@ -116,7 +116,7 @@ oem_cp = "2.1.2"
 # (via `lzma-rust2`); `bzip2`/`deflate`/`ppmd` add the other common 7z codecs.
 # `aes256` decrypts a password-protected 7z. This crate reads 7z only; the
 # encoder (`compress`) is `cmdr-operations`' fresh 7z writer's, and fixtures'.
-sevenz-rust2 = { version = "0.27.0", default-features = false, features = [
+sevenz-rust2 = { version = "0.28.0", default-features = false, features = [
   "aes256",
   "bzip2",
   "deflate",
@@ -155,7 +155,7 @@ xattr = "1"
 # wasm helper module only with `compress`, and its AES needs the browser's
 # randomness (`aes256_wasm`). `crates/cmdr-fs/DETAILS.md` § "The browser build".
 [target.'cfg(target_family = "wasm")'.dependencies]
-sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["compress", "aes256_wasm"] }
+sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["compress", "aes256_wasm"] }
 
 [dev-dependencies]
 # Depending on ourselves turns the `testing` feature on for every DEV target and

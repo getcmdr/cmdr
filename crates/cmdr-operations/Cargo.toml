@@ -98,7 +98,7 @@ zeroize = "1.9.2"
 # Fresh 7z creation's writer (`archive_edit/fresh_7z.rs`). Same version as
 # `cmdr-archive`'s reader, so the graph links one; `compress` adds the encoder,
 # and AES rides `cmdr-archive`'s `aes256` (`aes256_wasm` in the browser build).
-sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["compress"] }
+sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["compress"] }
 # Fresh compression's writer. The features match the app's copy, so the graph
 # links one `zip`.
 zip = { version = "9.9.0", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }
