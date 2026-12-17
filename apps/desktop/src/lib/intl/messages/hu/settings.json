@@ -734,6 +734,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Lomtár használata} other {Kuka használata}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Ha be van kapcsolva, a Törlés a Lomtárba helyezi az elemeket, így visszaszerezheted őket. Ha ki van kapcsolva, a Törlés véglegesen törli őket, a törlési párbeszédablak pedig mindig előbb rákérdez, és ezt jelzi is.} other {Ha be van kapcsolva, a Törlés a Kukába helyezi az elemeket, így visszaszerezheted őket. Ha ki van kapcsolva, a Törlés véglegesen törli őket, a törlési párbeszédablak pedig mindig előbb rákérdez, és ezt jelzi is.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {szemetes, szemét, törlés, végleges, véglegesen, örökre, visszavonás, visszaállítás, visszaszerzés} other {szemetes, szemét, törlés, végleges, véglegesen, örökre, visszavonás, visszaállítás, visszaszerzés}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Ha a fájl már létezik",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

@@ -301,6 +301,18 @@ describe('dispatchTransferOperation: routing', () => {
   })
 })
 
+describe('dispatchTransferOperation: a compress that moves its sources', () => {
+  it('packs two same-named sources under both names, so every original it removes is in the archive', async () => {
+    await dispatchTransferOperation(makeConfig({ operationType: 'compress', compressMovesSources: true }))
+    expect(vi.mocked(compressFiles).mock.calls[0]?.[4]).toMatchObject({ conflictResolution: 'rename' })
+  })
+
+  it('keeps the fixed overwrite policy for an ordinary compress', async () => {
+    await dispatchTransferOperation(makeConfig({ operationType: 'compress' }))
+    expect(vi.mocked(compressFiles).mock.calls[0]?.[4]).toMatchObject({ conflictResolution: 'overwrite' })
+  })
+})
+
 describe('dispatchTransferOperation: a password-protected compress', () => {
   it('hands compressFiles the password as { password }', async () => {
     await dispatchTransferOperation(makeConfig({ operationType: 'compress', compressPassword: 'test-password-1' }))

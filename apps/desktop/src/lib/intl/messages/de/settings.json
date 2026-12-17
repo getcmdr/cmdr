@@ -736,6 +736,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Papierkorb verwenden} other {Papierkorb verwenden}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Ist die Option eingeschaltet, bewegt „Löschen“ Objekte in den Papierkorb, aus dem du sie zurückholen kannst. Ist sie ausgeschaltet, löscht „Löschen“ sie endgültig, und der Dialog zum Löschen fragt immer erst nach und weist darauf hin.} other {Ist die Option eingeschaltet, bewegt „Löschen“ Objekte in den Papierkorb, aus dem du sie zurückholen kannst. Ist sie ausgeschaltet, löscht „Löschen“ sie endgültig, und der Dialog zum Löschen fragt immer erst nach und weist darauf hin.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {Mülleimer, Müll, löschen, endgültig, dauerhaft, für immer, rückgängig, wiederherstellen, zurückholen, entfernen} other {Mülleimer, Müll, löschen, endgültig, dauerhaft, für immer, rückgängig, wiederherstellen, zurückholen, entfernen}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Wenn Dateien bereits vorhanden sind",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

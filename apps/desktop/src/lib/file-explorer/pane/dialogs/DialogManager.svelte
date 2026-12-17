@@ -243,6 +243,7 @@
             osJunkFiles={transferProgressProps.osJunkFiles}
             compressPassword={transferProgressProps.compressPassword}
             compressEncryptFilenames={transferProgressProps.compressEncryptFilenames}
+            compressMovesSources={transferProgressProps.compressMovesSources}
             spaceShortfall={transferProgressProps.spaceShortfall}
             itemSizes={transferProgressProps.itemSizes}
             fileCount={transferProgressProps.fileCount}
@@ -268,6 +269,7 @@
                 isPermanent={deleteDialogProps.isPermanent}
                 supportsTrash={deleteDialogProps.supportsTrash}
                 isArchive={deleteDialogProps.isArchive}
+                trashTurnedOff={deleteDialogProps.trashTurnedOff}
                 cloudOnlineOnly={deleteDialogProps.cloudOnlineOnly}
                 cloudFolderMayHoldOnlineOnly={deleteDialogProps.cloudFolderMayHoldOnlineOnly}
                 isFromCursor={deleteDialogProps.isFromCursor}

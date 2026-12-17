@@ -12,7 +12,8 @@
      *      ⌘V does with non-file clipboard content, whether to skip the OS's junk
      *      files (`fileOperations.osJunkFiles`, what the copy, move, and compress
      *      dialog's toggle starts from), the switch that skips the
-     *      copy/move/trash confirmations, and the copy/move dialog's starting "files
+     *      copy/move/trash confirmations, whether Delete uses the trash at all
+     *      (`fileOperations.useTrash`), and the copy/move dialog's starting "files
      *      already exist" choice (`fileOperations.defaultConflictPolicy`, which the
      *      dialog's "Remember this choice" box also sets). The conflict-preview and progress tuning settings live in
      *      Advanced (their single home); this page holds only its own settings,
@@ -73,6 +74,7 @@
     const pasteAsFileDef = getSettingDefinition('fileOperations.pasteClipboardAsFile') ?? defaultDef
     const osJunkFilesDef = getSettingDefinition('fileOperations.osJunkFiles') ?? defaultDef
     const skipConfirmationDef = getSettingDefinition('fileOperations.skipConfirmation') ?? defaultDef
+    const useTrashDef = getSettingDefinition('fileOperations.useTrash') ?? defaultDef
     const conflictPolicyDef = getSettingDefinition('fileOperations.defaultConflictPolicy') ?? defaultDef
     const keepProgressOpenDef = getSettingDefinition('fileOperations.keepProgressOpenWhenDone') ?? defaultDef
     const textEditorAppDef = getSettingDefinition('behavior.textEditorApp') ?? defaultDef
@@ -124,6 +126,7 @@
         'fileOperations.pasteClipboardAsFile',
         'fileOperations.osJunkFiles',
         'fileOperations.skipConfirmation',
+        'fileOperations.useTrash',
         'fileOperations.defaultConflictPolicy',
         'fileOperations.keepProgressOpenWhenDone',
     )}
@@ -166,6 +169,16 @@
                     {searchQuery}
                 >
                     <SettingSwitch id="fileOperations.skipConfirmation" />
+                </SettingRow>
+            {/if}
+            {#if shouldShow('fileOperations.useTrash')}
+                <SettingRow
+                    id="fileOperations.useTrash"
+                    label={useTrashDef.label}
+                    description={useTrashDef.description}
+                    {searchQuery}
+                >
+                    <SettingSwitch id="fileOperations.useTrash" />
                 </SettingRow>
             {/if}
             {#if shouldShow('fileOperations.defaultConflictPolicy')}

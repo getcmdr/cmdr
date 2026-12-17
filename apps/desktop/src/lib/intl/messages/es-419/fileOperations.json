@@ -414,5 +414,21 @@
   "fileOperations.attributes.failed.internal": "Cmdr no pudo leer los atributos de estos elementos. Inténtalo de nuevo.",
   "@fileOperations.attributes.failed.internal": {
     "sourceHash": "fffcb66"
+  },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {La Papelera de reciclaje está desactivada en Configuración, así que los archivos se eliminarán permanentemente.} other {El basurero está desactivado en Configuración, así que los archivos se eliminarán permanentemente.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "d012fb7"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Cuando el archivo comprimido esté escrito y comprobado, los originales se moverán a la Papelera de reciclaje.} other {Cuando el archivo comprimido esté escrito y comprobado, los originales se moverán al basurero.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "df05546"
+  },
+  "fileOperations.compressMove.keptLeftOut": "Los originales se quedaron donde estaban: {count, plural, one {{countText} elemento no se pudo guardar en el archivo comprimido.} many {{countText} elementos no se pudieron guardar en el archivo comprimido.} other {{countText} elementos no se pudieron guardar en el archivo comprimido.}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "c87ef76"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Los originales se quedaron donde estaban: Cmdr no pudo confirmar que el archivo comprimido esté a salvo en la unidad.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "ba99a48"
   }
 }

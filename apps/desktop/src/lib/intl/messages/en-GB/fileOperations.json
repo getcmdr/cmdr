@@ -114,5 +114,13 @@
   "fileOperations.validation.notPortable.endsWithSpaceOrPeriod": "{format, select, smbShare {Names ending in a space or a full stop won’t work on Windows} other {Names ending in a space or a full stop won’t work on Windows or Linux}}",
   "@fileOperations.validation.notPortable.endsWithSpaceOrPeriod": {
     "sourceHash": "86ce7a7"
+  },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {The Recycle Bin is turned off in Settings, so the files will be deleted permanently.} other {The Bin is turned off in Settings, so the files will be deleted permanently.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Once the archive is written and checked, the originals go to the Recycle Bin.} other {Once the archive is written and checked, the originals go to the Bin.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
   }
 }

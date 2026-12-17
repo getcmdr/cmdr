@@ -735,6 +735,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Utiliser la Corbeille} other {Utiliser la corbeille}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Si l’option est activée, « Supprimer » déplace les éléments vers la Corbeille, d’où vous pouvez les récupérer. Si elle est désactivée, « Supprimer » les supprime définitivement, et la boîte de dialogue de suppression demande toujours confirmation en le signalant.} other {Si l’option est activée, « Supprimer » place les éléments dans la corbeille, d’où vous pouvez les récupérer. Si elle est désactivée, « Supprimer » les supprime définitivement, et la boîte de dialogue de suppression demande toujours confirmation en le signalant.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {poubelle, supprimer, effacer, définitif, définitivement, pour de bon, annuler, récupérer, restaurer} other {poubelle, supprimer, effacer, définitif, définitivement, pour de bon, annuler, récupérer, restaurer}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Si des fichiers existent déjà",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

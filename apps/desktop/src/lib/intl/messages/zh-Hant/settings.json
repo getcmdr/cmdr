@@ -733,6 +733,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {使用資源回收筒} other {使用垃圾桶}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {開啟時，「刪除」會把項目移到資源回收筒，之後還能找回來。關閉時，「刪除」會永久刪除項目，刪除對話方塊也一定會先問你並說明這一點。} other {開啟時，「刪除」會把項目移到垃圾桶，之後還能找回來。關閉時，「刪除」會永久刪除項目，刪除對話方塊也一定會先問你並說明這一點。}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {回收筒, 回收, 刪除, 永久, 永久刪除, 還原, 回復, 找回, 清除} other {垃圾, 刪除, 永久, 永久刪除, 還原, 回復, 找回, 清除}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "檔案已經存在時",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

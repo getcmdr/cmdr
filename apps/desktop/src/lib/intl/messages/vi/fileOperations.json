@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {Thùng rác đang tắt trong Cài đặt, nên các tệp sẽ bị xóa vĩnh viễn.} other {Thùng rác đang tắt trong Cài đặt, nên các tệp sẽ bị xóa vĩnh viễn.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Bộ chứa này giữ lại các phiên bản, nên các tệp đã xóa vẫn được lưu (và tính phí) dưới dạng phiên bản cũ cho đến khi bạn xóa chúng trong bảng điều khiển của nhà cung cấp.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"
@@ -331,6 +335,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "Mức cao hơn tạo ra tệp lưu trữ nhỏ hơn nhưng nén lâu hơn.",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "Di chuyển vào tệp nén",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Khi tệp nén đã được ghi và kiểm tra xong, các bản gốc sẽ được chuyển vào Thùng rác.} other {Khi tệp nén đã được ghi và kiểm tra xong, các bản gốc sẽ được chuyển vào thùng rác.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Khi tệp nén đã được ghi và kiểm tra xong, Cmdr sẽ hỏi trước khi xóa vĩnh viễn các bản gốc.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
   },
   "fileOperations.transferDialog.compressPassword.toggle": "Bảo vệ bằng mật khẩu",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1148,6 +1164,14 @@
   "fileOperations.transferProgress.backgroundedToast": "Vẫn đang chạy ở chế độ nền.",
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
+  },
+  "fileOperations.compressMove.keptLeftOut": "Các bản gốc vẫn nằm nguyên chỗ cũ: {count, plural, other {{countText} mục không thể đưa vào tệp nén.}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Các bản gốc vẫn nằm nguyên chỗ cũ: Cmdr chưa xác nhận được là tệp nén đã nằm an toàn trên ổ đĩa.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
   },
   "fileOperations.backgroundStart.background": "Chạy nền",
   "@fileOperations.backgroundStart.background": {

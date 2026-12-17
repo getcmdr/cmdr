@@ -62,6 +62,7 @@ import CompressEstimateLine from './CompressEstimateLine.svelte'
 import CompressLevelControl from './CompressLevelControl.svelte'
 import CompressEncryptionControl from './CompressEncryptionControl.svelte'
 import CompressSection from './CompressSection.svelte'
+import CompressMoveToggle from './CompressMoveToggle.svelte'
 import { CompressOptions } from './compress-options.svelte'
 import DirectionIndicator from './DirectionIndicator.svelte'
 import FallbackErrorContent from './FallbackErrorContent.svelte'
@@ -227,6 +228,29 @@ describe('CompressSection a11y', () => {
           onSubmit: () => {},
         },
       })
+      await tick()
+      await expectNoA11yViolations(target)
+    }
+  })
+})
+
+/**
+ * Tier 3 a11y tests for `CompressMoveToggle.svelte`.
+ *
+ * "Move into the archive": unticked, then ticked with each caption (the trash, or
+ * a delete Cmdr asks about).
+ */
+describe('CompressMoveToggle a11y', () => {
+  it('has no a11y violations unticked, or ticked with either caption', async () => {
+    for (const [moveSources, originalsGoToTrash] of [
+      [false, true],
+      [true, true],
+      [true, false],
+    ] as const) {
+      const compress = new CompressOptions()
+      compress.moveSources = moveSources
+      const target = container()
+      mount(CompressMoveToggle, { target, props: { compress, locked: false, originalsGoToTrash } })
       await tick()
       await expectNoA11yViolations(target)
     }

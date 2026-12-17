@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {Papperskorgen är avstängd i Inställningar, så filerna raderas permanent.} other {Papperskorgen är avstängd i Inställningar, så filerna raderas permanent.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Den här bucketen sparar versioner, så de raderade filerna lagras kvar (och debiteras) som äldre versioner tills du raderar dem i din leverantörs konsol.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"
@@ -332,6 +336,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "Högre nivåer ger ett mindre arkiv men tar längre tid att packa.",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "Flytta till arkivet",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {När arkivet är skrivet och kontrollerat hamnar originalen i Papperskorgen.} other {När arkivet är skrivet och kontrollerat hamnar originalen i papperskorgen.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "När arkivet är skrivet och kontrollerat frågar Cmdr innan originalen raderas permanent.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
   },
   "fileOperations.transferDialog.compressPassword.toggle": "Skydda med lösenord",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1150,6 +1166,14 @@
   "fileOperations.transferProgress.backgroundedToast": "Körs fortfarande i bakgrunden.",
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
+  },
+  "fileOperations.compressMove.keptLeftOut": "Originalen ligger kvar där de låg: {countText} {count, plural, one {objekt} other {objekt}} kunde inte läggas i arkivet.",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Originalen ligger kvar där de låg: Cmdr kunde inte bekräfta att arkivet är säkert sparat på disken.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
   },
   "fileOperations.backgroundStart.background": "I bakgrunden",
   "@fileOperations.backgroundStart.background": {

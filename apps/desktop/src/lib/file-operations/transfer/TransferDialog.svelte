@@ -28,6 +28,7 @@
         type ConflictPolicySource,
     } from './remembered-conflict-policy'
     import CompressSection from './CompressSection.svelte'
+    import CompressMoveToggle from './CompressMoveToggle.svelte'
     import { CompressOptions } from './compress-options.svelte'
     import { COMPRESS_FORMATS, compressFormatFromPath, withArchiveExtension } from './compress-format'
     import TransferConflictsSection from './TransferConflictsSection.svelte'
@@ -82,6 +83,7 @@
     import { t, tString } from '#lib/intl/messages.svelte.js'
     import { isRenameInPlace, resolveTransferTarget, spaceFolderOf } from './transfer-target'
     import { joinPath } from '#lib/path/grammar.js'
+    import { paneOffersTrash } from '#lib/file-explorer/pane/file-operations/trash-availability.js'
     import { DestinationBox } from './destination-box.svelte'
 
     const log = getAppLogger('transferDialog')
@@ -325,9 +327,9 @@
         selectedVolumeId = volumeId
         activeOperationType = nextOperationType
         box.set(nextPath)
-        // Leaving Compress drops the password section with its secret: it never lingers
-        // behind a Copy or Move it doesn't apply to.
-        if (nextOperationType !== 'compress') compress.resetPassword()
+        // Leaving Compress drops the move choice and the password section with its secret:
+        // neither lingers behind a Copy or Move it doesn't apply to.
+        if (nextOperationType !== 'compress') compress.leaveCompress()
     }
 
     const compressPasswordBlocksConfirm = $derived(activeOperationType === 'compress' && compress.blocksConfirm)
@@ -1039,21 +1041,33 @@
 
                 <!-- What this one transfer leaves out (#314). The link opens the setting
                      the toggle started from; flipping the toggle never changes it. A
-                     rename leaves nothing out, so rename mode has no toggle. -->
+                     rename leaves nothing out, so rename mode has no toggle. Compress adds
+                     "Move into the archive" under it, in the same tight rhythm. -->
                 {#if !isRenameMode}
-                    <div class="os-junk-row type-small">
-                        <Checkbox
-                            checked={skipOsJunkFiles}
-                            onCheckedChange={(checked: boolean) => {
-                                skipOsJunkFiles = checked
-                                osJunkToggleTouched = true
-                            }}
-                        >
-                            {tString('fileOperations.transferDialog.osJunkFiles.toggle')}
-                        </Checkbox>
-                        <LinkButton onclick={() => void openOsJunkFilesSetting()}>
-                            {tString(osJunkLinkKey(osJunkPolicy))}
-                        </LinkButton>
+                    <div class="what-happens">
+                        <div class="os-junk-row type-small">
+                            <Checkbox
+                                checked={skipOsJunkFiles}
+                                onCheckedChange={(checked: boolean) => {
+                                    skipOsJunkFiles = checked
+                                    osJunkToggleTouched = true
+                                }}
+                            >
+                                {tString('fileOperations.transferDialog.osJunkFiles.toggle')}
+                            </Checkbox>
+                            <LinkButton onclick={() => void openOsJunkFilesSetting()}>
+                                {tString(osJunkLinkKey(osJunkPolicy))}
+                            </LinkButton>
+                        </div>
+                        {#if activeOperationType === 'compress'}
+                            <div transition:slide={{ duration: isOpen ? revealMs : 0 }}>
+                                <CompressMoveToggle
+                                    {compress}
+                                    locked={confirmPending}
+                                    originalsGoToTrash={getSetting('fileOperations.useTrash') && paneOffersTrash(sourceVolumeId, sourceFolderPath, volumes)}
+                                />
+                            </div>
+                        {/if}
                     </div>
                 {/if}
             </div>
@@ -1303,6 +1317,13 @@
 
     .root-echo p {
         margin: 0;
+    }
+
+    /* The junk-files row, then (Compress) "Move into the archive": one tight group. */
+    .what-happens {
+        display: flex;
+        flex-direction: column;
+        row-gap: var(--spacing-sm);
     }
 
     /* The toggle, then its link on the same line, wrapping under it when the dialog is narrow. */

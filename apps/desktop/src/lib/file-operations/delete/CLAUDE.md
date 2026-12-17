@@ -1,12 +1,12 @@
 # Delete and trash (frontend)
 
-Permanent delete or trash: a confirmation dialog, scan preview, and progress (`TransferProgressDialog`). Backend
-counterpart: `crates/cmdr-operations/src/delete/CLAUDE.md`.
+Permanent delete or trash: confirmation, scan preview, and progress (`TransferProgressDialog`). Backend counterpart:
+`crates/cmdr-operations/src/delete/CLAUDE.md`.
 
 ## Files
 
-- **DeleteDialog.svelte**: the confirmation (file list, scan stats, banners, a `footerLeading` trash switch hidden
-  wherever permanent is forced), confirm, and Shift-hold. Role: `dialog` (trash) or `alertdialog` (permanent).
+- **DeleteDialog.svelte**: the confirmation (list, scan stats, banners, a trash switch hidden wherever permanent is
+  forced), confirm, and Shift-hold. Role: `dialog` (trash) or `alertdialog` (permanent).
 - **delete-scan-state.svelte.ts** (+ test): scan preview, online-only answer, home-folder refusal.
 - **delete-dialog-utils.ts** (+ test): pure title, path-abbreviation, and symlink-notice helpers.
 - **TrashCompleteToastContent.svelte** + **trash-undo.ts** (journal rollback, worded; `edit.undoTrash`) +
@@ -24,9 +24,10 @@ counterpart: `crates/cmdr-operations/src/delete/CLAUDE.md`.
 - **F2 / Background only TRASH, ❌ never delete**: shown only while the FINAL `isPermanent` is false;
   `onConfirmInBackground` takes no mode. `../transfer/DETAILS.md` § "Starting in the background".
 - **`DeleteDialog` must forward `sourceVolumeId` into `startScanPreview`**, or a non-local volume (MTP, SMB) runs the
-  local-FS walker, hits path-not-found, and leaves the dialog stuck at "0 files".
+  local-FS walker and sticks at "0 files".
 - **`supportsTrash` drives the mode** (per volume, from `fsType`; DETAILS § "Which volumes have a trash"). When false,
-  the dialog forces permanent with a banner.
+  the dialog forces permanent with a banner. So does "Use the trash" off (`trashTurnedOff`), set once before the skip
+  (`../../file-explorer/pane/dialogs/trash-preference.ts`), ❌ never in an opener.
 - **Online-only cloud content opens the PERMANENT delete, with its own banner** (`cloudOnlineOnly`: `'all'` or
   `'mixed'`): trashing an evicted file downloads it first, so `openDeleteDialog` asks `trashRoutingForPaths` and drops
   `supportsTrash`. ❌ That rule is Rust's (`delete/cloud_trash.rs`); an answer that never lands keeps the trash. A

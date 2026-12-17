@@ -2,10 +2,11 @@
     /**
      * The Compress mode's own controls. Always shown: the size estimate (it models
      * deflate, so for a 7z it reads as an upper limit: LZMA2 nearly always packs
-     * smaller) and an "Options" disclosure with a one-line summary of what is chosen.
+     * smaller), and an "Options" disclosure with a one-line summary of what is chosen.
      * Folded out: format (zip / 7z), level, and "Protect with a password".
      * `TransferDialog` owns the state (`CompressOptions`), the path box a format
-     * change rewrites, and every confirm gate; this only lays them out.
+     * change rewrites, every confirm gate, and "Move into the archive", which sits in
+     * the "To" card (`CompressMoveToggle.svelte`); this only lays them out.
      *
      * Collapsed by default, so the dialog stays short. ❗ While the password section
      * holds a confirm (`blocksConfirm`: ticked, but empty or mismatched), the options

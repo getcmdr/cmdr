@@ -23,6 +23,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {回收站已在设置中关闭，所以文件将被彻底删除。} other {废纸篓已在设置中关闭，所以文件将被彻底删除。}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "这个存储桶会保留版本，所以删除的文件会作为旧版本继续存储（并计费），直到你在提供方的控制台里删除它们。",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"
@@ -330,6 +334,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "级别越高，生成的压缩文件越小，但打包耗时越长。",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "移入压缩文件",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {压缩文件写入并检查完毕后，原文件会移到回收站。} other {压缩文件写入并检查完毕后，原文件会移到废纸篓。}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "压缩文件写入并检查完毕后，Cmdr 会先问你，再彻底删除原文件。",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
   },
   "fileOperations.transferDialog.compressPassword.toggle": "用密码保护",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1146,6 +1162,14 @@
   "fileOperations.transferProgress.backgroundedToast": "仍在后台运行。",
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
+  },
+  "fileOperations.compressMove.keptLeftOut": "原文件留在了原处：{count, plural, other {有 {countText} 个项目无法放进压缩文件。}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "原文件留在了原处：Cmdr 无法确认压缩文件是否已安全保存到磁盘上。",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
   },
   "fileOperations.backgroundStart.background": "后台运行",
   "@fileOperations.backgroundStart.background": {

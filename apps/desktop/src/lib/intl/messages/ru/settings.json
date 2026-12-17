@@ -732,6 +732,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Использовать Корзину} other {Использовать Корзину}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Если включено, «Удалить» перемещает объекты в Корзину, откуда их можно вернуть. Если выключено, «Удалить» удаляет их безвозвратно, а окно удаления всегда сначала спрашивает и предупреждает об этом.} other {Если включено, «Удалить» перемещает объекты в Корзину, откуда их можно вернуть. Если выключено, «Удалить» удаляет их безвозвратно, а окно удаления всегда сначала спрашивает и предупреждает об этом.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {мусор, мусорка, удаление, безвозвратно, навсегда, насовсем, отменить, восстановить, вернуть, стереть} other {мусор, мусорка, удаление, безвозвратно, навсегда, насовсем, отменить, восстановить, вернуть, стереть}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Если файлы уже существуют",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

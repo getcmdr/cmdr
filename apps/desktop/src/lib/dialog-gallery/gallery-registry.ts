@@ -182,6 +182,11 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
         note: 'What MTP and most network shares look like: no toggle, permanent only.',
       },
       {
+        id: 'trash-turned-off',
+        label: 'Trash turned off in Settings',
+        note: 'F8 with “Use the trash” off: no toggle, no Background button, permanent only, and a line under the tallies saying why.',
+      },
+      {
         id: 'long-name',
         label: 'A name that never fits',
         note: 'The row shortens; hovering it gives the full path, and dragging a side edge widens the panel.',
@@ -199,11 +204,12 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
     hostWindow: 'main',
     status: 'ready',
     usesFixtureDir: true,
-    note: 'Everything the dialog computes runs for real: the source scan, the destination free-space query, and the conflict pre-check (the destination folder already holds entries named like some of the sources, so it finds actual conflicts). Confirming copies or moves NOTHING — the operation lives in the onConfirm prop, which the gallery leaves empty. Switching the toggle to Compress is a fourth state you can reach from any of these.',
+    note: 'Everything the dialog computes runs for real: the source scan, the destination free-space query, and the conflict pre-check (the destination folder already holds entries named like some of the sources, so it finds actual conflicts). Confirming copies, moves, or packs NOTHING — the operation lives in the onConfirm prop, which the gallery leaves empty.',
     states: [
       { id: 'copy', label: 'Copy five items' },
       { id: 'move', label: 'Move five items' },
       { id: 'copy-single', label: 'Copy one item' },
+      { id: 'compress', label: 'Compress five items' },
     ],
   },
   {

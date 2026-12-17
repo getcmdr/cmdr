@@ -26,6 +26,7 @@
     import ScanRateLine from '../ScanRateLine.svelte'
     import { scanFileTotal } from '../scan-progress'
     import S3VersionsNote from './S3VersionsNote.svelte'
+    import TrashTurnedOffNote from './TrashTurnedOffNote.svelte'
     import { costRequestFor } from '../s3-cost-line'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import { displayPath } from '#lib/utils/display-path.js'
@@ -50,6 +51,9 @@
         supportsTrash: boolean
         /** Source is inside a zip: deletes are permanent (no Trash inside an archive). */
         isArchive?: boolean
+        /** "Use the trash" is off in Settings: permanent, no way back to the trash, and a line
+         *  says why. Only on a volume that has a trash; `trash-preference.ts` sets it. */
+        trashTurnedOff?: boolean
         /** A selected item in a cloud-storage folder is online-only, so the trash was
          *  routed here as a permanent delete rather than downloading it. Swaps the
          *  no-trash banner for one that says so, worded for how much of the selection
@@ -91,6 +95,7 @@
         isPermanent: initialIsPermanent,
         supportsTrash,
         isArchive = false,
+        trashTurnedOff = false,
         cloudOnlineOnly = null,
         cloudFolderMayHoldOnlineOnly = false,
         isFromCursor,
@@ -117,11 +122,12 @@
     const onlineOnlyExtent = $derived(cloudOnlineOnly ?? scan.onlineOnlyFoundByWalk)
     /** Online-only content is in play, however we learned it. */
     const routedForOnlineOnly = $derived(onlineOnlyExtent !== null)
-    /** The trash is only on the table while nothing evicted is in the selection. */
-    const trashAvailable = $derived(supportsTrash && !routedForOnlineOnly)
+    /** The trash is only on the table while nothing evicted is in the selection, and
+     *  never once the person turned it off in Settings. */
+    const trashAvailable = $derived(supportsTrash && !routedForOnlineOnly && !trashTurnedOff)
 
     // The switch's own position. Forced to permanent on volumes that don't support trash.
-    let switchIsPermanent = $state(initialIsPermanent || !supportsTrash)
+    let switchIsPermanent = $state(initialIsPermanent || !supportsTrash || trashTurnedOff)
     /** True while Shift is down. Held on the window in the CAPTURE phase, so it also catches a
      *  release outside the dialog. See `SHIFT_LISTENER_PHASE`. */
     let shiftHeld = $state(false)
@@ -164,11 +170,13 @@
     )
     const confirmVariant = $derived<'primary' | 'danger'>(isPermanent ? 'danger' : 'primary')
     const dialogRole = $derived<'dialog' | 'alertdialog'>(isPermanent && !refusalText ? 'alertdialog' : 'dialog')
-    // `delete-warning-text` only exists while a banner renders, so point
-    // `aria-describedby` at the banner's condition, not at `isPermanent`.
+    // `delete-warning-text` only exists while a banner (or the trash-off line) renders, so
+    // point `aria-describedby` at their conditions, not at `isPermanent`.
     const hasWarningBanner = $derived(isArchive || routedForOnlineOnly || !supportsTrash)
+    /** Settings turned the trash off, and no banner already says why: a quiet line under the tallies. */
+    const showsTrashOffNote = $derived(trashTurnedOff && !hasWarningBanner)
     const describedBy = $derived(
-        refusalText ? 'delete-refusal-text' : hasWarningBanner ? 'delete-warning-text' : undefined,
+        refusalText ? 'delete-refusal-text' : hasWarningBanner || showsTrashOffNote ? 'delete-warning-text' : undefined,
     )
 
     // True once a confirm dispatched: the op then consumes the scan, so teardown must NOT free it.
@@ -525,6 +533,9 @@
                     </span>
                 {/if}
             </div>
+        {/if}
+        {#if showsTrashOffNote}
+            <TrashTurnedOffNote />
         {/if}
         {#if scan.countStopped === 'partlyCounted'}
             <p class="scan-stopped type-fine-print" role="status" data-test="delete-count-stopped">

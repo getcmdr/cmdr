@@ -732,6 +732,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Dùng Thùng rác} other {Dùng thùng rác}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Khi bật, lệnh Xóa sẽ chuyển các mục vào Thùng rác để bạn có thể lấy lại. Khi tắt, lệnh Xóa sẽ xóa vĩnh viễn, và hộp thoại xóa luôn hỏi trước và báo rõ điều đó.} other {Khi bật, lệnh Xóa sẽ chuyển các mục vào thùng rác để bạn có thể lấy lại. Khi tắt, lệnh Xóa sẽ xóa vĩnh viễn, và hộp thoại xóa luôn hỏi trước và báo rõ điều đó.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {rác, xóa, vĩnh viễn, mãi mãi, xóa hẳn, hoàn tác, khôi phục, lấy lại} other {rác, xóa, vĩnh viễn, mãi mãi, xóa hẳn, hoàn tác, khôi phục, lấy lại}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Khi tệp đã tồn tại",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

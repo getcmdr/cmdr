@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {Koš je v Nastavení vypnutý, takže soubory budou trvale smazány.} other {Koš je v Nastavení vypnutý, takže soubory budou trvale smazány.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Tento bucket uchovává verze, takže smazané soubory zůstanou uložené (a účtované) jako starší verze, dokud je nesmažete v konzoli svého poskytovatele.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"
@@ -332,6 +336,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "Vyšší úroveň dá menší archiv, ale balení trvá déle.",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "Přesunout do archivu",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Jakmile bude archiv zapsaný a zkontrolovaný, původní soubory se přesunou do koše.} other {Jakmile bude archiv zapsaný a zkontrolovaný, původní soubory se přesunou do koše.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Jakmile bude archiv zapsaný a zkontrolovaný, Cmdr se zeptá, než původní soubory trvale smaže.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
   },
   "fileOperations.transferDialog.compressPassword.toggle": "Chránit heslem",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1149,6 +1165,14 @@
   "fileOperations.transferProgress.backgroundedToast": "Operace dál běží na pozadí.",
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
+  },
+  "fileOperations.compressMove.keptLeftOut": "Původní soubory zůstaly na místě: {countText} {count, plural, one {položku} few {položky} many {položky} other {položek}} nešlo uložit do archivu.",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Původní soubory zůstaly na místě: Cmdr nemohl potvrdit, že je archiv bezpečně uložený na disku.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
   },
   "fileOperations.backgroundStart.background": "Spustit na pozadí",
   "@fileOperations.backgroundStart.background": {

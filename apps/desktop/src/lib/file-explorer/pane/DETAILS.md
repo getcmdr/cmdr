@@ -180,6 +180,11 @@ suite:
   `supportsTrash`, plus the archive boundary), shared by the delete opener and the rename conflict dialog. A volume
   missing from the list answers YES on purpose: a refused trash is honest and reversible, a permanent delete isn't. A
   caller with its own reason to force permanence (an online-only cloud file) folds it in on top.
+- `cloud-trash-routing.ts`: `cloudOnlineOnlyRouting`, the one question "would a trash here download online-only cloud
+  files first", shared by the delete opener and the compress move-out below.
+- `compress-move-sources.ts`: "Move into the archive"'s follow-up, which hands a completed compress's originals to the
+  ordinary delete flow, or keeps them and says why (`../../file-operations/transfer/DETAILS.md` § "Move into the
+  archive").
 - `share-list-pane.svelte.ts`: a pane's side of a server's share list (Enter mounts, a door's arrival lands, a sign-in
   refusal asks once, the error screen's friendly label), with `share-list-arrival.svelte.ts` (what a door queued, per
   pane), `list-kind-words.ts` (the list's words and the F-key bar's on the kind), and `NetworkOffNote.svelte` (the
@@ -1208,6 +1213,8 @@ below rather than merely spreading lines:
   confirms. `rename-tool-commit.ts` is its rename half, through `pane-commands.ts`, since the editor belongs to a pane.
 - `confirmation-skip.ts`: which copy, move, and trash confirmations the "Skip confirmation" setting leaves out, and the
   answer a skipped one gives.
+- `trash-preference.ts`: "Use the trash" off turns every delete confirmation permanent, applied before the skip
+  (`#lib/file-operations/delete/DETAILS.md` § "The trash turned off in Settings").
 
 `dialog-state.svelte.ts` keeps birth context, the confirmation / alert / error dialogs, and the cross-cutting queries
 (`anyDialogOpen`, `isConfirmationDialogOpen`, `dismissAllAfterDialogFailure`).

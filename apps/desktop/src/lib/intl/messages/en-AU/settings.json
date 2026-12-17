@@ -270,5 +270,17 @@
   "settings.license.getLicense.keywords": "license, licence, buy, purchase, pricing, commercial, personal, upgrade",
   "@settings.license.getLicense.keywords": {
     "sourceHash": "5454f6d"
+  },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Use the Recycle Bin} other {Use the Bin}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {When on, Delete moves items to the Recycle Bin, so you can get them back. When off, Delete removes them for good, and the delete dialog always asks first and says so.} other {When on, Delete moves items to the Bin, so you can get them back. When off, Delete removes them for good, and the delete dialog always asks first and says so.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {recycle bin, bin, delete, permanent, permanently, for good, undo, restore, erase} other {trash, rubbish, delete, permanent, permanently, for good, undo, restore, erase}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
   }
 }

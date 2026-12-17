@@ -31,6 +31,10 @@
     "description": "Second half of the no-trash warning banner, following fileOperations.delete.noTrashWarningStrong. Tells the user the delete is permanent on this volume.",
     "screenshot": "delete-confirmation-no-trash-support.png"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {The Recycle Bin is turned off in Settings, so the files will be deleted permanently.} other {The trash is turned off in Settings, so the files will be deleted permanently.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "description": "One line in the delete dialog, in small warning-colored text with a warning icon, right under the size and file/folder counts of what will be deleted. Shown when the person turned off “Use the trash” in Settings (settings.fileOperations.useTrash.label), so Delete removes the items for good instead of moving them to the trash. It explains why the dialog deletes permanently. The windows branch names the Recycle Bin (use your language’s Windows name for it); the other branch (macOS and Linux) says “the trash” (use that OS’s localized name). “Settings” is Cmdr’s own Settings window."
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "This bucket keeps versions, so the deleted files stay stored (and billed) as older versions until you remove them in your provider’s console.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "description": "A note in the delete confirmation dialog, under the warning that the delete is permanent, shown only when deleting from cloud storage (an S3 bucket, such as AWS S3 or Cloudflare R2) that has versioning turned on. With versioning on, the cloud service doesn’t free the space: it keeps each deleted file as an older, hidden version, and the user keeps paying for that storage. Cmdr can’t remove those versions, so the user does it in their cloud provider’s web console (the provider’s own website for managing storage). \"Bucket\" is the cloud provider’s term for a top-level storage container: use the word the provider’s own docs use in your language (often left as “bucket”). \"Versions\" are saved earlier copies of a file. The note can appear a moment after the dialog opens.",
@@ -502,6 +506,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "Higher levels make a smaller archive but take longer to pack.",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "description": "Caption under the compression-level slider shown in the Compress mode of the transfer dialog. Explains the tradeoff: a higher level packs a smaller archive (zip or 7z) but is slower. \"zip\" and \"7z\" are file formats; do not translate them."
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "Move into the archive",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "description": "Label of a checkbox in the Compress mode of the transfer dialog, always visible under the size estimate. Unticked (the default), compressing COPIES the selected files into the new archive and leaves them where they are. Ticked, it MOVES them: the originals are removed once the archive is written and checked. \"Move\" here matches the app's Move operation (F6), as opposed to Copy."
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Once the archive is written and checked, the originals go to the Recycle Bin.} other {Once the archive is written and checked, the originals go to the trash.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "description": "Caption under the \"Move into the archive\" checkbox in the Compress mode of the transfer dialog, shown when the selected files sit where a trash exists. Says when and where the originals go: only after the new archive (zip or 7z) has been fully written and read back, into the system trash (\"Recycle Bin\" on Windows), where they can still be restored."
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Once the archive is written and checked, Cmdr asks before deleting the originals for good.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "description": "Caption under the \"Move into the archive\" checkbox in the Compress mode of the transfer dialog, shown when the selected files sit where there is no trash (a USB stick, a network share). After the new archive is fully written and read back, Cmdr opens its usual delete confirmation, because deleting there is permanent. \"for good\" means permanently, with no trash to restore from."
   },
   "fileOperations.transferDialog.compressPassword.toggle": "Protect with a password",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1845,6 +1861,14 @@
     "description": "Quiet toast shown after the user sends a running transfer to the background (via the Queue button or F2). The transfer keeps going; no window opens, and the toast carries a \"Show in operation queue\" button (queue.handoffToast.action) under this sentence.",
     "screenshot": "transfer-dialog.png",
     "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
+  },
+  "fileOperations.compressMove.keptLeftOut": "The originals stayed where they were: {countText} {count, plural, one {item} other {items}} couldn’t go into the archive.",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "description": "Warning toast after a compress the user asked to \"Move into the archive\". The archive was made, but some items (links, special files) can't be stored in an archive and were left out, so Cmdr removed NONE of the originals: removing them would lose what the archive doesn't hold. {countText} is the formatted number of items left out; {count} only picks the plural."
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "The originals stayed where they were: Cmdr couldn’t confirm the archive is safely on the disk.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "description": "Warning toast after a compress the user asked to \"Move into the archive\". The archive was written, but the disk didn't confirm it is durably saved (it might not survive a power loss or an unplugged drive), so Cmdr removed none of the originals."
   },
   "fileOperations.backgroundStart.background": "Background",
   "@fileOperations.backgroundStart.background": {

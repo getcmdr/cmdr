@@ -174,6 +174,7 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({
       path: '/mtp-20-5/65538',
       category: 'mobile_device',
       isEjectable: true,
+      supportsTrash: false,
     },
     {
       id: 'smb://testnas.local/public',
@@ -370,7 +371,7 @@ export function closeButton(target: HTMLElement): HTMLButtonElement {
 }
 
 /** Clicks the Copy/Move segmented toggle option by its label. */
-export function clickToggle(target: HTMLElement, label: 'Copy' | 'Move' | 'zip' | '7z'): void {
+export function clickToggle(target: HTMLElement, label: 'Copy' | 'Move' | 'Compress' | 'zip' | '7z'): void {
   const buttons = Array.from(target.querySelectorAll<HTMLButtonElement>('.tg-root .tg-item'))
   const btn = buttons.find((b) => b.textContent.trim() === label)
   if (!btn) throw new Error(`toggle option "${label}" not found`)

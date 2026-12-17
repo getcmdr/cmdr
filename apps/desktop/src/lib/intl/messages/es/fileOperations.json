@@ -23,6 +23,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {La Papelera de reciclaje está desactivada en Configuración, así que los archivos se eliminarán permanentemente.} other {La papelera está desactivada en Ajustes, así que los archivos se eliminarán permanentemente.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Este bucket guarda versiones, así que los archivos eliminados siguen almacenados (y facturados) como versiones anteriores hasta que los elimines en la consola de tu proveedor.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"
@@ -331,6 +335,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "Los niveles más altos generan un archivo comprimido más pequeño, pero tardan más en comprimir.",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "Mover al archivo comprimido",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Cuando el archivo comprimido esté escrito y comprobado, los originales se moverán a la Papelera de reciclaje.} other {Cuando el archivo comprimido esté escrito y comprobado, los originales se moverán a la papelera.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Cuando el archivo comprimido esté escrito y comprobado, Cmdr te preguntará antes de eliminar los originales para siempre.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
   },
   "fileOperations.transferDialog.compressPassword.toggle": "Proteger con contraseña",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1149,6 +1165,14 @@
   "fileOperations.transferProgress.backgroundedToast": "Sigue ejecutándose en segundo plano.",
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
+  },
+  "fileOperations.compressMove.keptLeftOut": "Los originales se han quedado donde estaban: {count, plural, one {{countText} elemento no se ha podido guardar en el archivo comprimido.} many {{countText} elementos no se han podido guardar en el archivo comprimido.} other {{countText} elementos no se han podido guardar en el archivo comprimido.}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Los originales se han quedado donde estaban: Cmdr no ha podido confirmar que el archivo comprimido esté a salvo en la unidad.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
   },
   "fileOperations.backgroundStart.background": "En segundo plano",
   "@fileOperations.backgroundStart.background": {

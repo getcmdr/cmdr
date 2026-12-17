@@ -733,6 +733,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {使用回收站} other {使用废纸篓}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {开启后，“删除”会把项目移到回收站，你还能找回来。关闭后，“删除”会彻底删除项目，删除对话框也总会先问你并说明这一点。} other {开启后，“删除”会把项目移到废纸篓，你还能找回来。关闭后，“删除”会彻底删除项目，删除对话框也总会先问你并说明这一点。}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {垃圾桶、删除、彻底、永久、永久删除、撤销、恢复、找回、清除} other {垃圾桶、删除、彻底、永久、永久删除、撤销、恢复、找回、清除}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "文件已存在时",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

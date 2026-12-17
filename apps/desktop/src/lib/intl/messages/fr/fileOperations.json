@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {La Corbeille est désactivée dans les Paramètres, les fichiers seront donc supprimés définitivement.} other {La corbeille est désactivée dans les Réglages, les fichiers seront donc supprimés définitivement.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Ce compartiment conserve les versions, donc les fichiers supprimés restent stockés (et facturés) sous forme d’anciennes versions jusqu’à ce que vous les supprimiez dans la console de votre fournisseur.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"
@@ -333,6 +337,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "Les niveaux plus élevés produisent une archive plus petite, mais la compression prend plus de temps.",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "Déplacer dans l’archive",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Une fois l’archive écrite et vérifiée, les originaux sont déplacés vers la Corbeille.} other {Une fois l’archive écrite et vérifiée, les originaux sont placés dans la corbeille.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Une fois l’archive écrite et vérifiée, Cmdr vous demande confirmation avant de supprimer définitivement les originaux.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
   },
   "fileOperations.transferDialog.compressPassword.toggle": "Protéger par un mot de passe",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1153,6 +1169,14 @@
   "fileOperations.transferProgress.backgroundedToast": "Toujours en cours en arrière-plan.",
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
+  },
+  "fileOperations.compressMove.keptLeftOut": "Les originaux sont restés à leur place : {count, plural, one {{countText} élément n’a pas pu être ajouté à l’archive.} many {{countText} éléments n’ont pas pu être ajoutés à l’archive.} other {{countText} éléments n’ont pas pu être ajoutés à l’archive.}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Les originaux sont restés à leur place : Cmdr n’a pas pu confirmer que l’archive est bien enregistrée sur le disque.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
   },
   "fileOperations.backgroundStart.background": "En arrière-plan",
   "@fileOperations.backgroundStart.background": {

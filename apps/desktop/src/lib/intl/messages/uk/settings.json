@@ -732,6 +732,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Використовувати Кошик} other {Використовувати Смітник}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Якщо ввімкнено, «Видалити» переміщує елементи в Кошик, звідки їх можна повернути. Якщо вимкнено, «Видалити» видаляє їх остаточно, а діалогове вікно видалення завжди спершу питає й попереджає про це.} other {Якщо ввімкнено, «Видалити» переміщує елементи в Смітник, звідки їх можна повернути. Якщо вимкнено, «Видалити» видаляє їх остаточно, а діалогове вікно видалення завжди спершу питає й попереджає про це.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {сміття, видалення, назавжди, остаточно, безповоротно, скасувати, відновити, повернути, стерти} other {сміття, видалення, назавжди, остаточно, безповоротно, скасувати, відновити, повернути, стерти}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Коли файли вже існують",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

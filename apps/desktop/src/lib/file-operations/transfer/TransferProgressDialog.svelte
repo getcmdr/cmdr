@@ -107,6 +107,8 @@
         compressPassword?: string
         /** Compress only: the 7z's "Encrypt filenames" choice, handed to the dispatch with the password. */
         compressEncryptFilenames?: boolean
+        /** Compress only: "Move into the archive", which changes the inner-conflict policy the dispatch sends. */
+        compressMovesSources?: boolean
         /** Per-item sizes for trash progress (from scan or drive index, optional) */
         itemSizes?: number[]
         /** Started only: the top-level files and folders among `sourcePaths`, so the
@@ -161,6 +163,7 @@
         spaceShortfall,
         compressPassword,
         compressEncryptFilenames,
+        compressMovesSources,
         itemSizes,
         fileCount,
         folderCount,
@@ -270,6 +273,7 @@
         spaceShortfall,
         compressPassword,
         compressEncryptFilenames,
+        compressMovesSources,
         itemSizes,
         fileCount,
         folderCount,

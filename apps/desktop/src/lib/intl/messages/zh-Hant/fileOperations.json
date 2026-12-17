@@ -23,6 +23,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {資源回收筒已在「設定」裡關閉，所以檔案會被永久刪除。} other {垃圾桶已在「設定」裡關閉，所以檔案會被永久刪除。}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "這個儲存貯體會保留版本，所以刪除的檔案會以舊版本的形式繼續儲存（並計費），直到你在提供者的主控台刪除它們。",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"
@@ -330,6 +334,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "層級越高，做出來的封存檔越小，但打包也越久。",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "移入封存檔",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {封存檔寫入並檢查完成後，原本的檔案會移到資源回收筒。} other {封存檔寫入並檢查完成後，原本的檔案會移到垃圾桶。}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "封存檔寫入並檢查完成後，Cmdr 會先問你，再永久刪除原本的檔案。",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
   },
   "fileOperations.transferDialog.compressPassword.toggle": "用密碼保護",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1146,6 +1162,14 @@
   "fileOperations.transferProgress.backgroundedToast": "還在背景執行。",
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
+  },
+  "fileOperations.compressMove.keptLeftOut": "原本的檔案留在原處：{count, plural, other {有 {countText} 個項目無法放進封存檔。}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "原本的檔案留在原處：Cmdr 無法確認封存檔已安全儲存到磁碟上。",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
   },
   "fileOperations.backgroundStart.background": "背景執行",
   "@fileOperations.backgroundStart.background": {

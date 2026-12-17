@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {De prullenbak staat uit in Instellingen, dus de bestanden worden definitief verwijderd.} other {De prullenmand staat uit in Instellingen, dus de bestanden worden definitief verwijderd.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Deze bucket bewaart versies, dus de verwijderde bestanden blijven als oudere versies opgeslagen (en gefactureerd) tot je ze in de console van je aanbieder verwijdert.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"
@@ -332,6 +336,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "Hogere niveaus geven een kleiner archief, maar het comprimeren duurt langer.",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "Naar het archief verplaatsen",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Zodra het archief is geschreven en gecontroleerd, gaan de originelen naar de prullenbak.} other {Zodra het archief is geschreven en gecontroleerd, gaan de originelen naar de prullenmand.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Zodra het archief is geschreven en gecontroleerd, vraagt Cmdr eerst om bevestiging voordat de originelen definitief worden verwijderd.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
   },
   "fileOperations.transferDialog.compressPassword.toggle": "Met een wachtwoord beveiligen",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1150,6 +1166,14 @@
   "fileOperations.transferProgress.backgroundedToast": "Loopt nog op de achtergrond.",
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
+  },
+  "fileOperations.compressMove.keptLeftOut": "De originelen zijn gebleven waar ze waren: {countText} {count, plural, one {onderdeel kon} other {onderdelen konden}} niet in het archief worden opgenomen.",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "De originelen zijn gebleven waar ze waren: Cmdr kon niet bevestigen dat het archief veilig op de schijf staat.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
   },
   "fileOperations.backgroundStart.background": "Op de achtergrond",
   "@fileOperations.backgroundStart.background": {

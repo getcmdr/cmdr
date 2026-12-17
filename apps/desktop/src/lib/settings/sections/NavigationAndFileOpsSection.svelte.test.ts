@@ -106,6 +106,7 @@ describe('NavigationAndFileOpsSection', () => {
     expect(fors).toContain('behavior.doubleClickPaneNavigatesToParent')
     expect(fors).toContain('fileOperations.allowFileExtensionChanges')
     expect(fors).toContain('fileOperations.defaultConflictPolicy')
+    expect(fors).toContain('fileOperations.useTrash')
     expect(fors).toContain('behavior.textEditorApp')
     expect(fors).toContain('behavior.openTerminalHereApp')
     expect(fors).toContain('operationLog.enabled')
@@ -173,6 +174,13 @@ describe('NavigationAndFileOpsSection', () => {
     const target = await mountSection('overwrite')
     expect(cardLabels(target)).toEqual(['File operations'])
     expect(labelFors(target)).toEqual(['fileOperations.defaultConflictPolicy'])
+    target.remove()
+  })
+
+  it('surfaces the trash switch in the File operations card under a search for deleting for good', async () => {
+    const target = await mountSection('for good')
+    expect(cardLabels(target)).toContain('File operations')
+    expect(labelFors(target)).toContain('fileOperations.useTrash')
     target.remove()
   })
 

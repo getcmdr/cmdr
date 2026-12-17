@@ -206,6 +206,15 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
 - Pile gap: no source carries File Explorer's attribute checkboxes (Read-only, Hidden, System, Archive), so pt, ru, sv,
   and vi chose those labels from memory or the TBX and recorded them `tentative`. Add Windows' shell32/attrib strings to
   the pile. (pt, ru, sv, vi)
+- Move-into-archive and Use-the-trash batch: `fileOperations.delete.trashTurnedOffNote` points to "Settings" with only
+  `windows`/`other`, missing the `linuxGnome`/`linuxKde` branches (Preferences, Configure Cmdr) every other "in
+  Settings" pointer carries; give it those branches. (all)
+- Same batch: `captionTrash` and `settings.fileOperations.useTrash.*` share one `other` branch between macOS and Linux,
+  but nl (`prullenbak`), pt (`Lixeira`), and zh (`回收站`) name Linux's trash differently; kept the macOS word. Split
+  out a `macos` branch if Linux should read its own word. (nl, pt, zh)
+- `settings.fileOperations.useTrash.keywords`: "the windows branch must not contain your language’s word for the
+  macOS/Linux trash" can't apply where both OSes share it (cs, de, fr, ru, sv, vi); say "leave the shared word out of
+  both branches" for those. (cs, de, fr, ru, sv, vi)
 
 ## For the next translator pass
 
@@ -435,3 +444,8 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   `i18n:apply --help` is unsupported; es-419 apply lists un-forked keys as if missing. Old ru allowlist reasons
   ("System", "Both") silently covered new divergences they never argued for. No scripts written. (cs, de, es, fr, hu,
   nl, pt, ru, sv, vi, zh, zh-Hant)
+- Move-into-archive and Use-the-trash batch (`--lang all`): the reference pile was absent on the machine, so "no ruling"
+  words came from the rulings and shipped neighbors. A mid-run scope cut (two keys dropped) meant hand-trimming each
+  `keys.txt` with `sed`; an `i18n:apply --skip-keys` would do it. `termbase` and `term-consistency` aren't batch-scoped,
+  so the dropped keys' English skeletons kept firing in 13 locales. One `i18n:check-locale` call with all 16 tags and
+  one `--keys-file` worked. es-419 again wrote `es-419-values.json` in the es run dir. No scripts written. (all, es-419)

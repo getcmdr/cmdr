@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {A Lixeira está desativada nas Configurações, então os arquivos serão apagados permanentemente.} other {O Lixo está desativado nos Ajustes, então os arquivos serão apagados permanentemente.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Este bucket mantém versões, então os arquivos apagados continuam armazenados (e cobrados) como versões anteriores até você apagá-los no console do seu provedor.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"
@@ -332,6 +336,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "Níveis mais altos geram um arquivo compactado menor, mas demoram mais para comprimir.",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "Mover para o arquivo compactado",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Depois que o arquivo compactado for gravado e verificado, os originais vão para a Lixeira.} other {Depois que o arquivo compactado for gravado e verificado, os originais vão para o Lixo.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Depois que o arquivo compactado for gravado e verificado, o Cmdr pergunta antes de apagar os originais permanentemente.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
   },
   "fileOperations.transferDialog.compressPassword.toggle": "Proteger com senha",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1150,6 +1166,14 @@
   "fileOperations.transferProgress.backgroundedToast": "Ainda rodando em segundo plano.",
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
+  },
+  "fileOperations.compressMove.keptLeftOut": "Os originais ficaram onde estavam: {count, plural, one {{countText} item não pôde ser incluído no arquivo compactado.} many {{countText} itens não puderam ser incluídos no arquivo compactado.} other {{countText} itens não puderam ser incluídos no arquivo compactado.}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Os originais ficaram onde estavam: o Cmdr não conseguiu confirmar que o arquivo compactado está seguro no disco.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
   },
   "fileOperations.backgroundStart.background": "Em segundo plano",
   "@fileOperations.backgroundStart.background": {

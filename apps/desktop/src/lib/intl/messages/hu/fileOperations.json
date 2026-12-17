@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {A Lomtár ki van kapcsolva a Beállításokban, ezért a fájlok véglegesen törlődnek.} other {A Kuka ki van kapcsolva a Beállításokban, ezért a fájlok véglegesen törlődnek.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Ez a bucket megőrzi a verziókat, így a törölt fájlok régebbi verzióként tárolva maradnak (és ki is számlázzák őket), amíg a szolgáltatód konzolján nem törlöd őket.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"
@@ -332,6 +336,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "A magasabb szint kisebb archívumot eredményez, de tovább tart a tömörítés.",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "Áthelyezés az archívumba",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Az archívum kiírása és ellenőrzése után az eredetiek a Lomtárba kerülnek.} other {Az archívum kiírása és ellenőrzése után az eredetiek a Kukába kerülnek.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Az archívum kiírása és ellenőrzése után a Cmdr rákérdez, mielőtt véglegesen törölné az eredetieket.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
   },
   "fileOperations.transferDialog.compressPassword.toggle": "Védelem jelszóval",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1149,6 +1165,14 @@
   "fileOperations.transferProgress.backgroundedToast": "Tovább fut a háttérben.",
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
+  },
+  "fileOperations.compressMove.keptLeftOut": "Az eredetiek a helyükön maradtak: {countText} {count, plural, one {elem} other {elem}} nem kerülhetett be az archívumba.",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Az eredetiek a helyükön maradtak: a Cmdr nem tudta ellenőrizni, hogy az archívum biztonságban van-e a lemezen.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
   },
   "fileOperations.backgroundStart.background": "Háttérben",
   "@fileOperations.backgroundStart.background": {

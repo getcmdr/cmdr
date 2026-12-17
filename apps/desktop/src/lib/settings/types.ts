@@ -589,6 +589,7 @@ export interface SettingsValues {
   'fileOperations.pasteClipboardAsFile': PasteClipboardAsFileMode
   'fileOperations.osJunkFiles': OsJunkFilesPolicy
   'fileOperations.skipConfirmation': boolean
+  'fileOperations.useTrash': boolean
   'fileOperations.defaultConflictPolicy': DefaultConflictPolicy
   'fileOperations.keepProgressOpenWhenDone': boolean
   'fileOperations.progressUpdateInterval': number

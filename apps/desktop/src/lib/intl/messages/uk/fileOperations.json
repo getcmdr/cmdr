@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {Кошик вимкнено в Параметрах, тож файли буде видалено остаточно.} other {Смітник вимкнено в Параметрах, тож файли буде видалено остаточно.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Цей бакет зберігає версії, тож видалені файли й далі зберігатимуться (і оплачуватимуться) як попередні версії, доки ви не видалите їх у консолі свого постачальника.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"
@@ -331,6 +335,18 @@
   "fileOperations.transferDialog.compressLevelCaption": "Що вищий рівень, то менший архів, але пакування триває довше.",
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
+  },
+  "fileOperations.transferDialog.compressMove.toggle": "Перемістити в архів",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Щойно архів буде записано й перевірено, оригінали буде переміщено в Кошик.} other {Щойно архів буде записано й перевірено, оригінали буде переміщено в Смітник.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Щойно архів буде записано й перевірено, Cmdr спитає, перш ніж остаточно видалити оригінали.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
   },
   "fileOperations.transferDialog.compressPassword.toggle": "Захистити паролем",
   "@fileOperations.transferDialog.compressPassword.toggle": {
@@ -1148,6 +1164,14 @@
   "fileOperations.transferProgress.backgroundedToast": "Досі виконується у фоновому режимі.",
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
+  },
+  "fileOperations.compressMove.keptLeftOut": "Оригінали залишилися на місці: {count, plural, one {{countText} елемент не вдалося додати до архіву.} few {{countText} елементи не вдалося додати до архіву.} many {{countText} елементів не вдалося додати до архіву.} other {{countText} елемента не вдалося додати до архіву.}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Оригінали залишилися на місці: Cmdr не вдалося підтвердити, що архів надійно збережено на диску.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
   },
   "fileOperations.backgroundStart.background": "У фоні",
   "@fileOperations.backgroundStart.background": {

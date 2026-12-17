@@ -77,10 +77,10 @@ dialog after each test so pending debounce work cannot reach another test's mock
 
 Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`. The area's shape: `CLAUDE.md` § Module
 map. What the pieces DO is in the sections below: the two dialogs and both state factories in § "How transfer flows",
-the compress components (level slider, estimate line, name helper, dest-exists check) in § "Compress mode", the password
-prompt in § "The unlock prompt (archives and restic repos)", the `..` helpers in § "Index conversion for `..` entry",
-and pause / queue / `backgrounded` in § "Pause, Queue, and auto-queue". Only the layout facts that none of those carry
-live here:
+the compress components (level slider, estimate line, name helper, dest-exists check, move into the archive) in §
+"Compress mode", the password prompt in § "The unlock prompt (archives and restic repos)", the `..` helpers in § "Index
+conversion for `..` entry", and pause / queue / `backgrounded` in § "Pause, Queue, and auto-queue". Only the layout
+facts that none of those carry live here:
 
 - **In `transfer-progress-state.svelte.ts`, `backgrounded` and `destroyed` are plain `let`s, NOT `$state`.** They're
   read on teardown paths that run during synchronous reactive-scope disposal, where a `$state` rune read returns a STALE
@@ -703,6 +703,48 @@ copy/move:
   `encryptFilenames: true` only then) and is taken at the same gate (`compressEncryptionForConfirm`), so a later edit
   can't change it. It never reaches a retry: a protected compress has none. Pinned by
   `TransferDialog.compress-format.test.ts`.
+
+#### Move into the archive
+
+A "Move into the archive" checkbox (`CompressMoveToggle.svelte`) sits in the "To" card, under the junk-files row and in
+its small type and tight rhythm, because like that row it decides what happens to the files, not how the archive is
+built. ❌ Never folded under Options: it decides whether the originals stay. Its caption takes room only while the box
+is ticked. ❗ The row aligns its children to the start: a labelled `Checkbox` cancels its click band with a negative
+margin, so a stretched one in a column runs `--spacing-xs` past it and the dialog body scrolls sideways (the gallery's
+`compress` state puts this under `dialog-wrapping.spec.ts`). Off on every open and dropped when the person leaves
+Compress (`CompressOptions.moveSources`, `leaveCompress`), ❌ never remembered: a choice that removes files is made
+afresh each time. Its caption says where the originals go, off `paneOffersTrash` for the source pane: the trash, or a
+permanent delete Cmdr asks about first. The choice rides `compressMovesSources` (sent only as `true`) on
+`TransferConfirmPayload` → `TransferProgressPropsData` → `DialogManager` → `TransferProgressDialog` →
+`TransferDispatchConfig`.
+
+**Decision: the removal is the ORDINARY delete flow, run after the compress, ❌ never a delete inside it.** **Why**: the
+person's trash preferences (which volumes have one, online-only cloud files, the Settings switch that turns the trash
+off) all live in the delete flow's doors, and a second copy of them would drift. So a completed moving compress hands
+its sources to `../../file-explorer/pane/file-operations/compress-move-sources.ts`, called from BOTH completions a birth
+context reaches (`dialog-state.svelte.ts::handleTransferComplete` and the background watcher's `onCompleted`):
+
+- **Trash available** (`paneOffersTrash`, no online-only content, the trash not turned off): a background trash, the
+  delete dialog's own F2 path, so its Undo toast follows and nothing modal interrupts.
+- **Otherwise**: the delete confirmation through `showDeleteConfirmation`, the one door every delete opens through, so a
+  permanent delete always asks, and a folder that may hold online-only files is settled by the dialog's own scan. Held
+  by `whenDialogsClear` while the progress dialog's done state is still up.
+
+**The originals go only after a COMPLETED compress, and only when nothing was left out.** A completion is a written,
+CHECKED archive: the backend publishes it only after reading it back
+(`crates/cmdr-operations/src/archive_edit/DETAILS.md` § "The driver, op by op"). A cancel, an error, or a window that
+closed mid-way never calls the follow-up, so every one of those keeps the originals (the safe direction). A compress
+that skipped anything (a link, a special file; `filesSkipped` or `topLevelSkipped`) or couldn't confirm its flush
+(`durabilityUnconfirmed`) keeps EVERY original and says why in a warning toast: half a selection gone is harder to
+reason about than all of it kept. OS junk files the person chose to leave out don't count as skipped, so they go with
+their folder. A moving compress sends `rename`, not the fixed `overwrite`, as its inner-conflict policy: two same-named
+sources (a search result's) then both go in, so no original it removes is missing from the archive.
+
+**Known limit**: a file added to or saved over in a source folder WHILE the compress runs isn't in the archive but goes
+with its folder. The trash keeps it recoverable (Undo), and a permanent delete asks first; the backend's stamp ledger
+for a move INTO an existing zip (`crates/cmdr-operations/src/archive_edit/DETAILS.md`) is the model if this ever needs
+closing. Pinned by `compress-move-sources.test.ts`, `dialog-state.compress-move.svelte.test.ts`, and
+`TransferDialog.compress-move.test.ts`.
 
 ### Rename mode (F2 on a big S3 folder)
 
