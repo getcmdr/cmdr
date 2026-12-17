@@ -414,5 +414,9 @@
   "fileOperations.attributes.failed.internal": "Cmdr no pudo leer los atributos de estos elementos. Inténtalo de nuevo.",
   "@fileOperations.attributes.failed.internal": {
     "sourceHash": "fffcb66"
+  },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {La Papelera de reciclaje está desactivada en Configuración, así que los archivos se eliminarán permanentemente.} other {El basurero está desactivado en Configuración, así que los archivos se eliminarán permanentemente.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "d012fb7"
   }
 }

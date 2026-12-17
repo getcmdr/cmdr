@@ -736,6 +736,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Prullenbak gebruiken} other {Prullenmand gebruiken}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Als dit aanstaat, verplaatst ‘Verwijder’ onderdelen naar de prullenbak, zodat je ze terug kunt halen. Als het uitstaat, verwijdert ‘Verwijder’ ze definitief, en vraagt het verwijdervenster altijd eerst en zegt het dat erbij.} other {Als dit aanstaat, verplaatst ‘Verwijder’ onderdelen naar de prullenmand, zodat je ze terug kunt halen. Als het uitstaat, verwijdert ‘Verwijder’ ze definitief, en vraagt het verwijdervenster altijd eerst en zegt het dat erbij.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {afvalbak, vuilnisbak, verwijderen, wissen, definitief, permanent, voorgoed, ongedaan maken, terughalen, herstellen} other {afvalbak, vuilnisbak, verwijderen, wissen, definitief, permanent, voorgoed, ongedaan maken, terughalen, herstellen}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Als bestanden al bestaan",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

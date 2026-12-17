@@ -182,6 +182,11 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
         note: 'What MTP and most network shares look like: no toggle, permanent only.',
       },
       {
+        id: 'trash-turned-off',
+        label: 'Trash turned off in Settings',
+        note: 'F8 with “Use the trash” off: no toggle, no Background button, permanent only, and a line under the tallies saying why.',
+      },
+      {
         id: 'long-name',
         label: 'A name that never fits',
         note: 'The row shortens; hovering it gives the full path, and dragging a side edge widens the panel.',

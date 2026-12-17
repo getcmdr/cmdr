@@ -1208,6 +1208,8 @@ below rather than merely spreading lines:
   confirms. `rename-tool-commit.ts` is its rename half, through `pane-commands.ts`, since the editor belongs to a pane.
 - `confirmation-skip.ts`: which copy, move, and trash confirmations the "Skip confirmation" setting leaves out, and the
   answer a skipped one gives.
+- `trash-preference.ts`: "Use the trash" off turns every delete confirmation permanent, applied before the skip
+  (`#lib/file-operations/delete/DETAILS.md` § "The trash turned off in Settings").
 
 `dialog-state.svelte.ts` keeps birth context, the confirmation / alert / error dialogs, and the cross-cutting queries
 (`anyDialogOpen`, `isConfirmationDialogOpen`, `dismissAllAfterDialogFailure`).

@@ -23,6 +23,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {資源回收筒已在「設定」裡關閉，所以檔案會被永久刪除。} other {垃圾桶已在「設定」裡關閉，所以檔案會被永久刪除。}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "這個儲存貯體會保留版本，所以刪除的檔案會以舊版本的形式繼續儲存（並計費），直到你在提供者的主控台刪除它們。",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"

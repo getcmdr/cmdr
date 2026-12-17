@@ -662,5 +662,13 @@
   "settings.behavior.textEditorHintSeen.descriptionWithoutKey": "La primera vez que Cmdr abre un archivo en el editor predeterminado mientras hay otro editor instalado, te comenta que puedes elegir otro. Desactiva esto para volver a ver el aviso.",
   "@settings.behavior.textEditorHintSeen.descriptionWithoutKey": {
     "sourceHash": "8bbbe01"
+  },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Usar la Papelera de reciclaje} other {Usar el basurero}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "9917e9e"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Si está activado, Eliminar mueve los elementos a la Papelera de reciclaje, para que puedas recuperarlos. Si está desactivado, Eliminar los elimina para siempre, y el diálogo de eliminación siempre te pregunta antes y te lo advierte.} other {Si está activado, Eliminar mueve los elementos al basurero, para que puedas recuperarlos. Si está desactivado, Eliminar los elimina para siempre, y el diálogo de eliminación siempre te pregunta antes y te lo advierte.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "bec4b2f"
   }
 }

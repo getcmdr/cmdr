@@ -32,6 +32,7 @@ export interface DeleteFixture {
   supportsTrash: boolean
   isFromCursor: boolean
   sourceVolumeId: string
+  trashTurnedOff?: boolean
   startedBy?: ToolInitiator
 }
 
@@ -156,6 +157,8 @@ export const deleteFixtures: Record<string, DiskFixtureBuilder<DeleteFixture> | 
   // A volume with no Trash (MTP, most network shares): the toggle is gone and
   // permanent is the only option, which is a different dialog to review.
   'no-trash-support': (disk) => deleteFixture(disk, 3, { isPermanent: true, supportsTrash: false }),
+  // "Use the trash" turned off in Settings: F8 opens this, permanent, saying why.
+  'trash-turned-off': (disk) => ({ ...deleteFixture(disk, 3, { isPermanent: true }), trashTurnedOff: true }),
   'long-name': (disk) => deleteFixture(disk, 1, { isPermanent: false, entries: [longestNamed(disk)] }),
   'started-by-agent': (disk) => ({ ...deleteFixture(disk, 1, { isPermanent: false }), startedBy: 'agent' }),
 }

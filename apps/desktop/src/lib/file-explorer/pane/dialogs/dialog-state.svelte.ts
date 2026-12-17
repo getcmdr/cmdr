@@ -59,6 +59,7 @@ import {
 import { createWhenDialogsClear } from './when-dialogs-clear.svelte'
 import { createProgrammaticConfirm } from './programmatic-confirm'
 import { skippedDeleteConfirmation, skippedTransferConfirmation } from './confirmation-skip'
+import { applyTrashPreference } from './trash-preference'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
 import { openRenameOnDuplicate } from '../file-operations/duplicate-rename'
 import type { TransferDialogPropsData } from '../file-operations/transfer-operations'
@@ -752,8 +753,10 @@ export function createDialogState(deps: DialogStateDeps) {
     },
 
     /** Opens the delete/trash confirmation, or, with confirmations skipped
-     *  (`confirmation-skip.ts`), trashes right away. A permanent delete always asks. */
-    showDeleteConfirmation(props: DeleteDialogPropsData) {
+     *  (`confirmation-skip.ts`), trashes right away. A permanent delete always asks,
+     *  and with the trash turned off (`trash-preference.ts`) every delete is one. */
+    showDeleteConfirmation(requested: DeleteDialogPropsData) {
+      const props = applyTrashPreference(requested, getSetting('fileOperations.useTrash'))
       deleteDialogProps = props
       const skipped = deps.skipsConfirmations() ? skippedDeleteConfirmation(props) : null
       if (skipped) state.handleDeleteConfirm(skipped.previewId, skipped.isPermanent)

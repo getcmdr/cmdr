@@ -23,6 +23,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {回收站已在设置中关闭，所以文件将被彻底删除。} other {废纸篓已在设置中关闭，所以文件将被彻底删除。}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "这个存储桶会保留版本，所以删除的文件会作为旧版本继续存储（并计费），直到你在提供方的控制台里删除它们。",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"

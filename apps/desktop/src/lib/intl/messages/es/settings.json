@@ -735,6 +735,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Usar la Papelera de reciclaje} other {Usar la papelera}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Si está activado, Eliminar mueve los elementos a la Papelera de reciclaje, para que puedas recuperarlos. Si está desactivado, Eliminar los elimina para siempre, y el diálogo de eliminación siempre te pregunta antes y te lo advierte.} other {Si está activado, Eliminar mueve los elementos a la papelera, para que puedas recuperarlos. Si está desactivado, Eliminar los elimina para siempre, y el diálogo de eliminación siempre te pregunta antes y te lo advierte.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {reciclaje, eliminar, borrar, permanente, permanentemente, para siempre, deshacer, recuperar, restaurar} other {basura, eliminar, borrar, permanente, permanentemente, para siempre, deshacer, recuperar, restaurar}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Cuando los archivos ya existen",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

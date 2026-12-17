@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {Thùng rác đang tắt trong Cài đặt, nên các tệp sẽ bị xóa vĩnh viễn.} other {Thùng rác đang tắt trong Cài đặt, nên các tệp sẽ bị xóa vĩnh viễn.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Bộ chứa này giữ lại các phiên bản, nên các tệp đã xóa vẫn được lưu (và tính phí) dưới dạng phiên bản cũ cho đến khi bạn xóa chúng trong bảng điều khiển của nhà cung cấp.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"

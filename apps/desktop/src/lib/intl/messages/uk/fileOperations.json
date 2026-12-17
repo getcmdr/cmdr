@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {Кошик вимкнено в Параметрах, тож файли буде видалено остаточно.} other {Смітник вимкнено в Параметрах, тож файли буде видалено остаточно.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Цей бакет зберігає версії, тож видалені файли й далі зберігатимуться (і оплачуватимуться) як попередні версії, доки ви не видалите їх у консолі свого постачальника.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"

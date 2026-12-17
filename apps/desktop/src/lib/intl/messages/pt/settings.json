@@ -735,6 +735,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Usar a Lixeira} other {Usar o Lixo}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Quando ativado, “Apagar” move os itens para a Lixeira, onde você pode recuperá-los. Quando desativado, “Apagar” apaga os itens permanentemente, e a caixa de diálogo Apagar sempre pergunta antes e deixa isso claro.} other {Quando ativado, “Apagar” move os itens para o Lixo, onde você pode recuperá-los. Quando desativado, “Apagar” apaga os itens permanentemente, e a caixa de diálogo Apagar sempre pergunta antes e deixa isso claro.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {apagar, excluir, permanente, permanentemente, para sempre, de vez, desfazer, recuperar, restaurar} other {apagar, excluir, permanente, permanentemente, para sempre, de vez, desfazer, recuperar, restaurar}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Quando os arquivos já existem",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

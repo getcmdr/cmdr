@@ -62,8 +62,8 @@
       "reason": "One `CommandSource` literal per file-list command, each a data row with its comment, no logic. Just over since Synchronize folders' opener (`file.synchronizeFolders`, ⌥⇧F5) joined Multi-rename's (⌃M) here: both are File-list scoped, so they belong in this list, not in their dialogs' key sources. TODO: split by family (selection, operations, openers) if it grows again."
     },
     "apps/desktop/src/lib/dialog-gallery/gallery-registry.ts": {
-      "lines": 890,
-      "reason": "a flat registry: one row per soft dialog and its states, so its length tracks the dialog count rather than logic worth splitting"
+      "lines": 980,
+      "reason": "a flat registry: one row per soft dialog and its states, so its length tracks the dialog count rather than logic worth splitting. Grew past 890 with Change attributes' states and the delete dialog's trash-turned-off state."
     },
     "apps/desktop/src/lib/file-explorer/drag/drag-drop-controller.svelte.ts": {
       "lines": 811,

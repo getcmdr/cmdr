@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {Papperskorgen är avstängd i Inställningar, så filerna raderas permanent.} other {Papperskorgen är avstängd i Inställningar, så filerna raderas permanent.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Den här bucketen sparar versioner, så de raderade filerna lagras kvar (och debiteras) som äldre versioner tills du raderar dem i din leverantörs konsol.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"

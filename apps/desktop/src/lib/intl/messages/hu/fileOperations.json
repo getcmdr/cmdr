@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {A Lomtár ki van kapcsolva a Beállításokban, ezért a fájlok véglegesen törlődnek.} other {A Kuka ki van kapcsolva a Beállításokban, ezért a fájlok véglegesen törlődnek.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Ez a bucket megőrzi a verziókat, így a törölt fájlok régebbi verzióként tárolva maradnak (és ki is számlázzák őket), amíg a szolgáltatód konzolján nem törlöd őket.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"

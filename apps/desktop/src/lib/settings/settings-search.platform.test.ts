@@ -11,8 +11,12 @@ import { clearSearchIndex, searchSettings } from './settings-search'
 
 withEveryCapability()
 
-/** The rows whose copy names the Trash: F8 without asking, and the progress window's keywords. */
-const TRASH_ROWS = ['fileOperations.skipConfirmation', 'fileOperations.keepProgressOpenWhenDone']
+/** The rows whose copy names the Trash: F8 without asking, whether F8 uses it at all, and the progress window's keywords. */
+const TRASH_ROWS = [
+  'fileOperations.skipConfirmation',
+  'fileOperations.useTrash',
+  'fileOperations.keepProgressOpenWhenDone',
+]
 
 function idsOn(platform: Platform, query: string): string[] {
   withPlatform(platform)
@@ -33,7 +37,7 @@ describe('searching for the place deleted files go', () => {
     expect(idsOn('windows', 'trash')).not.toContain(id)
   })
 
-  it.each([['linux'], ['macos']] as const)('finds both rows by “trash” on %s, and not by “Recycle Bin”', (platform) => {
+  it.each([['linux'], ['macos']] as const)('finds every row by “trash” on %s, and not by “Recycle Bin”', (platform) => {
     const byTrash = idsOn(platform, 'Trash')
     const byRecycleBin = idsOn(platform, 'Recycle Bin')
     for (const id of TRASH_ROWS) {

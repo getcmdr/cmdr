@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {Koš je v Nastavení vypnutý, takže soubory budou trvale smazány.} other {Koš je v Nastavení vypnutý, takže soubory budou trvale smazány.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Tento bucket uchovává verze, takže smazané soubory zůstanou uložené (a účtované) jako starší verze, dokud je nesmažete v konzoli svého poskytovatele.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"

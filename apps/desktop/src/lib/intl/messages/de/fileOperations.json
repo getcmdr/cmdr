@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {Der Papierkorb ist in den Einstellungen ausgeschaltet, deshalb werden die Dateien endgültig gelöscht.} other {Der Papierkorb ist in den Einstellungen ausgeschaltet, deshalb werden die Dateien endgültig gelöscht.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Dieser Bucket bewahrt Versionen auf, daher werden die gelöschten Dateien weiter als ältere Versionen gespeichert (und berechnet), bis du sie in der Konsole deines Anbieters löschst.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"

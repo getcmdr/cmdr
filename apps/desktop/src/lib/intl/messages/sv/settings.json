@@ -736,6 +736,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Använd Papperskorgen} other {Använd papperskorgen}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {När inställningen är aktiverad flyttar Radera objekten till Papperskorgen, så att du kan få tillbaka dem. När den är avstängd raderar Radera dem permanent, och raderingsdialogen frågar alltid först och säger det tydligt.} other {När inställningen är aktiverad flyttar Radera objekten till papperskorgen, så att du kan få tillbaka dem. När den är avstängd raderar Radera dem permanent, och raderingsdialogen frågar alltid först och säger det tydligt.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {soptunna, skräp, radera, ta bort, permanent, för gott, för alltid, ångra, återställa, få tillbaka} other {soptunna, skräp, radera, ta bort, permanent, för gott, för alltid, ångra, återställa, få tillbaka}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "När filer redan finns",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

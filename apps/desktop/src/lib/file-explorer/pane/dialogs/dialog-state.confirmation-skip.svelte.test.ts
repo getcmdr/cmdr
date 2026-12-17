@@ -24,6 +24,12 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({
 }))
 
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: vi.fn() }))
+
+/** "Use the trash", which `showDeleteConfirmation` reads as it opens; each `makeState` sets it. */
+const settings = vi.hoisted(() => ({ useTrash: true }))
+vi.mock('#lib/settings/index.js', () => ({
+  getSetting: (id: string) => (id === 'fileOperations.useTrash' ? settings.useTrash : undefined),
+}))
 vi.mock('#lib/search/snapshot-store.svelte.js', () => ({ removeEntryFromAllSnapshots: vi.fn() }))
 vi.mock('#lib/file-operations/mkdir/new-folder-operations.js', () => ({ moveCursorToNewFolder: vi.fn() }))
 
@@ -41,7 +47,8 @@ function makePaneRef(): FilePaneAPI {
   } as unknown as FilePaneAPI
 }
 
-function makeState(skip: boolean) {
+function makeState(skip: boolean, usesTrash = true) {
+  settings.useTrash = usesTrash
   const pane = makePaneRef()
   return createDialogState({
     getLeftPaneRef: () => pane,
@@ -176,6 +183,26 @@ describe('showDeleteConfirmation with confirmations skipped', () => {
     const dialogs = makeState(true)
 
     dialogs.showDeleteConfirmation(deleteProps({ isPermanent: true }))
+
+    expect(dialogs.showDeleteDialog).toBe(true)
+    expect(dialogs.showTransferProgressDialog).toBe(false)
+  })
+})
+
+describe('showDeleteConfirmation with the trash turned off', () => {
+  it('opens the F8 dialog as a permanent delete that says the trash is off', () => {
+    const dialogs = makeState(false, false)
+
+    dialogs.showDeleteConfirmation(deleteProps())
+
+    expect(dialogs.showDeleteDialog).toBe(true)
+    expect(dialogs.deleteDialogProps).toMatchObject({ isPermanent: true, trashTurnedOff: true })
+  })
+
+  it('still asks with confirmations skipped: a permanent delete never starts unasked', () => {
+    const dialogs = makeState(true, false)
+
+    dialogs.showDeleteConfirmation(deleteProps())
 
     expect(dialogs.showDeleteDialog).toBe(true)
     expect(dialogs.showTransferProgressDialog).toBe(false)

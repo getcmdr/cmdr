@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {Корзина выключена в параметрах, поэтому файлы будут удалены безвозвратно.} other {Корзина выключена в настройках, поэтому файлы будут удалены безвозвратно.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Этот бакет сохраняет версии, поэтому удаленные файлы продолжают храниться (и оплачиваться) как предыдущие версии, пока вы не удалите их в консоли поставщика.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"

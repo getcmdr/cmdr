@@ -447,6 +447,12 @@ export interface DeleteDialogPropsData {
    * confirm until it knows.
    */
   cloudFolderMayHoldOnlineOnly?: boolean
+  /**
+   * The person turned the trash off in Settings (`fileOperations.useTrash`), on a
+   * volume that has one: the dialog forces permanent mode, offers no way back to the
+   * trash, and says why. Set only by `trash-preference.ts`.
+   */
+  trashTurnedOff?: boolean
   /** Who started this delete. Only `user` may skip the confirmation. */
   initiator: Initiator
   /** It opened by itself, so it must arm before a keystroke can touch it (`ModalDialog`). */

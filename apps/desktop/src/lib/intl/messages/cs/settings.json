@@ -732,6 +732,18 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Používat koš} other {Používat koš}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Když je volba zapnutá, „Smazat“ přesouvá položky do koše, odkud je můžete získat zpět. Když je vypnutá, „Smazat“ je smaže trvale a dialogové okno mazání se vždy nejdřív zeptá a upozorní na to.} other {Když je volba zapnutá, „Smazat“ přesouvá položky do koše, odkud je můžete získat zpět. Když je vypnutá, „Smazat“ je smaže trvale a dialogové okno mazání se vždy nejdřív zeptá a upozorní na to.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "19b1b37"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {odpadky, smazat, mazání, trvale, natrvalo, navždy, vrátit zpět, obnovit, vymazat} other {odpadky, smazat, mazání, trvale, natrvalo, navždy, vrátit zpět, obnovit, vymazat}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Když soubory už existují",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"

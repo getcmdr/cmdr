@@ -23,6 +23,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {La Papelera de reciclaje está desactivada en Configuración, así que los archivos se eliminarán permanentemente.} other {La papelera está desactivada en Ajustes, así que los archivos se eliminarán permanentemente.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Este bucket guarda versiones, así que los archivos eliminados siguen almacenados (y facturados) como versiones anteriores hasta que los elimines en la consola de tu proveedor.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"

@@ -246,6 +246,23 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     component: 'switch',
   },
   {
+    // FE-owned: off, every delete confirmation opens as a permanent delete with a
+    // line saying the trash is off (`file-explorer/pane/dialogs/trash-preference.ts`),
+    // so a permanent delete still always asks, "Skip confirmation" or not.
+    id: 'fileOperations.useTrash',
+    section: ['Behavior', 'Navigation & file ops'],
+    cardKey: 'settings.navigationAndFileOps.card.fileOperations',
+    labelKey: 'settings.fileOperations.useTrash.label',
+    descriptionKey: 'settings.fileOperations.useTrash.description',
+    keywordsKey: 'settings.fileOperations.useTrash.keywords',
+    terms: ['F8'],
+    type: 'boolean',
+    default: true,
+    component: 'switch',
+    // An MCP client that could turn this off would make its next delete one nothing undoes.
+    mcpSettable: false,
+  },
+  {
     // FE-owned: `TransferDialog` opens its "files already exist" radios on this
     // and saves a confirmed choice here when "Remember this choice" is ticked
     // (`file-operations/transfer/remembered-conflict-policy.ts`). The options

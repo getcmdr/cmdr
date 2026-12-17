@@ -24,6 +24,10 @@
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
+  "fileOperations.delete.trashTurnedOffNote": "{platform, select, windows {A Lixeira está desativada nas Configurações, então os arquivos serão apagados permanentemente.} other {O Lixo está desativado nos Ajustes, então os arquivos serão apagados permanentemente.}}",
+  "@fileOperations.delete.trashTurnedOffNote": {
+    "sourceHash": "3309853"
+  },
   "fileOperations.delete.s3VersionsKeptEnabled": "Este bucket mantém versões, então os arquivos apagados continuam armazenados (e cobrados) como versões anteriores até você apagá-los no console do seu provedor.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
     "sourceHash": "cb3c01e"

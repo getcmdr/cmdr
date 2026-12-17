@@ -1818,7 +1818,7 @@
     "distinct": ["move-to-trash", "recycle-bin"],
     "en": "Go to trash",
     "match": ["go to trash", "go to the trash"],
-    "notMatch": ["you can undo this"],
+    "notMatch": ["you can undo this", "originals go to the trash"],
     "sense": "Opening the trash of the drive the pane is on."
   },
   "got-it": {
@@ -3398,7 +3398,8 @@
       {
         "key": "operationLog.skipReason.locked",
         "why": "only an administrator can delete the locked item, the delete sense"
-      }
+      },
+      "removes them for good"
     ],
     "sense": "Taking something out of a list or setting (a favorite, a host, a folder from indexing) without deleting files."
   },
