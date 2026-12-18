@@ -420,3 +420,109 @@ func TestPropertyMutants_AFilterNamingNoRecordFails(t *testing.T) {
 		t.Fatalf("a typo in the filter must fail, naming it, got: %v", err)
 	}
 }
+
+// shardRecords makes n records for each named property, so a test can weigh
+// the units it shards.
+func shardRecords(counts map[string]int) []mutantRecord {
+	var records []mutantRecord
+	for property, n := range counts {
+		for range n {
+			records = append(records, mutantRecord{Property: property})
+		}
+	}
+	return records
+}
+
+func shardProperties(records []mutantRecord) map[string]int {
+	got := map[string]int{}
+	for _, r := range records {
+		got[r.Property]++
+	}
+	return got
+}
+
+var shardKinds = []propertyKind{{name: "fuzz"}, {name: "kani", oneShard: true}}
+
+func TestShardMutantRecords_EveryRecordLandsOnExactlyOneShard(t *testing.T) {
+	counts := map[string]int{"fuzz:a": 8, "fuzz:b": 6, "fuzz:c": 5, "fuzz:d": 2, "kani:x": 3, "kani:y": 4}
+	records := shardRecords(counts)
+	seen := map[string]int{}
+	sizes := make([]int, 3)
+	for k := 1; k <= 3; k++ {
+		shard, err := shardMutantRecords(records, shardKinds, strconv.Itoa(k)+"/3")
+		if err != nil {
+			t.Fatal(err)
+		}
+		sizes[k-1] = len(shard)
+		for property, n := range shardProperties(shard) {
+			if n != counts[property] {
+				t.Errorf("shard %d holds %d of %s's %d records; a property must stay whole", k, n, property, counts[property])
+			}
+			seen[property]++
+		}
+	}
+	for property := range counts {
+		if seen[property] != 1 {
+			t.Errorf("%s ran on %d shards, want exactly one", property, seen[property])
+		}
+	}
+	// 28 records: the greedy split lands every shard within one unit of a third.
+	for k, size := range sizes {
+		if size < 8 || size > 11 {
+			t.Errorf("shard %d got %d records, want a balanced share of 28: %v", k+1, size, sizes)
+		}
+	}
+}
+
+func TestShardMutantRecords_AOneShardKindStaysTogether(t *testing.T) {
+	records := shardRecords(map[string]int{"fuzz:a": 5, "fuzz:b": 5, "kani:x": 2, "kani:y": 2})
+	for k := 1; k <= 2; k++ {
+		shard, err := shardMutantRecords(records, shardKinds, strconv.Itoa(k)+"/2")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := shardProperties(shard)
+		if (got["kani:x"] > 0) != (got["kani:y"] > 0) {
+			t.Errorf("shard %d split the kani records: %v", k, got)
+		}
+	}
+}
+
+func TestShardMutantRecords_EmptyMeansEveryRecord(t *testing.T) {
+	records := shardRecords(map[string]int{"fuzz:a": 2, "kani:x": 1})
+	shard, err := shardMutantRecords(records, shardKinds, "")
+	if err != nil || len(shard) != 3 {
+		t.Fatalf("no shard should keep all 3 records, got %d, %v", len(shard), err)
+	}
+}
+
+func TestShardMutantRecords_RefusesABadShard(t *testing.T) {
+	records := shardRecords(map[string]int{"fuzz:a": 2, "kani:x": 1})
+	for _, bad := range []string{"0/2", "3/2", "1", "a/b", "1/0", "2/2/2"} {
+		if _, err := shardMutantRecords(records, shardKinds, bad); err == nil {
+			t.Errorf("%q should be refused", bad)
+		}
+	}
+	// Two units can't fill three shards: an empty shard would pass on nothing.
+	if _, err := shardMutantRecords(records, shardKinds, "3/3"); err == nil {
+		t.Error("an empty shard must fail rather than pass on nothing")
+	}
+}
+
+func TestPropertyMutants_RunsOnlyItsShard(t *testing.T) {
+	root := twoPropertyRepo(t)
+	t.Setenv("CMDR_MUTANT_PROPERTIES", "")
+	t.Setenv("CMDR_MUTANT_SKIP_PROPERTIES", "")
+	var verdicts []string
+	for _, shard := range []string{"1/2", "2/2"} {
+		t.Setenv("CMDR_MUTANT_SHARD", shard)
+		_, err := runToyMutants(t, root)
+		if err != nil && !strings.Contains(err.Error(), "1 of 1 mutant record") {
+			t.Fatalf("shard %s should run exactly one record, got: %v", shard, err)
+		}
+		verdicts = append(verdicts, strconv.FormatBool(err == nil))
+	}
+	if strings.Join(verdicts, ",") != "true,false" && strings.Join(verdicts, ",") != "false,true" {
+		t.Errorf("one shard should catch its mutant and the other hit the vacuous one, got %v", verdicts)
+	}
+}

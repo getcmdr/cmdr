@@ -92,6 +92,10 @@ type propertyKind struct {
 	checkRecord func(rootDir string, r mutantRecord) []string
 	// prepare installs what run needs, once per slow run.
 	prepare func() error
+	// oneShard keeps every record of the kind on one CI shard
+	// (`CMDR_MUTANT_SHARD`), for a kind whose properties share one costly
+	// build: split, each shard would pay it again.
+	oneShard bool
 	// run builds tree as it stands and runs the record's catcher against it. An
 	// error means it couldn't run at all (the mutant doesn't build, a tool is
 	// missing); a property going red is `mutantRun.failed`.

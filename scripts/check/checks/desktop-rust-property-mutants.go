@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -30,6 +31,10 @@ func runPropertyMutants(ctx *CheckContext, kinds []propertyKind, workDir string)
 			len(problems), Pluralize(len(problems), "record", "records"), strings.Join(problems, "\n  - "))
 	}
 	records, err = filterMutantRecords(records, os.Getenv("CMDR_MUTANT_PROPERTIES"), os.Getenv("CMDR_MUTANT_SKIP_PROPERTIES"))
+	if err != nil {
+		return CheckResult{}, err
+	}
+	records, err = shardMutantRecords(records, kinds, os.Getenv("CMDR_MUTANT_SHARD"))
 	if err != nil {
 		return CheckResult{}, err
 	}
@@ -85,6 +90,64 @@ func filterMutantRecords(records []mutantRecord, only, skip string) ([]mutantRec
 	return slices.DeleteFunc(slices.Clone(records), func(r mutantRecord) bool {
 		return !slices.Contains(selected, r.Property)
 	}), nil
+}
+
+// shardMutantRecords keeps shard `k/n` (1-based, `CMDR_MUTANT_SHARD`) of the
+// records, so CI can split the lane across parallel jobs; an empty shard keeps
+// them all. The unit is a property (its records share a build of its catcher),
+// or a whole kind marked `oneShard`. Units go, largest first, to the shard with
+// the fewest records so far, so the split balances itself as records come and
+// go and nobody keeps a list per job. A shard left with nothing fails: it would
+// pass on nothing, and it means the workflow asks for more shards than units.
+func shardMutantRecords(records []mutantRecord, kinds []propertyKind, shard string) ([]mutantRecord, error) {
+	if shard == "" {
+		return records, nil
+	}
+	k, n, ok := parseShard(shard)
+	if !ok {
+		return nil, fmt.Errorf("CMDR_MUTANT_SHARD is %q; want `<k>/<n>` with 1 ≤ k ≤ n", shard)
+	}
+	unitOf := func(r mutantRecord) string {
+		if kind, ok := r.kindIn(kinds); ok && kind.oneShard {
+			return kind.name + ":"
+		}
+		return r.Property
+	}
+	sizes := map[string]int{}
+	for _, r := range records {
+		sizes[unitOf(r)]++
+	}
+	units := sortedKeys(sizes)
+	// Largest first; sortedKeys already ordered equal sizes by name, and the
+	// stable sort keeps that, so every job computes the same split.
+	slices.SortStableFunc(units, func(a, b string) int { return sizes[b] - sizes[a] })
+	load := make([]int, n)
+	shardOf := map[string]int{}
+	for _, unit := range units {
+		lightest := slices.Index(load, slices.Min(load))
+		shardOf[unit] = lightest
+		load[lightest] += sizes[unit]
+	}
+	kept := slices.DeleteFunc(slices.Clone(records), func(r mutantRecord) bool { return shardOf[unitOf(r)] != k-1 })
+	if len(kept) == 0 {
+		return nil, fmt.Errorf("shard %s got no mutant records: %d %s can't fill %d shards",
+			shard, len(units), Pluralize(len(units), "unit", "units"), n)
+	}
+	return kept, nil
+}
+
+// parseShard reads `<k>/<n>` with 1 ≤ k ≤ n.
+func parseShard(shard string) (k, n int, ok bool) {
+	ks, ns, found := strings.Cut(shard, "/")
+	if !found {
+		return 0, 0, false
+	}
+	k, errK := strconv.Atoi(ks)
+	n, errN := strconv.Atoi(ns)
+	if errK != nil || errN != nil || k < 1 || k > n {
+		return 0, 0, false
+	}
+	return k, n, true
 }
 
 // killMutants runs every catcher on the clean tree, which must pass, then once

@@ -1110,6 +1110,12 @@ verdict.
 - **One job can run some properties.** `CMDR_MUTANT_PROPERTIES` keeps only the records of the listed properties,
   `CMDR_MUTANT_SKIP_PROPERTIES` drops them (comma-separated, named as records do: `fuzz:write_sequences`); with neither
   set, every record runs. A name no record carries fails the lane, so a typo can't empty a job (`filterMutantRecords`).
+- **CI splits the lane into shards.** `CMDR_MUTANT_SHARD=<k>/<n>` keeps shard k of n, after the filters
+  (`shardMutantRecords`). The unit is a property, or a whole kind marked `oneShard` (Kani, Shuttle: their properties
+  share one install or build); units go largest first to the shard with the fewest records, so every job computes the
+  same split and a new record needs no workflow edit. A shard left empty fails, since it would pass on nothing. Why: one
+  job of 59 records took 83–87 min against its 90-min timeout and timed out on most nightlies from 2026-12-08 to 12-16
+  (`docs/tooling/ci.md` § Slow checks cadence).
 - **A mutant builds under its crate's own lints**, and some crates deny `unused` (`cmdr-nfs`), so a mutant that strands
   a binding doesn't build. Keep every binding used (`2 * asked` above, not `usize::MAX`).
 
