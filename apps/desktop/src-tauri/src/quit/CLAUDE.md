@@ -23,7 +23,9 @@ stops everything and exits inside a hard budget.
 - **Every entry point routes here** (`app_lifecycle.rs`): `RunEvent::ExitRequested` (⌘Q, menu, dock, logout, every
   `AppHandle::exit`) and the main window's `CloseRequested`, which must `api.prevent_close()` when the gate holds — a
   closed main window takes the dialog with it. `CloseRequested` and the `quit_app` command share ONE function,
-  `app_lifecycle::quit_through_gate` (`QuitGate::quit_unless_held`), ❌ never a second exit path. ❌ Don't tear down AI / MCP / mDNS before asking: a "Keep working" leaves
+  `app_lifecycle::quit_through_gate` (`QuitGate::quit_unless_held`), ❌ never a second exit path; so do background
+  mode's menu bar Quit and first-close note (`../background/CLAUDE.md`), whose close of the main window never reaches the
+  gate at all. ❌ Don't tear down AI / MCP / mDNS before asking: a "Keep working" leaves
   the app running. **❌ Never `AppHandle::exit` past the gate**: the MCP `quit` tool did, so an agent killed a running
   transfer with no prompt where ⌘Q asks.
 - **`confirm` / `cancel` report what they DID** (`QuitAnswer`), because an answer can arrive after the deadline claimed

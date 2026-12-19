@@ -10,8 +10,8 @@ use serde_json::Value;
 use super::actions::{ToolError, ToolResult};
 use super::actions::{
     app, async_tools, attributes, compare, conflicts, cpu, dialog_confirm, dialogs, downloads, eject, favorites,
-    file_ops, find_copies, image_facts, indexing, memory, multi_rename, nav, operation_log, photos, queue, quit,
-    search, sync, tags, unlock, view,
+    file_ops, find_copies, image_facts, indexing, memory, multi_rename, nav, operation_log, photos, quit, search, sync,
+    tags, unlock, view,
 };
 use super::ask_plans;
 use super::params;
@@ -445,21 +445,21 @@ mcp_tools! {
                (array) for several; operations_rollback asks a person to undo it instead. \
                continue_without_gone answers a pendingSourcesGone question; skip_locked answers a \
                pendingLockedSources one. See cmdr://state operations for ids.",
-        schema: schemas::queue_schema(),
+        schema: cmdr_agent_tools::schemas::queue(),
         subject: SubjectSpec::None,
         access: Access::AppState,
         load: Load::Deferred,
-        run: params_only queue::execute_queue
+        run: host_params cmdr_agent_tools::jobs::queue
     },
     "queue_move_locked" => {
         id: QueueMoveLocked,
         brief: "Answer a move's Locked items question by unlocking them for the move.",
         desc: "Answer a move's pendingLockedSources question in a person's place: unlock its Locked items for the move, and lock each again where it lands. See cmdr://state operations for ids.",
-        schema: schemas::queue_move_locked_schema(),
+        schema: cmdr_agent_tools::schemas::queue_move_locked(),
         subject: SubjectSpec::Operation("operationId"),
         access: Access::DevOnly("the question is already in front of the person, and it clears their Locked flag or deny ACL"),
         load: Load::Deferred,
-        run: params_only queue::execute_queue_move_locked
+        run: host_params cmdr_agent_tools::jobs::queue_move_locked
     },
     "resolve_conflict" => {
         id: ResolveConflict,
@@ -581,21 +581,21 @@ mcp_tools! {
         id: OperationsList,
         brief: "List past file operations, newest first, with filters.",
         desc: "List past operations (copy, move, delete, trash, rename, create, compress), newest first; filter by time, item name, kind, initiator, status; paged. In-flight ops: cmdr://state operations and the queue tool.",
-        schema: schemas::operations_list_schema(),
+        schema: cmdr_agent_tools::schemas::operations_list(),
         subject: SubjectSpec::Custom,
         access: Access::Read,
         load: Load::Deferred,
-        run: app_params operation_log::execute_operations_list
+        run: host_params cmdr_agent_tools::jobs::operations_list
     },
     "operations_get" => {
         id: OperationsGet,
         brief: "Read one past operation's header and a page of its items.",
         desc: "One operation's header plus a page of its item rows (source/dest paths, per-item outcome). Poll it to watch a rollback settle (rollbackState leaves 'rollingBack').",
-        schema: schemas::operations_get_schema(),
+        schema: cmdr_agent_tools::schemas::operations_get(),
         subject: SubjectSpec::Custom,
         access: Access::Read,
         load: Load::Deferred,
-        run: app_params operation_log::execute_operations_get
+        run: host_params cmdr_agent_tools::jobs::operations_get
     },
     "operations_rollback" => {
         id: OperationsRollback,
@@ -878,5 +878,17 @@ mcp_tools! {
         access: Access::Read,
         load: Load::Meta("It runs a tool the agent wasn't declared, and an outside client is declared them all."),
         run: params_only crate::tools::meta::execute_use_tool
+    },
+
+    // ── Path-addressed jobs (`cmdr-agent-tools`) ────────────────────────────
+    "operation_status" => {
+        id: OperationStatus,
+        brief: "Check one operation by id, or wait for it to finish.",
+        desc: "One operation's state by id: queued, running, paused, settled, or unknown, with its progress (sizes spoken too), any question it's stopped on (pendingQuestion), how it ended (outcome), and rollbackState from the journal (pending until it settles). waitSeconds (up to 55) waits until it settles or stops on a question; a wait that runs out answers waited: timedOut. Ids come from operations_list or cmdr://state operations.",
+        schema: cmdr_agent_tools::schemas::operation_status(),
+        subject: SubjectSpec::Operation("operationId"),
+        access: Access::Read,
+        load: Load::Deferred,
+        run: host_params cmdr_agent_tools::jobs::operation_status
     },
 }

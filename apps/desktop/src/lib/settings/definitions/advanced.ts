@@ -290,6 +290,21 @@ export const advancedSettings: SettingDefinitionSource[] = [
     component: 'switch',
   },
   {
+    // The one-time "Cmdr keeps running in the menu bar" dialog, the first time the main window
+    // closes in background mode (`lib/background/`). Rust reads it fresh to skip asking.
+    id: 'behavior.backgroundCloseSheetShown',
+    kind: 'state',
+    section: ['Advanced'],
+    cardKey: 'settings.advanced.card.hintsAndWarnings',
+    labelKey: 'settings.behavior.backgroundCloseSheetShown.label',
+    descriptionKey: 'settings.behavior.backgroundCloseSheetShown.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.behavior.backgroundCloseSheetShown.keywords',
+    type: 'boolean',
+    default: false,
+    component: 'switch',
+  },
+  {
     // The toast the first time Escape leaves full screen (`routes/(main)/escape-key.ts`).
     id: 'advanced.exitFullScreenOnEscapeHintShown',
     kind: 'state',

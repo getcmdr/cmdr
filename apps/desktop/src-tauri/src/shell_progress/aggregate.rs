@@ -208,7 +208,7 @@ impl Aggregate {
 ///
 /// A multi-step operation (compress, then upload) folds its steps into one
 /// run: step 2 of 2 at half is three quarters.
-fn measured_fraction(event: &WriteProgressEvent) -> Option<f64> {
+pub(crate) fn measured_fraction(event: &WriteProgressEvent) -> Option<f64> {
     let within_step = match event.phase {
         WriteOperationPhase::Scanning | WriteOperationPhase::RollingBack => return None,
         WriteOperationPhase::FinishingCompression | WriteOperationPhase::FinishingTransfer => 1.0,

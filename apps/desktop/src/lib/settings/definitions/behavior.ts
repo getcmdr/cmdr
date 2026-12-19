@@ -700,4 +700,21 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     default: true,
     component: 'switch',
   },
+
+  // ========================================================================
+  // Behavior › Background
+  // ========================================================================
+  {
+    // Closing the main window keeps Cmdr running with a menu bar item. The backend reads it
+    // fresh from `settings.json` (`src-tauri/src/background/`), so no applier push. "Open Cmdr
+    // at login" beside it is an OS-backed row with no key (`sections/BackgroundSection.svelte`).
+    id: 'behavior.keepRunningInBackground',
+    section: ['Behavior', 'Background'],
+    labelKey: 'settings.behavior.keepRunningInBackground.label',
+    descriptionKey: 'settings.behavior.keepRunningInBackground.description',
+    keywordsKey: 'settings.behavior.keepRunningInBackground.keywords',
+    type: 'boolean',
+    default: false,
+    component: 'switch',
+  },
 ]

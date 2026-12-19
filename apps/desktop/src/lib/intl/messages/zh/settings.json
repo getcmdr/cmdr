@@ -3869,6 +3869,10 @@
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
   },
+  "settings.mcp.listeningForAgents": "代理通过 `cmdr mcp` 命令连接",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
+  },
   "settings.mcp.ephemeral": "（临时）",
   "@settings.mcp.ephemeral": {
     "sourceHash": "42fb229"
@@ -4284,5 +4288,57 @@
   "settings.servers.smbLinkConsents.confirm": "下次 {server} 上的链接指向 {target} 时，Cmdr 会再次询问。",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "后台运行",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "关闭窗口后让 Cmdr 继续运行，并在登录时打开。",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "关闭窗口后让 Cmdr 继续运行",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {传输和索引会继续进行，Cmdr 会留在菜单栏中。要停止它，在那里选择“退出 Cmdr”，或按 ⌘Q。} windows {传输和索引会继续进行，Cmdr 会留在通知区域中。要停止它，在那里选择“退出 Cmdr”，或按 Ctrl+Q。} other {传输和索引会继续进行，Cmdr 会留在系统托盘中。要停止它，在那里选择“退出 Cmdr”，或按 Ctrl+Q。}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "125ce42"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "托盘、常驻、驻留、不退出、保持打开、关窗口、状态栏、最小化、后台",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "登录时打开 Cmdr",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {Cmdr 会在菜单栏中启动，不打开窗口。} windows {Cmdr 会在通知区域中启动，不打开窗口。} other {Cmdr 会在系统托盘中启动，不打开窗口。}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "开机、自启动、自动启动、开机启动、启动项、登录项、开机自启",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {要完成设置，在“系统设置 > 通用 > 登录项与扩展”中允许 Cmdr。} other {要完成设置，在系统设置中允许 Cmdr 在登录时启动。}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "只有已安装的 App 才能在登录时打开。",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "隐藏“继续运行”提示",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "第一次在 Cmdr 继续后台运行的情况下关闭窗口时，Cmdr 会告诉你它去了哪里。关闭这一项，就能再看一次这个提示。",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "提醒、说明、弹窗、托盘、后台、关窗口、不再显示",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

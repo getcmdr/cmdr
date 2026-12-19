@@ -256,6 +256,12 @@ pub struct WriteOperationState {
     /// moved still holds. `Include` for everything but a copy, move, or
     /// compress the person asked to skip them.
     pub(crate) os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// What it answers by itself, nobody being there to ask (`state/answers.rs`).
+    pub(crate) answers: Option<super::types::StartAnswers>,
+    /// What its walks leave out as protected (`state/answers.rs`).
+    pub(crate) protected: Option<Arc<dyn super::host::ProtectedEntries>>,
+    /// Which items it left out, and why ([`super::skip_list`]), shared with the settle guard.
+    pub(crate) skips: Arc<super::skip_list::SkipList>,
     /// The local engine's `.cmdr-tmp-*` paths this operation is CURRENTLY
     /// streaming bytes into. Local copies register here synchronously, and only
     /// the startup sweep answers for what they leave. A volume's are
@@ -394,6 +400,9 @@ impl WriteOperationState {
             expected_targets: None,
             conflict_policy: super::conflict_policy_cell::ConflictPolicyCell::default(),
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            answers: None,
+            protected: None,
+            skips: Arc::default(),
             in_flight_temps: std::sync::Mutex::new(Vec::new()),
             in_flight_volume_temps: std::sync::Mutex::new(Vec::new()),
             kept_landings: std::sync::Mutex::new(Vec::new()),
@@ -831,6 +840,7 @@ impl cmdr_fs::volume::ScanStopSignal for WriteOperationState {
 // `state/controls.rs`: each is a registry lookup plus one flag flip, and keeping
 // them together is what makes the two stopping tiers legible side by side.
 mod activity;
+mod answers;
 mod controls;
 // The registry every by-id lookup goes through, and its walks over all of them.
 mod registry;

@@ -1,6 +1,8 @@
 //! Terminal-ops ring buffer: the last few write operations that SETTLED
 //! (completed, cancelled, or failed), for the `await operation_complete`
-//! condition and the `queue` tool.
+//! condition and `operation_status` (through `tools/hosted/settled_ops.rs`), plus
+//! the one change signal that fires when an operation settles OR parks on a
+//! question, so `operation_status` waits without polling.
 //!
 //! **Why a ring at all.** The operation manager removes an op from its registry
 //! the moment it settles (removal-on-terminal, `crates/cmdr-operations/DETAILS.md`),
@@ -26,40 +28,26 @@
 //! settled op can be pushed off by newer settles before a slow agent awaits it;
 //! that's acceptable — the await then returns an honest "unknown operationId"
 //! rather than a wrong answer.
+//!
+//! **The change signal** ([`subscribe`]) bumps after each [`record`] and each
+//! [`note_parked`] (the sink's conflict, sources-gone, and Locked-items emits,
+//! `operations_host/sinks.rs`). It carries no payload: a waiter re-reads the
+//! state it cares about, so one signal serves every id.
 
 use std::collections::VecDeque;
 use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use cmdr_operations::WriteOperationType;
+use cmdr_agent_tools::SettledOp;
+use tokio::sync::watch;
 
-/// How a write operation ended. Maps one-to-one from the terminal event kind
-/// (`write-complete` → `Completed`, `write-cancelled` → `Cancelled`,
-/// `write-error` → `Failed`); a typed enum, not a message substring.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TerminalStatus {
-    Completed,
-    Cancelled,
-    Failed,
-}
-
-impl TerminalStatus {
-    /// The lower-case token surfaced to agents (in `await` result text).
-    pub fn as_token(self) -> &'static str {
-        match self {
-            TerminalStatus::Completed => "completed",
-            TerminalStatus::Cancelled => "cancelled",
-            TerminalStatus::Failed => "failed",
-        }
-    }
-}
-
-/// One settled operation.
+/// One settled operation: how it ended, as its terminal event said.
 #[derive(Debug, Clone)]
 pub struct TerminalOp {
     pub operation_id: String,
-    pub operation_type: WriteOperationType,
-    pub status: TerminalStatus,
+    /// The kind, the ending (a typed enum mapped one-to-one from the terminal
+    /// event, never a message substring), and the counts that event carried.
+    pub outcome: SettledOp,
     /// Wall-clock millis since UNIX epoch; matches JS `Date.now()`.
     pub settled_at_unix_ms: u64,
 }
@@ -68,28 +56,53 @@ const CAPACITY: usize = 20;
 
 static BUFFER: LazyLock<Mutex<VecDeque<TerminalOp>>> = LazyLock::new(|| Mutex::new(VecDeque::with_capacity(CAPACITY)));
 
+/// Bumped on every settle and every park; see the module doc.
+static CHANGES: LazyLock<watch::Sender<u64>> = LazyLock::new(|| watch::channel(0).0);
+
 /// Record a settled operation. Called from `TauriEventSink`'s terminal emit
 /// sites right where the `write-complete` / `write-cancelled` / `write-error`
-/// event fires, so MCP-visible state matches what the FE saw.
-pub fn record(operation_id: &str, operation_type: WriteOperationType, status: TerminalStatus) {
+/// event fires, so MCP-visible state matches what the FE saw. The change signal
+/// fires after the entry is in, so a woken waiter finds it.
+pub fn record(operation_id: &str, outcome: SettledOp) {
     let settled_at_unix_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
     let entry = TerminalOp {
         operation_id: operation_id.to_string(),
-        operation_type,
-        status,
+        outcome,
         settled_at_unix_ms,
     };
-    let mut buf = match BUFFER.lock() {
-        Ok(b) => b,
-        Err(poisoned) => poisoned.into_inner(),
-    };
-    if buf.len() == CAPACITY {
-        buf.pop_front();
+    {
+        let mut buf = match BUFFER.lock() {
+            Ok(b) => b,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if buf.len() == CAPACITY {
+            buf.pop_front();
+        }
+        buf.push_back(entry);
     }
-    buf.push_back(entry);
+    bump();
+}
+
+/// An operation parked on a question (a name clash, sources gone, Locked
+/// items): its slot is armed before the sink hears, so a woken waiter reads
+/// the question.
+pub fn note_parked() {
+    bump();
+}
+
+/// A receiver that changes on every settle and park. Subscribe BEFORE reading
+/// state, so a change between the read and the wait still wakes it.
+pub fn subscribe() -> watch::Receiver<u64> {
+    CHANGES.subscribe()
+}
+
+fn bump() {
+    // `send_modify` stores even with no receiver, so a later subscriber's
+    // baseline is current.
+    CHANGES.send_modify(|n| *n = n.wrapping_add(1));
 }
 
 /// The most recent terminal record for `operation_id`, if it's still in the
@@ -114,6 +127,22 @@ pub fn clear_for_test() {
 mod tests {
     use super::*;
     use crate::ignore_poison::IgnorePoison;
+    use cmdr_agent_tools::SettledEnding;
+    use cmdr_operations::WriteOperationType;
+
+    fn record_as(operation_id: &str, operation_type: WriteOperationType, ending: SettledEnding) {
+        record(
+            operation_id,
+            SettledOp {
+                operation_type,
+                ending,
+                files_done: None,
+                files_skipped: None,
+                bytes_done: None,
+                error: None,
+            },
+        );
+    }
 
     /// `BUFFER` is process-global, so these tests can't run concurrently: each one clears it
     /// and then asserts on exactly what it recorded. Under a thread-per-test runner they
@@ -128,26 +157,38 @@ mod tests {
     fn record_then_lookup_returns_type_and_status() {
         let _guard = TEST_LOCK.lock_ignore_poison();
         clear_for_test();
-        record("op-1", WriteOperationType::Copy, TerminalStatus::Completed);
+        record_as("op-1", WriteOperationType::Copy, SettledEnding::Completed);
         let found = lookup("op-1").expect("recorded op is found");
         assert_eq!(found.operation_id, "op-1");
-        assert_eq!(found.operation_type, WriteOperationType::Copy);
-        assert_eq!(found.status, TerminalStatus::Completed);
+        assert_eq!(found.outcome.operation_type, WriteOperationType::Copy);
+        assert_eq!(found.outcome.ending, SettledEnding::Completed);
     }
 
     #[test]
     fn lookup_unknown_id_is_none() {
         let _guard = TEST_LOCK.lock_ignore_poison();
         clear_for_test();
-        record("op-1", WriteOperationType::Move, TerminalStatus::Cancelled);
+        record_as("op-1", WriteOperationType::Move, SettledEnding::Cancelled);
         assert!(lookup("op-nope").is_none());
     }
 
     #[test]
-    fn each_status_maps_to_its_token() {
-        assert_eq!(TerminalStatus::Completed.as_token(), "completed");
-        assert_eq!(TerminalStatus::Cancelled.as_token(), "cancelled");
-        assert_eq!(TerminalStatus::Failed.as_token(), "failed");
+    fn each_ending_maps_to_its_token() {
+        assert_eq!(SettledEnding::Completed.token(), "completed");
+        assert_eq!(SettledEnding::Cancelled.token(), "cancelled");
+        assert_eq!(SettledEnding::Failed.token(), "failed");
+    }
+
+    #[test]
+    fn a_settle_and_a_park_each_wake_a_subscriber() {
+        let _guard = TEST_LOCK.lock_ignore_poison();
+        let mut changes = subscribe();
+        assert!(!changes.has_changed().expect("the sender lives"));
+        record_as("op-wake", WriteOperationType::Copy, SettledEnding::Completed);
+        assert!(changes.has_changed().expect("the sender lives"), "a settle wakes");
+        changes.mark_unchanged();
+        note_parked();
+        assert!(changes.has_changed().expect("the sender lives"), "a park wakes");
     }
 
     #[test]
@@ -155,11 +196,7 @@ mod tests {
         let _guard = TEST_LOCK.lock_ignore_poison();
         clear_for_test();
         for i in 0..(CAPACITY + 5) {
-            record(
-                &format!("op-{i}"),
-                WriteOperationType::Delete,
-                TerminalStatus::Completed,
-            );
+            record_as(&format!("op-{i}"), WriteOperationType::Delete, SettledEnding::Completed);
         }
         // The five oldest are gone; the earliest surviving id is `op-5`.
         assert!(lookup("op-4").is_none(), "op-4 should have been evicted");
@@ -173,8 +210,11 @@ mod tests {
         // re-recorded id resolves to its latest status. Pins that contract.
         let _guard = TEST_LOCK.lock_ignore_poison();
         clear_for_test();
-        record("op-x", WriteOperationType::Copy, TerminalStatus::Cancelled);
-        record("op-x", WriteOperationType::Copy, TerminalStatus::Completed);
-        assert_eq!(lookup("op-x").expect("present").status, TerminalStatus::Completed);
+        record_as("op-x", WriteOperationType::Copy, SettledEnding::Cancelled);
+        record_as("op-x", WriteOperationType::Copy, SettledEnding::Completed);
+        assert_eq!(
+            lookup("op-x").expect("present").outcome.ending,
+            SettledEnding::Completed
+        );
     }
 }

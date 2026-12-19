@@ -1,0 +1,231 @@
+{
+  "activity.windowTitle": "AI-aktivitet",
+  "@activity.windowTitle": {
+    "sourceHash": "004ebca"
+  },
+  "activity.heading": "AI-aktivitet",
+  "@activity.heading": {
+    "sourceHash": "004ebca"
+  },
+  "activity.filters.aria": "Visa bara",
+  "@activity.filters.aria": {
+    "sourceHash": "a8d71c9"
+  },
+  "activity.filter.reads": "Läsningar",
+  "@activity.filter.reads": {
+    "sourceHash": "7f3e8bf"
+  },
+  "activity.filter.memoryWrites": "Anteckningar",
+  "@activity.filter.memoryWrites": {
+    "sourceHash": "8a7525b"
+  },
+  "activity.filter.quietWakes": "Tysta kontroller",
+  "@activity.filter.quietWakes": {
+    "sourceHash": "7558da5"
+  },
+  "activity.filter.proposals": "Förslag",
+  "@activity.filter.proposals": {
+    "sourceHash": "16c1d60"
+  },
+  "activity.filter.fileChanges": "Filändringar",
+  "@activity.filter.fileChanges": {
+    "sourceHash": "6493269"
+  },
+  "activity.filter.security": "Åtkomst",
+  "@activity.filter.security": {
+    "sourceHash": "ec5ba0a"
+  },
+  "activity.filter.askCmdr": "Ask Cmdr",
+  "@activity.filter.askCmdr": {
+    "sourceHash": "aafb1ce",
+    "sameAsSourceJustification": "Ask Cmdr is the assistant’s product name, kept verbatim in every language (sv terms.json ask-cmdr; askCmdr.title, menu.view.askCmdr)."
+  },
+  "activity.filter.outsideClients": "Andra AI-appar",
+  "@activity.filter.outsideClients": {
+    "sourceHash": "f3d0b3f"
+  },
+  "activity.filter.clear": "Visa allt",
+  "@activity.filter.clear": {
+    "sourceHash": "9a7ce4e"
+  },
+  "activity.list.aria": "AI-aktivitet, nyast först",
+  "@activity.list.aria": {
+    "sourceHash": "f0c8c63"
+  },
+  "activity.empty.title": "Inget här än",
+  "@activity.empty.title": {
+    "sourceHash": "49abaf8"
+  },
+  "activity.empty.body": "När Ask Cmdr eller en annan AI-app läser dina filer, sparar en anteckning, föreslår något eller ändrar filer visas det här.",
+  "@activity.empty.body": {
+    "sourceHash": "e5c5072"
+  },
+  "activity.emptyFiltered.title": "Inga träffar",
+  "@activity.emptyFiltered.title": {
+    "sourceHash": "965b516"
+  },
+  "activity.emptyFiltered.body": "Stäng av en bricka eller visa allt.",
+  "@activity.emptyFiltered.body": {
+    "sourceHash": "317dcea"
+  },
+  "activity.gap": "{count, plural, one {Cmdr kunde inte öppna {stores} just nu, så poster därifrån saknas nedan.} other {Cmdr kunde inte öppna {stores} just nu, så poster från dem saknas nedan.}}",
+  "@activity.gap": {
+    "sourceHash": "863805c"
+  },
+  "activity.store.agent": "Ask Cmdrs egen logg",
+  "@activity.store.agent": {
+    "sourceHash": "a183f3b"
+  },
+  "activity.store.proposals": "förslagen",
+  "@activity.store.proposals": {
+    "sourceHash": "cd5d214"
+  },
+  "activity.store.operations": "åtgärdsloggen",
+  "@activity.store.operations": {
+    "sourceHash": "db3153d"
+  },
+  "activity.store.security": "säkerhetsloggen",
+  "@activity.store.security": {
+    "sourceHash": "bd1e396"
+  },
+  "activity.loadProblem": "Cmdr kunde inte läsa in aktiviteten just nu.",
+  "@activity.loadProblem": {
+    "sourceHash": "ea71414"
+  },
+  "activity.retry": "Försök igen",
+  "@activity.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "activity.loadOlder": "Visa äldre",
+  "@activity.loadOlder": {
+    "sourceHash": "ade7cb1"
+  },
+  "activity.loading": "Läser in…",
+  "@activity.loading": {
+    "sourceHash": "ba3bbbe"
+  },
+  "activity.source.askCmdr": "{trigger, select, chat {Ask Cmdr, i en chatt} wake {Ask Cmdr, på eget initiativ} followUp {Ask Cmdr, efter att du avböjde ett förslag} other {Ask Cmdr}}",
+  "@activity.source.askCmdr": {
+    "sourceHash": "988a9fd"
+  },
+  "activity.source.outsideClient": "En annan AI-app",
+  "@activity.source.outsideClient": {
+    "sourceHash": "3ff585c"
+  },
+  "activity.source.person": "Du",
+  "@activity.source.person": {
+    "sourceHash": "08b0419"
+  },
+  "activity.read.title": "Tittade in i filer",
+  "@activity.read.title": {
+    "sourceHash": "9b24f57"
+  },
+  "activity.memory.title": "Uppdaterade sina anteckningar",
+  "@activity.memory.title": {
+    "sourceHash": "5fdfbdc"
+  },
+  "activity.morePaths": "{count, plural, one {och ytterligare {countText} objekt} other {och ytterligare {countText} objekt}}",
+  "@activity.morePaths": {
+    "sourceHash": "ef18403"
+  },
+  "activity.reach.cloudProvider": "Din leverantör av moln-AI såg texten",
+  "@activity.reach.cloudProvider": {
+    "sourceHash": "501ae96"
+  },
+  "activity.reach.localModel": "Texten stannade på den här datorn",
+  "@activity.reach.localModel": {
+    "sourceHash": "69cd1a5"
+  },
+  "activity.reach.outsideClient": "AI-appen som bad om texten fick den",
+  "@activity.reach.outsideClient": {
+    "sourceHash": "7a3a6aa"
+  },
+  "activity.reach.noText": "Ingen text från filerna lämnade Cmdr",
+  "@activity.reach.noText": {
+    "sourceHash": "82cc4d3"
+  },
+  "activity.quietWake.title": "Tittade runt och hade inget att föreslå",
+  "@activity.quietWake.title": {
+    "sourceHash": "0fe8543"
+  },
+  "activity.quietWake.reason": "Skälet: {reason}",
+  "@activity.quietWake.reason": {
+    "sourceHash": "a288980"
+  },
+  "activity.proposal.title": "Föreslog: {name}",
+  "@activity.proposal.title": {
+    "sourceHash": "4f322fc"
+  },
+  "activity.proposal.pending": "Väntar på dig",
+  "@activity.proposal.pending": {
+    "sourceHash": "9f760ab"
+  },
+  "activity.proposal.approved": "Godkänt",
+  "@activity.proposal.approved": {
+    "sourceHash": "87b42e4"
+  },
+  "activity.proposal.interrupted": "Avbrutet",
+  "@activity.proposal.interrupted": {
+    "sourceHash": "132d124"
+  },
+  "activity.proposal.completed": "Klart",
+  "@activity.proposal.completed": {
+    "sourceHash": "11a6767"
+  },
+  "activity.proposal.rejected": "Avböjt",
+  "@activity.proposal.rejected": {
+    "sourceHash": "8110ac9"
+  },
+  "activity.proposal.retired": "Ersatt",
+  "@activity.proposal.retired": {
+    "sourceHash": "27386b1"
+  },
+  "activity.security.consentGiven": "Slog på moln-AI",
+  "@activity.security.consentGiven": {
+    "sourceHash": "3e33e83"
+  },
+  "activity.security.consentWithdrawn": "Stängde av moln-AI",
+  "@activity.security.consentWithdrawn": {
+    "sourceHash": "e5acd69"
+  },
+  "activity.security.mcpOn": "Slog på MCP-servern",
+  "@activity.security.mcpOn": {
+    "sourceHash": "9b3cc0a"
+  },
+  "activity.security.mcpOff": "Stängde av MCP-servern",
+  "@activity.security.mcpOff": {
+    "sourceHash": "3a34f75"
+  },
+  "activity.security.atLaunch": "Vid start, enligt din sparade inställning",
+  "@activity.security.atLaunch": {
+    "sourceHash": "4eec7c8"
+  },
+  "activity.security.contentRead": "Läste filinnehåll via MCP",
+  "@activity.security.contentRead": {
+    "sourceHash": "8bde06b"
+  },
+  "activity.security.rejectionsStarted": "Började avvisa en app",
+  "@activity.security.rejectionsStarted": {
+    "sourceHash": "c66a978"
+  },
+  "activity.security.rejectionsEnded": "{count, plural, one {Avvisade en app {countText} gång} other {Avvisade en app {countText} gånger}}",
+  "@activity.security.rejectionsEnded": {
+    "sourceHash": "b1d8a39"
+  },
+  "activity.security.rejectionReason": "{reason, select, missingToken {Appen skickade ingen åtkomstnyckel} wrongToken {Appen skickade en åtkomstnyckel som inte stämmer} noTokenConfigured {Cmdr har ingen åtkomstnyckel inställd än} foreignOrigin {Förfrågan kom från en webbsida} other {Appen fick inte komma in}}",
+  "@activity.security.rejectionReason": {
+    "sourceHash": "3ae79a2"
+  },
+  "activity.security.refusalsStarted": "Började neka läsning av skyddade filer",
+  "@activity.security.refusalsStarted": {
+    "sourceHash": "98ce764"
+  },
+  "activity.security.refusalsEnded": "{count, plural, one {Nekade {countText} läsning av skyddade filer} other {Nekade {countText} läsningar av skyddade filer}}",
+  "@activity.security.refusalsEnded": {
+    "sourceHash": "f371161"
+  },
+  "activity.security.protected": "{reason, select, credentials {Lösenord och inloggningsuppgifter} browserData {Webbläsardata} messageStore {Meddelanden och e-post} cmdrData {Cmdrs egna data} privateKey {Privata nycklar} other {Skyddade filer}}",
+  "@activity.security.protected": {
+    "sourceHash": "b1f51b1"
+  }
+}

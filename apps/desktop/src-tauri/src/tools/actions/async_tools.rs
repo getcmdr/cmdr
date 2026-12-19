@@ -6,7 +6,8 @@ use tauri::{AppHandle, Manager, Runtime};
 use super::{PaneStateStore, ToolError, ToolResult, mcp_round_trip};
 use crate::tools::resources::indexing::freshness_token;
 use crate::ui_state::pane_state::{PaneListing, PaneState};
-use crate::ui_state::terminal_ops::{self, TerminalStatus};
+use crate::ui_state::terminal_ops;
+use cmdr_agent_tools::SettledEnding;
 use cmdr_index::Freshness;
 use cmdr_operations::{LifecycleStatus, Operations, WriteOperationType};
 
@@ -267,7 +268,7 @@ async fn await_index_status(params: &Value, timeout_s: u64) -> ToolResult {
 #[derive(Debug, PartialEq, Eq)]
 enum CompleteResolution {
     /// The op settled; carries its terminal outcome.
-    Settled(TerminalStatus),
+    Settled(SettledEnding),
     /// The op is still queued / running / paused — keep polling.
     StillRunning,
     /// The op is in neither source: an unknown id (or one that settled and aged
@@ -297,7 +298,7 @@ fn operation_type_token(kind: WriteOperationType) -> &'static str {
 /// Pure classifier for one `operation_complete` tick. Ring outcome wins (a
 /// settled op leaves the live registry); otherwise a live membership means it's
 /// still going; neither means unknown.
-fn classify_operation_complete(terminal: Option<TerminalStatus>, is_live: bool) -> CompleteResolution {
+fn classify_operation_complete(terminal: Option<SettledEnding>, is_live: bool) -> CompleteResolution {
     match (terminal, is_live) {
         (Some(status), _) => CompleteResolution::Settled(status),
         (None, true) => CompleteResolution::StillRunning,
@@ -333,14 +334,14 @@ async fn await_operation_complete(params: &Value, timeout_s: u64) -> ToolResult 
             .unwrap_or_default()
             .iter()
             .any(|op| op.operation_id == operation_id);
-        match classify_operation_complete(terminal.as_ref().map(|op| op.status), is_live) {
+        match classify_operation_complete(terminal.as_ref().map(|op| op.outcome.ending), is_live) {
             CompleteResolution::Settled(status) => {
                 let (kind, settled_at) = terminal
-                    .map(|op| (operation_type_token(op.operation_type), op.settled_at_unix_ms))
+                    .map(|op| (operation_type_token(op.outcome.operation_type), op.settled_at_unix_ms))
                     .unwrap_or(("operation", 0));
                 return Ok(json!(format!(
                     "OK: {kind} '{operation_id}' settled — {} (settledAtUnixMs={settled_at})",
-                    status.as_token()
+                    status.token()
                 )));
             }
             CompleteResolution::Unknown => {
@@ -677,13 +678,13 @@ mod operation_await_tests {
     #[test]
     fn settled_op_reports_its_terminal_status_even_if_not_live() {
         assert_eq!(
-            classify_operation_complete(Some(TerminalStatus::Completed), false),
-            CompleteResolution::Settled(TerminalStatus::Completed)
+            classify_operation_complete(Some(SettledEnding::Completed), false),
+            CompleteResolution::Settled(SettledEnding::Completed)
         );
         // Ring outcome wins even over a (stale) live membership.
         assert_eq!(
-            classify_operation_complete(Some(TerminalStatus::Failed), true),
-            CompleteResolution::Settled(TerminalStatus::Failed)
+            classify_operation_complete(Some(SettledEnding::Failed), true),
+            CompleteResolution::Settled(SettledEnding::Failed)
         );
     }
 

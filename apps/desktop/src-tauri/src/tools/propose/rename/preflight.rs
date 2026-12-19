@@ -403,7 +403,9 @@ pub(super) fn preflight_local(
         };
         if !allowed_sources.contains(&*destination.wire()) {
             match std::fs::symlink_metadata(&native_destination) {
-                Ok(destination_meta) if !same_local_file(&source_meta, &destination_meta) => {
+                Ok(destination_meta)
+                    if !same_local_file((&native_source, &source_meta), (&native_destination, &destination_meta)) =>
+                {
                     block(status, BulkRenameBlockReason::TargetExists);
                     continue;
                 }

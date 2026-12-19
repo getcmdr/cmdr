@@ -1,5 +1,6 @@
 //! The app menu's "Install “cmdr” command": a symlink at `/usr/local/bin/cmdr` pointing at the
-//! script inside this bundle, the way VS Code installs `code`.
+//! `cmdr` binary inside this bundle (`Contents/Helpers/cmdr`, which hands everything but
+//! `cmdr mcp` to the script), the way VS Code installs `code`.
 //!
 //! The state reads through to the filesystem every time, ❌ never a stored setting: the user can
 //! delete the link, `brew install` the cask, or move Cmdr from a terminal, and a cached flag would
@@ -15,8 +16,14 @@ use serde::{Deserialize, Serialize};
 pub(crate) const COMMAND_NAME: &str = "cmdr";
 
 /// Where the script sits inside a Cmdr bundle, relative to the `.app`. ❗ Must match the
-/// `bundle.macOS.files` entry in `tauri.macos.conf.json` and the official cask's `binary` stanza.
+/// `bundle.macOS.files` entry in `tauri.macos.conf.json` and `BUNDLE_SCRIPT` in
+/// `crates/cmdr-cli/src/platform/macos.rs`. What links made before the binary point at.
 pub(crate) const BUNDLE_SCRIPT: &str = "Contents/Resources/bin/cmdr";
+
+/// Where the `cmdr` binary sits inside a release bundle (`crates/cmdr-cli`, added by the release
+/// workflow's overlay). ❗ Must match that overlay and the official cask's `binary` stanza
+/// (`docs/guides/homebrew-cask.md`). What a new install links.
+pub(crate) const BUNDLE_COMMAND: &str = "Contents/Helpers/cmdr";
 
 /// Every Cmdr's bundle id starts with this: the production one is exactly it, and dev, worktree,
 /// and E2E instances add a `-<instance>` suffix (`apps/desktop/scripts/instance-id.ts`).
@@ -229,7 +236,7 @@ impl<H: CommandHost> CliInstall<H> {
             Some(dir) if target.is_relative() => dir.join(target),
             _ => target.to_path_buf(),
         };
-        let Some(bundle) = bundle_of_script(&target) else {
+        let Some(bundle) = bundle_of_command(&target) else {
             return false;
         };
         self.host
@@ -319,10 +326,13 @@ impl<H: CommandHost> CliInstall<H> {
     }
 }
 
-/// The `.app` a script path sits in, when it's at [`BUNDLE_SCRIPT`] inside one.
-fn bundle_of_script(script: &Path) -> Option<PathBuf> {
-    let text = script.to_str()?;
-    let bundle = text.strip_suffix(BUNDLE_SCRIPT)?.strip_suffix('/')?;
+/// The `.app` a link target sits in, when it's the binary ([`BUNDLE_COMMAND`]) or the script
+/// ([`BUNDLE_SCRIPT`], what older links point at) inside one.
+fn bundle_of_command(target: &Path) -> Option<PathBuf> {
+    let text = target.to_str()?;
+    let bundle = [BUNDLE_COMMAND, BUNDLE_SCRIPT]
+        .into_iter()
+        .find_map(|inside| text.strip_suffix(inside)?.strip_suffix('/'))?;
     bundle.ends_with(".app").then(|| PathBuf::from(bundle))
 }
 
@@ -474,6 +484,9 @@ mod tests {
             "/usr/local/bin/cmdr",
             "/Users/test_user_12/Downloads/Cmdr.app/Contents/Resources/bin/cmdr",
         );
+        assert_eq!(installer(host).status().state, CliCommandState::Installed);
+        // The binary, what a link made today points at.
+        let host = FakeHost::new().with_link("/usr/local/bin/cmdr", "/Applications/Cmdr.app/Contents/Helpers/cmdr");
         assert_eq!(installer(host).status().state, CliCommandState::Installed);
     }
 

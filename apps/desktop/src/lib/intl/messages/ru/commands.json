@@ -1532,6 +1532,14 @@
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "5468fcf"
   },
+  "commands.activityShow.label": "Действия ИИ",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "Показать, что Ask Cmdr и другие приложения ИИ прочитали, предложили и изменили",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
+  },
   "commands.helpViewDebugLog.label": "Просмотреть журнал отладки",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"

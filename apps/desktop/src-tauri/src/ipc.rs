@@ -376,6 +376,7 @@ macro_rules! ipc_command_manifest {
                     crate::space_poller::set_low_disk_space_config,
                     crate::space_poller::set_index_pause_free_space_percent,
                     crate::commands::analytics::track_event,
+                    crate::commands::analytics::record_command_use,
                     crate::update_schedule::update_check_due_in,
                     crate::update_schedule::record_update_check,
                     crate::commands::beta_signup::beta_signup,
@@ -431,6 +432,7 @@ macro_rules! ipc_command_manifest {
                     // set_mcp_enabled, set_mcp_port are generic (<R: Runtime>): excluded from specta
                     crate::commands::mcp::get_mcp_running,
                     crate::commands::mcp::get_mcp_port,
+                    crate::commands::mcp::get_mcp_http_door,
                     crate::commands::mcp::get_mcp_token,
                     crate::commands::settings::check_port_available,
                     crate::commands::settings::find_available_port,
@@ -543,6 +545,13 @@ macro_rules! ipc_command_manifest {
                     crate::quit::commands::quit_cancel,
                     crate::quit::commands::quit_app,
                     crate::quit::commands::relaunch_app,
+                    // Background mode: the first-close sheet, a rebuilt window's ready, and start
+                    // at login (background/).
+                    crate::background::commands::background_close_sheet_shown,
+                    crate::background::commands::background_close_sheet_answered,
+                    crate::background::commands::background_main_ready,
+                    crate::background::commands::get_open_at_login,
+                    crate::background::commands::set_open_at_login,
                     // Whether a picker that answered nothing was refused by macOS (native_picker.rs).
                     crate::native_picker::take_empty_pick_reason,
                     crate::commands::operation_log::get_recent_operation_log_entries,
@@ -553,6 +562,8 @@ macro_rules! ipc_command_manifest {
                     crate::commands::operation_log::rollback_operation,
                     crate::commands::operation_log::undo_operations,
                     crate::commands::agent::ask_cmdr_send_message,
+                    // The activity window's merged page (agent/activity/).
+                    crate::commands::agent::get_activity_page,
                     crate::commands::agent::ask_cmdr_cancel,
                     crate::commands::agent::ask_cmdr_keep_going,
                     crate::commands::agent::preflight_bulk_rename,
@@ -1225,6 +1236,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             // Operation manager registry snapshot (crates/cmdr-operations/src/manager.rs).
             wire::OperationsChanged,
             SuggestionsChanged,
+            // The activity view's history moved (agent/activity/).
+            crate::agent::activity::wire::ActivityChanged,
             // How far a rename review's check has got (tools/propose/rename/check.rs).
             BulkRenameCheckProgress,
             // Every Ask Cmdr turn's progress, keyed by conversation: rail sends and wakes
@@ -1249,6 +1262,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             // being called off from a surface that isn't holding the prompt (quit/).
             QuitRequested,
             QuitCalledOff,
+            // The main window's first close in background mode (background/).
+            crate::background::BackgroundCloseAsked,
             // Listing sink (crates/cmdr-listing/src/streaming.rs `TauriListingEventSink`).
             ListingOpeningEvent,
             ListingStalledEvent,

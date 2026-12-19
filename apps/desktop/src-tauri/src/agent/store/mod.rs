@@ -14,6 +14,7 @@
 //! connections opened from the DB path (`connection`); the chat runtime owns the
 //! write-connection lifetime.
 
+pub mod activity;
 mod connection;
 mod consent;
 mod events;

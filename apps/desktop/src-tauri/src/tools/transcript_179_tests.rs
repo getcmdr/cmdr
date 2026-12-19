@@ -20,7 +20,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::location::miss::LocationMissResult;
 use crate::location::resolve::{IndexSources, LocationInput, VolumeFact, VolumeFacts, resolve};
-use crate::location::share_identity::ShareIdentity;
+use crate::location::share_identity;
 use crate::network::server_guid::GuidProof;
 use crate::test_support::TestDir;
 use crate::tools::read::importance::important_folders_on;
@@ -57,7 +57,7 @@ pub(super) fn conversation_179_with(lan_root: &str, lan_state: ConnectionState) 
             stored_as_of: stored.then_some(TAILSCALE_AS_OF),
             ..IndexSources::none(id)
         },
-        share: Some(ShareIdentity::new(
+        share: Some(share_identity::from_stored(
             Some((TESTNAS, GuidProof::Authenticated)),
             "testshare",
             Some("test_user_3"),
@@ -329,7 +329,7 @@ fn a_probe_filled_tailscale_guid_never_answers_for_the_lan_share() {
     tailscale_index_on_disk(&data);
     let mut facts = conversation_179_with("/Volumes/testshare-1", ConnectionState::Saved);
     for v in facts.volumes.iter_mut().filter(|v| v.id == TAILSCALE) {
-        v.share = Some(ShareIdentity::new(
+        v.share = Some(share_identity::from_stored(
             Some((TESTNAS, GuidProof::Unauthenticated)),
             "testshare",
             Some("test_user_3"),

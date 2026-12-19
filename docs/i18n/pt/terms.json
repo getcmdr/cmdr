@@ -3136,7 +3136,11 @@
       }
     ],
     "confidence": "high",
-    "sources": "shipped pt catalog (queryUi Parar a busca)"
+    "sources": "shipped pt catalog (queryUi Parar a busca)",
+    "exceptions": {
+      "main.backgroundClose.body": "“To stop it” means quitting the app, so the verb is the quit item's own (Encerrar on macOS and Linux, Sair on Windows), matching the quoted label “Encerrar Cmdr” / “Sair do Cmdr”.",
+      "settings.behavior.keepRunningInBackground.description": "“To stop it” means quitting the app, so the verb is the quit item's own (Encerrar on macOS and Linux, Sair on Windows), matching the quoted label “Encerrar Cmdr” / “Sair do Cmdr”."
+    }
   },
   "store": {
     "chosen": "armazenar",
@@ -4368,5 +4372,26 @@
     "forms": "Change attributes (command, menu row, dialog title) → Alterar atributos / Alterar atributos…; progress Alterando atributos; noun phrase a alteração de atributos; a Windows attribute's own name (Somente leitura, Oculto, Sistema, Arquivo morto) quotes Windows pt-BR",
     "confidence": "high",
     "sources": "Double Commander pt-BR (TFRMSETFILEPROPERTIES.CAPTION Alterar atributos; GBUNIXATTRIBUTES / GBWINATTRIBUTES Atributos); Microsoft pt-BR TBX (read-only attribute → atributo somente leitura; text attributes → atributos de texto)"
+  },
+  "chip": {
+    "chosen": "selo",
+    "confidence": "high",
+    "sources": "Catalog: the git repo chip is selo (settings.fileExplorer.git.showRepoChip.label Mostrar selo do repositório, settings.summary.git); style.md digest: badge and chip → selo. MS TBX chip is the hardware sense only.",
+    "exceptions": {
+      "activity.emptyFiltered.body": "The AI activity window's toggle chips are filters the person switches on and off, not status badges; Desative um filtro reads naturally where Desative um selo wouldn't."
+    }
+  },
+  "interrupted": {
+    "chosen": "Interrompido",
+    "confidence": "high",
+    "sources": "Catalog: errors.listing.interrupted.title Interrompido; askCmdr Interrompida · {summary}. Pile has no exact hit.",
+    "note": "Agrees with its noun: Interrompida for a suggestion (activity.proposal.interrupted) or a chat reply, Interrompido for a listing or operation.",
+    "accept": ["interromp", "interrupç", "Interromp"]
+  },
+  "private-key": {
+    "chosen": "chave privada",
+    "confidence": "high",
+    "sources": "MS pt-BR TBX private key → chave privada; Seahorse and GNOME Settings pt-BR Chave privada; catalog ai.cloudConsent.askCmdr.protectedContents.",
+    "accept": ["chaves privadas", "Chaves privadas", "Chave privada"]
   }
 }

@@ -19,6 +19,7 @@ import { adbRows } from './AdbSection.rows'
 import { advancedRows } from './AdvancedSection.rows'
 import { aiRows } from './AiSection.rows'
 import { askCmdrRows } from './AskCmdrSection.rows'
+import { backgroundRows } from './BackgroundSection.rows'
 import { driveIndexingRows } from './DriveIndexingSection.rows'
 import { keyboardShortcutsRows } from './KeyboardShortcutsSection.rows'
 import { licenseRows } from './LicenseSection.rows'
@@ -34,6 +35,7 @@ export const searchableRows: SearchableRow[] = [
   ...openRulesRows,
   ...sendToRows,
   ...revealHandlerRows,
+  ...backgroundRows,
   ...finderExtensionRows,
   ...driveIndexingRows,
   ...aiRows,

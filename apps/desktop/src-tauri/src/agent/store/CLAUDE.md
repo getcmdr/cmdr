@@ -12,6 +12,7 @@ proposal spine. Depth: `DETAILS.md`.
   `wake_place.rs` — a wake row's title. `AgentStore` (`mod.rs`) owns the schema lifecycle.
 - `events.rs` — `ConversationEvent`, the timeline half of `messages`; `rows.rs` — the shared insert; `turns.rs` —
   turn-scoped reads.
+- `activity.rs` — `agent_activity` (v17); the merge is `../activity/`.
 - `consent.rs` — `meta` consent records: "Allow cloud AI" (`ai/cloud_consent.rs`'s) and Ask Cmdr's read-only legacy one.
 - `proposals/` — the sweep / group / op spine and the claim transaction: `proposals/CLAUDE.md`. A producer's per-op
   sidecar lives with that producer (`proposal_rename_evidence`), never as `proposal_ops` columns; only a server group's
@@ -22,8 +23,8 @@ proposal spine. Depth: `DETAILS.md`.
 - **The ladder is DURABLE and MIGRATES; it never delete-and-recreates on a version bump.** Same discipline as the
   operation log: append a `Migration`, NEVER edit or renumber a shipped step; refuse a downgrade; set aside and
   recreate ONLY an unparseable file (the typed `NotADatabase`/`DatabaseCorrupt` code, never a string).
-- **FTS5 needs NO rusqlite feature** — the `bundled` SQLite compiles it in. `fresh_open_builds_current_schema` is the
-  runtime guard: it MATCHes the empty index, so a bundled build without FTS5 fails there.
+- **FTS5 needs NO rusqlite feature** — the `bundled` SQLite compiles it in. `fresh_open_builds_current_schema`
+  guards it by MATCHing the empty index.
 - **NEVER feed raw user input into `... MATCH ?`.** Filename fragments (`report(v2)`, `foo:bar`, a bareword
   `AND`/`OR`/`NOT`, an unbalanced `"`) throw an fts5 syntax error, and parameter binding does NOT help: the string is
   parsed as query syntax. Route through `sanitize_fts_query`.

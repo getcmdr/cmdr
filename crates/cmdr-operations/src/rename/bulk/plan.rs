@@ -142,8 +142,9 @@ pub(super) fn settle_local_conflicts(rows: &[BulkRenameRow], ends: &[StdEnds], a
         for index in rows_with_unclaimed_destination(rows, active) {
             let row = &ends[index];
             if let Ok(destination_meta) = std::fs::symlink_metadata(&row.destination) {
-                let destination_is_source = std::fs::symlink_metadata(&row.source)
-                    .is_ok_and(|source_meta| same_local_file(&source_meta, &destination_meta));
+                let destination_is_source = std::fs::symlink_metadata(&row.source).is_ok_and(|source_meta| {
+                    same_local_file((&row.source, &source_meta), (&row.destination, &destination_meta))
+                });
                 if !destination_is_source {
                     active[index] = false;
                     changed = true;

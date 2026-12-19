@@ -68,7 +68,9 @@ the next section.
   text), `escape.rs` (the lossless escape), `native.rs` (the pure native conversions), `text.rs` (the text a path is
   stored and sent as, and its door back), `wire.rs` (`wire()`, the one door out as text, and the typed escape views),
   `lenient.rs` (typed arithmetic on a row spelling), `listed_folder.rs` (`ListedFolder`), `shape.rs` (root shapes and
-  the compared components), `platform/` (the `OsStr` and `PathBuf` crossing per OS). § "App paths".
+  the compared components), `platform/` (the `OsStr` and `PathBuf` crossing per OS), `app_text.rs` (the two readings of
+  app text every layer shares: `parse`, and `of_native`, an OS answer as app text; the app re-exports both, and the
+  Tauri-free agent tools read through them). § "App paths".
 - `entry.rs` + `icons/`: `FileEntry` and the classifiers behind `get_icon_id`. `src/entry/shown_size.rs`:
   `ShownSizes::of`, the ONE copy of the "Size display" rule (logical / physical with a content fallback / smart, where a
   dataless file shows its content size), and `ShownSums`, whose subset-never-passes-the-whole property test pins #1357.

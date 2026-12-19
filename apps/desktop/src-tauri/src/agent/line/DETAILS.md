@@ -85,7 +85,7 @@ Taking it as a value keeps the function pure; a caller with no root passes `None
    reads as `LocationMiss { miss }`: still not staged, and the line says why. Mixed problems stay `NotStaged`.
 7. `problem` → `Refused(Problem)`: the schema gate and a handler problem look the same, and we won't add a key.
 8. `refused: <token>` → `Refused(Memory { refusal })` via `MemoryRefusalKind::from_token` (unknown → `Other`).
-9. `miss: <token>` → `LocationMiss { miss }`, the location contract's typed miss (`location/miss.rs::MissToken`), on
+9. `miss: <token>` → `LocationMiss { miss }`, the location contract's typed miss (`crates/cmdr-agent-tools/src/place/miss.rs` `MissToken`), on
    any tool that takes a place. A token this build doesn't know falls through to the success shapes, so to `Answered`.
 10. The per-tool success shape, else `Answered`.
 

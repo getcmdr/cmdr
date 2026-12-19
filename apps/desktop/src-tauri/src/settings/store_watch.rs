@@ -38,6 +38,9 @@ pub enum FreshKeyMove {
     /// `theme.active`: the themes host re-reads the selection and the theme it names, and tells
     /// every window (`themes::follow_selection`).
     ActiveTheme,
+    /// Background mode's switch and its first-close sheet's flag: the close path reads a cache,
+    /// and the menu bar item comes and goes with the switch (`background::follow_settings`).
+    Background,
 }
 
 /// The keys the backend reads fresh from `settings.json` after startup, and what each move asks.
@@ -56,6 +59,8 @@ pub fn fresh_key_move(key: &str) -> Option<FreshKeyMove> {
         "sync.noTrashTarget" | "sync.maxRemovalPercent" => Some(FreshKeyMove::ReadAtUse),
         // The selected theme (`themes/`), read through the managed policy's overlay.
         "theme.active" => Some(FreshKeyMove::ActiveTheme),
+        // Background mode (`background/`).
+        "behavior.keepRunningInBackground" | "behavior.backgroundCloseSheetShown" => Some(FreshKeyMove::Background),
         _ => None,
     }
 }

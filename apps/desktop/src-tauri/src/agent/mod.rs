@@ -17,6 +17,7 @@
 //!
 //! See `CLAUDE.md` for must-knows and `DETAILS.md` for the map.
 
+pub mod activity;
 pub mod chat;
 pub mod line;
 pub mod llm;
@@ -81,8 +82,9 @@ pub fn follow_settings_move(app: &AppHandle, moved: crate::settings::store_watch
         }
         FreshKeyMove::WakeCadence => wake::send_control(wake::WakeControl::SettingsChanged),
         FreshKeyMove::AgentModel => wake::send_control(wake::WakeControl::ProviderChanged),
-        // Not the agent's: `lib.rs` routes the theme to `themes::follow_selection`.
-        FreshKeyMove::ReadAtUse | FreshKeyMove::ActiveTheme => {}
+        // Not the agent's: `lib.rs` routes the theme to `themes::follow_selection` and background
+        // mode to `background::follow_settings`.
+        FreshKeyMove::ReadAtUse | FreshKeyMove::ActiveTheme | FreshKeyMove::Background => {}
     }
 }
 
@@ -134,6 +136,8 @@ pub fn start(app: &AppHandle) {
             // Rollups the indexer's tap sent before now are already waiting in the channel and
             // get consumed as soon as the thread comes up.
             wake::start(app.clone(), db_path.clone(), data_dir.clone());
+            // The activity view's push event and its own table's prune (launch, then periodic).
+            activity::start(app, db_path.clone());
             log::debug!(target: "agent::store", "main.db ready at {}", cmdr_fs::log_private::LogPrivate::file_path(&db_path));
         }
         Err(e) => log::warn!(target: "agent::store", "main.db not opened: {e}"),

@@ -34,6 +34,7 @@ fn plain_walk_context<'a>() -> WalkContext<'a, String> {
     WalkContext {
         listings: &PANE_ORDER_LISTINGS,
         // Nothing owns these walks, so there is nothing to park on.
+        protected: None,
         park_while_paused: &|| {},
         progress_interval: Duration::from_secs(3600),
         is_cancelled: &|| false,
@@ -228,6 +229,7 @@ fn run_walker_with_sources(sources: &[PathBuf]) -> WalkOutcome {
     let captured = std::cell::RefCell::new(Vec::new());
     let ctx = WalkContext::<'_, String> {
         listings: &PANE_ORDER_LISTINGS,
+        protected: None,
         park_while_paused: &|| {},
         progress_interval: Duration::from_millis(0),
         is_cancelled: &|| false,

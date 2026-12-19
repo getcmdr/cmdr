@@ -22,3 +22,16 @@ pub async fn track_event(name: String, props_json: String) {
         .unwrap_or_else(|| serde_json::json!({}));
     crate::analytics::events::capture(&name, props);
 }
+
+/// Counts one run of a command, by how it was triggered (`analytics/command_tally.rs`). The main
+/// window's dispatch core calls it for every command that ran; it only bumps a counter in memory,
+/// and the heartbeat decides whether the counts are ever kept or sent.
+#[tauri::command]
+#[specta::specta]
+pub fn record_command_use(
+    command_id: String,
+    trigger: crate::analytics::command_tally::CommandTrigger,
+    caller: Option<crate::analytics::command_tally::CommandCaller>,
+) {
+    crate::analytics::command_tally::record(&command_id, trigger, caller);
+}

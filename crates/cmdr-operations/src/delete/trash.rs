@@ -25,8 +25,8 @@ use cmdr_fs::log_private::LogPrivate;
 
 mod platform;
 
-pub(crate) use platform::forget_restored;
 pub(crate) use platform::{BatchPersonWait, move_to_trash_with};
+pub(crate) use platform::{REPORTS_WHERE_IT_LANDS, forget_restored};
 pub use platform::{move_to_trash_sync, trash_dir_for_path};
 
 /// Whether a trash may ask Finder to take a cloud-drive item every in-process route

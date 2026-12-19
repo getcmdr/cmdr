@@ -17,7 +17,7 @@ use std::sync::{LazyLock, Mutex};
 use cmdr_fs::volume::{BackendKind, ConnectionState, DeviceReadiness, MountClass};
 
 use super::resolve::{IndexSources, RootSources, VolumeFact, VolumeFacts, volume_root};
-use super::share_identity::ShareIdentity;
+use super::share_identity::{ShareIdentity, from_stored};
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
 use crate::index_host::index;
@@ -70,7 +70,7 @@ pub(crate) fn earlier_roots_of(id: &str, current: &str) -> Vec<String> {
 ///
 /// Call once at startup, after the saved-share store loads (its last mount paths
 /// are the seed) and before a remount could move one. A root move that isn't an
-/// arrival (a renamed drive) is caught by [`VolumeFacts::now`], which records
+/// arrival (a renamed drive) is caught by [`now`], which records
 /// every live root it reads.
 pub(crate) fn start_root_history() {
     for (id, root) in super::last_roots::saved_roots() {
@@ -109,134 +109,133 @@ fn note_live_root(id: &str, volume: &dyn cmdr_fs::volume::Volume) {
     }
 }
 
-impl VolumeFacts {
-    /// Every volume the app knows right now: registered ones (live), then the
-    /// saved servers, saved SMB shares, and listed devices that aren't registered.
-    pub(crate) async fn now() -> Self {
-        let manager = get_volume_manager();
-        let mut volumes: Vec<VolumeFact> = Vec::new();
+/// Every volume the app knows right now: registered ones (live), then the saved servers,
+/// saved SMB shares, and listed devices that aren't registered. The app's answer to
+/// `cmdr-agent-tools`' `VolumeFacts` seam (`tools/hosted/volume_facts.rs`).
+pub(crate) async fn now() -> VolumeFacts {
+    let manager = get_volume_manager();
+    let mut volumes: Vec<VolumeFact> = Vec::new();
 
-        let saved_shares = crate::network::known_shares::saved_shares();
+    let saved_shares = crate::network::known_shares::saved_shares();
 
-        for (id, volume) in manager.list_volumes_with_handles() {
-            // An archive, a `.git` portal, or a snapshot tree is a view INTO a
-            // volume, not a place a location lives on.
-            if volume.routes_over_a_parent() {
-                continue;
-            }
-            let Some(kind) = kind_of_backend(volume.backend_kind(), volume.mount_class()) else {
-                continue;
-            };
-            let live_root = volume.root().wire().into_owned();
-            ROOT_HISTORY.record(&id, &live_root);
-            let Some(root) = volume_root(RootSources {
-                live: Some(&live_root),
-                ..RootSources::default()
-            }) else {
-                continue;
-            };
-            // A share reads as the switcher spells it ("testshare on testnas") when
-            // a saved row names it; the mount's own name is only the share's.
-            let name = saved_shares
-                .iter()
-                .find(|share| share.volume_id.as_deref() == Some(id.as_str()))
-                .map(crate::network::smb_share_label::saved)
-                .unwrap_or_else(|| volume.name().to_string());
-            let share = (kind == VolumeKind::Smb).then(|| share_identity(&id)).flatten();
-            volumes.push(fact(id, name, kind, root, true, volume.connection_state(), None, share));
+    for (id, volume) in manager.list_volumes_with_handles() {
+        // An archive, a `.git` portal, or a snapshot tree is a view INTO a
+        // volume, not a place a location lives on.
+        if volume.routes_over_a_parent() {
+            continue;
         }
+        let Some(kind) = kind_of_backend(volume.backend_kind(), volume.mount_class()) else {
+            continue;
+        };
+        let live_root = volume.root().wire().into_owned();
+        ROOT_HISTORY.record(&id, &live_root);
+        let Some(root) = volume_root(RootSources {
+            live: Some(&live_root),
+            ..RootSources::default()
+        }) else {
+            continue;
+        };
+        // A share reads as the switcher spells it ("testshare on testnas") when
+        // a saved row names it; the mount's own name is only the share's.
+        let name = saved_shares
+            .iter()
+            .find(|share| share.volume_id.as_deref() == Some(id.as_str()))
+            .map(crate::network::smb_share_label::saved)
+            .unwrap_or_else(|| volume.name().to_string());
+        let share = (kind == VolumeKind::Smb).then(|| share_identity(&id)).flatten();
+        volumes.push(fact(id, name, kind, root, true, volume.connection_state(), None, share));
+    }
 
-        for place in crate::server_volumes::server_places() {
-            if known(&volumes, &place.id) {
-                continue;
-            }
-            let Some(kind) = kind_of_fs_type(place.fs_type) else {
-                continue;
-            };
-            let stored = StoredScan::read(&place.id);
-            let Some(root) = volume_root(RootSources {
-                index_meta: stored.root.as_deref(),
-                saved: Some(&place.app_root),
-                ..RootSources::default()
-            }) else {
-                continue;
-            };
-            volumes.push(fact(
-                place.id,
-                place.name,
-                kind,
-                root,
-                false,
-                Some(place.state),
-                Some(stored),
-                None,
-            ));
+    for place in crate::server_volumes::server_places() {
+        if known(&volumes, &place.id) {
+            continue;
         }
-        for share in saved_shares {
-            let (Some(id), Some(mount_path)) = (share.volume_id.clone(), share.mount_path.clone()) else {
-                continue;
-            };
-            if known(&volumes, &id) {
-                continue;
-            }
-            let stored = StoredScan::read(&id);
-            let Some(root) = volume_root(RootSources {
-                index_meta: stored.root.as_deref(),
-                saved: Some(&mount_path),
-                ..RootSources::default()
-            }) else {
-                continue;
-            };
-            let name = crate::network::smb_share_label::saved(&share);
-            let identity = share_identity(&id);
-            volumes.push(fact(
-                id,
-                name,
-                VolumeKind::Smb,
-                root,
-                false,
-                Some(ConnectionState::Saved),
-                Some(stored),
-                identity,
-            ));
+        let Some(kind) = kind_of_fs_type(place.fs_type) else {
+            continue;
+        };
+        let stored = StoredScan::read(&place.id);
+        let Some(root) = volume_root(RootSources {
+            index_meta: stored.root.as_deref(),
+            saved: Some(&place.app_root),
+            ..RootSources::default()
+        }) else {
+            continue;
+        };
+        volumes.push(fact(
+            place.id,
+            place.name,
+            kind,
+            root,
+            false,
+            Some(place.state),
+            Some(stored),
+            None,
+        ));
+    }
+    for share in saved_shares {
+        let (Some(id), Some(mount_path)) = (share.volume_id.clone(), share.mount_path.clone()) else {
+            continue;
+        };
+        if known(&volumes, &id) {
+            continue;
         }
+        let stored = StoredScan::read(&id);
+        let Some(root) = volume_root(RootSources {
+            index_meta: stored.root.as_deref(),
+            saved: Some(&mount_path),
+            ..RootSources::default()
+        }) else {
+            continue;
+        };
+        let name = crate::network::smb_share_label::saved(&share);
+        let identity = share_identity(&id);
+        volumes.push(fact(
+            id,
+            name,
+            VolumeKind::Smb,
+            root,
+            false,
+            Some(ConnectionState::Saved),
+            Some(stored),
+            identity,
+        ));
+    }
 
-        // A device listed but not dialed yet (a phone waiting for its "Allow USB
-        // debugging?" tap) still has an id a model may name.
-        let mut devices = Vec::new();
-        crate::device_volumes::append_device_volumes(&mut devices).await;
-        for device in devices {
-            // An MTP phone still connecting has no storage a model could go to.
-            if known(&volumes, &device.id) || device.device_readiness == Some(DeviceReadiness::Connecting) {
-                continue;
-            }
-            let Some(kind) = device.fs_type.as_deref().and_then(kind_of_fs_type) else {
-                continue;
-            };
-            let stored = StoredScan::read(&device.id);
-            let Some(root) = volume_root(RootSources {
-                index_meta: stored.root.as_deref(),
-                saved: Some(&device.path),
-                ..RootSources::default()
-            }) else {
-                continue;
-            };
-            volumes.push(fact(
-                device.id,
-                device.name,
-                kind,
-                root,
-                false,
-                device.connection_state,
-                Some(stored),
-                None,
-            ));
+    // A device listed but not dialed yet (a phone waiting for its "Allow USB
+    // debugging?" tap) still has an id a model may name.
+    let mut devices = Vec::new();
+    crate::device_volumes::append_device_volumes(&mut devices).await;
+    for device in devices {
+        // An MTP phone still connecting has no storage a model could go to.
+        if known(&volumes, &device.id) || device.device_readiness == Some(DeviceReadiness::Connecting) {
+            continue;
         }
+        let Some(kind) = device.fs_type.as_deref().and_then(kind_of_fs_type) else {
+            continue;
+        };
+        let stored = StoredScan::read(&device.id);
+        let Some(root) = volume_root(RootSources {
+            index_meta: stored.root.as_deref(),
+            saved: Some(&device.path),
+            ..RootSources::default()
+        }) else {
+            continue;
+        };
+        volumes.push(fact(
+            device.id,
+            device.name,
+            kind,
+            root,
+            false,
+            device.connection_state,
+            Some(stored),
+            None,
+        ));
+    }
 
-        Self {
-            volumes,
-            mount_areas: MOUNT_AREAS.iter().map(|area| (*area).to_string()).collect(),
-        }
+    VolumeFacts {
+        volumes,
+        mount_areas: MOUNT_AREAS.iter().map(|area| (*area).to_string()).collect(),
     }
 }
 
@@ -290,14 +289,14 @@ fn share_identity(volume_id: &str) -> Option<ShareIdentity> {
 pub(crate) fn identity_of(row: Option<&KnownNetworkShare>, live: Option<&LiveShare>) -> Option<ShareIdentity> {
     let live_guid = live.map(|live| (live.server_guid.as_str(), live.proof));
     let Some(row) = row else {
-        return live.map(|live| ShareIdentity::new(live_guid, &live.share_name, live.username.as_deref()));
+        return live.map(|live| from_stored(live_guid, &live.share_name, live.username.as_deref()));
     };
     let row_guid = row
         .server_guid
         .as_deref()
         .filter(|guid| ServerGuid::parse(guid).is_some())
         .map(|guid| (guid, row.server_guid_proof));
-    Some(ShareIdentity::new(
+    Some(from_stored(
         row_guid.or(live_guid),
         &row.share_name,
         row.username.as_deref(),

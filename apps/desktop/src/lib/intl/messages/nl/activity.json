@@ -1,0 +1,231 @@
+{
+  "activity.windowTitle": "AI-activiteit",
+  "@activity.windowTitle": {
+    "sourceHash": "004ebca"
+  },
+  "activity.heading": "AI-activiteit",
+  "@activity.heading": {
+    "sourceHash": "004ebca"
+  },
+  "activity.filters.aria": "Toon alleen",
+  "@activity.filters.aria": {
+    "sourceHash": "a8d71c9"
+  },
+  "activity.filter.reads": "Leesacties",
+  "@activity.filter.reads": {
+    "sourceHash": "7f3e8bf"
+  },
+  "activity.filter.memoryWrites": "Notities",
+  "@activity.filter.memoryWrites": {
+    "sourceHash": "8a7525b"
+  },
+  "activity.filter.quietWakes": "Stille controles",
+  "@activity.filter.quietWakes": {
+    "sourceHash": "7558da5"
+  },
+  "activity.filter.proposals": "Suggesties",
+  "@activity.filter.proposals": {
+    "sourceHash": "16c1d60"
+  },
+  "activity.filter.fileChanges": "Bestandswijzigingen",
+  "@activity.filter.fileChanges": {
+    "sourceHash": "6493269"
+  },
+  "activity.filter.security": "Toegang",
+  "@activity.filter.security": {
+    "sourceHash": "ec5ba0a"
+  },
+  "activity.filter.askCmdr": "Ask Cmdr",
+  "@activity.filter.askCmdr": {
+    "sourceHash": "aafb1ce",
+    "sameAsSourceJustification": "Product name of the chat panel, kept verbatim (terms.json ask-cmdr; catalog askCmdr.title)."
+  },
+  "activity.filter.outsideClients": "Andere AI-apps",
+  "@activity.filter.outsideClients": {
+    "sourceHash": "f3d0b3f"
+  },
+  "activity.filter.clear": "Toon alles",
+  "@activity.filter.clear": {
+    "sourceHash": "9a7ce4e"
+  },
+  "activity.list.aria": "AI-activiteit, nieuwste eerst",
+  "@activity.list.aria": {
+    "sourceHash": "f0c8c63"
+  },
+  "activity.empty.title": "Hier staat nog niets",
+  "@activity.empty.title": {
+    "sourceHash": "49abaf8"
+  },
+  "activity.empty.body": "Zodra Ask Cmdr of een andere AI-app je bestanden leest, een notitie bewaart, iets voorstelt of bestanden wijzigt, zie je dat hier.",
+  "@activity.empty.body": {
+    "sourceHash": "e5c5072"
+  },
+  "activity.emptyFiltered.title": "Geen resultaten",
+  "@activity.emptyFiltered.title": {
+    "sourceHash": "965b516"
+  },
+  "activity.emptyFiltered.body": "Zet een chip uit, of toon alles.",
+  "@activity.emptyFiltered.body": {
+    "sourceHash": "317dcea"
+  },
+  "activity.gap": "{count, plural, one {Cmdr kon {stores} zojuist niet openen, dus de vermeldingen daaruit ontbreken hieronder.} other {Cmdr kon {stores} zojuist niet openen, dus de vermeldingen daaruit ontbreken hieronder.}}",
+  "@activity.gap": {
+    "sourceHash": "863805c"
+  },
+  "activity.store.agent": "het eigen logboek van Ask Cmdr",
+  "@activity.store.agent": {
+    "sourceHash": "a183f3b"
+  },
+  "activity.store.proposals": "de suggesties",
+  "@activity.store.proposals": {
+    "sourceHash": "cd5d214"
+  },
+  "activity.store.operations": "het bewerkingenlogboek",
+  "@activity.store.operations": {
+    "sourceHash": "db3153d"
+  },
+  "activity.store.security": "het beveiligingslogboek",
+  "@activity.store.security": {
+    "sourceHash": "bd1e396"
+  },
+  "activity.loadProblem": "Cmdr kon de activiteit zojuist niet laden.",
+  "@activity.loadProblem": {
+    "sourceHash": "ea71414"
+  },
+  "activity.retry": "Probeer opnieuw",
+  "@activity.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "activity.loadOlder": "Toon oudere",
+  "@activity.loadOlder": {
+    "sourceHash": "ade7cb1"
+  },
+  "activity.loading": "Laden…",
+  "@activity.loading": {
+    "sourceHash": "ba3bbbe"
+  },
+  "activity.source.askCmdr": "{trigger, select, chat {Ask Cmdr, in een chat} wake {Ask Cmdr, uit zichzelf} followUp {Ask Cmdr, nadat je een suggestie had afgewezen} other {Ask Cmdr}}",
+  "@activity.source.askCmdr": {
+    "sourceHash": "988a9fd"
+  },
+  "activity.source.outsideClient": "Een andere AI-app",
+  "@activity.source.outsideClient": {
+    "sourceHash": "3ff585c"
+  },
+  "activity.source.person": "Jij",
+  "@activity.source.person": {
+    "sourceHash": "08b0419"
+  },
+  "activity.read.title": "In bestanden gekeken",
+  "@activity.read.title": {
+    "sourceHash": "9b24f57"
+  },
+  "activity.memory.title": "Eigen notities bijgewerkt",
+  "@activity.memory.title": {
+    "sourceHash": "5fdfbdc"
+  },
+  "activity.morePaths": "{count, plural, one {en nog {countText} onderdeel} other {en nog {countText} onderdelen}}",
+  "@activity.morePaths": {
+    "sourceHash": "ef18403"
+  },
+  "activity.reach.cloudProvider": "Je cloud-AI-aanbieder zag de tekst",
+  "@activity.reach.cloudProvider": {
+    "sourceHash": "501ae96"
+  },
+  "activity.reach.localModel": "De tekst bleef op deze computer",
+  "@activity.reach.localModel": {
+    "sourceHash": "69cd1a5"
+  },
+  "activity.reach.outsideClient": "De AI-app die erom vroeg, kreeg de tekst",
+  "@activity.reach.outsideClient": {
+    "sourceHash": "7a3a6aa"
+  },
+  "activity.reach.noText": "Er ging geen tekst uit bestanden buiten Cmdr",
+  "@activity.reach.noText": {
+    "sourceHash": "82cc4d3"
+  },
+  "activity.quietWake.title": "Rondgekeken en niets gevonden om voor te stellen",
+  "@activity.quietWake.title": {
+    "sourceHash": "0fe8543"
+  },
+  "activity.quietWake.reason": "Reden: {reason}",
+  "@activity.quietWake.reason": {
+    "sourceHash": "a288980"
+  },
+  "activity.proposal.title": "Voorgesteld: {name}",
+  "@activity.proposal.title": {
+    "sourceHash": "4f322fc"
+  },
+  "activity.proposal.pending": "Wacht op jou",
+  "@activity.proposal.pending": {
+    "sourceHash": "9f760ab"
+  },
+  "activity.proposal.approved": "Goedgekeurd",
+  "@activity.proposal.approved": {
+    "sourceHash": "87b42e4"
+  },
+  "activity.proposal.interrupted": "Onderbroken",
+  "@activity.proposal.interrupted": {
+    "sourceHash": "132d124"
+  },
+  "activity.proposal.completed": "Gereed",
+  "@activity.proposal.completed": {
+    "sourceHash": "11a6767"
+  },
+  "activity.proposal.rejected": "Afgewezen",
+  "@activity.proposal.rejected": {
+    "sourceHash": "8110ac9"
+  },
+  "activity.proposal.retired": "Vervangen",
+  "@activity.proposal.retired": {
+    "sourceHash": "27386b1"
+  },
+  "activity.security.consentGiven": "Cloud-AI ingeschakeld",
+  "@activity.security.consentGiven": {
+    "sourceHash": "3e33e83"
+  },
+  "activity.security.consentWithdrawn": "Cloud-AI uitgeschakeld",
+  "@activity.security.consentWithdrawn": {
+    "sourceHash": "e5acd69"
+  },
+  "activity.security.mcpOn": "MCP-server ingeschakeld",
+  "@activity.security.mcpOn": {
+    "sourceHash": "9b3cc0a"
+  },
+  "activity.security.mcpOff": "MCP-server uitgeschakeld",
+  "@activity.security.mcpOff": {
+    "sourceHash": "3a34f75"
+  },
+  "activity.security.atLaunch": "Bij het opstarten, volgens je opgeslagen instelling",
+  "@activity.security.atLaunch": {
+    "sourceHash": "4eec7c8"
+  },
+  "activity.security.contentRead": "Bestandsinhoud gelezen via MCP",
+  "@activity.security.contentRead": {
+    "sourceHash": "8bde06b"
+  },
+  "activity.security.rejectionsStarted": "Begonnen een app tegen te houden",
+  "@activity.security.rejectionsStarted": {
+    "sourceHash": "c66a978"
+  },
+  "activity.security.rejectionsEnded": "{count, plural, one {Een app {countText} keer tegengehouden} other {Een app {countText} keer tegengehouden}}",
+  "@activity.security.rejectionsEnded": {
+    "sourceHash": "b1d8a39"
+  },
+  "activity.security.rejectionReason": "{reason, select, missingToken {De app verstuurde geen toegangssleutel} wrongToken {De app verstuurde de verkeerde toegangssleutel} noTokenConfigured {Cmdr heeft nog geen toegangssleutel ingesteld} foreignOrigin {Het verzoek kwam van een webpagina} other {De app mocht er niet in}}",
+  "@activity.security.rejectionReason": {
+    "sourceHash": "3ae79a2"
+  },
+  "activity.security.refusalsStarted": "Begonnen leesverzoeken voor afgeschermde bestanden te weigeren",
+  "@activity.security.refusalsStarted": {
+    "sourceHash": "98ce764"
+  },
+  "activity.security.refusalsEnded": "{count, plural, one {{countText} leesverzoek voor afgeschermde bestanden geweigerd} other {{countText} leesverzoeken voor afgeschermde bestanden geweigerd}}",
+  "@activity.security.refusalsEnded": {
+    "sourceHash": "f371161"
+  },
+  "activity.security.protected": "{reason, select, credentials {Wachtwoorden en inloggegevens} browserData {Browsergegevens} messageStore {Berichten en mail} cmdrData {De eigen gegevens van Cmdr} privateKey {Persoonlijke sleutels} other {Afgeschermde bestanden}}",
+  "@activity.security.protected": {
+    "sourceHash": "b1f51b1"
+  }
+}

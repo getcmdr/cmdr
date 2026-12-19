@@ -20,6 +20,7 @@ macos	help.accessibility
 macos	queue.show	⌘⌥Q
 macos	log.operationLog	⌘⌥L
 macos	suggestedOps.show	⇧F10
+macos	activity.show	
 macos	askCmdr.toggle	F10
 macos	edit.undo	⌘Z
 macos	edit.cut	⌘X
@@ -111,6 +112,7 @@ windows	help.accessibility
 windows	queue.show	Ctrl+Shift+Q
 windows	log.operationLog	Ctrl+Shift+L
 windows	suggestedOps.show	
+windows	activity.show	
 windows	askCmdr.toggle	Ctrl+Shift+K
 windows	edit.undo	Ctrl+Z
 windows	edit.cut	Ctrl+X
@@ -195,6 +197,7 @@ linux	help.accessibility
 linux	queue.show	Ctrl+Shift+Q
 linux	log.operationLog	Ctrl+Shift+L
 linux	suggestedOps.show	
+linux	activity.show	
 linux	askCmdr.toggle	Ctrl+Shift+K
 linux	edit.undo	Ctrl+Z
 linux	edit.cut	Ctrl+X

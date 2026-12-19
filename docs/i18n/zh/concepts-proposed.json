@@ -1,0 +1,14 @@
+{
+  "ai-activity": {
+    "en": "AI activity",
+    "match": ["ai activity"],
+    "sense": "The window (and its View menu item, palette command, and Ask Cmdr header button) that lists what Ask Cmdr and outside AI apps read, noted, suggested, and changed, newest first.",
+    "distinct": ["ai-feature", "operation-log"]
+  },
+  "status-area": {
+    "en": "notification area / system tray",
+    "match": ["notification area", "system tray"],
+    "sense": "Where a background app's icon lives while its window is closed: the macOS menu bar, the Windows notification area, the Linux system tray. Not a notification itself.",
+    "distinct": ["notification", "menu"]
+  }
+}

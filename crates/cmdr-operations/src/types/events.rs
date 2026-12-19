@@ -740,6 +740,12 @@ pub struct WriteSettledEvent {
     /// operations.
     #[serde(default)]
     pub volume_id: Option<String>,
+    /// Which items the operation left out, and why, for a transfer that keeps a
+    /// skip list (copy, move, compress). `None` for one that keeps none, ❌ never
+    /// "nothing skipped" (that's `Some` with `total: 0`). See
+    /// [`SkippedItems`](super::SkippedItems).
+    #[serde(default)]
+    pub skipped: Option<super::SkippedItems>,
 }
 
 /// Conflict event payload (emitted when Stop mode encounters a conflict).

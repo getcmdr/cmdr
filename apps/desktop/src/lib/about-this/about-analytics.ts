@@ -16,11 +16,20 @@ import { verdictPhase, type AboutVerdict } from './about-verdict'
 
 /**
  * The road the card's command came in by: the dispatch core's `DispatchSource` token, passed by the opener.
- * `contextMenu` (the file context menu's own row), `palette`, and `mcp` are exact. `menu` is a menu-bar click, or on
+ * `contextMenu` (the file context menu's row), `palette`, and `mcp` are exact. `menu` is a menu-bar click, or on
  * macOS usually the shortcut too: its accelerator fires the bar's item before the webview's keydown, and the menu
  * event can't say whether a key or a click sent it. `keyboard` is the shortcut when the keydown got there first.
  */
-export type AboutTrigger = 'keyboard' | 'menu' | 'contextMenu' | 'mouse' | 'palette' | 'explorer' | 'mcp'
+export type AboutTrigger =
+  | 'keyboard'
+  | 'menu'
+  | 'contextMenu'
+  | 'dock'
+  | 'otherWindow'
+  | 'mouse'
+  | 'palette'
+  | 'explorer'
+  | 'mcp'
 
 /** What the opener knows about the card that the card itself doesn't. */
 export interface AboutUsageContext {

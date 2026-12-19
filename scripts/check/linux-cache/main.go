@@ -1,15 +1,16 @@
-// Command linux-cache is the thin CLI seam the worktree hooks (`scripts/worktree-hooks/`)
-// call to hand the Linux lanes' target volume between the main clone and a worktree. The
-// logic is `handoff.go`; the volume names and labels are the lanes' own, from `checks`.
+// Command linux-cache is the thin CLI seam the `pre-remove` worktree hook
+// (`scripts/worktree-hooks/`) calls to hand a merged worktree's Linux target volume back to
+// the main clone. The logic is `handoff.go`; the copy, volume names, and labels are the
+// lanes' own, from `checks`. (The other direction, seeding a worktree's volume, happens in
+// the lanes on its first Linux run, so no hook calls it.)
 //
-// Verbs:
+// Verb:
 //
-//	seed <worktree> <main-clone>                  copy the main clone's volume into a new worktree's
 //	promote <worktree> <main-clone> [--dry-run]   copy a merged worktree's volume into the main clone's
 //
-// Prints at most two lines on stdout: the handoff's, then the sweep's (`sweeper.go`). Exit 0 covers every "nothing to do" and "skipped"
-// outcome (no Docker, no volume, not merged, a build holding the cache); exit 1 means a
-// copy went wrong, with the reason on stderr.
+// Prints at most two lines on stdout: the handoff's, then the sweep's. Exit 0 covers every
+// "nothing to do" and "skipped" outcome (no Docker, no volume, not merged, a build holding
+// the cache); exit 1 means a copy went wrong, with the reason on stderr.
 package main
 
 import (
@@ -50,19 +51,12 @@ func run(args []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	switch positional[0] {
-	case "seed":
-		if dryRun {
-			return "", usageErr()
-		}
-		return seed(worktree, mainClone)
-	case "promote":
-		return promote(worktree, mainClone, dryRun)
-	default:
+	if positional[0] != "promote" {
 		return "", usageErr()
 	}
+	return promote(worktree, mainClone, dryRun)
 }
 
 func usageErr() error {
-	return fmt.Errorf("usage: linux-cache seed <worktree> <main-clone> | promote <worktree> <main-clone> [--dry-run]")
+	return fmt.Errorf("usage: linux-cache promote <worktree> <main-clone> [--dry-run]")
 }

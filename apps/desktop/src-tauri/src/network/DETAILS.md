@@ -975,7 +975,7 @@ What the code has to defend:
   Add naming a share, "Add anyway", an edit of an unconnected place, an approved Ask Cmdr card) files it EMPTY, and each
   store's `remember` (`upsert_share_row` for SMB) keeps the stored time when the incoming one is empty. Why: it's
   "Last used" and the Servers list's Last used sort, and `connect_volume` dials the most recently connected member of a share
-  (`location/same_share.rs` `connect_target`), so a stamped save would steer a dial to a place nobody connected.
+  (`crates/cmdr-agent-tools/src/place/same_share.rs` `connect_target`), so a stamped save would steer a dial to a place nobody connected.
   Empty already reads as "never used" everywhere (the Servers row's date, which sorts never-used last). An SMB host's "saved at"
   is the manual entry's own `added_at`.
 - **One row per share, keyed by server identity + folded share name, ❌ never by account**: an SMB volume id carries no
@@ -1026,7 +1026,7 @@ the GUID the server answers NEGOTIATE with, paired with the share name (the GUID
 alone), and only when the server MINTED that GUID. `server_guid.rs` holds it as `ServerGuid`, which can't be all zeros
 (smb2 fills `Guid::ZERO` before a negotiate lands); `smb_server_guid.rs` records it, as a saved row's `serverGuid` (§ "Saved SMB shares"),
 with how it was learned beside it as `serverGuidProof` (`GuidProof`: `authenticated` or `unauthenticated`). Ask Cmdr's
-tools read both to treat the two ids as one (`../location/same_share.rs`): any GUID makes a `sameShareAs` hint, and only
+tools read both to treat the two ids as one (`crates/cmdr-agent-tools/src/place/same_share.rs`): any GUID makes a `sameShareAs` hint, and only
 an `authenticated` one on BOTH rows lets one id answer for the other.
 
 - ❗ **A Samba GUID proves only a name** (#1518). Samba doesn't mint one: it copies its lowercased NetBIOS name into the

@@ -33,6 +33,10 @@
           "payload": {
             "operationId": "<volatile>",
             "operationType": "copy",
+            "skipped": {
+              "items": [],
+              "total": 0
+            },
             "volumeId": "Src"
           }
         }

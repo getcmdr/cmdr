@@ -1,0 +1,231 @@
+{
+  "activity.windowTitle": "KI-Aktivität",
+  "@activity.windowTitle": {
+    "sourceHash": "004ebca"
+  },
+  "activity.heading": "KI-Aktivität",
+  "@activity.heading": {
+    "sourceHash": "004ebca"
+  },
+  "activity.filters.aria": "Nur anzeigen",
+  "@activity.filters.aria": {
+    "sourceHash": "a8d71c9"
+  },
+  "activity.filter.reads": "Lesezugriffe",
+  "@activity.filter.reads": {
+    "sourceHash": "7f3e8bf"
+  },
+  "activity.filter.memoryWrites": "Notizen",
+  "@activity.filter.memoryWrites": {
+    "sourceHash": "8a7525b"
+  },
+  "activity.filter.quietWakes": "Prüfungen ohne Vorschlag",
+  "@activity.filter.quietWakes": {
+    "sourceHash": "7558da5"
+  },
+  "activity.filter.proposals": "Vorschläge",
+  "@activity.filter.proposals": {
+    "sourceHash": "16c1d60"
+  },
+  "activity.filter.fileChanges": "Dateiänderungen",
+  "@activity.filter.fileChanges": {
+    "sourceHash": "6493269"
+  },
+  "activity.filter.security": "Zugriff",
+  "@activity.filter.security": {
+    "sourceHash": "ec5ba0a"
+  },
+  "activity.filter.askCmdr": "Ask Cmdr",
+  "@activity.filter.askCmdr": {
+    "sourceHash": "aafb1ce",
+    "sameAsSourceJustification": "Ask Cmdr is the assistant's product name and stays verbatim in German (askCmdr.title, menu.view.askCmdr, commands.askCmdrToggle.label all read Ask Cmdr)."
+  },
+  "activity.filter.outsideClients": "Andere KI-Apps",
+  "@activity.filter.outsideClients": {
+    "sourceHash": "f3d0b3f"
+  },
+  "activity.filter.clear": "Alles anzeigen",
+  "@activity.filter.clear": {
+    "sourceHash": "9a7ce4e"
+  },
+  "activity.list.aria": "KI-Aktivität, neueste zuerst",
+  "@activity.list.aria": {
+    "sourceHash": "f0c8c63"
+  },
+  "activity.empty.title": "Noch nichts da",
+  "@activity.empty.title": {
+    "sourceHash": "49abaf8"
+  },
+  "activity.empty.body": "Wenn Ask Cmdr oder eine andere KI-App deine Dateien liest, eine Notiz speichert, etwas vorschlägt oder Dateien ändert, siehst du das hier.",
+  "@activity.empty.body": {
+    "sourceHash": "e5c5072"
+  },
+  "activity.emptyFiltered.title": "Keine Treffer",
+  "@activity.emptyFiltered.title": {
+    "sourceHash": "965b516"
+  },
+  "activity.emptyFiltered.body": "Schalte einen Filter aus oder klicke auf „Alles anzeigen“.",
+  "@activity.emptyFiltered.body": {
+    "sourceHash": "317dcea"
+  },
+  "activity.gap": "{count, plural, one {Cmdr konnte {stores} gerade nicht öffnen, deshalb fehlen unten Einträge daraus.} other {Cmdr konnte {stores} gerade nicht öffnen, deshalb fehlen unten Einträge daraus.}}",
+  "@activity.gap": {
+    "sourceHash": "863805c"
+  },
+  "activity.store.agent": "die eigenen Aufzeichnungen von Ask Cmdr",
+  "@activity.store.agent": {
+    "sourceHash": "a183f3b"
+  },
+  "activity.store.proposals": "die Vorschläge",
+  "@activity.store.proposals": {
+    "sourceHash": "cd5d214"
+  },
+  "activity.store.operations": "das Vorgangsprotokoll",
+  "@activity.store.operations": {
+    "sourceHash": "db3153d"
+  },
+  "activity.store.security": "das Sicherheitsprotokoll",
+  "@activity.store.security": {
+    "sourceHash": "bd1e396"
+  },
+  "activity.loadProblem": "Cmdr konnte die Aktivität gerade nicht laden.",
+  "@activity.loadProblem": {
+    "sourceHash": "ea71414"
+  },
+  "activity.retry": "Erneut versuchen",
+  "@activity.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "activity.loadOlder": "Ältere anzeigen",
+  "@activity.loadOlder": {
+    "sourceHash": "ade7cb1"
+  },
+  "activity.loading": "Wird geladen …",
+  "@activity.loading": {
+    "sourceHash": "ba3bbbe"
+  },
+  "activity.source.askCmdr": "{trigger, select, chat {Ask Cmdr, in einem Chat} wake {Ask Cmdr, von sich aus} followUp {Ask Cmdr, nachdem du einen Vorschlag abgelehnt hast} other {Ask Cmdr}}",
+  "@activity.source.askCmdr": {
+    "sourceHash": "988a9fd"
+  },
+  "activity.source.outsideClient": "Eine andere KI-App",
+  "@activity.source.outsideClient": {
+    "sourceHash": "3ff585c"
+  },
+  "activity.source.person": "Du",
+  "@activity.source.person": {
+    "sourceHash": "08b0419"
+  },
+  "activity.read.title": "Dateien durchgesehen",
+  "@activity.read.title": {
+    "sourceHash": "9b24f57"
+  },
+  "activity.memory.title": "Eigene Notizen aktualisiert",
+  "@activity.memory.title": {
+    "sourceHash": "5fdfbdc"
+  },
+  "activity.morePaths": "und {countText} {count, plural, one {weiteres Objekt} other {weitere Objekte}}",
+  "@activity.morePaths": {
+    "sourceHash": "ef18403"
+  },
+  "activity.reach.cloudProvider": "Dein Cloud-KI-Anbieter hat den Text gesehen",
+  "@activity.reach.cloudProvider": {
+    "sourceHash": "501ae96"
+  },
+  "activity.reach.localModel": "Der Text ist auf diesem Computer geblieben",
+  "@activity.reach.localModel": {
+    "sourceHash": "69cd1a5"
+  },
+  "activity.reach.outsideClient": "Die anfragende KI-App hat den Text bekommen",
+  "@activity.reach.outsideClient": {
+    "sourceHash": "7a3a6aa"
+  },
+  "activity.reach.noText": "Kein Text aus Dateien hat Cmdr verlassen",
+  "@activity.reach.noText": {
+    "sourceHash": "82cc4d3"
+  },
+  "activity.quietWake.title": "Umgesehen und nichts zum Vorschlagen gefunden",
+  "@activity.quietWake.title": {
+    "sourceHash": "0fe8543"
+  },
+  "activity.quietWake.reason": "Begründung: {reason}",
+  "@activity.quietWake.reason": {
+    "sourceHash": "a288980"
+  },
+  "activity.proposal.title": "Vorgeschlagen: {name}",
+  "@activity.proposal.title": {
+    "sourceHash": "4f322fc"
+  },
+  "activity.proposal.pending": "Wartet auf dich",
+  "@activity.proposal.pending": {
+    "sourceHash": "9f760ab"
+  },
+  "activity.proposal.approved": "Zugestimmt",
+  "@activity.proposal.approved": {
+    "sourceHash": "87b42e4"
+  },
+  "activity.proposal.interrupted": "Unterbrochen",
+  "@activity.proposal.interrupted": {
+    "sourceHash": "132d124"
+  },
+  "activity.proposal.completed": "Fertig",
+  "@activity.proposal.completed": {
+    "sourceHash": "11a6767"
+  },
+  "activity.proposal.rejected": "Abgelehnt",
+  "@activity.proposal.rejected": {
+    "sourceHash": "8110ac9"
+  },
+  "activity.proposal.retired": "Ersetzt",
+  "@activity.proposal.retired": {
+    "sourceHash": "27386b1"
+  },
+  "activity.security.consentGiven": "Cloud-KI eingeschaltet",
+  "@activity.security.consentGiven": {
+    "sourceHash": "3e33e83"
+  },
+  "activity.security.consentWithdrawn": "Cloud-KI ausgeschaltet",
+  "@activity.security.consentWithdrawn": {
+    "sourceHash": "e5acd69"
+  },
+  "activity.security.mcpOn": "MCP-Server eingeschaltet",
+  "@activity.security.mcpOn": {
+    "sourceHash": "9b3cc0a"
+  },
+  "activity.security.mcpOff": "MCP-Server ausgeschaltet",
+  "@activity.security.mcpOff": {
+    "sourceHash": "3a34f75"
+  },
+  "activity.security.atLaunch": "Beim Start, nach deiner gespeicherten Einstellung",
+  "@activity.security.atLaunch": {
+    "sourceHash": "4eec7c8"
+  },
+  "activity.security.contentRead": "Dateiinhalt über MCP gelesen",
+  "@activity.security.contentRead": {
+    "sourceHash": "8bde06b"
+  },
+  "activity.security.rejectionsStarted": "Angefangen, eine App abzuweisen",
+  "@activity.security.rejectionsStarted": {
+    "sourceHash": "c66a978"
+  },
+  "activity.security.rejectionsEnded": "{count, plural, one {Eine App {countText}-mal abgewiesen} other {Eine App {countText}-mal abgewiesen}}",
+  "@activity.security.rejectionsEnded": {
+    "sourceHash": "b1d8a39"
+  },
+  "activity.security.rejectionReason": "{reason, select, missingToken {Die App hat keinen Zugriffsschlüssel gesendet} wrongToken {Die App hat den falschen Zugriffsschlüssel gesendet} noTokenConfigured {Cmdr hat noch keinen Zugriffsschlüssel eingerichtet} foreignOrigin {Die Anfrage kam von einer Webseite} other {Die App durfte nicht hinein}}",
+  "@activity.security.rejectionReason": {
+    "sourceHash": "3ae79a2"
+  },
+  "activity.security.refusalsStarted": "Angefangen, das Lesen geschützter Dateien abzulehnen",
+  "@activity.security.refusalsStarted": {
+    "sourceHash": "98ce764"
+  },
+  "activity.security.refusalsEnded": "{count, plural, one {{countText} Lesezugriff auf geschützte Dateien abgelehnt} other {{countText} Lesezugriffe auf geschützte Dateien abgelehnt}}",
+  "@activity.security.refusalsEnded": {
+    "sourceHash": "f371161"
+  },
+  "activity.security.protected": "{reason, select, credentials {Passwörter und Anmeldedaten} browserData {Browserdaten} messageStore {Nachrichten und E-Mails} cmdrData {Die eigenen Daten von Cmdr} privateKey {Private Schlüssel} other {Geschützte Dateien}}",
+  "@activity.security.protected": {
+    "sourceHash": "b1f51b1"
+  }
+}

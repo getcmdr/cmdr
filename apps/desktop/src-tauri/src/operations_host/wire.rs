@@ -88,6 +88,7 @@ mod tests {
             operation_id: "op-1".into(),
             operation_type: engine::WriteOperationType::Copy,
             volume_id: Some("vol".into()),
+            skipped: None,
         };
         let expected = serde_json::to_string(&inner).expect("serializes");
         WriteSettled(inner).emit(app.handle()).expect("emits");
@@ -95,7 +96,7 @@ mod tests {
         assert_eq!(*seen.lock_ignore_poison(), vec![expected.clone()]);
         assert_eq!(
             expected,
-            r#"{"operationId":"op-1","operationType":"copy","volumeId":"vol"}"#
+            r#"{"operationId":"op-1","operationType":"copy","volumeId":"vol","skipped":null}"#
         );
     }
 }

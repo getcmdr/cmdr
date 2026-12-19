@@ -41,8 +41,9 @@ use crate::ignore_poison::IgnorePoison;
 use crate::index_host::index;
 use crate::location::Location;
 use crate::location::resolve::{ResolvedLocation, VolumeFacts};
-use crate::tools::resources::indexing::{format_number, status_token};
+use crate::tools::resources::indexing::status_token;
 use crate::tools::{ToolError, ToolResult};
+use cmdr_fs::pluralize::grouped;
 
 /// The most entries a live read keeps. A hostile folder (200,000 build
 /// artifacts) must not become a 200,000-row sort for a page of 50.
@@ -324,7 +325,7 @@ pub(crate) async fn answer_live(ask: LiveAsk<'_>) -> ToolResult {
     if ask.opts.offset >= LIVE_ENTRY_CAP {
         return Err(ToolError::invalid_params(format!(
             "This folder is read live, which keeps its first {} entries, so offset {} is past them. List a subfolder, or search it with a name pattern.",
-            format_number(LIVE_ENTRY_CAP as u64),
+            grouped(LIVE_ENTRY_CAP as u64),
             ask.opts.offset
         )));
     }
@@ -387,12 +388,12 @@ pub(crate) fn live_coverage(enabled: bool, freshness: Option<Freshness>, capped:
     let note = match (from_archive, capped) {
         (false, true) => format!(
             "Read live just now, and cut at the first {} entries, so the total is a lower bound. Folder sizes need the drive index, so they're absent.",
-            format_number(LIVE_ENTRY_CAP as u64)
+            grouped(LIVE_ENTRY_CAP as u64)
         ),
         (false, false) => "Read live just now, because the drive index doesn't list this folder. Folder sizes need the index, so they're absent.".to_string(),
         (true, true) => format!(
             "Read just now from inside an archive, and cut at the first {} entries, so the total is a lower bound. The drive index doesn't look inside archives, so folder sizes are absent.",
-            format_number(LIVE_ENTRY_CAP as u64)
+            grouped(LIVE_ENTRY_CAP as u64)
         ),
         (true, false) => "Read just now from inside an archive. The drive index doesn't look inside archives, so folder sizes are absent.".to_string(),
     };

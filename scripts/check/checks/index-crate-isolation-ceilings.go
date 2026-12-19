@@ -427,11 +427,19 @@ var surfaceGuardedCrates = []struct {
 		// Services push as a range and its exceptions, not 200k indices. ❌ Not a fold
 		// into `PaneMarks` (that's a resort's cursor and indices), nor a predicate on
 		// `stats` (the app would then own the range walk the engine already does).
+		//
+		// 50th method, 2026-12-19: `end_all`, for a frontend that went away whole
+		// (background mode destroys the main window and keeps the process, #1991). It
+		// cancels every read in flight, then ends every cached listing the way a
+		// pane's close does. ❌ Not the app looping `summaries()` into `end` (a read in
+		// flight isn't in the cache yet, so it would land a listing and a watcher
+		// nobody ends until the 6 h reaper), nor a fold into `end` (one listing's close
+		// and "the whole frontend is gone" are different promises).
 		Name:       "cmdr-listing",
 		HandleType: "Listings",
 		Ceilings: surfaceCeilings{
 			RootPromises:   43,
-			HandleMethods:  49,
+			HandleMethods:  50,
 			PublicModules:  1,
 			SubsystemItems: 20,
 		},
@@ -628,13 +636,19 @@ var surfaceGuardedCrates = []struct {
 		// (search matches source names), and the rule that makes the answer honest,
 		// a row speaks only for the node it recorded, belongs beside the schema that
 		// stores the node rather than re-derived by a host from raw rows.
+		//
+		// Raised 97 -> 98 on 2026-12-19 for the activity view (#198): in `query`,
+		// `operations_started_by`, a keyset-paged feed of the operations several
+		// initiators started. `recent_operations` pages by offset (a page shifts when
+		// an op lands) and `search_operations` takes one initiator and orders by end
+		// time; the keyset over the table's own columns belongs beside the schema.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
 			HandleMethods:  7,
 			PublicModules:  7,
-			SubsystemItems: 97,
+			SubsystemItems: 98,
 		},
 	},
 	{
@@ -658,6 +672,19 @@ var surfaceGuardedCrates = []struct {
 		// `is_same_filesystem`; an app-side copy would let the dialog and the engine
 		// disagree on which moves rename. Engine-free, so it's a function, ❌ not a
 		// handle method.
+		//
+		// Raised to 114 root promises, 64 handle methods, and 26 `host` items on
+		// 2026-12-19 for an agent's write answering at start (#1993, M8a):
+		// `plan_reversibility` and its vocabulary (`ReversibilityQuery`,
+		// `PlannedWrite`, `Reversibility`, `ReversibilityUnknown`), the one
+		// before-start verdict a grant and the path-addressed tools read, built from
+		// routing, the conflict pre-flight, `has_trash`, and the compress exists
+		// probe, all engine-side (an app-side copy would answer differently from
+		// what the journal then records); `StartAnswers` and `ClashAnswer`, the start
+		// config that never parks on a person (an unrepresentable `Stop`); the skip
+		// list `write-settled` carries (`SkippedItems`, `SkippedItem`, `SkipCause`,
+		// `DestinationEntry`), which the tools read typed; and the `ProtectedEntries`
+		// seam, the host's leave-out check for an agent's copy or compress.
 		//
 		// Raised to 104 root promises and 63 handle methods on 2026-12-17 for the
 		// Change attributes dialog's read (#2055): `attributes_summary` and its answer
@@ -736,10 +763,10 @@ var surfaceGuardedCrates = []struct {
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   104,
-			HandleMethods:  63,
+			RootPromises:   114,
+			HandleMethods:  64,
 			PublicModules:  1,
-			SubsystemItems: 25,
+			SubsystemItems: 26,
 		},
 	},
 	{
@@ -1077,6 +1104,26 @@ var surfaceGuardedCrates = []struct {
 			RootPromises:   26,
 			PublicModules:  0,
 			SubsystemItems: 0,
+		},
+	},
+	{
+		// Measured 2026-12-19 at the crate's creation (#1993, M0), exactly what it
+		// exposes. Every later tool adds one fn to `schemas` and one to `jobs` (or its
+		// family's module): raise with it. Argued item by item in
+		// `crates/cmdr-agent-tools/DETAILS.md` § "The public surface"; `Host` is a plain
+		// struct of values and seams, so no `HandleType`.
+		//
+		// M1 (#1993) added `pub mod place` (19 items: the place vocabulary and resolver the
+		// app re-exports) and the `VolumeFactsSource` seam trait at the root. M3a (#1993)
+		// added the `DiskAccess` seam: its trait and its `DiskAccessFact` answer, which a
+		// host implements and names. M2 (the job reads) added the two seams a host answers
+		// (`OperationLogReads`, `SettledOps` with its `SettledOp` / `SettledEnding`) and
+		// three tools' schema and handler fns. Measured with all three, 2026-12-19.
+		Name: "cmdr-agent-tools",
+		Ceilings: surfaceCeilings{
+			RootPromises:   29,
+			PublicModules:  3,
+			SubsystemItems: 29,
 		},
 	},
 }

@@ -1,0 +1,231 @@
+{
+  "activity.windowTitle": "AI 活動",
+  "@activity.windowTitle": {
+    "sourceHash": "004ebca"
+  },
+  "activity.heading": "AI 活動",
+  "@activity.heading": {
+    "sourceHash": "004ebca"
+  },
+  "activity.filters.aria": "只顯示",
+  "@activity.filters.aria": {
+    "sourceHash": "a8d71c9"
+  },
+  "activity.filter.reads": "讀取",
+  "@activity.filter.reads": {
+    "sourceHash": "7f3e8bf"
+  },
+  "activity.filter.memoryWrites": "筆記",
+  "@activity.filter.memoryWrites": {
+    "sourceHash": "8a7525b"
+  },
+  "activity.filter.quietWakes": "靜默檢查",
+  "@activity.filter.quietWakes": {
+    "sourceHash": "7558da5"
+  },
+  "activity.filter.proposals": "建議",
+  "@activity.filter.proposals": {
+    "sourceHash": "16c1d60"
+  },
+  "activity.filter.fileChanges": "檔案變更",
+  "@activity.filter.fileChanges": {
+    "sourceHash": "6493269"
+  },
+  "activity.filter.security": "存取",
+  "@activity.filter.security": {
+    "sourceHash": "ec5ba0a"
+  },
+  "activity.filter.askCmdr": "Ask Cmdr",
+  "@activity.filter.askCmdr": {
+    "sourceHash": "aafb1ce",
+    "sameAsSourceJustification": "Ask Cmdr is the chat panel's product name and stays verbatim (terms.json ask-cmdr, confirmed; askCmdr.title and commands.askCmdrToggle.label ship it as is)."
+  },
+  "activity.filter.outsideClients": "其他 AI App",
+  "@activity.filter.outsideClients": {
+    "sourceHash": "f3d0b3f"
+  },
+  "activity.filter.clear": "顯示全部",
+  "@activity.filter.clear": {
+    "sourceHash": "9a7ce4e"
+  },
+  "activity.list.aria": "AI 活動，最新的在最前面",
+  "@activity.list.aria": {
+    "sourceHash": "f0c8c63"
+  },
+  "activity.empty.title": "這裡還沒有任何東西",
+  "@activity.empty.title": {
+    "sourceHash": "49abaf8"
+  },
+  "activity.empty.body": "當 Ask Cmdr 或其他 AI App 讀取你的檔案、記下筆記、提出建議或更動檔案時，都會顯示在這裡。",
+  "@activity.empty.body": {
+    "sourceHash": "e5c5072"
+  },
+  "activity.emptyFiltered.title": "沒有相符項目",
+  "@activity.emptyFiltered.title": {
+    "sourceHash": "965b516"
+  },
+  "activity.emptyFiltered.body": "關掉一個篩選條件，或選擇「顯示全部」。",
+  "@activity.emptyFiltered.body": {
+    "sourceHash": "317dcea"
+  },
+  "activity.gap": "{count, plural, other {Cmdr 剛才無法開啟以下記錄：{stores}。所以下方缺少其中的項目。}}",
+  "@activity.gap": {
+    "sourceHash": "863805c"
+  },
+  "activity.store.agent": "Ask Cmdr 自己的記錄",
+  "@activity.store.agent": {
+    "sourceHash": "a183f3b"
+  },
+  "activity.store.proposals": "建議列表",
+  "@activity.store.proposals": {
+    "sourceHash": "cd5d214"
+  },
+  "activity.store.operations": "操作記錄",
+  "@activity.store.operations": {
+    "sourceHash": "db3153d"
+  },
+  "activity.store.security": "安全性記錄",
+  "@activity.store.security": {
+    "sourceHash": "bd1e396"
+  },
+  "activity.loadProblem": "Cmdr 剛才無法載入活動記錄。",
+  "@activity.loadProblem": {
+    "sourceHash": "ea71414"
+  },
+  "activity.retry": "再試一次",
+  "@activity.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "activity.loadOlder": "顯示較早的項目",
+  "@activity.loadOlder": {
+    "sourceHash": "ade7cb1"
+  },
+  "activity.loading": "正在載入⋯",
+  "@activity.loading": {
+    "sourceHash": "ba3bbbe"
+  },
+  "activity.source.askCmdr": "{trigger, select, chat {Ask Cmdr，在對話中} wake {Ask Cmdr，自己主動} followUp {Ask Cmdr，在你拒絕一項建議之後} other {Ask Cmdr}}",
+  "@activity.source.askCmdr": {
+    "sourceHash": "988a9fd"
+  },
+  "activity.source.outsideClient": "另一個 AI App",
+  "@activity.source.outsideClient": {
+    "sourceHash": "3ff585c"
+  },
+  "activity.source.person": "你",
+  "@activity.source.person": {
+    "sourceHash": "08b0419"
+  },
+  "activity.read.title": "已查看檔案裡的內容",
+  "@activity.read.title": {
+    "sourceHash": "9b24f57"
+  },
+  "activity.memory.title": "已更新它自己的筆記",
+  "@activity.memory.title": {
+    "sourceHash": "5fdfbdc"
+  },
+  "activity.morePaths": "{count, plural, other {另外還有 {countText} 個項目}}",
+  "@activity.morePaths": {
+    "sourceHash": "ef18403"
+  },
+  "activity.reach.cloudProvider": "你的雲端 AI 提供者看過這些文字",
+  "@activity.reach.cloudProvider": {
+    "sourceHash": "501ae96"
+  },
+  "activity.reach.localModel": "這些文字留在這台電腦上",
+  "@activity.reach.localModel": {
+    "sourceHash": "69cd1a5"
+  },
+  "activity.reach.outsideClient": "提出要求的 AI App 收到了這些文字",
+  "@activity.reach.outsideClient": {
+    "sourceHash": "7a3a6aa"
+  },
+  "activity.reach.noText": "檔案裡的文字都沒有離開 Cmdr",
+  "@activity.reach.noText": {
+    "sourceHash": "82cc4d3"
+  },
+  "activity.quietWake.title": "看過一圈，沒有要建議的事",
+  "@activity.quietWake.title": {
+    "sourceHash": "0fe8543"
+  },
+  "activity.quietWake.reason": "它的理由：{reason}",
+  "@activity.quietWake.reason": {
+    "sourceHash": "a288980"
+  },
+  "activity.proposal.title": "已建議：{name}",
+  "@activity.proposal.title": {
+    "sourceHash": "4f322fc"
+  },
+  "activity.proposal.pending": "等你決定",
+  "@activity.proposal.pending": {
+    "sourceHash": "9f760ab"
+  },
+  "activity.proposal.approved": "已同意",
+  "@activity.proposal.approved": {
+    "sourceHash": "87b42e4"
+  },
+  "activity.proposal.interrupted": "已中斷",
+  "@activity.proposal.interrupted": {
+    "sourceHash": "132d124"
+  },
+  "activity.proposal.completed": "已完成",
+  "@activity.proposal.completed": {
+    "sourceHash": "11a6767"
+  },
+  "activity.proposal.rejected": "已拒絕",
+  "@activity.proposal.rejected": {
+    "sourceHash": "8110ac9"
+  },
+  "activity.proposal.retired": "已被取代",
+  "@activity.proposal.retired": {
+    "sourceHash": "27386b1"
+  },
+  "activity.security.consentGiven": "已開啟雲端 AI",
+  "@activity.security.consentGiven": {
+    "sourceHash": "3e33e83"
+  },
+  "activity.security.consentWithdrawn": "已關閉雲端 AI",
+  "@activity.security.consentWithdrawn": {
+    "sourceHash": "e5acd69"
+  },
+  "activity.security.mcpOn": "已開啟 MCP 伺服器",
+  "@activity.security.mcpOn": {
+    "sourceHash": "9b3cc0a"
+  },
+  "activity.security.mcpOff": "已關閉 MCP 伺服器",
+  "@activity.security.mcpOff": {
+    "sourceHash": "3a34f75"
+  },
+  "activity.security.atLaunch": "啟動時，依照你儲存的設定",
+  "@activity.security.atLaunch": {
+    "sourceHash": "4eec7c8"
+  },
+  "activity.security.contentRead": "已透過 MCP 讀取檔案內容",
+  "@activity.security.contentRead": {
+    "sourceHash": "8bde06b"
+  },
+  "activity.security.rejectionsStarted": "開始拒絕一個 App 的請求",
+  "@activity.security.rejectionsStarted": {
+    "sourceHash": "c66a978"
+  },
+  "activity.security.rejectionsEnded": "{count, plural, other {已拒絕一個 App {countText} 次}}",
+  "@activity.security.rejectionsEnded": {
+    "sourceHash": "b1d8a39"
+  },
+  "activity.security.rejectionReason": "{reason, select, missingToken {它沒有傳送存取金鑰} wrongToken {它傳送的存取金鑰不對} noTokenConfigured {Cmdr 還沒有設定存取金鑰} foreignOrigin {它來自一個網頁} other {它沒有獲得允許}}",
+  "@activity.security.rejectionReason": {
+    "sourceHash": "3ae79a2"
+  },
+  "activity.security.refusalsStarted": "開始拒絕讀取受保護的檔案",
+  "@activity.security.refusalsStarted": {
+    "sourceHash": "98ce764"
+  },
+  "activity.security.refusalsEnded": "{count, plural, other {已拒絕讀取受保護的檔案 {countText} 次}}",
+  "@activity.security.refusalsEnded": {
+    "sourceHash": "f371161"
+  },
+  "activity.security.protected": "{reason, select, credentials {密碼和登入資訊} browserData {瀏覽器資料} messageStore {訊息和郵件} cmdrData {Cmdr 自己的資料} privateKey {私密金鑰} other {受保護的檔案}}",
+  "@activity.security.protected": {
+    "sourceHash": "b1f51b1"
+  }
+}

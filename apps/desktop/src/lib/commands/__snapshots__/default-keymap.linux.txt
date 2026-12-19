@@ -16,6 +16,7 @@ feedback.send
 log.operationLog	Ctrl+Shift+L
 edit.undo	Ctrl+Z
 suggestedOps.show	
+activity.show	
 askCmdr.toggle	Ctrl+Shift+K
 search.open	Ctrl+F, Alt+F7
 nav.goToPath	Ctrl+G, Ctrl+Shift+G

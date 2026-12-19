@@ -33,6 +33,7 @@
           "payload": {
             "operationId": "<volatile>",
             "operationType": "delete",
+            "skipped": null,
             "volumeId": "src"
           }
         }

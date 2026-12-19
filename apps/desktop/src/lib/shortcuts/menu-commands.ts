@@ -41,6 +41,7 @@ export const menuCommands = [
   'log.operationLog',
   // View > Suggested ops (default ⇧F10 on macOS, none elsewhere; registered so a custom binding syncs its accelerator)
   'suggestedOps.show',
+  'activity.show',
   // View > Ask Cmdr (default F10 on macOS, then ⌥⌘A; registered so a custom binding syncs its accelerator)
   'askCmdr.toggle',
   // Edit menu (custom MenuItems; the focus-routed dispatch exception in

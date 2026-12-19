@@ -3253,7 +3253,9 @@
     "sources": "macOS AppKit FunctionKeyNames (Stop → Detener), Finder (Detener copia)",
     "exceptions": {
       "main.quit.body": "Writes cut short by a quit: se interrumpe donde esté (detener would read as paused).",
-      "search.coverage.walk.interrupted": "The search ended early on its own: terminó antes de tiempo."
+      "search.coverage.walk.interrupted": "The search ended early on its own: terminó antes de tiempo.",
+      "main.backgroundClose.body": "“To stop it” here means quitting the app from its menu bar or tray menu, so it takes the quit ruling’s salir (Para salir, elige Salir de Cmdr), the item it points at.",
+      "settings.behavior.keepRunningInBackground.description": "“To stop it” here means quitting the app from its menu bar or tray menu, so it takes the quit ruling’s salir (Para salir, elige Salir de Cmdr), the item it points at."
     },
     "decision": "El teléfono Android por ADB"
   },
@@ -4564,5 +4566,18 @@
     "confidence": "high",
     "sources": "macOS AppKit Undo.json `Change Attributes` → `cambiar atributos`; Double Commander es `Change attributes` → `Cambiar atributos`, `Attributes` → `Atributos` (Unix and Windows groups); Microsoft TBX attributes → atributos",
     "note": "Change attributes dialog labels (no concept of their own): permission grid headings are nouns Lectura / Escritura / Ejecución (DC, Nautilus Lectura y escritura), named bare in prose (sin Lectura ni Ejecución); rows Propietario / Grupo / Otros; macOS flags group Marcas (MS TBX flag → marca, tentative); mixed owner or group → varios (masculine like Propietario / Grupo); Windows Archive attribute → Listo para archivar (tentative, see the archive exception); setuid / setgid / sticky / Octal kept as chmod writes them."
+  },
+  "interrupted": {
+    "chosen": "interrumpido",
+    "accept": ["interrump", "interrupción"],
+    "forms": "a status tag on a suggestion that stopped mid-run → Operación interrumpida, byte-identical to the listing error title (same English Interrupted); a cut connection → Conexión interrumpida",
+    "confidence": "high",
+    "sources": "macOS AppKit Common: Connection interrupted → Conexión interrumpida; catalog errors.listing.interrupted.*, errors.write.connectionInterrupted.*"
+  },
+  "private-key": {
+    "chosen": "clave privada",
+    "accept": ["claves privadas"],
+    "confidence": "high",
+    "sources": "Microsoft TBX private key → clave privada (ESP); GNOME Seahorse and gnome-control-center Private key → Clave privada; catalog ai.cloudConsent.askCmdr.protectedContents"
   }
 }

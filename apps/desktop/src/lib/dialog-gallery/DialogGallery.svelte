@@ -45,6 +45,7 @@
     import AboutWindow from '#lib/licensing/AboutWindow.svelte'
     import AcknowledgementsDialog from '#lib/licensing/AcknowledgementsDialog.svelte'
     import CommercialReminderModal from '#lib/licensing/CommercialReminderModal.svelte'
+    import BackgroundCloseDialog from '#lib/background/BackgroundCloseDialog.svelte'
     import ExpirationModal from '#lib/licensing/ExpirationModal.svelte'
     import LicenseKeyDialog from '#lib/licensing/LicenseKeyDialog.svelte'
     import ExtensionChangeDialog from '#lib/file-explorer/rename/ExtensionChangeDialog.svelte'
@@ -128,6 +129,7 @@
         | { kind: 'change-attributes'; props: ChangeAttributesFixture }
         | { kind: 'acknowledgements' }
         | { kind: 'commercial-reminder' }
+        | { kind: 'background-close' }
         | { kind: 'expiration'; props: ExpirationFixture }
         | { kind: 'license' }
         | { kind: 'extension-change'; props: ExtensionChangeFixture }
@@ -311,6 +313,7 @@
         about: () => ({ kind: 'about' }),
         acknowledgements: () => ({ kind: 'acknowledgements' }),
         'commercial-reminder': () => ({ kind: 'commercial-reminder' }),
+        'background-close': () => ({ kind: 'background-close' }),
         license: () => ({ kind: 'license' }),
         'mtp-permission': () => ({ kind: 'mtp-permission' }),
     }
@@ -402,6 +405,10 @@
             <AcknowledgementsDialog onClose={closeGalleryDialog} />
         {:else if shown.kind === 'commercial-reminder'}
             <CommercialReminderModal onClose={closeGalleryDialog} />
+        {:else if shown.kind === 'background-close'}
+            <!-- Rendered straight from the component, so neither button reaches the backend: no
+                 window closes and nothing quits. -->
+            <BackgroundCloseDialog onKeepRunning={closeGalleryDialog} onQuit={closeGalleryDialog} />
         {:else if shown.kind === 'expiration'}
             <ExpirationModal {...shown.props} onClose={closeGalleryDialog} />
         {:else if shown.kind === 'license'}

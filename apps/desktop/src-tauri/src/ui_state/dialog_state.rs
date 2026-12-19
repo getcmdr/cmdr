@@ -38,8 +38,8 @@ pub struct KnownDialog {
 pub struct SoftDialogTracker {
     open: RwLock<Vec<String>>,
     known: RwLock<Vec<KnownDialog>>,
-    /// Whether the main window's frontend has registered since launch: a one-way latch, so a
-    /// reload (which registers again) never reads as "not mounted".
+    /// Whether the main window's frontend has registered: a latch a reload never resets (it
+    /// registers again), reset only when the window is destroyed in the background.
     registered: AtomicBool,
 }
 
@@ -96,6 +96,14 @@ impl SoftDialogTracker {
     /// but nothing in it listens, so a question put to a person there would go unseen.
     pub fn frontend_registered(&self) -> bool {
         self.registered.load(Ordering::SeqCst)
+    }
+
+    /// The main window went away whole while Cmdr keeps running (`background/`): nothing is on
+    /// screen, and nothing listens until a rebuilt window's frontend registers again, so a
+    /// question asked meanwhile answers `noWindow` at once.
+    pub fn forget_frontend(&self) {
+        self.forget_open();
+        self.registered.store(false, Ordering::SeqCst);
     }
 
     pub fn get_known_dialogs(&self) -> Vec<KnownDialog> {
@@ -161,6 +169,22 @@ mod tests {
         tracker.close("about");
         assert_eq!(tracker.get_open_types().len(), 1);
         assert!(tracker.get_open_types().contains(&"transfer-confirmation".to_string()));
+    }
+
+    /// Background mode destroyed the main window: nothing is on screen, and a question asked
+    /// before a rebuilt window registers must answer `noWindow` at once.
+    #[test]
+    fn forgetting_the_frontend_clears_dialogs_and_the_registered_latch() {
+        let tracker = SoftDialogTracker::new();
+        tracker.register_known(Vec::new());
+        tracker.open("transfer-progress".to_string());
+
+        tracker.forget_frontend();
+
+        assert!(tracker.get_open_types().is_empty());
+        assert!(!tracker.frontend_registered());
+        tracker.register_known(Vec::new());
+        assert!(tracker.frontend_registered(), "a rebuilt window registers again");
     }
 
     #[test]

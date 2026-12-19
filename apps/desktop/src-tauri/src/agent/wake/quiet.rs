@@ -12,7 +12,7 @@
 //! agent's own memory. Log that a wake was quiet, never what it said: `cmdr.log` ships inside
 //! error reports, including the auto-dispatched ones the user never previews, and the redactor
 //! is path-shaped, so a sentence naming which of the user's folders were boring would travel
-//! intact.
+//! intact. The one place it's kept is the activity view's `quiet_wake` row (`agent::activity`).
 
 use rusqlite::Connection;
 

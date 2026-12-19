@@ -1,0 +1,231 @@
+{
+  "activity.windowTitle": "AI 活动",
+  "@activity.windowTitle": {
+    "sourceHash": "004ebca"
+  },
+  "activity.heading": "AI 活动",
+  "@activity.heading": {
+    "sourceHash": "004ebca"
+  },
+  "activity.filters.aria": "只显示",
+  "@activity.filters.aria": {
+    "sourceHash": "a8d71c9"
+  },
+  "activity.filter.reads": "读取",
+  "@activity.filter.reads": {
+    "sourceHash": "7f3e8bf"
+  },
+  "activity.filter.memoryWrites": "笔记",
+  "@activity.filter.memoryWrites": {
+    "sourceHash": "8a7525b"
+  },
+  "activity.filter.quietWakes": "静默检查",
+  "@activity.filter.quietWakes": {
+    "sourceHash": "7558da5"
+  },
+  "activity.filter.proposals": "建议",
+  "@activity.filter.proposals": {
+    "sourceHash": "16c1d60"
+  },
+  "activity.filter.fileChanges": "文件更改",
+  "@activity.filter.fileChanges": {
+    "sourceHash": "6493269"
+  },
+  "activity.filter.security": "访问",
+  "@activity.filter.security": {
+    "sourceHash": "ec5ba0a"
+  },
+  "activity.filter.askCmdr": "Ask Cmdr",
+  "@activity.filter.askCmdr": {
+    "sourceHash": "aafb1ce",
+    "sameAsSourceJustification": "Ask Cmdr is the chat panel's product name and stays verbatim (terms.json ask-cmdr; askCmdr.title is also Ask Cmdr)."
+  },
+  "activity.filter.outsideClients": "其他 AI App",
+  "@activity.filter.outsideClients": {
+    "sourceHash": "f3d0b3f"
+  },
+  "activity.filter.clear": "全部显示",
+  "@activity.filter.clear": {
+    "sourceHash": "9a7ce4e"
+  },
+  "activity.list.aria": "AI 活动，最新的在前",
+  "@activity.list.aria": {
+    "sourceHash": "f0c8c63"
+  },
+  "activity.empty.title": "这里还什么都没有",
+  "@activity.empty.title": {
+    "sourceHash": "49abaf8"
+  },
+  "activity.empty.body": "Ask Cmdr 或其他 AI App 读取你的文件、保存笔记、提出建议或更改文件时，都会显示在这里。",
+  "@activity.empty.body": {
+    "sourceHash": "e5c5072"
+  },
+  "activity.emptyFiltered.title": "没有匹配项",
+  "@activity.emptyFiltered.title": {
+    "sourceHash": "965b516"
+  },
+  "activity.emptyFiltered.body": "关掉一个筛选条件，或者全部显示。",
+  "@activity.emptyFiltered.body": {
+    "sourceHash": "317dcea"
+  },
+  "activity.gap": "{count, plural, other {Cmdr 刚才没能打开以下记录：{stores}。所以下面的列表缺少其中的条目。}}",
+  "@activity.gap": {
+    "sourceHash": "863805c"
+  },
+  "activity.store.agent": "Ask Cmdr 自己的记录",
+  "@activity.store.agent": {
+    "sourceHash": "a183f3b"
+  },
+  "activity.store.proposals": "建议列表",
+  "@activity.store.proposals": {
+    "sourceHash": "cd5d214"
+  },
+  "activity.store.operations": "操作日志",
+  "@activity.store.operations": {
+    "sourceHash": "db3153d"
+  },
+  "activity.store.security": "安全日志",
+  "@activity.store.security": {
+    "sourceHash": "bd1e396"
+  },
+  "activity.loadProblem": "Cmdr 刚才没能加载活动记录。",
+  "@activity.loadProblem": {
+    "sourceHash": "ea71414"
+  },
+  "activity.retry": "重试",
+  "@activity.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "activity.loadOlder": "显示更早的",
+  "@activity.loadOlder": {
+    "sourceHash": "ade7cb1"
+  },
+  "activity.loading": "正在加载…",
+  "@activity.loading": {
+    "sourceHash": "ba3bbbe"
+  },
+  "activity.source.askCmdr": "{trigger, select, chat {Ask Cmdr，在聊天中} wake {Ask Cmdr，自行发起} followUp {Ask Cmdr，在你拒绝一条建议后} other {Ask Cmdr}}",
+  "@activity.source.askCmdr": {
+    "sourceHash": "988a9fd"
+  },
+  "activity.source.outsideClient": "另一个 AI App",
+  "@activity.source.outsideClient": {
+    "sourceHash": "3ff585c"
+  },
+  "activity.source.person": "你",
+  "@activity.source.person": {
+    "sourceHash": "08b0419"
+  },
+  "activity.read.title": "已查看文件内容",
+  "@activity.read.title": {
+    "sourceHash": "9b24f57"
+  },
+  "activity.memory.title": "已更新自己的笔记",
+  "@activity.memory.title": {
+    "sourceHash": "5fdfbdc"
+  },
+  "activity.morePaths": "{count, plural, other {另有 {countText} 个项目}}",
+  "@activity.morePaths": {
+    "sourceHash": "ef18403"
+  },
+  "activity.reach.cloudProvider": "你的云端 AI 提供方看到了这些文字",
+  "@activity.reach.cloudProvider": {
+    "sourceHash": "501ae96"
+  },
+  "activity.reach.localModel": "文字留在了这台电脑上",
+  "@activity.reach.localModel": {
+    "sourceHash": "69cd1a5"
+  },
+  "activity.reach.outsideClient": "发出请求的 AI App 拿到了文字",
+  "@activity.reach.outsideClient": {
+    "sourceHash": "7a3a6aa"
+  },
+  "activity.reach.noText": "文件里的文字没有离开 Cmdr",
+  "@activity.reach.noText": {
+    "sourceHash": "82cc4d3"
+  },
+  "activity.quietWake.title": "看了一圈，没有要建议的内容",
+  "@activity.quietWake.title": {
+    "sourceHash": "0fe8543"
+  },
+  "activity.quietWake.reason": "理由：{reason}",
+  "@activity.quietWake.reason": {
+    "sourceHash": "a288980"
+  },
+  "activity.proposal.title": "建议：{name}",
+  "@activity.proposal.title": {
+    "sourceHash": "4f322fc"
+  },
+  "activity.proposal.pending": "等你处理",
+  "@activity.proposal.pending": {
+    "sourceHash": "9f760ab"
+  },
+  "activity.proposal.approved": "已批准",
+  "@activity.proposal.approved": {
+    "sourceHash": "87b42e4"
+  },
+  "activity.proposal.interrupted": "已中断",
+  "@activity.proposal.interrupted": {
+    "sourceHash": "132d124"
+  },
+  "activity.proposal.completed": "已完成",
+  "@activity.proposal.completed": {
+    "sourceHash": "11a6767"
+  },
+  "activity.proposal.rejected": "已拒绝",
+  "@activity.proposal.rejected": {
+    "sourceHash": "8110ac9"
+  },
+  "activity.proposal.retired": "已被取代",
+  "@activity.proposal.retired": {
+    "sourceHash": "27386b1"
+  },
+  "activity.security.consentGiven": "已开启云端 AI",
+  "@activity.security.consentGiven": {
+    "sourceHash": "3e33e83"
+  },
+  "activity.security.consentWithdrawn": "已关闭云端 AI",
+  "@activity.security.consentWithdrawn": {
+    "sourceHash": "e5acd69"
+  },
+  "activity.security.mcpOn": "已开启 MCP 服务器",
+  "@activity.security.mcpOn": {
+    "sourceHash": "9b3cc0a"
+  },
+  "activity.security.mcpOff": "已关闭 MCP 服务器",
+  "@activity.security.mcpOff": {
+    "sourceHash": "3a34f75"
+  },
+  "activity.security.atLaunch": "启动时，按你保存的设置",
+  "@activity.security.atLaunch": {
+    "sourceHash": "4eec7c8"
+  },
+  "activity.security.contentRead": "已通过 MCP 读取文件内容",
+  "@activity.security.contentRead": {
+    "sourceHash": "8bde06b"
+  },
+  "activity.security.rejectionsStarted": "开始拒绝一个 App",
+  "@activity.security.rejectionsStarted": {
+    "sourceHash": "c66a978"
+  },
+  "activity.security.rejectionsEnded": "{count, plural, other {已拒绝一个 App {countText} 次}}",
+  "@activity.security.rejectionsEnded": {
+    "sourceHash": "b1d8a39"
+  },
+  "activity.security.rejectionReason": "{reason, select, missingToken {它没有发送访问密钥} wrongToken {它发送的访问密钥不对} noTokenConfigured {Cmdr 还没有设置访问密钥} foreignOrigin {它来自一个网页} other {它没有获得允许}}",
+  "@activity.security.rejectionReason": {
+    "sourceHash": "3ae79a2"
+  },
+  "activity.security.refusalsStarted": "开始拒绝读取受保护的文件",
+  "@activity.security.refusalsStarted": {
+    "sourceHash": "98ce764"
+  },
+  "activity.security.refusalsEnded": "{count, plural, other {已拒绝读取受保护的文件 {countText} 次}}",
+  "@activity.security.refusalsEnded": {
+    "sourceHash": "f371161"
+  },
+  "activity.security.protected": "{reason, select, credentials {密码和凭证} browserData {浏览器数据} messageStore {消息和邮件} cmdrData {Cmdr 自己的数据} privateKey {私钥} other {受保护的文件}}",
+  "@activity.security.protected": {
+    "sourceHash": "b1f51b1"
+  }
+}

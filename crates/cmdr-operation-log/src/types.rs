@@ -394,7 +394,8 @@ mod tests {
                 ZipEditUnsupported,
                 JournalIncomplete,
                 DirectoryMerge,
-                StagedConflictResolved
+                StagedConflictResolved,
+                TrashLocationUnknown
             ]
         );
         check!(SearchCoverage, [Full, TopLevelOnly]);

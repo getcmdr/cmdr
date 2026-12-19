@@ -1,0 +1,8 @@
+{
+  "ai-protected-files": {
+    "en": "protected files",
+    "match": ["protected files", "protected read"],
+    "sense": "Files Cmdr keeps off limits to the AI (passwords, keys, browser data, mail, Cmdr's own data): the AI may not read their contents. Never Finder's Locked flag.",
+    "distinct": ["locked"]
+  }
+}

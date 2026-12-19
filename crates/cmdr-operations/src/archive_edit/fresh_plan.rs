@@ -11,8 +11,8 @@ use super::super::state::WriteOperationState;
 use super::super::transfer::volume_outage::OutageAnnounce;
 use super::super::transfer_tree::TreeOrder;
 use super::super::types::{
-    ConflictResolution, KnownSize, WriteConflictEvent, WriteConflictResolvedEvent, WriteOperationError,
-    WriteOperationType,
+    ConflictResolution, DestinationEntry, KnownSize, SkipCause, WriteConflictEvent, WriteConflictResolvedEvent,
+    WriteOperationError, WriteOperationType,
 };
 use super::edit_error::EditError;
 use super::fresh_zip::{FreshZipEntry, FreshZipSource, RemoteZipFeeder, remote_source_bridge};
@@ -266,7 +266,19 @@ async fn plan_sources_with_context(
                     };
                     let child_inner = format!("{inner}/{entry_text}");
                     let child_text = child.name.wire().into_owned();
-                    stack.push((child_of(&folder, &path, &child_text)?, child_inner, child));
+                    let child_path = child_of(&folder, &path, &child_text)?;
+                    // A protected entry (an agent's compress only) never enters the
+                    // plan, a folder with its subtree, so the archive can't carry what
+                    // the gate never saw inside (`host::ProtectedEntries`). A link is
+                    // judged as the link.
+                    if let Some(protected) = state.protected.as_deref()
+                        && protected.is_protected(&child_path, child.is_directory && !child.is_symlink)
+                    {
+                        state.skips.record(failed_path_text(&child_path), SkipCause::Protected);
+                        skipped += 1;
+                        continue;
+                    }
+                    stack.push((child_path, child_inner, child));
                 }
             } else {
                 let size = meta.size.ok_or_else(|| {
@@ -356,6 +368,15 @@ async fn settle_tops(
                 ConflictResolution::Skip
                 | ConflictResolution::OverwriteSmaller
                 | ConflictResolution::OverwriteOlder => {
+                    // The clash is with the selection's own earlier item, not
+                    // with anything already in a zip, so its kind isn't read.
+                    state.skips.record(
+                        failed_path_text(top),
+                        SkipCause::Conflict {
+                            destination: DestinationEntry::Unknown,
+                            destination_size: None,
+                        },
+                    );
                     skipped += 1;
                     continue;
                 }
@@ -665,3 +686,7 @@ mod walk_tests;
 #[cfg(test)]
 #[path = "fresh_plan_identity_tests.rs"]
 mod identity_tests;
+
+#[cfg(test)]
+#[path = "fresh_plan_protected_tests.rs"]
+mod protected_tests;

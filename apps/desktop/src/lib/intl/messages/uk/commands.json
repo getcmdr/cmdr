@@ -1532,6 +1532,14 @@
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "5468fcf"
   },
+  "commands.activityShow.label": "Активність ШІ",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "Показує, що Ask Cmdr та інші програми ШІ прочитали, запропонували й змінили",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
+  },
   "commands.helpViewDebugLog.label": "Переглянути журнал налагодження",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"

@@ -211,29 +211,6 @@ async fn rename_managed_local_conflict_without_force_is_transparent() {
     let _ = cmdr_fs::dir_read::remove_dir_all(&tmp);
 }
 
-#[tokio::test]
-async fn rename_managed_local_force_overwrites() {
-    let engine = TestOperations::new();
-    let tmp = create_test_dir("managed_force");
-    let old = tmp.join("old.txt");
-    let new = tmp.join("new.txt");
-    fs::write(&old, "new content").unwrap();
-    fs::write(&new, "old content").unwrap();
-    let result = engine
-        .rename_managed(
-            crate::testing::app_path_of(&old),
-            crate::testing::rename_target(&crate::testing::app_path_of(&new)),
-            true,
-            "root".to_string(),
-            Initiator::User,
-        )
-        .await;
-    assert!(result.is_ok());
-    assert!(!old.exists());
-    assert_eq!(fs::read_to_string(&new).unwrap(), "new content");
-    let _ = cmdr_fs::dir_read::remove_dir_all(&tmp);
-}
-
 // ============================================================================
 // End-to-end busy marking through the module entry point
 // ============================================================================

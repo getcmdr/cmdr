@@ -246,7 +246,7 @@ If it's ever worth doing: reconcile AFTER the fact (on a direct SMB session, rec
 
 The read-time half of that reconciliation exists: the server GUID is recorded on each saved share row (`serverGuid`,
 `../network/smb_server_guid.rs`), and Ask Cmdr's tools treat address-keyed ids proven one share as one
-(`../location/same_share.rs`, `../tools/DETAILS.md` § The location contract). The indexes stay keyed per address.
+(`crates/cmdr-agent-tools/src/place/same_share.rs`, `../tools/DETAILS.md` § The location contract). The indexes stay keyed per address.
 
 ### Per-volume load (`volumes.rs`)
 

@@ -1,0 +1,231 @@
+{
+  "activity.windowTitle": "Aktivita AI",
+  "@activity.windowTitle": {
+    "sourceHash": "004ebca"
+  },
+  "activity.heading": "Aktivita AI",
+  "@activity.heading": {
+    "sourceHash": "004ebca"
+  },
+  "activity.filters.aria": "Zobrazit jen",
+  "@activity.filters.aria": {
+    "sourceHash": "a8d71c9"
+  },
+  "activity.filter.reads": "Čtení",
+  "@activity.filter.reads": {
+    "sourceHash": "7f3e8bf"
+  },
+  "activity.filter.memoryWrites": "Poznámky",
+  "@activity.filter.memoryWrites": {
+    "sourceHash": "8a7525b"
+  },
+  "activity.filter.quietWakes": "Tiché kontroly",
+  "@activity.filter.quietWakes": {
+    "sourceHash": "7558da5"
+  },
+  "activity.filter.proposals": "Návrhy",
+  "@activity.filter.proposals": {
+    "sourceHash": "16c1d60"
+  },
+  "activity.filter.fileChanges": "Změny souborů",
+  "@activity.filter.fileChanges": {
+    "sourceHash": "6493269"
+  },
+  "activity.filter.security": "Přístup",
+  "@activity.filter.security": {
+    "sourceHash": "ec5ba0a"
+  },
+  "activity.filter.askCmdr": "Ask Cmdr",
+  "@activity.filter.askCmdr": {
+    "sourceHash": "aafb1ce",
+    "sameAsSourceJustification": "Ask Cmdr is the assistant's product name, kept verbatim in every language (ask-cmdr ruling)."
+  },
+  "activity.filter.outsideClients": "Další aplikace AI",
+  "@activity.filter.outsideClients": {
+    "sourceHash": "f3d0b3f"
+  },
+  "activity.filter.clear": "Zobrazit vše",
+  "@activity.filter.clear": {
+    "sourceHash": "9a7ce4e"
+  },
+  "activity.list.aria": "Aktivita AI, nejnovější nahoře",
+  "@activity.list.aria": {
+    "sourceHash": "f0c8c63"
+  },
+  "activity.empty.title": "Zatím tu nic není",
+  "@activity.empty.title": {
+    "sourceHash": "49abaf8"
+  },
+  "activity.empty.body": "Když Ask Cmdr nebo jiná aplikace AI přečte vaše soubory, uloží poznámku, něco navrhne nebo změní soubory, objeví se to tady.",
+  "@activity.empty.body": {
+    "sourceHash": "e5c5072"
+  },
+  "activity.emptyFiltered.title": "Nic neodpovídá",
+  "@activity.emptyFiltered.title": {
+    "sourceHash": "965b516"
+  },
+  "activity.emptyFiltered.body": "Vypněte některý štítek, nebo zobrazte vše.",
+  "@activity.emptyFiltered.body": {
+    "sourceHash": "317dcea"
+  },
+  "activity.gap": "{count, plural, one {Cmdr teď nemohl otevřít tento zdroj: {stores}. Záznamy z něj proto níže chybí.} few {Cmdr teď nemohl otevřít tyto zdroje: {stores}. Záznamy z nich proto níže chybí.} many {Cmdr teď nemohl otevřít tyto zdroje: {stores}. Záznamy z nich proto níže chybí.} other {Cmdr teď nemohl otevřít tyto zdroje: {stores}. Záznamy z nich proto níže chybí.}}",
+  "@activity.gap": {
+    "sourceHash": "863805c"
+  },
+  "activity.store.agent": "vlastní záznamy Ask Cmdr",
+  "@activity.store.agent": {
+    "sourceHash": "a183f3b"
+  },
+  "activity.store.proposals": "návrhy",
+  "@activity.store.proposals": {
+    "sourceHash": "cd5d214"
+  },
+  "activity.store.operations": "historie operací",
+  "@activity.store.operations": {
+    "sourceHash": "db3153d"
+  },
+  "activity.store.security": "bezpečnostní protokol",
+  "@activity.store.security": {
+    "sourceHash": "bd1e396"
+  },
+  "activity.loadProblem": "Cmdr teď nemohl načíst aktivitu.",
+  "@activity.loadProblem": {
+    "sourceHash": "ea71414"
+  },
+  "activity.retry": "Zkusit znovu",
+  "@activity.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "activity.loadOlder": "Zobrazit starší",
+  "@activity.loadOlder": {
+    "sourceHash": "ade7cb1"
+  },
+  "activity.loading": "Načítání…",
+  "@activity.loading": {
+    "sourceHash": "ba3bbbe"
+  },
+  "activity.source.askCmdr": "{trigger, select, chat {Ask Cmdr, v chatu} wake {Ask Cmdr, z vlastní iniciativy} followUp {Ask Cmdr, po odmítnutí návrhu} other {Ask Cmdr}}",
+  "@activity.source.askCmdr": {
+    "sourceHash": "988a9fd"
+  },
+  "activity.source.outsideClient": "Jiná aplikace AI",
+  "@activity.source.outsideClient": {
+    "sourceHash": "3ff585c"
+  },
+  "activity.source.person": "Vy",
+  "@activity.source.person": {
+    "sourceHash": "08b0419"
+  },
+  "activity.read.title": "Nahlédnuto do souborů",
+  "@activity.read.title": {
+    "sourceHash": "9b24f57"
+  },
+  "activity.memory.title": "Poznámky aktualizovány",
+  "@activity.memory.title": {
+    "sourceHash": "5fdfbdc"
+  },
+  "activity.morePaths": "{count, plural, one {a {countText} další} few {a {countText} další} many {a {countText} další} other {a {countText} dalších}}",
+  "@activity.morePaths": {
+    "sourceHash": "ef18403"
+  },
+  "activity.reach.cloudProvider": "Text viděl váš poskytovatel cloudové AI",
+  "@activity.reach.cloudProvider": {
+    "sourceHash": "501ae96"
+  },
+  "activity.reach.localModel": "Text zůstal na tomto počítači",
+  "@activity.reach.localModel": {
+    "sourceHash": "69cd1a5"
+  },
+  "activity.reach.outsideClient": "Text dostala aplikace AI, která o něj požádala",
+  "@activity.reach.outsideClient": {
+    "sourceHash": "7a3a6aa"
+  },
+  "activity.reach.noText": "Z Cmdru neodešel žádný text ze souborů",
+  "@activity.reach.noText": {
+    "sourceHash": "82cc4d3"
+  },
+  "activity.quietWake.title": "Prohlédnuto, nebylo co navrhnout",
+  "@activity.quietWake.title": {
+    "sourceHash": "0fe8543"
+  },
+  "activity.quietWake.reason": "Důvod: {reason}",
+  "@activity.quietWake.reason": {
+    "sourceHash": "a288980"
+  },
+  "activity.proposal.title": "Navrženo: {name}",
+  "@activity.proposal.title": {
+    "sourceHash": "4f322fc"
+  },
+  "activity.proposal.pending": "Čeká na vás",
+  "@activity.proposal.pending": {
+    "sourceHash": "9f760ab"
+  },
+  "activity.proposal.approved": "Schváleno",
+  "@activity.proposal.approved": {
+    "sourceHash": "87b42e4"
+  },
+  "activity.proposal.interrupted": "Přerušeno",
+  "@activity.proposal.interrupted": {
+    "sourceHash": "132d124"
+  },
+  "activity.proposal.completed": "Hotovo",
+  "@activity.proposal.completed": {
+    "sourceHash": "11a6767"
+  },
+  "activity.proposal.rejected": "Odmítnuto",
+  "@activity.proposal.rejected": {
+    "sourceHash": "8110ac9"
+  },
+  "activity.proposal.retired": "Nahrazeno",
+  "@activity.proposal.retired": {
+    "sourceHash": "27386b1"
+  },
+  "activity.security.consentGiven": "Cloudová AI zapnuta",
+  "@activity.security.consentGiven": {
+    "sourceHash": "3e33e83"
+  },
+  "activity.security.consentWithdrawn": "Cloudová AI vypnuta",
+  "@activity.security.consentWithdrawn": {
+    "sourceHash": "e5acd69"
+  },
+  "activity.security.mcpOn": "Server MCP zapnut",
+  "@activity.security.mcpOn": {
+    "sourceHash": "9b3cc0a"
+  },
+  "activity.security.mcpOff": "Server MCP vypnut",
+  "@activity.security.mcpOff": {
+    "sourceHash": "3a34f75"
+  },
+  "activity.security.atLaunch": "Při spuštění, podle vašeho uloženého nastavení",
+  "@activity.security.atLaunch": {
+    "sourceHash": "4eec7c8"
+  },
+  "activity.security.contentRead": "Přečten obsah souboru přes MCP",
+  "@activity.security.contentRead": {
+    "sourceHash": "8bde06b"
+  },
+  "activity.security.rejectionsStarted": "Zahájeno odmítání aplikace",
+  "@activity.security.rejectionsStarted": {
+    "sourceHash": "c66a978"
+  },
+  "activity.security.rejectionsEnded": "{count, plural, one {Aplikace odmítnuta {countText}krát} few {Aplikace odmítnuta {countText}krát} many {Aplikace odmítnuta {countText}krát} other {Aplikace odmítnuta {countText}krát}}",
+  "@activity.security.rejectionsEnded": {
+    "sourceHash": "b1d8a39"
+  },
+  "activity.security.rejectionReason": "{reason, select, missingToken {Aplikace neposlala žádný přístupový klíč} wrongToken {Aplikace poslala nesprávný přístupový klíč} noTokenConfigured {Cmdr zatím nemá nastavený přístupový klíč} foreignOrigin {Požadavek přišel z webové stránky} other {Přístup nebyl povolen}}",
+  "@activity.security.rejectionReason": {
+    "sourceHash": "3ae79a2"
+  },
+  "activity.security.refusalsStarted": "Zahájeno odmítání čtení chráněných souborů",
+  "@activity.security.refusalsStarted": {
+    "sourceHash": "98ce764"
+  },
+  "activity.security.refusalsEnded": "{count, plural, one {Odmítnuto {countText} čtení chráněných souborů} few {Odmítnuta {countText} čtení chráněných souborů} many {Odmítnuto {countText} čtení chráněných souborů} other {Odmítnuto {countText} čtení chráněných souborů}}",
+  "@activity.security.refusalsEnded": {
+    "sourceHash": "f371161"
+  },
+  "activity.security.protected": "{reason, select, credentials {Hesla a přihlašovací údaje} browserData {Data prohlížečů} messageStore {Zprávy a pošta} cmdrData {Vlastní data Cmdru} privateKey {Privátní klíče} other {Chráněné soubory}}",
+  "@activity.security.protected": {
+    "sourceHash": "b1f51b1"
+  }
+}

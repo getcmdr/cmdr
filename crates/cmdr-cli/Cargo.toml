@@ -1,0 +1,50 @@
+[package]
+name = "cmdr-cli"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`. The binary writes
+# MCP to stdout through `io::Write`, never `print!`, so `print_stdout` stays denied.
+[lints]
+workspace = true
+
+# Built as `cmdr-cli`, shipped as `Cmdr.app/Contents/Helpers/cmdr`. Not `cmdr` here: the
+# app's own binary is `target/<profile>/Cmdr`, and on a case-insensitive APFS volume the two
+# would be one file.
+[[bin]]
+name = "cmdr-cli"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# The pipe name hashes the data dir, as the launch pipe does (`shell_open/platform/windows/wire.rs`).
+sha2 = "0.11"
+# The answer `cmdr mcp` gives when it can't reach Cmdr: it reads a request's `id` and writes a
+# JSON-RPC error carrying a typed `data.reason`.
+serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+# `geteuid` (is the socket folder ours?), and on macOS `proc_listallpids` / `proc_pidpath` (is
+# this bundle's Cmdr already running?).
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+# Overlapped named-pipe I/O: a synchronous pipe handle serializes a blocked read against a
+# write on the same file object, so two threads copying both ways would deadlock. A
+# current-thread runtime only; it starts in well under a millisecond.
+tokio = { version = "1", features = ["rt", "net", "io-util", "io-std", "macros"] }
+# Who's serving the pipe: the server's process must run as this user (a pipe name is
+# machine-wide, so another user could create it first).
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_Pipes",
+  "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+tempfile = "3"

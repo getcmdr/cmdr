@@ -18,8 +18,8 @@ use super::host::EngineHost;
 use super::look_alike::is_look_alike_clash;
 use super::state::WriteOperationState;
 use super::types::{
-    ConflictId, ConflictInfo, ConflictResolution, KnownSize, WriteConflictEvent, WriteConflictResolvedEvent,
-    WriteOperationConfig, WriteOperationError,
+    ConflictId, ConflictInfo, ConflictResolution, DestinationEntry, KnownSize, SkipCause, WriteConflictEvent,
+    WriteConflictResolvedEvent, WriteOperationConfig, WriteOperationError,
 };
 use super::unique_name::find_unique_name;
 
@@ -370,14 +370,80 @@ pub(super) fn answered_resolution_for_clash(
 // Conflict handling helpers
 // ============================================================================
 
+/// What a clash gets when nobody is there to ask (`types::StartAnswers`): the
+/// operation's own answer in place of `Stop`. The start held the policy to that
+/// answer (`held_to_its_answers`), so only a person's latch could still say Stop
+/// here, and an operation with answers has no person. Every other resolution,
+/// and every operation without answers, passes through. All three engines'
+/// resolvers call it right before their Stop arm.
+pub(super) fn without_a_person(state: &WriteOperationState, resolution: ConflictResolution) -> ConflictResolution {
+    match (state.answers, resolution) {
+        (Some(answers), ConflictResolution::Stop) => answers.on_clash.policy(),
+        _ => resolution,
+    }
+}
+
+/// What stands at a local clash's destination, for the skip list: its kind,
+/// asked of the ENTRY (a link is a link), and its size (a file's length, a
+/// folder's from the drive index, ❌ never a walk).
+fn local_destination_entry(host: &EngineHost, dest_path: &Path) -> SkipCause {
+    let (destination, destination_size) = match fs::symlink_metadata(dest_path) {
+        Ok(meta) if meta.file_type().is_symlink() => (DestinationEntry::Link, None),
+        Ok(meta) if meta.is_dir() => (DestinationEntry::Folder, lookup_indexed_size(host, dest_path)),
+        Ok(meta) => (DestinationEntry::File, Some(KnownSize::Exact { bytes: meta.len() })),
+        Err(_) => (DestinationEntry::Unknown, None),
+    };
+    SkipCause::Conflict {
+        destination,
+        destination_size,
+    }
+}
+
 /// Resolves a file conflict based on the configured resolution mode.
 /// Returns the resolved destination info, or None if the file should be skipped.
 /// Also returns whether the resolution should be applied to all future conflicts.
+///
+/// A skip lands in the operation's skip list with what stood at the destination
+/// (`skip_list.rs`).
 #[allow(
     clippy::too_many_arguments,
     reason = "Recursive fn requires passing state through multiple levels"
 )]
 pub(super) fn resolve_conflict(
+    source: &Path,
+    dest_path: &Path,
+    incoming: IncomingItem,
+    config: &WriteOperationConfig,
+    events: &dyn OperationEventSink,
+    operation_id: &str,
+    state: &Arc<WriteOperationState>,
+    apply_to_all_resolution: &mut ApplyToAll,
+) -> Result<Option<ResolvedDestination>, WriteOperationError> {
+    let resolved = decide_conflict(
+        source,
+        dest_path,
+        incoming,
+        config,
+        events,
+        operation_id,
+        state,
+        apply_to_all_resolution,
+    );
+    if matches!(resolved, Ok(None)) {
+        state.skips.record(
+            crate::wire_paths::engine_text(source),
+            local_destination_entry(state.scope().host(), dest_path),
+        );
+    }
+    resolved
+}
+
+/// [`resolve_conflict`]'s decision, before the skip list hears of it.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Recursive fn requires passing state through multiple levels"
+)]
+fn decide_conflict(
     source: &Path,
     dest_path: &Path,
     incoming: IncomingItem,
@@ -420,6 +486,7 @@ pub(super) fn resolve_conflict(
         state.expected_targets.is_none(),
         "the local engine runs no target binding"
     );
+    let resolution = without_a_person(state, resolution);
 
     match resolution {
         ConflictResolution::Stop => {

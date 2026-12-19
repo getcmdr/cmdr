@@ -1398,8 +1398,10 @@ dependencies = [
  "bytes",
  "cmdr-about",
  "cmdr-adb",
+ "cmdr-agent-tools",
  "cmdr-archive",
  "cmdr-brief-columns",
+ "cmdr-cli",
  "cmdr-collation",
  "cmdr-fs",
  "cmdr-fsevent-stream",
@@ -1561,6 +1563,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "cmdr-agent-tools"
+version = "0.0.0"
+dependencies = [
+ "cmdr-fs",
+ "cmdr-index",
+ "cmdr-operation-log",
+ "cmdr-operations",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "specta",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "cmdr-archive"
 version = "0.0.0"
 dependencies = [
@@ -1611,6 +1631,18 @@ dependencies = [
  "log",
  "serde",
  "specta",
+]
+
+[[package]]
+name = "cmdr-cli"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

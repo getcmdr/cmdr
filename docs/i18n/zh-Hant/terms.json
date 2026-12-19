@@ -2008,7 +2008,15 @@
     ],
     "chosen": "圖像",
     "confidence": "high",
-    "sources": "AP-TW Finder (圖像 / 列表 / 直欄; 圖像顯示方式)"
+    "sources": "AP-TW Finder (圖像 / 列表 / 直欄; 圖像顯示方式)",
+    "windows": {
+      "chosen": "圖示",
+      "note": "Windows names an icon 圖示 (MS TBX icon → 圖示, HKG, TWN); main.backgroundClose.body's windows branch"
+    },
+    "other": {
+      "chosen": "圖示",
+      "note": "The Linux desktops say 圖示 (Thunar _Icon: → 圖示(_I), Nautilus 圖示檢視, KDE kwalletd6 系統匣中顯示圖示); main.backgroundClose.body's other branch"
+    }
   },
   "image": {
     "avoid": [
@@ -2762,7 +2770,7 @@
     "sources": "AP-TW = AP-HK (AirPortSettings placeholder.notfound, MainMenu 100386.title)"
   },
   "note": {
-    "accept": ["筆記", "留言", "記下"],
+    "accept": ["筆記", "留言", "記下", "提醒"],
     "chosen": "備註",
     "confidence": "high",
     "exceptions": {
@@ -2770,7 +2778,7 @@
       "feedback.sentWithoutLogsToast": "Opens with feedback.sentToast verbatim (我們每一則都會讀), as its English does.",
       "ai.cloudConsent.askCmdr.protectedContents": "Notes is the Apple app: its own name 備忘錄 (macOS Notes.app, zh_TW CFBundleName)."
     },
-    "forms": "a note on an error report → 備註; Ask Cmdr’s saved notes → 筆記; the feedback message → 留言",
+    "forms": "a note on an error report → 備註; Ask Cmdr’s saved notes → 筆記; the feedback message → 留言; a one-time notice Cmdr shows (the “keeps running” note, the approval note) → 提醒 (settings.behavior.backgroundCloseSheetShown.*, settings.suggestedOps.suppressApprovalNotice.label 同意提醒)",
     "sources": "MS (note → 備註, user-entered text); catalog errorReporter.dialog.noteLabel"
   },
   "notification": {
@@ -5160,5 +5168,18 @@
     "confidence": "high",
     "forms": "in the cloud → 在雲端 / 存放在雲端; from the cloud → 從雲端",
     "sources": "macOS zh-TW Finder (在雲端儲存, 雲端儲存空間, 雲端服務); Microsoft TBX 雲端; Dolphin 雲端"
+  },
+  "chip": {
+    "chosen": "標記",
+    "accept": ["篩選條件"],
+    "forms": "a badge on a row (the repository chip) → 標記 (顯示存放庫標記); a toggle chip that narrows a list (the AI activity filters) → 篩選條件 (activity.emptyFiltered.body)",
+    "confidence": "tentative",
+    "sources": "catalog settings.fileExplorer.git.showRepoChip.label 顯示存放庫標記, errors.git.notARepo.suggestion; no pile hit (MS chip → 晶片, the hardware sense)"
+  },
+  "interrupted": {
+    "chosen": "中斷",
+    "forms": "a status tag → 已中斷 (activity.proposal.interrupted); an error title → 操作被中斷 (errors.listing.interrupted.title)",
+    "confidence": "high",
+    "sources": "AP-TW AppKit Common 連線中斷; catalog errors.listing.interrupted.*, errors.listing.connectionDropped.title"
   }
 }

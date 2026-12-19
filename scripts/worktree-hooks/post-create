@@ -4,17 +4,14 @@
 # the check runner. Contract: `CLAUDE.md` here.
 #
 # Cmdr: copies the translator screenshots in from the main clone's store
-# (gitignored PNGs, `apps/desktop/scripts/screenshot-store.ts`), then seeds the
-# new worktree's Linux target volume (the `clippy-linux` and
-# `rust-tests-linux` lanes' build cache) with a copy-on-write clone of the main
-# clone's, so its first Linux run starts warm. No main-clone volume, no Docker,
-# or no Go: one line (or none) and exit 0.
+# (gitignored PNGs, `apps/desktop/scripts/screenshot-store.ts`). It doesn't touch
+# the Linux lanes' target volume: a worktree's first Linux lane run seeds its own
+# (`scripts/check/checks/desktop-rust-linux-cache-handoff.go`), so a worktree that
+# never runs one costs no volume.
 set -uo pipefail
 
 [ $# -eq 2 ] || { echo "usage: post-create <worktree> <main-clone>" >&2; exit 2; }
-# Absolute before the `cd` below, which would otherwise re-root a relative path.
 worktree="$(cd "$1" && pwd)" && main_clone="$(cd "$2" && pwd)" || exit 2
-check_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../check" && pwd)"
 
 # APFS clones, so ~300 images cost nothing; a plain copy where the volume can't clone.
 shots="apps/desktop/src/lib/intl/messages/screenshots"
@@ -23,6 +20,3 @@ if compgen -G "$main_clone/$shots/*.png" >/dev/null && [ -d "$worktree/$shots" ]
     || cp "$main_clone/$shots/"*.png "$worktree/$shots/" \
     || echo "screenshots: couldn't copy the translator images in"
 fi
-
-command -v go >/dev/null 2>&1 || { echo "linux cache: no Go on PATH, so no seed"; exit 0; }
-cd "$check_dir" && exec go run ./linux-cache seed "$worktree" "$main_clone"

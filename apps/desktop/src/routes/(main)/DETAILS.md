@@ -236,18 +236,23 @@ the answer is the same whichever road a command came in by.
 
 - **Each road has its own dispatcher**, bound once in `+page.svelte` (`dispatchers`, typed
   `Record<DispatchSource, CommandDispatcher>`, so a new road doesn't compile until it's wired). That's how the core
-  knows the source, which both the gate and the cross-source dedup read. The menu road also carries the Dock menu, other
-  windows' `execute-command` emits, `view-mode-changed`, and `menu-sort`. An `execute-command` whose `road` is
-  `contextMenu` (a right-click row with an id the bar doesn't share, today "Tell me about this") takes the `contextMenu`
-  road: a single gesture, so it skips the keyboard+menu dedup and the menu claims, and the text-field gate lets it
-  through like the palette. One whose `road` is `barClick` (a row clicked on a bar the page draws, off macOS) takes the
-  `barClick` road the same way: a click, never a key (`listener-setup.ts`'s `dispatcherForRoad`).
+  knows the source, which the gates, the cross-source dedup, and the usage count read (`command-usage.ts`, after the
+  gates, so it counts only what ran: `analytics/DETAILS.md` § How each command was triggered). Every `execute-command`
+  names its `road`, and `listener-setup.ts`'s `dispatcherForRoad` maps it: `menuBar` (a native bar's click or
+  accelerator, a page bar's key) takes the menu road, which also carries `view-mode-changed` and `menu-sort`;
+  `contextMenu` (a right-click row: every command row has its own id), `dock` (the Dock menu, Windows' jump list), and
+  `otherWindow` (the settings window's License section) are single clicks, so they skip the keyboard+menu dedup and the
+  menu claims, and the text-field gate lets them through like the palette; `barClick` (a row clicked on a bar the page
+  draws, off macOS) takes its road the same way, a click and never a key; `mcp` (the `dialog` tool's opens) takes MCP's,
+  whose rejection the listener logs, since nobody awaits it there.
 - **MCP is exempt**, so every MCP pane command (`select_volume`, `select`, `move_cursor`, `sort`, and the rest) runs
   behind an open dialog. Only the tools that start a file operation refuse, in Rust before they dispatch, with a typed
   `data.blockingDialog` (`#lib/file-explorer/pane/DETAILS.md` § "The operation-start gate"), and `dialog.confirm` acts
   on the open dialog itself. A refusal from this gate would be silent, so the agent would wait out its round-trip budget
   or read it as success. Pane changes behind a copy, move, or delete confirmation can't change what it acts on: the
-  dialog confirms the `sourcePaths` it opened with (`dialog-state.svelte.ts`).
+  dialog confirms the `sourcePaths` it opened with (`dialog-state.svelte.ts`). The `dialog` tool's About and onboarding
+  opens refuse in Rust too while another soft dialog is up (`tools/actions/dialogs.rs`'s `refuse_behind_open_dialog`),
+  where this gate would have kept them off a person's own pick.
 - **The palette never blocks its own rows** (it closes on the way to the handler); every other road counts it as in the
   way.
 - **The keydown resolver asks the gate too**, before claiming a key. A key the core would refuse stays unclaimed, so Tab

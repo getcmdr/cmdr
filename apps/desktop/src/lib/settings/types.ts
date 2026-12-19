@@ -867,6 +867,8 @@ export interface SettingsValues {
 
   // Search
   'search.autoApply': boolean
+  'behavior.keepRunningInBackground': boolean
+  'behavior.backgroundCloseSheetShown': boolean
   'search.recentSearches.maxCount': number
 
   // Selection

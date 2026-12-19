@@ -1,6 +1,6 @@
 <script lang="ts">
     // The status-corner indicator for the proactive agent: a wake thinking right now (with a way
-    // in and a way to stop it), or the gate standing between the agent and noticing anything.
+    // in, a way to the AI activity window, and a way to stop it), or the gate standing between the agent and noticing anything.
     //
     // A plain inline box, because the corner owns placement (`status-corner/CLAUDE.md`). It reads
     // module `$state` and opens no subscription of its own: `wake-indicator.svelte.ts` holds the
@@ -44,6 +44,12 @@
         await openSettingsWindow('wake-indicator', ['AI', 'Provider'])
     }
 
+    /** Lazy for the same reason as the settings opener above. */
+    async function openActivity(): Promise<void> {
+        const { openActivityWindow } = await import('#lib/activity/activity-window.js')
+        await openActivityWindow()
+    }
+
     function warn(what: string): (error: unknown) => void {
         return (error: unknown) => {
             log.warn('{what} from the wake indicator failed: {error}', { what, error })
@@ -60,6 +66,15 @@
             aria-label={tString('askCmdr.wake.thinking')}
         >
             <Icon name="bot" size={14} />
+        </button>
+        <!-- Where this wake's reads and its decision land, for a look while it runs or after. -->
+        <button
+            class="glyph"
+            onclick={() => void openActivity().catch(warn('opening the AI activity window'))}
+            use:tooltip={tString('askCmdr.wake.activity')}
+            aria-label={tString('askCmdr.wake.activity')}
+        >
+            <Icon name="history" size={13} />
         </button>
         <button
             class="glyph stop"

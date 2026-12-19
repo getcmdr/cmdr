@@ -184,6 +184,17 @@ impl ToolCtx {
         }
     }
 
+    /// An outside client on the agent socket (`cmdr mcp`): today's rule off direct mode, whatever
+    /// the environment says, until grants give it a caller of its own (getcmdr/cmdr#1994).
+    pub fn over_the_socket(cancel: CancellationToken) -> Self {
+        Self {
+            caller: Caller::External { direct: false },
+            cancel,
+            conversation_id: None,
+            asked: None,
+        }
+    }
+
     /// `payload`, an object, plus what the frontend needs to know about who's asking: `initiator`
     /// rides through to the operation log, and `guard` decides whether what opens must arm first.
     pub fn stamp(&self, mut payload: Value) -> Value {

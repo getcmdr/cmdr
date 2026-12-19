@@ -1,6 +1,8 @@
 //! The app's answers to the engine's two sink seams: each event becomes a Tauri
 //! event (wrapped for the wire, `wire.rs`), and a terminal one carries its app
-//! side effects first (`terminal_effects.rs`).
+//! side effects first (`terminal_effects.rs`). A question an operation parks on
+//! (a clash, sources gone, Locked items) also bumps the terminal ring's change
+//! signal, which a waiting `operation_status` sleeps on.
 //!
 //! Built at the IPC edge, one per operation or preview, and handed to the
 //! engine; the engine never builds one itself.
@@ -72,6 +74,7 @@ impl OperationEventSink for TauriEventSink {
     fn emit_progress(&self, event: WriteProgressEvent) {
         self.flush_items();
         crate::shell_progress::note_progress(&self.app, &event);
+        crate::background::tray::note_progress(&self.app, &event);
         let _ = wire::WriteProgress(event).emit(&self.app);
     }
     fn emit_complete(&self, event: WriteCompleteEvent) {
@@ -107,6 +110,8 @@ impl OperationEventSink for TauriEventSink {
     fn emit_conflict(&self, event: ArmedConflict) {
         self.flush_items();
         let _ = wire::WriteConflict(event.into_event()).emit(&self.app);
+        // Parked on a question: a waiting `operation_status` wakes and reads it.
+        crate::ui_state::terminal_ops::note_parked();
     }
     fn emit_conflict_resolved(&self, event: WriteConflictResolvedEvent) {
         self.flush_items();
@@ -128,10 +133,12 @@ impl OperationEventSink for TauriEventSink {
     fn emit_sources_gone(&self, event: WriteSourcesGoneEvent) {
         self.flush_items();
         let _ = wire::WriteSourcesGone(event).emit(&self.app);
+        crate::ui_state::terminal_ops::note_parked();
     }
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         self.flush_items();
         let _ = wire::WriteLockedSources(event).emit(&self.app);
+        crate::ui_state::terminal_ops::note_parked();
     }
     fn emit_scan_progress(&self, event: ScanProgressEvent) {
         self.flush_items();

@@ -35,6 +35,7 @@ fn publish_local_preview(engine: &TestOperations, preview_id: &str, sources: &[P
     let sidecars = cmdr_fs::apple_double::SidecarRule::new();
     let ctx: WalkContext<'_, String> = WalkContext {
         listings: engine.host().listings(),
+        protected: None,
         park_while_paused: &|| {},
         progress_interval: Duration::from_secs(3600),
         is_cancelled: &|| false,

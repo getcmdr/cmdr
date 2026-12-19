@@ -6,11 +6,11 @@ a project can warm or hand back its own caches without the scripts knowing anyth
 ## Module map
 
 - `pre-create`: refuses a new worktree while the disk has under 70 GiB free (`--force` warns and allows).
-- `post-create`: copies the translator screenshots in from the main clone (`apps/desktop/scripts/screenshot-store.ts`),
-  then seeds the new worktree's Linux target volume from the main clone's.
-- `pre-remove`: promotes a merged worktree's Linux target volume to the main clone's.
-- The Linux-volume parts of both sweep the copy on the way (`scripts/check/targetsweep/`) and are thin wrappers over
-  `go run ./linux-cache` in `scripts/check/`; the logic is `scripts/check/linux-cache/handoff.go`.
+- `post-create`: copies the translator screenshots in from the main clone (`apps/desktop/scripts/screenshot-store.ts`).
+  ❌ No Linux volume seed here: a worktree's first Linux lane run seeds its own, so idle worktrees cost no volume.
+- `pre-remove`: promotes a merged worktree's Linux target volume to the main clone's, sweeping the copy on the way
+  (`scripts/check/targetsweep/`); a thin wrapper over `go run ./linux-cache` in `scripts/check/`, whose logic is
+  `scripts/check/linux-cache/handoff.go`.
 
 ## The contract
 
@@ -34,7 +34,7 @@ a project can warm or hand back its own caches without the scripts knowing anyth
 - **Copies are btrfs reflinks** (15 GB in ~1 s, ~0 new disk). ❌ Don't fall back to a plain copy: it'd put minutes of
   I/O in a hook.
 - **The sweep trusts the Linux lanes' records.** A new Linux-container cargo lane records through `recordedCargoScript`
-  and joins `targetsweep.Lanes`, or a seed deletes its units as dead. Rules and guards:
+  and joins `targetsweep.Lanes`, or a handoff deletes its units as dead. Rules and guards:
   `scripts/check/checks/DETAILS.md` § "The target volume sweeps itself".
 
 Why the design, races, and measurements: `DETAILS.md`.

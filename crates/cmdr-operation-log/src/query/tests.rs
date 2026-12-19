@@ -386,6 +386,51 @@ fn recent_paging_is_stable() {
     writer.shutdown();
 }
 
+/// The activity view's feed: only the named initiators, newest first, keyset-paged so two pages
+/// cover every op once even when two share a start second.
+#[test]
+fn operations_started_by_filters_initiators_and_pages_by_keyset() {
+    let (store, writer, _dir) = fresh();
+    let ops = [
+        ("op-a", Initiator::Agent, 1),
+        ("op-b", Initiator::User, 2),
+        ("op-c", Initiator::AiClient, 2),
+        ("op-d", Initiator::Agent, 2),
+        ("op-e", Initiator::AgentEdited, 3),
+    ];
+    for (id, initiator, at) in ops {
+        journal_op(
+            &writer,
+            id,
+            OpKind::Copy,
+            initiator,
+            at,
+            at + 1,
+            SearchCoverage::Full,
+            None,
+            vec![],
+        );
+    }
+    let agents = [Initiator::Agent, Initiator::AgentEdited, Initiator::AiClient];
+    let first = operations_started_by(store.conn(), &agents, None, 2).expect("first");
+    let ids: Vec<&str> = first.iter().map(|o| o.op_id.as_str()).collect();
+    assert_eq!(ids, ["op-e", "op-d"]);
+    let last = first.last().expect("an op");
+    let rest = operations_started_by(store.conn(), &agents, Some((last.started_at, &last.op_id)), 10).expect("rest");
+    let ids: Vec<&str> = rest.iter().map(|o| o.op_id.as_str()).collect();
+    assert_eq!(ids, ["op-c", "op-a"]);
+
+    let before_two = operations_started_by(store.conn(), &agents, Some((2, "")), 10).expect("before 2");
+    let ids: Vec<&str> = before_two.iter().map(|o| o.op_id.as_str()).collect();
+    assert_eq!(ids, ["op-a"]);
+    assert!(
+        operations_started_by(store.conn(), &[], None, 10)
+            .expect("none")
+            .is_empty()
+    );
+    writer.shutdown();
+}
+
 /// Every operation the read API hands out says what reverses it, so a surface
 /// watching a rollback can name the operation to pause or cancel without a
 /// second round trip. The newest inverse wins: an operation reversed, stopped

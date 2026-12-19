@@ -14,18 +14,17 @@
 //! side-effect-free.
 
 use super::analytics::emit_completion_analytics;
-use crate::ui_state::terminal_ops::{self, TerminalStatus};
+use crate::ui_state::terminal_ops;
+use cmdr_agent_tools::{SettledEnding, SettledOp};
 use cmdr_operation_log::types::OperationId;
-use cmdr_operations::{
-    Operations, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationType, WriteSettledEvent,
-};
+use cmdr_operations::{Operations, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteSettledEvent};
 
 /// The app side effects a terminal event can carry, one method each.
 pub(crate) trait TerminalEffects {
     /// PII-free completion analytics for a progressed op.
     fn completion_analytics(&self, event: &WriteCompleteEvent);
-    /// MCP's terminal ring, which its `await operation_complete` reads.
-    fn record_terminal(&self, operation_id: &str, operation_type: WriteOperationType, status: TerminalStatus);
+    /// MCP's terminal ring, which `await operation_complete` and `operation_status` read.
+    fn record_terminal(&self, operation_id: &str, outcome: SettledOp);
     /// The one log line that keeps a failure's technical reason.
     fn warn_failure(&self, event: &WriteErrorEvent);
     /// The manager's out-of-band failure list.
@@ -50,8 +49,8 @@ impl TerminalEffects for AppTerminalEffects<'_> {
         emit_completion_analytics(event);
     }
 
-    fn record_terminal(&self, operation_id: &str, operation_type: WriteOperationType, status: TerminalStatus) {
-        terminal_ops::record(operation_id, operation_type, status);
+    fn record_terminal(&self, operation_id: &str, outcome: SettledOp) {
+        terminal_ops::record(operation_id, outcome);
     }
 
     fn warn_failure(&self, event: &WriteErrorEvent) {
@@ -127,7 +126,17 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
     // Recorded for MCP before the frontend event fires (the emit-site pattern
     // `listing_errors` uses), since the manager removes the op before
     // `operations-changed` could carry a terminal status.
-    fx.record_terminal(&event.operation_id, event.operation_type, TerminalStatus::Completed);
+    fx.record_terminal(
+        &event.operation_id,
+        SettledOp {
+            operation_type: event.operation_type,
+            ending: SettledEnding::Completed,
+            files_done: Some(event.files_processed as u64),
+            files_skipped: Some(event.files_skipped as u64),
+            bytes_done: Some(event.bytes_processed),
+            error: None,
+        },
+    );
     // The copy out of a promised drop's folder is done with it.
     fx.release_drop_folder(&event.operation_id);
     // A paste of an Explorer cut tells Explorer, off this thread.
@@ -137,7 +146,17 @@ pub(crate) fn complete(fx: &impl TerminalEffects, event: WriteCompleteEvent, emi
 
 /// `write-cancelled`: the ring, the drop-folder release, the clipboard cut forgotten, then the emit.
 pub(crate) fn cancelled(fx: &impl TerminalEffects, event: WriteCancelledEvent, emit: impl FnOnce(WriteCancelledEvent)) {
-    fx.record_terminal(&event.operation_id, event.operation_type, TerminalStatus::Cancelled);
+    fx.record_terminal(
+        &event.operation_id,
+        SettledOp {
+            operation_type: event.operation_type,
+            ending: SettledEnding::Cancelled,
+            files_done: Some(event.files_processed as u64),
+            files_skipped: None,
+            bytes_done: None,
+            error: None,
+        },
+    );
     fx.release_drop_folder(&event.operation_id);
     fx.settle_clipboard_cut(&event.operation_id, false);
     emit(event);
@@ -146,7 +165,19 @@ pub(crate) fn cancelled(fx: &impl TerminalEffects, event: WriteCancelledEvent, e
 /// `write-error`: the ring, the `warn!`, the retained failure, the clipboard cut forgotten, then
 /// the emit. A failed copy KEEPS its drop folder, so the error dialog's Retry still finds the files.
 pub(crate) fn error(fx: &impl TerminalEffects, event: WriteErrorEvent, emit: impl FnOnce(WriteErrorEvent)) {
-    fx.record_terminal(&event.operation_id, event.operation_type, TerminalStatus::Failed);
+    // How far it got, when it measured anything before it stopped.
+    let stop = event.progress_at_stop.as_ref();
+    fx.record_terminal(
+        &event.operation_id,
+        SettledOp {
+            operation_type: event.operation_type,
+            ending: SettledEnding::Failed,
+            files_done: stop.map(|at| u64::from(at.files_done)),
+            files_skipped: None,
+            bytes_done: stop.map(|at| at.bytes_done),
+            error: Some(event.error.clone()),
+        },
+    );
     fx.settle_clipboard_cut(&event.operation_id, false);
     fx.warn_failure(&event);
     // Retained so the failure outlives the record the manager is about to

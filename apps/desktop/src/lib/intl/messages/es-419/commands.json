@@ -187,6 +187,10 @@
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "121ceeb"
   },
+  "commands.activityShow.description": "Muestra lo que Ask Cmdr y otras apps de IA leyeron, sugirieron y cambiaron",
+  "@commands.activityShow.description": {
+    "sourceHash": "15a6cd4"
+  },
   "commands.handler.viewDebugLog.disabled": "{platform, select, windows {El almacenamiento de registros está desactivado. Pon un límite de espacio en disco mayor que 0 en Configuración > Avanzado y reinicia Cmdr para ver el registro de depuración.} linuxGnome {El almacenamiento de registros está desactivado. Pon un límite de espacio en disco mayor que 0 en Preferencias > Avanzado y reinicia Cmdr para ver el registro de depuración.} linuxKde {El almacenamiento de registros está desactivado. Pon un límite de espacio en disco mayor que 0 en Configurar Cmdr > Avanzado y reinicia Cmdr para ver el registro de depuración.} other {El almacenamiento de registros está desactivado. Pon un límite de espacio en disco mayor que 0 en Configuración > Avanzado y reinicia Cmdr para ver el registro de depuración.}}",
   "@commands.handler.viewDebugLog.disabled": {
     "sourceHash": "3185a96"

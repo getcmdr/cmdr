@@ -33,6 +33,10 @@
           "payload": {
             "operationId": "<volatile>",
             "operationType": "move",
+            "skipped": {
+              "items": [],
+              "total": 0
+            },
             "volumeId": "Test root"
           }
         }

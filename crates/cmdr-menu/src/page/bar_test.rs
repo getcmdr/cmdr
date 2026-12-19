@@ -101,6 +101,7 @@ menu menu_view menu.bar.view
   item queue_show menu.view.operationQueue [Ctrl+Shift+Q|Control+Shift+Q]
   item operation_log menu.view.operationLog [Ctrl+Shift+L|Control+Shift+L]
   item suggested_ops menu.view.suggestedOps
+  item ai_activity menu.view.aiActivity
   item ask_cmdr menu.view.askCmdr [Ctrl+Shift+K|Control+Shift+K]
 menu menu_go menu.bar.go
   item go_back menu.go.back [Alt+←|Alt+ArrowLeft]

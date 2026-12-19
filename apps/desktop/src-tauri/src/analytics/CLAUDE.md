@@ -12,6 +12,7 @@ stores in D1. Neither the app nor the Worker sends them to a third party. Instal
 - `spool.rs`: the JSONL event spool (append, batch, acknowledge, cap).
 - `first_index.rs`: what a phased first index delivers, off the event stream.
 - `session.rs`: the session-length ladder; ❌ no `app_quit` (a crash can't report).
+- `command_tally.rs`: how commands were triggered, as `command_used` counts.
 - `events.rs`: the `capture` path (validate, timestamp, spool) and the debug-build PII net.
 - `volume_sink.rs`: `SpooledVolumeAnalytics`, the storage backends' counter seam, feeding `capture`.
 - `config_shape.rs`: the config-shape builder and `CATEGORICAL_STRING_KEYS` allowlist (the ONE place the PII-free rule
@@ -49,5 +50,5 @@ stores in D1. Neither the app nor the Worker sends them to a third party. Instal
 - **Name events after the UI**: user-facing vocabulary (`pane_navigated`, `search_used`), categorical props
   (`volume_kind`, `mode`). The set is OPEN; a count goes through `item_count_bucket`.
 
-Wiring, id storage, the heartbeat's schedule and payload, the spool, the event set, and the first-index events:
-`DETAILS.md`. Read it before any non-trivial work here: editing, planning, reorganizing, or advising.
+Wiring, id storage, the heartbeat, the spool, and the event set: `DETAILS.md`. Read it before any non-trivial work
+here: editing, planning, reorganizing, or advising.

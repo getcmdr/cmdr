@@ -206,10 +206,11 @@ fn fill_slot<R: Runtime>(
     Ok(())
 }
 
-/// A plain item from a crate table row, `(id, catalog key)`.
+/// A plain item from a crate table row, `(id, catalog key)`, with the id a context row gets
+/// (`row_id`: a bar command's row says it came from a right-click).
 #[cfg(target_os = "macos")]
 fn item<R: Runtime>(app: &AppHandle<R>, (id, key): (&str, &str)) -> tauri::Result<MenuItem<R>> {
-    MenuItem::with_id(app, id, menu_t(key), true, None::<&str>)
+    MenuItem::with_id(app, cmdr_menu::context::row_id(id), menu_t(key), true, None::<&str>)
 }
 
 /// Appends a separator and every item of a group whose fact is still out, for the live menu

@@ -331,6 +331,10 @@
   "@menu.view.suggestedOps": {
     "sourceHash": "1a1f5b9"
   },
+  "menu.view.aiActivity": "AI 活动",
+  "@menu.view.aiActivity": {
+    "sourceHash": "004ebca"
+  },
   "menu.view.askCmdr": "Ask Cmdr",
   "@menu.view.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -859,5 +863,78 @@
   "menu.queue.rollback": "回滚…",
   "@menu.queue.rollback": {
     "sourceHash": "3a943f5"
+  },
+  "menu.tray.noTransfers": "没有正在进行的传输",
+  "@menu.tray.noTransfers": {
+    "sourceHash": "6221aed"
+  },
+  "menu.tray.transfer.copyTo": "正在拷贝到“{destination}”",
+  "@menu.tray.transfer.copyTo": {
+    "sourceHash": "53bd523"
+  },
+  "menu.tray.transfer.copy": "正在拷贝",
+  "@menu.tray.transfer.copy": {
+    "sourceHash": "82bc68a"
+  },
+  "menu.tray.transfer.moveTo": "正在移动到“{destination}”",
+  "@menu.tray.transfer.moveTo": {
+    "sourceHash": "9a6528e"
+  },
+  "menu.tray.transfer.move": "正在移动",
+  "@menu.tray.transfer.move": {
+    "sourceHash": "8dac743"
+  },
+  "menu.tray.transfer.compressTo": "正在压缩到“{destination}”",
+  "@menu.tray.transfer.compressTo": {
+    "sourceHash": "8acc48b"
+  },
+  "menu.tray.transfer.compress": "正在压缩",
+  "@menu.tray.transfer.compress": {
+    "sourceHash": "c4c202f"
+  },
+  "menu.tray.transfer.delete": "正在删除",
+  "@menu.tray.transfer.delete": {
+    "sourceHash": "21ed2f9"
+  },
+  "menu.tray.transfer.trash": "{platform, select, windows {正在移到回收站} other {正在移到废纸篓}}",
+  "@menu.tray.transfer.trash": {
+    "sourceHash": "2be74c8"
+  },
+  "menu.tray.transfer.archiveEdit": "正在更新压缩文件",
+  "@menu.tray.transfer.archiveEdit": {
+    "sourceHash": "6dffa94"
+  },
+  "menu.tray.transfer.tag": "正在更改标签",
+  "@menu.tray.transfer.tag": {
+    "sourceHash": "246884b"
+  },
+  "menu.tray.transfer.sync": "正在同步文件夹",
+  "@menu.tray.transfer.sync": {
+    "sourceHash": "530b68b"
+  },
+  "menu.tray.transfer.attributes": "正在更改属性",
+  "@menu.tray.transfer.attributes": {
+    "sourceHash": "8625d67"
+  },
+  "menu.tray.transferProgress": "{label} · {percent}%",
+  "@menu.tray.transferProgress": {
+    "sourceHash": "5e73dc0",
+    "sameAsSourceJustification": "Placeholders, a middle dot, and the percent sign only; zh writes % with no space (style.md § Numbers and plurals), so the English frame is already right."
+  },
+  "menu.tray.transferPaused": "{label} · 已暂停",
+  "@menu.tray.transferPaused": {
+    "sourceHash": "9416693"
+  },
+  "menu.tray.transferWaiting": "{label} · 等待中",
+  "@menu.tray.transferWaiting": {
+    "sourceHash": "0f64e8b"
+  },
+  "menu.tray.moreTransfers": "还有 {count} 项…",
+  "@menu.tray.moreTransfers": {
+    "sourceHash": "8da7c46"
+  },
+  "menu.tray.quit": "{platform, select, windows {退出 Cmdr} other {退出 Cmdr}}",
+  "@menu.tray.quit": {
+    "sourceHash": "af7cf85"
   }
 }

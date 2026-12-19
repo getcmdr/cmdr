@@ -680,7 +680,7 @@ pub(crate) async fn run(params: &Value) -> Result<InspectResult, ToolError> {
     // Facts only for a `missing` row to classify, so a call that found every file
     // pays nothing for placement.
     let facts = match needs_facts(&rows) {
-        true => Some(crate::location::resolve::VolumeFacts::now().await),
+        true => Some(crate::location::facts::now().await),
         false => None,
     };
     Ok(shape_ok(&paths, place_rows(rows, facts.as_ref(), &registry_owner)))

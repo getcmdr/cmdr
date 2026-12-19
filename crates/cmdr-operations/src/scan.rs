@@ -19,7 +19,7 @@ use super::mount_boundary::refused_at;
 use super::scan_walker::{WalkContext, walk_dir_recursive};
 use super::state::{ScanResult, WriteOperationState};
 use super::types::{
-    MountedVolumeAction, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
+    MountedVolumeAction, SkipCause, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
 };
 
 /// Scans source paths recursively, returns file list and totals.
@@ -94,9 +94,30 @@ fn scan_sources_internal(
     let pause = super::scan_bridge::ScanPause::for_operation(Arc::clone(state));
     let sidecars = cmdr_fs::apple_double::SidecarRule::new();
     let refuse_mounted_volume = |path: &Path| refused_at(path, MountedVolumeAction::Delete);
+    // An agent's copy leaves out what the host protects, each named in its skip
+    // list (`WriteOperationState::protected`).
+    let leave_out_protected = |path: &Path, is_directory: bool| {
+        let Some(protected) = state.protected.as_deref() else {
+            return false;
+        };
+        let Ok(app) = crate::wire_paths::engine_app(path) else {
+            return false;
+        };
+        let left_out = protected.is_protected(&app, is_directory);
+        if left_out {
+            state
+                .skips
+                .record(crate::wire_paths::engine_text(path), SkipCause::Protected);
+        }
+        left_out
+    };
     let ctx = WalkContext {
         sidecars: &sidecars,
         os_junk: state.os_junk,
+        protected: state
+            .protected
+            .is_some()
+            .then_some(&leave_out_protected as &dyn Fn(&Path, bool) -> bool),
         progress_interval,
         is_cancelled: &|| state.intent().is_cancelled(),
         park_while_paused: &|| pause.park_while_paused(),

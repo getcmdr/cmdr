@@ -7,6 +7,7 @@
 //!   them (one row's `MessageView` is `agent::chat::message_view`'s, re-exported).
 //! - [`chat`]: send + cancel — the send gate (Ask Cmdr's switch, then the slot), the envelope
 //!   snapshot, the cancel registry, and the `Channel` bridge.
+//! - [`activity`]: the activity window's merged page (`crate::agent::activity`).
 //! - [`attachments`]: resolving what the user attached, by reference only.
 //! - [`bulk_rename`]: review and apply a server-owned rename proposal.
 //! - [`conversations`]: thread history (read, list, search, rename, archive).
@@ -25,6 +26,7 @@
 //! command opens a short-lived connection off the IPC thread through them, so a missing
 //! store degrades to an empty result instead of a failure.
 
+mod activity;
 mod attachments;
 mod bulk_rename;
 mod chat;
@@ -44,6 +46,7 @@ mod wake;
 // every command by its `crate::commands::agent::<name>` path,
 // and a named re-export would leave those hidden items behind. Same pattern as
 // `commands/file_system/mod.rs`.
+pub use activity::*;
 pub use attachments::*;
 pub use bulk_rename::*;
 pub use chat::*;

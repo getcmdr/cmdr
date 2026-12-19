@@ -203,6 +203,9 @@ impl Access {
 ///   family, which routes several tools through one handler by passing the tool name as a literal.
 /// - `ctx_params` — `handler(app, ctx, params).await`, for a tool that needs to know who's calling:
 ///   the [`ToolCtx`](super::policy::ToolCtx) with its caller, cancel token, and thread.
+/// - `host_params` — `handler(&host, &call, params).await` for a `cmdr-agent-tools` handler: the
+///   app's `Host` and the call's `CallCtx` from [`hosted`](super::hosted), and the crate's answer
+///   mapped back to a `ToolResult` there.
 ///
 /// Sync arms deliberately don't `.await` (the handlers are sync), matching the hand-written
 /// dispatch this replaced.
@@ -477,4 +480,7 @@ macro_rules! mcp_tools {
     (@call nav             $p:path, $name:literal, $app:ident, $ctx:ident, $params:ident) => { $p($app, $name).await };
     (@call nav_params      $p:path, $name:literal, $app:ident, $ctx:ident, $params:ident) => { $p($app, $name, $params).await };
     (@call ctx_params      $p:path, $name:literal, $app:ident, $ctx:ident, $params:ident) => { $p($app, $ctx, $params).await };
+    (@call host_params     $p:path, $name:literal, $app:ident, $ctx:ident, $params:ident) => {
+        super::hosted::tool_result($p(&super::hosted::host($app), &super::hosted::call_ctx($ctx), $params).await)
+    };
 }

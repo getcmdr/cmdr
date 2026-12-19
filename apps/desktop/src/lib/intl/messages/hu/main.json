@@ -282,5 +282,21 @@
   "main.cliCommand.adminPromptUninstall": "A Cmdr el szeretné távolítani a „cmdr” parancsot a /usr/local/bin mappából.",
   "@main.cliCommand.adminPromptUninstall": {
     "sourceHash": "df420ea"
+  },
+  "main.backgroundClose.title": "{platform, select, macos {A Cmdr tovább fut a menüsorban} windows {A Cmdr tovább fut az értesítési területen} other {A Cmdr tovább fut a rendszertálcán}}",
+  "@main.backgroundClose.title": {
+    "sourceHash": "392c177"
+  },
+  "main.backgroundClose.body": "{platform, select, macos {Az átvitelek és az indexelés folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára a menüsorban. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a ⌘Q billentyűkombinációt.} windows {Az átvitelek és az indexelés folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára az értesítési területen. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a Ctrl+Q billentyűkombinációt.} other {Az átvitelek és az indexelés folytatódnak. A Cmdr újbóli megnyitásához kattints az ikonjára a rendszertálcán. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a Ctrl+Q billentyűkombinációt.}}",
+  "@main.backgroundClose.body": {
+    "sourceHash": "7883cc6"
+  },
+  "main.backgroundClose.gotIt": "Értem",
+  "@main.backgroundClose.gotIt": {
+    "sourceHash": "5ad3dbd"
+  },
+  "main.backgroundClose.quit": "{platform, select, windows {Kilépés a Cmdrből} other {Kilépés a Cmdrből}}",
+  "@main.backgroundClose.quit": {
+    "sourceHash": "af7cf85"
   }
 }

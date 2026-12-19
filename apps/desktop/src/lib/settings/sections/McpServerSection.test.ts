@@ -19,10 +19,17 @@ const settingsState = {
 const tauriState = {
   running: false as boolean,
   actualPort: null as number | null,
+  httpDoor: true as boolean,
 }
 // Captured `onSpecificSettingChange` callbacks, keyed by setting id, so tests can simulate
 // a user editing the port or flipping the enabled toggle (the component reacts to these).
-const settingChangeCallbacks = new Map<string, (value: unknown) => void>()
+// Every subscriber per id: the port row's own input subscribes too, and it may mount after
+// the section once the HTTP door answers.
+const settingChangeCallbacks = new Map<string, Set<(value: unknown) => void>>()
+
+function fireSettingChange(id: string, value: unknown): void {
+  for (const cb of settingChangeCallbacks.get(id) ?? []) cb(value)
+}
 
 vi.mock('#lib/settings/settings-store.js', () => ({
   getSetting: vi.fn((key: string) => {
@@ -38,8 +45,10 @@ vi.mock('#lib/settings/settings-store.js', () => ({
   resetSetting: vi.fn(),
   isModified: vi.fn(() => false),
   onSpecificSettingChange: vi.fn((id: string, cb: (value: unknown) => void) => {
-    settingChangeCallbacks.set(id, cb)
-    return () => settingChangeCallbacks.delete(id)
+    const subscribers = settingChangeCallbacks.get(id) ?? new Set()
+    subscribers.add(cb)
+    settingChangeCallbacks.set(id, subscribers)
+    return () => subscribers.delete(cb)
   }),
   onSettingChange: vi.fn(() => () => {}),
 }))
@@ -52,6 +61,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   setMcpPort: vi.fn(() => Promise.resolve({ kind: 'stopped' })),
   getMcpRunning: vi.fn(() => Promise.resolve(tauriState.running)),
   getMcpPort: vi.fn(() => Promise.resolve(tauriState.actualPort)),
+  getMcpHttpDoor: vi.fn(() => Promise.resolve(tauriState.httpDoor)),
 }))
 
 import { checkPortAvailable, findAvailablePort, setMcpEnabled, setMcpPort } from '#lib/tauri-commands/index.js'
@@ -86,6 +96,7 @@ describe('McpServerSection', () => {
     settingsState.port = 0
     tauriState.running = false
     tauriState.actualPort = null
+    tauriState.httpDoor = true
     settingChangeCallbacks.clear()
     ;(checkPortAvailable as Mock).mockClear()
     ;(setMcpPort as Mock).mockResolvedValue({ kind: 'stopped' })
@@ -96,6 +107,23 @@ describe('McpServerSection', () => {
   afterEach(() => {
     document.body.innerHTML = ''
     vi.useRealTimers()
+  })
+
+  it('without the HTTP door, says how agents connect and offers no port', async () => {
+    settingsState.enabled = true
+    tauriState.running = true
+    tauriState.actualPort = null
+    tauriState.httpDoor = false
+
+    const { target, component } = await render()
+    await flushMicrotasks()
+    await tick()
+    const text = target.textContent
+    expect(text).toContain('Agents connect with the `cmdr mcp` command')
+    expect(text).not.toContain('Server is running on port')
+    expect(target.querySelector('[data-setting-id="developer.mcpPort"]')).toBeNull()
+    expect(target.textContent).not.toContain('Check port')
+    void unmount(component)
   })
 
   it('appends "(ephemeral)" when setting=0 and server is running', async () => {
@@ -154,7 +182,7 @@ describe('McpServerSection', () => {
     ;(setMcpPort as Mock).mockResolvedValueOnce({ kind: 'portInUse', requested: 19300 })
     ;(findAvailablePort as Mock).mockResolvedValueOnce(57821)
 
-    settingChangeCallbacks.get('developer.mcpPort')?.(19300)
+    fireSettingChange('developer.mcpPort', 19300)
     await vi.advanceTimersByTimeAsync(800) // elapse the change debounce
     await flushMicrotasks()
     await tick()
@@ -201,7 +229,7 @@ describe('McpServerSection', () => {
     ;(findAvailablePort as Mock).mockResolvedValueOnce(57821)
 
     // User flips the toggle on; the backend reports the pinned port busy and keeps the server off.
-    settingChangeCallbacks.get('developer.mcpEnabled')?.(true)
+    fireSettingChange('developer.mcpEnabled', true)
     await flushMicrotasks()
     await tick()
 

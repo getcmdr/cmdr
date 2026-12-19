@@ -30,6 +30,7 @@
         Archives: 'settings.summary.archives',
         Notifications: 'settings.summary.notifications',
         Search: 'settings.summary.search',
+        Background: 'settings.summary.background',
         'Drive indexing': 'settings.summary.driveIndexing',
         'Image indexing': 'settings.summary.imageIndexing',
         Provider: 'settings.summary.aiProvider',

@@ -1532,6 +1532,14 @@
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "5468fcf"
   },
+  "commands.activityShow.label": "Activité de l’IA",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "Affiche ce qu’Ask Cmdr et d’autres apps d’IA ont lu, suggéré et modifié",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
+  },
   "commands.helpViewDebugLog.label": "Visualiser le journal de débogage",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"

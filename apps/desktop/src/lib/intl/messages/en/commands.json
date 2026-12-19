@@ -1893,6 +1893,14 @@
   "@commands.suggestedOpsShow.description": {
     "description": "Longer help text for the AI suggestions command, shown as a secondary line in the command palette."
   },
+  "commands.activityShow.label": "AI activity",
+  "@commands.activityShow.label": {
+    "description": "Command name that opens the AI activity window, which lists what Cmdr’s assistant (Ask Cmdr) and outside AI apps read, suggested, and changed. Matches the window title (activity.windowTitle). Appears in the command palette and the View menu."
+  },
+  "commands.activityShow.description": "Shows what Ask Cmdr and other AI apps read, suggested, and changed",
+  "@commands.activityShow.description": {
+    "description": "Longer help text for the AI activity command, shown as a secondary line in the command palette. ❗ Keep \"Ask Cmdr\" verbatim."
+  },
   "commands.helpViewDebugLog.label": "View debug log",
   "@commands.helpViewDebugLog.label": {
     "description": "Verb phrase (imperative). Command palette action that opens the running app’s own current debug log file in the internal read-only file viewer. Use the same wording as menu.help.viewDebugLog. No ellipsis; there is no input to collect.",

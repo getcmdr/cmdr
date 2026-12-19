@@ -10,7 +10,8 @@ use std::time::Duration;
 use super::analytics::{CompletionCategory, completion_category};
 use super::terminal_effects::{self, AppTerminalEffects, TerminalEffects};
 use crate::test_support::wait_until_async;
-use crate::ui_state::terminal_ops::{self, TerminalStatus};
+use crate::ui_state::terminal_ops;
+use cmdr_agent_tools::{SettledEnding, SettledOp};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operations::host::testing::{FakeVolumes, RecordingEngineEvents};
 use cmdr_operations::testing::{CancelRollback, QueuedOperationFixture};
@@ -23,7 +24,7 @@ use cmdr_operations::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Fired {
     Analytics(Option<CompletionCategory>),
-    Terminal(TerminalStatus),
+    Terminal(SettledEnding),
     Warned,
     Retained,
     SpaceHint,
@@ -51,8 +52,8 @@ impl TerminalEffects for Recorder {
     fn completion_analytics(&self, event: &WriteCompleteEvent) {
         self.push(Fired::Analytics(completion_category(event.operation_type)));
     }
-    fn record_terminal(&self, _operation_id: &str, _operation_type: WriteOperationType, status: TerminalStatus) {
-        self.push(Fired::Terminal(status));
+    fn record_terminal(&self, _operation_id: &str, outcome: SettledOp) {
+        self.push(Fired::Terminal(outcome.ending));
     }
     fn warn_failure(&self, _event: &WriteErrorEvent) {
         self.push(Fired::Warned);
@@ -139,7 +140,7 @@ fn complete_fires_its_category_then_the_ring_then_the_emit_for_every_progressed_
             fx.fired(),
             vec![
                 Fired::Analytics(Some(category)),
-                Fired::Terminal(TerminalStatus::Completed),
+                Fired::Terminal(SettledEnding::Completed),
                 Fired::DropReleased,
                 Fired::CutSettled(true),
                 Fired::Emitted
@@ -167,7 +168,7 @@ fn cancel_fires_the_ring_and_the_drop_release_then_the_emit() {
     assert_eq!(
         fx.fired(),
         vec![
-            Fired::Terminal(TerminalStatus::Cancelled),
+            Fired::Terminal(SettledEnding::Cancelled),
             Fired::DropReleased,
             Fired::CutSettled(false),
             Fired::Emitted
@@ -193,7 +194,7 @@ fn error_fires_the_ring_the_warning_and_the_retained_failure_before_the_emit_and
     assert_eq!(
         fx.fired(),
         vec![
-            Fired::Terminal(TerminalStatus::Failed),
+            Fired::Terminal(SettledEnding::Failed),
             Fired::CutSettled(false),
             Fired::Warned,
             Fired::Retained,
@@ -209,6 +210,7 @@ fn settle_fires_the_space_hint_then_the_emit() {
         operation_id: "op-settle".to_string(),
         operation_type: WriteOperationType::Delete,
         volume_id: None,
+        skipped: None,
     };
     terminal_effects::settled(&fx, event, |_| fx.push(Fired::Emitted));
     assert_eq!(fx.fired(), vec![Fired::SpaceHint, Fired::Emitted]);
@@ -225,16 +227,16 @@ fn the_production_ring_already_holds_the_outcome_when_the_emit_runs() {
     let complete_id = format!("terminal-ring-complete-{}", uuid::Uuid::new_v4());
     let mut seen = None;
     terminal_effects::complete(&fx, complete_event(&complete_id, WriteOperationType::Copy), |event| {
-        seen = terminal_ops::lookup(&event.operation_id).map(|op| op.status)
+        seen = terminal_ops::lookup(&event.operation_id).map(|op| op.outcome.ending)
     });
-    assert_eq!(seen, Some(TerminalStatus::Completed));
+    assert_eq!(seen, Some(SettledEnding::Completed));
 
     let cancel_id = format!("terminal-ring-cancel-{}", uuid::Uuid::new_v4());
     let mut seen = None;
     terminal_effects::cancelled(&fx, cancelled_event(&cancel_id), |event| {
-        seen = terminal_ops::lookup(&event.operation_id).map(|op| op.status);
+        seen = terminal_ops::lookup(&event.operation_id).map(|op| op.outcome.ending);
     });
-    assert_eq!(seen, Some(TerminalStatus::Cancelled));
+    assert_eq!(seen, Some(SettledEnding::Cancelled));
 }
 
 /// The rows of `engine`'s snapshot carrying `operation_id`.

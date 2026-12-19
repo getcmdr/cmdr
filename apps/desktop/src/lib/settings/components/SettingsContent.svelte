@@ -8,6 +8,7 @@
     import ArchivesSection from '#lib/settings/sections/ArchivesSection.svelte'
     import NotificationsSection from '#lib/settings/sections/NotificationsSection.svelte'
     import SearchSection from '#lib/settings/sections/SearchSection.svelte'
+    import BackgroundSection from '#lib/settings/sections/BackgroundSection.svelte'
     import DriveIndexingSection from '#lib/settings/sections/DriveIndexingSection.svelte'
     import ImageIndexingSection from '#lib/settings/sections/ImageIndexingSection.svelte'
     import AiSection from '#lib/settings/sections/AiSection.svelte'
@@ -131,6 +132,11 @@
         {#if shouldShowSection(['Behavior', 'Search'])}
             <section data-section-id={sectionDomId(['Behavior', 'Search'])}>
                 <SearchSection {searchQuery} />
+            </section>
+        {/if}
+        {#if shouldShowSection(['Behavior', 'Background'])}
+            <section data-section-id={sectionDomId(['Behavior', 'Background'])}>
+                <BackgroundSection {searchQuery} />
             </section>
         {/if}
 

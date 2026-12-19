@@ -15,6 +15,12 @@ pub enum CommandScope {
     FileScoped,
 }
 
+/// What a context-menu row's id starts with when the row runs a command the bar also carries: the
+/// row gets its own id (`ctx:file_copy` beside the bar's `file_copy`), so a pick says it came from a
+/// right-click. A native menu event carries only the id, so a shared one couldn't say which menu
+/// sent it. `context::row_id` adds it, `context::click::context_click` strips it.
+pub const CONTEXT_ROW_PREFIX: &str = "ctx:";
+
 /// IDs for the menus themselves, as opposed to the items inside them. Submenus fire no events, so
 /// these exist purely so the macOS post-construction passes (`cleanup_macos_menus`,
 /// `set_macos_menu_icons`) can find a menu without knowing what it's called: AppKit indexes menus by
@@ -95,9 +101,6 @@ pub const UNDO_TRASH_ID: &str = "undo_trash";
 pub const GET_INFO_ID: &str = "get_info";
 /// File > Tell me about this: Cmdr's own card about the item under the cursor, on every OS.
 pub const TELL_ME_ABOUT_ID: &str = "tell_me_about";
-/// The file context menu's "Tell me about this": its own id, so a pick says it came from a
-/// right-click and never from the bar (`context_click` answers `ContextClick::RowCommand`).
-pub const TELL_ME_ABOUT_CONTEXT_ID: &str = "tell_me_about_context";
 pub const QUICK_LOOK_ID: &str = "quick_look";
 pub const RENAME_ID: &str = "rename";
 
@@ -373,6 +376,10 @@ pub const OPERATION_LOG_ID: &str = "operation_log";
 /// suggested, under the View menu, next to "Operation log").
 pub const SUGGESTED_OPS_ID: &str = "suggested_ops";
 
+/// Menu item ID for "AI activity" (opens the AI activity window, under the View menu, next to
+/// "AI suggestions").
+pub const AI_ACTIVITY_ID: &str = "ai_activity";
+
 /// Menu item ID for "Ask Cmdr" (toggles the alpha chat rail, under the View menu).
 pub const ASK_CMDR_ID: &str = "ask_cmdr";
 
@@ -421,6 +428,7 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         CHANGELOG_ID => Some(("help.whatsNew", CommandScope::App)),
         OPERATION_LOG_ID => Some(("log.operationLog", CommandScope::App)),
         SUGGESTED_OPS_ID => Some(("suggestedOps.show", CommandScope::App)),
+        AI_ACTIVITY_ID => Some(("activity.show", CommandScope::App)),
         ASK_CMDR_ID => Some(("askCmdr.toggle", CommandScope::App)),
         HELP_SEND_ERROR_REPORT_ID => Some(("help.sendErrorReport", CommandScope::App)),
         HELP_SEND_FEEDBACK_ID => Some(("feedback.send", CommandScope::App)),
@@ -565,6 +573,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "help.whatsNew" => Some(HELP_WHATS_NEW_ID),
         "log.operationLog" => Some(OPERATION_LOG_ID),
         "suggestedOps.show" => Some(SUGGESTED_OPS_ID),
+        "activity.show" => Some(AI_ACTIVITY_ID),
         "askCmdr.toggle" => Some(ASK_CMDR_ID),
         "help.sendErrorReport" => Some(HELP_SEND_ERROR_REPORT_ID),
         "feedback.send" => Some(HELP_SEND_FEEDBACK_ID),

@@ -335,6 +335,10 @@
   "@menu.view.suggestedOps": {
     "sourceHash": "1a1f5b9"
   },
+  "menu.view.aiActivity": "AI-activiteit",
+  "@menu.view.aiActivity": {
+    "sourceHash": "004ebca"
+  },
   "menu.view.askCmdr": "Ask Cmdr",
   "@menu.view.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -869,5 +873,78 @@
   "menu.queue.rollback": "Terugdraaien…",
   "@menu.queue.rollback": {
     "sourceHash": "3a943f5"
+  },
+  "menu.tray.noTransfers": "Geen lopende overdrachten",
+  "@menu.tray.noTransfers": {
+    "sourceHash": "6221aed"
+  },
+  "menu.tray.transfer.copyTo": "Kopiëren naar {destination}",
+  "@menu.tray.transfer.copyTo": {
+    "sourceHash": "53bd523"
+  },
+  "menu.tray.transfer.copy": "Kopiëren",
+  "@menu.tray.transfer.copy": {
+    "sourceHash": "82bc68a"
+  },
+  "menu.tray.transfer.moveTo": "Verplaatsen naar {destination}",
+  "@menu.tray.transfer.moveTo": {
+    "sourceHash": "9a6528e"
+  },
+  "menu.tray.transfer.move": "Verplaatsen",
+  "@menu.tray.transfer.move": {
+    "sourceHash": "8dac743"
+  },
+  "menu.tray.transfer.compressTo": "Comprimeren naar {destination}",
+  "@menu.tray.transfer.compressTo": {
+    "sourceHash": "8acc48b"
+  },
+  "menu.tray.transfer.compress": "Comprimeren",
+  "@menu.tray.transfer.compress": {
+    "sourceHash": "c4c202f"
+  },
+  "menu.tray.transfer.delete": "Verwijderen",
+  "@menu.tray.transfer.delete": {
+    "sourceHash": "21ed2f9"
+  },
+  "menu.tray.transfer.trash": "{platform, select, windows {Verplaatsen naar de prullenbak} other {Verplaatsen naar de prullenmand}}",
+  "@menu.tray.transfer.trash": {
+    "sourceHash": "2be74c8"
+  },
+  "menu.tray.transfer.archiveEdit": "Archief bijwerken",
+  "@menu.tray.transfer.archiveEdit": {
+    "sourceHash": "6dffa94"
+  },
+  "menu.tray.transfer.tag": "Taggen",
+  "@menu.tray.transfer.tag": {
+    "sourceHash": "246884b"
+  },
+  "menu.tray.transfer.sync": "Mappen synchroniseren",
+  "@menu.tray.transfer.sync": {
+    "sourceHash": "530b68b"
+  },
+  "menu.tray.transfer.attributes": "Kenmerken wijzigen",
+  "@menu.tray.transfer.attributes": {
+    "sourceHash": "8625d67"
+  },
+  "menu.tray.transferProgress": "{label} · {percent}%",
+  "@menu.tray.transferProgress": {
+    "sourceHash": "5e73dc0",
+    "sameAsSourceJustification": "Placeholders plus a middle dot and %; Dutch writes no space before % (Microsoft Dutch style guide, nl/mechanics.json)."
+  },
+  "menu.tray.transferPaused": "{label} · Gepauzeerd",
+  "@menu.tray.transferPaused": {
+    "sourceHash": "9416693"
+  },
+  "menu.tray.transferWaiting": "{label} · Wachten",
+  "@menu.tray.transferWaiting": {
+    "sourceHash": "0f64e8b"
+  },
+  "menu.tray.moreTransfers": "Nog {count}…",
+  "@menu.tray.moreTransfers": {
+    "sourceHash": "8da7c46"
+  },
+  "menu.tray.quit": "{platform, select, windows {Sluit Cmdr af} other {Stop Cmdr}}",
+  "@menu.tray.quit": {
+    "sourceHash": "af7cf85"
   }
 }

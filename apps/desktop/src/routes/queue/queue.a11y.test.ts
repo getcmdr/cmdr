@@ -108,7 +108,7 @@ async function renderPage(operations: OperationSnapshot[]): Promise<void> {
   instance = mount(QueuePage, { target })
   await vi.waitFor(() => {
     flushSync()
-    expect(target.querySelector('.empty-state')).not.toBeNull()
+    expect(target.querySelector('.window-empty-state')).not.toBeNull()
   })
   store?._testApplySnapshot(operations)
   flushSync()

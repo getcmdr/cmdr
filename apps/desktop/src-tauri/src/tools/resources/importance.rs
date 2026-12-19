@@ -31,10 +31,10 @@ use cmdr_index::importance::{
     WeightLookup, Weights, explain,
 };
 
-use super::indexing::format_number;
 use crate::go_to_path::AppHost;
 use crate::tools::ToolError;
 use crate::tools::agent_path::read_path;
+use cmdr_fs::pluralize::grouped;
 
 /// A parsed `cmdr://importance` query.
 pub(crate) type Query = std::collections::HashMap<String, String>;
@@ -578,7 +578,7 @@ pub(crate) fn build_overview_text(volumes: &[VolumeOverview]) -> String {
                 v.volume_id,
                 kind,
                 v.generation,
-                format_number(v.folder_count)
+                grouped(v.folder_count)
             ));
         }
     }

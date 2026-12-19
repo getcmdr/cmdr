@@ -265,6 +265,10 @@ async fn resource_round_trip<R: Runtime>(
     event: &str,
     mut payload: Value,
 ) -> Result<String, String> {
+    // With no window there's no frontend to build the answer.
+    if crate::background::is_windowless() {
+        return Err("Cmdr has no window open".to_string());
+    }
     let request_id = uuid::Uuid::new_v4().to_string();
     payload["requestId"] = json!(request_id);
 
@@ -363,6 +367,21 @@ pub async fn read_resource<R: Runtime>(app: &tauri::AppHandle<R>, uri: &str) -> 
     })
 }
 
+/// Whether a window is open and whether Cmdr keeps running without one, so an agent knows up
+/// front that the panes below are the last ones shown and that window tools refuse with
+/// `noWindow` (`crate::background`).
+fn background_yaml(status: crate::background::BackgroundStatus) -> String {
+    let window = if status.window_open {
+        "open"
+    } else {
+        "none  # Cmdr runs in the background: the panes below are the last ones shown, and tools that need the window refuse with noWindow until a person opens it"
+    };
+    format!(
+        "window: {window}\nbackgroundMode: {}\n",
+        if status.enabled { "on" } else { "off" }
+    )
+}
+
 /// Build the `cmdr://state` YAML, respecting `include` / `compact` options.
 async fn build_state_yaml<R: Runtime>(app: &tauri::AppHandle<R>, opts: &StateOptions) -> Result<String, String> {
     let store = app.try_state::<PaneStateStore>().ok_or("Pane state not available")?;
@@ -377,6 +396,7 @@ async fn build_state_yaml<R: Runtime>(app: &tauri::AppHandle<R>, opts: &StateOpt
     yaml.push_str(&format!("generation: {}\n", generation));
     yaml.push_str(&format!("focused: {}\n", focused));
     yaml.push_str(&format!("showHidden: {}\n", left.show_hidden));
+    yaml.push_str(&background_yaml(crate::background::status()));
 
     if opts.includes("panes") {
         yaml.push_str("left:\n");
@@ -499,4 +519,31 @@ pub(crate) fn build_recent_errors_yaml(errors: &[crate::ui_state::listing_errors
         ));
     }
     yaml
+}
+
+#[cfg(test)]
+mod background_yaml_tests {
+    use super::background_yaml;
+    use crate::background::BackgroundStatus;
+
+    #[test]
+    fn an_open_window_says_so_in_two_short_lines() {
+        let yaml = background_yaml(BackgroundStatus {
+            enabled: false,
+            window_open: true,
+        });
+        assert_eq!(yaml, "window: open\nbackgroundMode: off\n");
+    }
+
+    /// The agent learns up front that the panes are stale and window tools will refuse.
+    #[test]
+    fn no_window_names_the_refusal_an_agent_will_get() {
+        let yaml = background_yaml(BackgroundStatus {
+            enabled: true,
+            window_open: false,
+        });
+        assert!(yaml.starts_with("window: none  # "));
+        assert!(yaml.contains("noWindow"));
+        assert!(yaml.ends_with("backgroundMode: on\n"));
+    }
 }

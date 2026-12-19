@@ -474,10 +474,10 @@ The resolution: a gap is reported to somebody who opted IN and hit a wall, and t
   fix. The backend's `providerRefusing` flag rides `agent-wake-status`.
 
 Every state renders as a bare tinted glyph with no chip around it. The corner overlays the titlebar, where a bordered
-box on a lone icon reads as a blob; the hourglass beside it presents itself the same way. The `thinking` state is two
-buttons (bot + stop) held together by the span's `--spacing-xxs` gap alone.
+box on a lone icon reads as a blob; the hourglass beside it presents itself the same way. The `thinking` state is three
+buttons (bot, history, stop) held together by the span's `--spacing-xxs` gap alone.
 
-### Its two actions
+### Its three actions
 
 Clicking the thinking glyph runs `switchToThread(id)` and THEN `openRail()`. That order matters: a closed→open
 transition otherwise bootstraps the most recent thread and wastes a fetch on one we are about to replace. The turn's own
@@ -486,6 +486,10 @@ events keep arriving on the conversation-keyed stream, so the rail fills in as t
 The stop button is `cancelAskCmdr(id)`, the same command the composer's Stop calls. A wake registers its cancel token in
 the one registry (`agent/chat/cancel.rs`), so there is no wake-specific stop to keep in step — which is also why the
 registry lives below `commands/` rather than inside the chat command.
+
+The history glyph opens the AI activity window (`apps/desktop/src/lib/activity/CLAUDE.md`), where the wake's reads and
+its decision land. Why it rides the thinking state only: `apps/desktop/src/lib/activity/DETAILS.md`. The rail header's
+history button opens the same window, with or without a chat.
 
 ## Sessions, search, message paging
 

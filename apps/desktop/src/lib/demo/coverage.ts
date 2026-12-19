@@ -118,6 +118,7 @@ export const notInDemo = {
   sendToList: OS_SHELL,
   sendToRemove: OS_SHELL,
   addCmdrToDock: OS_SHELL,
+  setOpenAtLogin: OS_SHELL,
   setStandardFunctionKeys: OS_SHELL,
   openPrivacySettings: OS_SHELL,
   openAppearanceSettings: OS_SHELL,
@@ -326,6 +327,7 @@ export const notInDemo = {
   askCmdrSlotStatus: AI,
   askCmdrMemoryFolder: AI,
   askCmdrForgetMemory: AI,
+  getActivityPage: AI,
   preflightBulkRename: AI,
   applyBulkRename: AI,
   reviseBulkRenameRow: AI,
@@ -372,6 +374,7 @@ export const notInDemo = {
   // Developer tooling
   getMcpRunning: DEV,
   getMcpPort: DEV,
+  getMcpHttpDoor: DEV,
   getMcpToken: DEV,
   checkPortAvailable: DEV,
   findAvailablePort: DEV,

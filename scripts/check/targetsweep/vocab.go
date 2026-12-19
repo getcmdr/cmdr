@@ -5,8 +5,8 @@
 //
 // The lanes MARK: each Linux cargo run saves its JSON message stream into the volume
 // (`LiveDir`), which names every unit the run's build graph holds. The worktree handoff
-// SWEEPS (`scripts/check/linux-cache/handoff.go`, on the copy before it swaps in, at seed
-// and at promotion): a unit no stream names, no hard link holds, and nothing wrote since
+// SWEEPS (`scripts/check/checks/desktop-rust-linux-cache-handoff.go`, on the copy before it
+// swaps in, at seed and at promotion): a unit no stream names, no hard link holds, and nothing wrote since
 // the volume's seed goes. The decision is `Plan`, a pure function over a listing; `Run` is
 // the filesystem around it, executed inside a container by `target-sweep`.
 //

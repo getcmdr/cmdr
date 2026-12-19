@@ -328,7 +328,7 @@ fn one_share(lan_username: &str) -> VolumeFacts {
 
 /// [`one_share`]'s two NAS ids, both answering `guid`.
 fn one_guid(guid: &str, lan_username: &str) -> VolumeFacts {
-    use crate::location::share_identity::ShareIdentity;
+    use crate::location::share_identity;
     let mut facts = facts();
     for v in &mut facts.volumes {
         let username = match v.id.as_str() {
@@ -336,7 +336,7 @@ fn one_guid(guid: &str, lan_username: &str) -> VolumeFacts {
             TAILSCALE => "test_user_3",
             _ => continue,
         };
-        v.share = Some(ShareIdentity::new(
+        v.share = Some(share_identity::from_stored(
             Some((guid, crate::network::server_guid::GuidProof::Authenticated)),
             "testshare",
             Some(username),

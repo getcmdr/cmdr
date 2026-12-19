@@ -57,6 +57,11 @@ listings.start(ListingRequest {
 listings.end(&id);
 ```
 
+A frontend that goes away whole (the app destroys its main window and keeps running,
+`apps/desktop/src-tauri/src/background/`) never sends its panes' ends, so `listings.end_all()` cancels every read in
+flight, then ends every cached listing the way `end` does, observers last. ❌ Not a loop over `summaries()`: a read
+still in flight isn't cached yet, and would land a listing and a watcher nobody ends.
+
 Change intake (`directory_changed`, `observe_children`, `refresh`) is how the host keeps an open listing current; a host
 wires its storage backends' `cmdr_fs` `ListingHost` to those methods. `Listings::detached()` defaults all eight seams,
 for tools and tests; the crate's own tests build a `testing::TestEngine` instead (§ "Tests own their engine").

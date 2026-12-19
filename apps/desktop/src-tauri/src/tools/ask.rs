@@ -345,6 +345,16 @@ where
     }
 }
 
+/// What a tool that needs the main window answers while Cmdr runs with none (background mode,
+/// `crate::background`): the same typed `noWindow` refusal a question gets, since nothing
+/// reached a window either way. `cmdr://state`'s `window:` line says the same up front.
+pub(crate) fn no_window() -> ToolError {
+    ToolError::invalid_params(
+        "Cmdr is running with no window open, so nothing happened. Tools that act on a path still work; this one needs the window, which a person opens from Cmdr's menu bar item.",
+    )
+    .with_data(json!({ "refusal": "noWindow" }))
+}
+
 /// What a tool answers when the person's yes no longer describes what's there.
 pub(crate) fn changed_while_asking() -> ToolError {
     ToolError::invalid_params(

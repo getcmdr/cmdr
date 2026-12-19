@@ -29,6 +29,7 @@
 //! Pure: builds for the browser too, and every conversion runs on every OS as data.
 //! `crates/cmdr-fs/DETAILS.md` § "App paths" holds the design and its decisions.
 
+pub mod app_text;
 mod edit;
 mod escape;
 mod lenient;

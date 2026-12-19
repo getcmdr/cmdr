@@ -33,8 +33,10 @@ use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{RenameWork, Volume};
 use cmdr_operation_log::types::{Initiator, OpKind, OperationId};
+use landing::{ForcedLanding, Landing, forced_landing};
 
 mod bulk;
+mod landing;
 mod preflight;
 mod target;
 mod validity;
@@ -47,7 +49,9 @@ pub use validity::{RenameValidityResult, same_local_file};
 
 impl super::Operations {
     /// Renames a file or directory as a managed instant op. When `force` is true,
-    /// proceeds even if the destination exists.
+    /// proceeds even if the destination exists: a file there is replaced by a
+    /// background move under Overwrite, which answers once it has started
+    /// (`forced_landing`, #2100).
     ///
     /// Runs inside `manager::run_instant`, so the volume is marked busy for the
     /// mutation's (sub-second) duration and the op shows briefly in the queue, while
@@ -262,6 +266,25 @@ async fn rename_managed_inner(
     } else {
         None
     };
+    // ❗ A confirmed replace of a file never runs as a plain rename: that
+    // destroys the original with nothing set aside and journals an undo that
+    // can't bring it back (#2100). It runs as a move under Overwrite, which
+    // sets the original aside until the landing and journals `Overwrote`.
+    let landing = if force {
+        match forced_landing(host, &volume_id, natives.as_ref(), &from_app, &to_app).await {
+            ForcedLanding::Instant(landing) => landing,
+            ForcedLanding::ReplaceByMove => {
+                return (
+                    start_rename_as_move(engine, &from_app, &to_app, true, &volume_id, initiator).await,
+                    InstantTarget::Volume,
+                );
+            }
+        }
+    } else if natives.as_ref().is_some_and(|(from, to)| from == to) {
+        Landing::OntoItself
+    } else {
+        Landing::Exclusive
+    };
     // ❗ An entry whose rename isn't one call here (an object store's folder or
     // big file) never reaches `Volume::rename`: it starts a background move,
     // with progress and cancel, and this answers once that has started, the
@@ -290,9 +313,20 @@ async fn rename_managed_inner(
     let op_id = descriptor.operation_id.clone();
     // Cloned: the closure takes `volume_id`, and the record after the op needs it.
     let journal_volume_id = volume_id.clone();
-    let local_meta = natives
-        .as_ref()
-        .and_then(|(from, _)| std::fs::symlink_metadata(from).ok());
+    // On the blocking pool: a "local" path can be a network mount (smbfs, NFS), where a stat
+    // can block for minutes and would stall a runtime worker. A probe that didn't finish
+    // journals no kind, size, or mtime, the same fail-safe as a failed one.
+    let local_meta = match natives.as_ref() {
+        Some((from, _)) => {
+            let from = from.clone();
+            host.runtime()
+                .spawn_blocking(move || std::fs::symlink_metadata(&from).ok())
+                .await
+                .ok()
+                .flatten()
+        }
+        None => None,
+    };
     let volume_snapshot = if on_local_disk {
         None
     } else {
@@ -360,7 +394,7 @@ async fn rename_managed_inner(
                     &volume,
                     &from_app,
                     &to_app,
-                    force,
+                    landing.may_land_on_an_entry(),
                 )
                 .await;
                 return renamed.map_err(|e| match e {
@@ -382,11 +416,12 @@ async fn rename_managed_inner(
                         // in between would be destroyed with no prompt and no way
                         // back. `rename_no_replace` refuses instead.
                         //
-                        // `force` is the caller saying "replace what's there", and a
-                        // self-rename (a case-only change on a case-insensitive
+                        // A self-rename (a case-only change on a case-insensitive
                         // filesystem folds onto one entry) has to be allowed to land
-                        // on its own target.
-                        let renamed = if force || from_syscall == to_syscall {
+                        // on its own target, and so does a confirmed replace of a
+                        // folder (`Landing::MayReplace`), which `rename(2)` refuses
+                        // while the folder holds anything.
+                        let renamed = if landing.may_land_on_an_entry() {
                             std::fs::rename(&from_syscall, &to_syscall)
                         } else {
                             super::displaced_entry::rename_no_replace(&from_syscall, &to_syscall)
@@ -422,9 +457,9 @@ async fn rename_managed_inner(
 
     // Journal the rename as a single-item op: source → dest, one row (the whole
     // subtree moves by one rename). Rollbackable iff unchanged (rechecked at
-    // rollback time).
+    // rollback time) and nothing was replaced (`Landing::MayReplace`).
     if let Some((from_path, to_path, meta, volume_snapshot)) = journal_snapshot {
-        use cmdr_operation_log::types::{EntryType, ExecutionStatus, ItemOutcome, OpKind};
+        use cmdr_operation_log::types::{EntryType, ExecutionStatus, ItemOutcome, NotRollbackableReason, OpKind};
         match &result {
             Ok(()) => {
                 let (is_dir, size, mtime) = match (&meta, &volume_snapshot) {
@@ -445,6 +480,11 @@ async fn rename_managed_inner(
                     false,
                     ItemOutcome::Done,
                 );
+                // A replace the rename may have made took the original with it. A
+                // `Rename` op's eligibility ignores the row's `overwrote`, so it's noted.
+                if landing == Landing::MayReplace {
+                    super::journal::note_not_rollbackable(&scope, NotRollbackableReason::Overwrote);
+                }
                 super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Done);
             }
             Err(_) => super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Failed),
@@ -729,5 +769,7 @@ async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from
     }
 }
 
+#[cfg(test)]
+mod replace_tests;
 #[cfg(test)]
 mod tests;

@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::location::resolve::{IndexSources, VolumeFact, VolumeFacts};
-use crate::location::share_identity::ShareIdentity;
+use crate::location::share_identity;
 use crate::network::server_guid::GuidProof;
 use crate::tools::resources::volumes::VolumeKind;
 
@@ -120,7 +120,7 @@ fn volume(id: &str, root: &str, live: bool, state: ConnectionState, username: &s
         connection_state: Some(state),
         earlier_roots: Vec::new(),
         index: IndexSources::none(id),
-        share: Some(ShareIdentity::new(
+        share: Some(share_identity::from_stored(
             Some((BOX, GuidProof::Authenticated)),
             "testshare",
             Some(username),

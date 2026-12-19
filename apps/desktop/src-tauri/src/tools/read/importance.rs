@@ -299,7 +299,7 @@ pub fn important_folders_schema() -> Value {
 
 pub async fn execute_important_folders<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
     let data_dir = crate::config::resolved_app_data_dir(app).map_err(ToolError::internal)?;
-    important_folders_on(&data_dir, &VolumeFacts::now().await, params, now_secs())
+    important_folders_on(&data_dir, &crate::location::facts::now().await, params, now_secs())
 }
 
 /// `important_folders` over a data dir and the volume facts, so the whole call is
@@ -486,7 +486,7 @@ pub async fn execute_folder_importance<R: Runtime>(app: &AppHandle<R>, params: &
     let input =
         LocationInput::from_params(params).ok_or_else(|| ToolError::invalid_params("Missing 'path' parameter"))?;
     let data_dir = crate::config::resolved_app_data_dir(app).map_err(ToolError::internal)?;
-    folder_importance_on(&data_dir, &VolumeFacts::now().await, &input, now_secs())
+    folder_importance_on(&data_dir, &crate::location::facts::now().await, &input, now_secs())
 }
 
 /// `folder_importance` over a data dir and the volume facts: the resolver picks ONE

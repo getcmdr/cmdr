@@ -45,7 +45,7 @@ describe('WakeIndicator a11y', () => {
   it('has no violations while a wake is thinking', async () => {
     const host = mountIndicator('thinking')
 
-    expect(host.querySelectorAll('button')).toHaveLength(2)
+    expect(host.querySelectorAll('button')).toHaveLength(3)
     await expectNoA11yViolations(host)
   })
 

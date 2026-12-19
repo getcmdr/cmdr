@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 83 452 354" width="452" height="354">
+	<title>Cmdr menu bar mark</title>
+	<!-- A one-color silhouette of `cmdr.svg` for the macOS menu bar, drawn as a template image:
+	     only its alpha counts, and macOS tints it for light and dark menu bars. The folder back
+	     and front come from `cmdr.svg`'s `c-back` and `c-front`; a gap parts the two, and a
+	     second gap splits the front into Cmdr's two panes. Rendered by `scripts/regenerate-icons.sh`. -->
+	<defs>
+		<path id="back" d="M46,117 A18,18 0 0 1 64,99 L167,99 A13,13 0 0 1 176.19,102.81 L199.57,126.19 A13,13 0 0 0 208.76,130 L448,130 A18,18 0 0 1 466,148 L466,198 L46,198 Z" />
+		<path id="front" d="M62,177 L450,177 A16,16 0 0 1 466,193 L466,405 A16,16 0 0 1 450,421 L62,421 A16,16 0 0 1 46,405 L46,193 A16,16 0 0 1 62,177 Z" />
+		<mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+			<use href="#back" fill="#fff" />
+			<use href="#front" fill="#000" stroke="#000" stroke-width="44" stroke-linejoin="round" />
+			<use href="#front" fill="#fff" />
+			<rect x="242" y="177" width="28" height="244" fill="#000" />
+		</mask>
+	</defs>
+	<rect x="0" y="0" width="512" height="512" fill="#000" mask="url(#cut)" />
+</svg>

@@ -161,6 +161,14 @@
     function onHandlePointerUp(event: PointerEvent): void {
         ;(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId)
     }
+
+    /** The AI activity window: what the agent (and any outside AI app) read, suggested, and changed.
+     *  Imported lazily, like the wake indicator's settings opener, so the rail's tests don't load the
+     *  window machinery. */
+    async function openActivity(): Promise<void> {
+        const { openActivityWindow } = await import('#lib/activity/activity-window.js')
+        await openActivityWindow()
+    }
 </script>
 
 <aside
@@ -207,6 +215,17 @@
                     <Icon name="file-plus" size={16} aria-hidden="true" />
                 </button>
             {/if}
+            <!-- Shown with or without a chat: the record also covers outside AI apps and past wakes. -->
+            <button
+                type="button"
+                class="icon-button"
+                data-rail-action="activity"
+                onclick={() => void openActivity()}
+                aria-label={tString('askCmdr.activity.open')}
+                use:tooltip={tString('askCmdr.activity.open')}
+            >
+                <Icon name="history" size={16} aria-hidden="true" />
+            </button>
             <button type="button" class="icon-button" onclick={closeRail} aria-label={tString('askCmdr.close')}>
                 <Icon name="x" size={16} aria-hidden="true" />
             </button>

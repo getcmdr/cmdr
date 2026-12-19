@@ -28,7 +28,6 @@ pub(crate) mod multi_rename;
 pub(crate) mod nav;
 pub(crate) mod operation_log;
 pub(crate) mod photos;
-pub(crate) mod queue;
 pub(crate) mod quit;
 pub(crate) mod search;
 pub(crate) mod sync;
@@ -48,7 +47,7 @@ mod tests;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Listener, Manager, Runtime};
 
-use crate::agent::chat::budget::{MAX_TOOL_RESULT_TOKENS, estimate_serialized_tokens};
+use crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS;
 
 use super::error_codes::{INTERNAL_ERROR, INVALID_PARAMS};
 use crate::pluralize::pluralize;
@@ -332,43 +331,13 @@ fn expand_user_path(path: &str) -> String {
 
 // ── Fitting a result to the caller's context ──────────────────────────────────
 
-/// A page of items cut to fit the tool-result ceiling, with the honest counts beside it.
-/// Shape every capped result with `returned` / `total` / `truncated` (the way
-/// `list_pane_files` does), so the model can say what it saw and ask for the rest.
-pub(crate) struct FittedItems<T> {
-    pub items: Vec<T>,
-    /// How many there were before the cut.
-    pub total: usize,
-    pub truncated: bool,
-}
+pub(crate) use cmdr_agent_tools::FittedItems;
 
-/// Take as many leading `items` as fit [`MAX_TOOL_RESULT_TOKENS`], measured with the agent's
-/// one size estimator. Always keeps at least one item, so a caller always learns something
-/// concrete about the first row even when that row is enormous.
-///
-/// Why a ceiling at all: a tool result the model can't be shown is worse than a short one.
-/// An `image_facts` call over 200 paths could serialize to ~100k tokens against a prompt
-/// budget a fraction of that, which used to push the whole thing (and everything else in the
-/// turn) out of context. A visible cut lets the model ask for the next batch instead.
+/// Take as many leading `items` as fit [`MAX_TOOL_RESULT_TOKENS`]: the crate's one fitter
+/// (`cmdr_agent_tools::fit_to_result_budget`, which says why there's a ceiling at all) at the
+/// app's ceiling. Always keeps at least one item.
 pub(crate) fn fit_to_result_budget<T: serde::Serialize>(items: Vec<T>) -> FittedItems<T> {
-    let total = items.len();
-    let mut spent = 0usize;
-    // Capacity for a plausible page, not for the whole input: the caller may hand us a
-    // 20k-row listing we'll cut to a few dozen.
-    let mut kept: Vec<T> = Vec::with_capacity(total.min(64));
-    for item in items {
-        let cost = estimate_serialized_tokens(&item);
-        if !kept.is_empty() && spent + cost > MAX_TOOL_RESULT_TOKENS {
-            break;
-        }
-        spent += cost;
-        kept.push(item);
-    }
-    FittedItems {
-        truncated: kept.len() < total,
-        items: kept,
-        total,
-    }
+    cmdr_agent_tools::fit_to_result_budget(items, MAX_TOOL_RESULT_TOKENS)
 }
 
 /// Extracts a required path parameter, expanding a leading `~` via `expand_user_path`.
@@ -608,6 +577,10 @@ where
     T: Send + 'static,
     F: Fn(&str, &str) -> Option<Result<T, String>> + Send + 'static,
 {
+    // With no window there's no frontend to answer, and an emit would go nowhere.
+    if crate::background::is_windowless() {
+        return Err(crate::tools::ask::no_window());
+    }
     let request_id = uuid::Uuid::new_v4().to_string();
     payload["requestId"] = json!(request_id);
 

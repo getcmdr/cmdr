@@ -36,6 +36,9 @@ use super::super::super::super::types::TrashRefusalKind;
 use bin::Bin;
 use shell::Recycled;
 
+/// The Shell's file operation reports where each item landed (`reversibility.rs`).
+pub(crate) const REPORTS_WHERE_IT_LANDS: bool = true;
+
 /// [`move_to_trash_sync`]: there's no Finder to ask here.
 pub(crate) fn move_to_trash_with(
     path: &Path,

@@ -3884,6 +3884,10 @@
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
   },
+  "settings.mcp.listeningForAgents": "Les agents se connectent avec la commande `cmdr mcp`",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
+  },
   "settings.mcp.ephemeral": "(éphémère)",
   "@settings.mcp.ephemeral": {
     "sourceHash": "42fb229"
@@ -4299,5 +4303,57 @@
   "settings.servers.smbLinkConsents.confirm": "La prochaine fois qu’un lien sur {server} mènera à {target}, Cmdr redemandera.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "En arrière-plan",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "Garder Cmdr actif une fois sa fenêtre fermée et le lancer à l’ouverture de session.",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "Garder Cmdr actif quand vous fermez la fenêtre",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Les transferts et l’indexation continuent, et Cmdr reste dans la barre des menus. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur ⌘Q.} windows {Les transferts et l’indexation continuent, et Cmdr reste dans la zone de notification. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur Ctrl+Q.} other {Les transferts et l’indexation continuent, et Cmdr reste dans la barre d’état système. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur Ctrl+Q.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "125ce42"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "arrière-plan, tâche de fond, barre d’état, zone de notification, icône, fermer la fenêtre, rester ouvert, continuer, quitter, minimiser",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "Lancer Cmdr à l’ouverture de session",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {Cmdr démarre dans la barre des menus, sans fenêtre.} windows {Cmdr démarre dans la zone de notification, sans fenêtre.} other {Cmdr démarre dans la barre d’état système, sans fenêtre.}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "démarrage, démarrer, ouvrir, automatique, automatiquement, lancement, connexion, session, allumage",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {Pour terminer, autorisez Cmdr dans Réglages Système > Général > Ouverture et extensions.} other {Pour terminer, autorisez Cmdr à démarrer à l’ouverture de session dans les paramètres de votre système.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "Seule l’app installée peut se lancer à l’ouverture de session.",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "Masquer la note « reste actif »",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "La première fois que vous fermez la fenêtre alors que Cmdr reste actif en arrière-plan, Cmdr indique où il est passé. Désactivez cette option pour revoir cette note.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "arrière-plan, fermer, fenêtre, barre des menus, zone de notification, barre d’état, avis, astuce, message",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

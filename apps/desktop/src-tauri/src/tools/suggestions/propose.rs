@@ -41,7 +41,6 @@ use crate::agent::suggested_ops::{
 };
 use crate::agent::types::{ProposalStatus, ProposalVerb};
 use crate::location::miss::LocationMissResult;
-use crate::location::resolve::VolumeFacts;
 use crate::location::same_share::Via;
 use crate::tools::policy::ToolCtx;
 use crate::tools::{ToolError, ToolResult};
@@ -153,7 +152,7 @@ pub(crate) async fn propose_in_thread<R: Runtime>(
     let now = now_secs();
     // One snapshot per call, in memory only: every place in every group resolves against it,
     // before the snapshot below stats a single source.
-    let facts = VolumeFacts::now().await;
+    let facts = crate::location::facts::now().await;
     let mut planned = match plan_sweep(params, now, &facts) {
         Ok(planned) => planned,
         Err(refusal) => return Ok(plan_refusal_content(&refusal)),

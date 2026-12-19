@@ -2073,7 +2073,8 @@
     "chosen": "journal",
     "confidence": "high",
     "exceptions": {
-      "operationLog.rollback.refusalIsARollback": "the log here is the Operation log dialog, so l’historique (operation-log ruling), not the log file"
+      "operationLog.rollback.refusalIsARollback": "the log here is the Operation log dialog, so l’historique (operation-log ruling), not the log file",
+      "activity.store.security": "Names the security events record, which the catalog already calls a registre (settings.securityLog.enabled.summary « Un petit registre local des évènements de sécurité »); journal stays the log FILE."
     },
     "forms": "logging → journalisation; log file → fichier journal (Cmdr’s log FILE, never bare journal when it points at the file); debug log → journal de débogage (the qualifier already names the file, so no fichier: Visualiser le journal de débogage, `menu.help.viewDebugLog`)",
     "sources": "MS terminology FRA"
@@ -2188,7 +2189,8 @@
       "errors.write.trashRefused.suggestion.cloudDriveRefusedWithKey": "English-sense: moving to the trash is placer dans la corbeille.",
       "errors.write.trashRefused.suggestion.cloudDriveRefusedWithoutKey": "English-sense: moving to the trash is placer dans la corbeille.",
       "settings.fileOperations.trashThroughFinder.description": "English-sense: moving to the trash is placer dans la corbeille.",
-      "settings.fileOperations.trashThroughFinder.label": "English-sense: moving to the trash is placer dans la corbeille."
+      "settings.fileOperations.trashThroughFinder.label": "English-sense: moving to the trash is placer dans la corbeille.",
+      "menu.tray.transfer.trash": "The macOS/Linux branch is the move-to-trash progress noun « Placement dans la corbeille », byte-identical to fileOperations.transferProgress.titleActive's trash branch."
     },
     "forms": "progress noun Déplacement (Déplacement vers {destination}); participles déplacé/déplacés",
     "sources": "macOS Finder (Déplacer les éléments ici)"
@@ -3188,7 +3190,8 @@
       "servers.sheet.s3GcsKeyHelp": "Third-party UI: Google Cloud’s French console names Cloud Storage’s settings page Paramètres, so the hint quotes the vendor’s word (tentative).",
       "shortcuts.conflict.takenByLinuxDesktops": "The linuxGnome and linuxKde branches quote the desktop's own settings app, never Cmdr's Réglages: GNOME Paramètres > Clavier > Voir et personnaliser les raccourcis (gnome-control-center.po fr) and KDE Configuration du système > Clavier > Raccourcis (systemsettings.po fr, kcm_keyboard and kcm_keys metadata). Verified read-only, 2026-11-18.",
       "settings.fileOperations.mtpEnabled.description": "Quotes Android's own path on the phone: French Android names its Settings app Paramètres (see usb-preferences), not Apple's Réglages.",
-      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names Cmdr's settings window with Windows' word, the ruling's windows form."
+      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names Cmdr's settings window with Windows' word, the ruling's windows form.",
+      "settings.behavior.openAtLogin.needsApproval": "The other branch (Windows and Linux fallback) points at the OS's own settings, not Cmdr's window: « les paramètres de votre système »."
     },
     "forms": "Cmdr’s own window → les Réglages (Ouvrir les réglages, Activez-la dans les Réglages); breadcrumbs Réglages > IA, Réglages › Mises à jour et confidentialité (mirror EN’s separator); Apple’s app is Réglages Système",
     "sources": "macOS (Réglages Système CFBundleName)",
@@ -3533,7 +3536,8 @@
     "exceptions": {
       "settings.appearance.themeColorSwatchAria": "The Linux branch names no app: les réglages de votre système is a common noun, never Apple’s Réglages Système.",
       "servers.refusal.clockSkewed": "other (Linux) branch names the desktop’s own settings generically (les réglages de votre système), not Apple’s Réglages Système",
-      "shortcuts.conflict.takenByLinuxDesktops": "The linuxKde branch names KDE Plasma's System Settings, which KDE French calls Configuration du système (systemsettings.po fr, websvn.kde.org trunk/l10n-kf6, 2026-11-18), not Apple's Réglages Système."
+      "shortcuts.conflict.takenByLinuxDesktops": "The linuxKde branch names KDE Plasma's System Settings, which KDE French calls Configuration du système (systemsettings.po fr, websvn.kde.org trunk/l10n-kf6, 2026-11-18), not Apple's Réglages Système.",
+      "settings.behavior.openAtLogin.needsApproval": "Only the macos branch names Apple's Réglages Système; the other branch is the Windows and Linux fallback, which says « les paramètres de votre système »."
     }
   },
   "system-settings-pane": {
@@ -4354,7 +4358,8 @@
   "private-key": {
     "chosen": "clé privée",
     "confidence": "high",
-    "sources": "MS terminology private key → clé privée"
+    "sources": "MS terminology private key → clé privée",
+    "accept": ["clés privées"]
   },
   "release-notes": {
     "chosen": "notes de mise à jour",
@@ -4696,5 +4701,18 @@
       }
     ],
     "sources": "macOS Finder (dans le cloud, Stockage dans le cloud, service de cloud); Microsoft TBX cloud; Dolphin Cloud"
+  },
+  "chip": {
+    "chosen": "pastille",
+    "accept": ["pastilles"],
+    "confidence": "high",
+    "sources": "Cmdr fr catalog: settings.fileExplorer.git.showRepoChip.label « Afficher la pastille de dépôt », search filter chips « La pastille … »; feminine (une pastille)"
+  },
+  "interrupted": {
+    "chosen": "interrompu",
+    "accept": ["interrompue", "interrompus", "interrompues", "interruption", "s’est interrompue"],
+    "confidence": "high",
+    "sources": "macOS AppKit Common.json « Interruption de la connexion »; Cmdr fr catalog errors.listing.interrupted.title « Opération interrompue », « Connexion interrompue »",
+    "note": "Agrees with the thing cut off: a suggestion's status pill is « Interrompue » (activity.proposal.interrupted), a panel title names its subject (« Opération interrompue »)."
   }
 }

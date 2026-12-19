@@ -11,17 +11,17 @@
 //! lands both types in `bindings.ts`. Distinct from `volumes::LocationInfo`,
 //! which describes a volume/favorite, not a navigable destination.
 //!
-//! The tools' location resolver lives here too: `resolve.rs` (the pure core and
-//! the one root function), `facts.rs` (the in-memory volume facts it reads, and
-//! the earlier-roots record), `last_roots.rs` (each volume's last root, saved across sessions,
-//! and the rebase a restored tab or an undo asks for), and `miss.rs` (a miss as a tool
-//! result). Its
-//! contract: `tools/DETAILS.md` § The location contract. `store_path.rs`
-//! translates app paths to and from an importance store's path space, and
-//! `same_share.rs` proves two volumes one share and picks which may answer (and
-//! which member a connect acts on), over the `share_identity.rs` each fact carries.
+//! `Location` and the tools' location resolver live Tauri-free in `cmdr-agent-tools`
+//! (`src/place/`), so a core-only host places a path the same way; `resolve.rs`, `miss.rs`,
+//! `same_share.rs`, and `share_identity.rs` re-export them under their old paths. The app
+//! keeps what reads its own state: `facts.rs` (the in-memory volume facts the resolver
+//! reads, the earlier-roots record, and the app's GUID-to-identity step via
+//! `share_identity.rs`), `last_roots.rs` (each volume's last root, saved across sessions,
+//! and the rebase a restored tab or an undo asks for), and `store_path.rs` (app paths to
+//! and from an importance store's path space). The contract: `tools/DETAILS.md` § The
+//! location contract.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 pub(crate) mod facts;
 pub(crate) mod last_roots;
@@ -32,12 +32,7 @@ pub(crate) mod share_identity;
 pub(crate) mod store_path;
 
 /// A navigable destination: a path together with the volume it lives on.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct Location {
-    pub volume_id: String,
-    pub path: String,
-}
+pub use cmdr_agent_tools::place::Location;
 
 /// Result of resolving a bare path into a `Location` via `resolve_location`.
 ///

@@ -3885,6 +3885,10 @@
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
   },
+  "settings.mcp.listeningForAgents": "Agents maken verbinding met de opdracht `cmdr mcp`",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
+  },
   "settings.mcp.ephemeral": "(tijdelijk)",
   "@settings.mcp.ephemeral": {
     "sourceHash": "42fb229"
@@ -4301,5 +4305,57 @@
   "settings.servers.smbLinkConsents.confirm": "De volgende keer dat een link op {server} naar {target} leidt, vraagt Cmdr het opnieuw.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "Op de achtergrond",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "Houd Cmdr actief met gesloten venster en open Cmdr bij het inloggen.",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "Cmdr actief houden als je het venster sluit",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Overdrachten en het indexeren lopen door, en Cmdr blijft in de menubalk. Kies daar ‘Stop Cmdr’ of druk op ⌘Q om Cmdr te stoppen.} windows {Overdrachten en het indexeren lopen door, en Cmdr blijft in het systeemvak. Kies daar ‘Sluit Cmdr af’ of druk op Ctrl+Q om Cmdr af te sluiten.} other {Overdrachten en het indexeren lopen door, en Cmdr blijft in het systeemvak. Kies daar ‘Stop Cmdr’ of druk op Ctrl+Q om Cmdr te stoppen.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "125ce42"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "achtergrond, menubalk, systeemvak, systeembalk, meldingsgebied, venster sluiten, blijven draaien, actief, open laten, stoppen, afsluiten",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "Cmdr openen bij inloggen",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {Cmdr start in de menubalk, zonder venster.} windows {Cmdr start in het systeemvak, zonder venster.} other {Cmdr start in het systeemvak, zonder venster.}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "aanmelden, opstarten, automatisch starten, starten bij inloggen, opstartprogramma, login, inlogonderdelen",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {Rond dit af door Cmdr toe te staan in Systeeminstellingen > Algemeen > Inlogonderdelen en extensies.} other {Rond dit af door in je systeeminstellingen toe te staan dat Cmdr bij het inloggen start.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "Alleen de geïnstalleerde app kan bij het inloggen openen.",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "De melding ‘Cmdr blijft actief’ onderdrukken",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "De eerste keer dat je het venster sluit terwijl Cmdr op de achtergrond actief blijft, meldt Cmdr waar het symbool dan te vinden is. Zet dit uit om die melding nog een keer te zien.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "achtergrond, venster sluiten, menubalk, systeemvak, melding, hint, tip, uitleg",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

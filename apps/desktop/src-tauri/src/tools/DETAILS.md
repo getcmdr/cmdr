@@ -36,8 +36,19 @@ bytes are the provider's cache key. So a wake sees `copy` and hears `refusedInBa
 outside-client-only when the agent was fenced off from writes, and each new tool defaulted to agent-only. So nothing here
 may bring back a per-caller list: a split needs a reason in the entry.
 
-**Decision: a module, not a crate.** Crates here carry no `tauri`, and handlers need `AppHandle`, events, and pane stores,
-so a crate would need a host abstraction over nearly every handler for little gain.
+**Decision: a module for pane-driven handlers, a crate for path-addressed ones.** Crates here carry no `tauri`, and a
+pane-driven handler needs `AppHandle`, events, and pane stores, so a crate would need a host abstraction over nearly every
+one of them for little gain: those stay here. A path-addressed handler (explicit places in, typed results out, no pane)
+needs none of that, so it lives in `crates/cmdr-agent-tools/`, which a core-only binary can host too
+(`docs/specs/agent-access-plan.md` Decision 8). The entry stays in `table.rs` with its `access`, so `admit`, the path door,
+and the human gate don't change; it names the crate's schema and handler with the `host_params` run shape. That shape
+builds the crate's `Host` and `CallCtx` in `hosted/` (`hosted::host`, `call_ctx`) and maps its `ToolFailure` back onto
+`ToolError` with a plain function. `hosted/` sits inside `tools/` because the seams it answers reach `sensitive.rs`,
+`location/`, and `ui_state`, and a module outside would cycle with the dispatch. The `Host` is managed on the app on
+first use, and cached only once the write engine is installed. Each seam the app answers is its own file in `hosted/`
+(`volume_facts.rs`: the place facts; `disk_access.rs`: the Full Disk Access facts, over `fda_gate`, `tcc_paths`, and the
+quiet grant check; `log_reads.rs`: the journal; `settled_ops.rs`: the terminal ring and its signal). The crate's rules:
+`crates/cmdr-agent-tools/DETAILS.md`.
 
 **What's left of the cycle.** `tools` still imports `agent::{store, suggested_ops, memory, chat::budget, types,
 llm::types, AgentDb}`, because proposal and memory handlers write the agent's stores and the size contract shares the one
@@ -375,6 +386,10 @@ client's disconnect as its cancel. A handler that needs it takes the table's `ct
 - `ToolCtx::stamp` puts both on an event's payload as `initiator` and `guard`. Every opener of a dialog or editor uses it,
   and so does a direct create. `mcp-listeners.ts` reads them failing closed: anything but `agent` is `aiClient`, ❌ never
   `user`, and only a plain `false` turns the guard off.
+- `dialog open about|onboarding|settings` reaches the main window as `execute-command` down the `mcp` road, which its
+  dialog gate lets by, so the About card and the wizard refuse here while another soft dialog is up, naming it in
+  `data.blockingDialog` (`refuse_behind_open_dialog`). The command's usage count says `mcp` with no `caller`: the event
+  carries no initiator (`analytics/DETAILS.md` § How each command was triggered).
 - A guarded `dialog open onboarding` refuses (`onboardingNeedsPerson`): the wizard isn't a `ModalDialog`, so nothing arms
   it, and it holds the AI setup. A guarded `open_search_dialog` always opens in `filename` mode and says so: its default
   is `ai` with `autoRun`, the nested LLM call `ai_search` is `DevOnly` for.
@@ -407,8 +422,12 @@ gate and before the handler, only when `admit` answers Ask, so direct mode never
   `ToolAskRegistry`: a second is `blockingDialog: "tool-ask"`. A reload wakes the wait (`register_known_dialogs`), and
   the drop guard takes the question down however the wait ends, a dropped future included.
 - **Before the main window's frontend first registers its dialogs, the answer is `noWindow` at once**
-  (`SoftDialogTracker::frontend_registered`, a one-way latch). The window exists about 30–40 s before a cold dev
+  (`SoftDialogTracker::frontend_registered`, a latch only a background close resets: `forget_frontend`). The window exists about 30–40 s before a cold dev
   frontend mounts, so a call there used to put up a question nothing listened for, and wait until the mount woke it.
+- **With no window (background mode, `../background/`), every tool that needs the frontend refuses with `noWindow`**,
+  the same `data.refusal` a question gets: `wait_for_ack` and the round trips (`mcp_round_trip_parsed`,
+  `resource_round_trip`) check `background::is_windowless()` first, so a pane or dialog tool answers at once instead of
+  timing out as `outcome_unknown`. `cmdr://state`'s `window:` line says so up front.
 - **Decision: raw `emit_to` for the two events**, with the specta structs naming the wire and the types. The specta
   helper panics when events aren't mounted, and one of these sends runs in a destructor.
 - **Decision: `open_under_cursor`'s last check is in the frontend**, in `entry-activation.ts::openForTool`, at the moment
@@ -718,8 +737,11 @@ tool-result JSON the model reads.
   - **Two sources, one per kind of fact.** `VolumeSummary` is shared with `cmdr://state` and the envelope; `root`,
     `asOf`, and the favorites' locations come from `VolumeFacts` in the pure `to_volume_map`, so a field added for this
     tool can't reach the YAML by accident. `app_state` embeds the same map's `volumes`.
-- **`operations_list` / `operations_get`** — the shipped handlers (`tools/actions/operation_log.rs`), whose schemas and
-  coverage flags fit either caller.
+- **`operations_list` / `operations_get`** — the handlers live in `cmdr-agent-tools` (`crates/cmdr-agent-tools/src/jobs/log.rs`, run through
+  `host_params`), whose schemas and coverage flags fit either caller; golden results pin their answers byte for byte
+  (`tools/tests/operation_log_golden_tests.rs`).
+- **`operation_status`** — one operation's state by id from the engine, the terminal ring, or the journal, and a
+  `waitSeconds` wait that subscribes to the ring's settle-or-park signal (`crates/cmdr-agent-tools/src/jobs/status.rs`).
 - **`search_photos`** (`tools/actions/photos.rs`) — photo search by description (CLIP),
   in-image text (OCR), or Vision tag. Shapes the `media_index` read API into a TEXT-ONLY DTO (path + volume + typed
   `matchKind` + optional score + optional OCR snippet / no image bytes), reuses `media_index`'s own `volume_state` for
@@ -806,7 +828,7 @@ races it.
   `NoUI` anyway (`network/CLAUDE.md`). A Keychain access prompt on a user-started turn is acceptable (invariant 7).
   `connected` echoes the root it landed on, which may have moved (`testshare-2`).
 
-**One share, one connect** (`location/same_share.rs::connect_target`, on the same `redirectable` proof every read
+**One share, one connect** (`crates/cmdr-agent-tools/src/place/same_share.rs` `connect_target`, on the same `redirectable` proof every read
 uses): a member whose same-account sibling is serving answers `alreadyConnected` with the sibling's `location` and
 `via` naming the volume asked; with none serving, the dial goes to the member connected most recently
 (`known-shares.json`'s `lastConnectedAt`), with `via` when that isn't the one named. Recency is the one signal for "the
@@ -1323,8 +1345,11 @@ double-counting its bytes.
 
 ## The location contract
 
-Every tool that takes a place speaks one shape, placed by one resolver (`apps/desktop/src-tauri/src/location/resolve.rs`, pure over
-`VolumeFacts`; table tests in `resolve_tests.rs`, the prod story in `transcript_179_tests.rs`). `list_dir`,
+Every tool that takes a place speaks one shape, placed by one resolver (`crates/cmdr-agent-tools/src/place/resolve.rs`, Tauri-free and pure over
+`VolumeFacts`; table tests beside it, the prod story in `transcript_179_tests.rs`). The app reaches the vocabulary under
+its old paths (`crate::location::{resolve, miss, same_share, share_identity}` re-export it), gathers the facts in
+`location/facts.rs` (`facts::now`), and hands them to crate handlers through the host's `VolumeFacts` seam
+(`hosted/volume_facts.rs`). `list_dir`,
 `important_folders`, `folder_importance`, `search`, and `inspect_file` speak it, `list_pane_files` echoes its folder
 as a `location`, and `propose_suggestions` places every destination, selector root, and hand-listed source through it,
 refusing the call in the miss shape and re-addressing a write only onto a redirectable sibling
@@ -1332,7 +1357,7 @@ refusing the call in the miss shape and re-addressing a write only onto a redire
 
 **Shapes.** An INPUT is the flat pair `path` + optional `volumeId` (`LocationInput`): flat so an AI client's schema stays
 two strings, `volumeId` optional so `~/Downloads` or `/Volumes/testshare-1/documents` simply works. An OUTPUT carries
-`location`, the wire shape of `crate::location::Location`, `{ "volumeId", "path" }`, so a result's two fields are a
+`location`, the wire shape of `Location` (`cmdr_agent_tools::place`, re-exported as `crate::location::Location`), `{ "volumeId", "path" }`, so a result's two fields are a
 valid next input. `path` is always the APP path: the string the panes, `search` rows, `inspect_file`, and
 `propose_suggestions` use. ❌ Never a share-relative path on the wire; translating into a store's own path space
 (index-relative, importance-relative) happens inside the tool.
@@ -1367,7 +1392,7 @@ valid next input. `path` is always the APP path: the string the panes, `search` 
   the way in, join it back on the way out. A cloud drive's store is relative to the drive's OWN root although `root`'s
   index walks it, so the seam always takes the importance volume's root, ❌ never the index's routing.
 
-**Misses** (`apps/desktop/src-tauri/src/location/miss.rs`) are an `Ok` result, the memory tools' refusal pattern (§ The two tools that
+**Misses** (`crates/cmdr-agent-tools/src/place/miss.rs`) are an `Ok` result, the memory tools' refusal pattern (§ The two tools that
 write): `{ miss, location, detail, root?, nearby?, sameShareAs? }`. `location` echoes what was asked (tilde-expanded),
 `detail` names a next move. Tokens: `unknownVolume`, `pathOutsideVolume` (carries `root`), `noVolumeAtPath`, and
 `volumeNotConnected`, which a tool answers when the volume resolved but none of its sources can (`volume_not_connected`,
@@ -1380,13 +1405,15 @@ where `candidate` is the requested place re-rooted onto that volume (`/Volumes/t
 mount name shares the requested `/Volumes/<name>` stem (macOS appends `-N` to a second mount), else volumes whose root
 holds the path, else every remote volume; live first, at most 8, never the volume the miss is about.
 
-**One share, many ids** (`apps/desktop/src-tauri/src/location/same_share.rs`). One NAS reached by its LAN IP and by
+**One share, many ids** (`crates/cmdr-agent-tools/src/place/same_share.rs`). One NAS reached by its LAN IP and by
 Tailscale is two volumes, two indexes, and two importance stores (transcript 179: a 220-folder offline index beside an
 unindexed live share). Two rules, both proof-based:
 
 - **Same share**: both record the same server GUID AND the same share name, ignoring case. The GUID names the BOX, so it
   never groups alone, an all-zero GUID is no GUID, and a Samba GUID (its NetBIOS name, `GuidOrigin::NameDerived`) proves
-only a name, so it never groups either (`apps/desktop/src-tauri/src/network/server_guid.rs`). Where the GUIDs come from, and why a
+only a name, so it never groups either (`apps/desktop/src-tauri/src/network/server_guid.rs`). The crate compares proven
+  facts (`ServerGuidFact`: canonical text, `minted`, `signed_in`); the app parses and classifies the stored GUID and
+  folds the account first (`../location/share_identity.rs` `from_stored`). Where the GUIDs come from, and why a
   probe's only fills: `apps/desktop/src-tauri/src/network/DETAILS.md` § "Which server a share is on". ❌ No fuzzy "possibly the same". It shows as
   `sameShareAs: [volumeId]` on `list_volumes` rows, `important_folders`' overview, and not-connected misses.
 - **Redirectable**: the same share AND the same account (a guest is no account) AND both GUIDs recorded by a session

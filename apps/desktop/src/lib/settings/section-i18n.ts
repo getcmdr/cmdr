@@ -29,6 +29,7 @@ const SECTION_TITLE_KEY: Partial<Record<string, MessageKey>> = {
   Archives: 'settings.section.archives',
   Notifications: 'settings.section.notifications',
   Search: 'settings.section.search',
+  Background: 'settings.section.background',
   Indexing: 'settings.section.indexing',
   'Drive indexing': 'settings.section.driveIndexing',
   'Image indexing': 'settings.section.imageIndexing',

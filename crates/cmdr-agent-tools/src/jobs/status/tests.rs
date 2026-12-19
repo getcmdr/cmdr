@@ -1,0 +1,486 @@
+//! `operation_status`'s cells: each state from each source, the outcome and rollback fields, and a
+//! wait that settles, times out, and is stopped, with a counter proving the wait never polls.
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use cmdr_operation_log::store::{OperationLogStore, open_read_connection, operation_log_db_path};
+use cmdr_operation_log::types::{Initiator, NotRollbackableReason, OpKind, RollbackState, SearchCoverage};
+use cmdr_operation_log::writer::{FinalizeOperation, OpenOperation, OperationLogWriter};
+use cmdr_operations::testing::{QueuedOperationFixture, TestOperations};
+use cmdr_operations::{WriteOperationError, WriteOperationType};
+use tokio::sync::watch;
+
+use super::*;
+use crate::OperationLogReads;
+use crate::test_support::{TEST_RESULT_TOKENS, agent_call};
+
+/// A settled record of the test's own: what it holds, a signal it fires by hand, and how many
+/// times a handler read it.
+struct FakeSettled {
+    ops: Mutex<HashMap<String, SettledOp>>,
+    signal: watch::Sender<u64>,
+    reads: AtomicUsize,
+}
+
+impl FakeSettled {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            ops: Mutex::new(HashMap::new()),
+            signal: watch::channel(0).0,
+            reads: AtomicUsize::new(0),
+        })
+    }
+
+    /// Records a settle and fires the signal, as the app's ring does.
+    fn settle(&self, operation_id: &str, op: SettledOp) {
+        self.ops
+            .lock()
+            .expect("the record")
+            .insert(operation_id.to_string(), op);
+        self.signal.send_modify(|n| *n += 1);
+    }
+
+    fn reads(&self) -> usize {
+        self.reads.load(Ordering::SeqCst)
+    }
+}
+
+impl SettledOps for FakeSettled {
+    fn settled(&self, operation_id: &str) -> Option<SettledOp> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        self.ops.lock().expect("the record").get(operation_id).cloned()
+    }
+
+    fn subscribe(&self) -> watch::Receiver<u64> {
+        self.signal.subscribe()
+    }
+}
+
+/// A journal in a scratch folder, opened the way the app's seam opens it.
+struct FakeJournal {
+    dir: tempfile::TempDir,
+}
+
+impl FakeJournal {
+    fn empty() -> Arc<Self> {
+        Arc::new(Self {
+            dir: tempfile::tempdir().expect("a scratch folder"),
+        })
+    }
+
+    /// A journal holding `op_id`, ended as `status` (or still running) with `rollback`.
+    fn with(
+        op_id: &str,
+        ended: Option<ExecutionStatus>,
+        rollback: (RollbackState, Option<NotRollbackableReason>),
+    ) -> Arc<Self> {
+        let journal = Self::empty();
+        let db = operation_log_db_path(journal.dir.path());
+        OperationLogStore::open(&db, &|_| None).expect("the store opens");
+        let writer = OperationLogWriter::spawn(&db).expect("the writer starts");
+        let id = OperationId::from_wire(op_id);
+        writer
+            .open_operation(OpenOperation {
+                op_id: id.clone(),
+                kind: OpKind::Copy,
+                initiator: Initiator::Agent,
+                source_volume_id: Some("root".to_string()),
+                dest_volume_id: Some("root".to_string()),
+                item_count: 4,
+                started_at: 1_000,
+                rolls_back_op_id: None,
+                execution_status: ExecutionStatus::Running,
+            })
+            .expect("open");
+        if let Some(status) = ended {
+            writer
+                .finalize_operation(FinalizeOperation {
+                    op_id: id,
+                    execution_status: status,
+                    rollback_state: rollback.0,
+                    not_rollbackable_reason: rollback.1,
+                    archive_subkind: None,
+                    search_coverage: SearchCoverage::Full,
+                    search_coverage_reason: None,
+                    ended_at: 1_010,
+                    item_count: None,
+                    items_done: 4,
+                    bytes_total: 0,
+                    dev_summary: None,
+                })
+                .expect("finalize");
+        }
+        writer.flush_blocking().expect("flush");
+        writer.shutdown();
+        journal
+    }
+}
+
+impl OperationLogReads for FakeJournal {
+    fn open_read(&self) -> Result<Option<rusqlite::Connection>, String> {
+        let db = operation_log_db_path(self.dir.path());
+        if !db.exists() {
+            return Ok(None);
+        }
+        open_read_connection(&db).map(Some).map_err(|e| e.to_string())
+    }
+}
+
+fn host(engine: &TestOperations, settled: &Arc<FakeSettled>, journal: &Arc<FakeJournal>) -> Host {
+    Host::builder(tokio::runtime::Handle::current(), TEST_RESULT_TOKENS)
+        .engine((**engine).clone())
+        .settled_ops(Arc::clone(settled) as Arc<dyn SettledOps>)
+        .log_reads(Arc::clone(journal) as Arc<dyn OperationLogReads>)
+        .build()
+}
+
+async fn status_of(host: &Host, params: Value) -> Value {
+    operation_status(host, &agent_call(), &params).await.expect("an answer")
+}
+
+fn completed_copy() -> SettledOp {
+    SettledOp {
+        operation_type: WriteOperationType::Copy,
+        ending: SettledEnding::Completed,
+        files_done: Some(4),
+        files_skipped: Some(1),
+        bytes_done: Some(2_048),
+        error: None,
+    }
+}
+
+// ── States ─────────────────────────────────────────────────────────────────
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_id_nowhere_is_unknown_never_running() {
+    let engine = TestOperations::new();
+    let host = host(&engine, &FakeSettled::new(), &FakeJournal::empty());
+    assert_eq!(
+        status_of(&host, json!({ "operationId": "op-nowhere" })).await,
+        json!({ "operationId": "op-nowhere", "state": "unknown" })
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_live_operation_reads_queued_running_and_paused_with_rollback_pending() {
+    let engine = TestOperations::new();
+    let host = host(&engine, &FakeSettled::new(), &FakeJournal::empty());
+    let fixture = QueuedOperationFixture::park_on(&engine, "status-live");
+    let (holder, queued) = (fixture.holder_id().as_str(), fixture.queued_id().as_str());
+
+    let answer = status_of(&host, json!({ "operationId": queued })).await;
+    assert_eq!(answer["state"], "queued");
+    assert_eq!(answer["rollbackState"], "pending");
+    assert!(answer.get("progress").is_none(), "a queued op hasn't started: {answer}");
+
+    let answer = status_of(&host, json!({ "operationId": holder })).await;
+    assert_eq!(answer["state"], "running");
+    assert_eq!(answer["rollbackState"], "pending");
+    assert!(answer.get("outcome").is_none());
+
+    engine.pause_operation(fixture.holder_id());
+    assert_eq!(
+        status_of(&host, json!({ "operationId": holder })).await["state"],
+        "paused"
+    );
+    engine.resume_operation(fixture.holder_id());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_just_settled_operation_answers_its_outcome_from_the_record() {
+    let engine = TestOperations::new();
+    let settled = FakeSettled::new();
+    settled.settle("op-done", completed_copy());
+    let host = host(&engine, &settled, &FakeJournal::empty());
+    assert_eq!(
+        status_of(&host, json!({ "operationId": "op-done" })).await,
+        json!({
+            "operationId": "op-done",
+            "state": "settled",
+            "kind": "copy",
+            "outcome": {
+                "ending": "completed",
+                "filesDone": 4,
+                "filesSkipped": 1,
+                "bytesDone": 2_048,
+                "bytesDoneHuman": format_size(2_048),
+            },
+            "rollbackState": "notJournaled",
+        })
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_operation_carries_its_typed_reason() {
+    let engine = TestOperations::new();
+    let settled = FakeSettled::new();
+    let error = WriteOperationError::SourceNotFound {
+        path: "/test/gone.txt".to_string(),
+    };
+    settled.settle(
+        "op-failed",
+        SettledOp {
+            ending: SettledEnding::Failed,
+            files_done: None,
+            files_skipped: None,
+            bytes_done: None,
+            error: Some(error.clone()),
+            ..completed_copy()
+        },
+    );
+    let host = host(&engine, &settled, &FakeJournal::empty());
+    let answer = status_of(&host, json!({ "operationId": "op-failed" })).await;
+    assert_eq!(
+        answer["outcome"],
+        json!({ "ending": "failed", "error": serde_json::to_value(error).expect("a wire type") })
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rollback_reads_the_journal_once_it_holds_the_ending() {
+    let engine = TestOperations::new();
+    let settled = FakeSettled::new();
+    settled.settle("op-j", completed_copy());
+
+    // Journaled, still running there: the ending hasn't reached the journal yet.
+    let journal = FakeJournal::with("op-j", None, (RollbackState::NotRollbackable, None));
+    let answer = status_of(&host(&engine, &settled, &journal), json!({ "operationId": "op-j" })).await;
+    assert_eq!(answer["rollbackState"], "pending");
+    assert_eq!(answer["startedBy"], "agent");
+
+    let journal = FakeJournal::with(
+        "op-j",
+        Some(ExecutionStatus::Done),
+        (
+            RollbackState::NotRollbackable,
+            Some(NotRollbackableReason::PermanentDelete),
+        ),
+    );
+    let answer = status_of(&host(&engine, &settled, &journal), json!({ "operationId": "op-j" })).await;
+    assert_eq!(answer["rollbackState"], "notRollbackable");
+    assert_eq!(answer["notRollbackableReason"], "permanentDelete");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_operation_off_the_record_answers_from_the_journal() {
+    let engine = TestOperations::new();
+    let journal = FakeJournal::with(
+        "op-old",
+        Some(ExecutionStatus::Canceled),
+        (RollbackState::Rollbackable, None),
+    );
+    let host = host(&engine, &FakeSettled::new(), &journal);
+    assert_eq!(
+        status_of(&host, json!({ "operationId": "op-old" })).await,
+        json!({
+            "operationId": "op-old",
+            "state": "settled",
+            "kind": "copy",
+            "startedBy": "agent",
+            "outcome": { "ending": "cancelled", "filesDone": 4 },
+            "rollbackState": "rollbackable",
+        })
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn journaled_as_running_but_gone_from_the_engine_is_unknown() {
+    let engine = TestOperations::new();
+    let journal = FakeJournal::with("op-lost", None, (RollbackState::NotRollbackable, None));
+    let host = host(&engine, &FakeSettled::new(), &journal);
+    let answer = status_of(&host, json!({ "operationId": "op-lost" })).await;
+    assert_eq!(answer["state"], "unknown");
+    assert!(answer.get("rollbackState").is_none());
+}
+
+// ── Params and seams ───────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn a_wait_past_the_ceiling_or_no_id_is_refused() {
+    let engine = TestOperations::new();
+    let host = host(&engine, &FakeSettled::new(), &FakeJournal::empty());
+    let failure = operation_status(
+        &host,
+        &agent_call(),
+        &json!({ "operationId": "op-1", "waitSeconds": 56 }),
+    )
+    .await
+    .expect_err("past the ceiling");
+    assert_eq!(failure.message, "'waitSeconds' must be a whole number from 0 to 55");
+    let failure = operation_status(&host, &agent_call(), &json!({}))
+        .await
+        .expect_err("no id");
+    assert_eq!(failure.message, "Missing 'operationId' parameter");
+}
+
+#[tokio::test]
+async fn a_host_without_a_settled_record_says_so_in_a_typed_field() {
+    let host = crate::test_support::host_without_engine();
+    let failure = operation_status(&host, &agent_call(), &json!({ "operationId": "op-1" }))
+        .await
+        .expect_err("nothing to read");
+    assert_eq!(failure.data, Some(json!({ "unavailable": "settledOperations" })));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_host_without_a_journal_still_answers_from_the_record() {
+    let settled = FakeSettled::new();
+    settled.settle("op-done", completed_copy());
+    let host = Host::builder(tokio::runtime::Handle::current(), TEST_RESULT_TOKENS)
+        .settled_ops(Arc::clone(&settled) as Arc<dyn SettledOps>)
+        .build();
+    let answer = status_of(&host, json!({ "operationId": "op-done" })).await;
+    assert_eq!(answer["state"], "settled");
+    assert_eq!(answer["rollbackState"], "notJournaled");
+}
+
+// ── Waiting ────────────────────────────────────────────────────────────────
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wait_returns_when_the_operation_settles() {
+    let engine = TestOperations::new();
+    let settled = FakeSettled::new();
+    let host = host(&engine, &settled, &FakeJournal::empty());
+    let fixture = QueuedOperationFixture::park_on(&engine, "status-wait-settle");
+    let id = fixture.holder_id().as_str().to_string();
+
+    let settler = Arc::clone(&settled);
+    let settled_id = id.clone();
+    tokio::spawn(async move {
+        // allowed-test-sleep: the settle has to land after the handler is already waiting
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        settler.settle(&settled_id, completed_copy());
+    });
+    let started = std::time::Instant::now();
+    let answer = status_of(&host, json!({ "operationId": id, "waitSeconds": 30 })).await;
+    assert_eq!(answer["state"], "settled");
+    assert!(answer.get("waited").is_none(), "it settled, nothing ran out: {answer}");
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "returned on the settle, not the deadline"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wait_that_runs_out_answers_timed_out_and_never_polls() {
+    let engine = TestOperations::new();
+    let settled = FakeSettled::new();
+    let host = host(&engine, &settled, &FakeJournal::empty());
+    let fixture = QueuedOperationFixture::park_on(&engine, "status-wait-timeout");
+    let id = fixture.holder_id().as_str();
+
+    // The signal never fires, so a handler that subscribes reads twice: at the start and at the
+    // deadline. A polling loop would read every tick.
+    let answer = status_of(&host, json!({ "operationId": id, "waitSeconds": 1 })).await;
+    assert_eq!(answer["state"], "running");
+    assert_eq!(answer["waited"], "timedOut");
+    assert_eq!(
+        settled.reads(),
+        2,
+        "a wait reads once to start and once at the deadline, never in between"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wait_ends_on_the_calls_stop() {
+    let engine = TestOperations::new();
+    let settled = FakeSettled::new();
+    let host = host(&engine, &settled, &FakeJournal::empty());
+    let fixture = QueuedOperationFixture::park_on(&engine, "status-wait-stop");
+    let id = fixture.holder_id().as_str();
+
+    let ctx = agent_call();
+    let stop = ctx.cancel.clone();
+    tokio::spawn(async move {
+        // allowed-test-sleep: the Stop has to land after the handler is already waiting
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        stop.cancel();
+    });
+    let started = std::time::Instant::now();
+    let answer = operation_status(&host, &ctx, &json!({ "operationId": id, "waitSeconds": 30 }))
+        .await
+        .expect("an answer");
+    assert_eq!(answer["state"], "running");
+    assert_eq!(answer["waited"], "cancelled");
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "the Stop ended it, not the deadline"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wake_for_another_operation_waits_on() {
+    let engine = TestOperations::new();
+    let settled = FakeSettled::new();
+    let host = host(&engine, &settled, &FakeJournal::empty());
+    let fixture = QueuedOperationFixture::park_on(&engine, "status-wait-other");
+    let id = fixture.holder_id().as_str();
+
+    let settler = Arc::clone(&settled);
+    tokio::spawn(async move {
+        // allowed-test-sleep: the unrelated settle has to wake a handler that's already waiting
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        settler.settle("op-someone-else", completed_copy());
+    });
+    let answer = status_of(&host, json!({ "operationId": id, "waitSeconds": 1 })).await;
+    assert_eq!(answer["state"], "running");
+    assert_eq!(answer["waited"], "timedOut");
+    assert_eq!(settled.reads(), 3, "one more read, for the one wake");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_settled_operation_answers_a_wait_at_once() {
+    let engine = TestOperations::new();
+    let settled = FakeSettled::new();
+    settled.settle("op-done", completed_copy());
+    let host = host(&engine, &settled, &FakeJournal::empty());
+    let answer = status_of(&host, json!({ "operationId": "op-done", "waitSeconds": 55 })).await;
+    assert_eq!(answer["state"], "settled");
+    assert_eq!(settled.reads(), 1);
+}
+
+// ── Spoken numbers ─────────────────────────────────────────────────────────
+
+fn progress(files: (usize, usize), bytes: (u64, u64)) -> OperationStatus {
+    serde_json::from_value(json!({
+        "operationId": "op-1",
+        "operationType": "copy",
+        "phase": "copying",
+        "lifecycle": "running",
+        "currentFile": null,
+        "filesDone": files.0,
+        "filesTotal": files.1,
+        "bytesDone": bytes.0,
+        "bytesTotal": bytes.1,
+        "startedAt": 0,
+        "activity": null,
+        "sizeEstimate": null,
+    }))
+    .expect("a status")
+}
+
+#[test]
+fn progress_speaks_its_numbers_and_never_a_wrong_zero() {
+    let counted = progress_json(&progress((1_200, 3_400), (1_000, 4_000)));
+    assert_eq!(counted["filesTotal"], 3_400);
+    assert_eq!(counted["bytesTotalHuman"], format_size(4_000));
+    assert_eq!(
+        counted["spoken"],
+        format!("1,200 of 3,400 files, {} of {}", format_size(1_000), format_size(4_000))
+    );
+
+    let scanning = progress_json(&progress((3, 0), (512, 0)));
+    assert_eq!(
+        scanning["filesTotal"],
+        Value::Null,
+        "an uncounted total is unknown, never 0"
+    );
+    assert_eq!(scanning["bytesTotal"], Value::Null);
+    assert!(scanning.get("bytesTotalHuman").is_none());
+    assert_eq!(
+        scanning["spoken"],
+        format!("3 files so far, {} so far", format_size(512))
+    );
+}

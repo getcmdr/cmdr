@@ -27,7 +27,7 @@ use super::state::{WriteOperationState, WriteSettledGuard};
 use super::transfer::copy::copy_files_with_progress_inner;
 use super::transfer::move_op::{gather_move_sources, move_gathered};
 use super::types::{
-    ConflictResolution, RollbackSupport, WriteCompleteEvent, WriteErrorEvent, WriteOperationConfig,
+    ConflictResolution, RollbackSupport, StartAnswers, WriteCompleteEvent, WriteErrorEvent, WriteOperationConfig,
     WriteOperationError, WriteOperationStartResult, WriteOperationType,
 };
 use super::validation::{
@@ -81,6 +81,8 @@ impl Operations {
         conflict_policy: Option<ConflictResolution>,
         // What a copy or move does with OS junk files (`WriteOperationState::os_junk`).
         os_junk: OsJunkFiles,
+        // What it answers by itself, nobody being there to ask (`WriteOperationState::answers`).
+        answers: Option<StartAnswers>,
         handler: F,
     ) -> Result<WriteOperationStartResult, WriteOperationError>
     where
@@ -92,7 +94,13 @@ impl Operations {
         let mut state = self
             .new_operation_state(Duration::from_millis(progress_interval_ms))
             .with_sides(sides)
-            .leaving_out(os_junk);
+            .leaving_out(os_junk)
+            .answering(answers);
+        // Only a copy leaves a protected child behind: a move would have to split
+        // the folder it renames (`WriteOperationState::leaving_out_protected`).
+        if operation_type == WriteOperationType::Copy {
+            state = state.leaving_out_protected();
+        }
         if let Some(policy) = conflict_policy {
             state = state.with_conflict_policy(policy);
         }
@@ -129,8 +137,13 @@ impl Operations {
                 // how (handler success, error, cancel, or panic via JoinError). FE
                 // gates the "Cancelling…" dialog close on this event so the user
                 // can't dispatch a new op against a still-tearing-down volume.
-                let _settled_guard =
+                let settled_guard =
                     WriteSettledGuard::new(Arc::clone(&events), op_id.to_string(), operation_type, None);
+                // A copy or move names what it left out; a delete or trash keeps no list.
+                let _settled_guard = match operation_type {
+                    WriteOperationType::Copy | WriteOperationType::Move => settled_guard.reporting_skips(&state.skips),
+                    _ => settled_guard,
+                };
 
                 // Wait out the confirming dialog's scan before any journal row or
                 // any I/O: an op that never got past its scan wrote nothing, so
@@ -281,6 +294,9 @@ impl Operations {
         expected_sources: Option<ExpectedSources>,
         sides: Option<transfer_sides::TransferSides>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        // An agent's answers decide every policy that would ask a person
+        // (`WriteOperationConfig::held_to_its_answers`).
+        let config = config.held_to_its_answers();
         log::info!(
             "copy_files_start: sources={}, destination={:?}, dry_run={}",
             LogPrivate::path_list(&sources),
@@ -304,6 +320,7 @@ impl Operations {
             None,
             Some(config.conflict_resolution),
             config.os_junk_files,
+            config.answers,
             move |events, op_id, state| {
                 let Some(sources) = retain_bound_sources(
                     &*events,
@@ -358,6 +375,7 @@ impl Operations {
         expected_sources: Option<ExpectedSources>,
         sides: Option<transfer_sides::TransferSides>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        let config = config.held_to_its_answers();
         log::info!(
             "move_files_start: sources={}, destination={:?}, dry_run={}",
             LogPrivate::path_list(&sources),
@@ -388,6 +406,7 @@ impl Operations {
                 None,
                 Some(config.conflict_resolution),
                 config.os_junk_files,
+                config.answers,
                 move |events, op_id, state| {
                     op_clock.lap("admission, the preview wait, and the journal row");
                     let Some(sources) = retain_bound_sources(
@@ -468,6 +487,7 @@ impl Operations {
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        let config = config.held_to_its_answers();
         {
             // Local same-`root` delete: no ejectable volume involved.
             let summary = path_summary(&sources, None, config.source_kinds);
@@ -488,6 +508,7 @@ impl Operations {
                     .and_then(|first| one_local_side(self.host().volumes(), first)),
                 None,
                 OsJunkFiles::Include,
+                config.answers,
                 move |events, op_id, state| {
                     // The one read of each source (`preflight.rs`): cancellable, and reporting.
                     let mut preflight =
@@ -534,6 +555,8 @@ impl Operations {
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        // Finder's one-time prompt is a person's: an agent's trash never asks it.
+        let config = config.held_to_its_answers();
         // Trash always targets the local macOS Trash; no ejectable volume involved.
         let summary = path_summary(&sources, None, config.source_kinds);
         let finder = crate::delete::trash::FinderFallback::from_config(config.ask_finder_to_trash);
@@ -554,6 +577,7 @@ impl Operations {
                 .and_then(|first| one_local_side(self.host().volumes(), first)),
             None,
             OsJunkFiles::Include,
+            config.answers,
             move |events, op_id, state| {
                 // The one read of each source (`preflight.rs`): cancellable, and reporting.
                 let mut preflight = Preflight::new(&*events, &op_id, WriteOperationType::Trash, &state, sources.len());

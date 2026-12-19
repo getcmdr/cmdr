@@ -251,8 +251,8 @@ describe('characterization — id partition self-check', () => {
     for (const id of EXEMPT_IDS) expect(COMMAND_IDS).toContain(id)
   })
 
-  it('dispatchable set is exactly 164 ids', () => {
-    expect(DISPATCHABLE_IDS).toHaveLength(164)
+  it('dispatchable set is exactly 165 ids', () => {
+    expect(DISPATCHABLE_IDS).toHaveLength(165)
   })
 
   it('dispatchable ∪ exempt = COMMAND_IDS, disjoint', () => {
@@ -1023,7 +1023,7 @@ describe('characterization — await semantics (deferred-promise pins)', () => {
 // Preamble order + the exempt no-op.
 // ===========================================================================
 describe('characterization — preamble order', () => {
-  it('runs text-region check → log.info(id) → record_breadcrumb → showCommandPalette(false) → handler', async () => {
+  it('runs text-region check → log.info(id) → record_breadcrumb → record_command_use → showCommandPalette(false) → handler', async () => {
     const order: string[] = []
     logInfo.mockImplementation((...a: unknown[]) => {
       order.push(`log:${String(a[0])}`)
@@ -1041,7 +1041,13 @@ describe('characterization — preamble order', () => {
 
     await handleCommandExecute('pane.switch', ctx)
 
-    expect(order).toEqual(['log:pane.switch', 'invoke:record_breadcrumb', 'palette:false', 'handler'])
+    expect(order).toEqual([
+      'log:pane.switch',
+      'invoke:record_breadcrumb',
+      'invoke:record_command_use',
+      'palette:false',
+      'handler',
+    ])
   })
 
   it('text-region intercept bails BEFORE log.info for edit.copy with a non-collapsed selection in an error pane', async () => {
@@ -1102,11 +1108,12 @@ describe('characterization — exempt ids (preamble-then-silent-no-op)', () => {
 
     await expect(handleCommandExecute(id, ctx)).resolves.toBeUndefined()
 
-    // Preamble ran: log + breadcrumb.
+    // Preamble ran: log + breadcrumb + usage count.
     expect(logInfo).toHaveBeenCalledExactlyOnceWith(id)
-    expect(invoke).toHaveBeenCalledExactlyOnceWith('record_breadcrumb', {
-      event: { type: 'command', commandId: id },
-    })
+    expect(invoke.mock.calls).toEqual([
+      ['record_breadcrumb', { event: { type: 'command', commandId: id } }],
+      ['record_command_use', { commandId: id, trigger: 'palette', caller: null }],
+    ])
     // showCommandPalette(false) is part of the preamble and fires too.
     expect(ctx.dialogs.showCommandPalette).toHaveBeenCalledExactlyOnceWith(false)
     // Silent no-op: no explorer method, no toast.

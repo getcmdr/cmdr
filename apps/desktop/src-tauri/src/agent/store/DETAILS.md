@@ -242,11 +242,16 @@ loop's refusal streak (`wake_refused_streak`, `inbox.rs`; zero deletes the row),
 `providerRefusing` notice survives a restart. Why the streak persists and how a launch keeps it:
 `../wake/DETAILS.md` § Three.
 
-## No auto-retention in v1
+## v17: `agent_activity`
 
-Transcripts are small (spec §3), so there's no pruning yet. When real sizes exist, the operation log's
-`crates/cmdr-operation-log/src/retention.rs` + `PruneRequest` scaffold (age + size prune, dir GC, vacuum on a startup + periodic timer)
-is the template to follow — a follow-up, not built now.
+The activity view's own rows: content reads, memory writes, and quiet wakes, the three things no other store records.
+DDL rationale in `migrations.rs`; what writes each kind, the merge, and the retention: `../activity/DETAILS.md`.
+
+## Retention
+
+Transcripts are small (spec §3), so conversations aren't pruned. The one pruned table is `agent_activity` (age plus row
+count, `../activity/mod.rs`). When transcripts need it, the operation log's `crates/cmdr-operation-log/src/retention.rs`
++ `PruneRequest` scaffold (age + size prune, dir GC, vacuum on a startup + periodic timer) is the template.
 
 ## Wiring
 

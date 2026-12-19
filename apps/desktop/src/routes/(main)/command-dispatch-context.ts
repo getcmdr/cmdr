@@ -13,11 +13,12 @@ import type { SyncDialogRequest } from '#lib/sync/sync-trigger.svelte.js'
 
 /**
  * Every road a command comes in by. Each gets its own dispatcher, bound once in `+page.svelte`
- * (`dispatchers`), so no caller can dispatch without saying which road it is.
+ * (`dispatchers`), so no caller can dispatch without saying which road it is. The gates read it,
+ * and the usage tally reports it as the command's trigger (`command-usage.ts`).
  *
  * - `keyboard`: the document keydown resolver (`global-keydown.ts`).
- * - `menu`: the `execute-command` relay (the native menu bar, a click or its accelerator, which
- *   the menu event can't tell apart; the Dock menu; MCP's dialog tools; other windows), plus the
+ * - `menu`: the menu bar's `execute-command` (`road: menuBar`: a native click or its accelerator,
+ *   which the menu event can't tell apart, or a key that picked a page-drawn bar's row), plus the
  *   menu's own `view-mode-changed` and `menu-sort` events.
  * - `barClick`: an `execute-command` from a row the person clicked on a bar the page draws or its
  *   main-menu button (off macOS; `road: barClick`). Never a key: the open menu's own keys arrive as
@@ -28,13 +29,18 @@ import type { SyncDialogRequest } from '#lib/sync/sync-trigger.svelte.js'
  *   when it lands, since the pick was aimed at the field (#1464). It is NOT `menu` for the checks
  *   that compare to `'menu'`: an open dialog's menu claim (`runMenuClaim`), the keyboard+menu
  *   double-fire dedup (a page bar never double-fires), and onboarding's "used the menu" tally.
- * - `contextMenu`: an `execute-command` from a right-click menu's own row (`road: contextMenu`).
- *   Only rows with an id the bar doesn't share say so (today "Tell me about this"); a context row
- *   sharing the bar's id arrives as `menu`.
+ * - `contextMenu`: an `execute-command` from a right-click menu's command row (`road: contextMenu`;
+ *   every such row has its own id, `cmdr_menu::ids::CONTEXT_ROW_PREFIX`). A single gesture: no
+ *   dedup, no menu claims, and the text-field gate lets it by like the palette.
+ * - `dock`: an `execute-command` from the Dock menu or Windows' jump list (`road: dock`). A click
+ *   with Cmdr in the background, so the gates treat it like `contextMenu`.
+ * - `otherWindow`: an `execute-command` another Cmdr window sent (`road: otherWindow`, the settings
+ *   window's License section). A click there, so the same as `dock` for the gates.
  * - `mouse`: the mouse's back and forward side buttons.
  * - `palette`: a command palette row.
  * - `explorer`: the explorer's own controls (the F-key bar, a pane's selection keys).
- * - `mcp`: the MCP adapter.
+ * - `mcp`: the MCP adapter, and an `execute-command` from an MCP tool (`road: mcp`, the `dialog`
+ *   tool's opens). The dialog gate lets it by: the tool answers for itself.
  */
 export const DISPATCH_SOURCES = [
   'keyboard',
@@ -42,6 +48,8 @@ export const DISPATCH_SOURCES = [
   'barClick',
   'barKeyInTextField',
   'contextMenu',
+  'dock',
+  'otherWindow',
   'mouse',
   'palette',
   'explorer',

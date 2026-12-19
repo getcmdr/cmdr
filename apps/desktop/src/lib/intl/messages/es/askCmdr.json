@@ -897,6 +897,14 @@
   "@askCmdr.find.loadedOnly": {
     "sourceHash": "8b4e09d"
   },
+  "askCmdr.activity.open": "Actividad de IA",
+  "@askCmdr.activity.open": {
+    "sourceHash": "004ebca"
+  },
+  "askCmdr.wake.activity": "Actividad de IA",
+  "@askCmdr.wake.activity": {
+    "sourceHash": "004ebca"
+  },
   "askCmdr.threads.open": "Chats",
   "@askCmdr.threads.open": {
     "sourceHash": "ef5b404",
@@ -2249,5 +2257,13 @@
   "askCmdr.tool.outcome.protected": "se mantiene en privado",
   "@askCmdr.tool.outcome.protected": {
     "sourceHash": "6a22c60"
+  },
+  "askCmdr.tool.operationStatus.doing": "Consultando el estado de una operación",
+  "@askCmdr.tool.operationStatus.doing": {
+    "sourceHash": "aa1cae0"
+  },
+  "askCmdr.tool.operationStatus.done": "Se ha consultado el estado de una operación",
+  "@askCmdr.tool.operationStatus.done": {
+    "sourceHash": "e6069eb"
   }
 }

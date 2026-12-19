@@ -69,7 +69,7 @@ import { startFocusedPaneMenuGate } from '#lib/file-explorer/pane/volume/focused
 import { startSortMenuSync } from '#lib/file-explorer/pane/sorting/sort-menu-sync.svelte.js'
 import { initSnapshotPurge, destroySnapshotPurge } from '#lib/search/snapshot-purge.js'
 import { getSetting } from '#lib/settings/index.js'
-import { drainPendingReveals } from '#lib/tauri-commands/index.js'
+import { backgroundMainReady, drainPendingReveals } from '#lib/tauri-commands/index.js'
 import { startRevealActivationNotice } from '#lib/reveal/reveal-activation-notice.js'
 import { startRevealTabsDroppedNotice } from '#lib/reveal/reveal-tabs-dropped-notice.js'
 import { startRevealNotShownNotice } from '#lib/reveal/reveal-not-shown-notice.js'
@@ -375,6 +375,13 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
     // straight away and does the pane move on its own runtime. See `src-tauri/src/reveal/CLAUDE.md`.
     () => {
       void drainPendingReveals()
+    },
+    // A window background mode rebuilt is ready: tools may act again, and what the menu bar item
+    // asked for while there was no window (open the queue, search, quit) runs now. Same ordering
+    // rule as the drain above, since those arrive as `execute-command`. A no-op on a first launch.
+    // `src-tauri/src/background/`.
+    () => {
+      void backgroundMainReady()
     },
     // The palette's "Install “cmdr” command" row names what it would do; it learns where the
     // command stands here and on every focus-gain (`listener-setup.ts`).

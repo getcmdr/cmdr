@@ -1,0 +1,193 @@
+//! Windows: a named pipe on a current-thread runtime. A synchronous pipe handle serializes a
+//! blocked read against a write on the same file object, so the pump needs overlapped I/O.
+//!
+//! A pipe name is machine-wide, so another user could create Cmdr's first and collect what an
+//! agent sends. [`connect`] therefore checks that the pipe's server runs as this user.
+
+use std::ffi::OsString;
+use std::io::{self, Write};
+use std::os::windows::io::AsRawHandle;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::sync::OnceLock;
+use std::time::Duration;
+
+use cmdr_cli::address::pipe_name;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
+use tokio::runtime::{Builder, Runtime};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, HANDLE};
+use windows_sys::Win32::Security::{GetLengthSid, GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
+use windows_sys::Win32::System::Pipes::{GetNamedPipeServerProcessId, WaitNamedPipeW};
+use windows_sys::Win32::System::Threading::{
+    GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+};
+
+use super::ConnectError;
+use crate::locate::Place;
+use crate::reach::Unreachable;
+
+/// The longest pipe name Windows takes, `\\.\pipe\` included.
+const MAX_PIPE_NAME: usize = 256;
+
+/// How long to wait for a free pipe instance while the server is between two connections.
+const BUSY_WAIT: Duration = Duration::from_secs(1);
+
+pub(crate) struct Connection {
+    pipe: NamedPipeClient,
+}
+
+fn runtime() -> Option<&'static Runtime> {
+    static RUNTIME: OnceLock<Option<Runtime>> = OnceLock::new();
+    RUNTIME
+        .get_or_init(|| Builder::new_current_thread().enable_io().build().ok())
+        .as_ref()
+}
+
+pub(crate) fn connect(data_dir: &Path) -> Result<Connection, ConnectError> {
+    let runtime = runtime().ok_or(ConnectError::Other)?;
+    let _entered = runtime.enter();
+    let name = pipe_name(data_dir);
+    if name.encode_utf16().count() > MAX_PIPE_NAME {
+        return Err(ConnectError::AddressTooLong);
+    }
+    let pipe = match ClientOptions::new().open(&name) {
+        Ok(pipe) => pipe,
+        Err(err) if is_os_error(&err, ERROR_PIPE_BUSY) => {
+            let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+            let wait_ms = u32::try_from(BUSY_WAIT.as_millis()).unwrap_or(u32::MAX);
+            // SAFETY: `wide` is a NUL-terminated UTF-16 string that outlives the call.
+            let freed = unsafe { WaitNamedPipeW(wide.as_ptr(), wait_ms) } != 0;
+            match freed {
+                true => ClientOptions::new()
+                    .open(&name)
+                    .map_err(|_| ConnectError::NotListening)?,
+                false => return Err(ConnectError::NotListening),
+            }
+        }
+        Err(err) if is_os_error(&err, ERROR_FILE_NOT_FOUND) => return Err(ConnectError::NotListening),
+        Err(_) => return Err(ConnectError::Other),
+    };
+    match served_by_this_user(pipe.as_raw_handle()) {
+        true => Ok(Connection { pipe }),
+        false => Err(ConnectError::NotOurs),
+    }
+}
+
+/// Pump until either side closes. A pipe has no half-close, so stdin's EOF (the client is done,
+/// per MCP's stdio shutdown) ends the process.
+pub(crate) fn run(connection: Connection) -> io::Result<()> {
+    let runtime = runtime().ok_or_else(|| io::Error::other("no runtime"))?;
+    runtime.block_on(async move {
+        let (mut from_cmdr, mut to_cmdr) = tokio::io::split(connection.pipe);
+        let up = async move {
+            let copied = tokio::io::copy(&mut tokio::io::stdin(), &mut to_cmdr).await;
+            copied.map(|_| ())
+        };
+        let down = async move {
+            let mut stdout = tokio::io::stdout();
+            let mut buffer = vec![0u8; 64 * 1024];
+            loop {
+                let read = from_cmdr.read(&mut buffer).await?;
+                if read == 0 {
+                    return Ok(());
+                }
+                stdout.write_all(&buffer[..read]).await?;
+                stdout.flush().await?;
+            }
+        };
+        tokio::select! {
+            result = up => result,
+            result = down => result,
+        }
+    })
+}
+
+fn is_os_error(err: &io::Error, code: u32) -> bool {
+    err.raw_os_error() == i32::try_from(code).ok()
+}
+
+/// Whether the process serving `pipe` runs as the same user as this one. Fails closed.
+fn served_by_this_user(pipe: std::os::windows::io::RawHandle) -> bool {
+    let mut server_pid = 0u32;
+    // SAFETY: `pipe` is a live pipe handle owned by the caller; `server_pid` is a valid out pointer.
+    if unsafe { GetNamedPipeServerProcessId(pipe as HANDLE, &raw mut server_pid) } == 0 {
+        return false;
+    }
+    // SAFETY: plain call; a null handle (failure) is checked below.
+    let server = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, server_pid) };
+    if server.is_null() {
+        return false;
+    }
+    let theirs = user_sid_of_process(server);
+    // SAFETY: `server` is a handle this function opened and nothing else owns.
+    unsafe { CloseHandle(server) };
+    // SAFETY: the pseudo-handle for this process needs no closing.
+    let ours = user_sid_of_process(unsafe { GetCurrentProcess() });
+    matches!((theirs, ours), (Some(theirs), Some(ours)) if theirs == ours)
+}
+
+/// The user SID of `process`'s token, as bytes.
+fn user_sid_of_process(process: HANDLE) -> Option<Vec<u8>> {
+    let mut token: HANDLE = std::ptr::null_mut();
+    // SAFETY: `process` is a valid process handle; `token` is a valid out pointer.
+    if unsafe { OpenProcessToken(process, TOKEN_QUERY, &raw mut token) } == 0 {
+        return None;
+    }
+    let sid = user_sid_of_token(token);
+    // SAFETY: `token` was opened above and nothing else owns it.
+    unsafe { CloseHandle(token) };
+    sid
+}
+
+fn user_sid_of_token(token: HANDLE) -> Option<Vec<u8>> {
+    let mut needed = 0u32;
+    // SAFETY: a size query: a null buffer of length 0, with `needed` as the out pointer.
+    unsafe { GetTokenInformation(token, TokenUser, std::ptr::null_mut(), 0, &raw mut needed) };
+    if needed == 0 {
+        return None;
+    }
+    // `u64`s, so the buffer is aligned for `TOKEN_USER`.
+    let mut buffer = vec![0u64; (needed as usize).div_ceil(8)];
+    // SAFETY: `buffer` is writable for at least `needed` bytes and aligned for `TOKEN_USER`.
+    let ok = unsafe { GetTokenInformation(token, TokenUser, buffer.as_mut_ptr().cast(), needed, &raw mut needed) };
+    if ok == 0 {
+        return None;
+    }
+    // SAFETY: the call above filled `buffer` with a `TOKEN_USER` whose SID points inside it.
+    let user = unsafe { &*buffer.as_ptr().cast::<TOKEN_USER>() };
+    let sid = user.User.Sid;
+    // SAFETY: `sid` is a valid SID inside `buffer`, which is still alive.
+    let length = unsafe { GetLengthSid(sid) } as usize;
+    // SAFETY: `sid` points at `length` readable bytes inside `buffer`.
+    Some(unsafe { std::slice::from_raw_parts(sid.cast::<u8>(), length) }.to_vec())
+}
+
+/// No package ships this command here yet, so there's nothing it knows how to start. A
+/// `CMDR_BUNDLE_ID` names an app this OS has no way to find by id.
+pub(crate) fn start(place: &Place) -> Result<(), Unreachable> {
+    match place.bundle_id_override {
+        Some(_) => Err(Unreachable::NotFound),
+        None => Err(Unreachable::CantStartHere),
+    }
+}
+
+pub(crate) fn already_running(_place: &Place) -> bool {
+    false
+}
+
+pub(crate) fn delegate(_args: &[OsString]) -> ExitCode {
+    let _ = writeln!(
+        io::stderr(),
+        "cmdr: on this system the command only knows `cmdr mcp` so far"
+    );
+    ExitCode::from(2)
+}
+
+/// `%APPDATA%` (Roaming), as `dirs::data_dir()` reads it.
+pub(crate) fn os_data_dir() -> Option<PathBuf> {
+    std::env::var_os("APPDATA")
+        .filter(|value| !value.is_empty())
+        // allowed-native-text: APPDATA is a native path the OS hands over
+        .map(PathBuf::from)
+}

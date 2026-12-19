@@ -42,5 +42,13 @@
   "menu.file.synchronizeFolders": "Synchronise folders…",
   "@menu.file.synchronizeFolders": {
     "sourceHash": "6afcd31"
+  },
+  "menu.tray.transfer.trash": "{platform, select, windows {Moving to the Recycle Bin} other {Moving to the Bin}}",
+  "@menu.tray.transfer.trash": {
+    "sourceHash": "2be74c8"
+  },
+  "menu.tray.transfer.sync": "Synchronising folders",
+  "@menu.tray.transfer.sync": {
+    "sourceHash": "530b68b"
   }
 }

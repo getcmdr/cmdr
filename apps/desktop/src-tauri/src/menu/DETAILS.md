@@ -190,10 +190,16 @@ Menu clicks route through a single `"execute-command"` Tauri event. `handle_menu
 looks up the clicked menu item ID via `menu_id_to_command()`, which returns the command registry ID
 and a `CommandScope` (App or FileScoped). File-scoped commands check `main_window.is_focused()`
 before emitting (`emit_command`). The frontend has one listener that calls `handleCommandExecute(commandId)`.
-`ExecuteCommand` carries a `road`: `relay` for the bar (a click or its accelerator, which the menu event can't tell
-apart), the Dock menu, MCP, and other windows; `contextMenu` for a context row with its own id
-(`ContextClick::RowCommand`, today only `TELL_ME_ABOUT_CONTEXT_ID`). A context row sharing the bar's id is
-`ContextClick::Command` and can't say it came from a right-click; giving a row its own id is how it learns to.
+`ExecuteCommand` carries a typed `road` (`window_events::CommandRoad`), which the main window dispatches down and its
+usage tally reports as the trigger: `menuBar` for the bar (a click or its accelerator, which the menu event can't tell
+apart, and a page bar's key), `contextMenu` for a context row, `barClick` / `barKeyInTextField` for a page bar's pick,
+`dock` for the Dock menu and Windows' jump list, `mcp` for the MCP `dialog` tool's opens, `otherWindow` for the settings
+window's License section. A context row running a bar command has its own id (`ctx:` + the bar's,
+`cmdr_menu::ids::CONTEXT_ROW_PREFIX`), so `context_click` answers `ContextClick::RowCommand` for it and the bar's bare
+id answers `None`: a native menu event carries only the id, so a shared one couldn't say which menu sent it. The Drive
+and iCloud slot rows this host builds take the same id (`file_context_menu::item`, `cmdr_menu::context::row_id`), and so
+do their icon runs. The Edit rows and Close tab say `menuBar` even from a page bar's click: an open dialog's menu claim
+on Select all (`SyncDialog`, the operation log) hears only that road.
 
 Exceptions that do NOT use `"execute-command"`. Every context-menu lane among them is read off the id by
 `cmdr_menu::context::click::context_click` (the answer the browser demo's context menu gets too) and run by
@@ -393,7 +399,7 @@ row is decided here or in the frontend.
   off it. The view-mode and sort lanes need no flip: they write every check from the stored state.
   `via` (`BarPickVia`) says how the page reached the row: `click` (a pointer click, on the bar or its main-menu button)
   sends a plain command down the `BarClick` road, which the main window's text-field gate lets through; `key` (the
-  open menu's own keys, or a chord a window without a bar fires) sends it down `Relay`, as a native accelerator, which
+  open menu's own keys, or a chord a window without a bar fires) sends it down `MenuBar`, as a native accelerator, which
   the gate refuses for a file-moving row while a text field has focus. Regression anchor (review of #1281): a stray
   Alt, then `f`, then `l` in a text field opened File > Delete while the menu's keys still counted as a click.
   `origin` (`BarPickOrigin`) is where focus was when the bar or menu took the keyboard: `textField` when it left focus

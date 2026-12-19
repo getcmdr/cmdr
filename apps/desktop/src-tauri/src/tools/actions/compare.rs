@@ -199,7 +199,7 @@ fn side_token(side: SyncSide) -> &'static str {
 
 /// Both sides placed, or the first miss as the answer.
 pub(crate) async fn place_both(params: &Value) -> Result<Result<(Location, Location), Value>, ToolError> {
-    let facts = VolumeFacts::now().await;
+    let facts = crate::location::facts::now().await;
     let left = match place_side(&facts, params, "left").await? {
         Placed::Here(location) => location,
         Placed::Miss(miss) => return Ok(Err(miss_answer(SyncSide::Left, &miss)?)),

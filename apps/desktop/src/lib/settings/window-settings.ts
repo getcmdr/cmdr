@@ -40,6 +40,7 @@ import { getSetting, onSpecificSettingChange } from './settings-store'
  */
 export const WINDOW_SETTINGS_ACCESS = {
   '/': 'full',
+  '/activity': 'restricted',
   '/compare': 'restricted',
   '/debug': 'full',
   '/dev/components': 'full',

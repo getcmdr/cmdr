@@ -3869,6 +3869,10 @@
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
   },
+  "settings.mcp.listeningForAgents": "Các tác nhân kết nối bằng lệnh `cmdr mcp`",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
+  },
   "settings.mcp.ephemeral": "(tạm thời)",
   "@settings.mcp.ephemeral": {
     "sourceHash": "42fb229"
@@ -4284,5 +4288,57 @@
   "settings.servers.smbLinkConsents.confirm": "Lần tới khi một liên kết trên {server} dẫn tới {target}, Cmdr sẽ hỏi lại.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "Chạy nền",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "Giữ Cmdr chạy khi cửa sổ đã đóng, và mở Cmdr khi bạn đăng nhập.",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "Giữ Cmdr chạy khi bạn đóng cửa sổ",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trên thanh menu. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn ⌘Q.} windows {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trong khu vực thông báo. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.} other {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trong khay hệ thống. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "125ce42"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "nền, khay, biểu tượng, đóng cửa sổ, ẩn cửa sổ, vẫn chạy, luôn mở, thoát, chạy ngầm",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "Mở Cmdr khi đăng nhập",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {Cmdr khởi động trên thanh menu, không mở cửa sổ.} windows {Cmdr khởi động trong khu vực thông báo, không mở cửa sổ.} other {Cmdr khởi động trong khay hệ thống, không mở cửa sổ.}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "khởi động, tự khởi động, tự động mở, mở khi bật máy, khởi động cùng máy, bật máy, đăng nhập",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {Để hoàn tất, hãy cho phép Cmdr trong Cài đặt hệ thống > Cài đặt chung > Mục đăng nhập & Phần mở rộng.} other {Để hoàn tất, hãy cho phép Cmdr khởi động khi bạn đăng nhập trong phần cài đặt hệ thống.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "Chỉ ứng dụng đã cài đặt mới mở được khi đăng nhập.",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "Ẩn ghi chú “vẫn chạy”",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "Lần đầu bạn đóng cửa sổ trong khi Cmdr vẫn chạy ở chế độ nền, Cmdr sẽ cho biết mình đã đi đâu. Tắt mục này để xem lại ghi chú đó một lần nữa.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "nền, chạy nền, đóng cửa sổ, thanh menu, khay, gợi ý, thông báo, nhắc nhở",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

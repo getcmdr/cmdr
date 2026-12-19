@@ -1,0 +1,414 @@
+//! `operation_status`: one operation's state by id, from the engine (still going), the host's
+//! settled record (just finished), or the journal (finished a while ago), and optionally a wait
+//! until it settles or needs an answer.
+//!
+//! **Waits subscribe, never poll.** It subscribes to [`SettledOps`]' signal BEFORE the first read,
+//! then sleeps on that signal, the deadline, and the call's Stop; a wake re-reads once. With a
+//! signal that never fires, a wait reads exactly twice: at the start and at the deadline
+//! (`status/tests.rs` counts).
+//!
+//! **No wrong answers.** An id that's nowhere (not live, not in the settled record, not
+//! journaled as finished) is `unknown`, ❌ never "still running". A total the scan hasn't counted
+//! yet is `null`, ❌ never 0. `rollbackState` comes from the journal alone, and is `pending` until
+//! the journal holds the operation's ending.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use cmdr_fs::byte_size::format_size;
+use cmdr_fs::pluralize::{grouped, pluralize_grouped};
+use cmdr_fs::rt;
+use cmdr_operation_log::store::OperationRow;
+use cmdr_operation_log::types::{ExecutionStatus, OperationId};
+use cmdr_operations::{LifecycleStatus, OperationStatus, Operations, WriteOperationType};
+use serde_json::{Map, Value, json};
+
+use super::log::{journaled_operation, required_operation_id};
+use crate::ctx::{CallCtx, ToolAnswer, ToolFailure};
+use crate::host::{Host, SettledEnding, SettledOp, SettledOps};
+
+/// The longest wait one call may ask for: under the minute an MCP client's own call timeout
+/// commonly allows, so the answer arrives before the client gives up on it.
+const MAX_WAIT_SECONDS: u64 = 55;
+
+/// The `operation_status` tool.
+pub async fn operation_status(host: &Host, ctx: &CallCtx, params: &Value) -> ToolAnswer {
+    let op_id = required_operation_id(params)?;
+    let wait = wait_param(params)?;
+    let settled_ops = Arc::clone(
+        host.settled_ops()
+            .ok_or_else(|| ToolFailure::unavailable("settledOperations"))?,
+    );
+    // Subscribed before the first read, so a settle between the read and the wait still wakes it.
+    let mut changes = settled_ops.subscribe();
+    let deadline = rt::time::now() + wait;
+
+    let mut status = read_status(host, settled_ops.as_ref(), &op_id).await?;
+    if wait.is_zero() {
+        return Ok(status.answer(None));
+    }
+    let mut signal_live = true;
+    loop {
+        if status.state.is_at_rest() || status.question.is_some() {
+            return Ok(status.answer(None));
+        }
+        let woke = if signal_live {
+            tokio::select! {
+                biased;
+                () = ctx.cancel.cancelled() => Wake::Cancelled,
+                changed = rt::time::timeout_at(deadline, changes.changed()) => match changed {
+                    Ok(Ok(())) => Wake::Changed,
+                    // The host dropped its signal, so nothing will wake this again: wait out the
+                    // deadline or the Stop instead of spinning on a closed channel.
+                    Ok(Err(_)) => Wake::SignalGone,
+                    Err(_) => Wake::TimedOut,
+                },
+            }
+        } else {
+            tokio::select! {
+                biased;
+                () = ctx.cancel.cancelled() => Wake::Cancelled,
+                () = rt::time::sleep_until(deadline) => Wake::TimedOut,
+            }
+        };
+        match woke {
+            Wake::Changed => status = read_status(host, settled_ops.as_ref(), &op_id).await?,
+            Wake::SignalGone => signal_live = false,
+            Wake::Cancelled => {
+                let last = read_status(host, settled_ops.as_ref(), &op_id).await?;
+                return Ok(last.answer(Some("cancelled")));
+            }
+            Wake::TimedOut => {
+                let last = read_status(host, settled_ops.as_ref(), &op_id).await?;
+                return Ok(last.answer(Some("timedOut")));
+            }
+        }
+    }
+}
+
+/// What ended one stretch of waiting.
+enum Wake {
+    /// Some operation settled or parked: re-read.
+    Changed,
+    /// The host's signal is gone; only the deadline or the Stop can end the wait now.
+    SignalGone,
+    /// The call's Stop.
+    Cancelled,
+    /// The deadline passed.
+    TimedOut,
+}
+
+/// `waitSeconds`: absent means no wait; 0–[`MAX_WAIT_SECONDS`], else a typed refusal.
+fn wait_param(params: &Value) -> Result<Duration, ToolFailure> {
+    match params.get("waitSeconds") {
+        None | Some(Value::Null) => Ok(Duration::ZERO),
+        Some(value) => match value.as_u64() {
+            Some(seconds) if seconds <= MAX_WAIT_SECONDS => Ok(Duration::from_secs(seconds)),
+            _ => Err(ToolFailure::invalid_params(format!(
+                "'waitSeconds' must be a whole number from 0 to {MAX_WAIT_SECONDS}"
+            ))),
+        },
+    }
+}
+
+/// Where an operation stands.
+#[derive(Debug, Clone)]
+enum State {
+    /// Waiting for its lanes to free.
+    Queued,
+    /// Doing its work, or parked on a question.
+    Running,
+    /// Paused by someone.
+    Paused,
+    /// Over: how it ended.
+    Settled(Outcome),
+    /// Nowhere this host can see: never started here, or long forgotten.
+    Unknown,
+}
+
+impl State {
+    fn token(&self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Running => "running",
+            Self::Paused => "paused",
+            Self::Settled(_) => "settled",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// Nothing will change without someone acting, so a wait has nothing to wait for: it settled,
+    /// it's unknown, or it's paused. A question a running one is parked on counts too, checked
+    /// beside this.
+    fn is_at_rest(&self) -> bool {
+        matches!(self, Self::Settled(_) | Self::Unknown | Self::Paused)
+    }
+}
+
+/// How a settled operation ended, from whichever source still remembers it.
+#[derive(Debug, Clone)]
+struct Outcome {
+    ending: SettledEnding,
+    files_done: Option<u64>,
+    files_skipped: Option<u64>,
+    bytes_done: Option<u64>,
+    error: Option<Value>,
+}
+
+impl Outcome {
+    fn from_settled(op: SettledOp) -> Self {
+        Self {
+            ending: op.ending,
+            files_done: op.files_done,
+            files_skipped: op.files_skipped,
+            bytes_done: op.bytes_done,
+            error: op.error.and_then(|error| serde_json::to_value(error).ok()),
+        }
+    }
+
+    /// From the journal, which keeps how many items it did but not what it skipped or wrote.
+    fn from_journal(row: &OperationRow) -> Option<Self> {
+        let ending = match row.execution_status {
+            ExecutionStatus::Done => SettledEnding::Completed,
+            ExecutionStatus::Canceled => SettledEnding::Cancelled,
+            ExecutionStatus::Failed => SettledEnding::Failed,
+            ExecutionStatus::Queued | ExecutionStatus::Running => return None,
+        };
+        Some(Self {
+            ending,
+            files_done: Some(row.items_done),
+            files_skipped: None,
+            bytes_done: None,
+            error: None,
+        })
+    }
+}
+
+/// The question a running operation is parked on, waiting for an answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Question {
+    /// A name clash: `resolve_conflict` answers it.
+    Conflict,
+    /// Some sources left while it waited: `queue continue_without_gone` or `cancel`.
+    SourcesGone,
+    /// A move met Locked items: `queue skip_locked`, `queue_move_locked`, or `cancel`.
+    LockedSources,
+}
+
+impl Question {
+    fn token(self) -> &'static str {
+        match self {
+            Self::Conflict => "conflict",
+            Self::SourcesGone => "sourcesGone",
+            Self::LockedSources => "lockedSources",
+        }
+    }
+}
+
+/// One read of an operation, from every source at once.
+struct StatusView {
+    operation_id: String,
+    state: State,
+    kind: Option<WriteOperationType>,
+    progress: Option<OperationStatus>,
+    question: Option<Question>,
+    journal: Option<OperationRow>,
+}
+
+async fn read_status(host: &Host, settled_ops: &dyn SettledOps, op_id: &str) -> Result<StatusView, ToolFailure> {
+    let settled = settled_ops.settled(op_id);
+    let engine = host.engine();
+    let live = engine.and_then(|ops| ops.list_operations().into_iter().find(|op| op.operation_id == op_id));
+    // A host without a journal still answers from the engine and the settled record.
+    let journal = match host.log_reads() {
+        Some(_) => journaled_operation(host, op_id).await?,
+        None => None,
+    };
+
+    let mut kind = settled.as_ref().map(|op| op.operation_type);
+    let state = if let Some(op) = settled {
+        State::Settled(Outcome::from_settled(op))
+    } else if let Some(op) = &live {
+        kind = Some(op.operation_type);
+        match op.status {
+            LifecycleStatus::Queued => State::Queued,
+            LifecycleStatus::Running => State::Running,
+            LifecycleStatus::Paused => State::Paused,
+            // A retained failure: the manager keeps it out of band until someone dismisses it.
+            LifecycleStatus::Failed => State::Settled(Outcome {
+                ending: SettledEnding::Failed,
+                files_done: None,
+                files_skipped: None,
+                bytes_done: None,
+                error: op.error.as_ref().and_then(|error| serde_json::to_value(error).ok()),
+            }),
+            LifecycleStatus::Done => State::Settled(ending_only(SettledEnding::Completed)),
+            LifecycleStatus::Cancelled => State::Settled(ending_only(SettledEnding::Cancelled)),
+        }
+    } else if let Some(outcome) = journal.as_ref().and_then(Outcome::from_journal) {
+        State::Settled(outcome)
+    } else {
+        State::Unknown
+    };
+
+    let id = OperationId::from_wire(op_id);
+    let going = matches!(state, State::Running | State::Paused);
+    let progress = engine.filter(|_| going).and_then(|ops| ops.get_operation_status(&id));
+    let question = engine.filter(|_| going).and_then(|ops| pending_question(ops, &id));
+    Ok(StatusView {
+        operation_id: op_id.to_string(),
+        state,
+        kind,
+        progress,
+        question,
+        journal,
+    })
+}
+
+fn ending_only(ending: SettledEnding) -> Outcome {
+    Outcome {
+        ending,
+        files_done: None,
+        files_skipped: None,
+        bytes_done: None,
+        error: None,
+    }
+}
+
+/// The question a running operation waits on, if any.
+fn pending_question(ops: &Operations, id: &OperationId) -> Option<Question> {
+    if ops.pending_write_conflict(id).is_some() {
+        Some(Question::Conflict)
+    } else if ops.pending_sources_gone(id).is_some() {
+        Some(Question::SourcesGone)
+    } else if ops.pending_locked_sources(id).is_some() {
+        Some(Question::LockedSources)
+    } else {
+        None
+    }
+}
+
+impl StatusView {
+    /// The answer an agent reads; `waited` says why a wait ended without the operation coming to
+    /// rest (`timedOut`, `cancelled`).
+    fn answer(&self, waited: Option<&str>) -> Value {
+        let mut out = Map::new();
+        out.insert("operationId".into(), json!(self.operation_id));
+        out.insert("state".into(), json!(self.state.token()));
+        if let Some(kind) = self.kind.or_else(|| self.journal.as_ref().map(journal_kind)) {
+            out.insert("kind".into(), json!(kind));
+        }
+        if let Some(row) = &self.journal {
+            out.insert("startedBy".into(), json!(row.initiator));
+        }
+        if let Some(progress) = &self.progress {
+            out.insert("progress".into(), progress_json(progress));
+        }
+        if let Some(question) = self.question {
+            out.insert("pendingQuestion".into(), json!(question.token()));
+        }
+        if let State::Settled(outcome) = &self.state {
+            out.insert("outcome".into(), outcome_json(outcome));
+        }
+        if !matches!(self.state, State::Unknown) {
+            self.insert_rollback(&mut out);
+        }
+        if let Some(waited) = waited {
+            out.insert("waited".into(), json!(waited));
+        }
+        Value::Object(out)
+    }
+
+    /// `rollbackState` from the journal: `pending` until it holds the ending, `notJournaled` for an
+    /// operation the journal never recorded.
+    fn insert_rollback(&self, out: &mut Map<String, Value>) {
+        let journal_ended = self
+            .journal
+            .as_ref()
+            .filter(|row| !matches!(row.execution_status, ExecutionStatus::Queued | ExecutionStatus::Running));
+        match (&self.state, journal_ended) {
+            (State::Settled(_), Some(row)) => {
+                out.insert("rollbackState".into(), json!(row.rollback_state));
+                if let Some(reason) = row.not_rollbackable_reason {
+                    out.insert("notRollbackableReason".into(), json!(reason));
+                }
+            }
+            (State::Settled(_), None) if self.journal.is_none() => {
+                out.insert("rollbackState".into(), json!("notJournaled"));
+            }
+            _ => {
+                out.insert("rollbackState".into(), json!("pending"));
+            }
+        }
+    }
+}
+
+/// A journaled op's kind in the engine's words, when nothing live names it, so `kind` speaks one
+/// vocabulary whichever source answered. (A compress journals as an archive edit.)
+fn journal_kind(row: &OperationRow) -> WriteOperationType {
+    use cmdr_operation_log::types::OpKind;
+    match row.kind {
+        OpKind::Copy => WriteOperationType::Copy,
+        OpKind::Move => WriteOperationType::Move,
+        OpKind::Delete => WriteOperationType::Delete,
+        OpKind::Trash => WriteOperationType::Trash,
+        OpKind::Rename => WriteOperationType::Rename,
+        OpKind::CreateFolder => WriteOperationType::CreateFolder,
+        OpKind::CreateFile => WriteOperationType::CreateFile,
+        OpKind::ArchiveEdit => WriteOperationType::ArchiveEdit,
+        OpKind::Tag => WriteOperationType::Tag,
+        OpKind::Attributes => WriteOperationType::Attributes,
+    }
+}
+
+/// Progress with its spoken twins. A total the scan hasn't counted yet is `null`, ❌ never 0.
+fn progress_json(status: &OperationStatus) -> Value {
+    let files_total = (status.files_total > 0).then_some(status.files_total as u64);
+    let bytes_total = (status.bytes_total > 0).then_some(status.bytes_total);
+    let files_done = status.files_done as u64;
+    let files = match files_total {
+        Some(total) => format!("{} of {}", grouped(files_done), pluralize_grouped(total, "file")),
+        None => format!("{} so far", pluralize_grouped(files_done, "file")),
+    };
+    let bytes = match bytes_total {
+        Some(total) => format!("{} of {}", format_size(status.bytes_done), format_size(total)),
+        None => format!("{} so far", format_size(status.bytes_done)),
+    };
+    let mut out = Map::new();
+    out.insert("filesDone".into(), json!(files_done));
+    out.insert("filesTotal".into(), json!(files_total));
+    out.insert("bytesDone".into(), json!(status.bytes_done));
+    out.insert("bytesDoneHuman".into(), json!(format_size(status.bytes_done)));
+    out.insert("bytesTotal".into(), json!(bytes_total));
+    if let Some(total) = bytes_total {
+        out.insert("bytesTotalHuman".into(), json!(format_size(total)));
+    }
+    out.insert("spoken".into(), json!(format!("{files}, {bytes}")));
+    if let Some(activity) = &status.activity {
+        out.insert("waitingOn".into(), json!(activity.waiting_on));
+    }
+    Value::Object(out)
+}
+
+/// A settled operation's outcome. A count its source doesn't keep is left out, ❌ never a 0.
+fn outcome_json(outcome: &Outcome) -> Value {
+    let mut out = Map::new();
+    out.insert("ending".into(), json!(outcome.ending.token()));
+    if let Some(files) = outcome.files_done {
+        out.insert("filesDone".into(), json!(files));
+    }
+    if let Some(skipped) = outcome.files_skipped {
+        out.insert("filesSkipped".into(), json!(skipped));
+    }
+    if let Some(bytes) = outcome.bytes_done {
+        out.insert("bytesDone".into(), json!(bytes));
+        out.insert("bytesDoneHuman".into(), json!(format_size(bytes)));
+    }
+    if let Some(error) = &outcome.error {
+        out.insert("error".into(), error.clone());
+    }
+    Value::Object(out)
+}
+
+#[cfg(test)]
+mod tests;

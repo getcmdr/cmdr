@@ -674,5 +674,21 @@
   "settings.behavior.textEditorHintSeen.descriptionWithoutKey": "La primera vez que Cmdr abre un archivo en el editor predeterminado mientras hay otro editor instalado, te comenta que puedes elegir otro. Desactiva esto para volver a ver el aviso.",
   "@settings.behavior.textEditorHintSeen.descriptionWithoutKey": {
     "sourceHash": "8bbbe01"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Las transferencias y la indexación continúan, y Cmdr se queda en la barra de menús. Para salir, elige Salir de Cmdr ahí o presiona ⌘Q.} windows {Las transferencias y la indexación continúan, y Cmdr se queda en el área de notificación. Para salir, elige Salir de Cmdr ahí o presiona Ctrl+Q.} other {Las transferencias y la indexación continúan, y Cmdr se queda en la bandeja del sistema. Para salir, elige Salir de Cmdr ahí o presiona Ctrl+Q.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "4466d60"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "fondo, bandeja, ícono, minimizar, ocultar, cerrar ventana, seguir abierto, dejar abierto, salir",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "b5515ca"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {Para terminar, permite que Cmdr se abra al iniciar sesión en Configuración del Sistema > General > Ítems de inicio y extensiones.} other {Para terminar, permite que Cmdr se abra al iniciar sesión en la configuración del sistema.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "72631e4"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "La primera vez que cierras la ventana mientras Cmdr sigue en marcha en segundo plano, Cmdr te dice a dónde fue. Desactiva esto para volver a ver la nota.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "5a5ae05"
   }
 }

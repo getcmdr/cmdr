@@ -19,8 +19,10 @@ What would break the bump, so treat these as part of the cask's contract:
   api-server maps `x86_64` to the `_x64.dmg` asset and 302s to the EU mirror (`download.getcmdr.com`). Renaming the DMG
   assets or that route breaks every Homebrew install and bump.
 - **`latest.json`'s `version`**: a plain `MAJOR.MINOR.PATCH` string at the top level.
-- **The `cmdr` script path** `Cmdr.app/Contents/Resources/bin/cmdr`, pinned in three places: the cask's `binary` stanza,
-  `tauri.macos.conf.json` `bundle.macOS.files`, and `cli::install::BUNDLE_SCRIPT`.
+- **The `cmdr` command's path** `Cmdr.app/Contents/Helpers/cmdr` (the binary, from the release workflow's overlay),
+  pinned in the cask's `binary` stanza and `cli::install::BUNDLE_COMMAND`. The cask still named the script
+  (`Contents/Resources/bin/cmdr`) until the PR that moves it lands; the script forwards `cmdr mcp` to the binary, so
+  both work.
 - **The bundle id** `com.veszelovszki.cmdr`, which every `zap` path names.
 
 ## Why the cask looks the way it does
@@ -33,7 +35,7 @@ What would break the bump, so treat these as part of the cask's contract:
   `depends_on macos: :big_sur` as redundant (verified Homebrew 7.0.20, 2026-12-09). The app's floor is lower
   (`minimumSystemVersion` `10.15`), but nothing below `:big_sur` can be expressed, and Homebrew doesn't run on Catalina
   anyway: those users download from the site. Floor rationale: `../notes/system-requirements-and-es2025.md`.
-- **`binary` puts the `cmdr` terminal command on PATH.** Homebrew links `<prefix>/bin/cmdr` to the script in the bundle
+- **`binary` puts the `cmdr` terminal command on PATH.** Homebrew links `<prefix>/bin/cmdr` to the command in the bundle
   and removes the link on uninstall. Cmdr's app menu sees `<prefix>/Caskroom/cmdr` next to that link, reads it as
   Homebrew's, and won't install or remove its own (`apps/desktop/src-tauri/src/cli/DETAILS.md` § "The menu item").
 - **`zap` paths** are what a long-running prod install holds (verified on macOS 27.2, 0.63.0, listing `~/Library`,

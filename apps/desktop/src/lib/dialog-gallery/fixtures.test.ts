@@ -14,7 +14,14 @@ import { serverSignInFixtures } from './fixtures/servers'
 import { seedStore } from './store-seeding'
 
 /** Dialogs that take callbacks only, so they have no fixture record by design. */
-const CALLBACK_ONLY = new Set(['about', 'acknowledgements', 'license', 'commercial-reminder', 'mtp-permission'])
+const CALLBACK_ONLY = new Set([
+  'about',
+  'acknowledgements',
+  'license',
+  'commercial-reminder',
+  'mtp-permission',
+  'background-close',
+])
 
 const readyEntries = DIALOG_GALLERY_ENTRIES.filter((entry) => entry.status === 'ready')
 const records: Record<string, Record<string, unknown> | undefined> = fixtureRecords

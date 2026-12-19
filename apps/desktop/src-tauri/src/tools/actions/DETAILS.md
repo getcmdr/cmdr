@@ -9,7 +9,7 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   (`confirm` / `close` on `quit-confirmation`). Everything goes through `crate::quit`'s gate, the same one ⌘Q uses: a
   straight `app.exit(0)` here killed a running transfer with no prompt and no warning, where a person pressing ⌘Q gets
   a dialog and 15 seconds, and an agent must not have a quieter, more destructive exit than the keyboard. Adapter
-  shape, like `queue.rs` and `conflicts.rs`: no FE action to dispatch, so no ack to invent, and the verdict is read
+  shape, like `conflicts.rs` and the crate's `queue`: no FE action to dispatch, so no ack to invent, and the verdict is read
   straight out of the gate rather than hoped for. `quit` answers a typed `outcome`: `quitting` (nothing to lose, the
   app is going) or `held` (the gate is asking; the reply carries the operations holding it, `countdownMs`, and the two
   calls that answer it). `confirm` answers `quitting`, `close` answers `kept_working` plus a typed `promptClosed` (it waits for the dialog to
@@ -39,13 +39,10 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   tool catalog). The result shape and every rule about it live in `search/result.rs` (§ The search result, below).
   Where `search` covers (`volumeId`, a scope under a dead mount) is `search/placement.rs`'s, through the one location
   resolver (`../DETAILS.md` § The location contract); `ai_search` routes by its scope only.
-- **`queue.rs`**: the `queue` tool (pause / resume / cancel one id, pause_all / resume_all, `continue_without_gone`,
-  the answer to a `pendingSourcesGone` question, and `skip_locked`, the safe answer to a `pendingLockedSources` one),
-  and the `DevOnly` `queue_move_locked`, the answer that clears the user's lock. Thin adapter over the manager: no FE
-  action, so no ack. Only a `Continued` or `Answered` outcome earns an `OK`. A cancel keeps what's written: undoing it
-  is `operations_rollback`'s question.
+- **`queue`** and **`queue_move_locked`** live in `cmdr-agent-tools` (`crates/cmdr-agent-tools/src/jobs/queue.rs`),
+  path-addressed, run with `host_params`. Their golden results through the dispatch: `../tests/queue_golden_tests.rs`.
 - **`conflicts.rs`**: `resolve_conflict` — answers ONE Stop-mode clash a running operation is parked on. Same adapter
-  shape as `queue.rs`, over `Operations::resolve_write_conflict`, and the whole point of it is reporting the
+  shape as the crate's `queue`, over `Operations::resolve_write_conflict`, and the whole point of it is reporting the
   ARBITRATION honestly: `Resolved` / `AlreadyResolved` answer `OK` (the clash is settled either way), `StaleAnswer` /
   `NoPendingConflict` / `UnknownOperation` are refusals, and every one of them crosses the wire as a typed `outcome`
   field or `data.outcome`, never as prose an agent would have to parse. `stop` is rejected as a resolution: it is the
@@ -64,9 +61,10 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   § "Answering the password prompt".
 - **`downloads.rs`**: `go_to_latest_download` (resolves via `downloads::commands::go_to_latest_download`, then
   `mcp-nav-to-path` + `mcp-move-cursor`).
-- **`operation_log.rs`**: `operations_list`, `operations_get` (short-lived read-only connection over the query API,
-  the `commands/operation_log.rs` pattern), `operations_rollback` (opens the rollback question for a person; § `operations_rollback`).
-  The pure filter/param parsers and the typed-refusal shape are unit-tested in `operation_log/tests.rs`. Both read
+- **`operation_log.rs`**: `operations_rollback` (opens the rollback question for a person; § `operations_rollback`),
+  reading the journal through `apps/desktop/src-tauri/src/tools/hosted/log_reads.rs`. `operations_list` / `operations_get` live in
+  `cmdr-agent-tools` (`crates/cmdr-agent-tools/src/jobs/log.rs`).
+  The typed-refusal shape is unit-tested in `operation_log/tests.rs`, the reads' parsers in the crate. Both read
   responses go through `fit_to_result_budget` and carry `returned` / `total` / `truncated` (`operations_list` keeps its
   original `count`, equal to `returned`), so a page cut for size is visible and resumable with `offset`. Both name an operation `operationId`, what `operations_get`
   and `operations_rollback` take, though the journal row they come from says `opId`.
@@ -85,7 +83,7 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   cut) and 2,000 characters of text per file (a cut sets `textTruncated`). Params parse, truncation, the
   first-volume-wins merge, and the no-bytes property are unit-tested in-file.
 - **`memory.rs`**: `memory_diagnostics`, the one tool that answers a question about Cmdr itself rather than the user's
-  files. Adapter shape like `queue.rs`: it dispatches no FE action, invents no ack, and passes
+  files. Adapter shape like `conflicts.rs`: it dispatches no FE action, invents no ack, and passes
   `commands::memory_diagnostics::get_memory_diagnostics` straight through. It exists so the reading can be taken from
   OUTSIDE the app — the command ships in release builds precisely because the interesting numbers only appear in one
   under a real workload, and until this tool nothing could call it there. `sizesPerTag` defaults to 8 (the command

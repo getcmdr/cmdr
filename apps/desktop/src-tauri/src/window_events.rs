@@ -21,10 +21,10 @@ use serde::{Deserialize, Serialize};
 use tauri_specta::Event;
 
 /// `execute-command`: the single unified menu/cross-window command relay. The
-/// native menu (`menu/menu_handlers.rs`), the MCP dialog/app tools
+/// native menu (`menu/menu_handlers.rs`), the Dock menu, the MCP dialog/app tools
 /// (`tools/actions/`), and the settings window's License section all emit this to
 /// the main window, which narrows `command_id` to a registry `CommandId` and
-/// dispatches it. Wire key stays `commandId` via `rename_all`.
+/// dispatches it down the road `road` names. Wire key stays `commandId` via `rename_all`.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 pub struct ExecuteCommand {
@@ -34,24 +34,32 @@ pub struct ExecuteCommand {
 }
 
 impl ExecuteCommand {
-    /// A command from the menu bar (a click or its accelerator: the menu event can't say which),
-    /// the Dock menu, an MCP tool, or another window.
-    pub fn relay(command_id: impl Into<String>) -> Self {
+    /// `command_id`, down `road`.
+    pub fn new(command_id: impl Into<String>, road: CommandRoad) -> Self {
         Self {
             command_id: command_id.into(),
-            road: CommandRoad::Relay,
+            road,
         }
     }
 }
 
 /// Which road an `execute-command` came in by. The main window maps it onto its own
-/// `DispatchSource` (`menu`, `contextMenu`, or `barClick`).
+/// `DispatchSource` (`listener-setup.ts`'s `dispatcherForRoad`), which its gates read and its
+/// usage tally reports as the command's trigger (`analytics/DETAILS.md` § `command_used`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum CommandRoad {
-    /// The menu bar, the Dock menu, an MCP tool, or another window.
-    Relay,
-    /// A right-click menu's own row.
+    /// The menu bar: a native click or its accelerator (the menu event can't say which), or a key
+    /// that picked a page-drawn bar's row (`page_bar.rs`). The main window's `menu` road.
+    MenuBar,
+    /// The Dock menu (macOS) or the taskbar's jump list (Windows): a click with Cmdr in the
+    /// background.
+    Dock,
+    /// An MCP tool: an outside client or Ask Cmdr, which the event can't tell apart.
+    Mcp,
+    /// Another Cmdr window asking the main one (the settings window's License section).
+    OtherWindow,
+    /// A right-click menu's command row (its id carries `cmdr_menu::ids::CONTEXT_ROW_PREFIX`).
     ContextMenu,
     /// A pointer click on a row of a bar the page draws (or of its main-menu button). Never a key:
     /// not a chord and not the open menu's own keys, so this alone lets a file-moving row run with

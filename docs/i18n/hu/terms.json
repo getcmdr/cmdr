@@ -174,7 +174,8 @@
     "confidence": "high",
     "sources": "macOS AppKit (Engedélyezés, Engedélyezés mindenképp); AOSP SystemUI usb_debugging_allow = Engedélyezés; ms (allow → engedélyez)",
     "exceptions": {
-      "ui.toolAsk.decline": "Don’t allow is the safe button, and the settled deny word is Elutasítás (macOS AppKit; askCmdr.renameReview.deny)"
+      "ui.toolAsk.decline": "Don’t allow is the safe button, and the settled deny word is Elutasítás (macOS AppKit; askCmdr.renameReview.deny)",
+      "activity.security.rejectionReason": "other {It wasn’t allowed in} is about access, not a permission switch: Nem kapott hozzáférést (the access ruling) reads naturally where engedélyez would not."
     }
   },
   "already-exists": {
@@ -678,7 +679,10 @@
     "accept": ["címké"],
     "forms": "repository chip → repozitóriumcímke; Show repository chip → Repozitóriumcímke megjelenítése",
     "confidence": "tentative",
-    "sources": "descriptive (no pile term)"
+    "sources": "descriptive (no pile term)",
+    "exceptions": {
+      "activity.emptyFiltered.body": "The AI activity window's chips are filter toggles, so the sentence calls one szűrő; címke is also the Finder tag's word and would send the reader looking for a tag."
+    }
   },
   "choose": {
     "chosen": "választ",
@@ -2676,8 +2680,8 @@
   },
   "note": {
     "chosen": "megjegyzés",
-    "accept": ["jegyzet", "üzenet", "feljegyzés"],
-    "forms": "the user's note on a report → megjegyzés (A megjegyzésed); Ask Cmdr's saved notes → jegyzet",
+    "accept": ["jegyzet", "üzenet", "feljegyzés", "tájékoztató"],
+    "forms": "the user's note on a report → megjegyzés (A megjegyzésed); Ask Cmdr's saved notes → jegyzet; a one-time informational note Cmdr shows → tájékoztató (settings.suggestedOps.suppressApprovalNotice.label, settings.behavior.backgroundCloseSheetShown.*)",
     "confidence": "high",
     "sources": "ms (comment → megjegyzés); Double Commander (Megjegyzés szerkesztése)",
     "decision": "A már elküldött jelentés kiegészítése"
@@ -3487,7 +3491,8 @@
     "exceptions": {
       "errors.write.moveNotConfirmed.message.named": "English-sense: were saved on a drive means written (kiíródtak), see decisions.",
       "errors.write.moveNotConfirmed.message.unnamed": "English-sense: were saved at the destination means written (kiíródtak), see decisions.",
-      "sync.ignoreHourShift.tooltip": "English “store local time” is the store concept (tárol), not saving."
+      "sync.ignoreHourShift.tooltip": "English “store local time” is the store concept (tárol), not saving.",
+      "activity.empty.body": "jegyzetet ment: the conjugated verb ment (saves) is the save concept, but the bare stem is too short to add to accept."
     }
   },
   "save-panel": {
@@ -3866,7 +3871,8 @@
     "confidence": "high",
     "sources": "macOS",
     "exceptions": {
-      "servers.refusal.clockSkewed": "The Linux branch names the desktop's own settings generically (a rendszered beállításaiban), not Apple's System Settings app."
+      "servers.refusal.clockSkewed": "The Linux branch names the desktop's own settings generically (a rendszered beállításaiban), not Apple's System Settings app.",
+      "settings.behavior.openAtLogin.needsApproval": "The other branch (Windows and Linux) names the system's own settings generically (a rendszerbeállításaidban), not Apple's System Settings app."
     }
   },
   "system-settings-pane": {
@@ -4912,5 +4918,42 @@
     "forms": "Change attributes (the dialog, command, and menu item) → Attribútumok módosítása(…); a named dialog → az Attribútumok módosítása párbeszédablak; possessive → {countText} elem attribútumai / attribútumainak módosítása; the Windows attribute checkboxes → Csak olvasható, Rejtett, Rendszer, Archív (tentative: Double Commander's set-file-properties dialog; the pile has no Microsoft label for the archive attribute)",
     "confidence": "high",
     "sources": "macOS AppKit Undo.json (Change Attributes → Attribútumok módosítása); ms TBX (attribute, the file sense → attribútum); Double Commander (Change attributes → Attribútumok módosítása, Attributes → Attribútumok)"
+  },
+  "private-key": {
+    "chosen": "titkos kulcs",
+    "accept": ["titkos kulcs", "titkos kulcsok"],
+    "confidence": "high",
+    "sources": "Microsoft TBX: private key → titkos kulcs (also személyes kulcs); GNOME Seahorse and gnome-control-center: Személyes kulcs; catalog already ships titkos kulcs (ai.cloudConsent.askCmdr.protectedContents, style.md); macOS pile has no hit",
+    "avoid": [
+      {
+        "form": "személyes kulcs",
+        "why": "GNOME's word; the catalog and Microsoft's first sense say titkos kulcs, and személyes reads as personal, not secret"
+      }
+    ],
+    "note": "Plural label Titkos kulcsok (activity.security.protected)."
+  },
+  "ai-activity": {
+    "chosen": "AI-tevékenység",
+    "accept": ["AI-tevékenység", "tevékenység"],
+    "confidence": "high",
+    "sources": "Microsoft TBX: activity → tevékenység (every user-action sense); GNOME gnome-control-center: Tevékenység; macOS Tevékenységfigyelő (Activity Monitor) shares the stem; acronym compound hyphenated like AI-funkciók, AI-javaslatok",
+    "note": "Window title, heading, View menu item, palette command, and the Ask Cmdr header button all read AI-tevékenység byte for byte."
+  },
+  "status-area": {
+    "chosen": "menüsor",
+    "accept": ["menüsor", "értesítési terület", "rendszertálc", "tálc"],
+    "confidence": "high",
+    "sources": "macOS: menüsor (ControlCenterSettings, the menu ruling); Microsoft TBX: notification area → értesítési terület, system tray → rendszertálca; KDE plasma-desktop: rendszertálca (kwalletd6 also paneltálca)",
+    "note": "Per-OS: macos branch a menüsorban, windows branch az értesítési területen, other (Linux) branch a rendszertálcán (main.backgroundClose.*, settings.behavior.keepRunningInBackground.description, settings.behavior.openAtLogin.description). Linux tentative between KDE's rendszertálca and paneltálca; rendszertálca matches Microsoft's system tray too.",
+    "windows": {
+      "chosen": "értesítési terület",
+      "accept": ["értesítési terület"],
+      "note": "Microsoft TBX notification area → értesítési terület; in a sentence az értesítési területen"
+    },
+    "other": {
+      "chosen": "rendszertálca",
+      "accept": ["rendszertálc", "tálc"],
+      "note": "KDE plasma-desktop system tray → rendszertálca, also Microsoft's system tray; the final a lengthens before a suffix (a rendszertálcán), hence the rendszertálc stem. Tentative over KDE's other form paneltálca."
+    }
   }
 }

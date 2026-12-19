@@ -392,7 +392,7 @@ struct AppPorts<'a, R: Runtime> {
 
 impl<R: Runtime> ConnectPorts for AppPorts<'_, R> {
     fn facts(&self) -> BoxFuture<'_, VolumeFacts> {
-        VolumeFacts::now().boxed()
+        crate::location::facts::now().boxed()
     }
 
     fn last_connected(&self, volume_id: &str) -> Option<i64> {

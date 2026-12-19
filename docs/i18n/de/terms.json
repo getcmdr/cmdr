@@ -2464,7 +2464,9 @@
       "feedback.dialog.description": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
       "feedback.dialog.invalid": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
       "feedback.sentToast": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
-      "feedback.sentWithoutLogsToast": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface"
+      "feedback.sentWithoutLogsToast": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
+      "settings.behavior.backgroundCloseSheetShown.label": "a one-time note FROM Cmdr is a Hinweis (the notification ruling's own-toast form), like its siblings' Turn this off to see the hint once more",
+      "settings.behavior.backgroundCloseSheetShown.description": "a one-time note FROM Cmdr is a Hinweis (the notification ruling's own-toast form), like its siblings' Turn this off to see the hint once more"
     },
     "sources": "MS terminology (note → Notiz); catalog (errorReporter.dialog.noteLabel)"
   },
@@ -2473,7 +2475,13 @@
     "chosen": "Benachrichtigung",
     "confidence": "high",
     "forms": "Cmdr's own toast → Hinweis; a macOS system notification → macOS-Mitteilung (Apple's word for Notification Center items); the settings category → Benachrichtigungen",
-    "sources": "MS terminology (Benachrichtigung); macOS (Mitteilungen)"
+    "sources": "MS terminology (Benachrichtigung); macOS (Mitteilungen)",
+    "exceptions": {
+      "main.backgroundClose.title": "notification area is the place an icon lives (status-area concept), not a notification → Infobereich",
+      "main.backgroundClose.body": "notification area is the place an icon lives (status-area concept), not a notification → Infobereich",
+      "settings.behavior.keepRunningInBackground.description": "notification area is the place an icon lives (status-area concept), not a notification → Infobereich",
+      "settings.behavior.openAtLogin.description": "notification area is the place an icon lives (status-area concept), not a notification → Infobereich"
+    }
   },
   "offline": {
     "accept": ["nur online", "online"],
@@ -3495,7 +3503,9 @@
       "errors.mount.cancelled": "stopped before it finished → endete, bevor er abgeschlossen war",
       "settings.fileOperations.showAlreadyGoneToast.description": "to stop these notices means they no longer appear, nothing running is halted → damit diese Hinweise wegbleiben",
       "errors.volume.cancelled": "a stop at the user’s request is the cancel status: auf deinen Wunsch abgebrochen",
-      "settings.mediaIndex.chosenFolders.help": "Removing a folder stops new indexing → wird nichts Neues mehr indiziert"
+      "settings.mediaIndex.chosenFolders.help": "Removing a folder stops new indexing → wird nichts Neues mehr indiziert",
+      "main.backgroundClose.body": "To stop it means quitting the app, named by the menu item „Cmdr beenden“ → Zum Beenden",
+      "settings.behavior.keepRunningInBackground.description": "To stop it means quitting the app, named by the menu item „Cmdr beenden“ → Zum Beenden"
     },
     "forms": "Stop, and … (rollback tooltip) → Stoppen und …; You stopped this search → Du hast diese Suche gestoppt",
     "sources": "macOS Finder (CP5 Kopieren stoppen, NE111.1 den Vorgang stoppen)"
@@ -3873,7 +3883,10 @@
     "chosen": "Update",
     "confidence": "high",
     "forms": "a new Cmdr version → Update; keeping an index current → Aktualisierung (Schnelle Aktualisierung); macOS's pane → Softwareupdate (one word)",
-    "sources": "macOS (Softwareupdate; Nach Updates suchen)"
+    "sources": "macOS (Softwareupdate; Nach Updates suchen)",
+    "exceptions": {
+      "menu.tray.transfer.archiveEdit": "the same archive edit the queue row names Archiv wird bearbeitet (queue.row.label archive_edit, the archive ruling's editing arm)"
+    }
   },
   "usage": {
     "accept": ["Nutzungsstatistiken", "Verbrauch", "Kosten", "Ausgaben"],
@@ -4890,5 +4903,50 @@
     "confidence": "high",
     "forms": "in the cloud → in der Cloud; from the cloud → aus der Cloud; compounds couple with a hyphen (Cloud-Speicher, Cloud-Dienst)",
     "sources": "macOS Finder (in der Cloud, Cloud-Speicher, Cloud-Dienst wählen); Microsoft TBX Cloud; Dolphin Cloud"
+  },
+  "ai-activity": {
+    "chosen": "KI-Aktivität",
+    "confidence": "high",
+    "sources": "MS terminology (activity → Aktivität); KDE plasma-desktop (Aktivitätenübersicht, Datei-Aktivitäten); catalog (AI → KI in every compound)",
+    "forms": "one name on every surface: window title, heading, View menu item, palette command, Ask Cmdr buttons (activity.windowTitle, menu.view.aiActivity, commands.activityShow.label, askCmdr.activity.open, askCmdr.wake.activity); the bare word in prose → die Aktivität"
+  },
+  "status-area": {
+    "chosen": "Menüleiste",
+    "confidence": "high",
+    "sources": "macOS (Menüleiste, ControlCenterSettings); MS terminology (notification area / system tray → Infobereich); KDE plasma-desktop, kwalletd6 (system tray → Systemabschnitt der Kontrollleiste)",
+    "forms": "in the … → in der Menüleiste / im Infobereich / im Systemabschnitt der Kontrollleiste",
+    "windows": {
+      "chosen": "Infobereich",
+      "note": "MS TBX gives Infobereich for both notification area and system tray (Statusbereich is the older listing); main.backgroundClose.*, settings.behavior.keepRunningInBackground.description, settings.behavior.openAtLogin.description."
+    },
+    "other": {
+      "chosen": "Systemabschnitt der Kontrollleiste",
+      "note": "KDE's own phrase (kwalletd6.po, kcm_keyboard.po, plasma-desktop); GNOME ships no tray and Thunar has no entry, so KDE's is the only desktop evidence. Tentative in spirit: a native Linux reviewer may prefer a shorter desktop-neutral word."
+    }
+  },
+  "chip": {
+    "chosen": "Chip",
+    "proseAccept": ["Filter"],
+    "confidence": "high",
+    "sources": "catalog (settings.fileExplorer.git.showRepoChip.label Repository-Chip); MS terminology (chip → Chip, hardware sense only)",
+    "forms": "the repo chip → Repository-Chip; the AI activity window's toggle chips in prose → Filter (activity.emptyFiltered.body), since they filter the list and Chip reads as hardware there"
+  },
+  "interrupted": {
+    "chosen": "Unterbrochen",
+    "accept": ["unterbrochen", "Unterbrechung"],
+    "confidence": "high",
+    "sources": "macOS AppKit (Verbindung wurde unterbrochen); catalog (errors.listing.interrupted.title Unterbrochen)"
+  },
+  "private-key": {
+    "chosen": "privater Schlüssel",
+    "accept": ["private Schlüssel", "privaten Schlüssel", "Private Schlüssel"],
+    "avoid": [
+      {
+        "form": "geheimer Schlüssel",
+        "why": "GNOME/Seahorse's word; MS and the catalog (ai.cloudConsent.askCmdr.protectedContents) already say privater Schlüssel"
+      }
+    ],
+    "confidence": "high",
+    "sources": "MS terminology (private key → privater Schlüssel); catalog (ai.cloudConsent.askCmdr.protectedContents)"
   }
 }

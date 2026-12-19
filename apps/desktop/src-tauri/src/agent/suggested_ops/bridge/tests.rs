@@ -192,6 +192,7 @@ fn settled() -> WriteSettledEvent {
         operation_id: "op-1".to_string(),
         operation_type: WriteOperationType::Trash,
         volume_id: None,
+        skipped: None,
     }
 }
 

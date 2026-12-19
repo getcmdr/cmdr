@@ -12,7 +12,7 @@ use crate::ids::{
     CommandScope, EJECT_ALL_VOLUMES_ID, EJECT_VOLUME_ID, FAVORITES_ADD_CONTEXT_ID, FUNCTION_KEY_BAR_HIDE_ID,
     MEDIA_INDEX_ADD_FOLDER_ID, MEDIA_INDEX_EXCLUDE_FOLDER_ID, MEDIA_INDEX_INCLUDE_FOLDER_ID,
     MEDIA_INDEX_REMOVE_FOLDER_ID, SHOW_SEARCH_RESULT_IN_FOLDER_ID, TAB_CLOSE_ID, TAB_CLOSE_OTHERS_ID, TAB_PIN_ID,
-    TELL_ME_ABOUT_CONTEXT_ID, VIEWER_CONTEXT_COPY_ID, VIEWER_CONTEXT_SELECT_ALL_ID, menu_id_to_command,
+    VIEWER_CONTEXT_COPY_ID, VIEWER_CONTEXT_SELECT_ALL_ID, menu_id_to_command,
 };
 
 /// Which item of the viewer menu bar's Edit submenu (or the viewer's text menu) was picked. A
@@ -44,19 +44,14 @@ impl VolumeAction {
     }
 }
 
-/// What a pick asks for. Every lane but [`ContextClick::Command`] acts on what the popup was
+/// What a pick asks for. Every lane but [`ContextClick::RowCommand`] acts on what the popup was
 /// opened over (a path, a volume, a tab, a pane), which the host stashed at popup time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContextClick {
-    /// `execute-command` with `command_id`, to the main window. A `FileScoped` one runs only while
-    /// it has focus, which every popup over it gives it first.
-    Command {
-        command_id: &'static str,
-        scope: CommandScope,
-    },
-    /// The same as [`ContextClick::Command`], from a row only a context menu carries
-    /// (`TELL_ME_ABOUT_CONTEXT_ID`), so the host can tell the main window the command came
-    /// from a right-click. A row sharing the bar's id can't say that.
+    /// `execute-command` with `command_id`, to the main window, down the right-click's own road
+    /// (`contextMenu`). A `FileScoped` one runs only while it has focus, which every popup over it
+    /// gives it first. The row's id is [`crate::ids::CONTEXT_ROW_PREFIX`] + the bar's id
+    /// (`super::row_id`), so the pick can't pass for the bar's.
     RowCommand {
         command_id: &'static str,
         scope: CommandScope,
@@ -85,8 +80,20 @@ pub enum ContextClick {
 }
 
 /// What a pick of `menu_id` from a context menu asks for. `None` for an id no crate-built context
-/// row carries (a slot's, or an unknown one).
+/// row carries (a slot's, an unknown one, or a bare bar id: a context row running a bar command
+/// always carries [`crate::ids::CONTEXT_ROW_PREFIX`]).
 pub fn context_click(menu_id: &str) -> Option<ContextClick> {
+    if let Some(click) = own_lane(menu_id) {
+        return Some(click);
+    }
+    let bar_id = menu_id.strip_prefix(crate::ids::CONTEXT_ROW_PREFIX)?;
+    let (command_id, scope) = menu_id_to_command(bar_id)?;
+    Some(ContextClick::RowCommand { command_id, scope })
+}
+
+/// The lane of a row that acts on what the popup was opened over, read off its bare id. `None` for
+/// every other id, a command row's included.
+pub(crate) fn own_lane(menu_id: &str) -> Option<ContextClick> {
     Some(match menu_id {
         SHOW_SEARCH_RESULT_IN_FOLDER_ID => ContextClick::ShowSearchResultInFolder,
         FAVORITES_ADD_CONTEXT_ID => ContextClick::AddFavorite,
@@ -102,18 +109,13 @@ pub fn context_click(menu_id: &str) -> Option<ContextClick> {
         EJECT_ALL_VOLUMES_ID => ContextClick::Volume(VolumeAction::EjectAll),
         VIEWER_CONTEXT_COPY_ID => ContextClick::ViewerText(ViewerEditActionKind::Copy),
         VIEWER_CONTEXT_SELECT_ALL_ID => ContextClick::ViewerText(ViewerEditActionKind::SelectAll),
-        TELL_ME_ABOUT_CONTEXT_ID => ContextClick::RowCommand {
-            command_id: "file.tellMeAbout",
-            scope: CommandScope::FileScoped,
-        },
         _ => {
             if let Some(action) = QueueRowMenuAction::from_menu_id(menu_id) {
                 ContextClick::QueueRow(action)
             } else if let Some((pane, column)) = date_sort_pick(menu_id) {
                 ContextClick::DateSort { pane, column }
             } else {
-                let (command_id, scope) = menu_id_to_command(menu_id)?;
-                ContextClick::Command { command_id, scope }
+                return None;
             }
         }
     })

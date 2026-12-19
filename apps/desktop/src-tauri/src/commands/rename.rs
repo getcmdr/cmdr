@@ -582,14 +582,17 @@ mod tests {
         assert!(new.exists());
     }
 
+    /// A confirmed replace reaches the engine: onto a free name it lands as an instant
+    /// rename. Replacing a FILE runs as a background move (#2100), which needs an operation
+    /// sink this test binary's engine doesn't have; `cmdr-operations`' `rename/replace_tests.rs`
+    /// covers it end to end.
     #[tokio::test]
-    async fn test_rename_file_force_overwrites() {
+    async fn test_rename_file_force_onto_a_free_name_renames() {
         ensure_root_volume();
         let tmp = create_test_dir("rename_file_force");
         let old = tmp.join("old.txt");
         let new = tmp.join("new.txt");
         fs::write(&old, "new content").unwrap();
-        fs::write(&new, "old content").unwrap();
         let result = rename_file_replying(
             wire(&old),
             "new.txt".to_string(),

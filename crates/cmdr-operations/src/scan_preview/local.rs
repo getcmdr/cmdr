@@ -162,6 +162,9 @@ pub(crate) fn run_scan_preview(
         let ctx = WalkContext {
             sidecars: &sidecars,
             os_junk: state.os_junk,
+            // A preview is a dialog's: an agent's start reuses none
+            // (`held_to_its_answers`), so it walks with the check itself.
+            protected: None,
             progress_interval: state.progress_interval,
             // The owner's cancel as well as the preview's own flag; see `told_to_stop`.
             is_cancelled: &|| pause.told_to_stop(),

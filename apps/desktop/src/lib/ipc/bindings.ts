@@ -3626,6 +3626,21 @@ export const commands = {
    */
   trackEvent: (name: string, propsJson: string) => __TAURI_INVOKE<void>('track_event', { name, propsJson }),
   /**
+   *  Counts one run of a command, by how it was triggered (`analytics/command_tally.rs`). The main
+   *  window's dispatch core calls it for every command that ran; it only bumps a counter in memory,
+   *  and the heartbeat decides whether the counts are ever kept or sent.
+   */
+  recordCommandUse: (
+    commandId: string,
+    trigger: CommandTrigger,
+    caller:
+      // An outside MCP client.
+      | 'ai_client'
+      // Ask Cmdr.
+      | 'agent'
+      | null,
+  ) => __TAURI_INVOKE<void>('record_command_use', { commandId, trigger, caller }),
+  /**
    *  Milliseconds until the next background update check is due, for an interval of `interval_ms`.
    *  Zero means "check now". Manual checks don't ask; they just run and report through
    *  [`record_update_check`].
@@ -4066,6 +4081,11 @@ export const commands = {
   getMcpRunning: () => __TAURI_INVOKE<boolean>('get_mcp_running'),
   // Returns the port the MCP server is actually listening on, or null if not running.
   getMcpPort: () => __TAURI_INVOKE<number | null>('get_mcp_port'),
+  /**
+   *  Whether this build carries the HTTP door (debug and E2E builds). Without it the server is the
+   *  agent socket alone, and the settings hide the port.
+   */
+  getMcpHttpDoor: () => __TAURI_INVOKE<boolean>('get_mcp_http_door'),
   /**
    *  Returns the per-instance MCP bearer token, or null if the server isn't running.
    *  Used by the E2E harness (which runs outside the app) to authenticate `/mcp` requests
@@ -5064,6 +5084,28 @@ export const commands = {
    *  doubles the Dock icon. See [`super::relaunch`].
    */
   relaunchApp: () => __TAURI_INVOKE<void>('relaunch_app'),
+  // The main window put the first-close sheet up, so the close waits for its answer.
+  backgroundCloseSheetShown: () => __TAURI_INVOKE<void>('background_close_sheet_shown'),
+  // The person answered the first-close sheet: `quit` for "Quit Cmdr", else "Got it".
+  backgroundCloseSheetAnswered: (quit: boolean) => __TAURI_INVOKE<void>('background_close_sheet_answered', { quit }),
+  /**
+   *  The main window's frontend is up and listening (`window-services.ts`, after its listeners).
+   *  After a rebuild, tools may act again and what the menu bar item asked for meanwhile runs. A
+   *  no-op on a window that was never sent away.
+   */
+  backgroundMainReady: () => __TAURI_INVOKE<void>('background_main_ready'),
+  /**
+   *  Whether Cmdr starts at login, read from the OS every time (someone can change it in System
+   *  Settings without Cmdr hearing).
+   */
+  getOpenAtLogin: () => __TAURI_INVOKE<LoginItemState>('get_open_at_login'),
+  /**
+   *  Turns start at login on or off, and answers the state the OS reports afterward. Refused
+   *  while background mode is off: a login launch starts with no window, which only background
+   *  mode can keep.
+   */
+  setOpenAtLogin: (enabled: boolean) =>
+    typedError<LoginItemState, string>(__TAURI_INVOKE('set_open_at_login', { enabled })),
   /**
    *  Why the picker this window just opened answered nothing. The webview calls it right
    *  after a `null` from `@tauri-apps/plugin-dialog`'s `open` / `save`, or from a Cmdr command
@@ -5220,6 +5262,17 @@ export const commands = {
     typedError<AskCmdrSendAccepted, AskCmdrSendRefusal>(
       __TAURI_INVOKE('ask_cmdr_send_message', { conversationId, text, attachments, deniedNames }),
     ),
+  // One page of the activity view, newest first, strictly after `before` (`None` = from the newest).
+  getActivityPage: (
+    before: {
+      atMs: number
+      store: ActivityStore
+      // The entry's id inside its store, padded so ids of one store sort as text.
+      id: string
+    } | null,
+    limit: number,
+    filter: ActivityFilter,
+  ) => typedError<ActivityPage, string>(__TAURI_INVOKE('get_activity_page', { before, limit, filter })),
   /**
    *  Stop the in-flight turn for a thread. Idempotent: an unknown id (already finished) trips
    *  nothing. A clean stop at the next tool boundary or stream chunk, not a hard abort.
@@ -7419,6 +7472,7 @@ export const commands = {
 /** Events */
 export const events = {
   accentColorChanged: makeEvent<AccentColorChanged>('accent-color-changed'),
+  activityChanged: makeEvent<ActivityChanged>('activity-changed'),
   agentWakeStaged: makeEvent<AgentWakeStaged>('agent-wake-staged'),
   agentWakeStatus: makeEvent<AgentWakeStatus>('agent-wake-status'),
   aiDownloadProgress: makeEvent<DownloadProgress>('ai-download-progress'),
@@ -7431,6 +7485,7 @@ export const events = {
   aiStarting: makeEvent<AiStarting>('ai-starting'),
   aiVerifying: makeEvent<AiVerifying>('ai-verifying'),
   askCmdrTurn: makeEvent<AskCmdrTurn>('ask-cmdr-turn'),
+  backgroundCloseAsked: makeEvent<BackgroundCloseAsked>('background-close-asked'),
   bulkRenameCheckProgress: makeEvent<BulkRenameCheckProgress>('bulk-rename-check-progress'),
   clipboardPasteSettled: makeEvent<ClipboardPasteSettled>('clipboard-paste-settled'),
   closeAbout: makeEvent<CloseAbout>('close-about'),
@@ -8047,6 +8102,106 @@ export type ActiveTheme = {
   appearanceOverridden: boolean
 }
 
+// The activity history moved in `store`. Carries no path or content: it crosses to every window.
+export type ActivityChanged = {
+  store: ActivityStore
+}
+
+// The content-reading tools the security log names.
+export type ActivityContentTool =
+  | 'inspectFile'
+  | 'imageFacts'
+  | 'searchPhotos'
+  | 'multiRename'
+  | 'cmdrLogs'
+  | 'aboutItem'
+  | 'findCopies'
+  | 'aboutVerdict'
+
+/**
+ *  Where a page starts: the key of the last entry the previous page returned. Opaque to the
+ *  frontend, which only hands it back.
+ */
+export type ActivityCursor = {
+  atMs: number
+  store: ActivityStore
+  // The entry's id inside its store, padded so ids of one store sort as text.
+  id: string
+}
+
+// What happened.
+export type ActivityDetail =
+  /**
+   *  A tool read file contents. ❌ Never the contents: the paths (up to 50), how many there were,
+   *  and where the text went.
+   */
+  | { kind: 'fileRead'; tool: string; paths: string[]; pathCount: number; textReach: TextReach }
+  // The agent wrote or edited a note in its memory folder. ❌ Never what it wrote.
+  | { kind: 'memoryWrite'; tool: string; path: string | null }
+  // A wake looked and chose to say nothing. `reason` is the model's own short sentence.
+  | { kind: 'quietWake'; reason: string | null; folders: string[]; folderCount: number }
+  // A proposal group, with where it stands now.
+  | {
+      kind: 'proposal'
+      groupId: number
+      verb: ProposalVerb
+      status: ProposalStatus
+      displayName: string
+      rationale: string | null
+      decidedAtMs: number | null
+    }
+  /**
+   *  A file change in the operation log. Carries what the operation log's own one-line summary
+   *  is made of (`archive_subkind`, `items_done`), so the view words it the way that dialog does.
+   */
+  | {
+      kind: 'fileChange'
+      opId: string
+      opKind: OpKind
+      archiveSubkind: ArchiveSubkind | null
+      executionStatus: ExecutionStatus
+      rollbackState: RollbackState
+      itemCount: number
+      itemsDone: number
+    }
+  | { kind: 'security'; event: SecurityActivity }
+
+// One row of the activity view.
+export type ActivityEntry = {
+  // This entry's place in the order; hand the last one back as `before` for the next page.
+  key: ActivityCursor
+  atMs: number
+  source: ActivitySource
+  detail: ActivityDetail
+}
+
+// Empty lists mean everything.
+export type ActivityFilter = {
+  kinds: ActivityKindFilter[]
+  sources: ActivitySourceFilter[]
+}
+
+// The view's filter chips.
+export type ActivityKindFilter = 'reads' | 'memoryWrites' | 'quietWakes' | 'proposals' | 'fileChanges' | 'security'
+
+// Why the MCP server turned a request away.
+export type ActivityMcpRejection = 'missingToken' | 'wrongToken' | 'noTokenConfigured' | 'foreignOrigin'
+
+// Who switched the MCP server: the person in Settings, or Cmdr at launch from the saved setting.
+export type ActivityMcpSwitchedBy = 'person' | 'launch'
+
+// One page.
+export type ActivityPage = {
+  entries: ActivityEntry[]
+  // Where the next page starts, `None` when this one reached the end.
+  next: ActivityCursor | null
+  /**
+   *  Stores this page couldn't read, so the view can say what it's missing instead of showing a
+   *  shorter history as the whole one.
+   */
+  unavailable: ActivityStore[]
+}
+
 /**
  *  What the indexer is currently doing. More granular than `IndexPhase`
  *  (which tracks lifecycle: Disabled/Initializing/Running/ShuttingDown).
@@ -8070,6 +8225,49 @@ export type ActivityPhase =
    *  phase until the user rebuilds it. The terminal, unhappy sibling of `Idle`.
    */
   | 'failed'
+
+// Why a read of protected contents was refused.
+export type ActivityProtectedContent = 'credentials' | 'browserData' | 'messageStore' | 'cmdrData' | 'privateKey'
+
+// Who did it.
+export type ActivitySource =
+  // Ask Cmdr. `trigger` is `None` where the store doesn't say which kind of turn (a file change).
+  | { type: 'askCmdr'; trigger: ActivityTrigger | null }
+  // An outside MCP client, by its own name once it can give one (#1213).
+  | { type: 'outsideClient'; clientName: string | null }
+  // The person, in Settings (consent, the MCP server switch).
+  | { type: 'person' }
+  /**
+   *  The store doesn't say who: a proposal whose thread is gone, or a content refusal (the
+   *  security log keys those by tool only).
+   */
+  | { type: 'unattributed' }
+
+// Who to show. Person and unattributed entries show only when this is empty.
+export type ActivitySourceFilter = 'askCmdr' | 'outsideClients'
+
+/**
+ *  Which store an entry came from. The ORDER is the tie-break rank inside one millisecond, so
+ *  reordering the variants changes how a page splits ties (`page.rs`).
+ */
+export type ActivityStore =
+  // `main.db`'s `agent_activity`: reads, memory writes, quiet wakes.
+  | 'agent'
+  // `main.db`'s proposal spine: what the agent offered, and what the user answered.
+  | 'proposals'
+  // `operation-log.db`: file changes an agent or an outside client started.
+  | 'operations'
+  // `security-events.jsonl`: consent, the MCP server, refused clients, content reads and refusals.
+  | 'security'
+
+// Which kind of Ask Cmdr turn did it: the activity view's word for a [`TurnOrigin`].
+export type ActivityTrigger =
+  // The user asked in the rail.
+  | 'chat'
+  // The proactive loop started it on its own.
+  | 'wake'
+  // The follow-up turn after the user turned a sweep down.
+  | 'followUp'
 
 /**
  *  Why a connect didn't produce a volume, as the frontend branches on it.
@@ -9346,6 +9544,13 @@ export type BackfillProgress = {
   total: number
 }
 
+/**
+ *  `background-close-asked`: the main window's first close in background mode. The window puts
+ *  up the one-time sheet and answers through `background_close_sheet_shown` and
+ *  `background_close_sheet_answered`.
+ */
+export type BackgroundCloseAsked = null
+
 // One top-level menu of a drawn bar.
 export type BarMenuView = {
   // Its menu id (`menu_file`, …), on every platform.
@@ -10295,13 +10500,36 @@ export type CmdrThemeChanged = {
 }
 
 /**
+ *  Who asked through MCP, where the tool's event said (`tools/DETAILS.md` § Who's calling): the
+ *  same split as the operation log's `initiator`.
+ */
+export type CommandCaller =
+  // An outside MCP client.
+  | 'ai_client'
+  // Ask Cmdr.
+  | 'agent'
+
+/**
  *  Which road an `execute-command` came in by. The main window maps it onto its own
- *  `DispatchSource` (`menu`, `contextMenu`, or `barClick`).
+ *  `DispatchSource` (`listener-setup.ts`'s `dispatcherForRoad`), which its gates read and its
+ *  usage tally reports as the command's trigger (`analytics/DETAILS.md` § `command_used`).
  */
 export type CommandRoad =
-  // The menu bar, the Dock menu, an MCP tool, or another window.
-  | 'relay'
-  // A right-click menu's own row.
+  /**
+   *  The menu bar: a native click or its accelerator (the menu event can't say which), or a key
+   *  that picked a page-drawn bar's row (`page_bar.rs`). The main window's `menu` road.
+   */
+  | 'menuBar'
+  /**
+   *  The Dock menu (macOS) or the taskbar's jump list (Windows): a click with Cmdr in the
+   *  background.
+   */
+  | 'dock'
+  // An MCP tool: an outside client or Ask Cmdr, which the event can't tell apart.
+  | 'mcp'
+  // Another Cmdr window asking the main one (the settings window's License section).
+  | 'otherWindow'
+  // A right-click menu's command row (its id carries `cmdr_menu::ids::CONTEXT_ROW_PREFIX`).
   | 'contextMenu'
   /**
    *  A pointer click on a row of a bar the page draws (or of its main-menu button). Never a key:
@@ -10316,6 +10544,33 @@ export type CommandRoad =
    *  the meantime can't hand the command to the file list (#1464).
    */
   | 'barKeyInTextField'
+
+/**
+ *  How a command was triggered: the main window's dispatch road, in the analytics vocabulary.
+ *  The frontend maps its `DispatchSource` onto it (`routes/(main)/command-usage.ts`).
+ */
+export type CommandTrigger =
+  // The command's key, caught by the main window's keydown resolver.
+  | 'keyboard'
+  /**
+   *  The menu bar. On macOS usually its shortcut too: the bar's accelerator fires before the
+   *  webview sees the key, and the menu event can't say whether a key or a click sent it.
+   */
+  | 'menu_bar'
+  // A right-click menu's row.
+  | 'context_menu'
+  // A command palette row.
+  | 'palette'
+  // The Dock menu (macOS) or the taskbar's jump list (Windows).
+  | 'dock'
+  // An MCP tool: an outside client or Ask Cmdr ([`CommandCaller`] says which, where the tool did).
+  | 'mcp'
+  // Another Cmdr window (the settings window's License section).
+  | 'other_window'
+  // The mouse's back and forward side buttons.
+  | 'mouse'
+  // The explorer's own controls: the function key bar, a pane's selection keys.
+  | 'explorer'
 
 // What [`count_all`] decided for a listing.
 export type CommitCountPass =
@@ -11571,6 +11826,17 @@ export type Derived = {
   actions: Actions
 }
 
+// What kind of entry stands at a clash's destination name.
+export type DestinationEntry =
+  // A file.
+  | 'file'
+  // A folder.
+  | 'folder'
+  // A symlink, whatever it points at.
+  | 'link'
+  // The destination wouldn't say.
+  | 'unknown'
+
 /**
  *  The transfer dialog's destination when it starts with the place's own root
  *  folder: both readings, for the warning under the path box. Paths are
@@ -12754,10 +13020,10 @@ export type ExecutableCheck =
 
 /**
  *  `execute-command`: the single unified menu/cross-window command relay. The
- *  native menu (`menu/menu_handlers.rs`), the MCP dialog/app tools
+ *  native menu (`menu/menu_handlers.rs`), the Dock menu, the MCP dialog/app tools
  *  (`tools/actions/`), and the settings window's License section all emit this to
  *  the main window, which narrows `command_id` to a registry `CommandId` and
- *  dispatches it. Wire key stays `commandId` via `rename_all`.
+ *  dispatches it down the road `road` names. Wire key stays `commandId` via `rename_all`.
  */
 export type ExecuteCommand = {
   commandId: string
@@ -16517,7 +16783,9 @@ export type LocalizedSystemStrings = {
 
 // A navigable destination: a path together with the volume it lives on.
 export type Location = {
+  // The volume the path lives on, as `list_volumes` names it.
   volumeId: string
+  // The app path on that volume.
   path: string
 }
 
@@ -16751,6 +17019,21 @@ export type LockedSourcesAnswerOutcome =
 export type LockedValue = boolean | string
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'warning' | 'error'
+
+// Whether Cmdr starts at login, as the OS says.
+export type LoginItemState =
+  | 'on'
+  | 'off'
+  /**
+   *  Registered, and waiting for the person to allow it in System Settings > General > Login
+   *  Items (macOS).
+   */
+  | 'needsApproval'
+  /**
+   *  This copy of Cmdr can't start at login: a dev build that isn't an app bundle, or no way
+   *  to name the program to start.
+   */
+  | 'unavailable'
 
 // How many items lost one class of metadata.
 export type LostMetadata = {
@@ -17534,8 +17817,11 @@ export type MetricsSnapshotDto = {
 
 // What kind of miss this is: the token a model branches on.
 export type MissToken =
+  // The named volume isn't one the host knows.
   | 'unknownVolume'
+  // The named volume exists, but the path isn't under its root.
   | 'pathOutsideVolume'
+  // A bare path no live volume holds.
   | 'noVolumeAtPath'
   /**
    *  The volume resolved, but it isn't connected and no source the tool has can
@@ -23825,6 +24111,19 @@ export type Section =
    */
   | 'removal'
 
+// The security log events the activity view shows: the ones about AI and outside clients.
+export type SecurityActivity =
+  | { event: 'cloudAiConsentGiven' }
+  | { event: 'cloudAiConsentWithdrawn' }
+  | { event: 'mcpServerTurnedOn'; by: ActivityMcpSwitchedBy }
+  | { event: 'mcpServerTurnedOff'; by: ActivityMcpSwitchedBy }
+  // An outside client read file contents (direct mode only). The log never names the path.
+  | { event: 'mcpContentRead'; tool: ActivityContentTool }
+  | { event: 'mcpRejectionsStarted'; reason: ActivityMcpRejection }
+  | { event: 'mcpRejectionsEnded'; reason: ActivityMcpRejection; count: number }
+  | { event: 'contentRefusalsStarted'; tool: ActivityContentTool; reason: ActivityProtectedContent }
+  | { event: 'contentRefusalsEnded'; tool: ActivityContentTool; reason: ActivityProtectedContent; count: number }
+
 // One advisory as the What's new popup shows it.
 export type SecurityAdvisory = {
   id: string
@@ -25223,6 +25522,40 @@ export type SkipBreakdown = {
 }
 
 /**
+ *  Why an operation left an item out. Typed, ❌ never a sentence: whoever reads
+ *  it words it.
+ */
+export type SkipCause =
+  /**
+   *  Something already had its name at the destination, and the clash
+   *  resolved to Skip.
+   */
+  | {
+      kind: 'conflict'
+      // What's at the destination under that name.
+      destination: DestinationEntry
+      /**
+       *  Its size: a file's exact length, a folder's from the drive index
+       *  (maybe only a floor). `None` when nothing can vouch for one.
+       */
+      destinationSize: KnownSize | null
+    }
+  /**
+   *  The host's protected-entries check named it (credentials, Cmdr's own
+   *  data), so a copy or compress left it out.
+   */
+  | { kind: 'protected' }
+  // A move found it Locked and left it in place.
+  | { kind: 'locked' }
+  // It left its folder while the operation waited in the queue.
+  | { kind: 'sourceGone' }
+  /**
+   *  The destination can't store its name (too long, reserved, a character
+   *  it can't hold).
+   */
+  | { kind: 'nameRefused' }
+
+/**
  *  Why a rollback left one item alone rather than reversing it — the rollback
  *  engine's per-item verdict, and the vocabulary of the nullable
  *  `operation_items.rollback_skip_reason` column.
@@ -25304,6 +25637,37 @@ export type SkipReason =
    *  `source_item_done` carries it; no rollback stores it.
    */
   | 'targetChanged'
+
+// One item an operation left out, and why.
+export type SkippedItem = {
+  /**
+   *  The SOURCE item that stayed where it was, as the engine spells a path
+   *  (`wire_paths::engine_text` for a native one, `failed_path_text` for a
+   *  volume's).
+   */
+  path: string
+  // Why it stayed.
+  reason: SkipCause
+}
+
+/**
+ *  What an operation left out, item by item: the first [`SKIP_LIST_CAP`] with
+ *  their paths and why, and the count of every one.
+ *
+ *  Carried on `write-settled` for the transfers that keep one (copy, move,
+ *  compress), so an agent learns WHICH files stayed behind inside a folder, not
+ *  only how many (`files_skipped`). `None` there is an operation that keeps no
+ *  list, ❌ never "nothing skipped": that's `Some` with `total: 0`.
+ */
+export type SkippedItems = {
+  // At most [`SKIP_LIST_CAP`] items, in the order the operation skipped them.
+  items: SkippedItem[]
+  /**
+   *  Every item skipped, named above or not: `total - items.len()` were
+   *  skipped past the cap.
+   */
+  total: number
+}
 
 // The slot as the rail sees it before a send.
 export type SlotStatus = {
@@ -27032,6 +27396,20 @@ export type TextPosition = {
   // 1-based column, in characters.
   column: number
 }
+
+/**
+ *  Where the text a read produced went. The activity view's answer to "did the provider see
+ *  it?", never the text itself.
+ */
+export type TextReach =
+  // To a cloud AI provider, which is what the cloud AI consent covers.
+  | 'cloudProvider'
+  // To a model on this Mac (a local server): it never left.
+  | 'localModel'
+  // To the outside client that asked.
+  | 'outsideClient'
+  // The tool answered no file text at all (`find_copies` answers places and counts).
+  | 'noText'
 
 // Whether a theme reads and parses clean.
 export type ThemeFileStatus =
@@ -31694,6 +32072,13 @@ export type WriteSettledEvent = {
    *  operations.
    */
   volumeId?: string | null
+  /**
+   *  Which items the operation left out, and why, for a transfer that keeps a
+   *  skip list (copy, move, compress). `None` for one that keeps none, ❌ never
+   *  "nothing skipped" (that's `Some` with `total: 0`). See
+   *  [`SkippedItems`](super::SkippedItems).
+   */
+  skipped?: SkippedItems | null
 }
 
 /**

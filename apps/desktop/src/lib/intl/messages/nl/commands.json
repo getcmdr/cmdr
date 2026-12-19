@@ -1536,6 +1536,14 @@
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "5468fcf"
   },
+  "commands.activityShow.label": "AI-activiteit",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "Toont wat Ask Cmdr en andere AI-apps hebben gelezen, voorgesteld en gewijzigd",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
+  },
   "commands.helpViewDebugLog.label": "Bekijk foutopsporingslogbestand",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"

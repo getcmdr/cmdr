@@ -1,8 +1,9 @@
 # The `cmdr` terminal command
 
-`cmdr <path>` in a terminal shows that file or folder in Cmdr, like VS Code's `code`. The command is a POSIX `sh`
-script shipped in the bundle (`../../resources/bin/cmdr`, at `Cmdr.app/Contents/Resources/bin/cmdr`); this module is
-the app's half. macOS-only, gated in `lib.rs`.
+`cmdr <path>` in a terminal shows that file or folder in Cmdr, like VS Code's `code`. The `cmdr` on PATH is the binary
+at `Cmdr.app/Contents/Helpers/cmdr` (`crates/cmdr-cli/`), which speaks `cmdr mcp` itself and hands everything else to a
+POSIX `sh` script shipped in the bundle (`../../resources/bin/cmdr`, at `Cmdr.app/Contents/Resources/bin/cmdr`); this
+module is the app's half. macOS-only, gated in `lib.rs`.
 
 ## Module map
 
@@ -29,7 +30,9 @@ the app's half. macOS-only, gated in `lib.rs`.
   copy outside Applications may not install (but may always uninstall).
 - **The admin prompt is a spawned `osascript`**, ❌ never in-process `NSAppleScript` (main thread only: it would freeze
   the app while the password dialog is up). Its reply is a number we print, ❌ never parsed message text.
-- **The script and `open_url.rs` share `SCHEME`, and the script path is pinned in three places**: `tauri.conf.json`
-  `bundle.macOS.files`, `install::BUNDLE_SCRIPT`, and the `binary` stanza of the official cask (`docs/guides/homebrew-cask.md`).
+- **The script and `open_url.rs` share `SCHEME`.** The script path is pinned in `tauri.macos.conf.json`
+  `bundle.macOS.files`, `install::BUNDLE_SCRIPT`, and `crates/cmdr-cli/src/platform/macos.rs`; the binary's
+  (`install::BUNDLE_COMMAND`) in the release workflow's overlay and the cask's `binary` stanza
+  (`docs/guides/homebrew-cask.md`). A link to either reads as ours.
 
 Architecture, the transport decision and its evidence, and the install flow: `DETAILS.md`.

@@ -105,7 +105,8 @@ impl crate::Operations {
             self.new_operation_state(Duration::from_millis(progress_interval_ms))
                 .with_journal_volumes(volume_id.clone(), volume_id.clone())
                 .with_target_names(target_names)
-                .with_conflict_policy(config.conflict_resolution),
+                .with_conflict_policy(config.conflict_resolution)
+                .answering(config.answers),
         );
         let journal_volume_id = volume_id.clone();
 
@@ -146,7 +147,8 @@ impl crate::Operations {
                     op_id.to_string(),
                     WriteOperationType::Move,
                     Some(volume_name),
-                );
+                )
+                .reporting_skips(&state.skips);
 
                 // Wait out the confirming dialog's scan before journaling or
                 // touching either device; see `cmdr_operations::start_write_operation`.

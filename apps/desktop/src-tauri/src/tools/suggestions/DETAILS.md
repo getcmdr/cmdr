@@ -85,7 +85,7 @@ while it was still talking (`place.rs`, over the location resolver: `../DETAILS.
   no sibling to take it, is `volumeNotConnected` (`location::miss::volume_not_connected`), carrying `nearby` (each with
   its `candidate`) and `sameShareAs`, which is how the model offers `connect_volume`.
 - **A proven sibling re-addresses instead**: when the named volume isn't live, the first live member `readers` offers
-  (same share, same account, BOTH GUIDs recorded by a sign-in: `location/same_share.rs`) takes the place, and the group
+  (same share, same account, BOTH GUIDs recorded by a sign-in: `crates/cmdr-agent-tools/src/place/same_share.rs`) takes the place, and the group
   is STORED there: its volume id, its rebased paths. The stored group is what runs, and the dead id would only refuse at
   approval. The report's group entry carries one `via: { volumeId }` naming the volume asked, and the dialog's
   `destinationVolumeName` derives from the stored destination, so it names the volume written to

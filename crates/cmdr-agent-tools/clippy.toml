@@ -1,0 +1,39 @@
+# Clippy reads the FIRST `clippy.toml` it finds walking up from this package's
+# manifest directory, and never merges, so this file replaces the workspace root's
+# for `cmdr-agent-tools`. It carries the root's general settings below; the root's
+# `disallowed-methods` / `disallowed-types` name `tauri`, `objc2_app_kit`, and
+# `reqwest`, none of which this crate can reach (`index-crate-isolation`), so they
+# have nothing to guard here.
+
+# Complexity threshold of 15 matches ESLint's complexity rule for consistency across Rust and TypeScript
+cognitive-complexity-threshold = 15
+
+# Tests legitimately `.unwrap()` everywhere; this exempts unwraps inside `#[test]` fns. Helper fns in
+# `#[cfg(test)] mod`s aren't covered, so those use the sanctioned `.expect("…")` form.
+allow-unwrap-in-tests = true
+
+# A handler spawns, waits, and reads the clock on its HOST's runtime and clock (`Host::runtime`,
+# `cmdr_fs::rt`), so a core-only binary and a test decide the pool and the time, the way the write
+# engine's host does. `lib.rs` lifts these under `cfg(test)`.
+disallowed-methods = [
+  { path = "tokio::spawn", reason = "spawn on the host's runtime (`host.runtime().spawn`), never whichever one is ambient" },
+  { path = "tokio::task::spawn", reason = "spawn on the host's runtime (`host.runtime().spawn`), never whichever one is ambient" },
+  { path = "tokio::task::spawn_blocking", reason = "use the host runtime's blocking pool (`host.runtime().spawn_blocking`), never whichever one is ambient" },
+  { path = "std::thread::spawn", reason = "blocking work goes to the host runtime's blocking pool" },
+  { path = "std::time::Instant::now", reason = "read the clock through `cmdr_fs::rt::now()`, the seam every engine crate shares" },
+  { path = "std::time::Instant::elapsed", reason = "use `cmdr_fs::rt::since(start)`" },
+  { path = "std::time::SystemTime::now", reason = "use `cmdr_fs::rt::wall_now()`" },
+  { path = "tokio::time::Instant::now", reason = "read tokio's clock through `cmdr_fs::rt::time::now()`" },
+  { path = "tokio::time::sleep", reason = "sleep through `cmdr_fs::rt::time::sleep`" },
+  { path = "tokio::time::sleep_until", reason = "sleep through `cmdr_fs::rt::time::sleep_until`" },
+  { path = "tokio::time::timeout", reason = "time out through `cmdr_fs::rt::time::timeout`" },
+  { path = "tokio::time::timeout_at", reason = "time out through `cmdr_fs::rt::time::timeout_at`" },
+  { path = "tokio::time::interval", reason = "tick with `cmdr_fs::rt::time::interval_delayed`" },
+  # The app path types' text exits, as the workspace root's `clippy.toml` bans them
+  # (`crates/cmdr-fs/DETAILS.md` § "App paths"); `app-path-text-exit-ban` keeps every copy whole.
+  { path = "cmdr_fs::app_path::AppPath::as_str", reason = "the value's own escaped spelling: text goes out through `wire()`, a person reads `shown()`, the OS takes `to_native`" },
+  { path = "cmdr_fs::app_path::AppName::as_str", reason = "the value's own escaped spelling: text goes out through `wire()`, a person reads `shown()`, the OS takes `to_native`" },
+  { path = "cmdr_fs::app_path::AppPathBuf::into_string", reason = "the value's own escaped spelling: text goes out through `wire().into_owned()`" },
+  { path = "cmdr_fs::app_path::AppNameBuf::into_string", reason = "the value's own escaped spelling: text goes out through `wire().into_owned()`" },
+  { path = "cmdr_fs::app_path::RelativeAppPath::as_str", reason = "a relative tail's own escaped spelling: text goes out through `wire()`" },
+]

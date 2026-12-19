@@ -2817,6 +2817,32 @@
       "annotations": {
         "destructiveHint": false
       }
+    },
+    {
+      "name": "operation_status",
+      "description": "One operation's state by id: queued, running, paused, settled, or unknown, with its progress (sizes spoken too), any question it's stopped on (pendingQuestion), how it ended (outcome), and rollbackState from the journal (pending until it settles). waitSeconds (up to 55) waits until it settles or stops on a question; a wait that runs out answers waited: timedOut. Ids come from operations_list or cmdr://state operations.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "description": "The operation's id, as a write tool, operations_list, or cmdr://state operations gives it."
+          },
+          "waitSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 55,
+            "description": "Wait up to this long for the operation to settle, or to stop on a question it needs answered, then answer. Default 0: answer at once. A wait that runs out answers waited: timedOut with the state then."
+          }
+        },
+        "required": [
+          "operationId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
     }
   ]
 }

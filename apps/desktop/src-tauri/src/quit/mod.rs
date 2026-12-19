@@ -507,6 +507,16 @@ pub(crate) fn request_quit<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Quit
     gate().request_quit(TauriQuitHost::new(app.clone()))
 }
 
+/// Whether a quit asked now would be held: some operation the gate asks about is running. The
+/// menu bar item asks before quitting with no window, so the question has somewhere to show.
+pub(crate) fn would_hold() -> bool {
+    crate::operations_host::operations()
+        .map(Operations::list_operations)
+        .unwrap_or_default()
+        .iter()
+        .any(blocks_quit)
+}
+
 /// Quits the app unless the gate holds it, running `before_exit` first. See
 /// [`QuitGate::quit_unless_held`]; the one caller is `app_lifecycle::quit_through_gate`.
 pub(crate) fn quit_unless_held<R: tauri::Runtime>(

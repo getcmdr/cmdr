@@ -262,8 +262,10 @@ its drive index builds), and the Docker cache volumes labelled with the worktree
 and nothing else collects them, so by-hand teardowns pile them up.
 
 Both `new-worktree.sh` and `remove-worktree.sh` run this repo's worktree hooks (`scripts/worktree-hooks/CLAUDE.md`):
-creation seeds the worktree's Linux build volume from the main clone's, and a merged worktree's teardown hands its
-volume back to the main clone before the label sweep reaps it.
+creation copies the translator screenshots in, and a merged worktree's teardown hands its Linux build volume back to the
+main clone before the label sweep reaps it. That volume exists only once a Linux lane ran in the worktree: the lane
+seeds it from the main clone's on first use (`scripts/check/checks/DETAILS.md` § "The Linux Docker lanes share an image
+and a build cache").
 
 Doing the three by hand also has a trap: `git worktree remove` unregisters the worktree BEFORE deleting its directory,
 and the delete can still fail with "Directory not empty" (a cloned `target/` is enough). That leaves the worst state —

@@ -435,6 +435,19 @@ async fn drive(
                     };
                     let dispatch = dispatch_until_stopped(dispatcher, call, turn).await;
                     let ok = dispatch_ok(&dispatch.result);
+                    // A content read or a memory write lands in the activity view's own table.
+                    crate::agent::activity::record::note_agent_call(
+                        conn,
+                        &crate::agent::activity::record::TurnFacts {
+                            conversation_id: params.conversation_id,
+                            origin: params.origin,
+                            provider: params.provider,
+                            model: &params.model,
+                        },
+                        call,
+                        ok,
+                        crate::agent::activity::record::now_ms(),
+                    );
                     if !ok {
                         failed_calls.record_failure(call, &dispatch.result.content);
                     }

@@ -274,3 +274,40 @@ fn guard_removes_its_listing_even_when_the_test_body_panics() {
         "Drop must remove the entry on unwind, not only on the happy path"
     );
 }
+
+// ---- end_all: the whole frontend went away ------------------------------------
+
+#[test]
+fn end_all_ends_every_listing_the_way_a_pane_close_does() {
+    let (engine, observer) = observed_engine();
+    let left = TestListing::new().path("/left").insert(&engine, "end-all-left");
+    let right = TestListing::new().path("/right").insert(&engine, "end-all-right");
+
+    let ended = engine.inner.end_all_listings();
+
+    assert_eq!(ended, 2);
+    assert!(
+        !left.is_cached() && !right.is_cached(),
+        "no listing outlives its frontend"
+    );
+    let mut closed: Vec<String> = observer
+        .heard()
+        .into_iter()
+        .filter_map(|heard| match heard {
+            Heard::Closed { id, cached: false } => Some(id),
+            _ => None,
+        })
+        .collect();
+    closed.sort();
+    assert_eq!(
+        closed,
+        vec![left.id().to_string(), right.id().to_string()],
+        "every observer (the change watch among them) lets go of each, after its cache removal"
+    );
+}
+
+#[test]
+fn end_all_on_an_empty_engine_ends_nothing() {
+    let engine = TestEngine::new();
+    assert_eq!(engine.inner.end_all_listings(), 0);
+}

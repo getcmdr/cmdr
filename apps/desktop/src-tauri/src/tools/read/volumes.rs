@@ -259,7 +259,7 @@ pub(crate) async fn snapshot_volume_map() -> VolumeMap {
     let (rows, timed_out) = current_listing().await;
     let summaries = snapshot_volumes_from(&rows).await;
     let favorites = crate::tools::resources::favorites::of_listing(&rows, timed_out);
-    let facts = VolumeFacts::now().await;
+    let facts = crate::location::facts::now().await;
     to_volume_map(&summaries, &favorites, &facts, &share_recency())
 }
 

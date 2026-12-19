@@ -179,6 +179,8 @@ impl crate::Operations {
         initiator: cmdr_operation_log::types::Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        // Idempotent; the routed start already held it (`held_to_its_answers`).
+        let config = config.held_to_its_answers();
         // Optimization: If both volumes are local filesystem paths, use the battle-tested
         // copy.rs implementation which has proper cancellation support via macOS copyfile API.
         #[cfg(not(target_family = "wasm"))]
@@ -217,6 +219,9 @@ impl crate::Operations {
                 space_shortfall: config.space_shortfall,
                 source_kinds: config.source_kinds,
                 os_junk_files: config.os_junk_files,
+                // ❗ Carried, or a local↔local copy forgets it was started with
+                // its answers and parks on a person after all.
+                answers: config.answers,
                 ..Default::default()
             };
 
@@ -287,7 +292,9 @@ impl crate::Operations {
             self.new_operation_state(Duration::from_millis(config.progress_interval_ms))
                 .with_journal_volumes(source_volume_id.clone(), dest_volume_id.clone())
                 .with_conflict_policy(config.conflict_resolution)
-                .leaving_out(config.os_junk_files),
+                .leaving_out(config.os_junk_files)
+                .answering(config.answers)
+                .leaving_out_protected(),
         );
         let journal_source_volume_id = source_volume_id.clone();
         let journal_dest_volume_id = dest_volume_id.clone();
@@ -338,7 +345,8 @@ impl crate::Operations {
                     op_id.to_string(),
                     WriteOperationType::Copy,
                     Some(source_volume_name),
-                );
+                )
+                .reporting_skips(&state.skips);
                 // What the source keeps warm for this copy (a restic repo's index),
                 // held through every pause and dropped with this body when the copy
                 // settles, however it settles (`Volume::hold_for_transfer`).

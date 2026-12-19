@@ -28,6 +28,23 @@ fn ctx() -> ToolCtx {
     }
 }
 
+/// The MCP road skips the main window's dialog gate, so an MCP open of the About card or the
+/// wizard says no itself while another soft dialog is up, naming the topmost one.
+#[test]
+fn a_main_window_card_never_opens_behind_another_dialog() {
+    let open = |ids: &[&str]| ids.iter().map(|id| (*id).to_string()).collect::<Vec<_>>();
+    assert_eq!(dialog_in_the_way(&open(&[]), "about"), None);
+    assert_eq!(dialog_in_the_way(&open(&["about"]), "about"), None);
+    assert_eq!(
+        dialog_in_the_way(&open(&["transfer-progress", "delete-confirmation"]), "about"),
+        Some("delete-confirmation")
+    );
+    assert_eq!(
+        dialog_in_the_way(&open(&["search", "onboarding"]), "onboarding"),
+        Some("search")
+    );
+}
+
 #[test]
 fn onboarding_refuses_a_guarded_caller_and_opens_for_direct_mode() {
     for caller in [AGENT, OFF_DIRECT] {

@@ -100,7 +100,7 @@ test.describe('in-page context menus @in-page-menus', () => {
   test("a right-click opens a file's menu, and its Rename pick runs through the backend", async ({ tauriPage }) => {
     await rightClick(tauriPage, fileRow)
     await expect.poll(() => menuOpen(tauriPage), { timeout: waitBudget(3000) }).toBeTruthy()
-    await clickRow(tauriPage, 'rename')
+    await clickRow(tauriPage, 'ctx:rename')
     await expect.poll(() => tauriPage.isVisible('.rename-input'), { timeout: waitBudget(5000) }).toBeTruthy()
     expect(await menuOpen(tauriPage)).toBe(false)
   })

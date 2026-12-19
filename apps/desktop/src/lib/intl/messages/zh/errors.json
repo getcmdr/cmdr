@@ -847,7 +847,7 @@
   "@errors.git.notARepo.message": {
     "sourceHash": "736d43c"
   },
-  "errors.git.notARepo.suggestion": "打开 git 克隆里的某个文件夹，就能看到仓库标记。",
+  "errors.git.notARepo.suggestion": "打开 git 克隆里的某个文件夹，就能看到仓库标签。",
   "@errors.git.notARepo.suggestion": {
     "sourceHash": "f50fd0b"
   },

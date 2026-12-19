@@ -42,7 +42,7 @@ const fn fallback_delay(dev_build: bool) -> Duration {
     }
 }
 
-/// Whether `show_main_window` has run in this process.
+/// Whether `show_main_window` has run for the current main window.
 static SHOWN: AtomicBool = AtomicBool::new(false);
 
 /// Records that the frontend showed the main window, which disarms the fallback.
@@ -50,10 +50,17 @@ pub fn mark_shown() {
     SHOWN.store(true, Ordering::Release);
 }
 
-/// Arms the fallback for the main window. Call once, from setup, after placing the window.
+/// Arms the fallback for a main window: setup's first one, and each one background mode rebuilds
+/// (`background/window.rs`). Re-arming forgets the last window's show, so a rebuilt window whose
+/// frontend never mounts still gets shown.
 pub fn arm_fallback<R: Runtime>(window: WebviewWindow<R>) {
+    SHOWN.store(false, Ordering::Release);
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FALLBACK_DELAY).await;
+        // A window destroyed meanwhile (background mode sent it away) has nothing to show.
+        if crate::background::is_windowless() && window.is_visible().is_err() {
+            return;
+        }
         if !fallback_needed(SHOWN.load(Ordering::Acquire), crate::test_mode::is_e2e_mode()) {
             return;
         }

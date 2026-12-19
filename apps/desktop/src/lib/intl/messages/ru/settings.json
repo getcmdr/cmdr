@@ -3866,6 +3866,10 @@
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
   },
+  "settings.mcp.listeningForAgents": "Агенты подключаются командой `cmdr mcp`",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
+  },
   "settings.mcp.ephemeral": "(временный)",
   "@settings.mcp.ephemeral": {
     "sourceHash": "42fb229"
@@ -4281,5 +4285,57 @@
   "settings.servers.smbLinkConsents.confirm": "Когда ссылка на {server} в следующий раз поведет на {target}, Cmdr спросит снова.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "Фоновый режим",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "Работа Cmdr с закрытым окном и открытие при входе в систему.",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "Оставлять Cmdr запущенным после закрытия окна",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Передачи файлов и индексация продолжаются, а Cmdr остается в строке меню. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите ⌘Q.} windows {Передачи файлов и индексация продолжаются, а Cmdr остается в области уведомлений. Чтобы остановить Cmdr, выберите там «Выйти из Cmdr» или нажмите Ctrl+Q.} other {Передачи файлов и индексация продолжаются, а Cmdr остается в системном лотке. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите Ctrl+Q.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "125ce42"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "фон, фоновый режим, в фоне, трей, лоток, значок, не закрывать, закрыть окно, работать без окна, выход, завершить",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "Открывать Cmdr при входе в систему",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {Cmdr запускается в строке меню, без окна.} windows {Cmdr запускается в области уведомлений, без окна.} other {Cmdr запускается в системном лотке, без окна.}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "автозапуск, автозагрузка, запуск при входе, при включении компьютера, загрузка системы, вход, логин",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {Чтобы закончить, разрешите Cmdr в разделе «Системные настройки > Основные > Объекты входа и расширения».} other {Чтобы закончить, разрешите Cmdr запускаться при входе в настройках системы.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "Открываться при входе в систему может только установленное приложение.",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "Скрывать примечание о работе в фоновом режиме",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "Когда вы впервые закрываете окно, а Cmdr продолжает работать в фоновом режиме, Cmdr сообщает, куда он делся. Выключите параметр, чтобы увидеть это примечание еще раз.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "фон, закрыть окно, трей, лоток, строка меню, подсказка, уведомление",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

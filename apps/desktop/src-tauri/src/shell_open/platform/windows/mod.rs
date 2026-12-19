@@ -141,7 +141,10 @@ pub(crate) fn drain_pending_task(app: &AppHandle<Wry>) {
 }
 
 fn run_task(app: &AppHandle<Wry>, task: JumpTask) {
-    if let Err(err) = crate::window_events::ExecuteCommand::relay(task.command_id()).emit_to(app, "main") {
+    if let Err(err) =
+        crate::window_events::ExecuteCommand::new(task.command_id(), crate::window_events::CommandRoad::Dock)
+            .emit_to(app, "main")
+    {
         log::warn!(target: "shell_open", "Couldn't run the jump list task {task:?}: {err}");
     }
 }

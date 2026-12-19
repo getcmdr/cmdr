@@ -51,6 +51,11 @@ const NOT_IN_THE_MAIN_WINDOW = 'Hosted in another window, so the main window has
 export const SOFT_DIALOG_REGISTRY = [
   { id: 'about', whileOpen: BLOCKS_OPERATIONS },
   {
+    id: 'background-close',
+    description: 'One-time note the first time the main window closes while Cmdr keeps running in the background',
+    whileOpen: BLOCKS_OPERATIONS,
+  },
+  {
     id: 'acknowledgements',
     description: 'Credits the open-source libraries Cmdr is built on',
     whileOpen: BLOCKS_OPERATIONS,

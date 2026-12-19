@@ -13,6 +13,7 @@
         setMcpPort,
         getMcpRunning,
         getMcpPort,
+        getMcpHttpDoor,
         type McpServerOutcome,
     } from '#lib/tauri-commands/index.js'
     import { createShouldShow, anyVisible } from '#lib/settings/settings-search.js'
@@ -36,6 +37,8 @@
     const mcpEnabledDef = getSettingDefinition('developer.mcpEnabled') ?? defaultDef
     const mcpPortDef = getSettingDefinition('developer.mcpPort') ?? defaultDef
 
+    /** Debug and E2E builds serve HTTP on a port; release builds only the agent socket. */
+    let httpDoor = $state(false)
     let serverRunning = $state(false)
     /** The port the running server is actually bound to (may differ from the setting during changes) */
     let runningPort = $state<number | null>(null)
@@ -70,6 +73,9 @@
 
     onMount(() => {
         void syncState()
+        void getMcpHttpDoor().then((built) => {
+            httpDoor = built
+        })
 
         const unsubEnabled = onSpecificSettingChange('developer.mcpEnabled', (value) => {
             // Ignore echoes from our own syncState calls (sync + cross-window).
@@ -209,7 +215,7 @@
                 </SettingRow>
             {/if}
 
-            {#if shouldShow('developer.mcpPort')}
+            {#if httpDoor && shouldShow('developer.mcpPort')}
                 <SettingRow
                     id="developer.mcpPort"
                     label={mcpPortDef.label}
@@ -230,6 +236,9 @@
             {:else}
                 {#if serverWarning}
                     <div class="port-status warning">{serverWarning}</div>
+                {/if}
+                {#if serverRunning && !httpDoor}
+                    <div class="port-status active">{tString('settings.mcp.listeningForAgents')}</div>
                 {/if}
                 {#if serverRunning && runningPort}
                     <div class="port-status active">

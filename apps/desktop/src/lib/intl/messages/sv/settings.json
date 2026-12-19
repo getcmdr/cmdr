@@ -3878,6 +3878,10 @@
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
   },
+  "settings.mcp.listeningForAgents": "Agenter ansluter med kommandot `cmdr mcp`",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
+  },
   "settings.mcp.ephemeral": "(tillfällig)",
   "@settings.mcp.ephemeral": {
     "sourceHash": "42fb229"
@@ -4294,5 +4298,57 @@
   "settings.servers.smbLinkConsents.confirm": "Nästa gång en länk på {server} leder till {target} frågar Cmdr igen.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "I bakgrunden",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "Håll Cmdr igång med fönstret stängt och öppna Cmdr vid inloggning.",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "Håll Cmdr igång när du stänger fönstret",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Överföringar och indexering fortsätter och Cmdr stannar i menyraden. Välj Avsluta där eller tryck på ⌘Q för att stänga av Cmdr helt.} windows {Överföringar och indexering fortsätter och Cmdr stannar i meddelandefältet. Välj Avsluta där eller tryck på Ctrl+Q för att stänga av Cmdr helt.} other {Överföringar och indexering fortsätter och Cmdr stannar i systembrickan. Välj Avsluta där eller tryck på Ctrl+Q för att stänga av Cmdr helt.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "125ce42"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "bakgrund, menyrad, systemfält, systembricka, meddelandefält, stäng fönster, fortsätt köra, håll öppen, igång, avsluta",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "Öppna Cmdr vid inloggning",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {Cmdr startar i menyraden, utan fönster.} windows {Cmdr startar i meddelandefältet, utan fönster.} other {Cmdr startar i systembrickan, utan fönster.}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "inloggning, uppstart, starta automatiskt, autostart, starta med datorn, starta vid start, logga in",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {Tillåt Cmdr i Systeminställningar > Allmänt > Startobjekt och tillägg för att slutföra.} other {Tillåt att Cmdr startar vid inloggning i systeminställningarna för att slutföra.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "Bara den installerade appen kan öppnas vid inloggning.",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "Dölj noteringen ”fortsätter att köras”",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "Första gången du stänger fönstret medan Cmdr körs i bakgrunden berättar Cmdr var appen finns. Stäng av det här för att se noteringen en gång till.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "bakgrund, stäng fönster, menyrad, systemfält, systembricka, meddelande, tips, notis",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

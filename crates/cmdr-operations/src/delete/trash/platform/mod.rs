@@ -83,6 +83,10 @@ const _: fn(&Path) -> String = trash_folder_facts;
 /// never reaches theirs.
 pub(super) use imp::trash_folder_facts;
 
+/// Whether this OS's trash reports where each item landed, so an undo can find it
+/// before anything is trashed (`reversibility.rs`): macOS and Windows do, Linux's
+/// XDG trash doesn't.
+pub(crate) use imp::REPORTS_WHERE_IT_LANDS;
 /// Tidies what the OS keeps beside an item it trashed, once a restore has renamed
 /// the item at `in_trash` back out: Windows' `$I` record beside a `$R` item, and
 /// Linux's `info/<name>.trashinfo` beside `files/<name>`. macOS keeps nothing.

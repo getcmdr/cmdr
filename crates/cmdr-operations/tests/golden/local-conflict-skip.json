@@ -36,6 +36,22 @@
           "payload": {
             "operationId": "<volatile>",
             "operationType": "copy",
+            "skipped": {
+              "items": [
+                {
+                  "path": "<tmp>/b.txt",
+                  "reason": {
+                    "destination": "file",
+                    "destinationSize": {
+                      "bytes": 5,
+                      "kind": "exact"
+                    },
+                    "kind": "conflict"
+                  }
+                }
+              ],
+              "total": 1
+            },
             "volumeId": null
           }
         }

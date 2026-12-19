@@ -12,7 +12,7 @@ use crate::location::Location;
 use crate::location::miss::{LocationMissResult, MissToken};
 use crate::location::resolve::{VolumeFact, VolumeFacts};
 use crate::location::same_share::Via;
-use crate::location::share_identity::ShareIdentity;
+use crate::location::share_identity;
 use crate::network::server_guid::GuidProof;
 use crate::tools::resources::volumes::VolumeKind;
 use crate::tools::suggestions::input::{GroupProblem, PlannedOps, PlannedSources, plan_sweep};
@@ -34,7 +34,7 @@ fn share(id: &str, mount: &str, live: bool, guid: (&str, GuidProof), share: &str
         } else {
             ConnectionState::Saved
         }),
-        share: Some(ShareIdentity::new(Some(guid), share, Some(user))),
+        share: Some(share_identity::from_stored(Some(guid), share, Some(user))),
         ..volume(id, VolumeKind::Smb, &format!("/Volumes/{mount}"), live)
     }
 }

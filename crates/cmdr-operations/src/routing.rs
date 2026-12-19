@@ -260,7 +260,7 @@ impl crate::Operations {
     /// and which route it is: refused whole when the batch straddles a route boundary
     /// ([`Self::source_on_another_volume`]), or when nothing is registered under
     /// `volume_id`.
-    async fn one_source_volume(
+    pub(crate) async fn one_source_volume(
         &self,
         volume_id: &str,
         sources: &[AppPathBuf],
@@ -376,6 +376,9 @@ impl crate::Operations {
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        // An agent's answers decide every policy that would ask a person, so no
+        // engine below reads one (`VolumeCopyConfig::held_to_its_answers`).
+        let config = config.held_to_its_answers();
         // Route a source a route serves to its read-only volume: an archive-inner
         // batch to its `ArchiveVolume` (extract-out), a snapshot path to the repo's
         // `GitPortalVolume` (copy out of `.git/branches/<name>/…`). Both then read
@@ -469,6 +472,8 @@ impl crate::Operations {
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        // As `route_volume_copy` does.
+        let config = config.held_to_its_answers();
         let typed_sources = source_paths;
         // Never the person's own home folder, nor a folder holding it: a move onto
         // another volume is copy-then-delete (`home_folder.rs`).
@@ -786,6 +791,7 @@ impl crate::Operations {
         encryption: Option<CompressEncryption>,
         initiator: Initiator,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        let config = config.held_to_its_answers();
         // A path the list names twice is one item (`wire_paths::distinct_sources`).
         let source_paths = distinct_sources(source_paths);
         // Route a routed source batch to its read-only volume, so compressing reads
@@ -829,6 +835,7 @@ impl crate::Operations {
             config.preview_id.clone(),
             initiator,
             config.os_junk_files,
+            config.answers,
         )
         .await
     }

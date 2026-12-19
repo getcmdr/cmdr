@@ -37,6 +37,10 @@ Each line: the question the seam asks, its trait file, who answers it in Cmdr, a
   Default: `None` everywhere, which every real build answers too.
 - **The panes' name order**: `NameOrder` (`name_order.rs`). App: `operations_host/name_order.rs` over the listing
   engine's collator. Default: English, built once on the answer.
+- **What an agent's copy or compress leaves out**: `ProtectedEntries` (`protected_entries.rs`), asked only for an
+  operation started with `StartAnswers`, per folder entered and per file landed, ❌ never of a selected source and ❌
+  never per chunk. App: not answered yet (#1993's M8b1 answers it over `tools/sensitive.rs`). Default: `None`, which
+  protects nothing. `crates/cmdr-operations/DETAILS.md` § "An agent's write: answers at start".
 - **The person's own home folder**: a plain value, `OperationsBuilder::home_folder` (`EngineHost::home_folder`), which
   no delete, trash, move, or rename may touch (`home_folder.rs`). App: `dirs::home_dir()` in
   `operations_host::app_answers`; demo: the tree's `home` (`/Users/you`). Default: `None`, which guards nothing.

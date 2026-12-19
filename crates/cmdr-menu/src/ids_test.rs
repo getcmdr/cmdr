@@ -182,6 +182,7 @@ fn test_command_id_to_menu_id_roundtrip() {
         "help.whatsNew",
         "log.operationLog",
         "suggestedOps.show",
+        "activity.show",
         "help.sendErrorReport",
         "feedback.send",
         "app.checkForUpdates",

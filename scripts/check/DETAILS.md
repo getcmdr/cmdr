@@ -255,8 +255,9 @@ pnpm check [flags]
   runner builds for Windows, which `scripts-go-vet` holds it to (a `GOOS=windows` pass over this module)
 - **`stack-lease/`**: Thin `package main` CLI onto `stacklease` (`acquire`/`release`/`reconcile`/`status`, each taking
   the stack name first) that the bash scripts shell out to
-- **`linux-cache/`**: `package main` CLI (`seed` / `promote`) that `scripts/worktree-hooks/` shells out to, handing the
-  Linux lanes' target volume between the main clone and a worktree with the lanes' own names and labels from `checks`.
+- **`linux-cache/`**: `package main` CLI (`promote`) that the `pre-remove` worktree hook shells out to, handing a merged
+  worktree's Linux target volume back to the main clone through the lanes' own copy, names, and labels from `checks`
+  (`checks/desktop-rust-linux-cache-handoff.go`, which also seeds a worktree's volume on its first Linux lane run).
   Outside `checks/` because no check reaches it, so the cache has nothing to fingerprint it for. Each handoff
   cross-builds `target-sweep/` and runs it in the copy container
 - **`targetsweep/`**: Library: the Linux target volume's mark-and-sweep (stream parsing, the pure `plan`, the filesystem

@@ -67,6 +67,13 @@ cmdr-fs = { path = "../../../crates/cmdr-fs" }
 # rules, and the gathering engine. No `tauri` in its tree; `about/` gathers the
 # raw inputs (xattrs, a file's first bytes, Spotlight, the code signature).
 cmdr-about = { path = "../../../crates/cmdr-about" }
+# The path-addressed agent tools: their handlers and schemas, Tauri-free, so a
+# core-only binary can host the same tools. The table entries, `admit`, and the
+# gates stay in `tools/`; `tools/hosted/` builds the crate's `Host`.
+cmdr-agent-tools = { path = "../../../crates/cmdr-agent-tools" }
+# What the app and the `cmdr` command agree on: the agent socket's address and the
+# no-window launch argument. The app links only its library half (`mcp/socket/`).
+cmdr-cli = { path = "../../../crates/cmdr-cli" }
 # The archive backend: a `Volume` over a zip / tar / 7z file. Its own crate, with
 # no `tauri` in its tree, so the ~10 codec crates it needs stay out of this
 # manifest and `cargo check -p cmdr-archive` verifies it without building the app.
@@ -173,7 +180,7 @@ cmdr-menu = { path = "../../../crates/cmdr-menu" }
 # `latest.json`'s reader, shared with the release gate (`cmdr-check-update-manifest`) so a
 # manifest the app can't read never ships. `updater/manifest.rs` re-exports it.
 cmdr-update-manifest = { path = "../../../crates/cmdr-update-manifest" }
-tauri = { version = "2.13.1", features = ["macos-private-api"] }
+tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-mcp-bridge = "0.13"
 tauri-plugin-store = "2"
@@ -401,6 +408,12 @@ windows-sys = { version = "0.61", features = [
     "Win32_Security",
     # SMB OS mounts' Credential Manager entries (`network/os_mount/platform/windows/`).
     "Win32_Security_Credentials",
+    # The agent socket's peer: the Authenticode signer of the agent behind `cmdr`
+    # (`mcp/socket/peer/windows.rs`).
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
     "Win32_Storage_FileSystem",
     "Win32_Storage_Packaging_Appx",
     "Win32_Storage_Vhd",
@@ -507,6 +520,8 @@ objc2-foundation = { version = "0.3", features = [
     # `NSSetUncaughtExceptionHandler`: the crash report's uncaught Objective-C exception reason
     # (`crash_reporter/objc_exception.rs`).
     "NSException",
+    # Telling a login-item launch apart by its open-application Apple event (`background/launch.rs`).
+    "NSAppleEventManager", "NSAppleEventDescriptor",
 ] }
 objc2-app-kit = { version = "0.3", features = [
     "NSDragging", "NSDraggingItem", "NSImage", "NSColor", "NSColorSpace",

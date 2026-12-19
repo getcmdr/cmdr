@@ -130,9 +130,18 @@ async fn a_rename_target_goes_out_composed() {
     assert_eq!(names_in(&volume, "/dir").await, vec![CAFE_NFC.to_string()]);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_rename_onto_a_look_alike_is_refused_unless_forced_and_then_replaces_it() {
-    let engine = TestOperations::new();
+    // A forced replace of a file runs as a move (`rename.rs::forced_landing`), which reports to a sink.
+    let sink = Arc::new(crate::testing::CollectorEventSink::new());
+    let engine = {
+        let sink = Arc::clone(&sink);
+        TestOperations::with(move |builder| {
+            builder.operation_sinks(Box::new(move || {
+                Arc::clone(&sink) as Arc<dyn crate::OperationEventSink>
+            }))
+        })
+    };
     let (id, volume) = share(&engine, "rename-taken").await;
     volume.create_file(app_path!("/dir/a.txt"), b"NEW").await.unwrap();
     volume.create_file(&in_dir(CAFE_NFD), b"OLD").await.unwrap();
@@ -164,6 +173,12 @@ async fn a_rename_onto_a_look_alike_is_refused_unless_forced_and_then_replaces_i
         )
         .await
         .unwrap();
+    cmdr_fs::testing::wait_until_async(
+        std::time::Duration::from_secs(10),
+        "the replacing move to settle",
+        || !sink.settled.lock().expect("settled").is_empty(),
+    )
+    .await;
     assert_eq!(
         names_in(&volume, "/dir").await,
         vec![CAFE_NFD.to_string()],

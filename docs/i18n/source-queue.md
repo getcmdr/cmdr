@@ -206,6 +206,51 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
 - Pile gap: no source carries File Explorer's attribute checkboxes (Read-only, Hidden, System, Archive), so pt, ru, sv,
   and vi chose those labels from memory or the TBX and recorded them `tentative`. Add Windows' shell32/attrib strings to
   the pile. (pt, ru, sv, vi)
+- `errors.git.notARepo.suggestion` says "the repo chip", but the setting it points to is labelled "Show repository chip"
+  (`settings.fileExplorer.git.showRepoChip.label`); say "repository chip". sv and vi realigned their values. (sv, vi,
+  zh)
+- `settings.behavior.openAtLogin.needsApproval`: the description still quotes "System Settings > General > Login Items"
+  while the value says "Login Items & Extensions"; its `other` branch ("your system settings") could name Windows'
+  Settings > Apps > Startup. (cs, de, es, fr, hu, nl, sv)
+- "at login" plain values (`settings.behavior.openAtLogin.label`, `.unavailable`, `settings.summary.background`, and
+  `needsApproval`'s `other` branch) need a `windows` branch: Windows has its own sign-in word (nl `aanmelden`). (nl)
+- `main.backgroundClose.body` / `settings.behavior.keepRunningInBackground.description`: "To stop it, choose Quit there"
+  trips the `stop` concept (it means quit) and names `menu.tray.quit` ("Quit Cmdr" / "Exit Cmdr") loosely; "To quit it,
+  choose Quit Cmdr there" fixes both. Locales carry `stop` exceptions meanwhile. (cs, de, es, pt, vi)
+- Concepts proposed this wave, waiting to merge: `ai-activity` (the window's one name) and `status-area` (menu bar /
+  notification area / system tray, per-OS; de, hu, sv, zh identical, vi staged `notification-area` + `system-tray`,
+  zh-Hant asked for `tray-area`), plus nl's `ai-protected-files` (ru: `protected-content`), `distinct` from `locked`.
+  Then add "notification area" to `notification`'s `notMatch` and drop the exceptions locales carry. (all)
+- `note` concept hits the one-time notice in `settings.behavior.backgroundCloseSheetShown.*` (Cmdr's notice, not a
+  person's note): add a key-scoped `notMatch` or say "notice". de, nl, and zh carry exceptions. (de, nl, zh)
+- `update` concept hits `menu.tray.transfer.archiveEdit` ("Updating an archive"), which the queue row calls an archive
+  edit; "Editing an archive" or a `notMatch`. (de)
+- `activity.gap` / `activity.store.*`: `{stores}` is the object of "open", so case languages need accusative names, and
+  the Latin-led `Ask Cmdr’s own record` breaks CJK spacing; cs, zh, zh-Hant moved it behind a colon. "…couldn't open
+  these records just now: {stores}." would do it everywhere. Descriptions should name the list joiner, say the plural
+  only steers "there/those" (es, pt dropped it), that article-less languages drop "the", and that a record (a store)
+  isn't an entry (one word in cs). (cs, de, es, fr, hu, pt, ru, uk, vi, zh, zh-Hant)
+- `activity.morePaths` shares English with `fileOperations.lockedSources.moreItems`, so `term-consistency` forces the
+  sibling's "items" noun onto paths; "and {countText} more paths" if they should differ. (de, pt, sv, uk, zh)
+- `activity.filter.*`: "Quiet checks" (`quietWakes`) is opaque ("Checks with no suggestion"?), "Reads" has no natural
+  plural noun in nl and differs from its entries' "Looked inside files" (hu); a chip-row screenshot would help. (de, fr,
+  hu, nl, zh)
+- `activity.emptyFiltered.body`: "Turn a chip off" reads as hardware in de ("Turn a filter off"?); its lowercase "show
+  everything" echoes `activity.filter.clear`: say whether it's a quoted label. (de, zh-Hant)
+- `activity.proposal.interrupted` (a status tag) shares "Interrupted" with `errors.listing.interrupted.title` (an error
+  title); es wrote `Operación interrumpida` in both, fr, pt, and zh allowlisted the split. "Operation interrupted" for
+  the title would free the tag. (es, fr, pt, zh)
+- `settings.section.background` shares "Background" with the progress dialog's button
+  (`fileOperations.backgroundStart.background`); uk allowlisted the split, hu forced one form. "Background mode"? (hu,
+  uk)
+- `activity.security.*` descriptions should name the subject: `mcpOn` / `mcpOff` can sit beside Cmdr at launch, not only
+  "You" (fr); `rejectionsStarted` / `refusalsStarted` have no subjectless past in ru (named Cmdr); `rejectionReason`'s
+  "It" is the app for tokens, the request for `foreignOrigin` (sv). (fr, ru, sv)
+- `menu.tray.noTransfers` ("No transfers running") also covers deletes, compress, tag, and sync, so vi used its
+  "operation" word against `transfer`; "No operations running"? `activity.filter.proposals`' "same word as the
+  suggestions dialog uses": its title or the word inside? (vi)
+- `settings.behavior.backgroundCloseSheetShown.label` quotes "keeps running" loosely from `main.backgroundClose.title`;
+  zh-Hant reshaped its title so the quote is a substring. (zh-Hant)
 
 ## For the next translator pass
 
@@ -233,6 +278,8 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   (Settings > Appearance > Colors and formats); add it from each locale's `settings.section.colorsAndFormats`, which
   also clears the `format` termbase drift it raises. Sweep every locale's `theme` ruling for leftover light/dark forms
   now that `theme-mode` holds them (nl had `Themamodus`, zh accepted `浅色` / `深色`). (all, nl, zh)
+- cs: the tray rows (`menu.tray.transfer.*`) share English with `fileOperations.transferTree.state.*`, so one menu mixes
+  reflexives (`Kopíruje se`) and verbal nouns (`Komprimování`); make the family uniform. (cs)
 
 ## Process feedback
 
@@ -296,7 +343,7 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   `tentative` (de). `decisions.md` budget: print the bytes left before an append (pt).
 - Custom themes, values edits: six locales fixed their own `values.json` after a termbase finding with `sed`, `perl`, or
   `node -e` (perl without `-Mutf8` silently matched nothing); an `i18n:apply --set key=value` would cover it. (fr, ru,
-  vi, zh, zh-Hant, de)
+  vi, zh, zh-Hant, de; again in the AI activity wave: cs, es, sv)
 - Custom themes, matcher: Dutch and German separable verbs (`Werk macOS bij` against accept `werk bij`) need a
   split-particle form; a word-start anchor in `accept` would stop uk `тем` from also matching `систем` (ru asks the
   same); an inflected ruling form (de `im dunklen Erscheinungsbild`) drifted from the chosen nominative. (nl, uk, ru,
@@ -366,10 +413,10 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   (a label that gained a per-OS branch dragged four Windows pointers along), appear nowhere in the brief. List both. A
   register fix pulled seven such keys in through `term-consistency`. (hu, sv, pt, uk, fr, cs, vi)
 - `--help` fails on `i18n:term`, `i18n:values`, and `i18n:apply` (unknown option); `i18n:values --keys` aborts on one
-  unmatched glob (again in the custom-themes wave: cs, hu, zh), `--lang` aborts on one locale without a catalog (sv
-  `nb`, vi `ja`), and it has no `--grep <English text>`; the scoped `check-locale` doesn't print the locale-wide drift
-  count a translator must not grow; the brief doesn't say `i18n:apply` takes keys outside `keys.txt`, nor how to keep an
-  empty per-OS branch. (all, nl, uk, de, cs)
+  unmatched glob (again in the custom-themes wave: cs, hu, zh, and the AI activity wave: fr, uk, vi), `--lang` aborts on
+  one locale without a catalog (sv `nb`, vi `ja`), and it has no `--grep <English text>`; the scoped `check-locale`
+  doesn't print the locale-wide drift count a translator must not grow; the brief doesn't say `i18n:apply` takes keys
+  outside `keys.txt`, nor how to keep an empty per-OS branch. (all, nl, uk, de, cs)
 - Parallel runs: the `--parallel` block doesn't say whether `i18n-term-consistency-allowlist.json` counts as shared;
   this batch let each translator add a reasoned entry for its own locale. (fr)
 - `decisions.md`: no tool edits it, so es, nl, sv, vi, and zh replaced entries with one-off Python or `sed`. An
@@ -435,3 +482,19 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   `i18n:apply --help` is unsupported; es-419 apply lists un-forked keys as if missing. Old ru allowlist reasons
   ("System", "Both") silently covered new divergences they never argued for. No scripts written. (cs, de, es, fr, hu,
   nl, pt, ru, sv, vi, zh, zh-Hant)
+- AI activity batch (13 parallel translators): an `en` key synced mid-wave (`settings.mcp.listeningForAgents`) kept
+  every scoped check red on `coverage`, and `--changed-since` can't drop a key; an `--exclude-keys` brief flag, or
+  `coverage` scoped to the batch with out-of-batch misses labelled, would let a batch end green. (nl, pt, sv, uk, vi,
+  zh, zh-Hant)
+- Same batch, `i18n:apply-terms`: `forms` must be a string while `accept` is a list, and the brief lists them together
+  (es, ru); a ruling for a just-proposed concept fails with "add it to concepts.json first", which points at a shared
+  file: say "or `--proposed` first" (de). Writing a first ruling for an unruled term flags out-of-batch keys
+  catalog-wide, again (de, sv, vi, pt).
+- Same batch, matcher: rulings match case-sensitively as whole forms (pt `Interrompido` missed `interrompida`), and hu
+  vowel lengthening before a suffix (`tálca` → `tálcán`) needed a truncated stem; fold both. (pt, hu)
+- Same batch, smaller: an `i18n:apply` follow-up lists the batch's other keys as "missed" (hu); `i18n:pile` doesn't
+  search termbase forms ("Login Items" found nothing though `system-settings-pane` rules it) (zh-Hant, cs); a later `es`
+  edit stales an es-419 fork, restamped with `{ "keep": true }`, which the brief could mention, and the overlay test
+  could catch `Se ha(n) <participle>` (es); `decisions.md` had 3 bytes of slack in ru and nl backed out an entry (ru,
+  nl); four locales hand-edited the shared term-consistency allowlist again (fr, pt, uk, zh); the lead's prompt said
+  `i18n:check-locale --lang de`, which takes a positional tag (de).

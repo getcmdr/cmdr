@@ -403,7 +403,7 @@ async fn build_draft<R: Runtime>(
     evidence_scope: EvidenceScope,
     params: &Value,
 ) -> Result<RenameDraft, ProposalRefusal> {
-    let facts = VolumeFacts::now().await;
+    let facts = crate::location::facts::now().await;
     // An empty ledger IS the fail-closed ledger, so a missing registration refuses every
     // content claim rather than waving it through.
     let no_facts = ImageFactsLedger::default();

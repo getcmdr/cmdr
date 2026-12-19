@@ -3871,6 +3871,10 @@
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
   },
+  "settings.mcp.listeningForAgents": "Az ágensek a `cmdr mcp` paranccsal csatlakoznak",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
+  },
   "settings.mcp.ephemeral": "(ideiglenes)",
   "@settings.mcp.ephemeral": {
     "sourceHash": "42fb229"
@@ -4286,5 +4290,57 @@
   "settings.servers.smbLinkConsents.confirm": "Amikor legközelebb egy link innen: {server}, ide vezet: {target}, a Cmdr újra rákérdez.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "Háttérben",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "A Cmdr futtatása bezárt ablakkal, és megnyitása bejelentkezéskor.",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "Cmdr futva hagyása az ablak bezárásakor",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Az átvitelek és az indexelés folytatódnak, a Cmdr pedig a menüsorban marad. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a ⌘Q billentyűkombinációt.} windows {Az átvitelek és az indexelés folytatódnak, a Cmdr pedig az értesítési területen marad. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a Ctrl+Q billentyűkombinációt.} other {Az átvitelek és az indexelés folytatódnak, a Cmdr pedig a rendszertálcán marad. A leállításához válaszd ott a „Kilépés a Cmdrből” elemet, vagy nyomd meg a Ctrl+Q billentyűkombinációt.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "125ce42"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "háttér, menüsor, tálca, rendszertálca, értesítési terület, ablak bezárása, futva hagyás, tovább fut, nyitva marad, kilépés",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "Cmdr megnyitása bejelentkezéskor",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {A Cmdr a menüsorban indul, ablak nélkül.} windows {A Cmdr az értesítési területen indul, ablak nélkül.} other {A Cmdr a rendszertálcán indul, ablak nélkül.}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "bejelentkezés, indítás, rendszerindítás, automatikus indítás, automatikusan, indítóelemek, belépés",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {A befejezéshez engedélyezd a Cmdrt itt: Rendszerbeállítások > Általános > Indítóelemek és bővítmények.} other {A befejezéshez engedélyezd a rendszerbeállításaidban, hogy a Cmdr bejelentkezéskor elinduljon.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "Csak a telepített app nyílhat meg bejelentkezéskor.",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "A „tovább fut” tájékoztató elnyomása",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "Amikor először zárod be az ablakot, miközben a Cmdr a háttérben tovább fut, a Cmdr megmondja, hová került. Kapcsold ezt ki, hogy még egyszer lásd a tájékoztatót.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "háttér, ablak bezárása, menüsor, tálca, rendszertálca, tájékoztató, tipp, értesítés",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

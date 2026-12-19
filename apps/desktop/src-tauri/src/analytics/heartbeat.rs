@@ -11,6 +11,7 @@
 //! schedule and the uptime live in `analytics-heartbeat.json`, so a relaunch neither resets the
 //! three hours nor loses a short session's time.
 
+use super::command_tally::{self, CommandCount};
 use super::install_channel::{self, InstallChannel};
 use super::spool::{Spool, SpooledEvent};
 use super::{SendPermission, config_shape};
@@ -77,7 +78,7 @@ struct HeartbeatPayload {
 }
 
 /// What `analytics-heartbeat.json` holds.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct HeartbeatState {
     #[serde(flatten)]
@@ -85,6 +86,9 @@ struct HeartbeatState {
     /// Whole seconds of runtime no acknowledged beat has reported yet.
     #[serde(default)]
     unreported_uptime_seconds: u64,
+    /// Command runs counted since the last beat spooled them ([`command_tally`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    unreported_commands: Vec<CommandCount>,
 }
 
 /// How a beat ended, as far as local state cares.
@@ -136,7 +140,8 @@ fn settle(state: &mut HeartbeatState, outcome: BeatOutcome, sent_uptime: u64, no
     }
 }
 
-/// Drops everything collected but not yet sent: the spooled events and the unreported uptime. An
+/// Drops everything collected but not yet sent: the spooled events, the unreported uptime, and the
+/// command counts. An
 /// opt-out (the user's or the organization's) is fully silent, and nothing collected before it is
 /// sent later either. Returns whether `state` changed and needs saving.
 fn forget_unsent(state: &mut HeartbeatState, spool: Option<&Spool>) -> bool {
@@ -144,8 +149,10 @@ fn forget_unsent(state: &mut HeartbeatState, spool: Option<&Spool>) -> bool {
         spool.clear();
     }
     let had_uptime = state.unreported_uptime_seconds > 0;
+    let had_commands = !state.unreported_commands.is_empty();
     state.unreported_uptime_seconds = 0;
-    had_uptime
+    state.unreported_commands.clear();
+    had_uptime || had_commands
 }
 
 /// Adds `elapsed` to the unreported uptime in whole seconds, keeping the sub-second remainder in
@@ -176,6 +183,8 @@ async fn run(state_path: PathBuf) {
         let elapsed = last_tick.elapsed();
         last_tick = Instant::now();
 
+        // The counts since the last tick: kept below only where an install may send.
+        let commands = command_tally::take();
         match super::send_permission() {
             SendPermission::Suppressed(reason) => {
                 if !logged_suppression {
@@ -191,9 +200,14 @@ async fn run(state_path: PathBuf) {
             }
             SendPermission::Granted => {
                 add_uptime(&mut state, &mut carry, elapsed);
+                command_tally::merge(&mut state.unreported_commands, commands);
                 if state.schedule.due_in(now_unix_ms(), CADENCE).is_zero()
                     && let Some(spool) = super::spool()
                 {
+                    // Spooled and saved before the send: a crash during it can't count them twice.
+                    // The append runs off this task, so the beat carries them or the next one does.
+                    command_tally::spool(&mut state.unreported_commands);
+                    save_state(&state_path, &state);
                     let _ = beat(&mut state, spool).await;
                 }
                 save_state(&state_path, &state);
@@ -546,7 +560,29 @@ mod tests {
         HeartbeatState {
             schedule: SendRecord::default(),
             unreported_uptime_seconds: unreported,
+            unreported_commands: Vec::new(),
         }
+    }
+
+    /// An opt-out is fully silent: the command counts collected before it never go out either.
+    #[test]
+    fn an_opt_out_forgets_the_command_counts() {
+        let mut s = state(0);
+        s.unreported_commands.push(CommandCount::for_test("file.copy", 3));
+        assert!(forget_unsent(&mut s, None));
+        assert!(s.unreported_commands.is_empty());
+        assert!(!forget_unsent(&mut s, None), "nothing left to save");
+    }
+
+    /// The counts ride the state file between ticks, so a quit costs at most one tick's.
+    #[test]
+    fn command_counts_survive_a_relaunch_in_the_state_file() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join(STATE_FILE_NAME);
+        let mut s = state(0);
+        s.unreported_commands.push(CommandCount::for_test("nav.goHome", 2));
+        save_state(&path, &s);
+        assert_eq!(load_state(&path), s);
     }
 
     /// Uptime counted while a beat was on the wire isn't what the beat reported, so only the sent

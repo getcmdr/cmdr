@@ -160,6 +160,7 @@ mod refused_names_latch;
 mod rename;
 mod rename_probe;
 mod reversal;
+mod reversibility;
 mod rollback;
 mod routed_writes;
 #[cfg(test)]
@@ -184,9 +185,12 @@ mod scope;
 mod scratch_dir;
 #[cfg(all(test, feature = "shuttle"))]
 mod shuttle_support;
+mod skip_list;
 mod source_binding;
 mod source_keys;
 mod sources_gone_slot;
+#[cfg(test)]
+mod start_answers_tests;
 #[cfg(not(target_family = "wasm"))]
 mod start_clock;
 #[cfg(not(target_family = "wasm"))]
@@ -285,18 +289,24 @@ pub use rename::same_local_file;
 pub use rename_probe::local_move_is_rename;
 pub use routing::resolve_dest_path;
 
+// Asked before an agent's write: is it fully rollbackable (`reversibility.rs`)?
+pub use reversibility::{PlannedWrite, Reversibility, ReversibilityQuery, ReversibilityUnknown};
+
 // The wire vocabulary: payloads, configs, and typed outcomes.
 pub use types::{
-    CompressEncryption, ConflictId, ConflictInfo, ConflictResolution, ConflictResolutionOutcome, DryRunResult,
-    HomeFolderAction, KnownSize, LeftoversKeptEvent, LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
-    OperationStatus, ReadOnlySide, RetryOutcome, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent,
-    ScanPreviewErrorEvent, ScanPreviewProgressEvent, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult,
-    ScanProgressEvent, SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves, VolumeCopyConfig,
-    WriteCancelledEvent, WriteCompleteEvent, WriteConflictEvent, WriteConflictResolvedEvent, WriteErrorEvent,
-    WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationStartResult,
-    WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent,
-    WriteSourcesGoneEvent,
+    ClashAnswer, CompressEncryption, ConflictId, ConflictInfo, ConflictResolution, ConflictResolutionOutcome,
+    DryRunResult, HomeFolderAction, KnownSize, LeftoversKeptEvent, LifecycleStatus, LockedSourcesAnswer,
+    LockedSourcesAnswerOutcome, OperationStatus, ReadOnlySide, RetryOutcome, ScanPreviewCancelledEvent,
+    ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewProgressEvent, ScanPreviewPurpose, ScanPreviewRefusal,
+    ScanPreviewStartResult, ScanProgressEvent, SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity,
+    TransferLeaves, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteConflictEvent,
+    WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError,
+    WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent,
+    WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent, WriteSourcesGoneEvent,
 };
+// What an agent's operation answers by itself, and the skip list it settles with
+// (`types/start_answers.rs`).
+pub use types::{DestinationEntry, SkipCause, SkippedItem, SkippedItems, StartAnswers};
 
 // What the app-side test cells reach beyond the list above.
 #[cfg(any(test, feature = "testing"))]

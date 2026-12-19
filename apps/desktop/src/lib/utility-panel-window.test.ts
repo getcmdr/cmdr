@@ -1,8 +1,9 @@
 /**
- * `openQueueWindow`: a window the OS refuses to create has to leave a log line.
+ * The shared utility-panel opener, through both of its windows: the operation queue and the AI
+ * activity window. A window the OS refuses to create has to leave a log line.
  *
- * `new WebviewWindow(...)` doesn't throw on a refusal; it emits `tauri://error`
- * afterwards, so a surface that never listens for it fails silently.
+ * `new WebviewWindow(...)` doesn't throw on a refusal; it emits `tauri://error` afterwards, so a
+ * surface that never listens for it fails silently.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -57,7 +58,8 @@ vi.mock('#lib/window-positioning.js', () => ({
 }))
 vi.mock('#lib/child-window-show.js', () => ({ scheduleShowFallback }))
 
-import { openQueueWindow } from './queue-window'
+import { openQueueWindow } from './file-operations/queue/queue-window'
+import { openActivityWindow } from './activity/activity-window'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -65,51 +67,53 @@ beforeEach(() => {
   once.mockResolvedValue(() => {})
 })
 
-describe('openQueueWindow', () => {
-  it('creates the window hidden, for its page to slide in, with a fallback show', async () => {
-    await openQueueWindow()
+const windows = [
+  { label: 'queue', url: '/queue', titleKey: 'queue.windowTitle', open: openQueueWindow },
+  { label: 'activity', url: '/activity', titleKey: 'activity.windowTitle', open: openActivityWindow },
+]
 
-    expect(webviewWindow).toHaveBeenCalledWith('queue', expect.objectContaining({ visible: false }))
-    expect(scheduleShowFallback).toHaveBeenCalledWith('queue')
+describe.each(windows)('the $label window', ({ label, url, titleKey, open }) => {
+  it('creates the window at its route and title, hidden, for its page to slide in, with a fallback show', async () => {
+    await open()
+
+    expect(webviewWindow).toHaveBeenCalledWith(label, expect.objectContaining({ url, title: titleKey, visible: false }))
+    expect(scheduleShowFallback).toHaveBeenCalledWith(label)
   })
 
   it('logs a window the OS refused to create, rather than failing silently', async () => {
-    await openQueueWindow()
+    await open()
 
     const onError = once.mock.calls.find(([event]) => event === 'tauri://error')?.[1]
     expect(onError).toBeDefined()
-    onError?.({ payload: 'a webview with label `queue` already exists' })
+    onError?.({ payload: `a webview with label \`${label}\` already exists` })
     expect(warn).toHaveBeenCalledTimes(1)
   })
-})
 
-/**
- * Every opener is a person asking to look (the menu command, the corner chip,
- * a toast's "Show in operation queue"), so the window takes focus. Backgrounding
- * a job never opens it at all.
- */
-describe('openQueueWindow focus', () => {
+  /**
+   * Every opener is a person asking to look (a menu command, the corner chip, a toast's "Show
+   * in operation queue"), so the window takes focus.
+   */
   it('focuses a newly created window', async () => {
-    await openQueueWindow()
+    await open()
 
-    expect(webviewWindow).toHaveBeenCalledWith('queue', expect.objectContaining({ focus: true }))
+    expect(webviewWindow).toHaveBeenCalledWith(label, expect.objectContaining({ focus: true }))
   })
 
   it('tells Rust it opened opaque (Reduce transparency is on), so Rust owns its fill from here', async () => {
-    await openQueueWindow()
+    await open()
 
-    expect(setWindowMaterial).toHaveBeenCalledWith('queue', true, null)
+    expect(setWindowMaterial).toHaveBeenCalledWith(label, true, null)
   })
 
-  // Regression anchor (ERR-APXNK): a minimized queue window ignored the old
-  // `focus-self` event, because `setFocus()` is a no-op on a minimized or hidden
-  // window, so every later click on the corner chip silently did nothing.
+  // Regression anchor (ERR-APXNK): a minimized queue window ignored the old `focus-self` event,
+  // because `setFocus()` is a no-op on a minimized or hidden window, so every later click on the
+  // corner chip silently did nothing.
   it('has the backend raise an already-open window, minimized or not', async () => {
     getByLabel.mockResolvedValue({})
 
-    await openQueueWindow()
+    await open()
 
-    expect(raiseChildWindow).toHaveBeenCalledExactlyOnceWith('queue')
+    expect(raiseChildWindow).toHaveBeenCalledExactlyOnceWith(label)
     expect(emitTo).not.toHaveBeenCalled()
     expect(webviewWindow).not.toHaveBeenCalled()
   })
@@ -118,7 +122,7 @@ describe('openQueueWindow focus', () => {
     getByLabel.mockResolvedValue({})
     raiseChildWindow.mockRejectedValueOnce(new Error('no main thread'))
 
-    await openQueueWindow()
+    await open()
 
     expect(warn).toHaveBeenCalledTimes(1)
   })

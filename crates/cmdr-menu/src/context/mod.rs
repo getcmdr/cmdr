@@ -24,7 +24,7 @@ mod context_test;
 use std::collections::HashMap;
 
 use crate::accelerators::to_menu_text;
-use crate::ids::menu_id_to_command;
+use crate::ids::{CONTEXT_ROW_PREFIX, menu_id_to_command};
 use crate::labels::LabelText;
 use crate::spec::Platform;
 
@@ -56,7 +56,7 @@ pub enum ContextRow {
 /// A command or check item's data.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContextItem {
-    /// The menu id it's built with, which [`click::context_click`] reads back.
+    /// The menu id it's built with ([`row_id`]), which [`click::context_click`] reads back.
     pub id: String,
     pub label: ContextLabel,
     pub enabled: bool,
@@ -163,10 +163,24 @@ impl Shortcut {
     }
 }
 
+/// The id a context row is built with for menu id `id`: `id` itself for a row with its own lane in
+/// [`click::context_click`] (a tab action, a volume, a queue row, ...) or no command, and
+/// [`CONTEXT_ROW_PREFIX`] + `id` for a row running a command the bar also carries, so its pick says
+/// it came from a right-click (`ContextClick::RowCommand`). Every row goes through here;
+/// `every_row_the_crate_builds_has_a_click` fails one that doesn't, since a bare bar id resolves to
+/// nothing here. A host building a slot's rows from a crate table (`file::DRIVE_ITEMS`) calls it too.
+pub fn row_id(id: &str) -> String {
+    if click::own_lane(id).is_none() && menu_id_to_command(id).is_some() {
+        format!("{CONTEXT_ROW_PREFIX}{id}")
+    } else {
+        id.to_string()
+    }
+}
+
 /// A command item whose accelerator is its own command's.
 fn command(id: &'static str, key: &'static str) -> ContextRow {
     ContextRow::Item(ContextItem {
-        id: id.to_string(),
+        id: row_id(id),
         label: ContextLabel::key(key),
         enabled: true,
         shortcut: Shortcut::OfMenuId(id),
@@ -176,7 +190,7 @@ fn command(id: &'static str, key: &'static str) -> ContextRow {
 /// An item with no accelerator.
 fn plain(id: &'static str, label: ContextLabel, enabled: bool) -> ContextRow {
     ContextRow::Item(ContextItem {
-        id: id.to_string(),
+        id: row_id(id),
         label,
         enabled,
         shortcut: Shortcut::None,

@@ -31,6 +31,10 @@ vi.mock('./wake-indicator.svelte', () => ({
   wakeProviderName: () => 'Test Provider',
 }))
 vi.mock('#lib/settings/settings-window.js', () => settingsWindow)
+const { activityWindow } = vi.hoisted(() => ({
+  activityWindow: { openActivityWindow: vi.fn<() => Promise<void>>(() => Promise.resolve()) },
+}))
+vi.mock('#lib/activity/activity-window.js', () => activityWindow)
 
 function mountIndicator(mode: WakeIndicatorMode): HTMLElement {
   indicator.mode = mode
@@ -53,27 +57,32 @@ describe('the wake indicator', () => {
     expect(host.querySelector('.wake-indicator')).toBeNull()
   })
 
-  it('offers a way in AND a way out while a wake is thinking', () => {
-    // Both, always: a background turn spending the user's money that can only be watched is not
-    // cancelable, which `docs/design-principles.md` rules out.
+  it('offers a way in, the activity record, AND a way out while a wake is thinking', () => {
+    // The way in and the way out, always: a background turn spending the user's money that can
+    // only be watched is not cancelable, which `docs/design-principles.md` rules out.
     const host = mountIndicator('thinking')
 
-    expect(host.querySelectorAll('button')).toHaveLength(2)
+    expect(host.querySelectorAll('button')).toHaveLength(3)
   })
 
-  it('opens the wake thread from the first button and stops the wake from the second', () => {
+  it('opens the wake thread, then the AI activity window, then stops the wake, button by button', async () => {
     const host = mountIndicator('thinking')
-    const [open, stop] = [...host.querySelectorAll('button')]
+    const [open, activity, stop] = [...host.querySelectorAll('button')]
 
     open.click()
     expect(indicator.openWakeThread).toHaveBeenCalledTimes(1)
     expect(indicator.stopWake).not.toHaveBeenCalled()
 
+    activity.click()
+    await vi.waitFor(() => {
+      expect(activityWindow.openActivityWindow).toHaveBeenCalledTimes(1)
+    })
+
     stop.click()
     expect(indicator.stopWake).toHaveBeenCalledTimes(1)
   })
 
-  it('names both buttons, since neither carries visible text', () => {
+  it('names every button, since none carries visible text', () => {
     const host = mountIndicator('thinking')
 
     for (const button of host.querySelectorAll('button')) {

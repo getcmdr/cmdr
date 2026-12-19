@@ -67,6 +67,8 @@ impl crate::Operations {
         initiator: cmdr_operation_log::types::Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        // Idempotent; the routed start already held it (`held_to_its_answers`).
+        let config = config.held_to_its_answers();
         let items = volume_items_at(
             &*source_volume,
             &source_paths,
@@ -136,6 +138,9 @@ impl crate::Operations {
                 leaves: config.leaves.rebased(|p| super::on_local_root(&src_root, p)),
                 source_kinds: config.source_kinds,
                 os_junk_files: config.os_junk_files,
+                // ❗ Carried, or a local↔local move forgets it was started with
+                // its answers and parks on a person after all.
+                answers: config.answers,
                 ..Default::default()
             };
 
@@ -193,7 +198,8 @@ impl crate::Operations {
             self.new_operation_state(Duration::from_millis(config.progress_interval_ms))
                 .with_journal_volumes(source_volume_id.clone(), dest_volume_id.clone())
                 .with_conflict_policy(config.conflict_resolution)
-                .leaving_out(config.os_junk_files),
+                .leaving_out(config.os_junk_files)
+                .answering(config.answers),
         );
         let journal_source_volume_id = source_volume_id.clone();
         let journal_dest_volume_id = dest_volume_id.clone();
@@ -239,7 +245,8 @@ impl crate::Operations {
                     op_id.to_string(),
                     WriteOperationType::Move,
                     Some(source_volume_name),
-                );
+                )
+                .reporting_skips(&state.skips);
                 // What the source keeps warm for this transfer, held until it settles
                 // (`Volume::hold_for_transfer`).
                 let _source_hold = source_volume.hold_for_transfer();

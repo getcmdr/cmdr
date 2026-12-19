@@ -302,6 +302,17 @@ export const appCommands: CommandSource[] = [
     descriptionKey: 'commands.suggestedOpsShow.description',
   },
   {
+    // The AI activity window (#198). No default key: the AI actions already share F10, and this
+    // is a look-back, not a reflex. A user can bind one in Settings > Keyboard shortcuts.
+    id: 'activity.show',
+    nameKey: 'commands.activityShow.label',
+    scope: 'App',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    descriptionKey: 'commands.activityShow.description',
+  },
+  {
     // F10 on macOS opens the rail, or focuses it when it's open (`openOrFocusRail`, #1930). ⌘⌥A
     // ("A for Ask") stays as the second key, because many Macs send a media key for F10 unless
     // Fn is held. Command-then-Option order (⌘⌥), matching what `formatKeyCombo` emits; macOS

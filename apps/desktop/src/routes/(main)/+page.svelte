@@ -812,6 +812,8 @@
         barClick: gestureDispatcherFor('barClick'),
         barKeyInTextField: gestureDispatcherFor('barKeyInTextField'),
         contextMenu: gestureDispatcherFor('contextMenu'),
+        dock: gestureDispatcherFor('dock'),
+        otherWindow: gestureDispatcherFor('otherWindow'),
         mouse: gestureDispatcherFor('mouse'),
         palette: gestureDispatcherFor('palette'),
         explorer: gestureDispatcherFor('explorer'),

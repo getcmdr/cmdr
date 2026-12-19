@@ -1532,6 +1532,14 @@
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "5468fcf"
   },
+  "commands.activityShow.label": "Hoạt động AI",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "Hiển thị những gì Ask Cmdr và các ứng dụng AI khác đã đọc, đề xuất và thay đổi",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
+  },
   "commands.helpViewDebugLog.label": "Xem nhật ký gỡ lỗi",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"

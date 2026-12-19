@@ -124,6 +124,14 @@
         "reason": "`Opération annulée` titles a panel and names the implied subject, like `Opération interrompue`; `Annulé` is an operation-log status pill."
       },
       {
+        "source": "Done",
+        "reason": "The participle agrees with what finished: `Terminé` for an operation or step (`fileOperations.transferTree.state.done`, `indexing.step.statusDone`), `Terminée` for an AI suggestion's status pill (`activity.proposal.completed`), beside `Approuvée`, `Refusée`, and `Remplacée`."
+      },
+      {
+        "source": "Interrupted",
+        "reason": "`Opération interrompue` titles a panel and names the implied subject; `Interrompue` is an AI suggestion's status pill (`activity.proposal.interrupted`), agreeing with la suggestion like its siblings `Approuvée` and `Terminée`."
+      },
+      {
         "source": "Edit",
         "reason": "`Édition` is Finder's Edit MENU title; `Modifier` is the verb on the F4 button and the context menu."
       },
@@ -346,6 +354,14 @@
         "reason": "Agreement, not drift: the compare window's screen-reader word (`compare.text.row.added`) labels a LINE (`linha`, feminine), so it reads `Adicionada`, beside its siblings `Removida` and `Alterada`; the file-list column, git status, and shortcut tooltip (`fileExplorer.columns.added`, `fileExplorer.git.status.added`, `shortcuts.list.addedTooltip`) describe a file or shortcut and keep `Adicionado`."
       },
       {
+        "source": "Done",
+        "reason": "Gender agreement, not drift: the AI activity window's suggestion status pill (`activity.proposal.completed`) agrees with `sugestão` (feminine), so it reads `Concluída` beside its siblings `Aprovada`, `Interrompida`, `Recusada`, and `Substituída`; an operation's or indexing step's state (`fileOperations.transferTree.state.done`, `indexing.step.statusDone`) keeps `Concluído`."
+      },
+      {
+        "source": "Interrupted",
+        "reason": "Gender agreement, not drift: the AI activity window's suggestion status pill (`activity.proposal.interrupted`) agrees with `sugestão` (feminine) and reads `Interrompida`, like `Interrompida · {summary}` in Ask Cmdr; a folder listing cut off mid-read (`errors.listing.interrupted.title`) keeps `Interrompido`."
+      },
+      {
         "source": "Drive indexing",
         "reason": "Per-OS drive word, not drift: the Settings label and section (`settings.indexing.enabled.label`, `settings.section.driveIndexing`) have a `windows` branch, which takes Windows' `unidade` (ruling `drive`, its windows form: `Indexação de unidades`), while the onboarding step title (`onboarding.stepOptional.indexing.title`) is a plain value every OS reads, so it keeps the Finder base `disco` (`Indexação de disco`). The Windows pointers that quote the label (`fileExplorer.navigation.driveIndex.*IndexingOff*`, `search.coverage.toast.indexingOff`) quote `Indexação de unidades` byte for byte."
       },
@@ -403,6 +419,14 @@
       }
     ],
     "sv": [
+      {
+        "source": "Done",
+        "reason": "Agreement, not drift: the AI activity window's suggestion status tag `activity.proposal.completed` agrees with the neuter `förslag` (`Klart`, like its siblings `Godkänt`, `Avböjt`, `Avbrutet`, `Ersatt`); the transfer and indexing steps keep the common-gender `Klar`."
+      },
+      {
+        "source": "Interrupted",
+        "reason": "Agreement, not drift: `activity.proposal.interrupted` is a status tag on a suggestion (neuter `förslag`, so `Avbrutet`, like its siblings `Godkänt`, `Avböjt`); `errors.listing.interrupted.title` describes a listing and keeps `Avbruten`."
+      },
       {
         "source": "Checking",
         "reason": "`Kontrollerar` verifies something you already have (an API key, a license); `Söker` looks for something that may exist (`updates.status.checking`), matching the update family's `Sök efter uppdateringar`. See `docs/i18n/sv/terms.json` `check`."
@@ -512,6 +536,10 @@
         "reason": "`完成` is the word a screen reader announces after a checklist step (macOS System Settings Done → `完成`); `已完成` is an operation's lifecycle status value, a perfective state like its siblings `已取消` / `已跳过`."
       },
       {
+        "source": "Interrupted",
+        "reason": "`已中断` is a status badge on an AI suggestion (`activity.proposal.interrupted`), a perfective state beside `已批准` / `已完成` / `已拒绝`; `操作被中断` is the folder-listing error pane's title (`errors.listing.interrupted.title`), which names what was cut off because it stands alone above the explanation."
+      },
+      {
         "source": "Modified",
         "reason": "`修改日期` is Finder's Date Modified column and the date filters; the keyboard-shortcuts filter means shortcuts the user changed, with no date involved, so it's `已修改`."
       },
@@ -557,6 +585,10 @@
       }
     ],
     "zh-Hant": [
+      {
+        "source": "Interrupted",
+        "reason": "A status tag keeps its aspect marker (style.md § A status word in a table cell): `activity.proposal.interrupted` is `已中斷` beside `已同意` / `已完成` / `已拒絕`. `errors.listing.interrupted.title` is an error's headline, which names what got cut off: `操作被中斷`."
+      },
       {
         "source": "Overwrite if smaller",
         "reason": "A caption names a policy; the setting option is a command. `fileOperations.transferProgress.policyName.overwriteSmaller` follows `檔案已經存在時：`, so it names the policy `覆寫較小的`; `settings.fileOperations.defaultConflictPolicy.opt.overwriteSmaller` reuses the copy dialog radio's all-clashes command `覆寫全部較小的`."
@@ -631,6 +663,10 @@
       }
     ],
     "ru": [
+      {
+        "source": "Background",
+        "reason": "Two senses: the transfer buttons (`fileOperations.backgroundStart.background`, `fileOperations.transferProgress.background`) are a verb, sending the operation out of sight (В фоне, per the background ruling); `settings.section.background` names a Settings section about running with the window closed, which needs a noun phrase (Фоновый режим), since the bare noun Фон reads as a picture or color."
+      },
       {
         "source": "System",
         "reason": "`settings.theme.mode.opt.system` is the theme that follows the system (Системная, agreeing with тема); the notification options `settings.behavior.fileSystemWatching.*Notifications.opt.macos` (Linux branch) name where the notice shows, next to their siblings `В приложении` and `Оба варианта` (В системе). `fileOperations.attributes.system` is the Windows System file attribute checkbox, an adjective agreeing with атрибут (Системный, as Double Commander's attribute dialog writes it)."
@@ -745,6 +781,10 @@
       }
     ],
     "uk": [
+      {
+        "source": "Background",
+        "reason": "Two roles: the transfer dialog's button means “send to the background” («У фоні», the `background` ruling); `settings.section.background` is a Settings section heading that names the feature, where a noun phrase («Фоновий режим») reads as a title."
+      },
       {
         "source": "{count, plural, one {file} other {files}}",
         "reason": "Case, not drift: Ukrainian declines the counted noun by its slot. `fileExplorer.summary.fileNoun` follows «з» (genitive: «з 21 файлу»); the scan lines are nominative counts («21 файл»)."

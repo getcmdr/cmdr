@@ -1,0 +1,261 @@
+{
+  "activity.windowTitle": "AI activity",
+  "@activity.windowTitle": {
+    "description": "Title of the standalone window that lists, newest first, what Cmdr’s built-in AI assistant (Ask Cmdr) and outside AI apps connected over MCP did: which files they read, what notes they saved, what they suggested, which file changes they made, and the AI consent switches. It’s the operating-system window title (window list, app switcher) and the screen-reader heading for the page. Keep it identical to the View menu item (menu.view.aiActivity) and the command palette entry (commands.activityShow.label)."
+  },
+  "activity.heading": "AI activity",
+  "@activity.heading": {
+    "description": "Title painted at the top of the AI activity window, on the same line as the window’s close, minimize, and zoom buttons. Same meaning as activity.windowTitle; keep them identical."
+  },
+  "activity.filters.aria": "Show only",
+  "@activity.filters.aria": {
+    "description": "Screen-reader name of the row of toggle chips under the title that narrows the list (Reads, Notes, Quiet checks, and so on). Read as a prefix to each chip, so it’s a short instruction, not a heading."
+  },
+  "activity.filter.reads": "Reads",
+  "@activity.filter.reads": {
+    "description": "Toggle chip in the AI activity window. When on, the list shows the times an AI looked inside files (read their text or the contents of photos). Plural noun."
+  },
+  "activity.filter.memoryWrites": "Notes",
+  "@activity.filter.memoryWrites": {
+    "description": "Toggle chip in the AI activity window. When on, the list shows the times the assistant saved or edited a note in its memory (what it remembers about the user). Plural noun."
+  },
+  "activity.filter.quietWakes": "Quiet checks",
+  "@activity.filter.quietWakes": {
+    "description": "Toggle chip in the AI activity window. When on, the list shows the times the assistant woke up on its own, looked at recently changed folders, and decided there was nothing worth suggesting. Plural noun phrase."
+  },
+  "activity.filter.proposals": "Suggestions",
+  "@activity.filter.proposals": {
+    "description": "Toggle chip in the AI activity window. When on, the list shows the file actions the assistant suggested (move, rename, trash, and so on), each with whether the user approved or turned it down. Plural noun; same word as the suggestions dialog uses."
+  },
+  "activity.filter.fileChanges": "File changes",
+  "@activity.filter.fileChanges": {
+    "description": "Toggle chip in the AI activity window. When on, the list shows the file operations (copies, moves, renames, deletes) an AI started and that actually ran. Plural noun phrase."
+  },
+  "activity.filter.security": "Access",
+  "@activity.filter.security": {
+    "description": "Toggle chip in the AI activity window. When on, the list shows the access events: cloud AI consent given or taken back, the MCP server switched on or off, outside apps turned away, and protected files the AI wasn’t allowed to read. Short noun."
+  },
+  "activity.filter.askCmdr": "Ask Cmdr",
+  "@activity.filter.askCmdr": {
+    "description": "Toggle chip in the AI activity window. When on, the list shows only what Cmdr’s built-in assistant did. ❗ \"Ask Cmdr\" is the assistant’s product name: keep it verbatim, with the capital C."
+  },
+  "activity.filter.outsideClients": "Other AI apps",
+  "@activity.filter.outsideClients": {
+    "description": "Toggle chip in the AI activity window. When on, the list shows only what outside AI apps (like Claude or Cursor, connected to Cmdr over MCP) did. Plural noun phrase."
+  },
+  "activity.filter.clear": "Show everything",
+  "@activity.filter.clear": {
+    "description": "Small text button at the end of the filter chips in the AI activity window. Shown only while at least one chip is on; turns every chip off so the whole list shows again."
+  },
+  "activity.list.aria": "AI activity, newest first",
+  "@activity.list.aria": {
+    "description": "Screen-reader name of the list of entries in the AI activity window. Says the order so a screen-reader user knows the top entry is the latest."
+  },
+  "activity.empty.title": "Nothing here yet",
+  "@activity.empty.title": {
+    "description": "Main line of the AI activity window’s empty state, shown when no AI has read, suggested, or changed anything yet."
+  },
+  "activity.empty.body": "When Ask Cmdr or another AI app reads your files, saves a note, suggests something, or changes files, it shows up here.",
+  "@activity.empty.body": {
+    "description": "Supporting line under activity.empty.title. Explains what will appear in the AI activity window. ❗ \"Ask Cmdr\" is the assistant’s product name: keep it verbatim."
+  },
+  "activity.emptyFiltered.title": "Nothing matches",
+  "@activity.emptyFiltered.title": {
+    "description": "Main line shown in the AI activity window when entries exist but none match the toggle chips the user turned on."
+  },
+  "activity.emptyFiltered.body": "Turn a chip off, or show everything.",
+  "@activity.emptyFiltered.body": {
+    "description": "Supporting line under activity.emptyFiltered.title, telling the user how to see entries again. \"chip\" is one of the toggle buttons above the list; \"show everything\" echoes the activity.filter.clear button."
+  },
+  "activity.gap": "{count, plural, one {Cmdr couldn’t open {stores} just now, so entries from there are missing below.} other {Cmdr couldn’t open {stores} just now, so entries from those are missing below.}}",
+  "@activity.gap": {
+    "description": "Notice at the top of the AI activity window when one or more of the records it merges couldn’t be opened (a damaged or locked database file). The list below is then incomplete, and this says so honestly instead of pretending it’s the whole history. Never say \"error\" or \"failed\".",
+    "placeholders": {
+      "count": "how many records couldn’t be opened (1–4), for the plural",
+      "stores": "the records’ names already joined into a list, like \"the operation log and the security log\" (activity.store.*)"
+    }
+  },
+  "activity.store.agent": "Ask Cmdr’s own record",
+  "@activity.store.agent": {
+    "description": "Name of one of the records the AI activity window merges, used inside activity.gap: the assistant’s own log of its reads, notes, and quiet checks. ❗ Keep \"Ask Cmdr\" verbatim."
+  },
+  "activity.store.proposals": "the suggestions",
+  "@activity.store.proposals": {
+    "description": "Name of one of the records the AI activity window merges, used inside activity.gap: the list of file actions the assistant suggested. Lowercase because it sits mid-sentence."
+  },
+  "activity.store.operations": "the operation log",
+  "@activity.store.operations": {
+    "description": "Name of one of the records the AI activity window merges, used inside activity.gap: Cmdr’s journal of file operations (the same log the Operation log dialog shows). Lowercase because it sits mid-sentence."
+  },
+  "activity.store.security": "the security log",
+  "@activity.store.security": {
+    "description": "Name of one of the records the AI activity window merges, used inside activity.gap: Cmdr’s log of consent and access events. Lowercase because it sits mid-sentence."
+  },
+  "activity.loadProblem": "Cmdr couldn’t load the activity just now.",
+  "@activity.loadProblem": {
+    "description": "Shown in place of the list in the AI activity window when reading the history didn’t work at all. A Try again button sits beside it. Never say \"error\" or \"failed\"."
+  },
+  "activity.retry": "Try again",
+  "@activity.retry": {
+    "description": "Button beside activity.loadProblem that reloads the AI activity list."
+  },
+  "activity.loadOlder": "Show older",
+  "@activity.loadOlder": {
+    "description": "Button at the bottom of the AI activity list that loads the next batch of older entries."
+  },
+  "activity.loading": "Loading…",
+  "@activity.loading": {
+    "description": "Shown on the Show older button while the next batch of entries loads."
+  },
+  "activity.source.askCmdr": "{trigger, select, chat {Ask Cmdr, in a chat} wake {Ask Cmdr, on its own} followUp {Ask Cmdr, after you turned a suggestion down} other {Ask Cmdr}}",
+  "@activity.source.askCmdr": {
+    "description": "Who did an entry in the AI activity window, shown on the entry’s first line after its title. Says the assistant did it and what started it: the user asked in the chat, the assistant woke up by itself, or it was the follow-up after the user declined a suggestion. ❗ Keep \"Ask Cmdr\" verbatim.",
+    "placeholders": {
+      "trigger": "what started the assistant’s turn: chat, wake (on its own), followUp (after a declined suggestion), or other (unknown)"
+    }
+  },
+  "activity.source.outsideClient": "Another AI app",
+  "@activity.source.outsideClient": {
+    "description": "Who did an entry in the AI activity window, when an outside AI app connected over MCP did it and didn’t give its name."
+  },
+  "activity.source.person": "You",
+  "@activity.source.person": {
+    "description": "Who did an entry in the AI activity window, when the user themselves did it in Settings (for example, turned on cloud AI)."
+  },
+  "activity.read.title": "Looked inside files",
+  "@activity.read.title": {
+    "description": "Title of an AI activity entry where an AI read the contents of files, used when the tool has no more specific wording. Past tense, no subject (the entry names who did it)."
+  },
+  "activity.memory.title": "Updated its notes",
+  "@activity.memory.title": {
+    "description": "Title of an AI activity entry where the assistant wrote in its memory notes, used when the tool has no more specific wording. Past tense, no subject; \"its\" is the assistant’s."
+  },
+  "activity.morePaths": "{count, plural, one {and {countText} more} other {and {countText} more}}",
+  "@activity.morePaths": {
+    "description": "Ends the list of file or folder paths on an AI activity entry when only the first few are shown.",
+    "placeholders": {
+      "count": "how many more paths there are, for the plural",
+      "countText": "the same number, formatted with the locale’s thousands separator"
+    }
+  },
+  "activity.reach.cloudProvider": "Your cloud AI provider saw the text",
+  "@activity.reach.cloudProvider": {
+    "description": "Line on an AI activity entry for a file read: the text read from the files was sent to the cloud AI service the user set up. A plain statement of fact, not a warning."
+  },
+  "activity.reach.localModel": "The text stayed on this computer",
+  "@activity.reach.localModel": {
+    "description": "Line on an AI activity entry for a file read: the text went to an AI model running on the user’s own computer, so it never left the machine."
+  },
+  "activity.reach.outsideClient": "The AI app that asked got the text",
+  "@activity.reach.outsideClient": {
+    "description": "Line on an AI activity entry for a file read: the text went to the outside AI app (connected over MCP) that asked for it."
+  },
+  "activity.reach.noText": "No file text left Cmdr",
+  "@activity.reach.noText": {
+    "description": "Line on an AI activity entry for a file read whose tool answers only places and counts (like finding duplicate copies), so no text from inside the files went to any AI. ❗ \"Cmdr\" is the product name: keep it verbatim."
+  },
+  "activity.quietWake.title": "Looked around and had nothing to suggest",
+  "@activity.quietWake.title": {
+    "description": "Title of an AI activity entry where the assistant woke up on its own, looked at recently changed folders, and decided not to suggest anything. Past tense, no subject."
+  },
+  "activity.quietWake.reason": "Its reason: {reason}",
+  "@activity.quietWake.reason": {
+    "description": "Line on a quiet-check entry in the AI activity window, quoting the AI’s own short explanation of why it suggested nothing.",
+    "placeholders": {
+      "reason": "the AI’s own sentence, in whatever language it wrote; shown as is"
+    }
+  },
+  "activity.proposal.title": "Suggested: {name}",
+  "@activity.proposal.title": {
+    "description": "Title of an AI activity entry for a file action the assistant suggested.",
+    "placeholders": {
+      "name": "the suggestion’s own short title, written by the AI, like \"Move 12 screenshots to Pictures\""
+    }
+  },
+  "activity.proposal.pending": "Waiting for you",
+  "@activity.proposal.pending": {
+    "description": "Status tag on a suggestion in the AI activity window: the user hasn’t approved or declined it yet."
+  },
+  "activity.proposal.approved": "Approved",
+  "@activity.proposal.approved": {
+    "description": "Status tag on a suggestion in the AI activity window: the user approved it and it’s running."
+  },
+  "activity.proposal.interrupted": "Interrupted",
+  "@activity.proposal.interrupted": {
+    "description": "Status tag on a suggestion in the AI activity window: the user approved it, but Cmdr quit before it finished, so it waits for the user to approve it again or discard it."
+  },
+  "activity.proposal.completed": "Done",
+  "@activity.proposal.completed": {
+    "description": "Status tag on a suggestion in the AI activity window: the user approved it and it finished running."
+  },
+  "activity.proposal.rejected": "Turned down",
+  "@activity.proposal.rejected": {
+    "description": "Status tag on a suggestion in the AI activity window: the user declined it."
+  },
+  "activity.proposal.retired": "Replaced",
+  "@activity.proposal.retired": {
+    "description": "Status tag on a suggestion in the AI activity window: nobody answered it, and a newer suggestion took its place (or the files were already handled another way)."
+  },
+  "activity.security.consentGiven": "Turned on cloud AI",
+  "@activity.security.consentGiven": {
+    "description": "Title of an AI activity entry: the user agreed to let Cmdr send file details to a cloud AI provider. Past tense, no subject (the entry says \"You\")."
+  },
+  "activity.security.consentWithdrawn": "Turned off cloud AI",
+  "@activity.security.consentWithdrawn": {
+    "description": "Title of an AI activity entry: the user took back their consent for a cloud AI provider. Past tense, no subject."
+  },
+  "activity.security.mcpOn": "Turned on the MCP server",
+  "@activity.security.mcpOn": {
+    "description": "Title of an AI activity entry: Cmdr’s MCP server (the door outside AI apps use to work with Cmdr) was switched on. Keep \"MCP\" verbatim."
+  },
+  "activity.security.mcpOff": "Turned off the MCP server",
+  "@activity.security.mcpOff": {
+    "description": "Title of an AI activity entry: Cmdr’s MCP server (the door outside AI apps use to work with Cmdr) was switched off. Keep \"MCP\" verbatim."
+  },
+  "activity.security.atLaunch": "At launch, from your saved setting",
+  "@activity.security.atLaunch": {
+    "description": "Line on an MCP server on/off entry in the AI activity window when Cmdr switched it itself while starting up, following the setting the user saved earlier."
+  },
+  "activity.security.contentRead": "Read file contents over MCP",
+  "@activity.security.contentRead": {
+    "description": "Title of an AI activity entry: an outside AI app read the contents of a file through Cmdr’s MCP server. The log never records which file. Keep \"MCP\" verbatim."
+  },
+  "activity.security.rejectionsStarted": "Started turning an app away",
+  "@activity.security.rejectionsStarted": {
+    "description": "Title of an AI activity entry: Cmdr began refusing requests from an app that tried to reach its MCP server without the right key, or from a web page."
+  },
+  "activity.security.rejectionsEnded": "{count, plural, one {Turned an app away {countText} time} other {Turned an app away {countText} times}}",
+  "@activity.security.rejectionsEnded": {
+    "description": "Title of an AI activity entry closing a run of refused MCP requests, with how many there were.",
+    "placeholders": {
+      "count": "how many requests were refused, for the plural",
+      "countText": "the same number, formatted with the locale’s thousands separator"
+    }
+  },
+  "activity.security.rejectionReason": "{reason, select, missingToken {It sent no access key} wrongToken {It sent the wrong access key} noTokenConfigured {Cmdr has no access key set up yet} foreignOrigin {It came from a web page} other {It wasn’t allowed in}}",
+  "@activity.security.rejectionReason": {
+    "description": "Line under an AI activity entry about refused MCP requests, saying why Cmdr turned them away.",
+    "placeholders": {
+      "reason": "missingToken, wrongToken, noTokenConfigured, foreignOrigin, or other"
+    }
+  },
+  "activity.security.refusalsStarted": "Started refusing to read protected files",
+  "@activity.security.refusalsStarted": {
+    "description": "Title of an AI activity entry: an AI asked to read files Cmdr keeps off limits (passwords, keys, browser data, and so on), and Cmdr began saying no."
+  },
+  "activity.security.refusalsEnded": "{count, plural, one {Refused {countText} protected read} other {Refused {countText} protected reads}}",
+  "@activity.security.refusalsEnded": {
+    "description": "Title of an AI activity entry closing a run of refused reads of protected files, with how many there were.",
+    "placeholders": {
+      "count": "how many reads were refused, for the plural",
+      "countText": "the same number, formatted with the locale’s thousands separator"
+    }
+  },
+  "activity.security.protected": "{reason, select, credentials {Passwords and credentials} browserData {Browser data} messageStore {Messages and mail} cmdrData {Cmdr’s own data} privateKey {Private keys} other {Protected files}}",
+  "@activity.security.protected": {
+    "description": "Line under an AI activity entry about refused reads, naming what kind of protected files the AI asked for.",
+    "placeholders": {
+      "reason": "credentials, browserData, messageStore, cmdrData (Cmdr’s own settings and databases), privateKey, or other"
+    }
+  }
+}

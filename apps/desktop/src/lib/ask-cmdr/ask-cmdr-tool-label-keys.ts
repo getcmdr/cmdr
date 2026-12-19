@@ -319,6 +319,10 @@ export const TOOL_LABEL_KEYS: Partial<Record<string, PhaseKeys>> = {
     doing: 'askCmdr.tool.cpuDiagnostics.doing',
     done: 'askCmdr.tool.cpuDiagnostics.done',
   },
+  operation_status: {
+    doing: 'askCmdr.tool.operationStatus.doing',
+    done: 'askCmdr.tool.operationStatus.done',
+  },
 }
 
 export const UNKNOWN_TOOL_KEYS: PhaseKeys = { doing: 'askCmdr.tool.unknown.doing', done: 'askCmdr.tool.unknown.done' }

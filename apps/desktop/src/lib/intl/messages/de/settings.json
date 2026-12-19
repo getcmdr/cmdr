@@ -2300,7 +2300,7 @@
   "@settings.advanced.showStagingTempFiles.label": {
     "sourceHash": "61c8190"
   },
-  "settings.advanced.showStagingTempFiles.description": "Beim Kopieren schreibt Cmdr jede Datei unter einem temporären Namen und benennt sie um, sobald sie vollständig ist. So kann ein Absturz keine halb geschriebene Datei unter einem echten Namen hinterlassen. Reste eines abgebrochenen Kopiervorgangs werden immer angezeigt.",
+  "settings.advanced.showStagingTempFiles.description": "Beim Kopieren schreibt Cmdr jede Datei unter einem temporären Namen und benennt sie um, sobald sie vollständig ist. So kann ein Absturz keine halb geschriebene Datei unter einem echten Namen hinterlassen. Reste eines unterbrochenen Kopiervorgangs werden immer angezeigt.",
   "@settings.advanced.showStagingTempFiles.description": {
     "sourceHash": "a562689"
   },
@@ -3881,6 +3881,10 @@
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
   },
+  "settings.mcp.listeningForAgents": "Agenten verbinden sich mit dem Befehl `cmdr mcp`",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
+  },
   "settings.mcp.ephemeral": "(kurzlebig)",
   "@settings.mcp.ephemeral": {
     "sourceHash": "42fb229"
@@ -4297,5 +4301,57 @@
   "settings.servers.smbLinkConsents.confirm": "Wenn ein Link auf {server} das nächste Mal zu {target} führt, fragt Cmdr erneut.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "Im Hintergrund",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "Cmdr bei geschlossenem Fenster weiterlaufen lassen und bei der Anmeldung öffnen.",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "Cmdr weiterlaufen lassen, wenn du das Fenster schließt",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt in der Menüleiste. Zum Beenden wähle dort „Cmdr beenden“ oder drücke ⌘Q.} windows {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt im Infobereich. Zum Beenden wähle dort „Cmdr beenden“ oder drücke Strg+Q.} other {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt im Systemabschnitt der Kontrollleiste. Zum Beenden wähle dort „Cmdr beenden“ oder drücke Strg+Q.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "125ce42"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "Hintergrund, Menüleiste, Infobereich, Systemabschnitt, Tray, Taskleiste, Statusleiste, Fenster schließen, weiterlaufen, offen lassen, beenden, aktiv bleiben",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "Cmdr bei der Anmeldung öffnen",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {Cmdr startet in der Menüleiste, ohne Fenster.} windows {Cmdr startet im Infobereich, ohne Fenster.} other {Cmdr startet im Systemabschnitt der Kontrollleiste, ohne Fenster.}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "Anmeldung, Login, einloggen, Systemstart, Hochfahren, Autostart, automatisch starten, Anmeldeobjekte, Startprogramme",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {Erlaube Cmdr zum Abschluss unter Systemeinstellungen > Allgemein > Anmeldeobjekte & Erweiterungen.} other {Erlaube Cmdr zum Abschluss in deinen Systemeinstellungen, bei der Anmeldung zu starten.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "Nur die installierte App lässt sich bei der Anmeldung öffnen.",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "Hinweis „Läuft weiter“ unterdrücken",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "Wenn du zum ersten Mal das Fenster schließt, während Cmdr im Hintergrund weiterläuft, sagt Cmdr, wo es geblieben ist. Schalte das aus, um den Hinweis noch einmal zu sehen.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "Hintergrund, Fenster schließen, Menüleiste, Infobereich, Tray, Hinweis, Mitteilung, Tipp, einmalig",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

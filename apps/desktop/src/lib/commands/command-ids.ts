@@ -100,6 +100,7 @@ export const COMMAND_IDS = [
 
   // Suggested ops (the agent's proposals, reviewed before anything runs)
   'suggestedOps.show',
+  'activity.show',
 
   // Ask Cmdr chat rail (alpha)
   'askCmdr.toggle',

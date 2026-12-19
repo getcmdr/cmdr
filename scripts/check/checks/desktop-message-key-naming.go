@@ -23,6 +23,7 @@ var messageKeyShapeRe = regexp.MustCompile(`^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9
 // adding both a catalog file and an entry here, so structure can't drift.
 var messageKeyKnownAreas = map[string]bool{
 	"aboutThis":       true,
+	"activity":        true,
 	"common":          true,
 	"transfer":        true,
 	"settings":        true,

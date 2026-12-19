@@ -31,6 +31,7 @@ use std::sync::Arc;
 
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::{NodeId, TreeLevel, TreeOrder};
+use super::super::super::types::SkipCause;
 use super::super::dest_name_index::DestNameIndex;
 use super::super::transfer_driver::SourceProgress;
 use super::super::transfer_probe::{TaskPhase, set_task_phase};
@@ -500,6 +501,20 @@ impl<'a> Walk<'a, '_> {
                 .os_junk
                 .leaves_out_str(&entry.name.wire(), merges_as_a_directory(entry))
         });
+        // A protected entry (an agent's copy only) is no part of it either: never
+        // copied, a folder with its subtree, and named in the skip list
+        // (`host::ProtectedEntries`). Its bytes are still in the scan's totals,
+        // which ran before and without the check. A link is judged as the link.
+        if let Some(protected) = state.protected.as_deref() {
+            entries.retain(|entry| {
+                let path = entry.path.as_app_path();
+                let left_out = protected.is_protected(path, merges_as_a_directory(entry));
+                if left_out {
+                    state.skips.record(failed_path_text(path), SkipCause::Protected);
+                }
+                !left_out
+            });
+        }
         // Tree order, whatever order the backend listed in (SMB and MTP don't
         // sort): the walker starts files, asks conflicts, and creates folders in
         // the order the progress tree shows. `DETAILS.md` § "Processing order".

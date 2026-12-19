@@ -27,13 +27,14 @@ use std::sync::Arc;
 
 use super::super::super::conflict::{
     ApplyToAll, ClashKind, IncomingItem, answered_resolution_for_clash, apply_to_all_effective, record_answer,
-    resolution_for_clash, resolution_onto_own_landing,
+    resolution_for_clash, resolution_onto_own_landing, without_a_person,
 };
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::look_alike::is_look_alike_clash_at;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{
-    ConflictResolution, KnownSize, VolumeCopyConfig, WriteConflictEvent, WriteConflictResolvedEvent,
+    ConflictResolution, DestinationEntry, KnownSize, SkipCause, VolumeCopyConfig, WriteConflictEvent,
+    WriteConflictResolvedEvent,
 };
 use super::super::staged_write::Replaces;
 use super::super::volume_outage::through_outages;
@@ -112,6 +113,58 @@ pub(super) async fn resolve_volume_conflict(
     // `None` falls back to the trait call for callers without the hint.
     source_is_directory_hint: Option<bool>,
 ) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
+    let mut destination_seen = None;
+    let resolved = decide_volume_conflict(
+        source_volume,
+        source_app,
+        dest_volume,
+        dest_app,
+        config,
+        events,
+        operation_id,
+        state,
+        apply_to_all,
+        source_size_hint,
+        dest_size_hint,
+        source_is_directory_hint,
+        &mut destination_seen,
+    )
+    .await;
+    if matches!(resolved, Ok(None)) {
+        state.skips.record(
+            failed_path_text(source_app),
+            destination_seen.unwrap_or(SkipCause::Conflict {
+                destination: DestinationEntry::Unknown,
+                destination_size: None,
+            }),
+        );
+    }
+    resolved
+}
+
+/// [`resolve_volume_conflict`]'s decision, before the skip list hears of it.
+/// `destination_seen` is set to what stands at the destination as soon as
+/// that's known, so a skip names it without another round trip.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Conflict resolution requires many context parameters"
+)]
+async fn decide_volume_conflict(
+    // Each as `resolve_volume_conflict` documents it.
+    source_volume: &Arc<dyn Volume>,
+    source_app: &AppPath,
+    dest_volume: &Arc<dyn Volume>,
+    dest_app: &AppPath,
+    config: &VolumeCopyConfig,
+    events: &dyn OperationEventSink,
+    operation_id: &str,
+    state: &Arc<WriteOperationState>,
+    apply_to_all: &std::sync::Mutex<ApplyToAll>,
+    source_size_hint: Option<u64>,
+    dest_size_hint: Option<u64>,
+    source_is_directory_hint: Option<bool>,
+    destination_seen: &mut Option<SkipCause>,
+) -> Result<Option<ResolvedConflict>, PathedVolumeError> {
     // Classify the clash up front so the per-shape latch lookup and store stay
     // consistent. ❌ Neither probe may fall back to `false`: `ClashKind::of`
     // below reads both sides, so a guessed `false` on the SOURCE files a folder
@@ -154,6 +207,17 @@ pub(super) async fn resolve_volume_conflict(
     }
 
     let destination_is_directory = resolve_dest_is_directory(state, dest_volume, dest_app).await?;
+    *destination_seen = Some(if destination_is_directory {
+        SkipCause::Conflict {
+            destination: DestinationEntry::Folder,
+            destination_size: None,
+        }
+    } else {
+        SkipCause::Conflict {
+            destination: DestinationEntry::File,
+            destination_size: dest_size_hint.map(|bytes| KnownSize::Exact { bytes }),
+        }
+    });
 
     // Dir-vs-dir is NOT a conflict — it's an unconditional merge. No policy
     // lookup, no `write-conflict` emit, no Stop prompt: a source folder landing
@@ -200,6 +264,8 @@ pub(super) async fn resolve_volume_conflict(
         Some(targets) => targets.gate_on(&**dest_volume, dest_app, resolution).await,
         None => resolution,
     };
+
+    let resolution = without_a_person(state, resolution);
 
     match resolution {
         ConflictResolution::Stop => {

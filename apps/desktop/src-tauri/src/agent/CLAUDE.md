@@ -14,6 +14,7 @@ the surface, so every later slice grows here too.
 - `line/`: what the rail's tool line says about a call (subject, outcome, preview, repeat mark). `line/CLAUDE.md`.
 - `memory/`: the jailed, capped folder the agent writes about the user. `memory/CLAUDE.md`.
 - `wake/`: the proactive pipeline and the thread driving it. `wake/CLAUDE.md`.
+- `activity/`: the activity view's merged history and its own table's write sites. `activity/CLAUDE.md`.
 - `chat/`: `run_turn` + `ChatRuntime` plus pure context assembly. `chat/CLAUDE.md`.
 - `prompts/`: the authored prompts as Markdown, read from disk in dev builds. `prompts/CLAUDE.md`.
 - `types.rs`, `outcomes.rs`, `pricing.rs`

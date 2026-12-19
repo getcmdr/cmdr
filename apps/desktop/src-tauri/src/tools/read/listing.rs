@@ -51,7 +51,7 @@ use crate::file_system::volume::manager::get_volume_manager;
 use crate::index_host::index;
 use crate::location::Location;
 use crate::location::miss::LocationMissResult;
-use crate::location::resolve::{LocationInput, VolumeFacts, resolve};
+use crate::location::resolve::{LocationInput, resolve};
 use crate::search::format_size;
 use crate::tools::policy::ToolCtx;
 use crate::tools::{ToolError, ToolResult};
@@ -549,7 +549,7 @@ pub(crate) async fn execute_list_dir_cancellable<R: Runtime>(
     let input =
         LocationInput::from_params(params).ok_or_else(|| ToolError::invalid_params("Missing 'path' parameter"))?;
     let opts = ListOptions::from_params(params)?;
-    let facts = VolumeFacts::now().await;
+    let facts = crate::location::facts::now().await;
     let resolved = match resolve(&facts, &input) {
         Ok(resolved) => resolved,
         Err(miss) => return to_value(&LocationMissResult::from(miss)),

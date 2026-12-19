@@ -55,6 +55,12 @@ echo "==> Finder extension's menu item icon (16 pt, @1x and @2x)"
 rsvg-convert -w 16 -h 16 "$src" -o apps/desktop/finder-extension/MenuIcon.png
 rsvg-convert -w 32 -h 32 "$src" -o apps/desktop/finder-extension/MenuIcon@2x.png
 
+echo "==> Menu bar item's template image (18 pt tall at @2x)"
+# Its own one-color silhouette, `brand/logos/cmdr-menu-bar.svg`, which follows the mark's
+# folder shapes by hand: a template image is drawn from its alpha alone. 36 px tall, which
+# `tray-icon` shows at 18 pt on a Retina screen. Embedded by `background/tray.rs`.
+rsvg-convert -h 36 brand/logos/cmdr-menu-bar.svg -o apps/desktop/src-tauri/icons/tray/menu-bar.png
+
 echo "==> 1024 master for Icon Composer"
 mkdir -p "$(dirname "$master")"
 rsvg-convert -w 1024 -h 1024 "$src" -o "$master"

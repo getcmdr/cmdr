@@ -1532,6 +1532,14 @@
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "5468fcf"
   },
+  "commands.activityShow.label": "Aktivita AI",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "Zobrazí, co Ask Cmdr a další aplikace AI přečetly, navrhly a změnily",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
+  },
   "commands.helpViewDebugLog.label": "Zobrazit ladicí protokol",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"

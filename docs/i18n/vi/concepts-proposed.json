@@ -1,0 +1,14 @@
+{
+  "notification-area": {
+    "en": "notification area",
+    "match": ["notification area"],
+    "sense": "The Windows taskbar corner where a background app's icon lives (Cmdr keeps running there with its window closed). The Windows branch's counterpart of the macOS menu bar and the Linux system tray.",
+    "distinct": ["notification", "system-tray"]
+  },
+  "system-tray": {
+    "en": "system tray",
+    "match": ["system tray", "tray"],
+    "sense": "The Linux desktop panel area where a background app's icon lives (Cmdr keeps running there with its window closed). The Linux branch's counterpart of the macOS menu bar and the Windows notification area.",
+    "distinct": ["notification-area"]
+  }
+}

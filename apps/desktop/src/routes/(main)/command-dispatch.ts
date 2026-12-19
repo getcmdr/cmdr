@@ -3,8 +3,8 @@
  * and menu actions to concrete app actions.
  *
  * This is the dispatch CORE: it runs the preamble (cross-source dedup → a dialog's
- * menu claim → text-region intercept → dialog gate → `log.info` → breadcrumb → close
- * palette → capability guard) in order, builds the
+ * menu claim → text-region intercept → dialog gate → text-field gate → `log.info` →
+ * breadcrumb → usage count → close palette → capability guard) in order, builds the
  * per-dispatch context once, then looks up the id in the flat
  * `commandHandlers` record and awaits the handler. The handlers themselves live
  * in `command-handlers/`, grouped by family. Ids with no handler are the
@@ -27,6 +27,7 @@ import type { CommandDispatchContext } from './command-dispatch-context'
 import { shouldDropCrossSourceDuplicate } from './dispatch-dedup'
 import { isRefusedOverDialog } from './dialog-command-gate'
 import { isRefusedInTextField } from './text-field-gate'
+import { recordCommandTrigger } from './command-usage'
 
 // Re-exported so existing importers (`+page.svelte`, the dispatch tests) keep
 // resolving these from `./command-dispatch` after the move to the context leaf.
@@ -201,13 +202,16 @@ export async function handleCommandExecute<K extends CommandId>(
     return
   }
 
-  // Every keyboard / palette / menu command flows through here. Two channels:
+  // Every keyboard / palette / menu command flows through here. Three channels:
   // - Info-level structured log → LogTape → Rust bridge → fern file chain, so the
   //   line appears alongside backend logs in error-report bundles.
   // - A typed command breadcrumb → the manifest's rolling buffer, so triagers
   //   see what the user did right before an error fired.
+  // - The usage count of how it was triggered (`command-usage.ts`), after the gates, so
+  //   it counts only what ran.
   log.info(id)
   recordBreadcrumb({ type: 'command', commandId: id })
+  recordCommandTrigger(id, ctx.source, dispatchArgs)
 
   ctx.dialogs.showCommandPalette(false)
 

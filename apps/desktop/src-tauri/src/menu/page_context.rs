@@ -101,8 +101,8 @@ pub fn pick(app: &AppHandle<tauri::Wry>, token: u32, menu_id: &str, window: &str
     }
     menu_state.page_context.lock_ignore_poison().live.clear();
     // The page names its window (the viewer's text menu acts on that viewer, not the focused one).
-    // A right-click row keeps the native road: Relay, or `ContextMenu` for a row only it carries.
-    let source = super::menu_handlers::PickSource::page(crate::window_events::CommandRoad::Relay, window);
+    // A right-click row's command goes down the right-click's own road, as a native pick's does.
+    let source = super::menu_handlers::PickSource::page(crate::window_events::CommandRoad::ContextMenu, window);
     super::menu_handlers::handle_menu_pick(app, menu_id, source);
     ContextPickOutcome::Ran
 }

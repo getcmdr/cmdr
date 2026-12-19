@@ -13,9 +13,10 @@ The transport lives under `apps/desktop/src-tauri/src/mcp/`, and the tools under
 mcp/
 ├── mod.rs            # Module wiring and exports
 ├── config.rs         # Port / bind configuration
-├── server.rs         # HTTP server (axum), bind/rebind lifecycle, the route table
+├── server.rs         # HTTP server (axum, debug and E2E builds only), bind/rebind lifecycle, the route table
 ├── auth.rs           # Bearer-token lifecycle + the guard in front of the SDK
-├── handler.rs        # What the official SDK (rmcp) calls: tools, resources, server info
+├── handler.rs        # What the official SDK (rmcp) calls: tools, resources, server info; one per door
+├── socket/           # The agent socket `cmdr mcp` forwards to: bind, peer identity and pin, serve
 └── tests/            # Transport test suite, split by category
 
 tools/
@@ -44,9 +45,11 @@ rule.
 
 ### Data flow
 
-1. **HTTP request** → `auth::guard` validates Origin.
-2. **Auth** → every `/mcp` request needs the bearer token before the SDK sees it.
-3. **Parsing** → `rmcp` parses and validates the authenticated request and calls `handler.rs`.
+1. **In through a door** → the agent socket (`cmdr mcp`; the peer is identified and pinned at accept, `Door::Socket`)
+   or, in debug and E2E builds, HTTP, where `auth::guard` validates Origin and the bearer token before the SDK sees the
+   request (`Door::Http`).
+2. **Caller** → the door decides the caller `admit` sees: a socket caller is always off direct mode.
+3. **Parsing** → `rmcp` parses and validates the request and calls `handler.rs`.
 4. **Routing** → `tools/call` dispatches through the generated `execute_tool()` (the macro in `tools/registry.rs`
    expands it over `table.rs`).
 5. **Execution** → the handler in the matching `tools/actions/` category file emits a Tauri event (or queries state) and
@@ -206,7 +209,9 @@ curl -X POST "http://127.0.0.1:${PORT}/mcp" \
 ```
 
 Every `/mcp` request needs the bearer token from `<data_dir>/mcp.token` (or `CMDR_MCP_TOKEN`) as an
-`Authorization: Bearer <token>` header. See `apps/desktop/src-tauri/src/mcp/DETAILS.md` § Authentication.
+`Authorization: Bearer <token>` header. See `apps/desktop/src-tauri/src/mcp/DETAILS.md` § Authentication. That's the
+debug-only HTTP door; to test what users' agents see, go through the socket (`docs/tooling/mcp.md` § Connecting with
+`cmdr mcp`), where a caller never gets direct mode.
 
 ## Security guidelines
 

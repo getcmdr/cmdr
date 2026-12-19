@@ -353,7 +353,7 @@ pub async fn run_wake(
             tools: params.tools,
             offset: params.offset,
             provider: params.provider,
-            model: params.model,
+            model: params.model.clone(),
             prompt_budget: params.prompt_budget,
             chat_memory_tokens: params.chat_memory_tokens,
             call: params.call,
@@ -375,6 +375,14 @@ pub async fn run_wake(
 
     if watch.stayed_quiet() {
         discard_quiet_thread(conn, prepared.conversation_id);
+        // The one place a quiet wake's reason is kept: the activity view's row, never a log.
+        crate::agent::activity::record::note_quiet_wake(
+            conn,
+            watch.reason(),
+            prepared.rows.iter().map(|row| row.bundle.folder.clone()).collect(),
+            &params.model,
+            crate::agent::activity::record::now_ms(),
+        );
         return WakeOutcome::Quiet {
             tier: prepared.tier,
             folders: prepared.rows.len(),

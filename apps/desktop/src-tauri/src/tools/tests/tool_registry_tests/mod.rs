@@ -96,4 +96,5 @@ const EXPECTED_TOOL_NAMES: &[&str] = &[
     "compare_folders",
     "find_copies",
     "propose_sync",
+    "operation_status",
 ];

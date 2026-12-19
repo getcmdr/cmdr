@@ -994,5 +994,9 @@
   "askCmdr.tool.outcome.declined": "dijiste que no",
   "@askCmdr.tool.outcome.declined": {
     "sourceHash": "215915c"
+  },
+  "askCmdr.tool.operationStatus.done": "Se consultó el estado de una operación",
+  "@askCmdr.tool.operationStatus.done": {
+    "sourceHash": "6a19f41"
   }
 }

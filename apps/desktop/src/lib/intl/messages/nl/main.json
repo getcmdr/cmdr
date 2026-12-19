@@ -282,5 +282,21 @@
   "main.cliCommand.adminPromptUninstall": "Cmdr wil de opdracht ‘cmdr’ verwijderen uit /usr/local/bin.",
   "@main.cliCommand.adminPromptUninstall": {
     "sourceHash": "df420ea"
+  },
+  "main.backgroundClose.title": "{platform, select, macos {Cmdr blijft actief in de menubalk} windows {Cmdr blijft actief in het systeemvak} other {Cmdr blijft actief in het systeemvak}}",
+  "@main.backgroundClose.title": {
+    "sourceHash": "392c177"
+  },
+  "main.backgroundClose.body": "{platform, select, macos {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in de menubalk om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ of druk op ⌘Q om Cmdr te stoppen.} windows {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Sluit Cmdr af’ of druk op Ctrl+Q om Cmdr af te sluiten.} other {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ of druk op Ctrl+Q om Cmdr te stoppen.}}",
+  "@main.backgroundClose.body": {
+    "sourceHash": "7883cc6"
+  },
+  "main.backgroundClose.gotIt": "Begrepen",
+  "@main.backgroundClose.gotIt": {
+    "sourceHash": "5ad3dbd"
+  },
+  "main.backgroundClose.quit": "{platform, select, windows {Sluit Cmdr af} other {Stop Cmdr}}",
+  "@main.backgroundClose.quit": {
+    "sourceHash": "af7cf85"
   }
 }

@@ -36,6 +36,8 @@ function context(): WindowServicesContext {
       barClick: dispatch,
       barKeyInTextField: dispatch,
       contextMenu: dispatch,
+      dock: dispatch,
+      otherWindow: dispatch,
       mouse: dispatch,
       palette: dispatch,
       explorer: dispatch,

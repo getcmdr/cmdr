@@ -1,6 +1,6 @@
 // Command target-sweep runs the Linux target volume's mark-and-sweep (`targetsweep`)
-// INSIDE the handoff container, on the copy before it swaps in. `linux-cache` cross-builds
-// it for the container's architecture and mounts it at `/sweep`; it's never run on the
+// INSIDE the handoff container, on the copy before it swaps in. `checks.BuildTargetSweeper`
+// cross-builds it for the container's architecture and mounts it at `/sweep`; it's never run on the
 // host.
 //
 //	target-sweep <target-dir> seed|promote

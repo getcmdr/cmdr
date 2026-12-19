@@ -64,6 +64,7 @@ export const silentCommands = [
   'recordSettingsDefaults',
   'updateFileWatcherDebounce',
   'trackEvent',
+  'recordCommandUse',
   'updateServiceResolveTimeout',
   'setErrorReportsEnabled',
   'setSecurityLogEnabled',
@@ -72,6 +73,10 @@ export const silentCommands = [
   'updateFocusedPane',
   'unwatchVolumeSpace',
   'drainPendingReveals',
+  // Background mode: a page is never sent away, so there's no window to rebuild or close.
+  'backgroundMainReady',
+  'backgroundCloseSheetShown',
+  'backgroundCloseSheetAnswered',
   'updateServicesSelection',
   'updatePaneTabs',
   'updateLeftPaneState',
@@ -198,6 +203,8 @@ export const appAnswers = {
   getLaunchDayCount: () => 1,
   getRevealHandlerState: () => ({ state: { kind: 'notRegistered' }, blockedBy: null }),
   getDockPinState: () => ({ kind: 'alreadyPinned' }),
+  // A page can't be a login item, so "Open Cmdr at login" shows greyed with its reason.
+  getOpenAtLogin: () => 'unavailable',
   // A page can't switch the visitor's keyboard; `unknown` keeps the F-keys offer quiet.
   getFunctionKeyMode: () => 'unknown',
   getFinderExtensionStatus: none,

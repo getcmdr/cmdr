@@ -1,0 +1,24 @@
+{
+    "$schema": "../gen/schemas/desktop-schema.json",
+    "identifier": "activity",
+    "description": "Capability for the read-only AI activity window: the queue window's chrome and events, nothing else. No store access (it reads the restricted-window settings snapshot), no dialogs, no clipboard. Its one read, get_activity_page, goes through the tauri_specta invoke handler, not the capability ACL.",
+    "windows": [
+        "activity"
+    ],
+    "permissions": [
+        "core:window:allow-close",
+        "core:window:allow-set-focus",
+        "core:window:allow-set-title",
+        "core:window:allow-set-min-size",
+        "core:window:allow-set-max-size",
+        "core:window:allow-set-effects",
+        "core:window:allow-start-dragging",
+        "core:window:allow-internal-toggle-maximize",
+        "core:window:allow-outer-position",
+        "core:window:allow-outer-size",
+        "core:window:allow-scale-factor",
+        "core:event:default",
+        "core:app:allow-set-app-theme",
+        "core:webview:allow-internal-toggle-devtools"
+    ]
+}

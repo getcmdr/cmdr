@@ -7,7 +7,49 @@ live in `CLAUDE.md`.
 
 Carries `crate::tools` to outside AI clients over the Model Context Protocol. What a client may do is `admit`'s call, not the transport's: `../tools/DETAILS.md` § The rule.
 
+Two doors, one `CmdrMcpHandler`: the agent socket (§ The agent socket), in every build, and the HTTP server below, only
+where `server::HTTP_DOOR` holds (debug and `playwright-e2e` builds). The handler's `Door` decides one thing, the caller
+`admit` sees, so the tool table, `show_strings`, the typed errors, and the log rules are the same on both.
+
 ## Architecture
+
+### The agent socket
+
+What the bundled `cmdr mcp` (`crates/cmdr-cli/DETAILS.md`) forwards to, and the only door in a release build.
+
+- **Where**: `<data_dir>/agent-socket/cmdr.sock` (Unix) or `\\.\pipe\cmdr-agent-<hash of the data dir>` (Windows),
+  both from `cmdr_cli::address`, which the binary uses too. One per data dir, the instance lock's unit.
+- **Who may connect** (`unix.rs`, `windows.rs`): the folder is created `0700`, tightened if it's looser, and refused if
+  it isn't a folder this user owns; the socket is `0600`. A socket file already there is stale (the instance lock rules
+  out another Cmdr) and replaced; anything else at the path is left alone and the socket doesn't start (`Occupied`). A
+  data dir deep enough to overflow `sun_path` gets no socket (`AddressTooLong`), said in the log and by `cmdr`. The
+  pipe: an owner-only DACL, remote clients refused, `first_pipe_instance` so a squatted name fails the start.
+- **Who did connect** (`peer/`): worked out once at accept into a `PeerIdentity` (is the peer our signed `cmdr`; the
+  agent's path, signing identifier, and signer; an `IdentityLevel` of `app`, `commandLine`, or `unknown` from one pure
+  rule, `socket/platform/signing.rs`'s `level_from`, which only the macOS and Windows arms reach), and logged at INFO with the path through `LogPrivate`. A peer the kernel can't name is dropped.
+  Grants (#1994) will decide by the level; until then it's a record.
+- **The pin** (`pinned.rs`): after every read that brought bytes, `PeerPin::still_the_same`; when it says no, those
+  bytes are taken back, the read fails, and the session ends. macOS compares the audit token pinned at accept (an
+  `exec` bumps its pid version); Linux checks the pidfd and `/proc/<pid>/exe`; Windows that the process held open
+  since accept still runs.
+- **Serving** (`mod.rs`): `rmcp` over the split stream (`ServiceExt::serve` with an `AsyncRead`/`AsyncWrite` pair),
+  one session per connection, under a `CancellationToken` that `stop_socket` cancels, so stopping ends every session,
+  not only the accept loop. `stop_socket` removes the socket file; a crash leaves it, and the next start replaces it.
+- **Lifecycle**: `start_mcp_server` and `rebind_interactive` start it (idempotent) before anything HTTP;
+  `stop_mcp_server` / `_and_wait` stop it; `is_mcp_running` is either door. Without the HTTP door a socket that won't
+  start is the caller's error; with it, a warning, and HTTP still serves.
+
+**Decision: a socket caller is always off direct mode** (`ToolCtx::over_the_socket`), in every build, until grants give
+it a caller of its own. It's the door users' agents use, so it gets the rule users get.
+
+**Decision: release builds have no HTTP door** (David, 2026-12-15). No port, no token on disk, no DNS-rebinding
+surface. It's a compile-time constant checked at the only TCP bind (`bind_listener`) and at both start paths, so the
+code stays compiled (and tested) while a release binary can't listen on TCP. `set_mcp_enabled` answers
+`McpServerOutcome::SocketOnly` there, and the settings hide the port (`get_mcp_http_door`).
+
+Verified end to end on macOS 27.2 (debug build, `CMDR_DATA_DIR` in `/tmp`, 2026-12-19): `cmdr-cli mcp` initialized, listed
+74 tools, called `list_volumes`, and got `directModeOff` for `inspect_file`; the log named the peer `level=unknown`
+(an ad hoc dev `cmdr`).
 
 ### Server (`server.rs`)
 
@@ -138,6 +180,9 @@ If `CMDR_MCP_TOKEN` is set and non-empty (after trim) when the server starts, th
 
 ### Connecting an external MCP client
 
+Users' agents connect with `cmdr mcp` (`docs/tooling/mcp.md` § Connecting with `cmdr mcp`): no port, no token. The
+rest of this section is the debug-build HTTP door.
+
 The way that keeps the per-launch token is a client that reads `mcp.port` and `mcp.token` for every request: David's Claude Code sessions reach Cmdr through the `mcp-slim` stdio proxy that does exactly that (`docs/tooling/mcp.md` § Authentication), so a relaunch needs no reconnect. A client that can only send a static header needs the fixed token instead: export `CMDR_MCP_TOKEN` for the running Cmdr and add a matching header to the client's server entry:
 
 ```json
@@ -161,7 +206,7 @@ There are two start paths. **Startup** (`start_mcp_server` → `start_mcp_server
 
 **Stopping has two flavors, and the difference is load-bearing.** `stop_mcp_server()` (sync) only `abort()`s the task — `abort()` *requests* cancellation, so the listener socket may linger briefly after it returns. That's fine for app shutdown (process exiting) and for the retire-the-old-server step inside `rebind_interactive` (the new listener is already up on a *different* port, no contention). `stop_mcp_server_and_wait()` (async) aborts **and awaits the handle**, guaranteeing the socket is released before returning; the interactive disable path (`set_mcp_enabled(false)`) uses it so an immediate re-enable on the **same** port binds cleanly instead of racing a not-yet-closed socket. Both clear `MCP_TOKEN` to None (so `validate_token` fails closed) and remove the port + token files; the crash path resets `MCP_ACTUAL_PORT` to 0 the same way. `is_mcp_running()` reads `MCP_ACTUAL_PORT != 0`.
 
-The live-control commands (`set_mcp_enabled`, `set_mcp_port`, no restart needed) return a typed `McpServerOutcome` (`Running { port }` / `Stopped` / `PortInUse { requested }`) so the frontend branches on `kind`, never a message string; the wire shape is pinned by `mcp_server_outcome_json_shape`. The frontend shows "(ephemeral)" when the setting was 0, "(port N was in use)" when a *startup* probe landed off the pinned port, and on `PortInUse` keeps the server on its current port while offering the suggested free port (`findAvailablePort`). If the server crashes mid-serve, `MCP_ACTUAL_PORT` resets to 0 but the on-disk file may linger; external readers retry on `ECONNREFUSED`. Check logs for "MCP server crashed" errors.
+The live-control commands (`set_mcp_enabled`, `set_mcp_port`, no restart needed) return a typed `McpServerOutcome` (`Running { port }` / `Stopped` / `PortInUse { requested }` / `SocketOnly`, the last in a build with no HTTP door) so the frontend branches on `kind`, never a message string; the wire shape is pinned by `mcp_server_outcome_json_shape`. The frontend shows "(ephemeral)" when the setting was 0, "(port N was in use)" when a *startup* probe landed off the pinned port, and on `PortInUse` keeps the server on its current port while offering the suggested free port (`findAvailablePort`). If the server crashes mid-serve, `MCP_ACTUAL_PORT` resets to 0 but the on-disk file may linger; external readers retry on `ECONNREFUSED`. Check logs for "MCP server crashed" errors.
 
 ### Live MCP control only works from the settings window
 

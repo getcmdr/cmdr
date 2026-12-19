@@ -21,7 +21,7 @@ fn every_icon_names_an_item_the_context_menu_builds() {
     let mut built: HashSet<String> = DRIVE_ITEMS
         .iter()
         .chain(EVICTION_ITEMS.iter())
-        .map(|&(id, _)| id.to_string())
+        .map(|&(id, _)| cmdr_menu::context::row_id(id))
         .collect();
     for is_directory in [false, true] {
         let facts = FileMenuFacts {
@@ -42,7 +42,7 @@ fn every_icon_names_an_item_the_context_menu_builds() {
     }
     for &(id, _) in FILE_CONTEXT_ICONS {
         assert!(
-            built.contains(id),
+            built.contains(&cmdr_menu::context::row_id(id)),
             "the file context menu builds no `{id}` item, so its icon never lands"
         );
     }
@@ -138,9 +138,9 @@ fn described(runs: Vec<ImageRun>) -> Vec<String> {
 /// The runs every menu carries: each Drive symbol on its own, and the seven tag circles.
 fn always(applied: &[u8]) -> Vec<String> {
     let mut runs = vec![
-        "menu: drive_open = symbol arrow.up.forward.app".to_string(),
-        "menu: drive_copy_link = symbol link".to_string(),
-        "menu: drive_ask_gemini = symbol sparkles".to_string(),
+        "menu: ctx:drive_open = symbol arrow.up.forward.app".to_string(),
+        "menu: ctx:drive_copy_link = symbol link".to_string(),
+        "menu: ctx:drive_ask_gemini = symbol sparkles".to_string(),
     ];
     let circles: Vec<String> = SWATCHES
         .iter()

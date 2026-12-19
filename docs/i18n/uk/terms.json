@@ -4398,7 +4398,10 @@
     "chosen": "Системні параметри",
     "accept": ["Системні параметри", "Системних параметр"],
     "confidence": "high",
-    "sources": "macOS AppKit System Settings… → «Системні параметри…»; Finder System Settings → «Системні параметри»"
+    "sources": "macOS AppKit System Settings… → «Системні параметри…»; Finder System Settings → «Системні параметри»",
+    "exceptions": {
+      "settings.behavior.openAtLogin.needsApproval": "The `other` branch is the Windows/Linux fallback (“your system settings”), a generic phrase, not the macOS app; «параметри системи» avoids naming macOS's Системні параметри on another OS. The macos branch quotes «Системні параметри»."
+    }
   },
   "system-settings-pane": {
     "chosen": "Загальні",

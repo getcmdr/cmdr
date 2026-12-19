@@ -71,6 +71,15 @@ settled wording into `terms.json` (and `decisions.md` when the reason is worth k
 - **security advisory → `Sicherheitshinweis`** (`updates.toast.readAdvisory`, `whatsNew.securityNotice.*`): Microsoft
   says `Sicherheitsempfehlung`; no macOS term. **security issue → `Sicherheitsproblem`**: Microsoft has
   `Sicherheitsrisiko`.
+- **Linux tray → `Systemabschnitt der Kontrollleiste`** (`main.backgroundClose.*`,
+  `settings.behavior.keepRunningInBackground.description`, `settings.behavior.openAtLogin.description`, `other`
+  branches): KDE's phrase, the only desktop evidence in the pile (GNOME has no tray). Long for a dialog title; a Linux
+  reviewer may prefer a shorter neutral word.
+- **„Quiet checks“ → `Prüfungen ohne Vorschlag`** (`activity.filter.quietWakes`, and the entry title
+  `activity.quietWake.title` „Umgesehen und nichts zum Vorschlagen gefunden“): spelled out, since `Stille Prüfungen`
+  reads as silent exams. Confirm it fits as a chip.
+- **„Approved“ status → `Zugestimmt`** (`activity.proposal.approved`): follows the approve ruling and
+  `Du hast zugestimmt`, but reads stiff as a bare tag; `Genehmigt` is the alternative.
 
 ## Overflow checks
 

@@ -12,7 +12,9 @@
 //! scan preview walks for, and its start answers), `types/archive_password.rs`
 //! (a compress's level and redacted password), `types/kept_aside.rs` (an
 //! original left off its name, and why), and `types/leftovers.rs`
-//! (a leaf both events and errors carry, so neither imports the other) and are
+//! (a leaf both events and errors carry, so neither imports the other), and
+//! `types/start_answers.rs` (what an agent's operation answers by itself, and the
+//! skip list it settles with), and are
 //! re-exported here, so every caller keeps its `types::WriteProgressEvent` /
 //! `types::WriteOperationError` path.
 
@@ -29,6 +31,7 @@ mod leftovers;
 mod queue_row;
 mod scan_preview;
 mod source_items;
+mod start_answers;
 mod transfer_leaves;
 pub use archive_password::{ArchivePassword, CompressEncryption};
 pub(crate) use archive_password::{CompressFormat, CompressSettings};
@@ -41,6 +44,8 @@ pub(crate) use leftovers::*;
 pub use queue_row::*;
 pub use scan_preview::*;
 pub use source_items::{SourceItemOutcome, WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent};
+pub(crate) use start_answers::SKIP_LIST_CAP;
+pub use start_answers::{ClashAnswer, DestinationEntry, SkipCause, SkippedItem, SkippedItems, StartAnswers};
 pub use transfer_leaves::TransferLeaves;
 
 // ============================================================================
@@ -663,6 +668,10 @@ pub struct WriteOperationConfig {
     /// everything else, so macOS's one-time automation prompt never comes as a surprise.
     #[serde(default)]
     pub ask_finder_to_trash: bool,
+    /// The answers an operation nobody is watching starts with, so it never
+    /// parks on a person. ❌ Never on the wire. See [`StartAnswers`].
+    #[serde(skip)]
+    pub answers: Option<StartAnswers>,
 }
 
 impl Default for WriteOperationConfig {
@@ -679,7 +688,31 @@ impl Default for WriteOperationConfig {
             source_kinds: None,
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             ask_finder_to_trash: false,
+            answers: None,
         }
+    }
+}
+
+impl WriteOperationConfig {
+    /// The config with every field its [`StartAnswers`] decide set from them, so
+    /// no engine path can read a policy that parks on a person or replaces a file:
+    /// the clash policy is the answer's, a shortfall refuses, Finder is never
+    /// asked (its one-time prompt is a person's), no dialog's scan preview is
+    /// reused (it walked without the protected-entries check), and no clash is
+    /// bulk-skipped up front by name (each one is met, so the skip list names it).
+    /// A config without
+    /// answers comes back unchanged. Every public start that takes one calls this
+    /// first.
+    #[must_use]
+    pub fn held_to_its_answers(mut self) -> Self {
+        if let Some(answers) = self.answers {
+            self.conflict_resolution = answers.on_clash.policy();
+            self.space_shortfall = SpaceShortfall::Refuse;
+            self.ask_finder_to_trash = false;
+            self.preview_id = None;
+            self.pre_known_conflicts.clear();
+        }
+        self
     }
 }
 
@@ -783,6 +816,24 @@ pub struct VolumeCopyConfig {
     /// out of its destination. See `cmdr_fs::os_junk_files`.
     #[serde(default)]
     pub os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// The answers an operation nobody is watching starts with, so it never
+    /// parks on a person. ❌ Never on the wire. See [`StartAnswers`].
+    #[serde(skip)]
+    pub answers: Option<StartAnswers>,
+}
+
+impl VolumeCopyConfig {
+    /// [`WriteOperationConfig::held_to_its_answers`] for a volume transfer.
+    #[must_use]
+    pub fn held_to_its_answers(mut self) -> Self {
+        if let Some(answers) = self.answers {
+            self.conflict_resolution = answers.on_clash.policy();
+            self.space_shortfall = SpaceShortfall::Refuse;
+            self.preview_id = None;
+            self.pre_known_conflicts.clear();
+        }
+        self
+    }
 }
 
 impl Default for VolumeCopyConfig {
@@ -798,6 +849,7 @@ impl Default for VolumeCopyConfig {
             space_shortfall: SpaceShortfall::Refuse,
             source_kinds: None,
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            answers: None,
         }
     }
 }
@@ -817,6 +869,7 @@ impl From<&WriteOperationConfig> for VolumeCopyConfig {
             space_shortfall: config.space_shortfall,
             source_kinds: config.source_kinds,
             os_junk_files: config.os_junk_files,
+            answers: config.answers,
         }
     }
 }

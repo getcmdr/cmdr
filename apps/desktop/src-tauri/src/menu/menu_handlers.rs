@@ -205,7 +205,10 @@ fn run_edit_road(app: &AppHandle<tauri::Wry>, road: EditRoad) {
     use tauri_specta::Event as _;
     match road {
         EditRoad::MainCommand(command_id) => {
-            let _ = crate::window_events::ExecuteCommand::relay(command_id).emit_to(app, "main");
+            // A page bar's click on an Edit row says `MenuBar` too, ❌ not its own `BarClick`: an open
+            // dialog's menu claim on Select all (`SyncDialog`, the operation log) hears only that road.
+            let _ = crate::window_events::ExecuteCommand::new(command_id, crate::window_events::CommandRoad::MenuBar)
+                .emit_to(app, "main");
         }
         // On macOS the queue's own keydown never sees ⌘A (the native accelerator fires first), so
         // this event is the key's only road there. Off macOS no bar wears the key, and the queue's
@@ -301,6 +304,10 @@ fn viewer_history_direction_for(menu_id: &str) -> Option<ViewerHistoryDirection>
 /// the main window; the blocks above it are the exceptions that need direct emits, per-pane
 /// state syncing, focus-routed clipboard handling, or native macOS panels.
 pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEvent) {
+    // The menu bar item's rows reach every menu handler; its own answers them (`background/tray.rs`).
+    if event.id().as_ref().starts_with(crate::background::tray::ID_PREFIX) {
+        return;
+    }
     handle_menu_pick(app, event.id().as_ref(), PickSource::NATIVE);
 }
 
@@ -308,8 +315,8 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
 /// which window a window-bound row (Edit, Close, the viewer's rows) acts on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PickSource {
-    /// The road the command takes: `Relay` for a native menu and any key, `BarClick` for a page bar
-    /// row the person clicked.
+    /// The road the command takes: `MenuBar` for a native menu and any key, `BarClick` for a page
+    /// bar row the person clicked, `ContextMenu` for a page-drawn right-click menu.
     pub road: crate::window_events::CommandRoad,
     /// The window the pick is about.
     pub window: PickWindow,
@@ -331,7 +338,7 @@ pub(crate) enum PickWindow {
 impl PickSource {
     /// A native menu's click or accelerator.
     pub const NATIVE: Self = Self {
-        road: crate::window_events::CommandRoad::Relay,
+        road: crate::window_events::CommandRoad::MenuBar,
         window: PickWindow::Focused,
     };
 
@@ -384,11 +391,11 @@ pub(crate) fn windows_of_page(label: &str) -> FocusedWindows {
 /// item's own flip). `source` says how a plain command (the unified dispatch at the bottom) leaves.
 pub(crate) fn handle_menu_pick(app: &AppHandle<tauri::Wry>, id: &str, source: PickSource) {
     // === A context-menu row's own lane: what it asks for comes off its id (`cmdr_menu::context::click`),
-    // the same answer the browser demo's context menu gets. A plain command falls through to the
-    // unified dispatch at the bottom, with the bar's.
+    // the same answer the browser demo's context menu gets. A bar id answers `None` and falls through.
     match context_click(id) {
-        Some(ContextClick::Command { .. }) | None => {}
-        // A row only the context menu carries: the main window hears it came from a right-click.
+        None => {}
+        // A context row's command (its id carries the right-click prefix): the main window hears it
+        // came from a right-click.
         Some(ContextClick::RowCommand { command_id, scope }) => {
             let source = PickSource {
                 road: crate::window_events::CommandRoad::ContextMenu,
@@ -470,7 +477,8 @@ pub(crate) fn handle_menu_pick(app: &AppHandle<tauri::Wry>, id: &str, source: Pi
     if id == CLOSE_TAB_ID {
         if source.is_from_main_window(app) {
             use tauri_specta::Event as _;
-            let _ = crate::window_events::ExecuteCommand::relay("tab.close").emit_to(app, "main");
+            let _ = crate::window_events::ExecuteCommand::new("tab.close", crate::window_events::CommandRoad::MenuBar)
+                .emit_to(app, "main");
         } else if let PickWindow::Page(label) = &source.window {
             // A bar-less window fired the row's chord (Ctrl+W): that window closes, whatever has focus.
             if let Some(window) = app.get_webview_window(label)
@@ -714,8 +722,8 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
     let menu_state = app.state::<MenuState<tauri::Wry>>();
     let context_path = || menu_state.context.lock_ignore_poison().path.clone();
     match click {
-        // Handled by the caller: it shares the bar's unified dispatch.
-        ContextClick::Command { .. } | ContextClick::RowCommand { .. } => {}
+        // Handled by the caller, down the right-click's own road.
+        ContextClick::RowCommand { .. } => {}
         ContextClick::ShowSearchResultInFolder => {
             let path = search_result_reveal_path(&menu_state.context.lock_ignore_poison());
             if let Some(path) = path {

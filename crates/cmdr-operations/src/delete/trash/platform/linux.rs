@@ -8,6 +8,11 @@ use super::super::super::super::mutation_error::MutationError;
 use super::super::super::super::types::TrashRefusalKind;
 use super::xdg::{self, Slot};
 
+/// The XDG trash doesn't say where an item landed; `xdg.rs` reads it back from the
+/// layout, which can be ambiguous, so whether undo can find an item is known only
+/// after it's trashed (`reversibility.rs`).
+pub(crate) const REPORTS_WHERE_IT_LANDS: bool = false;
+
 /// [`move_to_trash_sync`]: there's no Finder to ask here.
 pub(crate) fn move_to_trash_with(
     path: &Path,

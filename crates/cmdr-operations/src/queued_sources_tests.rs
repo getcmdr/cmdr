@@ -106,13 +106,24 @@ async fn start_move(
     fx: &Fixture,
     lane: &LaneKey,
 ) -> String {
+    start_move_with(engine, collector, fx, lane, WriteOperationConfig::default()).await
+}
+
+/// [`start_move`] with `config`.
+async fn start_move_with(
+    engine: &TestOperations,
+    collector: &Arc<CollectorEventSink>,
+    fx: &Fixture,
+    lane: &LaneKey,
+    config: WriteOperationConfig,
+) -> String {
     let events: Arc<dyn OperationEventSink> = collector.clone();
     engine
         .move_files_start(
             events,
             crate::testing::app_paths_of(fx.sources.clone()),
             crate::testing::app_path_of(&fx.dst),
-            WriteOperationConfig::default(),
+            config,
             vec![],
             Some(vec![lane.clone()]),
             Initiator::User,
@@ -347,4 +358,38 @@ async fn on_a_volume_only_a_source_that_is_really_missing_counts_as_gone() {
         Some(vec![0, 2]),
         "the unreadable source stays for the engine to report"
     );
+}
+
+/// An operation started with its answers has nobody to ask: it carries on
+/// without the sources that left, and its skip list names each one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_queued_move_with_answers_carries_on_without_the_sources_that_left() {
+    let engine = TestOperations::new();
+    let fx = fixture("answered", &["a.mp3", "b.mp3", "c.mp3"]);
+    let lane = LaneKey::new("lane");
+    let mut holder = LaneHolder::hold(&engine, &lane);
+    let collector = Arc::new(CollectorEventSink::new());
+    let config = WriteOperationConfig {
+        answers: Some(crate::types::StartAnswers::skipping_clashes()),
+        ..WriteOperationConfig::default()
+    };
+    let op_id = OperationId::from_wire(start_move_with(&engine, &collector, &fx, &lane, config).await);
+    assert_eq!(engine.manager().lifecycle_status(&op_id), Some(LifecycleStatus::Queued));
+
+    std::fs::remove_file(&fx.sources[1]).expect("move b away");
+    holder.release();
+    settled(&collector).await;
+
+    assert!(
+        collector.sources_gone.lock_ignore_poison().is_empty(),
+        "nobody was asked"
+    );
+    assert!(collector.errors.lock_ignore_poison().is_empty());
+    assert_eq!(names_in(&fx.dst), vec!["a.mp3", "c.mp3"]);
+    let settled = collector.settled.lock_ignore_poison().clone();
+    let skipped = settled[0].skipped.clone().expect("a move carries its skip list");
+    assert_eq!(skipped.total, 1);
+    assert_eq!(skipped.items[0].path, sent(&fx.sources[1]));
+    assert_eq!(skipped.items[0].reason, crate::types::SkipCause::SourceGone);
+    drop(fx.src);
 }

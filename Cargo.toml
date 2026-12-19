@@ -2,9 +2,11 @@
 members = [
   "apps/desktop/src-tauri",
   "crates/cmdr-about",
+  "crates/cmdr-agent-tools",
   "crates/cmdr-adb",
   "crates/cmdr-archive",
   "crates/cmdr-brief-columns",
+  "crates/cmdr-cli",
   "crates/cmdr-collation",
   "crates/cmdr-fs",
   "crates/cmdr-git",

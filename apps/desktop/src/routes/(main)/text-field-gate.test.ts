@@ -154,6 +154,9 @@ describe('a bar the page draws, with a text field focused', () => {
       barClick: recorder('barClick'),
       barKeyInTextField: recorder('barKeyInTextField'),
       contextMenu: recorder('contextMenu'),
+      dock: recorder('dock'),
+      otherWindow: recorder('otherWindow'),
+      mcp: recorder('mcp'),
     }
     void dispatcherForRoad(road, dispatchers)('file.delete')
     expect(taken, `the ${String(road)} road`).toHaveLength(1)
@@ -166,17 +169,34 @@ describe('a bar the page draws, with a text field focused', () => {
     }
   })
 
-  // Regression anchor: an emit with no road (another window's, the E2E harness's) found no dispatcher.
+  // Regression anchor: an emit with no road (the E2E harness's) found no dispatcher.
   it('takes an emit that names no road down the menu road', () => {
     expect(sourceFor(undefined)).toBe('menu')
+  })
+
+  // The usage tally reports the road as the trigger, so each emitter's road must stay its own.
+  it('takes every named road down its own dispatcher', () => {
+    expect(sourceFor('menuBar')).toBe('menu')
+    for (const road of ['contextMenu', 'barClick', 'barKeyInTextField', 'dock', 'otherWindow', 'mcp'] as const) {
+      expect(sourceFor(road)).toBe(road)
+    }
+  })
+
+  // A Dock pick and another window's ask are clicks, made with the main window behind: no key
+  // aimed at a field sent them.
+  it('runs a file-moving command the Dock or another window sent', () => {
+    for (const commandId of FILE_MOVING_COMMAND_IDS) {
+      expect(isRefusedInTextField(commandId, sourceFor('dock'), true), commandId).toBe(false)
+      expect(isRefusedInTextField(commandId, sourceFor('otherWindow'), true), commandId).toBe(false)
+    }
   })
 
   it('still refuses the same command’s key: in the main window, and fired from another window', () => {
     for (const commandId of FILE_MOVING_COMMAND_IDS) {
       // The main window runs a row's chord through its own keydown resolver.
       expect(isRefusedInTextField(commandId, 'keyboard', true), `${commandId} by its key`).toBe(true)
-      // Another window fires it through `pick_menu_bar_item(…, 'key')`, which relays it.
-      expect(isRefusedInTextField(commandId, sourceFor('relay'), true), `${commandId} from a window's key`).toBe(true)
+      // Another window fires it through `pick_menu_bar_item(…, 'key')`, which sends it as the menu bar's.
+      expect(isRefusedInTextField(commandId, sourceFor('menuBar'), true), `${commandId} from a window's key`).toBe(true)
     }
   })
 

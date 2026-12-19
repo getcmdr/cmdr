@@ -52,6 +52,7 @@ async fn compress(src_root: &Path, dest: &Path, settings: CompressSettings) -> R
             None,
             cmdr_operation_log::types::Initiator::User,
             OsJunkFiles::Include,
+            None,
         )
         .await?;
     wait_until_async(Duration::from_secs(20), "the compress to settle", || {

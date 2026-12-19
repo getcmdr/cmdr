@@ -14,6 +14,7 @@ use cmdr_operation_log::OperationLog;
 
 use super::host::{
     EngineEvents, EngineHost, NameOrder, OperationIndex, OperationSinkFactory, OperationVolumes, OwnWrites, Pacing,
+    ProtectedEntries,
 };
 use super::manager::OperationManager;
 use super::scope::OpScope;
@@ -35,6 +36,7 @@ pub struct OperationsBuilder {
     index: Option<Arc<dyn OperationIndex>>,
     pacing: Option<Arc<dyn Pacing>>,
     name_order: Option<Arc<dyn NameOrder>>,
+    protected_entries: Option<Arc<dyn ProtectedEntries>>,
     home_folder: Option<PathBuf>,
     home_on_volume: Option<cmdr_fs::app_path::AppPathBuf>,
     #[cfg(any(test, feature = "testing"))]
@@ -90,6 +92,13 @@ impl OperationsBuilder {
         self
     }
 
+    /// What an agent's copy or compress leaves out (credentials, the app's own
+    /// data). Without one, nothing is.
+    pub fn protected_entries(mut self, protected: Arc<dyn ProtectedEntries>) -> Self {
+        self.protected_entries = Some(protected);
+        self
+    }
+
     /// The person's own home folder on the default volume: the app's real one,
     /// the browser demo's `/Users/you`. No delete or trash removes it or a
     /// folder holding it (`home_folder.rs`). Without one, nothing is guarded.
@@ -135,6 +144,9 @@ impl OperationsBuilder {
         if let Some(name_order) = self.name_order {
             host = host.with_name_order(name_order);
         }
+        if let Some(protected) = self.protected_entries {
+            host = host.with_protected_entries(protected);
+        }
         if let Some(home) = self.home_folder {
             host = host.with_home_folder(home);
         }
@@ -162,6 +174,7 @@ impl Operations {
             index: None,
             pacing: None,
             name_order: None,
+            protected_entries: None,
             home_folder: None,
             home_on_volume: None,
             #[cfg(any(test, feature = "testing"))]

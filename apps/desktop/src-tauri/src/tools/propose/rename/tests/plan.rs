@@ -20,7 +20,7 @@ use super::{THREAD, draft_row};
 use crate::file_system::volume::{InMemoryVolume, Volume};
 use crate::location::miss::MissToken;
 use crate::location::resolve::{IndexSources, VolumeFact, VolumeFacts};
-use crate::location::share_identity::ShareIdentity;
+use crate::location::share_identity;
 use crate::network::server_guid::GuidProof;
 use crate::test_support::SlowVolume;
 use crate::tools::propose::evidence::{EvidenceProblem, EvidenceSource, ImageFactsLedger};
@@ -177,7 +177,7 @@ fn share(id: &str, mount: &str, live: bool) -> VolumeFact {
         } else {
             ConnectionState::Saved
         }),
-        share: Some(ShareIdentity::new(
+        share: Some(share_identity::from_stored(
             Some((BOX, GuidProof::Authenticated)),
             "testshare",
             Some("test_user_3"),

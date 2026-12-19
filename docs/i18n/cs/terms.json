@@ -1178,10 +1178,11 @@
   },
   "notification": {
     "chosen": "oznámení",
-    "accept": ["oznámen"],
+    "accept": ["oznámen", "oznamovac"],
     "forms": "n., same form sg./pl.",
     "confidence": "high",
-    "sources": "macOS SystemSettings/CoreTypes (Oznámení); MS (oznámení)"
+    "sources": "macOS SystemSettings/CoreTypes (Oznámení); MS (oznámení)",
+    "note": "Windows' notification area (the tray beside the clock) is oznamovací oblast (MS TBX notification area and system tray → oznamovací oblast), so the oznamovac stem counts in the Windows branches of the background-mode keys."
   },
   "open": {
     "chosen": "otevřít",
@@ -1781,7 +1782,9 @@
     "sources": "macOS Finder (Stop → Zastavit, Zastavit komprimování); Nautilus; MS; TC (Zastavit načítání)",
     "exceptions": {
       "ui.startedElsewhere.keysWait": "\"stop typing\" is the person pausing (přestat psát), not the Stop command",
-      "settings.fileOperations.showAlreadyGoneToast.description": "\"stop these notices\" means they no longer appear (přestanou se zobrazovat), not the Stop command"
+      "settings.fileOperations.showAlreadyGoneToast.description": "\"stop these notices\" means they no longer appear (přestanou se zobrazovat), not the Stop command",
+      "main.backgroundClose.body": "“To stop it” means quitting Cmdr from its icon menu, so the sentence says Ukončíte ho and quotes the menu item „Ukončit Cmdr“ (quit ruling), not zastavit.",
+      "settings.behavior.keepRunningInBackground.description": "“To stop it” means quitting Cmdr from its icon menu, so the sentence says Ukončíte ho and quotes the menu item „Ukončit Cmdr“ (quit ruling), not zastavit."
     }
   },
   "storage": {
@@ -1974,7 +1977,8 @@
     "sources": "macOS SystemSettings (Aktualizace softwaru, Vyhledat aktualizace softwaru); MS (aktualizace, aktualizovat)",
     "exceptions": {
       "errors.listing.noPermissionErrno.suggestion": "update permissions = change them (úprava oprávnění), not the app-update sense",
-      "errors.listing.permissionDenied.suggestion": "update permissions = change them (úprava oprávnění), not the app-update sense"
+      "errors.listing.permissionDenied.suggestion": "update permissions = change them (úprava oprávnění), not the app-update sense",
+      "menu.tray.transfer.archiveEdit": "The archive-edit operation is Úprava archivu across the catalog (queue.failureToast.title archive_edit: Úpravu archivu), so the tray row keeps that name; aktualizace reads as a software update."
     }
   },
   "version": {
@@ -2370,7 +2374,7 @@
   },
   "suggestion": {
     "chosen": "navržený",
-    "accept": ["navrž", "návrh"],
+    "accept": ["navrž", "návrh", "navrh"],
     "forms": "Suggested ops (menu.view.suggestedOps) → Navržené operace; a suggestion → návrh",
     "confidence": "high",
     "sources": "MS terminology (Suggested → Návrhy)"
@@ -5035,5 +5039,18 @@
     "chosen": "Automatizace",
     "confidence": "high",
     "sources": "macOS SecurityPrivacyExtension.appex Localizable.loctable AUTOMATION → Automatizace (macOS 27, 2026-12-18); MS TBX Automation → Automatizace"
+  },
+  "private-key": {
+    "chosen": "privátní klíč",
+    "accept": ["privátní klíč", "privátním klíč", "privátních klíč", "privátní klíče"],
+    "confidence": "high",
+    "sources": "macOS 27.0.1 Keychain Access (privátní klíč, per style.md); Microsoft terminology private key → privátní klíč; GNOME Seahorse says soukromý klíč",
+    "avoid": [
+      {
+        "form": "soukromý klíč",
+        "why": "GNOME's word; macOS and Microsoft both say privátní klíč, and the catalog already uses it (ai.cloudConsent.askCmdr.protectedContents)"
+      }
+    ],
+    "note": "m.: pl. privátní klíče; a file holding a private key → soubor s privátním klíčem"
   }
 }

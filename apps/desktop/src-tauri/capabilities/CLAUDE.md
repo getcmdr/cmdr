@@ -11,7 +11,7 @@ guard". Don't claim a window "can't invoke" an app command.
 - `settings.json`: settings window (`src/capabilities.rs` pins its APIs to callers). `viewer.json`: file viewer windows (wildcard `"viewer-*"` covers `viewer-0`, …). `compare.json`: `compare-*` windows (the viewer's grants, no clipboard or dialog).
 - `shortcuts.json`: read-only Keyboard shortcuts help window. `debug.json`: dev-only debug window, self-contained with
   `core:default`. E2E's capability sits in `../capabilities-e2e/playwright.json`.
-- `queue.json`: operation-queue window: chrome and events only.
+- `queue.json` (operation queue) and `activity.json` (AI activity): chrome and events only.
 
 [Tauri permissions reference](https://tauri.app/security/permissions/). **Adding a whole new window?** See
 `docs/guides/adding-a-window.md` for the route + opener + capability recipe, and the gotcha that

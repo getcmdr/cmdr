@@ -70,5 +70,9 @@
   "menu.sort.dateAdded": "Fecha en que se agregó",
   "@menu.sort.dateAdded": {
     "sourceHash": "3709ae0"
+  },
+  "menu.tray.transfer.trash": "{platform, select, windows {Moviendo a la Papelera de reciclaje} other {Moviendo al basurero}}",
+  "@menu.tray.transfer.trash": {
+    "sourceHash": "a1f6421"
   }
 }

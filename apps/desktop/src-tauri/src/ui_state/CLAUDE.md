@@ -9,7 +9,8 @@ resources read.
 - `dialog_state.rs`: which soft dialogs are open, plus the known-dialog list.
 - `archive_password.rs`: what the encrypted-archive prompt is asking, so `unlock` can answer it.
 - `listing_errors.rs`: a ring of recent listing failures.
-- `terminal_ops.rs`: a ring of write operations that settled, for `await operation_complete` and `queue`.
+- `terminal_ops.rs`: a ring of write operations that settled, for `await operation_complete` and `operation_status`,
+  plus the one change signal (settle or park) a waiting `operation_status` sleeps on.
 
 ## Must-knows
 

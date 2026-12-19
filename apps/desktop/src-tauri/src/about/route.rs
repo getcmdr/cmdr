@@ -216,7 +216,7 @@ impl NoCard {
 
 /// Resolves `request` and decides the card's plan and jobs.
 pub(crate) async fn gather_for(request: &AboutRequest, started: Started) -> Result<Placed, NoCard> {
-    let facts = VolumeFacts::now().await;
+    let facts = crate::location::facts::now().await;
     let input = LocationInput {
         // A search result is a real file: place its bare path.
         volume_id: request.volume_id.clone().filter(|id| id != SEARCH_RESULTS_VOLUME),

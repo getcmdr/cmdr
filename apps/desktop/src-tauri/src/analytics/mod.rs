@@ -8,6 +8,7 @@
 //! CI, E2E, and capture instance out of production analytics unless explicitly forced for
 //! integration tests.
 
+pub mod command_tally;
 mod config_shape;
 pub mod events;
 pub(crate) mod first_index;

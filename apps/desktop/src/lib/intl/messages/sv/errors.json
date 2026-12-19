@@ -847,7 +847,7 @@
   "@errors.git.notARepo.message": {
     "sourceHash": "736d43c"
   },
-  "errors.git.notARepo.suggestion": "Öppna en mapp inuti en git-klon för att se repo-chippet.",
+  "errors.git.notARepo.suggestion": "Öppna en mapp inuti en git-klon för att se repository-brickan.",
   "@errors.git.notARepo.suggestion": {
     "sourceHash": "f50fd0b"
   },

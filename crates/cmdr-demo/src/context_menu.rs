@@ -267,9 +267,6 @@ impl DemoMenu {
             to: "main".to_string(),
         };
         match click {
-            ContextClick::Command { command_id, .. } => {
-                to_main("execute-command", json!({ "commandId": command_id, "road": "relay" }))
-            }
             ContextClick::RowCommand { command_id, .. } => to_main(
                 "execute-command",
                 json!({ "commandId": command_id, "road": "contextMenu" }),

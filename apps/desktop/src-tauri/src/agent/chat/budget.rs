@@ -35,16 +35,14 @@
 //! floor ("at least this big"), and an unknown model falls back to
 //! [`DEFAULT_PROMPT_TOKEN_BUDGET`] rather than guessing high.
 
-use serde::Serialize;
 use serde_json::Value;
 
 use crate::agent::llm::types::ProviderTag;
 
-/// Rough characters-per-token divisor for every size estimate in the agent: what drives
-/// elision, the elision stub's hint, and each tool's self-cap. A heuristic, not a real
-/// tokenizer, and deliberately the ONE divisor, so the estimates can't disagree with each
-/// other.
-pub const CHARS_PER_TOKEN_ESTIMATE: usize = 4;
+/// The ONE characters-per-token divisor and the size estimates built on it, shared with the
+/// tools' result fitter. They live in `cmdr-agent-tools` so a core-only host fits results the
+/// same way; this is where the agent names them.
+pub use cmdr_agent_tools::{CHARS_PER_TOKEN_ESTIMATE, estimate_serialized_tokens, estimate_tokens_str};
 
 /// The budget for a model we don't recognize, and the floor the tool-result ceiling is
 /// derived from. Conservative on purpose: it must fit a model with a small window, since
@@ -659,23 +657,9 @@ pub fn chat_memory_figure(inputs: BudgetInputs<'_>) -> Result<usize, BudgetRefus
     .map(|resolved| resolved.prompt_tokens)
 }
 
-/// Estimate a string's token size (chars / [`CHARS_PER_TOKEN_ESTIMATE`]).
-pub fn estimate_tokens_str(text: &str) -> usize {
-    text.len().div_ceil(CHARS_PER_TOKEN_ESTIMATE)
-}
-
 /// Estimate a JSON value's token size as the model would read it (serialized form).
 pub fn estimate_tokens_of_value(value: &Value) -> usize {
     estimate_tokens_str(&value.to_string())
-}
-
-/// Estimate what one serializable row costs the model, so a tool can page itself against
-/// [`MAX_TOOL_RESULT_TOKENS`]. A row that fails to serialize (it won't: these are plain
-/// DTOs) counts as free rather than aborting the shaping.
-pub fn estimate_serialized_tokens<T: Serialize>(value: &T) -> usize {
-    serde_json::to_string(value)
-        .map(|json| estimate_tokens_str(&json))
-        .unwrap_or(0)
 }
 
 #[cfg(test)]

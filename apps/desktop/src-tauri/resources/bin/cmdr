@@ -1,9 +1,10 @@
 #!/bin/sh
 # cmdr: show a file or folder in Cmdr, from a terminal.
 #
-# Shipped inside the app at Cmdr.app/Contents/Resources/bin/cmdr and put on PATH either by
-# Homebrew's cask (`binary` stanza) or by the app menu's "Install 'cmdr' command" (a symlink
-# in /usr/local/bin). It makes every path absolute itself, then hands Cmdr one
+# Shipped inside the app at Cmdr.app/Contents/Resources/bin/cmdr. The `cmdr` on PATH is the
+# binary beside it (Contents/Helpers/cmdr, from Homebrew's cask or the app menu's "Install
+# 'cmdr' command"), which runs this script for everything but `cmdr mcp`; older links point
+# here directly. It makes every path absolute itself, then hands Cmdr one
 # `cmdr-cli://open?...` URL through `open -a <this very bundle>`, so the copy of Cmdr that
 # shipped this script is the one that answers.
 #
@@ -24,6 +25,7 @@ PRODUCTION_BUNDLE_ID=com.veszelovszki.cmdr
 usage() {
     cat <<'EOF'
 Usage: cmdr [options] [path ...]
+       cmdr mcp
 
 Show a file or folder in Cmdr. A folder opens in the pane; a file opens the
 folder it's in, with the cursor on it. With no path, Cmdr shows the folder
@@ -38,6 +40,8 @@ Options:
   -h, --help     Show this help
 
 Starts Cmdr if it isn't running.
+
+`cmdr mcp` connects an AI agent to Cmdr: it speaks MCP on stdin and stdout.
 EOF
 }
 
@@ -109,6 +113,18 @@ absolute() {
     fi
     printf '%s\n' "$out"
 }
+
+# `cmdr mcp` belongs to the `cmdr` binary beside this script (Contents/Helpers/cmdr), which
+# hands everything else back here. A link made before the binary shipped points at this
+# script, so it forwards the one verb it doesn't speak.
+if [ "${1:-}" = mcp ]; then
+    bundle=$(find_bundle)
+    if [ -n "$bundle" ] && [ -x "$bundle/Contents/Helpers/cmdr" ]; then
+        exec "$bundle/Contents/Helpers/cmdr" "$@"
+    fi
+    say "this copy of Cmdr has no 'cmdr mcp' yet. Update Cmdr, then try again."
+    exit 1
+fi
 
 pane=
 new_tab=

@@ -46,6 +46,7 @@ async fn compress_with(src_root: &Path, selection: Vec<PathBuf>, dest: &Path, se
             None,
             cmdr_operation_log::types::Initiator::User,
             OsJunkFiles::Include,
+            None,
         )
         .await
         .expect("start compress");

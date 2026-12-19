@@ -273,6 +273,52 @@ async fn stop_ends_a_model_call_that_never_answers() {
     }
 }
 
+/// A content read and a memory write a turn made land in the activity view's table, with the
+/// turn's trigger and where the read's text went; a plain listing doesn't (`agent::activity`).
+#[tokio::test]
+async fn a_turns_reads_and_memory_writes_reach_the_activity_view() {
+    let conn = migrated_conn();
+    let id = conversation(&conn);
+    let llm = ProgrammableLlm::new(vec![
+        Program::Tools {
+            calls: vec![
+                (ToolId::InspectFile, json!({ "paths": ["/tmp/test/a.txt"] })),
+                (
+                    ToolId::MemoryWrite,
+                    json!({ "path": "AGENTS.md", "content": "likes tidy folders" }),
+                ),
+                (ToolId::ListVolumes, json!({})),
+            ],
+            usage: AgentUsage::default(),
+        },
+        Program::Answer {
+            chunks: vec!["done".to_string()],
+            usage: AgentUsage::default(),
+        },
+    ]);
+    let (tx, _rx) = unbounded_channel();
+    let mut turn_params = params(id, Some("go"));
+    turn_params.origin = TurnOrigin::Wake;
+    run_turn(
+        &llm,
+        &OkDispatcher,
+        &conn,
+        &[],
+        &turn_params,
+        &tx,
+        &CancellationToken::new(),
+    )
+    .await;
+
+    let rows = store::activity::activity_before(&conn, None, &store::activity::ActivityRowFilter::default(), 10)
+        .expect("activity");
+    let kinds: Vec<_> = rows.iter().map(|row| row.kind).collect();
+    use crate::agent::types::{ActivityKind, ActivityTrigger};
+    assert_eq!(kinds, [ActivityKind::MemoryWrite, ActivityKind::FileRead]);
+    assert!(rows.iter().all(|row| row.trigger == Some(ActivityTrigger::Wake)));
+    assert!(rows.iter().all(|row| row.conversation_id == Some(id)));
+}
+
 #[tokio::test]
 async fn every_call_hears_the_origin_its_caller_stated() {
     // The gate reads the origin the CALLER states, never one inferred from the opener: here a

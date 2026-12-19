@@ -1,44 +1,6 @@
-//! Queue tool schema.
+//! The queue-adjacent tools' schemas (`queue` itself is `cmdr_agent_tools::schemas::queue`).
 
 use serde_json::{Value, json};
-
-pub fn queue_schema() -> Value {
-    json!({
-        "type": "object",
-        "properties": {
-            "action": {
-                "type": "string",
-                "enum": ["pause", "resume", "cancel", "continue_without_gone", "skip_locked", "pause_all", "resume_all"],
-                "description": "pause | resume | cancel | continue_without_gone | skip_locked | pause_all | resume_all. pause acts on a running operation; a queued one isn't touching a device yet, so pausing it is refused rather than silently ignored. cancel keeps what's already written. continue_without_gone answers an operation's pendingSourcesGone question by carrying on with the sources still there (cancel is the other answer). skip_locked answers a move's pendingLockedSources question by leaving the Locked items where they are and moving the rest (cancel is another answer)."
-            },
-            "operationId": {
-                "type": "string",
-                "description": "Operation to act on (required for pause / resume / cancel / continue_without_gone / skip_locked unless operationIds is given). See cmdr://state operations."
-            },
-            "operationIds": {
-                "type": "array",
-                "items": { "type": "string" },
-                "description": "For cancel only: several operations to cancel at once."
-            }
-        },
-        "required": ["action"],
-        "additionalProperties": false
-    })
-}
-
-pub fn queue_move_locked_schema() -> Value {
-    json!({
-        "type": "object",
-        "properties": {
-            "operationId": {
-                "type": "string",
-                "description": "The move parked on a pendingLockedSources question. See cmdr://state operations."
-            }
-        },
-        "required": ["operationId"],
-        "additionalProperties": false
-    })
-}
 
 pub fn resolve_conflict_schema() -> Value {
     json!({

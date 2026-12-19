@@ -18,6 +18,7 @@ import { openAcknowledgements } from '#lib/licensing/acknowledgements-trigger.sv
 import { openWhatsNew } from '#lib/whats-new/whats-new-trigger.svelte.js'
 import { openOperationLog } from '#lib/operation-log/operation-log-trigger.svelte.js'
 import { openSuggestedOps } from '#lib/suggested-ops/suggested-ops-trigger.svelte.js'
+import { openActivityWindow } from '#lib/activity/activity-window.js'
 import { openNewChat, openOrFocusRail } from '#lib/ask-cmdr/ask-cmdr-trigger.svelte.js'
 import { runMenuTriggeredCheck } from '#lib/updates/updater.svelte.js'
 import { toggleCliCommand } from '#lib/cli-command/toggle-cli-command.js'
@@ -100,6 +101,10 @@ export const appDialogHandlers = {
 
   'suggestedOps.show': () => {
     detached(openSuggestedOps())
+  },
+
+  'activity.show': () => {
+    detached(openActivityWindow())
   },
 
   'askCmdr.toggle': () => {

@@ -84,6 +84,8 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
 - **`StatusGlyph.svelte`**: `InfoTip`'s non-interactive twin: a 12px glyph marking a condition on the thing beside it,
   its one sentence serving as both accessible name and tooltip
 - **`SectionCard.svelte`**: macOS-style grouped card with optional label above; used for Debug/Settings groupings
+- **`WindowEmptyState.svelte`**: a child window's whole-list empty state (queue, AI activity): glyph, title, body, and
+  an optional action; `role="status"` for a refused read. `docs/design-system.md` § Empty states
 - **`ToggleGroup.svelte`**: Generic segmented-control primitive: tabs ARIA shape or Ark toggle-group ARIA shape
 - **`Switch.svelte`**: Presentational Ark `Switch`: the track-and-thumb on/off control; `SettingSwitch` wraps it
 - **`Slider.svelte`**: Presentational Ark `Slider`: single-thumb track with ticks, snapping, a readout, and end labels;

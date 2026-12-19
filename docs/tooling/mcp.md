@@ -4,9 +4,11 @@ Two MCP servers are available when the app is running via `pnpm dev`.
 
 ## Servers
 
-- **cmdr** (Cmdr MCP HTTP server): High-level app control: navigation, file operations, search, dialogs, state
-  inspection. This is the primary way to test and interact with the running app. Architecture docs:
-  `src-tauri/src/mcp/CLAUDE.md` (the transport) and `src-tauri/src/tools/CLAUDE.md` (the tools).
+- **cmdr** (Cmdr MCP server): High-level app control: navigation, file operations, search, dialogs, state inspection.
+  This is the primary way to test and interact with the running app. Two doors to one handler: the agent socket (every
+  build; what `cmdr mcp` forwards to, see § Connecting with `cmdr mcp`) and HTTP on loopback (debug and `playwright-e2e`
+  builds only, what `scripts/mcp-call.sh`, the E2E harness, and `mcp-slim` use). A release build has no HTTP door.
+  Architecture docs: `src-tauri/src/mcp/CLAUDE.md` (the transport) and `src-tauri/src/tools/CLAUDE.md` (the tools).
 - **tauri** (`tauri-plugin-mcp-bridge` WebSocket bridge): Low-level Tauri access: screenshots, DOM inspection, JS
   execution, IPC calls. Use for visual verification and UI automation.
 
@@ -20,6 +22,21 @@ Off direct mode a client refuses the `DevOnly` tools (`dialog_confirm`, `resolve
 `Sensitive` tool shows a person a question. To drive a dev app fully, start it with `CMDR_MCP_DIRECT_MODE=1 pnpm dev`.
 An E2E or capture run has it on by itself. Only debug and `playwright-e2e` builds honor either; a release build never
 has direct mode. `apps/desktop/src-tauri/src/tools/DETAILS.md` § Direct mode.
+
+## Connecting with `cmdr mcp`
+
+How users' agents connect, and the one door a release build has. The agent's whole config is the command:
+
+```json
+{ "mcpServers": { "cmdr": { "command": "cmdr", "args": ["mcp"] } } }
+```
+
+`cmdr` is `Cmdr.app/Contents/Helpers/cmdr`, put on PATH by the Homebrew cask or the app menu's "Install “cmdr” command";
+a GUI agent whose PATH lacks it takes the full path. It forwards stdio to `<data_dir>/agent-socket/cmdr.sock` (a named
+pipe on Windows), starts Cmdr with no window when nothing listens, and answers with a typed `data.reason` when it can't
+(`crates/cmdr-cli/DETAILS.md`). A socket caller always gets the off-direct-mode rule, in every build. To try it against
+a dev build: `cargo build -p cmdr-cli`, then point it at the instance with
+`CMDR_DATA_DIR=<data_dir> target/debug/cmdr-cli mcp` (outside a bundle it can't start Cmdr, so start the app first).
 
 ## Port discovery
 

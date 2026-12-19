@@ -23,7 +23,8 @@ The full text of each, with its why: DETAILS § "Must-knows, in full".
 - **The intent's writers are `IntentCell`'s.** Cancel keeps copied files; Rollback VERIFIES before each destructive act
   (❌ never a batch); cancel beats Pause. A wind-down reversal sees its op only as a `WindDown`.
 - **A loop parks where it checks cancel** (`stop_or_park_*`, a scan's `ScanPause`), ❌ never hand-rolled. Parking on a
-  PERSON owes the `human_wait.rs` clock AND `announce_human_wait`.
+  PERSON owes the `human_wait.rs` clock AND `announce_human_wait`, and answers itself when `state.answers` is set (an
+  agent's start: DETAILS § "An agent's write").
 - **`write-conflict` takes an `ArmedConflict`**; ❌ the dispatch mutex never spans a write; ❌ never fuse
   `AlreadyResolved`, `StaleAnswer`, or `NoPendingConflict`.
 - **Crossing types takes a person's consent, per SHAPE** (`conflict::resolution_for_clash`); ❌ never reduce a

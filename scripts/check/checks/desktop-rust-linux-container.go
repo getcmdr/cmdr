@@ -179,15 +179,25 @@ type linuxContainer struct {
 	TargetVolume string
 	// Built is how long the image build took, zero when the image was already there.
 	Built time.Duration
+	// SeedNote says how this run seeded the target volume (`seedLinuxTargetVolume`), empty
+	// when the volume was already there or there was nothing to seed from.
+	SeedNote string
 }
 
 // buildNote is the suffix a lane's result message carries when this run paid for the
-// image, so a slow run explains itself.
+// image or seeded the target volume, so a slow (or cold) first run explains itself.
 func (c linuxContainer) buildNote() string {
-	if c.Built == 0 {
+	var notes []string
+	if c.Built != 0 {
+		notes = append(notes, fmt.Sprintf("built %s in %s", c.Image, c.Built.Round(time.Second)))
+	}
+	if c.SeedNote != "" {
+		notes = append(notes, c.SeedNote)
+	}
+	if len(notes) == 0 {
 		return ""
 	}
-	return fmt.Sprintf(" (built %s in %s)", c.Image, c.Built.Round(time.Second))
+	return " (" + strings.Join(notes, "; ") + ")"
 }
 
 // runArgs is the `docker run` flags the container needs: the repo, both cache volumes,
@@ -295,7 +305,7 @@ func prepareLinuxContainer(rootDir string) (linuxContainer, error) {
 		pruneLinuxImages(c.Image)
 	}
 
-	if err := ensureLinuxVolumes(rootDir, c.TargetVolume); err != nil {
+	if c.SeedNote, err = ensureLinuxVolumes(rootDir, c.Image, channel); err != nil {
 		return linuxContainer{}, err
 	}
 	return c, nil
@@ -341,16 +351,29 @@ func LinuxImageTags() []string {
 }
 
 // ensureLinuxVolumes creates both cache volumes, labelling the per-checkout one, then
-// drops this checkout's target volumes of other toolchains.
-func ensureLinuxVolumes(rootDir, targetVolume string) error {
+// drops this checkout's target volumes of other toolchains. A worktree's target volume is
+// born here, on its first Linux lane run, seeded from the main clone's when that exists
+// (`seedLinuxTargetVolume`). Nothing creates it at worktree creation, so a worktree that
+// never runs a Linux lane costs no volume. Returns the seed's note for the lane's message.
+func ensureLinuxVolumes(rootDir, image, channel string) (string, error) {
+	targetVolume := LinuxTargetVolume(rootDir, channel)
+	unlock, err := lockLinuxTargetVolume(targetVolume)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	seedNote := ""
+	if !LinuxVolumeExists(targetVolume) {
+		seedNote = seedLinuxTargetVolume(rootDir, image, channel)
+	}
 	if err := CreateLinuxTargetVolume(rootDir, targetVolume); err != nil {
-		return err
+		return "", err
 	}
 	if out, err := RunCommand(exec.Command("docker", "volume", "create", linuxCargoHomeVolume), true); err != nil {
-		return fmt.Errorf("creating the cargo home volume %s failed\n%s", linuxCargoHomeVolume, indentOutput(out))
+		return "", fmt.Errorf("creating the cargo home volume %s failed\n%s", linuxCargoHomeVolume, indentOutput(out))
 	}
 	DropStaleLinuxTargetVolumes(rootDir, targetVolume)
-	return nil
+	return seedNote, nil
 }
 
 // CreateLinuxTargetVolume creates a checkout's target volume with the labels the reapers

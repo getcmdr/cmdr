@@ -29,6 +29,12 @@ impl Listings {
         self.inner.list_directory_end(id.as_str());
     }
 
+    /// Ends every listing (each read in flight cancelled first), for a frontend that went away
+    /// whole and will never send its panes' ends. Returns how many it ended.
+    pub fn end_all(&self) -> usize {
+        self.inner.end_all_listings()
+    }
+
     /// The panes' heartbeat: stamps every listing in `ids` as still on screen
     /// and returns the ones the engine no longer holds, which the pane re-lists.
     pub fn keep_alive(&self, ids: &[ListingId]) -> Vec<ListingId> {

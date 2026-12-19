@@ -206,6 +206,8 @@ export type McpServerOutcome =
   | { kind: 'running'; port: number }
   | { kind: 'stopped' }
   | { kind: 'portInUse'; requested: number }
+  /** On, on the agent socket only: this build has no HTTP door, so there's no port. */
+  | { kind: 'socketOnly' }
 
 /**
  * Starts or stops the MCP server. Pass the current port so it binds correctly on enable.
@@ -231,6 +233,12 @@ export const getMcpRunning = forwardIpc(() => commands.getMcpRunning)
 
 /** Returns the port the MCP server is actually listening on, or null if not running. */
 export const getMcpPort = forwardIpc(() => commands.getMcpPort)
+
+/**
+ * Whether this build carries the MCP server's HTTP door (debug and E2E builds). Release builds
+ * serve agents on the local socket alone (`cmdr mcp`), so there's no port to show or pick.
+ */
+export const getMcpHttpDoor = forwardIpc(() => commands.getMcpHttpDoor)
 
 // ============================================================================
 // Indexing commands

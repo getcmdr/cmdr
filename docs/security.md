@@ -282,7 +282,8 @@ backup privilege, unaudited by default. Mechanism and why the DACL holds nothing
 "Private files". The files:
 
 - **`mcp.token`** (the MCP bearer token) and **`mcp.port`**, in the data dir
-  (`apps/desktop/src-tauri/src/mcp/port_file.rs`).
+  (`apps/desktop/src-tauri/src/mcp/port_file.rs`). Debug and `playwright-e2e` builds only: a release build has no HTTP
+  door.
 - **`secrets.json`**, the plain secret store of dev and E2E builds, and **`credentials.enc`**, Linux's encrypted
   fallback (`apps/desktop/src-tauri/src/secrets/CLAUDE.md`).
 - **The error-report preview** (`report-preview/<ERR-id>.txt`) and a **saved error report**
@@ -470,6 +471,29 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
 - **Chats and optional call logs stay local.** Conversations live in a local `main.db`; the optional LLM call log writes
   to a local folder and is never transmitted.
 
+## The agent socket
+
+How an outside agent reaches Cmdr in a release build: the bundled `cmdr mcp` forwards MCP from the agent's stdio to a
+local socket. There's no port, no token on disk, and no web page can reach it. Mechanism:
+`apps/desktop/src-tauri/src/mcp/DETAILS.md` § The agent socket; the binary: `crates/cmdr-cli/DETAILS.md`.
+
+- **Who can connect**: the socket sits in `<data_dir>/agent-socket/`, made `0700` (and refused when another user owns
+  it), the socket itself `0600`. On Windows a named pipe with an owner-only DACL, remote clients refused, and
+  `first_pipe_instance`, so a squatted name stops Cmdr listening rather than splitting traffic; `cmdr` also checks the
+  pipe's server runs as its own user. Any process running as the user can connect: that's the threat model's same-user
+  scope.
+- **Who did connect**: read from the kernel at accept, never by pid alone. On macOS the peer's audit token is pinned and
+  compared after every read, and a read from a changed peer is taken back before `rmcp` sees it, closing the connection
+  (an `exec` bumps the token's pid version). The peer is checked against our own `cmdr`'s code requirement, and the
+  agent (its parent) gets an identity level: signed app, command line, or unknown. On Windows the client process is
+  opened at accept and held, its parent's Authenticode signer read; on Linux the pidfd and `/proc/<pid>/exe`. Evidence:
+  `docs/notes/agent-access/socket-peer-identity-macos.md`, `socket-peer-identity-windows-linux.md`.
+- **What it may do**: today's rule for an outside client off direct mode, whatever the environment says: a person
+  confirms anything `Sensitive`, and content reads refuse. The identity level is recorded and logged for grants
+  (getcmdr/cmdr#1994), which will decide by it.
+- **Release builds drop the HTTP door** (`mcp::HTTP_DOOR`): the only TCP bind refuses, and `mcp.port` / `mcp.token` are
+  never written. Debug and `playwright-e2e` builds keep it for our own tooling.
+
 ## MCP direct mode
 
 Direct mode lets an outside MCP client use the tools that go past a person. A release build never has it: there's no
@@ -477,9 +501,9 @@ setting, and nothing in the environment, `settings.json`, or the Keychain turns 
 builds honor it, during an E2E run or when `CMDR_MCP_DIRECT_MODE=1` asks, so tests and an agent driving a dev build
 reach everything. The agent never gets it. The mechanism: `apps/desktop/src-tauri/src/tools/DETAILS.md` § Direct mode.
 
-- **In a release build, the token gets a client in and little past a person.** It can work the app, open the dialogs a
-  person confirms, and read Cmdr's own views, and a person answers before anything `Sensitive`. It can't read file
-  contents or memory, or call a `DevOnly` tool such as `dialog_confirm`, so it can't confirm anything for the person.
+- **In a release build, a socket caller gets little past a person.** It can work the app, open the dialogs a person
+  confirms, and read Cmdr's own views, and a person answers before anything `Sensitive`. It can't read file contents or
+  memory, or call a `DevOnly` tool such as `dialog_confirm`, so it can't confirm anything for the person.
 - **In a dev or test build with direct mode on**, those all open, and each successful content read lands in the security
   log by tool, never by path.
 

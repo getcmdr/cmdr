@@ -429,6 +429,19 @@
   --color-sync-to-right: #1b6e2a;
   --color-sync-to-left: #1d4ed8;
 
+  /* === AI activity kinds ===
+     * One hue per row kind in the AI activity window (`#lib/activity/`), so a long list scans by
+     * color as well as by glyph: a read blue, a note purple, a quiet check teal, a suggestion
+     * green, a file change amber, an access event rose. The glyph and title carry the meaning
+     * too, so color is never the only signal. Text-strength (AA, 4.5:1) on the window's glass
+     * in both modes, which is above the 3:1 a glyph needs. */
+  --color-activity-read: #1a5fb4;
+  --color-activity-memory: #7b3fb0;
+  --color-activity-quiet: #0a6670;
+  --color-activity-proposal: #2c6e1f;
+  --color-activity-file-change: #7d5a00;
+  --color-activity-security: #a1335c;
+
   /* === Server glyph ===
      * The SMB server row's filled monitor (`network:server-smb`, `#lib/glyph-icons.ts`): its edge
      * in the accent, its screen the same color at reduced opacity. Light mode takes the
@@ -1113,6 +1126,14 @@
     /* Copy direction (see light mode): lighter, still AA on the pressed chip's accent tint. */
     --color-sync-to-right: #7cc883;
     --color-sync-to-left: #7cb4fa;
+
+    /* AI activity kinds (see light mode): lighter takes of the same hues, AA on the dark glass. */
+    --color-activity-read: #8cc4ff;
+    --color-activity-memory: #cfa6f2;
+    --color-activity-quiet: #7fd8e3;
+    --color-activity-proposal: #93d886;
+    --color-activity-file-change: #f2cd57;
+    --color-activity-security: #f5a0c4;
 
     /* Server glyph (see light mode): the raw accent clears 3:1 on the dark surfaces. */
     --color-server-icon: var(--color-accent);

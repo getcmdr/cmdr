@@ -252,7 +252,7 @@ fn the_destination_volume_is_named_even_before_anyone_connects_it() {
 #[test]
 fn a_re_addressed_destination_is_named_as_the_volume_written_to() {
     use crate::location::resolve::{IndexSources, VolumeFact};
-    use crate::location::share_identity::ShareIdentity;
+    use crate::location::share_identity;
     use crate::network::server_guid::GuidProof;
     use crate::tools::resources::volumes::VolumeKind;
 
@@ -265,7 +265,7 @@ fn a_re_addressed_destination_is_named_as_the_volume_written_to() {
         connection_state: None,
         earlier_roots: Vec::new(),
         index: IndexSources::none(id),
-        share: Some(ShareIdentity::new(
+        share: Some(share_identity::from_stored(
             Some(("6ba7b810-9dad-11d1-80b4-00c04fd430c8", GuidProof::Authenticated)),
             "testshare",
             Some("test_user_3"),

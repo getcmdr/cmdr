@@ -1310,8 +1310,8 @@ panel / alpha dialog / MCP tools. Two kinds of caller open their own short-lived
 `query.rs` (business logic — filtering, paging, dir-path resolution — lives there, never in the callers): the FE IPC
 surface is three thin pass-throughs (`commands/operation_log.rs`): `get_recent_operation_log_entries(limit, offset)`,
 `get_operation_log_detail(operation_id, item_limit, item_offset)`, and `get_operation_log_tree(operation_id, request)`
-(§ "The tree view"); the MCP `operations_list` / `operations_get` handlers (`tools/actions/operation_log.rs`) do the
-same off the MCP task.
+(§ "The tree view"); the MCP `operations_list` / `operations_get` handlers (`crates/cmdr-agent-tools/src/jobs/log.rs`)
+do the same off the MCP task, on a connection the host's `OperationLogReads` seam opens.
 
 - **A rollback is never listed as its own operation**: the feed and search take `rolls_back_op_id IS NULL`, and the
   original carries the state and the running reversal's id (§ "No rollback of a rollback").
@@ -1680,7 +1680,9 @@ view"), whose request, answer, and selection vocabulary both hosts pass through,
 (`rollback_operation_with_selection`, `execute_rollback_with_selection`, `SelectionRefusal`; § "Streaming + ordering"),
 and raised by two for where an item landed (`query::landed_at` and its answer `LandedAt`; § "Where an item landed"): no
 other read answers by an item's DESTINATION, and the rule that keeps the answer honest (a row speaks only for the node
-it recorded) sits beside the schema that stores the node, where a host reading raw rows would have to re-derive it
+it recorded) sits beside the schema that stores the node, where a host reading raw rows would have to re-derive it, and
+raised by one for the app's activity view (`query::operations_started_by`): a keyset feed over several initiators, which
+neither the offset-paged recent feed nor the single-initiator, end-ordered search answers
 (`scripts/check/checks/index-crate-isolation-ceilings.go`). A helper only this crate's tests call stays `#[cfg(test)]`
 (`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count promises nothing to no
 caller. By module:
@@ -1692,7 +1694,8 @@ caller. By module:
   the IPC commands, the MCP tools, the dump tool, and the planner's app-side cells use.
 - **`query`**: the paged history read and indexed name search behind the IPC commands and MCP tools, the item tree's
   backfill job and the registry the hosts drive (§ "Tree summary"), its window (`operation_tree`) with its wire types (§
-  "The tree view"), and `landed_at` with its answer (§ "Where an item landed").
+  "The tree view"), `landed_at` with its answer (§ "Where an item landed"), and `operations_started_by`, the activity
+  view's keyset feed of the agents' operations.
 - **`writer`** and **`capture`**: the writer thread and the journal the write engine records through.
 - **`types`**: the typed classification tokens, which cross IPC, and `OperationId` (with its `as_str`, and a
   `Borrow<str>` so an id-keyed map answers a wire row's text), which the journal API and the write engine's public verbs

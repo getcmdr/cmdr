@@ -13,6 +13,9 @@ use super::routes::{
 };
 use super::{NoPersonWait, PersonWait};
 
+/// `trashItemAtURL` reports where each item landed (`reversibility.rs`).
+pub(crate) const REPORTS_WHERE_IT_LANDS: bool = true;
+
 mod carbon;
 mod finder;
 mod provider_trash;

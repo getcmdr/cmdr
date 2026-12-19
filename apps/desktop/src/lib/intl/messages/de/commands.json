@@ -1532,6 +1532,14 @@
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "5468fcf"
   },
+  "commands.activityShow.label": "KI-Aktivität",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "Zeigt, was Ask Cmdr und andere KI-Apps gelesen, vorgeschlagen und geändert haben",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
+  },
   "commands.helpViewDebugLog.label": "Debug-Protokoll ansehen",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"

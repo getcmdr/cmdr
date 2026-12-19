@@ -9,7 +9,7 @@
  * pass while a button opened nothing.
  *
  * Dialogs that take callbacks only (`about`, `license`, `commercial-reminder`,
- * `connect-to-server`, `mtp-permission`) have no fixture data and aren't here.
+ * `connect-to-server`, `mtp-permission`, `background-close`) have no fixture data and aren't here.
  *
  * The disk-backed records (`./disk`) hold BUILDERS rather than data: their props
  * come from the real fixture directory the dev-only Rust command creates, so the

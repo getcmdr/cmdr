@@ -1,0 +1,82 @@
+{
+  "activity.gap": "{count, plural, one {Cmdr no pudo abrir {stores} hace un momento, así que a la lista de abajo le faltan entradas.} many {Cmdr no pudo abrir {stores} hace un momento, así que a la lista de abajo le faltan entradas.} other {Cmdr no pudo abrir {stores} hace un momento, así que a la lista de abajo le faltan entradas.}}",
+  "@activity.gap": {
+    "sourceHash": "b5bd717"
+  },
+  "activity.loadProblem": "Cmdr no pudo cargar la actividad hace un momento.",
+  "@activity.loadProblem": {
+    "sourceHash": "fe5b172"
+  },
+  "activity.read.title": "Se miró dentro de los archivos",
+  "@activity.read.title": {
+    "sourceHash": "ec8291e"
+  },
+  "activity.memory.title": "Se actualizaron las notas de la IA",
+  "@activity.memory.title": {
+    "sourceHash": "70a8a48"
+  },
+  "activity.reach.cloudProvider": "Tu proveedor de IA en la nube vio el texto",
+  "@activity.reach.cloudProvider": {
+    "sourceHash": "040876d"
+  },
+  "activity.reach.localModel": "El texto se quedó en esta computadora",
+  "@activity.reach.localModel": {
+    "sourceHash": "b4156e4"
+  },
+  "activity.reach.outsideClient": "El texto fue a la app de IA que lo pidió",
+  "@activity.reach.outsideClient": {
+    "sourceHash": "1e2ced2"
+  },
+  "activity.reach.noText": "Ningún texto de los archivos salió de Cmdr",
+  "@activity.reach.noText": {
+    "sourceHash": "5b0c0c0"
+  },
+  "activity.quietWake.title": "Se echó un vistazo, sin nada que sugerir",
+  "@activity.quietWake.title": {
+    "sourceHash": "a2cdb78"
+  },
+  "activity.security.consentGiven": "Se activó la IA en la nube",
+  "@activity.security.consentGiven": {
+    "sourceHash": "c3dba78"
+  },
+  "activity.security.consentWithdrawn": "Se desactivó la IA en la nube",
+  "@activity.security.consentWithdrawn": {
+    "sourceHash": "60c4a69"
+  },
+  "activity.security.mcpOn": "Se activó el servidor MCP",
+  "@activity.security.mcpOn": {
+    "sourceHash": "f0e1a4a"
+  },
+  "activity.security.mcpOff": "Se desactivó el servidor MCP",
+  "@activity.security.mcpOff": {
+    "sourceHash": "7921183"
+  },
+  "activity.security.atLaunch": "Al iniciarse Cmdr, según la opción que guardaste",
+  "@activity.security.atLaunch": {
+    "sourceHash": "1a590e9"
+  },
+  "activity.security.contentRead": "Se leyó el contenido de un archivo por MCP",
+  "@activity.security.contentRead": {
+    "sourceHash": "79c3c95"
+  },
+  "activity.security.rejectionsStarted": "Se empezaron a rechazar las solicitudes de una app",
+  "@activity.security.rejectionsStarted": {
+    "sourceHash": "bfbded6"
+  },
+  "activity.security.rejectionsEnded": "{count, plural, one {Se rechazó {countText} solicitud de una app} many {Se rechazaron {countText} solicitudes de una app} other {Se rechazaron {countText} solicitudes de una app}}",
+  "@activity.security.rejectionsEnded": {
+    "sourceHash": "13ad1ba"
+  },
+  "activity.security.rejectionReason": "{reason, select, missingToken {No envió ninguna clave de acceso} wrongToken {Envió una clave de acceso incorrecta} noTokenConfigured {Cmdr aún no tiene ninguna clave de acceso configurada} foreignOrigin {Venía de una página web} other {No tenía permiso para entrar}}",
+  "@activity.security.rejectionReason": {
+    "sourceHash": "3aa9a14"
+  },
+  "activity.security.refusalsStarted": "Se empezó a denegar la lectura de archivos protegidos",
+  "@activity.security.refusalsStarted": {
+    "sourceHash": "5af6107"
+  },
+  "activity.security.refusalsEnded": "{count, plural, one {Se denegó {countText} lectura de archivos protegidos} many {Se denegaron {countText} lecturas de archivos protegidos} other {Se denegaron {countText} lecturas de archivos protegidos}}",
+  "@activity.security.refusalsEnded": {
+    "sourceHash": "1474925"
+  }
+}

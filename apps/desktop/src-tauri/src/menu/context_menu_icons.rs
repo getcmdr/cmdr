@@ -148,7 +148,8 @@ struct ImageRun {
 fn image_runs(info: &FileContextInfo) -> Vec<ImageRun> {
     let symbols = FILE_CONTEXT_ICONS.iter().map(|&(id, symbol)| ImageRun {
         host: RunHost::Menu,
-        items: vec![(id.to_string(), Some(ItemImage::Symbol(symbol)))],
+        // The id the row is built with: a bar command's row carries the right-click prefix.
+        items: vec![(cmdr_menu::context::row_id(id), Some(ItemImage::Symbol(symbol)))],
         dimmed_label: None,
     });
     let logos = info

@@ -41,11 +41,11 @@ pointers match them by prefix); values write the catalog's `’`. Voice and the 
   `Modification de l’archive {destination}` dodges the elision. until you answer → `tant que vous n’avez pas répondu`.
 - `commands.queueShow.label` is the bare window name. `queueTooltip` keeps `transfert` (it describes one); `queuedToast`
   refers back in the feminine.
-- Dismiss all → `Tout ignorer`, colliding with Skip all: accepted, they never share a surface.
+- Dismiss all → `Tout ignorer`, like Skip all: fine, they never share a surface.
 - Tooltip `{label} de {N} éléments vers …`: `de` keeps the noun from reading as an imperative; optional parts keep their
   leading space inside their branch. Screen-reader percent → `pour cent`.
 - Empty-queue button → `En arrière-plan` (MS, DC): bare `Arrière-plan` is a wallpaper, and `Passer en arrière-plan`
-  wraps the 580 px row. Its aria ends in the label (WCAG 2.5.3).
+  wraps the 580 px row.
 
 ## Double-clic sur l'arrière-plan du panneau (`fileExplorer.doubleClickHint.*`, `settings.behavior.doubleClickPaneNavigatesToParent.*`, `settings.behavior.doubleClickOnPaneNotificationSeen.*`, `fileExplorer.breadcrumb.navigateTooltip`)
 
@@ -80,8 +80,8 @@ pointers match them by prefix); values write the catalog's `’`. Voice and the 
 
 ## Ask Cmdr (`askCmdr.*`, `settings.askCmdr.*`, `settings.advanced.logLlmCalls.*`, `commands.askCmdrToggle.*`, `suggestedOps.*`, `commands.suggestedOpsShow.*`, `errors.listing.deviceReconnecting.*`, `navigation.driveIndex.tooltipCoalesced*`)
 
-- Tool lines: verbal noun / `A <participe> …`, no pronoun, outcomes too. Pairs beat stem symmetry (`Recherche…` /
-  `A cherché…`). Inserts take a type noun (`du dossier {name}`).
+- Tool lines: verbal noun / `A <participe> …`, no pronoun, outcomes too (`Recherche…` / `A cherché…`). Inserts take a
+  type noun (`du dossier {name}`).
 - `renameReview.expired` keeps the brand (`Demandez à Cmdr…`).
 - rotate (through a cycle) → `permuter`; `faire pivoter` is images.
 - "This can't be undone" → `Cette opération est irréversible` (Finder). reason → `raison` (`motif` is a pattern).
@@ -114,9 +114,8 @@ pointers match them by prefix); values write the catalog's `’`. Voice and the 
 
 ## Le dialogue d'incident (`crashReporter.dialog.*`, `settings.updates.crashReports.description`)
 
-- `a quitté inopinément` over the unattested `s’est fermé de façon inattendue`. kept running →
-  `a continué son exécution` (AppKit) over `a continué de fonctionner` (compatibility sense) and `est resté ouvert` (a
-  window).
+- `a quitté inopinément` (attested). kept running → `a continué son exécution` (AppKit); `a continué de fonctionner` is
+  compatibility, `est resté ouvert` a window.
 - `.keptRunning` holds no closing word; `.unknown` asserts neither. The setting's label keeps
   `Envoyer les rapports d’incident`.
 
@@ -126,8 +125,7 @@ pointers match them by prefix); values write the catalog's `’`. Voice and the 
 - Signing in to an app follows Apple's `Se connecter à`, never as a participle on the reader: an action or the session.
 - macOS fallback: `la connexion réseau SMB native de macOS` (MS); "for most connections" → `dans la plupart des cas` (no
   fourth `connexion`).
-- Share not on the server: retrying can't help, so nothing temporary. In the toast, `qui` binds to `ce partage` (`il`
-  could be `{server}`).
+- Share not on the server: nothing temporary (retrying can't help). The toast's `qui` binds to `ce partage`.
 - require → `exiger` (macOS); in prose `l’option « … » est activée dans Cmdr`.
 
 ## Transferts à l'arrêt et déplacements incomplets (`transferProgress.stall*`, `transferProgress.close`, `errors.write.deviceDisconnected.*`, `errors.write.moveNotConfirmed.*`, `errors.write.sourceNotRemoved.*`, `errors.write.permissionDenied.*`, `errors.write.deletePending.message`, `fileOperations.leftovers.*`)
@@ -165,9 +163,9 @@ pointers match them by prefix); values write the catalog's `’`. Voice and the 
 - Both `rollBackRest` keys identical. `dans {folder}`, or the folder seems deleted.
 - Confirm: carries on → `continuera` (`reprendre` is resume); `Arrêter et …`, never `Annuler`. Undoing a move deletes
   nothing: `remettre en place`.
-- Interrupted: `reason.*` reuse `askCmdr.renameUndo.skipReason.*`; `élément` in both families. Totality → `tout` and the
-  count after a colon. `Retour en arrière arrêté après …` over `Cmdr s’est arrêté` (quitting); `en place` means put
-  back, so `ce qui n’a pas bougé`. Retry `la prochaine fois qu’il se connectera à cet endroit`.
+- Interrupted: `reason.*` reuse `askCmdr.renameUndo.skipReason.*`; `élément` in both. Totality → `tout`, count after a
+  colon. `Retour en arrière arrêté après …` (`Cmdr s’est arrêté` is quitting); `ce qui n’a pas bougé` (`en place` is put
+  back). Retry `la prochaine fois qu’il se connectera à cet endroit`.
 
 ## Renommage et création (`fileExplorer.rename.*`, `fileOperations.newEntry.stillCreating`, `fileExplorer.clipboard.stillPasting`, `fileOperations.validation.nameNotUsable`, `errors.mutation.*`, `errors.volume.*`)
 
@@ -188,8 +186,8 @@ pointers match them by prefix); values write the catalog's `’`. Voice and the 
   suggest retrying (a permission refusal repeats); `suggestion.other` names `Détails techniques`; the badge quote is
   `onboarding.fdaBadge.label` verbatim.
 - Online-only: `en ligne uniquement` (Finder, tentative). Keep all four facts: trashing would download first, so only
-  deleting the whole selection is offered, which leaves NO copy in the trash (don't soften), plus the ways out.
-  available offline → `disponibles hors connexion`, never `hors ligne`.
+  deleting it all is offered, leaving NO copy in the trash (don't soften), plus the ways out. available offline →
+  `disponibles hors connexion`.
 
 ## Éjection et déconnexion refusées (`errors.eject.*`)
 
@@ -292,8 +290,8 @@ pointers match them by prefix); values write the catalog's `’`. Voice and the 
 
 ## La pastille « accès complet au disque » (`onboarding.fdaBadge.*`)
 
-- `Pas d’accès complet au disque` (calmer than `Aucun accès`; = `onboarding.stepAi.bannerTitle.denied`). The aria starts
-  with the label; the tooltip has no `obligé` agreeing with the reader.
+- `Pas d’accès complet au disque` (calmer than `Aucun accès`; = `onboarding.stepAi.bannerTitle.denied`). The tooltip has
+  no `obligé` agreeing with the reader.
 
 ## Le téléphone Android (`adb.*`, `settings.adb.*`, `settings.section.adb`, `settings.behavior.adbHintDismissed.*`)
 
@@ -309,7 +307,7 @@ pointers match them by prefix); values write the catalog's `’`. Voice and the 
 ## Échap et le plein écran (`main.escapeFullScreenHint.*`, `settings.advanced.exitFullScreenOnEscape*`)
 
 - `Quitter le mode plein écran avec Échap` (Finder), identical in notice and setting. `la touche Échap` at first mention
-  (MS). "a dialog or menu" takes the masculine.
+  (MS).
 
 ## Parlez-moi de ceci (`aboutThis.*`, `commands.fileTellMeAbout.*`, `ai.cloudConsent.aboutThis.*`, `askCmdr.tool.aboutItem.*`)
 
@@ -329,6 +327,13 @@ pointers match them by prefix); values write the catalog's `’`. Voice and the 
 
 ## Thèmes (`settings.theme.*`, `commands.viewReloadTheme.*`)
 
-- `thème` names the color theme; the light/dark row → `Mode clair ou sombre` over `Mode de thème` (now reads as a
-  setting of the theme) and `Apparence` (the section it sits in). Problem lines say `<code>{key}</code> attend …` for
-  "takes"; last good theme → `votre dernier thème valide`.
+- `thème` names the color theme; the light/dark row → `Mode clair ou sombre` (`Mode de thème` reads as a theme's
+  setting, `Apparence` is its section). Problem lines say `<code>{key}</code> attend …` for "takes"; last good theme →
+  `votre dernier thème valide`.
+
+## Arrière-plan et activité de l’IA (`main.backgroundClose.*`, `menu.tray.*`, `settings.behavior.keepRunningInBackground.*`, `settings.behavior.openAtLogin.*`, `activity.*`)
+
+- Icon home per OS: `barre des menus` (macOS), `zone de notification` (MS TBX), `barre d’état système` (KDE
+  kcm_keyboard; GNOME has none). keeps running → `reste actif`; open at login → `Lancer … à l’ouverture de session`.
+- Status pills agree with la suggestion (`Interrompue`); subjectless titles take `A <participe>` (as Ask Cmdr's tools),
+  person-or-Cmdr ones a noun + participle (`Serveur MCP activé`).

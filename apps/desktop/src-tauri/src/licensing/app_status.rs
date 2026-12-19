@@ -503,8 +503,11 @@ pub fn get_window_title(status: &AppStatus) -> String {
 /// kept "Cmdr – Personal use only" in the Dock's window list, Mission Control, and the Window
 /// menu until the next launch.
 ///
+/// The menu bar item's first row and tooltip say the same, so they follow too (`background/`).
+///
 /// A no-op before the main window exists, so `setup` can call it on the way past.
 pub fn refresh_window_title(app: &tauri::AppHandle) {
+    crate::background::tray::refresh(app);
     let Some(window) = app.get_webview_window("main") else {
         return;
     };

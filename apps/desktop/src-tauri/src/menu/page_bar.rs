@@ -98,7 +98,7 @@ impl BarPickVia {
         match (self, origin) {
             (Self::Click, _) => CommandRoad::BarClick,
             (Self::Key, BarPickOrigin::TextField) => CommandRoad::BarKeyInTextField,
-            (Self::Key, BarPickOrigin::Elsewhere) => CommandRoad::Relay,
+            (Self::Key, BarPickOrigin::Elsewhere) => CommandRoad::MenuBar,
         }
     }
 }
@@ -343,7 +343,7 @@ mod tests {
         for origin in [BarPickOrigin::TextField, BarPickOrigin::Elsewhere] {
             assert_eq!(BarPickVia::Click.road(origin), CommandRoad::BarClick);
         }
-        assert_eq!(BarPickVia::Key.road(BarPickOrigin::Elsewhere), CommandRoad::Relay);
+        assert_eq!(BarPickVia::Key.road(BarPickOrigin::Elsewhere), CommandRoad::MenuBar);
         assert_eq!(
             BarPickVia::Key.road(BarPickOrigin::TextField),
             CommandRoad::BarKeyInTextField

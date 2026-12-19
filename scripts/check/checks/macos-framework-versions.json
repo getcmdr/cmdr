@@ -30,6 +30,7 @@
     "QuartzCore": "10.5",
     "QuickLookUI": "10.5",
     "Security": "10.0",
+    "ServiceManagement": "10.6",
     "SystemConfiguration": "10.0",
     "UniformTypeIdentifiers": "11.0",
     "UserNotifications": "10.14",

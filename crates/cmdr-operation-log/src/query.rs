@@ -210,6 +210,51 @@ pub fn recent_operations(
     Ok(out)
 }
 
+/// Operations one of `initiators` started, newest first by `(started_at, op_id)`, strictly before
+/// `before` when given (keyset paging, so a page doesn't shift when a new op lands). Leaves out
+/// every rollback, like [`recent_operations`]. The app's activity view reads the agents' file
+/// changes through it (`apps/desktop/src-tauri/src/agent/activity/`). An empty `before` id ranks
+/// below every op id, so `(t, "")` means "everything started before `t`".
+pub fn operations_started_by(
+    conn: &Connection,
+    initiators: &[Initiator],
+    before: Option<(i64, &str)>,
+    limit: u32,
+) -> Result<Vec<OperationRow>, OperationLogStoreError> {
+    if initiators.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (before_at, before_id) = before.unwrap_or((i64::MAX, ""));
+    let unbounded = before.is_none();
+    let placeholders: Vec<String> = (0..initiators.len()).map(|n| format!("?{}", n + 5)).collect();
+    let sql = format!(
+        "SELECT {OPERATION_COLUMNS} FROM operations WHERE rolls_back_op_id IS NULL \
+         AND (?1 OR started_at < ?2 OR (started_at = ?2 AND op_id < ?3)) \
+         AND initiator IN ({}) ORDER BY started_at DESC, op_id DESC LIMIT ?4",
+        placeholders.join(", ")
+    );
+    let mut params: Vec<Box<dyn rusqlite::ToSql>> = vec![
+        Box::new(unbounded),
+        Box::new(before_at),
+        Box::new(before_id.to_string()),
+        Box::new(limit),
+    ];
+    for initiator in initiators {
+        params.push(Box::new(initiator.as_token().to_string()));
+    }
+    let refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
+    let mut out = Vec::new();
+    {
+        let mut stmt = conn.prepare_cached(&sql)?;
+        let mut rows = stmt.query(refs.as_slice())?;
+        while let Some(row) = rows.next()? {
+            out.push(map_operation_row(row)?);
+        }
+    }
+    fill_inverse_op_ids(conn, &mut out)?;
+    Ok(out)
+}
+
 /// One operation's header plus a page of its items (seq ascending, for grouped
 /// display), dir prefixes resolved. `None` if the op is absent.
 pub fn get_operation(

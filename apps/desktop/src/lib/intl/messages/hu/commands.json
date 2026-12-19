@@ -1532,6 +1532,14 @@
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "5468fcf"
   },
+  "commands.activityShow.label": "AI-tevékenység",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "Megmutatja, mit olvasott, javasolt és módosított az Ask Cmdr és a többi AI-app",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
+  },
   "commands.helpViewDebugLog.label": "Hibakeresési napló megtekintése",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"

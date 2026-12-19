@@ -165,7 +165,7 @@ pub async fn execute_search(params: &Value) -> ToolResult {
         .and_then(|v| v.as_str())
         .filter(|id| !id.is_empty());
     let placement = if volume_id.is_some() || include_paths.is_some() {
-        let facts = crate::location::resolve::VolumeFacts::now().await;
+        let facts = crate::location::facts::now().await;
         match place(&facts, volume_id, include_paths) {
             Ok(placement) => placement,
             Err(miss) => return shape(miss),

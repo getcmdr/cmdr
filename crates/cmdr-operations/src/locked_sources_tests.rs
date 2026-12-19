@@ -153,3 +153,71 @@ fn an_anchored_plan_answers_a_volumes_relative_paths() {
     assert!(plan.unlocks(Path::new("a")) && plan.unlocks(Path::new("/root/a")));
     assert!(plan.skips_under(Path::new("s/inner")));
 }
+
+/// An operation started with its answers has nobody to ask: its Locked items
+/// stay where they are, never unlocked, and the skip list names each one that
+/// stays, system-locked ones too.
+#[test]
+fn an_operation_with_answers_keeps_its_locked_items_without_asking() {
+    let engine = TestOperations::new();
+    let state = Arc::new(
+        engine
+            .new_operation_state(Duration::from_millis(50))
+            .answering(Some(crate::types::StartAnswers::skipping_clashes())),
+    );
+    let events = CollectorEventSink::new();
+    // Unlocks if anything asks, so a question would show as an unlock.
+    let answering = Arc::clone(&state);
+    events.answer_locked_with(move |_| {
+        answering.locked_sources.answer(LockedSourcesAnswer::MoveAnyway);
+    });
+
+    let plan = plan_locked_local(
+        &events,
+        "op",
+        WriteOperationType::Move,
+        &state,
+        scan(&["/a", "/b"], &["/s"]),
+    )
+    .expect("nobody to cancel it while asking");
+
+    assert!(
+        events.locked_sources.lock_ignore_poison().is_empty(),
+        "nobody was asked"
+    );
+    assert!(plan.skips(Path::new("/a")) && plan.skips(Path::new("/b")) && plan.skips(Path::new("/s")));
+    assert!(
+        !plan.unlocks(Path::new("/a")),
+        "❌ never a lock cleared without a person"
+    );
+    assert_eq!(
+        plan.kept(),
+        Some(LockedKept {
+            skipped: 2,
+            system_locked: 1
+        })
+    );
+    let skipped = state.skips.snapshot();
+    let named: Vec<&str> = skipped.items.iter().map(|item| item.path.as_str()).collect();
+    assert_eq!(named, vec!["/a", "/b", "/s"]);
+    assert!(skipped.items.iter().all(|item| item.reason == SkipCause::Locked));
+}
+
+#[tokio::test]
+async fn an_async_move_with_answers_keeps_its_locked_items_without_asking() {
+    let engine = TestOperations::new();
+    let state = Arc::new(
+        engine
+            .new_operation_state(Duration::from_millis(50))
+            .answering(Some(crate::types::StartAnswers::skipping_clashes())),
+    );
+    let events = CollectorEventSink::new();
+
+    let plan = plan_locked_async(&events, "op", WriteOperationType::Move, &state, scan(&["/a"], &[]))
+        .await
+        .expect("nobody to cancel it while asking");
+
+    assert!(events.locked_sources.lock_ignore_poison().is_empty());
+    assert!(plan.skips(Path::new("/a")));
+    assert_eq!(state.skips.snapshot().total, 1);
+}

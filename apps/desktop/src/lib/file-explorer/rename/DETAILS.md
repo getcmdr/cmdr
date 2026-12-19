@@ -108,8 +108,10 @@ anyway. Its other renames that need one keep their names, in the kept-names toas
 
 Both dialogs' state and answers live in `rename-dialog-answers.svelte.ts`; `rename-flow` decides when to ask, and an
 answer that saves lands through the flow's own `handleRenameResult`, so the session guards apply to it unchanged.
-Conflict resolution calls `performRename(target, newName, force: true)` after "Overwrite and trash/delete". The
-`moveToTrash` call in the overwrite-trash path also has timeout detection (persistent toast + refresh).
+Conflict resolution calls `performRename(target, newName, force: true)` after "Overwrite and trash/delete". Over a file,
+the backend replaces through a background move that journals the overwrite, answering once it has started
+(`crates/cmdr-operations/DETAILS.md` § "Renames that run as moves"). The `moveToTrash` call in the overwrite-trash path
+also has timeout detection (persistent toast + refresh).
 
 **The trash option appears only where a trash exists.** `RenameConflictDialog` takes `supportsTrash`, which
 `rename-dialog-answers` reads once as the dialog opens (`pane/file-operations/trash-availability.ts::paneOffersTrash`:

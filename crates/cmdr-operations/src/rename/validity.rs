@@ -313,7 +313,8 @@ fn check_sibling_conflict(old_path: &Path, new_path: &Path) -> (bool, bool, Opti
     };
 
     // Check if it's the same inode (case-only rename)
-    let is_same_inode = std::fs::symlink_metadata(old_path).is_ok_and(|old_meta| same_local_file(&old_meta, &new_meta));
+    let is_same_inode = std::fs::symlink_metadata(old_path)
+        .is_ok_and(|old_meta| same_local_file((old_path, &old_meta), (new_path, &new_meta)));
 
     let modified = new_meta
         .modified()
@@ -341,13 +342,21 @@ struct RenameEnds<'a> {
     dir: &'a AppPath,
 }
 
-/// Whether two `symlink_metadata` results name one local file (same device and
-/// inode), which is how a case-only rename on a case-insensitive volume shows up.
+/// Whether two paths, each with the `symlink_metadata` already read for it, name one
+/// local file (same device and node), which is how a case-only rename on a
+/// case-insensitive volume shows up.
+///
+/// Read through `FileId::of_lstat`: off the metadata on Unix (no further syscall), through
+/// a handle on the path on Windows, whose `std::fs::Metadata` carries no file id (#1445).
+/// Reading the metadata alone answered "different" for every pair there, so a forced
+/// case-only rename ran as a move onto itself and never settled.
 ///
 /// Without file ids to compare, two paths never count as one file, so a case-only
 /// rename reads as a conflict: the cautious answer, which asks before it overwrites.
-pub fn same_local_file(left: &std::fs::Metadata, right: &std::fs::Metadata) -> bool {
-    cmdr_fs::file_identity::same_node(left, right) == cmdr_fs::file_identity::Sameness::Same
+pub fn same_local_file(left: (&Path, &std::fs::Metadata), right: (&Path, &std::fs::Metadata)) -> bool {
+    use cmdr_fs::file_identity::FileId;
+    let id = |(path, metadata): (&Path, &std::fs::Metadata)| FileId::of_lstat(metadata, path);
+    matches!((id(left), id(right)), (Some(left), Some(right)) if left == right)
 }
 
 /// Checks if a file with `new_path` exists on a non-local volume using the Volume trait's
@@ -400,6 +409,33 @@ async fn check_sibling_conflict_via_volume(
     };
 
     (true, is_case_only_rename, Some(conflict))
+}
+
+/// Whether renaming `from` to `to` in one folder lands on `from`'s own entry, a
+/// case-only respell the volume folds onto one entry ([`found_the_source_itself`]):
+/// what a confirmed replace asks before it treats the target as another entry.
+pub(super) async fn lands_on_itself(
+    host: &EngineHost,
+    volume: &dyn Volume,
+    volume_id: &str,
+    from: &AppPath,
+    to: &AppPath,
+) -> bool {
+    let Some(dir) = to.parent() else { return false };
+    if from.parent() != Some(dir) {
+        return false;
+    }
+    found_the_source_itself(
+        host,
+        volume,
+        volume_id,
+        &RenameEnds {
+            old: from,
+            new: to,
+            dir,
+        },
+    )
+    .await
 }
 
 /// Whether a lookup of `new_path` that just answered found the entry being

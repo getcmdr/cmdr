@@ -46,8 +46,8 @@ use super::event_sinks::OperationEventSink;
 use super::source_entry::SourceEntry;
 use super::state::WriteOperationState;
 use super::types::{
-    CancelRollback, LockedKept, LockedSourcesAnswer, LockedSourcesAnswerOutcome, TransferLeaves, WriteCancelledEvent,
-    WriteLockedSourcesEvent, WriteOperationType,
+    CancelRollback, LockedKept, LockedSourcesAnswer, LockedSourcesAnswerOutcome, SkipCause, TransferLeaves,
+    WriteCancelledEvent, WriteLockedSourcesEvent, WriteOperationType,
 };
 use super::validation::is_real_directory;
 use cmdr_operation_log::types::OperationId;
@@ -404,6 +404,7 @@ pub(crate) fn plan_locked_local(
 ) -> Option<LockedPlan> {
     match ask(events, operation_id, operation_type, state, &scan) {
         Asked::Nothing => Some(settle(scan, None)),
+        Asked::Answered(answer) => Some(settle(scan, Some(answer))),
         Asked::Waiting(answer) => {
             let answer = answer.blocking_recv().ok();
             settle_answer(events, operation_id, operation_type, state, scan, answer)
@@ -421,6 +422,7 @@ pub(crate) async fn plan_locked_async(
 ) -> Option<LockedPlan> {
     match ask(events, operation_id, operation_type, state, &scan) {
         Asked::Nothing => Some(settle(scan, None)),
+        Asked::Answered(answer) => Some(settle(scan, Some(answer))),
         Asked::Waiting(answer) => {
             let answer = answer.await.ok();
             settle_answer(events, operation_id, operation_type, state, scan, answer)
@@ -469,6 +471,9 @@ pub(crate) async fn plan_locked_on_volume(
 enum Asked {
     /// Nothing Locked to ask about (system-locked items never are).
     Nothing,
+    /// The operation started with its answers (`types::StartAnswers`): nobody
+    /// is there to ask, and the one answer that clears no lock is Skip.
+    Answered(LockedSourcesAnswer),
     Waiting(oneshot::Receiver<LockedSourcesAnswer>),
 }
 
@@ -485,6 +490,22 @@ fn ask(
             "op={operation_id}: {} system-locked item(s) stay where they are",
             scan.system_locked.len()
         );
+    }
+    if state.answers.is_some() {
+        // Every item that stays, system-locked ones too, named in the skip list.
+        for path in scan.locked.iter().chain(&scan.system_locked) {
+            state
+                .skips
+                .record(crate::wire_paths::engine_text(path), SkipCause::Locked);
+        }
+        if !scan.locked.is_empty() {
+            log::info!(
+                target: "locked_sources",
+                "op={operation_id}: {} Locked item(s) stay where they are, nobody is there to ask",
+                scan.locked.len()
+            );
+            return Asked::Answered(LockedSourcesAnswer::Skip);
+        }
     }
     if scan.locked.is_empty() {
         return Asked::Nothing;

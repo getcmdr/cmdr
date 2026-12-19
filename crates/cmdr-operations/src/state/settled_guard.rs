@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use super::super::host::OperationEventSink;
+use super::super::skip_list::SkipList;
 use super::super::types::{WriteOperationType, WriteSettledEvent};
 
 /// RAII guard that emits exactly one `write-settled` event when dropped.
@@ -25,6 +26,9 @@ struct WriteSettledGuardInner {
     operation_id: String,
     operation_type: WriteOperationType,
     volume_id: Option<String>,
+    /// The operation's skip list, carried on the event, for a transfer that
+    /// keeps one ([`WriteSettledGuard::reporting_skips`]).
+    skips: Option<Arc<SkipList>>,
 }
 
 impl WriteSettledGuard {
@@ -42,8 +46,19 @@ impl WriteSettledGuard {
                 operation_id: operation_id.into(),
                 operation_type,
                 volume_id,
+                skips: None,
             }),
         }
+    }
+
+    /// Carries `skips` (the operation's `WriteOperationState::skips`) on the
+    /// event, read when it fires, so it holds every skip the operation made
+    /// however it ended. A copy's, move's, and compress's starts chain this.
+    pub(crate) fn reporting_skips(mut self, skips: &Arc<SkipList>) -> Self {
+        if let Some(inner) = self.inner.as_mut() {
+            inner.skips = Some(Arc::clone(skips));
+        }
+        self
     }
 }
 
@@ -54,6 +69,7 @@ impl Drop for WriteSettledGuard {
             operation_id: inner.operation_id,
             operation_type: inner.operation_type,
             volume_id: inner.volume_id,
+            skipped: inner.skips.map(|skips| skips.snapshot()),
         });
     }
 }

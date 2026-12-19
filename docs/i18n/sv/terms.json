@@ -1069,7 +1069,17 @@
     "sources": "catalog (dialog/dialogen, commands.selectionSelectFiles.description; dialogruta in fileExplorer.pane.dialogRenderFailedToast); MS terminology (dialog box → dialogruta)"
   },
   "disable": {
-    "accept": ["avstängd", "avstängt", "avstängda", "stänger av", "stängs av", "inaktiv", "stängt av", "stänga av"],
+    "accept": [
+      "avstängd",
+      "avstängt",
+      "avstängda",
+      "stänger av",
+      "stängs av",
+      "inaktiv",
+      "stängt av",
+      "stänga av",
+      "stängde av"
+    ],
     "chosen": "stäng av",
     "confidence": "high",
     "forms": "state → är avstängd (agreeing with the noun); off toggle label and bare status value beside a row label Av (macOS Settings); never är av",
@@ -2313,7 +2323,13 @@
     ],
     "chosen": "avisering",
     "confidence": "high",
-    "sources": "macOS SystemSettings (Aviseringar), MS"
+    "sources": "macOS SystemSettings (Aviseringar), MS",
+    "exceptions": {
+      "main.backgroundClose.title": "The Windows branch names the notification area (status-area: meddelandefältet), not a notification.",
+      "main.backgroundClose.body": "The Windows branch names the notification area (status-area: meddelandefältet), not a notification.",
+      "settings.behavior.keepRunningInBackground.description": "The Windows branch names the notification area (status-area: meddelandefältet), not a notification.",
+      "settings.behavior.openAtLogin.description": "The Windows branch names the notification area (status-area: meddelandefältet), not a notification."
+    }
   },
   "on-device": {
     "accept": ["lokal AI", "lokala", "på enheten", "på din enhet", "på den här Macen"],
@@ -3346,7 +3362,7 @@
     "sources": "MS terminology"
   },
   "suggestion": {
-    "accept": ["föreslå", "föreslog", "föreslagna"],
+    "accept": ["föreslå", "föreslog", "föreslagna", "föreslagit"],
     "chosen": "förslag",
     "confidence": "high",
     "forms": "the AI suggestions dialog (title, View-menu item, palette command) → AI-förslag, like the shipped indicator and mkdir header; in prose dialogen AI-förslag; a batch heading → Föreslogs nyss / Föreslogs för … sedan / Föreslogs i dag kl. {time}",
@@ -4442,5 +4458,38 @@
     "forms": "in the cloud → på molnet (Finder); from the cloud → från molnet; compounds close up (molnlagring, molntjänst, molnmappar)",
     "note": "The preposition is the tentative part: macOS Finder's one hit says på molnet, while the Microsoft TBX hits say i molnet. Cmdr follows Finder.",
     "sources": "macOS Finder (på molnet, Molnlagring, molntjänst); Microsoft TBX moln; Dolphin Moln"
+  },
+  "ai-activity": {
+    "chosen": "AI-aktivitet",
+    "confidence": "high",
+    "sources": "MS terminology (activity → aktivitet); KDE plasma-desktop (Aktivitetshanterare, aktivitetshistorik); catalog (AI- compounds: AI-förslag, AI-funktioner)",
+    "forms": "one name on every surface: window title, heading, View menu item, palette command, Ask Cmdr buttons (activity.windowTitle, menu.view.aiActivity, commands.activityShow.label, askCmdr.activity.open, askCmdr.wake.activity); the bare word in prose → aktiviteten"
+  },
+  "status-area": {
+    "chosen": "menyraden",
+    "confidence": "high",
+    "sources": "macOS (menyrad, ControlCenterSettings); MS TBX (notification area → meddelandefält, system tray → systemfält); KDE kcm_keyboard.po, kwalletd6.po, plasma-desktop (system tray → systembricka); GNOME gnome-control-center keyword Bricka",
+    "forms": "in the … → i menyraden / i meddelandefältet / i systembrickan",
+    "windows": {
+      "chosen": "meddelandefältet",
+      "note": "MS TBX notification area → meddelandefält (the English Windows branch says notification area); main.backgroundClose.*, settings.behavior.keepRunningInBackground.description, settings.behavior.openAtLogin.description."
+    },
+    "other": {
+      "chosen": "systembrickan",
+      "note": "KDE's own word (kcm_keyboard.po, kwalletd6.po, plasma-desktop), echoed by GNOME's Bricka keyword; Thunar has no entry. Tentative in spirit: MS's systemfält is the other candidate a Linux reviewer might prefer."
+    }
+  },
+  "chip": {
+    "chosen": "bricka",
+    "confidence": "high",
+    "sources": "catalog (settings.fileExplorer.git.showRepoChip.label Visa repository-bricka); MS TBX chip → integrerad krets is the hardware sense only",
+    "forms": "the repo chip → repository-bricka; the AI activity window's toggle chips → en bricka (activity.emptyFiltered.body)"
+  },
+  "interrupted": {
+    "chosen": "avbruten",
+    "accept": ["avbrut", "avbröts", "avbrott", "Avbrut"],
+    "confidence": "high",
+    "sources": "macOS AppKit (Anslutningen avbröts); catalog (errors.listing.interrupted.title Avbruten)",
+    "forms": "agrees with its noun: a suggestion (förslag, neuter) → Avbrutet (activity.proposal.interrupted)"
   }
 }

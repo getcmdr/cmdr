@@ -282,5 +282,21 @@
   "main.cliCommand.adminPromptUninstall": "Cmdr möchte den Befehl „cmdr“ aus /usr/local/bin entfernen.",
   "@main.cliCommand.adminPromptUninstall": {
     "sourceHash": "df420ea"
+  },
+  "main.backgroundClose.title": "{platform, select, macos {Cmdr läuft in der Menüleiste weiter} windows {Cmdr läuft im Infobereich weiter} other {Cmdr läuft im Systemabschnitt der Kontrollleiste weiter}}",
+  "@main.backgroundClose.title": {
+    "sourceHash": "392c177"
+  },
+  "main.backgroundClose.body": "{platform, select, macos {Deine Übertragungen und die Indizierung laufen weiter. Um Cmdr wieder zu öffnen, klicke in der Menüleiste auf das Symbol von Cmdr. Zum Beenden wähle dort „Cmdr beenden“ oder drücke ⌘Q.} windows {Deine Übertragungen und die Indizierung laufen weiter. Um Cmdr wieder zu öffnen, klicke im Infobereich auf das Symbol von Cmdr. Zum Beenden wähle dort „Cmdr beenden“ oder drücke Strg+Q.} other {Deine Übertragungen und die Indizierung laufen weiter. Um Cmdr wieder zu öffnen, klicke im Systemabschnitt der Kontrollleiste auf das Symbol von Cmdr. Zum Beenden wähle dort „Cmdr beenden“ oder drücke Strg+Q.}}",
+  "@main.backgroundClose.body": {
+    "sourceHash": "7883cc6"
+  },
+  "main.backgroundClose.gotIt": "Alles klar",
+  "@main.backgroundClose.gotIt": {
+    "sourceHash": "5ad3dbd"
+  },
+  "main.backgroundClose.quit": "{platform, select, windows {Cmdr beenden} other {Cmdr beenden}}",
+  "@main.backgroundClose.quit": {
+    "sourceHash": "af7cf85"
   }
 }

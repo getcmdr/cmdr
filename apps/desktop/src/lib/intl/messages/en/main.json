@@ -329,5 +329,21 @@
   "main.cliCommand.adminPromptUninstall": "Cmdr wants to remove the “cmdr” command from /usr/local/bin.",
   "@main.cliCommand.adminPromptUninstall": {
     "description": "Sentence shown inside the macOS password dialog when removing the cmdr terminal command needs administrator rights. macOS adds its own \"Enter your password to allow this.\" line after it. /usr/local/bin is a folder path and cmdr a literal command name: keep both exactly as they are."
+  },
+  "main.backgroundClose.title": "{platform, select, macos {Cmdr keeps running in the menu bar} windows {Cmdr keeps running in the notification area} other {Cmdr keeps running in the system tray}}",
+  "@main.backgroundClose.title": {
+    "description": "A one-time dialog shown the first time someone closes Cmdr's main window while Cmdr is set to keep running in the background. The window closes right after, and Cmdr keeps working with only its icon showing. Title. Each branch names where the icon lives on that system: the macOS menu bar, the Windows notification area, the Linux system tray; use the term your system uses."
+  },
+  "main.backgroundClose.body": "{platform, select, macos {Your transfers and indexing keep going. To open Cmdr again, click its icon in the menu bar. To stop it, choose Quit there or press ⌘Q.} windows {Your transfers and indexing keep going. To open Cmdr again, click its icon in the notification area. To stop it, choose Exit there or press Ctrl+Q.} other {Your transfers and indexing keep going. To open Cmdr again, click its icon in the system tray. To stop it, choose Quit there or press Ctrl+Q.}}",
+  "@main.backgroundClose.body": {
+    "description": "A one-time dialog shown the first time someone closes Cmdr's main window while Cmdr is set to keep running in the background. The window closes right after, and Cmdr keeps working with only its icon showing. Body, under main.backgroundClose.title. \"Transfers\" are file copies and moves; \"indexing\" is Cmdr reading the drive to know folder sizes. \"Quit\" (Windows: \"Exit\") is the icon menu's item, menu.tray.quit."
+  },
+  "main.backgroundClose.gotIt": "Got it",
+  "@main.backgroundClose.gotIt": {
+    "description": "A one-time dialog shown the first time someone closes Cmdr's main window while Cmdr is set to keep running in the background. The window closes right after, and Cmdr keeps working with only its icon showing. The default button: closes the dialog, and the window with it, leaving Cmdr running."
+  },
+  "main.backgroundClose.quit": "{platform, select, windows {Exit Cmdr} other {Quit Cmdr}}",
+  "@main.backgroundClose.quit": {
+    "description": "A one-time dialog shown the first time someone closes Cmdr's main window while Cmdr is set to keep running in the background. The window closes right after, and Cmdr keeps working with only its icon showing. The other button: quits Cmdr entirely instead of leaving it running. Same words as the icon menu's item (menu.tray.quit); Windows says Exit for quitting an app."
   }
 }

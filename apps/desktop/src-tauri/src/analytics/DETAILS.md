@@ -66,14 +66,14 @@ an attached email links only to the diagnostics stream; the analytics stream sta
 
 `heartbeat.rs` runs one loop per process. It wakes every 5 minutes, asks `send_permission()`, and:
 
-- **Granted**: adds the time since the last wake to the unreported uptime, beats if `CADENCE` says one is due, and
-  persists its state.
-- **Opted out**: zeroes the unreported uptime and deletes the spool. Nothing collected while opted in leaves after an
+- **Granted**: adds the time since the last wake to the unreported uptime and the in-memory command counts to the
+  unreported ones (§ How each command was triggered), beats if `CADENCE` says one is due, and persists its state.
+- **Opted out**: zeroes the unreported uptime and command counts and deletes the spool. Nothing collected while opted in leaves after an
   opt-out. An organization's `DisableUsageStats` lands here too: `send_permission` reads `analytics.enabled` through
   `managed_policy::overlay`, so a managed off is an ordinary opt-out with no variant of its own. Consent is tri-state
   because the frontend persists only non-default values: `analytics_consent_granted` reads an absent key (`None`) and
   `Some(true)` as granted, `Some(false)` as opted out. There's no "I opted out" bit on the wire.
-- **Suppressed**: does nothing, and logs why once.
+- **Suppressed**: does nothing (the in-memory command counts are thrown away), and logs why once.
 
 **The schedule is a throttle** (`crate::send_schedule`, shared with the update check): at most one acknowledged beat per
 3 h, a failed beat retried no sooner than 15 min later. It's persisted, so a relaunch or a wake re-asks the same "is it
@@ -294,6 +294,10 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   answers the middle case directly: a rising count of it against a flat `staged` IS the stuck population. Off macOS
   `staged` means the verified installer waits for Restart (the install itself runs as Cmdr quits).
   `#lib/updates/DETAILS.md` § What a check reports.
+- `command_used` (backend, `analytics/command_tally.rs`, spooled before each beat from the counts the main window's
+  dispatch core reported): `command_id` (the registry id), `trigger` (`keyboard` / `menu_bar` / `context_menu` /
+  `palette` / `dock` / `mcp` / `other_window` / `mouse` / `explorer`), `caller` (`ai_client` / `agent`, on an `mcp`
+  count whose tool said who asked), `count` (runs since the last beat). See § How each command was triggered.
 - `session_reached` (backend, `analytics/session.rs`): `milestone` (`1m` / `5m` / `15m` / `1h` / `4h` / `12h` / `24h`).
   The session-length signal, and the reason there is no `app_quit`. See below.
 - `ask_cmdr_turn` (backend, `agent/chat/runtime/analytics.rs`, at `run_turn`'s single exit AND on the pre-turn
@@ -382,7 +386,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   open funnels through `openSettingsWindow`".
 - `tell_me_about_used` (frontend, `#lib/about-this/about-analytics.ts`, once per card at its close, from
   `about-this-state.svelte.ts`): `trigger` (the dispatch road, `DispatchSource`: `contextMenu` for the file context
-  menu's own row, `palette`, `mcp`, `keyboard`, `menu`, …; `menu` is a menu-bar click, and on macOS usually the shortcut
+  menu's row, `palette`, `mcp`, `keyboard`, `menu`, …; `menu` is a menu-bar click, and on macOS usually the shortcut
   too, since its accelerator fires the bar's item before the webview's keydown and the menu event can't say whether a
   key or a click sent it), `target` (`file` / `folder` / `app` /
   `package` / `symlink` / `archive_entry`, or `unknown` for a card closed before its plan), `volume_kind`,
@@ -475,6 +479,32 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   own jump, to the file it advertised rather than the latest), `outcome` (`revealed` / `unreachable`, a file no pane
   could show / `empty`, no download found / `no_access`, Downloads can't be watched). `trigger` is
   `goToLatestDownload`'s required parameter, so a new entry point decides what it reports. Never a filename or path.
+
+## How each command was triggered (`command_used`), in detail
+
+David's question: how do people (and agents, #1213) run each command? The main window's dispatch core reports every
+command that ran, past its gates, to the `record_command_use` IPC (`routes/(main)/command-usage.ts`, called next to the
+breadcrumb), and `command_tally.rs` counts it.
+
+- **Counted, never one event per run.** A keyboard user runs hundreds of commands an hour, against a spool of 5,000
+  and 500 events a beat. `record` bumps an in-memory counter (no disk, no permission read); each heartbeat tick folds the
+  counters into `analytics-heartbeat.json`'s `unreportedCommands` (so a quit or crash costs at most five minutes of
+  counts); just before a beat, each (command, trigger, caller) becomes one `command_used` event with its `count`, spooled
+  and saved before the send so a crash mid-send can't count twice. The append runs off the loop's task, so the beat
+  carries them or the next one does. An event's `timestamp` is when it was spooled, so a count covers "since the last
+  beat", never one moment.
+- **`trigger`** is the dispatch road in the analytics vocabulary (`CommandTrigger`): `keyboard`, `menu_bar`,
+  `context_menu`, `palette`, `dock` (the Dock menu, Windows' jump list), `mcp`, `other_window` (the settings window's
+  License section), `mouse`, `explorer` (the F-key bar, a pane's selection keys). A page-drawn bar's click or key is
+  `menu_bar`, like a native bar's. ❗ On macOS `menu_bar` is usually the shortcut too: the bar's accelerator fires before
+  the webview's keydown and the menu event can't say whether a key or a click sent it, so `keyboard` there is only the
+  keys the bar doesn't wear. Splitting the two needs display-only accelerators where the webview owns the key (#1198).
+- **`caller`** (`ai_client` / `agent`) rides only an `mcp` count, and only where the tool's event said who asked: the
+  operation starters carry `initiator` (`tools/DETAILS.md` § Who's calling), read failing closed to `ai_client` like
+  `mcp-listeners.ts` does. Every other MCP command (navigation, sort, select, the `dialog` tool's opens) has none: the
+  event can't tell an outside client from Ask Cmdr there.
+- **`command_id`** is a registry id (`file.copy`), PII-free by construction; `record` drops anything not shaped like one
+  (`[A-Za-z0-9.]`, at most 64).
 
 ## Session length, in detail
 

@@ -4348,6 +4348,12 @@
       "url": "https://github.com/tokio-rs/tracing"
     },
     {
+      "name": "tray-icon",
+      "version": "0.27.0",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/tauri-apps/tray-icon"
+    },
+    {
       "name": "triomphe",
       "version": "0.1.16",
       "license": "MIT OR Apache-2.0",

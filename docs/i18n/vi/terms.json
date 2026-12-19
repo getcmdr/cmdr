@@ -3332,7 +3332,10 @@
     "confidence": "tentative",
     "decision": "Hàng đợi thao tác: \"operation queue\"",
     "forms": "the narrow copy-or-move sense only (the transfer dialog); the queue says thao tác",
-    "sources": "descriptive (lần + truyền)"
+    "sources": "descriptive (lần + truyền)",
+    "exceptions": {
+      "menu.tray.noTransfers": "the tray menu lists every running operation (copy, move, delete, compress, tag), so it takes the queue's thao tác, wider than the copy-or-move lần truyền"
+    }
   },
   "trash": {
     "chosen": "thùng rác",
@@ -4278,5 +4281,38 @@
     "confidence": "high",
     "forms": "Change attributes (dialog, command, menu) → Thay đổi thuộc tính (macOS AppKit Undo “Thay đổi Thuộc tính”, sentence-cased); a named dialog → hộp thoại Thay đổi thuộc tính; changed the attributes of N items → Đã thay đổi thuộc tính của N mục; putting the old attributes back → đặt lại thuộc tính cũ (as đặt lại thẻ cũ)",
     "sources": "macOS AppKit Undo.json (Change Attributes → Thay đổi Thuộc tính); MS TBX attribute (file sense: read-only, hidden, archive) → thuộc tính; Total Commander WCMD.LNG 5041 Đổi thuộc tính; Nautilus/Thunar/Dolphin Properties → Thuộc tính"
+  },
+  "chip": {
+    "chosen": "huy hiệu",
+    "accept": ["nút lọc"],
+    "confidence": "tentative",
+    "forms": "an informational pill (the repository chip) → huy hiệu, as settings.fileExplorer.git.showRepoChip.label; a toggle filter chip the user switches on and off (the AI activity window) → nút lọc",
+    "sources": "catalog (settings.fileExplorer.git.showRepoChip.label Hiển thị huy hiệu kho); the pile has no UI-pill sense (MS chip → mạch tích hợp, the hardware)"
+  },
+  "interrupted": {
+    "chosen": "bị gián đoạn",
+    "confidence": "high",
+    "forms": "status label Bị gián đoạn (errors.listing.interrupted.title, activity.proposal.interrupted); the noun in prose → gián đoạn (Kiểu gián đoạn này)",
+    "sources": "macOS AppKit (Connection interrupted → Kết nối bị gián đoạn); catalog",
+    "accept": ["gián đoạn"]
+  },
+  "private-key": {
+    "chosen": "khóa riêng tư",
+    "accept": ["khóa riêng"],
+    "confidence": "high",
+    "forms": "Private keys (a label) → Khóa riêng tư; any file holding a private key → mọi tệp chứa khóa riêng tư",
+    "sources": "Microsoft terminology (private key → khóa riêng tư); catalog (ai.cloudConsent.askCmdr.protectedContents); GNOME Seahorse says Khóa riêng"
+  },
+  "notification-area": {
+    "chosen": "khu vực thông báo",
+    "confidence": "high",
+    "forms": "the windows branch's place for a background app's icon: trong khu vực thông báo",
+    "sources": "Microsoft terminology (notification area → khu vực thông báo; vùng trạng thái is the rarer alternative)"
+  },
+  "system-tray": {
+    "chosen": "khay hệ thống",
+    "confidence": "high",
+    "forms": "the Linux branch's place for a background app's icon: trong khay hệ thống; the macOS branch says thanh menu",
+    "sources": "KDE kwalletd6.po and plasma-desktop (system tray → khay hệ thống); Microsoft terminology (system tray → khay hệ thống)"
   }
 }

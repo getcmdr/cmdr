@@ -62,7 +62,7 @@
       "reason": "One `CommandSource` literal per file-list command, each a data row with its comment, no logic. Just over since Synchronize folders' opener (`file.synchronizeFolders`, ⌥⇧F5) joined Multi-rename's (⌃M) here: both are File-list scoped, so they belong in this list, not in their dialogs' key sources. TODO: split by family (selection, operations, openers) if it grows again."
     },
     "apps/desktop/src/lib/dialog-gallery/gallery-registry.ts": {
-      "lines": 890,
+      "lines": 984,
       "reason": "a flat registry: one row per soft dialog and its states, so its length tracks the dialog count rather than logic worth splitting"
     },
     "apps/desktop/src/lib/file-explorer/drag/drag-drop-controller.svelte.ts": {
@@ -306,8 +306,8 @@
       "reason": "TODO: crossed 800 by the own-archive refusal both transfer routes ask. Move the free landing helpers at the top (`landing_parent`, `validate_leaves_for_route`, `transfer_would_land_on_its_source`, about 80 lines with their docs) into a `routing/landing.rs` child beside `destination.rs`, leaving the source-volume resolution and the three routed starts here."
     },
     "crates/cmdr-operations/src/state.rs": {
-      "lines": 804,
-      "reason": "Just over: `WriteOperationState` is one struct of per-operation state (each field documented where it's declared) plus the one constructor that lists them all, and the device-barrier tracker (#1145) tipped it past 800. Its behavior already lives in `state/` children (`activity.rs`); what's left is the field list and its initializer, which read worse split."
+      "lines": 859,
+      "reason": "Just over: `WriteOperationState` is one struct of per-operation state (each field documented where it's declared) plus the one constructor that lists them all, and the device-barrier tracker (#1145) and an agent's start answers (#1993) tipped it past 800. Its behavior already lives in `state/` children (`activity.rs`, `answers.rs`); what's left is the field list and its initializer, which read worse split."
     },
     "crates/cmdr-operations/src/transfer/copy/mod.rs": {
       "lines": 802,
@@ -320,6 +320,10 @@
     "crates/cmdr-operations/src/transfer/transfer_driver_async_tests.rs": {
       "lines": 1289,
       "reason": "TODO: the pause-gate band is a separate suite wearing the same filename. Its tail (`async_driver_parks_while_paused_then_resumes_to_completion` and `async_driver_cancel_while_paused_unblocks_and_cancels`, plus the 15-line comment explaining their per-file `Semaphore` harness) cover the pause gate rather than the driver's transfer loop, run on a four-worker runtime where every other test runs on two, and account for about 230 lines. Move them to `transfer_driver_async_pause_tests.rs`, which follows the split this directory already uses (`transfer_driver_sync_tests.rs`, `transfer_driver_concurrent_tests.rs`, `transfer_driver_pre_skip_tests.rs`), and lift the three closure-shape aliases (`FetchFut`, `ResolveFut`, `TransferFut`) into `transfer_driver_test_support.rs` so both files share them. That leaves about 990 lines covering data safety, conflict resolution, progress accounting, dest derivation, ordering, and the `Send` guard, with the module doc's coverage map trimmed to match."
+    },
+    "crates/cmdr-operations/src/transfer/volume/conflict.rs": {
+      "lines": 842,
+      "reason": "TODO: move the Stop arm's prompt (the dispatch-mutex latch re-check, the metadata gather, and the arm/announce/emit/await, about 170 lines) into a `conflict_prompt.rs` sibling, mirroring how `refused_name.rs` owns its own prompt. The skip list's wrapper (#1993), which re-declares the resolver's twelve parameters so every skip is named with what stood at the destination, tipped it past 800."
     },
     "crates/cmdr-operations/src/transfer/volume/copy.rs": {
       "lines": 1316,
@@ -378,8 +382,8 @@
       "reason": "TODO: split it, because 62 tests in five barely-overlapping groups sit 760 lines over the test budget (1,933 lines on `main` before #264 against a stale 1,777 entry; #264 added 30 when every `session::get_lines` call gained an explicit cancel flag; the viewer becoming a value added ~170 more as rustfmt wrapped each `viewer().` call). Move the search tests (`search_start_and_poll` through `test_regex_search_returns_matches`, including the watchdog and invalid-query ones) to `session_search_test.rs` (~400 lines), the tail-mode and watcher tests (`tail_mode_toggle_persists_on_session` through `test_session_close_stops_watcher`) to `session_tail_test.rs` (~440 lines), and the encoding tests (`get_encoding_options_returns_detected_and_all`, both `set_encoding_*`, `test_append_during_encoding_rebuild_not_dropped`, `test_set_encoding_during_rebuild_serialization`, `test_set_encoding_ascii_compatible_is_instant`) to `session_encoding_test.rs` (~290 lines). The ~70 lines of shared helpers (`create_test_dir`, `write_test_file`, `append_test_file`, `wait_for_watcher_subscribed`, `upgraded_to_line_index`, `literal_mode`) go to a `session_test_support.rs`, the convention the sibling `search_cancel_test_support.rs` already sets, so no fixture scatters."
     },
     "scripts/check/checks/index-crate-isolation-ceilings.go": {
-      "lines": 999,
-      "reason": "data, one entry per isolated crate with its ceilings and the dated reason behind each raise (the audit trail the check asks for); length tracks how often a surface grew, not logic. Splitting by crate would only scatter one table. Bumped 2026-12-05 for the compare-by-content raises to `cmdr-viewer`'s ceilings, each with its dated reason line. Bumped 2026-12-09 for `cmdr-theme`'s entry"
+      "lines": 1101,
+      "reason": "data, one entry per isolated crate with its ceilings and the dated reason behind each raise (the audit trail the check asks for); length tracks how often a surface grew, not logic. Splitting by crate would only scatter one table. Bumped 2026-12-05 for the compare-by-content raises to `cmdr-viewer`'s ceilings, each with its dated reason line. Bumped 2026-12-09 for `cmdr-theme`'s entry. Bumped 2026-12-19 for `cmdr-agent-tools`' entry (#1993) and `cmdr-operation-log`'s raise for the activity view (#198)"
     },
     "scripts/check/checks/lock-poison.go": {
       "lines": 890,

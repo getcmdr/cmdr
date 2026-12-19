@@ -39,6 +39,15 @@ Read this before adding, wiping, or reorganizing a spec.
   person sits at the window.** One Cmdr driven through the window or through a `cmdr` CLI and MCP binary, with standing
   grants a person makes at the window, and a mode that runs with no window. Decided in shape; the spike comes first.
   Issue: [#1213](https://github.com/getcmdr/cmdr/issues/1213) (the umbrella, with the milestone issues).
+- `agent-access-tools-plan.md`: **With no window there are no panes, so an agent can't copy a file from A to B.** The
+  implementation plan for path-addressed tools in a new Tauri-free crate (`cmdr-agent-tools`): the host seam, the place
+  shape, the job model, and parallel milestones, read side first. Issue:
+  [#1993](https://github.com/getcmdr/cmdr/issues/1993).
+- `typed-core-plan.md`: **The window and the agents reach the same engines through two doors, each with its own edge
+  code.** Finds the engines already are the typed core every door calls, so it types the agent door (a typed request,
+  answer, and refusal behind one JSON adapter, schemas derived), puts every check that holds for any caller in the
+  engine, and cuts the window's migration, with the trigger that would bring it back. Reshapes #1993's plan. Issue:
+  [#2103](https://github.com/getcmdr/cmdr/issues/2103).
 - `dropbox-sync-status-linux.md`: **Cloud badges on Linux, which today are simply absent.** Holds the Dropbox socket
   protocol research and what a Linux arm needs. Issue: [#288](https://github.com/getcmdr/cmdr/issues/288).
 

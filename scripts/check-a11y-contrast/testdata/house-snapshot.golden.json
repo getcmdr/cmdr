@@ -63,6 +63,48 @@
         "light": "#4a3802ff"
       }
     },
+    "color-activity-file-change": {
+      "switches": [],
+      "values": {
+        "dark": "#f2cd57ff",
+        "light": "#7d5a00ff"
+      }
+    },
+    "color-activity-memory": {
+      "switches": [],
+      "values": {
+        "dark": "#cfa6f2ff",
+        "light": "#7b3fb0ff"
+      }
+    },
+    "color-activity-proposal": {
+      "switches": [],
+      "values": {
+        "dark": "#93d886ff",
+        "light": "#2c6e1fff"
+      }
+    },
+    "color-activity-quiet": {
+      "switches": [],
+      "values": {
+        "dark": "#7fd8e3ff",
+        "light": "#0a6670ff"
+      }
+    },
+    "color-activity-read": {
+      "switches": [],
+      "values": {
+        "dark": "#8cc4ffff",
+        "light": "#1a5fb4ff"
+      }
+    },
+    "color-activity-security": {
+      "switches": [],
+      "values": {
+        "dark": "#f5a0c4ff",
+        "light": "#a1335cff"
+      }
+    },
     "color-age-aging": {
       "switches": ["increase-contrast", "date-colors"],
       "values": {

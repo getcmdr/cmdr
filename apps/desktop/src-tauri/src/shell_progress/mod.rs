@@ -17,6 +17,7 @@ use cmdr_operations::{OperationSnapshot, WriteProgressEvent};
 use tauri::{AppHandle, Manager};
 
 use crate::ignore_poison::IgnorePoison;
+pub(crate) use aggregate::measured_fraction;
 use aggregate::{Aggregate, ShellProgress};
 
 /// The shortest gap between two OS updates. The bar moves in whole percents,

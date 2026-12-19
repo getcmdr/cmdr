@@ -9,7 +9,8 @@ Issue #456. Must-knows in `CLAUDE.md`; this is the why and the catalog.
   so lines stay in order however late the writer gets to them.
 - `v` (`types::FORMAT_VERSION`) goes up on any change to an existing token or field. 2 (#1000): the SMB signature
   events carry `scope` where 1 carried `volume_id`. 3 (#1007): they also carry `source`. A file can hold every shape,
-  told apart by each line's `v`. Nothing in Cmdr reads the file back, so there's no migration.
+  told apart by each line's `v`. The one reader is the activity view (`../agent/activity/DETAILS.md`), which skips a
+  line it can't parse, so there's no migration.
 - Rotates past 1 MiB into `security-events.jsonl.1`, keeping one rotated file: at most about 2 MiB, which at a handful
   of events a day is years. No age limit (decided 2026-10-16): the size cap and the opt-out cover it.
 - Plain text on purpose: "Show in Finder" (`reveal_target`: the file, or the data dir while there's no file yet) hands
@@ -110,8 +111,10 @@ closer hasn't swept yet ends the old episode before starting the new one, so two
 
 `subscribe` adds a consumer that hears every event, on the recording thread, before the file does, as
 `Heard::Recorded`. Every rejection after an episode's first also reaches subscribers as that episode's started event,
-`Heard::Repeat`, so a consumer can count them; the file never sees those. The one consumer is the in-app notice gate
-(`../security_notices/CLAUDE.md`), which decides per variant whether to tell the person. Subscribers ignore the opt-out:
+`Heard::Repeat`, so a consumer can count them; the file never sees those. The consumers are the in-app notice gate
+(`../security_notices/CLAUDE.md`), which decides per variant whether to tell the person, and the activity view
+(`../agent/activity/CLAUDE.md`), which re-reads the file to show the AI-related lines and only takes a recorded event as
+its cue to refresh. Subscribers ignore the opt-out:
 the switch is about the record, not about being told.
 
 ## Testing

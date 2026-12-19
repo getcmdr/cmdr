@@ -125,6 +125,12 @@ impl PendingReveals {
         }
     }
 
+    /// The main window went away while Cmdr keeps running (`background/`): park again until a
+    /// rebuilt window's frontend drains.
+    fn forget_frontend(&self) {
+        self.frontend_ready.store(false, Ordering::Release);
+    }
+
     /// Mark the frontend live and take everything parked so far, in arrival order.
     pub(super) fn drain(&self) -> Vec<RevealRequest> {
         self.frontend_ready.store(true, Ordering::Release);
@@ -353,8 +359,22 @@ pub fn on_urls_opened(app: &AppHandle<Wry>, urls: Vec<tauri::Url>) {
 /// round trip the move waits on. A move that then doesn't land says so in a toast
 /// (`RevealNotShown`), so being in front never goes unexplained. `DETAILS.md` § Delivery.
 pub(crate) fn take_requests(app: &AppHandle<Wry>, requests: Vec<RevealRequest>) {
-    raise_main_window(app);
+    // With the main window gone in the background, the raise rebuilds it, and the requests
+    // park until its frontend drains them.
+    if crate::background::is_windowless() {
+        if let Err(err) = crate::background::open_main_window(app) {
+            log::warn!(target: "reveal", "Couldn't open the main window for a reveal: {err}");
+        }
+    } else {
+        raise_main_window(app);
+    }
     park_requests(app, requests);
+}
+
+/// The main window went away while Cmdr keeps running: what arrives next parks until a rebuilt
+/// window's frontend drains it.
+pub(crate) fn forget_frontend() {
+    PENDING.forget_frontend();
 }
 
 /// [`take_requests`] without the raise, for a Windows cold launch's own request: its main

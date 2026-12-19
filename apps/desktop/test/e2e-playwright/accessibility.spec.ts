@@ -574,7 +574,7 @@ for (const mode of ['light', 'dark'] as const) {
       const queue = await openQueueWindow(tauriPage as TauriPage)
       try {
         await queue.waitForSelector('.queue-window', 3000)
-        await queue.waitForSelector('.empty-state', 3000)
+        await queue.waitForSelector('.window-empty-state', 3000)
 
         const { all } = await runAxeAudit(queue, `Operation queue window (${mode})`)
         expect(all, `Found ${String(all.length)} violation(s) in operation queue window (${mode})`).toHaveLength(0)

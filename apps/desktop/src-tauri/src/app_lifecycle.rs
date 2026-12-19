@@ -15,7 +15,8 @@ use tauri::{AppHandle, Manager, Window, Wry};
 use crate::downloads;
 use crate::network;
 use crate::{
-    ai, child_window_lifecycle, crash_reporter, data_wipe, file_viewer, mcp, quit, search, security_log, window_state,
+    ai, background, child_window_lifecycle, crash_reporter, data_wipe, file_viewer, mcp, quit, search, security_log,
+    window_state,
 };
 #[cfg(target_os = "macos")]
 use crate::{dock, drag_image_detection, mtp, reveal};
@@ -28,6 +29,9 @@ use crate::{dock, drag_image_detection, mtp, reveal};
 /// gate waves through never becomes a `Destroyed` on some platforms, and an
 /// `AppHandle::exit` skips the window events entirely. Every one of these calls is
 /// idempotent, so overlapping paths cost nothing.
+///
+/// ❌ Never on a background close: the window goes and these keep serving (MCP above all),
+/// which is the whole point of background mode (`background/`).
 fn stop_background_services() {
     ai::manager::shutdown();
     mcp::stop_mcp_server();
@@ -64,6 +68,15 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
         downloads::refresh_global_go_to_latest_shortcut(window.app_handle());
         // The theme watcher may have missed events while the Mac slept: one stat says.
         crate::themes::on_app_focused();
+    }
+    // Background mode takes the main window's close first: the window goes, the process stays,
+    // and the quit gate never hears of it (`background/`).
+    if let tauri::WindowEvent::CloseRequested { api, .. } = event
+        && window.label() == "main"
+        && background::on_main_close_requested(window.app_handle())
+    {
+        api.prevent_close();
+        return;
     }
     // Closing the main window quits the whole app (settings, debug, and
     // viewer windows included) — but only once the quit gate says so.
@@ -106,11 +119,14 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     {
         child_window_lifecycle::forget(window.label());
     }
-    // Clean up app-wide resources only when the main window is destroyed
+    // The main window destroyed: a background close keeps every service and lets go of what the
+    // window held; any other destroy is a quit, which stops the services too.
     if let tauri::WindowEvent::Destroyed = event
         && window.label() == "main"
     {
-        stop_background_services();
+        if !background::on_main_destroyed(window.app_handle()) {
+            stop_background_services();
+        }
         // The Synchronize folders dialog lives in the main window; its sessions go with it.
         crate::sync::app::app_sync().close_all();
     }
@@ -169,6 +185,12 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
             // file about, so the next launch must not open with "Cmdr quit unexpectedly".
             // Free unless this session actually panicked. `crash_reporter/survival.rs`.
             crash_reporter::note_app_still_running();
+            // The last window going away (no exit code) while background mode keeps Cmdr
+            // running: not a quit at all, so the gate never sees it.
+            if background::keeps_process(code) {
+                api.prevent_exit();
+                return;
+            }
             if code != Some(tauri::RESTART_EXIT_CODE) && quit::request_quit(app).is_held() {
                 api.prevent_exit();
             }
@@ -231,6 +253,8 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
             // no-op unless `quit::relaunch::relaunch` armed it.
             quit::relaunch::on_exit(app);
         }
-        _ => {}
+        // The run events only some OS sends (macOS: a Dock click with no window): background
+        // mode answers them through its own seam (`background/platform/`).
+        other => background::on_run_event(app, &other),
     }
 }

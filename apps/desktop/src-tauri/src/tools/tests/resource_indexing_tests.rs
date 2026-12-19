@@ -4,7 +4,7 @@
 use crate::events::index_mapping::StepsAheadMs;
 use crate::tools::resources::indexing::{
     VolumeIndexingDebug, VolumeIndexingSnapshot, build_indexing_text, build_volume_debug_text, format_duration_human,
-    format_number, freshness_token, status_token,
+    freshness_token, status_token,
 };
 use cmdr_index::ActivityPhase;
 use cmdr_index::Freshness;
@@ -19,15 +19,6 @@ fn test_format_duration_human() {
     assert_eq!(format_duration_human(252_000), "4m 12s");
     assert_eq!(format_duration_human(3_600_000), "1h 00m");
     assert_eq!(format_duration_human(3_723_000), "1h 02m");
-}
-
-#[test]
-fn test_format_number() {
-    assert_eq!(format_number(0), "0");
-    assert_eq!(format_number(999), "999");
-    assert_eq!(format_number(1_000), "1,000");
-    assert_eq!(format_number(142_301), "142,301");
-    assert_eq!(format_number(1_000_000), "1,000,000");
 }
 
 #[test]

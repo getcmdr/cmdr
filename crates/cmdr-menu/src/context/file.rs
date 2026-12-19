@@ -5,7 +5,7 @@
 //! positions, which the desktop fills (`apps/desktop/src-tauri/src/menu/file_context_menu.rs`).
 
 use super::image_index::{ImageIndexMenuState, image_index_menu_items};
-use super::{ContextItem, ContextLabel, ContextRow, Shortcut, Slot, command, plain, truncate_for_menu_label};
+use super::{ContextItem, ContextLabel, ContextRow, Shortcut, Slot, command, plain, row_id, truncate_for_menu_label};
 use crate::bar::SHOW_IN_FILE_MANAGER_KEY;
 use crate::ids::{
     BROWSE_INSIDE_ID, CHANGE_ATTRIBUTES_ID, COPY_FILENAME_ID, COPY_PATH_ID, DESELECT_ALL_ID, DESELECT_FILES_ID,
@@ -13,8 +13,7 @@ use crate::ids::{
     FILE_NEW_FILE_ID, FILE_NEW_FOLDER_ID, FILE_VIEW_ID, GET_INFO_ID, GO_PARENT_ID, INVERT_SELECTION_ID, OPEN_ID,
     OPEN_IN_DEFAULT_APP_ID, OPEN_IN_NEW_TAB_ID, OPEN_TERMINAL_HERE_ID, QUICK_LOOK_ID, RENAME_ID, SELECT_ALL_ID,
     SELECT_FILES_ID, SELECT_SAME_KIND_ID, SHARE_LINK_ONE_DAY_ID, SHARE_LINK_ONE_HOUR_ID, SHARE_LINK_SEVEN_DAYS_ID,
-    SHARE_LINK_SUBMENU_ID, SHOW_IN_FINDER_ID, SHOW_SEARCH_RESULT_IN_FOLDER_ID, TELL_ME_ABOUT_CONTEXT_ID,
-    TELL_ME_ABOUT_ID, TOGGLE_SELECTION_ID,
+    SHARE_LINK_SUBMENU_ID, SHOW_IN_FINDER_ID, SHOW_SEARCH_RESULT_IN_FOLDER_ID, TELL_ME_ABOUT_ID, TOGGLE_SELECTION_ID,
 };
 use crate::ids::{
     CLOUD_MAKE_OFFLINE_ID, CLOUD_REMOVE_DOWNLOAD_ID, DRIVE_ASK_GEMINI_ID, DRIVE_COPY_LINK_ID, DRIVE_OPEN_ID,
@@ -248,7 +247,7 @@ pub fn file_menu(facts: &FileMenuFacts<'_>, platform: Platform) -> Vec<ContextRo
     // something about it.
     if pane.can_show_in_folder {
         rows.push(ContextRow::Item(ContextItem {
-            id: SHOW_SEARCH_RESULT_IN_FOLDER_ID.to_string(),
+            id: row_id(SHOW_SEARCH_RESULT_IN_FOLDER_ID),
             label: ContextLabel::key("menu.context.showInFolder"),
             enabled: true,
             shortcut: Shortcut::OfMenuId(GO_PARENT_ID),
@@ -259,7 +258,7 @@ pub fn file_menu(facts: &FileMenuFacts<'_>, platform: Platform) -> Vec<ContextRo
         // Beside Show in Finder: the same gesture aimed at another app, greyed where the pane's
         // folder isn't one a shell can `cd` into.
         rows.push(ContextRow::Item(ContextItem {
-            id: OPEN_TERMINAL_HERE_ID.to_string(),
+            id: row_id(OPEN_TERMINAL_HERE_ID),
             label: ContextLabel::key("menu.file.openTerminalHere"),
             enabled: pane.can_open_terminal_here,
             shortcut: Shortcut::OfMenuId(OPEN_TERMINAL_HERE_ID),
@@ -271,7 +270,7 @@ pub fn file_menu(facts: &FileMenuFacts<'_>, platform: Platform) -> Vec<ContextRo
         }
     }
     rows.push(ContextRow::Item(ContextItem {
-        id: COPY_FILENAME_ID.to_string(),
+        id: row_id(COPY_FILENAME_ID),
         label: ContextLabel::Key(LabelText {
             key: "menu.context.copyNamed",
             args: vec![("name", truncate_for_menu_label(filename, FILENAME_MAX_CHARS))],
@@ -332,13 +331,7 @@ pub fn file_menu(facts: &FileMenuFacts<'_>, platform: Platform) -> Vec<ContextRo
         rows.push(ContextRow::Separator);
     }
     // Right below Get info, and on every OS: the card is Cmdr's own.
-    // Its own id, so the pick says it came from here; the bar's row lends the shortcut.
-    rows.push(ContextRow::Item(ContextItem {
-        id: TELL_ME_ABOUT_CONTEXT_ID.to_string(),
-        label: ContextLabel::key("menu.file.tellMeAbout"),
-        enabled: true,
-        shortcut: Shortcut::OfMenuId(TELL_ME_ABOUT_ID),
-    }));
+    rows.push(command(TELL_ME_ABOUT_ID, "menu.file.tellMeAbout"));
     if mac {
         rows.push(plain(QUICK_LOOK_ID, ContextLabel::key("menu.file.quickLook"), true));
         // Last, where Finder puts it, on the same fact as Share: a service takes file URLs.
@@ -361,7 +354,7 @@ fn open_in_app_row(rule_app_name: Option<&str>) -> ContextRow {
         None => ContextLabel::key("menu.context.openInDefaultApp"),
     };
     ContextRow::Item(ContextItem {
-        id: OPEN_IN_DEFAULT_APP_ID.to_string(),
+        id: row_id(OPEN_IN_DEFAULT_APP_ID),
         label,
         enabled: true,
         shortcut: Shortcut::OfMenuId(OPEN_IN_DEFAULT_APP_ID),
@@ -375,7 +368,7 @@ fn selection_rows(same_kind: Option<&SameKindTarget>) -> Vec<ContextRow> {
         .map(|row| match *row {
             SelectionRow::Item(id, key) => command(id, key),
             SelectionRow::SameKind => ContextRow::Item(ContextItem {
-                id: SELECT_SAME_KIND_ID.to_string(),
+                id: row_id(SELECT_SAME_KIND_ID),
                 label: ContextLabel::Key(same_kind_label(same_kind)),
                 enabled: true,
                 shortcut: Shortcut::OfMenuId(SELECT_SAME_KIND_ID),

@@ -67,6 +67,7 @@ import Size from './Size.svelte'
 import Spinner from './Spinner.svelte'
 import StatusBadge from './StatusBadge.svelte'
 import StatusGlyph from './StatusGlyph.svelte'
+import WindowEmptyState from './WindowEmptyState.svelte'
 import { ICON_COMPONENTS, type IconName } from './icons/icon-map'
 
 /** A fresh container, appended to the document and ready to mount into. */
@@ -708,5 +709,38 @@ describe('StatusBadge a11y', () => {
     mount(StatusBadge, { target, props: { status: 'beta' } })
     await tick()
     await expectNoA11yViolations(target)
+  })
+})
+
+/**
+ * Tier-3 a11y tests for `WindowEmptyState.svelte`: the full shape (a decorative glyph, a title,
+ * a body), and the status shape a refused read wears (a body line and an action, announced).
+ */
+describe('WindowEmptyState a11y', () => {
+  it('a glyph, title, and body have no a11y violations, and the glyph stays hidden', async () => {
+    const target = container()
+    mount(WindowEmptyState, {
+      target,
+      props: { icon: 'history', title: 'Nothing here yet', body: 'Placeholder body text.' },
+    })
+    await tick()
+    await expectNoA11yViolations(target)
+    expect(target.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    expect(target.querySelector('[role="status"]')).toBeNull()
+  })
+
+  it('a status line with an action has no a11y violations and is announced', async () => {
+    const target = container()
+    mount(WindowEmptyState, {
+      target,
+      props: {
+        role: 'status',
+        body: 'Placeholder problem text.',
+        children: createRawSnippet(() => ({ render: () => '<button type="button">Retry</button>' })),
+      },
+    })
+    await tick()
+    await expectNoA11yViolations(target)
+    expect(target.querySelector('[role="status"] button')?.textContent).toBe('Retry')
   })
 })

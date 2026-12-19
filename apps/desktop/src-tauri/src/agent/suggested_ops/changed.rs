@@ -94,6 +94,8 @@ pub fn announce(conn: &Connection, reason: SuggestionChange, group_id: Option<i6
 }
 
 fn emit(event: SuggestionsChanged) {
+    // The activity view lists every group with where it stands, so any move is news there too.
+    crate::agent::activity::announce(crate::agent::activity::wire::ActivityStore::Proposals);
     let Some(app) = SUGGESTIONS_APP.get() else {
         return;
     };

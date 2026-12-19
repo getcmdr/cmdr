@@ -3871,6 +3871,10 @@
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
   },
+  "settings.mcp.listeningForAgents": "Os agentes se conectam com o comando `cmdr mcp`",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
+  },
   "settings.mcp.ephemeral": "(efêmera)",
   "@settings.mcp.ephemeral": {
     "sourceHash": "42fb229"
@@ -4287,5 +4291,57 @@
   "settings.servers.smbLinkConsents.confirm": "Na próxima vez que um link em {server} levar a {target}, o Cmdr vai perguntar de novo.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "Em segundo plano",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "Mantenha o Cmdr rodando com a janela fechada e abra-o ao iniciar a sessão.",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "Manter o Cmdr rodando ao fechar a janela",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {As transferências e a indexação continuam, e o Cmdr fica na barra de menus. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione ⌘Q.} windows {As transferências e a indexação continuam, e o Cmdr fica na área de notificação. Para sair, escolha “Sair do Cmdr” ali ou pressione Ctrl+Q.} other {As transferências e a indexação continuam, e o Cmdr fica na bandeja do sistema. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione Ctrl+Q.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "125ce42"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "fundo, bandeja, área de notificação, barra de menus, fechar janela, continuar aberto, residente, minimizar, encerrar, sair",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "Abrir Cmdr ao iniciar a sessão",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {O Cmdr inicia na barra de menus, sem nenhuma janela.} windows {O Cmdr inicia na área de notificação, sem nenhuma janela.} other {O Cmdr inicia na bandeja do sistema, sem nenhuma janela.}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "login, logon, inicialização, iniciar automaticamente, abrir sozinho, ligar o computador, entrar, boot",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {Para concluir, permita o Cmdr em Ajustes do Sistema > Geral > Itens de Início de Sessão e Extensões.} other {Para concluir, permita que o Cmdr abra ao iniciar a sessão nos ajustes do seu sistema.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "Somente o app instalado pode abrir ao iniciar a sessão.",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "Ocultar a nota “continua rodando”",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "Na primeira vez que você fecha a janela enquanto o Cmdr continua rodando em segundo plano, o Cmdr diz para onde ele foi. Desative isto para ver a nota de novo.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "fechar janela, bandeja, barra de menus, área de notificação, aviso, dica, nota",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

@@ -39,8 +39,8 @@ use super::conflict_slot::ConflictResolutionResponse;
 use super::event_sinks::OperationEventSink;
 use super::state::WriteOperationState;
 use super::types::{
-    ConflictId, ConflictResolution, KnownSize, RefusedNameReason, WriteConflictEvent, WriteConflictResolvedEvent,
-    WriteOperationError,
+    ConflictId, ConflictResolution, KnownSize, RefusedNameReason, SkipCause, WriteConflictEvent,
+    WriteConflictResolvedEvent, WriteOperationError,
 };
 use cmdr_fs::log_private::LogPrivate;
 
@@ -145,11 +145,20 @@ pub(crate) fn ask_blocking(
 }
 
 /// A stopped operation asks nothing (a prompt emitted now would never be
-/// answered: the dialog is tearing down), and a latched "Skip all" already
-/// answered.
+/// answered: the dialog is tearing down), an operation started with its answers
+/// skips (nobody is there to ask, `types::StartAnswers`), and a latched "Skip
+/// all" already answered.
 fn decided_without_asking(state: &WriteOperationState, item: &RefusedItem<'_>) -> Option<RefusedNameAnswer> {
     if state.work_stopped() {
         return Some(RefusedNameAnswer::Cancelled);
+    }
+    if state.answers.is_some() {
+        log::info!(
+            "refused name: skipping {}, nobody is there to ask",
+            LogPrivate::path(&item.dest_path)
+        );
+        state.skips.record(item.source_path.clone(), SkipCause::NameRefused);
+        return Some(RefusedNameAnswer::Skip);
     }
     if state.refused_names.skips_all() {
         log::info!(

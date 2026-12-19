@@ -209,8 +209,8 @@ export async function captureQueueWindow(
       // `waitForWindow` returns the moment the label exists, which is BEFORE the
       // document loads; an eval landing in the outgoing document is torn down
       // before it can post its result, so one retry rides that out.
-      await q.waitForSelector('.empty-state', 15000).catch(async () => {
-        await q.waitForSelector('.empty-state', 15000)
+      await q.waitForSelector('.window-empty-state', 15000).catch(async () => {
+        await q.waitForSelector('.window-empty-state', 15000)
       })
       await focusWindow(q, 'queue')
       await captureCall(q, 'reset')

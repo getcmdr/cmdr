@@ -488,6 +488,15 @@ export type {
 // The quit gate: the backend holding an exit while operations run, and the
 // dialog's two answers.
 export { quitConfirm, quitCancel, quitApp, relaunchApp, onQuitRequested, onQuitCalledOff } from './quit'
+export {
+  onBackgroundCloseAsked,
+  backgroundCloseSheetShown,
+  backgroundCloseSheetAnswered,
+  backgroundMainReady,
+  getOpenAtLogin,
+  setOpenAtLogin,
+} from './background'
+export type { LoginItemState } from './background'
 export type { QuitAnswer, QuitRequested } from './quit'
 
 // Network types
@@ -537,7 +546,7 @@ export type {
 } from './write-operations'
 
 // Analytics (feature events through the single backend path)
-export { trackEvent, itemCountBucket } from './analytics'
+export { trackEvent, recordCommandUse, itemCountBucket } from './analytics'
 // Launch-day ledger (on-device only; the gate for usage-gated hints)
 export { getLaunchDayCount } from './usage'
 // macOS Dock (whether Cmdr may be offered a tile, and putting it there)
@@ -598,6 +607,7 @@ export {
   onAgentWakeStatus,
   onAgentWakeStaged,
 } from './ask-cmdr'
+export { getActivityPage, onActivityChanged } from './activity'
 export { onSecurityNoticeRaised } from './security-notices'
 export {
   onStateRecoveryQueued,
@@ -941,6 +951,7 @@ export {
   setMcpPort,
   getMcpRunning,
   getMcpPort,
+  getMcpHttpDoor,
   updateFileWatcherDebounce,
   updateServiceResolveTimeout,
   setDirectSmbConnection,

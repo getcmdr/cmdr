@@ -1,0 +1,350 @@
+//! Background mode: with `behavior.keepRunningInBackground` on, closing the main window keeps
+//! Cmdr running with no window, so transfers, the index, and agents carry on. A menu bar item
+//! (a tray icon off macOS) says it's running and brings the window back.
+//!
+//! The window is DESTROYED on close, never hidden: hiding keeps WebKit's WebContent process at
+//! its full size (about 300 MB) with its timers ticking, and destroying frees it within seconds
+//! (`docs/notes/agent-access/no-window-cost.md`). Rebuilding takes about 1.5 s, and pane state is
+//! persisted, so the person lands where they left off.
+//!
+//! The pieces:
+//! - [`on_main_close_requested`]: the main window's close, before the quit gate ever sees it.
+//! - [`on_main_destroyed`]: what goes with a frontend that went away whole (its listings, its
+//!   dialogs, its questions). ❌ Never `stop_background_services`: that's the quit's job.
+//! - [`keeps_process`]: the last window going away doesn't end the process.
+//! - [`open_main_window`] and [`when_frontend_ready`]: the one way back, and the one way to ask
+//!   a window that may not exist yet to do something.
+//! - `tray.rs`: the menu bar item. `login_item/`: start at login. `launch.rs`: a windowless
+//!   launch.
+
+pub(crate) mod commands;
+pub(crate) mod launch;
+pub(crate) mod login_item;
+mod platform;
+mod rows;
+pub(crate) mod tray;
+mod window;
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager, Runtime, Wry};
+use tauri_specta::Event as _;
+
+use crate::ignore_poison::IgnorePoison;
+use crate::window_events::{CommandRoad, ExecuteCommand};
+
+pub(crate) use window::open_main_window;
+
+const LOG_TARGET: &str = "background";
+
+/// The setting that turns background mode on.
+pub(crate) const SETTING_ENABLED: &str = "behavior.keepRunningInBackground";
+/// The once-ever "Cmdr keeps running in the menu bar" sheet's flag. The frontend spends it when
+/// the sheet goes up; Rust only reads it.
+pub(crate) const SETTING_CLOSE_SHEET_SHOWN: &str = "behavior.backgroundCloseSheetShown";
+
+/// How long the main window's frontend gets to say it put the first-close sheet up before the
+/// window closes anyway. A wedged webview can't answer, and a close that does nothing is worse
+/// than one that skips its explanation.
+const CLOSE_SHEET_ACK_WAIT: Duration = Duration::from_secs(2);
+
+/// Whether background mode is on, as `settings.json` last said (`follow_settings`).
+static ENABLED: AtomicBool = AtomicBool::new(false);
+/// Whether the first-close sheet has been shown, as `settings.json` last said.
+static CLOSE_SHEET_SHOWN: AtomicBool = AtomicBool::new(false);
+/// True from the moment a background close starts until a rebuilt main window's frontend says
+/// it's ready: no main window, or one that can't act yet. Tools and pending clicks read it.
+static WINDOWLESS: AtomicBool = AtomicBool::new(false);
+/// The first-close sheet is being asked about (the event went out, no answer yet).
+static CLOSE_SHEET_ASKING: AtomicBool = AtomicBool::new(false);
+/// The frontend said the first-close sheet is up, so the ack timer stands down.
+static CLOSE_SHEET_ACKED: AtomicBool = AtomicBool::new(false);
+/// What the menu bar item (or the Dock) asked a window to do before one was ready.
+static PENDING: Mutex<Vec<WhenReady>> = Mutex::new(Vec::new());
+
+/// The two settings background mode reads, from `settings.json`'s text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct BackgroundSettings {
+    pub(crate) enabled: bool,
+    pub(crate) close_sheet_shown: bool,
+}
+
+/// Reads both settings. Only a real JSON `true` counts, so an absent key, a hand-edited string,
+/// or an unreadable file read as off (the registry defaults).
+pub(crate) fn parse_settings(contents: &str) -> BackgroundSettings {
+    let stored = serde_json::from_str::<serde_json::Value>(contents).unwrap_or(serde_json::Value::Null);
+    let flag = |key: &str| stored.get(key).and_then(serde_json::Value::as_bool) == Some(true);
+    BackgroundSettings {
+        enabled: flag(SETTING_ENABLED),
+        close_sheet_shown: flag(SETTING_CLOSE_SHEET_SHOWN),
+    }
+}
+
+fn read_settings<R: Runtime>(app: &AppHandle<R>) -> BackgroundSettings {
+    let Ok(data_dir) = crate::config::resolved_app_data_dir(app) else {
+        return BackgroundSettings::default();
+    };
+    std::fs::read_to_string(data_dir.join("settings.json"))
+        .map(|contents| parse_settings(&contents))
+        .unwrap_or_default()
+}
+
+/// Whether background mode is on.
+pub(crate) fn is_enabled() -> bool {
+    ENABLED.load(Ordering::Acquire)
+}
+
+/// Whether Cmdr runs with no window that can act: none at all, or a rebuilt one whose frontend
+/// isn't ready yet. With background mode off, only a launch `cmdr` woke for an agent sets it
+/// (`launch.rs`).
+pub(crate) fn is_windowless() -> bool {
+    WINDOWLESS.load(Ordering::Acquire)
+}
+
+/// Background mode as the agent sees it (`cmdr://state`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BackgroundStatus {
+    pub(crate) enabled: bool,
+    pub(crate) window_open: bool,
+}
+
+pub(crate) fn status() -> BackgroundStatus {
+    BackgroundStatus {
+        enabled: is_enabled(),
+        window_open: !is_windowless(),
+    }
+}
+
+/// Whether the menu bar item shows: while the mode is on, and while there's no window, which is
+/// how a Cmdr that `cmdr` woke with the mode off gets a way back in and out.
+fn shows_item(enabled: bool, windowless: bool) -> bool {
+    enabled || windowless
+}
+
+/// Setup's part: read the settings, start with no window when this launch asked for none and
+/// may (`launch.rs`), and put the menu bar item up when the mode is on or there's no window.
+/// `agents_reach` says whether the MCP server starts this launch. Runs at the end of `setup`,
+/// after the main window's per-window steps and the settings watcher.
+pub(crate) fn init(app: &AppHandle<Wry>, agents_reach: bool) {
+    let settings = read_settings(app);
+    ENABLED.store(settings.enabled, Ordering::Release);
+    CLOSE_SHEET_SHOWN.store(settings.close_sheet_shown, Ordering::Release);
+    let ask = launch::this_launch();
+    if launch::starts_windowless(ask, settings.enabled, agents_reach) {
+        log::info!(target: LOG_TARGET, "this launch asked for no window ({ask:?}); Cmdr starts in the background");
+        // Out of the Dock now, before the destroy comes back, so no tile shows up in between.
+        platform::leave_dock(app);
+        go_windowless(app);
+    } else if ask != launch::LaunchAsk::default() {
+        log::info!(target: LOG_TARGET, "this launch asked for no window ({ask:?}), but nothing could use Cmdr without one; opening it");
+    }
+    tray::follow(app, shows_item(settings.enabled, is_windowless()));
+}
+
+/// `settings.json` holds a new value for one of the two settings (`settings::store_watch`).
+/// Turning the mode off takes the menu bar item down and the login item with it: a Cmdr that
+/// started at login with no window and then quit on its first close would be a broken promise.
+pub(crate) fn follow_settings(app: &AppHandle<Wry>) {
+    let settings = read_settings(app);
+    let was_enabled = ENABLED.swap(settings.enabled, Ordering::AcqRel);
+    CLOSE_SHEET_SHOWN.store(settings.close_sheet_shown, Ordering::Release);
+    if was_enabled == settings.enabled {
+        return;
+    }
+    log::info!(target: LOG_TARGET, "background mode {}", if settings.enabled { "on" } else { "off" });
+    tray::follow(app, shows_item(settings.enabled, is_windowless()));
+    if !settings.enabled
+        && let Err(e) = login_item::set_enabled(false)
+    {
+        log::warn!(target: LOG_TARGET, "couldn't take Cmdr out of the login items: {e}");
+    }
+}
+
+/// The main window's `CloseRequested`. Returns `true` when background mode took the close (the
+/// caller then prevents it, and the quit gate never sees it); `false` leaves it to the gate.
+///
+/// The first close asks the frontend to explain what's happening (a one-time sheet); every
+/// later close sends the window away at once.
+pub(crate) fn on_main_close_requested(app: &AppHandle<Wry>) -> bool {
+    if !is_enabled() {
+        return false;
+    }
+    if CLOSE_SHEET_SHOWN.load(Ordering::Acquire) {
+        go_windowless(app);
+    } else {
+        ask_about_first_close(app);
+    }
+    true
+}
+
+/// Puts the first-close sheet up, and closes the window anyway if the frontend doesn't say it
+/// did within [`CLOSE_SHEET_ACK_WAIT`].
+fn ask_about_first_close(app: &AppHandle<Wry>) {
+    if CLOSE_SHEET_ASKING.swap(true, Ordering::AcqRel) {
+        return; // Already up: a second click on the close button waits for the answer.
+    }
+    CLOSE_SHEET_ACKED.store(false, Ordering::Release);
+    if let Err(e) = BackgroundCloseAsked.emit_to(app, "main") {
+        log::warn!(target: LOG_TARGET, "couldn't ask the main window to explain the close: {e}");
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(CLOSE_SHEET_ACK_WAIT).await;
+        if CLOSE_SHEET_ACKED.load(Ordering::Acquire) || !CLOSE_SHEET_ASKING.swap(false, Ordering::AcqRel) {
+            return;
+        }
+        log::warn!(target: LOG_TARGET, "the main window didn't put the first-close sheet up; closing it anyway");
+        go_windowless(&app);
+    });
+}
+
+/// The first-close sheet is up: the ack timer stands down, and later closes won't ask again.
+fn close_sheet_shown() {
+    CLOSE_SHEET_ACKED.store(true, Ordering::Release);
+    CLOSE_SHEET_SHOWN.store(true, Ordering::Release);
+}
+
+/// The person answered the first-close sheet.
+fn close_sheet_answered(app: &AppHandle<Wry>, quit: bool) {
+    CLOSE_SHEET_ASKING.store(false, Ordering::Release);
+    if quit {
+        // The one way out past the gate, the same function the close button used before.
+        let _held = crate::app_lifecycle::quit_through_gate(app);
+    } else {
+        go_windowless(app);
+    }
+}
+
+/// Sends the main window away and keeps the process: every child window closes the way it
+/// always does, and the main window is destroyed off this call's stack (destroying a window
+/// inside its own `CloseRequested` is the reentrancy `child_window_lifecycle` avoids).
+fn go_windowless(app: &AppHandle<Wry>) {
+    WINDOWLESS.store(true, Ordering::Release);
+    for label in app.webview_windows().into_keys() {
+        if crate::child_window_lifecycle::is_child_window(&label) {
+            crate::child_window_lifecycle::close(app, &label);
+        }
+    }
+    let main_thread_app = app.clone();
+    let dispatched = app.run_on_main_thread(move || {
+        if let Some(window) = main_thread_app.get_webview_window("main")
+            && let Err(e) = window.destroy()
+        {
+            log::warn!(target: LOG_TARGET, "couldn't destroy the main window: {e}");
+        }
+    });
+    if let Err(e) = dispatched {
+        log::warn!(target: LOG_TARGET, "couldn't reach the main thread to destroy the main window: {e}");
+    }
+}
+
+/// The main window's `Destroyed`, when a background close sent it away. Returns `false` for any
+/// other destroy (a quit), which the caller handles as it always has.
+///
+/// What a reload of the frontend would clear goes here too, because nothing will ever close it
+/// now: its dialogs, its archive-password prompt, its open questions, and every pane listing
+/// (each with an FSEvents watcher that would keep re-reading a folder nobody shows, and a
+/// rebuilt window opens fresh ones). Searches and "Tell me about this" cards lived in the
+/// window, so their work stops too.
+pub(crate) fn on_main_destroyed(app: &AppHandle<Wry>) -> bool {
+    if !is_windowless() {
+        return false;
+    }
+    let ended = crate::listing_host::listings().end_all();
+    if let Some(dialogs) = app.try_state::<crate::ui_state::SoftDialogTracker>() {
+        dialogs.forget_frontend();
+    }
+    if let Some(store) = app.try_state::<crate::ui_state::ArchivePasswordPromptStore>() {
+        store.clear();
+    }
+    crate::tools::ask::window_reloaded(app);
+    platform::forget_parked_reveals();
+    crate::search::cancel_all_live_runs();
+    crate::about::cancel_all();
+    crate::main_window_visibility::set_visible(false);
+    platform::leave_dock(app);
+    log::info!(target: LOG_TARGET, "the main window is gone and Cmdr keeps running ({ended} pane listing(s) ended)");
+    tray::refresh(app);
+    true
+}
+
+/// Whether to refuse an `ExitRequested`: the one with no exit code is the last window going
+/// away, which in background mode leaves the process running. Every other exit (⌘Q, the menu
+/// bar item's Quit, an `AppHandle::exit`) carries a code and goes to the gate as always.
+pub(crate) fn keeps_process(code: Option<i32>) -> bool {
+    code.is_none() && is_windowless()
+}
+
+/// A run event only some OS sends (`platform/`), for `app_lifecycle::on_run_event`'s fallthrough.
+pub(crate) fn on_run_event(app: &AppHandle<Wry>, event: &tauri::RunEvent) {
+    platform::on_run_event(app, event);
+}
+
+/// What a click with no ready window asks the window to do once it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WhenReady {
+    /// Only bring the window forward.
+    Show,
+    /// Run a registry command in the main window, down the Dock's road (a click with Cmdr in
+    /// the background).
+    Command(&'static str),
+    /// Quit through the gate, now that a window can show its question.
+    Quit,
+}
+
+/// Runs `action` in the main window, opening (or rebuilding) it first. A rebuilt window can't
+/// hear anything until its frontend is up, so the action parks until `background_main_ready`.
+pub(crate) fn when_frontend_ready(app: &AppHandle<Wry>, action: WhenReady) {
+    let ready = !is_windowless() && app.get_webview_window("main").is_some();
+    if let Err(e) = open_main_window(app) {
+        log::warn!(target: LOG_TARGET, "couldn't open the main window: {e}");
+        return;
+    }
+    if ready {
+        run(app, action);
+    } else if action != WhenReady::Show {
+        PENDING.lock_ignore_poison().push(action);
+    }
+}
+
+/// The rebuilt main window's frontend is up and listening: tools may act again, and what was
+/// asked meanwhile runs.
+fn main_ready(app: &AppHandle<Wry>) {
+    if !WINDOWLESS.swap(false, Ordering::AcqRel) {
+        return;
+    }
+    log::info!(target: LOG_TARGET, "the main window is back");
+    // A Cmdr `cmdr` woke with the mode off drops its item once the window is back: from here on
+    // it's an ordinary Cmdr, and closing the window quits.
+    tray::follow(app, shows_item(is_enabled(), false));
+    let pending = std::mem::take(&mut *PENDING.lock_ignore_poison());
+    for action in pending {
+        run(app, action);
+    }
+    tray::refresh(app);
+}
+
+fn run(app: &AppHandle<Wry>, action: WhenReady) {
+    match action {
+        WhenReady::Show => {}
+        WhenReady::Command(command_id) => {
+            if let Err(e) = ExecuteCommand::new(command_id, CommandRoad::Dock).emit_to(app, "main") {
+                log::warn!(target: LOG_TARGET, "couldn't send `{command_id}` to the main window: {e}");
+            }
+        }
+        WhenReady::Quit => {
+            let _held = crate::app_lifecycle::quit_through_gate(app);
+        }
+    }
+}
+
+/// `background-close-asked`: the main window's first close in background mode. The window puts
+/// up the one-time sheet and answers through `background_close_sheet_shown` and
+/// `background_close_sheet_answered`.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type, tauri_specta::Event)]
+pub struct BackgroundCloseAsked;
+
+#[cfg(test)]
+mod tests;

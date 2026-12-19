@@ -171,7 +171,7 @@ async function renderPage(initial: OperationSnapshot[]): Promise<void> {
   // until then not even the empty state is there.
   await vi.waitFor(() => {
     flushSync()
-    expect(target.querySelector('.empty-state')).not.toBeNull()
+    expect(target.querySelector('.window-empty-state')).not.toBeNull()
   })
   applySnapshot(initial)
 }

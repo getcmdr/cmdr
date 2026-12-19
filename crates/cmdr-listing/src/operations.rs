@@ -39,6 +39,23 @@ impl Inner {
         self.listing_closed(&super::listing_id::ListingId::new(listing_id));
     }
 
+    /// Ends every listing at once, for a frontend that went away whole (the main window
+    /// destroyed while Cmdr keeps running): no pane will ever send their `list_directory_end`,
+    /// and their watchers would keep re-reading folders nobody shows. Every read still in
+    /// flight is cancelled first, so none lands a listing after the sweep, then each cached
+    /// listing ends the way a pane's close ends it. Returns how many listings it ended.
+    pub(crate) fn end_all_listings(&self) -> usize {
+        let in_flight: Vec<String> = self.streaming.read_ignore_poison().keys().cloned().collect();
+        for listing_id in &in_flight {
+            self.cancel_listing(listing_id);
+        }
+        let cached: Vec<String> = self.cache.read_ignore_poison().keys().cloned().collect();
+        for listing_id in &cached {
+            self.list_directory_end(listing_id);
+        }
+        cached.len()
+    }
+
     /// Commits visibility and remaps the cursor and selection under one lock.
     /// The response supersedes queued old-space transitions, including their counts.
     ///

@@ -122,6 +122,11 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "proposals.reject_reason: what the user typed when they turned a group down",
         up: migrate_v16_proposal_reject_reason,
     },
+    Migration {
+        version: 17,
+        description: "agent_activity: reads, memory writes, and quiet wakes, the activity view's own rows",
+        up: migrate_v17_agent_activity,
+    },
 ];
 
 /// The meta key holding the integer schema version (as text). Absent ⇒ 0 (a fresh DB
@@ -650,4 +655,38 @@ fn migrate_v15_about_this_thread(tx: &Transaction<'_>) -> rusqlite::Result<()> {
 /// rows (`decision_of`), and the reason is what keeps it from asking the user why all over again.
 fn migrate_v16_proposal_reject_reason(tx: &Transaction<'_>) -> rusqlite::Result<()> {
     tx.execute_batch("ALTER TABLE proposals ADD COLUMN reject_reason TEXT;")
+}
+
+/// Version 17: `agent_activity`, the activity view's own rows (#198): only what no other store
+/// records. A content read (the path, the tool, and where its text went, never the text), a memory
+/// write (the file, never what it says), and a quiet wake (its reason stays here, never in a log).
+/// Proposals, file changes, and consent already have homes, and the view merges them at read time
+/// (`agent/activity/DETAILS.md`).
+///
+/// - `source` + `trigger` + `client_name` say who: Ask Cmdr on a chat, wake, or follow-up turn, or an
+///   outside client, by name once #1213's clients can say theirs.
+/// - `paths` is a JSON array, capped at write; `path_count` is the uncapped count.
+/// - `conversation_id` is `ON DELETE SET NULL`: a quiet wake deletes its own thread right after its
+///   reads landed here, and the reads still happened.
+fn migrate_v17_agent_activity(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "
+        CREATE TABLE agent_activity (
+            id              INTEGER PRIMARY KEY,
+            at_ms           INTEGER NOT NULL,           -- unix millis
+            kind            TEXT    NOT NULL,           -- ActivityKind token
+            source          TEXT    NOT NULL,           -- ActivityActor token
+            trigger         TEXT,                       -- TurnOrigin token, Ask Cmdr only
+            client_name     TEXT,                       -- an outside client's own name, when it gave one
+            tool            TEXT,                       -- the tool's wire name
+            paths           TEXT    NOT NULL DEFAULT '[]',
+            path_count      INTEGER NOT NULL DEFAULT 0,
+            text_reach      TEXT,                       -- TextReach token, reads only
+            reason          TEXT,                       -- a quiet wake's own words; never logged
+            model           TEXT,
+            conversation_id INTEGER REFERENCES conversations(id) ON DELETE SET NULL
+        );
+        CREATE INDEX agent_activity_at ON agent_activity (at_ms DESC, id DESC);
+        ",
+    )
 }

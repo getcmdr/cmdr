@@ -147,11 +147,16 @@ the one submenu that had been made data. Now `context_test.rs` snapshots every m
   a folder row has it as well (#772): first, in one group with `Selection`, no separator of its own, so a host that
   leaves it out (the demo, a folder inside an archive) leaves nothing dangling. The demo has no OS and leaves every slot
   out. Drive's and iCloud's items are still single-sourced here (`DRIVE_ITEMS`, `EVICTION_ITEMS`).
-- **Picks**: `context_click` reads the id. A plain command is `Command` (the bar's unified lane); the rest act on what
-  the popup went up over (a path, a volume), which the host stashed at popup time, or on what the id itself carries (a
-  tab action, a date-sort pane). A slot's rows (`open-with:…`, `tag-color:…`, `share-service:…`, `fp-action:…`) are the
-  host's and never classify here. The lanes' wire words (`VolumeAction::wire`) are the frontend's event enums'
-  kebab-case, pinned by the desktop's `context_click_wire_tests`.
+- **Picks**: `context_click` reads the id. A row running a bar command is `RowCommand`: its id is `ctx:` + the bar's
+  (`CONTEXT_ROW_PREFIX`, added by `context::row_id`, which every row constructor calls), so the main window hears the
+  command came from a right-click, for the usage counts and the right-click's own road. Decision/Why: a native menu
+  event carries only the id, and a shared one can't say which menu sent it; the bar's bare id answers `None` here, so a
+  constructor that skips `row_id` fails `every_row_the_crate_builds_has_a_click`. A row's accelerator still names the
+  bar's id (`Shortcut::OfMenuId`). The rest (`own_lane`) keep their bare ids and act on what the popup went up over (a
+  path, a volume), which the host stashed at popup time, or on what the id itself carries (a tab action, a date-sort
+  pane). A slot's rows (`open-with:…`, `tag-color:…`, `share-service:…`, `fp-action:…`) are the host's and never
+  classify here. The lanes' wire words (`VolumeAction::wire`) are the frontend's event enums' kebab-case, pinned by the
+  desktop's `context_click_wire_tests`.
 - **Typed IPC shared with the desktop**: `ContextMenuShortcuts`, `QueueRowMenuEntry` / `QueueRowMenuAction`, `PaneSide`,
   and `ViewerEditActionKind` live here with `specta` derives (the app's exact `specta`, like `RequestedSort`), and the
   desktop re-exports them, so `bindings.ts` names one type each.

@@ -282,5 +282,21 @@
   "main.cliCommand.adminPromptUninstall": "Cmdr muốn gỡ bỏ lệnh “cmdr” khỏi /usr/local/bin.",
   "@main.cliCommand.adminPromptUninstall": {
     "sourceHash": "df420ea"
+  },
+  "main.backgroundClose.title": "{platform, select, macos {Cmdr vẫn chạy trên thanh menu} windows {Cmdr vẫn chạy trong khu vực thông báo} other {Cmdr vẫn chạy trong khay hệ thống}}",
+  "@main.backgroundClose.title": {
+    "sourceHash": "392c177"
+  },
+  "main.backgroundClose.body": "{platform, select, macos {Việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trên thanh menu. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn ⌘Q.} windows {Việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trong khu vực thông báo. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.} other {Việc truyền tệp và lập chỉ mục vẫn tiếp tục. Để mở lại Cmdr, hãy bấm vào biểu tượng của Cmdr trong khay hệ thống. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.}}",
+  "@main.backgroundClose.body": {
+    "sourceHash": "7883cc6"
+  },
+  "main.backgroundClose.gotIt": "Đã hiểu",
+  "@main.backgroundClose.gotIt": {
+    "sourceHash": "5ad3dbd"
+  },
+  "main.backgroundClose.quit": "{platform, select, windows {Thoát Cmdr} other {Thoát Cmdr}}",
+  "@main.backgroundClose.quit": {
+    "sourceHash": "af7cf85"
   }
 }

@@ -201,7 +201,7 @@ fn another_window_in_front_greys_the_explorer_and_sends_edits_natively() {
         emitted(menu.click("edit_copy")),
         (
             "execute-command".to_string(),
-            json!({ "commandId": "edit.copy", "road": "relay" })
+            json!({ "commandId": "edit.copy", "road": "menuBar" })
         )
     );
 }
@@ -212,7 +212,7 @@ fn a_command_row_sends_execute_command() {
         emitted(DemoMenu::new().click("go_home")),
         (
             "execute-command".to_string(),
-            json!({ "commandId": "nav.goHome", "road": "relay" })
+            json!({ "commandId": "nav.goHome", "road": "menuBar" })
         )
     );
 }

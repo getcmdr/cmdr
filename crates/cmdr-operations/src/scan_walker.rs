@@ -30,6 +30,10 @@ use cmdr_fs::volume::host::listings::ListingHost;
 /// Per-regular-file hook fired by the walk, receiving the file path and size (the `WalkContext::on_file` field).
 type OnFileHook<'a> = &'a dyn Fn(&Path, u64);
 
+/// [`WalkContext::protected`]: whether the entry at a path (a folder by the listing's own word)
+/// stays out, which also names it in the operation's skip list.
+type ProtectedCheck<'a> = &'a dyn Fn(&Path, bool) -> bool;
+
 /// Watches a walk for a file macOS has evicted to its cloud provider
 /// (`SF_DATALESS`, what Finder calls "online-only").
 ///
@@ -108,6 +112,11 @@ pub(super) struct WalkContext<'a, E> {
     /// skips them won't write (#314). Like `sidecars`, asked of every LISTED
     /// entry and never of a selected source.
     pub(super) os_junk: OsJunkFiles,
+    /// Leaves out a protected entry (an agent's copy only, `host::ProtectedEntries`)
+    /// and names it in the operation's skip list: asked of every LISTED entry with
+    /// its full path and the listing's own "is a folder" (a link is a leaf), and
+    /// never of a selected source. `None` for every other walk.
+    pub(super) protected: Option<ProtectedCheck<'a>>,
     /// The fresh-listing oracle: a directory an open pane keeps watcher-fresh
     /// is walked from its listing instead of the disk. Asked only for a walk
     /// that names its volume.
@@ -566,6 +575,13 @@ fn is_left_out<E>(
 ) -> bool {
     if ctx.os_junk.leaves_out(name, is_directory) {
         return true;
+    }
+    if let Some(protected) = ctx.protected {
+        // allowed-std-join: the local walk's native folder and a name its listing gave
+        let path = dir.join(name);
+        if protected(&path, is_directory) {
+            return true;
+        }
     }
     let sidecar = ctx.sidecars.is_sidecar(dir, dir_device, name);
     if sidecar {

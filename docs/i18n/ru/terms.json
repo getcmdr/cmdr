@@ -839,7 +839,7 @@
   },
   "chip": {
     "chosen": "плашка",
-    "accept": ["плашк"],
+    "accept": ["плашк", "плашек"],
     "forms": "Show repository chip → Показывать плашку репозитория; the repo chip → плашка репозитория",
     "avoid": [
       {
@@ -5941,7 +5941,8 @@
     "sources": "Finder LocalizableMerged: Update → Обновить; Finder InfoPlist: Software Update File → Файл обновления ПО; MS: update → обновление / обновлять",
     "exceptions": {
       "errors.listing.noPermissionErrno.suggestion": "Update permissions means change them: «изменить права».",
-      "errors.listing.permissionDenied.suggestion": "Update permissions means change them: «изменить права»."
+      "errors.listing.permissionDenied.suggestion": "Update permissions means change them: «изменить права».",
+      "menu.tray.transfer.archiveEdit": "Updating an archive means changing files inside it (add, remove, rename), the same operation the queue names «изменение архива» (`queue.failureToast.title` archive_edit); обновление would read as a new version."
     }
   },
   "upgrade": {
@@ -6715,5 +6716,12 @@
     "confidence": "high",
     "forms": "in the cloud → в облаке; from the cloud → из облака; adjective → облачный (Облачное хранилище)",
     "sources": "macOS Finder (в облаке, Облачное хранилище, облачный сервис); Microsoft TBX облако; Dolphin Облако"
+  },
+  "private-key": {
+    "chosen": "закрытый ключ",
+    "accept": ["закрыт"],
+    "confidence": "high",
+    "sources": "MS TBX private key → закрытый ключ; GNOME Seahorse and gnome-control-center Private key → Закрытый ключ; catalog ai.cloudConsent.askCmdr.protectedContents (файл с закрытым ключом); macOS has no hit",
+    "forms": "Private keys (a category) → Закрытые ключи"
   }
 }

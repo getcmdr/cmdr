@@ -31,6 +31,7 @@
     import { hasCapability } from '#lib/platform/index.js'
     import Button from '#lib/ui/Button.svelte'
     import Icon from '#lib/ui/Icon.svelte'
+    import WindowEmptyState from '#lib/ui/WindowEmptyState.svelte'
     import QueueRow from '#lib/file-operations/queue/QueueRow.svelte'
     import { createQueueCursor } from '#lib/file-operations/queue/queue-cursor.svelte.js'
     import {
@@ -574,11 +575,7 @@
 
     {#if initialized}
         {#if isEmpty}
-            <div class="empty-state">
-                <span class="empty-icon" aria-hidden="true"><Icon name="hourglass" size={28} /></span>
-                <p class="empty-title type-panel-title">{tString('queue.empty.title')}</p>
-                <p class="empty-body">{tString('queue.empty.body')}</p>
-            </div>
+            <WindowEmptyState icon="hourglass" title={tString('queue.empty.title')} body={tString('queue.empty.body')} />
         {:else}
             <div
                 bind:this={gridEl}
@@ -702,29 +699,4 @@
         scrollbar-gutter: stable;
     }
 
-    .empty-state {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: var(--spacing-xs);
-        padding: var(--spacing-xl);
-        text-align: center;
-    }
-
-    .empty-icon {
-        color: var(--color-text-tertiary);
-        margin-bottom: var(--spacing-xs);
-    }
-
-    .empty-title {
-        margin: 0;
-    }
-
-    .empty-body {
-        color: var(--color-text-secondary);
-        max-width: 320px;
-        margin: 0;
-    }
 </style>

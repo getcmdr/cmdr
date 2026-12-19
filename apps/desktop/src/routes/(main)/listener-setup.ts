@@ -91,11 +91,11 @@ export interface ListenerSetupContext {
   /** Live read of the explorer handle (`undefined` until `DualPaneExplorer` mounts; HMR can swap it). */
   getExplorer: () => ExplorerAPI | undefined
   /**
-   * The dispatchers for the roads these listeners carry: the native menu's events (a right-click row
-   * with its own id takes `contextMenu`) and the mouse's side buttons. Each is bound to its road in
+   * The dispatchers for the roads these listeners carry: every road an `execute-command` names
+   * (`dispatcherForRoad`) and the mouse's side buttons. Each is bound to its road in
    * `+page.svelte`, so the dispatch core knows where a command came from.
    */
-  dispatchers: Pick<CommandDispatchers, 'menu' | 'barClick' | 'barKeyInTextField' | 'contextMenu' | 'mouse'>
+  dispatchers: ExecuteCommandDispatchers & Pick<CommandDispatchers, 'mouse'>
   /** The page's mount scope; every registered unlisten goes here. */
   scope: MountScope
   /** Write-only dialog setters (the component owns the `$state`). */
@@ -109,24 +109,42 @@ export interface ListenerSetupContext {
   maybeRunWhatsNew: (force: boolean) => Promise<void>
 }
 
+/** The roads an `execute-command` can name, each with the dispatcher it takes. */
+export type ExecuteCommandDispatchers = Pick<
+  CommandDispatchers,
+  'menu' | 'barClick' | 'barKeyInTextField' | 'contextMenu' | 'dock' | 'otherWindow' | 'mcp'
+>
+
 /**
  * The dispatcher an `execute-command` takes by the road it says it came in on: a right-click
- * row's own (`contextMenu`), a page bar's click (`barClick`, which the text-field gate lets through),
+ * row's (`contextMenu`), a page bar's click (`barClick`, which the text-field gate lets through),
  * a page bar's key from a menu opened over a text field (`barKeyInTextField`, which it never lets
- * move files), or the menu's for everything else (a native bar's click or accelerator, the Dock,
- * other windows).
+ * move files), the Dock's or the jump list's (`dock`), another window's (`otherWindow`), an MCP
+ * tool's (`mcp`), or the menu's (`menuBar`: a native bar's click or accelerator, a page bar's key).
  */
 export function dispatcherForRoad(
   road: CommandRoad | undefined,
-  dispatchers: Pick<CommandDispatchers, 'menu' | 'barClick' | 'barKeyInTextField' | 'contextMenu'>,
+  dispatchers: ExecuteCommandDispatchers,
 ): CommandDispatchers['menu'] {
-  // An emit that names no road (another window's, an E2E harness's) is the menu's, as before roads.
-  // Regression anchor: an exhaustive switch returned nothing for it, so File > Tell me about this
-  // from the harness threw "not a function" (Linux E2E lane, 2026-11-19).
-  if (road === 'contextMenu') return dispatchers.contextMenu
-  if (road === 'barClick') return dispatchers.barClick
-  if (road === 'barKeyInTextField') return dispatchers.barKeyInTextField
-  return dispatchers.menu
+  // An emit that names no road (an E2E harness's) is the menu's, as before roads. Regression
+  // anchor: an exhaustive switch returned nothing for it, so File > Tell me about this from the
+  // harness threw "not a function" (Linux E2E lane, 2026-11-19).
+  switch (road) {
+    case 'contextMenu':
+      return dispatchers.contextMenu
+    case 'barClick':
+      return dispatchers.barClick
+    case 'barKeyInTextField':
+      return dispatchers.barKeyInTextField
+    case 'dock':
+      return dispatchers.dock
+    case 'otherWindow':
+      return dispatchers.otherWindow
+    case 'mcp':
+      return dispatchers.mcp
+    default:
+      return dispatchers.menu
+  }
 }
 
 /** Safe wrapper for Tauri event listeners - handles non-Tauri environment. */
@@ -281,10 +299,9 @@ const viewSetModeCommand: CommandId = 'view.setMode'
 export async function setupMenuListeners(ctx: ListenerSetupContext): Promise<void> {
   const { dispatchers, getExplorer, scope } = ctx
 
-  // Single unified listener for all menu commands routed through "execute-command": the
-  // native menu bar, the Dock menu, and other windows' emits take the menu's road; a
-  // right-click menu's own row (`road: contextMenu`) and a page bar's click (`road: barClick`)
-  // take their own.
+  // Single unified listener for every command routed through "execute-command": each emit names
+  // the road it came in by (the menu bar, a right-click row, a page bar's click, the Dock, another
+  // window, an MCP tool), and takes that road's dispatcher (`dispatcherForRoad`).
   try {
     scope.add(
       await onExecuteCommand((payload) => {
@@ -294,7 +311,14 @@ export async function setupMenuListeners(ctx: ListenerSetupContext): Promise<voi
         // at the edge so a stale Rust id is dropped here rather than no-oping in the switch
         // `default`. The Rust↔registry drift test pins the two id sets together.
         if (isCommandId(commandId)) {
-          void dispatcherForRoad(road, dispatchers)(commandId)
+          // MCP's dispatcher hands a handler's rejection on (its adapter reports it); here
+          // nobody waits for it, so it ends in the log rather than as an unhandled rejection.
+          dispatcherForRoad(
+            road,
+            dispatchers,
+          )(commandId).catch((e: unknown) => {
+            log.debug('{commandId} from the {road} road rejected: {reason}', { commandId, road, reason: e })
+          })
         }
       }),
     )

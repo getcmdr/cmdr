@@ -208,3 +208,32 @@ async fn a_cancel_while_asking_is_a_cancel() {
 
     assert_eq!(task.await.unwrap(), RefusedNameAnswer::Cancelled);
 }
+
+/// An operation started with its answers has nobody to ask: a refused name
+/// skips without a prompt, on either engine, and the skip list names it.
+#[tokio::test]
+async fn an_operation_with_answers_skips_a_refused_name_without_asking() {
+    let state = Arc::new(
+        TestOperations::new()
+            .new_operation_state(Duration::from_millis(0))
+            .answering(Some(crate::types::StartAnswers::skipping_clashes())),
+    );
+    // Answers Stop if anything asks, so a prompt would show as a stop.
+    let events = sink(&state, ConflictResolution::Stop, false);
+    let (local, remote) = (paths("local.flac"), paths("remote.flac"));
+
+    assert_eq!(ask_blocking(&state, &events, &item(&local)), RefusedNameAnswer::Skip);
+    assert_eq!(
+        ask_async(&state, &events, &item(&remote)).await,
+        RefusedNameAnswer::Skip
+    );
+
+    assert!(
+        events.inner.conflicts.lock_ignore_poison().is_empty(),
+        "nobody was asked"
+    );
+    let skipped = state.skips.snapshot();
+    assert_eq!(skipped.total, 2);
+    assert_eq!(skipped.items[0].path, local.source.display().to_string());
+    assert_eq!(skipped.items[0].reason, SkipCause::NameRefused);
+}

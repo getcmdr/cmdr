@@ -54,26 +54,12 @@ func TestLinuxCacheMergedByAncestry(t *testing.T) {
 	expect("main moved past the merged branch", true)
 }
 
-// A checkout with no `rust-toolchain.toml` has no Linux lanes: both directions are a
-// silent no-op before Docker is even asked, so a non-Rust project's hooks cost nothing.
+// A checkout with no `rust-toolchain.toml` has no Linux lanes: promotion is a silent no-op
+// before Docker is even asked, so a non-Rust project's hook costs nothing.
 func TestLinuxCacheHandoffIsSilentWithoutAToolchainFile(t *testing.T) {
 	worktree, mainClone := t.TempDir(), t.TempDir()
-	if msg, err := seed(worktree, mainClone); msg != "" || err != nil {
-		t.Errorf("seed: got %q, %v; want silence", msg, err)
-	}
 	if msg, err := promote(worktree, mainClone, false); msg != "" || err != nil {
 		t.Errorf("promote: got %q, %v; want silence", msg, err)
-	}
-}
-
-// The sweep is cross-built for the Docker VM, whose architecture Docker names the kernel's
-// way; one it doesn't know gets no sweep rather than a binary that can't run.
-func TestSweeperBuildsForDockersArchitecture(t *testing.T) {
-	for in, want := range map[string]string{"aarch64": "arm64", "arm64": "arm64", "x86_64": "amd64", "amd64": "amd64", "riscv64": ""} {
-		got, ok := goarchFor(in)
-		if got != want || ok != (want != "") {
-			t.Errorf("goarchFor(%q) = %q, %v; want %q", in, got, ok, want)
-		}
 	}
 }
 

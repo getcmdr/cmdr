@@ -142,5 +142,9 @@
   "main.revealNotShown.notInFolder": "Se abrió la carpeta {folder}, pero “{name}” no está ahí ahora mismo. Puede que se haya movido o que sea un archivo oculto.",
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "c476eda"
+  },
+  "main.backgroundClose.body": "{platform, select, macos {Tus transferencias y la indexación continúan. Para volver a abrir Cmdr, haz clic en su ícono de la barra de menús. Para salir, elige Salir de Cmdr ahí o presiona ⌘Q.} windows {Tus transferencias y la indexación continúan. Para volver a abrir Cmdr, haz clic en su ícono del área de notificación. Para salir, elige Salir de Cmdr ahí o presiona Ctrl+Q.} other {Tus transferencias y la indexación continúan. Para volver a abrir Cmdr, haz clic en su ícono de la bandeja del sistema. Para salir, elige Salir de Cmdr ahí o presiona Ctrl+Q.}}",
+  "@main.backgroundClose.body": {
+    "sourceHash": "5e902d8"
   }
 }

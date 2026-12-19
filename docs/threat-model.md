@@ -95,7 +95,9 @@ risk.
 ### 2. Other local processes
 
 - **Entry points**:
-  - **The Cmdr MCP server** (for AI assistants driving the app): HTTP on `127.0.0.1`.
+  - **The Cmdr MCP server** (for AI agents driving the app): the agent socket, a Unix domain socket in an owner-only
+    folder of the data dir (a named pipe on Windows) that the bundled `cmdr mcp` forwards to. Debug and `playwright-e2e`
+    builds also serve HTTP on `127.0.0.1`; release builds have no TCP listener.
   - **`llama-server`** (local AI): a child process on a loopback port.
   - **Apple Events**: "open documents" and "Reveal in Cmdr" (`NSFileViewer`).
   - **The Services menu, drag and drop in, and the Dock menu.**
@@ -103,12 +105,17 @@ risk.
 - **Threats**: another process (or a web page through DNS rebinding) driving Cmdr to copy, delete, or exfiltrate files;
   command injection through a crafted path; a planted helper binary.
 - **Mitigations**:
-  - **MCP server**: off by default in release builds and turned on by a developer setting. Once on, it binds loopback
-    only, requires a per-start random bearer token on every request (compared in constant time), stores that token in an
-    owner-only file, and refuses a non-localhost `Origin`. The token is what stops DNS rebinding. A refused `Origin` is
-    also shown to the person, and every refusal lands in the security event log. Mechanism:
-    `apps/desktop/src-tauri/src/mcp/DETAILS.md` § Authentication, `docs/security.md` § Telling the person about a
-    refused access attempt.
+  - **MCP server**: off by default and turned on by a setting. In a release build it's the agent socket alone: no port,
+    no token on disk, no DNS-rebinding surface. The socket's folder is `0700` and the socket `0600`, so another user
+    can't connect; the pipe has an owner-only DACL, refuses remote clients, and won't start if someone else holds its
+    name, and `cmdr` checks the pipe's server runs as its user. Each connection's peer is read from the kernel at accept
+    (macOS: the audit token, pinned and rechecked after every read, so a peer that `exec`s something else is dropped
+    before its bytes count) and recorded with an identity level, a label for grants (getcmdr/cmdr#1994), never a lock:
+    same-user code can pose as any agent. The debug-only HTTP door binds loopback only, requires a per-start random
+    bearer token on every request (compared in constant time), stores that token in an owner-only file, and refuses a
+    non-localhost `Origin`. A refused `Origin` is also shown to the person, and every refusal lands in the security
+    event log. Mechanism: `apps/desktop/src-tauri/src/mcp/DETAILS.md` § The agent socket; the HTTP door's is
+    `apps/desktop/src-tauri/src/mcp/DETAILS.md` § Authentication; and `docs/security.md` § The agent socket.
   - **Apple Events and the "Open in Cmdr" service** only navigate: an incoming path raises the window, opens at most one
     pane's worth of tabs, and moves the cursor, nothing more (`apps/desktop/src-tauri/src/reveal/CLAUDE.md`). Any app
     can call the service. Cmdr registers no URL scheme.
@@ -121,9 +128,10 @@ risk.
   - **A helper Cmdr finds comes only from folders the user or an administrator controls** (`docs/security.md` § Helper
     tools).
 - **Residual risk**:
-  - With MCP turned on, a holder of the token can work the app and read Cmdr's own views and what it shows, and can open
-    dialogs a person confirms. It can't read file contents or confirm a dialog itself. Direct mode, which can, exists
-    only in debug and `playwright-e2e` builds (`docs/security.md` § MCP direct mode).
+  - With MCP turned on, any process running as the user can connect to the socket (and, in a debug build, a holder of
+    the token to the HTTP door), work the app, read Cmdr's own views and what it shows, and open dialogs a person
+    confirms. It can't read file contents or confirm a dialog itself. Direct mode, which can, exists only in debug and
+    `playwright-e2e` builds (`docs/security.md` § MCP direct mode).
   - `llama-server` has no API key, so any local process or user can run inference on it. It holds no user data beyond
     the current request. Low.
   - Keychain items use the default access control, so the user's other processes are trusted the way macOS trusts them.

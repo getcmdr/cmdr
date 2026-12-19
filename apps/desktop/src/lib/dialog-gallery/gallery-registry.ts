@@ -819,6 +819,14 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
     ],
   },
   {
+    dialogId: 'background-close',
+    label: 'Cmdr keeps running in the background',
+    hostWindow: 'main',
+    status: 'ready',
+    note: 'Shipping trigger is the first close of the main window with Settings > Behavior > Background > Keep Cmdr running on. The gallery renders the same component, and both buttons only close it here.',
+    states: [{ id: 'default', label: 'Open' }],
+  },
+  {
     dialogId: 'commercial-reminder',
     label: 'Commercial licensing reminder',
     hostWindow: 'main',

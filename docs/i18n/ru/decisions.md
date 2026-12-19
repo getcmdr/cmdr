@@ -315,3 +315,8 @@ with an infinitive too. difference → `отличие` (DC differ), change → 
 `Синхронизировать папки` (DC `Синхронизировать каталоги`, папка over каталог) for the command, menu, title, and shortcut
 group, as Compare by content does. Modes are nouns quoted in prose (`Только сравнение`, `В обе стороны`, `Обновление →`,
 `Зеркало →`); side → `сторона`, `слева` / `справа` for locations.
+
+## Where the background icon lives (`main.backgroundClose.*`, `settings.behavior.keepRunningInBackground.*`, `settings.behavior.openAtLogin.description`)
+
+macOS `строка меню` (MS, catalog); Windows `область уведомлений` (MS TBX notification area); Linux `системный лоток`
+(KDE kcm_keyboard, plasma-desktop) over MS/DC `системный трей`. The window: `Действия ИИ`.

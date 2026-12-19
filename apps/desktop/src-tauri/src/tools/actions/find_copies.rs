@@ -634,7 +634,7 @@ pub async fn execute_find_copies<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx,
             "One call proves up to {MAX_FILES} files. Split the rest into another call."
         )));
     }
-    let facts = VolumeFacts::now().await;
+    let facts = crate::location::facts::now().await;
     let (areas, mut not_searched) = match parse_places(params, "scope")?.filter(|scope| !scope.is_empty()) {
         None => areas_everywhere(&facts),
         Some(scope) => match areas_in_scope(&facts, &scope) {

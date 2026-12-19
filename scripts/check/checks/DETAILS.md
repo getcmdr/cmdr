@@ -1896,23 +1896,41 @@ and why CI gates on the native lane: `docs/tooling/ci.md` § Windows lane.
   labelled with the worktree's path, and `e2e-linux.sh`'s reaper removes any whose checkout is gone. Nothing prunes a
   LIVE checkout's volume, which is what keeps the main clone's safe: it carries the same two labels, valued with the
   main clone's path.
-- **The main clone owns one volume, and worktrees hand it on** (`scripts/check/linux-cache/handoff.go`, run by the hooks
-  in `scripts/worktree-hooks/CLAUDE.md`, with the names, labels, and stale sweep exported from
-  `desktop-rust-linux-container.go`). A new worktree is SEEDED with a copy of the main clone's volume for its channel
-  (none there: it builds cold). A seed makes every third-party crate fresh, but the workspace crates still recheck:
-  cargo judges a path crate by source mtime, and a new checkout's files are all newer than the seeded fingerprints
-  (numbers: `scripts/worktree-hooks/DETAILS.md` § "What seeding buys, measured"). So a seeded first run is roughly half
-  a cold one, not the ~1 s of a warm no-change run. A worktree torn down after merging PROMOTES its volume into the main
-  clone's, since after the fast-forward its tree is the main clone's tree; "merged" is its HEAD being an ancestor of the
-  main clone's, with no uncommitted tracked changes. A promotion also drops the main clone's volumes of other channels.
-  Both directions copy, so the source keeps its volume until its own reaper takes it.
+- **The main clone owns one volume, and worktrees hand it on** (the copy is `desktop-rust-linux-cache-handoff.go`; the
+  names, labels, and stale sweep are `desktop-rust-linux-container.go`). A worktree has NO volume until its first Linux
+  lane run: `ensureLinuxVolumes` then SEEDS it with a copy of the main clone's volume for its channel (none there: it
+  builds cold), under a host `flock` per volume so a second run in the same worktree waits for the seed instead of
+  building into a half-seeded volume. A seed that can't run (main clone's cache busy past a minute, no reflink) leaves
+  the lane a cold, empty volume and says so in its message.
+- **Decision: seed on first use, not at worktree creation.** Why: most agent worktrees never run a Linux lane, and the
+  eager seed (a `post-create` hook until 2026-12-19) gave each one a volume that `docker system df` counts at ~15.5 GB,
+  which read as the disk filling with five parallel worktrees. The reflink itself costs ~12 MB; the real disk goes when
+  a lane rebuilds in it (the VM's disk grew ~5 GB across one seeded clippy-linux run, on a shared machine, 2026-12-19),
+  which lazy seeding doesn't change.
+- **Seeding buys a warm third-party graph only.** The workspace crates still recheck: cargo judges a path crate by
+  source mtime, and a checkout's files are newer than the seeded fingerprints (numbers:
+  `scripts/worktree-hooks/DETAILS.md` § "What seeding buys, measured"). So a seeded first run is roughly half a cold
+  one, not the ~1 s of a warm no-change run.
+- **A late seed can't trust newer fingerprints.** A worktree seeded hours after its checkout may meet main-clone units
+  built (or promoted) AFTER its files were written, from newer source. Their fingerprints postdate the worktree's
+  untouched files, so cargo would call them fresh and link an rlib of code the worktree doesn't have (the poisoned-rlib
+  trap in `~/.claude/docs/worktree-warm-start.md`). So a seed drops, from the copy, every fingerprint dir holding a file
+  newer than the worktree's checkout time (its `.git` file's mtime, minus a second): `seedCutoffScript`, in both cargo
+  layouts and every profile dir. Cargo rebuilds what it drops. On the 2026-12-19 run it dropped 0 of 7,335: the main
+  clone's newest unit predated the checkout.
+- **A merged worktree hands its volume back** (`scripts/check/linux-cache/handoff.go`, run by the `pre-remove` hook in
+  `scripts/worktree-hooks/CLAUDE.md`). A worktree torn down after merging PROMOTES its volume into the main clone's,
+  since after the fast-forward its tree is the main clone's tree; "merged" is its HEAD being an ancestor of the main
+  clone's, with no uncommitted tracked changes. A promotion also drops the main clone's volumes of other channels. Both
+  directions copy, so the source keeps its volume until its own reaper takes it.
 - **A handoff is a btrfs reflink, swapped in whole**: one container mounts both volumes, takes every cargo lock on both
-  sides with `flock -n` (busy means a build is running: skip, keep the old cache), clones into `/to/.incoming` with
-  `cp --reflink=always`, sweeps that copy (§ "The target volume sweeps itself"), then swaps each top-level entry in with
-  `mv --exchange` (`renameat2`), so no path ever holds a half-copied tree. 15 GB and 24,500 files clone in 0.4 s and
-  cost 12 MB of new disk (OrbStack's `/dev/vdb1` is btrfs with `nodatacow`, and reflinks still work; verified
-  2026-09-30); a whole seed or promotion, sweep included, is ~3–4 s (2026-11-12, a 111 GiB source). `docker system df`
-  counts each volume's apparent size, so it double-counts shared extents: `df` inside a container is the honest number.
+  sides, cross targets' `<triple>/debug/` included (a promotion with `flock -n`: busy means a build is running, so skip
+  and keep the old cache; a seed waits up to a minute), clones into `/to/.incoming` with `cp --reflink=always`, sweeps
+  that copy (§ "The target volume sweeps itself"), then swaps each top-level entry in with `mv --exchange`
+  (`renameat2`), so no path ever holds a half-copied tree. 15 GB and 24,500 files clone in 0.4 s and cost 12 MB of new
+  disk (OrbStack's `/dev/vdb1` is btrfs with `nodatacow`, and reflinks still work; verified 2026-09-30); a whole seed or
+  promotion, sweep included, is ~3–4 s (2026-11-12, a 111 GiB source). `docker system df` counts each volume's apparent
+  size, so it double-counts shared extents: `df` inside a container is the honest number.
 - **The accepted race**: a cargo that starts during the sub-second swap waits on the OLD lock file, then builds into the
   new tree alongside any cargo that took the new one. Two worktrees promoting back to back are fine: the later one wins,
   which is the fresher cache.
@@ -1981,13 +1999,13 @@ GiB (65 GiB of it `incremental/`). The fix is a mark-and-sweep of our own. Evide
 - **Decision: raw streams, not hash lists.** Why: the stream carries cargo's own completeness verdict
   (`build-finished`), which a list of hashes would have to reinvent, and the sweep parses it with the same code that
   tests it.
-- **Sweep: at every handoff, on the copy, before it swaps in** (`copyScript` in `scripts/check/linux-cache/handoff.go`).
-  The logic is `scripts/check/targetsweep/` (`plan` is pure: a listing, the live set, and the clock in, deletions out);
-  `scripts/check/target-sweep/` is its CLI, cross-built per handoff for the VM's architecture
-  (`scripts/check/linux-cache/sweeper.go`, ~0.5 s warm) and run in the copy container under the same locks, so no build
-  ever sees a half-swept tree. Seed AND promotion both sweep: promotion keeps the main clone's volume small, and seeding
+- **Sweep: at every handoff, on the copy, before it swaps in** (`linuxCopyScript` in
+  `desktop-rust-linux-cache-handoff.go`). The logic is `scripts/check/targetsweep/` (`plan` is pure: a listing, the live
+  set, and the clock in, deletions out); `scripts/check/target-sweep/` is its CLI, cross-built per handoff for the VM's
+  architecture (`BuildTargetSweeper`, ~0.5 s warm) and run in the copy container under the same locks, so no build ever
+  sees a half-swept tree. Seed AND promotion both sweep: promotion keeps the main clone's volume small, and seeding
   keeps a new worktree from inheriting a main-clone volume nobody promoted into lately. A sweep that can't build or read
-  the tree says so on the hook's second line, and the copy goes ahead unswept.
+  the tree says so (on the promotion hook's second line), and the copy goes ahead unswept.
 - **A build unit** (an entry of `debug/deps/`, `.fingerprint/`, `build/`, `examples/`) **stays when any of these
   holds**: its name carries no `-<16 hex>` hash (never guess at a name: cdylibs, staticlibs); a stream names its hash; a
   hard-linked file carries it (cargo uplifts a bin or example by hard-linking `deps/<name>-<h>` to `<name>`, and the

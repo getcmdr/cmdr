@@ -39,7 +39,7 @@ use super::Operations;
 use super::event_sinks::OperationEventSink;
 use super::state::WriteOperationState;
 use super::types::{
-    CancelRollback, SourceItemOutcome, SourcesGoneAnswerOutcome, SourcesGoneNext, WriteCancelledEvent,
+    CancelRollback, SkipCause, SourceItemOutcome, SourcesGoneAnswerOutcome, SourcesGoneNext, WriteCancelledEvent,
     WriteCompleteEvent, WriteOperationType, WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
 };
 use cmdr_fs::volume::{Volume, VolumeError};
@@ -173,6 +173,13 @@ fn plan(
         next,
     };
 
+    // Nobody to ask: an operation started with its answers carries on without
+    // them, each named in its skip list (`types::StartAnswers`).
+    if state.answers.is_some() {
+        for (source, _) in sources.iter().zip(gone).filter(|(_, gone)| **gone) {
+            state.skips.record(source.clone(), SkipCause::SourceGone);
+        }
+    }
     if kept.is_empty() {
         log::info!(
             target: "queued_sources",
@@ -188,6 +195,15 @@ fn plan(
         return Plan::Stopped;
     }
 
+    if state.answers.is_some() {
+        log::info!(
+            target: "queued_sources",
+            "op={operation_id}: {gone_count} of {} source(s) left while it was queued; carrying on without them",
+            sources.len()
+        );
+        announce_gone(events, operation_id, sources, gone);
+        return Plan::Proceed(kept);
+    }
     log::info!(
         target: "queued_sources",
         "op={operation_id}: {gone_count} of {} source(s) left while it was queued; asking",

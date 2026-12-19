@@ -60,14 +60,14 @@ fn the_file_menu_draws_the_crate_s_rows() {
         Some(Row::Item { shortcut, .. }) => shortcut.clone(),
         other => panic!("`{id}`: {other:?}"),
     };
-    assert_eq!(shortcut("file_copy").as_deref(), Some("F5"));
-    assert_eq!(shortcut("rename").as_deref(), Some("⇧F6"));
-    assert_eq!(shortcut("toggle_selection").as_deref(), Some("Space"));
+    assert_eq!(shortcut("ctx:file_copy").as_deref(), Some("F5"));
+    assert_eq!(shortcut("ctx:rename").as_deref(), Some("⇧F6"));
+    assert_eq!(shortcut("ctx:toggle_selection").as_deref(), Some("Space"));
     // Unbound in the pushed map, so no label, whatever the bar ships with.
-    assert_eq!(shortcut("file_view"), None);
+    assert_eq!(shortcut("ctx:file_view"), None);
     // The Mac's own rows are there; the OS-filled groups aren't.
-    assert!(find(&drawn.rows, "get_info").is_some());
-    assert!(find(&drawn.rows, "open_terminal_here").is_some());
+    assert!(find(&drawn.rows, "ctx:get_info").is_some());
+    assert!(find(&drawn.rows, "ctx:open_terminal_here").is_some());
     let json = serde_json::to_string(&drawn.rows).expect("serializes");
     assert!(!json.contains("services") && !json.contains("open-with"), "{json}");
     // No two separators in a row where a slot was left out.
@@ -80,20 +80,17 @@ fn the_file_menu_draws_the_crate_s_rows() {
     );
 }
 
-/// A pick sends what the native item sends: a command, to the main window.
+/// A pick sends what the native item sends: a command, to the main window, saying it came from a
+/// right-click.
 #[test]
 fn a_command_row_sends_execute_command() {
     let menu = DemoMenu::new();
     popup(&menu, "show_file_context_menu", file_args());
-    let (event, payload, to) = emitted(menu.context_click("file_copy"));
+    let (event, payload, to) = emitted(menu.context_click("ctx:file_copy"));
     assert_eq!((event.as_str(), to.as_str()), ("execute-command", "main"));
-    assert_eq!(payload, json!({ "commandId": "file.copy", "road": "relay" }));
-    // A row only the context menu carries says it came from a right-click.
-    let (_, payload, _) = emitted(menu.context_click("tell_me_about_context"));
-    assert_eq!(
-        payload,
-        json!({ "commandId": "file.tellMeAbout", "road": "contextMenu" })
-    );
+    assert_eq!(payload, json!({ "commandId": "file.copy", "road": "contextMenu" }));
+    // The bar's bare id is no context row.
+    assert_eq!(menu.context_click("file_copy"), Click::Nothing);
 }
 
 /// A greyed row, or one the last popup didn't offer, does nothing.
@@ -106,7 +103,7 @@ fn a_row_the_popup_did_not_offer_live_does_nothing() {
         json!({ "isPinned": false, "canClose": false, "hasOtherUnpinnedTabs": false }),
     );
     assert_eq!(menu.context_click("tab_close"), Click::Nothing);
-    assert_eq!(menu.context_click("file_copy"), Click::Nothing);
+    assert_eq!(menu.context_click("ctx:file_copy"), Click::Nothing);
     let (event, payload, _) = emitted(menu.context_click("tab_pin"));
     assert_eq!(event, "tab-context-action");
     assert_eq!(payload, json!({ "action": "tab_pin" }));
@@ -160,7 +157,7 @@ fn a_pick_goes_to_the_window_its_menu_answers_to() {
 fn every_popup_opens_and_every_pick_matches_the_bindings() {
     let menu = DemoMenu::new();
     let opens: [(&str, Value, &str); 8] = [
-        ("show_file_context_menu", file_args(), "file_copy"),
+        ("show_file_context_menu", file_args(), "ctx:file_copy"),
         (
             "show_breadcrumb_context_menu",
             json!({ "shortcuts": {}, "ejectVolumeId": "v1", "ejectVolumeName": "Backup", "offerEjectAll": true }),

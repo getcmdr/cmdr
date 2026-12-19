@@ -1,6 +1,6 @@
 // Analytics commands
 
-import { commands } from '#lib/ipc/bindings.js'
+import { commands, type CommandCaller, type CommandTrigger } from '#lib/ipc/bindings.js'
 
 /**
  * Records a frontend-originated feature event through the single backend analytics path.
@@ -17,6 +17,18 @@ export async function trackEvent(name: string, props: Record<string, string | nu
   } catch {
     // Analytics is best-effort: never let a failed event surface to the user or break a flow.
   }
+}
+
+/**
+ * Counts one run of `commandId` by how it was triggered, for the `command_used` events
+ * (`analytics/command_tally.rs`). Fire-and-forget: the backend only bumps a counter, and the
+ * heartbeat decides whether it's ever kept or sent. `commandId` is a registry id, PII-free by
+ * construction.
+ */
+export function recordCommandUse(commandId: string, trigger: CommandTrigger, caller: CommandCaller | null): void {
+  commands.recordCommandUse(commandId, trigger, caller).catch(() => {
+    // Best-effort, like every event: a lost count must never touch the command it counts.
+  })
 }
 
 /**

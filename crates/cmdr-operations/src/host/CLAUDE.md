@@ -1,8 +1,8 @@
 # The engine's host (`host/`)
 
 What the engine needs from the app around it, as named seams: the runtime (the `VolumeHost`'s), `OperationVolumes`,
-`EngineEvents`, the two per-op sinks, `OperationSinkFactory`, `OwnWrites`, `OperationIndex`, `Pacing`, and `NameOrder`.
-The app answers each in `apps/desktop/src-tauri/src/operations_host/`.
+`EngineEvents`, the two per-op sinks, `OperationSinkFactory`, `OwnWrites`, `OperationIndex`, `Pacing`, `NameOrder`, and
+`ProtectedEntries`. The app answers each in `apps/desktop/src-tauri/src/operations_host/`.
 
 ## Module map
 

@@ -1532,6 +1532,14 @@
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "5468fcf"
   },
+  "commands.activityShow.label": "AI 活動",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "顯示 Ask Cmdr 和其他 AI App 讀取、建議和更動了什麼",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
+  },
   "commands.helpViewDebugLog.label": "檢視除錯記錄檔",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"

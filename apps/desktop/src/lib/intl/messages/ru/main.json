@@ -282,5 +282,21 @@
   "main.cliCommand.adminPromptUninstall": "Cmdr хочет удалить команду «cmdr» из папки /usr/local/bin.",
   "@main.cliCommand.adminPromptUninstall": {
     "sourceHash": "df420ea"
+  },
+  "main.backgroundClose.title": "{platform, select, macos {Cmdr продолжает работать в строке меню} windows {Cmdr продолжает работать в области уведомлений} other {Cmdr продолжает работать в системном лотке}}",
+  "@main.backgroundClose.title": {
+    "sourceHash": "392c177"
+  },
+  "main.backgroundClose.body": "{platform, select, macos {Передачи файлов и индексация продолжаются. Чтобы снова открыть Cmdr, нажмите его значок в строке меню. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите ⌘Q.} windows {Передачи файлов и индексация продолжаются. Чтобы снова открыть Cmdr, нажмите его значок в области уведомлений. Чтобы остановить Cmdr, выберите там «Выйти из Cmdr» или нажмите Ctrl+Q.} other {Передачи файлов и индексация продолжаются. Чтобы снова открыть Cmdr, нажмите его значок в системном лотке. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите Ctrl+Q.}}",
+  "@main.backgroundClose.body": {
+    "sourceHash": "7883cc6"
+  },
+  "main.backgroundClose.gotIt": "Понятно",
+  "@main.backgroundClose.gotIt": {
+    "sourceHash": "5ad3dbd"
+  },
+  "main.backgroundClose.quit": "{platform, select, windows {Выйти из Cmdr} other {Завершить Cmdr}}",
+  "@main.backgroundClose.quit": {
+    "sourceHash": "af7cf85"
   }
 }

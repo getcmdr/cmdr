@@ -34,6 +34,7 @@ struct Walked {
 fn walk(sources: &[PathBuf], sidecars: &SidecarRule) -> Walked {
     let ctx = WalkContext::<'_, String> {
         listings: &PANE_ORDER_LISTINGS,
+        protected: None,
         park_while_paused: &|| {},
         progress_interval: Duration::from_secs(3600),
         is_cancelled: &|| false,

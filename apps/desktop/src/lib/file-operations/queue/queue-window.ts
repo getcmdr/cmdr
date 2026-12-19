@@ -1,32 +1,20 @@
 /**
  * Operation-queue window management.
  *
- * A real macOS vibrancy window (a sibling of Settings / Keyboard shortcuts, NOT
- * a modal): it lists every running and queued copy, move, delete, and trash
- * operation with per-row pause/resume/cancel, multi-select + "Cancel selected",
- * and global pause/resume. It's a hard window so the user can keep working in
- * the main window while operations run in the background and still manage them.
+ * A real macOS vibrancy window (a sibling of Settings / Keyboard shortcuts, NOT a modal): it
+ * lists every running and queued copy, move, delete, and trash operation with per-row
+ * pause/resume/cancel, multi-select + "Cancel selected", and global pause/resume. It's a hard
+ * window so the user can keep working in the main window while operations run in the background
+ * and still manage them.
  *
- * Cloned from `lib/settings/settings-window.ts`: open-or-focus a singleton
- * `queue` window, position via the shared `#lib/window-positioning` helpers,
- * apply `NSVisualEffectView` vibrancy (with the reduce-transparency opaque
- * fallback), and use an overlay title bar whose line our own title shares with
- * the traffic lights. The opener runs on the MAIN window, which already holds the
- * window-creation / monitor perms (`adding-a-window.md`); the queue window's own
- * capability file (`capabilities/queue.json`) grants only what its page calls.
+ * The mechanics (open-or-raise, positioning, material, overlay title bar) are the shared
+ * `#lib/utility-panel-window` opener's; the queue window's own capability file
+ * (`capabilities/queue.json`) grants only what its page calls.
  */
 
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
-import { LogicalPosition } from '@tauri-apps/api/dpi'
-import { Effect, EffectState } from '@tauri-apps/api/window'
-import { getShouldReduceTransparency, raiseChildWindow } from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
-import { getEffectiveScale } from '#lib/text-size.svelte.js'
-import { decorateChildWindowTitle, isE2eRun, orderChildWindowToBackInE2e } from '#lib/app-mode.js'
-import { readMainRect, readMonitors, readSavedRect, resolveChildPosition } from '#lib/window-positioning.js'
-import { scheduleShowFallback } from '#lib/child-window-show.js'
-import { childWindowEffects, childWindowMaterial, reportWindowMaterial } from '#lib/child-window-material.js'
+import { openUtilityPanelWindow } from '#lib/utility-panel-window.js'
 
 const log = getAppLogger('queue')
 
@@ -59,121 +47,17 @@ const BASE_HEIGHT = 560
 const MIN_WIDTH = 744
 const MIN_HEIGHT = 280
 
-/** The backend's (NSWorkspace) answer, opaque when it can't be read. */
-async function readReduceTransparency(): Promise<boolean> {
-  try {
-    return await getShouldReduceTransparency()
-  } catch (error) {
-    log.warn('Failed to read reduce-transparency; opening opaque: {error}', { error })
-    return true
-  }
-}
-
 /**
- * Opens the operation-queue window, or raises it if already open (singleton,
- * like Settings). The backend's `raiseChildWindow` restores a minimized or
- * hidden window too, which `setFocus()` silently refuses to touch.
- *
- * Both paths log at info: `queue` isn't a debug category, and a report saying
- * "the queue won't open" needs the bundle to say which path ran.
- *
- * Every Tauri call is awaited in try/catch with a `log.warn`: window perms fail
- * SILENTLY, so a missing grant must surface as a log line, not a dead window.
+ * Opens the operation-queue window, or raises it if already open (singleton, like Settings).
+ * `queue` isn't a debug category, so both paths log at info.
  */
 export async function openQueueWindow(): Promise<void> {
-  // E2E suites re-open windows many times; stealing OS focus each time makes the
-  // host machine unusable while tests run. The plugin drives the webview over a
-  // socket, so it doesn't need OS focus. Mirrors Settings / Shortcuts.
-  const takesFocus = !isE2eRun()
-
-  try {
-    const existing = await WebviewWindow.getByLabel('queue')
-    if (existing) {
-      log.info('Raising the existing operation-queue window')
-      if (takesFocus) {
-        await raiseChildWindow('queue')
-      }
-      return
-    }
-  } catch (error) {
-    log.warn('Failed to raise the existing queue window: {error}', { error })
-    return
-  }
-
-  log.info('Creating new operation-queue window')
-
-  const scale = getEffectiveScale()
-  const width = BASE_WIDTH * scale
-  const height = BASE_HEIGHT * scale
-
-  // Pick a position: saved-and-on-screen, else clamped, else centered on main.
-  const [main, monitors, saved] = await Promise.all([readMainRect(), readMonitors(), readSavedRect('queue')])
-  const rect = main ? resolveChildPosition({ size: { width, height }, main, monitors, saved }) : null
-
-  // See-through over the macOS material, or opaque where there is none or Reduce transparency
-  // is on (`#lib/child-window-material`). A failed read opens it opaque, with a log line.
-  const { glass, backgroundColor, themeFill } = await childWindowMaterial(readReduceTransparency)
-
-  const win = new WebviewWindow('queue', {
+  await openUtilityPanelWindow({
+    label: 'queue',
     url: '/queue',
-    title: decorateChildWindowTitle(tString('queue.windowTitle')),
-    width: rect?.width ?? width,
-    height: rect?.height ?? height,
-    minWidth: MIN_WIDTH * scale,
-    minHeight: MIN_HEIGHT * scale,
-    ...(rect ? { x: rect.x, y: rect.y } : { center: true }),
-    resizable: true,
-    minimizable: true,
-    closable: true,
-    decorations: true,
-    focus: takesFocus,
-    // Created hidden; the queue page shows it, sliding in, once it's ready
-    // (`#lib/child-window-show`). E2E keeps the immediate show.
-    visible: !takesFocus,
-    // Translucent glass backdrop via the macOS `NSVisualEffectView` material
-    // where `glass` says so (else opaque). Requires
-    // `tauri/macos-private-api` (enabled in `Cargo.toml`).
-    transparent: glass,
-    backgroundColor,
-    // Overlay title bar with the traffic lights where the main window has them,
-    // so the page paints its title on their line like a native window title.
-    // `hiddenTitle` keeps the OS from painting the window title text.
-    titleBarStyle: 'overlay',
-    hiddenTitle: true,
-    trafficLightPosition: new LogicalPosition(9, 17),
+    title: tString('queue.windowTitle'),
+    baseSize: { width: BASE_WIDTH, height: BASE_HEIGHT },
+    minSize: { width: MIN_WIDTH, height: MIN_HEIGHT },
+    log,
   })
-  // Rust repaints an opaque one's fill on later theme changes, and never touches a glass one.
-  reportWindowMaterial('queue', !glass, themeFill)
-
-  // A refused creation doesn't throw here: it arrives afterwards as `tauri://error`,
-  // so without this a missing grant leaves no trace at all.
-  void win.once('tauri://error', (event) => {
-    log.warn("Couldn't create the queue window: {error}", { error: event.payload })
-  })
-  if (takesFocus) scheduleShowFallback('queue')
-
-  // Apply the `NSVisualEffectView` material AFTER creation (the `windowEffects`
-  // creation option drops silently in this Tauri version; `setEffects` is the
-  // reliable IPC path, gated by `core:window:allow-set-effects` in
-  // `capabilities/queue.json`). UnderWindowBackground reads as a clean utility
-  // "HUD-ish" panel — the macOS convention for a transfer/activity manager —
-  // and follows the window's active state. Radius matches `--radius-window`
-  // (the file viewer's stock corner), like every other child window.
-  if (glass) {
-    void win.once('tauri://created', () => {
-      void win
-        .setEffects({
-          effects: childWindowEffects(Effect.UnderWindowBackground),
-          state: EffectState.FollowsWindowActiveState,
-          radius: 16,
-        })
-        .catch((error: unknown) => {
-          log.warn('Failed to apply queue window effects: {error}', { error })
-        })
-    })
-  }
-
-  // E2E: push the window behind everything so a run's windows don't pop in front
-  // of the developer's work. No-op outside E2E.
-  void orderChildWindowToBackInE2e(win)
 }

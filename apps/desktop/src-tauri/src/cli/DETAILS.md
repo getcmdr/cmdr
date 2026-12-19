@@ -15,6 +15,14 @@ Up: `CLAUDE.md`. Issue: [#95](https://github.com/getcmdr/cmdr/issues/95).
 - `--print-url` prints the URL instead of opening Cmdr (the tests drive the script through it); `--version` reads
   `CFBundleShortVersionString` from the bundle the script sits in.
 
+## Who runs the script
+
+The `cmdr` on PATH is the binary (`Contents/Helpers/cmdr`, `crates/cmdr-cli/DETAILS.md`). It handles `cmdr mcp` and
+`exec`s this script for everything else, with `argv[0]` set to the script's path, so `find_bundle` works as before. A
+link made before the binary shipped points at the script itself, which forwards `mcp` to the binary (or says the copy
+of Cmdr is too old). Install links the binary when the bundle has it (every release does), else the script; both count
+as ours.
+
 ## The transport
 
 `script → open -a <bundle> 'cmdr-cli://open?path=%2F…&pane=left&tab=new' → application:openURLs: → RunEvent::Opened →
@@ -89,7 +97,7 @@ fact through `#lib/cli-command/`.
 Only when the state is `Installed`. Try `remove_file` as the user; on `PermissionDenied`, the root step is
 `[ "$(readlink link)" = '<target we saw>' ] && rm link`, so a link swapped in after we looked can't be what's deleted.
 
-**What counts as ours:** a symlink whose target ends in `.app/Contents/Resources/bin/cmdr`, and whose bundle either
+**What counts as ours:** a symlink whose target ends in `.app/Contents/Helpers/cmdr` or `.app/Contents/Resources/bin/cmdr`, and whose bundle either
 carries a `com.veszelovszki.cmdr*` id or is gone (a moved or deleted Cmdr leaves exactly that dangling link, and the
 user has to be able to remove it). A lookalike path inside another app's bundle is `TakenByOther`.
 

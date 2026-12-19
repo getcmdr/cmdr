@@ -380,6 +380,10 @@
   "@menu.view.suggestedOps": {
     "description": "NOUN phrase. Opens the dialog where Cmdr's assistant parks the file actions it suggests (move, trash, rename, and so on), waiting for the user to approve or reject them. Matches the dialog's own title (suggestedOps.title)."
   },
+  "menu.view.aiActivity": "AI activity",
+  "@menu.view.aiActivity": {
+    "description": "NOUN phrase. Opens the AI activity window, which lists what Cmdr’s assistant and outside AI apps read, suggested, and changed, newest first. Matches the window’s own title (activity.windowTitle)."
+  },
   "menu.view.askCmdr": "Ask Cmdr",
   "@menu.view.askCmdr": {
     "description": "VERB phrase (imperative). Opens the built-in AI assistant panel, where the user types a request in their own words (F10, or ⌥⌘A). ❗ \"Cmdr\" is the product name and must stay verbatim with its capital C. \"Ask\" is the verb, addressed to the app."
@@ -954,5 +958,115 @@
   "menu.queue.rollback": "Rollback…",
   "@menu.queue.rollback": {
     "description": "VERB phrase (imperative). An item in an operation's right-click menu in the operation queue window (the list of running, paused, and waiting file operations: copies, moves, deletes). Stops the operation and undoes what it did so far (deletes the copies it made, or moves files back). It asks for confirmation first, which is what the trailing ellipsis says: keep one, in your locale’s ellipsis glyph. Same word as the row's Rollback button (fileOperations.transferProgress.conflictRollback). No capture can photograph a native menu, so this description is the whole translator aid."
+  },
+  "menu.tray.noTransfers": "No transfers running",
+  "@menu.tray.noTransfers": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. A greyed-out line saying no copy, move, or delete is running right now. It sits where the list of running transfers goes. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.copyTo": "Copying to {destination}",
+  "@menu.tray.transfer.copyTo": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running copy, naming the folder the files go to, for example \"Copying to Backups\". {destination} is a folder name from the user's disk, inserted as is. Clicking it opens Cmdr on its list of running operations. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "destination": {
+        "description": "The destination folder's own name, for example Backups."
+      }
+    }
+  },
+  "menu.tray.transfer.copy": "Copying",
+  "@menu.tray.transfer.copy": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running copy whose destination Cmdr can't name. Same row as menu.tray.transfer.copyTo, without the folder. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.moveTo": "Moving to {destination}",
+  "@menu.tray.transfer.moveTo": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running move, naming the folder the files go to, for example \"Moving to Archive\". {destination} is a folder name from the user's disk, inserted as is. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "destination": {
+        "description": "The destination folder's own name, for example Archive."
+      }
+    }
+  },
+  "menu.tray.transfer.move": "Moving",
+  "@menu.tray.transfer.move": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running move whose destination Cmdr can't name. Same row as menu.tray.transfer.moveTo, without the folder. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.compressTo": "Compressing to {destination}",
+  "@menu.tray.transfer.compressTo": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running compress (making a zip file), naming the folder the archive goes to. {destination} is a folder name from the user's disk, inserted as is. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "destination": {
+        "description": "The folder the archive is written to, for example Documents."
+      }
+    }
+  },
+  "menu.tray.transfer.compress": "Compressing",
+  "@menu.tray.transfer.compress": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running compress (making a zip file) whose destination Cmdr can't name. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.delete": "Deleting",
+  "@menu.tray.transfer.delete": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running permanent delete of files. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.trash": "{platform, select, windows {Moving to the Recycle Bin} other {Moving to the trash}}",
+  "@menu.tray.transfer.trash": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running move of files to the system trash. The Windows branch names the Recycle Bin, as File Explorer does. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.archiveEdit": "Updating an archive",
+  "@menu.tray.transfer.archiveEdit": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running change to the files inside a zip archive (adding, removing, or renaming files in it). This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.tag": "Tagging",
+  "@menu.tray.transfer.tag": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running change of the color tags on files. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.sync": "Synchronizing folders",
+  "@menu.tray.transfer.sync": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running Synchronize folders run, which makes two folders hold the same files. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.attributes": "Changing attributes",
+  "@menu.tray.transfer.attributes": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running change of file attributes (dates, permissions, hidden flag). This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transferProgress": "{label} · {percent}%",
+  "@menu.tray.transferProgress": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. A running transfer's row with how much of it is done, for example \"Copying to Backups · 42%\". {label} is one of the menu.tray.transfer.* texts; {percent} is a whole number from 0 to 99. Reorder or change the percent sign's spacing to your language's habit; keep both tokens. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "label": {
+        "description": "What the transfer does, for example Copying to Backups."
+      },
+      "percent": {
+        "description": "How much is done, a whole number, for example 42."
+      }
+    }
+  },
+  "menu.tray.transferPaused": "{label} · Paused",
+  "@menu.tray.transferPaused": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. A transfer's row while someone paused it, for example \"Copying to Backups · Paused\". {label} is one of the menu.tray.transfer.* texts. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "label": {
+        "description": "What the transfer does, for example Copying to Backups."
+      }
+    }
+  },
+  "menu.tray.transferWaiting": "{label} · Waiting",
+  "@menu.tray.transferWaiting": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. A transfer's row while it waits in line behind other operations, for example \"Moving to Archive · Waiting\". {label} is one of the menu.tray.transfer.* texts. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "label": {
+        "description": "What the transfer does, for example Moving to Archive."
+      }
+    }
+  },
+  "menu.tray.moreTransfers": "{count} more…",
+  "@menu.tray.moreTransfers": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. Below the first three running transfers: how many more are running, for example \"2 more…\". {count} is a number of 1 or more, and there is no plural engine here, so pick a wording that reads right for every count (\"+{count}…\" works where a noun would need a plural). Clicking it opens Cmdr on its list of running operations; the trailing … says that, keep it. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "count": {
+        "description": "How many more transfers are running, 1 or more."
+      }
+    }
+  },
+  "menu.tray.quit": "{platform, select, windows {Exit Cmdr} other {Quit Cmdr}}",
+  "@menu.tray.quit": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. The last item: stops Cmdr entirely (it asks first when files are still being copied). Windows says Exit for quitting an app, as File Explorer's own menus do. This is a native menu, so no screenshot can show it."
   }
 }

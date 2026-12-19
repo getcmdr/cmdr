@@ -125,6 +125,41 @@ describe('handleCommandExecute — the dialog gate', () => {
   })
 })
 
+/** The usage count: every command that ran says how it was triggered, and only those. */
+describe('handleCommandExecute — the usage count', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getVolumeId.mockReturnValue('local')
+  })
+
+  async function countsSent(): Promise<unknown[]> {
+    const { invoke } = await import('@tauri-apps/api/core')
+    return vi
+      .mocked(invoke)
+      .mock.calls.filter(([command]) => command === 'record_command_use')
+      .map(([, args]) => args)
+  }
+
+  it('counts a command that ran, with its road as the trigger', async () => {
+    await handleCommandExecute('tab.new', makeCtx({ newTab: vi.fn(() => true) }, { source: 'contextMenu' }))
+    expect(await countsSent()).toEqual([{ commandId: 'tab.new', trigger: 'context_menu', caller: null }])
+  })
+
+  it('names who asked for an MCP command whose tool said', async () => {
+    const openCopyDialog = vi.fn(() => Promise.resolve())
+    await handleCommandExecute('file.copy', makeCtx({ openCopyDialog }, { source: 'mcp' }), { initiator: 'agent' })
+    expect(await countsSent()).toEqual([{ commandId: 'file.copy', trigger: 'mcp', caller: 'agent' }])
+  })
+
+  it("doesn't count a command a gate refused", async () => {
+    await handleCommandExecute(
+      'tab.new',
+      makeCtx({ newTab: vi.fn(() => true) }, { source: 'menu', onScreen: DIALOG_OPEN }),
+    )
+    expect(await countsSent()).toEqual([])
+  })
+})
+
 /**
  * A dialog that owns a key the native menu also binds (the Multi-rename sheet's F2, which
  * is File > Rename's accelerator) claims that menu command while it's open, so the

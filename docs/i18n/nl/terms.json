@@ -2382,14 +2382,24 @@
     "chosen": "notitie",
     "confidence": "high",
     "forms": "error-report notes and the free-text field → notitie; the feedback dialog's Your note → je bericht (that surface only; never mix the two in one dialog)",
-    "sources": "MS (note → notitie)"
+    "sources": "MS (note → notitie)",
+    "exceptions": {
+      "settings.behavior.backgroundCloseSheetShown.label": "The \"note\" is a one-time notice Cmdr shows, not text the user writes: melding, like the sibling settings.suggestedOps.suppressApprovalNotice.label.",
+      "settings.behavior.backgroundCloseSheetShown.description": "The \"note\" is a one-time notice Cmdr shows, not text the user writes: melding, like the sibling hint switches."
+    }
   },
   "notification": {
     "accept": ["meldingen"],
     "chosen": "melding",
     "confidence": "high",
     "forms": "dismiss aria Sluit melding",
-    "sources": "MS (notification → melding)"
+    "sources": "MS (notification → melding)",
+    "exceptions": {
+      "main.backgroundClose.title": "The windows branch names Windows' notification area, which Dutch Windows calls het systeemvak (MS TBX: notification area → systeemvak); not a melding.",
+      "main.backgroundClose.body": "The windows branch names Windows' notification area: het systeemvak (MS TBX), not a melding.",
+      "settings.behavior.keepRunningInBackground.description": "The windows branch names Windows' notification area: het systeemvak (MS TBX), not a melding.",
+      "settings.behavior.openAtLogin.description": "The windows branch names Windows' notification area: het systeemvak (MS TBX), not a melding."
+    }
   },
   "onboarding": {
     "chosen": "onboarding",
@@ -3436,7 +3446,11 @@
     "chosen": "Stop",
     "confidence": "high",
     "forms": "button Stop everywhere (Stop met zoeken, Stop en verwijder …); a button that stops running work is the imperative even when only a screen reader hears it",
-    "sources": "macOS Finder (BN62, PE107, SD23)"
+    "sources": "macOS Finder (BN62, PE107, SD23)",
+    "exceptions": {
+      "main.backgroundClose.body": "The windows branch's \"To stop it\" follows its Exit item (‘Sluit Cmdr af’), so the sentence says Cmdr af te sluiten (exit ruling), not stoppen.",
+      "settings.behavior.keepRunningInBackground.description": "The windows branch's \"To stop it\" follows its Exit item (‘Sluit Cmdr af’), so the sentence says Cmdr af te sluiten (exit ruling), not stoppen."
+    }
   },
   "storage": {
     "accept": ["opslag", "opslagaanbieder", "koude opslag", "S3-opslag"],
@@ -4736,5 +4750,44 @@
       }
     ],
     "sources": "nl/macOS/AppKit/Undo.json (Change Attributes → Wijzig kenmerken); nl/microsoft-terminology/DUTCH.tbx (attribute → kenmerk); catalog errors.listing.attributeNotFound.* already kenmerk; Double Commander Wijzig attributen (Tier 3)"
+  },
+  "chip": {
+    "chosen": "chip",
+    "accept": ["chips", "-chip"],
+    "forms": "the catalog's existing Repository-chip; a filter chip in the AI activity window → chip (Zet een chip uit)",
+    "confidence": "tentative",
+    "sources": "nl catalog settings.fileExplorer.git.showRepoChip.label (Repository-chip tonen); MS TBX has only the hardware sense (chip)"
+  },
+  "interrupted": {
+    "chosen": "onderbroken",
+    "accept": ["Onderbroken", "onderbreking"],
+    "forms": "status tag Onderbroken; prose werd onderbroken",
+    "confidence": "high",
+    "sources": "nl catalog errors.listing.interrupted.title (Onderbroken), errors.listing.interrupted.explanation (werd onderbroken)"
+  },
+  "private-key": {
+    "chosen": "persoonlijke sleutel",
+    "accept": ["persoonlijke sleutels", "Persoonlijke sleutels"],
+    "avoid": [
+      {
+        "form": "privésleutel",
+        "why": "GNOME's (Tier 3); Microsoft's TBX and the catalog (ai.cloudConsent.askCmdr.protectedContents) say persoonlijke sleutel"
+      }
+    ],
+    "confidence": "high",
+    "sources": "MS TBX (private key → persoonlijke sleutel); nl catalog ai.cloudConsent.askCmdr.protectedContents"
+  },
+  "ai-protected-files": {
+    "chosen": "afgeschermde bestanden",
+    "accept": ["afgeschermd", "afgeschermde"],
+    "forms": "the category Afgeschermde bestanden; refused reads → {countText} leesverzoeken voor afgeschermde bestanden geweigerd",
+    "avoid": [
+      {
+        "form": "beveiligde bestanden",
+        "why": "beveiligd is Finder's Locked flag (terms.json locked)"
+      }
+    ],
+    "confidence": "tentative",
+    "sources": "nl catalog ai.cloudConsent.askCmdr.item.settings (wordt afgeschermd), errors.listing.notPermitted.suggestion (houdt … afgeschermd)"
   }
 }

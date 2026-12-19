@@ -7,8 +7,8 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::install::{
-    BUNDLE_SCRIPT, CliCommandBlocker, CliCommandOutcome, CliCommandResult, CliCommandState, CliCommandStatus,
-    CliInstall, Layout,
+    BUNDLE_COMMAND, BUNDLE_SCRIPT, CliCommandBlocker, CliCommandOutcome, CliCommandResult, CliCommandState,
+    CliCommandStatus, CliInstall, Layout,
 };
 use super::system_host::SystemHost;
 use crate::menu::{CLI_INSTALL_ID, MenuState};
@@ -26,10 +26,20 @@ fn installer() -> CliInstall<SystemHost> {
     // in a `target/` dir that comes and goes. Same gate as the reveal handler's.
     let own_script = crate::reveal::registration::own_bundle_id()
         .and_then(|_| crate::updater::platform::installer::running_bundle().ok())
-        .map(|bundle| bundle.join(BUNDLE_SCRIPT));
+        .map(|bundle| own_command(&bundle));
     let install_blocker =
         (!crate::install_location::running_copy_is_installed()).then_some(CliCommandBlocker::NotInApplications);
     CliInstall::new(SystemHost, Layout::system(), own_script, install_blocker)
+}
+
+/// What a new link points at: the bundle's `cmdr` binary, or the script in a bundle built without
+/// it (a local `tauri build`; the release workflow adds the binary).
+fn own_command(bundle: &std::path::Path) -> std::path::PathBuf {
+    let binary = bundle.join(BUNDLE_COMMAND);
+    match binary.is_file() {
+        true => binary,
+        false => bundle.join(BUNDLE_SCRIPT),
+    }
 }
 
 /// Where the `cmdr` command stands. `None` only if the filesystem didn't answer in time.

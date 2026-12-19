@@ -1230,6 +1230,10 @@ Centered, single-line message in `--color-text-tertiary` at `--font-size-sm`: "E
 keep it as quiet as the rest of the chrome. Shown when a directory exists and has loaded successfully but contains no
 entries.
 
+A child window's whole list (the operation queue, the AI activity window) is roomier, so its empty state is
+`WindowEmptyState.svelte`: a muted 28px glyph over a `type-panel-title` and a secondary body line, centered in the room
+the list would fill. A refused read drops the glyph and title, takes `role="status"`, and puts its Retry under the body.
+
 ### Text overflow and number display (app)
 
 The UI must never flicker or jump due to changing text content. Text should fill its available space, and when it

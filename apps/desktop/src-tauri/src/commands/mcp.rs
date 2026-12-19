@@ -34,7 +34,7 @@ pub async fn set_mcp_enabled<R: Runtime + 'static>(
 /// the server as it was (a rebind on a new port, a busy port, off while off) notes nothing.
 fn toggle_event(was_running: bool, outcome: &mcp::McpServerOutcome) -> Option<SecurityEvent> {
     match (was_running, outcome) {
-        (false, mcp::McpServerOutcome::Running { .. }) => {
+        (false, mcp::McpServerOutcome::Running { .. } | mcp::McpServerOutcome::SocketOnly) => {
             Some(SecurityEvent::McpServerTurnedOn { by: Initiator::User })
         }
         (true, mcp::McpServerOutcome::Stopped) => Some(SecurityEvent::McpServerTurnedOff { by: Initiator::User }),
@@ -70,6 +70,14 @@ pub fn get_mcp_port() -> Option<u16> {
     mcp::get_mcp_actual_port()
 }
 
+/// Whether this build carries the HTTP door (debug and E2E builds). Without it the server is the
+/// agent socket alone, and the settings hide the port.
+#[tauri::command]
+#[specta::specta]
+pub fn get_mcp_http_door() -> bool {
+    mcp::HTTP_DOOR
+}
+
 /// Returns the per-instance MCP bearer token, or null if the server isn't running.
 /// Used by the E2E harness (which runs outside the app) to authenticate `/mcp` requests
 /// after fetching it via the Tauri page. The in-app frontend never talks to the HTTP
@@ -97,5 +105,9 @@ mod tests {
             None
         );
         assert_eq!(toggle_event(false, &McpServerOutcome::Stopped), None);
+        assert_eq!(
+            toggle_event(false, &McpServerOutcome::SocketOnly),
+            Some(SecurityEvent::McpServerTurnedOn { by: Initiator::User })
+        );
     }
 }

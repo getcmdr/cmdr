@@ -1,0 +1,51 @@
+[package]
+name = "cmdr-agent-tools"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[dependencies]
+# The runtime a host hands in (`rt::Runtime`), `pluralize` for the answers' counts,
+# and `app_path::{is_escape, shown_name}` for the shown-text serializers.
+cmdr-fs = { path = "../cmdr-fs" }
+# `Freshness`, which `status_token` and `freshness_token` turn into an agent's word.
+cmdr-index = { path = "../cmdr-index" }
+# `OperationId` and `Initiator`: whose operation, and who started it.
+cmdr-operation-log = { path = "../cmdr-operation-log" }
+# The write engine the job tools steer (`Operations`, a cheap handle).
+cmdr-operations = { path = "../cmdr-operations" }
+# The journal's read connection (`OperationLogReads` hands one out), the type its
+# query functions take. Features match `cmdr-operation-log`'s, so nothing unifies new.
+rusqlite = { version = "0.43", features = ["bundled", "collation", "fallible_uint"] }
+# The shown-text serializers are `serialize_with` functions over a `Serializer`.
+serde = "1"
+# Params arrive and answers leave as JSON values, the wire shape of every tool.
+serde_json = "1"
+# `Location` and `MissToken` cross into the app's `bindings.ts`. Pinned to the exact
+# pre-release `cmdr-fs` and the app use: two `specta` crates in one graph would make
+# these `Type` impls stop satisfying `tauri-specta`.
+specta = { version = "=2.0.0-rc.24", features = ["derive"] }
+# `watch`, the settle-or-park signal `operation_status` waits on (`SettledOps`), and
+# `select!` over that signal, its deadline, and the call's Stop.
+tokio = { version = "1", features = ["macros", "sync"] }
+# `CancellationToken`, the one cancellation primitive every layer speaks: a call's
+# Stop. `default-features = false` keeps it to `tokio_util::sync`.
+tokio-util = { version = "0.7.18", default-features = false }
+# NFC-folding a share's name, so `testshare` and `TESTSHARE` are one share.
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+# A scratch folder for the journal a job cell seeds.
+tempfile = "3"
+# An engine of the test's own (`testing::TestOperations`) and the queued-operation
+# fixture the job cells park.
+cmdr-operations = { path = "../cmdr-operations", features = ["testing"] }
+# Async test cells, and the current runtime a test host hands in.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }

@@ -39,14 +39,33 @@ const INSTRUCTIONS: &str = concat!(
     "comes down.",
 );
 
-/// One request's server. `rmcp` builds a fresh one per request, since the transport is stateless.
+/// Which way a client came in. Decides the caller `admit` sees, nothing else: both doors share
+/// this handler, so the tool table, `show_strings`, and the typed errors can't drift apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Door {
+    /// The loopback HTTP server (debug and E2E builds only): direct mode as the environment says.
+    Http,
+    /// The agent socket (`cmdr mcp`): always off direct mode, until grants (getcmdr/cmdr#1994).
+    Socket,
+}
+
+/// A client's server. Over HTTP `rmcp` builds a fresh one per request (the transport is
+/// stateless); over the socket, one per connection.
 pub(super) struct CmdrMcpHandler<R: Runtime> {
     app: AppHandle<R>,
+    door: Door,
 }
 
 impl<R: Runtime> CmdrMcpHandler<R> {
-    pub(super) fn new(app: AppHandle<R>) -> Self {
-        Self { app }
+    pub(super) fn new(app: AppHandle<R>, door: Door) -> Self {
+        Self { app, door }
+    }
+
+    fn ctx(&self, cancel: tokio_util::sync::CancellationToken) -> ToolCtx {
+        match self.door {
+            Door::Http => ToolCtx::external(cancel),
+            Door::Socket => ToolCtx::over_the_socket(cancel),
+        }
     }
 }
 
@@ -99,7 +118,7 @@ impl<R: Runtime> ServerHandler for CmdrMcpHandler<R> {
         let _running = tests::ToolCallRunning::enter();
         let client_left = context.ct;
         // A client's disconnect is its cancel: it also takes down whatever the tool holds open.
-        let ctx = ToolCtx::external(client_left.clone());
+        let ctx = self.ctx(client_left.clone());
         // `rmcp` runs this in a task of its own, so nothing else stops an `await` or a `search`
         // once the client that asked has gone.
         let outcome = tokio::select! {

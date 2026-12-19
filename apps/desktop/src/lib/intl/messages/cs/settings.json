@@ -3869,6 +3869,10 @@
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
   },
+  "settings.mcp.listeningForAgents": "Agenti se připojují příkazem `cmdr mcp`",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
+  },
   "settings.mcp.ephemeral": "(dočasný)",
   "@settings.mcp.ephemeral": {
     "sourceHash": "42fb229"
@@ -4284,5 +4288,57 @@
   "settings.servers.smbLinkConsents.confirm": "Až příště odkaz na serveru {server} povede na server {target}, Cmdr se zeptá znovu.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "Běh na pozadí",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "Běh Cmdru se zavřeným oknem a otevírání při přihlášení.",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "Nechat Cmdr běžet i po zavření okna",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Přenosy a indexování pokračují a Cmdr zůstane v řádku nabídek. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím ⌘Q.} windows {Přenosy a indexování pokračují a Cmdr zůstane v oznamovací oblasti. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím Ctrl+Q.} other {Přenosy a indexování pokračují a Cmdr zůstane v systémové liště. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím Ctrl+Q.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "125ce42"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "pozadí, lišta, tray, ikona, zavřít okno, neukončovat, stále spuštěný, nechat zapnutý, oznamovací oblast, systémová lišta, řádek nabídek, ukončit",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "Otevírat Cmdr při přihlášení",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {Cmdr se spustí v řádku nabídek, bez okna.} windows {Cmdr se spustí v oznamovací oblasti, bez okna.} other {Cmdr se spustí v systémové liště, bez okna.}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "spuštění, po startu, automaticky spustit, autostart, start systému, zapnutí počítače, přihlášení, spouštět",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {Nakonec povolte Cmdr v Nastavení systému > Obecné > Aktivace položek a rozšíření při přihlášení.} other {Nakonec povolte Cmdru spouštění při přihlášení v nastavení systému.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "Při přihlášení se může otevírat jen nainstalovaná aplikace.",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "Skrýt poznámku o běhu na pozadí",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "Když poprvé zavřete okno, zatímco Cmdr běží na pozadí, Cmdr řekne, kam se přesunul. Vypněte tuto volbu a poznámka se zobrazí ještě jednou.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "pozadí, zavření okna, lišta, ikona, upozornění, tip, nápověda, jednorázová zpráva",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }
