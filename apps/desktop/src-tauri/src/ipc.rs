@@ -105,7 +105,8 @@ use crate::drop_in::events::{DragPayloadKindEvent, PromiseDropFailed, PromiseDro
 use crate::error_reporter::auto_dispatcher::ErrorReportAutoSent;
 use crate::file_system::watcher::DirectoryDeletedEvent;
 use crate::menu::{
-    DateSortMenuPick, MediaIndexFolderChoice, MediaIndexFolderExclusion, MenuSort, SettingsChanged, ViewModeChanged,
+    AutoColumnWidthsPick, DateSortMenuPick, MediaIndexFolderChoice, MediaIndexFolderExclusion, MenuSort,
+    SettingsChanged, ViewModeChanged,
 };
 use crate::quick_look::{QuickLookClosed, QuickLookKeyEvent};
 use crate::quit::{QuitCalledOff, QuitRequested};
@@ -630,6 +631,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::menu_state::toggle_hidden_files,
                     crate::commands::menu_state::sync_menu_show_hidden,
                     crate::commands::menu_state::sync_menu_show_menu_bar,
+                    crate::commands::menu_state::update_auto_column_widths_menu,
                     crate::commands::menu_state::update_view_mode_menu,
                     crate::commands::menu_state::set_ui_language,
                     crate::commands::window_ordering::show_main_window,
@@ -1438,6 +1440,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             TabContextAction,
             // emit_to("main"): a date picked from a file list header's Sort by popup, for its pane.
             DateSortMenuPick,
+            // emit_to("main"): the header popup's "Auto set column widths" check, for its pane.
+            AutoColumnWidthsPick,
             FunctionKeyBarHideRequested,
             // emit_to("main"): a tag toggle left unreadable files alone; the FE toasts it.
             TagsSkipped,

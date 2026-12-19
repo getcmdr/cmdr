@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { ColumnWidthsState } from '../views/full-list-column-widths'
     import { onDestroy, onMount, tick, untrack } from 'svelte'
     import { dependOn } from '#lib/utils/reactivity.js'
     import type {
@@ -154,6 +155,10 @@
         isFocused?: boolean
         showHiddenFiles?: boolean
         viewMode?: ViewMode
+        /** The tab's Full-view column widths (`views/full-list-column-widths.ts`). */
+        columnWidths?: ColumnWidthsState
+        /** Makes `next` the tab's column widths (and saves the tab). */
+        onColumnWidthsChange?: (next: ColumnWidthsState) => void
         sortBy?: SortColumn
         sortOrder?: SortOrder
         directorySortMode?: ListingDirectorySortMode
@@ -237,6 +242,8 @@
         isFocused = false,
         showHiddenFiles = false,
         viewMode = 'full',
+        columnWidths,
+        onColumnWidthsChange,
         sortBy = 'name',
         sortOrder = 'ascending',
         directorySortMode = 'likeFiles',
@@ -848,6 +855,12 @@
 
     export function getListingId(): string {
         return listingId
+    }
+
+    /** "Auto set column widths": `true` back to auto, `false` manual from the widths on screen. Full view only. */
+    export function setAutoColumnWidths(auto: boolean): void {
+        if (viewMode !== 'full') return
+        fullListRef?.setAutoColumnWidths?.(auto)
     }
 
     export function isLoading(): boolean {
@@ -2418,6 +2431,8 @@
         {:else}
             <FullList
                 bind:this={fullListRef}
+                columnWidthsState={columnWidths}
+                onColumnWidthsStateChange={onColumnWidthsChange}
                 loadingOverlay={showLoadingView ? listLoadingView : undefined}
                 listingId={listingPresentation.listingId}
                 getRowSequence={rowState.getSequence}

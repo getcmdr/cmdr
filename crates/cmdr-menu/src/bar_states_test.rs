@@ -183,6 +183,7 @@ submenu:menu.view.rightPane - 1 0 0 1
 view_mode_full_right - 1 0 0 1
 view_mode_brief_right - 1 0 0 1
 show_hidden_files - 1 0 0 1
+auto_column_widths view.toggleAutoColumnWidths@file 1 0 1 1
 submenu:menu.view.sortBy - 1 0 1 1
 sort_by_name sort.byName@file 1 0 0 1
 sort_by_extension sort.byExtension@file 1 0 1 1
@@ -281,6 +282,7 @@ submenu:menu.view.rightPane - 1 0 0 1
 view_mode_full_right - 1 0 0 1
 view_mode_brief_right - 1 0 0 1
 show_hidden_files - 1 0 0 1
+auto_column_widths view.toggleAutoColumnWidths@file 1 0 1 1
 submenu:menu.view.sortBy - 1 0 1 1
 sort_by_name sort.byName@file 1 0 0 1
 sort_by_extension sort.byExtension@file 1 0 1 1
@@ -385,6 +387,7 @@ submenu:menu.view.rightPane - 1 0 0 1
 view_mode_full_right - 1 0 0 1
 view_mode_brief_right - 1 0 0 1
 show_hidden_files - 1 0 0 1
+auto_column_widths view.toggleAutoColumnWidths@file 1 0 1 1
 submenu:menu.view.sortBy - 1 0 1 1
 sort_by_name sort.byName@file 1 0 0 1
 sort_by_extension sort.byExtension@file 1 0 1 1

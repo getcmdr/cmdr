@@ -466,7 +466,19 @@ describe('createSortOperations', () => {
 
     await createSortOperations(deps).openDateSortMenu('right', { x: 10, y: 20 })
 
-    expect(showDateSortMenuSpy).toHaveBeenCalledWith('right', 'added', { x: 10, y: 20 })
+    // No `getAutoColumnWidths`: the popup carries no column-widths checkbox.
+    expect(showDateSortMenuSpy).toHaveBeenCalledWith('right', 'added', null, { x: 10, y: 20 })
+  })
+
+  it('hands the popup the pane’s "Auto set column widths" state for its checkbox', async () => {
+    showDateSortMenuSpy.mockResolvedValue(undefined)
+    const { deps } = makeDeps(makePaneRef(), { sortBy: 'name', sortOrder: 'ascending' })
+    const getAutoColumnWidths = vi.fn((pane: 'left' | 'right') => pane === 'right')
+
+    await createSortOperations({ ...deps, getAutoColumnWidths }).openDateSortMenu('right', null)
+
+    expect(getAutoColumnWidths).toHaveBeenCalledWith('right')
+    expect(showDateSortMenuSpy).toHaveBeenCalledWith('right', 'name', true, null)
   })
 
   it('opens the menu with a snapshot pane’s own column, or none in the ranked order', async () => {
@@ -480,8 +492,8 @@ describe('createSortOperations', () => {
     await ops.openDateSortMenu('left', null)
 
     expect(showDateSortMenuSpy.mock.calls).toEqual([
-      ['left', 'created', null],
-      ['left', null, null],
+      ['left', 'created', null, null],
+      ['left', null, null, null],
     ])
   })
 

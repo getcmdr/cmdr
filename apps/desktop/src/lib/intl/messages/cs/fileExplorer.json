@@ -1245,6 +1245,10 @@
     "sourceHash": "b949c92",
     "sameAsSourceJustification": "Git is the version-control tool name, kept verbatim per the @key description; settings.section.git ships identically."
   },
+  "fileExplorer.columns.resizeHandleLabel": "Změnit šířku sloupce {column}",
+  "@fileExplorer.columns.resizeHandleLabel": {
+    "sourceHash": "96b2140"
+  },
   "fileExplorer.columns.gitTitle": "Stav gitu u každého souboru",
   "@fileExplorer.columns.gitTitle": {
     "sourceHash": "c4cc002"

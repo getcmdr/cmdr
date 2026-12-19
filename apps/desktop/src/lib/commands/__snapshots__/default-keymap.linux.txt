@@ -23,6 +23,7 @@ favorites.add
 favorites.open	Ctrl+D
 downloads.goToLatest	Ctrl+J
 view.showHidden	Ctrl+Shift+.
+view.toggleAutoColumnWidths	
 view.calculateFolderSizes	Alt+Shift+Enter
 view.briefMode	Ctrl+2, Ctrl+F1
 view.fullMode	Ctrl+1, Ctrl+F2

@@ -67,6 +67,21 @@ describe('pinned-tab fork (L7 — unified, both arms)', () => {
     expect(active.path).toBe('/Volumes/Ext')
   })
 
+  it("a pinned tab's new unpinned tab inherits its column widths, as a copy", () => {
+    h = makeHarness()
+    const pinned = getActiveTab(h.mgr('left'))
+    pinned.pinned = true
+    pinned.columnWidths = { mode: 'manual', widths: { name: 300, ext: 40, size: 70, date: 95 } }
+
+    navigate({ pane: 'left', to: { selectVolume: { volumeId: 'ext', path: '/Volumes/Ext' } }, source: 'user' }, h.deps)
+
+    const active = getActiveTab(h.mgr('left'))
+    expect(active.id).not.toBe(pinned.id)
+    expect(active.columnWidths).toEqual(pinned.columnWidths)
+    if (active.columnWidths.mode === 'manual') active.columnWidths.widths.name = 1
+    expect(pinned.columnWidths).toMatchObject({ widths: { name: 300 } })
+  })
+
   it('opening a server from the Servers list on a pinned tab opens its share list in a NEW unpinned tab', () => {
     // Pinned means pinned: a share list is a new path like any folder, so the Servers list stays put.
     h = makeHarness({ left: { path: 'smb://', volumeId: 'network' } })
@@ -103,6 +118,7 @@ describe('pinned-tab fork (L7 — unified, both arms)', () => {
         sortBy: 'name',
         sortOrder: 'ascending',
         viewMode: 'brief',
+        columnWidths: { mode: 'auto' },
         pinned: false,
         cursorFilename: null,
         unreachable: null,

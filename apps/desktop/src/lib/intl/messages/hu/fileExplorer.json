@@ -1245,6 +1245,10 @@
     "sourceHash": "b949c92",
     "sameAsSourceJustification": "'Git' is the version-control tool name, a kept brand/system token (en @key 'keep it as-is'). Glossary keeps 'Git' verbatim (settings/errors passes)."
   },
+  "fileExplorer.columns.resizeHandleLabel": "{column} oszlop átméretezése",
+  "@fileExplorer.columns.resizeHandleLabel": {
+    "sourceHash": "96b2140"
+  },
   "fileExplorer.columns.gitTitle": "Az egyes fájlok Git-állapota",
   "@fileExplorer.columns.gitTitle": {
     "sourceHash": "c4cc002"

@@ -208,6 +208,14 @@
   "@commands.viewShowHidden.label": {
     "sourceHash": "6aa9b55"
   },
+  "commands.viewToggleAutoColumnWidths.label": "Växla automatisk kolumnbredd",
+  "@commands.viewToggleAutoColumnWidths.label": {
+    "sourceHash": "77d040d"
+  },
+  "commands.viewToggleAutoColumnWidths.description": "Anpassar kolumnerna i Fullständig vy efter filerna eller behåller bredderna du ställt in genom att dra.",
+  "@commands.viewToggleAutoColumnWidths.description": {
+    "sourceHash": "7347328"
+  },
   "commands.viewCalculateFolderSizes.label": "Beräkna mappstorlekar",
   "@commands.viewCalculateFolderSizes.label": {
     "sourceHash": "d2a83da"

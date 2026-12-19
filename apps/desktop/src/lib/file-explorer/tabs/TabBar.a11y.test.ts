@@ -26,6 +26,7 @@ const makeTab = (id: string, path: string, pinned = false): TabState => ({
   sortBy: 'name',
   sortOrder: 'ascending',
   viewMode: 'full',
+  columnWidths: { mode: 'auto' },
   pinned,
   cursorFilename: null,
   unreachable: null,

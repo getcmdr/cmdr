@@ -655,6 +655,58 @@ px pane in a 950 px window, ~175 px at the 700 px minimum), `icon 1fr ext size d
 - Unmeasured (`clientWidth` 0) keeps the full layout. Pinned by `full-list-column-fit.test.ts`,
   `FullList.narrow-pane.test.ts`, and `FullListHeader.test.ts`.
 
+### Resizable columns (#804)
+
+**Decision**: each tab's Full view is in one of two modes, `TabState.columnWidths: ColumnWidthsState`
+(`full-list-column-widths.ts`). **Auto** is everything above (shrink-wrapped Ext/Size/date, Name `1fr`, the narrow-pane
+fit). **Manual** is Total Commander's: every track has a fixed width the user dragged. **Why**: long names or a wide
+date format want a hand-set layout, and Total Commander users expect it; per tab so a downloads tab and a code tab
+differ.
+
+- **Modules**: `full-list-column-widths.ts` is the pure model (the state type, `layoutColumns`, `columnBorders`,
+  `dragColumnWidth`, scale conversion), `full-list-column-resize.svelte.ts` the drag gesture, and
+  `full-list-columns.svelte.ts` binds them to one mounted `FullList` (rendered widths, grid template, handles,
+  `setAuto`). `FullListHeader` draws the handles; `FullList` only wires props and the horizontal scroll.
+- **Stored at text scale 1**: `storedWidths` divides by the effective scale on save, `renderedWidths` multiplies on use,
+  so a text-size change keeps the proportions. Persisted with the tab in `app-status.json`
+  (`PersistedTab.columnWidths`); `parseColumnWidthsState` reads anything missing or malformed as auto, so old tabs load
+  in auto.
+- **Who owns it**: the tab (`tabs/DETAILS.md`). `FullList` takes `columnWidthsState` + `onColumnWidthsStateChange`; no
+  callback means the widths aren't the user's (the search-results snapshot pane, query results) and no handle renders.
+  Every new tab copies the active tab's state (`tabs/DETAILS.md`).
+- **Manual layout**: `layoutColumns` gives Name `minmax(<name>px, 1fr)` so spare room goes to Name, and returns
+  `contentWidth` (row chrome + every track + gaps). Wider than the scroller, the list scrolls horizontally:
+  `.full-list.has-manual-widths` turns on `overflow-x: auto`, `.listbox-region` takes `min-width: contentWidth`, and the
+  header (still the sibling above the scroller, see § Key decisions) gets the same `min-width` plus
+  `transform: translateX(-scrollLeft)` under the container's `overflow-x: clip`. `handleScroll` returns early when only
+  `scrollLeft` moved, so a horizontal scroll never refetches rows. The narrow-pane fit is off in manual mode
+  (`columnFit` keeps date and Ext); `showExtensionInName` still drops the Ext track.
+- A consequence worth knowing: in manual mode, dragging Name's border narrower in a pane wider than the tracks changes
+  nothing visible, because Name absorbs the spare room. Its stored width is the floor that matters once the pane
+  shrinks.
+- **The drag** (`createColumnResize`): the border's handle resizes the column on its LEFT, the last one included.
+  Primary button only; pointer capture; the move is rAF-throttled into an `override` the layout renders; one commit on
+  pointer-up (Escape cancels). Under `RESIZE_DRAG_THRESHOLD_PX` (3 px) it's a click and commits nothing. The first
+  committed drag in auto seeds manual from the widths on screen, Name included, so nothing jumps. While dragging, the
+  header and rows drop the 300 ms `grid-template-columns` transition (`no-transition`).
+- **Double-click a border** fits that column to the visible rows: Ext/Size/date take auto's measurement
+  (`computeFullListColumnWidths`), Name `measureFullListNameWidth` (the widest visible name with its icon chrome). The
+  tab stays manual.
+- **Min widths** (`computeFullListMinWidths`): each column's header label plus the active caret allowance (the date adds
+  its chevron and fallback glyph), so a header never clips. Cells narrower than their text truncate with an ellipsis;
+  the cell's existing `title` carries the full value. The renderer/measurer contract is untouched: manual mode renders
+  the same cell text, it only stops sizing tracks from it.
+- **Handles**: `div.column-resize-handle`, a 6 px strip straddling the border, `role="separator"`,
+  `aria-orientation="vertical"`, `aria-valuenow/min/max`, labelled "Resize the {column} column". Siblings of the sort
+  buttons, never inside one, and the pointerdown stops propagation, so no drag or double-click can sort. Not focusable:
+  the "Auto set column widths" command (`view.toggleAutoColumnWidths`, the View menu, the header's right-click popup) is
+  the keyboard route.
+- **The toggle**: ticking returns the tab to auto; unticking seeds manual from the widths on screen
+  (`FullList.setAutoColumnWidths`). The menu check and availability: `../pane/DETAILS.md` § "Auto set column widths".
+- Pinned by `full-list-column-widths.test.ts`, `full-list-column-resize.svelte.test.ts`,
+  `FullList.column-widths.svelte.test.ts`, `measure-column-widths.resize.test.ts`, and the E2E spec
+  `test/e2e-playwright/column-widths.spec.ts`.
+
 ## Gotchas
 
 **Gotcha**: The gutter that keeps the cursor and selection fills off the pane edges lives at a DIFFERENT level in each

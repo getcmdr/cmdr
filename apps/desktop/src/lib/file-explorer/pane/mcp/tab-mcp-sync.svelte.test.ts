@@ -34,6 +34,7 @@ function makeTab(overrides: Partial<TabState> = {}): TabState {
     sortBy: 'name',
     sortOrder: 'ascending',
     viewMode: 'full',
+    columnWidths: { mode: 'auto' },
     pinned: false,
     cursorFilename: null,
     unreachable: null,
@@ -110,10 +111,12 @@ describe('initTabMcpSync', () => {
     vi.advanceTimersByTime(100)
 
     expect(callArgsFor('left')).toEqual([
-      { id: leftActive.id, path: '/left/active', pinned: false, active: true },
-      { id: leftPinned.id, path: '/left/pinned', pinned: true, active: false },
+      { id: leftActive.id, path: '/left/active', pinned: false, active: true, manualColumnWidths: false },
+      { id: leftPinned.id, path: '/left/pinned', pinned: true, active: false, manualColumnWidths: false },
     ])
-    expect(callArgsFor('right')).toEqual([{ id: rightTab.id, path: '/right/only', pinned: false, active: true }])
+    expect(callArgsFor('right')).toEqual([
+      { id: rightTab.id, path: '/right/only', pinned: false, active: true, manualColumnWidths: false },
+    ])
   })
 
   it('syncTabsNow pushes both panes at once and resolves when the backend has them', async () => {
@@ -174,6 +177,23 @@ describe('initTabMcpSync', () => {
     expect(updatePaneTabs).toHaveBeenCalledWith('right', expect.any(Array))
     const leftArgs = callArgsFor('left') as Array<{ id: string; active: boolean }>
     expect(leftArgs.find((t) => t.id === second.id)?.active).toBe(true)
+  })
+
+  it('pushes when a tab switches to manual column widths, and says so', () => {
+    const tab = makeTab({ path: '/a' })
+    const left = managerWith([tab])
+    const right = managerWith([makeTab()])
+
+    setup({ left, right, initialized: true })
+    vi.advanceTimersByTime(100)
+    updatePaneTabs.mockClear()
+
+    left.tabs[0].columnWidths = { mode: 'manual', widths: { name: 200, ext: 40, size: 70, date: 120 } }
+    flushSync()
+    vi.advanceTimersByTime(100)
+
+    const leftArgs = callArgsFor('left') as Array<{ manualColumnWidths: boolean }>
+    expect(leftArgs[0].manualColumnWidths).toBe(true)
   })
 
   it('stays silent on a change before init', () => {

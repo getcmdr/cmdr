@@ -1248,6 +1248,10 @@
     "sourceHash": "b949c92",
     "sameAsSourceJustification": "'Git' is the version-control tool name, kept verbatim (BRAND_WORDS / do-not-translate). pt-BR keeps 'Git' as-is."
   },
+  "fileExplorer.columns.resizeHandleLabel": "Redimensionar a coluna {column}",
+  "@fileExplorer.columns.resizeHandleLabel": {
+    "sourceHash": "96b2140"
+  },
   "fileExplorer.columns.gitTitle": "Status do Git de cada arquivo",
   "@fileExplorer.columns.gitTitle": {
     "sourceHash": "c4cc002"

@@ -137,7 +137,7 @@ pub use context_menu_icons::lend_context_menu_icons;
 #[cfg(target_os = "macos")]
 pub use context_menu_live::{late_sink, lend_live_menu, next_generation};
 pub use context_rows::build_popup;
-pub use date_sort_menu::{DateSortMenuPick, PaneSide};
+pub use date_sort_menu::{AutoColumnWidthsPick, DateSortMenuPick, PaneSide};
 // On macOS the command builds its `FileContextInfo` through `context_menu_facts`, never by name.
 #[cfg(not(target_os = "macos"))]
 pub use file_context_menu::FileContextInfo;
@@ -416,6 +416,10 @@ pub struct MenuState<R: Runtime> {
     /// View > Show menu bar's check (Windows and Linux, which a page draws), as `sync_menu_show_menu_bar`
     /// last pushed the `appearance.menuBar` setting. No native item: only a page bar draws it.
     pub show_menu_bar_checked: AtomicBool,
+    /// View > Auto set column widths' check: whether the focused pane's tab is in auto, as
+    /// `update_auto_column_widths_menu` last pushed it. The page bar reads it; the native item
+    /// (a tracked row in `items`) is set from it by `sync_auto_column_widths_check`.
+    pub auto_column_widths_checked: AtomicBool,
     /// Every shortcut `update_menu_accelerator` pushed onto a bar row, by menu id, as pushed (the
     /// frontend's spelling, `""` for unbound): what the page bar reads its rebinds from, through
     /// the same `rebound_row_key` door the native rebind takes.
@@ -544,6 +548,7 @@ impl<R: Runtime> Default for MenuState<R> {
             pin_tab_pinned: AtomicBool::new(false),
             show_hidden_checked: AtomicBool::new(false),
             show_menu_bar_checked: AtomicBool::new(true),
+            auto_column_widths_checked: AtomicBool::new(true),
             pushed_shortcuts: Mutex::new(HashMap::new()),
             page_bar: Mutex::new(page_bar::BarFeed::default()),
             page_context: Mutex::new(page_context::OpenPageMenu::default()),
@@ -703,4 +708,25 @@ pub struct MenuItems<R: Runtime> {
     pub untracked_items: Vec<(&'static str, MenuItem<R>)>,
     /// Sort by submenu (disabled when not in explorer context)
     pub sort_submenu: Submenu<R>,
+}
+
+/// Sets View > Auto set column widths' native check from `MenuState.auto_column_widths_checked`.
+/// Found by id among the tracked items at call time, so a rebind's replacement is the one reached.
+/// Also what undoes muda's own toggle on a click: the check moves when the frontend's push lands.
+pub(crate) fn sync_auto_column_widths_check<R: Runtime>(menu_state: &MenuState<R>) {
+    let checked = menu_state
+        .auto_column_widths_checked
+        .load(std::sync::atomic::Ordering::Relaxed);
+    // A handle, so no lock is held across `set_checked`, which waits on the main thread.
+    let item = menu_state
+        .items
+        .lock_ignore_poison()
+        .get(AUTO_COLUMN_WIDTHS_ID)
+        .map(|entry| entry.item.clone());
+    let Some(TrackedItem::Check(item)) = item else {
+        return;
+    };
+    if let Err(e) = item.set_checked(checked) {
+        log::warn!(target: "menu", "Couldn't set the Auto set column widths check: {e}");
+    }
 }

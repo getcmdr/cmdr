@@ -208,6 +208,14 @@
   "@commands.viewShowHidden.label": {
     "sourceHash": "6aa9b55"
   },
+  "commands.viewToggleAutoColumnWidths.label": "Automatikus oszlopszélesség ki-be",
+  "@commands.viewToggleAutoColumnWidths.label": {
+    "sourceHash": "77d040d"
+  },
+  "commands.viewToggleAutoColumnWidths.description": "A Teljes nézet oszlopait a fájlokhoz igazítja, vagy megtartja a húzással beállított szélességeket.",
+  "@commands.viewToggleAutoColumnWidths.description": {
+    "sourceHash": "7347328"
+  },
   "commands.viewCalculateFolderSizes.label": "Mappaméretek kiszámítása",
   "@commands.viewCalculateFolderSizes.label": {
     "sourceHash": "d2a83da"

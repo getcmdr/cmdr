@@ -172,7 +172,7 @@ describe('a show_* menu drawn in the page', () => {
     document.body.append(header)
     header.focus()
     await press('Enter')
-    void showDateSortMenu('left', null, { x: 200, y: 150 })
+    void showDateSortMenu('left', null, null, { x: 200, y: 150 })
     await settle()
     expect(surface()?.style.left).toBe('200px')
     expect(surface()?.style.top).toBe('150px')

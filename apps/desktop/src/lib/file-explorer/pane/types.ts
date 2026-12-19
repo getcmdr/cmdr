@@ -211,6 +211,8 @@ export interface FilePaneAPI {
   closeHeaderMenu(): void
 
   getListingId(): string
+  /** "Auto set column widths" for the tab's Full view: `true` back to auto, `false` manual from what's on screen. */
+  setAutoColumnWidths(auto: boolean): void
   isLoading(): boolean
   /** Whether the folder stopped answering mid-read (`listing-stalled`); the load stays in flight. */
   isStalled(): boolean
@@ -455,6 +457,8 @@ export interface ListViewAPI {
   refetchColumnWidths?(): void
   /** FullList only */
   getVisibleItemsCount?(): number
+  /** FullList only: "Auto set column widths" (`views/full-list-column-widths.ts`). */
+  setAutoColumnWidths?(auto: boolean): void
   /** Native drag auto-scroll: scrolls one animation frame when the pointer is in this list's edge band. */
   autoScrollDuringDrag?(position: DragAutoScrollPointer, elapsedMs: number): DragAutoScrollFrameResult
 }

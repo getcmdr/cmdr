@@ -1239,7 +1239,7 @@ jobs:
           set -euo pipefail
           paths=()
           for name in $INSTALLERS; do paths+=("$RUNNER_TEMP/windows-x86_64/$name"); done
-          ./scripts/release-nsis.sh -version "${TAG#v}" "${paths[@]}"
+          ./scripts/release-nsis.sh -version "${TAG#v}" ${paths[@]+"${paths[@]}"}
 
       # In `ci` mode, each signed file `stage` named, with the updater key; the installer with
       # `--app-version`, since off macOS the updater binds the version to the signature.
@@ -1260,7 +1260,7 @@ jobs:
           for name in $SIGNED; do
             args=()
             case " $SIGNS_VERSION " in *" $name "*) args=(--app-version "$VERSION") ;; esac
-            pnpm exec tauri signer sign "${args[@]}" "$DIR/$name"
+            pnpm exec tauri signer sign ${args[@]+"${args[@]}"} "$DIR/$name"
             [ -s "$DIR/$name.sig" ] || { echo "::error::No signature for $name."; exit 1; }
           done
 
@@ -1310,7 +1310,7 @@ jobs:
           if [ "$MODE" = ci ]; then
             for name in $SIGNED; do paths+=("$DIR/$name.sig"); done
           fi
-          ./scripts/release-upload.sh "$TAG" "$RELEASE_ID" "${paths[@]}"
+          ./scripts/release-upload.sh "$TAG" "$RELEASE_ID" ${paths[@]+"${paths[@]}"}
           echo "published=$FILES" >> "$GITHUB_OUTPUT"
 
       # The winget manifest for the installer just uploaded, hashed from the staged bytes and
@@ -1562,7 +1562,7 @@ jobs:
           paths=()
           for name in $ARCHIVES; do paths+=("$RUNNER_TEMP/archives/$name"); done
           cargo run --quiet --release --locked -p cmdr-update-trust --bin cmdr-vet-update -- \
-              --version "$VERSION" "${paths[@]}"
+              --version "$VERSION" ${paths[@]+"${paths[@]}"}
 
       # The Windows installer the updater would run must be this release's: its version resource,
       # the app it packs, and its uninstall entry name the version its signature does
@@ -1583,7 +1583,7 @@ jobs:
           [ -d "$RUNNER_TEMP/windows" ] || { echo "No Windows installer on the release to vet."; exit 0; }
           paths=()
           for name in $ARCHIVES; do paths+=("$RUNNER_TEMP/windows/$name"); done
-          ./scripts/release-nsis.sh -version "${TAG#v}" "${paths[@]}"
+          ./scripts/release-nsis.sh -version "${TAG#v}" ${paths[@]+"${paths[@]}"}
 
   # The browser demo getcmdr.com serves at /demo/, built from the tagged sources: `pnpm build:demo`,
   # the website built around it with the full demo suite run against it (`website-demo-e2e`), and

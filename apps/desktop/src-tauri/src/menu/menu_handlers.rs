@@ -437,6 +437,13 @@ pub(crate) fn handle_menu_pick(app: &AppHandle<tauri::Wry>, id: &str, source: Pi
         }
         return;
     }
+    // The "Auto set column widths" check follows the focused tab, which only the frontend knows: muda
+    // has already toggled the item, so put it back to the last pushed state and let the command run.
+    // The frontend pushes the tab's new state once the toggle lands (`update_auto_column_widths_menu`),
+    // and a click the dialog gate refuses leaves the check where it was.
+    if id == cmdr_menu::ids::AUTO_COLUMN_WIDTHS_ID {
+        super::sync_auto_column_widths_check(&app.state::<MenuState<tauri::Wry>>());
+    }
     // What the bar's own rows ask for comes off the row (`cmdr_menu::click`), the same answer the
     // browser demo's bar gets.
     let bar = bar_click(id, Platform::current());
@@ -802,6 +809,11 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
         ContextClick::DateSort { pane, column } => {
             if let Err(e) = (super::DateSortMenuPick { pane, column }).emit_to(app, "main") {
                 log::warn!(target: "menu", "failed to emit date-sort-menu-pick: {e}");
+            }
+        }
+        ContextClick::AutoColumnWidths { pane } => {
+            if let Err(e) = (super::AutoColumnWidthsPick { pane }).emit_to(app, "main") {
+                log::warn!(target: "menu", "failed to emit auto-column-widths-pick: {e}");
             }
         }
     }

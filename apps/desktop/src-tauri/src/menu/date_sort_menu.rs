@@ -21,3 +21,11 @@ pub struct DateSortMenuPick {
     pub pane: PaneSide,
     pub column: SortColumn,
 }
+
+/// `auto-column-widths-pick`: the header popup's "Auto set column widths" check was picked.
+/// Emitted to the main window, which flips that pane's active tab between auto and manual.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type, Event)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoColumnWidthsPick {
+    pub pane: PaneSide,
+}

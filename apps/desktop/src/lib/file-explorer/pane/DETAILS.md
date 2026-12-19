@@ -1647,11 +1647,11 @@ indefinitely instead.
 **Nav-state persistence fires from ONE subscriber (A5).** `persistence-subscriber.svelte.ts` is the single module that
 writes pane navigation state to `app-status.json`. `DualPaneExplorer` creates it synchronously during init (L3, the
 `initListingDiffSync` pattern). Its two per-pane reactive `$effect`s watch the store's active-tab nav-state (path /
-volumeId / viewMode / sortBy / sortOrder) and a third watches `focusedPane`; each diffs against the last-persisted
-snapshot and calls the already-debounced `saveAppStatus` with only the changed fields, plus `saveTabsForPane` for the
-pane whose nav-state moved. There are NO scattered `saveAppStatus` / `saveTabsForPaneSide` trigger sites in the nav /
-sort / view-mode / focus / swap / mirror paths — they all mutate the store and the subscriber reacts (subscribe, don't
-poll). Grep "where does pane nav-state persist?" → this one module.
+volumeId / viewMode / sortBy / sortOrder / the Full-view column widths, the last two tab-only) and a third watches
+`focusedPane`; each diffs against the last-persisted snapshot and calls the already-debounced `saveAppStatus` with only
+the changed fields, plus `saveTabsForPane` for the pane whose nav-state moved. There are NO scattered `saveAppStatus` /
+`saveTabsForPaneSide` trigger sites in the nav / sort / view-mode / focus / swap / mirror paths — they all mutate the
+store and the subscriber reacts (subscribe, don't poll). Grep "where does pane nav-state persist?" → this one module.
 
 Two values can't be derived from a store snapshot, so they come in as explicit hooks on the subscriber (still the same
 single module — A5 is per concern, not per call shape):
@@ -2644,6 +2644,27 @@ What this directory owns is the payload, built by the pure `services-selection.t
 This push is the MENU BAR's answer. The right-click menu's `Services` submenu overrides it with the right-clicked rows
 for as long as that menu is up, out of the `paths` argument `handleContextMenu` already computes; nothing extra is
 pushed for it (`src-tauri/src/services_menu/DETAILS.md` § "The right-click menu's Services submenu").
+
+## Auto set column widths
+
+The per-tab Full-view column widths themselves (auto or manual, the drag, the layout) are `../views/DETAILS.md` §
+"Resizable columns (#804)". This directory wires the tab state to the pane and to the three places the toggle lives.
+
+- `DualPaneExplorer` hands `FilePane` the active tab's `columnWidths` and a setter that only mutates the tab; the
+  persistence subscriber saves the pane's tabs (its `getPaneColumnWidthsKey`). The search-results snapshot pane gets no
+  setter, so its Full view stays auto with no handles.
+- `toggleAutoColumnWidths(pane?)` (the palette command `view.toggleAutoColumnWidths`, the View menu row, and the header
+  popup's checkbox via `onAutoColumnWidthsPick`) asks `FilePane.setAutoColumnWidths`, which reaches the mounted
+  `FullList` so an untick seeds manual from the widths on screen.
+- `column-widths-menu-sync.svelte.ts`: `autoColumnWidthsOf(tab)` is the ONE answer (`true`/`false`, or `null` in Brief
+  view or on a snapshot pane) read by the header popup's checkbox, the availability rule
+  (`volume/focused-pane-availability.svelte.ts` greys the View row and the command on `null`), and the toggle.
+  `startColumnWidthsMenuSync()` (main window, `window-services.ts`) pushes the focused tab's mode to the View menu's
+  check (`update_auto_column_widths_menu`), deduped. **Why the frontend pushes**: only it knows the focused tab; Rust
+  puts muda's self-toggle back on click (`menu_handlers.rs`) and waits for the push, so a click refused behind a dialog
+  leaves the check right.
+- The tab mirror (`mcp/tab-mcp-sync.svelte.ts`) sends `manualColumnWidths`, shown as `[manual columns]` on the tab's
+  line in `cmdr://state`.
 
 ## Analytics emitted from this directory
 

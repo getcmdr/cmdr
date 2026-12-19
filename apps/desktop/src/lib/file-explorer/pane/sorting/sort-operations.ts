@@ -33,6 +33,11 @@ export interface SortOperationsDeps {
   setPaneSort: (pane: 'left' | 'right', sortBy: SortColumn, sortOrder: SortOrder) => void
   getShowHiddenFiles: () => boolean
   getFocusedPane: () => 'left' | 'right'
+  /**
+   * The pane's "Auto set column widths" state where its widths are the user's to set (a file
+   * pane's Full view), else `null`: the header popup shows the check only then.
+   */
+  getAutoColumnWidths?: (pane: 'left' | 'right') => boolean | null
 }
 
 export interface SortOperations {
@@ -249,7 +254,7 @@ export function createSortOperations(deps: SortOperationsDeps): SortOperations {
   }
 
   async function openDateSortMenu(pane: 'left' | 'right', anchor: MenuAnchor | null): Promise<void> {
-    await showDateSortMenu(pane, requestedColumn(pane), anchor)
+    await showDateSortMenu(pane, requestedColumn(pane), deps.getAutoColumnWidths?.(pane) ?? null, anchor)
   }
 
   async function pickSortColumn(pane: 'left' | 'right', column: SortColumn): Promise<void> {

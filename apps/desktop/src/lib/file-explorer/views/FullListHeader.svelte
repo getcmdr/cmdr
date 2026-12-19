@@ -6,6 +6,18 @@
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import type { MenuAnchor } from '#lib/tauri-commands/index.js'
     import DateSortChevron from './DateSortChevron.svelte'
+    import { MAX_COLUMN_WIDTH, type ResizableColumn } from './full-list-column-widths'
+
+    /** One resize handle on a column border: the column to its LEFT, and where it sits. */
+    export interface ColumnResizeHandle {
+        column: ResizableColumn
+        /** The border's centre, in px from the header's left edge (`columnBorders`). */
+        x: number
+        /** The column's rendered width, `aria-valuenow`. */
+        width: number
+        /** The narrowest the column may be dragged, `aria-valuemin`. */
+        min: number
+    }
 
     interface Props {
         /** The row's grid tracks, mirrored from the data rows so columns line up. */
@@ -49,6 +61,23 @@
          * pointer (`null`) on a right-click anywhere on this row. Resolves when it closes.
          */
         onSortMenu?: (anchor: MenuAnchor | null) => Promise<void>
+        /**
+         * The column borders a drag resizes (`full-list-column-resize.svelte.ts`). Absent
+         * where the list's widths aren't the user's to set (search results, query lists).
+         */
+        resizeHandles?: ColumnResizeHandle[]
+        /** The column a drag is resizing right now, or `null`: holds its highlight, drops the transition. */
+        resizingColumn?: ResizableColumn | null
+        onResizeStart?: (column: ResizableColumn, event: PointerEvent) => void
+        /** A border double-click: fit the column to its left to the visible rows. */
+        onResizeFit?: (column: ResizableColumn) => void
+        /**
+         * Manual widths only: the rows' minimum width (`ColumnLayout.contentWidth`). When it's
+         * wider than the pane the rows scroll sideways and the header follows by `scrollLeft`.
+         */
+        contentWidth?: number
+        /** The rows' horizontal scroll offset, mirrored so the labels stay over their columns. */
+        scrollLeft?: number
     }
 
     const {
@@ -69,7 +98,29 @@
         extHeader,
         onSortChange,
         onSortMenu,
+        resizeHandles,
+        resizingColumn = null,
+        onResizeStart,
+        onResizeFit,
+        contentWidth,
+        scrollLeft = 0,
     }: Props = $props()
+
+    /** What a handle's screen reader name calls its column: the words its header shows. */
+    function columnLabel(column: ResizableColumn): string {
+        switch (column) {
+            case 'name':
+                return tString('fileExplorer.columns.name')
+            case 'git':
+                return tString('fileExplorer.columns.git')
+            case 'ext':
+                return extHeader ?? tString('fileExplorer.columns.ext')
+            case 'size':
+                return tString('fileExplorer.columns.size')
+            case 'date':
+                return dateHeader ?? tString(headerLabelKey(dateColumn))
+        }
+    }
 
     const sort = $derived(onSortChange ?? (() => {}))
     const openSortMenu = (anchor: MenuAnchor | null): Promise<void> => onSortMenu?.(anchor) ?? Promise.resolve()
@@ -90,9 +141,12 @@
     role="toolbar"
     aria-label={tString('fileExplorer.list.sortColumnsAriaLabel')}
     data-pane-chrome
-    class:no-transition={skipTransition}
+    class:no-transition={skipTransition || resizingColumn !== null}
+    class:is-resizing={resizingColumn !== null}
     style:grid-template-columns={gridTemplate}
     style:--spacing-scrollbar-width="{scrollbarWidth}px"
+    style:min-width={contentWidth !== undefined ? `${String(contentWidth + scrollbarWidth)}px` : undefined}
+    style:transform={scrollLeft !== 0 ? `translateX(${String(-scrollLeft)}px)` : undefined}
 >
     <span class="header-icon"></span>
     {#if showExtensionInName}
@@ -182,10 +236,39 @@
             />
         </span>
     {/if}
+    <!-- The column borders: drag one to resize the column on its LEFT, double-click it to fit
+         that column to the rows on screen. Siblings of the sort buttons, never inside one, so
+         neither a drag nor a double-click on a border can sort. Not focusable: the
+         "Auto set column widths" command and its menu items are the keyboard route, so the
+         grip takes pointer events only and carries no key handler. -->
+    {#each resizeHandles ?? [] as handle (handle.column)}
+        <div
+            class="column-resize-handle"
+            class:is-dragging={resizingColumn === handle.column}
+            role="separator"
+            aria-orientation="vertical"
+            aria-valuenow={Math.round(handle.width)}
+            aria-valuemin={Math.round(handle.min)}
+            aria-valuemax={MAX_COLUMN_WIDTH}
+            aria-label={tString('fileExplorer.columns.resizeHandleLabel', { column: columnLabel(handle.column) })}
+            data-column={handle.column}
+            style:left="{handle.x}px"
+            onpointerdown={(e: PointerEvent) => {
+                onResizeStart?.(handle.column, e)
+            }}
+            ondblclick={(e: MouseEvent) => {
+                e.preventDefault()
+                e.stopPropagation()
+                onResizeFit?.(handle.column)
+            }}
+        ></div>
+    {/each}
 </div>
 
 <style>
     .header-row {
+        /* The positioning context for the column resize handles. */
+        position: relative;
         display: grid;
         /* grid-template-columns set via inline style for shrink-wrapped column widths */
         gap: var(--spacing-sm);
@@ -214,6 +297,51 @@
 
     .header-row.no-transition {
         transition: none;
+    }
+
+    /* A drag in progress keeps the resize cursor even where the pointer outruns the handle. */
+    .header-row.is-resizing,
+    .header-row.is-resizing :global(*) {
+        cursor: col-resize;
+    }
+
+    /* A 6px grab strip straddling the border, centred on it (`left` is the border's centre).
+       Never painted itself; the 1px line inside shows on hover and while dragging. Above the
+       sort buttons, so a press here never starts a sort. */
+    .column-resize-handle {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 6px;
+        margin-left: -3px;
+        cursor: col-resize;
+        z-index: 1;
+        touch-action: none;
+    }
+
+    .column-resize-handle::after {
+        content: '';
+        position: absolute;
+        top: var(--spacing-xxs);
+        bottom: var(--spacing-xxs);
+        left: 50%;
+        width: 1px;
+        background: transparent;
+        transition: background-color var(--transition-fast);
+    }
+
+    .column-resize-handle:hover::after {
+        background: var(--color-border-strong);
+    }
+
+    .column-resize-handle.is-dragging::after {
+        background: var(--color-accent);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .column-resize-handle::after {
+            transition: none;
+        }
     }
 
     @media (prefers-reduced-motion: reduce) {

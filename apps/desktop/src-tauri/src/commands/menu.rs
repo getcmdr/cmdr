@@ -465,7 +465,8 @@ pub fn show_tab_context_menu(
 
 /// Shows a file list header's Sort by popup over `pane` (fire-and-forget): the three dates, the
 /// `requested` column's checked. At the pointer for a right-click, under the Full date header's
-/// chevron (`anchor`) for its click or key. The pick comes back as `DateSortMenuPick`, carrying
+/// chevron (`anchor`) for its click or key. `auto_column_widths` is a Full file pane's "Auto set
+/// column widths" state, which adds that check below the dates (`None` leaves it out). The pick comes back as `DateSortMenuPick`, carrying
 /// `pane`, from `on_menu_event`, same shape as [`show_tab_context_menu`].
 #[tauri::command]
 #[specta::specta]
@@ -473,10 +474,11 @@ pub fn show_date_sort_menu(
     window: Window<tauri::Wry>,
     pane: crate::menu::PaneSide,
     requested: Option<cmdr_listing::SortColumn>,
+    auto_column_widths: Option<bool>,
     anchor: Option<MenuAnchor>,
 ) -> Result<(), String> {
     crate::menu::page_context::note_native_popup(&window.app_handle().state::<MenuState<tauri::Wry>>());
-    let rows = date_sort_menu(pane, requested);
+    let rows = date_sort_menu(pane, requested, auto_column_widths);
     let menu = build_popup(window.app_handle(), &rows, &ContextMenuShortcuts::default()).map_err(|e| e.to_string())?;
     popup_context_menu(&menu, window, anchor)
 }

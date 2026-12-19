@@ -43,6 +43,7 @@ function makeTab(overrides: Partial<TabState> = {}): TabState {
     sortBy: 'name',
     sortOrder: 'ascending',
     viewMode: 'full',
+    columnWidths: { mode: 'auto' },
     pinned: false,
     cursorFilename: null,
     unreachable: null,

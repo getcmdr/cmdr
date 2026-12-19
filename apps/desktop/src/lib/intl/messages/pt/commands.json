@@ -208,6 +208,14 @@
   "@commands.viewShowHidden.label": {
     "sourceHash": "6aa9b55"
   },
+  "commands.viewToggleAutoColumnWidths.label": "Alternar largura automática das colunas",
+  "@commands.viewToggleAutoColumnWidths.label": {
+    "sourceHash": "77d040d"
+  },
+  "commands.viewToggleAutoColumnWidths.description": "Ajusta as colunas da visualização completa aos arquivos ou mantém as larguras que você definiu arrastando.",
+  "@commands.viewToggleAutoColumnWidths.description": {
+    "sourceHash": "7347328"
+  },
   "commands.viewCalculateFolderSizes.label": "Calcular tamanhos das pastas",
   "@commands.viewCalculateFolderSizes.label": {
     "sourceHash": "d2a83da"

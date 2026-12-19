@@ -252,6 +252,14 @@
     "description": "Command name that shows or hides hidden files (those normally not displayed, like dotfiles). Appears in the command palette and the View menu.",
     "screenshot": "settings-keyboard-shortcuts-page-3.png"
   },
+  "commands.viewToggleAutoColumnWidths.label": "Toggle auto column widths",
+  "@commands.viewToggleAutoColumnWidths.label": {
+    "description": "Command name in the command palette that switches the focused tab's Full view between column widths that fit the visible files automatically and the widths the user set by dragging the column borders. Matches the View menu's checkbox \"Auto set column widths\" (menu.view.autoColumnWidths). \"Toggle\" matches the other on/off commands such as commands.viewShowHidden.label."
+  },
+  "commands.viewToggleAutoColumnWidths.description": "Fits the Full view’s columns to the files, or keeps the widths you dragged.",
+  "@commands.viewToggleAutoColumnWidths.description": {
+    "description": "Longer help text for the \"Toggle auto column widths\" command, shown as a secondary line in the command palette. \"Full view\" is the file list layout with one file per row and Name, Ext, Size, and date columns; \"dragged\" refers to dragging a column border in its header to resize the column."
+  },
   "commands.viewCalculateFolderSizes.label": "Calculate folder sizes",
   "@commands.viewCalculateFolderSizes.label": {
     "description": "Command name (Alt+Shift+Enter, like Total Commander) in the command palette and View menu: shows the total size of every folder in the focused file list.",

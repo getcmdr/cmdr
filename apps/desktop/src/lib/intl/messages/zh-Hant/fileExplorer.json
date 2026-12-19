@@ -1242,6 +1242,10 @@
     "sourceHash": "b949c92",
     "sameAsSourceJustification": "Name of the version-control tool, kept verbatim in every locale. Apple's Traditional Chinese localizations keep developer-tool names in Latin (Xcode, Git), and no Chinese rendering is attested in the reference pile."
   },
+  "fileExplorer.columns.resizeHandleLabel": "調整{column}直欄的寬度",
+  "@fileExplorer.columns.resizeHandleLabel": {
+    "sourceHash": "96b2140"
+  },
   "fileExplorer.columns.gitTitle": "每個檔案的 Git 狀態",
   "@fileExplorer.columns.gitTitle": {
     "sourceHash": "c4cc002"

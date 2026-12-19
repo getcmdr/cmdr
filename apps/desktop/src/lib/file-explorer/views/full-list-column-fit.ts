@@ -18,10 +18,10 @@ export const FULL_NAME_MIN_WIDTH = 120
  * `--spacing-sm` padding plus `.listbox-region`'s `--spacing-xs` gutter, both
  * sides. Keep in sync with those rules in `FullList.svelte`.
  */
-const ROW_INLINE_CHROME = 24
+export const ROW_INLINE_CHROME = 24
 
 /** `.file-entry`'s `gap` (`--spacing-sm`) between grid tracks. */
-const TRACK_GAP = 8
+export const TRACK_GAP = 8
 
 export interface FullListColumnFit {
   showDate: boolean

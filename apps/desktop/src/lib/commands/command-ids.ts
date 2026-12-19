@@ -133,6 +133,7 @@ export const COMMAND_IDS = [
   'view.briefMode',
   'view.fullMode',
   'view.setMode',
+  'view.toggleAutoColumnWidths',
 
   // Zoom (text size)
   'view.zoom.set75',

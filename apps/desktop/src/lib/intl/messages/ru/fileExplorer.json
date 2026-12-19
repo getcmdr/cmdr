@@ -1245,6 +1245,10 @@
     "sourceHash": "b949c92",
     "sameAsSourceJustification": "Стандартное техническое имя Git; сохраняется по правилам имен продуктов и форматов."
   },
+  "fileExplorer.columns.resizeHandleLabel": "Изменить ширину колонки {column}",
+  "@fileExplorer.columns.resizeHandleLabel": {
+    "sourceHash": "96b2140"
+  },
   "fileExplorer.columns.gitTitle": "Состояние Git каждого файла",
   "@fileExplorer.columns.gitTitle": {
     "sourceHash": "c4cc002"

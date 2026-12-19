@@ -2,6 +2,7 @@ import type { NavigationHistory } from '../navigation/navigation-history'
 import type { SortColumn, SortOrder } from '../types'
 import type { ViewMode } from '#lib/app-status-store.js'
 import type { Location } from '#lib/tauri-commands/index.js'
+import type { ColumnWidthsState } from '../views/full-list-column-widths'
 
 export type TabId = string // crypto.randomUUID()
 
@@ -20,6 +21,11 @@ export interface TabState extends Location {
   sortBy: SortColumn
   sortOrder: SortOrder
   viewMode: ViewMode
+  /**
+   * Full view's column widths, auto or the user's manual tracks (stored at text scale 1).
+   * A new tab inherits the active tab's (`copyColumnWidthsState`). `views/full-list-column-widths.ts`.
+   */
+  columnWidths: ColumnWidthsState
   pinned: boolean
   /** Saved on switch-away, restored on switch-to */
   cursorFilename: string | null
@@ -42,6 +48,8 @@ export interface PersistedTab extends Location {
   sortBy: SortColumn
   sortOrder: SortOrder
   viewMode: ViewMode
+  /** Absent in tabs saved before #804, read back as auto (`parseColumnWidthsState`). */
+  columnWidths?: ColumnWidthsState
   pinned: boolean
 }
 

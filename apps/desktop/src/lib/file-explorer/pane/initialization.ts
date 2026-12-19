@@ -131,6 +131,7 @@ export async function loadPersistedState(): Promise<InitializedState> {
     sortBy: tab.sortBy,
     sortOrder: tab.sortOrder,
     viewMode: tab.viewMode,
+    columnWidths: tab.columnWidths,
     pinned: tab.pinned,
   })
   const resolvedLeftPaneTabs: PersistedPaneTabs = {

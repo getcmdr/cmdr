@@ -273,6 +273,7 @@ export {
   activateWindowMenu,
   syncMenuShowHidden,
   syncMenuShowMenuBar,
+  updateAutoColumnWidthsMenu,
   updateViewModeMenu,
   updateSortMenu,
   showMainWindow,
@@ -1017,7 +1018,7 @@ export type { AboutRequestHandle } from './about'
 export { showTabContextMenu, onTabContextAction } from './tab'
 
 // A file list header's Sort by popup
-export { showDateSortMenu, onDateSortMenuPick } from './date-sort-menu'
+export { showDateSortMenu, onDateSortMenuPick, onAutoColumnWidthsPick } from './date-sort-menu'
 
 // The menus a page draws: the in-window bar, the viewer's bar, Windows' in-page right-click menus
 export {

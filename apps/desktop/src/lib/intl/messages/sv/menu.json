@@ -283,6 +283,10 @@
   "@menu.view.showHiddenFiles": {
     "sourceHash": "b5ede7f"
   },
+  "menu.view.autoColumnWidths": "Automatisk kolumnbredd",
+  "@menu.view.autoColumnWidths": {
+    "sourceHash": "2385e41"
+  },
   "menu.view.sortBy": "Sortera efter",
   "@menu.view.sortBy": {
     "sourceHash": "c912902"

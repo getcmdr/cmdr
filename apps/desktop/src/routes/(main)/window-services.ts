@@ -67,6 +67,7 @@ import {
 import { startLowDiskSpaceEventBridge } from '#lib/low-disk-space/event-bridge.svelte.js'
 import { startFocusedPaneMenuGate } from '#lib/file-explorer/pane/volume/focused-pane-availability.svelte.js'
 import { startSortMenuSync } from '#lib/file-explorer/pane/sorting/sort-menu-sync.svelte.js'
+import { startColumnWidthsMenuSync } from '#lib/file-explorer/pane/column-widths-menu-sync.svelte.js'
 import { initSnapshotPurge, destroySnapshotPurge } from '#lib/search/snapshot-purge.js'
 import { getSetting } from '#lib/settings/index.js'
 import { drainPendingReveals } from '#lib/tauri-commands/index.js'
@@ -139,6 +140,7 @@ export function startEarlyWindowServices(scope: MountScope): void {
   scope.add(startFocusedPaneMenuGate())
   // Check View > Sort by's column and order on what the focused pane asked for.
   scope.add(startSortMenuSync())
+  scope.add(startColumnWidthsMenuSync())
   // Seed and subscribe the suggestions badge. The seed is not redundant with the subscription:
   // suggestions never expire, so a group proposed in an earlier session is already waiting
   // before anything emits.

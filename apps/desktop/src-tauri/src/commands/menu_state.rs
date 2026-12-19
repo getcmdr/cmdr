@@ -86,6 +86,18 @@ pub fn sync_menu_show_menu_bar<R: Runtime>(app: AppHandle<R>, checked: bool) {
     notify_bar_changed(&app);
 }
 
+/// One-way push of the focused pane's "Auto set column widths" state onto View > Auto set column
+/// widths' check (`pane/column-widths-menu-sync.svelte.ts`, on every change of focus, tab, or
+/// state, deduped). Whether the row is enabled is the focused-pane gate's (`unavailable_here`).
+#[tauri::command]
+#[specta::specta]
+pub fn update_auto_column_widths_menu<R: Runtime>(app: AppHandle<R>, checked: bool) {
+    let menu_state = app.state::<MenuState<R>>();
+    menu_state.auto_column_widths_checked.store(checked, Ordering::Relaxed);
+    crate::menu::sync_auto_column_widths_check(&menu_state);
+    notify_bar_changed(&app);
+}
+
 /// Pushes the full View menu state from the frontend: which pane is active and
 /// the per-pane view modes. The menu's check states are updated for both pane
 /// pairs, and if the active pane changed since the last call the keyboard

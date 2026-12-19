@@ -322,9 +322,6 @@ func (r *Runner) runCheck(state *CheckState) {
 	if err != nil {
 		state.Status = StatusFailed
 		state.Error = err
-		r.mu.Lock()
-		r.hasFailed = true
-		r.mu.Unlock()
 	} else if result.Code == checks.ResultSkipped {
 		state.Status = StatusSkipped
 		state.Result = result
@@ -333,6 +330,14 @@ func (r *Runner) runCheck(state *CheckState) {
 		state.Result = result
 	}
 	state.mu.Unlock()
+	// ❗ r.mu only AFTER state.mu is released: the run loop takes r.mu, then each state.mu
+	// (`tryStartPending`), so taking them in the other order here deadlocked the whole run the
+	// moment a check errored while the loop was mid-pass.
+	if err != nil {
+		r.mu.Lock()
+		r.hasFailed = true
+		r.mu.Unlock()
+	}
 
 	body := outputBody(state)
 	if !r.noLog && keepsFullOutput(state, body) {

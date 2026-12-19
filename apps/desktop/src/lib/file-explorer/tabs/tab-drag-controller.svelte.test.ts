@@ -24,6 +24,7 @@ function makeTab(id: string, pinned = false): TabState {
     sortBy: 'name',
     sortOrder: 'ascending',
     viewMode: 'full',
+    columnWidths: { mode: 'auto' },
     pinned,
     cursorFilename: null,
     unreachable: null,

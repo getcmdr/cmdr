@@ -208,6 +208,14 @@
   "@commands.viewShowHidden.label": {
     "sourceHash": "6aa9b55"
   },
+  "commands.viewToggleAutoColumnWidths.label": "Перемкнути автоматичну ширину стовпців",
+  "@commands.viewToggleAutoColumnWidths.label": {
+    "sourceHash": "77d040d"
+  },
+  "commands.viewToggleAutoColumnWidths.description": "Підганяє стовпці докладного вигляду під файли або зберігає ширину, задану перетягуванням.",
+  "@commands.viewToggleAutoColumnWidths.description": {
+    "sourceHash": "7347328"
+  },
   "commands.viewCalculateFolderSizes.label": "Обчислити розміри папок",
   "@commands.viewCalculateFolderSizes.label": {
     "sourceHash": "d2a83da"

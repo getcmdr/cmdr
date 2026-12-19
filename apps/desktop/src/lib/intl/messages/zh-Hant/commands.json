@@ -208,6 +208,14 @@
   "@commands.viewShowHidden.label": {
     "sourceHash": "6aa9b55"
   },
+  "commands.viewToggleAutoColumnWidths.label": "切換自動欄寬",
+  "@commands.viewToggleAutoColumnWidths.label": {
+    "sourceHash": "77d040d"
+  },
+  "commands.viewToggleAutoColumnWidths.description": "讓完整顯示方式的欄寬配合檔案，或保留你拖移設定的欄寬。",
+  "@commands.viewToggleAutoColumnWidths.description": {
+    "sourceHash": "7347328"
+  },
   "commands.viewCalculateFolderSizes.label": "計算資料夾大小",
   "@commands.viewCalculateFolderSizes.label": {
     "sourceHash": "d2a83da"

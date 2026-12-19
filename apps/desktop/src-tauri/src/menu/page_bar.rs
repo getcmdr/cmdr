@@ -175,6 +175,7 @@ pub fn bar_inputs<R: Runtime>(menu_state: &MenuState<R>) -> BarInputs {
         requested_sort: *menu_state.requested_sort.lock_ignore_poison(),
         show_hidden_files: menu_state.show_hidden_checked.load(Ordering::Relaxed),
         show_menu_bar: menu_state.show_menu_bar_checked.load(Ordering::Relaxed),
+        auto_column_widths: menu_state.auto_column_widths_checked.load(Ordering::Relaxed),
         active_pane: match menu_state.view_mode_active_pane.lock_ignore_poison().as_str() {
             "right" => Pane::Right,
             _ => Pane::Left,

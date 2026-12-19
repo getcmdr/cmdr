@@ -1,4 +1,7 @@
 <script lang="ts">
+    import type { ColumnWidthsState } from '../views/full-list-column-widths'
+    import { autoColumnWidthsOf } from './column-widths-menu-sync.svelte'
+    import { isSnapshotPath } from '../navigation/real-folder-history'
     import { compareDirectories as runCompareDirectories } from '../selection/compare-directories'
     import { compareByContent as runCompareByContent } from '../selection/compare-by-content'
     import type { CompareDirectoriesMode, MenuAnchor } from '#lib/tauri-commands/index.js'
@@ -312,6 +315,7 @@
         setPaneSort,
         getShowHiddenFiles: () => showHiddenFiles,
         getFocusedPane: () => focusedPane,
+        getAutoColumnWidths: (pane: 'left' | 'right') => autoColumnWidthsOf(getActiveTab(getTabMgr(pane))),
     })
     const swapper = createSwapPanes({
         getPaneRef,
@@ -443,6 +447,7 @@
         getPaneViewMode,
         getPaneSortBy: (pane) => getPaneSort(pane).sortBy,
         getPaneSortOrder: (pane) => getPaneSort(pane).sortOrder,
+        getPaneColumnWidthsKey: (pane) => JSON.stringify(getActiveTab(getTabMgr(pane)).columnWidths),
         saveTabsForPaneSide,
     })
 
@@ -999,6 +1004,27 @@
      * Focus-preserving — the target pane changes even when the other pane is
      * focused (an inactive-pane menu click).
      */
+    /**
+     * Makes `next` the active tab's column widths on `pane`; the persistence subscriber saves the
+     * pane's tabs. The FullList's border drags, double-clicks, and the toggle land here.
+     */
+    function setPaneColumnWidths(pane: 'left' | 'right', next: ColumnWidthsState) {
+        getActiveTab(getTabMgr(pane)).columnWidths = next
+    }
+
+    /**
+     * Flips "Auto set column widths" for a pane's active tab (the focused pane by default):
+     * auto turns manual from the widths on screen, manual returns to auto. Full view only; the
+     * command palette and the View menu reach it. A no-op where the widths aren't the user's
+     * (`autoColumnWidthsOf`: Brief view, a search-results pane).
+     */
+    export function toggleAutoColumnWidths(pane?: 'left' | 'right') {
+        const targetPane = pane ?? focusedPane
+        const isAuto = autoColumnWidthsOf(getActiveTab(getTabMgr(targetPane)))
+        if (isAuto === null) return
+        paneRefs[targetPane]?.setAutoColumnWidths(!isAuto)
+    }
+
     export function setViewModeFromMenu(pane: 'left' | 'right', mode: ViewMode) {
         setPaneViewMode(pane, mode)
         // viewMode persistence fires from the subscriber's per-pane effect.
@@ -1534,6 +1560,12 @@
                     isFocused={focusedPane === paneId}
                     {showHiddenFiles}
                     viewMode={getPaneViewMode(paneId)}
+                    columnWidths={getActiveTab(tabMgr).columnWidths}
+                    onColumnWidthsChange={isSnapshotPath(getActiveTab(tabMgr).path)
+                        ? undefined
+                        : (next: ColumnWidthsState) => {
+                              setPaneColumnWidths(paneId, next)
+                          }}
                     sortBy={getPaneSort(paneId).sortBy}
                     sortOrder={getPaneSort(paneId).sortOrder}
                     directorySortMode={getDirectorySortMode()}

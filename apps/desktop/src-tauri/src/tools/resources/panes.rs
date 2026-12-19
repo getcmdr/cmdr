@@ -342,7 +342,7 @@ pub(crate) fn build_pane_yaml_with_options(state: &PaneState, indent: &str, opts
 }
 
 /// Format a tab entry in compact format.
-/// Format: `i:INDEX id:TAB_ID [active] [pinned] FolderName (/full/path)`
+/// Format: `i:INDEX id:TAB_ID [active] [pinned] [manual columns] FolderName (/full/path)`
 pub(crate) fn format_tab_compact(tab: &TabInfo, index: usize) -> String {
     let path = shown_name(&tab.path);
     let folder_name = path.rsplit('/').find(|s| !s.is_empty()).unwrap_or(&path);
@@ -353,6 +353,9 @@ pub(crate) fn format_tab_compact(tab: &TabInfo, index: usize) -> String {
     }
     if tab.pinned {
         markers.push("[pinned]");
+    }
+    if tab.manual_column_widths {
+        markers.push("[manual columns]");
     }
     if holds_escape(&tab.path) {
         markers.push("[unaddressable]");

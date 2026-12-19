@@ -70,8 +70,15 @@
         pickSizeDisplay,
         isHiddenRowDimmed,
     } from './full-list-utils'
-    import { computeFullListColumnWidths, holdSizeColumnWidth } from './measure-column-widths'
+    import {
+        computeFullListColumnWidths,
+        computeFullListMinWidths,
+        holdSizeColumnWidth,
+        measureFullListNameWidth,
+    } from './measure-column-widths'
     import { fitFullListColumns } from './full-list-column-fit'
+    import type { ColumnWidthsState } from './full-list-column-widths'
+    import { createFullListColumns } from './full-list-columns.svelte'
     import { nameKindOf } from '#lib/utils/file-extension.js'
     import { shownName } from '#lib/path/escape.js'
     import { dateOf, displayedDateColumn } from '../displayed-date'
@@ -223,6 +230,17 @@
         trailingRow?: TrailingRow
         /** Runs the trailing row (a double-click or double tap on it). */
         onActivateTrailingRow?: () => void
+        /**
+         * The tab's column widths, auto or manual (stored at text scale 1;
+         * `full-list-column-widths.ts`). Absent means auto.
+         */
+        columnWidthsState?: ColumnWidthsState
+        /**
+         * Makes `next` the tab's column widths. Its presence is what makes the
+         * header's borders draggable: a list whose widths aren't the user's to
+         * set (search results) leaves it out and stays auto.
+         */
+        onColumnWidthsStateChange?: (next: ColumnWidthsState) => void
     }
 
     const {
@@ -275,6 +293,8 @@
         onCursorRowLanded,
         trailingRow,
         onActivateTrailingRow,
+        columnWidthsState,
+        onColumnWidthsStateChange,
     }: Props = $props()
 
     /** Every row the list draws: the entries (`..` included, `totalCount`) and the trailing row. */
@@ -486,14 +506,39 @@
      */
     /** Whether the Size column takes a track: off only for a kind whose rows carry no sizes (a share list). */
     const showSizeColumn = $derived(listWords?.rowsHaveNoSizes !== true)
+    const hasDates = $derived(listWords?.rowsHaveNoDates !== true)
+
+    // ==== Column widths: auto (shrink-wrapped) or the tab's manual tracks (#804) ====
+    const columns = createFullListColumns({
+        state: () => columnWidthsState,
+        onChange: () => onColumnWidthsStateChange,
+        scale: () => getEffectiveScale(),
+        rowAreaWidth: () => listClientWidth,
+        iconWidth: () => iconColWidth,
+        present: () => ({ git: gitColumnVisible, ext: !extInName, size: showSizeColumn, date: showDateColumn }),
+        auto: () => ({ ...columnWidths, git: GIT_COLUMN_WIDTH }),
+        minWidths: () => minWidths,
+        fitName: () =>
+            measureFullListNameWidth({
+                entries: cachedEntriesBetween(firstVisibleGlobalIndex, lastVisibleGlobalIndex),
+                showExtensionInName: extInName,
+                showTags,
+                isRestricted,
+                includeParentRow: isParentRowVisible,
+            }),
+    })
+
     const columnFit = $derived(
-        fitFullListColumns({
+        columns.isManual
+            ? // Manual tracks never drop: the list scrolls sideways instead.
+              { showDate: hasDates, showExt: true }
+            : fitFullListColumns({
             rowAreaWidth: listClientWidth,
             iconWidth: iconColWidth,
             gitWidth: gitColumnVisible ? GIT_COLUMN_WIDTH : 0,
             widths: fitWidths,
             scale: getEffectiveScale(),
-            hasDates: listWords?.rowsHaveNoDates !== true,
+            hasDates,
             hasSizes: showSizeColumn,
         }),
     )
@@ -505,17 +550,27 @@
      */
     const extInName = $derived(showExtensionInName || !columnFit.showExt)
 
-    const gridTemplate = $derived.by(() => {
-        const px = (width: number) => `${String(width)}px`
-        return [
-            px(iconColWidth),
-            '1fr',
-            ...(gitColumnVisible ? [px(GIT_COLUMN_WIDTH)] : []),
-            ...(extInName ? [] : [px(columnWidths.ext)]),
-            ...(showSizeColumn ? [px(columnWidths.size)] : []),
-            ...(showDateColumn ? [px(columnWidths.date)] : []),
-        ].join(' ')
+    const gridTemplate = $derived(columns.layout.gridTemplate)
+    /** Each column's drag floor: its header label plus the caret's room. */
+    const minWidths = $derived.by(() => {
+        // The measurer rebuilds on a settled scale or a pane font change.
+        dependOn(scaleSettleTick, getEffectiveScale())
+        return computeFullListMinWidths({
+            dateColumn,
+            dateFallbackGlyph: dateFallbackNote !== undefined,
+            showExtensionInName: extInName,
+            extHeader: listWords?.extHeader,
+            dateHeader: listWords?.dateHeader,
+        })
     })
+    /** The rows' horizontal scroll offset (manual widths wider than the pane), mirrored by the header. */
+    let scrollLeft = $state(0)
+
+    /** "Auto set column widths": `true` back to auto, `false` manual from the widths on screen. */
+    export function setAutoColumnWidths(auto: boolean): void {
+        columns.setAuto(auto)
+    }
+
     /**
      * `.listbox-region`'s gutter sits ABOVE the spacer in the scroll content, so the
      * container's `scrollTop` runs `GUTTER_PX` ahead of the spacer's own offset. Every
@@ -716,8 +771,11 @@
     }
 
     function handleScroll(e: Event) {
-        cancelClickToRename()
         const target = e.target as HTMLDivElement
+        scrollLeft = target.scrollLeft
+        // A sideways scroll (manual widths wider than the pane) moves no row in or out.
+        if (target.scrollTop === scrollTop) return
+        cancelClickToRename()
         scrollTop = target.scrollTop
         fetchVisibleRange()
     }
@@ -942,6 +1000,12 @@
         {skipTransition}
         {scrollbarWidth}
         {clearsSortLabel}
+        resizeHandles={columns.resizeHandles}
+        resizingColumn={columns.resize.dragging}
+        onResizeStart={columns.resize.start}
+        onResizeFit={columns.resize.fit}
+        contentWidth={columns.layout.contentWidth}
+        scrollLeft={columns.isManual ? scrollLeft : 0}
         extHeader={listWords?.extHeader}
         dateHeader={listWords?.dateHeader}
         {onSortChange}
@@ -957,6 +1021,7 @@
         class="full-list"
         class:is-covered={loadingOverlay !== undefined}
         class:is-scaled={virtualWindow.ratio !== 1}
+        class:has-manual-widths={columns.isManual}
         data-file-list-surface
         bind:this={scrollContainer}
         use:useScrollBoxSize={{
@@ -973,6 +1038,7 @@
             class="listbox-region"
             bind:this={listboxElement}
             role="listbox"
+            style:min-width={columns.layout.contentWidth !== undefined ? `${String(columns.layout.contentWidth)}px` : undefined}
             aria-multiselectable="true"
             aria-label={listLabel ?? tString('fileExplorer.list.fileListAriaLabel')}
             aria-activedescendant={loadingOverlay ? undefined : listFocus.activeDescendant()}
@@ -1049,7 +1115,7 @@
                         class:is-mark-run-start={markRun.isRunStart}
                         class:is-mark-run-end={markRun.isRunEnd}
                         class:is-striped={stripedRows && globalIndex % 2 === 1}
-                        class:no-transition={skipTransition}
+                        class:no-transition={skipTransition || columns.resize.dragging !== null}
                         class:is-restricted={fileIsRestricted}
                         data-filename={file.name}
                         data-drop-target-path={file.isDirectory ? file.path : undefined}
@@ -1307,6 +1373,19 @@
         flex: 1;
         min-height: 0;
         width: 100%;
+        /* Manual column widths can make the header wider than the pane; it slides with the
+           rows' `scrollLeft` (a `transform`), and this clips it at the pane edge. Safari 15
+           (Catalina) drops `clip`: see the `@supports not` block below. */
+        overflow-x: clip;
+    }
+
+    /* Old WebKit gets `hidden`: the same clipping, but the container becomes a scroll container,
+       which nothing scrolls. A block, not a second declaration: the minifier keeps only the last of
+       two `overflow-x` lines. */
+    @supports not (overflow-x: clip) {
+        .full-list-container {
+            overflow-x: hidden;
+        }
     }
 
     .row-area {
@@ -1626,11 +1705,20 @@
         color: var(--color-pane-text-muted);
     }
 
+    /* Manual column widths: tracks summing wider than the pane scroll sideways. Auto widths
+       always fit (the narrow-pane fit drops columns instead), so auto keeps `hidden`. */
+    .full-list.has-manual-widths {
+        overflow-x: auto;
+    }
+
     .col-size {
         display: flex;
         justify-content: flex-end;
         align-items: center;
         gap: var(--spacing-xxs);
+        /* A manual width can be narrower than the size; it truncates, its tooltip says it all. */
+        min-width: 0;
+        overflow: hidden;
         /* Equal-width digits so right-aligned sizes line up into columns even in
            our proportional system font. The measurer mirrors this by sizing the
            column to the widest digit (see `measure-column-widths.ts`). */
@@ -1640,7 +1728,11 @@
     /* Groups the number triads into one flex item so the right-edge alignment is
        predictable when the row also has an icon next to the number. */
     .size-text {
-        display: inline;
+        /* A flex item either way; `block` lets a manual width clip it with an ellipsis. */
+        display: block;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .size-dir {

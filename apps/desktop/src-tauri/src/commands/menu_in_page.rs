@@ -57,6 +57,7 @@ pub enum InPageContextMenuRequest {
     DateSort {
         pane: crate::menu::PaneSide,
         requested: Option<cmdr_listing::SortColumn>,
+        auto_column_widths: Option<bool>,
         anchor: Option<MenuAnchor>,
     },
     /// `show_function_key_bar_context_menu`'s (none).
@@ -167,8 +168,9 @@ pub async fn open_context_menu_in_page(
         InPageContextMenuRequest::DateSort {
             pane,
             requested,
+            auto_column_widths,
             anchor,
-        } => (date_sort_menu(pane, requested), none(), anchor),
+        } => (date_sort_menu(pane, requested, auto_column_widths), none(), anchor),
         InPageContextMenuRequest::FunctionKeyBar => (function_key_bar_menu(), none(), None),
         InPageContextMenuRequest::Viewer { has_selection } => {
             (viewer_text_menu(has_selection, Platform::current()), none(), None)

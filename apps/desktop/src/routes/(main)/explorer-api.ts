@@ -218,6 +218,11 @@ export interface ExplorerAPI {
   ) => Promise<void>
   getFocusedPane: () => 'left' | 'right'
   /**
+   * Flips "Auto set column widths" for a pane's active tab (the focused pane by default): the
+   * command, View > Auto set column widths, and the header popup's check. Full view only.
+   */
+  toggleAutoColumnWidths: (pane?: 'left' | 'right') => void
+  /**
    * Shifts keyboard focus to `pane`. Same store update the pane-switch paths use,
    * without re-anchoring DOM focus. The downloads "jump to file" flow uses it to
    * focus a pane that already shows the target dir instead of navigating.

@@ -23,19 +23,19 @@ beforeEach(() => {
 describe('showDateSortMenu', () => {
   it('passes the pane, the requested column, and the anchor through', async () => {
     vi.mocked(commands.showDateSortMenu).mockResolvedValueOnce({ status: 'ok', data: null })
-    await expect(showDateSortMenu('right', 'added', { x: 12, y: 34 })).resolves.toBeUndefined()
-    expect(commands.showDateSortMenu).toHaveBeenCalledWith('right', 'added', { x: 12, y: 34 })
+    await expect(showDateSortMenu('right', 'added', true, { x: 12, y: 34 })).resolves.toBeUndefined()
+    expect(commands.showDateSortMenu).toHaveBeenCalledWith('right', 'added', true, { x: 12, y: 34 })
   })
 
   it('opens at the pointer with no anchor, for a ranked search pane too', async () => {
     vi.mocked(commands.showDateSortMenu).mockResolvedValueOnce({ status: 'ok', data: null })
-    await showDateSortMenu('left', null, null)
-    expect(commands.showDateSortMenu).toHaveBeenCalledWith('left', null, null)
+    await showDateSortMenu('left', null, null, null)
+    expect(commands.showDateSortMenu).toHaveBeenCalledWith('left', null, null, null)
   })
 
   it('throws the backend error on failure', async () => {
     vi.mocked(commands.showDateSortMenu).mockResolvedValueOnce({ status: 'error', error: 'no window' })
-    await expect(showDateSortMenu('left', 'modified', null)).rejects.toThrow('no window')
+    await expect(showDateSortMenu('left', 'modified', null, null)).rejects.toThrow('no window')
   })
 })
 

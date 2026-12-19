@@ -98,6 +98,18 @@ export const mainWindowCommands: CommandSource[] = [
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
+    // Flips the focused tab's Full-view columns between shrink-wrapped (auto) and the widths the
+    // user dragged (manual). No default key; the View menu and the header's right-click menu
+    // carry it too. Greyed where the focused pane isn't a Full-view file listing.
+    id: 'view.toggleAutoColumnWidths',
+    nameKey: 'commands.viewToggleAutoColumnWidths.label',
+    descriptionKey: 'commands.viewToggleAutoColumnWidths.description',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: { macos: [], windows: [], linux: [] },
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
     // Total Commander's Alt+Shift+Enter: the size of every folder in the pane
     // whose exact size isn't known yet. Esc stops the calculation.
     id: 'view.calculateFolderSizes',

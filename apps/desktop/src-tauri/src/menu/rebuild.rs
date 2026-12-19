@@ -65,6 +65,8 @@ pub fn rebuild_menu_bar<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     // takes one), so put it back afterwards. This also re-attaches the keyboard
     // accelerator to whichever pane is active.
     super::rebuild_view_mode_items(app, &menu_state)?;
+    // The new bar came up auto; put back the focused tab's last pushed state.
+    super::sync_auto_column_widths_check(&menu_state);
 
     #[cfg(target_os = "macos")]
     {

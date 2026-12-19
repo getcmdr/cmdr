@@ -42,6 +42,7 @@ interface PaneNavState {
   viewMode: ViewMode
   sortBy: SortColumn
   sortOrder: SortOrder
+  columnWidths: string
 }
 
 /**
@@ -53,8 +54,22 @@ function createFakeStore() {
   let initialized = $state(false)
   let focusedPane = $state<'left' | 'right'>('left')
   const panes = $state<Record<'left' | 'right', PaneNavState>>({
-    left: { path: '/left', volumeId: 'root', viewMode: 'full', sortBy: 'name', sortOrder: 'ascending' },
-    right: { path: '/right', volumeId: 'root', viewMode: 'full', sortBy: 'name', sortOrder: 'ascending' },
+    left: {
+      path: '/left',
+      volumeId: 'root',
+      viewMode: 'full',
+      sortBy: 'name',
+      sortOrder: 'ascending',
+      columnWidths: 'auto',
+    },
+    right: {
+      path: '/right',
+      volumeId: 'root',
+      viewMode: 'full',
+      sortBy: 'name',
+      sortOrder: 'ascending',
+      columnWidths: 'auto',
+    },
   })
 
   const saveTabsForPaneSide = vi.fn<(pane: 'left' | 'right') => void>()
@@ -67,6 +82,7 @@ function createFakeStore() {
     getPaneViewMode: (pane: 'left' | 'right') => panes[pane].viewMode,
     getPaneSortBy: (pane: 'left' | 'right') => panes[pane].sortBy,
     getPaneSortOrder: (pane: 'left' | 'right') => panes[pane].sortOrder,
+    getPaneColumnWidthsKey: (pane: 'left' | 'right') => panes[pane].columnWidths,
     saveTabsForPaneSide,
   }
 
@@ -170,6 +186,15 @@ describe('persistence-subscriber', () => {
     expect(saveAppStatusSpy).not.toHaveBeenCalled()
     expect(store.saveTabsForPaneSide).toHaveBeenCalledTimes(1)
     expect(store.saveTabsForPaneSide).toHaveBeenCalledWith('left')
+  })
+
+  it('a column-widths change re-persists only that pane`s tab set, without an AppStatus field', () => {
+    const { store } = create()
+    store.mutatePane('right', { columnWidths: 'manual:120' })
+    flushSync()
+    // Column widths are tab-only, like sortOrder.
+    expect(saveAppStatusSpy).not.toHaveBeenCalled()
+    expect(store.saveTabsForPaneSide).toHaveBeenCalledExactlyOnceWith('right')
   })
 
   it('persists focusedPane on change', () => {

@@ -48,7 +48,7 @@ pub fn bar_click(menu_id: &str, platform: Platform) -> Option<BarClick> {
             CheckRole::Sort(role) => BarClick::Sort(role),
             // Only a page draws it, so no native item toggles itself: the command flips the
             // setting, whose push moves the check.
-            CheckRole::ShowMenuBar => {
+            CheckRole::ShowMenuBar | CheckRole::AutoColumnWidths => {
                 let (command_id, scope) = menu_id_to_command(check.id)?;
                 BarClick::Command { command_id, scope }
             }

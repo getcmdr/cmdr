@@ -41,6 +41,9 @@ pub struct BarInputs {
     /// Whether the page draws the bar now (View > Show menu bar, the `appearance.menuBar`
     /// setting the frontend pushes).
     pub show_menu_bar: bool,
+    /// Whether the focused pane's tab sizes its Full-view columns itself (View > Auto set column
+    /// widths, which the frontend pushes).
+    pub auto_column_widths: bool,
     pub active_pane: Pane,
     pub view_mode_left: ViewMode,
     pub view_mode_right: ViewMode,
@@ -72,6 +75,7 @@ impl BarInputs {
             requested_sort: None,
             show_hidden_files: false,
             show_menu_bar: true,
+            auto_column_widths: true,
             active_pane: Pane::Left,
             view_mode_left: ViewMode::Brief,
             view_mode_right: ViewMode::Brief,
@@ -188,6 +192,11 @@ fn rows(spec: &'static SubmenuSpec, inputs: &BarInputs, platform: Platform) -> V
                         ),
                         CheckRole::ShowMenuBar => (
                             inputs.show_menu_bar,
+                            CheckKind::Checkbox,
+                            key_hint(check.id, check.accelerator.on(platform), None, inputs, platform),
+                        ),
+                        CheckRole::AutoColumnWidths => (
+                            inputs.auto_column_widths,
                             CheckKind::Checkbox,
                             key_hint(check.id, check.accelerator.on(platform), None, inputs, platform),
                         ),

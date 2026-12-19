@@ -208,6 +208,14 @@
   "@commands.viewShowHidden.label": {
     "sourceHash": "6aa9b55"
   },
+  "commands.viewToggleAutoColumnWidths.label": "Zapnout nebo vypnout automatickou šířku sloupců",
+  "@commands.viewToggleAutoColumnWidths.label": {
+    "sourceHash": "77d040d"
+  },
+  "commands.viewToggleAutoColumnWidths.description": "Přizpůsobí šířku sloupců v zobrazení Podrobnosti souborům, nebo ponechá šířky nastavené přetažením.",
+  "@commands.viewToggleAutoColumnWidths.description": {
+    "sourceHash": "7347328"
+  },
   "commands.viewCalculateFolderSizes.label": "Spočítat velikosti složek",
   "@commands.viewCalculateFolderSizes.label": {
     "sourceHash": "d2a83da"

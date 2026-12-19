@@ -71,6 +71,7 @@ menu menu_view menu.bar.view
     radio view_mode_brief_right menu.view.briefView checked
   separator
   checkbox show_hidden_files menu.view.showHiddenFiles [Ctrl+Shift+.|Control+Shift+.]
+  checkbox auto_column_widths menu.view.autoColumnWidths checked
   submenu menu_sort_by menu.view.sortBy
     radio sort_by_name menu.sort.name [Ctrl+3|Control+3]
     radio sort_by_extension menu.sort.extension [Ctrl+4|Control+4]

@@ -44,6 +44,10 @@ pub const VIEW_SET_MODE_COMMAND_ID: &str = "view.setMode";
 
 /// Menu item IDs for file actions.
 pub const SHOW_HIDDEN_FILES_ID: &str = "show_hidden_files";
+/// View > Auto set column widths: checked while the focused pane's tab lets Full view size its
+/// columns. Its pick runs `view.toggleAutoColumnWidths`; the frontend's push moves the check
+/// (`update_auto_column_widths_menu`), and the focused-pane gate greys it outside Full view.
+pub const AUTO_COLUMN_WIDTHS_ID: &str = "auto_column_widths";
 /// View mode CheckMenuItems, one pair per pane, nested under per-pane submenus
 /// (View > Left pane > Full view / Brief view, and the same for Right pane).
 /// The keyboard shortcut (⌘1/⌘2 by default) only attaches to the items belonging
@@ -434,6 +438,7 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         // Pane commands (file-scoped)
         SWITCH_PANE_ID => Some(("pane.switch", CommandScope::FileScoped)),
         SWAP_PANES_ID => Some(("pane.swap", CommandScope::FileScoped)),
+        AUTO_COLUMN_WIDTHS_ID => Some(("view.toggleAutoColumnWidths", CommandScope::FileScoped)),
         CLONE_PANE_ID => Some(("pane.clone", CommandScope::FileScoped)),
         VIEW_FULL_SCREEN_ID => Some(("view.toggleFullScreen", CommandScope::FileScoped)),
         SHOW_MENU_BAR_ID => Some(("view.toggleMenuBar", CommandScope::App)),
@@ -576,6 +581,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "view.toggleMenuBar" => Some(SHOW_MENU_BAR_ID),
         "pane.switch" => Some(SWITCH_PANE_ID),
         "pane.swap" => Some(SWAP_PANES_ID),
+        "view.toggleAutoColumnWidths" => Some(AUTO_COLUMN_WIDTHS_ID),
         "pane.clone" => Some(CLONE_PANE_ID),
         "view.calculateFolderSizes" => Some(CALCULATE_FOLDER_SIZES_ID),
         "nav.back" => Some(GO_BACK_ID),

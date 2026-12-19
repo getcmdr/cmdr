@@ -286,6 +286,10 @@
   "@menu.view.showHiddenFiles": {
     "sourceHash": "b5ede7f"
   },
+  "menu.view.autoColumnWidths": "Automatische kolombreedte",
+  "@menu.view.autoColumnWidths": {
+    "sourceHash": "2385e41"
+  },
   "menu.view.sortBy": "Sorteer op",
   "@menu.view.sortBy": {
     "sourceHash": "c912902"

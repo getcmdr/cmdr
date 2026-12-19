@@ -19,7 +19,10 @@ import { paneCanvasFont } from '#lib/font-metrics/pane-font-size.js'
 import { onPaneFontChanged } from '#lib/font-metrics/pane-font.js'
 
 import type { DirStats } from './file-list-utils'
+import { coloredTagCount, tagClusterWidthPx } from '../selection/tag-dots-utils'
+import { nameKindOf } from '#lib/utils/file-extension.js'
 import {
+  getNameColumnText,
   getDirSizeDisplayState,
   LOWER_BOUND_GLYPH,
   extCellText,
@@ -531,4 +534,82 @@ export function holdSizeColumnWidth(args: {
   const size = sameRows ? Math.max(previous.size, next.size) : next.size
   if (size === previous.size && next.ext === previous.ext && next.date === previous.date) return previous
   return { ext: next.ext, size, date: next.date }
+}
+
+/**
+ * A `StatusGlyph` after a name (restricted, cold storage): its 12px icon plus its 2px left
+ * margin. Mirrors `StatusGlyph.svelte`; change them together.
+ */
+const NAME_STATUS_GLYPH = 14
+
+/** The `.header-name-ext` gap between the split Name and Ext triggers (`--spacing-sm`). */
+const HEADER_SPLIT_GAP = 8
+
+/** The Git header's floor, at 100 % text size: its short label plus breathing room. */
+const MIN_GIT_WIDTH = 20
+
+/** Every resizable column's floor: its header label plus the sort caret's allowance. */
+export interface ColumnMinWidths {
+  name: number
+  git: number
+  ext: number
+  size: number
+  date: number
+}
+
+/**
+ * The narrowest each Full-view column may be dragged (manual mode): its header label with
+ * the active caret's room (`HEADER_CHROME_ACTIVE`) whether or not it's the sorted column, so a
+ * re-sort never clips the label. The date also keeps its Sort by chevron and, when shown,
+ * the fallback glyph; under `showExtensionInName` Name keeps both split triggers. Same
+ * `HEADER_*` contract as `computeFullListColumnWidths`.
+ */
+export function computeFullListMinWidths(args: {
+  dateColumn: DateColumn
+  dateFallbackGlyph?: boolean
+  showExtensionInName?: boolean
+  extHeader?: string
+  dateHeader?: string
+}): ColumnMinWidths {
+  const scale = getEffectiveScale()
+  const measure = getMeasure() ?? ((text: string) => text.length * 7 * scale)
+  const label = (text: string): number => Math.ceil(measure(text) + HEADER_CHROME_ACTIVE + MEASUREMENT_SAFETY_PAD)
+  const ext = label(args.extHeader ?? tString('fileExplorer.columns.ext'))
+  const name = label(tString('fileExplorer.columns.name')) + (args.showExtensionInName ? HEADER_SPLIT_GAP + ext : 0)
+  return {
+    name,
+    git: Math.round(MIN_GIT_WIDTH * scale),
+    ext,
+    size: label(tString('fileExplorer.columns.size')),
+    date:
+      label(args.dateHeader ?? tString(headerLabelKey(args.dateColumn))) +
+      HEADER_DATE_SORT_CHEVRON +
+      (args.dateFallbackGlyph === true ? HEADER_FALLBACK_GLYPH : 0),
+  }
+}
+
+/**
+ * The widest Name cell among `entries` (a border double-click fits Name to it): the text
+ * the cell renders (`getNameColumnText`, the renderer's own), plus the status glyphs and
+ * the tag cluster that ride after it. `0` when nothing can be measured.
+ */
+export function measureFullListNameWidth(args: {
+  entries: FileEntry[]
+  showExtensionInName: boolean
+  showTags: boolean
+  isRestricted?: (path: string) => boolean
+  /** Whether a `..` row is on screen (its name is the two dots). */
+  includeParentRow?: boolean
+}): number {
+  const measure = getMeasure()
+  if (!measure) return 0
+  let widest = args.includeParentRow === true ? measure('..') : 0
+  for (const entry of args.entries) {
+    let w = measure(getNameColumnText(entry.name, nameKindOf(entry), args.showExtensionInName))
+    if (args.isRestricted?.(entry.path) === true) w += NAME_STATUS_GLYPH
+    if (entry.inColdStorage === true) w += NAME_STATUS_GLYPH
+    if (args.showTags) w += tagClusterWidthPx(coloredTagCount(entry.tags))
+    if (w > widest) widest = w
+  }
+  return widest > 0 ? Math.ceil(widest + MEASUREMENT_SAFETY_PAD) : 0
 }

@@ -1938,6 +1938,14 @@
   "@fileExplorer.columns.git": {
     "description": "File-list column header for the per-file git status indicator. \"Git\" is the version-control tool name; keep it as-is."
   },
+  "fileExplorer.columns.resizeHandleLabel": "Resize the {column} column",
+  "@fileExplorer.columns.resizeHandleLabel": {
+    "description": "What a screen reader says for the thin border between two Full view column headers, which the user drags with the mouse to make the column on its left wider or narrower. Never shown on screen.",
+    "placeholders": {
+      "column": "the column's header text as shown, for example “Name”, “Size”, or “Modified”"
+    },
+    "visibility": "screenReader"
+  },
   "fileExplorer.columns.gitTitle": "Git status of each file",
   "@fileExplorer.columns.gitTitle": {
     "description": "Hover tooltip on the Git column header explaining it shows each file’s git status. \"Git\" is the version-control tool name; keep it.",

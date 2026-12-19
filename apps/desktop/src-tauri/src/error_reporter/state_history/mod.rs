@@ -496,6 +496,7 @@ pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<Diag
             path: format!("/Users/private-account/{PRIVACY_TEST_EXTERNAL_PROSE}"),
             pinned: true,
             active: true,
+            manual_column_widths: false,
         }],
         type_to_jump: Some(TypeToJumpInfo {
             buffer: PRIVACY_TEST_EXTERNAL_PROSE.to_string(),

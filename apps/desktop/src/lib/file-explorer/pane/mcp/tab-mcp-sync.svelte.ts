@@ -1,5 +1,5 @@
 /**
- * Mirrors each pane's tab STRUCTURE (id / path / pinned / active) into the MCP
+ * Mirrors each pane's tab STRUCTURE (id / path / pinned / active / column-width mode) into the MCP
  * backend's tab store, debounced ~100 ms trailing. Lifted out of
  * `DualPaneExplorer` as a `*.svelte.ts` factory owning its own reactive `$effect`,
  * debounce timer, and cleanup.
@@ -21,6 +21,7 @@ import { untrack } from 'svelte'
 import { dependOn } from '#lib/utils/reactivity.js'
 import { updatePaneTabs } from '#lib/tauri-commands/index.js'
 import { getAllTabs, type TabManager } from '../../tabs/tab-state-manager.svelte'
+import type { TabState } from '../../tabs/tab-types'
 
 const TAB_SYNC_DEBOUNCE_MS = 100
 
@@ -45,6 +46,11 @@ export interface TabMcpSync {
   cleanup: () => void
 }
 
+/** What the mirror shows of a tab, as one reactive read: a change in any of it pushes. */
+function tabKey(t: TabState): string {
+  return `${t.id}:${t.pinned ? 'p' : ''}:${t.columnWidths.mode}:${t.path}`
+}
+
 export function initTabMcpSync(deps: TabMcpSyncDeps): TabMcpSync {
   let tabSyncTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -54,6 +60,7 @@ export function initTabMcpSync(deps: TabMcpSyncDeps): TabMcpSync {
       path: t.path,
       pinned: t.pinned,
       active: t.id === mgr.activeTabId,
+      manualColumnWidths: t.columnWidths.mode === 'manual',
     }))
   }
 
@@ -89,8 +96,8 @@ export function initTabMcpSync(deps: TabMcpSyncDeps): TabMcpSync {
     // Read reactive values to establish Svelte reactivity dependencies.
     // Include path so MCP state updates when the active tab navigates.
     dependOn(
-      getAllTabs(leftTabMgr).map((t) => `${t.id}:${t.pinned ? 'p' : ''}:${t.path}`),
-      getAllTabs(rightTabMgr).map((t) => `${t.id}:${t.pinned ? 'p' : ''}:${t.path}`),
+      getAllTabs(leftTabMgr).map(tabKey),
+      getAllTabs(rightTabMgr).map(tabKey),
       leftTabMgr.activeTabId,
       rightTabMgr.activeTabId,
     )

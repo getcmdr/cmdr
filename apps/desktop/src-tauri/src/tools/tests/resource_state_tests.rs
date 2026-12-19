@@ -307,12 +307,14 @@ fn test_build_pane_yaml() {
                 path: "/Users/test".to_string(),
                 pinned: false,
                 active: true,
+                manual_column_widths: false,
             },
             TabInfo {
                 id: "tab-2".to_string(),
                 path: "/Users/test/Downloads".to_string(),
                 pinned: true,
                 active: false,
+                manual_column_widths: false,
             },
         ],
         type_to_jump: None,
@@ -360,6 +362,7 @@ fn an_escaped_pane_reads_shown_and_marked_unaddressable() {
             path: format!("/x/{escaped}"),
             pinned: false,
             active: true,
+            manual_column_widths: false,
         }],
         ..Default::default()
     };
@@ -464,6 +467,7 @@ fn test_format_tab_compact_active() {
         path: "/Users/foo/Documents".to_string(),
         pinned: false,
         active: true,
+        manual_column_widths: false,
     };
     assert_eq!(
         format_tab_compact(&tab, 0),
@@ -478,6 +482,7 @@ fn test_format_tab_compact_pinned() {
         path: "/Users/foo/Downloads".to_string(),
         pinned: true,
         active: false,
+        manual_column_widths: false,
     };
     assert_eq!(
         format_tab_compact(&tab, 1),
@@ -492,10 +497,26 @@ fn test_format_tab_compact_active_and_pinned() {
         path: "/Users/foo/Projects".to_string(),
         pinned: true,
         active: true,
+        manual_column_widths: false,
     };
     assert_eq!(
         format_tab_compact(&tab, 2),
         "i:2 id:t3 [active] [pinned] Projects (/Users/foo/Projects)"
+    );
+}
+
+#[test]
+fn test_format_tab_compact_manual_columns() {
+    let tab = TabInfo {
+        id: "t6".to_string(),
+        path: "/Users/foo/Music".to_string(),
+        pinned: false,
+        active: true,
+        manual_column_widths: true,
+    };
+    assert_eq!(
+        format_tab_compact(&tab, 0),
+        "i:0 id:t6 [active] [manual columns] Music (/Users/foo/Music)"
     );
 }
 
@@ -506,6 +527,7 @@ fn test_format_tab_compact_plain() {
         path: "/Users/foo/Desktop".to_string(),
         pinned: false,
         active: false,
+        manual_column_widths: false,
     };
     assert_eq!(format_tab_compact(&tab, 3), "i:3 id:t4 Desktop (/Users/foo/Desktop)");
 }
@@ -517,6 +539,7 @@ fn test_format_tab_compact_root_path() {
         path: "/".to_string(),
         pinned: false,
         active: true,
+        manual_column_widths: false,
     };
     // Root path has no non-empty segment after splitting by '/', so falls back to full path
     assert_eq!(format_tab_compact(&tab, 0), "i:0 id:t5 [active] / (/)");

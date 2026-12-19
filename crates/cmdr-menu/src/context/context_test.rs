@@ -402,7 +402,7 @@ fn every_menu() -> Vec<Vec<ContextRow>> {
     })));
     menus.push(tab_menu(false, true, true));
     for pane in [PaneSide::Left, PaneSide::Right] {
-        menus.push(date_sort_menu(pane, None));
+        menus.push(date_sort_menu(pane, None, Some(true)));
     }
     menus.push(queue_row_menu(
         &QueueRowMenuAction::ALL.map(|action| QueueRowMenuEntry::Item { action, enabled: true }),
@@ -677,7 +677,7 @@ item viewer_context_select_all menu.select.all [Ctrl+A]
 #[test]
 fn the_date_popup_checks_the_requested_date_only() {
     assert_eq!(
-        render(&date_sort_menu(PaneSide::Right, Some(SortColumn::Created))),
+        render(&date_sort_menu(PaneSide::Right, Some(SortColumn::Created), None)),
         "\
 check date_sort_menu_right_modified menu.sort.dateModified
 check date_sort_menu_right_created menu.sort.dateCreated checked
@@ -686,7 +686,7 @@ check date_sort_menu_right_added menu.sort.dateAdded
     );
     // A Name sort, or a search pane in its ranked order, asked for no date.
     for requested in [Some(SortColumn::Name), Some(SortColumn::Size), None] {
-        assert!(!render(&date_sort_menu(PaneSide::Left, requested)).contains("checked"));
+        assert!(!render(&date_sort_menu(PaneSide::Left, requested, None)).contains("checked"));
     }
 }
 
@@ -696,7 +696,7 @@ check date_sort_menu_right_added menu.sort.dateAdded
 fn every_date_id_reads_back_as_its_pane_and_never_a_bar_id() {
     for pane in [PaneSide::Left, PaneSide::Right] {
         let mut ids = Vec::new();
-        item_ids(&date_sort_menu(pane, None), &mut ids);
+        item_ids(&date_sort_menu(pane, None, None), &mut ids);
         for id in ids {
             assert!(![SORT_BY_MODIFIED_ID, SORT_BY_CREATED_ID, SORT_BY_ADDED_ID].contains(&id.as_str()));
             assert_eq!(menu_id_to_command(&id), None, "{id}");
@@ -705,6 +705,29 @@ fn every_date_id_reads_back_as_its_pane_and_never_a_bar_id() {
     }
     assert_eq!(date_sort_pick("sort_by_added"), None);
     assert_eq!(date_sort_pick("date_sort_menu_left_name"), None);
+}
+
+/// A Full file pane's popup adds "Auto set column widths" below the dates, checked by the pane's
+/// state; Brief and search results (`None`) leave it out. Its pick names the popup's pane.
+#[test]
+fn the_header_popup_carries_the_auto_column_widths_check_where_asked() {
+    assert_eq!(
+        render(&date_sort_menu(PaneSide::Left, None, Some(true))),
+        "\
+check date_sort_menu_left_modified menu.sort.dateModified
+check date_sort_menu_left_created menu.sort.dateCreated
+check date_sort_menu_left_added menu.sort.dateAdded
+separator
+check auto_column_widths_left menu.view.autoColumnWidths checked
+"
+    );
+    assert!(!render(&date_sort_menu(PaneSide::Left, None, Some(false))).contains("autoColumnWidths checked"));
+    assert!(!render(&date_sort_menu(PaneSide::Left, None, None)).contains("auto_column_widths"));
+    assert_eq!(
+        context_click("auto_column_widths_right"),
+        Some(ContextClick::AutoColumnWidths { pane: PaneSide::Right })
+    );
+    assert_eq!(menu_id_to_command("auto_column_widths_left"), None);
 }
 
 #[test]

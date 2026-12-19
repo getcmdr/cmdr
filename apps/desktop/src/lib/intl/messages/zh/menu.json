@@ -283,6 +283,10 @@
   "@menu.view.showHiddenFiles": {
     "sourceHash": "b5ede7f"
   },
+  "menu.view.autoColumnWidths": "自动设置列宽",
+  "@menu.view.autoColumnWidths": {
+    "sourceHash": "2385e41"
+  },
   "menu.view.sortBy": "排序方式",
   "@menu.view.sortBy": {
     "sourceHash": "c912902"

@@ -63,6 +63,10 @@ export const viewHandlers = {
     setSetting('listing.showHiddenFiles', !getSetting('listing.showHiddenFiles'))
   },
 
+  'view.toggleAutoColumnWidths': ({ explorerRef }) => {
+    explorerRef?.toggleAutoColumnWidths()
+  },
+
   'view.toggleFullScreen': async () => {
     await toggleFullScreen()
   },

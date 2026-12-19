@@ -226,6 +226,16 @@ export async function syncMenuShowMenuBar(checked: boolean): Promise<void> {
 }
 
 /**
+ * One-way push of the focused pane's "Auto set column widths" state onto View > Auto set column
+ * widths' check. Its only writer is `pane/column-widths-menu-sync.svelte.ts`; whether the row is
+ * enabled is the focused-pane gate's (`pane/volume/focused-pane-availability.svelte.ts`).
+ */
+export async function updateAutoColumnWidthsMenu(checked: boolean): Promise<void> {
+  // eslint-disable-next-line cmdr/no-raw-tauri-invoke -- generic <R: Runtime> command, excluded from specta bindings (see the `ipc.rs` manifest)
+  await invoke('update_auto_column_widths_menu', { checked })
+}
+
+/**
  * Pushes the full View menu state to the backend: which pane is active and the
  * current view mode of each pane. The backend updates check states on all four
  * per-pane items, and migrates the keyboard accelerator (⌘1/⌘2 by default) to

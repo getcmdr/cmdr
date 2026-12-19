@@ -31,6 +31,7 @@ import {
 } from './tab-analytics'
 import type { TabState, TabId, PersistedTab, PersistedPaneTabs } from './tab-types'
 import { createHistory } from '../navigation/navigation-history'
+import { autoColumnWidths, copyColumnWidthsState, parseColumnWidthsState } from '../views/full-list-column-widths'
 import { isSnapshotPath, latestRealFolder } from '../navigation/real-folder-history'
 import { DEFAULT_SORT_BY, defaultSortOrders, type SortColumn } from '../types'
 import type { Location } from '#lib/tauri-commands/index.js'
@@ -58,6 +59,7 @@ export function createInitialTabState(
     sortBy,
     sortOrder: defaultSortOrders[sortBy],
     viewMode,
+    columnWidths: autoColumnWidths(),
     pinned: false,
     cursorFilename: null,
     unreachable: null,
@@ -67,6 +69,7 @@ export function createInitialTabState(
 export function createTabManagerFromPersisted(paneTabs: PersistedPaneTabs): TabManager {
   const tabs = paneTabs.tabs.map((pt): TabState => ({
     ...pt,
+    columnWidths: parseColumnWidthsState(pt.columnWidths),
     history: createHistory(pt.volumeId, pt.path),
     cursorFilename: null,
     unreachable: null,
@@ -109,6 +112,7 @@ export function buildPersistedPaneTabs(mgr: TabManager): PersistedPaneTabs {
       sortBy: tab.sortBy,
       sortOrder: tab.sortOrder,
       viewMode: tab.viewMode,
+      columnWidths: copyColumnWidthsState(tab.columnWidths),
       pinned: tab.pinned,
     })),
     activeTabId: mgr.activeTabId,
@@ -271,6 +275,7 @@ export function newTab(
     sortBy: activeTab.sortBy,
     sortOrder: activeTab.sortOrder,
     viewMode: activeTab.viewMode,
+    columnWidths: copyColumnWidthsState(activeTab.columnWidths),
     pinned: wasPinned,
     cursorFilename: null,
     unreachable: null,

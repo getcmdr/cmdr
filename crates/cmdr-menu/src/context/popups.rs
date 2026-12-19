@@ -190,11 +190,23 @@ fn date_sort_id(pane: PaneSide, column: SortColumn) -> String {
     format!("date_sort_menu_{}_{column}", pane.word())
 }
 
+/// The header popup's "Auto set column widths" item id, naming the pane it toggles. Its own, like
+/// the dates', so a pick reaches the pane the popup was opened over.
+fn auto_column_widths_id(pane: PaneSide) -> String {
+    format!("auto_column_widths_{}", pane.word())
+}
+
 /// A file list header's Sort by popup over `pane`: the three dates as check items, the date the
 /// pane ASKED for checked (none while it's in another column's order, or a search pane's ranked
-/// order).
-pub fn date_sort_menu(pane: PaneSide, requested: Option<SortColumn>) -> Vec<ContextRow> {
-    DATES
+/// order). `auto_column_widths` is the pane's "Auto set column widths" state where its widths are
+/// the user's to set (a file pane's Full view), which adds the check below a separator; `None`
+/// leaves it out (Brief view, search results).
+pub fn date_sort_menu(
+    pane: PaneSide,
+    requested: Option<SortColumn>,
+    auto_column_widths: Option<bool>,
+) -> Vec<ContextRow> {
+    let mut rows: Vec<ContextRow> = DATES
         .iter()
         .map(|&(column, key)| ContextRow::Check {
             item: ContextItem {
@@ -205,7 +217,27 @@ pub fn date_sort_menu(pane: PaneSide, requested: Option<SortColumn>) -> Vec<Cont
             },
             checked: requested == Some(column),
         })
-        .collect()
+        .collect();
+    if let Some(auto) = auto_column_widths {
+        rows.push(ContextRow::Separator);
+        rows.push(ContextRow::Check {
+            item: ContextItem {
+                id: auto_column_widths_id(pane),
+                label: ContextLabel::key("menu.view.autoColumnWidths"),
+                enabled: true,
+                shortcut: Shortcut::None,
+            },
+            checked: auto,
+        });
+    }
+    rows
+}
+
+/// The pane an "Auto set column widths" popup item id names, or `None` for any other id.
+pub fn auto_column_widths_pick(menu_id: &str) -> Option<PaneSide> {
+    PaneSide::ALL
+        .into_iter()
+        .find(|&pane| auto_column_widths_id(pane) == menu_id)
 }
 
 /// The pane and date a date-sort item id names, or `None` for any other id.

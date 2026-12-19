@@ -332,6 +332,10 @@
   "@menu.view.showHiddenFiles": {
     "description": "VERB phrase (imperative) on a checkable item: ticked, the panes also list dot-files and system-hidden files (⇧⌘.). Because it toggles, some languages read better as a state than a command; either works as long as it's clear the tick means the files ARE shown."
   },
+  "menu.view.autoColumnWidths": "Auto set column widths",
+  "@menu.view.autoColumnWidths": {
+    "description": "Checkable item in the View menu and in the menu that opens on a right-click on Full view's column headers. Ticked, Full view sizes its columns by itself to fit what's on screen; unticked, the columns keep the widths the user dragged them to. Applies to the current tab. Sentence case; a state reading (\"Automatic column widths\") is fine if it reads better in your language."
+  },
   "menu.view.sortBy": "Sort by",
   "@menu.view.sortBy": {
     "description": "VERB phrase, title of the submenu holding the sort columns (Name, Extension, Date modified, Size, Date created) and the direction. It reads as the opening of a sentence its children finish: \"Sort by\" → \"Name\". Use your language's standard phrasing for a \"Sort by\" submenu, the one the OS's own file managers show, so the same grammatical trick works in this language."

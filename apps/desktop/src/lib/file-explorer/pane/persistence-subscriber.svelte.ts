@@ -104,6 +104,9 @@ export interface PersistenceSubscriberDeps {
   getPaneViewMode: (pane: 'left' | 'right') => ViewMode
   getPaneSortBy: (pane: 'left' | 'right') => SortColumn
   getPaneSortOrder: (pane: 'left' | 'right') => SortOrder
+  /** The active tab's Full-view column widths as a stable key (tab-only, like `sortOrder`).
+   *  Optional so harnesses that don't care leave it out. Reactive. */
+  getPaneColumnWidthsKey?: (pane: 'left' | 'right') => string
 
   /** Persists a pane's whole tab set (history-bearing) via `savePaneTabs`. The
    *  component wires this to `saveTabsForPane(pane, getTabMgr)`. */
@@ -118,6 +121,7 @@ interface PaneSnapshot {
   viewMode: ViewMode
   sortBy: SortColumn
   sortOrder: SortOrder
+  columnWidths: string
 }
 
 /** The subscriber's explicit (non-reactive) persistence hooks for the two deltas
@@ -178,6 +182,7 @@ export function initPersistenceSubscriber(deps: PersistenceSubscriberDeps): Pers
         viewMode: deps.getPaneViewMode(pane),
         sortBy: deps.getPaneSortBy(pane),
         sortOrder: deps.getPaneSortOrder(pane),
+        columnWidths: deps.getPaneColumnWidthsKey?.(pane) ?? '',
       }
       if (!deps.getInitialized()) return
 
@@ -197,7 +202,10 @@ export function initPersistenceSubscriber(deps: PersistenceSubscriberDeps): Pers
       if (prev.sortBy !== snapshot.sortBy) patch[paneKey(pane, 'sortBy')] = snapshot.sortBy
 
       // Nothing tab-relevant changed (the effect re-ran for an unrelated reason): no-op.
-      const tabStateChanged = prev.sortOrder !== snapshot.sortOrder || Object.keys(patch).length > 0
+      const tabStateChanged =
+        prev.sortOrder !== snapshot.sortOrder ||
+        prev.columnWidths !== snapshot.columnWidths ||
+        Object.keys(patch).length > 0
       if (!tabStateChanged) return
 
       lastPersisted[pane] = snapshot

@@ -1246,6 +1246,10 @@
     "sourceHash": "b949c92",
     "sameAsSourceJustification": "'Git' is the version-control tool name; kept verbatim (matches catalog settings.section.git)."
   },
+  "fileExplorer.columns.resizeHandleLabel": "Ändra storlek på kolumnen {column}",
+  "@fileExplorer.columns.resizeHandleLabel": {
+    "sourceHash": "96b2140"
+  },
   "fileExplorer.columns.gitTitle": "Git-status för varje fil",
   "@fileExplorer.columns.gitTitle": {
     "sourceHash": "c4cc002"

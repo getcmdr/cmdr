@@ -209,6 +209,14 @@
   "@commands.viewShowHidden.label": {
     "sourceHash": "6aa9b55"
   },
+  "commands.viewToggleAutoColumnWidths.label": "Automatische kolombreedte aan/uit",
+  "@commands.viewToggleAutoColumnWidths.label": {
+    "sourceHash": "77d040d"
+  },
+  "commands.viewToggleAutoColumnWidths.description": "Stemt de kolommen in Volledige weergave af op de bestanden, of houdt de breedtes aan die je met slepen hebt ingesteld.",
+  "@commands.viewToggleAutoColumnWidths.description": {
+    "sourceHash": "7347328"
+  },
   "commands.viewCalculateFolderSizes.label": "Bereken mapgroottes",
   "@commands.viewCalculateFolderSizes.label": {
     "sourceHash": "d2a83da"

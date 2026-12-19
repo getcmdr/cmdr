@@ -320,6 +320,10 @@ pub enum CheckRole {
     /// `MenuState.show_menu_bar_checked`; its pick is a plain command (`view.toggleMenuBar`), since
     /// no native item exists to toggle itself.
     ShowMenuBar,
+    /// View > Auto set column widths, checked while the focused pane's tab is in auto. Kept in
+    /// `MenuState.auto_column_widths_checked`; its pick is a plain command
+    /// (`view.toggleAutoColumnWidths`), and the frontend's push moves the check.
+    AutoColumnWidths,
 }
 
 /// What one View > Sort by check item stands for. Its predicate, [`SortCheck::is_on`], lives with

@@ -27,6 +27,7 @@ favorites.add
 favorites.open	⌃D
 downloads.goToLatest	⌘J
 view.showHidden	⌘⇧.
+view.toggleAutoColumnWidths	
 view.calculateFolderSizes	⌥⇧Enter
 view.briefMode	⌘2
 view.fullMode	⌘1
