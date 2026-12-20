@@ -2,7 +2,7 @@ ARG LISTMONK_VERSION=6.2.0
 
 # Stage 1: Fetch default static files (public pages, assets) from the matching release.
 # Our custom email templates override only the email-templates/ subdirectory.
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS defaults
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS defaults
 ARG LISTMONK_VERSION
 RUN wget -qO- "https://github.com/knadh/listmonk/archive/refs/tags/v${LISTMONK_VERSION}.tar.gz" \
     | tar xz -C /tmp \
