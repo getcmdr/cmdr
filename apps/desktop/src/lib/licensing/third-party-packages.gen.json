@@ -5197,7 +5197,7 @@
     },
     {
       "name": "@typescript-eslint/types",
-      "version": "8.75.0",
+      "version": "8.76.0",
       "license": "MIT",
       "url": "https://typescript-eslint.io"
     },
@@ -5755,7 +5755,7 @@
     },
     {
       "name": "svelte",
-      "version": "5.60.2",
+      "version": "5.61.1",
       "license": "MIT",
       "url": "https://svelte.dev"
     },
