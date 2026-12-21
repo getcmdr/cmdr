@@ -791,7 +791,7 @@
     },
     {
       "name": "ctor",
-      "version": "1.0.14",
+      "version": "1.0.15",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/mmastrac/linktime"
     },
@@ -1865,7 +1865,7 @@
     },
     {
       "name": "httpdate",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/pyfisch/httpdate"
     },
@@ -2279,7 +2279,7 @@
     },
     {
       "name": "lz4rip",
-      "version": "0.12.20",
+      "version": "0.12.22",
       "license": "MIT",
       "url": "https://github.com/paddor/lz4rip"
     },
@@ -2375,7 +2375,7 @@
     },
     {
       "name": "mdns-sd",
-      "version": "0.22.1",
+      "version": "0.23.1",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/keepsimple1/mdns-sd"
     },
@@ -3185,7 +3185,7 @@
     },
     {
       "name": "psl",
-      "version": "2.1.277",
+      "version": "2.1.281",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/addr-rs/psl"
     },
@@ -3365,7 +3365,7 @@
     },
     {
       "name": "rmcp",
-      "version": "3.13.0",
+      "version": "3.16.0",
       "license": "Apache-2.0",
       "url": "https://github.com/modelcontextprotocol/rust-sdk/"
     },
@@ -3389,13 +3389,13 @@
     },
     {
       "name": "russh",
-      "version": "0.66.1",
+      "version": "0.66.2",
       "license": "Apache-2.0",
       "url": "https://github.com/warp-tech/russh"
     },
     {
       "name": "russh-cryptovec",
-      "version": "0.66.0",
+      "version": "0.66.2",
       "license": "Apache-2.0",
       "url": "https://github.com/warp-tech/russh"
     },
@@ -3503,7 +3503,7 @@
     },
     {
       "name": "schemars",
-      "version": "1.2.1",
+      "version": "1.2.3",
       "license": "MIT",
       "url": "https://github.com/GREsau/schemars"
     },
@@ -3515,7 +3515,7 @@
     },
     {
       "name": "schemars_derive",
-      "version": "1.2.1",
+      "version": "1.2.3",
       "license": "MIT",
       "url": "https://github.com/GREsau/schemars"
     },
@@ -3606,6 +3606,12 @@
     {
       "name": "serde_derive_internals",
       "version": "0.29.1",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/serde-rs/serde"
+    },
+    {
+      "name": "serde_derive_internals",
+      "version": "0.30.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/serde-rs/serde"
     },
@@ -3857,19 +3863,25 @@
     },
     {
       "name": "ssh-cipher",
-      "version": "0.4.0-rc.0",
+      "version": "0.4.0",
+      "license": "Apache-2.0 OR MIT",
+      "url": "https://github.com/RustCrypto/SSH"
+    },
+    {
+      "name": "ssh-derive",
+      "version": "0.4.2",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/RustCrypto/SSH"
     },
     {
       "name": "ssh-encoding",
-      "version": "0.4.0-rc.2",
+      "version": "0.4.2",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/RustCrypto/SSH"
     },
     {
       "name": "ssh-key",
-      "version": "0.7.0-rc.13",
+      "version": "0.7.0",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/RustCrypto/SSH"
     },
@@ -4001,7 +4013,7 @@
     },
     {
       "name": "tar",
-      "version": "0.4.46",
+      "version": "0.4.47",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/composefs/tar-rs"
     },
@@ -4985,7 +4997,7 @@
     },
     {
       "name": "zip",
-      "version": "9.9.0",
+      "version": "9.10.0",
       "license": "MIT",
       "url": "https://github.com/zip-rs/zip2"
     },
@@ -5197,7 +5209,7 @@
     },
     {
       "name": "@typescript-eslint/types",
-      "version": "8.75.0",
+      "version": "8.76.0",
       "license": "MIT",
       "url": "https://typescript-eslint.io"
     },
@@ -5755,7 +5767,7 @@
     },
     {
       "name": "svelte",
-      "version": "5.60.2",
+      "version": "5.61.1",
       "license": "MIT",
       "url": "https://svelte.dev"
     },
