@@ -1271,12 +1271,6 @@
     },
     {
       "name": "foldhash",
-      "version": "0.1.5",
-      "license": "Zlib",
-      "url": "https://github.com/orlp/foldhash"
-    },
-    {
-      "name": "foldhash",
       "version": "0.2.0",
       "license": "Zlib",
       "url": "https://github.com/orlp/foldhash"
@@ -1775,12 +1769,6 @@
     },
     {
       "name": "hashbrown",
-      "version": "0.15.5",
-      "license": "MIT OR Apache-2.0",
-      "url": "https://github.com/rust-lang/hashbrown"
-    },
-    {
-      "name": "hashbrown",
       "version": "0.16.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/hashbrown"
@@ -2213,7 +2201,7 @@
     },
     {
       "name": "libsqlite3-sys",
-      "version": "0.40.0",
+      "version": "0.41.0",
       "license": "MIT",
       "url": "https://github.com/rusqlite/rusqlite"
     },
@@ -3383,7 +3371,7 @@
     },
     {
       "name": "rusqlite",
-      "version": "0.43.0",
+      "version": "0.44.0",
       "license": "MIT",
       "url": "https://github.com/rusqlite/rusqlite"
     },
@@ -4787,12 +4775,6 @@
     },
     {
       "name": "windows-sys",
-      "version": "0.48.0",
-      "license": "MIT OR Apache-2.0",
-      "url": "https://github.com/microsoft/windows-rs"
-    },
-    {
-      "name": "windows-sys",
       "version": "0.59.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs"
@@ -4806,12 +4788,6 @@
     {
       "name": "windows-sys",
       "version": "0.61.2",
-      "license": "MIT OR Apache-2.0",
-      "url": "https://github.com/microsoft/windows-rs"
-    },
-    {
-      "name": "windows-targets",
-      "version": "0.48.5",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs"
     },
@@ -4842,12 +4818,6 @@
     {
       "name": "windows-version",
       "version": "0.1.7",
-      "license": "MIT OR Apache-2.0",
-      "url": "https://github.com/microsoft/windows-rs"
-    },
-    {
-      "name": "windows_x86_64_msvc",
-      "version": "0.48.5",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs"
     },
