@@ -31,7 +31,7 @@ log = "0.4"
 serde_json = "1"
 # The journal's store. The features match every other copy in the workspace
 # (`bundled` most of all), so the graph links one SQLite.
-rusqlite = { version = "0.43", features = ["bundled", "collation", "fallible_uint"] }
+rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
 # The read API's rows and the typed tokens derive the IPC wire form; the host
 # decides what crosses to a UI.
 serde = { version = "1", features = ["derive"] }
@@ -57,7 +57,7 @@ tempfile = "3"
 # `hooks` (an empty feature, no extra crates) for `Connection::progress_handler`, which
 # is how the item tree's structural gate COUNTS SQLite's VM steps per read
 # (`src/tree/scale_tests.rs`). Dev-only, so no shipped build carries the hook machinery.
-rusqlite = { version = "0.43", features = ["hooks"] }
+rusqlite = { version = "0.44", features = ["hooks"] }
 # The attributes codec's properties (`src/store/attributes_codec_tests.rs`): the round trip
 # and the strict decode over generated text. Same version the other crates pin.
 proptest = "1.12.0"

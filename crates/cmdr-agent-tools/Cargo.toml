@@ -43,7 +43,7 @@ cmdr-archive = { path = "../cmdr-archive" }
 cmdr-operations = { path = "../cmdr-operations" }
 # The journal's read connection (`OperationLogReads` hands one out), the type its
 # query functions take. Features match `cmdr-operation-log`'s, so nothing unifies new.
-rusqlite = { version = "0.43", features = ["bundled", "collation", "fallible_uint"] }
+rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
 # The tools' input schemas derive from their request types (`json::schema_of`), so a field
 # the operation never reads is a compiler warning and the schema can't drift from it.
 schemars = "1"

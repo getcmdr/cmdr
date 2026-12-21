@@ -291,7 +291,7 @@ tauri-plugin-process = "2"
 memchr = "2"
 # Drive indexing: SQLite store and macOS FSEvents watcher (the parallel directory
 # walker is now the in-tree `indexing::scanner::walker`, not a dependency)
-rusqlite = { version = "0.43", features = ["bundled", "collation", "fallible_uint"] }
+rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
 sysinfo = { version = "0.40.4", default-features = false, features = ["system"] }
 time = { version = "0.3", features = ["parsing", "macros", "formatting"] }
 # Playwright E2E testing plugin: socket bridge for direct webview injection (optional, feature-gated, dev-only).

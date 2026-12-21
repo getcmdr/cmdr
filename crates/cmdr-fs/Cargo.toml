@@ -54,7 +54,7 @@ mimalloc = ["dep:mimalloc", "dep:libmimalloc-sys"]
 # every consumer's or Cargo unification silently drops one. In the browser build
 # rusqlite swaps in `sqlite-wasm-rs` by itself, which compiles `sqlite3.c` with the
 # pinned LLVM clang (`scripts/build-demo-wasm/toolchain.go`).
-rusqlite = { version = "0.43", features = ["bundled", "collation", "fallible_uint"] }
+rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
 # The digest half of every volume ID (`volume::ids`). Cryptographic on purpose:
 # an ID is identity, and a volume name is user-controlled, so a *chosen*
 # collision (name a USB stick so it steals another volume's index and saved
@@ -194,7 +194,7 @@ wasm-bindgen-futures = "0.4.80"
 # `wasm-bindgen` supplies the clock, sleep, and entropy imports `sqlite3.c` calls
 # (`rust_sqlite_wasm_host_*`); without it the `.wasm` fails to link. Same version
 # rusqlite resolves, so this adds no package.
-sqlite-wasm-rs = { version = "0.6.3", default-features = false, features = ["wasm-bindgen"] }
+sqlite-wasm-rs = { version = "0.7.0", default-features = false, features = ["wasm-bindgen"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Linux keeps mimalloc without the feature: glibc malloc's per-thread arenas are
