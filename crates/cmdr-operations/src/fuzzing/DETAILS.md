@@ -54,11 +54,11 @@ KeepBoth for a Rename policy, whatever the step's policy bits say) with `require
 person and each step's recorded policy reads as the answer (`Step::answers_for`). Zip steps, deletes, and attribute
 steps stay a person's. The oracle judges it as any step. What it reaches: the answered resolvers, the held config, and
 the skip list on the volume engine, and a folder meeting a folder on a same-volume move (a copy first gives the folder
-its twin), which a move that renames leaves whole (`Transfer::skips_folder_merges`, clause 10). A move that goes file by
-file still merges: across volumes, or on a side whose folder renames copy (`run.rs::renames`). What it can't: the staged
-cross-filesystem move whose rows are taken back, the local engines'; their fault cells are
-`transfer/move_op/move_agent_tests.rs` and `cmdr-operation-log/src/capture/retract_tests.rs`. Bit 7 of byte 5 was free:
-a pinned raw input that had it set was re-spelled with it cleared.
+its twin), which the move leaves whole (`Transfer::skips_folder_merges`, clause 10), on S3 too, whose folder renames
+copy. A move across volumes still merges. What it can't: the staged cross-filesystem move whose rows are taken back, the
+local engines'; their fault cells are `transfer/move_op/move_agent_tests.rs` and
+`cmdr-operation-log/src/capture/retract_tests.rs`. Bit 7 of byte 5 was free: a pinned raw input that had it set was
+re-spelled with it cleared.
 
 ## Personalities
 

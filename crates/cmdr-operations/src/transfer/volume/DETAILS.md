@@ -306,9 +306,9 @@ The clauses, narrowest first so a fault trips the clause that names it before th
    them all (`durability_unconfirmed`); out of an archive, a source with a skip under it stays whole, so it counts once
    (`archive_edit/DETAILS.md`, move out).
 6. **"a move changed a folder it was to leave"** (10), however the move ended: a picked folder that meets a same-named
-   folder on a move that skips folder merges (`Transfer::skips_folder_merges`, an agent's renaming move) keeps every
-   entry it held. Its files get no delivery to judge, and its twin at the destination is dest-only, so clause 2 holds
-   that side. Checked right after the plan, before the clauses above.
+   folder on a move that skips folder merges (`Transfer::skips_folder_merges`, an agent's move inside one volume) keeps
+   every entry it held. Its files get no delivery to judge, and its twin at the destination is dest-only, so clause 2
+   holds that side. Checked right after the plan, before the clauses above.
 7. **"a rollback left new files"** (7), on `write-cancelled` only: `RolledBack` leaves no destination entry the step
    created (by path, against the before snapshot) at a user's name, beyond the event's `recovered` paths, and a new
    folder stays only to hold something kept (a scratch leftover, a recovered original: the reversal prunes created
@@ -1675,6 +1675,9 @@ renames everything in one call answers with no I/O, so nothing changes for local
   its last file is, so the folder's own `NotFound` counts as removed.
 - **The dest-inside-source guard and the already-in-place filter run first**, the same as for a rename-merge; only the
   remaining sources take the copy route.
+- **An agent's move leaves a folder that meets a same-named folder where it is, whole**, like every move inside one
+  volume (`StartAnswers::skips_folder_merges`): the transfer closure asks before the copy, and only when both ends are
+  the one volume. The question it was approved on says so (`Operations::move_merges_folders`).
 - **Not rollbackable while running**, like every same-volume move (`rollback_support: SameVolumeMove`); what it journals
   (per-leaf rows under the one volume id) is what the operation log offers to undo afterwards.
 
@@ -1685,10 +1688,10 @@ straight to the new name, and the copy engine copies to it. A name is one plain 
 source can't land outside the folder it was given; ❌ the local and cross-volume engines take none
 (`move_between_volumes` refuses a map there). Who starts these: `../../../DETAILS.md` § "Renames that run as moves".
 
-Cells: `move_by_copy_tests.rs` (routing, batched sweep, a rename to a new name on both kinds of volume, a stop keeping
-every source) with `InMemoryVolume::with_renames_by_copy`, which refuses `rename` outright so a move that forgot to
-route fails loudly; `operations_host/backend_suites/s3_rename_integration_test.rs` against both S3 fixtures (a
-1,005-object folder rename paging its deletes, a multipart-copy rename keeping the date, pause and cancel).
+Cells: `move_by_copy_tests.rs` (routing, batched sweep, an agent's folder clash, a rename to a new name on both kinds of
+volume, a stop keeping every source) with `InMemoryVolume::with_renames_by_copy`, which refuses `rename` outright so a
+move that forgot to route fails loudly; `operations_host/backend_suites/s3_rename_integration_test.rs` against both S3
+fixtures (a 1,005-object folder rename paging its deletes, a multipart-copy rename keeping the date, pause and cancel).
 
 ## The single-shot exemption
 

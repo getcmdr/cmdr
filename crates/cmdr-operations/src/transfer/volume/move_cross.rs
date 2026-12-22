@@ -35,19 +35,19 @@ use super::super::transfer_driver::{
     DriverConfig, LeafProgressLedger, PostLoopIntent, TransferContext, TransferFut, TransferOutcome,
     build_pre_skip_set, drive_transfer_serial_async, emit_source_outcome,
 };
-use super::super::volume_outage::through_outages;
+use super::super::volume_outage::{OutageFailure, through_outages};
 use super::displaced_destination::DisplacedLedger;
 use super::held_sweeps::HeldSweeps;
 use super::link_carry::LinkCarry;
 use super::preflight::SourceFileFacts;
-use super::preflight::{SourceHint, scan_volume_sources, sources_in_tree_order};
+use super::preflight::{SourceHint, entry_kind_through_outages, scan_volume_sources, sources_in_tree_order};
 use super::refused_item::{RefusalSubject, has_no_content, name_refused_at, skip_if_refused};
 use super::strategy::{copy_single_path, resolve_source_is_directory};
 use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_volume_error};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
 /// Internal cross-volume move body. Takes a sink for event emission so unit
 /// tests can drive the full pipeline with a `CollectorEventSink` instead of
@@ -425,6 +425,25 @@ pub async fn move_volumes_with_progress(
                                 return Err(map_volume_error(&failed_path_text(&source_path), PathRole::Source, e));
                             }
                         };
+                    // An agent's move inside one volume leaves a folder that meets a
+                    // same-named folder where it is, as the rename-merge does
+                    // (`move_same.rs`): the question it was approved on says so. Only a real
+                    // folder there counts, and "it isn't there" is an answer; anything else
+                    // fails the item, ❌ never a guess that merges.
+                    let one_volume = Arc::ptr_eq(&source_volume, &dest_volume);
+                    if source_is_dir && one_volume && !dest_name_refused && state.skips_folder_merges() {
+                        match entry_kind_through_outages(&state, &dest_volume, &dest_item_path, PathRole::Destination)
+                            .await
+                        {
+                            Ok(EntryKind::Directory) => {
+                                super::conflict::note_folder_clash_skip(&state, &source_path);
+                                return Ok(TransferOutcome::Skipped { bytes_accounted: 0 });
+                            }
+                            Ok(_) => {}
+                            Err(e) if matches!(e.volume_error(), VolumeError::NotFound(_)) => {}
+                            Err(e) => return Err(e.into_write_error()),
+                        }
+                    }
                     let source_facts = SourceFileFacts::from_hint(hint);
                     let source_size = source_facts.size;
 

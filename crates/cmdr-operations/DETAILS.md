@@ -1800,8 +1800,9 @@ M8a.
   it always did, pinned by `move_journal_tests.rs` and `rename_merge_tests.rs`). It's the clash it is: the skip list
   names the source with a `folder` destination, the source stays, and nothing journals a merge. One check per engine,
   where each used to merge: `same_fs.rs` (right after the rename refused), `transfer/volume/move_same.rs` (in the
-  transfer closure, so a folder born after the resolver's look skips too), and `cross_fs.rs`' phase 3. The per-leaf
-  cross-volume move still merges its folders' files (a copy's rows, rollbackable).
+  transfer closure, so a folder born after the resolver's look skips too), `transfer/volume/move_cross.rs` (the same
+  closure check, only when both ends are one volume: a move whose renames copy, an object store's), and `cross_fs.rs`'
+  phase 3. The per-leaf move between two volumes still merges its folders' files (a copy's rows, rollbackable).
 - **`requires_rollbackable`** makes every act that would end the undo a refusal BEFORE it's made (invariant 9 of
   `docs/specs/agent-access-tools-plan.md`). Phase 3 of a staged move (`cross_fs.rs`) meets a clash born after the check:
   it leaves the source out (`leave_staged_source`: the staged copy goes, Phase 4 keeps the original) and TAKES BACK the

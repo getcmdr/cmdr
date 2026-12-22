@@ -18,7 +18,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::state::{OperationIntent, WriteOperationState};
 use crate::target_names::TargetNames;
 use crate::testing::TestOperations;
-use crate::types::WriteOperationError;
+use crate::types::{ClashAnswer, ConflictResolution, DestinationEntry, SkipCause, StartAnswers, WriteOperationError};
 use cmdr_fs::app_path;
 use cmdr_fs::volume::InMemoryVolume;
 
@@ -69,11 +69,31 @@ fn state_with(engine: &TestOperations, target_names: TargetNames) -> Arc<WriteOp
     )
 }
 
+/// A state that answers by itself, as an agent's start does.
+fn answering(engine: &TestOperations, answers: StartAnswers) -> Arc<WriteOperationState> {
+    let state = make_state_with_interval_ms(engine, 0);
+    Arc::new(
+        Arc::try_unwrap(state)
+            .unwrap_or_else(|_| panic!("a fresh state has one owner"))
+            .answering(Some(answers)),
+    )
+}
+
 async fn run_move(
     volume: &Arc<InMemoryVolume>,
     state: &Arc<WriteOperationState>,
     sources: &[&str],
     dest: &str,
+) -> (Result<(), WriteOperationError>, Arc<CollectorEventSink>) {
+    run_move_with(volume, state, sources, dest, ConflictResolution::default()).await
+}
+
+async fn run_move_with(
+    volume: &Arc<InMemoryVolume>,
+    state: &Arc<WriteOperationState>,
+    sources: &[&str],
+    dest: &str,
+    conflict_resolution: ConflictResolution,
 ) -> (Result<(), WriteOperationError>, Arc<CollectorEventSink>) {
     let events = Arc::new(CollectorEventSink::new());
     let as_volume: Arc<dyn Volume> = volume.clone();
@@ -86,6 +106,7 @@ async fn run_move(
         &crate::testing::app_path_buf(dest),
         &VolumeCopyConfig {
             progress_interval_ms: 0,
+            conflict_resolution,
             ..VolumeCopyConfig::default()
         },
     )
@@ -217,6 +238,137 @@ async fn a_target_name_renames_in_one_call_where_the_volume_can() {
     assert!(result.is_ok(), "got {result:?}");
     assert_eq!(read(&volume, "/a/bar/b.txt").await, b"bravo");
     assert!(!volume.exists(app_path!("/a/foo")).await);
+}
+
+/// ❗ An agent's move leaves a folder that meets a same-named folder where it is, whole, on an
+/// object store as on every other volume: the question it was approved on says so, and the
+/// per-file engine used to merge it (#2164). Everything else in the move still goes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_agents_move_by_copy_leaves_a_folder_that_meets_a_folder_whole() {
+    for on_clash in [ClashAnswer::Skip, ClashAnswer::KeepBoth] {
+        let engine = TestOperations::new();
+        let volume = store();
+        seed_tree(&volume, "/src/album").await;
+        seed_tree(&volume, "/src/solo").await;
+        volume.create_directory(app_path!("/dst/album")).await.unwrap();
+        volume
+            .create_file(app_path!("/dst/album/a.txt"), b"theirs")
+            .await
+            .unwrap();
+        let state = answering(
+            &engine,
+            StartAnswers {
+                on_clash,
+                requires_rollbackable: true,
+                ..StartAnswers::skipping_clashes()
+            },
+        );
+
+        let (result, events) =
+            run_move_with(&volume, &state, &["/src/album", "/src/solo"], "/dst", on_clash.policy()).await;
+
+        assert!(result.is_ok(), "{on_clash:?}: got {result:?}");
+        for (path, bytes) in [
+            ("a.txt", b"alpha".as_slice()),
+            ("b.txt", b"bravo"),
+            ("sub/c.txt", b"charlie"),
+        ] {
+            assert_eq!(
+                read(&volume, &format!("/src/album/{path}")).await,
+                bytes,
+                "{on_clash:?}: the folder stays whole"
+            );
+        }
+        assert_eq!(read(&volume, "/dst/album/a.txt").await, b"theirs");
+        let landed: Vec<String> = volume
+            .list_directory(app_path!("/dst/album"), None)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.name.as_str().to_owned())
+            .collect();
+        assert_eq!(landed, ["a.txt"], "{on_clash:?}: nothing of it landed in its twin");
+        assert_eq!(read(&volume, "/dst/solo/sub/c.txt").await, b"charlie");
+        assert!(!volume.exists(app_path!("/src/solo")).await, "the rest of the move ran");
+
+        let skipped = state.skips.snapshot();
+        assert_eq!(skipped.total, 1, "{on_clash:?}: one skip, the folder: {skipped:?}");
+        assert_eq!(skipped.items[0].path, "/src/album");
+        assert!(matches!(
+            skipped.items[0].reason,
+            SkipCause::Conflict {
+                destination: DestinationEntry::Folder,
+                ..
+            }
+        ));
+        let complete = events.complete.lock_ignore_poison();
+        assert_eq!(complete.len(), 1);
+        assert_eq!(
+            complete[0].files_skipped, 1,
+            "{on_clash:?}: counted as the one item it is"
+        );
+    }
+}
+
+/// The bit decides, ❌ never the answers being there: a windowless move that isn't an agent's
+/// merges its folders, as a person's does (no answers at all).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_by_copy_that_skips_no_folder_merges_still_merges() {
+    let merging = StartAnswers {
+        skips_folder_merges: false,
+        ..StartAnswers::skipping_clashes()
+    };
+    for answers in [None, Some(merging)] {
+        let engine = TestOperations::new();
+        let volume = store();
+        seed_tree(&volume, "/src/album").await;
+        volume.create_directory(app_path!("/dst/album")).await.unwrap();
+        volume
+            .create_file(app_path!("/dst/album/keep.txt"), b"theirs")
+            .await
+            .unwrap();
+        let state = match answers {
+            Some(answers) => answering(&engine, answers),
+            None => state_with(&engine, TargetNames::default()),
+        };
+
+        let (result, _) = run_move_with(&volume, &state, &["/src/album"], "/dst", ConflictResolution::Skip).await;
+
+        assert!(result.is_ok(), "got {result:?}");
+        assert_eq!(read(&volume, "/dst/album/a.txt").await, b"alpha", "its files merged in");
+        assert_eq!(read(&volume, "/dst/album/keep.txt").await, b"theirs");
+        assert!(!volume.exists(app_path!("/src/album")).await, "and the source went");
+    }
+}
+
+/// Across two volumes an agent's move still merges, file by file, and its question says so.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_agents_move_between_two_volumes_still_merges_folders() {
+    let engine = TestOperations::new();
+    let (source, dest) = (store(), store());
+    seed_tree(&source, "/src/album").await;
+    dest.create_directory(app_path!("/dst/album")).await.unwrap();
+    let state = answering(&engine, StartAnswers::skipping_clashes());
+
+    let result = move_volumes_with_progress(
+        Arc::new(CollectorEventSink::new()),
+        "op-move-across",
+        &state,
+        source.clone(),
+        &crate::testing::app_path_bufs(["/src/album"]),
+        dest.clone(),
+        &crate::testing::app_path_buf("/dst"),
+        &VolumeCopyConfig {
+            progress_interval_ms: 0,
+            conflict_resolution: ConflictResolution::Skip,
+            ..VolumeCopyConfig::default()
+        },
+    )
+    .await;
+
+    assert!(result.is_ok(), "the move runs");
+    assert_eq!(read(&dest, "/dst/album/a.txt").await, b"alpha");
+    assert!(!source.exists(app_path!("/src/album")).await);
 }
 
 /// ❗ A stopped move leaves every source where it was: nothing is deleted

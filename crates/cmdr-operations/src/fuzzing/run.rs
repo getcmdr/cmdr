@@ -16,8 +16,8 @@ use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::staging::is_cmdr_scratch_name;
+use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
-use cmdr_fs::volume::{RenameWork, Volume};
 use cmdr_operation_log::types::Initiator;
 
 use super::interrupt::{Armed, Fired, Script, SideHooks};
@@ -376,7 +376,7 @@ impl StepContext<'_> {
         let policy = answers.as_ref().map_or(step.policy, |agent| agent.on_clash.policy());
         let skips_folder_merges = step.kind == StepKind::Move
             && answers.as_ref().is_some_and(|agent| agent.skips_folder_merges)
-            && self.renames(from, to, &sources).await;
+            && self.sides.id(from) == self.sides.id(to);
         let config = VolumeCopyConfig {
             progress_interval_ms: 0,
             conflict_resolution: policy,
@@ -414,23 +414,6 @@ impl StepContext<'_> {
             self.sides.get(to).volume.as_ref(),
         ));
         record
-    }
-
-    /// Whether a move of `sources` renames: one volume, and no pick whose rename copies
-    /// (`Volume::rename_work`). Any other move goes file by file and merges folders. Asked of the
-    /// store, so the question isn't in the trace.
-    async fn renames(&self, from: Side, to: Side, sources: &[AppPathBuf]) -> bool {
-        if self.sides.id(from) != self.sides.id(to) {
-            return false;
-        }
-        for source in sources {
-            match self.sides.get(from).store.rename_work(source).await {
-                Ok(RenameWork::CopyThenDelete) => return false,
-                Ok(_) => {}
-                Err(e) => panic!("the store can't say how {source:?} renames: {e:?}"),
-            }
-        }
-        true
     }
 
     /// A delete of the step's picks on its side.
