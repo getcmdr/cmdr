@@ -24,6 +24,8 @@ type formatter interface {
 	// responsible for. It leaves every other file alone, so a caller can hand the
 	// same list to each formatter.
 	format(paths []string) error
+	// markdown reports whether the tool formats Markdown.
+	markdown() bool
 }
 
 // formatters returns the formatters that can run in this worktree. A tool that
@@ -111,6 +113,8 @@ type oxfmt struct {
 
 func (oxfmt) name() string { return "oxfmt" }
 
+func (oxfmt) markdown() bool { return true }
+
 func (o oxfmt) unformatted() ([]string, error) {
 	out, code, err := runTool(o.root, nil, o.bin, "--list-different", ".")
 	switch code {
@@ -159,6 +163,8 @@ type cargoPackage struct {
 }
 
 func (*rustfmt) name() string { return "rustfmt" }
+
+func (*rustfmt) markdown() bool { return false }
 
 func (f *rustfmt) load() (cargoWorkspace, error) {
 	f.once.Do(func() {
@@ -302,6 +308,8 @@ type gofmt struct {
 }
 
 func (gofmt) name() string { return "gofmt" }
+
+func (gofmt) markdown() bool { return false }
 
 func (g gofmt) unformatted() ([]string, error) {
 	var dirs []string

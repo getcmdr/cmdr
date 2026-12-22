@@ -47,6 +47,11 @@ func prePush(r repo, fs []formatter, check checkRunner, stdin io.Reader, stderr 
 		return false, nil
 	}
 
+	// The Rust and Go formatters read whole trees (~10 s on a busy Mac), and a docs push
+	// can't have unformatted anything in them.
+	if markdownOnly(r, ref) {
+		fs = slices.DeleteFunc(slices.Clone(fs), func(f formatter) bool { return !f.markdown() })
+	}
 	if stop, err := commitFormatting(r, fs, ref, stderr); stop || err != nil {
 		return stop, err
 	}

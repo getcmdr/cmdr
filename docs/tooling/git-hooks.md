@@ -69,7 +69,9 @@ tap bump) would break a release.
 - **`pre-push` checks the whole repo.** Checking only the pushed range would be faster, but the whole-repo check is
   indifferent to how the branch got its commits (a force-push needs no special case) and repairs a `main` that's already
   red. It costs about 5 s per push, with the three tools running in parallel (measured on an M-series Mac, 2026-09-30:
-  `oxfmt --list-different .` 4.1 s, `cargo fmt --all -- --check` 5.1 s).
+  `oxfmt --list-different .` 4.1 s, `cargo fmt --all -- --check` 5.1 s). One exception: a push that changes only
+  Markdown runs `oxfmt` alone, since the other two would read the whole Rust and Go trees (9–12 s on a busy Mac,
+  2026-12-22) for files the push can't have touched.
 - **`pre-commit` only touches what's staged**, which keeps it under a second: `oxfmt` gets the staged paths, and each
   staged `.rs` file goes through `rustfmt` on its own.
 - **A hook that can't do its job exits 0.** No Go toolchain, no `node_modules`, a hook program that doesn't build, a

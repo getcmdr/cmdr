@@ -130,6 +130,26 @@ func TestPrePushCommitsTheFormattingAndStopsThePushOnce(t *testing.T) {
 	}
 }
 
+// A docs push skips the formatters that read whole code trees; an unformatted Go file
+// that's already on the branch then waits for the next push that touches code.
+func TestPrePushSkipsCodeFormattersOnAMarkdownPush(t *testing.T) {
+	r := newTestRepo(t)
+	r.onFeatureBranch()
+	r.commitUnformatted("scripts/a.go", unformattedGo)
+	r.git("push", "-q", "--no-verify", "origin", "feature")
+	r.write("docs/a.md", "# A\n")
+	r.git("add", ".")
+	r.git("commit", "-q", "-m", "a doc")
+	r.git("push", "-q", "origin", "feature")
+
+	r.write("scripts/b.go", formattedGo)
+	r.git("add", ".")
+	r.git("commit", "-q", "-m", "code")
+	if out, err := r.tryGit("push", "origin", "feature"); err == nil {
+		t.Errorf("a push that touches code went through with unformatted content:\n%s", out)
+	}
+}
+
 func TestPrePushHandlesAForcePush(t *testing.T) {
 	r := newTestRepo(t)
 	r.onFeatureBranch()
