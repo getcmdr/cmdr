@@ -26,9 +26,10 @@ use super::super::types::ReadOnlySide;
 use super::super::types::{
     ConflictResolution, TransferLeaves, WriteOperationError, WriteOperationStartResult, WriteOperationType,
 };
-use super::copy_into_plan::{build_copy_into_changeset, build_copy_into_changeset_interactive};
+use super::copy_into_plan::{CopyInto, Walked, build_copy_into_changeset, build_copy_into_changeset_interactive};
 use super::edit_error::EditError;
 use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal, run_managed_edit, to_write_error};
+use super::fresh_plan::PlanProgress;
 use super::routing::{archive_and_inner, ensure_archive_writable, normalize_inner_path, read_only_error};
 use cmdr_archive::mutator::{self, MutationError};
 use cmdr_fs::log_error::LogError;
@@ -516,30 +517,42 @@ impl crate::Operations {
                             let op_id_for_blocking = op_id.clone();
                             let hooks_for_blocking = Arc::clone(&hooks);
                             let dest_inner = dest_inner.clone();
+                            let archive_app = archive_path.clone();
                             move |working: &Path| -> Result<(bool, usize), EditError> {
+                                // The walk's own tick. It names no folder: a remote source is
+                                // walked in its scratch copy, a path nobody picked.
+                                let on_walked = |walked: Walked| {
+                                    hooks_for_blocking.emit_scan_progress(
+                                        PlanProgress {
+                                            files: walked.files,
+                                            dirs: walked.dirs,
+                                            bytes: walked.bytes,
+                                            current_dir: &archive_app,
+                                        },
+                                        None,
+                                        false,
+                                    );
+                                };
+                                let request = CopyInto {
+                                    archive_path: working,
+                                    absolute_sources: &absolute_sources,
+                                    dest_inner: &dest_inner,
+                                    leaves: &leaves,
+                                    on_walked: &on_walked,
+                                };
                                 // Stop → interactive per-file prompts; any pre-resolved
                                 // policy → non-interactive. Both plan against `working`
                                 // (the pulled-local copy for a remote parent), never the
                                 // raw remote path.
                                 let mut plan = if matches!(conflict, ConflictResolution::Stop) {
                                     build_copy_into_changeset_interactive(
-                                        working,
-                                        &absolute_sources,
-                                        &dest_inner,
-                                        &leaves,
+                                        request,
                                         &*events_for_blocking,
                                         op_id_for_blocking.as_str(),
                                         &state_for_blocking,
                                     )?
                                 } else {
-                                    build_copy_into_changeset(
-                                        working,
-                                        &absolute_sources,
-                                        &dest_inner,
-                                        &leaves,
-                                        conflict,
-                                    )
-                                    .map_err(EditError::Op)?
+                                    build_copy_into_changeset(request, conflict).map_err(EditError::Op)?
                                 };
                                 // The user's compression level governs every newly added
                                 // entry in this edit (the mutator clamps it to 1..=9).

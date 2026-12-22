@@ -4,6 +4,8 @@
 //! dir-vs-dir merges without prompting.
 
 use super::test_support::*;
+use crate::host::SinkDecorator;
+use crate::types::TransferWaitReason;
 use cmdr_operation_log::types::OperationId;
 
 /// The clash the operation is parked on, read off the `write-conflict` event a
@@ -347,5 +349,127 @@ async fn interactive_dir_vs_dir_merges_without_prompting() {
     assert!(
         zip.by_name("d/").is_err(),
         "a merge into a pre-existing archive dir must not add a redundant explicit dir entry"
+    );
+}
+
+/// What a window hears around a clash, in order.
+#[derive(Debug, Clone, PartialEq)]
+enum Heard {
+    /// A `write-progress`: its phase, what it says the operation waits on, and its files,
+    /// folders, and bytes.
+    Progress(WriteOperationPhase, Option<TransferWaitReason>, (usize, usize, u64)),
+    Asked,
+    Answered,
+}
+
+/// Records [`Heard`] in order, over a collector.
+struct HeardSink {
+    inner: Arc<CollectorEventSink>,
+    heard: Mutex<Vec<Heard>>,
+}
+
+impl SinkDecorator for HeardSink {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &*self.inner
+    }
+
+    fn emit_progress(&self, event: WriteProgressEvent) {
+        self.heard.lock_ignore_poison().push(Heard::Progress(
+            event.phase,
+            event.activity.as_ref().map(|activity| activity.waiting_on),
+            (event.files_done, event.dirs_done, event.bytes_done),
+        ));
+        self.inner.emit_progress(event);
+    }
+
+    fn emit_conflict(&self, event: crate::ArmedConflict) {
+        self.heard.lock_ignore_poison().push(Heard::Asked);
+        self.inner.emit_conflict(event);
+    }
+
+    fn emit_conflict_resolved(&self, event: WriteConflictResolvedEvent) {
+        self.heard.lock_ignore_poison().push(Heard::Answered);
+        self.inner.emit_conflict_resolved(event);
+    }
+}
+
+/// ❗ A clash inside a zip tells every window it's waiting for an answer, and that it stopped
+/// waiting once it has one, as a clash in any other copy does (#2211). Without the planning
+/// walk's own tick there'd be no progress to say it with.
+#[tokio::test]
+async fn a_clash_in_a_zip_says_it_waits_for_an_answer_and_then_that_it_does_not() {
+    use cmdr_local::LocalVolume;
+
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("a.zip");
+    write_multi_zip(&archive, &[("d/existing.txt", b"OLD")]);
+    let src_root = tmp.path().join("src");
+    std::fs::create_dir_all(src_root.join("d")).expect("mkdir src");
+    std::fs::write(src_root.join("d/existing.txt"), b"FRESH").expect("write the source");
+
+    let events = Arc::new(CollectorEventSink::new());
+    let sink = Arc::new(HeardSink {
+        inner: Arc::clone(&events),
+        heard: Mutex::new(Vec::new()),
+    });
+    let start = engine
+        .route_archive_copy_into(
+            Arc::clone(&sink) as Arc<dyn OperationEventSink>,
+            Arc::new(LocalVolume::local_folder(
+                "src",
+                src_root.clone(),
+                crate::host::testing::pane_order_host(),
+            )),
+            vec![src_root.join("d")],
+            archive.clone(),
+            unique_lane_id(),
+            ConflictResolution::Stop,
+            0,
+            false,
+            None,
+            None,
+        )
+        .await
+        .expect("start interactive copy-into");
+    let op_id = OperationId::from_wire(start.operation_id);
+
+    wait_until_async(Duration::from_secs(5), "the write-conflict event", || {
+        !events.conflicts.lock_ignore_poison().is_empty()
+    })
+    .await;
+    engine.resolve_write_conflict(&op_id, pending_clash(&events), ConflictResolution::Overwrite, false);
+    wait_until_async(Duration::from_secs(5), "the write-complete event", || {
+        !events.complete.lock_ignore_poison().is_empty()
+    })
+    .await;
+
+    let heard = sink.heard.lock_ignore_poison().clone();
+    let asked = heard.iter().position(|event| *event == Heard::Asked).expect("it asked");
+    let answered = heard
+        .iter()
+        .position(|event| *event == Heard::Answered)
+        .expect("it was answered");
+    // One file and one folder found, five bytes: the walk's own tally, unmoved by the wait.
+    let tally = (1, 1, 5);
+    assert_eq!(
+        heard[..asked].last(),
+        Some(&Heard::Progress(
+            WriteOperationPhase::Scanning,
+            Some(TransferWaitReason::Conflict),
+            tally
+        )),
+        "the wait goes out before the question: {heard:?}"
+    );
+    assert_eq!(
+        heard[asked + 1..answered],
+        [Heard::Progress(WriteOperationPhase::Scanning, None, tally)],
+        "and the answer ends it: {heard:?}"
+    );
+    assert!(
+        heard[answered..]
+            .iter()
+            .all(|event| !matches!(event, Heard::Progress(_, Some(_), _))),
+        "nothing after the answer says it still waits: {heard:?}"
     );
 }

@@ -707,10 +707,11 @@ on screen over a copy that has stopped. Two pieces close that, and both live on 
   (`apps/desktop/src/lib/file-operations/operation-session/DETAILS.md` § "Read surface"). § "Naming a wait" for who
   reads it.
 - **Both edges of the wait re-send the last tick.** `announce_human_wait(sink)` re-emits `last_progress` (§ below),
-  counters untouched because nothing moved, and `enrich_progress` re-classifies it on the way out. Called from both
-  Stop-mode dispatchers (`conflict.rs`, `transfer/volume/conflict.rs`) right after `arm` and right after the answer
-  lands. ❌ Arm first, then announce, then prompt: a surface can answer synchronously from inside `emit_conflict`, and
-  an announcement after the emit would describe a wait that is already over.
+  counters untouched because nothing moved, and `enrich_progress` re-classifies it on the way out. Called from every
+  Stop-mode dispatcher (`conflict.rs`, `transfer/volume/conflict.rs`, and the two archive prompts in `archive_edit/`)
+  right after `arm` and right after the answer lands. It sends nothing before the operation's first tick, so a planning
+  walk that can ask owes one first. ❌ Arm first, then announce, then prompt: a surface can answer synchronously from
+  inside `emit_conflict`, and an announcement after the emit would describe a wait that is already over.
 - **A stopped operation asks nothing.** Whoever arms the conflict slot asks `state.withdraw_question_if_stopped()` next,
   before the emit; the Locked and sources-gone questions make the same check against their own slots
   (`locked_sources.rs`, `queued_sources.rs`), and hand back the dead receiver so the wait reads as the cancel. A cancel

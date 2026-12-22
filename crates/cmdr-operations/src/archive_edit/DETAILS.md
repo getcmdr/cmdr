@@ -480,11 +480,11 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   `copy_single_path` — nested-tree recursion, chunked streaming, cancel, pause), then the ordinary changeset walk +
   apply runs against the pulled bytes. This is ORTHOGONAL to the archive PARENT's local-vs-remote handling
   (`run_managed_edit`), so all four source×parent combinations work. The pull is SILENT (no progress events); the
-  rewrite stage drives the progress bar, matching the remote-PARENT flow. The metadata size is never trusted — the pull
-  streams the real bytes, so a source whose listed size lies still lands correct content. A cancel or fault during the
-  pull returns before `run_managed_edit` opens the archive, so the zip stays byte-for-byte intact; the `ScratchDir`
-  (shared with the remote-edit flow, `../scratch_dir.rs`) is cleaned on every exit. Pinned by the remote-source
-  `copy_into_tests`.
+  planning walk's tally comes next, then the rewrite stage drives the progress bar, matching the remote-PARENT flow. The
+  metadata size is never trusted — the pull streams the real bytes, so a source whose listed size lies still lands
+  correct content. A cancel or fault during the pull returns before `run_managed_edit` opens the archive, so the zip
+  stays byte-for-byte intact; the `ScratchDir` (shared with the remote-edit flow, `../scratch_dir.rs`) is cleaned on
+  every exit. Pinned by the remote-source `copy_into_tests`.
 - **A remote name the pull can't land as itself is refused per item, counted, and kept** (Decision/Why, David
   2026-12-07: keep refusing, for now). On Windows the pull's native scratch read a POSIX server's `x\a.txt` as folder
   `x`, file `a.txt`: under Overwrite it replaced the zip's own `a.txt`, and `x\a.txt` plus `y\a.txt` pulled onto one
@@ -616,7 +616,10 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
     (the app-wide rule). A cancel during a pending prompt drops the sender → the planner bails → the archive is
     untouched. Every Skip (a conflict resolved to Skip, a conditional policy that declines to overwrite, or an
     unrepresentable entry) increments the plan's `skipped_count`, which gates the move-source deletion and surfaces as
-    `files_skipped` on the terminal event. Pinned by the `interactive_*` tests.
+    `files_skipped` on the terminal event. Pinned by the `interactive_*` tests. **The planning walk reports every item
+    before it plans it** (`CopyInto::on_walked`, the `Scanning` phase through `MutatorHooks::emit_scan_progress`), so
+    the announcement on both edges of the wait has a tick to re-send, and the queue row says it needs an answer
+    (`../../DETAILS.md` § "Parking on a person"). It names no folder: a remote source is walked in its scratch copy.
 - **Duplicating INSIDE a zip is deliberately out of scope.** The rule that turns a same-folder copy into a duplicate
   (`../transfer/DETAILS.md` § "Self-collision (duplicating in place)") governs the two transfer engines; this is a
   third, independent pipeline with its own conflict layer and no same-location guard to remove, so a source pasted into

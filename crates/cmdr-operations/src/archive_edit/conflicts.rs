@@ -163,12 +163,15 @@ fn prompt_archive_conflict(
     if state.withdraw_question_if_stopped() {
         return Err(EditError::Cancelled);
     }
+    // Both edges of the wait, over the planning walk's own tick (`copy_into_plan.rs`).
+    state.announce_human_wait(events);
     events.emit_conflict(event);
 
     // Blocking recv: the planner runs on the blocking pool (like the local-FS Stop
     // path), so parking this thread on the oneshot is correct. A dropped sender
     // (cancel) returns `Err` → `Cancelled`.
     let response = rx.blocking_recv().map_err(|_| EditError::Cancelled)?;
+    state.announce_human_wait(events);
     // Answered, so every surface showing this clash can take it down — including
     // the ones that answered nothing. Only on `Ok`: a cancel leaves no answer,
     // and the operation going away is what clears the prompt there.
