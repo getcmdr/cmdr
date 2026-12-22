@@ -1,0 +1,59 @@
+name: Windows Rust setup
+description: >-
+  Readies a hosted Windows runner for a cargo build: cargo's home on the local disk, the pinned toolchain, and
+  rust-cache keyed on the build profiles and the nextest pin. Run it right after the checkout, and before
+  `Swatinem/rust-cache`.
+
+# One action, so the lanes and the `ci-upkeep.yml` jobs that write their caches can't drift apart: rust-cache hashes
+# the `CARGO*`/`RUST*` environment into its key. `docs/tooling/ci.md` § Windows lane.
+#
+# Nothing here turns Defender off: the image already ships with its real-time scan disabled (`Get-MpComputerStatus` on
+# `win25-vs2026`, run 50940406549, 2026-12-22), and the call that did cost each job ~7 s.
+inputs:
+  components:
+    description: Extra rustup components, for example `clippy`. Empty installs the minimal toolchain.
+    default: ''
+runs:
+  using: composite
+  steps:
+    # Beside the checkout, on the runner's local `D:`. The default is on `C:`, which is network-attached: unpacking the
+    # ~800 crates and their index entries took ~60 s there and ~30 s here.
+    # The CPU goes to the log because the fleet mixes several, and the slowest takes ~1.7x the fastest's time: compare
+    # two runs only on the same one.
+    - name: Keep cargo's home on the local disk
+      shell: bash
+      run: |
+        echo "CARGO_HOME=$RUNNER_WORKSPACE\\cargo-home" >>"$GITHUB_ENV"
+        echo "CPU: $(powershell -NoProfile -Command '(Get-CimInstance Win32_Processor).Name')"
+
+    # The channel `rust-toolchain.toml` pins, and nothing else. Left to itself, rustup would also install the file's two
+    # Apple targets, the browser target, rustfmt, and rust-analyzer, none of which a Windows job uses. `RUSTUP_TOOLCHAIN`
+    # then makes every cargo call use this install rather than read the file again.
+    - name: Install the pinned Rust toolchain
+      shell: bash
+      env:
+        COMPONENTS: ${{ inputs.components }}
+      run: |
+        channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+        if [ -z "$channel" ]; then
+          echo "::error::Couldn't read the pinned channel from rust-toolchain.toml."
+          exit 1
+        fi
+        rustup toolchain install "$channel" --profile minimal ${COMPONENTS:+--component "$COMPONENTS"}
+        echo "RUSTUP_TOOLCHAIN=$channel" >>"$GITHUB_ENV"
+        RUSTUP_TOOLCHAIN="$channel" rustc -vV
+
+    # As in `pinned-rust-toolchain`: rust-cache never hashes the root manifest, so without this a `[profile.*]` edit
+    # keeps every key, and each hit rebuilds every dependency until `Cargo.lock` changes. The nextest pin is in it for
+    # the same reason: the entry holds the built binary (~7 min to compile).
+    - name: Key rust-cache on the build profiles and the nextest pin
+      shell: bash
+      run: |
+        nextest=$(sed -n 's/^const NextestVersion = "\(.*\)"$/\1/p' scripts/check/checks/tool-install.go)
+        if [ -z "$nextest" ]; then
+          echo "::error::Couldn't read the nextest pin from scripts/check/checks/tool-install.go."
+          exit 1
+        fi
+        hash=$({ awk '/^\[/ { p = /^\[profile/ } p' Cargo.toml; echo "$nextest"; } | sha256sum | cut -c1-16)
+        echo "CARGO_CI_PROFILES_HASH=$hash" >>"$GITHUB_ENV"
+        echo "Cache key hash: $hash"

@@ -199,13 +199,189 @@ func TestAMismatchNamesTheExactCommandForThisRun(t *testing.T) {
 }
 
 func TestAnEmptyOrMissingReportFails(t *testing.T) {
-	if _, err := loadRun(writeJUnit(t, `<testsuites name="nextest-run" tests="0"></testsuites>`), ""); err == nil {
+	if _, err := loadRun(writeJUnit(t, `<testsuites name="nextest-run" tests="0"></testsuites>`), "", ""); err == nil {
 		t.Fatal("a report where nothing ran must fail")
 	}
-	if _, err := loadRun(filepath.Join(t.TempDir(), "absent.xml"), ""); err == nil {
+	if _, err := loadRun(filepath.Join(t.TempDir(), "absent.xml"), "", ""); err == nil {
 		t.Fatal("a missing report must fail")
 	}
-	if _, err := loadRun(writeJUnit(t, `<testsuites><testsuite name="cmdr"><testcase name="a">`), ""); err == nil {
+	if _, err := loadRun(writeJUnit(t, `<testsuites><testsuite name="cmdr"><testcase name="a">`), "", ""); err == nil {
 		t.Fatal("a truncated report must fail")
+	}
+}
+
+func TestAScopedRunDoesntJudgeTheCratesItLeftOut(t *testing.T) {
+	inScope, outOfScope := entry("gone", statusFails), entry("x", statusFails)
+	outOfScope.ID.Crate = "cmdr-index"
+	list := []listEntry{inScope, outOfScope}
+	r := runOf([]string{"ok"}, nil, nil)
+	r.Scope = scope{crates: []string{"cmdr-fs"}}
+	v := judge(list, r)
+	if len(v.Stale) != 1 || v.Stale[0] != inScope.ID || v.OutOfScope != 1 {
+		t.Fatalf("only the covered crate's missing test is stale: %+v", v)
+	}
+	// Rewriting from a scoped run must not drop what the run never looked at.
+	if tight := tighten(list, v, ""); len(tight) != 1 || tight[0].ID != outOfScope.ID {
+		t.Fatalf("tightened: %+v", tight)
+	}
+	// The same report without a scope is a full run, where a listed test that didn't run is stale.
+	r.Scope = scope{}
+	if v := judge(list, r); len(v.Stale) != 2 || v.OutOfScope != 0 {
+		t.Fatalf("full run: %+v", v)
+	}
+}
+
+func TestAnImprovementBlocksOnlyAStrictRun(t *testing.T) {
+	list := []listEntry{entry("fixed", statusFails), entry("gone", statusFails)}
+	better := judge(list, runOf([]string{"fixed"}, nil, nil))
+	if better.red(false) {
+		t.Error("a list that can shrink must not block a PR")
+	}
+	if !better.red(true) {
+		t.Error("the nightly must go red on it, or the list rots")
+	}
+	for name, v := range map[string]verdict{
+		"a new failure": judge(list, runOf([]string{"fixed"}, []string{"new"}, nil)),
+		"a self-skip":   judge(list, runOf([]string{"fixed"}, nil, []string{"linkless"})),
+	} {
+		if !v.red(false) {
+			t.Errorf("%s must block every run", name)
+		}
+	}
+	var out bytes.Buffer
+	annotate(&out, better, false)
+	if !strings.HasPrefix(out.String(), "::warning ") {
+		t.Errorf("annotation: %s", out.String())
+	}
+	out.Reset()
+	annotate(&out, better, true)
+	if !strings.HasPrefix(out.String(), "::error ") {
+		t.Errorf("strict annotation: %s", out.String())
+	}
+}
+
+func TestTheScopeRecordedBesideTheReportIsRead(t *testing.T) {
+	path := writeJUnit(t, retriedJUnit)
+	r, err := loadRun(path, "", "")
+	if err != nil || !r.Scope.all() {
+		t.Fatalf("no scope file means a full run: %+v, %v", r.Scope, err)
+	}
+	record := func(value string) {
+		if err := os.WriteFile(filepath.Join(filepath.Dir(path), scopeFile), []byte(value), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("cmdr cmdr-index\r\n")
+	if r, err = loadRun(path, "", ""); err != nil || !r.Scope.covers("cmdr-index") || r.Scope.covers("cmdr-fs") {
+		t.Fatalf("scope: %+v, %v", r.Scope, err)
+	}
+	// A report of tests the scope leaves out was recorded beside another run's scope.
+	record("cmdr\n")
+	if _, err = loadRun(path, "", ""); err == nil {
+		t.Fatal("want an error")
+	}
+	record("\n")
+	if _, err = loadRun(path, "", ""); err == nil {
+		t.Fatal("an empty scope says nothing about what ran: want an error")
+	}
+}
+
+func TestEachShardFiltersItsPartOfTheScope(t *testing.T) {
+	builder := []listEntry{entry("x", statusBuilder)}
+	const noBuilder = "(not ((package(cmdr-fs) & test(=x))))"
+	for _, tc := range []struct {
+		shard shard
+		scope string
+		list  []listEntry
+		want  string
+	}{
+		{shardApp, "all", nil, "package(=cmdr)"},
+		{shardCrates, "all", nil, "not package(=cmdr)"},
+		{shardCrates, "all", builder, noBuilder + " & (not package(=cmdr))"},
+		{shardApp, "cmdr cmdr-fs", nil, "package(=cmdr)"},
+		{shardCrates, "cmdr cmdr-fs cmdr-sort", builder, noBuilder + " & (package(=cmdr-fs) + package(=cmdr-sort))"},
+		{shardCrates, "cmdr", builder, "none"},
+		{shardApp, "cmdr-demo", nil, "none"},
+		{shardApp, "none", nil, "none"},
+		{shardCrates, "none", nil, "none"},
+	} {
+		var out bytes.Buffer
+		if err := printFilter(&out, tc.list, tc.shard, tc.scope); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.TrimSpace(out.String()); got != tc.want {
+			t.Errorf("%s of %q: got %q, want %q", tc.shard, tc.scope, got, tc.want)
+		}
+	}
+	for _, bad := range []string{"", "cmdr all", "none cmdr"} {
+		if err := printFilter(&bytes.Buffer{}, nil, shardApp, bad); err == nil {
+			t.Errorf("scope %q: want an error", bad)
+		}
+	}
+	if err := printFilter(&bytes.Buffer{}, nil, "both", "all"); err == nil {
+		t.Error("an unknown shard: want an error")
+	}
+}
+
+// shardDir lays out both shards' downloaded artifacts: each a scope and, unless empty, a JUnit report.
+func shardDir(t *testing.T, scopes, junits map[shard]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, s := range shards {
+		own := filepath.Join(dir, s.reportDir())
+		if err := os.MkdirAll(own, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for name, data := range map[string]string{scopeFile: scopes[s], "junit.xml": junits[s]} {
+			if data == "" {
+				continue
+			}
+			if err := os.WriteFile(filepath.Join(own, name), []byte(data), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return dir
+}
+
+func suite(crate, test string) string {
+	return `<testsuites><testsuite name="` + crate + `"><testcase name="` + test + `"/></testsuite></testsuites>`
+}
+
+func TestTheShardsMergeIntoOneRun(t *testing.T) {
+	both := func(value string) map[shard]string { return map[shard]string{shardApp: value, shardCrates: value} }
+	r, err := loadRun("", shardDir(t, both("all\n"), map[shard]string{shardApp: suite("cmdr", "a"), shardCrates: suite("cmdr-fs", "b")}), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Scope.all() || !r.Ran[testID{"cmdr", "a"}] || !r.Ran[testID{"cmdr-fs", "b"}] {
+		t.Fatalf("merged: %+v", r)
+	}
+	// A shard the scope leaves empty has no report, and that's fine.
+	if r, err = loadRun("", shardDir(t, both("cmdr"), map[shard]string{shardApp: suite("cmdr", "a")}), ""); err != nil || len(r.Ran) != 1 {
+		t.Fatalf("app only: %+v, %v", r, err)
+	}
+	if r, err = loadRun("", shardDir(t, both("none"), nil), ""); err != nil || !judge([]listEntry{entry("a", statusFails)}, r).clean() {
+		t.Fatalf("nothing affected: %+v, %v", r, err)
+	}
+}
+
+func TestAShardThatCouldHideATestIsRefused(t *testing.T) {
+	app, crates := suite("cmdr", "a"), suite("cmdr-fs", "b")
+	for name, tc := range map[string]struct{ scopes, junits map[shard]string }{
+		"a shard with something to run and no report": {
+			map[shard]string{shardApp: "all", shardCrates: "all"}, map[shard]string{shardApp: app}},
+		"a shard whose report ran nothing": {
+			map[shard]string{shardApp: "all", shardCrates: "all"}, map[shard]string{shardApp: app, shardCrates: "<testsuites/>"}},
+		"a shard that left no scope": {
+			map[shard]string{shardApp: "all"}, map[shard]string{shardApp: app, shardCrates: crates}},
+		"shards of different scopes": {
+			map[shard]string{shardApp: "all", shardCrates: "cmdr"}, map[shard]string{shardApp: app}},
+		"a test in the wrong shard": {
+			map[shard]string{shardApp: "all", shardCrates: "all"}, map[shard]string{shardApp: app, shardCrates: suite("cmdr", "b")}},
+	} {
+		if _, err := loadRun("", shardDir(t, tc.scopes, tc.junits), ""); err == nil {
+			t.Errorf("%s: want an error", name)
+		}
 	}
 }

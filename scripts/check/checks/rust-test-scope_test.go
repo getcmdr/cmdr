@@ -279,9 +279,9 @@ func TestEveryWorkspaceMemberIsOwned(t *testing.T) {
 }
 
 // rustLaneFilters are the ci.yml filters that start a Rust test lane: the Linux
-// lane, the fixtures lane, and the macOS lane. They share `rust-inputs` (a YAML
+// lane, the fixtures lane, the macOS lane, and the Windows lane. They share `rust-inputs` (a YAML
 // anchor) and each adds its own lane file and composite actions.
-var rustLaneFilters = []string{"rust", "rust-fixtures", "rust-macos"}
+var rustLaneFilters = []string{"rust", "rust-fixtures", "rust-macos", "rust-windows"}
 
 // rustFilterPaths returns the include patterns of the Rust lanes' filters in
 // ci.yml, anchors expanded (`parseCIFilters`), `!` exclusions dropped, deduplicated.
@@ -597,6 +597,18 @@ func TestEveryOutOfCrateReadIsClassified(t *testing.T) {
 		if !slices.Contains(d.Seeds, r.reader) {
 			t.Errorf("%s reads %s (%q), but a change there seeds %v, not %s: add %s to the readers of its rule",
 				r.source, r.path, r.literal, d.Seeds, r.reader, r.reader)
+		}
+	}
+}
+
+// TestTheBuiltRunnerIsNoChange: the lanes build the check tool into the checkout before
+// they scope, and an untracked file counts as changed. The Windows lane's `check.exe` wasn't
+// ignored, so every scope there came out as "all" (run 50952369214, 2026-12-22).
+func TestTheBuiltRunnerIsNoChange(t *testing.T) {
+	root := repoRootForTest(t)
+	for _, binary := range []string{"scripts/check/check", "scripts/check/check.exe"} {
+		if _, err := gitStdout(root, "check-ignore", "-q", binary); err != nil {
+			t.Errorf("%s isn't git-ignored, so building it widens every Rust test scope to %q: %v", binary, rustTestScopeAll, err)
 		}
 	}
 }

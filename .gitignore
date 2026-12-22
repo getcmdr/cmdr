@@ -60,6 +60,8 @@ crates/cmdr-demo/pkg/
 
 # Go-built binaries (one per tool dir, named after the dir by `go build`)
 scripts/check/check
+# The Windows lane's build. Untracked, it read as a change to the check runner, so `--print-rust-test-scope` said `all`.
+scripts/check/check.exe
 scripts/lane-markers/lane-markers
 scripts/check-a11y-contrast/check-a11y-contrast
 scripts/e2e-test-timings/e2e-test-timings

@@ -358,20 +358,13 @@ jobs:
         with:
           sha: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Turn off Defender's real-time scan for the build
-        shell: pwsh
-        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      - name: Set up Rust on Windows
+        uses: ./.github/actions/windows-rust-setup
 
       - name: Install Go with mise
         uses: ./.github/actions/install-mise
         with:
           install_args: go
-
-      - name: Install the pinned Rust toolchain
-        run: |
-          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
-          rustup toolchain install "$channel" --profile minimal
-          echo "RUSTUP_TOOLCHAIN=$channel" >>"$GITHUB_ENV"
 
       - name: Cache the dependency build
         id: cache
@@ -399,14 +392,19 @@ jobs:
             cargo install cargo-nextest --version "$nextest" --locked --force
           fi
 
+      # Both shards of the lane's `tests` job, into the one entry they share: they differ in a few
+      # dependencies' features. `app` first, since `crates` edits the app's manifest.
       - name: Build the test binaries
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          mapfile -t args < <(./scripts/check/check.exe --print-host-cargo-args | tr -d '\r')
-          cargo test --no-run "${args[@]}"
+          for shard in app crates; do
+            printed="$(./scripts/windows-test-baseline/shard-cargo-args.sh "$shard")"
+            mapfile -t args <<<"$printed"
+            cargo nextest list --list-type binaries-only --message-format json --locked "${args[@]}" >/dev/null
+          done
 
   # The `desktop-e2e-windows` entry, which the Windows E2E smoke lane (`e2e-windows-lane.yml`)
-  # restores: the cargo registry and the dependencies' slice of `target/` for the `e2e` profile.
+  # restores: the cargo registry and the dependencies' slice of `target/` for the `e2e-windows` profile.
   # Its one writer: on an exact hit it only looks; on a miss (a `Cargo.lock`, profile, or toolchain
   # change) it builds the E2E app from a clean `target/`, ~30 min of a free Windows runner.
   warm-e2e-windows-cache:
@@ -438,20 +436,13 @@ jobs:
         with:
           sha: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Turn off Defender's real-time scan for the build
-        shell: pwsh
-        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      - name: Set up Rust on Windows
+        uses: ./.github/actions/windows-rust-setup
 
       - name: Install Go, Node, and pnpm with mise
         uses: ./.github/actions/install-mise
         with:
           install_args: go node pnpm
-
-      - name: Install the pinned Rust toolchain
-        run: |
-          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
-          rustup toolchain install "$channel" --profile minimal
-          echo "RUSTUP_TOOLCHAIN=$channel" >>"$GITHUB_ENV"
 
       - name: Cache the dependency build
         id: cache

@@ -114,14 +114,14 @@ every lane, since `main` had moved crates, the app, and `trust-mdm.ts`).
 
 ### Rust test scope in the Rust lanes
 
-On a pull request, `desktop-rust`, `desktop-rust-fixtures`, and `desktop-rust-macos` run the `rust-test-scope` action
-after building the check tool: it measures the change against the merge commit's first parent (the checkout fetches two
-commits) and exports `CMDR_RUST_TEST_SCOPE`, so the suite runs only the crates the change can affect plus their
-dependents (a `cmdr-update-trust` edit ran 5,918 of 13,932 tests, the Linux test step 259 s → 127 s; the fixtures lane
-barely moved, since `cmdr` is in nearly every scope and its build dominates; PR #969, 2026-11-05). A push, a dispatch,
-and `run_all` never set it and test everything. Every uncertainty widens to `all`. How the scope is computed and why
-it's safe: `scripts/check/checks/DETAILS.md` § "The Rust test scope". Its tests keep the Rust lane filters and the
-scope's rule table in step (every path the scope says a test reads starts a Rust lane).
+On a pull request, `desktop-rust`, `desktop-rust-fixtures`, `desktop-rust-macos`, and `desktop-rust-windows` run the
+`rust-test-scope` action after building the check tool: it measures the change against the merge commit's first parent
+(the checkout fetches two commits) and exports `CMDR_RUST_TEST_SCOPE`, so the suite runs only the crates the change can
+affect plus their dependents (a `cmdr-update-trust` edit ran 5,918 of 13,932 tests, the Linux test step 259 s → 127 s;
+the fixtures lane barely moved, since `cmdr` is in nearly every scope and its build dominates; PR #969, 2026-11-05). A
+push, a dispatch, and `run_all` never set it and test everything. Every uncertainty widens to `all`. How the scope is
+computed and why it's safe: `scripts/check/checks/DETAILS.md` § "The Rust test scope". Its tests keep the Rust lane
+filters and the scope's rule table in step (every path the scope says a test reads starts a Rust lane).
 
 ### Browser engines for wasm
 
@@ -450,10 +450,11 @@ These estimates are from the old jobs' step times; the first land runs on the sp
 job over the cap queues. The splits made a land run wider: at its peak (the first few minutes) one runs about 18 Linux
 jobs (the light lane and `go-tools`; Rust `lane`, `nextest-filters`, `module-cycles`, `kani`, `shuttle`; fixtures `lane`
 and `nextcloud`; Svelte `checks`, `eslint-typecheck`, and four Vitest slices; the E2E build; the website's `demo`; plus
-`changes` and the gate), one Windows job (which counts toward the 20), and one macOS job, and the three E2E slices start
-as the Vitest slices finish. Two land runs at once, or a land run beside a light run, queue some jobs; a Rust-touching
-light run is nearly as wide (no macOS or E2E), so several agents pushing Rust milestones at once queue too. If queueing
-eats the gain, shard Vitest three ways before anything else, since its slices are the shortest.
+`changes` and the gate), four Windows jobs (which count toward the 20: clippy, two test shards, and the smoke), and one
+macOS job, and the three E2E slices start as the Vitest slices finish. Two land runs at once, or a land run beside a
+light run, queue some jobs; a Rust-touching light run is nearly as wide (no macOS or E2E), so several agents pushing
+Rust milestones at once queue too. If queueing eats the gain, shard Vitest three ways before anything else, since its
+slices are the shortest.
 
 What bounds that queue: a PR's runs share the `ci-pr-<n>` group with `cancel-in-progress`, so a newer push, and the
 `land` label's run, cancel that PR's older run (seen on PR #1328, 2026-11-21: each push cancelled the run before it). A
@@ -783,12 +784,13 @@ The CI failure history that motivated it: `docs/notes/ci-health-2026-10.md`.
 
 ## Windows lane
 
-`windows-lane.yml`, two jobs on `windows-latest` (`lane`: clippy and the break report; `tests`: the Rust suites) plus a
-marker job, called by `ci.yml`'s `desktop-rust-windows` and in `CI OK`'s `needs`: no land that touches Rust merges
-unless the workspace compiles, passes clippy, and fails no test beyond its known-failures list on Windows. Cmdr doesn't
-ship for Windows yet (`docs/specs/windows-port-plan.md`), but the port lands on `main` daily, and every other lane
-builds for Linux or macOS, so `cfg(windows)` code is compiled nowhere else. Native (MSVC, the target Cmdr will ship),
-since a cross-check from Linux stalls on any build script that needs MSVC's `cl.exe`.
+`windows-lane.yml`, three jobs on `windows-latest` (`lane`: clippy and the break report; `tests`: the Rust suites in two
+shards), plus `verdict` (the shards' reports against the known-failures list) and a marker job on Ubuntu, called by
+`ci.yml`'s `desktop-rust-windows` and in `CI OK`'s `needs`: no land that touches Rust merges unless the workspace
+compiles, passes clippy, and fails no test beyond its known-failures list on Windows. Cmdr doesn't ship for Windows yet
+(`docs/specs/windows-port-plan.md`), but the port lands on `main` daily, and every other lane builds for Linux or macOS,
+so `cfg(windows)` code is compiled nowhere else. Native (MSVC, the target Cmdr will ship), since a cross-check from
+Linux stalls on any build script that needs MSVC's `cl.exe`.
 
 Why it gates (2026-11-19): while the lane ran only after a land, PR #1270 landed a Windows-only `unused_mut` in a
 `cmdr-operations` test (an error under `-D warnings` on Windows alone), and `main`'s Windows lane stayed red until a
@@ -815,14 +817,33 @@ later PR happened to fix it.
   host, `CMDR_WINDOWS_BREAKS_TARGET=x86_64-pc-windows-gnu pnpm check windows-breaks` gives the same report from a mingw
   cross-check (`apt-get install mingw-w64`, `rustup target add x86_64-pc-windows-gnu`). On a Mac, zig stands in for
   mingw's C compiler and `AWS_LC_SYS_PREBUILT_NASM=1` for NASM; that recipe's in the progress log above.
-- **The tests (`tests`, the lane's other red)**: `cargo nextest run --profile windows-baseline` over what
-  `check.exe --print-host-cargo-args` prints (`HostCargoLaneArgs`: every member but `cmdr-fsevent-stream`, with
-  `cmdr/virtual-mtp`, the app crate included), then `scripts/windows-test-baseline`'s `ratchet` holds the JUnit report
-  against `scripts/windows-test-baseline/ci-known-failures.tsv` and writes its verdict to the job summary. Red on a
-  failure the list doesn't name (a regression), on a `fails` entry that passes now or no longer runs (the list must
-  shrink in the same PR), and on a cell that passed by skipping itself (CI doesn't cover it). Each entry has a status
-  and a reason: `fails`, `flaky` (either outcome is fine; the reason says why it flips), or `builder` (left out of the
-  hosted run through `ratchet -filter`, so the Windows builder covers it; the reason names what the runner lacks).
+- **The tests (`tests`, then `verdict`, the lane's other red)**: two shards on two runners, each a
+  `cargo nextest run --profile windows-baseline` over the binaries it built. `app` runs the app crate (`cmdr`), whose
+  test binary is most of the build; `crates` runs every other member, defined as "not `cmdr`" so a new crate can't fall
+  between them (`shard` in `scripts/windows-test-baseline/scope.go`). `verdict` then holds both JUnit reports against
+  `scripts/windows-test-baseline/ci-known-failures.tsv` with `ratchet` and writes its verdict to the job summary. Red on
+  a failure the list doesn't name (a regression), and on a cell that passed by skipping itself (CI doesn't cover it).
+  Each entry has a status and a reason: `fails`, `flaky` (either outcome is fine; the reason says why it flips), or
+  `builder` (left out of the hosted run through `ratchet -filter`, so the Windows builder covers it; the reason names
+  what the runner lacks).
+- **A list that can shrink warns on a PR and reds the nightly.** A `fails` entry that passes now, or an entry whose test
+  no longer exists, is a `::warning` with the command that drops it, since an improvement shouldn't cost another CI
+  cycle. The nightly runs `ratchet -strict`, where it's red, so the list can't rot for more than a day. The price: until
+  someone tightens the list, a test that was fixed can break again unseen, so run the command in the same PR when you
+  can. New failures and self-skips are red everywhere.
+- **What a PR runs**: the crates the change can affect (§ Rust test scope in the Rust lanes), split over the shards; a
+  shard the scope leaves empty skips its build. Each shard records the scope in its artifact (`scope.txt` beside
+  `junit.xml`), so the ratchet never reads an out-of-scope entry as "didn't run", in CI or later through `-run`. Pushes,
+  dispatches, and the nightly test everything.
+- **What each shard builds**: `scripts/windows-test-baseline/shard-cargo-args.sh` prints its cargo arguments. `crates`
+  keeps the whole workspace selected and marks the app's library `test = false` in the throwaway checkout, because
+  `--exclude cmdr` would resolve other features for 200 dependencies; `app` is `--package cmdr`, which differs from the
+  whole workspace in 24 dependency units, so the warm cache holds both. The build goes through
+  `nextest list --list-type binaries-only` and the run through `--binaries-metadata`, like the other lanes, so cargo is
+  asked once: a second cargo call recompiled the app crate, ~4 min a run.
+- **Why two shards by crate, and not one build with a partitioned run**: the app's test binary took ~5 min on its own
+  after everything below it, while the run was ~5 min on four cores, so handing binaries to run-only shards would have
+  saved about what the hand-off costs. Split by crate, neither runner compiles the other's tests.
 - **Retries and flakes**: nextest runs with `--retries 2`. A test that fails a try and then passes is green, and the
   ratchet names it loudly (a `::warning` per test and a "Passed on a retry" section in the summary) so someone fixes it
   or lists it `flaky`; it never blocks a landing. A `fails` entry that failed any try still counts as failing. Retries
@@ -843,18 +864,19 @@ later PR happened to fix it.
   registering `root` over its folder (`commands::rename`), or reaching it through `\\localhost\C$` (the recycle-bin
   refusal cells). Every other cell takes `TestDir::new` and whatever drive that is (#1503).
 - **The run must be whole**: nextest exiting with anything but 0 or 100 (some tests failed) turns the step red before
-  the ratchet reads anything, since a binary nextest couldn't list or a bad filterset leaves a partial report. A build
-  failure stops the job at `cargo test --no-run`, a missing report fails the upload, and a report where nothing ran, a
-  truncated one, or one naming a test twice in a crate (a lib and an integration binary sharing a name; rename one)
-  fails the ratchet. A crashed test is its own failure, as nextest runs each in its own process. Doc tests don't run
-  (nextest doesn't run them), and an `#[ignore]`d test reads as not run, never as a self-skip.
+  the ratchet reads anything, since a binary nextest couldn't list or a bad filterset leaves a partial report. A red
+  shard skips `verdict`, so the lane is red and saves no marker. The ratchet refuses a missing shard, a shard with
+  crates in scope and no test in its report, shards that ran different scopes, a test in the wrong shard, a truncated
+  report, and one naming a test twice in a crate (a lib and an integration binary sharing a name; rename one). A crashed
+  test is its own failure, as nextest runs each in its own process. Doc tests don't run (nextest doesn't run them), and
+  an `#[ignore]`d test reads as not run, never as a self-skip.
 - **The loop, one round (an agent with a Rust PR)**: push (`pnpm land -no-wait`); the light run carries this lane. When
-  `tests` is red, its error (on the run page, and in what `pnpm land` prints for a red job) names the counts and the
-  exact command, `go -C scripts/windows-test-baseline run . ratchet -run <that run's id> -write`: run it, commit the
-  rewritten `ci-known-failures.tsv`, then land. It downloads the run's `windows-test-report` artifact, drops every
-  `fails` entry that passes now and every entry that no longer runs (a test you turned green, renamed, or deleted on
-  purpose), sorts the file, and warns when the run tested another commit than HEAD (after merging `main`, a test the run
-  didn't have would lose its entry). Tightening is free, like every allowlist here. Adding takes a reason:
+  `verdict` is red (or warns), its message (on the run page, and in what `pnpm land` prints for a red job) names the
+  counts and the exact command, `go -C scripts/windows-test-baseline run . ratchet -run <that run's id> -write`: run it,
+  commit the rewritten `ci-known-failures.tsv`, then land. It downloads the run's `windows-test-report-*` artifacts,
+  drops every `fails` entry that passes now and every entry that no longer runs (a test you turned green, renamed, or
+  deleted on purpose), sorts the file, and warns when the run tested another commit than HEAD (after merging `main`, a
+  test the run didn't have would lose its entry). Tightening is free, like every allowlist here. Adding takes a reason:
   `-write -add "<reason>"` lists the run's new failures as `fails` and its self-skips as `builder`; that's loosening, so
   it needs David's OK like any allowlist (`scripts/check/checks/DETAILS.md` § "Allowlist consent"). A `flaky` entry is a
   hand edit with its reason.
@@ -887,25 +909,18 @@ later PR happened to fix it.
   session for the GUI, `run-on-desktop.sh`), a `builder` entry once one exists, and every run on Windows 10 22H2 (hosted
   is Windows Server 2025).
 - **When it runs**: any PR run, light or land (§ Light runs and land runs), whose change matches the `rust-windows`
-  filter (the Rust lanes' shared `rust-inputs`, the lane file, and the ratchet tool with its list), and every full run
-  (the nightly, the release gate's `run_all`). The release gate skips it while the version being released ships no
-  Windows: `changes` asks `ShippedOSes` (`release-assets ships`) and sets `windows-lanes=skip`, the lane's `if:` reads
-  it, and `CI OK`'s `lane-markers verify -full-run-skips` accepts that one skip. A lane marker skips it when its exact
-  inputs already passed, so a land after a green light run on the same tree skips it. By hand on any branch:
-  `gh workflow run windows-lane.yml --ref <branch>` (no marker saved).
-- **Cost, and why native over a Linux cross-compile**: measured on the runs of 2026-11-19, the lane takes 7–11 min cold
-  (run 44462048164: 10.3 min, clippy over the whole workspace 8.7 of it), while a land run's wall clock was 17–22 min,
-  set by Svelte, E2E, and the Rust lanes, so it starts at t=0 and finishes well inside the critical path: about zero
-  added landing time. A `cargo clippy --target x86_64-pc-windows-gnu` job on ubuntu would also be a cold whole-workspace
-  build (no cache budget, § Build caching), so no faster, and it would lint mingw instead of the MSVC target we ship. It
-  costs one more job in the account's 20-job budget (§ Critical path); Windows minutes are free on a public repo. The
-  `tests` job runs beside `lane` from t=0: 17.6 min warm (run 44941795618), inside a land run's ~20 min critical path
-  (the Rust and macOS lanes), so about zero added landing time; cold (the first runs after a `Cargo.lock`, profile, or
-  toolchain change on `main`, until `warm-rust-windows-tests-cache` finishes) it takes ~30 min and sets the critical
-  path. It's a second job in that 20-job budget, on light runs too. Its ~1.0 GB entry pushes the repo past its 10 GB
-  budget (10.7 GB before it, `gh api repos/getcmdr/cmdr/actions/cache/usage`, 2026-11-21), and GitHub evicts the least
-  recently used entries: today that's old CodeQL traps and stale `tauri-apt` keys, next the website-demo Rust and wasm
-  entries (used once per website change), whose lane would then build cold.
+  filter (the Rust lanes' shared `rust-inputs`, the lane file, its setup action, and the ratchet tool with its list),
+  and every full run (the nightly, the release gate's `run_all`). The release gate skips it while the version being
+  released ships no Windows: `changes` asks `ShippedOSes` (`release-assets ships`) and sets `windows-lanes=skip`, the
+  lane's `if:` reads it, and `CI OK`'s `lane-markers verify -full-run-skips` accepts that one skip. A lane marker skips
+  it when its exact inputs already passed, so a land after a green light run on the same tree skips it. By hand on any
+  branch: `gh workflow run windows-lane.yml --ref <branch>` (no marker saved).
+- **Cost**: see § Windows lane timings below. Windows minutes are free on a public repo, and each job takes one of the
+  account's 20 slots (§ Critical path): three here plus the smoke, on light runs too. The first runs after a
+  `Cargo.lock`, profile, nextest, or toolchain change on `main` build cold, ~30 min, until
+  `warm-rust-windows-tests-cache` finishes.
+- **Why native over a Linux cross-compile**: a `cargo clippy --target x86_64-pc-windows-gnu` job on ubuntu would lint
+  mingw instead of the MSVC target we ship, and need a cache entry of its own.
 - **Before pushing: `pnpm check clippy-windows`** (`desktop-rust-clippy-windows`), the same clippy question for
   `x86_64-pc-windows-gnu` from a Mac, in the Linux lanes' Docker container (its image carries mingw-w64; ~2 min warm on
   the laptop). Run it when a change touches Rust that a `cfg(windows)`, `cfg(not(unix))`, or `target_os` gate hides from
@@ -917,21 +932,25 @@ later PR happened to fix it.
     `scripts-go-vet`'s `GOOS=windows` pass keeps true.
   - Mise installs Go alone (`install-mise` with `install_args: go`). Both checks carry `NoNodeModules`, so the runner
     skips the `pnpm install` a desktop check would otherwise trigger.
-  - Rust: the step reads the channel from `rust-toolchain.toml`, installs it with
-    `--profile minimal --component clippy`, and exports `RUSTUP_TOOLCHAIN`, so the file's Apple and wasm targets,
-    rustfmt, and rust-analyzer are never downloaded. `pinned-rust-toolchain` isn't used: it exists to keep rust-cache
-    keys stable, and this lane has no Rust cache.
+  - Rust: the `windows-rust-setup` action (`.github/actions/`), shared by both Windows lanes and the `ci-upkeep.yml`
+    jobs that warm their caches, so all of them compute one cache key. It installs the pinned channel with the minimal
+    profile (plus clippy here) and exports `RUSTUP_TOOLCHAIN`, so the file's Apple and wasm targets, rustfmt, and
+    rust-analyzer are never downloaded; puts `CARGO_HOME` beside the checkout on `D:` (unpacking the registry took ~60 s
+    on the network-attached `C:`, ~30 s there); and exports `CARGO_CI_PROFILES_HASH`, like `pinned-rust-toolchain`, over
+    the profile tables and the nextest pin.
   - `core.autocrlf false` and `core.longpaths true` before the checkout, so the tree's bytes match every other OS's.
-  - `lane` has no Rust cache, on purpose: its cold clippy fits under the critical path, and a clippy entry would be one
-    more ~1 GB in a repo near its 10 GB budget (§ Build caching).
-  - `tests` restores one, `desktop-rust-windows-tests` (~1.0 GB: the registry, `~/.cargo/bin` with cargo-nextest, and
-    the dependencies' build), and never saves it: `ci-upkeep.yml`'s `warm-rust-windows-tests-cache` is its one writer,
-    from a clean `target/` on `main`, like the macOS entry. Its steps up to the cache must match the job's, or the key
-    (rustc plus the `RUST*`/`CARGO*` env) differs and the job builds cold.
-  - Defender's real-time scan is off for the job (`Set-MpPreference`), since it scans every file cargo writes.
+  - `tests` restores one Rust cache entry for both shards, `desktop-rust-windows-tests` (~1.1 GB: the registry, cargo's
+    `bin` with cargo-nextest, and the dependencies' build), and never saves it: `ci-upkeep.yml`'s
+    `warm-rust-windows-tests-cache` is its one writer, from a clean `target/` on `main`, like the macOS entry. It builds
+    both shards' argument sets into it.
+  - `lane` restores the same entry, though clippy only checks the dependencies: their build scripts, C code, and proc
+    macros come built, which took clippy from 9.5 min to 6.3 on one machine at no cache budget. An entry holding the
+    dependencies' check metadata too would reach 3.8, for more of a budget that's already spent (all three on one
+    runner, run 50940406549, 2026-12-22).
+  - Defender isn't touched: the image ships with its real-time scan off (`Get-MpComputerStatus`, same run).
   - The console prints one line per failing test and no output (`--failure-output never`): the known failures' panics
-    filled GitHub's log limit on the first run, and the JUnit report (the `windows-test-report` artifact) holds each one
-    whole.
+    filled GitHub's log limit on the first run, and the JUnit report (the `windows-test-report-*` artifacts) holds each
+    one whole.
 - **What's next**: retire the break report (`windowsPending` is empty, so it has nothing left to report), and shrink the
   known-failures list as the last app path test cells (#1899) and tasks 34 and 35 land.
 - **Windows 10 on real hardware: `ssh mami`**, a 2-core laptop on Windows 10 22H2 with MSVC. Read
@@ -968,28 +987,54 @@ later PR happened to fix it.
     and object is the biggest cost in a Rust build. Real-time protection stays on for everything else (verified
     2026-11-19, `Get-MpPreference`, `Get-MpComputerStatus`). No process exclusions.
 
+### Windows lane timings
+
+What the 2026-12-22 speedup measured, and the ideas it ruled out, so nobody tries them twice. "Before" is the median of
+green PR runs, 2026-12-09 to 12-21. "After" adds up the steps of one or two hand-run jobs each, on a warm cache imitated
+on the runner (built, then the workspace's own artifacts deleted) plus the ~40 s its restore takes, so check it against
+the first week of real runs.
+
+- **Tests**: 21.9 min (17 runs) before. After, ~11 for a full run (`crates`, the slower shard, on a 9V74, run
+  50952369214) and ~9.5 for an app change, which scopes to five crates (run 50956894789; 105 of the 237 narrowed `main`
+  commits in that fortnight, of 401 that ran a Rust test). ~40 s of each is `verdict`.
+- **Smoke**: 23.8 min (19 runs) before; after, 15.5 on a 7763, the slowest CPU (run 50952374299), so ~12.5 on a 9V74.
+- **Clippy**: 13.6 min (17 runs) before; after, ~9 on a 9V74 (run 50940406549).
+
+- **Compare runs on one CPU only.** `windows-latest` hands out several, and the slowest (EPYC 7763) takes ~1.3x the
+  common one's (EPYC 9V74) time and ~1.7x the fastest's (EPYC 9V45). `windows-rust-setup` prints it (`CPU:`).
+- **The app crate sets the floor**: one rustc process, ~5 min for its test build and ~6 for the smoke's. More runners
+  don't split it; only a smaller `cmdr` crate does.
+- **No gain**: `rust-lld` instead of `link.exe` (328 s against 332 for the app's test binary, both on a 7763), more
+  codegen units for the smoke (349 s at 256 against 345 at 16), and dropping the app library's `staticlib` and `cdylib`
+  crate types (338 s against 344).
+
 ## Windows E2E smoke
 
 `e2e-windows-lane.yml`, one `smoke` job on `windows-latest` plus a marker job, called by `ci.yml`'s
 `desktop-e2e-windows` on light and land runs whose change reaches the app (the `desktop-windows` filter: the E2E lanes'
-shared `desktop-inputs` plus its lane file). It builds the E2E app for `x86_64-pc-windows-msvc` and runs
-`apps/desktop/test/e2e-playwright/smoke.spec.ts` against it through `apps/desktop/scripts/e2e-windows.sh`: list a
+shared `desktop-inputs` plus its lane file and setup action). It builds the E2E app for `x86_64-pc-windows-msvc` and
+runs `apps/desktop/test/e2e-playwright/smoke.spec.ts` against it through `apps/desktop/scripts/e2e-windows.sh`: list a
 folder, enter and leave it, copy, rename, delete to the Recycle Bin (read back through the shell's namespace 10), open
 the in-page menu bar, and Quit from it, after which the script requires the process gone with exit code 0. Task 54 of
 `docs/specs/windows-port-plan.md`. Like the Windows lane, the release gate skips it while the release ships no Windows
 (`changes`' `windows-lanes`, § Windows lane).
 
-- **Runtime**: ~28 min cold (setup ~2, the `e2e`-profile build 25–26, the seven tests 11 s; run 48163412088,
-  2026-12-08), before `main` had a warm `desktop-e2e-windows` entry. The `cmdr` crate itself is about half of the build
-  and no dependency cache saves it.
+- **Runtime**: ~12.5–15.5 min warm, 30+ cold (§ Windows lane timings). The `cmdr` crate itself is over half of the
+  build, and no dependency cache saves it.
+- **The build is cut down, the app isn't**: profile `e2e-windows` (root `Cargo.toml`), `e2e` with our crates at
+  `opt-level = 1` and no LTO, so it's still optimized, without debug assertions, with the frontend embedded. ❌ Not
+  `opt-level = 0`: the app overflowed its 1 MB main-thread stack on the smoke's rename (runs 50929697662 and
+  50941896839). The script also compiles the crates below the app while vite builds the frontend
+  (`build_below_the_app`).
 - **Non-blocking**: outside `CI OK`'s `needs` (`ciOKGateExempt` in `scripts/check/checks/ci-ok-gate.go`), so a red smoke
   shows on the PR without holding a land. Promote it into the gate once it has a green track record: drop the exemption
   and add `desktop-e2e-windows` to `ci-ok`'s `needs`.
 - **Over TCP**: Windows has no Unix socket, so the app's Playwright plugin listens on loopback `CMDR_PLAYWRIGHT_PORT`,
   and the suite dials it (`apps/desktop/test/e2e-playwright/DETAILS.md` § "The Windows arm").
-- **Caching**: restore-only rust-cache entry `desktop-e2e-windows` (the `e2e` profile's dependencies), written by
-  `ci-upkeep.yml`'s `warm-e2e-windows-cache` on `main` and pruned by `prune-after-e2e-windows`. It's one more multi-GB
-  family against the 10 GB ceiling (§ Build caching); drop it first if the repo runs tight, at the cost of cold builds.
+- **Caching**: restore-only rust-cache entry `desktop-e2e-windows` (the `e2e-windows` profile's dependencies), written
+  by `ci-upkeep.yml`'s `warm-e2e-windows-cache` on `main` and pruned by `prune-after-e2e-windows`. It's one more
+  multi-GB family against the 10 GB ceiling (§ Build caching); drop it first if the repo runs tight, at the cost of cold
+  builds.
 - **By hand**: `gh workflow run e2e-windows-lane.yml --ref <branch>` once the lane file is on `main`; on a Windows
   desktop session, `./scripts/e2e-windows.sh` from `apps/desktop` (Git Bash).
 - **Evidence on failure**: the `e2e-windows-smoke` artifact (the app's output, its data dir with logs, and Playwright's

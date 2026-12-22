@@ -42,6 +42,9 @@ smb-e2e = ["cmdr-smb/testing"]
 [[bin]]
 name = "Cmdr"
 path = "src/main.rs"
+# `main.rs` calls `cmdr_lib::run()` and holds no test. Without this, every test build also links a
+# test harness around the whole app that runs zero tests.
+test = false
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

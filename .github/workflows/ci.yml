@@ -439,6 +439,7 @@ jobs:
             rust-windows:
               - *rust-inputs
               - '.github/workflows/windows-lane.yml'
+              - '.github/actions/windows-rust-setup/**'
               # The `tests` job's ratchet and its known-failures list: a list edit alone must
               # rerun the job, or a loosened list could land on an older green marker.
               - 'scripts/windows-test-baseline/**'
@@ -537,6 +538,7 @@ jobs:
             desktop-windows:
               - *desktop-inputs
               - '.github/workflows/e2e-windows-lane.yml'
+              - '.github/actions/windows-rust-setup/**'
               - '.github/actions/install-mise/**'
             website:
               - 'apps/website/**'

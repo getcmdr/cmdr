@@ -49,11 +49,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Defender scans every file cargo writes, which roughly doubles a cold build. The runner is
-      # thrown away after the job.
-      - name: Turn off Defender's real-time scan for the build
-        shell: pwsh
-        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      # `ci-upkeep.yml`'s `warm-e2e-windows-cache` runs the same action, so both compute one key.
+      - name: Set up Rust on Windows
+        uses: ./.github/actions/windows-rust-setup
 
       # Go for the build script's llama-server fetch, Node and pnpm for the frontend and Playwright.
       - name: Install Go, Node, and pnpm with mise
@@ -62,20 +60,8 @@ jobs:
           install_args: go node pnpm
           cache_save: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Install the pinned Rust toolchain
-        run: |
-          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
-          if [ -z "$channel" ]; then
-            echo "::error::Couldn't read the pinned channel from rust-toolchain.toml."
-            exit 1
-          fi
-          rustup toolchain install "$channel" --profile minimal
-          echo "RUSTUP_TOOLCHAIN=$channel" >>"$GITHUB_ENV"
-          RUSTUP_TOOLCHAIN="$channel" rustc -vV
-
-      # Restore only: the cargo registry and the dependencies' slice of `target/` for the `e2e`
-      # profile. `ci-upkeep.yml`'s `warm-e2e-windows-cache` is the entry's one writer, on `main`,
-      # and its steps up to here must match these, or the key differs.
+      # Restore only: the cargo registry and the dependencies' slice of `target/` for the
+      # `e2e-windows` profile. `ci-upkeep.yml`'s `warm-e2e-windows-cache` is the entry's one writer, on `main`.
       - name: Restore the dependency build cache
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:

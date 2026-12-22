@@ -12,8 +12,8 @@ name: Windows lane
 #      checks them in one `cargo check --keep-going` and publishes a per-member break report to
 #      the job summary and as the `windows-break-report` artifact. It never fails on a break,
 #      and with every member declared it has nothing to report.
-#   3. Do the Rust suites fail only where the known-failures list says? The `tests` job, in
-#      parallel with the other two.
+#   3. Do the Rust suites fail only where the known-failures list says? The `tests` job runs
+#      them in two shards beside the other two, and `verdict` judges both reports together.
 #
 # Before pushing, `pnpm check clippy-windows` asks question 1 from a Mac (a mingw cross-lint in
 # the Linux container). A branch can also run this lane by hand:
@@ -37,8 +37,7 @@ jobs:
   lane:
     name: Clippy and the break report
     runs-on: windows-latest
-    # Cold every time (no Rust cache, § Windows lane says why): a whole-workspace clippy took
-    # 8.7 min of a ~10.5-min job (run 44462048164, 2026-11-19), so 30 is about 3x healthy.
+    # A cold clippy takes 7–13 min, depending on the runner's CPU, so 30 is over 2x healthy.
     timeout-minutes: 30
     # Git Bash, on purpose: every step is the same POSIX shell the other lanes use, and the
     # check runner is called directly rather than through `pnpm check` (no Node here).
@@ -58,6 +57,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # Cargo's home on `D:`, and the pinned toolchain with clippy.
+      - name: Set up Rust on Windows
+        uses: ./.github/actions/windows-rust-setup
+        with:
+          components: clippy
+
       # Go alone: the check runner is the only tool this lane needs from `.mise.toml`.
       - name: Install Go with mise
         uses: ./.github/actions/install-mise
@@ -65,25 +70,19 @@ jobs:
           install_args: go
           cache_save: ${{ github.ref == 'refs/heads/main' }}
 
-      # The channel `rust-toolchain.toml` pins, with clippy and nothing else. Left to itself,
-      # rustup would also install the file's two Apple targets, the browser target, rustfmt,
-      # and rust-analyzer, none of which a Windows check uses. `RUSTUP_TOOLCHAIN` then makes
-      # every cargo call use this install rather than read the file again.
-      - name: Install the pinned Rust toolchain with clippy only
-        run: |
-          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
-          if [ -z "$channel" ]; then
-            echo "::error::Couldn't read the pinned channel from rust-toolchain.toml."
-            exit 1
-          fi
-          rustup toolchain install "$channel" --profile minimal --component clippy
-          echo "RUSTUP_TOOLCHAIN=$channel" >>"$GITHUB_ENV"
-          RUSTUP_TOOLCHAIN="$channel" rustc -vV
-
       - name: Build check tool
         id: check-tool
         working-directory: ./scripts/check
         run: go build -o check.exe .
+
+      # The `tests` job's entry, restored and never saved. Clippy only checks the dependencies, so it
+      # still does that, but their build scripts, C code, and proc macros come built: 9.5 min of clippy
+      # became 6.3 on one machine (run 50940406549, 2026-12-22), for no cache budget.
+      - name: Restore the test build's dependency cache
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          shared-key: desktop-rust-windows-tests
+          save-if: false
 
       - name: Run clippy on the members declared for Windows
         run: ./scripts/check/check.exe --check desktop-rust-clippy --ci
@@ -113,16 +112,19 @@ jobs:
           path: ${{ runner.temp }}/windows-breaks/
           if-no-files-found: warn
 
-  # The Rust suites on native Windows, held against a known-failures list that may only shrink
-  # (`scripts/windows-test-baseline/ci-known-failures.tsv`, read by its `ratchet` command): red on
-  # a failure the list doesn't name, and red on a listed failure that passes now, until the list
-  # drops it (the job's error prints the exact `ratchet -run <this run's id> -write` to run and
-  # commit in the same PR; the branch's light run shows it before any land). Its own job, in
-  # parallel with clippy, so neither waits on the other's build. `docs/tooling/ci.md` § Windows lane.
+  # The Rust suites on native Windows, in two shards on two runners: `app` is the app crate, whose
+  # test binary alone is most of the build, and `crates` is every other member. Splitting by crate,
+  # rather than building once and splitting the run, means neither runner compiles the other's tests
+  # and nothing big travels between them (`docs/tooling/ci.md` § Windows lane has the numbers).
+  # `verdict` below reads both reports, so a red test never makes a shard red.
   tests:
-    name: Tests against the known-failures list
+    name: Tests (${{ matrix.shard }})
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [app, crates]
     defaults:
       run:
         shell: bash
@@ -134,14 +136,16 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.longpaths true
 
+      # Two commits: on a pull request the checkout is GitHub's merge commit, and the Rust test
+      # scope below measures the change against its first parent, the base it merged into.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
 
-      # Defender scans every file cargo writes, which roughly doubles a cold Windows build. The
-      # runner is thrown away after the job.
-      - name: Turn off Defender's real-time scan for the build
-        shell: pwsh
-        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      # `ci-upkeep.yml`'s `warm-rust-windows-tests-cache` runs the same action, so both compute one key.
+      - name: Set up Rust on Windows
+        uses: ./.github/actions/windows-rust-setup
 
       - name: Install Go with mise
         uses: ./.github/actions/install-mise
@@ -149,27 +153,39 @@ jobs:
           install_args: go
           cache_save: ${{ github.ref == 'refs/heads/main' }}
 
-      # As in `lane`, minus clippy: the test build needs the bare toolchain.
-      - name: Install the pinned Rust toolchain
-        run: |
-          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
-          if [ -z "$channel" ]; then
-            echo "::error::Couldn't read the pinned channel from rust-toolchain.toml."
-            exit 1
-          fi
-          rustup toolchain install "$channel" --profile minimal
-          echo "RUSTUP_TOOLCHAIN=$channel" >>"$GITHUB_ENV"
-          RUSTUP_TOOLCHAIN="$channel" rustc -vV
-
       - name: Build check tool
         working-directory: ./scripts/check
         run: go build -o check.exe .
 
-      # Restore only: the cargo registry, `~/.cargo/bin` (cargo-nextest), and the dependencies'
-      # slice of `target/`. `ci-upkeep.yml`'s `warm-rust-windows-tests-cache` is the entry's one
-      # writer, from a clean `target/` on `main`, and its steps up to here must match these, or
-      # the key differs (`docs/tooling/ci.md` § Windows lane).
+      # Pull requests only, like the other Rust lanes: a push, a dispatch, and the nightly never
+      # set it, so they test everything (`scripts/check/checks/DETAILS.md` § "The Rust test scope").
+      - name: Scope the Rust tests to the crates this change can affect
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/rust-test-scope
+
+      # The shard's part of the scope as a nextest filterset, without the list's `builder` entries (the
+      # runner lacks what they need; the Windows builder runs them). `none` skips the build and the run.
+      # The scope goes into the report, so the ratchet knows which crates this run says nothing about.
+      - name: Pick this shard's tests
+        id: pick
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p target/nextest/windows-baseline
+          echo "${CMDR_RUST_TEST_SCOPE:-all}" >target/nextest/windows-baseline/scope.txt
+          filter="$(go -C scripts/windows-test-baseline run . ratchet -filter -shard "$SHARD" -scope "${CMDR_RUST_TEST_SCOPE:-all}" | tr -d '\r')"
+          if [ -z "$filter" ]; then
+            echo "::error::The ratchet printed no filter for the $SHARD shard."
+            exit 1
+          fi
+          echo "$SHARD runs: $filter"
+          echo "filter=$filter" >>"$GITHUB_OUTPUT"
+
+      # Restore only: the cargo registry, cargo's `bin` (cargo-nextest), and the dependencies'
+      # slice of `target/`, for both shards. `ci-upkeep.yml`'s `warm-rust-windows-tests-cache` is the
+      # entry's one writer, from a clean `target/` on `main` (`docs/tooling/ci.md` § Windows lane).
       - name: Restore the dependency build cache
+        if: steps.pick.outputs.filter != 'none'
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           shared-key: desktop-rust-windows-tests
@@ -177,48 +193,49 @@ jobs:
 
       # The check runner owns the pin and prints it here.
       - name: Install cargo-nextest (pinned)
+        if: steps.pick.outputs.filter != 'none'
         run: |
           nextest="$(./scripts/check/check.exe --print-nextest-version)"
           if [ "$(cargo nextest --version 2>/dev/null | head -1 | cut -d' ' -f2)" != "$nextest" ]; then
             cargo install cargo-nextest --version "$nextest" --locked --force
           fi
 
-      # The package selection and features every host cargo lane passes, from the check runner,
-      # so this job builds what `desktop-rust-tests` would on a Windows host. Built apart from
-      # the run so the log tells build time from test time.
+      # Built apart from the run so the log tells build time from test time, and through nextest, so the
+      # run below takes these binaries from the metadata file and never asks cargo again: a second cargo
+      # call recompiled the whole app crate (~4 min a run, until 2026-12-22).
       - name: Build the test binaries
+        if: steps.pick.outputs.filter != 'none'
+        env:
+          SHARD: ${{ matrix.shard }}
+          # No debug info: panics still name their file and line, and linking skips the PDBs.
+          CARGO_PROFILE_DEV_DEBUG: '0'
         run: |
-          mapfile -t args < <(./scripts/check/check.exe --print-host-cargo-args | tr -d '\r')
+          printed="$(./scripts/windows-test-baseline/shard-cargo-args.sh "$SHARD")"
+          mapfile -t args <<<"$printed"
           echo "cargo args: ${args[*]}"
-          cargo test --no-run "${args[@]}"
+          cargo nextest list --list-type binaries-only --message-format json --locked "${args[@]}" >"$RUNNER_TEMP/test-binaries.json"
 
-      # Failing tests don't make this step red: the ratchet below reads the report and decides.
-      # Anything else nextest stops on (a test binary it couldn't list, a bad filter) does, since
-      # its report would be missing or partial. The `builder` entries stay out of the run (the
-      # runner lacks what they need; the Windows builder runs them). `windows-baseline` keeps each
-      # pass's output, so a cell that skipped itself shows. Two retries, so a timing cell a busy
-      # runner pushes past its cap passes on a retry, which the ratchet names as flaky without
-      # going red. The console names each failure on one line and prints no output: the known
-      # failures' panics would fill GitHub's log limit, and the report holds every one whole.
+      # Failing tests don't make this step red: `verdict` reads the report and decides. Anything else
+      # nextest stops on (a test binary it couldn't list, a bad filter) does, since its report would be
+      # missing or partial. `windows-baseline` keeps each pass's output, so a cell that skipped itself
+      # shows. Two retries, so a timing cell a busy runner pushes past its cap passes on a retry, which
+      # the ratchet names as flaky without going red. The console names each failure on one line and
+      # prints no output: the known failures' panics would fill GitHub's log limit, and the report holds
+      # every one whole.
       # `TMP`/`TEMP` point at the runner's local `D:` (`runner.temp`): `C:` is network-attached and
       # its flushes cost 12x or more, so flush-heavy cells near the 8 s cap pass there (#1503). A
       # cell that needs the boot volume asks for `TestDir::on_system_drive`.
       - name: Run the tests
         id: run
+        if: steps.pick.outputs.filter != 'none'
         env:
+          FILTER: ${{ steps.pick.outputs.filter }}
           TMP: ${{ runner.temp }}
           TEMP: ${{ runner.temp }}
         run: |
-          mapfile -t args < <(./scripts/check/check.exe --print-host-cargo-args | tr -d '\r')
-          filter="$(go -C scripts/windows-test-baseline run . ratchet -filter | tr -d '\r')"
-          quiet=(--failure-output never --status-level fail --final-status-level none)
-          rm -f target/nextest/windows-baseline/junit.xml
           set +e
-          if [ -n "$filter" ]; then
-            cargo nextest run "${args[@]}" --profile windows-baseline --no-fail-fast --retries 2 "${quiet[@]}" -E "$filter"
-          else
-            cargo nextest run "${args[@]}" --profile windows-baseline --no-fail-fast --retries 2 "${quiet[@]}"
-          fi
+          cargo nextest run --binaries-metadata "$RUNNER_TEMP/test-binaries.json" --profile windows-baseline \
+            --no-fail-fast --retries 2 --failure-output never --status-level fail --final-status-level none -E "$FILTER"
           code=$?
           set -e
           echo "nextest exited $code"
@@ -228,28 +245,67 @@ jobs:
             exit 1
           fi
 
+      # The scope always, and the JUnit report when the shard had something to run; the ratchet refuses
+      # a report that's missing for any other reason.
       - name: Upload the test report
-        if: ${{ !cancelled() && steps.run.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: windows-test-report
-          path: target/nextest/windows-baseline/junit.xml
+          name: windows-test-report-${{ matrix.shard }}
+          path: |
+            target/nextest/windows-baseline/scope.txt
+            target/nextest/windows-baseline/junit.xml
           if-no-files-found: error
 
-      - name: Hold the run against the known-failures list
-        if: ${{ !cancelled() && steps.run.outcome == 'success' }}
-        run: >-
-          go -C scripts/windows-test-baseline run . ratchet -junit
-          "$GITHUB_WORKSPACE/target/nextest/windows-baseline/junit.xml" -summary "$GITHUB_STEP_SUMMARY"
+  # Both shards' reports held against the known-failures list
+  # (`scripts/windows-test-baseline/ci-known-failures.tsv`, read by its `ratchet` command): red on a
+  # failure the list doesn't name. The list may only shrink: a listed failure that passes now, or no
+  # longer exists, is a warning on a pull request, with the exact `ratchet -run <this run's id> -write`
+  # that drops it, and red on the nightly (`-strict`), so the list can't rot. `docs/tooling/ci.md`
+  # § Windows lane. No `if:`, on purpose: a shard that broke skips it, which leaves the lane red and
+  # its marker unsaved.
+  verdict:
+    name: Tests against the known-failures list
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
 
-  # The lane's marker, once `lane` and `tests` passed (`scripts/lane-markers/DETAILS.md`). A
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Go with mise
+        uses: ./.github/actions/install-mise
+        with:
+          install_args: go
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Download the app shard's report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-test-report-app
+          path: ${{ runner.temp }}/reports/windows-test-report-app
+
+      - name: Download the crates shard's report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-test-report-crates
+          path: ${{ runner.temp }}/reports/windows-test-report-crates
+
+      - name: Hold the run against the known-failures list
+        env:
+          STRICT: ${{ github.event_name == 'schedule' }}
+        run: >-
+          go -C scripts/windows-test-baseline run . ratchet -reports "$RUNNER_TEMP/reports" -summary
+          "$GITHUB_STEP_SUMMARY" -strict="$STRICT"
+
+  # The lane's marker, once `lane`, both `tests` shards, and `verdict` passed (`scripts/lane-markers/DETAILS.md`). A
   # hand-run dispatch has no key, so it saves none.
   marker:
     name: Lane marker
-    needs: [lane, tests]
+    needs: [lane, tests, verdict]
     if: >-
-      ${{ !cancelled() && needs.lane.result == 'success' && needs.tests.result == 'success' && inputs.marker-key != ''
-      }}
+      ${{ !cancelled() && needs.lane.result == 'success' && needs.tests.result == 'success' && needs.verdict.result ==
+      'success' && inputs.marker-key != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

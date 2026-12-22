@@ -8,8 +8,8 @@
 //	go -C scripts/windows-test-baseline run . diff -baseline docs/notes/windows-port/app-path-baseline.md -junit FILE
 //	go -C scripts/windows-test-baseline run . explain -junit FILE [-crate NAME]   # each failure, its cluster, and its panic lines
 //	go -C scripts/windows-test-baseline run . tsv -junit FILE > OUT.tsv           # one line per failure, machine-readable
-//	go -C scripts/windows-test-baseline run . ratchet -junit FILE | -run RUN_ID [-write [-add REASON]]  # CI's known-failures list (ratchet.go)
-//	go -C scripts/windows-test-baseline run . ratchet -filter                    # the nextest filterset leaving the builder entries out
+//	go -C scripts/windows-test-baseline run . ratchet -junit FILE | -reports DIR | -run RUN_ID [-strict] [-write [-add REASON]]  # CI's known-failures list (ratchet.go)
+//	go -C scripts/windows-test-baseline run . ratchet -filter -shard app|crates [-scope "CRATES"]  # the nextest filterset for one CI shard, without the builder entries
 //
 // Why JUnit and not the console: PowerShell wraps console output at its window width and some logs come out UTF-16,
 // so test names and panic messages had to be stitched back together from the earlier logs. The JUnit report holds each
@@ -247,6 +247,8 @@ type report struct {
 	SelfSkipped []testID
 	// Flaky is every test that failed a try and then passed on a retry: green, but worth naming.
 	Flaky []testID
+	// Scope is which crates the run covered (`scope.go`).
+	Scope scope
 }
 
 // skipMarker is `cmdr_fs::testing::SKIP_MARKER`: a line a cell prints when it skips itself.

@@ -259,10 +259,13 @@ var rustTestScopeRules = []rustScopeRule{
 	{Glob: ".github/workflows/rust-lane.yml", Effect: scopeAll, Why: "defines how the Linux Rust lane runs"},
 	{Glob: ".github/workflows/rust-fixtures-lane.yml", Effect: scopeAll, Why: "defines how the fixtures Rust lane runs"},
 	{Glob: ".github/workflows/macos-lane.yml", Effect: scopeAll, Why: "defines how the macOS Rust lane runs"},
+	{Glob: ".github/workflows/windows-lane.yml", Effect: scopeAll, Why: "defines how the Windows Rust lane runs"},
+	{Glob: "scripts/windows-test-baseline/**", Effect: scopeAll, Why: "the Windows lane's shards, ratchet, and known-failures list; a list edit has to be judged against every crate"},
 	// The composite actions the Rust lane files use; another action (say `light-cache`) has no
 	// rule, so it falls through to the unknown-path `all`, which only ever widens.
 	{Glob: ".github/actions/free-disk-if-small/**", Effect: scopeAll, Why: "a composite action the Rust lanes use"},
 	{Glob: ".github/actions/pinned-rust-toolchain/**", Effect: scopeAll, Why: "a composite action the Rust lanes use (the compiler they build with)"},
+	{Glob: ".github/actions/windows-rust-setup/**", Effect: scopeAll, Why: "a composite action the Windows lanes use (the compiler they build with)"},
 	{Glob: ".github/actions/tauri-linux-deps/**", Effect: scopeAll, Why: "a composite action the Rust lanes use (the system libraries they link)"},
 	{Glob: ".github/actions/wasm-toolchain/**", Effect: scopeAll, Why: "a composite action the Rust lanes use"},
 	{Glob: ".github/actions/rust-test-scope/**", Effect: scopeAll, Why: "computes this very scope in the Rust lanes"},
