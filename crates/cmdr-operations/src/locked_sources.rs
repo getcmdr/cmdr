@@ -526,8 +526,10 @@ fn ask(
     // A cancel that landed before the arm abandoned an empty slot, so look again
     // now that the question is in place; one landing after it drops the sender
     // itself.
+    // Nobody is asked then: the dropped sender makes the wait below read as the cancel.
     if state.intent().is_cancelled() {
         state.locked_sources.abandon();
+        return Asked::Waiting(answer);
     }
     // Parked on a person from here, announced while the slot is armed: a surface
     // may answer from inside the emit.

@@ -213,9 +213,11 @@ fn plan(
     let answer = state.sources_gone.arm(asked.clone());
     // A cancel that landed before the arm abandoned an empty slot, so look
     // again now that the question is in place; one landing after it drops the
-    // sender itself.
+    // sender itself. Nobody is asked then: the dropped sender makes the wait read as the
+    // cancel.
     if state.intent().is_cancelled() {
         state.sources_gone.abandon();
+        return Plan::Ask(answer, kept);
     }
     events.emit_sources_gone(asked);
     Plan::Ask(answer, kept)

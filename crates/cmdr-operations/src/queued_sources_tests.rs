@@ -16,7 +16,7 @@ use super::super::types::{
     LifecycleStatus, SourceItemOutcome, SourcesGoneAnswerOutcome, SourcesGoneNext, WriteOperationConfig,
     WriteOperationError, WriteOperationType,
 };
-use super::kept_after_queue_on;
+use super::{kept_after_queue_local, kept_after_queue_on};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, LaneKey, Volume};
@@ -238,6 +238,73 @@ async fn cancelling_a_queued_move_while_it_asks_ends_it_as_cancelled() {
         SourcesGoneAnswerOutcome::UnknownOperation,
         "a late answer finds nothing to carry on"
     );
+}
+
+/// The cancel landed while the operation still checked its sources: the question would flash
+/// up only to vanish, so it never goes out.
+#[test]
+fn a_queued_move_cancelled_before_it_asks_shows_no_question() {
+    for rollback in [false, true] {
+        let engine = TestOperations::new();
+        let op = engine.register("op-gone-stopped");
+        op.state().note_waited_in_queue();
+        engine.cancel_write_operation(op.id(), rollback);
+        let collector = CollectorEventSink::new();
+        let fx = fixture("stopped", &["a.mp3", "b.mp3"]);
+        std::fs::remove_file(&fx.sources[0]).expect("move a away");
+
+        let kept = kept_after_queue_local(
+            &collector,
+            op.id().as_str(),
+            WriteOperationType::Move,
+            op.state(),
+            &fx.sources,
+        );
+
+        assert_eq!(kept, None, "rollback={rollback}: the operation is over");
+        assert_ended_without_asking(&engine, op.id(), &collector);
+    }
+}
+
+/// [`a_queued_move_cancelled_before_it_asks_shows_no_question`] on a volume route.
+#[tokio::test]
+async fn on_a_volume_a_move_cancelled_before_it_asks_shows_no_question() {
+    for rollback in [false, true] {
+        let engine = TestOperations::new();
+        let op = engine.register("op-gone-stopped");
+        op.state().note_waited_in_queue();
+        engine.cancel_write_operation(op.id(), rollback);
+        let collector = CollectorEventSink::new();
+        let volume = InMemoryVolume::new("queued-sources-stopped");
+        volume
+            .create_file(AppPath::from_normalized("/b.mp3").expect("a canonical path"), b"b")
+            .await
+            .expect("seed");
+
+        let kept = kept_after_queue_on(
+            &volume as &dyn Volume,
+            &collector,
+            op.id().as_str(),
+            WriteOperationType::Move,
+            op.state(),
+            &crate::testing::app_path_bufs(["/a.mp3", "/b.mp3"]),
+        )
+        .await;
+
+        assert_eq!(kept, None, "rollback={rollback}: the operation is over");
+        assert_ended_without_asking(&engine, op.id(), &collector);
+    }
+}
+
+fn assert_ended_without_asking(engine: &TestOperations, op_id: &OperationId, collector: &CollectorEventSink) {
+    let asked = collector.sources_gone.lock_ignore_poison().clone();
+    assert!(asked.is_empty(), "nobody is asked: {asked:?}");
+    assert_eq!(
+        engine.pending_sources_gone(op_id),
+        None,
+        "and no late window finds a question"
+    );
+    assert_eq!(collector.cancelled.lock_ignore_poison().len(), 1, "one cancel");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
