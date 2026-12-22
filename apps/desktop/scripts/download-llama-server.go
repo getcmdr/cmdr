@@ -34,6 +34,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 // Version is the llama.cpp release version.
@@ -459,6 +460,16 @@ func createPlaceholder(path string) error {
 	}
 	if err := f.Close(); err != nil {
 		return fmt.Errorf("close file: %w", err)
+	}
+
+	// Dated in the past, file and folder, because `build.rs` calls this script and tauri-build has cargo watch
+	// `resources/ai`: cargo reads a watched path written while the build script ran as changed since, so the next
+	// cargo call in a fresh checkout recompiled the whole app crate (4 min on CI's Windows runner).
+	old := time.Unix(1_000_000_000, 0)
+	for _, written := range []string{path, dir} {
+		if err := os.Chtimes(written, old, old); err != nil {
+			return fmt.Errorf("date placeholder: %w", err)
+		}
 	}
 
 	fmt.Printf("Created placeholder %s (non-macOS build)\n", path)
