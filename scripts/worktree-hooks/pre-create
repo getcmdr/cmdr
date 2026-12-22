@@ -6,9 +6,11 @@
 #
 #   $1  the new worktree's path (not created yet)   $2  the main clone
 #   NEW_WORKTREE_FORCE=yes  (new-worktree.sh --force): warn, then allow
+#   NEW_WORKTREE_LIGHT=yes  (new-worktree.sh --light): a checkout that builds nothing, ~0.2 GiB
 set -euo pipefail
 
 MIN_FREE_GIB=70
+[ "${NEW_WORKTREE_LIGHT:-no}" = yes ] && MIN_FREE_GIB=5
 
 main_clone=${2:?usage: pre-create <worktree> <main clone>}
 # POSIX df: 1024-byte blocks, available in column 4, portable across macOS and Linux.

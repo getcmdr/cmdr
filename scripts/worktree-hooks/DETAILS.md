@@ -22,6 +22,14 @@ This file holds the decisions behind the hook mechanism itself.
 - **Decision: a hook decides "merged" itself, from git.** Why: `remove-worktree.sh --force` also removes unmerged work,
   so the flag can't mean "merged", and the hook is callable by hand too.
 
+- **Decision: a light mode for edits that build nothing** (`--light`). Why: a docs fix waited ~21 s for a `node_modules`
+  clone it never used (41–46 s on a busy Mac), and its teardown deleted a cloned `target/` (97 s then). A light worktree
+  is the checkout and the branch: 1.4–1.6 s to make and 2.0–2.6 s to remove on the same busy Mac (three each,
+  2026-12-22). `new-worktree.sh --warm <slug>` adds the clones when the job grows; `target/` only comes along while the
+  worktree is still on the main clone's commit.
+- **Gotcha: no `pnpm` in a light worktree**: it would install `node_modules` before running any script. Call
+  `./scripts/check-docs.sh` and `./scripts/land.sh` directly (`docs/guides/docs-fix.md`).
+
 ## What seeding buys, measured
 
 2026-09-30, OrbStack, a tree with every source file's mtime set to "now" (what `git worktree add` produces) against a
