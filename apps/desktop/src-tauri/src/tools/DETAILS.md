@@ -811,8 +811,10 @@ tool-result JSON the model reads.
   image row and every `photoDates` entry: the way to leave `gps` out, and an unknown or empty list is
   `INVALID_PARAMS` naming the valid ones. An archive (`.zip`, tar, 7z), or a directory inside
   one, lists its immediate children (`format`, `inner`, up to 200 `entries` with `isDir`, `size` + `sizeHuman`,
-  `modified` + `modifiedHuman`, `encrypted`, plus `total` / `returned` / `truncated` and `hasEncryptedEntries`), and
-  with `photoDates: true` adds `photoDates`, when every photo and video under it at any depth was taken (§ Reading a
+  `modified` + `modifiedHuman`, `encrypted`, plus `total` / `returned` / `truncated` and `hasEncryptedEntries`); with
+  `find`, `nameMatches` takes the listing's place: the entries at any depth whose own name matches, each with its `path`
+  from the archive's root. `offset` pages either one (resume with `offset` + `returned`). With
+  `photoDates: true` the row adds `photoDates`, when every photo and video under it at any depth was taken (§ Reading a
   file the way the viewer does, Photo dates), and a
   FILE inside an archive is read as its own kind through the viewer's bounded temp; empty and binary carry metadata
   only. Per-path statuses: `ok` / `folder` / `missing` / `noVolumeAtPath` /
@@ -1171,8 +1173,9 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   (`ArchiveVolume::index()`, the seam the volume opened for this: `FileEntry` has no `encrypted` field, and
   `list_directory` is a thin map over the same nodes; the key is the inner path the boundary candidate split off): a
   directory node (the root, or one inside) →
-  `Content::Archive` from `index.list(inner)`, cut at `MAX_ARCHIVE_ENTRIES` (200), dirs first as the pane lists them,
-  format from `ArchiveFormat::label()`; the archive root's row metadata is the `.zip` file's own `std::fs` stat (crossing `to_native`; an archive with
+  `Content::Archive` from `index.list(inner)`, a page of `MAX_ARCHIVE_ENTRIES` (200) from
+  `offset` on, dirs first as the pane lists them, format from `ArchiveFormat::label()`; the archive root's row metadata is
+  the `.zip` file's own `std::fs` stat (crossing `to_native`; an archive with
   no native form, on a phone, reports none), an
   inner directory's `sizeBytes` is absent (never a zero). A file node → refused `unreadable { encrypted }` from the
   node's flag BEFORE extraction (the tool has no password path), else
@@ -1186,6 +1189,17 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   (the archive layer's unsupported-codec / non-archive / over-cap collapse) → `unsupported`: an unsupported codec is
   not a damaged file. `materialize` preserves that same distinction when the codec refusal appears only at EXTRACT
   time. The extract step is injected (`ExtractFn`) so the tests shrink the cap and watch the temp dir.
+- **`find` on an archive matches entry NAMES** (`archive_entries.rs`): files and folders at any depth below the archive or
+  the folder asked about, each by its own name (`docs` matches the folder, not `docs/notes.txt`), with the call's one
+  `Matcher`. It walks the cached index (`walk_below`, shared with photo dates), so nothing is opened or extracted, an
+  encrypted entry's name still matches, and an archive inside the archive counts by its own name. The page sits in
+  `nameMatches`, ❌ never `find`: a model that took a name match for a content match would claim a file mentions what only
+  its name says. A name is tried as stored and composed (NFC), since a Mac's archive may hold `é` decomposed and the query
+  won't. `total` counts every match past the page. The walk checks the path's cancel flag per entry, and a stopped one
+  says `scanIncomplete`, with `total` a floor. A workbook's root still answers its rows (Spreadsheets above).
+  - **Paging** (`EntryPage`): the listing and the matches share `offset`, and both orders are the index's own, so pages
+    neither skip nor repeat. A page is up to 200 entries, cut further by `fit_to_result_budget` when long paths would
+    outgrow one tool result. An `offset` past the end returns no entries and the true `total`.
 - **Photo dates** (`photo_dates.rs`, `photoDates: true` on an archive or a folder inside one): every photo and video
   under the folder at any depth (`cmdr_media_meta::media_kind`, music skipped), a folder's own files first, then each
   subfolder's. A name with a time (`IMG_20261128_143012`) dates its entry with no I/O (`cmdr_media_meta::date_in_name`):

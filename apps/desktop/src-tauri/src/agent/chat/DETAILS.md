@@ -296,7 +296,7 @@ In `budget.rs` (how many tokens a prompt and a tool result may spend):
 - `MIN_LOCAL_CONTEXT_TOKENS = 32_768` — the smallest local window one turn can run in, mirrored by
   `ai.localContextSize`'s default and its smallest option. It tracks the prefix, so it moves when the tool view grows.
   See § A local window too small to use.
-- `FIXED_PROMPT_OVERHEAD_TOKENS = 10_248` / `RENAME_TOKENS_PER_FILE = 349` / `BATCH_HINT_HEADROOM_PERCENT = 10` — what
+- `FIXED_PROMPT_OVERHEAD_TOKENS = 10_461` / `RENAME_TOKENS_PER_FILE = 349` / `BATCH_HINT_HEADROOM_PERCENT = 10` — what
   `files_per_batch` divides. See § Sizing a batch from the budget.
 - `MAX_TOOL_RESULT_TOKENS = DEFAULT_PROMPT_TOKEN_BUDGET / 2` — the most ONE tool result may spend. Derived from the
   conservative default, not the resolved budget, because a tool handler doesn't know the model (and may be answering an
@@ -392,7 +392,7 @@ which rides `TurnParams.call` into every `respond` of the turn.
 
 ### A local window too small to use
 
-A window that gives the reply its 12,000 tokens has to hold `FIXED_PROMPT_OVERHEAD_TOKENS` (10,248) plus a paged tool
+A window that gives the reply its 12,000 tokens has to hold `FIXED_PROMPT_OVERHEAD_TOKENS` (10,461) plus a paged tool
 result before it holds a single word of the conversation, so the floor is `MIN_LOCAL_CONTEXT_TOKENS = 32_768`, which
 resolves to 17,652. `ai.localContextSize` offers nothing smaller, and a smaller stored size no longer validates (it
 resolves to the 32,768 default on load, migrating an early tester instead of leaving them broken).
@@ -440,13 +440,13 @@ all. A persist problem is logged and dropped — a gauge is worth no turn.
 `files_per_batch(prompt_tokens)` answers how many files one content-based rename batch fits, as the **smaller of two
 limits**:
 
-- what the PROMPT holds: `(budget − 10% headroom − 10,248 of prefix) / 349 per file`. The headroom exists because the
+- what the PROMPT holds: `(budget − 10% headroom − 10,461 of prefix) / 349 per file`. The headroom exists because the
   measured 100-file turn came in ~4% above what the per-file costs account for (the paths the calls name, the envelope,
   the user's sentence, JSON scaffolding).
 - what one REPLY can emit: `AGENT_MAX_OUTPUT_TOKENS` (12,000), less a half-slot reasoning reserve, divided by the plan
   row's 59 tokens, so **101**.
 
-11 files at 16,000, 53 at 32,000, then **101 from roughly 51,000 upward** — including at 200,000, because past that
+11 files at 16,000, 52 at 32,000, then **101 from roughly 51,000 upward** — including at 200,000, because past that
 crossover the reply's ceiling binds and a bigger window buys no bigger batch.
 
 **Both limits are load-bearing.** The number is advertised to the model as "propose this many files" and the model
@@ -477,8 +477,8 @@ Estimated tokens from the shipped assets and `estimate_prompt_tokens`. Every fig
 `context/cost_tests.rs`, whose constants block is the single copy; a failure there names both numbers and says to update
 the test and this section together.
 
-- **Fixed overhead: 10,248 tokens** on every single call — 5,135 for the system prompt, about 1,070 of which is one line
-  per deferred tool, and 5,113 for the 22 declarations: the core and the tool-search pair. Declaring every tool in full
+- **Fixed overhead: 10,461 tokens** on every single call — 5,128 for the system prompt, about 1,070 of which is one line
+  per deferred tool, and 5,333 for the 22 declarations: the core and the tool-search pair. Declaring every tool in full
   cost 15,463. The old flat 8k budget still left only ~4.9k for the actual work, so
   an 11-file `image_facts` batch fit and a 12-file one did not. **It grows with the core**: `propose_suggestions` alone is
   759, the most expensive declaration, which every call pays whether or not it suggests anything, and which costs a 16k
@@ -494,7 +494,7 @@ the test and this section together.
 - **A 100-file content-based rename: 45,299 tokens** for the whole turn. The parts above account for over 90% of it; the
   rest is the paths the calls name, the envelope, the user's sentence, and JSON scaffolding. The facts arrive over
   several `MAX_TOOL_RESULT_TOKENS` pages that all stay in the turn.
-- So **60k does 100 files, 32k does 53, and 16k does 11** (`files_per_batch` says 101, 53, and 11). A model's window must exceed the
+- So **60k does 100 files, 32k does 52, and 16k does 11** (`files_per_batch` says 101, 52, and 11). A model's window must exceed the
   whole turn, not one page of it: every page of facts is evidence the plan cites, so none of it may elide.
 - **Memory is priced as a SHARE, not a block**: `memory_slice_bytes` takes a tenth of what the budget has left after the
   overhead, so a 16k budget carries ~2 KB of notes and a 60k one ~20 KB. From a budget of about 175,000 up, the share

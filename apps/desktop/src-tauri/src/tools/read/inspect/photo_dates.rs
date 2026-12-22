@@ -21,6 +21,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Cursor;
+use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cmdr_archive::{ArchiveIndex, ArchiveNode, ArchiveVolume};
@@ -28,6 +29,7 @@ use cmdr_fs::app_path::{AppNameBuf, AppPathBuf, PathArithmetic};
 use cmdr_media_meta::{MediaKind, NameDate, date_in_name, media_kind, read_photo};
 use serde::Serialize;
 
+use super::archive_entries::walk_below;
 use super::exif::{ExifFacts, ExifField, ExifFields, exif_facts};
 use super::{MAX_WINDOW_CHARS, MediaAsk};
 use crate::file_system::volume::{ExtractStep, Volume, VolumeReadStream};
@@ -194,35 +196,26 @@ enum Outcome {
 /// subfolder's, in the pane's name order. `true` when the cap cut the walk.
 fn candidates(index: &ArchiveIndex, inner: &str, cap: usize) -> (Vec<Candidate>, bool) {
     let mut found = Vec::new();
-    let mut stack = vec![inner.to_string()];
     let prefix_len = if inner.is_empty() { 0 } else { inner.len() + 1 };
-    let mut queue: Vec<ArchiveNode> = Vec::new();
-    while let Some(dir) = stack.pop() {
-        queue.clear();
-        queue.extend(index.list(&dir).unwrap_or_default());
-        let mut subdirs = Vec::new();
-        for node in queue.drain(..) {
-            if node.is_dir {
-                subdirs.push(node.path);
-                continue;
-            }
-            let Some(kind) = media_kind(&node.name).filter(|k| *k != MediaKind::Audio) else {
-                continue;
-            };
-            if found.len() == cap {
-                return (found, true);
-            }
-            found.push(Candidate {
-                relative: node.path.get(prefix_len..).unwrap_or(&node.path).to_string(),
-                named: date_in_name(&node.name),
-                kind,
-                node,
-            });
+    let walked = walk_below(index, inner, |node| {
+        if node.is_dir {
+            return ControlFlow::Continue(());
         }
-        // Pushed in reverse, so the first subfolder is walked first.
-        stack.extend(subdirs.into_iter().rev());
-    }
-    (found, false)
+        let Some(kind) = media_kind(&node.name).filter(|k| *k != MediaKind::Audio) else {
+            return ControlFlow::Continue(());
+        };
+        if found.len() == cap {
+            return ControlFlow::Break(());
+        }
+        found.push(Candidate {
+            relative: node.path.get(prefix_len..).unwrap_or(&node.path).to_string(),
+            named: date_in_name(&node.name),
+            kind,
+            node: node.clone(),
+        });
+        ControlFlow::Continue(())
+    });
+    (found, walked.is_break())
 }
 
 /// Whether a candidate's bytes are worth reading: a photo, unless its name settles its

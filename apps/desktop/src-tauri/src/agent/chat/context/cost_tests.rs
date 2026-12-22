@@ -34,8 +34,8 @@ const FILES: usize = 100;
 /// Every call: the system prompt with its one line per deferred tool, plus the 22 declarations (the core
 /// and the tool-search pair), before the user has said a word.
 const FIXED_OVERHEAD: usize = FIXED_PROMPT_OVERHEAD_TOKENS;
-const SYSTEM_PROMPT_TOKENS: usize = 5_135;
-const TOOL_DECLARATION_TOKENS: usize = 5_113;
+const SYSTEM_PROMPT_TOKENS: usize = 5_128;
+const TOOL_DECLARATION_TOKENS: usize = 5_333;
 
 /// One `image_facts` row at [`OCR_CHARS`] of recognized text: the dominant per-file cost, and
 /// the reason a window has to be sized for the facts rather than for the plan.

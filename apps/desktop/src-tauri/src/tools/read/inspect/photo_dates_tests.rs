@@ -119,6 +119,7 @@ fn inspect_with(path: &Path, media: MediaAsk) -> FileRow {
         text: TextAsk::Window(WindowOpts::default()),
         media,
         sheet: None,
+        offset: 0,
     };
     inspect_path_with(&wire(path), &ask, &AtomicBool::new(false), &extract)
 }

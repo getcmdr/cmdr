@@ -18,7 +18,8 @@
 //! - **archive**: the immediate children of a `.zip` / tar / 7z, or of a directory inside
 //!   one, listed through the same volume routing the pane browses with; a FILE inside an
 //!   archive is extracted to the viewer's bounded temp and read as its own kind
-//!   (`archive.rs`). With `photoDates`, when every photo and video under it was taken, from
+//!   (`archive.rs`). With `find`, the entries at any depth whose names match take the
+//!   listing's place (`archive_entries.rs`). With `photoDates`, when every photo and video under it was taken, from
 //!   names and from a bounded prefix of each photo's bytes (`photo_dates.rs`).
 //! - **pdf**: the header version, the exact page count, title and author, and the text of
 //!   a page range (`pageStart` + `maxPages`, default three), or with `find` the matching
@@ -50,6 +51,9 @@
 //! The members of one solid or compressed archive share one decode (`one_pass`).
 
 mod archive;
+mod archive_entries;
+#[cfg(test)]
+mod archive_entries_tests;
 #[cfg(test)]
 mod archive_tests;
 mod exif;
@@ -109,8 +113,9 @@ use crate::security_log::ContentTool;
 use crate::tools::sensitive::{self, GateStop, PROTECTED_NOTE, Protected};
 use crate::tools::{ToolError, ToolResult, fit_to_result_budget, is_virtual_path};
 
-pub use archive::{ArchiveContent, ArchiveEntry};
+pub use archive::ArchiveContent;
 use archive::{ExtractFn, Routed};
+pub use archive_entries::{ArchiveEntries, ArchiveEntry, EntryFacts, EntryPage, NameMatch, NameMatches};
 use exif::ExifFields;
 pub use exif::{Degrees, ExifFacts, GpsCoordinates, Orientation};
 pub use find::{FindHits, FindLine};

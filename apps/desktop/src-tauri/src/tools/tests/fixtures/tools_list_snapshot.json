@@ -2165,7 +2165,7 @@
     },
     {
       "name": "inspect_file",
-      "description": "Look inside files: metadata, the format the bytes really are, and per kind the content: a line window of text (any encoding), PDF text by page, a spreadsheet's sheet names and rows (xlsx), an archive's entries (a zip, tar, or 7z, or a path inside one), or an image's dimensions and camera data (then image_facts for what's in it). find searches text files, PDFs, and spreadsheets; photoDates dates every photo in an archive at once. Up to 200 paths; every cut is reported.",
+      "description": "Look inside files: metadata, the format the bytes really are, and per kind the content: a line window of text (any encoding), PDF text by page, a spreadsheet's sheet names and rows (xlsx), an archive's entries (a zip, tar, or 7z, or a path inside one), or an image's dimensions and camera data (then image_facts for what's in it). find searches text files, PDFs, spreadsheets, and an archive's entry names; photoDates dates every photo in an archive at once. Up to 200 paths; every cut is reported.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2213,7 +2213,7 @@
               "query"
             ],
             "additionalProperties": false,
-            "description": "Search text files, PDFs, and spreadsheets; matching lines or rows replace the window."
+            "description": "Search text files, PDFs, spreadsheets, and an archive's entry names at any depth (nameMatches); matches replace the window or listing."
           },
           "pageStart": {
             "type": "integer",
@@ -2244,6 +2244,11 @@
               ]
             },
             "description": "Images and photoDates entries: keep only these EXIF keys (default: all on an image, the date alone on an entry)."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Archive: entries or name matches to skip; resume with offset + returned."
           },
           "photoDates": {
             "type": "boolean",
