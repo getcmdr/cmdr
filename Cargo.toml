@@ -119,6 +119,22 @@ lto = false
 debug-assertions = false
 overflow-checks = false
 
+# The Windows smoke's build (`apps/desktop/scripts/e2e-windows.sh`), cut down because the hosted runner
+# spends ~4 min per optimization pass over `cmdr` on its four cores: our crates at `opt-level = 1`, and no
+# LTO at all, where `lto = false` still runs thin LTO across each crate's own codegen units. `cmdr` took
+# 345 s against 610 (same CPU, runs 50929697662 and 50936652353, 2026-12-22). Dependencies keep
+# `release`'s level, since they come from the CI cache.
+#
+# ❌ Not `opt-level = 0`, though it compiles in a third of the time: unoptimized frames overflow the 1 MB
+# main-thread stack Windows gives the app, and the smoke's rename crashed it. A bigger stack in the test
+# build alone would hide that very bug in the shipped one.
+[profile.e2e-windows]
+inherits = "e2e"
+opt-level = 1
+lto = "off"
+[profile.e2e-windows.package."*"]
+opt-level = 3
+
 # The browser demo's engines (`crates/cmdr-demo`, built by
 # `scripts/build-demo-wasm.sh`): every byte is a download, so it trades build
 # time for size. Nothing native builds with it.
