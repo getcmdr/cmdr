@@ -33,6 +33,21 @@ passed, the rerun can't tell us anything new.
    any skipped lane is red, except a lane `-full-run-skips` names: the release gate's Windows lanes while the release
    ships no Windows (`ci.yml`'s `windows-lanes`). A name there that isn't a lane is red too.
 
+## The docs-only claim
+
+`changes` runs `lane-markers delta` first: it diffs the PR's merge commit against its first parent and answers whether
+the change is docs-only, and whether Scorecard's content checks read a changed file. What the class is and why it's
+safe: `docs/tooling/ci.md` § The docs-only fast path. The parts that live here:
+
+- **It reads the commit, never the API's file list**, which describes the PR's current head: a push during the run could
+  make a code commit look like the docs one after it.
+- **The checkout has no file contents**, so `readDelta` runs one `git diff` first, which fetches the changed blobs in
+  one batch; `cat-file` alone would fetch them one by one.
+- **On a docs-only change dorny doesn't run**, so every filter output reads `false`, every lane skips, and the plan
+  looks up no marker. `verify` proves the claim instead (`verifyDocsOnly`): `changes` succeeded, its docs step's outcome
+  is `success`, the run may take the path (`mayRunDocsOnly`), and this job's own `docsOnly` agrees.
+- **`docs-only`** answers the same question off CI, for `pnpm land`, which only picks how to wait by it.
+
 ## Trust argument
 
 The claim a verified skip makes: "this lane passed, in a run we trust, on exactly these inputs". Each part:

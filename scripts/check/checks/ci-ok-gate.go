@@ -17,10 +17,22 @@ const ciOKJobID = "ci-ok"
 // (`docs/tooling/ci.md` § Light runs and land runs). A run some other label started checks
 // nothing and reports `CI label only`, so its green gate can't pass for the real light run's
 // `CI light` beside it (PR #1326 read that way).
-const ciOKGateName = "${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true') && 'CI OK' || needs.changes.outputs.ignored == 'true' && 'CI label only' || 'CI light' }}"
+//
+// A docs-only change (`changes`' `docs-only` output) reports `CI OK` on a light run too: no lane was
+// held back, so a land run would check the same. `CI OK` reads the commit again and reds a claim
+// that isn't so (`lane-markers verify`).
+const ciOKGateName = "${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true' || needs.changes.outputs.docs-only == 'true') && 'CI OK' || needs.changes.outputs.ignored == 'true' && 'CI label only' || 'CI light' }}"
 
 // ciOKLandOutput is `changes`' `land` output, which the gate's name reads.
 const ciOKLandOutput = "${{ steps.mode.outputs.land }}"
+
+// ciOKDocsOnlyOutput is `changes`' `docs-only` output, which names the gate too: only the `delta`
+// step, which reads the commit itself, may decide it.
+const ciOKDocsOnlyOutput = "${{ steps.delta.outputs.docs-only || 'false' }}"
+
+// ciOKDocsCheckedOutput says whether the docs checks ran and passed, which `CI OK` demands of a
+// docs-only claim.
+const ciOKDocsCheckedOutput = "${{ steps.docs-checks.outcome }}"
 
 // ciOKIgnoredOutput is `changes`' `ignored` output, which names a label run's gate.
 const ciOKIgnoredOutput = "${{ steps.mode.outputs.ignored }}"
@@ -99,18 +111,21 @@ func validateCIOKGate(ciYml string) []string {
 	return violations
 }
 
-// validateGateNameOutputs pins the `changes` outputs the gate's name reads to the `mode` step.
+// validateGateNameOutputs pins the `changes` outputs the gate's name and its docs-only proof read
+// to the one step that may decide each.
 func validateGateNameOutputs(outputs map[string]string) []string {
 	var violations []string
-	pins := []struct{ key, want, names string }{
-		{"land", ciOKLandOutput, "the gate `CI OK`"},
-		{"ignored", ciOKIgnoredOutput, "a label run's gate `CI label only`"},
+	pins := []struct{ key, want, why string }{
+		{"land", ciOKLandOutput, "names the gate `CI OK`, so only the `mode` step may decide it"},
+		{"ignored", ciOKIgnoredOutput, "names a label run's gate `CI label only`, so only the `mode` step may decide it"},
+		{"docs-only", ciOKDocsOnlyOutput, "names the gate `CI OK`, so only the `delta` step may decide it"},
+		{"docs-checked", ciOKDocsCheckedOutput, "is `CI OK`'s proof that a docs-only run checked the docs"},
 	}
 	for _, pin := range pins {
 		if got := outputs[pin.key]; got != pin.want {
 			violations = append(violations, fmt.Sprintf(
-				"ci.yml: `changes` output `%s` must be exactly %q (has %q): it names %s, so only the `mode` step may decide it",
-				pin.key, pin.want, got, pin.names))
+				"ci.yml: `changes` output `%s` must be exactly %q (has %q): it %s",
+				pin.key, pin.want, got, pin.why))
 		}
 	}
 	return violations

@@ -183,6 +183,30 @@ func TestCorpusExistsRemembersTheAnswer(t *testing.T) {
 	}
 }
 
+// CI's docs-only run checks out little more than the docs, and a doc's link to a source file it
+// left out still resolves. A tracked file that's merely gone from disk doesn't.
+func TestCorpusExistsInTreeSeesWhatASparseCheckoutLeftOut(t *testing.T) {
+	root := t.TempDir()
+	writeCorpusFixture(t, root, map[string]string{"docs/a.md": "", "src/deep/lib.rs": "", "gone.rs": ""})
+	runGitIn(t, root, "init", "-q")
+	runGitIn(t, root, "add", ".")
+	runGitIn(t, root, "update-index", "--skip-worktree", "src/deep/lib.rs")
+	for _, p := range []string{"src", "gone.rs"} {
+		if err := os.RemoveAll(filepath.Join(root, p)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := newSourceCorpus()
+	for rel, want := range map[string]bool{
+		"docs/a.md": true, "src/deep/lib.rs": true, "src/deep": true, "src": true,
+		"gone.rs": false, "src/deep/other.rs": false, "missing.md": false,
+	} {
+		if got := c.ExistsInTree(root, rel); got != want {
+			t.Errorf("ExistsInTree(%s) = %v, want %v", rel, got, want)
+		}
+	}
+}
+
 // Checks run in parallel goroutines, so two scanners asking for the same file
 // at once must both get it, with no race (`go test -race` holds this).
 func TestCorpusIsSafeForConcurrentScanners(t *testing.T) {

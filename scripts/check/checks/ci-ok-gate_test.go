@@ -22,6 +22,8 @@ jobs:
       verified: ${{ steps.verified.outputs.verified }}
       land: ${{ steps.mode.outputs.land }}
       ignored: ${{ steps.mode.outputs.ignored }}
+      docs-only: ${{ steps.delta.outputs.docs-only || 'false' }}
+      docs-checked: ${{ steps.docs-checks.outcome }}
       lint: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.lint || 'false' }}
       lint-changed: ${{ steps.filter.outputs.lint }}
 
@@ -39,7 +41,8 @@ jobs:
 
   ci-ok:
     name:
-      ${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true') && 'CI OK' ||
+      ${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true' ||
+      needs.changes.outputs.docs-only == 'true') && 'CI OK' ||
       needs.changes.outputs.ignored == 'true' && 'CI label only' || 'CI light' }}
     needs:
       [
@@ -79,7 +82,7 @@ func TestCIOKGateFlagsASkippableGate(t *testing.T) {
 // be a green required check over lanes that never ran.
 func TestCIOKGateFlagsAGateNamedCIOKOnEveryRun(t *testing.T) {
 	yml := strings.Replace(ciOKGateFixture,
-		"    name:\n      ${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true') && 'CI OK' ||\n      needs.changes.outputs.ignored == 'true' && 'CI label only' || 'CI light' }}\n",
+		"    name:\n      ${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true' ||\n      needs.changes.outputs.docs-only == 'true') && 'CI OK' ||\n      needs.changes.outputs.ignored == 'true' && 'CI label only' || 'CI light' }}\n",
 		"    name: CI OK\n", 1)
 	got := validateCIOKGate(yml)
 	if len(got) != 1 || !strings.Contains(got[0], "CI light") {
@@ -110,6 +113,20 @@ func TestCIOKGateFlagsALandOutputNotFromTheModeStep(t *testing.T) {
 	got := validateCIOKGate(yml)
 	if len(got) != 1 || !strings.Contains(got[0], "`land`") {
 		t.Errorf("want one violation about the `land` output, got:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// Both outputs behind the docs-only fast path: the claim that names the gate, and the proof that the
+// docs were checked.
+func TestCIOKGateFlagsADocsOnlyOutputNotFromItsStep(t *testing.T) {
+	for from, output := range map[string]string{
+		"docs-only: ${{ steps.delta.outputs.docs-only || 'false' }}": "docs-only",
+		"docs-checked: ${{ steps.docs-checks.outcome }}":             "docs-checked",
+	} {
+		got := validateCIOKGate(strings.Replace(ciOKGateFixture, from, output+": 'true'", 1))
+		if len(got) != 1 || !strings.Contains(got[0], "`"+output+"`") {
+			t.Errorf("want one violation about the `%s` output, got:\n%s", output, strings.Join(got, "\n"))
+		}
 	}
 }
 

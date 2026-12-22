@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -29,6 +30,7 @@ type sourceCorpus struct {
 	dirs     sync.Map // absolute path → *corpusDir
 	exists   sync.Map // absolute path → func() bool
 	listings sync.Map // root + "\x00" + args → func() ([]string, error)
+	leftOut  sync.Map // root → func() map[string]bool
 }
 
 type corpusFile struct {
@@ -102,6 +104,39 @@ func (c *sourceCorpus) Exists(path string) bool {
 		return err == nil
 	}))
 	return f.(func() bool)()
+}
+
+// ExistsInTree is Exists for a repo-relative, forward-slashed path, also true for a
+// tracked file (or a directory holding one) that a sparse checkout left out. CI's
+// docs-only run checks links in such a checkout (`scripts/check-docs.sh`).
+func (c *sourceCorpus) ExistsInTree(rootDir, rel string) bool {
+	return c.Exists(filepath.Join(rootDir, filepath.FromSlash(rel))) || c.sparseLeftOut(rootDir)[rel]
+}
+
+// sparseLeftOut is every tracked path git marks skip-worktree (`S` in `git ls-files -t`),
+// plus the directories on the way to it. Empty in a full checkout.
+func (c *sourceCorpus) sparseLeftOut(rootDir string) map[string]bool {
+	if f, ok := c.leftOut.Load(rootDir); ok {
+		return f.(func() map[string]bool)()
+	}
+	f, _ := c.leftOut.LoadOrStore(rootDir, sync.OnceValue(func() map[string]bool {
+		out := map[string]bool{}
+		listed, err := c.GitLsFiles(rootDir, "-t")
+		if err != nil {
+			return out
+		}
+		for _, line := range listed {
+			rel, left := strings.CutPrefix(line, "S ")
+			if !left {
+				continue
+			}
+			for p := rel; p != "." && !out[p]; p = path.Dir(p) {
+				out[p] = true
+			}
+		}
+		return out
+	}))
+	return f.(func() map[string]bool)()
 }
 
 // GitLsFiles is `git -C rootDir ls-files -z <args>`, run once per distinct
