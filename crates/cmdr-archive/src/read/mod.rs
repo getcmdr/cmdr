@@ -73,6 +73,8 @@ mod sequential_producers_test;
 #[cfg(test)]
 mod stream_position_test;
 #[cfg(test)]
+mod tar_names_test;
+#[cfg(test)]
 mod zip_codec_test;
 #[cfg(test)]
 mod zip_large_deflate_test;

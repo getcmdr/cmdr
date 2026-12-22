@@ -75,7 +75,7 @@ decoded) enters an app path through `AppNameBuf::from_native_text(name, namer)` 
 stays literal, ❌ never read as a LIVE escape (a different name that an extract would write). A path holding a name with
 no text in that alphabet (a raw byte in a zip, an unpaired surrogate in a 7z) names no entry: `NotFound`, ❌ never a
 lossy look-alike. Pinned by `volume_escape_names_test.rs` (zip, tar, 7z). A tar or zip name the reading core decodes
-lossily (`tar.rs`'s `from_utf8_lossy`, a legacy code page) stays that text; the index keys on it.
+from a legacy code page (`src/read/DETAILS.md` § "Filename encoding") is that text from then on; the index keys on it.
 
 **The parent seam.** Two answers a read-only archive can't give itself come from the parent:
 

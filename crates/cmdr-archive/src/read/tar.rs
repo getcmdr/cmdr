@@ -30,6 +30,7 @@ use super::damage::{InputFaults, Tapped};
 use super::error::ArchiveError;
 use super::extract::{Delivery, SubtreeMember, SubtreeTx};
 use super::format::{TarCodec, open_tar_decoder};
+use super::name_encoding::ByteEncoding;
 use super::raw::{MAX_TREE_NODES, RawEntry};
 use super::reader::{ArchiveEntryReader, ChunkTx, discard, pump_chunks, pump_read};
 use super::source::{ArchiveByteSource, SourceRangeReader, SourceReader};
@@ -129,6 +130,7 @@ pub(super) fn parse(
 ) -> Result<Vec<(RawEntry, TarMember)>, ArchiveError> {
     let (mut archive, faults) = open_archive(source, codec)?;
     let mut out: Vec<(RawEntry, TarMember)> = Vec::new();
+    let mut undecoded: Vec<UndecodedName> = Vec::new();
 
     for entry in archive.entries().map_err(|err| faults.classify(err))? {
         let mut entry = entry.map_err(|err| faults.classify(err))?;
@@ -147,7 +149,17 @@ pub(super) fn parse(
             continue;
         }
 
-        let name = String::from_utf8_lossy(&entry.path_bytes()).into_owned();
+        // The stand-in for a name that isn't UTF-8 keeps every ASCII byte in
+        // place, which is all the trailing `/` and `._` checks below look at;
+        // `decode_names` replaces it once the scan has seen every name.
+        let name = String::from_utf8(entry.path_bytes().into_owned()).unwrap_or_else(|err| {
+            let stand_in = String::from_utf8_lossy(err.as_bytes()).into_owned();
+            undecoded.push(UndecodedName {
+                entry: out.len(),
+                bytes: err.into_bytes(),
+            });
+            stand_in
+        });
         let is_symlink = entry_type.is_symlink();
         // A directory is signalled by the type flag or a trailing slash. A
         // symlink is never a dir. Everything else (regular, hardlink, device,
@@ -195,7 +207,26 @@ pub(super) fn parse(
         }
     }
 
+    decode_names(&mut out, &undecoded);
     Ok(out)
+}
+
+/// A member name that isn't UTF-8, waiting for the scan to end.
+struct UndecodedName {
+    /// The index of its entry in the parse's output.
+    entry: usize,
+    bytes: Vec<u8>,
+}
+
+/// Decodes the names that aren't UTF-8 in one encoding they share. Only they
+/// vote and only they change: a name that is UTF-8 stays as it is, whatever
+/// else the archive holds. `DETAILS.md` § "Filename encoding".
+fn decode_names(entries: &mut [(RawEntry, TarMember)], undecoded: &[UndecodedName]) {
+    let encoding =
+        ByteEncoding::shared_by(undecoded.iter().map(|name| &name.bytes)).unwrap_or(ByteEncoding::Windows1252);
+    for name in undecoded {
+        entries[name.entry].0.name = encoding.decode(&name.bytes);
+    }
 }
 
 /// The prefix bsdtar writes each raw xattr under in a pax record (it also writes

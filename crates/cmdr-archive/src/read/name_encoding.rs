@@ -1,6 +1,7 @@
 //! The legacy byte encodings an archive's names may be in, for the formats that
 //! record names as bytes with no reliable say on which encoding (LZH, a
-//! cabinet). rc-zip decides a zip's itself; these formats decide here.
+//! cabinet, a tar's names that aren't UTF-8). rc-zip decides a zip's itself;
+//! these formats decide here.
 //!
 //! An archive's writer used one encoding for all its names, so the choice is
 //! made once per archive ([`ByteEncoding::shared_by`]) and every name reads in

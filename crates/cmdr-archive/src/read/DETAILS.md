@@ -316,10 +316,28 @@ see below.)
 
 ## Filename encoding
 
-rc-zip owns this: its central-directory parser detects UTF-8 (flag bit 11) vs the legacy OEM/CP437 code page (chardetng
-heuristic + a CP437 suspicious-byte check) and decodes names into UTF-8 `String`s. We consume the decoded `entry.name`
-directly. `non_utf8_name_is_decoded_best_effort` pins that a high-byte, non-UTF-8-flagged name decodes without erroring
-and preserves its ASCII parts.
+The index keys on text, so every parser decodes its names before the sanitizer and the tree see them. LZH and cabinets
+have their own rules (§ "LZH", § "Cabinets").
+
+**Zip**: rc-zip owns this: its central-directory parser detects UTF-8 (flag bit 11) vs the legacy OEM/CP437 code page
+(chardetng heuristic + a CP437 suspicious-byte check) and decodes names into UTF-8 `String`s. We consume the decoded
+`entry.name` directly. `non_utf8_name_is_decoded_best_effort` pins that a high-byte, non-UTF-8-flagged name decodes
+without erroring and preserves its ASCII parts.
+
+**Tar**: a tar doesn't say which encoding its names are in. A name that's valid UTF-8 stays exactly as it is. The rest
+share one encoding, chosen after the scan has seen every header (`tar::decode_names`, over `name_encoding.rs`):
+Shift_JIS if every one of them decodes cleanly, else Windows-1252. So `a\xE9` and `a\xE8` list as `aé` and `aè`, each
+with its own bytes.
+
+- **Only the names that aren't UTF-8 vote**, so one Latin-1 name never turns an archive's UTF-8 names into mojibake.
+- **Why decode rather than keep the raw bytes**: macOS disks refuse a name that isn't UTF-8, so such a file would list
+  but couldn't be extracted.
+- The scan still has to spot a folder's trailing `/` and a `._` sidecar as it passes, before the encoding is known. It
+  checks a lossy stand-in, which keeps every ASCII byte in place; neither `/` nor `.` is ever a Shift_JIS trail byte.
+- **Known limit: Latin-1 names that all decode cleanly as Shift_JIS read as kanji** (`ByteEncoding::shared_by`). A lone
+  `Mus\xE9e.txt` does, because the accented byte is followed by a letter; one name in the archive that isn't clean
+  Shift_JIS (`caf\xE9.txt`) turns them all back to Windows-1252.
+- **Known limit**: a tar holding both a UTF-8 `é` and a raw byte that decodes to `é` collapses the two into one row.
 
 ## Entry times (zip): a DOS-only time is the writer's wall clock (`zip_times.rs`)
 
@@ -704,6 +722,10 @@ injected as a raw ustar header), the symlink-extracts-to-nothing safety, and 7z 
 member. It also pins the ONE-PASS extractor: a `CountingSource` (counts offset-0 reads = decode passes) proves
 `open_subtree_extract` decodes a compressed tar / solid 7z subtree exactly once (not once per file), delivers only the
 subtree's files, and round-trips a later chunk-spanning member.
+
+`tar_names_test.rs` pins tar names that aren't UTF-8, on a plain tar and a `.tar.gz`: two Latin-1 names apart with their
+own bytes, UTF-8 names unchanged beside one, a folder's children, a Shift_JIS trail byte that's a `\`, GNU long-name and
+pax `path` records, sidecar pairing, and a traversal still quarantined.
 
 `format_test.rs` decodes what the real CLIs wrote (`test-fixtures/compressed/`, provenance on
 `test_fixtures::COMPRESSED_NOTES`) through every codec, concatenations included, plus zstd's skippable frame, bad
