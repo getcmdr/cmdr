@@ -7,16 +7,49 @@ import (
 	"time"
 )
 
+// branchRead is a `fetchBranch` started at `at`.
+type branchRead struct {
+	wait func() (string, error)
+	at   time.Time
+}
+
+// settle waits for the read to end, so nothing else touches the branch's tracking ref meanwhile.
+func (b *branchRead) settle() {
+	if b != nil {
+		_, _ = b.wait()
+	}
+}
+
+// branchReadFor is how long a read of origin's branch stands in for a fresh one. Past it (a rebase
+// worked through, a wait for an older run) the branch is read again; the push's lease guards both.
+const branchReadFor = time.Minute
+
+// fetchLandBranch is `fetchBranch`, or nothing on a detached HEAD, which `land` refuses anyway.
+func fetchLandBranch(r runner, branch string) (string, error) {
+	if branch == "" || branch == "main" {
+		return "", nil
+	}
+	return r.fetchBranch(branch)
+}
+
+// originBranch is how to read the branch this land pushes to on origin.
+func (s branchState) originBranch(r runner) func() (string, error) {
+	if s.origin != nil && !s.adopted.adopted() && time.Since(s.origin.at) < branchReadFor {
+		return s.origin.wait
+	}
+	return func() (string, error) { return r.fetchBranch(s.remote()) }
+}
+
 // pushBranch pushes HEAD to its feature branch unless origin already has it. It overwrites
 // origin's branch only when this branch already integrated it (a rebase or squash of commits it
 // had); origin commits it never had (another machine, GitHub's "Update branch") stop the land.
 //
 // It runs the pre-push hook itself first, with no connection open (`runPrePushHook`), and pushes
 // with `--no-verify`. The hook may commit a formatting fix or regenerated notices and stop; then
-// this runs it once more on that commit. It returns the SHA that's on origin, and whether it
-// pushed it there.
-func pushBranch(r runner, branch, head string) (string, bool, error) {
-	remote, err := r.fetchBranch(branch)
+// this runs it once more on that commit. readRemote is how to read origin's branch
+// (`originBranch`). It returns the SHA that's on origin, and whether it pushed it there.
+func pushBranch(r runner, branch, head string, readRemote func() (string, error)) (string, bool, error) {
+	remote, err := readRemote()
 	if err != nil {
 		return "", false, err
 	}

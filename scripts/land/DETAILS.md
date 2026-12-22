@@ -190,6 +190,45 @@ markers let the land run on the same tree skip them.
   `TestSlotRetakerAsksOncePerHidingRun`, `TestRunsToAwait`, `TestNextAwait`, `TestPRCreateArgsCarryOnlyTheAgentLabel`);
   the GitHub side on throwaway PR #978 (`docs/notes/ci-light-runs-2026-11-05.md`).
 
+## Decision: a docs-only land skips the waits
+
+CI gives a docs-only change `CI OK` on any run, light ones included (`docs/tooling/ci.md` § The docs-only fast path), so
+asking for a land run would only throw that run away and wait for a second. `docsOnlyHead` asks `lane-markers docs-only`
+the question CI's own decision comes from, and on a yes (`docs.go`):
+
+- **The PR opens with no label** (`openDocsPR`, one REST call). `claude-created` would start a label's do-nothing run
+  about when the real one starts, and whichever is newer is the one GitHub's ruleset reads (§ Gotcha: GitHub reads only
+  the newest run on a commit).
+- **The wait** (`waitForDocsCI`) follows that one run at a poll a second, with no ETA and no early red: the ETA's
+  history alone is dozens of calls. A run that queues for runners keeps the wait going at the usual cadence.
+- **A wrong guess costs a round, never a check**: CI decides for itself. When it ran the ordinary lanes, or the run is
+  cancelled, hidden by a newer one, or never listed (2 min), `land` asks for a land run like any other change's.
+- **Landing** tries the push on the `origin/main` it fetched at the start; origin refuses it when `main` moved, and the
+  loop then fetches and decides as usual.
+- A light run with a green `CI OK` of its own counts in `ciVerdict` too (`landingRuns`), so a docs-only `-no-wait` push
+  lands later without another run.
+
+For every land, the start's round trips run side by side (`started`: the repo's name, `origin/main`, the open PRs,
+origin's branch), one PR list answers both "is there a PR" and "is there one to adopt", and `finish` syncs `main`,
+deletes the branch, and sorts the runs at once.
+
+## Decision: stop before the push when strings lack translations
+
+A land that touches the message catalogs or `docs/i18n/` runs `desktop-i18n-catalogs --ci` before it pushes
+(`checkCatalogs`, `i18n.go`) and stops on red, pointing at a translator agent. Why: missing translations were at least
+seven of the ten i18n failures in CI up to 2026-12, each one a CI round for something a local check knows. It runs the
+strict CI verdict, so what stops here would have been red there. A `-no-wait` milestone push skips it (strings land
+before their translations all the time), and so does `-merge`. `-skip-i18n-check` is the way out when the check itself
+is broken on this machine; CI still decides.
+
+## Decision: re-run jobs that lost their checkout
+
+A red whose every failed job failed on its `Checkout code` step says nothing about the code (`onlyLostCheckouts`), so
+`land` waits 2 minutes, then 8, and re-runs the failed jobs each time (`checkoutRetrier`), then reports the red as
+usual. It uses the user's own `gh` login, so no workflow needs `actions: write`. Any other failed or timed-out job makes
+it an ordinary red. The outage this is sized on and why the retry can't sit in the workflows: `docs/tooling/ci.md` §
+When GitHub loses a checkout.
+
 ## Gotcha: GitHub lists a land run late
 
 Gotcha: during GitHub's "Incident with Webhooks and Actions" (2026-12-02), PR #1660 (head `a04372220069`) got the `land`
@@ -661,6 +700,7 @@ decides, `etagh.go` fetches), and the docs point at `pnpm land eta` rather than 
 - **Per lane, never per job**: a lane is a top-level `ci.yml` job (a reusable workflow's jobs show as `<lane> / <job>`).
   Its jobs chain, and a lane that needs another (Linux E2E needs the base image) isn't listed until that one ends, so
   `plannedLanes` adds it from `ci.yml`'s `needs` when recent land runs ran it.
+- **Not on a docs-only land** (§ Decision: a docs-only land skips the waits).
 - **The history**: the newest 15 green first-attempt land runs and 10 light ones on `pull_request`, each read into a
   `runSample`: per lane, how long after the run's start it ended (`end`, which carries its queueing and what it waits
   on) and how long it ran once started (`took`); plus the gate's own time. Median and nearest-rank 90th percentile

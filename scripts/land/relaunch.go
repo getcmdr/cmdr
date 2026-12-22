@@ -170,8 +170,8 @@ func ciFailure(run workflowRun, jobs []runJob, summaries map[int64][]string, ear
 // (`nextRelaunchStep`). It returns nil when the push may go, or the report of new failures. A
 // failed read lets the push go: this only saves a CI round, it never guards `main`. A milestone
 // push (`-no-wait`) and an adopted PR's push go as before.
-func settlePreviousRun(r runner, state branchState, cfg config) error {
-	if cfg.noWait || state.adopted.adopted() {
+func settlePreviousRun(r runner, state branchState, docsOnly bool, cfg config) error {
+	if cfg.noWait || docsOnly || state.adopted.adopted() {
 		return nil
 	}
 	pr, old, ok := previousHead(r, state.remote())

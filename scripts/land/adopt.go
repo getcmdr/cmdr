@@ -152,40 +152,55 @@ func matchByPatches(r runner, prs []openPRHead, head string) ([]openPRHead, erro
 	return out, nil
 }
 
-// adoptionFor looks for the open PR to adopt when there's a branch left to land.
-func adoptionFor(r runner, state branchState) (adoption, error) {
-	if state.landed || state.branch == "" {
-		return adoption{}, nil
-	}
-	return findAdoption(r, state.branch)
+// listOpenPRs lists the open PRs into `main`: where both the branch's own PR and one to adopt are.
+func listOpenPRs(r runner) ([]openPRHead, error) {
+	var prs []openPRHead
+	err := r.ghJSON(&prs, "pr", "list", "-R", repo, "--state", "open", "--base", "main", "--limit", "200", "--json", "number,url,headRefName,headRefOid,isCrossRepository,labels")
+	return prs, err
 }
 
-// findAdoption looks for the open PR to adopt (`pickAdoption`) when branch has no open PR of its
-// own: one whose head is HEAD, else one whose commits are HEAD's, patch for patch.
-func findAdoption(r runner, branch string) (adoption, error) {
-	if _, ok, err := findOpenPR(r, branch); err != nil || ok {
-		return adoption{}, err
+// splitOwn takes the branch's own open PR out of the list.
+func splitOwn(prs []openPRHead, branch string) (own pullRequest, others []openPRHead) {
+	for _, pr := range prs {
+		if pr.HeadRefName == branch && !pr.IsCrossRepository {
+			own = pullRequest{Number: pr.Number, State: "OPEN", URL: pr.URL, Labels: pr.Labels}
+			continue
+		}
+		others = append(others, pr)
+	}
+	return own, others
+}
+
+// findPR fills in which open PR the land uses, when there's a branch left to land: the branch's
+// own, else one to adopt (`pickAdoption`): one whose head is HEAD, else one whose commits are
+// HEAD's, patch for patch. read is a `listOpenPRs` already under way.
+func findPR(r runner, state *branchState, read func() ([]openPRHead, error)) error {
+	if state.landed || state.branch == "" {
+		return nil
+	}
+	prs, err := read()
+	if err != nil {
+		return err
+	}
+	var others []openPRHead
+	if state.own, others = splitOwn(prs, state.branch); state.own.Number != 0 {
+		return nil
 	}
 	head, err := r.git("rev-parse", "HEAD")
 	if err != nil {
-		return adoption{}, err
+		return err
 	}
-	var prs []openPRHead
-	if err := r.ghJSON(&prs, "pr", "list", "-R", repo, "--state", "open", "--base", "main", "--limit", "200", "--json", "number,url,headRefName,headRefOid,isCrossRepository,labels"); err != nil {
-		return adoption{}, err
-	}
-	prs = slices.DeleteFunc(prs, func(pr openPRHead) bool { return pr.HeadRefName == branch && !pr.IsCrossRepository })
-	matches := matchByHead(prs, head)
+	matches := matchByHead(others, head)
 	if len(matches) == 0 {
-		if matches, err = matchByPatches(r, prs, head); err != nil {
-			return adoption{}, err
+		if matches, err = matchByPatches(r, others, head); err != nil {
+			return err
 		}
 	}
-	a, err := pickAdoption(matches)
-	if a.adopted() {
-		say("%s already carries these commits, so landing that PR: pushing HEAD to its branch %s.", a.pr.URL, a.branch)
+	state.adopted, err = pickAdoption(matches)
+	if state.adopted.adopted() {
+		say("%s already carries these commits, so landing that PR: pushing HEAD to its branch %s.", state.adopted.pr.URL, state.adopted.branch)
 	}
-	return a, err
+	return err
 }
 
 // pushAdopted pushes HEAD to the adopted PR's branch, overwriting it only while it's still at the

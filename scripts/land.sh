@@ -13,10 +13,11 @@ cd "${ROOT}/scripts/land"
 # a kill) reaches it. Under `go run` it was a child the signal missed, which kept polling and
 # acting (DETAILS § Decision: one land per branch). The binary lives in this worktree's own git
 # dir, so worktrees never build over each other's, and it goes with the worktree. Go's build
-# cache keeps a rebuild of unchanged sources quick; building to a temp name and renaming keeps
-# a land that starts during another's build from running half a file.
+# cache keeps a rebuild of unchanged sources quick, and `-trimpath` lets a new worktree share it.
+# Building to a temp name and renaming keeps a land that starts during another's build from
+# running half a file.
 BIN_DIR="$(git -C "${ROOT}" rev-parse --absolute-git-dir)/cmdr-land"
 mkdir -p "${BIN_DIR}"
-go build -o "${BIN_DIR}/cmdr-land.$$" .
+go build -trimpath -o "${BIN_DIR}/cmdr-land.$$" .
 mv -f "${BIN_DIR}/cmdr-land.$$" "${BIN_DIR}/cmdr-land"
 exec "${BIN_DIR}/cmdr-land" -root "${ROOT}" "$@"

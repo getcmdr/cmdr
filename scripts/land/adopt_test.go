@@ -148,3 +148,21 @@ func TestPushAdoptedStopsWhenTheBranchMoved(t *testing.T) {
 		t.Errorf("origin's branch is at %s, want the agent's newer push %s kept", got, moved)
 	}
 }
+
+func TestSplitOwn(t *testing.T) {
+	prs := []openPRHead{
+		{Number: 1, HeadRefName: "other"},
+		{Number: 2, HeadRefName: "mine", IsCrossRepository: true},
+		{Number: 3, HeadRefName: "mine", URL: "u3"},
+	}
+	own, others := splitOwn(prs, "mine")
+	if own.Number != 3 || own.URL != "u3" || own.State != "OPEN" {
+		t.Errorf("own = %+v, want PR 3", own)
+	}
+	if len(others) != 2 || others[0].Number != 1 || others[1].Number != 2 {
+		t.Errorf("others = %+v, want PRs 1 and 2", others)
+	}
+	if own, _ := splitOwn(prs, "none"); own.Number != 0 {
+		t.Errorf("a branch without a PR got %+v", own)
+	}
+}
