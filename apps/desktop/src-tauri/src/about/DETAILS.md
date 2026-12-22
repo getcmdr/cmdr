@@ -244,9 +244,6 @@ item by a literal pathspec (a folder's subtree), never the whole repo.
   Most real repo roots and source folders land there (a build folder or a `.env` beside the tracked files).
 - **Decision: a per-path read in `cmdr-git`** (`path_status`, David's go on 2026-11-14, #1188). The status column's
   `list_status` lists changed entries only, so absence couldn't tell clean from ignored from outside the repo.
-- **Gotcha: a nested repo that isn't a submodule reads as the outer repo's** while #1175 stands (the repo cache can
-  answer the outer handle): the outer repo calls the inner one's folder untracked or ignored, never clean, so no
-  removal line promises a restore it can't make.
 - **A cancelled card can't stop the read**: it's bounded by the item (a big folder walks its subtree) and the pool's
   ceiling; a cancel drops the answer.
 - **The relative path** canonicalizes the item's PARENT and keeps its name, so a symlink is asked about as itself.
