@@ -274,7 +274,7 @@ func linkResolves(rootDir, srcDoc, target string) (resolved, checkable bool) {
 			continue // escapes the repo root; not verifiable via this form
 		}
 		checkable = true
-		if corpus.Exists(filepath.Join(rootDir, filepath.FromSlash(cand))) {
+		if corpus.ExistsInTree(rootDir, cand) {
 			return true, true
 		}
 	}

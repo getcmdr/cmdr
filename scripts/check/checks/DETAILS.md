@@ -277,6 +277,8 @@ one `pnpm check` process:
   numbers don't move when it switches.
 - `corpus.Exists(path)` is a remembered `os.Stat`, for link resolution: `docs-dead-links`, `docs-section-refs`, and the
   doc graph stat the same targets thousands of times between them.
+- `corpus.ExistsInTree(root, rel)` also says yes to a tracked file a sparse checkout left out, by git's index. CI's
+  docs-only run checks links in such a checkout (`docs/tooling/ci.md` § The docs-only fast path).
 - `corpus.GitLsFiles(root, args…)` runs `git ls-files -z <args>` once per distinct argument list. `repoFiles`,
   `findMarkdownDocs`, the table-hygiene listing, and the dead-links suffix index all come from it, so the doc lanes stop
   spawning one git each. The slice is shared: copy before sorting (`gitTrackedFiles` hands out a clone).

@@ -556,6 +556,12 @@ jobs:
         run: go build -o check .
         working-directory: ./scripts/check
 
+      # The docs-only fast path's own small entry (`ci.yml`'s `docs-checks` step): oxfmt and the runner.
+      - name: Save the docs check tools
+        uses: ./.github/actions/docs-check-tools
+        with:
+          phase: warm
+
       # A red check still installed its tool, so the save below still has what the lane needs.
       - name: Install the Go tools and fill the Go build cache
         if: steps.cache.outputs.go-hit != 'true'

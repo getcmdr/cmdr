@@ -90,11 +90,11 @@ Writing them:
   touching it (like `test/e2e-playwright/CLAUDE.md` before the E2E suite).
 - **Before planning**, read `docs/architecture.md`: the subsystem map (what + where + a pointer per area).
 - **Filing or triaging an issue**: `docs/tooling/backlog-board.md` (labels and board fields).
+- **A small docs fix** (about a minute, all in): `docs/guides/docs-fix.md`.
 - **A procedure** (release, screenshots, deps, a window): `docs/guides/` and the skills. New crate:
   `docs/guides/adding-a-crate.md`. Building a dialog, settings screen, window, or form control:
-  `docs/guides/building-ui.md` (house primitives, and where each deeper doc lives). Two "icon" docs: a UI glyph is
-  `docs/guides/icons.md`; the app icon and every logo raster come from `brand/logos/cmdr.svg` via
-  `docs/guides/updating-icon.md`.
+  `docs/guides/building-ui.md` (house primitives, deeper docs). UI glyphs: `docs/guides/icons.md`; the app icon and logo
+  rasters: `brand/logos/cmdr.svg` via `docs/guides/updating-icon.md`.
 - **Debugging a running app / reading logs**: [This](docs/tooling/logging.md) is the first stop, before `Console.app` or
   grepping code. All (FE & BE) log paths, format, and `RUST_LOG` recipes, plus how to read a past Ask Cmdr chat.
 - **CPU, RAM, or idle cost**: `docs/notes/performance/README.md` first.

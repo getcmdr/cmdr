@@ -12,6 +12,8 @@
 // # Usage
 //
 //	lane-markers hash [-lane ID] [-files]      print each lane's marker key (and its inputs)
+//	lane-markers delta  <context flags>        the `changes` job: is this PR docs-only, and does Scorecard read it (`delta.go`)
+//	lane-markers docs-only [-base REF]         the docs-only question off CI, for `pnpm land`
 //	lane-markers plan   <context flags>        the `changes` job: decide every lane, write `lanes=<json>`
 //	lane-markers verify <context flags> -needs JSON [-not-gated IDS] [-full-run-skips IDS]   the `CI OK` job: fail on any unproven skip
 //	lane-markers prune -repo OWNER/NAME [-dry-run]   `ci-upkeep.yml`: delete superseded and closed-PR caches
@@ -41,6 +43,10 @@ func main() {
 		err = runVerify(os.Args[2:])
 	case "prune":
 		err = runPrune(os.Args[2:])
+	case "delta":
+		err = runDelta(os.Args[2:])
+	case "docs-only":
+		err = runDocsOnly(os.Args[2:])
 	default:
 		usage()
 	}
@@ -51,7 +57,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: lane-markers hash|plan|verify|prune [flags] (see main.go)")
+	fmt.Fprintln(os.Stderr, "usage: lane-markers hash|delta|plan|verify|prune|docs-only [flags] (see main.go)")
 	os.Exit(2)
 }
 
@@ -126,6 +132,7 @@ func runHash(args []string) error {
 func runPlan(args []string) error {
 	fs := flag.NewFlagSet("plan", flag.ExitOnError)
 	c := addCommon(fs, true)
+	docs := fs.Bool("docs-only", false, "a docs-only change (`delta`): no lane's filter is on, so no marker is looked up")
 	_ = fs.Parse(args)
 	cfg, hashes, _, err := c.load()
 	if err != nil {
@@ -135,7 +142,11 @@ func runPlan(args []string) error {
 		return fmt.Errorf("%d lanes, but `.github/actions/touch-lane-markers` and `.github/actions/attest-lane-markers` handle at most %d markers; add slots to both and raise `touchSlots`", len(cfg.lanes), touchSlots)
 	}
 	gh := ghLister{repo: c.ctx.repo}
-	markers, trusted, err := trustedMarkers(gh, gh, c.ctx, laneKeys(cfg, hashes))
+	var markers []marker
+	var trusted map[string]bool
+	if !*docs {
+		markers, trusted, err = trustedMarkers(gh, gh, c.ctx, laneKeys(cfg, hashes))
+	}
 	if err != nil {
 		// Fail toward running: no markers means no lane skips on one, and nothing is copied.
 		fmt.Printf("::warning::Couldn't list lane markers, so every lane runs on its filters: %v\n", err)
@@ -252,9 +263,19 @@ func runVerify(args []string) error {
 		return err
 	}
 	in := verifyInput{lanes: cfg.lanes, hashes: hashes, needs: needs, ctx: c.ctx, notGated: idSet(*notGated), fullRunSkips: idSet(*fullRunSkips)}
-	gh := ghLister{repo: c.ctx.repo}
-	in.markers, in.trusted, in.listErr = trustedMarkers(gh, gh, c.ctx, laneKeys(cfg, hashes))
-	if bad := verifyLanes(in); len(bad) > 0 {
+	docs, problem := verifyDocsOnly(cfg, needs, c.ctx, func() (delta, error) { return readDelta(c.dir, c.rev+"^1", c.rev) })
+	if docs {
+		// The docs step stood in for the light lane, and no lane skipped on a marker.
+		fmt.Println("A docs-only change, by this job's own reading: `changes` ran the docs checks in the light lane's place.")
+	} else {
+		gh := ghLister{repo: c.ctx.repo}
+		in.markers, in.trusted, in.listErr = trustedMarkers(gh, gh, c.ctx, laneKeys(cfg, hashes))
+	}
+	bad := verifyLanes(in)
+	if problem != "" {
+		bad = append(bad, problem)
+	}
+	if len(bad) > 0 {
 		fmt.Println("These lanes skipped without proof that their inputs passed:")
 		for _, b := range bad {
 			fmt.Println("  " + b)

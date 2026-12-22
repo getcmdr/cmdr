@@ -8,8 +8,8 @@ cache lookup.
 
 - `match.go`: dorny/paths-filter's matching (picomatch subset, all three quantifiers). `workflow.go`: finds the filters
   and the lanes in the workflows. `hash.go`: a lane's input set and hash. `markers.go`: the trust rules and `decide`;
-  `release.go`: a release branch's scope. `verify.go`: `CI OK`'s lane rule. `prune.go`: upkeep's cache prune. `main.go`:
-  the `hash`, `plan`, `verify`, and `prune` subcommands.
+  `release.go`: a release branch's scope. `verify.go`: `CI OK`'s lane rule. `delta.go`: what a PR changes, and whether
+  it's docs-only. `prune.go`: upkeep's cache prune. `main.go`: the subcommands.
 
 ## Must-knows
 
@@ -26,6 +26,9 @@ cache lookup.
 - **`CI OK` runs `verify`**: a lane skipped while its `if:` filter is on is red unless the plan verified it AND this job
   recomputes the same key AND finds the marker in a trusted scope. Every lane must be in `CI OK`'s `needs`, except those
   its `-not-gated` flag names (mirror of the `ci-ok-gate` check's `ciOKGateExempt`; a missing one fails loudly).
+- **Docs-only fails closed**: a path counts only when it's allowlisted (`ci.yml`'s `beyond-docs`) AND no lane's filter
+  reads it, and `verify` decides it again. ❌ Never add a file to the class that anything embeds, compiles, serves, or
+  tests (`docs/tooling/ci.md` § The docs-only fast path).
 - **Unsupported glob syntax fails loudly** (braces, extglobs, escapes, class ranges or negation). Extend `match.go`
   against picomatch first: run it (`node`) and pin its verdicts in `match_test.go`.
 - **Saved by `.github/actions/lane-marker`**, as a lane's last step or in a multi-job lane's `marker` job.

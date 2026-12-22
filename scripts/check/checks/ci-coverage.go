@@ -41,6 +41,9 @@ import (
 //     (`macos-lane.yml` and `.github/actions/` sat in no filter that ran them.)
 //  7. A filter that gates one light-lane check covers that check's whole
 //     fingerprint (`ci-lane-files.go`), so gating it never skips a change it reads.
+//  10. Every check whose Inputs reach a file of the docs-only class runs in
+//     `scripts/check-docs.sh`, or says why it needn't (`ci-docs-only.go`): on a
+//     docs-only PR nothing else runs. (Rules 8 and 9: `docs/tooling/ci.md`.)
 //
 // Scope notes: rule 1 only scans lines that invoke the check tool (the line
 // must mention `scripts/check`), so prose in workflow comments doesn't count
@@ -86,6 +89,7 @@ func RunCICoverage(ctx *CheckContext) (CheckResult, error) {
 		violations = append(violations, validateLaneFilters(ctx.RootDir, string(ciYml))...)
 		violations = append(violations, validateGatedCheckFilters(ctx.RootDir, string(ciYml))...)
 		violations = append(violations, validateLaneCheckInputs(ctx.RootDir, string(ciYml))...)
+		violations = append(violations, validateDocsOnlyChecks(ctx.RootDir, string(ciYml))...)
 	}
 
 	if len(violations) > 0 {

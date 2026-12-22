@@ -1,0 +1,96 @@
+name: Docs check tools
+description: >-
+  Gets a docs-only run (`ci.yml`'s `changes` job) what `scripts/check-docs.sh` needs: the docs in the checkout, the
+  built check runner, and oxfmt, the last two in `$CMDR_DOCS_TOOLS`. Expects a blobless checkout, as a sparse
+  `actions/checkout` makes.
+
+# The light lane's setup (mise, every `node_modules`, the whole tree) takes ~30 s, and a docs change needs almost none of
+# it: the runner is one Go binary, and oxfmt is ~20 MB that runs on the hosted image's own Node. So those two get a cache
+# entry of their own.
+# - The key comes from the commit's tree, never `hashFiles`, since the sparse checkout holds no Go sources: the check
+#   runner's sources, the toolchain pins, the lockfile's oxfmt entries (with their integrity hashes), and this action.
+#   A hit is exactly what those build.
+# - `warm-light-cache` (`ci-upkeep.yml`) saves it from `main` with `phase: warm`. A run that beats it there builds the
+#   tools itself (~1 min) and saves them for its own PR; an entry is ~25 MB.
+# - `light-` starts the key, so upkeep's prune treats old generations like the light lane's other caches.
+inputs:
+  phase:
+    description: >-
+      `use` gets the docs and the tools; `warm` only saves the entry when `main` lacks it, from a job that already
+      installed the dependencies and built the check runner
+    default: use
+runs:
+  using: composite
+  steps:
+    # Everything the docs checks open: the Markdown, the root's config files, the allowlists beside
+    # the checks, the generated locale table `copy-language-count` compares the README with, and the
+    # manifest the check runner finds the repo's root by. A link to any other file is checked
+    # against git's list of tracked files.
+    - name: Check out the docs
+      if: inputs.phase == 'use'
+      shell: bash
+      run: >-
+        git sparse-checkout set --no-cone '/*.*' '*.md' '/.github/' '/scripts/lane-markers/' '/scripts/check-docs.sh'
+        '/scripts/check/checks/*.json' '/apps/desktop/src-tauri/src/intl/shipped_locales.gen.rs'
+        '/apps/desktop/src-tauri/Cargo.toml'
+
+    - name: Name the tools' cache entry
+      id: key
+      shell: bash
+      run: |
+        hash=$({
+          git ls-tree -r HEAD -- scripts/check .mise.toml .github/actions/docs-check-tools |
+            grep -vE '_test\.go$|\.md$'
+          grep -A1 -E "^  ('@oxfmt/|oxfmt@|tinypool@)" pnpm-lock.yaml
+        } | sha256sum | cut -d' ' -f1)
+        echo "key=light-docs-tools-$RUNNER_OS-$RUNNER_ARCH-$hash" >>"$GITHUB_OUTPUT"
+
+    - name: Restore the tools
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/cmdr-docs-tools
+        key: ${{ steps.key.outputs.key }}
+        lookup-only: ${{ inputs.phase == 'warm' }}
+
+    - name: Check out what the tools are built from
+      if: inputs.phase == 'use' && steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      run: git sparse-checkout add '/scripts/check/' '/patches/' '/apps/*/package.json' '/eslint-plugins/package.json'
+
+    - name: Install mise
+      if: inputs.phase == 'use' && steps.restore.outputs.cache-hit != 'true'
+      uses: ./.github/actions/install-mise
+      with:
+        # Saved from `main` only, so a PR reads `main`'s entry and adds none (`docs/tooling/ci.md` § Build caching).
+        cache_save: ${{ github.ref == 'refs/heads/main' }}
+
+    - name: Install oxfmt and build the check runner
+      if: inputs.phase == 'use' && steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        pnpm install --frozen-lockfile --ignore-scripts --filter .
+        go -C scripts/check build -o check .
+
+    # Real copies, since pnpm's `node_modules` is links into its store.
+    - name: Put the tools together
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        tools="$HOME/.cache/cmdr-docs-tools"
+        mkdir -p "$tools/node_modules"
+        cp scripts/check/check "$tools/check"
+        modules="$(dirname "$(realpath node_modules/oxfmt)")"
+        cp -RL "$modules/oxfmt" "$modules/tinypool" "$modules/@oxfmt" "$tools/node_modules/"
+
+    - name: Save the tools
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/cmdr-docs-tools
+        key: ${{ steps.key.outputs.key }}
+
+    - name: Tell the docs checks where the tools are
+      if: inputs.phase == 'use'
+      shell: bash
+      run: echo "CMDR_DOCS_TOOLS=$HOME/.cache/cmdr-docs-tools" >>"$GITHUB_ENV"

@@ -187,6 +187,9 @@ server.
 9. A lane file that triggers itself instead of being called (none today; `windows-lane.yml` was one until it joined the
    gate) holds its `push.paths` to rule 6 and 8's contract: the lane file, its local actions, `.mise.toml`, and every
    input of every check it runs (`scripts/check/checks/ci-standalone-lanes.go`). Its paths are its only filter.
+10. Every check the light lane runs on every change and that reads a file of the docs-only class is in
+    `scripts/check-docs.sh`, or in `docsOnlySkippedChecks` with a reason (`scripts/check/checks/ci-docs-only.go`): on a
+    docs-only PR nothing else runs (§ The docs-only fast path).
 
 Practical consequence: **when you add a check, CI fails until you either add a workflow step for it or set `NotInCI`
 with a reason.** When you rename one, CI fails until every workflow catches up. That's the point.
@@ -248,10 +251,10 @@ three PRs pushed together queued behind each other. Hosted runners run them in p
   Renovate config, the license, security policy, and fuzz harness: the `scorecard` filter. But Binary-Artifacts and
   Pinned-Dependencies' shell half read EVERY file, by content (read in ossf/scorecard v5.5.0's source, 2026-11-05: its
   raw Binary-Artifacts check matches magic bytes or a binary extension, and its shell-download validator a shell
-  extension or shebang), so on a PR the `scorecard-scan` step reads the PR's file list (`pulls/{n}/files`) and runs
+  extension or shebang), so on a PR the `delta` step (`lane-markers delta`) reads what the merge commit changes and runs
   Scorecard when a file, a deleted one or a rename's old path included, has a binary or shell extension, a Dockerfile or
-  `.github/` path, a shebang, or a NUL in its first 1,024 bytes. 3,000+ files (the API's cap) or a failed lookup runs
-  it. A push or dispatch always runs it.
+  `.github/` path, a shebang, or a NUL in its first 1,024 bytes. A change it can't read runs it. A push or dispatch
+  always runs it.
 
 **It's gated like the other lanes, on a filter matching every path** (`light: ['**']`), so it runs on any change and
 skips when nothing changed. That's a `pnpm land -record N` record (`docs/guides/handling-prs.md`): an `ours` merge that
@@ -263,13 +266,13 @@ passed skips it.
 
 **Its caches** (`.github/actions/light-cache`, shared with `warm-light-cache` so keys and paths match): `node_modules`
 (every workspace's, keyed on the lockfile, `pnpm-workspace.yaml`, and `.mise.toml`; a hit skips `pnpm install`), the
-built check tool (keyed on its non-test Go sources and the Go version), the Go caches (module and build caches plus the
-Go checks' `go install`ed tools; restored only when the Go checks run), and the scorecard binary (its ~2 min
-`go install`, an entry of its own: in a shared one, a Go-only run's save, which held no scorecard, hit exactly on every
-later run, so scorecard was never cached; seen on the probe PR #964, 2026-11-05). The lane only restores them;
-`warm-light-cache` is their one writer, on every `main` push. `GOFLAGS=-count=1` keeps test results out of the Go build
-cache, so `go test` always runs for real. Two things keep `light-go` small (it reached 1.6 GB, 4.5 GB unpacked, on
-2026-11-05, measured by restoring it in a throwaway run):
+built check tool (keyed on its non-test Go sources and the Go version; `light-docs-tools` holds it again, beside oxfmt,
+for the docs-only fast path), the Go caches (module and build caches plus the Go checks' `go install`ed tools; restored
+only when the Go checks run), and the scorecard binary (its ~2 min `go install`, an entry of its own: in a shared one, a
+Go-only run's save, which held no scorecard, hit exactly on every later run, so scorecard was never cached; seen on the
+probe PR #964, 2026-11-05). The lane only restores them; `warm-light-cache` is their one writer, on every `main` push.
+`GOFLAGS=-count=1` keeps test results out of the Go build cache, so `go test` always runs for real. Two things keep
+`light-go` small (it reached 1.6 GB, 4.5 GB unpacked, on 2026-11-05, measured by restoring it in a throwaway run):
 
 - **The writer restores it without `fallback`**, so a new key's entry holds only what that commit's Go checks used. A
   prefix restore carried every older entry's modules and build cache forward into each new save.
@@ -286,6 +289,56 @@ Exact keys only, saved from `main` only, and only by a whole-workspace install (
 website's `site`, and `warm-light-cache`, which fills the host entry with `pnpm fetch`); the website's `site` job runs
 in a container with another `HOME`, so it has an entry of its own (`-container-` in the key). Upkeep's cache prune keeps
 one generation per family.
+
+## The docs-only fast path
+
+A PR that changes only inert docs gets `CI OK` in about 40 s: `changes` checks the docs itself, every lane skips, and
+`CI OK` confirms the claim. Median 42 s from run creation (37–51 s, seven warm runs of throwaway PR #2159, 2026-12-22)
+against 167 s through the light lane (19 runs, 2026-12-09 to 12-21). The recipe for making such an edit:
+`docs/guides/docs-fix.md`.
+
+- **The class** is an allowlist read from the outside: `ci.yml`'s `beyond-docs` filter matches every path but the listed
+  docs, so a path nobody listed is never a doc. A PR is docs-only when each change is a new or edited plain file that
+  neither `beyond-docs` nor any lane's filter (the light lane's catch-all aside) matches, and that Scorecard's content
+  checks don't read (a shebang, a NUL). Decided in `docsOnly` (`scripts/lane-markers/delta.go`), pinned in
+  `TestRealDocsOnlyClass`. In: `CLAUDE.md` and `DETAILS.md` files, the root `AGENTS.md`, `README.md`, and
+  `CONTRIBUTING.md`, and the Markdown in `docs/` and its `business`, `guides`, `notes`, `specs`, and `tooling` folders.
+- **Out, on purpose**: `docs/i18n/**` (the i18n checks read it), `CHANGELOG.md` (compiled into the app and shown on the
+  site), website content, agent prompts, `docs/security.md` and `SECURITY.md` (Scorecard), docs in `apps/api-server` and
+  `apps/analytics-dashboard` (their filters have no docs exception), and `analytics/DETAILS.md` (`docs-with-readers`:
+  `analytics-event-catalog` compares it with the Rust code). A deletion, a rename, or an odd file mode takes a PR out
+  too: the website's trust source map names docs by path.
+- **What runs**: `scripts/check-docs.sh --ci`, which formats and link-checks the docs. `ci-coverage` rule 10 fails when
+  a check the light lane runs on every change reads a doc of the class and isn't in that script (or in
+  `docsOnlySkippedChecks`, with why a doc edit can't break it).
+- **Why it's safe to call it `CI OK` on a light run**: a light run holds back only the macOS and E2E lanes, and no file
+  of the class turns those on, so a land run would check exactly the same. `CI OK` runs `lane-markers verify`, which
+  reads the commit against its base again, re-decides the class, and wants `changes`' docs step to have passed
+  (`verifyDocsOnly`); a claim it can't confirm is red.
+- **Who gets it**: a person's PR from a branch of this repo. A fork's or a bot's takes the ordinary lanes. The class and
+  the scripts behind it are outside the class, so a PR that touches them runs everything.
+- **Why it's fast**: two jobs instead of four, and almost no setup. On a PR, `changes` checks out only `.github/`, the
+  lane-markers tool, and the root files, with no other file's contents (~1 s against ~11 s, five runners, 2026-12-21),
+  and so does `CI OK` on every event. A docs-only run then adds the Markdown (~2 s), and
+  `.github/actions/docs-check-tools` restores the built check runner and oxfmt from one ~25 MB cache entry. Links to
+  files the sparse checkout left out resolve through git's index (`ExistsInTree`).
+- **What's left** is GitHub's: about 7 s to give each of the two jobs a runner. When the account's 20 jobs are taken,
+  the run queues like any other.
+- **No label**: `pnpm land` opens such a PR without `claude-created` and asks for no land run (`scripts/land/DETAILS.md`
+  § Decision: a docs-only land skips the waits).
+
+## When GitHub loses a checkout
+
+`actions/checkout` tries its fetch three times within a minute. When GitHub's git side is down for longer, the job fails
+having checked nothing: all 25 lost checkouts among the last 200 red runs fell between 19:56 and 20:07 UTC on
+2026-12-18, most with `RPC failed` mid-pack (read 2026-12-22). So a retry has to wait minutes, and no step can share
+one: a local composite action needs a checkout first, and the self-repository form (`uses: $/.github/actions/x`)
+downloads the whole repo as an action, 11–13 s per job (three runs, 2026-12-21).
+
+- **While landing**, `pnpm land` re-runs the lost jobs itself after 2, then 8 minutes (`scripts/land/checkout.go`). It
+  finds them by the step name `Checkout code`, so every `actions/checkout` step in `ci.yml` and the lane files keeps it.
+- **Any other run** (`main`, the nightly, a milestone push) needs a `gh run rerun <id> --failed` by hand. Automating it
+  takes a `workflow_run` job with `actions: write`.
 
 ## Build caching
 
@@ -1112,6 +1165,8 @@ where every lane the change needs runs or skips as a verified marker (§ Lane ma
   and when its gate was `CI light` too, it went green in a minute beside the real light run's red one and read as the
   verdict (PR #1326, 2026-11-21). The title keeps the `Light: ` prefix, so `pnpm land` never waits on it, and the ETA
   skips it (`isLabelRun`).
+- **A docs-only PR is the exception**: its light run's gate is `CI OK`, since no lane was held back (§ The docs-only
+  fast path).
 - **`run-name` titles a light run `Light: <PR title>`** (other runs keep GitHub's default, which an empty `run-name`
   falls back to), so `pnpm land` waits only on land runs (`scripts/land/DETAILS.md` § Decision: ask for a land run). It
   mirrors the `mode` step; drift there can only make `land` wait on the wrong run, never land on one.

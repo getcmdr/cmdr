@@ -39,6 +39,9 @@ type verifyInput struct {
 //     with the very key this job recomputed from its own checkout, and that key's marker exists
 //     in a scope this run trusts, looked up again here.
 //
+// On a docs-only change every filter reads off, the light lane's included, and `verifyDocsOnly`
+// proves that claim.
+//
 // A full (`run_all`) run never skips a lane but those it names in `fullRunSkips`. Anything else
 // that skipped a lane whose inputs changed (a wiring slip, a skipped `needs` job, a plan that
 // lied) is red: that's a lane reported green for inputs it never tested.

@@ -137,11 +137,17 @@ jobs:
       i18n: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.i18n || 'false' }}
       changelog: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.changelog || 'false' }}
       light: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.light || 'false' }}
-      # A pull request runs Scorecard on the path filter or the content scan (`scorecard-scan`);
+      # A pull request whose every change is an inert doc (`delta` step): no lane runs, this job checks
+      # the docs itself (`docs-checks` step), and the gate is `CI OK` even on a light run, since a
+      # land run of it would check exactly the same. `CI OK` reads the commit again and reds a claim
+      # it can't confirm. `docs/tooling/ci.md` § The docs-only fast path.
+      docs-only: ${{ steps.delta.outputs.docs-only || 'false' }}
+      docs-checked: ${{ steps.docs-checks.outcome }}
+      # A pull request runs Scorecard on the path filter or the content scan (`delta`);
       # a push or dispatch that runs the light lane always runs it.
       scorecard:
         ${{ steps.verified.outputs.verified != 'true' && (steps.filter.outputs.scorecard == 'true' ||
-        steps.scorecard-scan.outputs.hit == 'true' || github.event_name != 'pull_request') && 'true' || 'false' }}
+        steps.delta.outputs.scorecard == 'true' || github.event_name != 'pull_request') && 'true' || 'false' }}
       website-changed: ${{ steps.filter.outputs.website }}
       playwright-image: ${{ steps.playwright-image.outputs.image }}
       # A full run: a `run_all` dispatch (the release gate) or the nightly schedule. Every lane
@@ -167,8 +173,18 @@ jobs:
       macos-runs-on: ${{ steps.macos-runner.outputs.runs-on }}
       macos-self-hosted: ${{ steps.macos-runner.outputs.self-hosted }}
     steps:
+      # On a pull request, only what this job reads: the workflows, the lane-markers tool, and the
+      # root files, without the other files' contents (~1 s against ~11 s for everything, five runners,
+      # 2026-12-21). Two commits, so `delta` can compare the merge with its base. Every other event
+      # checks out everything (an empty `sparse-checkout`): dorny diffs commits there, and the
+      # release gate reads more.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+          sparse-checkout: |
+            ${{ github.event_name == 'pull_request' && '.github' || '' }}
+            ${{ github.event_name == 'pull_request' && 'scripts/lane-markers' || '' }}
 
       # Light run or land run. A pull request runs light (every lane but macOS and E2E, gate `CI light`) until
       # `pnpm land` asks to land it by adding the `land` label; then that run, any re-run of it, and
@@ -293,6 +309,44 @@ jobs:
           fi
           echo "No green CI OK on $SHA or on the head of a PR it merged; running the lanes."
 
+      # The one tool this job runs, from the cache when its sources are unchanged.
+      - name: Get the lane-markers tool
+        uses: ./.github/actions/lane-markers-tool
+
+      # What the PR itself changes, read from the merge commit against its base. Two answers:
+      # - `docs-only`: nothing but inert docs (`beyond-docs` below), in a person's PR from a branch of
+      #   this repo. A fork's or a bot's PR never is.
+      # - `scorecard`: Scorecard's Binary-Artifacts and Pinned-Dependencies (shell half) read EVERY
+      #   file, by content: a binary by magic bytes or extension, a shell script by extension or
+      #   shebang. No path filter can see that, so this looks at the changed files. The path-based
+      #   half is the `scorecard` filter. Here, not in the light lane, so the hosted job that runs
+      #   Scorecard gets one final answer as its gate.
+      # Any trouble reading the change means the ordinary lanes, Scorecard included.
+      - name: Look at what the PR changes
+        id: delta
+        if: github.event_name == 'pull_request' && steps.verified.outputs.verified != 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: >-
+          ./scripts/lane-markers/lane-markers delta -event "$EVENT" -ref "$REF" -repo "$REPO" -head-repo "$HEAD_REPO"
+          -author-type "$AUTHOR_TYPE" -author "$AUTHOR"
+
+      # Before the rest, so a broken doc stops the run at once. The docs, plus the few files the
+      # checks compare them with (~2 s).
+      - name: Get the docs and what checks them
+        if: steps.delta.outputs.docs-only == 'true'
+        uses: ./.github/actions/docs-check-tools
+
+      - name: Check the docs
+        id: docs-checks
+        if: steps.delta.outputs.docs-only == 'true'
+        run: ./scripts/check-docs.sh --ci
+
       # Filter design rules (`ci-coverage` validates the non-glob paths exist and enforces the
       # lane-file and gated-check rules below; `docs/tooling/ci.md` § Change detection):
       # - A filter must cover every path its job's checks read, not just the obvious app dir.
@@ -323,9 +377,10 @@ jobs:
       #   run in the light lane on every change. Other `.md` files stay in: the agent prompts
       #   (`src-tauri/src/agent/prompts/*.md`) and `CHANGELOG.md` compile into the app.
       # Not on the nightly schedule: a full run reads no filter, and a schedule has no change to
-      # compare against.
+      # compare against. Nor on a docs-only change: it turns on no lane's filter but the light
+      # lane's catch-all, so with no answer from here every lane skips.
       - name: Detect file changes
-        if: github.event_name != 'schedule'
+        if: github.event_name != 'schedule' && steps.delta.outputs.docs-only != 'true'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
@@ -723,6 +778,31 @@ jobs:
             # lengths), so any change runs it, and its lane marker hashes every tracked file.
             light:
               - '**'
+            # The docs-only class, from the outside: every path but the docs listed here, so a path
+            # nobody listed is never a doc. A PR is docs-only when nothing it changes matches this
+            # filter or any lane's (`docsOnly` in `scripts/lane-markers/delta.go`; no job reads this
+            # output). List only `.md` files that nothing embeds, compiles, serves, or tests, and
+            # whose every check `scripts/check-docs.sh` runs (`ci-coverage` rule 10 holds the two
+            # together). Left out on purpose: `docs/i18n/**` (the i18n checks read it),
+            # `CHANGELOG.md` (compiled into the app), `CLA.md`, website content, agent prompts,
+            # and every other `.md`.
+            beyond-docs:
+              - '**'
+              - '!**/CLAUDE.md'
+              - '!**/DETAILS.md'
+              - '!AGENTS.md'
+              - '!CONTRIBUTING.md'
+              - '!README.md'
+              - '!docs/*.md'
+              - '!docs/business/**/*.md'
+              - '!docs/guides/**/*.md'
+              - '!docs/notes/**/*.md'
+              - '!docs/specs/**/*.md'
+              - '!docs/tooling/**/*.md'
+            # Docs of those kinds that a check outside `scripts/check-docs.sh` reads, which takes
+            # them out of the class. `analytics-event-catalog` compares this one with the Rust code.
+            docs-with-readers:
+              - 'apps/desktop/src-tauri/src/analytics/DETAILS.md'
             # The paths OpenSSF Scorecard's file-based checks read (scorecard v5.5.0, `checks/raw/`),
             # minus the content-based half the light lane looks for itself:
             # - `.github/**`: Dangerous-Workflow, SAST, and Token-Permissions read
@@ -784,62 +864,6 @@ jobs:
               - 'scripts/check/checks/webdav_ports.go'
               - '.mise.toml'
 
-      # Scorecard's Binary-Artifacts and Pinned-Dependencies (shell half) read EVERY file, by
-      # content: a binary by magic bytes or extension, a shell script by extension or shebang
-      # (scorecard v5.5.0, `checks/raw/binary_artifact.go` and `shell_download_validate.go`).
-      # No path filter can see that, so this looks at the PR's files themselves (this checkout is
-      # the tree the PR runs). The path-based half is the `scorecard` filter above. Here, not in
-      # the light lane, so the hosted job that runs Scorecard gets one final answer as its gate.
-      # A failed lookup runs Scorecard, never skips it.
-      - name: Look for changed binaries and shell scripts
-        id: scorecard-scan
-        if: github.event_name == 'pull_request' && steps.filter.outputs.scorecard != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          files="$RUNNER_TEMP/pr-files.tsv"
-          if ! gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
-            --jq '.[] | [.status, .filename, (.previous_filename // "")] | @tsv' >"$files"; then
-            echo "::warning::Couldn't list PR #$PR's files; running Scorecard."
-            echo "hit=true" >>"$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # The API lists at most 3,000 files, so a list that long may be missing the one that matters.
-          if [[ "$(wc -l <"$files")" -ge 3000 ]]; then
-            echo "PR #$PR changes 3,000+ files; running Scorecard."
-            echo "hit=true" >>"$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # Scorecard's binary extensions and the shells it parses, so a deleted or renamed-away
-          # one counts too (it can make an accepted finding stale, which fails in CI).
-          binary_ext='crx|deb|dex|dey|elf|o|a|so|macho|iso|class|jar|bundle|dylib|lib|msi|dll|drv|efi|exe|ocx|pyc|pyo|par|rpm|wasm|whl'
-          shell_ext='sh|bash|mksh|ksh|zsh|ash|dash'
-          reason() {
-            local path="$1" exists="$2" lower="${1,,}"
-            if [[ "$lower" =~ \.($binary_ext)$ ]]; then echo "a binary extension"; return; fi
-            if [[ "$lower" =~ \.($shell_ext)$ ]]; then echo "a shell extension"; return; fi
-            if [[ "$lower" == *dockerfile* || "$lower" == .github/* ]]; then echo "a Dockerfile or workflow path"; return; fi
-            [[ "$exists" == yes && -f "$path" && ! -L "$path" ]] || return 0
-            if [[ "$(head -c 2 "$path")" == '#!' ]]; then echo "a shebang"; return; fi
-            # A NUL in the first 1,024 bytes, the window Scorecard reads: every magic-byte type it flags has one.
-            local head_bytes; head_bytes=$(head -c 1024 "$path" | wc -c)
-            if [[ "$(head -c 1024 "$path" | tr -d '\000' | wc -c)" -lt "$head_bytes" ]]; then echo "binary content"; fi
-          }
-          while IFS=$'\t' read -r status path previous; do
-            exists=yes
-            [[ "$status" == removed ]] && exists=no
-            why=$(reason "$path" "$exists")
-            if [[ -z "$why" && -n "$previous" ]]; then why=$(reason "$previous" no); path="$previous"; fi
-            if [[ -n "$why" ]]; then
-              echo "$path has $why, which Scorecard's file checks read; running Scorecard."
-              echo "hit=true" >>"$GITHUB_OUTPUT"
-              exit 0
-            fi
-          done <"$files"
-          echo "No changed file is a binary, a shell script, a Dockerfile, or a workflow; Scorecard skips."
-
       # The release gate runs the Windows lanes only when this version's release ships Windows.
       # `ShippedOSes` (`scripts/release-assets/manifest/shipping.go`) is the one switch, read here
       # through the same manifest the release pipeline's plan reads, for the version the release
@@ -871,10 +895,6 @@ jobs:
           esac
           echo "lanes=$lanes" >>"$GITHUB_OUTPUT"
 
-      # The one tool this job runs, from the cache when its sources are unchanged.
-      - name: Get the lane-markers tool
-        uses: ./.github/actions/lane-markers-tool
-
       # Every lane's input hash, and whether a trusted run already passed exactly those inputs
       # (`scripts/lane-markers/DETAILS.md`). Every event, since the lanes' `if:` reads this output;
       # only a pull request trusts markers, so a push, a dispatch, and `run_all` plan "run" for
@@ -892,16 +912,18 @@ jobs:
           AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           RUN_ALL: ${{ inputs.run_all == true || github.event_name == 'schedule' }}
+          DOCS_ONLY: ${{ steps.delta.outputs.docs-only == 'true' }}
           ATTEST:
             ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.verified.outputs.verified ==
             'true' }}
         run: >-
           ./scripts/lane-markers/lane-markers plan -event "$EVENT" -ref "$REF" -repo "$REPO" -head-repo "$HEAD_REPO"
-          -run-all="$RUN_ALL" -author-type "$AUTHOR_TYPE" -author "$AUTHOR" -attest="$ATTEST"
+          -run-all="$RUN_ALL" -author-type "$AUTHOR_TYPE" -author "$AUTHOR" -attest="$ATTEST" -docs-only="$DOCS_ONLY"
 
       # Marks each marker the plan trusted in `main`'s scope or this PR's own as used, so LRU
       # eviction takes it last before `CI OK` looks it up again (#1368; the action says why).
       - name: Touch the trusted lane markers
+        if: steps.delta.outputs.docs-only != 'true'
         uses: ./.github/actions/touch-lane-markers
         with:
           keys: ${{ steps.lanes.outputs.verified-keys }}
@@ -911,6 +933,7 @@ jobs:
       # markers, and a same-repo PR keeps a copy of one it verified from another PR (the action
       # says why).
       - name: Copy trusted lane markers into this run's scope
+        if: steps.delta.outputs.docs-only != 'true'
         uses: ./.github/actions/attest-lane-markers
         with:
           keys: ${{ steps.lanes.outputs.attest-keys }}
@@ -969,6 +992,7 @@ jobs:
             'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
             github.event.pull_request.user.type != 'Bot') }}
           FULL: ${{ inputs.run_all == true || github.event_name == 'schedule' }}
+          DOCS_ONLY: ${{ steps.delta.outputs.docs-only }}
         run: |
           pick() {
             echo "runs-on=$1" >>"$GITHUB_OUTPUT"
@@ -976,6 +1000,10 @@ jobs:
             echo "macOS lane runner: $1. $3"
           }
           hosted='"macos-26"'
+          if [[ "$DOCS_ONLY" == "true" ]]; then
+            pick "$hosted" false "A docs-only change runs no macOS lane, so there's nothing to look up."
+            exit 0
+          fi
           if [[ "$TRUSTED" != "true" ]]; then
             pick "$hosted" false "Not a trusted run (a fork or bot PR, or another trigger)."
             exit 0
@@ -1279,7 +1307,8 @@ jobs:
   # Everything without Rust or a browser, on one runner: repo hygiene on every change (the `light`
   # filter matches every path), and the Go checks, the API server, the dashboard, and the three
   # slow hygiene checks per filter. It skips on an already-verified push or PR, on a PR that
-  # changes no file (a `-record` commit: its file list is empty, so `light` is off), and when a
+  # changes no file (a `-record` commit: its file list is empty, so `light` is off), on a docs-only
+  # PR (`changes` checks the docs itself), and when a
   # trusted run already passed this exact tree (its lane marker, so a land run after a green light
   # run on the same tree skips it). `docs/tooling/ci.md` § The light lane.
   light:
@@ -1400,7 +1429,8 @@ jobs:
   #   and that run checks this code too. Any failed lookup keeps it red.
   # - Its name is `CI OK` only on a land run (`changes`' `mode`; every non-PR event is one). A
   #   light run skipped the macOS and E2E lanes because nobody asked to land, so its gate is `CI light`:
-  #   green when the lanes that ran passed, and never the check `main` requires. A failed
+  #   green when the lanes that ran passed, and never the check `main` requires. A docs-only PR is
+  #   `CI OK` on either: no lane was held back, so nothing is left for a land run to check. A failed
   #   `changes` on a pull request names it `CI light` too, red either way. A run some other
   #   label started checks nothing, so its gate is `CI label only`: a green `CI light` there
   #   sat beside a red real light run and read as the verdict (PR #1326). The name is never
@@ -1408,8 +1438,9 @@ jobs:
   # `docs/tooling/ci.md` § Branch protection.
   ci-ok:
     name:
-      ${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true') && 'CI OK' ||
-      needs.changes.outputs.ignored == 'true' && 'CI label only' || 'CI light' }}
+      ${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true' ||
+      needs.changes.outputs.docs-only == 'true') && 'CI OK' || needs.changes.outputs.ignored == 'true' && 'CI label
+      only' || 'CI light' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs:
@@ -1469,6 +1500,8 @@ jobs:
           echo "All jobs passed or were skipped by change detection"
           if [[ "$(jq -r '.changes.outputs.ignored' <<<"$NEEDS")" == "true" ]]; then
             echo "A run another label started: it checks nothing, so this gate is 'CI label only'. Judge the PR by its light or land run."
+          elif [[ "$(jq -r '.changes.outputs."docs-only"' <<<"$NEEDS")" == "true" ]]; then
+            echo "A docs-only change: 'Detect changes' checked the docs, and the last step here confirms nothing else changed."
           elif [[ "$EVENT" == "pull_request" && "$(jq -r '.changes.outputs.land' <<<"$NEEDS")" != "true" ]]; then
             echo "A light run: the macOS lane and Linux E2E wait for 'pnpm land', so this gate is 'CI light', never the 'CI OK' main requires."
           fi
@@ -1583,9 +1616,16 @@ jobs:
       # filter was on: it must be a marker skip the plan made, with the key this job recomputes
       # from its own checkout, and that marker must still sit in a trusted scope, listed again
       # here. Anything else (a wiring slip, a skipped prerequisite, a plan that lied) is red.
-      # `scripts/lane-markers/DETAILS.md` § Trust argument.
+      # `scripts/lane-markers/DETAILS.md` § Trust argument. It reads the commit's tree (every file's
+      # ID) and the workflows' contents, so it fetches only those, and the base commit for a docs-only
+      # claim.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          sparse-checkout: |
+            .github
+            scripts/lane-markers
 
       - name: Get the lane-markers tool
         uses: ./.github/actions/lane-markers-tool
