@@ -32,7 +32,10 @@ async fn share_holding(names: &[&str]) -> String {
             .await
             .unwrap();
     }
-    get_volume_manager().register(&id, Arc::new(volume) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&id),
+        Arc::new(volume) as Arc<dyn Volume>,
+    );
     id
 }
 

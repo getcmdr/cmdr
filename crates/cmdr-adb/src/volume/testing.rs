@@ -47,11 +47,11 @@ pub fn detached_volume() -> AdbVolume {
         paths,
         inner: Arc::new(AdbVolumeInner {
             connection: cmdr_fs::volume::ConnectionReporter::new(
-                &adb_volume_id(FIXTURE_SERIAL),
+                &adb_volume_id(FIXTURE_SERIAL).into_unswept(),
                 &host,
                 ConnectionState::Connected,
             ),
-            volume_id: adb_volume_id(FIXTURE_SERIAL),
+            volume_id: adb_volume_id(FIXTURE_SERIAL).into_unswept(),
             serial: FIXTURE_SERIAL.to_string(),
             endpoint: AdbEndpoint::at(std::net::SocketAddr::from(([127, 0, 0, 1], 1))),
             features: DeviceFeatures::all(),

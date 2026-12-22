@@ -1,7 +1,8 @@
 //! Test isolation for the process-global `VolumeManager`.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use cmdr_fs::volume::Retirement;
+use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::{Retirement, VolumeId};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -30,7 +31,7 @@ use cmdr_fs::entry::FileEntry;
 /// Keep the guard on the stack (`let _root = …`, never `let _ = …`): a `_`
 /// binding drops immediately and the registration is gone before the test runs.
 pub(crate) struct TestVolumeRegistration {
-    volume_id: String,
+    volume_id: VolumeId,
     previous: Option<Arc<dyn Volume>>,
 }
 
@@ -41,12 +42,10 @@ impl TestVolumeRegistration {
     /// the whole point of the guard, and `register` keeps the incumbent there.
     pub(crate) fn install(volume_id: &str, volume: Arc<dyn Volume>) -> Self {
         let manager = get_volume_manager();
-        let previous = manager.get(volume_id);
-        manager.force_register(volume_id, volume);
-        Self {
-            volume_id: volume_id.to_string(),
-            previous,
-        }
+        let volume_id = test_volume_id(volume_id);
+        let previous = manager.get(volume_id.as_str());
+        manager.force_register(&volume_id, volume);
+        Self { volume_id, previous }
     }
 }
 
@@ -58,7 +57,7 @@ impl Drop for TestVolumeRegistration {
             // has to be unconditional, and `register` keeps the incumbent when
             // the two volumes have different roots.
             Some(previous) => manager.force_register(&self.volume_id, previous),
-            None => manager.unregister(&self.volume_id),
+            None => manager.unregister(self.volume_id.as_str()),
         }
     }
 }

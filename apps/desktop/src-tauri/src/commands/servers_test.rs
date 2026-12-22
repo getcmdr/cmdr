@@ -125,7 +125,7 @@ fn pinning_a_place_round_trips_and_republishes_the_volume_list() {
     let _recorder = crate::volume_broadcast::recorder_test_lock();
     let host = "192.0.2.36";
     sftp_known_servers::remember(sftp_entry(host, true));
-    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
+    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept();
     let pinned_now = || {
         sftp_known_servers::all()
             .into_iter()
@@ -163,7 +163,7 @@ fn switching_reconnect_automatically_on_an_sftp_place_round_trips_through_the_li
     let _recorder = crate::volume_broadcast::recorder_test_lock();
     let host = "192.0.2.71";
     sftp_known_servers::remember(sftp_entry(host, false));
-    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
+    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept();
     let listed = || find(&saved_servers_of(Vec::new()), &format!("{host} over ssh")).clone();
     assert_eq!(listed().auto_reconnect, Some(true));
 
@@ -186,7 +186,7 @@ fn switching_reconnect_automatically_on_a_webdav_place_round_trips_through_the_l
     let _recorder = crate::volume_broadcast::recorder_test_lock();
     let host = "192.0.2.72";
     webdav_known_servers::remember(webdav_entry(host, true));
-    let volume_id = cmdr_fs::volume::webdav_volume_id(host, 8080, "test_user_1");
+    let volume_id = cmdr_fs::volume::webdav_volume_id(host, 8080, "test_user_1").into_unswept();
     let listed = || find(&saved_servers_of(Vec::new()), &format!("{host} over dav")).clone();
 
     assert!(set_place_auto_reconnect_inner(&volume_id, false));
@@ -227,11 +227,11 @@ async fn connecting_a_place_nothing_saved_is_a_typed_refusal() {
 async fn connecting_a_place_that_is_already_registered_is_refused() {
     let host = "192.0.2.37";
     sftp_known_servers::remember(sftp_entry(host, true));
-    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
+    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept();
 
     let manager = crate::file_system::volume::manager::get_volume_manager();
     manager.register(
-        &volume_id,
+        &cmdr_fs::testing::test_volume_id(&volume_id),
         std::sync::Arc::new(cmdr_fs::volume::InMemoryVolume::new("stand-in")),
     );
 
@@ -261,7 +261,7 @@ async fn forgetting_a_server_tells_the_panes_before_it_takes_the_row_away() {
     let _recorder = crate::volume_broadcast::recorder_test_lock();
     let host = "192.0.2.74";
     sftp_known_servers::remember(sftp_entry(host, true));
-    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
+    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept();
 
     let before = crate::volume_broadcast::volumes_changed_requests();
     assert!(forget_server(volume_id.clone()).await, "the entry was there");
@@ -293,7 +293,7 @@ async fn forgetting_a_server_frees_its_picker_letter() {
     let _recorder = crate::volume_broadcast::recorder_test_lock();
     let host = "192.0.2.75";
     sftp_known_servers::remember(sftp_entry(host, true));
-    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
+    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept();
     crate::favorites::store::set_volume_shortcut(&volume_id, Some("Q"));
     assert_eq!(
         crate::favorites::store::row_shortcuts()
@@ -341,7 +341,7 @@ async fn disconnecting_a_connected_place_tells_the_panes_and_keeps_it_saved() {
     let _recorder = crate::volume_broadcast::recorder_test_lock();
     let host = "192.0.2.73";
     sftp_known_servers::remember(sftp_entry(host, true));
-    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
+    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept();
     // A real `SftpVolume` with no session behind it: the wiring downcasts to the
     // concrete type, so an `InMemoryVolume` stand-in would have nothing to drop.
     let volume = cmdr_sftp::volume::testing::offline_volume(
@@ -351,7 +351,10 @@ async fn disconnecting_a_connected_place_tells_the_panes_and_keeps_it_saved() {
         cmdr_fs::volume::host::VolumeHost::detached(),
     );
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    manager.register(&volume_id, std::sync::Arc::new(volume));
+    manager.register(
+        &cmdr_fs::testing::test_volume_id(&volume_id),
+        std::sync::Arc::new(volume),
+    );
 
     assert!(disconnect_place(volume_id.clone()).await, "there was a session to drop");
 
@@ -376,7 +379,7 @@ async fn disconnecting_a_place_that_has_no_session_announces_nothing() {
     let _recorder = crate::volume_broadcast::recorder_test_lock();
     let host = "192.0.2.75";
     sftp_known_servers::remember(sftp_entry(host, true));
-    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
+    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept();
 
     let before = crate::volume_broadcast::last_volume_gone();
     assert!(

@@ -139,7 +139,7 @@ async fn webdav_integration_a_refused_password_registers_and_remembers_nothing()
         "a wrong password is a rejection, which is what tells the sheet to say so"
     );
 
-    let volume_id = cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &params.username);
+    let volume_id = cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &params.username).into_unswept();
     assert!(
         crate::file_system::volume::manager::get_volume_manager()
             .get(&volume_id)
@@ -321,7 +321,7 @@ async fn a_connect_that_ends_takes_its_attempt_entry_with_it_and_registers_nothi
     const ATTEMPT: &str = "webdav-a-connect-that-ends";
     let base_url = url::Url::parse("https://192.0.2.1/dav/").expect("a literal");
     let params = WebdavConnectionParams::new(base_url.clone(), "nobody", "/");
-    let volume_id = cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &params.username);
+    let volume_id = cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &params.username).into_unswept();
 
     let outcome = tokio::time::timeout(
         Duration::from_secs(15),

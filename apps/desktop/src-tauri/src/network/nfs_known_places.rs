@@ -147,7 +147,7 @@ impl KnownNfsServer {
 /// whether or not that export is saved. The S3 store's account id, for the same
 /// reason.
 pub fn server_id(server: &NfsServer) -> String {
-    cmdr_fs::volume::nfs_volume_id(&server.host, server.identity_port(), "/")
+    cmdr_fs::volume::nfs_volume_id(&server.host, server.identity_port(), "/").into_unswept()
 }
 
 fn reconnects_automatically() -> bool {
@@ -216,11 +216,7 @@ pub fn find(volume_id: &str) -> Option<KnownNfsPlace> {
 /// miss only opens the add sheet.
 pub fn saved_place_for_mount(mounted: &cmdr_fs::volume::friendly_error::NfsMountSource) -> Option<KnownNfsPlace> {
     let server = NfsServer::new(&mounted.host, None);
-    find(&cmdr_fs::volume::nfs_volume_id(
-        &server.host,
-        server.identity_port(),
-        &mounted.export,
-    ))
+    find(&cmdr_fs::volume::nfs_volume_id(&server.host, server.identity_port(), &mounted.export).into_unswept())
 }
 
 /// The name a person gave the server `place` is on, or empty when nobody did.

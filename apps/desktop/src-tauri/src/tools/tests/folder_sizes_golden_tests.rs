@@ -48,7 +48,7 @@ fn scratch(label: &str) -> (TestDir, String) {
     #[cfg(unix)]
     std::os::unix::fs::symlink(dir.join("docs"), dir.join("current")).expect("a link");
     crate::file_system::volume::manager::get_volume_manager().register(
-        VOLUME_ID,
+        &cmdr_fs::testing::test_volume_id(VOLUME_ID),
         std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(
             "Golden folder",
             &*dir,

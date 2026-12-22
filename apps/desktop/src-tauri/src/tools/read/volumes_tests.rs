@@ -180,7 +180,7 @@ fn a_live_volume_never_borrows_an_offline_date() {
 #[test]
 fn a_server_row_has_its_scheme_root() {
     let root = cmdr_fs::volume::sftp_app_root("testnas.local", 22, "test_user_1");
-    let id = cmdr_fs::volume::sftp_volume_id("testnas.local", 22, "test_user_1");
+    let id = cmdr_fs::volume::sftp_volume_id("testnas.local", 22, "test_user_1").into_unswept();
     let mut row = summary(&id, VolumeKind::Sftp, Some("off"), Some("saved"));
     row.mount_path = None;
     let json = wire(&map(&[row], &facts(vec![fact(&id, VolumeKind::Sftp, &root, false)])).volumes[0]);

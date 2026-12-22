@@ -121,7 +121,7 @@ async fn main() {
     };
     let port: u16 = port.parse().expect("a port");
     let params = SmbConnectionParams::new(host, share, port, None, None);
-    let id = cmdr_fs::volume::smb_volume_id(host, port, share);
+    let id = cmdr_fs::volume::smb_volume_id(host, port, share).into_unswept();
     let volume = connect_smb_volume(
         share,
         MountAnchor::at_share_root("/Volumes/bench"),

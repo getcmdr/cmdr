@@ -257,7 +257,10 @@ mod tests {
         let parent = Arc::new(InMemoryVolume::new("Remote"));
         parent.create_file(path, bytes).await.expect("seed the exe");
         let manager = VolumeManager::new();
-        manager.register("root", Arc::clone(&parent) as Arc<dyn Volume>);
+        manager.register(
+            &cmdr_fs::testing::test_volume_id("root"),
+            Arc::clone(&parent) as Arc<dyn Volume>,
+        );
         (parent, manager)
     }
 

@@ -55,7 +55,7 @@ fn dest_drive(tag: &str) -> (tempfile::TempDir, PathBuf, String, Arc<dyn Volume>
     let root = std::fs::canonicalize(dir.path()).expect("canonical tempdir");
     let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Dest", &root, crate::volume_host::host()));
     let id = cmdr_fs::testing::unique_test_id(tag);
-    get_volume_manager().register(&id, Arc::clone(&volume));
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&id), Arc::clone(&volume));
     (dir, root, id, volume)
 }
 

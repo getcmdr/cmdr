@@ -31,9 +31,9 @@ pub(crate) fn volume_id_for_mount(mount_path: &str) -> String {
     // A GVFS share folder (its name carries server, port, and share) or a CIFS mount
     // (`/proc/mounts` records the source as `//server[:port]/share`).
     if let Some(info) = get_smb_mount_info(mount_path) {
-        return smb_volume_id(&info.server, info.port, &info.share);
+        return smb_volume_id(&info.server, info.port, &info.share).into_unswept();
     }
-    local_volume_id(volume_uuid_for_mount(mount_path).as_deref(), mount_path)
+    local_volume_id(volume_uuid_for_mount(mount_path).as_deref(), mount_path).into_unswept()
 }
 
 /// The filesystem UUID backing `mount_path`, by matching its `/proc/mounts`
@@ -68,11 +68,14 @@ mod tests {
 
     #[test]
     fn path_ids_separate_confusable_mount_points() {
-        assert_eq!(path_volume_id("/"), "root");
-        assert_ne!(path_volume_id("/mnt/data"), path_volume_id("/mnt/Data"));
+        assert_eq!(path_volume_id("/").into_unswept(), "root");
         assert_ne!(
-            path_volume_id("/run/media/user/My-Drive"),
-            path_volume_id("/run/media/user/My Drive")
+            path_volume_id("/mnt/data").into_unswept(),
+            path_volume_id("/mnt/Data").into_unswept()
+        );
+        assert_ne!(
+            path_volume_id("/run/media/user/My-Drive").into_unswept(),
+            path_volume_id("/run/media/user/My Drive").into_unswept()
         );
     }
 
@@ -84,8 +87,8 @@ mod tests {
         let gvfs = "/run/user/1000/gvfs";
         let on_445 = volume_id_for_mount(&format!("{gvfs}/smb-share:server=localhost,share=public"));
         let on_11480 = volume_id_for_mount(&format!("{gvfs}/smb-share:port=11480,server=localhost,share=public"));
-        assert_eq!(on_445, smb_volume_id("localhost", 445, "public"));
-        assert_eq!(on_11480, smb_volume_id("localhost", 11480, "public"));
+        assert_eq!(on_445, smb_volume_id("localhost", 445, "public").into_unswept());
+        assert_eq!(on_11480, smb_volume_id("localhost", 11480, "public").into_unswept());
         assert_ne!(on_445, on_11480);
     }
 

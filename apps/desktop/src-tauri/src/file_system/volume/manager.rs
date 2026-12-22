@@ -8,6 +8,7 @@ use super::Volume;
 use crate::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
@@ -57,16 +58,16 @@ pub(crate) mod test_support;
 /// An entry is a [`Registration`]: the volume plus EVERY mount root known to
 /// carry its ID, one of which is active (`volume.root()`). See `roots.rs`.
 pub struct VolumeManager {
-    volumes: RwLock<HashMap<String, Registration>>,
-    default_volume_id: RwLock<Option<String>>,
+    volumes: RwLock<HashMap<VolumeId, Registration>>,
+    default_volume_id: RwLock<Option<VolumeId>>,
     /// Registration recency of the on-demand `ArchiveVolume`s (front = oldest).
     /// A value store: recovering on poison is safe (a lost reorder at worst
     /// evicts slightly early). See [`routing::touch_routed_lru`].
-    archive_lru: Mutex<VecDeque<String>>,
+    archive_lru: Mutex<VecDeque<VolumeId>>,
     /// The same, for the on-demand `GitPortalVolume`s. Separate from the
     /// archive LRU on purpose: browsing a folder full of zips must not evict
     /// the portal of the repo the other pane is sitting in.
-    git_portal_lru: Mutex<VecDeque<String>>,
+    git_portal_lru: Mutex<VecDeque<VolumeId>>,
     /// The on-demand `ResticVolume`s: their recency, and the parent each was
     /// minted over. Separate from the other two LRUs for the same reason.
     restic_routes: Mutex<restic_routing::ResticRoutes>,
@@ -77,7 +78,7 @@ pub struct VolumeManager {
     /// provably one disk: a cloned disk, a double mount, a btrfs subvolume, a bind mount.
     /// Never cleared while the app runs, even once a root leaves. See
     /// [`Self::has_shared_identity`].
-    shared_ids: RwLock<HashSet<String>>,
+    shared_ids: RwLock<HashSet<VolumeId>>,
     /// Who wants to hear that an id turned out shared. See [`Self::on_identity_conflict`].
     conflict_listeners: RwLock<Vec<VolumeArrivalListener>>,
     /// The disk the archive and git routes ask when the path's text can't
@@ -140,7 +141,7 @@ const ROOT_RECORDED_RESOLUTION: &str =
 /// here can tell the two apart, so this stays a warning that names both. The one
 /// exception is [`identity_conflict_level`]'s nested case, which can only be a
 /// double mount.
-fn report_identity_conflict(id: &str, existing: &Arc<dyn Volume>, incoming: &Arc<dyn Volume>, resolution: &str) {
+fn report_identity_conflict(id: &VolumeId, existing: &Arc<dyn Volume>, incoming: &Arc<dyn Volume>, resolution: &str) {
     let (existing, incoming) = (existing.root(), incoming.root());
     if !is_identity_conflict(existing, incoming) {
         return;
@@ -217,11 +218,11 @@ impl VolumeManager {
 
     /// Note `id` as shared, telling the listeners the first time. ❌ Never call this while
     /// holding the `volumes` lock.
-    fn note_identity_conflict(&self, id: &str) {
-        let first = self.shared_ids.write_ignore_poison().insert(id.to_string());
+    fn note_identity_conflict(&self, id: &VolumeId) {
+        let first = self.shared_ids.write_ignore_poison().insert(id.clone());
         if first {
             for listener in self.conflict_listeners.read_ignore_poison().iter() {
-                listener(id);
+                listener(id.as_str());
             }
         }
     }
@@ -261,6 +262,10 @@ impl VolumeManager {
 
     /// Registers a volume with the given ID.
     ///
+    /// Every way into the registry takes a [`VolumeId`], so a volume can only be
+    /// registered under an id the funnel minted. The lookups take text: they answer
+    /// for whatever a caller asks, and can only find what was registered.
+    ///
     /// Replacing the volume at the SAME root is routine, and this is how it's
     /// done: that's an OS-mounted SMB share being upgraded in place to a direct
     /// `smb2` session. An IDENTITY CONFLICT (a different root under an ID that's
@@ -268,19 +273,19 @@ impl VolumeManager {
     /// deciding where a doubly-mounted filesystem is rooted. Discovery collapses
     /// those mounts before they get here (`volumes::mounts::collapse_by_volume_id`);
     /// this is the registry's own guard, and it stays loud either way.
-    pub fn register(&self, id: &str, volume: Arc<dyn Volume>) {
+    pub fn register(&self, id: &VolumeId, volume: Arc<dyn Volume>) {
         if self.register_locked(id, volume) {
             self.note_identity_conflict(id);
         }
         // Outside the `volumes` guard, and unconditional: every arm above leaves
         // a usable volume serving `id`, whether it's the newcomer or a kept
         // incumbent.
-        self.announce_arrival(id);
+        self.announce_arrival(id.as_str());
     }
 
     /// [`register`](Self::register)'s body, so the announcements happen after the
     /// `volumes` guard is gone. `true` on an identity conflict.
-    fn register_locked(&self, id: &str, volume: Arc<dyn Volume>) -> bool {
+    fn register_locked(&self, id: &VolumeId, volume: Arc<dyn Volume>) -> bool {
         let mut volumes = self.volumes.write_ignore_poison();
         if let Some(existing) = volumes.get_mut(id) {
             report_identity_conflict(id, &existing.volume, &volume, ROOT_RECORDED_RESOLUTION);
@@ -291,7 +296,7 @@ impl VolumeManager {
             existing.replace_volume(volume);
             return false;
         }
-        volumes.insert(id.to_string(), Registration::new(volume));
+        volumes.insert(id.clone(), Registration::new(volume));
         false
     }
 
@@ -305,11 +310,11 @@ impl VolumeManager {
     ///
     /// [`register`]: Self::register
     #[cfg(test)]
-    pub(crate) fn force_register(&self, id: &str, volume: Arc<dyn Volume>) {
+    pub(crate) fn force_register(&self, id: &VolumeId, volume: Arc<dyn Volume>) {
         self.volumes
             .write_ignore_poison()
-            .insert(id.to_string(), Registration::new(volume));
-        self.announce_arrival(id);
+            .insert(id.clone(), Registration::new(volume));
+        self.announce_arrival(id.as_str());
     }
 
     /// Whether [`register`] would REFUSE a volume rooted at `root` under `id`,
@@ -337,9 +342,9 @@ impl VolumeManager {
     /// This is the mount watcher's entry point, so a second mount of an
     /// already-registered filesystem arrives here: the incumbent keeps the ID
     /// and the new mount point is recorded as a fallback root.
-    pub fn register_if_absent(&self, id: &str, volume: Arc<dyn Volume>) -> bool {
+    pub fn register_if_absent(&self, id: &VolumeId, volume: Arc<dyn Volume>) -> bool {
         use std::collections::hash_map::Entry;
-        let (registered, conflict) = match self.volumes.write_ignore_poison().entry(id.to_string()) {
+        let (registered, conflict) = match self.volumes.write_ignore_poison().entry(id.clone()) {
             Entry::Occupied(mut existing) => {
                 let entry = existing.get_mut();
                 report_identity_conflict(id, &entry.volume, &volume, ROOT_RECORDED_RESOLUTION);
@@ -356,7 +361,7 @@ impl VolumeManager {
             self.note_identity_conflict(id);
         }
         if registered {
-            self.announce_arrival(id);
+            self.announce_arrival(id.as_str());
         }
         registered
     }
@@ -377,7 +382,11 @@ impl VolumeManager {
     fn clear_default_if(&self, id: &str) {
         // The read guard is a temporary of this statement, so it's released
         // before the write below asks for the same lock.
-        let is_default = self.default_volume_id.read_ignore_poison().as_deref() == Some(id);
+        let is_default = self
+            .default_volume_id
+            .read_ignore_poison()
+            .as_ref()
+            .is_some_and(|default| default.as_str() == id);
         if is_default {
             *self.default_volume_id.write_ignore_poison() = None;
         }
@@ -414,20 +423,23 @@ impl VolumeManager {
             .read_ignore_poison()
             .iter()
             .find(|(_, entry)| entry.knows_root(root))
-            .map(|(id, entry)| (id.clone(), Arc::clone(&entry.volume)))
+            .map(|(id, entry)| (id.clone().into_unswept(), Arc::clone(&entry.volume)))
     }
 
     /// Gets the default volume.
     #[cfg(test)]
     pub fn default_volume(&self) -> Option<Arc<dyn Volume>> {
         let default_id = self.default_volume_id.read_ignore_poison().clone()?;
-        self.get(&default_id)
+        self.get(default_id.as_str())
     }
 
     /// Gets the default volume ID.
     #[cfg(any(target_os = "macos", target_os = "windows", test))]
     pub fn default_volume_id(&self) -> Option<String> {
-        self.default_volume_id.read_ignore_poison().clone()
+        self.default_volume_id
+            .read_ignore_poison()
+            .clone()
+            .map(VolumeId::into_unswept)
     }
 
     /// Sets the default volume by ID.
@@ -435,11 +447,17 @@ impl VolumeManager {
     /// Returns true if the volume exists and was set as default.
     pub fn set_default(&self, id: &str) -> bool {
         // Verify the volume exists
-        if !self.volumes.read_ignore_poison().contains_key(id) {
+        let Some(id) = self.registered_id(id) else {
             return false;
-        }
-        *self.default_volume_id.write_ignore_poison() = Some(id.to_string());
+        };
+        *self.default_volume_id.write_ignore_poison() = Some(id);
         true
+    }
+
+    /// The id a volume is registered under, for the text a caller asked with.
+    fn registered_id(&self, id: &str) -> Option<VolumeId> {
+        let volumes = self.volumes.read_ignore_poison();
+        volumes.get_key_value(id).map(|(id, _)| id.clone())
     }
 
     /// Lists all registered volumes as (id, name) pairs.
@@ -447,7 +465,7 @@ impl VolumeManager {
         self.volumes
             .read_ignore_poison()
             .iter()
-            .map(|(id, entry)| (id.clone(), entry.volume.name().to_string()))
+            .map(|(id, entry)| (id.clone().into_unswept(), entry.volume.name().to_string()))
             .collect()
     }
 
@@ -463,7 +481,7 @@ impl VolumeManager {
         self.volumes
             .read_ignore_poison()
             .iter()
-            .map(|(id, entry)| (id.clone(), entry.volume.clone()))
+            .map(|(id, entry)| (id.clone().into_unswept(), entry.volume.clone()))
             .collect()
     }
 

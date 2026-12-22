@@ -45,7 +45,7 @@ const FIXTURE_NESTED: (&str, &[u8]) = ("in*ner.txt", b"nested\n");
 async fn make_unicode_volume() -> SmbVolume {
     let port = smb2::testing::unicode_port();
     let params = SmbConnectionParams::new("127.0.0.1", "public", port, None, None);
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public");
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public").into_unswept();
     connect_smb_volume(
         "public",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),

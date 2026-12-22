@@ -180,7 +180,7 @@ pub(super) struct Registered {
 impl Registered {
     pub(super) fn new(remote: &Arc<dyn Volume>, what: &str) -> Self {
         let id = format!("{what}-{}", uuid::Uuid::new_v4());
-        get_volume_manager().register(&id, Arc::clone(remote));
+        get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&id), Arc::clone(remote));
         Self { id }
     }
 

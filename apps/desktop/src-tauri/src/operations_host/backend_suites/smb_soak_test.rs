@@ -181,7 +181,7 @@ async fn make_docker_auth_volume() -> SmbVolume {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(10481);
-    let volume_id = smb_volume_id("127.0.0.1", port, "private");
+    let volume_id = smb_volume_id("127.0.0.1", port, "private").into_unswept();
     let params = SmbConnectionParams::new("127.0.0.1", "private", port, Some("testuser"), Some("testpass"));
     connect_smb_volume(
         "private",

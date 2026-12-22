@@ -57,9 +57,9 @@ pub(crate) fn smb_saved() -> ServerDraft {
 
 pub(crate) fn saved() -> SavedServers {
     // Real ids from the id funnel, so an add of the same address meets the saved one.
-    let sftp_id = cmdr_fs::volume::sftp_volume_id("build.lan", 22, "test_user_13");
-    let webdav_id = cmdr_fs::volume::webdav_volume_id("dav.example.com", 443, "test_user_1");
-    let nfs_id = cmdr_fs::volume::nfs_volume_id("files.lan", 2049, "/Public");
+    let sftp_id = cmdr_fs::volume::sftp_volume_id("build.lan", 22, "test_user_13").into_unswept();
+    let webdav_id = cmdr_fs::volume::webdav_volume_id("dav.example.com", 443, "test_user_1").into_unswept();
+    let nfs_id = cmdr_fs::volume::nfs_volume_id("files.lan", 2049, "/Public").into_unswept();
     let s3 = crate::network::s3_known_places::KnownS3Place {
         provider: S3ProviderChoice::Aws {
             region: "eu-west-1".into(),

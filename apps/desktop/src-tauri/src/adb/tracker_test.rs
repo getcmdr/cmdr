@@ -42,7 +42,7 @@ fn cached_state(serial: &str) -> Option<AdbDeviceState> {
 
 /// The readiness on the switcher's row for `serial`: `None` when there's no row.
 async fn row_readiness(serial: &str) -> Option<Option<DeviceReadiness>> {
-    let id = cmdr_fs::volume::adb_volume_id(serial);
+    let id = cmdr_fs::volume::adb_volume_id(serial).into_unswept();
     AdbDeviceProvider
         .entries()
         .await

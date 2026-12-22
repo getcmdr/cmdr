@@ -1,6 +1,7 @@
 //! `move_root`'s cells: a drive renamed while it's mounted.
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -19,7 +20,7 @@ const NEW: &str = "/Volumes/New";
 fn a_renamed_drive_keeps_its_id_at_its_new_root() {
     let manager = VolumeManager::new();
     let (volume, is_retired) = RetiringVolume::at(OLD);
-    manager.register(ID, volume as Arc<dyn Volume>);
+    manager.register(&test_volume_id(ID), volume as Arc<dyn Volume>);
 
     assert_eq!(
         manager.move_root(Path::new(OLD), Path::new(NEW)),
@@ -46,8 +47,11 @@ fn a_renamed_drive_keeps_its_id_at_its_new_root() {
 fn a_renamed_sibling_root_moves_in_the_set_only() {
     let manager = VolumeManager::new();
     let (volume, _) = RetiringVolume::at("/Volumes/Active");
-    manager.register(ID, volume as Arc<dyn Volume>);
-    manager.register(ID, Arc::new(InMemoryVolume::new("Spare").with_root(OLD)));
+    manager.register(&test_volume_id(ID), volume as Arc<dyn Volume>);
+    manager.register(
+        &test_volume_id(ID),
+        Arc::new(InMemoryVolume::new("Spare").with_root(OLD)),
+    );
 
     assert_eq!(
         manager.move_root(Path::new(OLD), Path::new(NEW)),
@@ -71,7 +75,10 @@ fn a_renamed_sibling_root_moves_in_the_set_only() {
 #[test]
 fn a_backend_that_cant_reroot_stays_anchored_to_the_old_root() {
     let manager = VolumeManager::new();
-    manager.register(ID, Arc::new(InMemoryVolume::new("Fixed").with_root(OLD)));
+    manager.register(
+        &test_volume_id(ID),
+        Arc::new(InMemoryVolume::new("Fixed").with_root(OLD)),
+    );
 
     assert_eq!(
         manager.move_root(Path::new(OLD), Path::new(NEW)),

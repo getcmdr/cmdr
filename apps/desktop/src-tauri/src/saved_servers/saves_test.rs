@@ -130,7 +130,7 @@ async fn an_edit_without_a_dial_keeps_the_last_connected_time() {
 
     let sftp = sftp_entry("192.0.2.85", true);
     sftp_known_servers::remember(sftp.clone());
-    let id = cmdr_fs::volume::sftp_volume_id(&sftp.host, sftp.port, &sftp.username);
+    let id = cmdr_fs::volume::sftp_volume_id(&sftp.host, sftp.port, &sftp.username).into_unswept();
     let renamed = ServerTarget::Sftp {
         display_name: "Renamed box".to_string(),
         host: sftp.host.clone(),

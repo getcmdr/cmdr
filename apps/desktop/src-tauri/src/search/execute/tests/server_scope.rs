@@ -40,7 +40,7 @@ impl Drop for Server {
 }
 
 fn a_connected_sftp_server(username: &str) -> Server {
-    let volume_id = sftp_volume_id("testnas.local", 22, username);
+    let volume_id = sftp_volume_id("testnas.local", 22, username).into_unswept();
     let root = format!("{}/srv/data", sftp_app_root("testnas.local", 22, username));
     let entries = vec![FileEntry::test_row(
         "report.txt",
@@ -49,7 +49,7 @@ fn a_connected_sftp_server(username: &str) -> Server {
         false,
     )];
     get_volume_manager().register(
-        &volume_id,
+        &cmdr_fs::testing::test_volume_id(&volume_id),
         Arc::new(
             InMemoryVolume::with_entries("NAS", entries)
                 .with_root(&root)
@@ -63,7 +63,10 @@ fn a_connected_sftp_server(username: &str) -> Server {
 fn a_server_scope_routes_to_the_server_never_the_boot_disk() {
     let root = format!("{}/srv/data", sftp_app_root("testnas.local", 22, "test_user_1"));
     let target = resolve_target(&pattern_query_for(&root, "report")).expect("one volume");
-    assert_eq!(target.volume_id, sftp_volume_id("testnas.local", 22, "test_user_1"));
+    assert_eq!(
+        target.volume_id,
+        sftp_volume_id("testnas.local", 22, "test_user_1").into_unswept()
+    );
     assert!(target.from_scope);
 }
 

@@ -13,6 +13,7 @@
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -46,7 +47,7 @@ fn repo_registered_as_the_local_drive(name: &str) -> PathBuf {
     );
     // (nextest isolates the process-global manager per test.)
     get_volume_manager().register(
-        "root",
+        &test_volume_id("root"),
         Arc::new(LocalVolume::local_folder(
             "Root",
             dir.to_str().unwrap(),
@@ -219,7 +220,7 @@ async fn a_move_out_of_a_snapshot_is_refused_before_a_byte_is_written() {
     let dest_dir = temp_dir("copy_snapshot_out", "move_refused_dest");
     std::fs::create_dir_all(&dest_dir).expect("dest dir");
     get_volume_manager().register(
-        "dest",
+        &test_volume_id("dest"),
         Arc::new(LocalVolume::local_folder(
             "Dest",
             dest_dir.to_str().unwrap(),
@@ -317,7 +318,7 @@ async fn a_copy_mixing_a_snapshot_with_real_git_files_refuses_whole() {
     let engine = super::test_engine();
     let dir = repo_registered_as_the_local_drive("span");
     let dest_id = cmdr_fs::testing::unique_test_id("copy-snapshot-span-dest");
-    get_volume_manager().register(&dest_id, Arc::new(InMemoryVolume::new("Dest")));
+    get_volume_manager().register(&test_volume_id(&dest_id), Arc::new(InMemoryVolume::new("Dest")));
     let real = dir.join(".git/HEAD");
     let snapshot = dir.join(".git/branches/main/readme.txt");
 

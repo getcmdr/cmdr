@@ -39,7 +39,7 @@ impl ScanPreviewEventSink for EndedSink {
 
 fn register_boot_disk() {
     get_volume_manager().register(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalVolume::local_folder("Root", "/", crate::volume_host::host())),
     );
 }

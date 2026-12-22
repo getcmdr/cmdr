@@ -475,7 +475,7 @@ mod tests {
             volume_path,
             crate::volume_host::host(),
         ));
-        get_volume_manager().register_if_absent(&volume_id, volume);
+        get_volume_manager().register_if_absent(&cmdr_fs::testing::test_volume_id(&volume_id), volume);
         assert!(
             get_volume_manager().get(&volume_id).is_some(),
             "precondition: volume should be registered"
@@ -509,13 +509,13 @@ mod tests {
         manager.unregister(volume_id);
 
         manager.register(
-            volume_id,
+            &cmdr_fs::testing::test_volume_id(volume_id),
             Arc::new(LocalVolume::local_folder("share", first, crate::volume_host::host())),
         );
         // The second mount event: the incumbent keeps the ID, the new root is
         // recorded as a fallback.
         manager.register_if_absent(
-            volume_id,
+            &cmdr_fs::testing::test_volume_id(volume_id),
             Arc::new(LocalVolume::local_folder("share", second, crate::volume_host::host())),
         );
 

@@ -81,7 +81,7 @@ async fn smb_integration_a_reconnect_that_cant_encrypt_says_so_and_stops() {
     let events = Arc::new(RecordingVolumeEvents::new());
     let host = VolumeHost::builder().events(events.clone()).build();
     let params = guest();
-    let volume_id = cmdr_fs::volume::smb_volume_id(&params.server, params.port, &params.share_name);
+    let volume_id = cmdr_fs::volume::smb_volume_id(&params.server, params.port, &params.share_name).into_unswept();
     let vol = connect_smb_volume(
         "public",
         MountAnchor::at_share_root("/Volumes/public"),

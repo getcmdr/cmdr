@@ -69,7 +69,10 @@ impl Repo {
             .await;
 
         let volume_id = cmdr_fs::testing::unique_test_id(tag);
-        get_volume_manager().register(&volume_id, Arc::clone(&drive) as Arc<dyn Volume>);
+        get_volume_manager().register(
+            &cmdr_fs::testing::test_volume_id(&volume_id),
+            Arc::clone(&drive) as Arc<dyn Volume>,
+        );
         let latest_file = repo
             .join(VIRTUAL_ENTRY_NAME)
             .join("latest")

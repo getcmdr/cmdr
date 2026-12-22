@@ -256,7 +256,7 @@ fn favorite_location(
         OnDisk::Assumed | OnDisk::No | OnDisk::Unchecked => None,
     };
     LocationInfo {
-        id: format!("fav-{}", favorite.id),
+        id: cmdr_fs::volume::favorite_volume_id(&favorite.id).into_unswept(),
         name: favorite.name,
         // A scheme path has no mount, so no OS trash either.
         supports_trash: mount

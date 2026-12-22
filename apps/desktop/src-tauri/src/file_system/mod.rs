@@ -143,7 +143,7 @@ pub fn smb_concurrency() -> usize {
 /// - Cloud drives (Dropbox, iCloud, Google Drive, etc.)
 pub fn init_volume_manager() {
     let manager = get_volume_manager();
-    manager.register("root", crate::volumes::root_volume());
+    manager.register(&cmdr_fs::volume::root_volume_id(), crate::volumes::root_volume());
     manager.set_default("root");
 
     // Attached volumes and cloud drives are discovered and registered OFF the main
@@ -187,15 +187,10 @@ fn register_discovered_volumes() {
         let attached = crate::volumes::get_attached_volumes();
         log::debug!("Registering {} attached volume(s)", attached.len());
         for location in attached {
-            let mount = index_provider::mount_class_at(crate::volumes::os_mount_path(&location.path));
-            let Some(volume) = crate::network::smb_mount_gate::mount_volume(
-                &location.name,
-                crate::volumes::os_mount_path(&location.path),
-                mount,
-            ) else {
+            let Some(volume) = volume::mount_registration::volume_on_mount(&location.name, &location.path) else {
                 continue;
             };
-            get_volume_manager().register(&location.id, volume);
+            get_volume_manager().register(&cmdr_fs::volume::VolumeId::from_unswept(&location.id), volume);
             log::debug!(
                 "  Registered attached volume: {} -> {}",
                 location.id,
@@ -213,7 +208,7 @@ fn register_discovered_volumes() {
             ) else {
                 continue;
             };
-            get_volume_manager().register(&location.id, volume);
+            get_volume_manager().register(&cmdr_fs::volume::VolumeId::from_unswept(&location.id), volume);
             log::debug!(
                 "  Registered cloud drive: {} -> {}",
                 location.id,
@@ -234,15 +229,10 @@ fn register_discovered_volumes() {
             .collect();
         log::debug!("Registering {} volume(s)", non_fav.len());
         for location in non_fav {
-            let mount = index_provider::mount_class_at(crate::volumes::os_mount_path(&location.path));
-            let Some(volume) = crate::network::smb_mount_gate::mount_volume(
-                &location.name,
-                crate::volumes::os_mount_path(&location.path),
-                mount,
-            ) else {
+            let Some(volume) = volume::mount_registration::volume_on_mount(&location.name, &location.path) else {
                 continue;
             };
-            get_volume_manager().register(&location.id, volume);
+            get_volume_manager().register(&cmdr_fs::volume::VolumeId::from_unswept(&location.id), volume);
             log::debug!(
                 "  Registered volume: {} -> {}",
                 location.id,

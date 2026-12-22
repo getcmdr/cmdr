@@ -11,14 +11,10 @@ pub(crate) fn place_id(server: ServerTarget) -> Option<String> {
     match server {
         ServerTarget::Sftp {
             host, port, username, ..
-        } => Some(cmdr_fs::volume::sftp_volume_id(&host, port, &username)),
+        } => Some(cmdr_fs::volume::sftp_volume_id(&host, port, &username).into_unswept()),
         ServerTarget::Webdav { url, username, .. } => {
             let params = webdav_params(&url, &username, "/")?;
-            Some(cmdr_fs::volume::webdav_volume_id(
-                params.host(),
-                params.port(),
-                &username,
-            ))
+            Some(cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &username).into_unswept())
         }
         ServerTarget::S3 {
             provider,

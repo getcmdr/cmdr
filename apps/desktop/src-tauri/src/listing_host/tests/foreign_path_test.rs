@@ -118,7 +118,10 @@ async fn a_listing_read_while_the_backend_is_replaced_lands_on_the_stored_spelli
         volume_id: volume_id.clone(),
         successor: std::sync::Mutex::new(Some(std::sync::Arc::new(direct))),
     };
-    get_volume_manager().register(&volume_id, std::sync::Arc::new(swapped));
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&volume_id),
+        std::sync::Arc::new(swapped),
+    );
     let listing = TestListingGuard::adopt(listings(), unique_test_id("respell-mid-listing"));
 
     read_to_end(listings(), &request(listing.id(), &volume_id, FOREIGN))

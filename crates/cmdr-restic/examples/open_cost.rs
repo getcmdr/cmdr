@@ -327,7 +327,7 @@ fn build_parent(via: &str, rt: &Runtime, host: VolumeHost, repo: &str) -> (Arc<d
             let password = secret_env("SMB_PASSWORD");
             let params =
                 SmbConnectionParams::new(&server, &share, 445, Some(&env("SMB_USER")), Some(password.as_str()));
-            let id = cmdr_fs::volume::smb_volume_id(&server, 445, &share);
+            let id = cmdr_fs::volume::smb_volume_id(&server, 445, &share).into_unswept();
             let start = Instant::now();
             let volume = rt
                 .block_on(connect_smb_volume(

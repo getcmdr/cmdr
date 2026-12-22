@@ -188,7 +188,7 @@ mod enrichment_tests {
     fn a_registered_server_keeps_its_live_session_through_enrichment() {
         let id = "enrichment-test-sftp-session";
         get_volume_manager().register(
-            id,
+            &cmdr_fs::testing::test_volume_id(id),
             Arc::new(
                 InMemoryVolume::new("photos")
                     .with_connection_state(cmdr_fs::volume::ConnectionState::Direct)

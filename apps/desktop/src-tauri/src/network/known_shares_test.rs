@@ -820,7 +820,7 @@ fn a_share_no_mount_went_through_is_found_by_its_listed_id() {
 
     assert_eq!(
         place_id(&row),
-        cmdr_fs::volume::smb_volume_id("192.168.50.20", 445, "Container")
+        cmdr_fs::volume::smb_volume_id("192.168.50.20", 445, "Container").into_unswept()
     );
 }
 

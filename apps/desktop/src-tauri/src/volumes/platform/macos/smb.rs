@@ -328,7 +328,10 @@ mod enrichment_tests {
     #[test]
     fn a_registered_backend_publishes_its_capabilities_onto_the_location() {
         let id = "enrichment-test-registered";
-        get_volume_manager().register(id, Arc::new(InMemoryVolume::new("Test")));
+        get_volume_manager().register(
+            &cmdr_fs::testing::test_volume_id(id),
+            Arc::new(InMemoryVolume::new("Test")),
+        );
 
         let mut locations = vec![location(id)];
         enrich_from_volume_registry(&mut locations);
@@ -351,7 +354,7 @@ mod enrichment_tests {
     fn a_registered_server_keeps_its_live_session_through_enrichment() {
         let id = "enrichment-test-sftp-session";
         get_volume_manager().register(
-            id,
+            &cmdr_fs::testing::test_volume_id(id),
             Arc::new(
                 InMemoryVolume::new("photos")
                     .with_connection_state(ConnectionState::Direct)

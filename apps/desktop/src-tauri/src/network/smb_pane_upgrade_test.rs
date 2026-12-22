@@ -42,7 +42,7 @@ fn plan_for(
 /// the OS mount, gets an attempt, at the mount it rides on.
 #[test]
 fn a_pane_on_an_os_mounted_share_tries_the_direct_connection() {
-    let id = smb_volume_id(SERVER, 445, SHARE);
+    let id = smb_volume_id(SERVER, 445, SHARE).into_unswept();
     let upgrade = plan_for(&id, Some(BackendKind::Local), &mut Cooldowns::default(), Instant::now())
         .expect("an OS-mounted share qualifies");
     assert_eq!(upgrade.mount_path, ROOT);
@@ -53,7 +53,7 @@ fn a_pane_on_an_os_mounted_share_tries_the_direct_connection() {
 /// `Disconnected` one recovers through `attempt_reconnect`.
 #[test]
 fn a_share_with_a_session_is_left_alone() {
-    let id = smb_volume_id(SERVER, 445, SHARE);
+    let id = smb_volume_id(SERVER, 445, SHARE).into_unswept();
     assert!(plan_for(&id, Some(BackendKind::Smb), &mut Cooldowns::default(), Instant::now()).is_none());
 }
 
@@ -77,7 +77,7 @@ fn a_local_volume_never_reads_the_mount_table() {
 /// An id the registry doesn't know has no mount to dial beside.
 #[test]
 fn an_unregistered_share_is_left_alone() {
-    let id = smb_volume_id(SERVER, 445, SHARE);
+    let id = smb_volume_id(SERVER, 445, SHARE).into_unswept();
     let upgrade = plan(
         &id,
         None,
@@ -95,7 +95,7 @@ fn an_unregistered_share_is_left_alone() {
 /// dial for this id.
 #[test]
 fn only_the_mount_that_derives_this_id_qualifies() {
-    let id = smb_volume_id(SERVER, 445, SHARE);
+    let id = smb_volume_id(SERVER, 445, SHARE).into_unswept();
     for (label, mount) in [
         ("unmounted", None),
         ("another share", Some(mount_of(SERVER, "Multimedia"))),
@@ -119,7 +119,7 @@ fn only_the_mount_that_derives_this_id_qualifies() {
 /// cooldown either: switched back on, the next navigation tries right away.
 #[test]
 fn a_switched_off_share_is_not_upgraded_and_keeps_its_cooldown() {
-    let id = smb_volume_id(SERVER, 445, SHARE);
+    let id = smb_volume_id(SERVER, 445, SHARE).into_unswept();
     let mut cooldowns = Cooldowns::default();
     let now = Instant::now();
     let upgrade = plan(
@@ -148,7 +148,7 @@ async fn the_dial_reads_the_switch_again_at_act_time() {
     // A dial would burn the connect retries before failing.
     let server = "198.51.100.41";
     let share = "pane-open-switched-off";
-    let volume_id = smb_volume_id(server, 445, share);
+    let volume_id = smb_volume_id(server, 445, share).into_unswept();
     crate::network::known_shares::set_direct_connection_enabled(server, share, false);
 
     let start = Instant::now();
@@ -178,7 +178,7 @@ async fn the_dial_reads_the_switch_again_at_act_time() {
 /// re-dialed on every one of them without the cooldown.
 #[test]
 fn the_next_navigation_inside_the_cooldown_does_not_dial_again() {
-    let id = smb_volume_id(SERVER, 445, SHARE);
+    let id = smb_volume_id(SERVER, 445, SHARE).into_unswept();
     let mut cooldowns = Cooldowns::default();
     let start = Instant::now();
     assert!(plan_for(&id, Some(BackendKind::Local), &mut cooldowns, start).is_some());

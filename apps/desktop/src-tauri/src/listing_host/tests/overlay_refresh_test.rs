@@ -50,7 +50,7 @@ async fn a_full_refresh_of_dot_git_tracks_what_the_overlay_contributes() {
 
     let volume_id = unique_test_id("overlay-refresh-vol");
     let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Repo", &dir, crate::volume_host::host()));
-    get_volume_manager().register(&volume_id, Arc::clone(&volume));
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&volume_id), Arc::clone(&volume));
 
     // A pane's listing as the first read left it: real entries plus the six.
     let mut entries = volume.list_directory(&dot_git_app, None).await.expect("listing .git");
@@ -117,7 +117,7 @@ async fn a_listing_refresh_of_dot_git_keeps_the_portal_rows() {
 
     let volume_id = unique_test_id("overlay-listing-refresh-vol");
     let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Repo", &dir, crate::volume_host::host()));
-    get_volume_manager().register(&volume_id, Arc::clone(&volume));
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&volume_id), Arc::clone(&volume));
 
     let mut entries = volume.list_directory(&dot_git_app, None).await.expect("listing .git");
     let added = decorate(listings(), "root", &volume, &dot_git_app, &mut entries).await;

@@ -199,13 +199,13 @@ impl KnownS3Account {
 
 /// The id a place's params register under: `cmdr_fs::volume::s3_volume_id`.
 pub fn place_id(params: &S3ConnectionParams) -> String {
-    cmdr_fs::volume::s3_volume_id(params.host(), params.port(), params.access_key_id(), params.bucket())
+    cmdr_fs::volume::s3_volume_id(params.host(), params.port(), params.access_key_id(), params.bucket()).into_unswept()
 }
 
 /// The id of the ACCOUNT a place belongs to: the account root's place id,
 /// which names the account whether or not that place is saved.
 pub fn account_id(params: &S3ConnectionParams) -> String {
-    cmdr_fs::volume::s3_volume_id(params.host(), params.port(), params.access_key_id(), None)
+    cmdr_fs::volume::s3_volume_id(params.host(), params.port(), params.access_key_id(), None).into_unswept()
 }
 
 fn reconnects_automatically() -> bool {

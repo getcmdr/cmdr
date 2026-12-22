@@ -180,7 +180,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
     let Ok(resolved_server) = dialable_name(&resolved_server).await else {
         return Err(unreachable());
     };
-    let volume_id = crate::file_system::volume::smb_volume_id(&resolved_server, port, share);
+    let volume_id = crate::file_system::volume::smb_volume_id(&resolved_server, port, share).into_unswept();
 
     let _upgrade_guard = crate::network::smb_upgrade::lock_volume_upgrade(&volume_id).await;
     if crate::network::smb_upgrade::is_already_direct(&volume_id)

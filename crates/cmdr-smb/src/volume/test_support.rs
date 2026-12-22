@@ -192,7 +192,7 @@ pub(super) async fn request_counts(vol: &SmbVolume) -> (u64, u64) {
 /// count as extra `(1, 5)` frames, up to 20 of them in one window (#638).
 pub(super) async fn make_counting_volume() -> SmbVolume {
     let params = docker_guest_params();
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", params.port, "public");
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", params.port, "public").into_unswept();
     let (client, tree) = build_session(&params, None)
         .await
         .unwrap_or_else(|e| panic!("Couldn't connect to the Docker SMB container. Is it running? ({e:?})"));

@@ -207,7 +207,7 @@ fn favorite_location(
     };
     let on_disk = on_disk(&favorite.path, probe, exists);
     LocationInfo {
-        id: format!("fav-{}", favorite.id),
+        id: cmdr_fs::volume::favorite_volume_id(&favorite.id).into_unswept(),
         name: favorite.name,
         path: favorite.path,
         fs_type: drive.and_then(|drive| match drive.kind {
@@ -398,7 +398,10 @@ pub(crate) fn volume_id_for_mount(mount_path: &str) -> String {
         Some(drive) => drive.id,
         None => path_grammar::native_to_app(mount_path, PathFlavor::Windows)
             .and_then(|app| path_grammar::root_of(&app, PathFlavor::Windows))
-            .map_or_else(|| DEFAULT_VOLUME_ID.to_string(), |root| path_volume_id(&root)),
+            .map_or_else(
+                || DEFAULT_VOLUME_ID.to_string(),
+                |root| path_volume_id(&root).into_unswept(),
+            ),
     }
 }
 
@@ -481,7 +484,10 @@ mod tests {
     #[test]
     fn an_unmapped_share_is_an_smb_volume_of_its_own() {
         let volume = resolve_path_volume_fast("//testnas.local/media/x").expect("a share resolves");
-        assert_eq!(volume.id, cmdr_fs::volume::smb_volume_id("testnas.local", 445, "media"));
+        assert_eq!(
+            volume.id,
+            cmdr_fs::volume::smb_volume_id("testnas.local", 445, "media").into_unswept()
+        );
         assert_eq!(volume.path, "//testnas.local/media/");
         assert_eq!(volume.category, LocationCategory::Network);
     }

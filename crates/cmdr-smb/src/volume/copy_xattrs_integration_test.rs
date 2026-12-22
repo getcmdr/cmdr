@@ -18,7 +18,7 @@ fn fruit_params() -> SmbConnectionParams {
 
 async fn fruit_volume() -> SmbVolume {
     let params = fruit_params();
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", params.port, "public");
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", params.port, "public").into_unswept();
     connect_smb_volume(
         "public",
         MountAnchor::at_share_root("/Volumes/fruit-test"),
@@ -34,7 +34,7 @@ async fn fruit_volume() -> SmbVolume {
 /// says why).
 async fn fruit_counting_volume() -> SmbVolume {
     let params = fruit_params();
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", params.port, "public");
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", params.port, "public").into_unswept();
     let (client, tree) = build_session(&params, None)
         .await
         .unwrap_or_else(|e| panic!("Couldn't connect to smb-consumer-fruit. Is it running? ({e:?})"));

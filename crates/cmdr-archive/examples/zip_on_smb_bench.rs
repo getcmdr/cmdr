@@ -276,7 +276,7 @@ async fn main() {
     };
     let password = std::env::var("SMB_PASSWORD").expect("SMB_PASSWORD");
     let params = SmbConnectionParams::new(host, share, 445, Some(user), Some(&password));
-    let id = cmdr_fs::volume::smb_volume_id(host, 445, share);
+    let id = cmdr_fs::volume::smb_volume_id(host, 445, share).into_unswept();
     let smb: Arc<dyn Volume> = Arc::new(
         connect_smb_volume(
             share,

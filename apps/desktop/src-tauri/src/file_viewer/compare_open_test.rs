@@ -19,7 +19,7 @@ fn ensure_root_volume() {
     let scratch = cmdr_fs::testing::scratch_root();
     let fs_root = scratch.ancestors().last().expect("an absolute path has a root");
     get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalVolume::local_folder(
             "Test root",
             fs_root,

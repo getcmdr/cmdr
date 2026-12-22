@@ -9,7 +9,10 @@ async fn register_slowly_creating_volume(volume_id: &str, delay: Duration) {
     let inner = InMemoryVolume::new("Slow NAS");
     inner.create_directory(app_path!("/docs")).await.unwrap();
     inner.create_directory(app_path!("/docs/taken")).await.unwrap();
-    get_volume_manager().register_if_absent(volume_id, Arc::new(SlowVolume::creating_slowly(inner, delay)));
+    get_volume_manager().register_if_absent(
+        &cmdr_fs::testing::test_volume_id(volume_id),
+        Arc::new(SlowVolume::creating_slowly(inner, delay)),
+    );
 }
 
 /// An `on_settled` that hands the event to the test, and its receiver.

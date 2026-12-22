@@ -147,7 +147,7 @@ pub async fn connect_and_register_since(
     attempt_id: &str,
     secret: Option<SecretOffer>,
 ) -> SftpConnection {
-    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
+    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
     let start_folder = saved_server_fields::start_folder_for_root(&params.remote_root.to_string_lossy(), start_folder);
     let (host, offer) =
         one_shot_credentials::host_for_dial(&params.credential_service(), &params.username, secret).await;
@@ -225,7 +225,7 @@ pub async fn save_without_connecting(server: KnownSftpServer) -> SavedServerOutc
         return SavedServerOutcome::StartFolderOutsideRoot;
     };
     let server = KnownSftpServer { start_folder, ..server };
-    let volume_id = cmdr_fs::volume::sftp_volume_id(&server.host, server.port, &server.username);
+    let volume_id = cmdr_fs::volume::sftp_volume_id(&server.host, server.port, &server.username).into_unswept();
     let manager = crate::file_system::volume::manager::get_volume_manager();
     // Typed rather than a guess at the id's shape, the same way `disconnect` asks.
     let Some(live) = manager
@@ -290,7 +290,7 @@ pub fn apply_auto_reconnect(host: &str, port: u16, username: &str, on: bool) -> 
     if !sftp_known_servers::set_auto_reconnect(host, port, username, on) {
         return false;
     }
-    let volume_id = cmdr_fs::volume::sftp_volume_id(host, port, username);
+    let volume_id = cmdr_fs::volume::sftp_volume_id(host, port, username).into_unswept();
     let manager = crate::file_system::volume::manager::get_volume_manager();
     if let Some(live) = manager.get(&volume_id)
         && let Some(sftp) = live.as_any().downcast_ref::<SftpVolume>()

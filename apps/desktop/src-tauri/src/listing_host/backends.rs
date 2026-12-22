@@ -128,7 +128,7 @@ mod tests {
         let volume_id = unique_test_id("listing-host-watched");
         let path = "/host/watched";
         get_volume_manager().register(
-            &volume_id,
+            &cmdr_fs::testing::test_volume_id(&volume_id),
             Arc::new(WatchCoverageVolume::new("watched-vol", WatchCoverage::EveryWriter)),
         );
 
@@ -157,7 +157,7 @@ mod tests {
         let volume_id = unique_test_id("listing-host-unwatched");
         let path = "/host/unwatched";
         get_volume_manager().register(
-            &volume_id,
+            &cmdr_fs::testing::test_volume_id(&volume_id),
             Arc::new(WatchCoverageVolume::new("unwatched-vol", WatchCoverage::None)),
         );
 
@@ -285,7 +285,7 @@ mod tests {
         let root = "/host/archive/bundle";
         let fresh = vec![entry_at(root, "added-since.txt")];
         get_volume_manager().register(
-            &volume_id,
+            &cmdr_fs::testing::test_volume_id(&volume_id),
             Arc::new(InMemoryVolume::with_entries("archive-vol", fresh)) as Arc<dyn Volume>,
         );
 

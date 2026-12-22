@@ -235,8 +235,14 @@ async fn smb_integration_a_rollback_removes_a_locked_copy_on_the_share() {
     let tree = flagged_local_tree("smb_flags_rollback");
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Local", &*tree, crate::volume_host::host()));
     let vm = VolumeManager::new();
-    vm.register("smb-flags-rollback-source", Arc::clone(&local));
-    vm.register("smb-flags-rollback-dest", Arc::clone(&remote));
+    vm.register(
+        &cmdr_fs::testing::test_volume_id("smb-flags-rollback-source"),
+        Arc::clone(&local),
+    );
+    vm.register(
+        &cmdr_fs::testing::test_volume_id("smb-flags-rollback-dest"),
+        Arc::clone(&remote),
+    );
 
     let running = run_copy_on(
         &engine,

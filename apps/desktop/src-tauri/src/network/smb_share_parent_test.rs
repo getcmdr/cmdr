@@ -159,7 +159,7 @@ impl Registered {
         use crate::file_system::volume::manager::get_volume_manager;
         let id = format!("test-share-parent-{label}");
         get_volume_manager().register(
-            &id,
+            &cmdr_fs::testing::test_volume_id(&id),
             std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(
                 label,
                 root,

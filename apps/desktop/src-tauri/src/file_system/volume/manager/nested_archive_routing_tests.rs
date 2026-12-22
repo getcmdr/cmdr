@@ -36,7 +36,10 @@ fn stack(names: &[&str]) -> (AppTestDir, AppPathBuf) {
 
 fn manager() -> VolumeManager {
     let manager = VolumeManager::new();
-    manager.register("root", Arc::new(InMemoryVolume::new("Root").with_local_fs_access()));
+    manager.register(
+        &cmdr_fs::testing::test_volume_id("root"),
+        Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
+    );
     manager
 }
 

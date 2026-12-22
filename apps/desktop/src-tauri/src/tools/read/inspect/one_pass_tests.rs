@@ -25,7 +25,7 @@ use crate::test_support::TestDir;
 /// on-demand `ArchiveVolume`. Idempotent; the shape `archive_tests.rs` uses.
 fn ensure_root_volume() {
     get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalPosixVolume::local_folder(
             "Test root",
             "/",

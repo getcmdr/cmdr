@@ -86,7 +86,8 @@ pub(super) fn unc_drive(root: &str, system_root: &str) -> Option<WindowsDrive> {
             &app_root,
             &WindowsVolumeIdentity::Share { unc: app_root.clone() },
             system_root,
-        ),
+        )
+        .into_unswept(),
         root: app_root,
         kind: WindowsDriveKind::Network,
         label: Some(share),
@@ -146,7 +147,7 @@ fn letter_drive(letter: char, system_root: &str) -> Option<WindowsDrive> {
         None => (kind, WindowsVolumeIdentity::Unnamed),
     };
     Some(WindowsDrive {
-        id: windows_volume_id(&root, &identity, system_root),
+        id: windows_volume_id(&root, &identity, system_root).into_unswept(),
         root,
         kind,
         label: info.label,
@@ -199,7 +200,7 @@ fn folder_mounts(points: &[String], system_root: &str) -> Vec<WindowsDrive> {
             guid_path: guid_path.clone(),
         };
         out.push(WindowsDrive {
-            id: windows_volume_id(root, &identity, system_root),
+            id: windows_volume_id(root, &identity, system_root).into_unswept(),
             root: root.clone(),
             kind,
             label: info.label,

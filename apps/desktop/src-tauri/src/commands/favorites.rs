@@ -417,7 +417,7 @@ mod add_gate_tests {
     /// in this binary.
     fn ensure_root_volume() {
         get_volume_manager().register_if_absent(
-            "root",
+            &cmdr_fs::testing::test_volume_id("root"),
             Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
         );
     }
@@ -554,7 +554,7 @@ mod add_gate_tests {
     /// A share registered at the mount point the table names, the way a connected one is.
     fn register_share(id: &str, root: &str) {
         get_volume_manager().register_if_absent(
-            id,
+            &cmdr_fs::testing::test_volume_id(id),
             Arc::new(LocalVolume::local_folder("Share", root, crate::volume_host::host())),
         );
     }

@@ -165,7 +165,7 @@ async fn connect_and_register_with(
     secret: Option<SecretOffer>,
 ) -> WebdavConnection {
     let place_of = |params: &WebdavConnectionParams| {
-        cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &params.username)
+        cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &params.username).into_unswept()
     };
     // ❗ Both places register, so the attempt is armed (Cancel, a move calling it
     // off) for the probe as much as for the dial.
@@ -262,7 +262,7 @@ pub async fn save_without_connecting(server: KnownWebdavServer) -> SavedServerOu
     // A URL no dial could open has no volume id, so nothing is connected under it.
     // Typed rather than a guess at the id's shape, the same way `disconnect` asks.
     let connected = server.endpoint().and_then(|(host, port)| {
-        let volume_id = cmdr_fs::volume::webdav_volume_id(&host, port, &server.username);
+        let volume_id = cmdr_fs::volume::webdav_volume_id(&host, port, &server.username).into_unswept();
         let live = manager
             .get(&volume_id)
             .filter(|volume| volume.as_any().is::<WebdavVolume>())?;
@@ -330,7 +330,7 @@ pub fn apply_auto_reconnect(url: &str, username: &str, on: bool) -> bool {
     let Some((host, port)) = entry.endpoint() else {
         return true;
     };
-    let volume_id = cmdr_fs::volume::webdav_volume_id(&host, port, username);
+    let volume_id = cmdr_fs::volume::webdav_volume_id(&host, port, username).into_unswept();
     let manager = crate::file_system::volume::manager::get_volume_manager();
     if let Some(live) = manager.get(&volume_id)
         && let Some(webdav) = live.as_any().downcast_ref::<WebdavVolume>()

@@ -62,7 +62,7 @@ pub(crate) fn dials_seen(fake: &FakeAdbServer) -> usize {
 /// `serial`: the one panes list through, and the one eject, `note_device_gone`,
 /// and `space_for_path` reach.
 pub(crate) fn registry_and_provider_agree(serial: &str) -> bool {
-    let id = cmdr_fs::volume::adb_volume_id(serial);
+    let id = cmdr_fs::volume::adb_volume_id(serial).into_unswept();
     match (get_volume_manager().get(&id), device_provider::connected_volume(serial)) {
         (Some(registered), Some(remembered)) => std::ptr::addr_eq(Arc::as_ptr(&registered), Arc::as_ptr(&remembered)),
         _ => false,
@@ -71,6 +71,6 @@ pub(crate) fn registry_and_provider_agree(serial: &str) -> bool {
 
 /// Unregisters and forgets whatever a cell dialed for `serial`.
 pub(crate) fn retire_phone(serial: &str) {
-    get_volume_manager().unregister(&cmdr_fs::volume::adb_volume_id(serial));
+    get_volume_manager().unregister(&cmdr_fs::volume::adb_volume_id(serial).into_unswept());
     device_provider::forget_volume(serial);
 }

@@ -176,7 +176,7 @@ fn an_sftp_account_has_one_place_carrying_the_volume_id() {
     let place = &sftp.places[0];
     assert_eq!(
         place.volume_id,
-        cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1")
+        cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept()
     );
     assert_eq!(
         place.volume_id, sftp.id,

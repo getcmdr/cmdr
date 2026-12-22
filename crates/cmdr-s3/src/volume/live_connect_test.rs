@@ -52,7 +52,7 @@ async fn dial(
         .credentials(Arc::new(credentials))
         .events(Arc::new(RecordingVolumeEvents::new()) as Arc<dyn VolumeEventSink>)
         .build();
-    let volume_id = cmdr_fs::volume::s3_volume_id(params.host(), params.port(), key_id, bucket);
+    let volume_id = cmdr_fs::volume::s3_volume_id(params.host(), params.port(), key_id, bucket).into_unswept();
     connect_s3_volume("live-connect", &volume_id, params, host, CancellationToken::new()).await
 }
 

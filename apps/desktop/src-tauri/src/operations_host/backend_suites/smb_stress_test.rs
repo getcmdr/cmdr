@@ -293,7 +293,7 @@ fn install_mutex_capture_logger() -> &'static MutexCaptureLogger {
 /// only drives the smb2 path.
 async fn connect_docker_smb_volume(port: u16, mount_label: &str) -> SmbVolume {
     let mount_path = format!("/Volumes/{mount_label}");
-    let volume_id = smb_volume_id("127.0.0.1", port, "public");
+    let volume_id = smb_volume_id("127.0.0.1", port, "public").into_unswept();
     let params = SmbConnectionParams::new("127.0.0.1", "public", port, None, None);
     connect_smb_volume(
         "public",

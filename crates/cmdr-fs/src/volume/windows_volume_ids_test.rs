@@ -18,10 +18,10 @@ fn share(unc: &str) -> WindowsVolumeIdentity {
 
 #[test]
 fn the_system_drive_is_root_whatever_its_guid() {
-    assert_eq!(windows_volume_id("C:/", &local(C_GUID), "C:/"), DEFAULT_VOLUME_ID);
+    assert_eq!(windows_volume_id("C:/", &local(C_GUID), "C:/"), root_volume_id());
     assert_eq!(
         windows_volume_id("c:/", &WindowsVolumeIdentity::Unnamed, "C:/"),
-        DEFAULT_VOLUME_ID
+        root_volume_id()
     );
 }
 
@@ -30,7 +30,7 @@ fn a_local_drive_keys_on_its_guid_so_another_letter_keeps_its_id() {
     let on_d = windows_volume_id("D:/", &local(D_GUID), "C:/");
     let on_f = windows_volume_id("F:/", &local(D_GUID), "C:/");
     assert_eq!(on_d, on_f, "the same disk on another letter is the same volume");
-    assert_eq!(VolumeScheme::of(&on_d), VolumeScheme::Local);
+    assert_eq!(VolumeScheme::of(on_d.as_str()), VolumeScheme::Local);
     assert_eq!(
         on_d,
         local_volume_id(Some("caa3226d-b12e-447b-acbe-74d20a3f2a83"), "D:/")
@@ -61,7 +61,7 @@ fn a_mapped_drive_its_unc_root_and_the_direct_share_are_one_volume() {
     let unc = windows_volume_id("//testnas.local/media/", &share("//testnas.local/media/"), "C:/");
     assert_eq!(mapped, unc);
     assert_eq!(mapped, smb_volume_id("testnas.local", 445, "media"));
-    assert_eq!(VolumeScheme::of(&mapped), VolumeScheme::Smb);
+    assert_eq!(VolumeScheme::of(mapped.as_str()), VolumeScheme::Smb);
 }
 
 /// #1481: `net use W: \\localhost\C$\Users\Admin\w1481` maps a folder below the share, so `W:/`
@@ -73,7 +73,7 @@ fn a_mapped_folder_below_a_share_is_a_volume_of_its_own() {
     let whole = windows_volume_id("Z:/", &share(r"\\testnas.local\Media"), "C:/");
     let folder = windows_volume_id("W:/", &share(r"\\testnas.local\Media\photos\2026"), "C:/");
     assert_ne!(folder, whole, "a folder below the share isn't the share");
-    assert_eq!(VolumeScheme::of(&folder), VolumeScheme::Smb);
+    assert_eq!(VolumeScheme::of(folder.as_str()), VolumeScheme::Smb);
     assert_eq!(
         folder,
         smb_folder_volume_id("testnas.local", 445, "media", "photos/2026")
@@ -101,7 +101,7 @@ fn a_mapped_drive_records_what_it_maps_and_only_a_share_root_has_an_alias() {
     let whole = mapped_drive("Z:/", Some(r"\\testnas.local\media"), "C:/");
     assert_eq!(whole.remote.as_deref(), Some("//testnas.local/media/"));
     assert_eq!(whole.share_root.as_deref(), Some("//testnas.local/media/"));
-    assert_eq!(whole.id, smb_volume_id("testnas.local", 445, "media"));
+    assert_eq!(whole.id, smb_volume_id("testnas.local", 445, "media").as_str());
     assert_eq!(whole.kind, WindowsDriveKind::Network);
 
     let folder = mapped_drive("W:/", Some(r"\\localhost\C$\Users\Admin\w1481"), "C:/");
@@ -114,7 +114,7 @@ fn a_mapped_drive_records_what_it_maps_and_only_a_share_root_has_an_alias() {
 
     let unknown = mapped_drive("Y:/", None, "C:/");
     assert_eq!((unknown.remote, unknown.share_root), (None, None));
-    assert_eq!(unknown.id, path_volume_id("Y:/"));
+    assert_eq!(unknown.id, path_volume_id("Y:/").as_str());
 }
 
 /// #1495: two letters on one share (or one folder of it) are one volume, so the drive table

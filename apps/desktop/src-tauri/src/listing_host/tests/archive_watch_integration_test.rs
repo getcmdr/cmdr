@@ -13,6 +13,7 @@
 //! No FSEvents timing lives in this file.
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::host::listings::ListingHost;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -91,7 +92,7 @@ async fn refresh_reflects_a_new_entry_and_leaves_outside_listings_alone() {
     let fixture = ArchiveFixture::new(&[stored("a.txt", b"a".to_vec())]);
     let volume_id = format!("test-vol-{}", uuid::Uuid::new_v4());
     get_volume_manager().register(
-        &volume_id,
+        &test_volume_id(&volume_id),
         Arc::new(InMemoryVolume::new("parent").with_local_fs_access()),
     );
 
@@ -148,7 +149,7 @@ async fn a_truncated_midwrite_archive_keeps_the_previous_listing() {
     let fixture = ArchiveFixture::new(&[stored("a.txt", b"a".to_vec()), stored("b.txt", b"bb".to_vec())]);
     let volume_id = format!("test-vol-{}", uuid::Uuid::new_v4());
     get_volume_manager().register(
-        &volume_id,
+        &test_volume_id(&volume_id),
         Arc::new(InMemoryVolume::new("parent").with_local_fs_access()),
     );
     get_volume_manager()
@@ -190,7 +191,10 @@ async fn a_truncated_midwrite_archive_keeps_the_previous_listing() {
 async fn lru_eviction_releases_the_archive_and_its_watch() {
     let base = tempfile::tempdir().expect("tempdir");
     let manager = VolumeManager::new();
-    manager.register("root", Arc::new(InMemoryVolume::new("root").with_local_fs_access()));
+    manager.register(
+        &test_volume_id("root"),
+        Arc::new(InMemoryVolume::new("root").with_local_fs_access()),
+    );
 
     // Resolve archive A, start its watch, and hold its Arc.
     let zip_a = base.path().join("a.zip");

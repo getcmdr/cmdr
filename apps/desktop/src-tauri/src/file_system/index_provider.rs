@@ -165,7 +165,7 @@ impl VolumeProvider for AppVolumeProvider {
 /// `root`.
 pub(crate) fn smb_volume_id_for_path(path: &str) -> Option<String> {
     let info = crate::volumes::get_smb_mount_info(path)?;
-    Some(cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share))
+    Some(cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share).into_unswept())
 }
 
 #[cfg(all(test, target_os = "macos"))]

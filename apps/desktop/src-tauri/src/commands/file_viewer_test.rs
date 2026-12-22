@@ -39,7 +39,7 @@ async fn a_phone_sending_slowly(id: &str, len: usize, delay: Duration) -> String
         )
         .await
         .expect("seed the file");
-    get_volume_manager().register(id, Arc::new(volume));
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(id), Arc::new(volume));
     path
 }
 

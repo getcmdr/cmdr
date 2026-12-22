@@ -589,7 +589,7 @@ async fn the_upgrade_signs_in_as_the_saved_server_whatever_address_the_mount_has
         username: Some("test_user_1".to_string()),
         address: Some("fd00::7".to_string()),
         port: None,
-        volume_id: Some(cmdr_fs::volume::smb_volume_id("fd00::7", 445, "public")),
+        volume_id: Some(cmdr_fs::volume::smb_volume_id("fd00::7", 445, "public").into_unswept()),
         mount_path: Some("/Volumes/keytest-public".to_string()),
         pinned: true,
         server_guid: None,

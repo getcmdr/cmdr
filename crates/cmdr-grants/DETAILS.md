@@ -8,9 +8,10 @@ Read `CLAUDE.md` first. The plan is `docs/specs/agent-grants-plan.md` (#1994); t
   `Executable`), `AgentKey`, `IdentityClass` (strong is `CodeIdentity` at `App`; everything else, `Unknown` included, is
   weak), `AgentId` (BLAKE3 over a length-prefixed canonical encoding, 16 bytes as hex), `AgentLabel` (display only),
   `ClientName` (cleaned: control characters dropped, 100 characters, never empty), `AgentRef`.
-- **places.rs**: `VolumeId` (the stable id, never a mount path), `LentFolder`, `LentClass`/`LentPlace`, `HomeRow` (`Off`
-  or `On { lent }`), `BroadPlaces`, `PickedFolder`, `GrantPlaces`, `Allowance` (places + contents, with `is_within`, the
-  relation "narrows" means), `RowToken` (policy's words).
+- **places.rs**: `LentFolder`, `LentClass`/`LentPlace`, `HomeRow` (`Off` or `On { lent }`), `BroadPlaces`,
+  `PickedFolder`, `GrantPlaces`, `Allowance` (places + contents, with `is_within`, the relation "narrows" means),
+  `RowToken` (policy's words). A volume is `cmdr_fs::volume::VolumeId` (the stable id, never a mount path), stored as
+  its plain text through `stored_volume_id`.
 - **grant.rs**: `Until`, `Grant` (id derived from the key), `AgentRecord` (`Allowed`, `NotAllowed`, `Removed`),
   `GrantSet` and `Standing` (one lookup, one answer).
 - **limits.rs / defaults.rs**: four policy facts (`grants_disabled`, `contents_disabled`, `allowed_rows`,
@@ -77,7 +78,7 @@ Read `CLAUDE.md` first. The plan is `docs/specs/agent-grants-plan.md` (#1994); t
 
 ## Public surface
 
-66 root promises, no public module, no handle: it's vocabulary, which the app's grant book, `admit`, the dialog, and the
+65 root promises, no public module, no handle: it's vocabulary, which the app's grant book, `admit`, the dialog, and the
 stores all name. A new item here is argued in this file first.
 
 ## Not here (later milestones)

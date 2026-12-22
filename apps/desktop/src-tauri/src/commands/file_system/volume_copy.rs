@@ -433,7 +433,7 @@ mod tests {
         }
         let scratch = cmdr_fs::testing::scratch_root();
         crate::file_system::volume::manager::get_volume_manager().register_if_absent(
-            "root",
+            &cmdr_fs::testing::test_volume_id("root"),
             Arc::new(cmdr_local::LocalVolume::local_folder(
                 "Test root",
                 scratch.ancestors().last().expect("an absolute path has a root"),

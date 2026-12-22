@@ -49,7 +49,7 @@ impl VolumeManager {
         let Some((id, entry)) = volumes.iter_mut().find(|(_, entry)| entry.knows_root(from)) else {
             return RootMove::Unknown;
         };
-        let id = id.clone();
+        let id = id.clone().into_unswept();
 
         if !same_root(entry.volume.root(), from) {
             entry.roots.retain(|root| !same_root(&root.path, from));

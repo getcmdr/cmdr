@@ -617,7 +617,7 @@ local scratch dir first, then the ordinary local ingest runs against the pulled 
 ## `is_writable()` answers for the VOLUME, not for the zip
 
 `ArchiveVolume` declares `is_writable() == false`. ⚠️ That declaration never reaches the frontend: an `ArchiveVolume` is
-registered under `archive_volume_id()` (`archive-{16 hex}`), an id that never appears in the discovered `LocationInfo`
+registered under a `routed_volume_id` (`archive-{16 hex}`), an id that never appears in the discovered `LocationInfo`
 list, so `enrich_from_volume_registry` never sees it and no `VolumeInfo.capabilities` is published for it. The
 declaration exists for the conformance assertion and for backend-side callers. That is NOT a claim that a zip can't be
 edited: a zip CAN, through the app's managed archive-edit flow, which rewrites the whole archive through a staged temp

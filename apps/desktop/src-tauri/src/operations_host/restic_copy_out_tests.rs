@@ -51,7 +51,7 @@ fn dest_drive(tag: &str) -> (tempfile::TempDir, PathBuf, String, Arc<dyn Volume>
         crate::volume_host::host(),
     ));
     let id = cmdr_fs::testing::unique_test_id(tag);
-    get_volume_manager().register(&id, Arc::clone(&volume));
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&id), Arc::clone(&volume));
     (dir, root, id, volume)
 }
 

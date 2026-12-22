@@ -30,7 +30,10 @@ async fn a_pane_entered_with_enter_is_found_at_the_url_changes_are_reported_unde
     let device = test_support::connect_virtual_device().await;
     let volume = Arc::new(test_support::volume_for(&device, None).await);
     let volume_id = format!("{}:{}", device.id, device.storage_id);
-    get_volume_manager().register(&volume_id, Arc::clone(&volume) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&volume_id),
+        Arc::clone(&volume) as Arc<dyn Volume>,
+    );
 
     // What Enter on the `Documents` row navigates to: the row's own path.
     let root_rows = volume
@@ -89,7 +92,10 @@ async fn a_pane_opened_at_the_url_answers_the_oracle_at_the_inner_path() {
     let device = test_support::connect_virtual_device().await;
     let volume = Arc::new(test_support::volume_for(&device, None).await);
     let volume_id = format!("{}:{}", device.id, device.storage_id);
-    get_volume_manager().register(&volume_id, Arc::clone(&volume) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&volume_id),
+        Arc::clone(&volume) as Arc<dyn Volume>,
+    );
 
     let opened = format!("mtp://{}/{}/Documents", device.id, device.storage_id);
     let rows = volume

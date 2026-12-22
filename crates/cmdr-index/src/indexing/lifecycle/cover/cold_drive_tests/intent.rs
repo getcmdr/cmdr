@@ -188,8 +188,9 @@ async fn turning_indexing_on_for_a_phone_over_adb_starts_it_and_records_the_choi
 )]
 async fn turning_indexing_on_for_a_phone_that_isnt_connected_says_so() {
     let drive = ColdDrive::new("cover-enable-unplugged-phone-test");
-    let adb_phone = cmdr_fs::volume::adb_volume_id("LGH815e3b95e49");
-    let mtp_phone = cmdr_fs::volume::mtp_ids::mtp_volume_id(&cmdr_fs::volume::mtp_device_id("LGH815e3b95e49"), 65537);
+    let adb_phone = cmdr_fs::volume::adb_volume_id("LGH815e3b95e49").into_unswept();
+    let mtp_phone = cmdr_fs::volume::mtp_ids::mtp_volume_id(&cmdr_fs::volume::mtp_device_id("LGH815e3b95e49"), 65537)
+        .into_unswept();
 
     for volume_id in [adb_phone, mtp_phone] {
         let outcome = drive.index.start_volume(&volume_id).await;

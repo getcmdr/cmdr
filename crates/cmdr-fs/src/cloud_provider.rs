@@ -40,6 +40,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::volume::{VolumeId, cloud_account_volume_id, cloud_provider_volume_id};
+
 /// Subdirectory under `$HOME` holding iCloud Drive's documents.
 pub const ICLOUD_DRIVE_SUBPATH: &str = "Library/Mobile Documents/com~apple~CloudDocs";
 
@@ -90,17 +92,17 @@ impl CloudProvider {
     /// The provider's literal volume ID. Persisted in user state, so ❌ don't
     /// renumber these. A drive's ID is [`CloudDrive::volume_id`], which answers
     /// this one only for a drive that names no account (or personal OneDrive).
-    pub fn volume_id(&self) -> String {
-        match self {
-            Self::ICloudDrive => "cloud-icloud".to_string(),
-            Self::GoogleDrive => "cloud-google-drive".to_string(),
-            Self::Dropbox => "cloud-dropbox".to_string(),
-            Self::OneDrive => "cloud-onedrive".to_string(),
-            Self::OneDriveForBusiness => "cloud-onedrive-business".to_string(),
-            Self::Box => "cloud-box".to_string(),
-            Self::PCloud => "cloud-pcloud".to_string(),
-            Self::Other(name) => format!("cloud-{}", name.to_lowercase()),
-        }
+    pub fn volume_id(&self) -> VolumeId {
+        cloud_provider_volume_id(match self {
+            Self::ICloudDrive => "icloud",
+            Self::GoogleDrive => "google-drive",
+            Self::Dropbox => "dropbox",
+            Self::OneDrive => "onedrive",
+            Self::OneDriveForBusiness => "onedrive-business",
+            Self::Box => "box",
+            Self::PCloud => "pcloud",
+            Self::Other(name) => name,
+        })
     }
 
     /// Whether "Make available offline" / "Remove download" can work here.
@@ -246,12 +248,12 @@ impl CloudDrive {
 
     /// The stable volume ID the switcher matches its checkmark on: the provider's
     /// literal ID ([`CloudProvider::volume_id`]), or one per account
-    /// ([`cloud_account_volume_id`](crate::volume::cloud_account_volume_id)), so two
+    /// ([`cloud_account_volume_id`]), so two
     /// accounts never share a row. Persisted in user state.
-    pub fn volume_id(&self) -> String {
+    pub fn volume_id(&self) -> VolumeId {
         let provider_id = self.provider.volume_id();
         match (&self.folder, self.keeps_provider_id()) {
-            (Some(folder), false) => crate::volume::cloud_account_volume_id(&provider_id, folder),
+            (Some(folder), false) => cloud_account_volume_id(&provider_id, folder),
             _ => provider_id,
         }
     }
@@ -395,7 +397,7 @@ mod tests {
         .expect("Dropbox match");
         assert_eq!(found.root, PathBuf::from("/Users/test/Library/CloudStorage/Dropbox"));
         assert_eq!(found.drive.name(), "Dropbox");
-        assert_eq!(found.drive.volume_id(), "cloud-dropbox");
+        assert_eq!(found.drive.volume_id().as_str(), "cloud-dropbox");
     }
 
     fn drive(folder: &str) -> CloudDrive {
@@ -422,10 +424,10 @@ mod tests {
     /// were told apart, so the drives that had them keep them.
     #[test]
     fn an_account_less_folder_and_personal_onedrive_keep_the_provider_id() {
-        assert_eq!(drive("Dropbox").volume_id(), "cloud-dropbox");
-        assert_eq!(drive("OneDrive-Personal").volume_id(), "cloud-onedrive");
+        assert_eq!(drive("Dropbox").volume_id().as_str(), "cloud-dropbox");
+        assert_eq!(drive("OneDrive-Personal").volume_id().as_str(), "cloud-onedrive");
         assert_eq!(drive("OneDrive-Personal").name(), "OneDrive");
-        assert_eq!(CloudDrive::icloud().volume_id(), "cloud-icloud");
+        assert_eq!(CloudDrive::icloud().volume_id().as_str(), "cloud-icloud");
     }
 
     #[test]
@@ -434,11 +436,11 @@ mod tests {
         assert_eq!(work.provider, CloudProvider::OneDriveForBusiness);
         assert_eq!(work.name(), "OneDrive (Test Org AB)");
         assert_eq!(
-            crate::volume::VolumeScheme::of(&work.volume_id()),
+            crate::volume::VolumeScheme::of(work.volume_id().as_str()),
             crate::volume::VolumeScheme::Cloud
         );
         assert!(
-            work.volume_id().starts_with("cloud-onedrive-test-org-ab-"),
+            work.volume_id().as_str().starts_with("cloud-onedrive-test-org-ab-"),
             "{}",
             work.volume_id()
         );

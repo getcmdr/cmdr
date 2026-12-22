@@ -100,7 +100,7 @@ pub(crate) async fn backed_up_drive(tag: &str, files: &[SourceFile], no_bytes: &
     let gate = Arc::new(ReadGate::default());
     let volume_id = cmdr_fs::testing::unique_test_id(tag);
     get_volume_manager().register(
-        &volume_id,
+        &cmdr_fs::testing::test_volume_id(&volume_id),
         Arc::new(GatedDrive {
             inner: local,
             gate: Arc::clone(&gate),

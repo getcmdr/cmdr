@@ -32,7 +32,7 @@ async fn connect() -> (String, Arc<SmbVolume>) {
     let share = var("SHARE").unwrap_or_else(|| "public".to_string());
     let (user, password) = (var("USER"), var("PASSWORD"));
     let params = SmbConnectionParams::new(&host, &share, port, user.as_deref(), password.as_deref());
-    let id = cmdr_fs::volume::smb_volume_id(&host, port, &share);
+    let id = cmdr_fs::volume::smb_volume_id(&host, port, &share).into_unswept();
     let anchor = MountAnchor::at_share_root(NO_MOUNT);
     let volume = connect_smb_volume(&share, anchor, &id, params, VolumeHost::detached())
         .await
@@ -69,7 +69,7 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     volume.note_root_mount_gone();
     assert!(!volume.paths_are_os_visible());
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    manager.register(&id, volume.clone());
+    manager.register(&cmdr_fs::testing::test_volume_id(&id), volume.clone());
 
     let folder = share_path(&format!("{NO_MOUNT}/_cmdr-tags-test-{}", std::process::id()));
     volume.create_directory(&folder).await.unwrap();
@@ -144,7 +144,7 @@ async fn nas_a_seeded_folder_sweeps_and_toggles_with_no_mount() {
     assert!(!Path::new("/Volumes").join(&scratch).exists());
     volume.note_root_mount_gone();
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    manager.register(&id, volume.clone());
+    manager.register(&cmdr_fs::testing::test_volume_id(&id), volume.clone());
 
     let folder = share_path(&format!("{NO_MOUNT}/{scratch}"));
     let entries = volume.list_directory(&folder, None).await.unwrap();

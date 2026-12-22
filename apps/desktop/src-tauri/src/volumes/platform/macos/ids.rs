@@ -28,12 +28,12 @@ pub(crate) fn volume_id_for(
     uuid: Option<&str>,
 ) -> String {
     if let Some(info) = smb {
-        return smb_volume_id(&info.server, info.port, &info.share);
+        return smb_volume_id(&info.server, info.port, &info.share).into_unswept();
     }
     if is_network_fs_type(fs_type) {
-        return path_volume_id(mount_path);
+        return path_volume_id(mount_path).into_unswept();
     }
-    local_volume_id(uuid, mount_path)
+    local_volume_id(uuid, mount_path).into_unswept()
 }
 
 /// Volume ID for a mount path, gathering the identity itself.
@@ -157,7 +157,7 @@ mod tests {
     fn a_local_mount_without_a_uuid_falls_back_to_its_path() {
         assert_eq!(
             volume_id_for("/Volumes/Ramdisk", Some("tmpfs"), None, None),
-            path_volume_id("/Volumes/Ramdisk"),
+            path_volume_id("/Volumes/Ramdisk").into_unswept(),
         );
         // And confusable names still separate, which is the whole point.
         assert_ne!(
@@ -172,7 +172,7 @@ mod tests {
         // path is all we have. Callers must not pass one either.
         assert_eq!(
             volume_id_for("/Volumes/nfs-share", Some("nfs"), None, None),
-            path_volume_id("/Volumes/nfs-share"),
+            path_volume_id("/Volumes/nfs-share").into_unswept(),
         );
     }
 

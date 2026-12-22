@@ -260,10 +260,10 @@ fn a_mount_paths_trailing_slash_makes_a_different_id() {
         path_volume_id("/Volumes/testshare"),
         path_volume_id("/Volumes//testshare")
     );
-    assert_eq!(path_volume_id("/"), super::DEFAULT_VOLUME_ID);
+    assert_eq!(path_volume_id("/"), super::root_volume_id());
     assert_ne!(
         path_volume_id("//"),
-        super::DEFAULT_VOLUME_ID,
+        super::root_volume_id(),
         "only `/` itself is the root's ID"
     );
 }

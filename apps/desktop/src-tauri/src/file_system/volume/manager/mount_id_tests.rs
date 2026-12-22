@@ -7,6 +7,7 @@
 //! (`archive_routing.rs`, `git_routing.rs`); what lives here is the rule itself.
 
 use super::VolumeManager;
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
 #[test]
@@ -15,11 +16,11 @@ fn mount_id_for_path_returns_longest_non_root_ancestor() {
 
     let manager = VolumeManager::new();
     manager.register(
-        "root",
+        &test_volume_id("root"),
         Arc::new(LocalVolume::local_folder("Root", "/", crate::volume_host::host())),
     );
     manager.register(
-        "ext",
+        &test_volume_id("ext"),
         Arc::new(LocalVolume::local_folder(
             "Ext",
             "/Volumes/X",
@@ -27,7 +28,7 @@ fn mount_id_for_path_returns_longest_non_root_ancestor() {
         )),
     );
     manager.register(
-        "nested",
+        &test_volume_id("nested"),
         Arc::new(LocalVolume::local_folder(
             "Nested",
             "/Volumes/X/Y",
@@ -61,7 +62,7 @@ fn mount_id_for_path_places_no_text_that_names_no_place() {
 
     let manager = VolumeManager::new();
     manager.register(
-        "ext",
+        &test_volume_id("ext"),
         Arc::new(LocalVolume::local_folder(
             "Ext",
             "/Volumes/X",
@@ -88,7 +89,7 @@ fn mount_id_for_path_skips_any_volume_that_routes_over_a_parent() {
 
     let manager = VolumeManager::new();
     manager.register(
-        "ext",
+        &test_volume_id("ext"),
         Arc::new(LocalVolume::local_folder(
             "Ext",
             "/Volumes/X",
@@ -96,7 +97,7 @@ fn mount_id_for_path_skips_any_volume_that_routes_over_a_parent() {
         )),
     );
     manager.register(
-        "routed",
+        &test_volume_id("routed"),
         Arc::new(
             InMemoryVolume::new("Routed")
                 .with_root("/Volumes/X/thing")
@@ -113,7 +114,7 @@ fn mount_id_for_path_skips_any_volume_that_routes_over_a_parent() {
 
     // And a volume that does NOT declare it is an ordinary nested mount.
     manager.register(
-        "nested",
+        &test_volume_id("nested"),
         Arc::new(InMemoryVolume::new("Nested").with_root("/Volumes/X/mounted")),
     );
     assert_eq!(

@@ -201,7 +201,7 @@ async fn smb_integration_a_measured_fast_link_compounds_a_multi_chunk_file() {
 /// where a round trip is long enough to see on a clock.
 async fn make_slow_docker_volume() -> SmbVolume {
     let port = smb2::testing::slow_port();
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public");
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public").into_unswept();
     connect_smb_volume(
         "public",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),
@@ -570,7 +570,7 @@ async fn smb_integration_copy_concurrency_stays_within_the_credit_window() {
 /// 5 MiB READ or WRITE charges 80 credits, plus the CREATE, FLUSH, and CLOSE
 /// riding with it, so one compound frame of it can never be funded.
 async fn credit_capped_volume(proxy: &credit_cap_proxy::CreditCapProxy) -> SmbVolume {
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", proxy.port(), "public");
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", proxy.port(), "public").into_unswept();
     let vol = connect_smb_volume(
         "public",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),

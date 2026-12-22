@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use crate::fixtures::{grant, strong};
+use crate::fixtures::{grant, strong, volume_id};
 use crate::grant::Until;
 use crate::identity::AgentKey;
 use crate::limits::GrantLimits;
@@ -32,14 +32,14 @@ fn native(path: &str) -> PhysicalPath {
 
 fn boot(path: &str) -> PlaceFacts {
     PlaceFacts {
-        volume: VolumeId("boot-vol".into()),
+        volume: volume_id("boot-vol"),
         path: native(path),
     }
 }
 
 fn on(volume: &str, path: &str) -> PlaceFacts {
     PlaceFacts {
-        volume: VolumeId(volume.into()),
+        volume: volume_id(volume),
         path: native(path),
     }
 }
@@ -58,7 +58,7 @@ fn host_at(
     };
     HostPlaces::new(
         BootVolume {
-            id: VolumeId("boot-vol".into()),
+            id: volume_id("boot-vol"),
             folding,
         },
         native(home),
@@ -85,7 +85,7 @@ fn world(volumes: Vec<MountedVolume>) -> Arc<HostPlaces> {
 
 fn mounted(id: &str, class: MountedClass, root: &str) -> MountedVolume {
     MountedVolume {
-        id: VolumeId(id.into()),
+        id: volume_id(id),
         class,
         folding: Folding::Folded,
         root: native(root),
@@ -140,7 +140,7 @@ fn picked(volume: &str, path: &str) -> Allowance {
     Allowance {
         places: GrantPlaces::Picked {
             folders: vec![PickedFolder {
-                volume: VolumeId(volume.into()),
+                volume: volume_id(volume),
                 path: native(path),
             }],
         },
@@ -241,7 +241,7 @@ fn a_mount_under_home_on_another_volume_is_not_inside_the_home_row() {
     assert_eq!(
         with_shares.contains(&on("share-1", &format!("{HOME}/mnt/nas/a"))),
         Containment::Inside(LentClass::Lent(LentPlace::Volume {
-            id: VolumeId("share-1".into())
+            id: volume_id("share-1")
         }))
     );
 }
@@ -399,7 +399,7 @@ fn a_picked_folder_holds_its_children_on_its_own_volume() {
     assert_eq!(
         s.contains(&on("drive-a", "/Volumes/A/Photos/2024/x.jpg")),
         Containment::Inside(LentClass::Lent(LentPlace::Volume {
-            id: VolumeId("drive-a".into())
+            id: volume_id("drive-a")
         }))
     );
     assert_eq!(s.contains(&on("drive-a", "/Volumes/A/Photos2")), Containment::Outside);
@@ -600,13 +600,13 @@ fn lent_class_per_place() {
     assert_eq!(
         class(on("drive-a", "/Volumes/A/x")),
         LentClass::Lent(LentPlace::Volume {
-            id: VolumeId("drive-a".into())
+            id: volume_id("drive-a")
         })
     );
     assert_eq!(
         class(on("unknown-vol", "/x")),
         LentClass::Lent(LentPlace::Volume {
-            id: VolumeId("unknown-vol".into())
+            id: volume_id("unknown-vol")
         }),
         "a volume the host doesn't know is lent as itself"
     );
@@ -701,7 +701,7 @@ fn the_hosts_facts_are_refused_when_a_slip_would_widen_a_scope() {
             .collect::<Vec<_>>()
     };
     let boot_volume = || BootVolume {
-        id: VolumeId("boot-vol".into()),
+        id: volume_id("boot-vol"),
         folding: Folding::Folded,
     };
     // Home a bare root: the baseline would be the whole volume.

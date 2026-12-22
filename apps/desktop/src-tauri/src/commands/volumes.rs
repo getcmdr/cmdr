@@ -411,7 +411,7 @@ mod tests {
         let location = result.location.expect("a saved server's path resolves to that server");
         assert_eq!(
             location.volume_id,
-            cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1"),
+            cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept(),
             "❗ the id a `saved` row carries is the id the dial will register, so a tab survives the dial"
         );
         assert_ne!(location.volume_id, DEFAULT_VOLUME_ID, "❌ never the boot disk");
@@ -456,7 +456,10 @@ mod tests {
 
         assert!(!result.timed_out);
         let location = result.location.expect("a listed phone's path resolves to its row");
-        assert_eq!(location.volume_id, cmdr_fs::volume::adb_volume_id(SERIAL));
+        assert_eq!(
+            location.volume_id,
+            cmdr_fs::volume::adb_volume_id(SERIAL).into_unswept()
+        );
         assert!(
             fake.requests().is_empty(),
             "❌ resolution never dials; the server saw {:?}",

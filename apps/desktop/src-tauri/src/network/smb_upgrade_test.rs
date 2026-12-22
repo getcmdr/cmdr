@@ -7,6 +7,7 @@
 
 use super::*;
 use cmdr_fs::app_path;
+use cmdr_fs::testing::test_volume_id;
 use std::time::Duration;
 
 /// What the OS records about an ordinary mount of `share`, at the share root.
@@ -218,7 +219,7 @@ async fn predecessor_is_superseded_not_unmounted() {
     let (old_volume, old_hooks) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
     let (new_volume, new_hooks) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
 
-    manager.register(volume_id, old_volume);
+    manager.register(&test_volume_id(volume_id), old_volume);
     assert!(!old_hooks.superseded.load(Ordering::Relaxed));
 
     register_replacing_predecessor(volume_id, std::sync::Arc::clone(&new_volume)).await;
@@ -262,7 +263,7 @@ async fn a_registration_the_registry_refuses_leaves_the_incumbent_untouched() {
     let (incumbent, incumbent_hooks) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
     let (second_mount, second_hooks) = tracking::TrackingVolume::create_at("/Volumes/testshare-1", None);
 
-    manager.register(volume_id, std::sync::Arc::clone(&incumbent));
+    manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&incumbent));
 
     register_replacing_predecessor(volume_id, std::sync::Arc::clone(&second_mount)).await;
 
@@ -312,7 +313,7 @@ async fn a_held_volume_reference_keeps_working_across_a_replace() {
     manager.unregister(volume_id);
 
     let (old_volume, _) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
-    manager.register(volume_id, old_volume);
+    manager.register(&test_volume_id(volume_id), old_volume);
 
     // What a running transfer holds: an `Arc` clone taken before the swap.
     let held = manager.get(volume_id).expect("registered above");
@@ -472,11 +473,11 @@ async fn upgrading_an_already_direct_volume_costs_nothing() {
     // short-circuit, it tries to connect here and fails.
     let server = "198.51.100.7";
     let share = "unreachable";
-    let volume_id = smb_volume_id(server, 445, share);
+    let volume_id = smb_volume_id(server, 445, share).into_unswept();
     let manager = crate::file_system::volume::manager::get_volume_manager();
 
     let (direct, _) = tracking::TrackingVolume::create_with_smb_state("already-direct", Some(ConnectionState::Direct));
-    manager.register(&volume_id, std::sync::Arc::clone(&direct));
+    manager.register(&test_volume_id(&volume_id), std::sync::Arc::clone(&direct));
 
     let result = try_smb_upgrade(
         &mount_of(server, share, 445),
@@ -508,12 +509,12 @@ async fn the_auto_upgrade_path_skips_an_already_direct_volume() {
 
     let server = "198.51.100.8";
     let share = "unreachable";
-    let volume_id = smb_volume_id(server, 445, share);
+    let volume_id = smb_volume_id(server, 445, share).into_unswept();
     let manager = crate::file_system::volume::manager::get_volume_manager();
 
     let (direct, _) =
         tracking::TrackingVolume::create_with_smb_state("already-direct-auto", Some(ConnectionState::Direct));
-    manager.register(&volume_id, std::sync::Arc::clone(&direct));
+    manager.register(&test_volume_id(&volume_id), std::sync::Arc::clone(&direct));
 
     let start = std::time::Instant::now();
     register_smb_volume(
@@ -559,7 +560,7 @@ fn only_a_healthy_direct_volume_short_circuits_the_upgrade() {
     ] {
         let volume_id = format!("test-already-direct-{label}");
         let (vol, _) = tracking::TrackingVolume::create_with_smb_state(label, state);
-        manager.register(&volume_id, vol);
+        manager.register(&test_volume_id(&volume_id), vol);
         assert_eq!(is_already_direct(&volume_id), expected, "{label} volume");
         manager.unregister(&volume_id);
     }
@@ -622,7 +623,7 @@ fn a_share_with_a_session_is_not_adopted_again() {
             mount_of("192.168.50.30", "testshare2", 445),
         ),
     ];
-    let direct = smb_volume_id("192.168.50.10", 445, "testshare");
+    let direct = smb_volume_id("192.168.50.10", 445, "testshare").into_unswept();
     let picked = shares_to_adopt(kernel, |id| id == direct);
     let paths: Vec<&str> = picked.iter().map(|(path, _)| path.as_str()).collect();
     assert_eq!(paths, ["/Volumes/testshare2"]);
@@ -774,7 +775,7 @@ async fn the_auto_upgrade_path_leaves_a_switched_off_share_on_the_os_mount() {
     // TEST-NET-2: a dial would burn the connect retries before failing.
     let server = "198.51.100.31";
     let share = "stays-on-os-mount";
-    let volume_id = smb_volume_id(server, 445, share);
+    let volume_id = smb_volume_id(server, 445, share).into_unswept();
     crate::network::known_shares::set_direct_connection_enabled(server, share, false);
 
     let start = std::time::Instant::now();
@@ -814,7 +815,7 @@ async fn returning_a_direct_share_to_the_os_mount_supersedes_its_session() {
     let volume_id = "test-return-to-os-mount-direct";
     let manager = crate::file_system::volume::manager::get_volume_manager();
     let (direct, hooks) = tracking::TrackingVolume::create_at("/Volumes/back-to-os", Some(ConnectionState::Direct));
-    manager.register(volume_id, std::sync::Arc::clone(&direct));
+    manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&direct));
 
     let returned = return_to_os_mount(volume_id).await;
 
@@ -836,7 +837,7 @@ async fn a_share_already_on_the_os_mount_is_left_alone() {
     let volume_id = "test-return-to-os-mount-already";
     let manager = crate::file_system::volume::manager::get_volume_manager();
     let (os_mount, _) = tracking::TrackingVolume::create_at("/Volumes/already-os", None);
-    manager.register(volume_id, std::sync::Arc::clone(&os_mount));
+    manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&os_mount));
 
     let returned = return_to_os_mount(volume_id).await;
 
@@ -869,7 +870,7 @@ async fn smb_integration_upgrade_reads_a_guest_refused_at_the_share() {
     use crate::network::smb_connect_failure::{Refusal, RefusedAt, SignInIdentity};
 
     let port = both_fixture_port();
-    let volume_id = crate::file_system::volume::smb_volume_id("127.0.0.1", port, "private");
+    let volume_id = crate::file_system::volume::smb_volume_id("127.0.0.1", port, "private").into_unswept();
     let result = try_smb_upgrade(
         &mount_of("127.0.0.1", "private", port),
         "/Volumes/never-mounted",
@@ -900,7 +901,7 @@ async fn smb_integration_upgrade_reads_a_wrong_password_as_refused_at_sign_in() 
     use crate::network::smb_connect_failure::{Refusal, RefusedAt, SignInIdentity};
 
     let port = both_fixture_port();
-    let volume_id = crate::file_system::volume::smb_volume_id("127.0.0.1", port, "private");
+    let volume_id = crate::file_system::volume::smb_volume_id("127.0.0.1", port, "private").into_unswept();
     let result = try_smb_upgrade(
         &mount_of("127.0.0.1", "private", port),
         "/Volumes/never-mounted",
@@ -982,7 +983,7 @@ async fn smb_integration_an_in_app_only_guest_refusal_asks_for_sign_in() {
     use crate::network::os_mount::MountError;
 
     let port = both_fixture_port();
-    let volume_id = crate::file_system::volume::smb_volume_id("127.0.0.1", port, "private");
+    let volume_id = crate::file_system::volume::smb_volume_id("127.0.0.1", port, "private").into_unswept();
     let result =
         crate::network::smb_in_app_only::register_smb_volume_in_app_only("127.0.0.1", "private", None, None, port)
             .await;

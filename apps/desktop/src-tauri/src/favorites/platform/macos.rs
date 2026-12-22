@@ -15,7 +15,12 @@ pub(crate) fn default_seed(home: &Path) -> Vec<(PathBuf, &'static str, char)> {
 /// which is why this lives behind the seam, ❌ never a `cfg!()` branch in `mod.rs` (that still
 /// compiles on Linux and Windows).
 pub(crate) fn cloud_letter() -> Option<(String, char)> {
-    Some((cmdr_fs::cloud_provider::CloudProvider::ICloudDrive.volume_id(), 'I'))
+    Some((
+        cmdr_fs::cloud_provider::CloudProvider::ICloudDrive
+            .volume_id()
+            .into_unswept(),
+        'I',
+    ))
 }
 
 #[cfg(test)]

@@ -342,7 +342,7 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,nosuid,nodev,relatime,user_id={someo
         );
         let mounts = linux_mounts::parse_proc_mounts_from_content(&content);
 
-        let volumes = get_mounted_volumes_with(&mounts, path_volume_id);
+        let volumes = get_mounted_volumes_with(&mounts, |path| path_volume_id(path).into_unswept());
         let paths: Vec<&str> = volumes.iter().map(|v| v.path.as_str()).collect();
         assert_eq!(paths, ["/home/test_user_6/pCloudDrive"]);
 
@@ -404,8 +404,8 @@ share /mnt/cmdr virtiofs rw,relatime 0 0
         let volume_id = |path: &str| {
             let entry = mounts.iter().find(|e| e.mountpoint == path);
             match entry.and_then(|e| parse_smb_mount_source(&e.device)) {
-                Some(info) => smb_volume_id(&info.server, info.port, &info.share),
-                None => path_volume_id(entry.map_or(path, |e| e.device.as_str())),
+                Some(info) => smb_volume_id(&info.server, info.port, &info.share).into_unswept(),
+                None => path_volume_id(entry.map_or(path, |e| e.device.as_str())).into_unswept(),
             }
         };
 

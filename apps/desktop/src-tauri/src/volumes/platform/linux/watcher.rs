@@ -456,7 +456,7 @@ fn register_volume_with_manager(volume_path: &str) {
     else {
         return;
     };
-    get_volume_manager().register(&volume_id, volume);
+    get_volume_manager().register(&cmdr_fs::volume::VolumeId::from_unswept(&volume_id), volume);
     debug!(
         "Registered mounted volume: {} -> {}",
         volume_id,

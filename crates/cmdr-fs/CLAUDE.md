@@ -32,8 +32,8 @@ paths (`crate::file_system::volume::VolumeError`); other crates use `cmdr_fs::�
   default.
 - **An app path is an `AppPath`, ❌ never `std::path` arithmetic on one**, and ❌ no `From`/`AsRef`/`Deref` between
   them: cross at `to_native` / `from_native`, ❌ never app text into a `Path` constructor. DETAILS § App paths.
-- **❌ Never build a volume ID by hand, or by stripping characters.** `volume::ids` is the one funnel: a lossy ID hands
-  two disks one identity and sends deletes to the wrong one.
+- **A volume ID is a `VolumeId`, which only `volume::ids` can mint**: two disks on one ID send deletes to the wrong one.
+  ❌ Never `from_wire` on text that isn't already an ID. DETAILS § `VolumeId`.
 - **❌ Never open SQLite outside `sqlite_util`'s factories.** They install the process-wide page-cache slab, which only
   the first connection can (`desktop-rust-sqlite-open-direct`). ❌ Nor unlink a database by hand: `delete_database`
   closes the cached connections first.

@@ -1402,10 +1402,30 @@ so a saved row and the volume it becomes share one identity across a dial and a 
 prefix, the translation between an app path and a server path, and why a bare server-absolute path is REFUSED rather
 than anchored: `src/volume/remote_paths.rs`'s module doc, which is canonical for all of it.
 
-Nothing enforces the funnel in the type system. An ID crosses IPC as a `String` in ~3,600 Rust and ~1,600 TypeScript
-sites, so a `VolumeId` newtype would be a very large refactor for a property one module already guarantees; the
-guardrail is instead the never-build-an-ID-by-hand rule in each caller's `CLAUDE.md`, plus `VolumeManager::register`
-logging an error whenever one ID does end up covering two mount roots.
+### `VolumeId`: the funnel as a type
+
+`VolumeId` (`src/volume/ids/volume_id.rs`) has a constructor only `ids` can reach, so an ID is minted by a funnel
+function or adopted by name. Every ID the registry can hold has one, the ones that aren't derived from a disk included:
+`root_volume_id`, `network_volume_id`, `favorite_volume_id`, `cloud_provider_volume_id`, `mtp_volume_id`, and
+`routed_volume_id` (an archive, a `.git` portal, a restic view: good for one run, never persisted). An MTP _device_ id
+stays text: it names no volume, only half of one.
+
+The doors in, each greppable:
+
+- **`VolumeId::from_wire`**: text that was serialized and is an ID already (an IPC argument, a store row, a setting).
+- **`stored_volume_id`**: `#[serde(with = "…")]` on a stored struct's field. `VolumeId` has no `Deserialize`, which
+  would be a second way in that no search for `from_wire` finds.
+- **`testing::test_volume_id`**: a test's own volume, so tests don't drown the two above.
+- **`from_unswept` / `into_unswept`**: the sweep's edges (#1871), where a declaration still says `String`. The
+  registry's registration and `cmdr-grants` take the type; most fields and parameters don't yet. Typing a declaration
+  deletes its calls, and the pair goes when the last one does.
+
+Reading is `as_str`, `Display`, `Serialize` (a plain string, `string` in `bindings.ts`), and `Borrow<str>`, so a map
+keyed by ID answers a `&str`. ❌ No `Deref` or `AsRef<str>`: an ID would pass as any text, a path included, which is the
+mix-up the type is for. `volume_id_test.rs` fails to compile if one of the shut doors opens.
+
+`VolumeManager::register` still warns whenever one ID ends up covering two mount roots: a type can't tell a cloned disk
+from its original.
 
 ## Three questions a remote volume gets asked, and three types that answer them
 

@@ -162,7 +162,7 @@ impl NfsConnectionParams {
 
     /// The id this place registers under (`cmdr_fs::volume::nfs_volume_id`).
     pub fn volume_id(&self) -> String {
-        cmdr_fs::volume::nfs_volume_id(&self.server.host, self.server.identity_port(), &self.export)
+        cmdr_fs::volume::nfs_volume_id(&self.server.host, self.server.identity_port(), &self.export).into_unswept()
     }
 
     /// The app path this place's root is addressed by

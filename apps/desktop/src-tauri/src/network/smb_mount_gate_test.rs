@@ -139,11 +139,11 @@ async fn a_flip_moves_every_smb_mount_behind_the_gate_and_back() {
     let (share_id, disk_id) = ("test-smb-gate-flip-share", "test-smb-gate-flip-disk");
     cmdr_smb::SmbEncryption::set_required(false);
     manager.register(
-        share_id,
+        &cmdr_fs::testing::test_volume_id(share_id),
         mount_volume("share", &share, MountClass::SmbShare).expect("a mount root"),
     );
     manager.register(
-        disk_id,
+        &cmdr_fs::testing::test_volume_id(disk_id),
         mount_volume("disk", &disk, MountClass::LocalDisk).expect("a mount root"),
     );
 

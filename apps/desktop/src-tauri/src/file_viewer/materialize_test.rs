@@ -1,6 +1,7 @@
 //! Tests for preview-in-zip temp-extraction (`materialize`).
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::testing::{app_path_of_native, app_path_of_wire};
 use std::io::Write as _;
 use std::path::Path;
@@ -31,7 +32,7 @@ fn ensure_root_volume() {
     let scratch = cmdr_fs::testing::scratch_root();
     let fs_root = scratch.ancestors().last().expect("an absolute path has a root");
     get_volume_manager().register_if_absent(
-        "root",
+        &test_volume_id("root"),
         Arc::new(LocalVolume::local_folder(
             "Test root",
             fs_root,
@@ -265,7 +266,7 @@ fn a_volume_the_os_cant_open(id: &str, content: &[u8]) -> String {
         !volume.paths_are_os_visible(),
         "the fixture must model a volume the OS can't open"
     );
-    get_volume_manager().register(id, Arc::new(volume));
+    get_volume_manager().register(&test_volume_id(id), Arc::new(volume));
     path
 }
 
@@ -453,7 +454,7 @@ fn a_slow_phone(id: &str) -> (String, Arc<AtomicUsize>, Arc<AtomicBool>) {
     let chunks_served = Arc::new(AtomicUsize::new(0));
     let stream_dropped = Arc::new(AtomicBool::new(false));
     get_volume_manager().register(
-        id,
+        &test_volume_id(id),
         Arc::new(SlowPhone {
             inner,
             chunks_served: Arc::clone(&chunks_served),

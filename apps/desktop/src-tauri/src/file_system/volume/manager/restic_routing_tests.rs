@@ -7,6 +7,7 @@ use crate::file_system::volume::{InMemoryVolume, VolumeError};
 use crate::test_support::native_app_path as app;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::ListingProgress;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -92,7 +93,7 @@ async fn manager_over_a_repo(volume_id: &str) -> (VolumeManager, Arc<CountingPar
     repo_shaped(&inner, Path::new(REPO)).await;
     let parent = Arc::new(CountingParent::new(inner));
     let manager = VolumeManager::new();
-    manager.register(volume_id, Arc::clone(&parent) as Arc<dyn Volume>);
+    manager.register(&test_volume_id(volume_id), Arc::clone(&parent) as Arc<dyn Volume>);
     (manager, parent)
 }
 
@@ -146,7 +147,10 @@ async fn a_non_repo_browse_snapshots_folder_passes_through_for_one_listing() {
         .expect("a real folder of that name");
     let parent = Arc::new(CountingParent::new(inner));
     let manager = VolumeManager::new();
-    manager.register("restic-non-repo", Arc::clone(&parent) as Arc<dyn Volume>);
+    manager.register(
+        &test_volume_id("restic-non-repo"),
+        Arc::clone(&parent) as Arc<dyn Volume>,
+    );
 
     for _ in 0..5 {
         let resolved = manager.resolve("restic-non-repo", &app(real.join("x.jpg"))).await;
@@ -228,7 +232,7 @@ async fn a_repo_inside_a_real_folder_named_like_an_archive_still_routes() {
     let repo = Path::new("/Volumes/testshare/backups.zip/test-restic");
     repo_shaped(&inner, repo).await;
     let manager = VolumeManager::new();
-    manager.register("restic-zip-folder", Arc::new(inner));
+    manager.register(&test_volume_id("restic-zip-folder"), Arc::new(inner));
 
     let resolved = manager
         .resolve("restic-zip-folder", &app(repo.join("Browse snapshots/latest")))
@@ -244,7 +248,7 @@ async fn a_repo_below_a_non_repo_browse_snapshots_folder_still_routes() {
     let repo = Path::new("/Volumes/testshare/Browse snapshots/test-restic");
     repo_shaped(&inner, repo).await;
     let manager = VolumeManager::new();
-    manager.register("restic-nested-name", Arc::new(inner));
+    manager.register(&test_volume_id("restic-nested-name"), Arc::new(inner));
 
     let resolved = manager
         .resolve("restic-nested-name", &app(repo.join("Browse snapshots/latest")))
@@ -267,7 +271,7 @@ async fn a_routed_volume_is_never_a_restic_parent() {
         .volume
         .expect("the view");
     assert!(view.routes_over_a_parent());
-    manager.register("restic-nested-view-inner", Arc::clone(&view));
+    manager.register(&test_volume_id("restic-nested-view-inner"), Arc::clone(&view));
     let inner_repo_view = Path::new(VIEW).join("latest/backups/repo/Browse snapshots");
     let resolved = manager
         .resolve("restic-nested-view-inner", &app(&inner_repo_view))
@@ -289,7 +293,7 @@ async fn a_git_portal_path_inside_a_snapshot_belongs_to_the_view() {
     std::fs::write(repo.join("config"), b"encrypted").expect("config");
     let manager = VolumeManager::new();
     manager.register(
-        "restic-git-inside",
+        &test_volume_id("restic-git-inside"),
         Arc::new(LocalVolume::local_folder(
             "Root",
             dir.path(),
@@ -317,7 +321,7 @@ async fn a_restic_path_inside_a_git_snapshot_belongs_to_the_portal() {
     fixture.commit_file("README.md", b"hello\n", "initial");
     let manager = VolumeManager::new();
     manager.register(
-        "restic-inside-git",
+        &test_volume_id("restic-inside-git"),
         Arc::new(LocalVolume::local_folder("Root", &dir, crate::volume_host::host())),
     );
     crate::file_system::git::wiring::set_virtual_portal_enabled(true);
@@ -368,7 +372,7 @@ async fn a_replaced_parent_gets_a_new_view() {
 
     let reconnected = InMemoryVolume::new("testshare");
     repo_shaped(&reconnected, Path::new(REPO)).await;
-    manager.force_register("restic-replaced", Arc::new(reconnected));
+    manager.force_register(&test_volume_id("restic-replaced"), Arc::new(reconnected));
 
     let after = manager
         .resolve("restic-replaced", &app(Path::new(VIEW)))
@@ -400,7 +404,7 @@ async fn the_lru_caps_how_many_views_stay_registered() {
         repo_shaped(&inner, repo).await;
     }
     let manager = VolumeManager::new();
-    manager.register("restic-lru", Arc::new(inner));
+    manager.register(&test_volume_id("restic-lru"), Arc::new(inner));
 
     for repo in &repos {
         let resolved = manager.resolve("restic-lru", &app(repo.join("Browse snapshots"))).await;
@@ -408,12 +412,12 @@ async fn the_lru_caps_how_many_views_stay_registered() {
     }
     assert_eq!(manager.count(), 1 + RESTIC_LRU_CAP);
     let oldest = restic_volume_id("restic-lru", &app(&repos[0]));
-    assert!(manager.get(&oldest).is_none());
+    assert!(manager.get(oldest.as_str()).is_none());
 
     manager
         .resolve("restic-lru", &app(repos[0].join("Browse snapshots")))
         .await;
-    assert!(manager.get(&oldest).is_some(), "re-visiting re-registers it");
+    assert!(manager.get(oldest.as_str()).is_some(), "re-visiting re-registers it");
 }
 
 /// The view isn't a mount: a path inside it belongs to the drive holding the
@@ -423,7 +427,7 @@ async fn mount_id_for_path_names_the_parent_not_the_view() {
     let inner = InMemoryVolume::new("testshare").with_root("/Volumes/testshare");
     repo_shaped(&inner, Path::new(REPO)).await;
     let manager = VolumeManager::new();
-    manager.register("testshare", Arc::new(inner));
+    manager.register(&test_volume_id("testshare"), Arc::new(inner));
 
     let inside = Path::new(VIEW).join("latest/Users/me");
     assert_eq!(
@@ -464,7 +468,7 @@ async fn entering_the_row_lists_the_snapshots() {
         .write_into(&inner, &cmdr_fs::testing::app_path_of_wire(REPO))
         .await;
     let manager = VolumeManager::new();
-    manager.register("restic-end-to-end", Arc::new(inner));
+    manager.register(&test_volume_id("restic-end-to-end"), Arc::new(inner));
 
     let resolved = manager.resolve("restic-end-to-end", &app(Path::new(VIEW))).await;
     assert_eq!(resolved.routed, Some(RoutedKind::Restic));
@@ -503,7 +507,7 @@ async fn a_repo_on_a_remote_parent_confirms_and_lists_latest() {
         .write_into(&inner, &cmdr_fs::testing::app_path_of_wire(REMOTE_REPO))
         .await;
     let manager = VolumeManager::new();
-    manager.register("restic-remote-parent", Arc::new(inner));
+    manager.register(&test_volume_id("restic-remote-parent"), Arc::new(inner));
 
     let view_path = AppPathBuf::from_text(REMOTE_VIEW).expect("an sftp path");
     let resolved = manager.resolve("restic-remote-parent", &view_path).await;
@@ -550,7 +554,7 @@ async fn a_zip_inside_a_snapshot_browses_as_an_archive_over_the_view() {
         .write_into(&inner, &cmdr_fs::testing::app_path_of_wire(REPO))
         .await;
     let manager = VolumeManager::new();
-    manager.register("restic-zip-browse", Arc::new(inner));
+    manager.register(&test_volume_id("restic-zip-browse"), Arc::new(inner));
     let view = manager
         .resolve("restic-zip-browse", &app(Path::new(VIEW)))
         .await

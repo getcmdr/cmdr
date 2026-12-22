@@ -123,7 +123,7 @@ fn favorite_location(
     };
     let on_disk = on_disk(&favorite.path, probe, exists);
     LocationInfo {
-        id: format!("fav-{}", favorite.id),
+        id: cmdr_fs::volume::favorite_volume_id(&favorite.id).into_unswept(),
         name: favorite.name,
         // A scheme path has no mount, so no OS trash either.
         supports_trash: mount.is_some_and(|mount| supports_trash_for_mount(Some(&mount.device), Some(&mount.fstype))),

@@ -27,7 +27,7 @@ fn ensure_root_volume() {
     use crate::file_system::volume::manager::get_volume_manager;
     use cmdr_local::LocalVolume;
     get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
     );
 }

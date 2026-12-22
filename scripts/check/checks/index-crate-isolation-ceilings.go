@@ -942,7 +942,7 @@ var surfaceGuardedCrates = []struct {
 		// `crates/cmdr-grants/DETAILS.md` first.
 		Name: "cmdr-grants",
 		Ceilings: surfaceCeilings{
-			RootPromises:   66,
+			RootPromises:   65,
 			PublicModules:  0,
 			SubsystemItems: 0,
 		},

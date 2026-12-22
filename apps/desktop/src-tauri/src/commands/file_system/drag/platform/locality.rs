@@ -106,7 +106,7 @@ mod tests {
     fn locality_of(id: &str, supports_local_fs_access: bool, paths_are_os_visible: bool) -> SessionLocality {
         let manager = crate::file_system::volume::manager::get_volume_manager();
         manager.register(
-            id,
+            &cmdr_fs::testing::test_volume_id(id),
             Arc::new(CapabilityStub {
                 supports_local_fs_access,
                 paths_are_os_visible,

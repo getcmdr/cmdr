@@ -155,7 +155,7 @@ async fn a_phone_over_adb_finishes_its_scan_stale_because_nothing_watches_it() {
     let data = tempfile::tempdir().expect("index data dir");
     let serial = "ACCEPTANCE1";
     let root = cmdr_fs::volume::adb_app_root(serial);
-    let volume_id = cmdr_fs::volume::adb_volume_id(serial);
+    let volume_id = cmdr_fs::volume::adb_volume_id(serial).into_unswept();
 
     let volumes = FakeVolumeProvider::shared();
     volumes.register(&volume_id, in_memory_phone(&root));
@@ -212,7 +212,7 @@ async fn a_rescan_of_a_volume_with_no_running_manager_walks_it() {
     let data = tempfile::tempdir().expect("index data dir");
     let serial = "RESCANSTOPPED1";
     let root = cmdr_fs::volume::adb_app_root(serial);
-    let volume_id = cmdr_fs::volume::adb_volume_id(serial);
+    let volume_id = cmdr_fs::volume::adb_volume_id(serial).into_unswept();
 
     let volumes = FakeVolumeProvider::shared();
     volumes.register(&volume_id, in_memory_phone(&root));

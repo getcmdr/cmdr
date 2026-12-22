@@ -72,7 +72,8 @@ fn an_untagged_file_journals_the_empty_array_as_its_before() {
 async fn a_tag_write_journals_each_files_exact_prior_value() {
     const DISK: &str = "tags-journal-test-disk";
     let disk = cmdr_local::LocalPosixVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());
-    crate::file_system::volume::manager::get_volume_manager().register(DISK, std::sync::Arc::new(disk));
+    crate::file_system::volume::manager::get_volume_manager()
+        .register(&cmdr_fs::testing::test_volume_id(DISK), std::sync::Arc::new(disk));
     let dir = crate::test_support::TestDir::new(&format!("tags_journal_{}", std::process::id()));
     let custom = dir.join("custom.txt");
     let garbled = dir.join("garbled.txt");
@@ -129,7 +130,8 @@ async fn a_clear_skips_a_file_it_cannot_read_and_journals_nothing_for_it() {
 
     const DISK: &str = "tags-journal-unreadable-disk";
     let disk = cmdr_local::LocalPosixVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());
-    crate::file_system::volume::manager::get_volume_manager().register(DISK, std::sync::Arc::new(disk));
+    crate::file_system::volume::manager::get_volume_manager()
+        .register(&cmdr_fs::testing::test_volume_id(DISK), std::sync::Arc::new(disk));
     let dir = crate::test_support::TestDir::new(&format!("tags_journal_unreadable_{}", std::process::id()));
     let gone = dir.join("gone.txt").to_string_lossy().into_owned();
 

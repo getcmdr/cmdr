@@ -25,7 +25,7 @@ fn at(root: &str) -> &AppPath {
 fn connected_at(root: &str) -> (VolumeManager, Arc<RetiringVolume>, impl Fn() -> bool) {
     let manager = VolumeManager::new();
     let (volume, is_retired) = RetiringVolume::at(root);
-    manager.register(ID, serving(&volume));
+    manager.register(&cmdr_fs::testing::test_volume_id(ID), serving(&volume));
     (manager, volume, is_retired)
 }
 
@@ -130,7 +130,7 @@ fn a_replace_announces_the_volume_like_register_does() {
 fn a_replace_against_an_instance_a_reconnect_displaced_replaces_nothing() {
     let (manager, checked, _) = connected_at(NARROW);
     let (fresh, _) = RetiringVolume::at(NARROW);
-    manager.register(ID, serving(&fresh));
+    manager.register(&cmdr_fs::testing::test_volume_id(ID), serving(&fresh));
     let heard = Arc::new(Mutex::new(0usize));
     let recorder = Arc::clone(&heard);
     manager.on_volume_arrival(move |_| *recorder.lock_ignore_poison() += 1);

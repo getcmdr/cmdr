@@ -73,7 +73,7 @@ async fn main() {
     };
     let password = std::env::var("CMDR_NAS_PASSWORD").expect("CMDR_NAS_PASSWORD");
     let params = SmbConnectionParams::new(host, share, 445, Some(user), Some(&password));
-    let id = cmdr_fs::volume::smb_volume_id(host, 445, share);
+    let id = cmdr_fs::volume::smb_volume_id(host, 445, share).into_unswept();
     let anchor = MountAnchor::at_share_root(MOUNT_ROOT);
     let volume = connect_smb_volume(share, anchor, &id, params, VolumeHost::detached())
         .await

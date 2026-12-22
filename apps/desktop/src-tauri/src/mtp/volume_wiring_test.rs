@@ -38,7 +38,7 @@ async fn connect_attaches_a_volume_for_every_storage_and_disconnect_detaches_the
     let volume_ids: Vec<String> = device
         .storage_ids
         .iter()
-        .map(|storage_id| cmdr_fs::volume::mtp_ids::mtp_volume_id(&device.id, *storage_id))
+        .map(|storage_id| cmdr_fs::volume::mtp_ids::mtp_volume_id(&device.id, *storage_id).into_unswept())
         .collect();
     for volume_id in &volume_ids {
         assert!(
@@ -121,7 +121,7 @@ async fn a_live_watch_never_starts_before_the_volumes_it_reports_into_exist() {
     );
 
     for storage in &info.storages {
-        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(&device_id, storage.id);
+        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(&device_id, storage.id).into_unswept();
         assert!(
             get_volume_manager().get(&volume_id).is_some(),
             "storage {volume_id} must be browsable the moment a WATCHED connect() returns"

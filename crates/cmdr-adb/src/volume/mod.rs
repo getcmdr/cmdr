@@ -241,7 +241,7 @@ pub async fn connect_adb_volume(
         },
     };
 
-    let volume_id = adb_volume_id(&params.serial);
+    let volume_id = adb_volume_id(&params.serial).into_unswept();
     let inner = Arc::new(AdbVolumeInner {
         connection: ConnectionReporter::new(&volume_id, &host, ConnectionState::Connected),
         volume_id,

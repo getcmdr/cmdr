@@ -29,7 +29,7 @@ fn auth_port() -> u16 {
 
 async fn auth_volume_through(port: u16) -> SmbVolume {
     let params = SmbConnectionParams::new("127.0.0.1", "private", port, Some("testuser"), Some("testpass"));
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "private");
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "private").into_unswept();
     connect_smb_volume(
         "private",
         MountAnchor::at_share_root(MOUNT_ROOT),

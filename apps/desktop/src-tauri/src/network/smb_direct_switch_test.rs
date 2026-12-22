@@ -13,7 +13,7 @@ impl Registered {
     fn at(label: &str, root: &std::path::Path) -> Self {
         let id = format!("test-direct-switch-{label}");
         get_volume_manager().register(
-            &id,
+            &cmdr_fs::testing::test_volume_id(&id),
             Arc::new(LocalVolume::local_folder(label, root, crate::volume_host::host())),
         );
         Self(id)

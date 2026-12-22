@@ -215,7 +215,7 @@ async fn sftp_integration_an_unapproved_server_asks_before_it_connects() {
     assert_eq!(prompt.kind, cmdr_sftp::transport::HostKeyPromptKind::Unknown);
     assert!(prompt.fingerprint.starts_with("SHA256:"));
 
-    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
+    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
     assert!(
         crate::file_system::volume::manager::get_volume_manager()
             .get(&volume_id)
@@ -249,7 +249,7 @@ async fn cancelling_a_hanging_connect_ends_it_and_registers_nothing() {
     let _secrets = crate::test_support::isolate_secrets();
     const ATTEMPT: &str = "sftp-cancel-a-hanging-connect";
     let params = SftpConnectionParams::new("192.0.2.1", 22, "nobody", "/nowhere").without_agent();
-    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
+    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
 
     let dialing = params.clone();
     let connecting =
@@ -415,7 +415,7 @@ async fn sftp_integration_forgetting_a_server_drops_its_session_and_unregisters_
     assert!(
         !sftp_known_servers::all()
             .iter()
-            .any(|e| cmdr_fs::volume::sftp_volume_id(&e.host, e.port, &e.username) == volume_id),
+            .any(|e| cmdr_fs::volume::sftp_volume_id(&e.host, e.port, &e.username).into_unswept() == volume_id),
         "and out of the saved list"
     );
 }

@@ -147,7 +147,7 @@ async fn an_approved_add_saves_through_its_core_and_completes_with_its_line_and_
 
     let outcome = approve(&conn, group_id, &saver).await;
 
-    let id = cmdr_fs::volume::sftp_volume_id("render.lan", 22, "test_user_13");
+    let id = cmdr_fs::volume::sftp_volume_id("render.lan", 22, "test_user_13").into_unswept();
     assert_eq!(outcome, ServerApprovalOutcome::Saved { volume_id: Some(id) });
     assert_eq!(
         saver.saves(),
@@ -283,7 +283,7 @@ async fn an_add_saved_since_it_was_proposed_refuses_already_saved_without_saving
     assert_eq!(
         approve(&conn, group_id, &saver).await,
         ServerApprovalOutcome::AlreadySaved {
-            server_id: cmdr_fs::volume::sftp_volume_id("build.lan", 22, "test_user_13")
+            server_id: cmdr_fs::volume::sftp_volume_id("build.lan", 22, "test_user_13").into_unswept()
         }
     );
     assert!(saver.saves().is_empty());
@@ -660,7 +660,7 @@ async fn each_protocol_saves_through_the_real_stores_lists_back_and_dials_nothin
     }
 
     // An edit through the same stores: only the name moves, every switch stays as stored.
-    let sftp_id = cmdr_fs::volume::sftp_volume_id("192.0.2.91", 22, "test_user_1");
+    let sftp_id = cmdr_fs::volume::sftp_volume_id("192.0.2.91", 22, "test_user_1").into_unswept();
     let previous = CoreSaver.saved().place(&sftp_id).expect("saved").1.draft.clone();
     let (group_id, _) = stage(
         &conn,
@@ -887,7 +887,7 @@ fn the_saved_facts_draft_each_place_and_its_smb_host() {
     )];
     let smb_hosts = crate::saved_servers::smb_hosts::smb_host_groups(manual, known, &[]);
     let sftp = sftp_entry("192.0.2.78", true);
-    let sftp_id = cmdr_fs::volume::sftp_volume_id(&sftp.host, sftp.port, &sftp.username);
+    let sftp_id = cmdr_fs::volume::sftp_volume_id(&sftp.host, sftp.port, &sftp.username).into_unswept();
     let listing = vec![crate::saved_servers::SavedServer {
         id: sftp_id.clone(),
         protocol: crate::saved_servers::ServerProtocol::Sftp,

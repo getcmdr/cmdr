@@ -136,7 +136,8 @@ impl Live {
         state_root: Option<&std::path::Path>,
     ) -> Result<S3Volume, crate::S3ConnectError> {
         let params = self.params(bucket);
-        let volume_id = cmdr_fs::volume::s3_volume_id(params.host(), params.port(), &self.key_id, bucket);
+        let volume_id =
+            cmdr_fs::volume::s3_volume_id(params.host(), params.port(), &self.key_id, bucket).into_unswept();
         connect_s3_volume(
             self.name,
             &volume_id,

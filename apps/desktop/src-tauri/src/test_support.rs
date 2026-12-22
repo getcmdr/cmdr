@@ -76,7 +76,7 @@ fn register_root_over(scratch: &std::path::Path) {
         .expect("an absolute path has a root")
         .to_path_buf();
     crate::file_system::volume::manager::get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(
             "Test root",
             fs_root,

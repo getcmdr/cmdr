@@ -68,8 +68,8 @@ pub async fn edit_sftp(saved: KnownSftpServer, edit: KnownSftpServer) -> SavedSe
     if edit.username != saved.username {
         return SavedServerOutcome::AccountChanged;
     }
-    let old_id = cmdr_fs::volume::sftp_volume_id(&saved.host, saved.port, &saved.username);
-    let new_id = cmdr_fs::volume::sftp_volume_id(&edit.host, edit.port, &edit.username);
+    let old_id = cmdr_fs::volume::sftp_volume_id(&saved.host, saved.port, &saved.username).into_unswept();
+    let new_id = cmdr_fs::volume::sftp_volume_id(&edit.host, edit.port, &edit.username).into_unswept();
     if old_id == new_id {
         return sftp_volume_wiring::save_without_connecting(edit).await;
     }
@@ -149,8 +149,8 @@ pub async fn edit_webdav(saved: KnownWebdavServer, edit: KnownWebdavServer) -> S
     ) else {
         return SavedServerOutcome::Unreachable;
     };
-    let old_id = cmdr_fs::volume::webdav_volume_id(&old_host, old_port, &saved.username);
-    let new_id = cmdr_fs::volume::webdav_volume_id(&new_host, new_port, &edit.username);
+    let old_id = cmdr_fs::volume::webdav_volume_id(&old_host, old_port, &saved.username).into_unswept();
+    let new_id = cmdr_fs::volume::webdav_volume_id(&new_host, new_port, &edit.username).into_unswept();
     let holder = webdav_known_servers::all().into_iter().find(|entry| {
         let is_saved = webdav_known_servers::normalize_url(&entry.url)
             == webdav_known_servers::normalize_url(&saved.url)

@@ -104,7 +104,7 @@ async fn concurrent_connects_to_one_phone_share_one_dial_and_one_volume() {
 
     for dial in dials {
         let volume_id = dial.await.expect("the dial task ran").expect("the fake phone dials");
-        assert_eq!(volume_id, cmdr_fs::volume::adb_volume_id(SERIAL));
+        assert_eq!(volume_id, cmdr_fs::volume::adb_volume_id(SERIAL).into_unswept());
     }
     assert_eq!(
         dials_seen(&fake),
@@ -151,7 +151,7 @@ async fn cancelling_one_joined_attempt_leaves_the_dial_to_the_one_still_waiting(
         .await
         .expect("the staying dial task ran")
         .expect("the attempt nobody called off still opens the phone");
-    assert_eq!(volume_id, cmdr_fs::volume::adb_volume_id(SERIAL));
+    assert_eq!(volume_id, cmdr_fs::volume::adb_volume_id(SERIAL).into_unswept());
     assert_eq!(
         dials_seen(&fake),
         1,
@@ -209,7 +209,7 @@ async fn a_dial_every_joined_attempt_called_off_leaves_nothing_behind() {
     );
     assert!(
         get_volume_manager()
-            .get(&cmdr_fs::volume::adb_volume_id(SERIAL))
+            .get(&cmdr_fs::volume::adb_volume_id(SERIAL).into_unswept())
             .is_none(),
         "nothing registered"
     );
@@ -253,7 +253,7 @@ async fn a_dial_whose_phone_left_before_it_installed_answers_gone_and_leaves_not
     );
     assert!(
         get_volume_manager()
-            .get(&cmdr_fs::volume::adb_volume_id(SERIAL))
+            .get(&cmdr_fs::volume::adb_volume_id(SERIAL).into_unswept())
             .is_none(),
         "nothing registered"
     );
@@ -407,7 +407,11 @@ async fn listing_a_listed_phone_nobody_dialed_says_it_is_not_connected() {
     let pane_path = format!("adb://{SERIAL}/sdcard");
     let outcome = read_to_end(
         engine,
-        &request(listing.id(), &cmdr_fs::volume::adb_volume_id(SERIAL), &pane_path),
+        &request(
+            listing.id(),
+            &cmdr_fs::volume::adb_volume_id(SERIAL).into_unswept(),
+            &pane_path,
+        ),
     )
     .await;
 
@@ -427,7 +431,7 @@ async fn path_exists_on_a_listed_phone_nobody_dialed_answers_that_it_couldnt_tel
     list_undialed_phone(SERIAL);
 
     let answer = crate::commands::file_system::path_exists(
-        Some(cmdr_fs::volume::adb_volume_id(SERIAL)),
+        Some(cmdr_fs::volume::adb_volume_id(SERIAL).into_unswept()),
         format!("adb://{SERIAL}/sdcard"),
     )
     .await;

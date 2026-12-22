@@ -32,7 +32,7 @@ pub(crate) fn listing(
     let mut servers = Vec::new();
 
     for entry in sftp_known_servers::all() {
-        let volume_id = cmdr_fs::volume::sftp_volume_id(&entry.host, entry.port, &entry.username);
+        let volume_id = cmdr_fs::volume::sftp_volume_id(&entry.host, entry.port, &entry.username).into_unswept();
         let Some(app_root) = app_roots.get(&volume_id).cloned() else {
             log::warn!(target: "volume", "a saved SFTP server has no place in the volume listing; leaving it out");
             continue;
@@ -67,7 +67,7 @@ pub(crate) fn listing(
             log::warn!(target: "volume", "a saved WebDAV server's address isn't a URL any more; leaving it out of the listing");
             continue;
         };
-        let volume_id = cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &entry.username);
+        let volume_id = cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &entry.username).into_unswept();
         let Some(app_root) = app_roots.get(&volume_id).cloned() else {
             log::warn!(target: "volume", "a saved WebDAV server has no place in the volume listing; leaving it out");
             continue;

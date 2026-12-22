@@ -27,7 +27,8 @@ fn disk() -> Option<&'static str> {
     REGISTERED.call_once(|| {
         let volume =
             cmdr_local::LocalPosixVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());
-        crate::file_system::volume::manager::get_volume_manager().register(ID, std::sync::Arc::new(volume));
+        crate::file_system::volume::manager::get_volume_manager()
+            .register(&cmdr_fs::testing::test_volume_id(ID), std::sync::Arc::new(volume));
     });
     Some(ID)
 }

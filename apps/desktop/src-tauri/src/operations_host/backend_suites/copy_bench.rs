@@ -58,7 +58,7 @@ async fn phase4_bench_baseline_smb_to_local_100_tiny_files() {
 
     // ── Set up source (SMB) ───────────────────────────────────────
     let smb_setup_start = Instant::now();
-    let smb_volume_id = smb_volume_id(&host, 445, &share);
+    let smb_volume_id = smb_volume_id(&host, 445, &share).into_unswept();
     let params = SmbConnectionParams::new(&host, &share, 445, Some(user.as_str()), Some(password.as_str()));
     let smb_volume = connect_smb_volume(
         &share,

@@ -41,7 +41,7 @@ pub fn get_cloud_drives() -> Vec<LocationInfo> {
 
                 // One row per account: two OneDrive or Google accounts are two drives.
                 if let Some(drive) = CloudDrive::from_cloud_storage_dir(dir_name) {
-                    drives.push(cloud_volume_info(drive.volume_id(), drive.name(), &path));
+                    drives.push(cloud_volume_info(drive.volume_id().into_unswept(), drive.name(), &path));
                 }
             }
         }
@@ -108,7 +108,7 @@ pub(crate) fn resolve_cloud_drive_for_path(path: &str) -> Option<VolumeInfo> {
 /// to call on every navigation. The I/O wrapper is [`resolve_cloud_drive_for_path`].
 fn match_cloud_drive_root(home: &Path, path: &str) -> Option<(String, String, PathBuf)> {
     let found = cmdr_fs::cloud_provider::locate(home, crate::volumes::os_mount_path(path))?;
-    Some((found.drive.volume_id(), found.drive.name(), found.root))
+    Some((found.drive.volume_id().into_unswept(), found.drive.name(), found.root))
 }
 
 #[cfg(test)]
@@ -119,7 +119,7 @@ mod tests {
     /// agree, or the switcher's checkmark lands nowhere.
     #[test]
     fn icloud_volume_id_agrees_with_the_provider_enum() {
-        assert_eq!(CloudDrive::icloud().volume_id(), ICLOUD_VOLUME_ID);
+        assert_eq!(CloudDrive::icloud().volume_id().as_str(), ICLOUD_VOLUME_ID);
     }
 
     /// The list and the per-path resolver must name one drive alike, or the checkmark
@@ -129,7 +129,7 @@ mod tests {
         let home = Path::new("/Users/test");
         let row_of = |folder: &str| {
             let drive = CloudDrive::from_cloud_storage_dir(folder).expect("a cloud folder");
-            (drive.volume_id(), drive.name())
+            (drive.volume_id().into_unswept(), drive.name())
         };
         for folder in [
             "OneDrive-Personal",

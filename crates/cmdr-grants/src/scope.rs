@@ -8,14 +8,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use cmdr_fs::name_fold::{self, Folding};
+use cmdr_fs::volume::VolumeId;
 
 use crate::grant::{AgentRecord, Grant, GrantSet, Standing};
 use crate::identity::{AgentId, AgentKey};
 use crate::limits::GrantLimits;
 use crate::path::PhysicalPath;
-use crate::places::{
-    Allowance, BroadPlaces, GrantPlaces, HomeRow, LentClass, LentFolder, LentPlace, PickedFolder, VolumeId,
-};
+use crate::places::{Allowance, BroadPlaces, GrantPlaces, HomeRow, LentClass, LentFolder, LentPlace, PickedFolder};
 use crate::time::UnixMillis;
 
 /// What makes a place never grantable: it stays out of every scope, whatever a person ticked.

@@ -312,7 +312,7 @@ mod tests {
 
         let volume_id = "sftp-preflight-skip-test";
         get_volume_manager().register_if_absent(
-            volume_id,
+            &cmdr_fs::testing::test_volume_id(volume_id),
             Arc::new(CapabilityStub {
                 supports_local_fs_access: false,
                 paths_are_os_visible: false,
@@ -426,7 +426,10 @@ mod tests {
         inner.create_directory(app_path!("/docs")).await.unwrap();
         inner.create_file(app_path!("/docs/old.txt"), b"old").await.unwrap();
         inner.create_file(app_path!("/docs/taken.txt"), b"taken").await.unwrap();
-        get_volume_manager().register_if_absent(volume_id, Arc::new(SlowVolume::new(inner, delay)));
+        get_volume_manager().register_if_absent(
+            &cmdr_fs::testing::test_volume_id(volume_id),
+            Arc::new(SlowVolume::new(inner, delay)),
+        );
     }
 
     /// A busy NAS holds a single `stat` for seconds while its session stays
@@ -468,7 +471,7 @@ mod tests {
         inner.create_directory(app_path!("/docs")).await.unwrap();
         inner.create_file(app_path!("/docs/old.txt"), b"old").await.unwrap();
         let volume = Arc::new(SlowVolume::renaming_slowly(inner, Duration::from_secs(6)));
-        get_volume_manager().register_if_absent(volume_id, volume.clone());
+        get_volume_manager().register_if_absent(&cmdr_fs::testing::test_volume_id(volume_id), volume.clone());
 
         let (tx, rx) = tokio::sync::oneshot::channel();
         let reply = rename_file_replying(

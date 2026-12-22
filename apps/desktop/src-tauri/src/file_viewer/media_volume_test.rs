@@ -218,7 +218,7 @@ fn a_volume_claiming(
         reads,
         counters: Arc::clone(&counters),
     });
-    get_volume_manager().register(id, volume as Arc<dyn Volume>);
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(id), volume as Arc<dyn Volume>);
     (file.wire().into_owned(), bytes, counters)
 }
 /// The reported bug (getcmdr/cmdr-reports#91): a HEIC on a share opened as text.

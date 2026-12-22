@@ -4,6 +4,7 @@
 //! plain file too, and an edit to the table drops the routes it no longer names.
 //! The byte detection itself is `cmdr-archive`'s (`detect_test.rs`).
 
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
 use cmdr_archive::ArchiveFormat;
@@ -51,7 +52,10 @@ fn on_disk(edits: Edits<'_>, name: &str, bytes: &[u8]) -> (AppTestDir, AppPathBu
     std::fs::write(dir.native().join(name), bytes).expect("write the file");
     let path = at(dir.app_path(), name);
     let manager = VolumeManager::with_archive_extensions(table(&edits));
-    manager.register("root", Arc::new(InMemoryVolume::new("Root").with_local_fs_access()));
+    manager.register(
+        &test_volume_id("root"),
+        Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
+    );
     (dir, path, manager)
 }
 
@@ -188,7 +192,11 @@ async fn removing_an_added_extension_drops_the_route_it_registered() {
             .archive_lru
             .lock_ignore_poison()
             .iter()
-            .filter(|id| manager.get(id).is_some_and(|volume| Arc::ptr_eq(&volume, &archive)))
+            .filter(|id| {
+                manager
+                    .get(id.as_str())
+                    .is_some_and(|volume| Arc::ptr_eq(&volume, &archive))
+            })
             .count()
     };
     assert_eq!(registered(&manager), 1);
@@ -279,7 +287,7 @@ async fn a_route_confirmed_on_the_old_table_does_not_land_after_the_table_change
     manager.set_archive_extensions_for_test(ArchiveExtensions::BUILT_IN);
     let parent = manager.get("root").expect("the parent");
     let landed = manager.register_archive(
-        "archive-late".to_owned(),
+        test_volume_id("archive-late"),
         "root",
         parent,
         ArchiveFile::plain(zip_path, format),
@@ -300,7 +308,10 @@ async fn a_folder_named_like_an_added_extension_hands_over_to_the_archive_inside
     )
     .expect("the archive");
     let manager = VolumeManager::with_archive_extensions(table(&KTMOD));
-    manager.register("root", Arc::new(InMemoryVolume::new("Root").with_local_fs_access()));
+    manager.register(
+        &test_volume_id("root"),
+        Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
+    );
     let pack = at(dir.app_path(), "mods.ktmod/pack.ktmod");
 
     let resolved = manager.resolve_to_list("root", &pack).await;

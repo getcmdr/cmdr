@@ -14,6 +14,7 @@ use crate::file_system::volume::Volume;
 use crate::file_system::volume::{ResolvedVolume, RoutedKind};
 use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::volume::{VolumeId, VolumeRoute, routed_volume_id};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Weak};
 
@@ -33,8 +34,8 @@ const RESTIC_LRU_CAP: usize = 4;
 // DEFAULT-OK: empty is the truthful start: no view is registered yet.
 #[derive(Default)]
 pub(super) struct ResticRoutes {
-    lru: VecDeque<String>,
-    parents: HashMap<String, Weak<dyn Volume>>,
+    lru: VecDeque<VolumeId>,
+    parents: HashMap<VolumeId, Weak<dyn Volume>>,
 }
 
 /// What the restic route answers for one candidate boundary.
@@ -111,7 +112,7 @@ impl VolumeManager {
                 .get(&view_id)
                 .is_some_and(|minted_over| Weak::ptr_eq(minted_over, &Arc::downgrade(&parent)))
         };
-        if !current || self.get(&view_id).is_none() {
+        if !current || self.get(view_id.as_str()).is_none() {
             let view = Arc::new(cmdr_restic::ResticVolume::new_at(
                 Arc::clone(wiring::repos()),
                 volume_id,
@@ -128,7 +129,7 @@ impl VolumeManager {
         }
         self.touch_restic_lru(&view_id);
 
-        match self.get(&view_id) {
+        match self.get(view_id.as_str()) {
             Some(volume) => ResolvedVolume {
                 volume: Some(volume),
                 path: path.to_owned(),
@@ -144,7 +145,7 @@ impl VolumeManager {
     /// Records `id` as the most recently resolved view and unregisters the
     /// least recently resolved ones past [`RESTIC_LRU_CAP`], OUTSIDE the LRU
     /// lock, so the LRU and volumes locks are never held at once.
-    fn touch_restic_lru(&self, id: &str) {
+    fn touch_restic_lru(&self, id: &VolumeId) {
         let evicted = {
             let mut routes = self.restic_routes.lock_ignore_poison();
             let evicted = super::routing::touch_routed_lru(&mut routes.lru, id, RESTIC_LRU_CAP);
@@ -154,7 +155,7 @@ impl VolumeManager {
             evicted
         };
         for old in evicted {
-            self.unregister(&old);
+            self.unregister(old.as_str());
         }
     }
 }
@@ -163,12 +164,8 @@ impl VolumeManager {
 /// `restic-{hash(volume id, repo root)}`. Backend-internal only (the frontend
 /// holds the parent drive id), and lexical, ❌ no `canonicalize`: it's a `stat`,
 /// on a network parent a slow one, and the hub keys its repos the same way.
-pub(super) fn restic_volume_id(volume_id: &str, repo_root: &AppPath) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    volume_id.hash(&mut hasher);
-    repo_root.hash(&mut hasher);
-    format!("restic-{:016x}", hasher.finish())
+pub(super) fn restic_volume_id(volume_id: &str, repo_root: &AppPath) -> VolumeId {
+    routed_volume_id(VolumeRoute::ResticView, &(volume_id, repo_root))
 }
 
 #[cfg(test)]

@@ -624,7 +624,10 @@ pub fn server_of_path(path: &str) -> Option<ServerPath> {
         super::BackendKind::Webdav => webdav_volume_id(host, port, username),
         _ => sftp_volume_id(host, port, username),
     };
-    Some(ServerPath { kind, volume_id })
+    Some(ServerPath {
+        kind,
+        volume_id: volume_id.into_unswept(),
+    })
 }
 
 /// [`server_of_path`]'s NFS half, for what follows `nfs://`.
@@ -638,7 +641,7 @@ fn nfs_server_of_path(rest: &str) -> Option<ServerPath> {
     }
     Some(ServerPath {
         kind: super::BackendKind::Nfs,
-        volume_id: nfs_volume_id(host, port, &export),
+        volume_id: nfs_volume_id(host, port, &export).into_unswept(),
     })
 }
 

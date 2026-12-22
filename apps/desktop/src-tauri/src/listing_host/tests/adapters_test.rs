@@ -21,7 +21,10 @@ use cmdr_listing::host::{ListingIndex, ListingVolumes, Unregistered};
 #[tokio::test]
 async fn app_volumes_answer_from_the_volume_registry() {
     let volume_id = unique_test_id("adapter-volumes");
-    get_volume_manager().register(&volume_id, Arc::new(InMemoryVolume::new("Adapter")) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&volume_id),
+        Arc::new(InMemoryVolume::new("Adapter")) as Arc<dyn Volume>,
+    );
 
     assert!(AppVolumes.get(&volume_id).is_some(), "a registered volume serves");
     let resolved = AppVolumes.resolve_local_only(&volume_id, cmdr_fs::app_path!("/folder"));

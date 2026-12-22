@@ -32,7 +32,7 @@ fn repo_with_a_linked_worktree(name: &str) -> PathBuf {
     std::fs::write(dir.join(".git/worktrees/feature/gitdir"), b"/elsewhere/.git\n").expect("gitdir");
     // (nextest isolates the process-global manager per test.)
     get_volume_manager().register(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalVolume::local_folder(
             "Root",
             dir.to_str().unwrap(),

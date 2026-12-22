@@ -414,7 +414,7 @@ under a sync-point comment, and `CloudProvider`'s provider list must stay in syn
 `friendly_error::enrich_with_provider`'s separate one. A test pins `CloudProvider::ICloudDrive.volume_id()` against
 `ICLOUD_VOLUME_ID` so at least that half can't drift silently.
 
-Every other ID is minted by `cmdr_fs::volume::ids` (below).
+Every ID is minted by `cmdr_fs::volume::ids` (below).
 
 ## `list_locations()`
 
@@ -791,7 +791,7 @@ Three properties make that unreachable rather than unlikely:
    on the device serial; a local volume on its filesystem UUID; anything else on its mount path. `volume_id_for` is the
    single rule, shared by `get_attached_volumes` and `resolve_path_volume_fast` so they can't disagree about one
    volume.
-3. **A loud registry.** `VolumeManager::register` logs an error when one ID would cover two different `root()`s. Not
+3. **A loud registry.** `VolumeManager::register` warns when one ID would cover two different `root()`s. Not
    reachable from a derived ID, but a byte-for-byte volume clone reports the same UUID as its original, and so does a
    filesystem mounted twice; both are genuinely ambiguous, and neither may be silent.
 

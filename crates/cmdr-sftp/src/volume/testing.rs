@@ -59,7 +59,7 @@ pub fn count_panics() -> PanicCount {
 /// wire answers `DeviceDisconnected`. Its id and app root come from `params`, the
 /// way a dial's would.
 pub fn offline_volume(name: &str, params: SftpConnectionParams, rung: AuthRungUsed, host: VolumeHost) -> SftpVolume {
-    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
+    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
     SftpVolume {
         name: name.to_string(),
         root: RemoteRoot::new(
@@ -258,7 +258,7 @@ pub async fn connect_fixture(host: &VolumeHost, params: SftpConnectionParams) ->
 
 /// The same flow, as a `Result`, for a cell asserting on the refusal.
 pub async fn approve_and_connect(host: &VolumeHost, params: SftpConnectionParams) -> Result<SftpVolume, String> {
-    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
+    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
     let first = connect_sftp_volume(
         "fixture",
         &volume_id,

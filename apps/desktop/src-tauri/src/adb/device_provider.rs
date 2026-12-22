@@ -66,7 +66,7 @@ pub(crate) fn install_if_listed(serial: &str, volume: Arc<AdbVolume>) -> Install
     if !state.devices.iter().any(|d| d.serial == serial) {
         return Installed::DeviceGone;
     }
-    let volume_id = volume.volume_id().to_string();
+    let volume_id = cmdr_fs::volume::VolumeId::from_unswept(volume.volume_id());
     if !get_volume_manager().register_if_absent(&volume_id, Arc::clone(&volume) as Arc<dyn Volume>) {
         return Installed::KeptIncumbent;
     }
@@ -156,7 +156,7 @@ fn entries_for(devices: &[AdbDevice]) -> Vec<DeviceVolumeEntry> {
         .iter()
         .filter_map(|d| {
             Some(DeviceVolumeEntry {
-                id: cmdr_fs::volume::adb_volume_id(&d.serial),
+                id: cmdr_fs::volume::adb_volume_id(&d.serial).into_unswept(),
                 name: d.display_name(),
                 path: device_path(&d.serial),
                 fs_type: "adb",
@@ -218,7 +218,7 @@ impl DeviceVolumeProvider for AdbDeviceProvider {
         Box::pin(async move {
             cached_devices()
                 .iter()
-                .any(|d| cmdr_fs::volume::adb_volume_id(&d.serial) == volume_id)
+                .any(|d| cmdr_fs::volume::adb_volume_id(&d.serial).into_unswept() == volume_id)
         })
     }
 
@@ -246,7 +246,7 @@ impl DeviceVolumeProvider for AdbDeviceProvider {
         Box::pin(async move {
             let serial = cached_devices()
                 .into_iter()
-                .find(|d| cmdr_fs::volume::adb_volume_id(&d.serial) == volume_id)
+                .find(|d| cmdr_fs::volume::adb_volume_id(&d.serial).into_unswept() == volume_id)
                 .map(|d| d.serial)
                 .ok_or_else(|| format!("no adb device owns volume {volume_id}"))?;
             forget_volume(&serial);
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].device_readiness, Some(DeviceReadiness::Ready));
         assert_eq!(entries[0].path, "adb://R58M1");
-        assert_eq!(entries[0].id, cmdr_fs::volume::adb_volume_id("R58M1"));
+        assert_eq!(entries[0].id, cmdr_fs::volume::adb_volume_id("R58M1").into_unswept());
     }
 
     #[test]
@@ -339,11 +339,11 @@ mod tests {
     #[tokio::test]
     async fn eject_unregisters_a_registered_volume_the_provider_does_not_remember() {
         const SERIAL: &str = "R58M-Unremembered-Eject";
-        let id = cmdr_fs::volume::adb_volume_id(SERIAL);
+        let id = cmdr_fs::volume::adb_volume_id(SERIAL).into_unswept();
         apply_device_list(vec![device(SERIAL, AdbDeviceState::Ready)]);
         let phone: Arc<dyn Volume> = Arc::new(cmdr_fs::volume::InMemoryVolume::new("Phone"));
         assert!(
-            get_volume_manager().register_if_absent(&id, phone),
+            get_volume_manager().register_if_absent(&cmdr_fs::testing::test_volume_id(&id), phone),
             "precondition: registered"
         );
         assert!(connected_volume(SERIAL).is_none(), "precondition: not remembered");
@@ -385,7 +385,7 @@ mod tests {
         assert!(connected_volume(SERIAL).is_none(), "the figure dialed nothing");
         assert!(
             get_volume_manager()
-                .get(&cmdr_fs::volume::adb_volume_id(SERIAL))
+                .get(&cmdr_fs::volume::adb_volume_id(SERIAL).into_unswept())
                 .is_none(),
             "the figure registered nothing"
         );

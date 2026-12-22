@@ -335,7 +335,7 @@ pub async fn install_retiring_incumbent(volume_id: &str, volume: Arc<dyn Volume>
     if !refused && let Some(previous) = manager.get(volume_id) {
         let _ = tokio::task::spawn_blocking(move || previous.on_superseded()).await;
     }
-    manager.register(volume_id, volume);
+    manager.register(&cmdr_fs::volume::VolumeId::from_unswept(volume_id), volume);
     crate::volume_broadcast::emit_volumes_changed();
 }
 

@@ -14,6 +14,7 @@ use crate::file_system::volume::{ResolvedVolume, RoutedKind};
 use cmdr_archive::{ArchiveConfirmer, ArchiveFormat};
 use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
 use cmdr_fs::archive_format::{MAX_ARCHIVE_NESTING, NameVerdict};
+use cmdr_fs::volume::{VolumeId, VolumeRoute, routed_volume_id};
 use std::sync::Arc;
 
 impl VolumeManager {
@@ -126,12 +127,9 @@ async fn nested_archive_format(
 /// volume, and an inner one keyed by path alone would keep reading through the
 /// evicted one. The address can't be reused while this archive lives, since it
 /// holds the one around it.
-fn nested_archive_volume_id(around: &Arc<dyn Volume>, zip_path: &AppPath) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    std::ptr::addr_of!(**around).cast::<()>().hash(&mut hasher);
-    zip_path.hash(&mut hasher);
-    format!("nested-archive-{:016x}", hasher.finish())
+fn nested_archive_volume_id(around: &Arc<dyn Volume>, zip_path: &AppPath) -> VolumeId {
+    let around = std::ptr::addr_of!(**around).cast::<()>();
+    routed_volume_id(VolumeRoute::NestedArchive, &(around, zip_path))
 }
 
 #[cfg(test)]

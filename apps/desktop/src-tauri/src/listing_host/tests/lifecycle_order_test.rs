@@ -61,7 +61,7 @@ fn local_volume(tag: &str) -> (crate::test_support::TestDir, String) {
         crate::volume_host::host(),
     ));
     assert!(volume.can_watch_listings(), "the fixture must be watchable");
-    get_volume_manager().register(&volume_id, volume);
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&volume_id), volume);
     (scratch, volume_id)
 }
 

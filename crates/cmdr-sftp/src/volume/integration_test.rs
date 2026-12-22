@@ -909,7 +909,7 @@ async fn approving_the_key_the_server_presents_records_it() {
         .expect(FIXTURE);
     assert!(matches!(outcome, HostKeyApproval::Recorded));
 
-    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
+    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
     let second = connect_sftp_volume("fixture", &volume_id, params, host.clone(), CancellationToken::new())
         .await
         .expect(FIXTURE);

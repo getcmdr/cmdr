@@ -85,7 +85,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
 
     let mut places = Vec::new();
     for server in sftp_known_servers::all() {
-        let id = cmdr_fs::volume::sftp_volume_id(&server.host, server.port, &server.username);
+        let id = cmdr_fs::volume::sftp_volume_id(&server.host, server.port, &server.username).into_unswept();
         let root = RemoteRoot::new(
             cmdr_fs::volume::sftp_app_root(&server.host, server.port, &server.username),
             std::path::Path::new(&server.remote_root),
@@ -107,7 +107,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
             log::warn!(target: "volume", "a saved WebDAV server's address isn't a URL any more; skipping its row");
             continue;
         };
-        let id = cmdr_fs::volume::webdav_volume_id(&host, port, &server.username);
+        let id = cmdr_fs::volume::webdav_volume_id(&host, port, &server.username).into_unswept();
         let root = RemoteRoot::new(
             cmdr_fs::volume::webdav_app_root(&host, port, &server.username),
             std::path::Path::new(&server.remote_root),

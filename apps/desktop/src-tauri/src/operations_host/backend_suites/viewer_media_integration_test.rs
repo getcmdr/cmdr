@@ -97,7 +97,7 @@ fn the_files() -> [(&'static str, Vec<u8>, ViewerContentKind, &'static str); 3] 
 /// `write_dir` is where the volume writes; `view_dir` is how a pane names the same folder
 /// (SMB's differ: relative to the share, under the mount).
 fn pictures_and_a_pdf_render_through_the_volume(id: &str, remote: Arc<dyn Volume>, write_dir: &Path, view_dir: &Path) {
-    get_volume_manager().register(id, Arc::clone(&remote));
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(id), Arc::clone(&remote));
     for (name, bytes, kind, mime) in the_files() {
         tauri::async_runtime::block_on(
             remote.create_file(&cmdr_operations::testing::app_path_of(&write_dir.join(name)), &bytes),
@@ -190,7 +190,7 @@ fn mtp_pictures_and_a_pdf_render_through_the_volume() {
         let remote: Arc<dyn Volume> = Arc::new(volume_for(&device, None).await);
         (guard, device, remote)
     });
-    get_volume_manager().register(id, Arc::clone(&remote));
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(id), Arc::clone(&remote));
     for (name, bytes, kind, mime) in &files {
         renders(id, &Path::new("/").join(name), bytes, *kind, mime);
     }

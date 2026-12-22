@@ -132,7 +132,7 @@ async fn a_phone(
         Some((gate, waiting)) => Arc::new(StuckPhone { inner, gate, waiting }),
         None => Arc::new(inner),
     };
-    get_volume_manager().register(id, volume);
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(id), volume);
     paths
 }
 

@@ -4,6 +4,12 @@ use crate::grant::{AgentRecord, Grant, Until};
 use crate::identity::{AgentKey, AgentLabel, IdentityLevel, KeyBy, NameSource, SignerFact};
 use crate::places::Allowance;
 use crate::time::UnixMillis;
+use cmdr_fs::volume::VolumeId;
+
+/// A volume id by its text, as a store hands one back.
+pub(crate) fn volume_id(id: &str) -> VolumeId {
+    VolumeId::from_wire(id)
+}
 
 /// A signed app launched by the system: the strong class.
 pub(crate) fn strong(name: &str) -> AgentKey {

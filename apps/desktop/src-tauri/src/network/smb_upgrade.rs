@@ -228,7 +228,7 @@ impl AdopterTries {
 }
 
 fn adopter_volume_id(info: &SmbMountInfo) -> String {
-    crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share)
+    crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share).into_unswept()
 }
 
 /// This run's [`AdopterTries`].
@@ -249,7 +249,7 @@ pub(crate) fn shares_to_adopt(
 ) -> Vec<(String, SmbMountInfo)> {
     let mut picked: Vec<(String, String, SmbMountInfo)> = Vec::new();
     for (mount_path, info) in kernel_smb_mounts {
-        let volume_id = crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share);
+        let volume_id = crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share).into_unswept();
         if served_by_smb_volume(&volume_id) {
             continue;
         }
@@ -301,7 +301,7 @@ pub(crate) async fn register_replacing_predecessor(
         log::debug!("Replacing existing volume at id={volume_id}; retiring the predecessor (session stays up)");
         let _ = tokio::task::spawn_blocking(move || prev.on_superseded()).await;
     }
-    manager.register(volume_id, new_volume);
+    manager.register(&cmdr_fs::volume::VolumeId::from_unswept(volume_id), new_volume);
     // The panes open on this share were read by the backend just replaced, the
     // kernel mount's paths decompose every name, and the direct connection matches
     // names byte-for-byte: re-read them through the new one, in its spelling.
@@ -397,7 +397,7 @@ pub(crate) async fn register_smb_volume(
     let share_root = identity.as_ref().map(|i| i.share_root.clone()).unwrap_or_default();
     let volume_id = identity
         .map(|i| i.volume_id)
-        .unwrap_or_else(|| crate::file_system::volume::smb_volume_id(server, port, share));
+        .unwrap_or_else(|| crate::file_system::volume::smb_volume_id(server, port, share).into_unswept());
 
     // Serialize against any other attempt on this same volume, then re-check under
     // the lock. Another path (a manual "Connect directly", the mount-time upgrade,

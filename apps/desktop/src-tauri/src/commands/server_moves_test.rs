@@ -71,7 +71,7 @@ fn webdav_target(url: &str) -> ServerTarget {
 }
 
 fn sftp_id(host: &str, port: u16) -> String {
-    cmdr_fs::volume::sftp_volume_id(host, port, "test_user_1")
+    cmdr_fs::volume::sftp_volume_id(host, port, "test_user_1").into_unswept()
 }
 
 #[tokio::test]
@@ -333,7 +333,7 @@ async fn moving_a_webdav_server_to_a_new_path_keeps_its_id_and_its_password() {
     save_webdav_credentials(old_url.to_string(), "test_user_1".to_string(), "pa55".to_string())
         .await
         .expect("the test store always accepts");
-    let id = cmdr_fs::volume::webdav_volume_id("203.0.113.60", 443, "test_user_1");
+    let id = cmdr_fs::volume::webdav_volume_id("203.0.113.60", 443, "test_user_1").into_unswept();
 
     let outcome = update_saved_server(webdav_target(new_url), Some(id.clone())).await;
 
@@ -357,7 +357,7 @@ async fn moving_a_webdav_server_to_a_new_host_takes_its_password_along() {
     save_webdav_credentials(old_url.to_string(), "test_user_1".to_string(), "pa55".to_string())
         .await
         .expect("the test store always accepts");
-    let old_id = cmdr_fs::volume::webdav_volume_id("203.0.113.70", 8080, "test_user_1");
+    let old_id = cmdr_fs::volume::webdav_volume_id("203.0.113.70", 8080, "test_user_1").into_unswept();
 
     let outcome = update_saved_server(webdav_target(new_url), Some(old_id)).await;
 

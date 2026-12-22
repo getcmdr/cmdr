@@ -294,7 +294,7 @@ impl MtpConnectionManager {
     /// Goes through the same debouncer as the whole-device path so a burst of
     /// resolved events still collapses to one re-read per window.
     fn refresh_directory(self: &Arc<Self>, device_id: &str, storage_id: u32, affected_dir: &AppPath) -> bool {
-        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id);
+        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id).into_unswept();
         let Some(listing_path) = url_of(device_id, storage_id, affected_dir) else {
             return false;
         };
@@ -372,7 +372,7 @@ impl MtpConnectionManager {
             return;
         };
 
-        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id);
+        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id).into_unswept();
         let host_path = &listing_path;
         // Dated before anything this read waits on, so a pane patch that lands
         // while the device answers isn't undone by the older entries (#1415).
@@ -691,7 +691,7 @@ mod device_tests {
             .expect("the virtual device must appear in discovery");
 
         let storage_id = writable_storage_id(&device_id).await;
-        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(&device_id, storage_id);
+        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(&device_id, storage_id).into_unswept();
         // The URL a pane navigating there is cached under, written out rather
         // than built with `listing_path_for`: the point is that the loop reports
         // at the representation the pane holds, and a test that derived both

@@ -165,7 +165,7 @@ fn registered_in_app_volume(volume_id: &str, root: &str) {
     use crate::file_system::volume::{BackendKind, InMemoryVolume};
 
     crate::file_system::volume::manager::get_volume_manager().register(
-        volume_id,
+        &cmdr_fs::testing::test_volume_id(volume_id),
         std::sync::Arc::new(
             InMemoryVolume::new("MovedShare")
                 .with_root(root)

@@ -553,11 +553,8 @@ pub fn saved_shares() -> Vec<KnownNetworkShare> {
 /// read the stored id couldn't find the row its share list was showing for it.
 pub fn place_id(row: &KnownNetworkShare) -> String {
     row.volume_id.clone().unwrap_or_else(|| {
-        cmdr_fs::volume::smb_volume_id(
-            row.address.as_deref().unwrap_or(&row.server_name),
-            row.port.unwrap_or(445),
-            &row.share_name,
-        )
+        let server = row.address.as_deref().unwrap_or(&row.server_name);
+        cmdr_fs::volume::smb_volume_id(server, row.port.unwrap_or(445), &row.share_name).into_unswept()
     })
 }
 
@@ -584,7 +581,7 @@ fn saved_share_of_mount_in<'a>(
     share: &str,
     mount_path: &str,
 ) -> Option<&'a KnownNetworkShare> {
-    let volume_id = cmdr_fs::volume::smb_volume_id(server, port, share);
+    let volume_id = cmdr_fs::volume::smb_volume_id(server, port, share).into_unswept();
     let shares = || rows.iter().filter(|row| row.is_share());
     shares().find(|row| place_id(row) == volume_id).or_else(|| {
         shares().find(|row| {

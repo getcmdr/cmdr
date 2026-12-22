@@ -250,7 +250,7 @@ impl VolumeManager {
         entry.roots.retain(|r| !same_root(&r.path, root));
 
         if !was_active {
-            return RootRemoval::SiblingDropped { id };
+            return RootRemoval::SiblingDropped { id: id.into_unswept() };
         }
         match entry.promote_to_best_root() {
             Promotion::Promoted(new_root) => {
@@ -258,7 +258,10 @@ impl VolumeManager {
                 // every sibling already proven stale, the promotion lands on a
                 // corpse too.
                 entry.tell_volume_if_its_root_is_dead();
-                RootRemoval::Promoted { id, new_root }
+                RootRemoval::Promoted {
+                    id: id.into_unswept(),
+                    new_root,
+                }
             }
             Promotion::BackendCantReroot => {
                 // The backend stays anchored to a mount that's gone, so the root
@@ -266,16 +269,16 @@ impl VolumeManager {
                 // entry claiming no root while `volume.root()` still returns one.
                 entry.readd_stale_root(root);
                 entry.tell_volume_if_its_root_is_dead();
-                RootRemoval::ActiveRootStranded { id }
+                RootRemoval::ActiveRootStranded { id: id.into_unswept() }
             }
             // `AlreadyBest` can't follow removing the active root (it's gone from
             // the set), so both remaining arms mean the entry has no roots left.
             Promotion::AlreadyBest | Promotion::NoRootsLeft => {
                 let entry = volumes.remove(&id).expect("found under this key a moment ago");
-                self.clear_default_if(&id);
+                self.clear_default_if(id.as_str());
                 super::retire(&entry.volume);
                 RootRemoval::Unregistered {
-                    id,
+                    id: id.into_unswept(),
                     volume: entry.volume,
                 }
             }
@@ -348,7 +351,7 @@ impl VolumeManager {
                 (&*root.wire() != "/" && target.is_on_volume(root)).then(|| (id, root.wire().len()))
             })
             .max_by_key(|(_, len)| *len)
-            .map(|(id, _)| id.clone())
+            .map(|(id, _)| id.clone().into_unswept())
     }
 }
 
