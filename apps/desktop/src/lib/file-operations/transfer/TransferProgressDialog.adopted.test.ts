@@ -107,7 +107,7 @@ afterEach(() => {
 /** Mounts the dialog exactly as `DialogManager` does on the Show path: the id
  *  and the snapshot's two paths, with no `direction`. */
 async function mountAdopted(
-  over: { operationType?: 'copy' | 'move' | 'delete'; reverses?: OpKind | null } = {},
+  over: { operationType?: 'copy' | 'move' | 'delete' | 'archive_edit'; reverses?: OpKind | null } = {},
 ): Promise<{ component: ReturnType<typeof mount>; target: HTMLDivElement }> {
   const target = document.createElement('div')
   document.body.appendChild(target)
@@ -229,5 +229,29 @@ describe('TransferProgressDialog, adopting a REVERSAL', () => {
     expect(buttons).not.toContain('Rolling back…')
 
     void unmount(component)
+  })
+})
+
+describe('An adopted archive edit that is still looking its files over', () => {
+  it('has a title, as every other scanning operation does', async () => {
+    const { component, target } = await mountAdopted({ operationType: 'archive_edit' })
+    for (const cb of [...progressCbs]) {
+      cb({
+        operationId: ADOPTED,
+        operationType: 'archive_edit',
+        phase: 'scanning',
+        currentFile: null,
+        filesDone: 3,
+        filesTotal: 0,
+        bytesDone: 30,
+        bytesTotal: 0,
+      })
+    }
+    await flushPromises()
+
+    expect(target.querySelector('h2')?.textContent.trim()).toBe('Scanning')
+
+    void unmount(component)
+    target.remove()
   })
 })

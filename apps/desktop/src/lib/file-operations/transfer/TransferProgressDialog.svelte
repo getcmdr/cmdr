@@ -214,7 +214,7 @@
 
     /** Title for the scanning phase: names the upcoming action so the user
      *  knows why we're walking the tree, not just "scanning for fun". */
-    const scanTitleMap: Record<Exclude<TransferOperationType, 'archive_edit'>, MessageKey> = {
+    const scanTitleMap: Record<TransferOperationType, MessageKey> = {
         copy: 'fileOperations.transferProgress.scanTitleCopy',
         move: 'fileOperations.transferProgress.scanTitleMove',
         delete: 'fileOperations.transferProgress.scanTitleDelete',
@@ -223,9 +223,10 @@
         sync: 'fileOperations.transferProgress.scanTitleSync',
         attributes: 'fileOperations.transferProgress.scanTitleAttributes',
         tag: 'fileOperations.transferProgress.scanTitleTag',
+        // The backend says "archive edit" for a copy into a zip and a move alike, so the title names no verb.
+        archive_edit: 'fileOperations.transferProgress.stageScanning',
     }
-    // Archive edits have no scan phase, so no scan title ever renders for them.
-    const scanTitle = $derived(operationType === 'archive_edit' ? '' : tString(scanTitleMap[operationType]))
+    const scanTitle = $derived(tString(scanTitleMap[operationType]))
     const volumes = $derived(getVolumes())
     const destUsesNativeSmb = $derived(
         volumes.find((v) => v.id === destVolumeId)?.connectionState === 'os_mount',
