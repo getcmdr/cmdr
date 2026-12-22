@@ -31,6 +31,8 @@ themselves; the index subsystems are the reverse, since they can't carry `tauri:
 - **A command the FRONTEND can re-issue faster than it completes needs a `BlockingBudget` (`util.rs`)**, one `static`
   per family, SHARED across the commands contending for one resource. One unbounded command once took all 512 pool
   threads and froze the app.
+- **A command's future crosses the main thread by value: 8 KB at most** (`ipc_dispatch_stack_tests.rs`). `Box::pin` a
+  big one's work.
 - **`expand_tilde` is conditional**: gated on `volume_id == "root"` for listing, always applied for writes. ❌ Never
   tilde-expand an MTP or network path.
 - **A path from the transfer dialog is VOLUME-RELATIVE and must be anchored where its volume is still known**

@@ -7,10 +7,12 @@ pub(crate) mod files;
 mod keymenu;
 pub(crate) mod registry;
 pub(crate) mod shell;
+mod stack;
 mod version;
 mod webview;
 
 pub(crate) use app_identity::claim as claim_app_identity;
+pub(crate) use stack::stack_use;
 pub(crate) use webview::prepare_webview;
 
 use super::PlatformCapabilities;

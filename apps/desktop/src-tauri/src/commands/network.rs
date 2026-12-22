@@ -347,7 +347,8 @@ pub async fn mount_network_share(
         let server = server.clone();
         let share = share.clone();
         let cancel = cancel.clone();
-        async move {
+        // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+        Box::pin(async move {
             if in_app_only {
                 crate::network::smb_in_app_only::register_smb_volume_in_app_only(
                     &server,
@@ -364,7 +365,7 @@ pub async fn mount_network_share(
             } else {
                 os_mount::mount_share(server, share, username, password, actual_port, timeout_ms, &cancel).await
             }
-        }
+        })
     };
     // No credentials from the frontend: the server's session credential, else its one
     // stored read (`network::share_list_sign_in`). Sent ones are a sheet's answer, which
@@ -403,7 +404,8 @@ pub async fn mount_network_share(
     // is no kernel mount for a fallback to fall back to, and dialing again
     // beside a synthetic root would only replace the volume just installed.
     if !in_app_only {
-        register_smb_volume(
+        // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+        Box::pin(register_smb_volume(
             &server,
             &share,
             &result.mount_path,
@@ -411,7 +413,7 @@ pub async fn mount_network_share(
             password.as_deref(),
             actual_port,
             FallbackNotice::Announce,
-        )
+        ))
         .await;
     }
 
@@ -440,7 +442,8 @@ pub async fn mount_network_share(
 #[tauri::command]
 #[specta::specta]
 pub async fn upgrade_to_smb_volume(volume_id: String) -> UpgradeResult {
-    smb_connect_directly::connect_directly(&volume_id).await
+    // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+    Box::pin(smb_connect_directly::connect_directly(&volume_id)).await
 }
 
 /// Whether the SMB share behind `volume_id` may use Cmdr's fast direct connection
@@ -498,7 +501,14 @@ pub async fn upgrade_to_smb_volume_with_credentials(
     password: Option<String>,
     remember_in_keychain: bool,
 ) -> UpgradeResult {
-    smb_connect_directly::connect_directly_with_credentials(&volume_id, username, password, remember_in_keychain).await
+    // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+    Box::pin(smb_connect_directly::connect_directly_with_credentials(
+        &volume_id,
+        username,
+        password,
+        remember_in_keychain,
+    ))
+    .await
 }
 
 /// Does the system (login) keychain hold an SMB password another app (Finder) saved for

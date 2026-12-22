@@ -298,9 +298,11 @@ input.
 The Rust side splits into:
 
 - `ipc.rs::ipc_command_manifest!`: every command the app exposes, written once, grouped by the `#[cfg]` predicate that
-  decides whether the group compiles. Two consumer macros read it: `build_invoke_handler!` expands it into the
-  `tauri::generate_handler![…]` runtime dispatch table (one `#[cfg]` per entry), `define_type_collectors!` expands it
-  into `collect_all_types`, one `collect_functions![…]` block per group in manifest order.
+  decides whether the group compiles. Two consumer macros read it: `define_command_handlers!` expands it into the
+  runtime dispatch table (one `tauri::generate_handler![…]` per command, each under its group's `#[cfg]`, looked up by
+  name), `define_type_collectors!` expands it into `collect_all_types`, one `collect_functions![…]` block per group in
+  manifest order. ❌ One `generate_handler![]` over the whole list costs every dispatch 545 KB of stack in an
+  unoptimized build: `apps/desktop/src-tauri/src/commands/DETAILS.md` § "What a dispatch costs the main thread".
 - `ipc.rs::builder()`: single source of truth for the Tauri-Specta `Builder<Wry>`. Hands both expansions to
   `tauri_specta::internal::command`, then registers the typed events with `collect_events![…]`.
 - `lib.rs::run()` calls `ipc::builder()`, passes `.invoke_handler(builder.invoke_handler())` to

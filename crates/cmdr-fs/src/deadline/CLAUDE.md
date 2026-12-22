@@ -14,6 +14,8 @@ one, except `blocking_typed_result_with_timeout_on`, which takes a held `rt::Run
   `on_timeout`. `DeadlineError` is the one shared type, and only for work that can't refuse.
 - **Multi-leg work shares ONE `Deadline`** (`timeout_detached_within`), and an optional leg takes `Deadline::fraction`
   so it can't starve the leg that answers.
+- **A helper that takes a future boxes it at the call, ❌ never as an `async fn`**: that carries the work inside every
+  caller's future, which an IPC command builds on the main thread's stack (Windows' overflowed on a rename).
 - **`BlockingBudget` is one `static` per contended resource, shared by every caller that hits it**, and takes its permit
   before spawning. An unbounded command once took all 512 blocking-pool threads and froze the app.
 

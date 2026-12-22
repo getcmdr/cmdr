@@ -1086,9 +1086,12 @@ the in-page menu bar, and Quit from it, after which the script requires the proc
   build, and no dependency cache saves it.
 - **The build is cut down, the app isn't**: profile `e2e-light` (root `Cargo.toml`), `e2e` with our crates at
   `opt-level = 1` and no LTO, so it's still optimized, without debug assertions, with the frontend embedded. ❌ Not
-  `opt-level = 0`: the app overflowed its 1 MB main-thread stack on the smoke's rename (runs 50929697662 and
-  50941896839). The script also compiles the crates below the app while vite builds the frontend
-  (`build_below_the_app`).
+  `opt-level = 0`: the stack bullet below measures frames shaped like a release's. The script also compiles the crates
+  below the app while vite builds the frontend (`build_below_the_app`).
+- **It holds the main thread's stack to half of Windows' 1 MB** (macOS and Linux give 8, which hides a deep one). The
+  app logs each new depth (`ipc_dispatch.rs`), and the script prints them and fails past 512 KB. An unoptimized app once
+  overflowed on the smoke's rename (runs 50929697662 and 50941896839); why, and how to reproduce one on Linux:
+  `apps/desktop/src-tauri/src/commands/DETAILS.md` § "What a dispatch costs the main thread".
 - **Non-blocking**: outside `CI OK`'s `needs` (`ciOKGateExempt` in `scripts/check/checks/ci-ok-gate.go`), so a red smoke
   shows on the PR without holding a land. Promote it into the gate once it has a green track record: drop the exemption
   and add `desktop-e2e-windows` to `ci-ok`'s `needs`.

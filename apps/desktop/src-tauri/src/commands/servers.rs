@@ -135,6 +135,7 @@ pub async fn connect_server(
     attempt_id: String,
     secret: Option<SecretOffer>,
 ) -> ServerConnectOutcome {
+    // Each dial is boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
     match target {
         ServerTarget::Sftp {
             display_name,
@@ -157,8 +158,14 @@ pub async fn connect_server(
             params.use_agent = use_agent;
             params.auto_reconnect = auto_reconnect;
             outcome_from_sftp(
-                sftp_volume_wiring::connect_and_register(&display_name, start_folder, params, &attempt_id, secret)
-                    .await,
+                Box::pin(sftp_volume_wiring::connect_and_register(
+                    &display_name,
+                    start_folder,
+                    params,
+                    &attempt_id,
+                    secret,
+                ))
+                .await,
             )
         }
         ServerTarget::Webdav {
@@ -178,8 +185,14 @@ pub async fn connect_server(
             };
             params.auto_reconnect = auto_reconnect;
             outcome_from_webdav(
-                webdav_volume_wiring::connect_and_register(&display_name, start_folder, params, &attempt_id, secret)
-                    .await,
+                Box::pin(webdav_volume_wiring::connect_and_register(
+                    &display_name,
+                    start_folder,
+                    params,
+                    &attempt_id,
+                    secret,
+                ))
+                .await,
             )
         }
         ServerTarget::S3 {
@@ -189,7 +202,7 @@ pub async fn connect_server(
             bucket,
             auto_reconnect,
         } => outcome_from_s3(
-            s3_volume_wiring::connect_and_register(
+            Box::pin(s3_volume_wiring::connect_and_register(
                 &display_name,
                 provider,
                 &access_key_id,
@@ -197,10 +210,10 @@ pub async fn connect_server(
                 auto_reconnect,
                 &attempt_id,
                 secret,
-            )
+            ))
             .await,
         ),
-        nfs @ ServerTarget::Nfs { .. } => nfs_places::connect(nfs, &attempt_id).await,
+        nfs @ ServerTarget::Nfs { .. } => Box::pin(nfs_places::connect(nfs, &attempt_id)).await,
     }
 }
 

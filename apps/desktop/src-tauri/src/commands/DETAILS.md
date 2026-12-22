@@ -728,6 +728,38 @@ target asks is whether a `file://` URL built from the path opens in ANOTHER app,
 `/Volumes/…` paths, and promise-only drags are rejected by every target except Finder. The mistake looks like "drag to
 Mail or a browser silently does nothing" while a Finder drop keeps working.
 
+## What a dispatch costs the main thread
+
+An async command's body runs on a worker, but its dispatch runs on the main thread, whose stack is 1 MB on Windows (8 MB
+on macOS and Linux, which hides a deep one). Two things decide the cost, and an unoptimized Windows build overflowed on
+a rename over both (#2168; main-thread frames read in gdb on a Linux build with `opt-level = 0` and no debug assertions,
+2026-12-22):
+
+- **The dispatch table: one handler per command** (`ipc.rs`'s `define_command_handlers!`). One `generate_handler![]`
+  over all 640 commands is one function whose unoptimized frame holds a slot for each: 545 KB, paid by every dispatch.
+- **The command's future: 8 KB at most**, held by `ipc_dispatch_stack_tests.rs`. It's built on the main thread and moved
+  by value through about eight frames between Tauri's wrapper and tokio's task cell, so its size counts many times over:
+  `rename_file`'s 20 KB came to about 490 KB. Over the cap, box the part that makes it big: the `cmdr_fs::deadline`
+  helpers and `reply_within` box the work they're handed (`crates/cmdr-fs/src/deadline/DETAILS.md` § "The work is
+  boxed"), and anything else takes a `Box::pin` where the command awaits it. The cap is well over what today's commands
+  need on Linux, since a future's size differs per OS.
+
+The deepest the main thread's stack went over the smoke's flows (list, navigate, copy, rename, delete, menu bar, quit),
+on Linux, before and after both (`[stack]` in `/proc/<pid>/maps`, `e2e-light` at each level, 2026-12-22):
+
+| Build           | Before   | After  |
+| --------------- | -------- | ------ |
+| `opt-level = 3` | 588 KB   | 188 KB |
+| `opt-level = 0` | 1,136 KB | 348 KB |
+
+At level 3 the compiler folds the dispatch table's slots away, and the rename's future alone took the stack past half of
+what Windows has. **To reproduce a Windows overflow on Linux**, start the app under `ulimit -s 1024`: the old
+unoptimized build died on the rename there just as on Windows.
+
+`ipc_dispatch.rs` watches the real thing: after each dispatch on Windows it reads how deep the main thread's stack has
+ever gone (`platform::stack_use`), logs each new depth, and warns past half. The Windows E2E smoke fails past that half
+(`docs/tooling/ci.md` § Windows E2E smoke).
+
 ## IPC deadlines detach, never drop
 
 An IPC deadline is a promise about the REPLY, not permission to abandon half-written work. `tokio::time::timeout(d,

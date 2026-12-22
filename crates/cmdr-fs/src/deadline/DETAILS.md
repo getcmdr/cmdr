@@ -42,6 +42,17 @@ must-knows.
   (`apps/desktop/src-tauri/src/quick_look/DETAILS.md` § Copied-out files), where two pulls hung inside a chunk would
   otherwise hold both slots for good.
 
+## The work is boxed
+
+The future helpers (`timeout_detached_typed`, `timeout_detached_within`, `race_detached`) are plain functions that box
+the work they're handed and return a small future, ❌ not `async fn`s. An `async fn` keeps its arguments by value inside
+its own future, and so inside every future that awaits it, often twice per level. An IPC command's whole future is built
+on the main thread and copied about eight times on its way to a worker, so `rename_file`, which nests four of these,
+handed over 20 KB, and Windows' 1 MB main stack overflowed (#2168; `apps/desktop/src-tauri/src/commands/DETAILS.md` §
+"What a dispatch costs the main thread"). The work was headed for the heap anyway: each helper spawns it. Nothing runs
+earlier: the work still starts when the returned future is first polled. A wrapper that takes work by value
+(`cmdr_operations::reply_within`) keeps the same shape.
+
 ## Callers
 
 Every filesystem-touching IPC command in the app (`commands/`), plus subsystems that do blocking I/O on a deadline of

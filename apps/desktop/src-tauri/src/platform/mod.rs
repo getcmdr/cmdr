@@ -54,6 +54,7 @@ const _: fn() -> PlatformCapabilities = capabilities;
 const _: fn() -> PlatformConventions = conventions;
 const _: fn(&tauri::Webview<tauri::Wry>) = prepare_webview;
 const _: fn(&str) = claim_app_identity;
+const _: fn() -> Option<StackUse> = stack_use;
 
 /// A human-readable OS version string, for example `macOS 26.0` or `Ubuntu 24.04 LTS`.
 ///
@@ -96,6 +97,24 @@ pub(crate) use imp::prepare_webview;
 /// identifier. Call once, before any window exists. On Windows, the AppUserModelID
 /// (`windows_app_identity.rs`); nothing elsewhere.
 pub(crate) use imp::claim_app_identity;
+
+/// How deep the calling thread's stack has ever gone, where the OS keeps count and the main thread's
+/// is small enough to run out: Windows. `None` elsewhere. Cheap enough for every IPC dispatch, whose
+/// `ipc_dispatch.rs` watches the main thread with it.
+pub(crate) use imp::stack_use;
+
+/// A thread's stack, in bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    any(target_os = "macos", target_os = "linux"),
+    allow(dead_code, reason = "only Windows' arm answers with one")
+)]
+pub(crate) struct StackUse {
+    /// The most the thread has ever used.
+    pub(crate) peak: usize,
+    /// What it may use before it overflows.
+    pub(crate) reserve: usize,
+}
 
 /// The Linux distribution, for package-manager install hints. Linux-only by nature, so only Linux
 /// code reaches it.

@@ -11,6 +11,8 @@
 //! the browser.
 
 #[cfg(test)]
+mod boxed_work_tests;
+#[cfg(test)]
 mod budget_tests;
 #[cfg(test)]
 mod fallback_tests;
@@ -384,21 +386,26 @@ impl Deadline {
 /// A spent deadline mints `on_timeout` without spawning: the work would only be
 /// abandoned a moment later, and the caller has already been kept as long as it
 /// agreed to wait.
-pub async fn timeout_detached_within<T, E>(
+///
+/// Boxes `fut` at the call, like [`timeout_detached_typed`].
+pub fn timeout_detached_within<T, E>(
     deadline: &Deadline,
     on_timeout: impl FnOnce() -> E,
     on_join_failure: impl FnOnce(String) -> E,
     fut: impl Future<Output = Result<T, E>> + Send + 'static,
-) -> Result<T, E>
+) -> impl Future<Output = Result<T, E>>
 where
     T: Send + 'static,
     E: Send + 'static,
 {
-    let remaining = deadline.remaining();
-    if remaining.is_zero() {
-        return Err(on_timeout());
+    let fut = Box::pin(fut);
+    async move {
+        let remaining = deadline.remaining();
+        if remaining.is_zero() {
+            return Err(on_timeout());
+        }
+        timeout_detached_typed(remaining, on_timeout, on_join_failure, fut).await
     }
-    timeout_detached_typed(remaining, on_timeout, on_join_failure, fut).await
 }
 
 /// Bounds how long the FRONTEND waits, never the work itself.
@@ -417,20 +424,27 @@ where
 /// to be, and on MTP that abandons an in-flight PTP transaction and wedges the
 /// user's phone (`mtp/connection/CLAUDE.md`). An IPC deadline is a promise about
 /// the reply, not permission to abandon a half-written transaction.
-pub async fn timeout_detached_typed<T, E>(
+///
+/// ❌ Not an `async fn`: that would keep `fut` by value in the caller's future, and an IPC command's
+/// whole future crosses the main thread's stack (`DETAILS.md` § "The work is boxed"). It's boxed at
+/// the call instead, and still starts only when the returned future is first polled.
+pub fn timeout_detached_typed<T, E>(
     timeout_duration: Duration,
     on_timeout: impl FnOnce() -> E,
     on_join_failure: impl FnOnce(String) -> E,
     fut: impl Future<Output = Result<T, E>> + Send + 'static,
-) -> Result<T, E>
+) -> impl Future<Output = Result<T, E>>
 where
     T: Send + 'static,
     E: Send + 'static,
 {
-    match crate::rt::time::timeout(timeout_duration, crate::rt::spawn_ambient(fut)).await {
-        Ok(Ok(result)) => result,
-        Ok(Err(join_err)) => Err(on_join_failure(join_err.to_string())),
-        Err(_) => Err(on_timeout()),
+    let fut = Box::pin(fut);
+    async move {
+        match crate::rt::time::timeout(timeout_duration, crate::rt::spawn_ambient(fut)).await {
+            Ok(Ok(result)) => result,
+            Ok(Err(join_err)) => Err(on_join_failure(join_err.to_string())),
+            Err(_) => Err(on_timeout()),
+        }
     }
 }
 
@@ -453,17 +467,22 @@ pub enum Raced<T> {
 /// A zero budget is `StillRunning` at once, without polling: tokio rounds a zero
 /// timer up to its next 1 ms tick, so racing it let fast work come back
 /// `Answered` some of the time.
-pub async fn race_detached<T: Send + 'static>(
+///
+/// Boxes `fut` at the call, like [`timeout_detached_typed`].
+pub fn race_detached<T: Send + 'static>(
     timeout_duration: Duration,
     fut: impl Future<Output = T> + Send + 'static,
-) -> Raced<T> {
-    let mut handle = crate::rt::spawn_ambient(fut);
-    if timeout_duration.is_zero() {
-        return Raced::StillRunning(handle);
-    }
-    match crate::rt::time::timeout(timeout_duration, &mut handle).await {
-        Ok(joined) => Raced::Answered(joined),
-        Err(_) => Raced::StillRunning(handle),
+) -> impl Future<Output = Raced<T>> {
+    let fut = Box::pin(fut);
+    async move {
+        let mut handle = crate::rt::spawn_ambient(fut);
+        if timeout_duration.is_zero() {
+            return Raced::StillRunning(handle);
+        }
+        match crate::rt::time::timeout(timeout_duration, &mut handle).await {
+            Ok(joined) => Raced::Answered(joined),
+            Err(_) => Raced::StillRunning(handle),
+        }
     }
 }
 

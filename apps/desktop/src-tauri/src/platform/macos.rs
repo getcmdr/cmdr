@@ -2,6 +2,7 @@
 
 use super::PlatformCapabilities;
 use super::PlatformConventions;
+use super::StackUse;
 use super::conventions::{Desktop, conventions_on};
 
 /// The macOS row: Apple's alert layout and keys, the system menu bar, VoiceOver.
@@ -82,6 +83,11 @@ pub(crate) fn prepare_webview(_webview: &tauri::Webview<tauri::Wry>) {}
 
 /// Nothing to claim: the bundle's `Info.plist` identifier is Cmdr's identity already.
 pub(crate) fn claim_app_identity(_identifier: &str) {}
+
+/// Not read: macOS gives the main thread 8 MB, eight times what Windows does.
+pub(crate) fn stack_use() -> Option<StackUse> {
+    None
+}
 
 #[cfg(test)]
 mod tests {

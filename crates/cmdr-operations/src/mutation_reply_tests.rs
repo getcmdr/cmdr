@@ -150,3 +150,25 @@ async fn a_panic_past_the_deadline_settles_as_unexpected() {
         "{settled:?}"
     );
 }
+
+/// The reply boxes its work at the call, so a command's future stays small enough to cross the main
+/// thread's stack (`crates/cmdr-fs/src/deadline/DETAILS.md` § "The work is boxed").
+#[tokio::test]
+async fn the_replys_future_stays_small_however_big_the_work_is() {
+    const WORK: usize = 64 * 1024;
+    let (on_settled, _rx) = settle_channel();
+    let reply = reply_within(
+        Duration::from_secs(2),
+        None,
+        async {
+            let held = [7u8; WORK];
+            tokio::task::yield_now().await;
+            Ok::<_, MutationError>(std::hint::black_box(&held)[0])
+        },
+        on_settled,
+    );
+
+    let bytes = size_of_val(&reply);
+    assert!(bytes <= 1024, "it carries its work by value: {bytes}");
+    assert_eq!(reply.await.expect("landed in time"), MutationReply::Done);
+}
