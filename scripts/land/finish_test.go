@@ -55,3 +55,26 @@ func TestDeleteLandedBranchKeepsABranchWithUnlandedCommits(t *testing.T) {
 		t.Fatalf("origin/feature should stay at %s, got %q", newer, sha)
 	}
 }
+
+// The one-trip delete: only while origin's branch is still at the landed head.
+func TestDeleteBranchAt(t *testing.T) {
+	origin := testOrigin(t)
+	r := testClone(t, origin, "feature")
+	head := commitAndPush(t, r, "feature", "the landed change")
+	if deleteBranchAt(r, "feature", head) {
+		t.Fatal("deleted a branch main doesn't hold yet")
+	}
+	mustGit(t, r, "push", "--quiet", "origin", head+":refs/heads/main")
+	elsewhere := testClone(t, origin, "feature")
+	newer := commitAndPush(t, elsewhere, "feature", "pushed from another machine")
+	if deleteBranchAt(r, "feature", head) {
+		t.Fatal("deleted a branch that moved past the landed head")
+	}
+	if sha := originSHA(t, r, "feature"); sha != newer {
+		t.Fatalf("origin/feature = %q, want %s", sha, newer)
+	}
+	mustGit(t, elsewhere, "push", "--quiet", "--force", "origin", head+":refs/heads/feature")
+	if !deleteBranchAt(r, "feature", head) || originSHA(t, r, "feature") != "" {
+		t.Fatal("the landed branch should be gone in one trip")
+	}
+}

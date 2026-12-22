@@ -51,7 +51,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"net/url"
 	"os"
 	"time"
 )
@@ -99,6 +98,42 @@ type config struct {
 	merge bool
 	// yieldAfter: stop waiting this long after start, to be run again (`yield.go`); 0 never.
 	yieldAfter time.Duration
+	// skipI18n: leave the i18n catalogs to CI (`checkCatalogs`).
+	skipI18n bool
+	// docsOnly answers whether the branch changes only inert docs (`docsOnlyHead`), asked in the
+	// background from the start. It only decides how to push, open the PR, and wait.
+	docsOnly func() (bool, error)
+	// mainFetch is the `git fetch origin main` started before anything else; the first read takes it.
+	mainFetch *mainFetch
+}
+
+// mainFetch is a fetch of `origin/main` already under way, good for one use.
+type mainFetch struct{ wait func() (string, error) }
+
+func fetchMain(r runner) (string, error) { return r.git("fetch", "--quiet", "origin", "main") }
+
+// earlyReads starts what a land reads first, before anything has to wait for GitHub: `origin/main`,
+// and whether the branch is docs-only (never with `-merge`, a release's own path).
+func earlyReads(r runner, landing, merge bool) (*mainFetch, func() (bool, error)) {
+	fetching, docsOnly := &mainFetch{}, func() (bool, error) { return false, nil }
+	if landing {
+		fetching.wait = started(func() (string, error) { return fetchMain(r) })
+	}
+	if landing && !merge {
+		docsOnly = started(func() (bool, error) { return docsOnlyHead(r), nil })
+	}
+	return fetching, docsOnly
+}
+
+// take waits for the fetch under way, or fetches now when it's used up (a second CI round).
+func (m *mainFetch) take(r runner) error {
+	if m == nil || m.wait == nil {
+		_, err := fetchMain(r)
+		return err
+	}
+	_, err := m.wait()
+	m.wait = nil
+	return err
 }
 
 // validate refuses flag combinations that don't go together.
@@ -140,6 +175,7 @@ func main() {
 	yieldAfter := flag.Duration("yield-after", defaultYieldAfter(os.Getenv(claudeCodeEnv)), "stop waiting this long after start (exit status 75), to be run again; 0 never. Inside Claude Code it defaults to 50m")
 	recordPR := flag.Int("record", 0, "once the branch landed, record contributor PR `N` as merged (docs/guides/handling-prs.md)")
 	merge := flag.Bool("merge", false, "never rebase: land by fast-forward or a GitHub merge commit (a release commit and its tag, docs/guides/releasing.md)")
+	skipI18n := flag.Bool("skip-i18n-check", false, "don't check the i18n catalogs before pushing a land; CI still does")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Usage: pnpm land [-no-wait] [-squash [-m MESSAGE]] [-record N] [-merge] [-timeout 2h] [-yield-after 50m]")
 		fmt.Fprintln(os.Stderr, "       pnpm land rulesets [-apply]")
@@ -152,6 +188,7 @@ func main() {
 		os.Exit(2)
 	}
 	r := runner{dir: *root, cache: responseCache{}}
+	fetching, docsOnly := earlyReads(r, flag.NArg() == 0, *merge)
 	resolved, err := resolveRepo(r)
 	if err != nil {
 		fail(err)
@@ -172,7 +209,7 @@ func main() {
 		}
 		return
 	}
-	cfg := config{root: *root, squash: *squash, message: *message, noWait: *noWait, timeout: *timeout, record: *recordPR, merge: *merge, yieldAfter: *yieldAfter}
+	cfg := config{root: *root, squash: *squash, message: *message, noWait: *noWait, timeout: *timeout, record: *recordPR, merge: *merge, yieldAfter: *yieldAfter, skipI18n: *skipI18n, docsOnly: docsOnly, mainFetch: fetching}
 	if err := cfg.validate(); err != nil {
 		fail(err)
 	}
@@ -233,34 +270,60 @@ func landOnce(r runner, cfg config) error {
 	}
 	if landedMeanwhile(commits) {
 		say("%s reached origin/main while this run was starting (another land of it finished), so there is nothing left to land.", state.branch)
-		return finish(r, state.remote())
+		state.origin.settle()
+		return finish(r, state.remote(), "")
 	}
 	if cfg.squash && needsSquash(commits, cfg.message) {
 		if err := squash(r, commits, cfg.message); err != nil {
 			return err
 		}
 	}
-	if err := settlePreviousRun(r, state, cfg); err != nil {
+	if err := checkCatalogs(r, cfg); err != nil {
 		return err
 	}
-	pr, head, started, err := publish(r, state, cfg)
+	docsOnly, _ := cfg.docsOnly()
+	if err := settlePreviousRun(r, state, docsOnly, cfg); err != nil {
+		return err
+	}
+	pr, head, awaited, err := publish(r, state, docsOnly, cfg)
 	if err != nil {
 		return err
 	}
 	if cfg.noWait {
-		say("CI runs a light run (every lane but macOS and Linux E2E): %s\nThose two run when you land it: %s", pr.URL, cfg.command())
+		say("%s", pushedMessage(pr, docsOnly, cfg))
 		return nil
 	}
-	if err := askToLand(r, pr, head, started, cfg); err != nil {
+	if err := awaitGreen(r, pr, head, awaited, docsOnly, cfg); err != nil {
 		return err
 	}
-	if err := waitForCI(r, pr, head, cfg); err != nil {
+	if err := landGreen(r, pr, head, state.hasMerges, docsOnly, cfg); err != nil {
 		return err
 	}
-	if err := landGreen(r, pr, head, state.hasMerges, cfg); err != nil {
+	return finish(r, state.remote(), head)
+}
+
+// pushedMessage is what a `-no-wait` push ends with.
+func pushedMessage(pr pullRequest, docsOnly bool, cfg config) string {
+	if docsOnly {
+		return fmt.Sprintf("A docs-only change, so CI checks all of it in this one run: %s\nLand it: %s", pr.URL, cfg.command())
+	}
+	return fmt.Sprintf("CI runs a light run (every lane but macOS and Linux E2E): %s\nThose two run when you land it: %s", pr.URL, cfg.command())
+}
+
+// awaitGreen waits for the head's `CI OK`. A docs-only head gets it from the run its push or PR
+// started, so nothing asks for another, unless CI judged the change differently.
+func awaitGreen(r runner, pr pullRequest, head string, awaited int, docsOnly bool, cfg config) error {
+	if docsOnly {
+		err := waitForDocsCI(r, pr, head, cfg)
+		if !errors.Is(err, errNoDocsRun) {
+			return err
+		}
+		say("No `%s` from CI's docs-only run, so asking for a land run like any change's.", ciCheck)
+	}
+	if err := askToLand(r, pr, head, awaited, cfg); err != nil {
 		return err
 	}
-	return finish(r, state.remote())
+	return waitForCI(r, pr, head, cfg)
 }
 
 // publish pushes the branch and opens its PR, or reuses the open one, and returns the PR, the SHA
@@ -268,7 +331,7 @@ func landOnce(r runner, cfg config) error {
 // push, which runs light, so a `land` label left by an earlier land comes off before the push; a
 // land adds the label after, once those runs are listed (`askToLand`). An adopting land pushes to
 // the adopted PR's branch instead, and so reuses that PR (`adopt.go`).
-func publish(r runner, state branchState, cfg config) (pullRequest, string, int, error) {
+func publish(r runner, state branchState, docsOnly bool, cfg config) (pullRequest, string, int, error) {
 	branch := state.remote()
 	head, err := r.git("rev-parse", "HEAD")
 	if err != nil {
@@ -283,7 +346,7 @@ func publish(r runner, state branchState, cfg config) (pullRequest, string, int,
 	if state.adopted.adopted() {
 		head, pushed, err = pushAdopted(r, state.adopted, head)
 	} else {
-		head, pushed, err = pushBranch(r, branch, head)
+		head, pushed, err = pushBranch(r, branch, head, state.originBranch(r))
 	}
 	if err != nil {
 		return pullRequest{}, "", 0, err
@@ -291,6 +354,10 @@ func publish(r runner, state branchState, cfg config) (pullRequest, string, int,
 	commits, err := r.commits("origin/main..HEAD")
 	if err != nil {
 		return pullRequest{}, "", 0, err
+	}
+	if docsOnly {
+		pr, err := docsPR(r, state, commits)
+		return pr, head, 0, err
 	}
 	pr, opened, err := ensurePR(r, branch, commits)
 	return pr, head, runsToAwait(pushed, opened), err
@@ -306,7 +373,8 @@ func start(r runner, state branchState, merge bool) (bool, error) {
 		return false, errors.New("commit your changes first: land pushes what's committed, and the tree has uncommitted changes")
 	case stepFinish:
 		say("%s is already on origin/main.", state.branch)
-		return false, finish(r, state.branch)
+		state.origin.settle()
+		return false, finish(r, state.branch, "")
 	case stepRefuseMergeRebase:
 		return false, errors.New("origin/main moved, and this branch carries a merge commit that a plain rebase would flatten. Catch up by hand, then land again:\n  a release merge-back: redo the merge on top of main   (docs/guides/releasing.md)\n  a contributor's PR record: drop the merge from this branch, then land with `pnpm land -record <PR number>`,\n    which records the PR in a land of its own          (docs/guides/handling-prs.md)")
 	case stepRefuseTaggedRebase:
@@ -327,7 +395,10 @@ func readState(r runner, cfg config) (branchState, error) {
 	if err != nil {
 		return branchState{}, err
 	}
-	if _, err := r.git("fetch", "--quiet", "origin", "main"); err != nil {
+	// Three round trips that don't need each other.
+	prs := started(func() ([]openPRHead, error) { return listOpenPRs(r) })
+	originAt := started(func() (string, error) { return fetchLandBranch(r, branch) })
+	if err := cfg.mainFetch.take(r); err != nil {
 		return branchState{}, err
 	}
 	// Untracked files can't change what lands, and the main clone (where `release.sh` lands from)
@@ -348,8 +419,9 @@ func readState(r runner, cfg config) (branchState, error) {
 		based:     based,
 		hasMerges: merges != "",
 		tagged:    r.tagged("origin/main..HEAD"),
+		origin:    &branchRead{wait: originAt, at: time.Now()},
 	}
-	if state.adopted, err = adoptionFor(r, state); err != nil {
+	if err := findPR(r, &state, prs); err != nil {
 		return branchState{}, err
 	}
 	if based || state.landed || branch == "" || cfg.merge {
@@ -438,194 +510,19 @@ func ensurePR(r runner, branch string, commits []commit) (pullRequest, bool, err
 	return pullRequest{Number: number, State: "OPEN", URL: url, Labels: []prLabel{{Name: agentLabel}}}, true, nil
 }
 
-// readCI lists the CI runs on head, then the `CI OK` check runs once a run exists: `CI OK`
-// decides even while GitHub still calls the run in progress. An unchanged answer is a free 304.
-func readCI(r runner, head string, cfg config) ([]workflowRun, []checkRun, error) {
-	var runs struct {
-		WorkflowRuns []workflowRun `json:"workflow_runs"`
-	}
-	if err := r.ghAPI(&runs, ciRunsPath(head, cfg.merge)); err != nil {
-		return nil, nil, err
-	}
-	var checks struct {
-		CheckRuns []checkRun `json:"check_runs"`
-	}
-	if len(runs.WorkflowRuns) > 0 {
-		if err := r.ghAPI(&checks, fmt.Sprintf("repos/%s/commits/%s/check-runs?check_name=%s&filter=all", repo, head, url.PathEscape(ciCheck))); err != nil {
-			return nil, nil, err
-		}
-	}
-	return runs.WorkflowRuns, checks.CheckRuns, nil
-}
-
-func waitForCI(r runner, pr pullRequest, head string, cfg config) error {
-	start := time.Now()
-	announced := false
-	// The jobs `CI OK` needs: once one of them fails, `CI OK` will too, so the wait stops there.
-	required := gateJobs(r, head)
-	// Whether a run on head showed up yet. Once one has, a poll that lists none is GitHub's
-	// list lagging, never a push that started nothing.
-	seen := false
-	// Past `appearWithin` with no land run listed: whether GitHub has one on its way.
-	var watch askWatch
-	var cancelled cancelWait
-	var retaker slotRetaker
-	var eta etaTracker
-	for {
-		runs, checks, err := readCI(r, head, cfg)
-		if err != nil {
-			return err
-		}
-		v, run := ciVerdict(runs, checks)
-		// A land run with a newer run beside it can't land the head: ask for a fresh one, never
-		// push on its green (`needsFreshRun`).
-		if again, delay, err := retaker.retake(r, &watch, pr, head, v, run, runs, cfg); err != nil {
-			return err
-		} else if again {
-			cancelled = cancelWait{}
-			// GitHub can keep the fresh run on its way for minutes, so the wait's bounds still apply.
-			if err := waitBounds(start, eta.printed, cfg); err != nil {
-				return err
-			}
-			time.Sleep(delay)
-			continue
-		}
-		v = cancelled.verdict(v, run, time.Now())
-		delay := pollDelay(v, time.Since(run.attemptStart()))
-		switch v {
-		case verdictGreen:
-			say("%s is green.", ciCheck)
-			return nil
-		case verdictRed:
-			jobs, _ := runJobs(r, run.ID)
-			// `CI OK` can be red while GitHub still calls the run in progress.
-			return reportRed(r, pr, run, jobs, run.Status != "completed", cfg)
-		case verdictMissing:
-			if delay, err = watch.missing(r, pr, head, runs, seen, time.Since(start), delay, cfg); err != nil {
-				return err
-			}
-		case verdictPending:
-			seen = true
-			if !announced {
-				say("Waiting for %s: https://github.com/%s/actions/runs/%d", ciCheck, repo, run.ID)
-				announced = true
-			}
-			if jobs, red := earlyRed(r, head, run, required, &eta); red {
-				return reportRed(r, pr, run, jobs, true, cfg)
-			}
-		}
-		if err := waitBounds(start, eta.printed, cfg); err != nil {
-			return err
-		}
-		time.Sleep(delay + jitter(delay/4))
-	}
-}
-
-// waitBounds ends the CI wait when it's due to yield to Claude Code or has run past `-timeout`.
-func waitBounds(start time.Time, printed ciEstimate, cfg config) error {
-	if shouldYield(cfg.yieldAfter, time.Since(processStart)) {
-		return stillWaiting{yieldMessage(printed, time.Now(), cfg.command())}
-	}
-	if time.Since(start) > cfg.timeout {
-		return fmt.Errorf("CI is still running after %s; land again to keep waiting: %s", cfg.timeout, cfg.command())
-	}
-	return nil
-}
-
-// missing acts on a poll that lists no land run on head (`nextMissingStep`), and returns the delay
-// before the next poll: `slowPoll` while GitHub has one on its way (nothing to catch early in a
-// lagging list), else delay. It ends the wait with why there's none. It reads GitHub only past
-// `appearWithin`, and every read but the ask's is a REST GET whose unchanged answer is a free 304.
-func (w *askWatch) missing(r runner, pr pullRequest, head string, runs []workflowRun, seen bool, waited, delay time.Duration, cfg config) (time.Duration, error) {
-	if nextMissingStep(seen, waited, nil, false) == missingWait {
-		return delay, nil
-	}
-	pull, err := r.readPull(pr.Number)
-	if err != nil {
-		return delay, err
-	}
-	onItsWay := false
-	if pull.Mergeable == nil || *pull.Mergeable {
-		if onItsWay, err = w.onItsWay(r, pr, head, runs); err != nil {
-			return delay, err
-		}
-	}
-	switch nextMissingStep(seen, waited, pull.Mergeable, onItsWay) {
-	case missingGitHubSlow:
-		if !w.said {
-			say("No land run listed on %s after %s, but GitHub has the one the %q label asked for on its way (an Actions slowdown? https://www.githubstatus.com), so waiting for it rather than asking again.", head[:12], appearWithin, landLabel)
-			w.said = true
-		}
-		return slowPoll, nil
-	case missingConflict, missingGiveUp:
-		return delay, errors.New(noRunMessage(head, cfg.command(), pull.Mergeable))
-	case missingWait:
-	}
-	return delay, nil
-}
-
-// ciRunsPath lists the CI runs on head. With `-merge` only the PR's: a release commit also has its
-// release's full dispatch run, and the CI ruleset reads only the newest run on a commit, which is
-// the PR's once it starts. Landing on the older green run would be refused while the PR run goes.
-func ciRunsPath(head string, merge bool) string {
-	path := fmt.Sprintf("repos/%s/actions/workflows/%s/runs?head_sha=%s&per_page=20", repo, ciWorkflow, head)
-	if merge {
-		path += "&event=pull_request"
-	}
-	return path
-}
-
-// gateJobs names the jobs `CI OK` needs, read from head's own `ci.yml` (its `ci-ok` job's
-// `needs`, the list the gate itself checks). nil when it can't, and the wait then stops on
-// `CI OK` alone.
-func gateJobs(r runner, head string) []string {
-	ciYml, err := r.git("show", head+":.github/workflows/"+ciWorkflow)
-	if err != nil {
-		say("Couldn't read %s's required jobs from %s, so waiting for %s itself: %v", ciCheck, ciWorkflow, ciCheck, err)
-		return nil
-	}
-	required := requiredJobNames(ciYml)
-	if len(required) == 0 {
-		say("%s has no %s job to read required jobs from, so waiting for %s itself.", ciWorkflow, ciGateJob, ciCheck)
-	}
-	return required
-}
-
-// earlyRed reads a running run's jobs, feeds them to the ETA, and reports whether one `CI OK`
-// needs already failed, with the jobs for the report. Same cadence, one more call, and most polls
-// of it are a free 304 too. A failed read only skips this poll's look, since `CI OK` still decides
-// in the end.
-func earlyRed(r runner, head string, run workflowRun, required []string, eta *etaTracker) ([]runJob, bool) {
-	if run.Status == "completed" {
-		return nil, false
-	}
-	jobs, err := runJobs(r, run.ID)
-	if err != nil {
-		return nil, false
-	}
-	eta.observe(r, head, run, jobs, time.Now())
-	return jobs, len(failedRequiredJobs(jobs, required, run.RunAttempt)) > 0
-}
-
-// runJobs lists the run's jobs in its latest attempt, so a `gh run rerun --failed` reads its
-// re-run jobs, not the red ones they replace.
-func runJobs(r runner, runID int64) ([]runJob, error) {
-	var page struct {
-		Jobs []runJob `json:"jobs"`
-	}
-	err := r.ghAPI(&page, fmt.Sprintf("repos/%s/actions/runs/%d/jobs?filter=latest&per_page=100", repo, runID))
-	return page.Jobs, err
-}
-
 // landGreen takes the green head onto `main` (`nextLandPath`): a fast-forward push while it still
 // descends from `origin/main`, else a merge commit GitHub makes. It returns errMainMoved when only
-// a rebase here and a fresh CI run can land it.
-func landGreen(r runner, pr pullRequest, head string, hasMerges bool, cfg config) error {
+// a rebase here and a fresh CI run can land it. justFetched: `origin/main` was read about a minute
+// ago, so it tries the push on that first, and origin refuses it when `main` moved since.
+func landGreen(r runner, pr pullRequest, head string, hasMerges, justFetched bool, cfg config) error {
 	merge := cfg.merge
 	for {
-		if _, err := r.git("fetch", "--quiet", "origin", "main"); err != nil {
-			return err
+		if !justFetched {
+			if _, err := fetchMain(r); err != nil {
+				return err
+			}
 		}
+		justFetched = false
 		path, err := choosePath(r, pr, head, merge)
 		if err != nil {
 			return err

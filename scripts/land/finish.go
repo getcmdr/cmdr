@@ -3,18 +3,42 @@ package main
 import (
 	"fmt"
 	"net/url"
+	"sync"
 )
 
 // The tidy-up after a land: sync local `main`, delete the landed remote branch, stop the
 // branch's leftover runs, and drop the cancelled ones on the landed head.
 
-// finish syncs local `main` with origin's and deletes the landed remote branch. Both are
-// best-effort: the land already happened, so trouble here is a message, not a failure.
-func finish(r runner, branch string) error {
-	syncMain(r)
-	landed := deleteLandedBranch(r, branch)
-	tidyLeftoverRuns(r, branch, landed)
+// finish syncs local `main` with origin's, deletes the landed remote branch, and sorts its leftover
+// runs, all at once. Each is best-effort: the land already happened, so trouble here is a message,
+// not a failure. head is the SHA this land just put on `main` and has on origin's branch, or "".
+func finish(r runner, branch, head string) error {
+	// The push to `main` moved `origin/main` here too; only GitHub's merge has to be fetched.
+	if head == "" || !r.isAncestor(head, "origin/main") {
+		if _, err := fetchMain(r); err != nil {
+			say("Couldn't fetch origin/main: %v", err)
+			return nil
+		}
+	}
+	var tasks sync.WaitGroup
+	tasks.Go(func() { syncMain(r) })
+	if deleteBranchAt(r, branch, head) {
+		tidyLeftoverRuns(r, branch, head)
+	} else {
+		tidyLeftoverRuns(r, branch, deleteLandedBranch(r, branch))
+	}
+	tasks.Wait()
 	return nil
+}
+
+// deleteBranchAt deletes origin's branch in one round trip while it's still at head, which `main`
+// holds by now. Anything else (it moved, it's gone, head is unknown) is `deleteLandedBranch`'s.
+func deleteBranchAt(r runner, branch, head string) bool {
+	if head == "" || !r.isAncestor(head, "origin/main") {
+		return false
+	}
+	_, err := r.git("push", "--quiet", "--no-verify", fmt.Sprintf("--force-with-lease=refs/heads/%s:%s", branch, head), "origin", ":refs/heads/"+branch)
+	return err == nil
 }
 
 // deleteLandedBranch deletes origin's branch once `origin/main` holds all of it, whichever way it
@@ -70,13 +94,9 @@ func tidyLeftoverRuns(r runner, branch, landed string) {
 	}
 }
 
-// syncMain fast-forwards local `main` to `origin/main`, never checking it out here: wherever it's
-// checked out, that worktree moves only when it's clean.
+// syncMain fast-forwards local `main` to `origin/main` as last fetched, never checking it out here:
+// wherever it's checked out, that worktree moves only when it's clean.
 func syncMain(r runner) {
-	if _, err := r.git("fetch", "--quiet", "origin", "main"); err != nil {
-		say("Couldn't fetch origin/main: %v", err)
-		return
-	}
 	list, err := r.git("worktree", "list", "--porcelain")
 	if err != nil {
 		say("Couldn't list worktrees: %v", err)

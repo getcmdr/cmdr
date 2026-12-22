@@ -173,7 +173,25 @@ func (r runner) ghJSON(out any, args ...string) error {
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal([]byte(stdout), out)
+	return decodeJSON(stdout, out)
+}
+
+func decodeJSON(s string, out any) error { return json.Unmarshal([]byte(s), out) }
+
+// started runs f in the background and returns how to wait for its answer. `land`'s start is
+// several round trips that don't need each other.
+func started[T any](f func() (T, error)) func() (T, error) {
+	var out T
+	var err error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		out, err = f()
+	}()
+	return func() (T, error) {
+		<-done
+		return out, err
+	}
 }
 
 // gh runs a gh command that may write (open a PR, apply a ruleset), so it only waits out a spent
