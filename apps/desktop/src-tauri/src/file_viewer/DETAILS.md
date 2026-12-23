@@ -197,7 +197,8 @@ the reasons; the shape:
   not its folder, so an atomic save (vim `:w!`, BBEdit's safe save) replaces the copy and "Save a copy" lands beside it;
   the reaper used to remove those with the rest, content that existed nowhere else. Each pull writes a
   `.cmdr-open-with-pull.json` record (filename, size, mtime, inode) after `make_read_only` (a mode change moves ctime
-  only). The inode catches a save that keeps the size and restores the mtime. At startup, a folder holding exactly that
+  only). The inode catches a save that keeps the size and restores the mtime; it's read by path (`FileId::of_lstat`),
+  since no `Metadata` holds one on Windows, where a record-less copy would go to the Recycle Bin at every startup. At startup, a folder holding exactly that
   file and record, with all three unchanged, is removed; any other
   folder (an edit, a second file, no record) has every entry but the record moved to the Trash under its own name
   (`cmdr_operations::move_to_trash_sync`, unjournaled: no undo should list Cmdr's leftovers), logged at `warn`. An

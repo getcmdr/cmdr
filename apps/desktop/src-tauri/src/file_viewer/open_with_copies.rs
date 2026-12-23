@@ -94,7 +94,9 @@ pub(super) fn record_pull(copy: &Path) {
             file_name,
             size: meta.len(),
             modified,
-            inode: FileId::of(&meta).and_then(FileId::node_u64).ok_or("no inode")?,
+            inode: FileId::of_lstat(&meta, copy)
+                .and_then(FileId::node_u64)
+                .ok_or("no inode")?,
             pulled_at: FileTime::of(SystemTime::now()).ok_or("no clock")?,
         };
         let json = serde_json::to_vec(&record).map_err(|e| e.to_string())?;
@@ -117,10 +119,11 @@ fn untouched_record(folder: &Path) -> Option<PullRecord> {
             name == RECORD_NAME || name.to_string_lossy() == record.file_name
         })
     });
-    let meta = std::fs::symlink_metadata(folder.join(&record.file_name)).ok()?;
+    let copy = folder.join(&record.file_name);
+    let meta = std::fs::symlink_metadata(&copy).ok()?;
     let as_pulled = meta.is_file()
         && meta.len() == record.size
-        && FileId::of(&meta).and_then(FileId::node_u64) == Some(record.inode)
+        && FileId::of_lstat(&meta, &copy).and_then(FileId::node_u64) == Some(record.inode)
         && meta.modified().ok().and_then(FileTime::of) == Some(record.modified);
     (only_the_pull && as_pulled).then_some(record)
 }
