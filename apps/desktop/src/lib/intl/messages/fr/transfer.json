@@ -75,7 +75,7 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {élément reste} many {éléments restent} other {éléments restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} : l’archive ne contient pas {count, plural, one {ses tags ou ses autres attributs} many {leurs tags ou leurs autres attributs} other {leurs tags ou leurs autres attributs}}.",
+  "transfer.notHeldByArchive": "{countText} {count, plural, one {élément reste} many {éléments restent} other {éléments restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} : l’archive ne contient {count, plural, one {ni ses tags ni ses autres attributs} many {ni leurs tags ni leurs autres attributs} other {ni leurs tags ni leurs autres attributs}}.",
   "@transfer.notHeldByArchive": {
     "sourceHash": "14b75bd"
   },
