@@ -166,6 +166,11 @@ pub(crate) struct OutageVolume {
     /// Its reconnect stopped for good, as `cmdr-smb`'s `on_unmount` stops it,
     /// until a successor lets it rejoin (`Volume::rejoin_as_superseded`).
     unmounted: AtomicBool,
+    /// A person switched its direct connection off: down for good, with that as every
+    /// call's answer, as `cmdr-smb`'s `switched_off.rs` answers.
+    switched_off: Arc<AtomicBool>,
+    /// The next drop, whichever is armed, is a person's switch rather than an outage.
+    drops_by_switch: AtomicBool,
     /// How many times it was let back in as a superseded volume.
     rejoins: AtomicUsize,
     /// Which backend it stands in for: an SMB share unless a test says
@@ -236,6 +241,8 @@ impl OutageVolume {
             generation: AtomicU64::new(0),
             retirement: Retirement::new(),
             unmounted: AtomicBool::new(false),
+            switched_off: Arc::new(AtomicBool::new(false)),
+            drops_by_switch: AtomicBool::new(false),
             rejoins: AtomicUsize::new(0),
             backend: Mutex::new(BackendKind::Smb),
             shape_is_the_inners: false,
@@ -260,8 +267,23 @@ impl OutageVolume {
 
     /// The session drops and the server becomes unreachable.
     pub(crate) fn go_away(&self) {
+        if self.drops_by_switch.load(Ordering::SeqCst) {
+            self.switched_off.store(true, Ordering::SeqCst);
+        }
         self.reachable.store(false, Ordering::SeqCst);
         self.up.store(false, Ordering::SeqCst);
+    }
+
+    /// A person switches the direct connection off right now.
+    pub(crate) fn switch_off(&self) {
+        self.switch_off_at_the_drop();
+        self.go_away();
+    }
+
+    /// Whichever drop is armed is a person switching the direct connection off, which
+    /// places the switch exactly where an outage could be placed.
+    pub(crate) fn switch_off_at_the_drop(&self) {
+        self.drops_by_switch.store(true, Ordering::SeqCst);
     }
 
     /// The server is reachable again; the session stays down until someone

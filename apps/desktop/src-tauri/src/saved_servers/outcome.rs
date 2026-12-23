@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::network::nfs_volume_wiring::NfsConnection;
 use crate::network::s3_volume_wiring::S3Connection;
 use crate::network::sftp_volume_wiring::SftpConnection;
+use crate::network::smb_direct_off::DirectOffScope;
 use crate::network::webdav_volume_wiring::WebdavConnection;
 use cmdr_fs::volume::tls::CertificatePrompt;
 use cmdr_sftp::transport::HostKeyPrompt;
@@ -111,6 +112,17 @@ pub enum ServerConnectOutcome {
     /// (`NetAuthSysAgent`) looks wedged, so no mount can go through until it's
     /// restarted (`network/os_mount/netfs_wedge.rs`).
     SignInHelperStuck,
+    /// SMB only: direct connections are switched off, and the share is kept inside Cmdr only,
+    /// so nothing else can open it. ❗ Nothing was dialed; the frontend offers to switch them
+    /// on, naming the share by what this carries.
+    DirectConnectionOff {
+        /// The address the share is dialed at, which its own switch is asked by.
+        server: String,
+        /// The share.
+        share: String,
+        /// Which switch is off.
+        scope: DirectOffScope,
+    },
     /// No route, refused, DNS, or a transport-level breakdown.
     Unreachable,
     /// The user called it off. ❗ Nothing was registered, remembered, or stored.

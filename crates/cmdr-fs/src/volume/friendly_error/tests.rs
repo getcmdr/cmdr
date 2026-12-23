@@ -736,6 +736,20 @@ fn encryption_required_points_at_the_smb_encryption_setting() {
     ));
 }
 
+/// A listing cut off by the person's own switch says so, and offers a retry: a share that's
+/// also mounted by the OS lists over its mount by then.
+#[test]
+fn a_switched_off_connection_has_its_own_reason_and_a_retry() {
+    let path = Path::new("/Volumes/testshare/photos");
+    let listing = listing_error_from_volume_error(&VolumeError::DirectConnectionOff("testshare".into()), path);
+    assert_eq!(listing.category, ErrorCategory::NeedsAction);
+    assert!(listing.retry_hint);
+    assert!(matches!(
+        listing.reason,
+        ListingErrorReason::SmbDirectConnectionOff { path } if path == "/Volumes/testshare/photos"
+    ));
+}
+
 /// A share whose server didn't confirm the negotiation, or whose encryption the session couldn't
 /// agree on, gets its own reason with its path (#1000): no retry hint (the same server answers
 /// the same) and no action (no Cmdr setting changes it).

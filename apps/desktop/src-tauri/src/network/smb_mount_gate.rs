@@ -52,7 +52,7 @@ pub(crate) enum MountEncryption {
 ///
 /// ❗ Every site that builds a volume for an SMB kernel mount goes through here
 /// (`mount_registration`, the startup registration of attached volumes, Linux's
-/// mount watcher, and `smb_upgrade::return_to_os_mount`), or the requirement has a
+/// mount watcher, and `smb_direct_switch::serve_without_direct_connection`), or the requirement has a
 /// hole the size of that site.
 ///
 /// `None` for a root the local volume refuses (empty, or holding a `..`): the registry drops it

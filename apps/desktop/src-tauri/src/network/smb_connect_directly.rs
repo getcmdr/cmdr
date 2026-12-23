@@ -136,7 +136,11 @@ async fn find_mounted_share_within(
     let Some(volume) = get_volume_manager().get(volume_id) else {
         return Err(UpgradeResult::VolumeGone);
     };
-    if volume.backend_kind() == cmdr_fs::volume::BackendKind::Smb {
+    // ❗ A session that was switched off a moment ago is no connection: what serves the share
+    // next replaces it, and this dial queues behind that on the upgrade lock.
+    if volume.backend_kind() == cmdr_fs::volume::BackendKind::Smb
+        && volume.connection_state() != Some(cmdr_fs::volume::ConnectionState::SwitchedOff)
+    {
         return Err(UpgradeResult::Success);
     }
     let Some(mount_path) = crate::volumes::mount_text_of(volume.root()) else {
@@ -237,18 +241,23 @@ async fn connect_directly_unless_switched_off_within(
         Err(answer) => return Ok(answer),
     };
     // Before the lookup, so a switched-off share costs no Keychain read, and again after
-    // it, since a person can flip a switch while it waits. A flip after that is the
-    // hand-back's: it queues behind this dial on the upgrade lock.
-    refuse_if_switched_off(&share.info)?;
+    // it, since a person can flip a switch while it waits. A flip after that closes the
+    // session this dial lands (it queues behind the dial on the upgrade lock), and the last
+    // read answers that rather than a connection that's gone.
+    let (server, name) = (share.info.server.clone(), share.info.share.clone());
+    refuse_if_switched_off(&server, &name)?;
     let sign_in = stored_sign_in(volume_id, &share).await;
-    refuse_if_switched_off(&share.info)?;
-    Ok(connect_with_stored(volume_id, share, sign_in).await)
+    refuse_if_switched_off(&server, &name)?;
+    let answer = connect_with_stored(volume_id, share, sign_in).await;
+    refuse_if_switched_off(&server, &name)?;
+    Ok(answer)
 }
 
-fn refuse_if_switched_off(info: &SmbMountInfo) -> Result<(), DirectConnectionOff> {
-    let allowed = crate::file_system::is_direct_smb_enabled()
-        && crate::network::known_shares::direct_connection_enabled(&[&info.server], &info.share);
-    if allowed { Ok(()) } else { Err(DirectConnectionOff) }
+fn refuse_if_switched_off(server: &str, share: &str) -> Result<(), DirectConnectionOff> {
+    match crate::network::smb_direct_off::switched_off(&[server], share) {
+        None => Ok(()),
+        Some(_) => Err(DirectConnectionOff),
+    }
 }
 
 /// What Cmdr's own store has for a share, and who its server is.

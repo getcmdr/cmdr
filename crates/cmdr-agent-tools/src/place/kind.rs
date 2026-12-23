@@ -54,5 +54,6 @@ pub fn connection_state_token(state: cmdr_fs::volume::ConnectionState) -> &'stat
         S::NeedsSignIn => "needs_sign_in",
         S::NeedsHostKeyApproval => "needs_host_key_approval",
         S::Saved => "saved",
+        S::SwitchedOff => "switched_off",
     }
 }

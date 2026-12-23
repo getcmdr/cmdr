@@ -52,6 +52,11 @@ pub enum ConnectionState {
     /// in front of a possible man-in-the-middle is how a password gets typed
     /// into one.
     NeedsHostKeyApproval,
+    /// SMB only: a person switched Cmdr's own connection to the share off, and this
+    /// volume's session was closed for good. The registry serves the share another way
+    /// by now (its OS mount) or not at all, so only work that still holds this volume
+    /// reads it: ❗ that work stops, ❌ it never dials or waits.
+    SwitchedOff,
     /// A saved place that isn't connected and has nothing in flight: the greyed
     /// switcher row with the hollow dot. Activating it dials.
     Saved,

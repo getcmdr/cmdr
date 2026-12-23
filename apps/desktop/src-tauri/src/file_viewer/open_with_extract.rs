@@ -349,7 +349,8 @@ impl From<&ViewerError> for OpenWithCopyRefusal {
             | ViewerError::LinkTargetUnreachable
             | ViewerError::LinkNeedsConsent
             | ViewerError::PermissionDenied { .. }
-            | ViewerError::DeviceDisconnected => Self::Unreadable,
+            | ViewerError::DeviceDisconnected
+            | ViewerError::DirectConnectionOff => Self::Unreadable,
         }
     }
 }

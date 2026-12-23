@@ -97,8 +97,8 @@ pub fn update_service_resolve_timeout(timeout_ms: u64) {
     update_resolve_timeout(timeout_ms);
 }
 
-/// Let Cmdr open direct smb2 connections to SMB shares, or not. Off also hands the shares on
-/// one back to the system mount. Pushed live from the frontend whenever
+/// Let Cmdr open direct smb2 connections to SMB shares, or not. Off also closes the ones
+/// there are, whatever is running on them. Pushed live from the frontend whenever
 /// `network.directSmbConnection` changes.
 #[tauri::command]
 #[specta::specta]

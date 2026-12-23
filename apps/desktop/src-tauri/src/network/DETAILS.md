@@ -31,7 +31,8 @@ of the app build.
   - `smb_share_label.rs`: what the UI calls a share ("private on Home NAS"), the one builder every surface calls (§ "Mount path disambiguation for same-name shares").
   - `smb_connect_failure.rs`: why an smb2 connect didn't get in, read by type. A `Refusal` (who the attempt went out as, and whether sign-in or the share said no, with the log advice for each) or an `UpgradeFailure` (read off a `FailedDial` plus `MountEvidence` by `of_dial`, § "This Mac refusing the route"); plus `UpgradeError` and `log_direct_connect_failure`. Shared by `share_access.rs` and both upgrade paths (§ "An auth rejection says what was actually rejected").
   - `smb_connect_directly.rs`: the manual "Connect directly" upgrade, with Cmdr's stored credentials, the sign-in sheet's, or Finder's saved password. Behind the three `upgrade_to_smb_volume*` commands, the MCP `upgrade_smb_to_direct` tool, and the indexer's `ensure_direct_smb`. Owns `UpgradeResult` (§ "Connect directly answers a gone volume").
-  - `smb_direct_switch.rs`: the per-share "Use Cmdr's fast direct connection" switch, read and set by volume id for the volume switcher. Behind `get_smb_direct_connection_enabled` / `set_smb_direct_connection_enabled`. Owns `DirectConnectionSwitch` (§ "The per-share direct-connection switch").
+  - `smb_direct_switch.rs`: the per-share "Use Cmdr's fast direct connection" switch, read and set by volume id for the volume switcher, and what a flip of it or of the setting for every share does right now. Behind `get_smb_direct_connection_enabled` / `set_smb_direct_connection_enabled` / `allow_smb_direct_connection`. Owns `DirectConnectionSwitch` (§ "The per-share direct-connection switch", § "Switched off closes at once").
+  - `smb_direct_off.rs`: which of the two switches covers a share (`switched_off`, `DirectOffScope`), and closing the sessions it covers (`note_session`, `close_*`). A leaf under every path that dials (§ "Switched off closes at once").
   - `smb_share_parent.rs`: "Show “..” in the top folder", where `..` out of a share leads and its per-share override, by volume id. Behind `get_smb_share_parent` / `set_smb_share_parent_row` (§ "Show “..” in the top folder"). Its pure rule and the share key (`ShareRef`, `names_share`) sit in the leaf `share_choices.rs`, shared with `known_shares`.
   - `top_folder_parent.rs`: where `..` leads out of every server's top folder (a share list, a share, a place, a bucket), on every listing's `listing-complete` and `listing-error` (§ "`..` out of every server's top folder").
 - **Mounting** (`os_mount/`, a platform seam: `os_mount/platform/mod.rs` pins each arm's fns; `MountResult` and `MountError` are defined once in `os_mount/mod.rs`):
@@ -315,7 +316,8 @@ What changes in this module while it's on:
     nothing about encryption) keeps the share refused (verified on macOS 27.0.1 against the `auth` fixture, a copy of it
     with `smb encrypt = required`, and a QNAP, 2026-11-05; snapshots in `smb_mount_gate_test.rs`).
   - **Every SMB kernel-mount volume is built there**: `mount_registration` (sweep, mount watcher, adoption),
-    `file_system::register_discovered_volumes`, Linux's mount watcher, and `smb_upgrade::return_to_os_mount`.
+    `file_system::register_discovered_volumes`, Linux's mount watcher, and
+    `smb_direct_switch::serve_without_direct_connection`.
   - **A flip applies at once** (`smb_encryption::apply` → `follow_requirement`): each SMB kernel mount swaps between
     the plain mount and the gate through `register_replacing_predecessor`, so work running on it finishes and open
     panes re-list. Unlike a direct session, the mount's own session can't be rebuilt by Cmdr, so waiting for "the next
@@ -354,7 +356,7 @@ When the user mounts an SMB share, we establish a parallel smb2 connection along
 
 ### `register_replacing_predecessor` retires the displaced volume; it never unmounts it
 
-Every `NSWorkspaceDidMountNotification` on an SMB share triggers a fresh `register_smb_volume` cycle, the user can re-trigger the same path via manual "Connect directly", and the startup upgrade pass can land on an already-direct volume. `register_replacing_predecessor` (in `smb_upgrade.rs`) is the one place a new `SmbVolume` takes an occupied slot, and the one place `return_to_os_mount` hands a slot back to a `LocalPosixVolume`: it looks up the predecessor via `manager.get(volume_id)`, calls `Volume::on_superseded` on it, then `register`s the new volume. Both `register_smb_volume` and `try_smb_upgrade` route through it. It also emits `volumes-changed` after registering: the after-sign-in and already-mounted upgrade paths have no FSEvents mount event to ride, so without the explicit broadcast the frontend keeps the stale `os_mount` dot on a volume that's already `direct`.
+Every `NSWorkspaceDidMountNotification` on an SMB share triggers a fresh `register_smb_volume` cycle, the user can re-trigger the same path via manual "Connect directly", and the startup upgrade pass can land on an already-direct volume. `register_replacing_predecessor` (in `smb_upgrade.rs`) is the one place a new `SmbVolume` takes an occupied slot, and the one place a switched-off share's slot goes back to a `LocalPosixVolume` (`smb_direct_switch::serve_without_direct_connection`): it looks up the predecessor via `manager.get(volume_id)`, calls `Volume::on_superseded` on it, then `register`s the new volume. Both `register_smb_volume` and `try_smb_upgrade` route through it. It also emits `volumes-changed` after registering: the after-sign-in and already-mounted upgrade paths have no FSEvents mount event to ride, so without the explicit broadcast the frontend keeps the stale `os_mount` dot on a volume that's already `direct`.
 
 **The open panes on the share are re-read through the new backend.** After `register` (unless the registry kept the incumbent), `Listings::respell_on_volume` re-lists every cached listing on that volume id. A listing the kernel mount produced carries its spelling in its own path and every entry path (the kernel decomposes every name), which the direct connection, matching names byte-for-byte, misses: without the re-read, every accented entry in a pane open during the upgrade opened nowhere. How the re-read re-keys the listing and tells the pane: `crates/cmdr-listing/DETAILS.md` § "A pane path the volume stores another way". Pinned end to end by the Docker cell `smb_upgrade_respell_test.rs`.
 
@@ -1211,13 +1213,15 @@ executor calls too.
 itself. Setting it clears every entry naming the share first, so one share keeps one entry. The auto path passes both
 the `statfs` name and the address it resolved, so discovery that has just resolved the name is what pairs them.
 
-**The gate: `known_shares::direct_connection_enabled`, read in `register_smb_volume` under `lock_volume_upgrade`, right
-after `is_already_direct`.** Act time, like the direct re-check, so a switch flipped during the mDNS wait counts. The
+**The gate: `smb_direct_off::switched_off` (both switches), read in `register_smb_volume` under `lock_volume_upgrade`,
+right after `is_already_direct`.** Act time, like the direct re-check, so a switch flipped during the mDNS wait counts.
+Read again once the dial lands (`register_session_unless_switched_off`): a flip meanwhile closes the session instead of
+registering it. The
 startup pass, the FSEvents mount watcher, the pane-open upgrade, and Cmdr's own `mount_network_share` all funnel
 through there (the pane-open upgrade also reads the switch early, only to skip a pointless mDNS wait and Keychain
 lookup). ❗ **Any new auto trigger must reach the dial through `register_smb_volume` /
-`resolve_and_register_smb_volume`, or call `direct_connection_enabled` itself**; one that dials some other way makes the
-switch do nothing. Both take a `FallbackNotice` (§ "Telling the user about a kernel-mount fallback"). A switched-off share returns before dialing, so it never fails and never raises the fallback
+`resolve_and_register_smb_volume`, or ask `switched_off` itself before and after dialing**; one that dials some other way
+makes the switch do nothing. Both take a `FallbackNotice` (§ "Telling the user about a kernel-mount fallback"). A switched-off share returns before dialing, so it never fails and never raises the fallback
 notice.
 
 **Asking is consent, and only a person's click asks.** The three `upgrade_to_smb_volume*` commands go through
@@ -1226,33 +1230,63 @@ can't click out of. Neither switch gates them.
 
 **Decision** (David, 2026-12-23): what a person switched off stays off, never behind their back. So an agent's
 `upgrade_smb_to_direct` and the indexer's `ensure_direct_smb` take `connect_directly_unless_switched_off`, which reads
-both switches, flips neither, and answers `DirectConnectionOff`. Both used the click's door before: turning drive
-indexing off and on again resumed every indexed share through it, which switched a share back to direct for good. The
+both switches, flips neither, and answers `DirectConnectionOff`. Through the click's door, turning drive indexing off
+and on again would resume every indexed share and switch it back to direct for good. The
 agent gets the `directConnectionOff` refusal, and "Turn on indexing" gets `DriveIndexRefusal::DirectConnectionOff`,
 which says where to connect. Pinned by
 `smb_connect_directly_test.rs::an_upgrade_nobody_clicked_for_leaves_what_a_person_switched_off`.
 
-**Off on a direct share hands it back now** (`smb_upgrade::return_to_os_mount`), under the same per-volume lock and
-through `register_replacing_predecessor`, so the session is superseded, never unmounted, and in-flight work finishes on
-it. The OS mount stayed up underneath the whole time, so a `LocalPosixVolume` at the same root takes over. The choice is
-saved BEFORE the lock is taken, so an auto upgrade already waiting on it sees the switch off. Now rather than at the
-next mount because the switch sits beside the connection dot, and a dot that stays green reads as a switch that
-didn't work. On only saves; the frontend then runs "Connect directly" for an `os_mount` share, which owns sign-in and
-the toasts. Every off also withdraws the share's slow-connection notice (§ "Telling the user about a kernel-mount
-fallback"), so ❗ a new route that switches a share off goes through `set_direct_connection_for`, not
-`known_shares::set_direct_connection_enabled` directly. The hand-back also reports a watch gap, so the share's index reads
-stale: the session's watcher stopped with it, and the OS mount reports only this machine's changes.
+On only saves; the frontend then runs "Connect directly" for an `os_mount` share, which owns sign-in and the toasts. Every
+off also withdraws the share's slow-connection notice (§ "Telling the user about a kernel-mount fallback"), so ❗ a new
+route that switches a share off goes through `set_direct_connection_for`, not
+`known_shares::set_direct_connection_enabled` directly.
 
-**"Connect directly to SMB shares" going off does the same for every share**
-(`smb_direct_switch::set_direct_connections_enabled`): stored first, then every volume an upgrade was tried on this run
-(`smb_upgrade::tried_volume_ids`, the upgrade locks' keys, so a dial in flight counts) goes back. Without it, a share that
-was direct stayed so and redialed directly after every sleep. With it, a direct session under a switched-off setting is
-one a person clicked for since, so its reconnects need no gate of their own. ❗ Only the on-to-off flip hands back: a
-repeated "off" would take those clicked sessions down.
-- A copy running on a session finishes on it, redials included.
-- A session with no OS mount under it stays (`paths_are_os_visible`): in-app-only, or its mount went away. Nothing else
-  could serve the share, so it keeps reconnecting until it's disconnected.
-- Pinned by `smb_upgrade_test.rs::switching_the_setting_off_hands_every_direct_share_back`.
+## Switched off closes at once
+
+**Decision** (David, #2336): when either switch goes off, Cmdr closes the direct connections it covers right away, even in
+the middle of a transfer, and asks nothing first. A person who switches this off wants the connection gone; one that
+lives on for as long as a copy runs, or comes back after a sleep, isn't.
+
+The two flips, "Connect directly to SMB shares" (`set_direct_connections_enabled`) and a share's own switch
+(`set_direct_connection_for`), run the same three steps:
+
+1. **Store the choice.** From here on, no dial nobody clicked for gets a session (`smb_direct_off::switched_off`).
+2. **Close every session the switch covers** (`smb_direct_off`), all at once. ❗ Not off the registry, which knows only the
+   newest volume under an id: a running copy can hold the one before it. So each session the app opens leaves its
+   `Volume::off_switch` there (`note_session`), and it stays as long as anyone holds the session. The share's own switch
+   closes by server and share rather than by volume id, since one share can be mounted under two ids. What closing does
+   inside a session: `crates/cmdr-smb/DETAILS.md` § "Switched off by a person".
+3. **Serve the share without one** (`serve_without_direct_connection`), under `lock_volume_upgrade`, so it waits for a
+   dial in flight and takes that session too:
+   - The system has it mounted: a `LocalPosixVolume` at the same root takes over under the same id, through
+     `register_replacing_predecessor`. It reports a watch gap, so the share's index reads stale: the session's watcher
+     stopped with it, and the OS mount reports only this machine's changes.
+   - Nothing else serves it (kept inside Cmdr only, or its mount went away): it's disconnected as Disconnect does it, so
+     panes on it go home and the saved row stays in the Servers list. The switch answers `Disconnected`.
+
+What that means for what's running:
+
+- **An operation on the share stops with `WriteOperationError::DirectConnectionOff`**, keeping what it finished. ❗ Neither
+  it nor one still waiting its turn carries on over the system mount by itself: an operation keeps the volumes it was
+  started on (`crates/cmdr-operations/src/transfer/DETAILS.md` § "A direct connection switched off"). Starting it again,
+  or undoing it, is a new decision and runs on whatever serves the share by then.
+- **The viewer's next read** answers `ViewerError::DirectConnectionOff`, with Retry.
+- **A pane** re-lists through the mount, or goes home. A pane whose share was in its reconnect backoff leaves that view
+  once the mount serves it (`smbReconnectManager.servedByOsMount`).
+
+**How one could come back, and what stops each**: a wake, a drop's own retry, and the session's watcher meet the volume's
+one-way `SwitchedOff`; app start, the mount watchers, and a pane landing on the share all dial through
+`register_smb_volume`; the indexer and an agent through `connect_directly_unless_switched_off`; a restored tab, a saved
+share, and the share list through `smb_in_app_only::way_in`; a waiting operation holds the closed volume.
+
+❗ **Only the on-to-off flip closes anything.** The frontend may push "off" again, and a direct session under a
+switched-off setting is one a person clicked "Connect directly" for since, so its reconnects are theirs too. ❗ A share
+switched back on while the flip waited for a dial keeps the session that dial brought, and still loses one that was
+closed, which nothing can bring back.
+
+Pinned by `smb_switched_off_test.rs`, end to end on the in-memory SMB server through the app's engine: both switches, with
+a running copy each way, a running move, a file just being finished, a waiting operation, an undo, a share kept inside
+Cmdr only, an open file in the viewer, and everything that could reconnect. The registry's half is `smb_upgrade_test.rs`.
 
 ## Keeping an SMB share inside Cmdr only (no system mount)
 
@@ -1263,13 +1297,18 @@ opens in another app. The volume registers at a root only this app speaks, `smb-
 so a scheme-led root needed exactly one fix (a root-led path must match the root before the relative-path read,
 `cmdr-smb`'s `paths.rs`).
 
-- **The decision is one function**, `smb_in_app_only::should_connect_in_app_only`, asked at ACT time by both
-  Cmdr-initiated connects (the share-list mount `mount_network_share`, a saved share's connect): the mode on,
-  direct connections on (`network.directSmbConnection`, this mode is one), the share's own switch on, and no
-  system mount of the share already up. ❗ A share the OS mounted (Finder, a login item) is never unmounted by
+- **The decision is one function**, `smb_in_app_only::way_in`, asked at ACT time by both Cmdr-initiated connects (the
+  share-list mount `mount_network_share`, a saved share's connect). With the mode on and no system mount of the share
+  already up, the share is dialed in-app-only, or, when either direct-connection switch is off, not at all. ❗ A share the OS mounted (Finder, a login item) is never unmounted by
   this mode: it adopts its direct session beside its mount as before, and a connect that finds it mounted takes
   that road too. The mount-exists read is the mount table snapshot (`volumes::smb_mounts`), which touches no
   mount, so it can't stall deciding.
+- **Switched off, the share doesn't open** (`WayIn::SwitchedOff`): the mode leaves the direct session as the only way in,
+  and a system mount is what it promises not to make. Both connects answer `DirectConnectionOff` with the server, the
+  share, and which switch it is, before any dial or password question. The pane says so and offers "Switch on and open"
+  (`apps/desktop/src/lib/file-explorer/network/allow-direct-connection.ts`): the share's own switch through `allow_smb_direct_connection`, the
+  setting too when that's off, then the same open again. An agent's `connect_volume` answers `directConnectionOff` and is
+  told it's the person's call.
 - **The dial is `smb_in_app_only::register_smb_volume_in_app_only`**, the manual upgrade's twin with no mount to take
   over: same address resolution, per-volume lock, retry and GUID recording, but the anchor is the synthetic root
   and the answer is a typed `MountError` (mapped by `smb_in_app_only::mount_error_of` from the same refusal

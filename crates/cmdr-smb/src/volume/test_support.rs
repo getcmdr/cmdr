@@ -114,6 +114,7 @@ fn make_test_volume_from(
             stores_xattrs: AtomicBool::new(true),
             reconnect_lock: Arc::new(tokio::sync::Mutex::new(())),
             unmounted: Arc::new(AtomicBool::new(false)),
+            switched_off: tokio_util::sync::CancellationToken::new(),
             retirement: Arc::new(Retirement::new()),
             me: me.clone(),
             scan_pool: tokio::sync::RwLock::new(None),

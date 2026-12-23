@@ -78,8 +78,12 @@ pub(super) enum LeaseOn {
 
 impl SmbVolumeInner {
     /// Checks that the connection is in `Direct` state. Returns
-    /// `DeviceDisconnected` for `Disconnected`.
+    /// `DeviceDisconnected` for `Disconnected`, and `DirectConnectionOff` once a
+    /// person switched it off.
     fn check_connection(&self) -> Result<(), VolumeError> {
+        if self.is_switched_off() {
+            return Err(self.switched_off_error());
+        }
         match self.connection_state() {
             ConnectionState::Direct => Ok(()),
             ConnectionState::Disconnected => {

@@ -413,10 +413,14 @@ impl SmbVolume {
             }
             let take = COPY_SLICE_BYTES.min(copy.total - copied);
             // Same offset on both sides: the slice lands where it came from.
-            let result = copy
-                .dest_tree
-                .server_side_copy_range(conn, dest, key, copied, copied, take)
-                .await;
+            // This share's own switch ends the whole call (`volume_impl.rs`). The source's
+            // stops the copy here, so the destination, whose session goes on, is closed
+            // and cleaned up below.
+            let result = tokio::select! {
+                biased;
+                () = copy.source.inner.switched_off.cancelled() => return Err(copy.source.inner.switched_off_error()),
+                result = copy.dest_tree.server_side_copy_range(conn, dest, key, copied, copied, take) => result,
+            };
             self.handle_copychunk_result(
                 self,
                 copy.across_shares,

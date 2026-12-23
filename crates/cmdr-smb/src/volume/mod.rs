@@ -57,6 +57,7 @@ mod space_refusal;
 mod spelling;
 mod stamping;
 mod state;
+mod switched_off;
 mod tag_density;
 mod tag_pool;
 mod transfer_session;
@@ -290,6 +291,9 @@ struct SmbVolumeInner {
     /// Once `true`, the volume is permanently dead; `attempt_reconnect` becomes
     /// a no-op error.
     unmounted: Arc<AtomicBool>,
+    /// Fires once a person switched the direct connection off, and stays fired: every
+    /// call in flight stops, and nothing dials for this share again (`switched_off.rs`).
+    switched_off: tokio_util::sync::CancellationToken,
     /// Whether this share still owns its volume id in the `VolumeManager`.
     ///
     /// Set two ways, both of them the registry's answer rather than the
@@ -443,6 +447,7 @@ impl SmbVolume {
                 stores_xattrs: AtomicBool::new(true),
                 reconnect_lock: Arc::new(tokio::sync::Mutex::new(())),
                 unmounted: Arc::new(AtomicBool::new(false)),
+                switched_off: tokio_util::sync::CancellationToken::new(),
                 retirement: Arc::new(Retirement::new()),
                 me: me.clone(),
                 scan_pool: tokio::sync::RwLock::new(None),

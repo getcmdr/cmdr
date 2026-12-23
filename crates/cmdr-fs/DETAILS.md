@@ -16,9 +16,10 @@ backend, because none of them are in the dependency graph. That's the property t
 the next section.
 
 - `volume/`: the `Volume` trait and its types; `connection.rs` (the REMOTE vocabulary: `ConnectionState`,
-  `DeviceReadiness`, `BackendKind`, `SignInShape`, and `DeviceUnavailableReason`); `ids` + `canonical_root` + `mtp_ids`
-  (the ID funnel and double-mount collapse); `published_locations` (the switcher list's dedupe both platforms share,
-  where a favorite never claims a volume's path); `smb_mount_source` (the `user:password@host:port` split both
+  `DeviceReadiness`, `BackendKind`, `SignInShape`, and `DeviceUnavailableReason`); `off_switch.rs` (`OffSwitch`, the
+  app's weak hold on a session, for closing it when a person switches the connection off); `ids` + `canonical_root` +
+  `mtp_ids` (the ID funnel and double-mount collapse); `published_locations` (the switcher list's dedupe both platforms
+  share, where a favorite never claims a volume's path); `smb_mount_source` (the `user:password@host:port` split both
   platforms' SMB mount-source parsers share, bracketed IPv6 included); `windows_volume_ids`, `windows_device_change`,
   and `windows_eject` (Windows' drive ids, what a `WM_DEVICECHANGE` says plus the drive table's diff, and which drives
   eject by which route, pure so every OS tests them); `capabilities.rs`; `share_link.rs` (`ShareLink`, a URL that's a
@@ -1491,17 +1492,17 @@ what each variant means. The split itself is worth stating here, because the typ
 interchangeable:
 
 - **How live is the SESSION?** `ConnectionState`, via `Volume::connection_state()`. The switcher dot, the pane's connect
-  views, and the reconnect manager read it. Every connecting backend answers; a local disk, an archive, and the git
-  portal answer `None`. Its companion `Volume::connection_generation()` says WHICH session: a counter only a successful
-  in-place rebuild bumps (`None` by default; SMB, SFTP, WebDAV, S3, and ADB answer it). A transfer reads "live on a
-  newer generation than my call started on" as proof its error was the old session's
-  (`crates/cmdr-operations/src/transfer/volume_outage.rs`). `connection_cell.rs`'s `ConnectionCell` is the shared half
-  for the backends whose operations are their own liveness detector: the state and the generation in ONE atomic, so a
-  call's loss flips only the session it started on (`lose`, a CAS) and only an install moves the generation (`install`
-  for a backend holding a session object, `revive` for one whose reconnect is a probe). `connection_reporter.rs`'s
-  `ConnectionReporter` wraps the cell with the volume's `Retirement` and its event sink, so those four backends report a
-  transition once and a retired volume reports nothing, from one copy of the rule. SMB keeps its own `SessionCell`,
-  which hands the generation out on a lease.
+  views, and the reconnect manager read it. `SwitchedOff` is its one-way end (SMB only): no reconnect, no wait. Every
+  connecting backend answers; a local disk, an archive, and the git portal answer `None`. Its companion
+  `Volume::connection_generation()` says WHICH session: a counter only a successful in-place rebuild bumps (`None` by
+  default; SMB, SFTP, WebDAV, S3, and ADB answer it). A transfer reads "live on a newer generation than my call started
+  on" as proof its error was the old session's (`crates/cmdr-operations/src/transfer/volume_outage.rs`).
+  `connection_cell.rs`'s `ConnectionCell` is the shared half for the backends whose operations are their own liveness
+  detector: the state and the generation in ONE atomic, so a call's loss flips only the session it started on (`lose`, a
+  CAS) and only an install moves the generation (`install` for a backend holding a session object, `revive` for one
+  whose reconnect is a probe). `connection_reporter.rs`'s `ConnectionReporter` wraps the cell with the volume's
+  `Retirement` and its event sink, so those four backends report a transition once and a retired volume reports nothing,
+  from one copy of the rule. SMB keeps its own `SessionCell`, which hands the generation out on a lease.
 - **WHICH BACKEND serves it?** `BackendKind`, via `Volume::backend_kind()`. ❗ The one an "is this SMB?" test must ask.
   A `connection_state().is_some()` used that way hands an SFTP volume to the SMB indexer, which is exactly what happened
   when one field answered both questions. Backend-side only: the frontend classifies a pane off `fsType` and category,

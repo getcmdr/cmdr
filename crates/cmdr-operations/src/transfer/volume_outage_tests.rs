@@ -838,6 +838,7 @@ fn a_server_given_up_on_is_named_with_how_long_the_work_waited() {
         Some(LostConnection {
             volume_name: "Testnas".to_owned(),
             gave_up_after: Some(FIFTEEN_MINUTES),
+            switched_off: false,
         })
     );
 }
@@ -856,6 +857,7 @@ fn a_server_the_work_could_not_wait_for_is_named_without_a_wait() {
         Some(LostConnection {
             volume_name: "Testnas".to_owned(),
             gave_up_after: None,
+            switched_off: false,
         })
     );
 }

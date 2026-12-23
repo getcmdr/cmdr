@@ -395,6 +395,17 @@ impl ScanPool {
             *guard = None;
         }
     }
+
+    /// [`close`](Self::close), hanging up on whatever still holds a member's
+    /// connection too: the share's connection was switched off (`switched_off.rs`).
+    pub(super) async fn hang_up(&self) {
+        self.mark_closed();
+        for member in &self.members {
+            if let Some(session) = member.session.lock().await.take() {
+                session.client.connection().mark_dead();
+            }
+        }
+    }
 }
 
 /// Open up to `n` extra sessions at once, returning one slot per index (`Some`

@@ -71,8 +71,14 @@ impl SmbRandomReader {
     }
 
     /// A read on `held`, and once more on a reopened handle when `held`'s
-    /// session has ended.
+    /// session has ended. Switched off, the handle is over: ❌ no reopen.
     async fn read_at_impl(&self, offset: u64, len: usize) -> Result<Vec<u8>, VolumeError> {
+        self.share
+            .unless_switched_off(self.read_at_or_reopen(offset, len))
+            .await
+    }
+
+    async fn read_at_or_reopen(&self, offset: u64, len: usize) -> Result<Vec<u8>, VolumeError> {
         if self.changed.load(Ordering::Acquire) {
             return Err(self.refusal());
         }

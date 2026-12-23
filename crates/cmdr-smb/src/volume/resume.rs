@@ -80,7 +80,12 @@ impl<'a> Reattach<'a> {
                 );
                 return Err(GaveUp::OutOfTime);
             };
-            tokio::time::sleep(*delay).await;
+            // A connection a person switched off never comes back: no waiting it out.
+            tokio::select! {
+                biased;
+                () = self.share.switched_off.cancelled() => return Err(GaveUp::Terminal),
+                () = tokio::time::sleep(*delay) => {}
+            }
             if self.share.unmounted.load(Ordering::Relaxed) {
                 return Err(GaveUp::Terminal);
             }

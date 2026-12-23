@@ -72,10 +72,11 @@ pub(super) fn backoff_after(failed_attempt: u32) -> Duration {
 /// Three independent gates, and a stop beats all of them: an operation whose
 /// work stopped (a cancel, or a sibling's failure draining the window) never
 /// starts another attempt, however retryable the error looked. Only a
-/// [`VolumeError::transport_fault`] is worth another try: a refusal or a fact
-/// about the data fails the same way again and only delays the report.
+/// [`VolumeError::is_a_fault_that_may_pass`] is worth another try: a refusal, a fact
+/// about the data, or a connection a person switched off fails the same way again and
+/// only delays the report.
 pub(super) fn should_retry(err: &VolumeError, failed_attempt: u32, state: &Arc<WriteOperationState>) -> bool {
-    !state.work_stopped() && failed_attempt < MAX_ATTEMPTS && err.transport_fault().is_some()
+    !state.work_stopped() && failed_attempt < MAX_ATTEMPTS && err.is_a_fault_that_may_pass()
 }
 
 /// Should the file run again at once, spending NO attempt, after `err`? Only

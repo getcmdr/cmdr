@@ -48,7 +48,7 @@ Drivers: `transfer_driver/CLAUDE.md`. File map: `DETAILS.md` § Files.
   apart. DETAILS § "Two tiers of cancel".
 - **Retry is per-FILE** (`retry.rs`): ❌ never higher, ❌ never on a `Cancelled`; a cut-off landing RESUMES, as does a
   `CarryOn` write. A `Disconnected` volume is WAITED for (`volume_outage.rs`); ❌ only re-runnable calls use
-  `through_outages`. **The stall watchdog is GATED** (liveness `Dead`, SMB only, AND `STALL_ABORT_AFTER`, late ticks
-  forgiven): ❌ never collapse the AND.
+  `through_outages`. Volumes: `WriteOperationState::volume`. **The stall watchdog is GATED** (liveness `Dead`, SMB only,
+  AND `STALL_ABORT_AFTER`, late ticks forgiven): ❌ never collapse the AND.
 
 Read `DETAILS.md` before non-trivial work.

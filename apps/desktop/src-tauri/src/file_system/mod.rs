@@ -95,7 +95,7 @@ static SMB_CONCURRENCY: std::sync::atomic::AtomicUsize = std::sync::atomic::Atom
 /// Sets the direct SMB connection preference. Call from app setup after loading settings.
 ///
 /// ❗ Only stores it. A person's flip goes through `smb_direct_switch::set_direct_connections_enabled`,
-/// which also hands the shares on a direct session back to the OS mount.
+/// which also closes the direct connections there are.
 pub fn set_direct_smb_enabled(enabled: bool) {
     DIRECT_SMB_ENABLED.store(enabled, Ordering::Relaxed);
 }

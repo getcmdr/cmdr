@@ -956,3 +956,116 @@ async fn a_share_that_drops_as_the_copy_makes_its_destination_folder_is_waited_f
 async fn a_share_that_drops_as_the_copy_measures_its_room_is_waited_for() {
     copies_through_a_start_up_drop("outage-copy-space", OutageVolume::drop_at_space_query).await;
 }
+
+/// A person switches the direct connection off mid-copy: the copy stops there with that as
+/// its reason. What landed stays, the file it was on isn't there under its name, and
+/// nothing waits for the share or dials it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copy_stops_where_its_direct_connection_was_switched_off() {
+    let (inner, nas, error) =
+        copy_that_the_share_stops("switched-off-copy", OutageVolume::switch_off_at_the_drop).await;
+    assert!(
+        matches!(&error, WriteOperationError::DirectConnectionOff { volume_name, .. } if volume_name == "Testnas"),
+        "{error:?}"
+    );
+    let listing = inner.list_directory(app_path!("/batch"), None).await.unwrap();
+    let named: Vec<_> = listing
+        .iter()
+        .filter(|entry| !entry.name.wire().contains(".cmdr-tmp-"))
+        .collect();
+    assert!(named.len() < 4, "the copy stopped: {listing:?}");
+    assert!(
+        named.iter().all(|entry| entry.size == Some("file 0".len() as u64)),
+        "every file under a real name is whole: {listing:?}"
+    );
+    assert_eq!(nas.reconnect_attempts(), 0);
+}
+
+/// The landing's own rename, cut off by the switch on either side: whole under its name or
+/// not there at all, and never run again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_landing_the_switch_cut_off_is_whole_or_absent() {
+    for (side, there) in [
+        (RenameDrop::BeforeTheServerSeesIt, false),
+        (RenameDrop::AfterTheServerPerformsIt, true),
+    ] {
+        let engine = TestOperations::new();
+        let source = source_with(4).await;
+        let lane = format!("switched-off-landing-{side:?}");
+        let (inner, nas, dest) = nas(&lane);
+        nas.switch_off_at_the_drop();
+        nas.drop_at_rename(1, side);
+        let state = outage_state(&engine, Duration::from_secs(30));
+        let op = engine.register_state(&lane, Arc::clone(&state));
+        let failure = copy_volumes_with_progress(
+            Arc::new(CollectorEventSink::new()),
+            op.id().as_str(),
+            &state,
+            source,
+            &crate::testing::app_paths_of(&[PathBuf::from("/batch")]),
+            dest,
+            &crate::testing::app_path_of(Path::new("/")),
+            &VolumeCopyConfig {
+                progress_interval_ms: 0,
+                ..VolumeCopyConfig::default()
+            },
+        )
+        .await
+        .expect_err("stopped");
+        assert!(
+            matches!(failure.error, WriteOperationError::DirectConnectionOff { .. }),
+            "{side:?}: {:?}",
+            failure.error
+        );
+        assert_eq!(landed(&inner, "/batch/f1.txt").await, there, "{side:?}");
+        if there {
+            assert_eq!(content_of(&inner, "/batch/f1.txt").await, b"file 1".to_vec());
+        }
+        assert!(!landed(&inner, "/batch/f2.txt").await, "{side:?}: nothing after it");
+        assert_eq!(nas.reconnect_attempts(), 0, "{side:?}");
+    }
+}
+
+/// The share dropped first and the copy waits for it; then the person switches direct
+/// connections off. The wait is over at once, not at its budget.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_switch_flipped_during_the_wait_ends_it_with_the_switch_as_the_reason() {
+    let engine = TestOperations::new();
+    let source = source_with(4).await;
+    let (_inner, nas, dest) = nas("switched-off-waiting");
+    nas.drop_at_write(1);
+    let state = outage_state(&engine, Duration::from_secs(600));
+    let op = engine.register_state("switched-off-waiting", Arc::clone(&state));
+    let (watched, share) = (Arc::clone(&state), Arc::clone(&nas));
+    tokio::spawn(async move {
+        wait_until_async(WAIT, "the copy to wait for the share", || {
+            watched.outage.waiting_for().is_some()
+        })
+        .await;
+        share.switch_off();
+    });
+    let (batch, root, config) = (
+        crate::testing::app_paths_of(&[PathBuf::from("/batch")]),
+        crate::testing::app_path_of(Path::new("/")),
+        config(),
+    );
+    let copy = copy_volumes_with_progress(
+        Arc::new(CollectorEventSink::new()),
+        op.id().as_str(),
+        &state,
+        source,
+        &batch,
+        dest,
+        &root,
+        &config,
+    );
+    let failure = tokio::time::timeout(Duration::from_secs(30), copy)
+        .await
+        .expect("it doesn't wait out the ten minutes")
+        .expect_err("stopped");
+    assert!(
+        matches!(failure.error, WriteOperationError::DirectConnectionOff { .. }),
+        "{:?}",
+        failure.error
+    );
+}

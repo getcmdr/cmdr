@@ -1,0 +1,266 @@
+//! An operation that waited in the queue, or looks its volume up part-way, never follows a
+//! switched-off share onto what serves it next.
+//!
+//! The registry swap is the real one's shape: the id answers with another volume over the
+//! same files (the OS mount), and a wrong answer would show as those files changing.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::sync::oneshot;
+
+use crate::event_sinks::{CollectorEventSink, OperationEventSink};
+use crate::manager::{OperationDescriptor, OperationSummaryText};
+use crate::source_binding::SourceFingerprint;
+use crate::testing::{TestOperationLog, TestOperations, app_path_buf, app_paths_of};
+use crate::transfer::outage_volume_test_support::OutageVolume;
+use crate::types::{RollbackSupport, VolumeCopyConfig, WriteOperationConfig, WriteOperationError, WriteOperationType};
+use crate::{BulkRenameRow, WriteErrorEvent};
+use cmdr_fs::app_path;
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::wait_until_async;
+use cmdr_fs::volume::{InMemoryVolume, Volume};
+use cmdr_operation_log::types::{Initiator, OperationId};
+
+const WAIT: Duration = Duration::from_secs(10);
+const SHARE: &str = "smb-switched-off";
+
+/// A share on its direct connection, an operation occupying its lane, and the files both
+/// connections show.
+struct Queue {
+    engine: TestOperations,
+    files: Arc<InMemoryVolume>,
+    direct: Arc<OutageVolume>,
+    sink: Arc<CollectorEventSink>,
+    release: Option<oneshot::Sender<()>>,
+}
+
+impl Queue {
+    async fn on(engine: TestOperations) -> Self {
+        let files = Arc::new(InMemoryVolume::new("docs").with_space_info(10_000_000, 10_000_000));
+        files.create_directory(app_path!("/dir")).await.unwrap();
+        for name in ["a.txt", "b.txt"] {
+            let path = app_path_buf(&format!("/dir/{name}"));
+            files.create_file(&path, name.as_bytes()).await.unwrap();
+        }
+        let direct = OutageVolume::wrap(Arc::clone(&files), SHARE);
+        engine.volumes().register(SHARE, Arc::clone(&direct) as Arc<dyn Volume>);
+        Self {
+            engine,
+            files,
+            direct,
+            sink: Arc::new(CollectorEventSink::new()),
+            release: None,
+        }
+    }
+
+    /// Something else is running on the share, so what starts next waits its turn.
+    fn occupy(&mut self) {
+        let id = OperationId::from_wire("ahead-in-the-queue");
+        let (release, released) = oneshot::channel::<()>();
+        let settle_id = id.clone();
+        self.engine.manager().spawn_managed(
+            OperationDescriptor {
+                operation_id: id,
+                operation_type: WriteOperationType::Copy,
+                lanes: vec![self.direct.lane_key()],
+                volume_ids: vec![],
+                summary: OperationSummaryText::default(),
+                rollback_support: RollbackSupport::Supported,
+                preview_id: None,
+                reverses: None,
+            },
+            self.engine.new_state(),
+            Box::new(move |ops: crate::Operations| {
+                Box::pin(async move {
+                    let _ = released.await;
+                    ops.manager().on_settled(&settle_id);
+                })
+            }),
+        );
+        self.release = Some(release);
+    }
+
+    fn events(&self) -> Arc<dyn OperationEventSink> {
+        Arc::clone(&self.sink) as Arc<dyn OperationEventSink>
+    }
+
+    /// The person switches direct connections off, the OS mount takes the share over, and
+    /// then the waiting operation's turn comes.
+    async fn switch_off_then_let_it_in(&mut self) {
+        self.direct.switch_off();
+        self.engine
+            .volumes()
+            .register(SHARE, Arc::clone(&self.files) as Arc<dyn Volume>);
+        drop(self.release.take());
+        let sink = Arc::clone(&self.sink);
+        wait_until_async(WAIT, "the operation to settle", move || {
+            !sink.settled.lock_ignore_poison().is_empty()
+        })
+        .await;
+    }
+
+    fn error(&self) -> WriteOperationError {
+        let errors: Vec<WriteErrorEvent> = self.sink.errors.lock_ignore_poison().clone();
+        assert_eq!(errors.len(), 1, "one failure, and nothing reads as done");
+        assert!(self.sink.complete.lock_ignore_poison().is_empty());
+        errors[0].error.clone()
+    }
+
+    fn assert_stopped_by_the_switch(&self) {
+        let error = self.error();
+        assert!(
+            matches!(&error, WriteOperationError::DirectConnectionOff { .. }),
+            "{error:?}"
+        );
+        assert_eq!(self.direct.reconnect_attempts(), 0, "nothing dialed");
+    }
+
+    async fn names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .files
+            .list_directory(app_path!("/dir"), None)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.name.wire().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waiting_delete_deletes_nothing_over_the_mount() {
+    let mut queue = Queue::on(TestOperations::new()).await;
+    queue.occupy();
+    queue
+        .engine
+        .delete_files_start(
+            queue.events(),
+            app_paths_of(["/dir"]),
+            WriteOperationConfig::default(),
+            Some(SHARE.to_string()),
+            Initiator::User,
+            None,
+        )
+        .await
+        .expect("it queues");
+    queue.switch_off_then_let_it_in().await;
+    queue.assert_stopped_by_the_switch();
+    assert_eq!(queue.names().await, ["a.txt", "b.txt"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waiting_batch_rename_renames_nothing_over_the_mount() {
+    let mut queue = Queue::on(TestOperations::new()).await;
+    let source = app_path_buf("/dir/a.txt");
+    let row = BulkRenameRow {
+        row_id: "1".to_string(),
+        expected_fingerprint: SourceFingerprint::capture_remote(queue.files.as_ref(), &source)
+            .await
+            .expect("the file is there"),
+        source,
+        destination: app_path_buf("/dir/renamed.txt"),
+    };
+    queue.occupy();
+    crate::testing::start_bulk_rename(
+        &queue.engine,
+        queue.events(),
+        SHARE.to_string(),
+        vec![row],
+        Initiator::User,
+    )
+    .expect("it queues");
+    queue.switch_off_then_let_it_in().await;
+    queue.assert_stopped_by_the_switch();
+    assert_eq!(queue.names().await, ["a.txt", "b.txt"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waiting_copy_writes_nothing_over_the_mount() {
+    let mut queue = Queue::on(TestOperations::new()).await;
+    let laptop = Arc::new(InMemoryVolume::new("laptop").with_space_info(10_000_000, 10_000_000));
+    laptop.create_file(app_path!("/new.txt"), b"new").await.unwrap();
+    queue.occupy();
+    crate::testing::copy_between_volumes(
+        &queue.engine,
+        queue.events(),
+        "laptop".to_string(),
+        laptop,
+        app_paths_of(["/new.txt"]),
+        SHARE.to_string(),
+        Arc::clone(&queue.direct) as Arc<dyn Volume>,
+        app_path_buf("/dir"),
+        VolumeCopyConfig::default(),
+        Initiator::User,
+        None,
+    )
+    .await
+    .expect("it queues");
+    queue.switch_off_then_let_it_in().await;
+    queue.assert_stopped_by_the_switch();
+    assert_eq!(queue.names().await, ["a.txt", "b.txt"]);
+}
+
+/// An undo looks its volumes up item by item, so one that waited behind the switch would
+/// otherwise take back files through the mount. Asked for again afterwards, it's a new
+/// decision, and it runs on whatever serves the share by then.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waiting_undo_takes_nothing_back_over_the_mount_and_a_new_one_does() {
+    let log = TestOperationLog::opened("switched-off-undo");
+    let mut queue = Queue::on(TestOperations::journaling_into(&log)).await;
+    let laptop = Arc::new(InMemoryVolume::new("laptop").with_space_info(10_000_000, 10_000_000));
+    laptop.create_file(app_path!("/new.txt"), b"new").await.unwrap();
+    queue
+        .engine
+        .volumes()
+        .register("laptop", Arc::clone(&laptop) as Arc<dyn Volume>);
+    let copy = crate::testing::copy_between_volumes(
+        &queue.engine,
+        queue.events(),
+        "laptop".to_string(),
+        laptop,
+        app_paths_of(["/new.txt"]),
+        SHARE.to_string(),
+        Arc::clone(&queue.direct) as Arc<dyn Volume>,
+        app_path_buf("/dir"),
+        VolumeCopyConfig::default(),
+        Initiator::User,
+        None,
+    )
+    .await
+    .expect("it starts");
+    let sink = Arc::clone(&queue.sink);
+    wait_until_async(WAIT, "the copy to finish", move || {
+        !sink.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+    assert_eq!(queue.names().await, ["a.txt", "b.txt", "new.txt"]);
+    log.writer().flush_blocking().expect("the journal flushes");
+
+    queue.occupy();
+    let ops = [OperationId::from_wire(copy.operation_id)];
+    let (engine, undone, events) = (crate::Operations::clone(&queue.engine), ops.clone(), queue.events());
+    let waiting = tokio::spawn(async move { engine.undo_operations(&undone, Initiator::User, events).await });
+    let engine = crate::Operations::clone(&queue.engine);
+    wait_until_async(WAIT, "the undo to queue", move || engine.list_operations().len() == 2).await;
+    queue.direct.switch_off();
+    queue
+        .engine
+        .volumes()
+        .register(SHARE, Arc::clone(&queue.files) as Arc<dyn Volume>);
+    drop(queue.release.take());
+    let report = waiting.await.expect("the undo ends");
+    assert_eq!(report.restored, 0, "{report:?}");
+    assert_eq!(queue.names().await, ["a.txt", "b.txt", "new.txt"]);
+    assert_eq!(queue.direct.reconnect_attempts(), 0);
+
+    log.writer().flush_blocking().expect("the journal flushes");
+    let again = queue
+        .engine
+        .undo_operations(&ops, Initiator::User, queue.events())
+        .await;
+    assert_eq!(again.restored, 1, "{again:?}");
+    assert_eq!(queue.names().await, ["a.txt", "b.txt"]);
+}

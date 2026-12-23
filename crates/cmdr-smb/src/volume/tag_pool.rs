@@ -74,6 +74,11 @@ impl TagPool {
         self.pool.member_count()
     }
 
+    /// [`ScanPool::hang_up`].
+    pub(super) async fn hang_up(&self) {
+        self.pool.hang_up().await;
+    }
+
     /// Sync teardown for `on_unmount`: no new reconnects, sessions close on drop.
     pub(super) fn mark_closed(&self) {
         self.pool.mark_closed();

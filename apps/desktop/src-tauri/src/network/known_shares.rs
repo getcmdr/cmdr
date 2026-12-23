@@ -749,8 +749,9 @@ fn apply_choice(opt_outs: &mut Vec<ShareRef>, server_name: &str, share: &str, en
 /// right then: the per-share "Use Cmdr's fast direct connection" switch. `true` unless
 /// the user turned it off.
 ///
-/// ❗ **Every upgrade nobody clicked for must ask this**, under
-/// `smb_upgrade::lock_volume_upgrade` and right before dialing. `smb_upgrade::register_smb_volume`
+/// ❗ **Every upgrade nobody clicked for must ask this** (with the setting for every share,
+/// through `smb_direct_off::switched_off`), under `smb_upgrade::lock_volume_upgrade`, right
+/// before dialing and once the dial lands. `smb_upgrade::register_smb_volume`
 /// does for the startup pass, the mount watcher, the pane-open upgrade, and Cmdr's own mount, and
 /// `smb_connect_directly::connect_directly_unless_switched_off` for an agent's tool and the indexer.
 /// A trigger that bypasses both makes the switch do nothing.
@@ -770,8 +771,8 @@ pub fn direct_connection_enabled(server_names: &[&str], share: &str) -> bool {
 /// click their way out of.
 ///
 /// ❗ Switching OFF goes through `smb_direct_switch::set_direct_connection_for`, which
-/// also withdraws the share's slow-connection notice; calling this with `false`
-/// directly would leave that notice offering what the user just opted out of.
+/// also closes the share's direct connections and withdraws its slow-connection notice;
+/// calling this with `false` directly would leave both standing.
 pub fn set_direct_connection_enabled(server_name: &str, share: &str, enabled: bool) {
     let hosts = crate::network::fresh_discovered_hosts();
     {
