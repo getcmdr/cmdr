@@ -23,7 +23,7 @@ use cmdr_grants::{
     PlaceFacts, ResolvedScope,
 };
 
-use super::platform::this_os;
+use super::platform::{Os, this_os};
 
 /// One granted call's scope, and the ground it's judged on.
 #[derive(Debug, Clone)]
@@ -347,18 +347,6 @@ pub(crate) fn plain(path: &Path) -> Option<PathBuf> {
         Os::Windows => crate::app_text::native_plain(&crate::app_text::of_native(path)?),
         Os::Macos | Os::Linux => Some(path.to_path_buf()),
     }
-}
-
-/// An OS, for the rules that differ per OS: a value, so every OS's rules run in every OS's tests.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    allow(dead_code, reason = "a build runs on one OS, and only tests name the others")
-)]
-pub(crate) enum Os {
-    Macos,
-    Windows,
-    Linux,
 }
 
 /// What the Home row leaves out whole, beside the lent folders. On a Mac, `~/Library` and `~/.Trash`:
