@@ -145,7 +145,7 @@ async fn moving_a_folder_into_a_backslash_zip_replaces_the_file_it_meets() {
     let events = move_in(&engine, &zip, &src, "dir").await;
 
     assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 0);
-    assert_eq!(stored_names(&zip), [r"dir\b.txt", "dir/a.txt"]);
+    assert_eq!(stored_names(&zip), ["dir/a.txt", r"dir\b.txt"]);
     assert_eq!(read_entry(&zip, "dir/a.txt").as_deref(), Some(b"new".as_slice()));
     assert!(!src.join("dir/a.txt").exists(), "the original moved");
 }

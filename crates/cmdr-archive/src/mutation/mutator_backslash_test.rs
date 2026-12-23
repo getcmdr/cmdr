@@ -223,7 +223,7 @@ fn an_overwrite_takes_the_old_file_out_however_its_stored() {
 
         assert_eq!(
             entries(&path),
-            holding(&[(r"dir\keep.txt", "k"), ("dir/a.txt", "new")]),
+            holding(&[("dir/a.txt", "new"), (r"dir\keep.txt", "k")]),
             "{spelling}"
         );
     }
@@ -340,7 +340,7 @@ fn of_two_spellings_a_rename_takes_the_one_the_list_shows() {
     });
 }
 
-/// The new file lands behind the one the list hid, so it's the one that shows.
+/// The new file takes the replaced one's place, so it's the one that shows.
 /// Its name is the plain one, unless the hidden one has it: two entries can't
 /// share a stored name, so it then takes the replaced one's.
 #[test]
@@ -551,10 +551,10 @@ fn a_backslash_sidecar_goes_and_moves_with_its_item() {
         (
             overwriting("dir/a.txt"),
             vec![
+                ("dir/a.txt", "new"),
                 (r"dir\b.txt", "b"),
                 (r"__MACOSX\._dir", "dir's"),
                 (r"__MACOSX\dir\._b.txt", "b's"),
-                ("dir/a.txt", "new"),
             ],
         ),
     ];
@@ -679,7 +679,7 @@ fn a_shift_jis_backslash_path_edits_and_stays_as_stored() {
     edit(&path, &overwriting("表示/写真.txt"));
     assert_eq!(
         entries(&path),
-        holding(&[(r"dir\a.txt", "a"), ("表示/写真.txt", "new")])
+        holding(&[("表示/写真.txt", "new"), (r"dir\a.txt", "a")])
     );
 }
 

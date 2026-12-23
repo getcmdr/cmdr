@@ -368,8 +368,17 @@ fn a_folder_replacing_a_file_keeps_the_entries_hidden_under_it() {
     );
 }
 
+/// The app's own tree over the zip at `path`.
+fn index_of(path: &Path) -> crate::read::ArchiveIndex {
+    let source = crate::read::LocalFileSource::open(path).expect("open the zip");
+    crate::read::ArchiveIndex::parse(std::sync::Arc::new(source), crate::read::ArchiveFormat::Zip, None)
+        .expect("the zip parses")
+}
+
 /// A file replacing the file keeps them too, exactly as hidden as they were:
 /// the edit makes nothing newly unseen, so the backstop lets it through.
+/// ❗ And the new file shows: it takes the old one's place, ❌ never behind what
+/// it hides, where the folder those imply would win and the new file be lost.
 #[test]
 fn a_file_replacing_a_file_keeps_the_entries_hidden_under_it() {
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -386,6 +395,41 @@ fn a_file_replacing_a_file_keeps_the_entries_hidden_under_it() {
         entry_names(&path),
         ["__MACOSX/notes/._hidden.txt", "keep.txt", "notes", "notes/hidden.txt"]
     );
+    assert_eq!(index_of(&path).is_directory("notes"), Some(false), "the new file shows");
+}
+
+/// A file stored between a folder's items is hidden: the folder came first. With
+/// the items ahead of it gone, it would show in the folder's place and hide the
+/// rest, which nobody picked, so the edit is refused. With all of them picked,
+/// nothing is lost sight of.
+#[test]
+fn an_edit_that_would_let_a_hidden_file_hide_a_folder_is_refused() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let path = write_zip(
+        tmp.path(),
+        "between.zip",
+        &build_zip(&[
+            stored("dir/a.txt", "a"),
+            stored("dir", "a file"),
+            stored(r"dir\b.txt", "b"),
+        ]),
+    );
+    let before = std::fs::read(&path).expect("read the original");
+    assert!(index_of(&path).exists("dir/b.txt"));
+
+    let result = delete(&path, "dir/a.txt");
+    assert!(
+        matches!(&result, Err(MutationError::EntryUnderFile { entry, file }) if entry == "dir/b.txt" && file == "dir"),
+        "got {result:?}"
+    );
+    assert_eq!(std::fs::read(&path).expect("reread"), before);
+
+    let changeset = Changeset {
+        deletes: vec!["dir/a.txt".to_string(), "dir/b.txt".to_string()],
+        ..Default::default()
+    };
+    apply(&path, &changeset, &NoHooks).expect("the edit applies");
+    assert_eq!(entry_names(&path), ["dir"]);
 }
 
 /// The backstop still refuses what the edit itself would hide: a new entry
@@ -432,10 +476,7 @@ fn deleting_a_file_keeps_the_entries_hidden_under_it() {
             ["__MACOSX/notes/._hidden.txt", "keep.txt", "notes/hidden.txt"],
             "spare hidden: {spare_hidden}"
         );
-        let source = crate::read::LocalFileSource::open(&path).expect("open the result");
-        let index =
-            crate::read::ArchiveIndex::parse(std::sync::Arc::new(source), crate::read::ArchiveFormat::Zip, None)
-                .expect("the result parses");
+        let index = index_of(&path);
         assert_eq!(index.is_directory("notes"), Some(true), "what it hid shows as a folder");
         assert!(index.exists("notes/hidden.txt"));
     }

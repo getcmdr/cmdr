@@ -259,11 +259,9 @@ impl Picks {
         }
     }
 
-    /// The place in the central directory of the picked FILE at `path`.
-    pub(super) fn file_at(&self, path: &str) -> Option<usize> {
-        self.picked_files
-            .iter()
-            .find_map(|(entry, picked)| (picked == path).then_some(*entry))
+    /// The picked path of the FILE that's the `at`-th in the central directory.
+    pub(super) fn picked_file(&self, at: usize) -> Option<&str> {
+        self.picked_files.get(&at).map(String::as_str)
     }
 
     /// Refuses the edit when a picked item had no entry in the zip the writer

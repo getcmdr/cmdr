@@ -247,12 +247,18 @@ as if all went well and changed nothing, an Overwrite left the old file behind t
   fails the edit.
 - **A file hidden at the picked one's path stays, and shows once that one is gone.** Nobody saw it, so nobody picked it.
   It keeps its own sidecar: the picked one takes only the sidecar the tree paired it with (`zip_sidecar_of`).
-- **An Overwrite's new file takes the plain `/` name, unless a hidden file has it.** No two entries can share a stored
-  name here, so the new file then takes the replaced one's name (`plan.rs::stored_names`): it's written last, so it
-  shows, and the hidden one is as hidden as it was. A FOLDER replacing such a file is refused (`DuplicateEntryName`),
-  since the hidden file would outrank it, and so is the archive-root `mimetype`, which is written first. The hidden
-  file's sidecar does go in an Overwrite: the tree reads the last sidecar at a path, so it would dress the new file in
-  the hidden one's xattrs.
+- **An Overwrite's new file goes into the replaced one's place in the entry order** (`Replacement::before`), so it shows
+  exactly as that one did. ❌ Not behind the kept entries: of a file and a folder at one path the first wins, so behind
+  an entry stored beneath its name (`notes/hidden.txt`) the new `notes` showed nowhere, while a move into the zip had
+  already removed the original. The archive-root `mimetype` still goes first.
+- **It takes the plain `/` name, unless a hidden file has it.** No two entries can share a stored name here, so the new
+  file then takes the replaced one's name (`plan.rs::name_replacements`), and the hidden one is as hidden as it was. A
+  FOLDER replacing such a file is refused (`DuplicateEntryName`), since the hidden file would outrank it, and so are the
+  archive-root `mimetype` and a folder whose own entry that file hid. The hidden file's sidecar does go in an Overwrite:
+  the tree reads the last sidecar at a path, so it would dress the new file in the hidden one's xattrs.
+- **An edit that would let a hidden file hide a folder's items is refused** (`EntryUnderFile`,
+  `plan.rs::refuse_to_hide_what_shows`). Of `dir/a.txt`, a file `dir`, and `dir/b.txt`, the list shows the folder with
+  both. With `dir/a.txt` gone the file comes first, and `dir/b.txt`, which nobody picked, would vanish from every list.
 - **A rename clears the sidecars left behind at its new name**, as an add does: nothing is listed there, so they lost
   their item, and the renamed one would wear them, or fail the edit when it brings its own.
 - **A rename changes the parts that differ and nothing else** (`read::renamed_entry_name`): `dir\a.txt` becomes
@@ -265,7 +271,9 @@ as if all went well and changed nothing, an Overwrite left the old file behind t
   before: those two never read the tree until they had to. An edit that only adds still reads no tree.
 
 Pinned by `mutator_backslash_test.rs` (every pair of spellings in both orders, each result read by `unzip -t` and
-Python's `zipfile`), and end to end by `cmdr-operations`' `backslash_zip_tests.rs`.
+Python's `zipfile`), by `mutator_random_zips_test.rs` (random edits of random zips against a small model of what a
+reader shows: what was picked goes, everything else still shows with its own sidecar), and end to end by
+`cmdr-operations`' `backslash_zip_tests.rs`.
 
 ## Documents
 

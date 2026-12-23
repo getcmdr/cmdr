@@ -31,7 +31,7 @@
 //! ([`super::tail`]). The swap and its guarantees are the same.
 
 use cmdr_fs::log_error::{ErrorLogText, ErrorText, write_plain};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -57,7 +57,7 @@ pub use super::local_sidecar::{
     apple_double_would_be_missed, archive_holds_xattrs_at, local_file_sidecar, local_folder_sidecar, may_be_missed,
     sidecar_holds,
 };
-use super::plan::{RetainedPlan, plan_retained};
+use super::plan::{Replacement, RetainedPlan, plan_retained};
 pub use super::tail::TailRewrite;
 use super::tail::{self, ZipEnd};
 use crate::apple_double;
@@ -278,8 +278,8 @@ fn append_tail(
     checkpoint(hooks)?;
     let temp_file = tail::start_from_original(archive_path, temp_path, end.cd_start).map_err(MutationError::Io)?;
     let mut writer = ZipWriter::new(temp_file);
-    // An add only ever takes another name than its own in place of a replaced file.
-    write_new_entries(&mut writer, changeset, &HashMap::new(), hooks, progress)?;
+    // An edit that only adds replaces nothing.
+    write_new_entries(&mut writer, changeset, &BTreeMap::new(), hooks, progress)?;
     tail::finish(writer, archive_path, end)
 }
 
@@ -317,8 +317,21 @@ fn rewrite_whole(
 
     // Retained entries, copied verbatim (no decompress/recompress). One the edit
     // doesn't rename keeps its name bytes and UTF-8 flag as stored; a renamed one
-    // takes its new name as flagged UTF-8. Cancel/pause between entries.
-    for entry in &plan.entries {
+    // takes its new name as flagged UTF-8. A file that replaces one goes into its
+    // place. Cancel/pause between entries.
+    let mut replacing: Vec<(&Replacement, &AddEntry)> = changeset
+        .adds
+        .iter()
+        .filter_map(|add| Some((plan.replacements.get(add.inner_path.trim_matches('/'))?, add)))
+        .collect();
+    replacing.sort_by_key(|(replacement, _)| replacement.before);
+    let mut replacing = replacing.into_iter().peekable();
+    for at in 0..=plan.entries.len() {
+        while let Some((replacement, add)) = replacing.next_if(|(replacement, _)| replacement.before == at) {
+            let name = replacement.stored_name.as_deref();
+            write_added_file(&mut writer, add, name, changeset, hooks, progress)?;
+        }
+        let Some(entry) = plan.entries.get(at) else { break };
         checkpoint(hooks)?;
         let file = src.by_index_raw(entry.index).map_err(MutationError::Zip)?;
         match &entry.new_name {
@@ -331,18 +344,17 @@ fn rewrite_whole(
         hooks.on_progress(*progress);
     }
 
-    write_new_entries(&mut writer, changeset, &plan.stored_names, hooks, progress)?;
+    write_new_entries(&mut writer, changeset, &plan.replacements, hooks, progress)?;
     writer.finish().map_err(MutationError::Zip)
 }
 
 /// Writes the edit's new folders and files at the writer's position, each
-/// followed by its sidecar when it carries xattrs worth keeping. A file goes
-/// under its inner path, or under the name `stored_names` gives it
-/// ([`RetainedPlan::stored_names`]).
+/// followed by its sidecar when it carries xattrs worth keeping. A file that
+/// replaces one (`replacements`) is already in that one's place.
 fn write_new_entries(
     writer: &mut ZipWriter<File>,
     changeset: &Changeset,
-    stored_names: &HashMap<String, String>,
+    replacements: &BTreeMap<String, Replacement>,
     hooks: &dyn MutationHooks,
     progress: &mut MutationProgress,
 ) -> Result<(), MutationError> {
@@ -369,25 +381,37 @@ fn write_new_entries(
         hooks.on_progress(*progress);
     }
 
-    // Added files, stream-compressed chunk-by-chunk (never whole-buffered). An
-    // archive-root `mimetype` went first (`write_leading_mimetype`).
-    for add in changeset.adds.iter().filter(|add| !is_root_mimetype(add)) {
-        checkpoint(hooks)?;
-        let inner = add.inner_path.trim_matches('/');
-        writer
-            .start_file(
-                stored_names.get(inner).map_or(inner, String::as_str),
-                add_entry_options(add, changeset.compression_level),
-            )
-            .map_err(MutationError::Zip)?;
-        let sidecar = stream_added_entry(writer, add, hooks, progress)?;
-        if let Some(sidecar) = sidecar.filter(|_| !changeset.document) {
-            let modified = add_source_mtime(add).unwrap_or_else(cmdr_fs::rt::wall_now);
-            write_sidecar(writer, &add.inner_path, &sidecar, modified)?;
-        }
-        progress.entries_done += 1;
-        hooks.on_progress(*progress);
+    // An archive-root `mimetype` went first (`write_leading_mimetype`).
+    let is_written =
+        |add: &AddEntry| is_root_mimetype(add) || replacements.contains_key(add.inner_path.trim_matches('/'));
+    for add in changeset.adds.iter().filter(|add| !is_written(add)) {
+        write_added_file(writer, add, None, changeset, hooks, progress)?;
     }
+    Ok(())
+}
+
+/// Writes one added file, stream-compressed chunk by chunk (never whole-buffered),
+/// under `stored_name` or its inner path, and its sidecar.
+fn write_added_file(
+    writer: &mut ZipWriter<File>,
+    add: &AddEntry,
+    stored_name: Option<&str>,
+    changeset: &Changeset,
+    hooks: &dyn MutationHooks,
+    progress: &mut MutationProgress,
+) -> Result<(), MutationError> {
+    checkpoint(hooks)?;
+    let name = stored_name.unwrap_or(add.inner_path.trim_matches('/'));
+    writer
+        .start_file(name, add_entry_options(add, changeset.compression_level))
+        .map_err(MutationError::Zip)?;
+    let sidecar = stream_added_entry(writer, add, hooks, progress)?;
+    if let Some(sidecar) = sidecar.filter(|_| !changeset.document) {
+        let modified = add_source_mtime(add).unwrap_or_else(cmdr_fs::rt::wall_now);
+        write_sidecar(writer, &add.inner_path, &sidecar, modified)?;
+    }
+    progress.entries_done += 1;
+    hooks.on_progress(*progress);
     Ok(())
 }
 
@@ -768,3 +792,7 @@ mod mutator_document_test;
 #[cfg(test)]
 #[path = "mutator_backslash_test.rs"]
 mod mutator_backslash_test;
+
+#[cfg(test)]
+#[path = "mutator_random_zips_test.rs"]
+mod mutator_random_zips_test;

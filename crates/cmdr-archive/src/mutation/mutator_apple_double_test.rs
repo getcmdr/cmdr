@@ -3,6 +3,7 @@
 //! rename takes the item's sidecar along. macOS only: the sources' xattrs are
 //! real, and `ditto -x -k` reads the result back the way Finder would.
 
+use std::collections::HashMap;
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::Mutex;

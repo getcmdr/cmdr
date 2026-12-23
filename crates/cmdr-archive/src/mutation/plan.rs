@@ -3,7 +3,7 @@
 //! temp+rename write that follows lives in [`super::mutator`].
 
 use cmdr_fs::log_private::LogPrivate;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -32,6 +32,8 @@ struct KeptName {
     is_dir: bool,
     /// Whether the edit renamed it, which makes it an entry the edit writes.
     renamed: bool,
+    /// Whether the list shows it, as it is before the edit.
+    shows: bool,
 }
 
 /// What an edit keeps of the original archive.
@@ -47,9 +49,23 @@ pub(super) struct RetainedPlan {
     /// retained-rewrite total.
     pub(super) deleted_count: usize,
     pub(super) renamed_count: usize,
-    /// The stored name an added file takes instead of its inner path, by that
-    /// path: see [`stored_names`]. Nearly always empty.
-    pub(super) stored_names: HashMap<String, String>,
+    /// The added files that replace one the edit drops, by inner path.
+    pub(super) replacements: BTreeMap<String, Replacement>,
+}
+
+/// Where an added file goes that replaces a file of the archive: into the
+/// dropped one's place in the entry order, where it shows exactly as that one
+/// did. ❌ Not behind the kept entries: of a file and a folder at one path the
+/// first wins, so behind an entry stored beneath its name the new file would
+/// never show.
+pub(super) struct Replacement {
+    /// The index in [`RetainedPlan::entries`] it's written ahead of.
+    pub(super) before: usize,
+    /// The dropped entry's place in the central directory.
+    dropped: usize,
+    /// The stored name it takes instead of its inner path: see
+    /// [`name_replacements`]. Nearly always `None`.
+    pub(super) stored_name: Option<String>,
 }
 
 /// Plans the retained set: for each original entry, whether it stays and under
@@ -85,9 +101,16 @@ pub(super) fn plan_retained(
         bytes: prefix_len,
         deleted_count: 0,
         renamed_count: 0,
-        stored_names: HashMap::new(),
+        replacements: BTreeMap::new(),
     };
     let mut kept: Vec<KeptName> = Vec::with_capacity(src.len());
+    // The root `mimetype` goes ahead of every kept entry, whatever it replaces.
+    let added: HashSet<&str> = changeset
+        .adds
+        .iter()
+        .filter(|add| !super::mutator::is_root_mimetype(add))
+        .map(|add| add.inner_path.trim_matches('/'))
+        .collect();
     for index in 0..src.len() {
         let file = src.by_index_raw(index).map_err(MutationError::Zip)?;
         let at = by_offset.take(file.header_start());
@@ -106,6 +129,22 @@ pub(super) fn plan_retained(
         let new_name = match picks.fate(at, &entry) {
             Fate::Goes => {
                 plan.deleted_count += usize::from(!entry.is_sidecar);
+                if let Some(dropped) = at
+                    && let Some(path) = picks.picked_file(dropped).filter(|path| added.contains(path))
+                {
+                    let replacement = Replacement {
+                        before: plan.entries.len(),
+                        dropped,
+                        stored_name: None,
+                    };
+                    plan.replacements.insert(path.to_string(), replacement);
+                    kept.push(KeptName {
+                        name: path.to_string(),
+                        is_dir: false,
+                        renamed: false,
+                        shows: true,
+                    });
+                }
                 continue;
             }
             Fate::Stays => None,
@@ -128,9 +167,14 @@ pub(super) fn plan_retained(
                 None => entry.cleaned.into_owned(),
             },
             // A folder by its name's trailing slash or by its recorded mode (a
-            // Unix `S_IFDIR` or the DOS directory bit), as the reader decides.
-            is_dir: file.is_dir() || file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o040000),
+            // Unix `S_IFDIR` or the DOS directory bit), as the reader decides. The
+            // `zip` crate also takes a bare `dir\` for one, which lists as a file.
+            is_dir: listed.map_or_else(
+                || file.is_dir() || file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o040000),
+                |listed| listed.is_dir,
+            ),
             renamed: new_name.is_some(),
+            shows: entry.shown_at.is_some(),
         });
         plan.entries.push(RetainedEntry {
             index,
@@ -139,31 +183,31 @@ pub(super) fn plan_retained(
         });
         plan.bytes += compressed_size;
     }
-    plan.stored_names = stored_names(src, &plan.entries, changeset, |path| {
-        Some(&*listing.entries[picks.file_at(path)?].name)
-    })?;
+    name_replacements(src, &plan.entries, &mut plan.replacements, &listing.entries, changeset)?;
     picks.check_all_met()?;
     refuse_a_shadowed_item(&kept, changeset)?;
     refuse_an_entry_under_a_file(&kept, changeset)?;
+    refuse_to_hide_what_shows(&kept)?;
     Ok(plan)
 }
 
-/// The added files that take another stored name than their inner path, since no
-/// two entries here can share one.
+/// Gives a replacing file another stored name than its inner path when an entry
+/// the edit keeps has that one, since no two entries here can share a name.
 ///
 /// A name can be taken with nothing listed under it: of `dir/a.txt` and
 /// `dir\a.txt` in one zip, the list shows the later one. A file replacing that
-/// one then takes the name it had (`replaced_name`), so it shows in its place and
-/// the hidden one stays as it was. With that name taken too, or with a renamed
-/// folder bringing two spellings of a path down to one name, the edit is refused:
-/// writing it would mean dropping an entry nobody saw. An edit that writes a name
-/// the list DOES show is the caller's mistake, which the `zip` writer refuses.
-fn stored_names<'a>(
+/// one then takes the name it had, so it shows in its place and the hidden one
+/// stays as it was. With that name taken too, or with a renamed folder bringing
+/// two spellings of a path down to one name, the edit is refused: writing it
+/// would mean dropping an entry nobody saw. An edit that writes a name the list
+/// DOES show is the caller's mistake, which the `zip` writer refuses.
+fn name_replacements(
     src: &ZipArchive<File>,
     entries: &[RetainedEntry],
+    replacements: &mut BTreeMap<String, Replacement>,
+    listed: &[ZipListing],
     changeset: &Changeset,
-    replaced_name: impl Fn(&str) -> Option<&'a str>,
-) -> Result<HashMap<String, String>, MutationError> {
+) -> Result<(), MutationError> {
     let taken = |name: &str| MutationError::DuplicateEntryName {
         name: Some(cleaned_entry_name(name).into_owned()),
     };
@@ -179,22 +223,23 @@ fn stored_names<'a>(
         let kept = index.and_then(|index| entries.binary_search_by_key(&index, |entry| entry.index).ok());
         kept.is_some_and(|at| entries[at].new_name.is_none())
     };
-    let added: HashSet<&str> = changeset
-        .adds
+    // A folder replacing a file can meet a folder entry that file hid.
+    if let Some(dir) = changeset
+        .mkdirs
         .iter()
-        .map(|add| add.inner_path.trim_matches('/'))
-        .collect();
-    let mut stored_names = HashMap::new();
-    for inner in changeset.replaced_files.iter().map(|file| file.trim_matches('/')) {
-        if !added.contains(inner) || !is_kept(inner) {
-            continue;
-        }
-        let instead = replaced_name(inner)
-            .filter(|instead| !is_kept(instead) && written.insert(instead))
-            .ok_or_else(|| taken(inner))?;
-        stored_names.insert(inner.to_string(), instead.to_string());
+        .map(|dir| dir.trim_matches('/'))
+        .find(|dir| is_kept(&format!("{dir}/")))
+    {
+        return Err(taken(dir));
     }
-    Ok(stored_names)
+    for (path, replacement) in replacements.iter_mut().filter(|(path, _)| is_kept(path)) {
+        let instead = listed[replacement.dropped].name.as_str();
+        if is_kept(instead) || !written.insert(instead) {
+            return Err(taken(path));
+        }
+        replacement.stored_name = Some(instead.to_string());
+    }
+    Ok(())
 }
 
 /// General-purpose bit 6: PKWARE Strong Encryption.
@@ -329,6 +374,35 @@ fn refuse_an_entry_under_a_file(kept: &[KeptName], changeset: &Changeset) -> Res
             && let Some(entry) = beneath.get(n.name)
         {
             return Err(refuse(entry, n.name));
+        }
+    }
+    Ok(())
+}
+
+/// Refuses an edit that would hide an item the list shows, and that nobody picked.
+/// Of a file and a folder at one path the first in the zip wins, so of `a/x`, a
+/// file `a`, and `a/y`, the list shows the folder with both. With `a/x` gone, the
+/// file comes first, and `a/y` would show nowhere.
+fn refuse_to_hide_what_shows(kept: &[KeptName]) -> Result<(), MutationError> {
+    let hidden_files = kept
+        .iter()
+        .filter(|kept| !kept.shows && !kept.is_dir && !apple_double::is_in_macosx_folder(&kept.name));
+    let mut file_leads: HashMap<&str, Option<bool>> = hidden_files.map(|kept| (kept.name.as_str(), None)).collect();
+    if file_leads.is_empty() {
+        return Ok(());
+    }
+    for entry in kept {
+        for path in with_parents(&entry.name) {
+            let Some(leads) = file_leads.get_mut(path) else {
+                continue;
+            };
+            let is_the_file = !entry.is_dir && path.len() == entry.name.len();
+            if *leads.get_or_insert(is_the_file) && entry.shows && !is_the_file {
+                return Err(MutationError::EntryUnderFile {
+                    entry: entry.name.clone(),
+                    file: path.to_string(),
+                });
+            }
         }
     }
     Ok(())
