@@ -60,6 +60,7 @@ fn item(name: &str) -> Vec<JournalItem> {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }]
 }
 

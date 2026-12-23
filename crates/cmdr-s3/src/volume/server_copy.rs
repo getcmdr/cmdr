@@ -39,7 +39,7 @@ use super::S3Volume;
 use super::errors::map_s3_error;
 use super::multipart_upload::upload_refusal;
 use super::paths::{Target, target_of};
-use super::query::{body_error, landed_modified, stored_mtime};
+use super::query::{body_error, landed_modified, stored_mtime, unix_secs};
 use super::upload::{WriteTarget, overwrite_for, retry_after};
 use super::writes::{normalize_etag, refuse_unstorable};
 use crate::error::{S3Error, S3ErrorCode};
@@ -349,7 +349,11 @@ impl S3Volume {
         let landed = landed_modified(object.mtime);
         self.copy_key(&client, &copy_from, to_bucket, to_key, &to_remote, mode, progress)
             .await
-            .map(|bytes| StreamWritten::nothing_refused(bytes).landed_at(landed))
+            .map(|bytes| {
+                StreamWritten::nothing_refused(bytes)
+                    .landed_at(landed)
+                    .copied_from(object.mtime.and_then(unix_secs))
+            })
     }
 
     /// Copies one object to `to_key` in `to_bucket`, whole or in parts by

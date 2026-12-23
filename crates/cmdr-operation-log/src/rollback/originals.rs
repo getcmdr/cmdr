@@ -23,20 +23,20 @@ use super::{ROLLBACK_PAGE, RollbackRunner, SnapshotVerdict, VolumeLookup, verify
 
 /// Whether a copy's original is still where it was copied from (`unit.source_path`
 /// on `unit.source_volume_id`), as the file that was copied: present, a file, and
-/// the recorded size. Undoing a copy deletes it permanently, and "the copy is
-/// redundant" only holds while the original exists: copy photos off a card, delete
-/// them there, and the copy is the only one left.
+/// the recorded size and date. Undoing a copy deletes it permanently, and "the copy is
+/// redundant" only holds while the original does: copy photos off a card, delete
+/// them there, and the copy is the only one left. Save the original again, even at the
+/// same size, and the copy holds the only bytes from before (#2222).
 ///
-/// Size only, never mtime: a local copy records the source's preserved mtime, but a
-/// volume copy records the destination's own, which no source matches.
-///
-/// Fails safe on doubt: gone, a directory now, or a different size is
+/// Fails safe on doubt: gone, a directory now, or a different size or date is
 /// [`SkipReason::OriginalGone`]; a source volume that isn't registered, a stat that
-/// errors for another reason, a size the backend can't report, or a `NotFound` for a
-/// path outside the volume's root (a narrowed remote place, see `target::missing_item`) is
-/// [`SkipReason::UnverifiablePrecondition`]. An original that a later logged
-/// operation moved elsewhere counts as gone too: the journal isn't consulted, so a
-/// copy is only ever removed against an original seen in place.
+/// errors for another reason, a size or a recorded date the backend can't report now, or a
+/// `NotFound` for a path outside the volume's root (a narrowed remote place, see
+/// `target::missing_item`) is [`SkipReason::UnverifiablePrecondition`]. An original that a
+/// later logged operation moved elsewhere counts as gone too: the journal isn't consulted,
+/// so a copy is only ever removed against an original seen in place.
+///
+/// A row that recorded no date ([`original_date`]) keeps the size check alone.
 pub(super) async fn original_stays(
     volumes: &dyn VolumeLookup,
     unit: &RollbackUnit,
@@ -47,18 +47,37 @@ pub(super) async fn original_stays(
         return Err(SkipReason::OriginalGone);
     }
     match (unit.size, original.size) {
-        (None, _) => Ok(()),
+        (None, _) => {}
         // A route's volume (an archive) may list an entry with no size (a bare `.gz`, a solid
         // stream), though the entry is there. Nothing about its content can be checked, so the
         // archive file itself must not have changed since the copy landed: its date no later than
         // the copy's. A replaced archive, or a date nobody can read, keeps the copy.
         (Some(_), None) if volume.routes_over_a_parent() => {
-            archive_untouched_since(volumes, unit, &*volume, copy_modified).await
+            archive_untouched_since(volumes, unit, &*volume, copy_modified).await?;
         }
+        (Some(_), None) => return Err(SkipReason::UnverifiablePrecondition),
+        (Some(recorded), Some(live)) if live as i64 == recorded => {}
+        (Some(_), Some(_)) => return Err(SkipReason::OriginalGone),
+    }
+    match (original_date(volumes, unit, &*volume), original.modified_at) {
+        (None, _) => Ok(()),
         (Some(_), None) => Err(SkipReason::UnverifiablePrecondition),
         (Some(recorded), Some(live)) if live as i64 == recorded => Ok(()),
         (Some(_), Some(_)) => Err(SkipReason::OriginalGone),
     }
+}
+
+/// The date `unit`'s original had when it was copied, as its row tells it: the original's own
+/// (`source_mtime`, schema v9 on). A row from before says it only when both ends were on a
+/// local path, where the native engine wrote the original's date to `mtime`; any other row's
+/// `mtime` is the landed copy's, which the original needn't match, so it tells nothing.
+fn original_date(volumes: &dyn VolumeLookup, unit: &RollbackUnit, source: &dyn Volume) -> Option<i64> {
+    unit.source_mtime.or_else(|| {
+        let dest = volumes.get(unit.dest_volume_id.as_deref()?)?;
+        (source.local_path().is_some() && dest.local_path().is_some())
+            .then_some(unit.mtime)
+            .flatten()
+    })
 }
 
 /// Whether the archive file that serves `volume` is no newer than the copy taken from it.
@@ -207,9 +226,8 @@ impl PackedOriginals<'_> {
 /// Whether the original at `path` is still what was packed: a file at the recorded size
 /// AND date, or a folder.
 ///
-/// Stricter than a copy's check, which reads the size alone because a volume copy records
-/// the destination's date. A compress records the original's own date, so a file saved
-/// again at the same size counts as changed, and one that recorded no date can't be proven.
+/// Stricter than a copy's check in one thing: an original that recorded no date can't be
+/// proven, where a copy's keeps the size check.
 async fn original_unchanged(
     volumes: &dyn VolumeLookup,
     listed: &mut ListedFolder,

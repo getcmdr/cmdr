@@ -145,7 +145,7 @@ pub(super) async fn copy_single_path(
                 created,
                 progress,
                 merge,
-                source_facts.folder_dates,
+                source_facts.listed_dates,
             ))
             .await;
         }
@@ -159,7 +159,7 @@ pub(super) async fn copy_single_path(
             progress,
             merge,
             None,
-            source_facts.folder_dates,
+            source_facts.listed_dates,
         ))
         .await
     } else {
@@ -177,7 +177,8 @@ pub(super) async fn copy_single_path(
         let leaf = progress.begin_leaf(progress.node());
         let on_chunk = |progress: FileProgress| leaf.on_chunk(progress);
         // A top-level file's landed time is read back with `get_metadata`, the
-        // undo's own recheck (`journal_landed::LandedReadBack`), so only its bytes go up.
+        // undo's own recheck (`journal_landed::LandedReadBack`), so only its bytes and
+        // its source's date go up.
         // One of several selected files of a sequential archive reads from the
         // copy's one pass (`sequential_batch.rs`).
         let source = PipedSource {
@@ -186,11 +187,10 @@ pub(super) async fn copy_single_path(
             facts: source_facts,
             batch: merge.and_then(|ctx| ctx.batch),
         };
-        let bytes = stream_pipe_source(source, dest_volume, dest_path, state, &on_chunk, staging)
-            .await?
-            .bytes;
-        leaf.complete(bytes);
-        Ok(bytes)
+        let piped = stream_pipe_source(source, dest_volume, dest_path, state, &on_chunk, staging).await?;
+        created.note_source_modified(piped.source_modified);
+        leaf.complete(piped.bytes);
+        Ok(piped.bytes)
     }
 }
 

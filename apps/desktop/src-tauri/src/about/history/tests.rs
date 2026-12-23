@@ -105,6 +105,7 @@ impl Journal {
                     dest_identity: landed,
                     tags: None,
                     attributes: None,
+                    source_mtime: None,
                 }],
             )
             .expect("record");

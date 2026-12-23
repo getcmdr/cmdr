@@ -882,6 +882,14 @@ async fn an_interrupted_folder_copy_records_the_landed_times_its_writes_reported
         "the fixture must leave at least one finished child behind"
     );
     assert_file_rows_carry_their_landed_mtime(fixture.log.db(), &fixture.op_id, &*fixture.dest, survivors.len()).await;
+    // And each one's original, for the undo to check before it deletes the copy.
+    let originals: Vec<_> = fixture
+        .items()
+        .iter()
+        .filter(|item| item.entry_type == EntryType::File)
+        .map(|item| item.source_mtime)
+        .collect();
+    assert_eq!(originals, vec![Some(SAVED_SECS as i64); survivors.len()]);
 }
 
 /// An undo reverses the links a copy landed, selected and nested, on the row's

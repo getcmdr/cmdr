@@ -125,6 +125,7 @@ fn seed_with(data_dir: &TestDir, ops: &[Op], names_of: impl Fn(&Op) -> Vec<Strin
                 dest_identity: None,
                 tags: None,
                 attributes: None,
+                source_mtime: None,
             })
             .collect();
         writer.record_items(&id, items).expect("record");

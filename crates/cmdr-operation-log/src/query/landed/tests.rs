@@ -58,6 +58,7 @@ fn item(source: &str, dest: &str, landed: Option<NodeIdentity>) -> JournalItem {
         dest_identity: landed,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }
 }
 

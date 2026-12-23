@@ -40,6 +40,7 @@ fn file_item(seq: i64, src_dir: &str, name: &str, dst_dir: &str) -> JournalItem 
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }
 }
 
@@ -84,6 +85,7 @@ fn open_record_finalize_round_trips_one_operation() {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     };
     writer
         .record_items(
@@ -209,6 +211,7 @@ fn finalize_counts_split_by_row_role() {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     };
     let leaf = |seq: i64, name: &str| JournalItem {
         seq,
@@ -227,6 +230,7 @@ fn finalize_counts_split_by_row_role() {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     };
     writer
         .record_items(
@@ -301,6 +305,7 @@ fn rollback_units_page_streams_reverse_and_excludes_search_leaves() {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     };
     let leaf = JournalItem {
         row_role: RowRole::SearchOnly,
@@ -562,6 +567,7 @@ fn a_recorded_dest_identity_round_trips_through_the_journal() {
         dest_identity: Some(landed),
         tags: None,
         attributes: None,
+        source_mtime: None,
         ..file_item(0, "/work", "a.pdf", "/.Trash")
     };
     writer

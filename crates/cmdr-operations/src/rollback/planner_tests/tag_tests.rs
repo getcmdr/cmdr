@@ -43,6 +43,7 @@ fn tagged(seq: i64, path: &str) -> JournalItem {
             after: AFTER.to_vec(),
         }),
         attributes: None,
+        source_mtime: None,
     }
 }
 
@@ -170,6 +171,7 @@ async fn a_tag_row_without_its_values_is_never_acted_on() {
     let row = JournalItem {
         tags: None,
         attributes: None,
+        source_mtime: None,
         ..tagged(0, "/a.txt")
     };
     rig.seed("op", OpKind::Tag, "v", None, RollbackState::Rollbackable, vec![row]);

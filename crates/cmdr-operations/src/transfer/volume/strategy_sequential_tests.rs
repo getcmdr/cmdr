@@ -279,7 +279,7 @@ async fn sequential_extract_keeps_the_folders_dates() {
         &crate::testing::app_path_of(&fixture.inner("docs")),
         Some(true),
         SourceFileFacts {
-            folder_dates: SourceFolderDates {
+            listed_dates: SourceFolderDates {
                 modified_at: scan.top_level_modified_at,
                 created_at: scan.top_level_created_at,
             },

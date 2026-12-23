@@ -104,7 +104,7 @@ pub(super) fn mtime_secs(meta: &Metadata) -> Option<i64> {
 
 #[path = "journal_split.rs"]
 mod split;
-use split::{journal_split, journal_split_app};
+use split::{journal_split, journal_split_app, rebased_by_text};
 
 /// What a compress packed, for its undo.
 #[path = "journal_originals.rs"]
@@ -171,8 +171,9 @@ pub(super) fn open_volume_op(
 /// dest), a deleted file (no dest), or a renamed / same-FS-moved top-level item.
 /// `landed` is the node the item landed as at `dest`
 /// ([`landed_node`](super::journal_landed::landed_node)), `None`
-/// where there's no dest or the caller can't vouch for one. `seq` is assigned by
-/// the journal in recording order.
+/// where there's no dest or the caller can't vouch for one. `source_mtime` is the
+/// original's own date, for a copy's undo. `seq` is assigned by the journal in recording
+/// order.
 #[allow(clippy::too_many_arguments, reason = "the natural fields of a journal row")]
 pub(super) fn record_local_leaf(
     scope: &OpScope,
@@ -181,6 +182,7 @@ pub(super) fn record_local_leaf(
     dest: Option<&Path>,
     size: Option<i64>,
     mtime: Option<i64>,
+    source_mtime: Option<i64>,
     overwrote: bool,
     outcome: ItemOutcome,
     landed: Option<NodeIdentity>,
@@ -194,6 +196,7 @@ pub(super) fn record_local_leaf(
         dest.map(|d| (scope.local_ids_for(source, Some(d)).1, d)),
         size,
         mtime,
+        source_mtime,
         overwrote,
         outcome,
         landed,
@@ -231,6 +234,7 @@ pub(super) fn record_trashed(
         in_trash.map(|d| (scope.local_ids_for(source, Some(d)).1, d)),
         size,
         mtime,
+        None,
         false,
         ItemOutcome::Done,
         dest_identity,
@@ -268,6 +272,7 @@ pub(super) fn record_volume_leaf(
         dest.map(|(vol, d)| (vol, journal_split_app(d))),
         size,
         mtime,
+        None,
         overwrote,
         outcome,
         None,
@@ -314,6 +319,7 @@ pub(super) fn record_in_place_change(
             dest_name: None,
             size: None,
             mtime: None,
+            source_mtime: None,
             outcome: ItemOutcome::Done,
             overwrote: false,
             dest_identity: None,
@@ -330,7 +336,10 @@ pub(super) fn record_in_place_change(
 /// `dest_root`), its source rebased onto `source_root` from the tail under
 /// `dest_root`, carrying the size the leaf was written with. Each leaf's mtime is
 /// the landed file's own: what its write reported (`WrittenFile::landed_modified`),
-/// else what `landed` read back ([`LandedReadBack`]), else `None`. `overwrote` applies to the whole source's leaves — op-wide rollback
+/// else what `landed` read back ([`LandedReadBack`]), else `None`. Its original's own is
+/// what the copy read (`WrittenFile::source_modified`, or `file_modified` for a FILE
+/// source), which the undo checks before it deletes the copy. `overwrote` applies to the
+/// whole source's leaves — op-wide rollback
 /// eligibility is the OR of these, so marking a source that overwrote anything is
 /// honest (deleting the copies can't restore an overwritten original). The created
 /// directories are journaled separately, after all files, via
@@ -345,6 +354,7 @@ pub(super) fn record_volume_transfer_source(
     source_is_dir: bool,
     created_files: &[WrittenFile<AppPathBuf>],
     file_size: Option<i64>,
+    file_modified: Option<u64>,
     landed: &LandedReadBack,
     overwrote: bool,
 ) {
@@ -394,6 +404,7 @@ pub(super) fn record_volume_transfer_source(
                     LandedModified::Known(secs) => secs.and_then(|secs| i64::try_from(secs).ok()),
                     LandedModified::Unknown => landed.modified(&leaf.path),
                 },
+                leaf.source_modified.and_then(|secs| i64::try_from(secs).ok()),
                 overwrote,
                 ItemOutcome::Done,
                 landed.node(&leaf.path),
@@ -411,6 +422,7 @@ pub(super) fn record_volume_transfer_source(
             Some((dest_volume_id, journal_split_app(dest_app))),
             file_size,
             landed.modified(dest_app),
+            file_modified.and_then(|secs| i64::try_from(secs).ok()),
             overwrote,
             ItemOutcome::Done,
             landed.node(dest_app),
@@ -441,6 +453,7 @@ pub(super) fn record_search_leaf(
         dest,
         size,
         mtime,
+        None,
         false,
         ItemOutcome::Done,
         None,
@@ -467,6 +480,7 @@ pub(super) fn record_volume_search_leaf(
         dest.map(|(vol, d)| (vol, journal_split_app(d))),
         size,
         mtime,
+        None,
         false,
         ItemOutcome::Done,
         None,
@@ -486,6 +500,7 @@ fn record_row(
     dest: Option<(&str, &Path)>,
     size: Option<i64>,
     mtime: Option<i64>,
+    source_mtime: Option<i64>,
     overwrote: bool,
     outcome: ItemOutcome,
     dest_identity: Option<NodeIdentity>,
@@ -499,27 +514,11 @@ fn record_row(
         dest.map(|(vol, d)| (vol, journal_split(d))),
         size,
         mtime,
+        source_mtime,
         overwrote,
         outcome,
         dest_identity,
     );
-}
-
-/// The source end of `leaf`, a leaf the walk joined under `dest_root`, rebased onto
-/// `source_root` by text, for roots with no typed place (a row spelling): the tail after the
-/// destination root's text, joined under the source root's with a `/`, as POSIX's `Path::join`
-/// joined it. A leaf outside the root is its own source.
-fn rebased_by_text(source_root: &AppPath, dest_root: &AppPath, leaf: &AppPath) -> (String, String) {
-    let (source_text, dest_text, leaf_text) = (source_root.wire(), dest_root.wire(), leaf.wire());
-    let source = match leaf_text.strip_prefix(dest_text.trim_end_matches('/')) {
-        Some("") => source_text.into_owned(),
-        Some(tail) if tail.starts_with('/') => format!("{}{tail}", source_text.trim_end_matches('/')),
-        _ => return journal_split_app(leaf),
-    };
-    match AppPath::from_listed_row(&source) {
-        Ok(source) => journal_split_app(&source),
-        Err(_) => journal_split_app(leaf),
-    }
 }
 
 /// [`record_row`] with each end already split into its (folder text, name).
@@ -533,6 +532,7 @@ fn record_split_row(
     dest: Option<(&str, (String, String))>,
     size: Option<i64>,
     mtime: Option<i64>,
+    source_mtime: Option<i64>,
     overwrote: bool,
     outcome: ItemOutcome,
     dest_identity: Option<NodeIdentity>,
@@ -555,6 +555,7 @@ fn record_split_row(
             dest_name,
             size,
             mtime,
+            source_mtime,
             outcome,
             overwrote,
             dest_identity,
@@ -581,6 +582,7 @@ pub(super) fn record_created_dirs(scope: &OpScope, dirs: &[PathBuf]) {
             Some((volume_id, dir)),
             None,
             None,
+            None,
             false,
             ItemOutcome::Done,
             None,
@@ -601,6 +603,7 @@ pub(super) fn record_created_dirs_on(scope: &OpScope, dest_volume_id: &str, dirs
             dest_volume_id,
             journal_split_app(dir),
             Some((dest_volume_id, journal_split_app(dir))),
+            None,
             None,
             None,
             false,
@@ -869,6 +872,7 @@ pub(super) fn record_compress_archive(
             dest_identity: None,
             tags: None,
             attributes: None,
+            source_mtime: None,
         }],
     );
 }

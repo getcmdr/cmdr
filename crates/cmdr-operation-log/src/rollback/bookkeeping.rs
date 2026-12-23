@@ -186,6 +186,7 @@ fn inverse_item_row<P: StoredPath>(seq: i64, unit: &RollbackUnit<P>, result: &It
         dest_name: None,
         size: unit.size,
         mtime: unit.mtime,
+        source_mtime: None,
         outcome,
         overwrote: false,
         dest_identity: None,

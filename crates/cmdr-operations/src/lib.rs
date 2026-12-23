@@ -106,6 +106,8 @@ mod finished_trees;
 mod free_space;
 mod handle;
 // Two engines share nothing.
+#[cfg(test)]
+mod copy_original_undo_tests;
 mod created_kind;
 #[cfg(test)]
 mod handle_tests;

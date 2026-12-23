@@ -182,6 +182,8 @@ pub struct OperationItemRow {
     pub size: Option<i64>,
     /// The mtime snapshot, when recorded.
     pub mtime: Option<i64>,
+    /// The original's own mtime as the copy read it, on a copied file's row (schema v9 on).
+    pub source_mtime: Option<i64>,
     /// What happened to the item.
     pub outcome: ItemOutcome,
     /// Whether landing it replaced an existing entry.
@@ -395,7 +397,7 @@ pub fn recent_operations(conn: &Connection, limit: u32) -> Result<Vec<OperationR
 
 pub(super) const ITEM_COLUMNS: &str = "item_id, op_id, seq, entry_type, row_role, source_dir_id, source_name, dest_dir_id, \
      dest_name, size, mtime, outcome, overwrote, rollback_skip_reason, dest_inode, dest_birth_ns, \
-     tags_before, tags_after, self_dir_id, attrs_before, attrs_after";
+     tags_before, tags_after, self_dir_id, attrs_before, attrs_after, source_mtime";
 
 pub(super) fn map_item_row(row: &rusqlite::Row<'_>) -> Result<OperationItemRow, OperationLogStoreError> {
     Ok(OperationItemRow {
@@ -410,6 +412,7 @@ pub(super) fn map_item_row(row: &rusqlite::Row<'_>) -> Result<OperationItemRow, 
         dest_name: row.get(8)?,
         size: row.get(9)?,
         mtime: row.get(10)?,
+        source_mtime: row.get(21)?,
         outcome: decode(row.get(11)?, ItemOutcome::from_token, "outcome")?,
         overwrote: row.get::<_, i64>(12)? != 0,
         rollback_skip_reason: decode_opt(row.get(13)?, SkipReason::from_token, "rollback_skip_reason")?,

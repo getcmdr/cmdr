@@ -340,6 +340,7 @@ pub(super) fn move_with_rename(
                 Some(&landed_path),
                 source_size,
                 source_mtime,
+                None,
                 item_overwrote,
                 cmdr_operation_log::types::ItemOutcome::Done,
                 source_node_landed

@@ -242,6 +242,7 @@ pub(super) fn settle_landed_leaf(
         Some(&journal_dest(journal_dest_under, &actual_dest)),
         Some(write_weight as i64),
         source_mtime,
+        source_mtime,
         overwrote,
         cmdr_operation_log::types::ItemOutcome::Done,
         crate::journal_landed::landed_node(ctx.state.scope(), &actual_dest, landed_meta.as_ref()),

@@ -105,6 +105,7 @@ impl TagWrites {
                     dest_identity: None,
                     tags: Some(file.change),
                     attributes: None,
+                    source_mtime: None,
                 }
             })
             .collect()

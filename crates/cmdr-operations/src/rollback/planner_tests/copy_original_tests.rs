@@ -9,6 +9,7 @@ use std::sync::Arc;
 use super::test_support::*;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::types::{ItemOutcome, OpKind, RollbackState, SkipReason};
+use cmdr_operation_log::writer::JournalItem;
 
 /// A finished copy of `/DCIM/a.jpg` from the card to `/photos/a.jpg` on the disk, with
 /// the copy still exactly as the operation wrote it. The card holds the original
@@ -74,6 +75,48 @@ async fn undoing_a_copy_whose_original_is_still_there_removes_the_copy() {
     assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
     assert!(!exists(&disk, "/photos/a.jpg").await);
     assert_eq!(read(&card, "/DCIM/a.jpg").await, b"photo", "the original is untouched");
+}
+
+/// Saved again at the same size (a changed digit, a database): the copy holds the only bytes
+/// from before, so it stays. `copy_original_undo_tests.rs` runs the copy itself over each route.
+#[tokio::test]
+async fn undoing_a_copy_whose_original_changed_at_the_same_size_keeps_the_copy() {
+    for (recorded, live, kept) in [
+        (MT, Some(MT), None),
+        (MT, Some(MT + 60), Some(SkipReason::OriginalGone)),
+        // Put back from a backup, or a clock set back: another version all the same.
+        (MT, Some(MT - 60), Some(SkipReason::OriginalGone)),
+        (MT, None, Some(SkipReason::UnverifiablePrecondition)),
+    ] {
+        let rig = Rig::new();
+        let card = Arc::new(InMemoryVolume::new("Card"));
+        put(&card, "/DCIM/a.jpg", b"photo").await;
+        card.set_modified_at(app_path!("/DCIM/a.jpg"), live);
+        let disk = Arc::new(InMemoryVolume::new("Disk"));
+        put(&disk, "/photos/a.jpg", b"photo").await;
+        rig.register("card", card);
+        rig.register("disk", disk.clone());
+        let row = JournalItem {
+            source_mtime: Some(recorded as i64),
+            ..file_unit(0, "card", "/DCIM/a.jpg", "disk", "/photos/a.jpg", 5)
+        };
+        rig.seed(
+            "op",
+            OpKind::Copy,
+            "card",
+            Some("disk"),
+            RollbackState::Rollbackable,
+            vec![row],
+        );
+
+        let report = rig.rollback("op").await;
+
+        match kept {
+            Some(reason) => assert!(only_skip_is(&report, reason), "{live:?}: {report:?}"),
+            None => assert_eq!(report.skipped, 0, "{live:?}: {report:?}"),
+        }
+        assert_eq!(exists(&disk, "/photos/a.jpg").await, kept.is_some(), "{live:?}");
+    }
 }
 
 /// A source volume the planner can't reach for this item can't prove the original
