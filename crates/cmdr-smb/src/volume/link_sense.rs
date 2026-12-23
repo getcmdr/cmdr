@@ -62,8 +62,12 @@ const DIRECTORY_FILE: u32 = 0x0000_0001;
 const SHARE_ALL: u32 = 0x7;
 /// Room for `.` and `..` as `FileIdBothDirectoryInformation` (112 and 108 bytes), and nothing more.
 const TWO_ROWS: u32 = 256;
-/// How many picked items in one folder are asked what they are before it's listed.
-const FEW: usize = 16;
+/// How many picked items in one folder are asked what they are, at most, before it's listed: a
+/// listing costs what the FOLDER holds, and twenty files picked out of twenty thousand are cheaper
+/// to ask about.
+const FEW: usize = 256;
+/// How many of them are asked at once.
+const AT_ONCE: usize = 16;
 /// How many folders' ids are kept, for the ones inside them to be compared with.
 const IDS_KEPT: usize = 1_024;
 
@@ -366,8 +370,12 @@ impl SmbVolume {
         for (folder, mut picks) in by_folder {
             // A few items say cheaper what they are than a listing of a big folder.
             if picks.len() <= FEW {
-                let kinds = futures_util::future::join_all(picks.iter().map(|(_, path)| self.entry_kind_at(path)));
-                let mut kinds = kinds.await.into_iter();
+                let mut kinds = Vec::with_capacity(picks.len());
+                for some in picks.chunks(AT_ONCE) {
+                    let asked = some.iter().map(|(_, path)| self.entry_kind_at(path));
+                    kinds.extend(futures_util::future::join_all(asked).await);
+                }
+                let mut kinds = kinds.into_iter();
                 // One that won't say stays in: the listing settles it.
                 picks.retain(|_| !matches!(kinds.next(), Some(Ok(EntryKind::File | EntryKind::Symlink))));
             }

@@ -1720,7 +1720,9 @@ Measured with links to a folder elsewhere, a folder beside, a folder above, and 
   is kept from that folder's own question. ❗ Ask for `*`: from 4.20 on, `..` as a pattern finds nothing.
 - **A link to a folder BESIDE it has the right `..`.** Inside a picked folder it costs nothing, since both go. Picked
   itself, it's the one its target would go for, so `Volume::undecided_folder` lists the folder it sits in and looks for
-  a second folder with its id; where neither is named as the link, the person is asked.
+  a second folder with its id; where neither is named as the link, the person is asked. ❗ Only where a folder is among
+  the picked items (asked one by one, up to 256): a listing costs what the folder holds, so a few photos picked out of a
+  big folder would wait for all of its rows, twice.
 - **What nothing gives away**: with `wide links`, a link to a folder beside it that the share keeps out of listings
   (`veto files`). Samba before 4.21 has the same gap without `wide links`, and a NAS's own build may answer in ways
   nobody measured, so these never count as telling (`LinkSense::tells`): an operation there still asks the person. The

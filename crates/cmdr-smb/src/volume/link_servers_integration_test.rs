@@ -189,6 +189,36 @@ async fn smb_integration_a_link_is_deleted_and_renamed_as_one_or_not_at_all() {
     }
 }
 
+/// Files picked out of a big folder are asked about themselves: listing the folder to find out
+/// would cost what it holds, before a single one goes.
+#[tokio::test]
+#[ignore = "Requires Samba containers of several versions, named in SMB_LINK_SERVERS"]
+async fn smb_integration_files_picked_out_of_a_big_folder_never_cost_its_listing() {
+    for server in Server::all().await {
+        server.on_disk(
+            "mkdir -p big && cd big && i=0; while [ $i -lt 5000 ]; do echo x > photo$i; i=$((i+1)); done; chmod -R a+rwX .",
+        );
+        server.volume.tells_links_apart().await.expect("asked");
+        let spent = |before: u64| wire_bytes(&server.volume) - before;
+        let before = wire_bytes(&server.volume);
+        let rows = server
+            .volume
+            .list_directory(&server.at("big"), None)
+            .await
+            .expect("listed");
+        let (listing, before) = (spent(before), wire_bytes(&server.volume));
+        assert_eq!(rows.len(), 5000);
+        let picked: Vec<_> = (0..50).map(|i| server.at(&format!("big/photo{i}"))).collect();
+        assert_eq!(server.volume.undecided_folder(&picked).await.expect("asked"), None);
+        let asking = spent(before);
+        println!(
+            "{}: asking about 50 files put {asking} B on the wire, the listing {listing} B",
+            server.name
+        );
+        assert!(asking < listing / 2, "{}", server.name);
+    }
+}
+
 /// A relay to one server that can be pointed at another: what a restart on an older Samba, or a NAS
 /// swapped for a spare, looks like from here.
 struct Relay {
