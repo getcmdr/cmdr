@@ -19,8 +19,8 @@ pub(crate) enum WriteProbe {
     /// The path holds an interior NUL, so the OS can't be handed it.
     Unrepresentable,
     /// The OS couldn't say (the browser build has no disk; on Windows, another
-    /// program holds the item without sharing writes), so the write itself
-    /// decides. Every caller reads it as a pre-flight that passed, which is safe
+    /// program holds the item without sharing writes, or an open and the folder's
+    /// permissions disagree), so the write itself decides. Every caller reads it as a pre-flight that passed, which is safe
     /// because a pre-flight only words a refusal early.
     #[cfg_attr(unix, expect(dead_code, reason = "`access(W_OK)` always answers on macOS and Linux"))]
     Unknown,

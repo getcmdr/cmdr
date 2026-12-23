@@ -187,6 +187,11 @@ unicode-normalization = "0.1"
 # `xattr` doesn't build for Windows.
 xattr = "1"
 
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+# Turning the token's privileges off, so the write probe's cells run as a normal desktop
+# session does (`local_disk/platform/windows_tests.rs`).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading"] }
+
 # The self dev-dependency above turns `testing` on for this target, so it needs
 # no `required-features` and every `--all-targets` lane builds and lints it.
 # `cmdr-local`'s test fast paths stay off in it all the same (they also need

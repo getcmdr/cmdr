@@ -3511,10 +3511,23 @@ flags, the folder volume; BSD flags and xattrs are macOS-only extras). Desktop-o
 table, the home folder) stay in `local_disk/mod.rs`.
 
 **The write probe answers `WriteProbe::Unknown` where it can't ask**, and every caller reads that as a pre-flight that
-passed: a pre-flight only words a refusal early, and the write itself still refuses. Windows' probe is real: it opens
-the path for `FILE_WRITE_DATA` (on a folder the same bit is `FILE_ADD_FILE`) with backup semantics and closes it, which
-runs the DACL and read-only checks and writes nothing; only a sharing violation is `Unknown` there (verified on Windows
-10 22H2, NTFS, `src/local_disk/platform/windows_tests.rs`, 2026-11-18).
+passed: a pre-flight only words a refusal early, and the write itself still refuses. Windows' probe
+(`src/local_disk/platform/windows.rs`, its cells in `windows_tests.rs`) opens the path for `FILE_WRITE_DATA` (on a
+folder the same bit is `FILE_ADD_FILE`) and closes it, which writes nothing, and also asks the DACL through the volume's
+own helper (`cmdr_local::write_access_of`; `crates/cmdr-local/DETAILS.md` § "The Windows sibling", Write access):
+
+- **Decision: a granted open is `Allowed` only once the DACL agrees.** Why: a folder opens only with backup semantics,
+  and a token with its backup and restore privileges enabled (a service, GitHub's hosted runner) gets past any DACL that
+  way, while the copy's own creates are refused (#1377). A DACL nobody can read, or a refusing one on a share (it names
+  the server's accounts), is `Unknown`.
+- **Decision: a refused open is `Refused` only once it's proven to be about the write**: the same open without the write
+  right succeeds, or the DACL refuses too. Why: `CreateFileW` adds `SYNCHRONIZE` to every open, which a create inside
+  the folder never needs, so a folder that takes new files and nothing else refuses the open.
+- **Decision: the open stays, ❌ not `AccessCheck` alone.** Why: it sees what the DACL doesn't, a file's read-only
+  attribute, an integrity level, and a share's own rules, where the server is the one answering.
+- **Limit: it asks about new FILES.** A folder that takes new folders but no files (`C:\` for a session that isn't
+  elevated) is `Refused`, as the volume's `write_access_at` answers it too.
+- A sharing violation is `Unknown`.
 
 **Off Unix, POSIX-only test files are `#![cfg(unix)]`** (they drive `LocalPosixVolume`, modes, or errnos), and `lib.rs`
 allows `dead_code` and `unused_imports` in a Windows test build for the fixtures only they use. Un-gating a file is a

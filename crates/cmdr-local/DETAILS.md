@@ -544,8 +544,10 @@ nearly every method and hide which answers are real.
   open asking for `FILE_ADD_FILE`. **Why**: a folder opens only with backup semantics, which a token with
   `SeBackupPrivilege` enabled gets past whatever the DACL says, while the copy's own creates are refused: the open
   answered `Writable` for a folder denying everyone `FILE_ADD_FILE` on GitHub's hosted runner (PR #1374, 2026-11-22).
-  The engine's own `local_disk::write_probe` still opens that way (#1377). A folder's read-only attribute is never
-  consulted (Explorer's marker, which NTFS doesn't enforce).
+  The write engine's `local_disk::write_probe` asks the same helper (`write_access_of`, #1377), beside an open of its
+  own. A folder's read-only attribute is never consulted (Explorer's marker, which NTFS doesn't enforce). A folder link
+  answers for its target, and one that leads to a share counts as on it: the helper resolves the path first, since a
+  link has a DACL of its own (`write_access_of_a_folder_link_is_its_targets`).
 - **Decision**: no xattrs yet (`supports_xattrs` false), ❌ not alternate data streams as they are. **Why**: the
   contract doesn't map onto streams cleanly (#1375): an xattr name holds `:`, which a stream name can't, so it needs the
   same private-use mapping macOS's SMB client and Samba's `fruit` use or a tag reads as another attribute over SMB;
@@ -741,8 +743,9 @@ handle), with no headroom. A backend's API is the `Volume` trait, `cmdr-fs`'s pr
 app read of a local disk that doesn't go through a volume:
 
 - **The root**: `LocalPosixVolume`, `rename_local_exclusive` (the engine's landings and the in-flight sweep) and its
-  typed twin `rename_local_exclusive_at` (both reach the root through `platform`'s one glob), and `rename_volume_error`
-  (the app's single rename, which names the right path in its error).
+  typed twin `rename_local_exclusive_at` (both reach the root through `platform`'s one glob, like Windows'
+  `write_access_of`, the write engine's probe), and `rename_volume_error` (the app's single rename, which names the
+  right path in its error).
 - **`reading`** (`list_directory_core`, `get_single_entry`; `list_directory_with`, `Lister`, and `added_at_by_path` are
   `testing`-gated, for the parity cells and `examples/listing_bench`) and **`mutation`**
   (`patch_listing_after_local_mutation`): the watcher, `tags.rs`, and `create.rs`'s instant row. `watch_os_path` and

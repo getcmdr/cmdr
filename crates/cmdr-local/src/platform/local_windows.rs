@@ -39,6 +39,8 @@ use cmdr_fs::volume::{
 };
 use tokio::task::spawn_blocking;
 
+pub use write_access::write_access_of;
+
 use super::anchor::anchor_under;
 use crate::reading::{
     LinkFollow, ListingDir, ListingTally, Named, Pick, Row, list_reporting_progress, single_entry, supported_dates_of,

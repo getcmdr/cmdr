@@ -128,8 +128,9 @@ owns its real body. Remove a line when its body lands.
 - `cmdr_operations::local_disk` Windows arm (`local_disk/platform/windows.rs`), tasks 35 and 36: `set_mode` refuses as
   unsupported (a copied folder's mode narrowing is skipped), and there's no purgeable-space figure. Real: a copied link,
   as the same kind of link (`cmdr_local::LocalLink`, #1376; a symlink without Developer Mode refuses as
-  `LinksNeedDeveloperMode`), the write probe (`FILE_WRITE_DATA` open), free space (`GetDiskFreeSpaceExW`), the folder
-  volume (`LocalWindowsVolume`), and a read-only file as Locked (`is_locked_item`, `locked_against_removal`).
+  `LinksNeedDeveloperMode`), the write probe (a `FILE_WRITE_DATA` open plus the DACL), free space
+  (`GetDiskFreeSpaceExW`), the folder volume (`LocalWindowsVolume`), and a read-only file as Locked (`is_locked_item`,
+  `locked_against_removal`).
 - `cmdr_operations` local copy strategy on Windows (`transfer/copy_strategy.rs`), task 36: a file takes `CopyFileExW`
   (`transfer/windows_copy.rs`: streams, attributes, block clone, SMB offload; staged, cancellable, live progress), and
   the chunked loop only where the call answers "unsupported". Still stubbed: a FOLDER the copy creates gets no alternate

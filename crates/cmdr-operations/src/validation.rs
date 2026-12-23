@@ -286,8 +286,8 @@ fn canonicalize_or_nearest_ancestor(path: &Path) -> std::io::Result<PathBuf> {
 ///
 /// ❗ It's a syscall, so on a hung network mount it blocks like every other one
 /// (`file_system/CLAUDE.md`). `None` also for a path the OS can't be handed at all (an
-/// interior NUL, which no path the OS produced has), and for a host with no probe
-/// (Windows today); the write itself then refuses it.
+/// interior NUL, which no path the OS produced has), and wherever the probe can't tell
+/// (`WriteProbe::Unknown`); the write itself then refuses it.
 pub(crate) fn folder_write_refusal(folder: &Path) -> Option<i32> {
     match crate::local_disk::write_probe(folder) {
         crate::local_disk::WriteProbe::Refused(errno) => Some(errno),
