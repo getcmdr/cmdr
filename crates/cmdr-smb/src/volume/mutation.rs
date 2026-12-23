@@ -224,7 +224,9 @@ impl SmbVolume {
 
         // An old Samba renames a link's target instead, or replaces it (`link_sense.rs`).
         self.refuse_acting_through(&smb_from).await?;
-        self.refuse_acting_through(&smb_to).await?;
+        if force {
+            self.refuse_acting_through(&smb_to).await?;
+        }
         if force {
             self.replacing_rename(&smb_from, &smb_to).await?;
         } else {

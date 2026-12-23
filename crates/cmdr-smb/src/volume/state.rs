@@ -52,6 +52,12 @@ impl SessionGeneration {
     pub(super) fn count(self) -> u64 {
         self.0
     }
+
+    /// The session a reconnect installs after `one`.
+    #[cfg(test)]
+    pub(super) fn after(one: Self) -> Self {
+        Self(one.0 + 1)
+    }
 }
 
 /// Which installed transfer session a call ran on (`transfer_session.rs`), so a

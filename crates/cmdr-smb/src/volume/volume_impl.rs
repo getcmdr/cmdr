@@ -215,6 +215,13 @@ impl Volume for SmbVolume {
         Box::pin(self.tells_links_apart_impl())
     }
 
+    fn undecided_folder<'a>(
+        &'a self,
+        picked: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Result<Option<usize>, VolumeError>> + Send + 'a>> {
+        Box::pin(self.undecided_folder_impl(picked))
+    }
+
     fn reached_node<'a>(
         &'a self,
         path: &'a AppPath,

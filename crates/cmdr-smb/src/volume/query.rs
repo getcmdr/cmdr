@@ -8,7 +8,6 @@
 
 use super::apple_double::Sidecars;
 use super::dfs_links::{link_bare_stat, link_stat};
-use super::link_sense::{LinkSense, is_the_folder_itself};
 use super::links::stat_through_link;
 use super::mapping::{directory_entry_to_file_entry, file_info_to_file_entry, fs_info_to_space_info, stat_presence};
 use super::paths::smb_file_name;
@@ -353,11 +352,12 @@ impl SmbVolume {
         Ok(info.is_directory)
     }
 
-    /// One bare `stat` round trip, the link itself when it's a link
-    /// (`FileInfo::is_link`). ❌ Not `stat_through_link`: a link is the whole
-    /// answer here, and following one costs two more round trips. The delete
-    /// walk asks this of every folder before it descends, since Samba's listings
-    /// never mark a link (`DETAILS.md` § "Junctions and symlinks").
+    /// A bare `stat`, the link itself when it's a link (`FileInfo::is_link`), and
+    /// beside it what a Samba's links need more than that (`link_sense.rs`).
+    /// ❌ Not `stat_through_link`: a link is the whole answer here, and following
+    /// one costs two more round trips. The delete walk asks this of every folder
+    /// before it descends, since Samba's listings never mark a link
+    /// (`DETAILS.md` § "Junctions and symlinks").
     pub(super) async fn entry_kind_impl(&self, path: &AppPath) -> Result<EntryKind, VolumeError> {
         self.entry_kind_at(&self.to_smb_path(path)?).await
     }
@@ -369,55 +369,49 @@ impl SmbVolume {
         }
 
         let start = std::time::Instant::now();
-        let SessionLease {
-            tree,
-            mut conn,
-            generation,
-        } = self.clone_session().await?;
-        // Behind a DFS link the names are another share's.
-        let asks_the_name =
-            self.inner.link_sense.get() == Some(LinkSense::StatAndName) && !self.inner.link_paths.covers(smb_path);
-        let mut names_conn = conn.clone();
-        let (r, named) = tokio::join!(
-            self.or_through_link(generation, smb_path, tree.stat(&mut conn, smb_path), link_bare_stat),
+        let mut lease = self.clone_session().await?;
+        // Behind a DFS link the names and the ids are another share's.
+        let own = |volume: &Self| !volume.inner.link_paths.covers(smb_path);
+        let known = self.link_sense_known(&lease).filter(|_| own(self));
+        let (tree, mut conn) = (lease.tree.clone(), lease.conn.clone());
+        let (stat, look) = tokio::join!(
+            self.or_through_link(
+                lease.generation,
+                smb_path,
+                tree.stat(&mut conn, smb_path),
+                link_bare_stat
+            ),
             async {
-                match asks_the_name {
-                    true => Some(tree.resolve(&mut names_conn, smb_path).await),
-                    false => None,
+                match known {
+                    Some(sense) => Some(self.look_closer(&lease.tree, &lease.conn, smb_path, sense).await),
+                    None => None,
                 }
             }
         );
         slow_calls::note(&self.inner.share_name, "entry_kind", start.elapsed());
-        let info = self.handle_smb_result("entry_kind", smb_path, generation, r)?;
-
-        Ok(if info.is_link() {
-            EntryKind::Symlink
-        } else if info.is_directory {
-            let Some(named) = named else {
-                return Ok(EntryKind::Directory);
-            };
-            let resolved = self.handle_smb_result("entry_kind", smb_path, generation, named)?.path;
-            if is_the_folder_itself(smb_path, &resolved, None) {
-                self.inner.link_sense.note_told_by_name(smb_path, false);
-                return Ok(EntryKind::Directory);
-            }
-            let parent = match smb_path.rsplit_once('/') {
-                Some((parent, _)) => {
-                    let above = tree.resolve(&mut names_conn, parent).await;
-                    self.handle_smb_result("entry_kind", parent, generation, above)?.path
-                }
-                None => String::new(),
-            };
-            let is_link = !is_the_folder_itself(smb_path, &resolved, Some(&parent));
-            self.inner.link_sense.note_told_by_name(smb_path, is_link);
-            if is_link {
-                EntryKind::Symlink
-            } else {
-                EntryKind::Directory
-            }
+        let info = self.handle_smb_result("entry_kind", smb_path, lease.generation, stat)?;
+        if info.is_link() {
+            return Ok(EntryKind::Symlink);
+        }
+        let kind = if info.is_directory {
+            EntryKind::Directory
         } else {
             EntryKind::File
-        })
+        };
+        if !own(self) {
+            return Ok(kind);
+        }
+        let (sense, look) = match known.zip(look) {
+            Some(asked) => asked,
+            // The first one asked about on this session.
+            None => {
+                let sense = self.link_sense_on(&mut lease).await?;
+                let look = self.look_closer(&lease.tree, &lease.conn, smb_path, sense).await;
+                (sense, look)
+            }
+        };
+        let look = self.handle_smb_result("entry_kind", smb_path, lease.generation, look)?;
+        self.kind_by_a_closer_look(&lease, smb_path, kind, sense, look).await
     }
 
     /// The node a walk reaches at `path`: the share's volume serial and the

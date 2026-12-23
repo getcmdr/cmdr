@@ -433,6 +433,21 @@ pub trait Volume: Send + Sync {
         Box::pin(async { Ok(true) })
     }
 
+    /// The first of `picked`, by its place in the slice, that may be a link to a folder beside it
+    /// after all, where [`entry_kind`](Self::entry_kind) says "folder": the server lists the two as
+    /// one and the same folder and names neither as the link. `None` for every backend whose
+    /// `entry_kind` settles that by itself.
+    ///
+    /// # Errors
+    ///
+    /// The server couldn't be asked. ❌ Never read that as "none".
+    fn undecided_folder<'a>(
+        &'a self,
+        _picked: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Result<Option<usize>, VolumeError>> + Send + 'a>> {
+        Box::pin(async { Ok(None) })
+    }
+
     /// The target of the symlink at `path`, exactly as stored and ❌ never
     /// resolved or followed, or `Ok(None)` when something other than a link sits
     /// there.

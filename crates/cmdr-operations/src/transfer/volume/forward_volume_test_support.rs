@@ -106,7 +106,7 @@ macro_rules! forward_volume_methods {
             list_directory, list_directory_with_cancel, list_directory_for_pane, list_directory_for_refresh,
             list_directory_as_source, list_directory_for_scan, max_concurrent_scan_listings, find_stored_spelling,
             index_walk, begin_scan_session, end_scan_session, get_metadata, stat_lists_the_parent, exists, presence,
-            is_directory, entry_kind, tells_links_apart, read_link_target, parent_for_dot_dot, can_hold_links, create_symlink,
+            is_directory, entry_kind, tells_links_apart, undecided_folder, read_link_target, parent_for_dot_dot, can_hold_links, create_symlink,
             node_identity, reached_node, resolved_path, create_file, create_directory, create_directory_all, apply_metadata,
             folder_metadata, clear_blockers, delete, delete_with_cancel, delete_directory, rename, rename_work,
             renames_can_copy, tally_subtree, delete_files, delete_batch_size, notify_mutation, connection_state, off_switch,
@@ -276,6 +276,9 @@ macro_rules! forward_volume_methods {
     };
     (@one $i:ident $w:tt, tells_links_apart) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, tells_links_apart() -> Result<bool, ::cmdr_fs::volume::VolumeError>);
+    };
+    (@one $i:ident $w:tt, undecided_folder) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, undecided_folder(picked: &'a [::cmdr_fs::app_path::AppPathBuf]) -> Result<Option<usize>, ::cmdr_fs::volume::VolumeError>);
     };
     (@one $i:ident $w:tt, read_link_target) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, read_link_target(path: &'a ::cmdr_fs::app_path::AppPath)
