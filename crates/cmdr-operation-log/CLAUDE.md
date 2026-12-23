@@ -30,12 +30,11 @@ The full text of each, with its why: DETAILS § "Must-knows, in full".
 - **Capture is the op's `OpJournal`, fixed at `journal_open`** and carried in the engine's op scope (❌ never extend
   `OperationEventSink`). Recording is decided ONCE per op, at open (❌ never mid-op).
 - **A multi-operation undo reverses NEWEST FIRST** (`undo_order`); callers pass ids in APPLY order.
-- **Rollback FAILS SAFE**: recheck each item against its snapshot AND its restore target (a copy: its original, and no
-  link made since between the two; a compress: everything it packed; a row that recorded one: the node it landed as; a
-  tag write: the exact bytes it left; an attributes change: the exact values it left); drift, unverifiable, an occupied
-  target, a gone original, or a stored path the typed reading refuses (`UnreadablePath`) ⇒ SKIP, never operate.
-  `verify_snapshot` + `SkipReason` + `SkipTally` are SHARED with the in-flight reversals: ❌ don't fork them.
-  `rolling_back` guards double-rollback and the retention race.
+- **Rollback FAILS SAFE**: recheck each item against its snapshot AND its restore target (a copy: its original, with no
+  newer link between them; a compress: everything it packed; a recorded node: the one it landed as; a tag write or
+  attributes change: exactly what it left); drift, unverifiable, an occupied target, a gone original, or a stored path
+  the typed reading refuses (`UnreadablePath`) ⇒ SKIP, never operate. `verify_snapshot` + `SkipReason` + `SkipTally` are
+  SHARED with the in-flight reversals: ❌ don't fork them. `rolling_back` guards double-rollback and the retention race.
 - **The planner PLANS; an injected `RollbackRunner` acts.** Pause parks BEFORE the item is verified, and a reversal's
   "should I stop?" is `StopMeans`, ❌ NOT `is_cancelled`.
 - **Op ids are UUIDv7 (`new_operation_id`)**, ❌ never v4: only v7 sorts by time.
