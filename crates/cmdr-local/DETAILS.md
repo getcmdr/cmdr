@@ -39,9 +39,10 @@ across two pools for nothing; in production both are the app runtime. The write 
 **Decision**: the mount probes the engine and `volumes*/` ask live here, and their callers name this crate **Why**:
 they're the same OS-probe code the backend's own answers need (the `getfsstat` snapshot in `mount_table.rs`, `statfs` in
 `statfs.rs`, `/proc/mounts` in `linux_mounts.rs`, the filesystem behind a path and whether it's a network one in
-`filesystem_kind.rs`), and none of them knows the app. The platform-free classification they feed (`FilesystemKind`,
-`MaxFileSize`, `mount_is_local_disk`) is `cmdr_fs::filesystem_kind`. What stays app-side is policy over the snapshot:
-which rows the switcher shows, and whose mount is another account's own
+`filesystem_kind.rs`, which on Linux resolves the path's links first, since the table is matched by text), and none of
+them knows the app. The platform-free classification they feed (`FilesystemKind`, `MaxFileSize`, `mount_is_local_disk`)
+is `cmdr_fs::filesystem_kind`. What stays app-side is policy over the snapshot: which rows the switcher shows, and whose
+mount is another account's own
 (`apps/desktop/src-tauri/src/volumes/platform/macos/mounts.rs::mount_is_private_to_another_user`).
 
 **Decision**: `write_from_stream` hands each file to its drive (`cmdr_fs::durable::sync_to_drive`, a plain `fsync` on
