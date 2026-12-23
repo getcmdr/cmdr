@@ -2506,6 +2506,8 @@ is worded per mode and promises no more than that.
   select-all in a folder with a view row (`overlay-rows.ts`). Rows that never hold still write nothing: a tool answers
   with an error, ❌ never OK, and a person's ⌘A gets the rows-still-settling toast. The gradual deselect batcher shares
   the single try.
+- **A tool's `select` ends the running operation's hold on that pane's selection** (`clearOperationSnapshot`). Otherwise
+  the next diff selects the operation's files again after the tool said OK.
 - **A `changed` refusal waits, it doesn't refuse.** In a busy folder (a download running) the watcher fires every few
   hundred ms, and refusing outright turned about a quarter of presses into a toast. `readPressedRows` retries every
   `PRESS_RETRY_MS` (100 ms) within `ROW_SETTLE_BUDGET_MS` (3 s), and only the budget running out shows the

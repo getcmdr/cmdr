@@ -126,6 +126,7 @@ function buildPaneRef(
     toggleSelectionAndMoveDownAtCursor: vi.fn(),
     selectRange: vi.fn(),
     setSelectedIndices: vi.fn(),
+    clearOperationSnapshot: vi.fn(() => null),
     applyIndices: vi.fn(),
     setCursorIndex: vi.fn(() => Promise.resolve()),
     trailingRowIndexNamed: vi.fn((): number | null => null),
@@ -271,6 +272,29 @@ describe('handleSelectionAction routing', () => {
     expect(() => {
       cmdsNoPane.handleSelectionAction({ action: 'selectAll' })
     }).not.toThrow()
+  })
+})
+
+/** A diff re-selects a running operation's files from its snapshot, whatever a tool selected since. */
+describe('a tool selecting in a pane whose operation still runs', () => {
+  it.each([
+    ['by name', (cmds: ReturnType<typeof create>) => cmds.handleMcpSelectNames('left', ['a.txt'], 'replace')],
+    ['by index', (cmds: ReturnType<typeof create>) => cmds.handleMcpSelect('left', 1, 1, 'add')],
+    ['everything', (cmds: ReturnType<typeof create>) => cmds.handleMcpSelect('left', 0, 'all', 'replace')],
+    ['nothing', (cmds: ReturnType<typeof create>) => cmds.handleMcpSelect('left', 0, 0, 'replace')],
+  ])('takes the selection over from it (%s)', async (_what, select) => {
+    findFileIndicesSpy.mockResolvedValue({ 'a.txt': 2 })
+    const ref = buildPaneRef()
+    await select(create(buildAccess({ paneRefs: { left: ref } })))
+    expect(ref.clearOperationSnapshot).toHaveBeenCalledOnce()
+  })
+
+  it('leaves the operation its selection when the tool selects nothing after all', async () => {
+    findFileIndicesSpy.mockResolvedValue({})
+    const ref = buildPaneRef()
+    const cmds = create(buildAccess({ paneRefs: { left: ref } }))
+    await expect(cmds.handleMcpSelectNames('left', ['gone.txt'], 'replace')).rejects.toThrow()
+    expect(ref.clearOperationSnapshot).not.toHaveBeenCalled()
   })
 })
 
