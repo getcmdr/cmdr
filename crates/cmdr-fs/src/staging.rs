@@ -122,8 +122,9 @@ pub const STAGING_DELETING_MARKER: &str = ".cmdr-deleting-";
 ///
 /// ❗ Not scratch: it's a person's own file or folder, whole, so ❌ no sweep that deletes, hiding
 /// rule, or check here may ever match it. It's in this list so the undo can recognize one, and so
-/// the ledger can give one its name back once its server is there again
-/// (`crates/cmdr-operations/src/in_flight_sweep.rs`).
+/// the ledger can give one its name back after a crash or once its drive is there again, from the
+/// record written before it was parked (`crates/cmdr-operations/src/in_flight_parked.rs`). ❌ Never
+/// look for one by its name alone.
 pub const BULK_RENAME_TEMP_PREFIX: &str = ".cmdr-bulk-rename-";
 
 /// Whether `name` is one of Cmdr's scratch files.
@@ -151,6 +152,19 @@ pub fn is_staging_temp_name(name: &str) -> bool {
 pub fn is_staging_dir_name(name: &str) -> bool {
     name.strip_prefix(STAGING_DIR_PREFIX)
         .is_some_and(|id| id.len() == UUID_TEXT_LEN && uuid::Uuid::parse_str(id).is_ok())
+}
+
+/// Whether `name` is one a batch rename parks an item under: the prefix, the row's id, and the
+/// hyphenated UUID it ends in. As strict as [`is_staging_dir_name`]: the ledger renames what a
+/// record of a parked item points at, so a damaged record must not reach anything else.
+pub fn is_bulk_rename_temp_name(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix(BULK_RENAME_TEMP_PREFIX) else {
+        return false;
+    };
+    let Some(split) = rest.len().checked_sub(UUID_TEXT_LEN) else {
+        return false;
+    };
+    rest.is_char_boundary(split) && rest[..split].ends_with('-') && uuid::Uuid::parse_str(&rest[split..]).is_ok()
 }
 
 /// Whether `name` is a folder a delete moved aside ([`STAGING_DELETING_MARKER`]).

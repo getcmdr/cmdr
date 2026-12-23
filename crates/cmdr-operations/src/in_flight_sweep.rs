@@ -33,6 +33,9 @@
 //!   did. A folder at the name moves beside it as ` (unfinished)`, ❌ never removed,
 //!   and the file goes back, unless the folder holds all it was to hold by now:
 //!   somebody finished it. That, and anything else at the name, is the aside's rule.
+//! - A **parked item** is a whole file or folder a batch rename holds under a
+//!   name of ours while names swap. ❌ Never removed: it gets its old name back,
+//!   or its new one, or a ` (recovered)` one (`in_flight_sweep_parked.rs`).
 //! - A **staging directory** is a cross-filesystem move's half-built tree. It is
 //!   only ever `remove_dir`'d, ❌ never recursively: a destination that left
 //!   before Phase 3 leaves the whole staged tree in there, on a drive that comes
@@ -61,7 +64,7 @@ use std::borrow::{Borrow, Cow};
 use std::path::Path;
 use std::sync::Arc;
 
-use super::{ItemHome, ItemKind, Ledger, Record, RecordedTemp, SweepTally, TrackedItem, records};
+use super::{ItemHome, ItemKind, Ledger, Record, RecordPath, RecordedTemp, SweepTally, TrackedItem, records};
 use crate::host::EngineHost;
 use crate::transfer_sides::root_is_listed;
 use cmdr_fs::app_path::{AppPath, Namer, PathArithmetic};
@@ -216,7 +219,16 @@ fn without_superseded(ledger: &Ledger, records: Vec<Record>) -> Vec<Record> {
 
 /// Settles one record and puts the ledger in step with what happened.
 async fn settle_and_record(ledger: &Ledger, host: &EngineHost, record: &Record, tally: &mut SweepTally) {
-    match settle(host, record).await {
+    let outcome = match record {
+        Record::Tracked(
+            item @ TrackedItem {
+                kind: ItemKind::Parked { .. },
+                ..
+            },
+        ) => parked::settle(ledger, host, item).await,
+        _ => settle(host, record).await,
+    };
+    match outcome {
         Outcome::Deferred => {
             ledger.defer(vec![record.clone()]);
             // A volume-homed record is counted once at the end, by what's still
@@ -371,6 +383,8 @@ struct At<S: Surface> {
     path: S::Owned,
     /// Where the thing belongs, for the kinds that displaced something.
     destination: Option<S::Owned>,
+    /// The other name it may go to, for the one kind with two.
+    onward: Option<S::Owned>,
     /// The drive's display name, for the one rule that says something out
     /// loud. `None` for a Mac-internal path, which names no drive.
     drive_name: Option<String>,
@@ -380,18 +394,19 @@ struct At<S: Surface> {
 async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
     match &item.home {
         ItemHome::Local => {
-            let (Some(path), Some(destination)) = (item.path.native(), native_destination(item)) else {
+            let (Some(path), Some([destination, onward])) = (item.path.native(), native_names(item)) else {
                 return Located::OutOfItsSpace;
             };
             Located::Local(At {
                 surface: LocalSurface,
                 path: path.to_path_buf(),
                 destination: destination.map(Path::to_path_buf),
+                onward: onward.map(Path::to_path_buf),
                 drive_name: None,
             })
         }
         ItemHome::Mount { volume_id } => {
-            let (Some(path), Some(destination)) = (item.path.native(), native_destination(item)) else {
+            let (Some(path), Some([destination, onward])) = (item.path.native(), native_names(item)) else {
                 return Located::OutOfItsSpace;
             };
             // Plain `get`: only the mount's root is read; the item is reached at `root.join(path)`.
@@ -416,6 +431,8 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
                 path: root.join(path),
                 // allowed-std-join: a local drive's ledger record, rebased on its native root
                 destination: destination.map(|d| root.join(d)),
+                // allowed-std-join: a local drive's ledger record, rebased on its native root
+                onward: onward.map(|o| root.join(o)),
                 drive_name: Some(volume.name().to_string()),
             })
         }
@@ -430,7 +447,7 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
             } else {
                 Namer::HOST
             };
-            let (Some(path), Some(destination)) = (item.path.in_volume(namer), app_destination(item, namer)) else {
+            let (Some(path), Some([destination, onward])) = (item.path.in_volume(namer), app_names(item, namer)) else {
                 return Located::OutOfItsSpace;
             };
             let resolved = host.volumes().resolve(volume_id, &path).await;
@@ -448,24 +465,30 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
                 surface: VolumeSurface(volume),
                 path: resolved.path,
                 destination: destination.map(Cow::into_owned),
+                onward: onward.map(Cow::into_owned),
                 drive_name,
             })
         }
     }
 }
 
-/// The item's destination as a native path: `Some(None)` for a kind with none, `None`
-/// when it isn't native.
-fn native_destination(item: &TrackedItem) -> Option<Option<&Path>> {
-    item.kind.destination().map_or(Some(None), |d| d.native().map(Some))
+/// The names an item may go to, its destination and the one onward, as native paths: `None`
+/// each for a kind without it, and `None` as a whole when one isn't native.
+fn native_names(item: &TrackedItem) -> Option<[Option<&Path>; 2]> {
+    names_of(item, RecordPath::native)
 }
 
-/// The item's destination as an app path in the volume `namer` spells, as
-/// [`native_destination`] answers.
-fn app_destination(item: &TrackedItem, namer: Namer) -> Option<Option<Cow<'_, AppPath>>> {
-    item.kind
-        .destination()
-        .map_or(Some(None), |d| d.in_volume(namer).map(Some))
+/// [`native_names`] as app paths in the volume `namer` spells.
+fn app_names(item: &TrackedItem, namer: Namer) -> Option<[Option<Cow<'_, AppPath>>; 2]> {
+    names_of(item, |name| name.in_volume(namer))
+}
+
+fn names_of<'a, T>(item: &'a TrackedItem, read: impl Fn(&'a RecordPath) -> Option<T>) -> Option<[Option<T>; 2]> {
+    let read = |name: Option<&'a RecordPath>| match name {
+        Some(name) => read(name).map(Some),
+        None => Some(None),
+    };
+    Some([read(item.kind.destination())?, read(item.kind.onward())?])
 }
 
 /// Whether the thing really wears the name its kind must wear.
@@ -482,11 +505,9 @@ fn name_matches_kind(kind: &ItemKind, name: Option<String>) -> bool {
         ItemKind::FileAside { .. }
         | ItemKind::DisplacedFile { .. }
         | ItemKind::DirOverwriteAside { .. }
+        | ItemKind::VolumeAside { .. }
         | ItemKind::HeldForFolder { .. } => name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER),
-        ItemKind::VolumeAside { .. } => {
-            name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER)
-                || name.starts_with(cmdr_fs::staging::BULK_RENAME_TEMP_PREFIX)
-        }
+        ItemKind::Parked { .. } => cmdr_fs::staging::is_bulk_rename_temp_name(&name),
         ItemKind::StagingDir => cmdr_fs::staging::is_staging_dir_name(&name),
     }
 }
@@ -510,6 +531,8 @@ async fn settle_kind<S: Surface>(
 ) -> Outcome {
     let tell = Tell { host, drive_name };
     match kind {
+        // `parked::settle` answers for it, with both its names. Here nothing may happen to it.
+        ItemKind::Parked { .. } => Outcome::Deferred,
         ItemKind::Temp => surface.remove_temp(path).await.into_outcome(),
         // ❌ Never a removal: from the moment it was recorded the way may have
         // been cleared, and then the temp is the destination's only copy. The
@@ -699,6 +722,8 @@ fn report(tally: &SweepTally) {
 
 #[path = "in_flight_sweep_notices.rs"]
 mod notices;
+#[path = "in_flight_sweep_parked.rs"]
+mod parked;
 #[path = "in_flight_sweep_rescue.rs"]
 mod rescue;
 #[path = "in_flight_sweep_surface.rs"]

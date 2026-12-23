@@ -20,8 +20,8 @@ use crate::host::testing::{FakeVolumes, RecordingEngineEvents};
 use crate::host::{EngineEvents, InstantMutationFact, OperationErrorReport};
 use crate::testing::CollectorEventSink;
 use crate::types::{
-    LeftoversKeptEvent, OperationsChanged, WriteConflictCompareProgressEvent, WriteConflictComparedEvent,
-    WriteProgressEvent,
+    LeftoversKeptEvent, OperationsChanged, RenamedItemBack, WriteConflictCompareProgressEvent,
+    WriteConflictComparedEvent, WriteProgressEvent,
 };
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::store::{open_read_connection, read_operation};
@@ -46,6 +46,7 @@ impl EngineEvents for HeldAtTheEmptyQueue {
     fn volumes_busy_changed(&self, _: Vec<String>) {}
     fn transfer_started(&self, _: &[String]) {}
     fn transfer_finished(&self, _: &[String]) {}
+    fn renamed_item_back(&self, _: RenamedItemBack) {}
     fn leftovers_kept(&self, _: LeftoversKeptEvent) {}
     fn instant_mutation_settled(&self, _: InstantMutationFact) {}
     fn rollback_settled(&self, _: Initiator, _: bool, _: &RollbackReport) {}
@@ -170,6 +171,7 @@ impl EngineEvents for StateAtEveryChange {
     fn volumes_busy_changed(&self, _: Vec<String>) {}
     fn transfer_started(&self, _: &[String]) {}
     fn transfer_finished(&self, _: &[String]) {}
+    fn renamed_item_back(&self, _: RenamedItemBack) {}
     fn leftovers_kept(&self, _: LeftoversKeptEvent) {}
     fn instant_mutation_settled(&self, _: InstantMutationFact) {}
     fn rollback_settled(&self, _: Initiator, _: bool, _: &RollbackReport) {}
