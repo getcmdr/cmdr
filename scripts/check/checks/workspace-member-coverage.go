@@ -101,8 +101,8 @@ var rustScannerJurisdictions = map[string]ScannerJurisdiction{
 		Why:   "narrowed to the same two MTP trees as mtp-dropping-timeout",
 	},
 	"desktop-fixture-lane-coverage": {
-		AppTreeOnly: true,
-		Why:         "the name prefixes it enforces are only how the integration lane selects the APP crate's cells; the lane takes each backend crate by package, so a cell there needs no name and would have no legal fix",
+		Kinds: []MemberKind{KindApp},
+		Why:   "narrowed further to the app and `cmdr-operations` (`fixtureCellRoots`): the name prefixes it enforces are only how the integration lane selects those two crates' cells; the lane takes each backend crate by package, so a cell there needs no name and would have no legal fix",
 	},
 }
 

@@ -412,6 +412,7 @@ var realTreeReadingTests = map[string][]string{
 	"TestCommittedFrameworkVersionsMatchTheBundleFloor":        {"apps/desktop/src-tauri/tauri.macos.conf.json", "scripts/check/checks/macos-framework-versions.json"},
 	"TestDiskImageLaneMatchesTheDiskImageNextestGroup":         {".config/nextest.toml"},
 	"TestFuzzMaxLenMatchesTheWriteSequencesDecoder":            {"crates/cmdr-operations/src/fuzzing/program.rs"},
+	"TestFixtureLaneCoverageStandsOverTheEnginesSuites":        {"crates/cmdr-operations/tests/backend_suites", "apps/desktop/src-tauri/src"},
 	"TestEveryCheckGetsItsOwnRunnerSources":                    {"scripts/check/checks/registry.go"},
 	"TestGatedCheckFiltersCoverTheirChecks":                    {".github/workflows/ci.yml", "scripts/check/checks"},
 	"TestLaneCheckInputsFlagAMissingCheckInput":                {".github/workflows", "scripts/check/checks"},

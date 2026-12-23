@@ -29,14 +29,6 @@
       "lines": 1216,
       "reason": "TODO: split by concern: the hidden-share listing cells (smb2 0.43.3 `include_hidden`) can move to a sibling `share_list_volume_hidden_test.rs` beside the existing listing, sign-in, and refresh cells"
     },
-    "apps/desktop/src-tauri/src/operations_host/backend_suites/copy_concurrency_bench.rs": {
-      "lines": 823,
-      "reason": "This is one `#[ignore]`d measurement harness with a single entry point, `concurrency_bench_sweep_window_against_wall_clock`, and the file-length check gives it the 800-line source budget only because its name ends in `_bench.rs` rather than `_tests.rs`. About 90 lines are the runbook module doc (how to run it against Docker or the NAS, the nine environment knobs, and why the numbers are shaped the way they are), and about 100 more are the `Volume` trait boilerplate for `FixedConcurrencySource`, the wrapper that sweeps the window by reporting a fixed `max_concurrent_ops`. The rest is fixtures nothing else uses (`Corpus`, `build_corpus`, `Shape`, `DestMode`, `bench_content`, `timed_copy`, `connect_target`, `serial_precheck_floor`, `median`), so splitting would scatter them for no reader's benefit."
-    },
-    "apps/desktop/src-tauri/src/operations_host/backend_suites/network_transfer_test_support.rs": {
-      "lines": 834,
-      "reason": "Test support that the file-length check budgets as source only because its name ends in `_test_support.rs`: the backend-blind transfer scenarios every network backend runs, plus the one copy driver they share (`RunningCopy`, `start_copy` / `run_copy` and their `_on` twins for a cell on an engine of its own). The scenarios and the driver change together, and the cells in the backend files reach both. TODO: move the copy driver (`RunningCopy` and the start/run functions) into its own `network_copy_driver_test_support.rs` if the scenarios grow further."
-    },
     "apps/desktop/src-tauri/src/redact/tests.rs": {
       "lines": 1215,
       "reason": "TODO: move the Windows-path and mount-owner case tables into `redact/path_tests.rs` beside `prose_tests.rs`; the file crossed 1,200 when its fixture names became the longer obviously-fake ones (`test_user_N`, `testshare`) and rustfmt wrapped the case tuples"

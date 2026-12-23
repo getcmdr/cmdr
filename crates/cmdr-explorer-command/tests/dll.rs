@@ -2,7 +2,7 @@
 //! factory, clicked with real shell items, and unloaded once it says it may be. A stand-in
 //! `Cmdr.exe` beside it writes down what it was started with.
 
-#![cfg(target_os = "windows")]
+#![cfg(target_os = "windows")] // It loads the DLL Explorer loads, which only Windows builds.
 #![allow(
     clippy::unwrap_used,
     reason = "every helper here runs inside a test, where a panic is the failure"
