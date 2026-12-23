@@ -419,7 +419,9 @@ The per-kind record points:
   and convert with `try_from`, never a saturating `as` cast. Journal nanoseconds and every undo reports drift and
   refuses, silently disabling undo; journal `None` and identity rests on size alone, so a same-size replacement file
   gets renamed back in place of the original. A remote fingerprint already holds seconds and passes through untouched; a
-  backend that reports no mtime records `None` and falls back to the size-only check.
+  backend that reports no mtime records `None` and falls back to the size-only check. ❗ A folder's row says `dir`
+  (`recorder.rs::entry_type_of`): it has no size or mtime, so recorded as a file it was `UnverifiablePrecondition` and
+  undo left every renamed folder under its new name.
 - **tag** — not an engine op: the app's tag writers collect what they changed and journal it as one `tag` op through
   `OperationLog::journal_open` once the action ends (§ "A tag write restores the exact prior value").
 - **compress** (`archive_edit`) — spawns directly (not through `start_write_operation`), so `copy_into.rs`'s deferred
@@ -986,8 +988,8 @@ change left as it was journals nothing.
   by whether its owner can enter it (`crates/cmdr-operations/src/attributes/DETAILS.md` § "Access order"), journaling
   each item right after its write, so `seq` is write order. The undo streams `seq DESC`, which gives a revoked folder
   its access back before its contents and takes a granted one's away after them. ❗ So this kind's folder rows stay in
-  the stream: every other kind holds folders back for a deepest-first sweep after the files (§ "Streaming + ordering"),
-  which here would restore a `000` folder AFTER the items it locks away, skipping each as `Failed`.
+  the stream: most kinds hold folders back for a deepest-first sweep after the files (§ "Streaming + ordering"), which
+  here would restore a `000` folder AFTER the items it locks away, skipping each as `Failed`.
   `action_table.rs::sweeps_folders_last` decides it per kind, exhaustively. No kind-specific sort: the journal's order
   IS the plan.
 - **No redo.** Its inverse is an `attributes` op whose rows hold the values swapped (what it wrote over what it found),
@@ -1077,9 +1079,17 @@ leaves are excluded (they're for search, never reversal). Removal happens in two
 a dir removes only once its contents are gone, and pure `seq DESC` would hit a deep dir before the files it holds. Dirs
 are a small fraction of an op (interning shares them), so buffering just the dir rows stays bounded. An `attributes`
 op's folder rows stay in the `seq DESC` stream instead (`sweeps_folders_last`, § "An attributes change restores the
-exact prior state"). The sweep waits for the LAST page, never per page. Pinned by
-`crates/cmdr-operations/src/rollback/planner_tests/dir_sweep_tests.rs` (folder rows streamed before every file, shallow
-first, a file inside on the second page).
+exact prior state"), and so do a `rename`'s: each row is one hop of a whole item, and names that depend on each other
+(`a → b, b → c`, a swap's hops) are free again only in the exact reverse of the order they ran.
+
+❗ **A move sweeps a folder early when it stands on a name an item goes back to** (`folder_sweep.rs`,
+`HeldFolders::in_the_way_of`). A batch of renames on a volume that copies is ONE move whose names can chain, so `b`
+going home from `c` finds the folder `a` landed as still on `b`. The topmost folder the op made at or above the item's
+original place goes first, with everything held under it: the rows stream newest first, so its contents are through
+already. Held to the end instead, a file's old name stayed taken by an empty folder, and the undo left the rest of the
+chain under its new names. Pinned by `crates/cmdr-operations/src/rename/batch_order_tests.rs`. The sweep waits for the
+LAST page, never per page. Pinned by `crates/cmdr-operations/src/rollback/planner_tests/dir_sweep_tests.rs` (folder rows
+streamed before every file, shallow first, a file inside on the second page).
 
 A trashed or same-FS-moved folder is ONE DIR `rollback_unit`, so it's reversed in the sweep too, and a big trash can put
 100,000 of them there. So the sweep owes each item what the file loop does: it parks on a pause BEFORE the item is

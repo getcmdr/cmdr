@@ -425,10 +425,9 @@ pub async fn execute_rollback_with_selection(
     // the DIRECTORY rows deepest-first — a dir can only be removed once its
     // contents are gone, and pure `seq DESC` puts deep dirs (highest seq) before
     // the files they hold. Dirs are a small fraction of an op (interning shares
-    // them), so buffering just the dir rows stays bounded. An attributes change
-    // keeps its folders in the stream: its `seq` is access order
-    // (`sweeps_folders_last`).
-    let mut deferred_dirs: Vec<RollbackUnit> = Vec::new();
+    // them), so buffering just the dir rows stays bounded. An attributes change and
+    // a rename keep their folders in the stream (`sweeps_folders_last`).
+    let mut held_folders = HeldFolders::of(original.kind);
     // Each unit lands on its volumes' live roots HERE, once, before anything reads it: the
     // progress line, the skip report, the inverse op's journal rows, and the act all name the
     // same place (`rollback/live_roots.rs`).
@@ -436,6 +435,14 @@ pub async fn execute_rollback_with_selection(
     let packed = PackedOriginals {
         writer,
         op_id: &original.op_id,
+    };
+    let sweep = FolderSweep {
+        volumes,
+        writer,
+        original,
+        inverse_op_id,
+        runner,
+        packed,
     };
     let mut before = i64::MAX;
     'pages: loop {
@@ -494,8 +501,17 @@ pub async fn execute_rollback_with_selection(
                 break 'pages;
             }
             if unit.entry_type == EntryType::Dir && sweeps_folders_last(original.kind) {
-                deferred_dirs.push(unit);
+                held_folders.hold(unit);
                 continue;
+            }
+            // A folder this move made may stand on the very name `unit` goes back to
+            // (`a → b, b → c`): it's empty by now, so it goes first.
+            if sweep
+                .run(&held_folders.in_the_way_of(&unit), &mut stand, &mut acc)
+                .await
+            {
+                canceled = true;
+                break 'pages;
             }
             // E2E-only pacing, answered by the runner. In production it answers
             // `None` and nothing else happens. Under E2E it opens a known window per
@@ -541,46 +557,11 @@ pub async fn execute_rollback_with_selection(
         acc.flush(writer, inverse_op_id, &original.operation_id());
     }
 
-    // Phase two: the buffered directory rows, deepest path first (so a child dir is
+    // Phase two: the folder rows still held, deepest path first (so a child dir is
     // removed before its parent). Skipped entirely if the run was canceled or a page
-    // failed to read (the unread files may still sit inside these dirs). A trashed or
-    // moved folder is a unit here too (a big trash can put 100,000 of them in this
-    // sweep), so the sweep parks on a pause BEFORE each item is verified, as the file
-    // loop does, polls the stop, and credits each folder unit on the bar. It flushes
-    // every `ROLLBACK_PAGE` units, as the file loop does per page: a sweep dropped
-    // mid-way (pause, then quit) must leave what it put back durable, or the next
-    // launch's reconcile reads "nothing came back" and resets the op to rollbackable.
+    // failed to read (the unread files may still sit inside these dirs).
     if !canceled && !read_failed {
-        deferred_dirs.sort_by_key(|u| std::cmp::Reverse(stored_depth(&u.source_path)));
-        for (swept, unit) in deferred_dirs.iter().enumerate() {
-            if swept > 0 && swept % ROLLBACK_PAGE as usize == 0 {
-                acc.flush(writer, inverse_op_id, &original.operation_id());
-            }
-            if runner.should_stop() {
-                canceled = true;
-                break;
-            }
-            runner.wait_while_paused().await;
-            if runner.should_stop() {
-                canceled = true;
-                break;
-            }
-            let credits = credits_progress(original.kind, unit);
-            if credits {
-                stand.announce(runner, Some(unit));
-            }
-            let result = reverse_item(volumes, runner, original.kind, unit, packed).await;
-            // As in the file loop: a skip that coincides with a stop IS the stop, so it
-            // records nothing (no held-back folder with a stored reason).
-            if matches!(result, ItemResult::Skipped(_)) && runner.should_stop() {
-                canceled = true;
-                break;
-            }
-            if credits {
-                stand.credit(unit);
-            }
-            acc.record(unit, result);
-        }
+        canceled = sweep.run(&held_folders.rest(), &mut stand, &mut acc).await;
     }
     acc.flush(writer, inverse_op_id, &original.operation_id());
     // The frame that lands on the total (or wherever a stop left it), so a bar that
@@ -695,6 +676,7 @@ fn credits_progress<P: PartialEq>(kind: OpKind, unit: &RollbackUnit<P>) -> bool 
 pub(crate) mod action_table;
 mod attributes;
 mod bookkeeping;
+mod folder_sweep;
 mod gate;
 mod inverse;
 mod live_roots;
@@ -711,6 +693,7 @@ use action_table::inverse_action;
 use action_table::{InverseAction, item_action, sweeps_folders_last};
 use attributes::restore_attributes;
 use bookkeeping::{InverseTotals, RunAcc, finalize_inverse, inverse_planned_item_count};
+use folder_sweep::{FolderSweep, HeldFolders};
 pub use gate::{
     InversePlan, InverseSummary, check_rollbackable, rollback_operation, rollback_operation_with_selection,
 };
@@ -726,7 +709,7 @@ use self_collision::is_self_collision;
 use self_collision::{SelfCollision, SpellingTwin, classify_self_collision, listing_confirms_twin};
 pub use skips::{SkipBreakdown, SkipTally};
 use tags::restore_tags;
-use target::{removal_target, stored_depth, vanished_item};
+use target::{removal_target, vanished_item};
 
 // The end-to-end cells drive the write engine's real executor, so they live
 // beside it: `crates/cmdr-operations/src/rollback/planner_tests/`.

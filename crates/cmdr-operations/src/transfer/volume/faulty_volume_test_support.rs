@@ -288,6 +288,9 @@ impl<V: Volume + 'static> Volume for FaultyVolume<V> {
         // The server's own answers, so a copy over a wrapped one-step replace or
         // server-side copy takes the route the inner volume offers.
         supports_atomic_replace_rename, supports_copy_within, copy_within, may_copy_on_server_from,
+        // So a move over a wrapped object store copies then deletes, as it does unwrapped. Its
+        // batched `delete_files` stays the trait's loop over `delete`, where the fault is.
+        rename_work, renames_can_copy,
     );
 
     fn read_link_target<'a>(

@@ -58,19 +58,22 @@ pub(crate) fn has_inverse(kind: OpKind, entry_type: EntryType, created_in_place:
 /// was written after them, one that granted it before), so the reversal's `seq DESC` is
 /// access-safe as it stands, and holding a folder back would restore a revoked folder AFTER
 /// the items it locks away (`DETAILS.md` § "An attributes change restores the exact prior
-/// state"). Exhaustive, so a new kind decides.
+/// state").
+///
+/// ❗ So is a rename: each row is one hop of a whole item, in the order the hops ran, and only
+/// the exact reverse of that order finds each name free (`a → b, b → c` with `b` a file and `a`
+/// a folder; every hop of a swap). Exhaustive, so a new kind decides.
 pub(super) fn sweeps_folders_last(kind: OpKind) -> bool {
     match kind {
         OpKind::Copy
         | OpKind::Move
         | OpKind::Delete
         | OpKind::Trash
-        | OpKind::Rename
         | OpKind::CreateFolder
         | OpKind::CreateFile
         | OpKind::ArchiveEdit
         | OpKind::Tag => true,
-        OpKind::Attributes => false,
+        OpKind::Rename | OpKind::Attributes => false,
     }
 }
 

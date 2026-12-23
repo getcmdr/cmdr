@@ -679,7 +679,7 @@ async fn a_chain_of_folders_and_files_in_a_batch_as_a_move_lands_every_link() {
 }
 
 /// A reviewed row on a volume, bound to what `from` is right now.
-async fn remote_row(volume: &dyn Volume, id: &str, from: &str, to: &str) -> BulkRenameRow {
+pub(super) async fn remote_row(volume: &dyn Volume, id: &str, from: &str, to: &str) -> BulkRenameRow {
     let source = crate::testing::app_path_of(Path::new(from));
     BulkRenameRow {
         row_id: id.to_string(),
@@ -692,7 +692,7 @@ async fn remote_row(volume: &dyn Volume, id: &str, from: &str, to: &str) -> Bulk
 }
 
 /// The names in `folder`, sorted.
-async fn names_in(volume: &dyn Volume, folder: &str) -> Vec<String> {
+pub(super) async fn names_in(volume: &dyn Volume, folder: &str) -> Vec<String> {
     let folder = AppPath::from_normalized(folder).expect("canonical");
     let mut names: Vec<String> = volume
         .list_directory(folder, None)
