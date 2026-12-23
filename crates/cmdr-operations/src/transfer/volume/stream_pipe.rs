@@ -679,13 +679,20 @@ impl FileRun<'_> {
             after_landing,
         } = landing;
         set_task_phase(TaskPhase::Finalizing);
-        // A give-up looks at the destination once more, and one that still
-        // doesn't answer must not hold up a Cancel or the job's end. Dropped at
-        // its limit, the landing stays recorded for the volume's next arrival.
-        let last_look = self.state.cleanup_policy.inline_budget;
+        // One last look, which a server that still doesn't answer must not turn
+        // into a wait. Dropped at the limit, the landing stays recorded for the
+        // volume's next arrival. A phone's or a disk's look runs to its end.
         let unanswered = cut_off.error().clone();
-        let given_up = crate::rt::time::timeout(last_look, cut_off.give_up(self.dest_volume)).await;
-        match given_up.unwrap_or_else(|_| Err(unanswered.into())) {
+        let last_look = cut_off.give_up(self.dest_volume);
+        let given_up = if self.budget.is_waiting() {
+            let limit = self.state.cleanup_policy.inline_budget;
+            crate::rt::time::timeout(limit, last_look)
+                .await
+                .unwrap_or_else(|_| Err(unanswered.into()))
+        } else {
+            last_look.await
+        };
+        match given_up {
             Ok(()) => ControlFlow::Break(Ok(self
                 .landed(
                     PipedFile::unreported(bytes, self.source_modified),
@@ -755,9 +762,7 @@ impl FileRun<'_> {
         let would_have_run_again = error.transport_fault().is_some()
             || matches!(error, VolumeError::LengthRequired(_)) && !self.measures_first;
         if would_have_run_again && self.state.work_stopped() {
-            return ControlFlow::Break(
-                Err(VolumeError::Cancelled("Operation cancelled by user".into())).at_destination(dest_path),
-            );
+            return ControlFlow::Break(Err(volume_outage::cancelled()).at_destination(dest_path));
         }
         let runs_again = self.budget.runs_again();
         if runs_again > 0 {
