@@ -32,7 +32,7 @@ use super::snapshot::readiness_snapshot;
 use super::spend;
 use super::{Inbox, InboxRow, InboxSummary, PrepareOutcome, PrepareParams, persist, prepare_wake};
 use crate::agent::chat::budget;
-use crate::agent::chat::runtime::day_for;
+use crate::agent::chat::runtime::{day_for, read_cmdr_md_unattended};
 use crate::agent::chat::session::{
     AgentSlot, chat_memory_tokens, local_offset, resolve_agent_llm, resolve_prompt_budget_for,
     resolve_wake_call_settings,
@@ -551,8 +551,15 @@ impl WakeLoop {
                 return None;
             }
         };
+        // The person's own rules, read fresh for each turn. Nobody watches this one, so it doesn't run
+        // without rules that are there and can't be read: a wake keeps its rows and tries again later.
+        let Ok(cmdr_md) = read_cmdr_md_unattended() else {
+            log::warn!(target: LOG_TARGET, "a turn of Cmdr's own came due and CMDR.md can't be read, so it isn't running");
+            return None;
+        };
         let chat_memory_tokens = chat_memory_tokens(&self.app, provider, &model).unwrap_or(prompt_budget);
         Some(PendingSlot {
+            cmdr_md,
             llm,
             provider,
             model,
@@ -572,6 +579,7 @@ struct PendingSlot {
     prompt_budget: usize,
     chat_memory_tokens: usize,
     call: crate::agent::llm::CallSettings,
+    cmdr_md: Option<String>,
 }
 
 impl PendingSlot {
@@ -583,6 +591,7 @@ impl PendingSlot {
             prompt_budget: self.prompt_budget,
             chat_memory_tokens: self.chat_memory_tokens,
             call: self.call,
+            cmdr_md: self.cmdr_md,
         }
     }
 }

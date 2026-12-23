@@ -41,6 +41,9 @@ pub(super) struct ResolvedSlot {
     pub prompt_budget: usize,
     pub chat_memory_tokens: usize,
     pub call: crate::agent::llm::CallSettings,
+    /// The person's own rules (`CMDR.md`). Read with the slot, so rules Cmdr can't read stop the
+    /// turn before its thread opens.
+    pub cmdr_md: Option<String>,
 }
 
 /// The two kinds of turn this thread runs, and everything that differs between them.
@@ -206,6 +209,7 @@ async fn run(app: AppHandle, slot: ResolvedSlot, turn: &BackgroundTurn) -> WakeC
     let memory = crate::agent::memory::read_for_turn(&app, slot.prompt_budget);
     let params = RunWakeParams {
         memory: &memory,
+        cmdr_md: slot.cmdr_md.as_deref(),
         now_secs: crate::agent::chat::runtime::now_secs(),
         envelope: &envelope,
         tools: &tools,

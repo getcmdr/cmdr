@@ -1,11 +1,13 @@
 //! Where `CMDR.md` comes from, and how much of it a turn carries.
 //!
 //! `CMDR.md` is the user's own standing instructions to the agent, read into the stable prefix of
-//! every turn. Two things are decided here: which copy of the file an app instance reads, and how
+//! every turn, one Cmdr starts included. Two things are decided here: which copy of the file an app instance reads, and how
 //! much of it the prompt is willing to pay for.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 /// The most of `CMDR.md` that is ever read off disk, as a guard on the read itself.
 ///
@@ -21,14 +23,66 @@ const MAX_CMDR_MD_BYTES: usize = 64 * 1024;
 /// it as the whole of what the user asked for.
 const TRUNCATION_NOTE: &str = "\n\n[Cut off here: CMDR.md is larger than the 64 KiB Cmdr reads.]";
 
-/// Read the user's `CMDR.md` for the stable prefix. Absent, empty, unreadable, or not text →
-/// `None`, and the prefix is then just the system prompt.
-pub(super) fn read_cmdr_md() -> Option<String> {
-    let path = cmdr_md_path(
+/// The user has a `CMDR.md` and Cmdr can't read it: no permission, not a file, not text, or a
+/// link to somewhere that isn't there now. So there are rules, and nobody knows what they say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct UnreadableCmdrMd;
+
+/// Read the user's `CMDR.md` for the stable prefix, fresh each time. `Ok(None)`: absent or empty,
+/// so there are no rules and the prefix is the system prompt alone.
+///
+/// What [`UnreadableCmdrMd`] means is the caller's: a turn the user started runs without the rules,
+/// since the user is there to see what it does, and a turn Cmdr starts doesn't run
+/// (`agent/wake/DETAILS.md` § The person's own rules).
+pub(crate) fn read_cmdr_md() -> Result<Option<String>, UnreadableCmdrMd> {
+    let Some(path) = cmdr_md_path(
         std::env::var("CMDR_DATA_DIR").ok().as_deref(),
         dirs::home_dir().as_deref(),
-    )?;
+    ) else {
+        return Ok(None);
+    };
     read_at(&path)
+}
+
+/// How long a turn Cmdr starts waits for [`read_cmdr_md`]: long past what a file in home takes.
+const UNATTENDED_READ_BUDGET: Duration = Duration::from_secs(2);
+
+/// [`read_cmdr_md`] for a turn Cmdr starts, off the calling thread and bounded, since the wake loop
+/// asks and a link can lead to a drive that stopped answering. No answer in time is unreadable.
+pub(crate) fn read_cmdr_md_unattended() -> Result<Option<String>, UnreadableCmdrMd> {
+    /// Whether an earlier read is still out, so a dead drive holds one thread, not one per wake.
+    static STILL_OUT: AtomicBool = AtomicBool::new(false);
+    if STILL_OUT.swap(true, Ordering::AcqRel) {
+        return Err(UnreadableCmdrMd);
+    }
+    /// Clears [`STILL_OUT`] when the read ends, or never started.
+    struct Reading;
+    impl Drop for Reading {
+        fn drop(&mut self) {
+            STILL_OUT.store(false, Ordering::Release);
+        }
+    }
+    let reading = Reading;
+    within(UNATTENDED_READ_BUDGET, move || {
+        let _reading = reading;
+        read_cmdr_md()
+    })
+}
+
+/// `read`'s answer if it comes within `budget`, on a thread of its own.
+fn within(
+    budget: Duration,
+    read: impl FnOnce() -> Result<Option<String>, UnreadableCmdrMd> + Send + 'static,
+) -> Result<Option<String>, UnreadableCmdrMd> {
+    let (answer, answered) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("agent-cmdr-md".to_string())
+        .spawn(move || {
+            // The caller may have stopped waiting, and then nobody needs the answer.
+            let _ = answer.send(read());
+        })
+        .map_err(|_| UnreadableCmdrMd)?;
+    answered.recv_timeout(budget).unwrap_or(Err(UnreadableCmdrMd))
 }
 
 /// Which `CMDR.md` this instance reads: the one in an isolated data dir when there is one, else
@@ -47,12 +101,23 @@ fn cmdr_md_path(data_dir_env: Option<&str>, home: Option<&Path>) -> Option<PathB
     }
 }
 
-/// The file at `path`, capped, or `None` when there is nothing worth prefixing a turn with.
-fn read_at(path: &Path) -> Option<String> {
-    let file = std::fs::File::open(path).ok()?;
+/// The file at `path`, capped, or `Ok(None)` when there is nothing worth prefixing a turn with.
+fn read_at(path: &Path) -> Result<Option<String>, UnreadableCmdrMd> {
+    let unreadable = |error: std::io::Error| {
+        log::warn!(target: "agent::chat", "CMDR.md is there but can't be read: {}", error.kind());
+        UnreadableCmdrMd
+    };
     let mut bytes = Vec::new();
     // One byte past the cap, so a file sitting exactly on it isn't reported as cut.
-    file.take(MAX_CMDR_MD_BYTES as u64 + 1).read_to_end(&mut bytes).ok()?;
+    match std::fs::File::open(path).and_then(|file| file.take(MAX_CMDR_MD_BYTES as u64 + 1).read_to_end(&mut bytes)) {
+        Ok(_) => {}
+        // Nothing by that name, not even a link that leads nowhere (a dotfiles folder on a drive
+        // that isn't connected).
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound && path.symlink_metadata().is_err() => {
+            return Ok(None);
+        }
+        Err(error) => return Err(unreadable(error)),
+    }
 
     let over_cap = bytes.len() > MAX_CMDR_MD_BYTES;
     if over_cap {
@@ -72,21 +137,21 @@ fn read_at(path: &Path) -> Option<String> {
             let valid = error.utf8_error().valid_up_to();
             let mut bytes = error.into_bytes();
             bytes.truncate(valid);
-            String::from_utf8(bytes).ok()?
+            String::from_utf8(bytes).map_err(|_| UnreadableCmdrMd)?
         }
         Err(_) => {
             log::warn!(target: "agent::chat", "CMDR.md is not UTF-8 text, so no turn will carry it");
-            return None;
+            return Err(UnreadableCmdrMd);
         }
     };
 
     if text.trim().is_empty() {
-        return None;
+        return Ok(None);
     }
     if over_cap {
         text.push_str(TRUNCATION_NOTE);
     }
-    Some(text)
+    Ok(Some(text))
 }
 
 #[cfg(test)]
@@ -132,7 +197,7 @@ mod tests {
     fn a_missing_file_reads_as_absent() {
         let dir = tempfile::tempdir().expect("temp dir");
 
-        assert_eq!(read_at(&dir.path().join("CMDR.md")), None);
+        assert_eq!(read_at(&dir.path().join("CMDR.md")), Ok(None));
     }
 
     #[test]
@@ -141,7 +206,66 @@ mod tests {
         let path = dir.path().join("CMDR.md");
         std::fs::write(&path, "   \n\n\t").expect("write");
 
-        assert_eq!(read_at(&path), None);
+        assert_eq!(read_at(&path), Ok(None));
+    }
+
+    /// Rules that are there and can't be read are never "no rules": a turn nobody watches doesn't run
+    /// on that answer.
+    #[test]
+    fn a_file_that_isnt_text_and_a_folder_in_its_place_are_unreadable() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let not_text = dir.path().join("CMDR.md");
+        std::fs::write(&not_text, [0xff, 0xfe, 0x00, 0x41]).expect("write");
+        assert_eq!(read_at(&not_text), Err(UnreadableCmdrMd));
+
+        let folder = dir.path().join("folder");
+        std::fs::create_dir(&folder).expect("make a folder");
+        assert_eq!(read_at(&folder), Err(UnreadableCmdrMd));
+    }
+
+    /// A dotfiles folder on a drive that isn't connected leaves a link that leads nowhere.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_that_leads_nowhere_is_unreadable_rather_than_absent() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let link = dir.path().join("CMDR.md");
+        std::os::unix::fs::symlink(dir.path().join("gone/CMDR.md"), &link).expect("link");
+
+        assert_eq!(read_at(&link), Err(UnreadableCmdrMd));
+    }
+
+    /// A read on a drive that stopped answering never comes back, and the wake loop has to go on.
+    #[test]
+    fn a_read_that_never_answers_is_unreadable_in_bounded_time() {
+        let (_held, blocked) = std::sync::mpsc::channel::<()>();
+        let started = std::time::Instant::now();
+
+        let read = within(Duration::from_millis(20), move || {
+            let _ = blocked.recv();
+            Ok(None)
+        });
+
+        assert_eq!(read, Err(UnreadableCmdrMd));
+        assert!(started.elapsed() < Duration::from_secs(5), "it waited for the read");
+        assert_eq!(
+            within(Duration::from_secs(5), || Ok(Some("Be brief.".to_string()))),
+            Ok(Some("Be brief.".to_string()))
+        );
+    }
+
+    /// Every turn reads the file again, so an edit between two wakes holds from the next one.
+    #[test]
+    fn an_edit_or_a_removal_holds_from_the_next_read() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = dir.path().join("CMDR.md");
+        std::fs::write(&path, "Never touch ~/Work.").expect("write");
+        assert_eq!(read_at(&path), Ok(Some("Never touch ~/Work.".to_string())));
+
+        std::fs::write(&path, "Never touch ~/Play.").expect("write again");
+        assert_eq!(read_at(&path), Ok(Some("Never touch ~/Play.".to_string())));
+
+        std::fs::remove_file(&path).expect("remove");
+        assert_eq!(read_at(&path), Ok(None));
     }
 
     #[test]
@@ -150,7 +274,7 @@ mod tests {
         let path = dir.path().join("CMDR.md");
         std::fs::write(&path, "Call me David.").expect("write");
 
-        assert_eq!(read_at(&path).as_deref(), Some("Call me David."));
+        assert_eq!(read_at(&path), Ok(Some("Call me David.".to_string())));
     }
 
     /// The prefix is never elided, so every byte of this file is paid for on every turn, forever.
@@ -162,7 +286,7 @@ mod tests {
         let path = dir.path().join("CMDR.md");
         std::fs::write(&path, "x".repeat(MAX_CMDR_MD_BYTES + 5_000)).expect("write");
 
-        let read = read_at(&path).expect("something is there");
+        let read = read_at(&path).expect("readable").expect("something is there");
 
         assert!(
             read.len() <= MAX_CMDR_MD_BYTES + TRUNCATION_NOTE.len(),
@@ -179,7 +303,7 @@ mod tests {
         let path = dir.path().join("CMDR.md");
         std::fs::write(&path, "y".repeat(MAX_CMDR_MD_BYTES * 2)).expect("write");
 
-        let read = read_at(&path).expect("something is there");
+        let read = read_at(&path).expect("readable").expect("something is there");
 
         assert!(read.ends_with(TRUNCATION_NOTE), "no truncation note in {read:.80}");
     }
@@ -194,7 +318,9 @@ mod tests {
         // Three bytes each, so the cut lands mid-character unless the cap divides by three.
         std::fs::write(&path, "\u{2603}".repeat(MAX_CMDR_MD_BYTES)).expect("write");
 
-        let read = read_at(&path).expect("a snowman-only file is still a file");
+        let read = read_at(&path)
+            .expect("readable")
+            .expect("a snowman-only file is still a file");
 
         assert!(read.starts_with('\u{2603}'), "the head survives the cut");
         assert!(read.ends_with(TRUNCATION_NOTE));
