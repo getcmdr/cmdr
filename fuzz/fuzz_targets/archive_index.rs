@@ -182,7 +182,7 @@ libfuzzer_sys::fuzz_target!(
         }
         // A format read out of order (a zip) has no one-pass extract: it's empty.
         let mut extract = index.open_subtree_extract("", source, password, runtime.handle());
-        for _ in 0..FILES_EXTRACTED {
+        for _ in 0..if is_tar { FILES_EXTRACTED } else { FILES_READ } {
             let Ok(Some(member)) = extract.next_member().await else {
                 break;
             };
