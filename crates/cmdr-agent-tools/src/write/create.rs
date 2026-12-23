@@ -20,7 +20,7 @@ use serde_json::Value;
 use super::intent::{ReversibilityView, plan};
 use super::place::{PlacedMiss, Side, app_path, place, volume_facts, volume_id_of};
 use crate::ctx::{CallCtx, ToolAnswer, WriteIntent};
-use crate::host::{Host, WriteTargetRefusal};
+use crate::host::{Credited, Host, WriteTargetRefusal};
 use crate::json::{self, wire};
 use crate::path_fields::WriteTargetText;
 use crate::place::{Location, LocationInput};
@@ -321,6 +321,7 @@ async fn create(
     }
 
     let operation_id = cmdr_operation_log::new_operation_id();
+    let _credited = Credited::to(host, call, &operation_id);
     let made = run_engine(
         engine,
         kind,
@@ -342,13 +343,16 @@ async fn create(
             operation_id: operation_id.as_str().to_string(),
             reversibility: intent.reversibility,
         },
-        CreateOutcome::ArchiveEditStarted(edit_operation_id) => CreateAnswer::Started {
-            kind,
-            parent: parent_place,
-            name,
-            operation_id: edit_operation_id,
-            reversibility: intent.reversibility,
-        },
+        CreateOutcome::ArchiveEditStarted(edit_operation_id) => {
+            Credited::started(host, call, &edit_operation_id);
+            CreateAnswer::Started {
+                kind,
+                parent: parent_place,
+                name,
+                operation_id: edit_operation_id,
+                reversibility: intent.reversibility,
+            }
+        }
     })
 }
 

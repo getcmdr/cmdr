@@ -20,6 +20,8 @@ mod carried;
 mod compress;
 mod copy;
 mod create;
+#[cfg(test)]
+mod credit_tests;
 mod extract;
 mod gate;
 #[cfg(test)]

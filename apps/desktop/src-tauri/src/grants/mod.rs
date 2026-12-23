@@ -40,6 +40,6 @@ impl AgentCall {
 
     /// What attribution carries for this call.
     pub(crate) fn agent_ref(&self) -> AgentRef {
-        self.label.agent_ref(self.id)
+        self.label.agent_ref(&self.key)
     }
 }

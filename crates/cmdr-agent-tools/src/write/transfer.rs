@@ -51,7 +51,7 @@ use super::transfer_answer::{Meets, TransferAnswer, shape};
 use super::transfer_kind::TransferKind;
 use super::transfer_refusal::{SourceState, TransferRefusal};
 use crate::ctx::{CallCtx, Caution, Consent, ToolAnswer, ToolFailure, WriteIntent};
-use crate::host::{ContentGate, Host, WriteTargetRefusal};
+use crate::host::{ContentGate, Credited, Host, WriteTargetRefusal};
 use crate::json::{decode_request, failure_for};
 use crate::path_fields::{WriteSourceText, WriteTargetText};
 use crate::place::{Location, LocationInput, VolumeFacts};
@@ -742,6 +742,7 @@ pub(super) async fn start_up_to(
         }
     }
     .map_err(|error| Failure::Tool(TransferRefusal::EngineRefused { error: Box::new(error) }))?;
+    Credited::started(host, call, &started.operation_id);
     Ok(TransferAnswer::Started {
         kind,
         operation_id: started.operation_id,

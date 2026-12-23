@@ -36,7 +36,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::ctx::{CallCtx, Caution, Consent, ToolAnswer, ToolFailure};
-use crate::host::{Host, WriteTargetRefusal};
+use crate::host::{Credited, Host, WriteTargetRefusal};
 use crate::json::{self, decode_request, failure_for, wire};
 use crate::shown::shown;
 use crate::tool::{Failure, Tool, WireRefusal};
@@ -371,7 +371,8 @@ fn restore_targets(db: &std::path::Path, operation_id: &str) -> Result<Option<Ve
 /// May this call roll `plan` back? A person's yes to THIS operation and to the protected ground its
 /// restores land in, or nobody to ask (the debug door in a build that honors direct mode), no
 /// agent identified, the operation the caller's own kind's, and no protected ground to name.
-/// Socket agents always need a person until the journal records which agent started what.
+/// An identified agent always needs a person, also for its own operation: the journal says which
+/// agent started it (`OperationRow::agent`), and undoing it unasked comes with a grant.
 fn permitted(call: &CallCtx, plan: &RollbackPlan) -> Result<(), Failure<RollbackToolRefusal>> {
     let needs_person = || {
         Failure::Tool(RollbackToolRefusal::NeedsPerson {
@@ -431,9 +432,12 @@ impl Tool for RollbackOperation {
             .operation_sink()
             .ok_or(Failure::Unavailable("operationSink"))?;
         let (id, initiator) = (OperationId::from_wire(&plan.operation_id), call.initiator);
-        let mut undo = host
-            .runtime()
-            .spawn(async move { engine.undo_operations(&[id], initiator, sink).await });
+        let mut credit = Credited::later(host, call);
+        let mut undo = host.runtime().spawn(async move {
+            engine
+                .undo_operations_announced(&[id], initiator, sink, &mut credit)
+                .await
+        });
         let deadline = rt::time::now() + WAIT;
         let report = tokio::select! {
             biased;
