@@ -28507,16 +28507,37 @@ export type ToolPreviewRow = {
   line: number | null
   // A `find` hit's text, or a photo's recognized text.
   snippet: string | null
-  // Why this path came back without an answer.
+  /**
+   *  The entries of an archive whose names matched, as paths inside it. Whoever made the
+   *  archive wrote them, so they're text to read, ❌ never a place to go.
+   */
+  matches: string[]
+  // Why this path came back without an answer, or that the search in it found nothing.
   status: ToolPreviewRowStatus | null
 }
 
 export type ToolPreviewRowKind = 'file' | 'folder' | 'other'
 
-// A per-path answer that isn't one: `inspect_file`'s statuses and `image_facts`' not-indexed.
+/**
+ *  A per-path answer that isn't one: `inspect_file`'s statuses, with the reason it gives for a
+ *  file it couldn't read, and `image_facts`' not-indexed.
+ */
 export type ToolPreviewRowStatus =
   | 'missing'
+  // It couldn't be read, and there's no more to say about why.
   | 'unreadable'
+  // The system kept Cmdr out of the file.
+  | 'permission'
+  // An archive, or an entry in one, that needs a password.
+  | 'encrypted'
+  // An archive whose data is damaged.
+  | 'corrupt'
+  // An archive in a format Cmdr doesn't read.
+  | 'unsupported'
+  // An archive past what Cmdr spends on reading one. It may be fine.
+  | 'tooLargeToBrowse'
+  // A file inside an archive that's too big to unpack for a look.
+  | 'tooLargeToExtract'
   | 'unreachable'
   | 'unsupportedVolume'
   // Under a mount point with nothing mounted there: the volume isn't connected.
@@ -28524,6 +28545,8 @@ export type ToolPreviewRowStatus =
   | 'notIndexed'
   // The sensitive-content gate kept the file's contents from the assistant.
   | 'protected'
+  // The whole archive was searched, and no entry's name matched.
+  | 'noMatches'
 
 /**
  *  What an expanded tool line shows: the curated preview, plus the raw result pretty-printed for

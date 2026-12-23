@@ -11,7 +11,7 @@ use crate::tools::connect::{ConnectAnswer, ConnectOutcome};
 use crate::tools::read::importance::{ImportantFoldersResult, RankedFolderOut};
 use crate::tools::read::inspect::{
     ArchiveContent, ArchiveEntries, Content, EntryFacts, EntryPage, FileRow, FindHits, FindLine, InspectResult,
-    InspectRow, InspectedFile, NameMatch, NameMatches, TextContent,
+    InspectRow, InspectedFile, NameMatch, NameMatches, TextContent, UnreadableReason,
 };
 use crate::tools::read::pane_listing::{PaneListingEntry, PaneListingResult, PaneListingScope};
 
@@ -107,7 +107,7 @@ pub(super) fn inspect_with_find() -> Value {
             on_root_row(FileRow::Missing { path: u("/gone.txt") }),
             on_root_row(FileRow::Unreadable {
                 path: u("/locked.txt"),
-                reason: crate::tools::read::inspect::UnreadableReason::Permission,
+                reason: UnreadableReason::Permission,
             }),
             on_root_row(FileRow::Protected {
                 path: u("/.ssh/id_rsa"),
@@ -129,8 +129,8 @@ pub(super) fn inspect_with_find() -> Value {
     })
 }
 
-/// Two archives searched by entry name: the first holds two matches, the second none.
-pub(super) fn inspect_with_name_matches() -> Value {
+/// Zips searched by entry name, each with the entries that matched.
+pub(super) fn inspect_with_name_matches(archives: &[(&str, &[&str])]) -> Value {
     let archive = |paths: &[&str]| {
         Content::Archive(ArchiveContent {
             format: "zip".into(),
@@ -166,12 +166,27 @@ pub(super) fn inspect_with_name_matches() -> Value {
         })
     };
     to_json(&InspectResult::Ok {
-        files: vec![
-            inspected(&u("/a.zip"), archive(&["README", "docs/README.md"])),
-            inspected(&u("/b.zip"), archive(&[])),
-        ],
-        total: 2,
-        returned: 2,
+        files: archives
+            .iter()
+            .map(|(path, matches)| inspected(&u(path), archive(matches)))
+            .collect(),
+        total: archives.len(),
+        returned: archives.len(),
+        truncated: false,
+        unanswered: Vec::new(),
+        nearby: None,
+    })
+}
+
+/// One path that exists and couldn't be read, for `reason`.
+pub(super) fn inspect_unreadable(reason: UnreadableReason) -> Value {
+    to_json(&InspectResult::Ok {
+        files: vec![on_root_row(FileRow::Unreadable {
+            path: u("/backup.7z"),
+            reason,
+        })],
+        total: 1,
+        returned: 1,
         truncated: false,
         unanswered: Vec::new(),
         nearby: None,

@@ -106,6 +106,9 @@
                         {#if row.snippet !== null}
                             <span class="snippet">{row.snippet}</span>
                         {/if}
+                        {#each row.matches as match, matchIndex (matchIndex)}
+                            <span class="snippet">{match}</span>
+                        {/each}
                     </li>
                 {/each}
             </ul>
@@ -181,7 +184,7 @@
         color: var(--color-text-tertiary);
     }
 
-    /* A search hit's line of text: its own row under the name, so a long line wraps there. */
+    /* A search hit's line of text, or a matching entry in an archive: its own row under the name, so a long line wraps there. */
     .snippet {
         min-width: 0;
         overflow-wrap: anywhere;

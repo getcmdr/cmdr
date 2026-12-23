@@ -185,13 +185,15 @@ pub(super) fn hand_rows(tool: &ToolId, content: &Value) -> Arm<Vec<ToolPreviewRo
     })
 }
 
-/// `inspect_file`: one row per file, or one per `find` hit (a matching line, or an entry's name
-/// in an archive), carrying the per-path status. A matched entry's path is only ever the snippet:
-/// whoever made the archive wrote it, so it's text to read, ❌ never a place to go.
+/// `inspect_file`: one row per file, carrying the per-path status, or one per matching line of a
+/// file. An archive searched by entry name stays one row, its matches beneath it: a matched
+/// entry's path is text its maker wrote, ❌ never a place to go. Rows and matches share the
+/// [`PREVIEW_ROWS`] budget.
 fn inspect_rows(content: &Value) -> Vec<ToolPreviewRow> {
-    let mut rows = Vec::new();
+    let mut rows: Vec<ToolPreviewRow> = Vec::new();
+    let mut left = PREVIEW_ROWS;
     for file in items(content, "files") {
-        if rows.len() >= PREVIEW_ROWS {
+        if left == 0 {
             break;
         }
         let Some(path) = file.get("path").and_then(Value::as_str) else {
@@ -201,60 +203,82 @@ fn inspect_rows(content: &Value) -> Vec<ToolPreviewRow> {
             .get("name")
             .and_then(Value::as_str)
             .unwrap_or_else(|| base_name(path));
-        let status = match file.get("status").and_then(Value::as_str) {
-            Some("missing") => Some(ToolPreviewRowStatus::Missing),
-            Some("unreadable") => Some(ToolPreviewRowStatus::Unreadable),
-            Some("unreachable") => Some(ToolPreviewRowStatus::Unreachable),
-            Some("unsupportedVolume") => Some(ToolPreviewRowStatus::UnsupportedVolume),
-            Some("noVolumeAtPath") => Some(ToolPreviewRowStatus::NoVolumeAtPath),
-            Some("protected") => Some(ToolPreviewRowStatus::Protected),
-            _ => None,
-        };
         let kind = if file.get("status").and_then(Value::as_str) == Some("folder") {
             ToolPreviewRowKind::Folder
         } else {
             ToolPreviewRowKind::File
         };
-        let base = ToolPreviewRow {
-            path: LinePath::linkable_text(path),
-            kind,
-            size_bytes: file.get("sizeBytes").and_then(Value::as_u64),
-            status,
-            ..row(name)
-        };
-        let hits = |section: &str, list: &str| {
-            file.get("content")
-                .and_then(|content| content.get(section))
+        let section = |key: &str| file.get("content").and_then(|content| content.get(key));
+        let hits = |key: &str, list: &str| {
+            section(key)
                 .and_then(|section| section.get(list))
                 .and_then(Value::as_array)
                 .into_iter()
                 .flatten()
-                .take(PREVIEW_ROWS - rows.len())
+                .take(left)
         };
-        let lines = hits("find", "lines").map(|hit| ToolPreviewRow {
-            // A PDF hit's `line` counts within its page, and a spreadsheet's is a row,
-            // so neither is a line number.
-            line: if hit.get("page").is_some() || hit.get("sheet").is_some() {
-                None
-            } else {
-                count_u32(hit.get("line"))
-            },
-            snippet: hit.get("text").and_then(Value::as_str).map(bounded),
-            ..base.clone()
-        });
-        let names = hits("nameMatches", "entries").map(|hit| ToolPreviewRow {
-            snippet: hit.get("path").and_then(Value::as_str).map(bounded),
-            ..base.clone()
-        });
-        // A row has one of the two at most.
-        let found: Vec<ToolPreviewRow> = lines.chain(names).collect();
-        if found.is_empty() {
+        let searched_in_vain = section("nameMatches").is_some_and(found_nothing);
+        let base = ToolPreviewRow {
+            path: LinePath::linkable_text(path),
+            kind,
+            size_bytes: file.get("sizeBytes").and_then(Value::as_u64),
+            matches: hits("nameMatches", "entries")
+                .filter_map(|hit| hit.get("path").and_then(Value::as_str).map(bounded))
+                .collect(),
+            status: inspect_status(file).or(searched_in_vain.then_some(ToolPreviewRowStatus::NoMatches)),
+            ..row(name)
+        };
+        let lines: Vec<ToolPreviewRow> = hits("find", "lines")
+            .map(|hit| ToolPreviewRow {
+                // A PDF hit's `line` counts within its page, and a spreadsheet's is a row,
+                // so neither is a line number.
+                line: if hit.get("page").is_some() || hit.get("sheet").is_some() {
+                    None
+                } else {
+                    count_u32(hit.get("line"))
+                },
+                snippet: hit.get("text").and_then(Value::as_str).map(bounded),
+                ..base.clone()
+            })
+            .collect();
+        // A row has matching lines or matching entries, never both.
+        left = left.saturating_sub(lines.len().max(base.matches.len()).max(1));
+        if lines.is_empty() {
             rows.push(base);
         } else {
-            rows.extend(found);
+            rows.extend(lines);
         }
     }
     rows
+}
+
+/// Why `inspect_file` has no answer for `file`, `None` when it has one. A `reason` this build
+/// doesn't know keeps the general "couldn't be read".
+fn inspect_status(file: &Value) -> Option<ToolPreviewRowStatus> {
+    match file.get("status").and_then(Value::as_str)? {
+        "missing" => Some(ToolPreviewRowStatus::Missing),
+        "unreadable" => Some(match file.get("reason").and_then(Value::as_str) {
+            Some("permission") => ToolPreviewRowStatus::Permission,
+            Some("encrypted") => ToolPreviewRowStatus::Encrypted,
+            Some("corrupt") => ToolPreviewRowStatus::Corrupt,
+            Some("unsupported") => ToolPreviewRowStatus::Unsupported,
+            Some("tooLargeToBrowse") => ToolPreviewRowStatus::TooLargeToBrowse,
+            Some("tooLargeToExtract") => ToolPreviewRowStatus::TooLargeToExtract,
+            _ => ToolPreviewRowStatus::Unreadable,
+        }),
+        "unreachable" => Some(ToolPreviewRowStatus::Unreachable),
+        "unsupportedVolume" => Some(ToolPreviewRowStatus::UnsupportedVolume),
+        "noVolumeAtPath" => Some(ToolPreviewRowStatus::NoVolumeAtPath),
+        "protected" => Some(ToolPreviewRowStatus::Protected),
+        _ => None,
+    }
+}
+
+/// Whether a search of an archive's names finished and matched nothing. A walk the deadline
+/// stopped, or a page past the last match, says neither.
+fn found_nothing(name_matches: &Value) -> bool {
+    name_matches.get("total").and_then(Value::as_u64) == Some(0)
+        && name_matches.get("scanIncomplete").and_then(Value::as_bool) != Some(true)
 }
 
 /// The first [`PREVIEW_ROWS`] items of the array at `key`.
@@ -276,6 +300,7 @@ fn row(name: &str) -> ToolPreviewRow {
         size_bytes: None,
         line: None,
         snippet: None,
+        matches: Vec::new(),
         status: None,
     }
 }

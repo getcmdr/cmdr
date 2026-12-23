@@ -641,6 +641,34 @@
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
   },
+  "askCmdr.tool.preview.status.permission": "sem permissão para ler",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "precisa de uma senha",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "danificado",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "em um formato que o Cmdr não consegue ler",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "muito grande para olhar dentro",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "muito grande para extrair",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "nenhuma correspondência dentro",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
+  },
   "askCmdr.tool.preview.status.unreachable": "fora de alcance",
   "@askCmdr.tool.preview.status.unreachable": {
     "sourceHash": "86f57c8"

@@ -30,6 +30,7 @@ fn a_listing_shows_its_rows_with_paths_joined_onto_the_folder() {
             size_bytes: Some(9_000_000_000),
             line: None,
             snippet: None,
+            matches: Vec::new(),
             status: None,
         }
     );
@@ -117,7 +118,7 @@ fn inspect_shows_a_row_per_find_hit_and_each_paths_status() {
     assert_eq!(shown.rows[0].size_bytes, Some(1_234));
     assert_eq!(shown.rows[2].status, Some(ToolPreviewRowStatus::Missing));
     assert_eq!(shown.rows[2].path.as_deref(), Some(u("/gone.txt").as_str()));
-    assert_eq!(shown.rows[3].status, Some(ToolPreviewRowStatus::Unreadable));
+    assert_eq!(shown.rows[3].status, Some(ToolPreviewRowStatus::Permission));
     assert_eq!(shown.rows[4].status, Some(ToolPreviewRowStatus::Protected));
     assert_eq!(shown.rows[5].status, Some(ToolPreviewRowStatus::NoVolumeAtPath));
     assert_eq!(
@@ -127,27 +128,110 @@ fn inspect_shows_a_row_per_find_hit_and_each_paths_status() {
     assert_eq!((shown.rows_given_to_model, shown.total), (Some(5), Some(6)));
 }
 
-/// The archive's own name leads each row, as a file's does for a matching line, so "which of these
-/// zips?" reads off the preview. The matched path is untrusted text, ❌ never a link.
+/// "Which of these zips?" reads off the preview: one row per archive, its matches beneath it, and
+/// one that was searched in vain says so. The matched paths are untrusted text, ❌ never a link.
 #[test]
-fn inspect_shows_a_row_per_name_match_in_an_archive() {
-    let shown = preview(ToolId::InspectFile, fixtures::inspect_with_name_matches());
+fn inspect_shows_each_archive_once_with_its_matches_or_that_there_were_none() {
+    let content = fixtures::inspect_with_name_matches(&[
+        ("/several.zip", &["README", "docs/README.md"]),
+        ("/one.zip", &["README"]),
+        ("/none.zip", &[]),
+    ]);
+    let shown = preview(ToolId::InspectFile, content);
     let rows: Vec<_> = shown
         .rows
         .iter()
-        .map(|row| (row.name.as_str(), row.snippet.as_deref()))
+        .map(|row| (row.name.as_str(), row.matches.clone(), row.status))
         .collect();
     assert_eq!(
         rows,
         vec![
-            ("a.zip", Some("README")),
-            ("a.zip", Some("docs/README.md")),
-            ("b.zip", None),
+            (
+                "several.zip",
+                vec!["README".to_string(), "docs/README.md".to_string()],
+                None
+            ),
+            ("one.zip", vec!["README".to_string()], None),
+            ("none.zip", vec![], Some(ToolPreviewRowStatus::NoMatches)),
         ]
     );
-    assert_eq!(shown.rows[1].path.as_deref(), Some(u("/a.zip").as_str()));
-    assert_eq!(shown.rows[1].line, None);
-    assert_eq!((shown.rows_given_to_model, shown.total), (Some(2), Some(2)));
+    assert_eq!(shown.rows[0].path.as_deref(), Some(u("/several.zip").as_str()));
+    assert!(shown.rows.iter().all(|row| row.line.is_none() && row.snippet.is_none()));
+    assert_eq!((shown.rows_given_to_model, shown.total), (Some(3), Some(3)));
+}
+
+/// "Nothing matched" is said only of a whole archive: a walk its deadline stopped may have missed
+/// one, and a page past the last match is no answer about the archive.
+#[test]
+fn an_archive_not_searched_to_its_end_never_says_nothing_matched() {
+    let searched = || fixtures::inspect_with_name_matches(&[("/a.zip", &[])]);
+    let mut stopped = searched();
+    stopped["files"][0]["content"]["nameMatches"]["scanIncomplete"] = json!(true);
+    let mut past_the_end = searched();
+    past_the_end["files"][0]["content"]["nameMatches"]["total"] = json!(7);
+    for content in [stopped, past_the_end] {
+        assert_eq!(preview(ToolId::InspectFile, content).rows[0].status, None);
+    }
+
+    // One that was only listed wasn't searched at all.
+    let mut listed = searched();
+    listed["files"][0]["content"]
+        .as_object_mut()
+        .expect("an object")
+        .remove("nameMatches");
+    assert_eq!(preview(ToolId::InspectFile, listed).rows[0].status, None);
+}
+
+/// The rows and the matches beneath them share one budget, so one archive full of matches
+/// doesn't make a preview of hundreds of lines.
+#[test]
+fn matches_count_toward_the_preview_rows() {
+    let paths: Vec<String> = (0..PREVIEW_ROWS + 5).map(|index| format!("docs/{index}.md")).collect();
+    let paths: Vec<&str> = paths.iter().map(String::as_str).collect();
+    let content = fixtures::inspect_with_name_matches(&[("/a.zip", &paths[..3]), ("/b.zip", &paths), ("/c.zip", &[])]);
+    let shown = preview(ToolId::InspectFile, content);
+    let counts: Vec<_> = shown
+        .rows
+        .iter()
+        .map(|row| (row.name.as_str(), row.matches.len()))
+        .collect();
+    assert_eq!(counts, vec![("a.zip", 3), ("b.zip", PREVIEW_ROWS - 3)]);
+}
+
+/// Each reason `inspect_file` gives for a file it couldn't read reaches the row, so an archive
+/// that's fine but too large never reads like a damaged one.
+#[test]
+fn inspect_carries_why_a_file_couldnt_be_read() {
+    use crate::tools::read::inspect::UnreadableReason;
+    let status = |reason| preview(ToolId::InspectFile, fixtures::inspect_unreadable(reason)).rows[0].status;
+    for (reason, expected) in [
+        (UnreadableReason::Permission, ToolPreviewRowStatus::Permission),
+        (UnreadableReason::Io, ToolPreviewRowStatus::Unreadable),
+        (UnreadableReason::Encrypted, ToolPreviewRowStatus::Encrypted),
+        (UnreadableReason::Corrupt, ToolPreviewRowStatus::Corrupt),
+        (UnreadableReason::Unsupported, ToolPreviewRowStatus::Unsupported),
+        (
+            UnreadableReason::TooLargeToBrowse,
+            ToolPreviewRowStatus::TooLargeToBrowse,
+        ),
+        (
+            UnreadableReason::TooLargeToExtract,
+            ToolPreviewRowStatus::TooLargeToExtract,
+        ),
+    ] {
+        assert_eq!(status(reason), Some(expected), "{reason:?}");
+    }
+
+    // A thread an older or a newer build stored: no reason, or one this build doesn't know.
+    for reason in [Value::Null, json!("somethingNew")] {
+        let content = json!({ "status": "ok", "files": [
+            { "path": u("/a.zip"), "status": "unreadable", "reason": reason },
+        ]});
+        assert_eq!(
+            preview(ToolId::InspectFile, content).rows[0].status,
+            Some(ToolPreviewRowStatus::Unreadable)
+        );
+    }
 }
 
 #[test]

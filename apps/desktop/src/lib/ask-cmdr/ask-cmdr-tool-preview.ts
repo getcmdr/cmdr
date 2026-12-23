@@ -40,11 +40,18 @@ export function previewNotes(preview: ToolPreview): PreviewNotes {
   }
 }
 
-/** Why a path came back without an answer. A `Record` over every status: a new one is a compile
+/** Why a path came back without an answer, or that a search in it found nothing. A `Record` over every status: a new one is a compile
  * error here. */
 const STATUS_KEYS: Record<ToolPreviewRowStatus, MessageKey> = {
   missing: 'askCmdr.tool.preview.status.missing',
   unreadable: 'askCmdr.tool.preview.status.unreadable',
+  permission: 'askCmdr.tool.preview.status.permission',
+  encrypted: 'askCmdr.tool.preview.status.encrypted',
+  corrupt: 'askCmdr.tool.preview.status.corrupt',
+  unsupported: 'askCmdr.tool.preview.status.unsupported',
+  tooLargeToBrowse: 'askCmdr.tool.preview.status.tooLargeToBrowse',
+  tooLargeToExtract: 'askCmdr.tool.preview.status.tooLargeToExtract',
+  noMatches: 'askCmdr.tool.preview.status.noMatches',
   unreachable: 'askCmdr.tool.preview.status.unreachable',
   unsupportedVolume: 'askCmdr.tool.preview.status.unsupportedVolume',
   noVolumeAtPath: 'askCmdr.tool.preview.status.noVolumeAtPath',

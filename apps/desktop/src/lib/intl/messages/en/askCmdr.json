@@ -1058,7 +1058,49 @@
   },
   "askCmdr.tool.preview.status.unreadable": "couldn’t be read",
   "@askCmdr.tool.preview.status.unreadable": {
-    "description": "Beside a file in an opened Ask Cmdr tool line: the file exists but Cmdr couldn’t open it (permissions, a damaged file). Lowercase where your language allows. It describes the file.",
+    "description": "Beside a file in an opened Ask Cmdr tool line: the file exists but Cmdr couldn’t read it, and there’s no more to say about why (a disk that didn’t deliver it, for example). The reasons Cmdr knows have words of their own: see the keys next to this one. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.permission": "no permission to read it",
+  "@askCmdr.tool.preview.status.permission": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: macOS, Windows, or Linux didn’t let Cmdr read this file (its permissions, or a privacy setting). Lowercase where your language allows. “It” is the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.encrypted": "needs a password",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: it’s an archive (like a .zip or .7z), or a file inside one, that’s locked with a password the assistant doesn’t have. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.corrupt": "damaged",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: it’s an archive (like a .zip or .7z) whose data is damaged, so Cmdr couldn’t look inside. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.unsupported": "in a format Cmdr can’t read",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: it’s an archive packed in a way Cmdr doesn’t support. The file itself isn’t damaged. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "too large to look inside",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: it’s an archive with so many items, or that takes so much memory to read, that Cmdr didn’t open it. The archive may be fine. Shorter twin of errors.listing.archiveTooLarge.title. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "too large to unpack",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: it’s a file inside an archive, and too big for Cmdr to unpack (extract) for the assistant to look at. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.noMatches": "nothing in it matched",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: the assistant searched the names inside this archive (like a .zip or .7z), and none matched. A calm fact, not a problem. “It” is the archive. Lowercase where your language allows.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },

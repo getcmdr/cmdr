@@ -177,6 +177,7 @@ describe('AskCmdrToolPreview', () => {
     sizeBytes: null,
     line: null,
     snippet: null,
+    matches: [],
     status: null,
   })
 
@@ -190,6 +191,37 @@ describe('AskCmdrToolPreview', () => {
     await vi.waitFor(() => {
       expect(returnFocusToPane).toHaveBeenCalledTimes(1)
     })
+  })
+
+  it('lists an archive once, with its matching entries under it as plain text', () => {
+    const element = render(
+      ready({
+        rows: [{ ...row('a.zip'), matches: ['README', '<b>docs</b>/README.md'] }],
+        rowsGivenToModel: 1,
+        total: 1,
+      }),
+    )
+    expect(element.querySelectorAll('.row')).toHaveLength(1)
+    expect([...element.querySelectorAll('.snippet')].map((match) => match.textContent)).toEqual([
+      'README',
+      '<b>docs</b>/README.md',
+    ])
+    // Whoever made the archive wrote the entries' paths, so only the archive itself is a place to go.
+    expect(element.querySelectorAll('button.link-button')).toHaveLength(1)
+  })
+
+  it.each([
+    ['noMatches', 'nothing in it matched'],
+    ['tooLargeToBrowse', 'too large to look inside'],
+    ['tooLargeToExtract', 'too large to unpack'],
+    ['encrypted', 'needs a password'],
+    ['corrupt', 'damaged'],
+    ['unsupported', 'in a format Cmdr can’t read'],
+    ['permission', 'no permission to read it'],
+    ['unreadable', 'couldn’t be read'],
+  ] as const)('says why a file has no answer: %s', (status, text) => {
+    const element = render(ready({ rows: [{ ...row('a.zip'), status }] }))
+    expect(element.querySelector('.row .meta')?.textContent).toBe(text)
   })
 
   it('says "so far" for a lower bound', () => {
