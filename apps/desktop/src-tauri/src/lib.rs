@@ -163,6 +163,8 @@ pub mod services_menu;
 mod settings;
 // `cmdr://settings/…` links, on every OS.
 mod settings_link;
+// The IPC side of a mutation's late end: the engine hands it to a callback, this broadcasts it.
+mod settled;
 // The saved-and-live SFTP and WebDAV servers, as volume rows.
 mod server_volumes;
 // A second launch (a settings link's too) handing off to the running Cmdr on Windows and Linux,

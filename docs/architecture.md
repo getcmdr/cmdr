@@ -290,6 +290,8 @@ All under `apps/desktop/src-tauri/src/`.
 - `server_request.rs`: the one way a request reaches Cmdr's own api server (heartbeat, crash and error reports, the
   update check and download, the S3 price list). Each caller names its `Egress`, which is also the managed-policy gate,
   and gets a typed `ServerRequestError` back. Contract in the module doc
+- `settled.rs`: broadcasts the end of a mutation that answered `StillRunning` (`mutation-settled`, or a command's own
+  event), as the callback the write engine hands it to
 - `wire_path.rs`: text the frontend sent, read as the path it names, with its typed refusals. The readings that ask a
   volume (the transfer box's destination) are `commands/wire_path.rs`, over it. See
   `apps/desktop/src-tauri/src/commands/DETAILS.md` § Sent paths
