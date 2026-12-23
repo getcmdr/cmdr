@@ -33,7 +33,8 @@
 </script>
 
 <ul class="places">
-    {#each items as item (item.path)}
+    <!-- By place, ❌ not by path: a mounted share can list two files under one, and a repeated key throws. -->
+    {#each items as item, index (index)}
         <li>
             <button
                 type="button"

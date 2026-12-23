@@ -5,6 +5,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushSync, mount, tick, unmount } from 'svelte'
+import AboutPlaceList from './AboutPlaceList.svelte'
 import AboutThisDialog from './AboutThisDialog.svelte'
 import type { AboutGoTarget } from './about-card'
 import { aboutThisFixtures } from '#lib/dialog-gallery/fixtures/about-this.js'
@@ -56,6 +57,16 @@ function text(element: Element): string {
 }
 
 describe("What's inside", () => {
+  // A mounted share lists two look-alike files on one path. Keyed by path, the list threw and took the card down.
+  it('lists both of two files on one path', async () => {
+    const size = { state: 'known', value: { logical: 9, physical: 9, coverage: 'complete' } } as never
+    const twin = { name: 'cafe\u0301.txt', path: '/Volumes/data/cafe\u0301.txt', isFolder: false, size, detail: null }
+    const target = document.body.appendChild(document.createElement('div'))
+    mounted = mount(AboutPlaceList, { target, props: { items: [twin, twin], onGoTo: () => {} } })
+    await tick()
+    expect(target.querySelectorAll('li')).toHaveLength(2)
+  })
+
   it('leads a folder’s card and names its biggest children and largest files', async () => {
     const target = await render('folder')
     expect(target.querySelector('[data-section]')?.getAttribute('data-section')).toBe('contents')
