@@ -177,6 +177,7 @@ The full top-level inventory is here:
   `metadata_losses.rs` (per-class counts of the metadata a destination couldn't keep, for the completion's note:
   `src/transfer/volume/DETAILS.md` § "Copies keep the source's metadata"), `metadata_walk.rs` (what Change attributes
   and Tag rename share: the walk's `Stop`, the ChangingAttributes progress frame, and the terminal event),
+  `mounted_walk.rs` (keeps a walk over a volume out of a link back up its own path on a share the OS mounted),
   `mount_boundary.rs` (where a delete's walk stops: `src/delete/DETAILS.md` § "A mount is a wall"; a Change attributes
   walk steps around one instead), `home_folder.rs` (the home folder no delete, trash, move, or rename touches:
   `src/delete/DETAILS.md` § "The home folder stays"), `archive_edit/` (the zip-edit driver), `attributes/` (Change

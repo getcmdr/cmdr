@@ -57,7 +57,9 @@ answered "Access is denied" for one (#1386). Elsewhere it's `unlink`. `local_lin
 leads back up its own path is caught, and refuses the whole delete as `SymlinkLoop` before anything is removed (#2224):
 the local walker's in `../scan_walker.rs`, the volume walker's in `volume_loops.rs`. A pane on a mounted share deletes
 through the VOLUME walker (its own volume id), and a local volume's `listings_mark_links` is `true`, so nothing else
-there asks. Any other still deletes its target's contents (`crates/cmdr-fs/DETAILS.md` § "Hidden loops on an OS mount").
+there asks. A selected loop is refused by its own name, whether the pane's row, a preview, or `entry_kind` said what it
+is. One the mount SHOWS as a link (NFS, `sshfs`) is removed like any link. Any other still deletes its target's contents
+(`crates/cmdr-fs/DETAILS.md` § "Hidden loops on an OS mount").
 
 A child's `EntryKind::of` is only as good as the listing under it. Where a listing can list a link as the folder it
 points to (`BackendKind::listings_mark_links` is `false`: SMB, since Samba never marks a Unix symlink), the walker asks

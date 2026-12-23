@@ -137,6 +137,7 @@ mod metadata_walk;
 mod mount_boundary;
 #[cfg(all(test, target_os = "macos"))] // A share macOS mounted, whose listing is the subject.
 mod mounted_twins_test;
+mod mounted_walk;
 mod mutation_error;
 mod mutation_reply;
 mod name_rules;
@@ -582,6 +583,8 @@ mod deep_chain_test_support;
 mod free_space_tests;
 #[cfg(test)]
 mod hidden_loop_tests;
+#[cfg(test)]
+mod hidden_loop_write_tests;
 #[cfg(test)]
 mod local_deep_tree_tests;
 #[cfg(test)]

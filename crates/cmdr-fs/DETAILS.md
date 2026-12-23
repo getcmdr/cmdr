@@ -880,7 +880,10 @@ link never leads back up its own path"), the compress plan's walk (`archive_edit
 fulfillment (`apps/desktop/src-tauri/src/native_drag/fulfillment.rs`). A walk over OS paths asks
 `dir_read::hidden_loops`, below: `dir_read::walk` and `walk_sizes` (Calculate size, the local volumes' copy scan, a copy
 into a zip, the Downloads watcher), and `cmdr-operations`' `scan_walker.rs` (the local copy, move, and delete scans and
-every local preview) and `scan_dry_run.rs`.
+every local preview), `scan_dry_run.rs`, `locked_sources.rs`, and `carried_protected.rs`. A walk that changes what it
+finds through a `Volume` over a local path asks `crates/cmdr-operations/src/mounted_walk.rs`: the volume delete
+(`delete/volume_loops.rs`), Change attributes, and Tag rename. Synchronize (`cmdr-sync`'s `walk.rs`) asks `entry_kind`
+of every folder of such a volume.
 
 ### Hidden loops on an OS mount
 
@@ -917,12 +920,27 @@ folder too. `hidden_loops::LoopGuard` is `Descent<FileId>` for those walks (#222
   (`SkipCause::Link`) and a move keeps it, with the folder holding it. ❗ A permanent delete refuses the whole selection
   before it removes anything: a link up leads out of the selection, and the link can't be removed through the mount, so
   its folder would stay.
+- **`Volume` walks need their own ask** (`mounted_walk.rs`). A pane on a mounted share is a `LocalVolume`, whose
+  `listings_mark_links` is `true`, so a walk that asks `entry_kind` only where listings hide links asks nothing there.
+  It carries the parent's `Place`, one `lstat` per folder; `None` (a local disk, no local path) asks nothing. Deleting
+  11,000 empty folders took 4.0 to 5.0 s with the check and 2.6 to 3.7 s without (debug build, APFS, busy M1, two runs
+  each, 2026-12-23); a server adds up to one round trip per folder.
+- **A link the mount shows stays a link.** NFS and `sshfs` are mounts that may hide links by `may_hide_links`, and show
+  them. `leads_back_to` follows a link, so on its own it calls such a link a loop: a caller about to refuse something
+  asks `is_hidden_link_back_up`, which wants the `lstat` to say "folder" first.
+- **`remove_dir_all` refuses a tree holding one**, before it removes anything (`LinkLoop`): it clears folders an
+  Overwrite set aside, and followed, the link would take what sits beside them. On a mount that may hide links it walks
+  the tree once first; a local disk pays one `statfs`. The aside then stays under its scratch name, with its record.
+- **A merge asks at a clash**: `validation::is_real_directory` and `copy/dest_chain.rs` on local paths,
+  `hidden_links::as_met_at_a_clash` on a volume. A loop is a leaf there, as a visible link is.
 - **A link to a folder that isn't above it can't be seen at all**, and a walk goes through it: right for a size or a
   copy, but a delete or a move then removes what it points at.
 - **A `Volume` over a local path** answers through it too: `leads_back_to` in both local volumes' `entry_kind` (a proven
   loop is a link) and `reached_node`, so `link_walk`'s policy covers a copy from a mount to any other volume.
 - **Tests play such a share** with `testing::hide_links_under`, on any OS: links under a folder list as what they point
-  at, with ids kept, made up per path, or the same for every folder.
+  at, with ids kept, made up per path, or the same for every folder. `cmdr-local`'s listers and stats play along, so a
+  `LocalVolume` over one hides its links in every read (`a_played_share_calls_a_link_a_folder_in_every_read`).
+  `testing::mount_showing_links_under` plays the NFS kind.
 
 ## File identity
 
