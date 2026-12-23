@@ -250,7 +250,8 @@ pub fn build_stored_rar(files: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 /// Builds a zip archive from the given entries and returns the raw bytes. A
-/// `name` ending in `/` is written as a directory entry.
+/// `name` ending in `/`, or in `\` as some Windows tools end one, is written as a
+/// directory entry.
 pub fn build_zip(entries: &[FixtureFile]) -> Vec<u8> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     for entry in entries {
@@ -262,7 +263,7 @@ pub fn build_zip(entries: &[FixtureFile]) -> Vec<u8> {
             // reads back as the DOS stand-in.
             opts = opts.unix_permissions(mode).system(System::Unix);
         }
-        if entry.name.ends_with('/') {
+        if entry.name.ends_with(['/', '\\']) {
             writer
                 .add_directory(entry.name.trim_end_matches('/'), opts)
                 .expect("write a fixture directory entry");

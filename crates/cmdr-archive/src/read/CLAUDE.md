@@ -9,9 +9,9 @@ the `Volume` trait, capability flags, and any write path.
 
 ## Module map
 
-- `index.rs`: `ArchiveIndex` (tree + query surface), `ArchiveNode`, the generic `build_index<H>` seam, and `EntryStore`,
-  the per-format dispatcher. `fits.rs`: would a plan open? `raw.rs`: the parser contract, caps. Nothing imports back
-  from `index` (DETAILS § Layering).
+- `index.rs`: `ArchiveIndex` (tree, queries; zips' own: `index/zip_entries.rs`), `ArchiveNode`, the generic
+  `build_index<H>` seam, and `EntryStore`, the per-format dispatcher. `fits.rs`: would a plan open? `raw.rs`: the parser
+  contract, caps. Nothing imports back from `index` (DETAILS § Layering).
 - `format.rs`: `open_decoder` (every codec), plus a re-export of the naming vocabulary (`ArchiveFormat`,
   `format_for_name`), which lives in `crates/cmdr-fs/src/archive_format.rs` because `FileEntry.is_archive` reads it.
 - `zip.rs` / `tar.rs` / `sevenz.rs` / `compressed.rs` (a bare `.gz` as a one-file folder) / `lha.rs` / `cab.rs`: per-
@@ -52,4 +52,4 @@ the `Volume` trait, capability flags, and any write path.
 - **AppleDouble sidecars (`__MACOSX/._x`, a tar's `._x`) pair AFTER the sanitizer and never become nodes**: their xattrs
   ride the item (`item_xattrs`). DETAILS § "AppleDouble sidecars".
 
-Depth, rationale, and tests: `DETAILS.md`. Read it before any non-trivial work here.
+Depth and tests: `DETAILS.md`. Read it before any non-trivial work here.

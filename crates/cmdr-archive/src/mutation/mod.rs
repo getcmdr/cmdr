@@ -11,5 +11,6 @@
 mod changeset;
 mod local_sidecar;
 pub mod mutator;
+mod pick;
 mod plan;
 mod tail;

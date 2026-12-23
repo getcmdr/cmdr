@@ -277,6 +277,14 @@ pub enum WriteOperationError {
         entry: String,
         file: String,
     },
+    /// The zip doesn't list an item the edit was asked to delete, rename, or
+    /// replace: it changed since the pane listed it. Refused before anything is
+    /// written, even when the edit's other items are there. `path` is the zip,
+    /// `name` the missing item's inner path.
+    ArchiveEntryNotFound {
+        path: String,
+        name: String,
+    },
     SymlinkLoop {
         path: String,
     },

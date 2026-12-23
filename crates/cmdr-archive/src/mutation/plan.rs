@@ -3,7 +3,7 @@
 //! temp+rename write that follows lives in [`super::mutator`].
 
 use cmdr_fs::log_private::LogPrivate;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -12,7 +12,9 @@ use zip::ZipArchive;
 use zip::read::ZipFile;
 
 use super::changeset::{Changeset, MutationError};
+use super::pick::{ByHeaderOffset, Fate, Listing, Picks, Seen, picks_anything, unreadable, with_parents};
 use crate::apple_double;
+use crate::read::{ZipListing, cleaned_entry_name};
 
 /// One original entry kept in the rewrite, with its post-edit name.
 pub(super) struct RetainedEntry {
@@ -23,7 +25,8 @@ pub(super) struct RetainedEntry {
     pub(super) compressed_size: u64,
 }
 
-/// A kept entry's post-edit name, for [`refuse_an_entry_under_a_file`].
+/// A kept entry's post-edit path, cleaned as the reader cleans it, for
+/// [`refuse_an_entry_under_a_file`].
 struct KeptName {
     name: String,
     is_dir: bool,
@@ -44,131 +47,154 @@ pub(super) struct RetainedPlan {
     /// retained-rewrite total.
     pub(super) deleted_count: usize,
     pub(super) renamed_count: usize,
+    /// The stored name an added file takes instead of its inner path, by that
+    /// path: see [`stored_names`]. Nearly always empty.
+    pub(super) stored_names: HashMap<String, String>,
 }
 
-/// Plans the retained set: for each original entry, its post-edit name (dropped
-/// by a delete, prefix-rewritten by a rename, or unchanged). One raw lookup per
-/// entry reads the name + compressed size together.
+/// Plans the retained set: for each original entry, whether it stays and under
+/// what name. One raw lookup per entry reads the name + compressed size together.
 ///
-/// Deletes and renames name entries as the reader shows them, which for a name
-/// stored without the UTF-8 flag (Shift-JIS, GBK, CP866) isn't what the `zip`
-/// crate decodes. See [`planned_name`].
+/// What a delete, a rename, or an Overwrite picks is looked up in the reader's
+/// tree, the list the person picked it from (`pick.rs`), and an item that isn't
+/// there refuses the whole edit.
 pub(super) fn plan_retained(
     src: &mut ZipArchive<File>,
     archive_path: &Path,
     changeset: &Changeset,
 ) -> Result<RetainedPlan, MutationError> {
-    // Every delete and rename takes the item's AppleDouble sidecar along, and
-    // every add drops a stale one at its name (§ `with_sidecar_deletes`).
-    let removals = removals(archive_path, changeset)?;
-    let deletes = with_sidecar_deletes(changeset, &removals);
-    let renames = with_sidecar_renames(&changeset.renames);
-    let shown = shown_names(archive_path);
-    refuse_a_folded_duplicate(src, &shown)?;
-    let mut shown_names = ByHeaderOffset::new(shown);
-    let mut tree_paths = changeset
-        .deletes_spare_hidden
-        .then(|| shown_tree_paths(archive_path).map(ByHeaderOffset::new))
-        .transpose()?;
+    let listing = Listing::read(archive_path, changeset);
+    refuse_a_folded_duplicate(src, listing.as_ref().map_or(&[], |listing| &listing.entries))?;
+    let listing = match listing {
+        Ok(listing) => listing,
+        // Without the tree there's no telling what a pick meant, so the edit
+        // stops, the archive untouched. An edit that only adds picks nothing.
+        Err(err) if picks_anything(changeset) => return Err(unreadable(err)),
+        Err(err) => {
+            log::warn!(target: "archive_mutator", "Couldn't read {}'s entry names the way the reader shows them, so the edit goes by the zip crate's: {err}", LogPrivate::path(archive_path));
+            Listing::unread()
+        }
+    };
+    let mut picks = Picks::find(&listing, changeset)?;
+    let mut by_offset = ByHeaderOffset::new(&listing.entries);
 
     let prefix_len = leading_bytes_len(src);
     let mut plan = RetainedPlan {
         prefix_len,
-        entries: Vec::new(),
+        entries: Vec::with_capacity(src.len()),
         bytes: prefix_len,
         deleted_count: 0,
         renamed_count: 0,
+        stored_names: HashMap::new(),
     };
     let mut kept: Vec<KeptName> = Vec::with_capacity(src.len());
     for index in 0..src.len() {
         let file = src.by_index_raw(index).map_err(MutationError::Zip)?;
-        let header_start = file.header_start();
-        let original_name = planned_name(&file, shown_names.take(header_start))?;
-        let tree_path = tree_paths.as_mut().map(|paths| paths.take(header_start).flatten());
-        let compressed_size = file.compressed_size();
-        let uncarriable = !carries_its_encryption(&file);
-        // A folder by its name's trailing slash or by its recorded mode (a
-        // Unix `S_IFDIR` or the DOS directory bit), as the reader decides.
-        let is_dir = file.is_dir() || file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o040000);
-        drop(file);
-        // A sidecar is metadata, never an item the user counts.
-        let is_item = !apple_double::is_in_macosx_folder(&original_name);
-        let matched_name = match &tree_path {
-            // An item matches by where the tree shows it, so one the tree hides
-            // never goes. A sidecar isn't in the tree; it goes with its item.
-            Some(tree_path) if is_item => tree_path.as_deref(),
-            _ => Some(original_name.as_str()),
+        let at = by_offset.take(file.header_start());
+        let listed = at.map(|at| &listing.entries[at]);
+        // The `zip` crate's own reading of the name is the fallback, for an
+        // entry the reader didn't list.
+        let unlisted = match listed {
+            Some(_) => String::new(),
+            None => file.name().map_err(MutationError::Zip)?.into_owned(),
         };
-        let deleted = matched_name.is_some_and(|name| {
-            is_deleted(name, &deletes) || (is_item && !is_dir && is_replaced(name, &removals.replaced_files))
-        });
-        match (!deleted).then(|| renamed_name(&original_name, &renames)) {
-            Some(new_name) => {
-                // Refuse before creating any temp: keeping an encrypted entry whose
-                // scheme the raw copy can't carry could leave it undecryptable.
-                // Bailing here keeps the original untouched.
-                if uncarriable {
-                    return Err(MutationError::EncryptedEntryRetained { name: original_name });
-                }
-                let renamed = new_name != original_name;
-                if renamed && is_item {
-                    plan.renamed_count += 1;
-                }
-                kept.push(KeptName {
-                    name: new_name.clone(),
-                    is_dir,
-                    renamed,
-                });
-                plan.entries.push(RetainedEntry {
-                    index,
-                    new_name: renamed.then_some(new_name),
-                    compressed_size,
-                });
-                plan.bytes += compressed_size;
+        let entry = match listed {
+            Some(listed) => Seen::new(&listed.name, listed.shown_at.as_deref()),
+            None => Seen::new(&unlisted, None),
+        };
+        let compressed_size = file.compressed_size();
+        let new_name = match picks.fate(at, &entry) {
+            Fate::Goes => {
+                plan.deleted_count += usize::from(!entry.is_sidecar);
+                continue;
             }
-            None if is_item => plan.deleted_count += 1,
-            None => {}
+            Fate::Stays => None,
+            Fate::Renamed(new_name) => {
+                plan.renamed_count += usize::from(!entry.is_sidecar);
+                Some(new_name)
+            }
+        };
+        // Refuse before creating any temp: keeping an encrypted entry whose
+        // scheme the raw copy can't carry could leave it undecryptable.
+        // Bailing here keeps the original untouched.
+        if !carries_its_encryption(&file) {
+            return Err(MutationError::EncryptedEntryRetained {
+                name: entry.name.to_string(),
+            });
         }
+        kept.push(KeptName {
+            name: match &new_name {
+                Some(new_name) => cleaned_entry_name(new_name).into_owned(),
+                None => entry.cleaned.into_owned(),
+            },
+            // A folder by its name's trailing slash or by its recorded mode (a
+            // Unix `S_IFDIR` or the DOS directory bit), as the reader decides.
+            is_dir: file.is_dir() || file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o040000),
+            renamed: new_name.is_some(),
+        });
+        plan.entries.push(RetainedEntry {
+            index,
+            new_name,
+            compressed_size,
+        });
+        plan.bytes += compressed_size;
     }
-    refuse_an_entry_under_a_file(&kept, changeset, &removals.replaced_files)?;
+    plan.stored_names = stored_names(src, &plan.entries, changeset, |path| {
+        Some(&*listing.entries[picks.file_at(path)?].name)
+    })?;
+    picks.check_all_met()?;
+    refuse_a_shadowed_item(&kept, changeset)?;
+    refuse_an_entry_under_a_file(&kept, changeset)?;
     Ok(plan)
 }
 
-/// What an edit removes of the original archive.
-struct Removals {
-    /// Each takes its whole raw subtree (a folder, and what's stored under it).
-    deletes: Vec<String>,
-    /// Each takes that FILE entry alone (`Changeset::replaced_files`).
-    replaced_files: Vec<String>,
-}
-
-/// Splits `changeset`'s removals by what the reader's tree shows at each
-/// delete: a FILE goes alone, like a replaced one, ❌ never with the entries
-/// stored beneath it. A file holds nothing, so those are entries every reader
-/// hid (a hand-made or damaged zip) and nobody asked for them gone; once the
-/// file is gone they show as a folder of that name. A folder (or a name the
-/// tree doesn't show) takes its raw subtree. Without the tree there's no
-/// telling a file from a folder, so the edit stops, the archive untouched.
-fn removals(archive_path: &Path, changeset: &Changeset) -> Result<Removals, MutationError> {
-    let mut removals = Removals {
-        deletes: Vec::with_capacity(changeset.deletes.len()),
-        replaced_files: changeset.replaced_files.clone(),
+/// The added files that take another stored name than their inner path, since no
+/// two entries here can share one.
+///
+/// A name can be taken with nothing listed under it: of `dir/a.txt` and
+/// `dir\a.txt` in one zip, the list shows the later one. A file replacing that
+/// one then takes the name it had (`replaced_name`), so it shows in its place and
+/// the hidden one stays as it was. With that name taken too, or with a renamed
+/// folder bringing two spellings of a path down to one name, the edit is refused:
+/// writing it would mean dropping an entry nobody saw. An edit that writes a name
+/// the list DOES show is the caller's mistake, which the `zip` writer refuses.
+fn stored_names<'a>(
+    src: &ZipArchive<File>,
+    entries: &[RetainedEntry],
+    changeset: &Changeset,
+    replaced_name: impl Fn(&str) -> Option<&'a str>,
+) -> Result<HashMap<String, String>, MutationError> {
+    let taken = |name: &str| MutationError::DuplicateEntryName {
+        name: Some(cleaned_entry_name(name).into_owned()),
     };
-    if changeset.deletes.is_empty() {
-        return Ok(removals);
-    }
-    let source = crate::read::LocalFileSource::open(archive_path).map_err(MutationError::OpenOriginal)?;
-    let tree = crate::read::ArchiveIndex::parse(std::sync::Arc::new(source), crate::read::ArchiveFormat::Zip, None)
-        .map_err(|err| MutationError::OpenOriginal(std::io::Error::other(err)))?;
-    for delete in &changeset.deletes {
-        let item = delete.trim_matches('/');
-        let is_file = !item.is_empty() && tree.is_directory(item) == Some(false);
-        match is_file {
-            true => removals.replaced_files.push(item.to_string()),
-            false => removals.deletes.push(delete.clone()),
+    let mut written: HashSet<&str> = HashSet::new();
+    for name in entries.iter().filter_map(|entry| entry.new_name.as_deref()) {
+        if !written.insert(name) {
+            return Err(taken(name));
         }
     }
-    Ok(removals)
+    // Whether an entry keeps `name` as its stored name. `entries` are in order.
+    let is_kept = |name: &str| {
+        let index = src.index_for_name_raw(name.as_bytes());
+        let kept = index.and_then(|index| entries.binary_search_by_key(&index, |entry| entry.index).ok());
+        kept.is_some_and(|at| entries[at].new_name.is_none())
+    };
+    let added: HashSet<&str> = changeset
+        .adds
+        .iter()
+        .map(|add| add.inner_path.trim_matches('/'))
+        .collect();
+    let mut stored_names = HashMap::new();
+    for inner in changeset.replaced_files.iter().map(|file| file.trim_matches('/')) {
+        if !added.contains(inner) || !is_kept(inner) {
+            continue;
+        }
+        let instead = replaced_name(inner)
+            .filter(|instead| !is_kept(instead) && written.insert(instead))
+            .ok_or_else(|| taken(inner))?;
+        stored_names.insert(inner.to_string(), instead.to_string());
+    }
+    Ok(stored_names)
 }
 
 /// General-purpose bit 6: PKWARE Strong Encryption.
@@ -199,13 +225,29 @@ fn carries_its_encryption<R: Read>(file: &ZipFile<'_, R>) -> bool {
     aes || !flags.is_using_data_descriptor() || file.last_modified().is_some()
 }
 
-/// Whether `name` is one of the FILE entries an edit removes alone: that
-/// exact name, ❌ never anything beneath it ([`Removals::replaced_files`]).
-fn is_replaced(name: &str, replaced_files: &[String]) -> bool {
-    let logical = name.trim_end_matches('/');
-    replaced_files
+/// Refuses an edit whose new item a kept FILE at the same path would outrank in
+/// the list: a folder, which gives way to a file, and the archive-root
+/// `mimetype`, which goes first where the later of two files shows. That takes a
+/// file with another hidden behind it (`dir/notes` and `dir\notes`), replaced.
+fn refuse_a_shadowed_item(kept: &[KeptName], changeset: &Changeset) -> Result<(), MutationError> {
+    let mimetype = changeset
+        .adds
         .iter()
-        .any(|replaced| replaced.trim_matches('/') == logical)
+        .filter(|add| super::mutator::is_root_mimetype(add));
+    let outranked: HashSet<&str> = mimetype
+        .map(|add| &add.inner_path)
+        .chain(&changeset.mkdirs)
+        .map(|path| path.trim_matches('/'))
+        .collect();
+    if outranked.is_empty() {
+        return Ok(());
+    }
+    match kept.iter().find(|kept| !kept.is_dir && outranked.contains(&*kept.name)) {
+        Some(kept) => Err(MutationError::DuplicateEntryName {
+            name: Some(kept.name.clone()),
+        }),
+        None => Ok(()),
+    }
 }
 
 /// Refuses an edit that would write an entry under a FILE entry: an add or
@@ -221,11 +263,7 @@ fn is_replaced(name: &str, replaced_files: &[String]) -> bool {
 /// Only entries the edit WRITES (adds, mkdirs, and renamed kept entries) are
 /// checked, so a zip that already holds such an entry stays editable, deletes
 /// included. Sidecars live in their own tree and never count.
-fn refuse_an_entry_under_a_file(
-    kept: &[KeptName],
-    changeset: &Changeset,
-    replaced_files: &[String],
-) -> Result<(), MutationError> {
+fn refuse_an_entry_under_a_file(kept: &[KeptName], changeset: &Changeset) -> Result<(), MutationError> {
     struct Name<'a> {
         name: &'a str,
         is_dir: bool,
@@ -256,13 +294,17 @@ fn refuse_an_entry_under_a_file(
     }
 
     let files: HashSet<&str> = names.iter().filter(|n| !n.is_dir).map(|n| n.name).collect();
+    let replaced_files: HashSet<&str> = changeset
+        .replaced_files
+        .iter()
+        .map(|file| file.trim_matches('/'))
+        .collect();
     let hidden_by_a_replaced_file = |n: &Name<'_>| {
         !n.written
-            && replaced_files.iter().any(|replaced| {
-                n.name
-                    .strip_prefix(replaced.trim_matches('/'))
-                    .is_some_and(|rest| rest.starts_with('/'))
-            })
+            && !replaced_files.is_empty()
+            && with_parents(n.name)
+                .skip(1)
+                .any(|parent| replaced_files.contains(parent))
     };
     // Each folder path any entry implies, with one entry beneath it.
     let mut beneath: HashMap<&str, &str> = HashMap::new();
@@ -292,48 +334,21 @@ fn refuse_an_entry_under_a_file(
     Ok(())
 }
 
-/// Every entry's local header offset and name as Cmdr's reader shows it (see
-/// [`crate::read::shown_names_with_header_offsets`]). Empty when the reader
-/// can't parse the archive, which [`planned_name`] covers.
-pub(super) fn shown_names(archive_path: &Path) -> Vec<(u64, String)> {
-    let parsed = crate::read::LocalFileSource::open(archive_path)
-        .map_err(crate::read::ArchiveError::from)
-        .and_then(|source| crate::read::shown_names_with_header_offsets(&source));
-    parsed.unwrap_or_else(|err| {
-        log::warn!(target: "archive_mutator", "Couldn't read {}'s entry names the way the reader shows them, so the edit matches the zip crate's: {err}", LogPrivate::path(archive_path));
-        Vec::new()
-    })
-}
-
-/// Every entry's local header offset, with its path in the reader's tree when
-/// the tree shows it (see [`crate::read::shown_entry_paths`]). Unlike
-/// [`shown_names`] this can't degrade to the `zip` crate's view: without the
-/// tree there's no telling which entries extracted, so the edit stops, the
-/// archive untouched.
-fn shown_tree_paths(archive_path: &Path) -> Result<Vec<(u64, Option<String>)>, MutationError> {
-    crate::read::LocalFileSource::open(archive_path)
-        .map_err(MutationError::OpenOriginal)
-        .and_then(|source| {
-            crate::read::shown_entry_paths(std::sync::Arc::new(source))
-                .map_err(|err| MutationError::OpenOriginal(std::io::Error::other(err)))
-        })
-}
-
 /// Refuses an archive in which two entries share a name. The `zip` crate keeps
 /// one entry per raw name (the later one's data, in the earlier one's slot),
 /// and the rewrite copies through it, so the other copy would silently vanish.
 /// The `zip` crate's own check (`has_duplicate_names`: its central-directory
 /// record count beating its entry count) is exactly that fold, so the refusal
-/// holds even when the reader can't parse the archive. `shown`, the reader's names,
+/// holds even when the reader can't parse the archive. `listed`, the reader's names,
 /// only says which name, and is empty in that case.
-pub(super) fn refuse_a_folded_duplicate(src: &ZipArchive<File>, shown: &[(u64, String)]) -> Result<(), MutationError> {
+pub(super) fn refuse_a_folded_duplicate(src: &ZipArchive<File>, listed: &[ZipListing]) -> Result<(), MutationError> {
     if !src.has_duplicate_names() {
         return Ok(());
     }
     let mut seen = HashSet::new();
-    let name = shown
+    let name = listed
         .iter()
-        .map(|(_, name)| name)
+        .map(|entry| &entry.name)
         .find(|name| !seen.insert(*name))
         .cloned();
     Err(MutationError::DuplicateEntryName { name })
@@ -348,130 +363,4 @@ fn leading_bytes_len(src: &ZipArchive<File>) -> u64 {
         .filter_map(|index| src.by_index_data(index).ok().map(|entry| entry.header_start()))
         .min()
         .unwrap_or_else(|| src.central_directory_start())
-}
-
-/// The name an edit matches `file` by: `shown`, what the reader shows for it,
-/// the name the user picked. The `zip` crate's own reading is the fallback, for
-/// an entry the reader didn't list. Planning by name never touches the name
-/// bytes: an entry the edit keeps under its name is copied with its stored bytes.
-fn planned_name<R: Read>(file: &ZipFile<'_, R>, shown: Option<String>) -> Result<String, MutationError> {
-    match shown {
-        Some(shown) => Ok(shown),
-        None => Ok(file.name().map_err(MutationError::Zip)?.into_owned()),
-    }
-}
-
-/// The reader's per-entry facts, handed to the `zip` crate's entries by local
-/// header offset, the one thing both crates agree on. Entries sharing an offset
-/// (a malformed or hostile zip can point two central records at one local
-/// header) take theirs in directory order, which both crates keep once
-/// [`refuse_a_folded_duplicate`] has ruled out a fold. Keyed by offset alone,
-/// both twins took the later one's name, so deleting either took the other too.
-struct ByHeaderOffset<T>(HashMap<u64, VecDeque<T>>);
-
-impl<T> ByHeaderOffset<T> {
-    fn new(entries: Vec<(u64, T)>) -> Self {
-        let mut by_offset: HashMap<u64, VecDeque<T>> = HashMap::new();
-        for (offset, value) in entries {
-            by_offset.entry(offset).or_default().push_back(value);
-        }
-        Self(by_offset)
-    }
-
-    /// The next fact for the entry at `offset`, or `None` when the reader listed none.
-    fn take(&mut self, offset: u64) -> Option<T> {
-        self.0.get_mut(&offset).and_then(VecDeque::pop_front)
-    }
-}
-
-/// The subtree deletes in `removals`, each with its item's sidecars: the item's
-/// own (`__MACOSX/<parent>/._<name>`) and, for a folder, every one inside it
-/// (`__MACOSX/<item>/…`). A file removed alone takes only its own. Plus the sidecar name of every add and sourced mkdir:
-/// what's there is stale (the new item writes its own, or carries nothing), and
-/// leaving it would put two entries at one name, which the writer refuses.
-fn with_sidecar_deletes(changeset: &Changeset, removals: &Removals) -> Vec<String> {
-    let mut deletes =
-        Vec::with_capacity(removals.deletes.len() * 3 + removals.replaced_files.len() + changeset.adds.len());
-    for delete in &removals.deletes {
-        let item = delete.trim_matches('/');
-        deletes.push(item.to_string());
-        if !item.is_empty() && !apple_double::is_in_macosx_folder(item) {
-            deletes.push(format!("{}/{item}", apple_double::MACOSX_FOLDER));
-            deletes.push(apple_double::sidecar_entry_name(item));
-        }
-    }
-    // A replaced file's own sidecar goes with it; the sidecars of what was
-    // hidden beneath it (`__MACOSX/<file>/…`) stay with their entries.
-    deletes.extend(
-        removals
-            .replaced_files
-            .iter()
-            .map(|file| apple_double::sidecar_entry_name(file)),
-    );
-    let written = changeset
-        .adds
-        .iter()
-        .map(|add| add.inner_path.as_str())
-        .chain(changeset.mkdir_sources.keys().map(String::as_str));
-    deletes.extend(written.map(apple_double::sidecar_entry_name));
-    deletes
-}
-
-/// The renames `changeset` asks for, each followed by its item's sidecars
-/// moving with it, the same two shapes [`with_sidecar_deletes`] drops.
-fn with_sidecar_renames(renames: &[(String, String)]) -> Vec<(String, String)> {
-    let mut out = Vec::with_capacity(renames.len() * 3);
-    for (from, to) in renames {
-        out.push((from.clone(), to.clone()));
-        let (from, to) = (from.trim_matches('/'), to.trim_matches('/'));
-        if from.is_empty() || apple_double::is_in_macosx_folder(from) {
-            continue;
-        }
-        let folder = apple_double::MACOSX_FOLDER;
-        out.push((format!("{folder}/{from}"), format!("{folder}/{to}")));
-        out.push((
-            apple_double::sidecar_entry_name(from),
-            apple_double::sidecar_entry_name(to),
-        ));
-    }
-    out
-}
-
-/// Whether a delete drops the entry named `name`: it is one of `deletes` or
-/// under one. The match takes a whole path component: `foo` takes `foo` and
-/// everything under `foo/`, but never a sibling `foobar`.
-fn is_deleted(name: &str, deletes: &[String]) -> bool {
-    let logical = name.trim_end_matches('/');
-    deletes
-        .iter()
-        .any(|delete| path_matches_or_under(logical, delete.trim_matches('/')))
-}
-
-/// Computes a kept entry's post-edit name, prefix-rewritten by a rename or
-/// unchanged. A trailing slash (an explicit directory entry) is preserved.
-/// Renames match a whole path component, like [`is_deleted`].
-fn renamed_name(original_name: &str, renames: &[(String, String)]) -> String {
-    let is_dir = original_name.ends_with('/');
-    let logical = original_name.trim_end_matches('/');
-
-    let mut new_logical = logical.to_string();
-    for (from, to) in renames {
-        let from = from.trim_matches('/');
-        let to = to.trim_matches('/');
-        if logical == from {
-            new_logical = to.to_string();
-            break;
-        }
-        if let Some(rest) = logical.strip_prefix(&format!("{from}/")) {
-            new_logical = format!("{to}/{rest}");
-            break;
-        }
-    }
-
-    if is_dir { format!("{new_logical}/") } else { new_logical }
-}
-
-/// Whether `path` is `target` itself or a descendant of it (component-wise).
-fn path_matches_or_under(path: &str, target: &str) -> bool {
-    path == target || path.strip_prefix(target).is_some_and(|rest| rest.starts_with('/'))
 }

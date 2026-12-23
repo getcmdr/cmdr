@@ -47,7 +47,8 @@ use cmdr_fs::volume::{ConnectionState, Volume};
 /// surface its own not-found).
 ///
 /// A committed edit then refreshes every pane open inside the archive, before
-/// the caller emits its terminal event: see [`show_the_edit`].
+/// the caller emits its terminal event: see [`show_the_edit`]. So does one that
+/// didn't find its item there: that pane shows an archive that has changed.
 pub(super) async fn run_managed_edit<T, F>(
     parent_volume_id: &str,
     archive_path: AppPathBuf,
@@ -61,7 +62,11 @@ where
 {
     let scope = state.shared_scope();
     let result = apply_local_or_remote(parent_volume_id, archive_path.clone(), state, commit, plan_and_apply).await;
-    if result.is_ok() {
+    let list_is_stale = matches!(
+        result,
+        Ok(_) | Err(EditError::Op(WriteOperationError::ArchiveEntryNotFound { .. }))
+    );
+    if list_is_stale {
         show_the_edit(scope.host(), parent_volume_id, &archive_path).await;
     }
     result
@@ -143,6 +148,7 @@ pub(super) fn to_write_error(archive_path: &Path, err: MutationError) -> WriteOp
         MutationError::EntryUnderFile { entry, file } => {
             WriteOperationError::ArchiveEntryUnderFile { path, entry, file }
         }
+        MutationError::EntryNotFound { name } => WriteOperationError::ArchiveEntryNotFound { path, name },
         MutationError::ReadSource { inner_path, source } => WriteOperationError::ReadError {
             path: inner_path,
             message: cmdr_fs::error_detail::ErrorDetail::from_io(&source),

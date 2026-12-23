@@ -111,6 +111,7 @@ pub use format::{ArchiveFormat, TarCodec, format_for_name, format_for_path};
 pub use index::{ArchiveIndex, ArchiveNode};
 pub(crate) use lha_header::starts_an_lha_header;
 pub use name::{QuarantineReason, SanitizedName, sanitize_entry_name};
+pub(crate) use name::{cleaned_entry_name, renamed_entry_name};
 pub use reader::ArchiveEntryReader;
 pub use source::{ArchiveByteSource, BytesSource, DEFAULT_TAIL_CACHE_LEN, LocalFileSource, TailCachedSource};
-pub(crate) use zip::{shown_entry_paths, shown_names_with_header_offsets};
+pub(crate) use zip::{ZipListing, zip_listing, zip_names};

@@ -45,7 +45,9 @@ pub struct Changeset {
     /// sidecar (see `mutator::local_folder_sidecar`). A mkdir with no entry here has
     /// no source to carry.
     pub mkdir_sources: HashMap<String, PathBuf>,
-    /// Inner paths to drop. A directory target drops its whole subtree. A
+    /// Inner paths to drop, as the list shows them, like every path below that
+    /// names an item of the zip: one the zip doesn't list fails the edit
+    /// ([`MutationError::EntryNotFound`]). A directory target drops its whole subtree. A
     /// target the reader's tree shows as a FILE drops that entry alone, like a
     /// `replaced_files` one: what's stored beneath it was hidden from everyone,
     /// so it stays, and shows as a folder of that name afterwards.
@@ -54,7 +56,7 @@ pub struct Changeset {
     /// shows, by where it shows them, which are exactly the ones the extract
     /// wrote out. What the tree hides under a moved folder (a `..` component, a
     /// file under a file, a file at a folder's path) never landed anywhere, so
-    /// it stays. `false` (an F8) takes a folder's whole raw subtree, hidden
+    /// it stays. `false` (an F8) takes a folder's whole stored subtree, hidden
     /// entries included, since the user asked for the folder gone.
     pub deletes_spare_hidden: bool,
     /// FILE entries an Overwrite replaces (with a folder or a file of the same
@@ -144,6 +146,15 @@ pub enum MutationError {
         /// The file entry it would sit under.
         file: String,
     },
+    /// The archive doesn't list an item the edit was asked to delete, rename, or
+    /// replace: it changed since it was listed, or the path never was in it.
+    /// Refused before any temp exists, the original untouched, even when the
+    /// edit's other items are there: an edit does what was asked, or says that
+    /// it couldn't.
+    EntryNotFound {
+        /// The missing item's inner path, as the edit named it.
+        name: String,
+    },
     /// An added entry's source bytes couldn't be read.
     ReadSource {
         /// Where the entry would have landed in the archive.
@@ -190,6 +201,11 @@ impl ErrorLogText for MutationError {
                 out.value(LogPrivate::path(entry))?;
                 out.write_str("' would sit under the file '")?;
                 out.value(LogPrivate::path(file))?;
+                out.write_str("'")
+            }
+            MutationError::EntryNotFound { name } => {
+                out.write_str("the archive can't be edited because it doesn't list '")?;
+                out.value(LogPrivate::path(name))?;
                 out.write_str("'")
             }
             MutationError::ReadSource { inner_path, source } => {

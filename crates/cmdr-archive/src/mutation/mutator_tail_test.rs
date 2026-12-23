@@ -50,10 +50,10 @@ fn read_back(path: &Path) -> Vec<(String, Vec<u8>)> {
 /// Every entry name Cmdr's own reader (rc-zip) shows.
 fn reader_names(path: &Path) -> Vec<String> {
     let source = crate::read::LocalFileSource::open(path).expect("open for the reader");
-    let mut names: Vec<String> = crate::read::shown_names_with_header_offsets(&source)
+    let mut names: Vec<String> = crate::read::zip_names(&source)
         .expect("the reader parses it")
         .into_iter()
-        .map(|(_, name)| name)
+        .map(|entry| entry.name)
         .collect();
     names.sort();
     names

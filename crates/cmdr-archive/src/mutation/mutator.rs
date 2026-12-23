@@ -278,7 +278,8 @@ fn append_tail(
     checkpoint(hooks)?;
     let temp_file = tail::start_from_original(archive_path, temp_path, end.cd_start).map_err(MutationError::Io)?;
     let mut writer = ZipWriter::new(temp_file);
-    write_new_entries(&mut writer, changeset, hooks, progress)?;
+    // An add only ever takes another name than its own in place of a replaced file.
+    write_new_entries(&mut writer, changeset, &HashMap::new(), hooks, progress)?;
     tail::finish(writer, archive_path, end)
 }
 
@@ -330,15 +331,18 @@ fn rewrite_whole(
         hooks.on_progress(*progress);
     }
 
-    write_new_entries(&mut writer, changeset, hooks, progress)?;
+    write_new_entries(&mut writer, changeset, &plan.stored_names, hooks, progress)?;
     writer.finish().map_err(MutationError::Zip)
 }
 
 /// Writes the edit's new folders and files at the writer's position, each
-/// followed by its sidecar when it carries xattrs worth keeping.
+/// followed by its sidecar when it carries xattrs worth keeping. A file goes
+/// under its inner path, or under the name `stored_names` gives it
+/// ([`RetainedPlan::stored_names`]).
 fn write_new_entries(
     writer: &mut ZipWriter<File>,
     changeset: &Changeset,
+    stored_names: &HashMap<String, String>,
     hooks: &dyn MutationHooks,
     progress: &mut MutationProgress,
 ) -> Result<(), MutationError> {
@@ -369,9 +373,10 @@ fn write_new_entries(
     // archive-root `mimetype` went first (`write_leading_mimetype`).
     for add in changeset.adds.iter().filter(|add| !is_root_mimetype(add)) {
         checkpoint(hooks)?;
+        let inner = add.inner_path.trim_matches('/');
         writer
             .start_file(
-                add.inner_path.trim_matches('/'),
+                stored_names.get(inner).map_or(inner, String::as_str),
                 add_entry_options(add, changeset.compression_level),
             )
             .map_err(MutationError::Zip)?;
@@ -759,3 +764,7 @@ mod mutator_tail_test;
 #[cfg(test)]
 #[path = "mutator_document_test.rs"]
 mod mutator_document_test;
+
+#[cfg(test)]
+#[path = "mutator_backslash_test.rs"]
+mod mutator_backslash_test;
