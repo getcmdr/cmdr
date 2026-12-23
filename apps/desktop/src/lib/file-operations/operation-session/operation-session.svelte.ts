@@ -173,17 +173,20 @@ export function createOperationSession(operationId: string, fanout: OperationEve
   const etaSmoother = createEtaSmoother()
   const scanThroughput = new ScanThroughput()
 
-  /** Anything the fan-out has handed us: a snapshot row, a buffered event, a
-   *  live event. Gates the seed, which is older by the time it resolves. */
+  /** Anything the fan-out has handed us since the seed was asked for. Gates the
+   *  seed, which is older by the time it resolves. */
   let receivedDelivery = false
   let disposed = false
   /** Pending `gone` after a seed miss. See {@link SEED_MISS_GRACE_MS}. */
   let seedMissTimer: ReturnType<typeof setTimeout> | null = null
 
-  /** Read through a call rather than the flag, because the attach below sets it
-   *  from inside a callback and straight-line type narrowing can't see that. */
-  function heardAnything(): boolean {
-    return receivedDelivery
+  /** Whether the attach said where the operation stands: its registry row, or how
+   *  it ended. ❗ A buffered tick says neither. A rollback emits no terminal event,
+   *  so for one that was over before anybody claimed it, the tick is all there is.
+   *  A call rather than inline, because the attach below sets these from inside a
+   *  callback and straight-line type narrowing can't see that. */
+  function knowsWhereItStands(): boolean {
+    return snapshot !== null || outcome !== null || settleEventReceived
   }
 
   function applyProgress(event: WriteProgressEvent): void {
@@ -349,6 +352,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
    * `createOperationsStore.init`.
    */
   async function seed(): Promise<void> {
+    receivedDelivery = false
     try {
       const operations = await listOperations()
       if (disposed || receivedDelivery) return
@@ -377,11 +381,11 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     }
   }
 
-  // Only for an operation the attach told us nothing about. A live window's
+  // Only for an operation whose standing the attach couldn't tell. A live window's
   // fan-out already holds the latest snapshot, so every row that appears while
   // it is up is claimed with its row in hand, and asking the backend again would
   // be one IPC round trip per view for an answer we have.
-  if (!heardAnything()) void seed()
+  if (!knowsWhereItStands()) void seed()
 
   return {
     operationId,

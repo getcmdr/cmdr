@@ -215,12 +215,14 @@ Three things keep that seed honest:
   one call per cold open structural rather than merely likely. The cost is one round trip added to a window open, in
   exchange for one per row removed.
 
-**A session seeds itself only when the attach told it nothing**, which is what recovers an operation that outlived the
-window watching it: operations survive a reload, and a reloaded main window that couldn't recover them would show
-nothing for a transfer that is very much still running. The test for "heard nothing" is whether the attach delivered
-anything, and it gates the CALL, not just the result. It stays the fallback for the three things the window's snapshot
-can't cover: a view that acquired while `init()` was still in flight (the registry is published before it resolves, so
-the main window's dispatch → dialog → session sequence can beat it), a fan-out seed that failed, and the miss case.
+**A session seeds itself only when the attach couldn't tell where the operation stands**, which is what recovers an
+operation that outlived the window watching it: operations survive a reload, and a reloaded main window that couldn't
+recover them would show nothing for a transfer that is very much still running. The test is whether the attach delivered
+the registry row or an ending, and it gates the CALL, not just the result. ❗ A buffered tick is neither: a rollback
+emits no terminal event, so one that was over before a view claimed it left a session with a tick and no end, and the
+operation log read "Rolling back" for good. It stays the fallback for the three things the window's snapshot can't
+cover: a view that acquired while `init()` was still in flight (the registry is published before it resolves, so the
+main window's dispatch → dialog → session sequence can beat it), a fan-out seed that failed, and the miss case.
 
 The **miss case** is a real path, not a defensive branch: a terminal operation leaves the snapshot entirely (retained
 failures are the one exception), so an operation that finished between the click and the mount seeds nothing. That

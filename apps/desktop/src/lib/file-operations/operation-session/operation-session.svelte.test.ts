@@ -304,6 +304,39 @@ describe('seeding', () => {
     expect(session.status).toBeNull()
     dispose()
   })
+
+  /**
+   * A rollback emits progress and no terminal event. One that keeps a compressed
+   * archive takes two milliseconds, so its tick is all a session ever hears, and the
+   * operation log said "Rolling back" for good (hands-on test of batch 2, 2026-12-23).
+   */
+  it('asks about an operation it only knows a tick of, and calls it over once the registry has no row', async () => {
+    vi.useFakeTimers()
+    listOperationsMock.mockResolvedValue([snapshot('someone-else')])
+    const { session, dispose } = harness((fanout) => {
+      fanout._testEmit({ kind: 'snapshot', operations: [snapshot('someone-else')] })
+      fanout._testEmit({ kind: 'progress', event: progress('a', { phase: 'rolling_back' }) })
+    })
+
+    await settleSeed()
+    vi.advanceTimersByTime(1_000)
+
+    expect(session.outcome).toEqual({ kind: 'gone' })
+    dispose()
+  })
+
+  it('takes the row for an operation it only knew a tick of', async () => {
+    listOperationsMock.mockResolvedValue([snapshot('a', 'paused')])
+    const { session, dispose } = harness((fanout) => {
+      fanout._testEmit({ kind: 'progress', event: progress('a', { bytesDone: 900 }) })
+    })
+
+    await settleSeed()
+
+    expect(session.status).toBe('paused')
+    expect(session.readout?.bytesDone).toBe(900)
+    dispose()
+  })
 })
 
 describe('derived read state', () => {
