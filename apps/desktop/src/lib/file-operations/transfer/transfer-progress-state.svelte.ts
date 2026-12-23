@@ -52,6 +52,7 @@
  */
 
 import { isReversalPhase } from '../progress-readout'
+import { completionPayload } from './completion-payload'
 import {
   getOperationLogDetail,
   releaseTransferTree,
@@ -83,7 +84,6 @@ import { bindOperationSession } from '../operation-session/bind-operation-sessio
 import type { OperationOutcome, ScanReadout } from '../operation-session/operation-session.svelte'
 import { startTransferOperation, type TransferStartConfig, type TransferStartResult } from './transfer-dispatch'
 import { raiseMayBeDeletedToast } from '../delete/may-be-deleted-toast'
-import { completionPayload } from './completion-payload'
 import { raiseCancelRollbackToast } from './cancel-rollback-toast'
 import { logLevelFor } from './transfer-error-log-level'
 import { writeErrorForLog } from './write-error-for-log'
