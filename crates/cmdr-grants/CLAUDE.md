@@ -9,7 +9,8 @@ holds it). The app (grant book, `admit`, stores, dialog) is #1994's later milest
 - **identity.rs**: `AgentKey` (level + what the OS proved), `AgentId::of` (a pinned hash), `AgentLabel`, `ClientName`.
 - **places.rs, grant.rs**: `Allowance`, `Grant`, `AgentRecord`, `GrantSet` (caps enforced on every way in), `Standing`.
 - **limits.rs, defaults.rs**: managed-policy `GrantLimits::clamp` (only narrows) and the dialog's starting choice.
-- **scope.rs**: `HostPlaces` (the host's facts), `ResolvedScope::{baseline, for_grant}`, `contains`, lent classes.
+- **scope.rs**: `HostPlaces` (the host's facts), `ResolvedScope::for_agent` (`None` without a live grant), `contains`,
+  lent classes.
 - **requests.rs**: the `Requests` machine (pending, budgets, answers). **store.rs**: `GrantStore`, `MemoryStore`.
 
 ## Must-knows
