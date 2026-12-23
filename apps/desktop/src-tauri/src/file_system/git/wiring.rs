@@ -162,7 +162,11 @@ pub(crate) fn refresh_virtual_listings(repo_root: &Path) {
     use cmdr_fs::volume::DirectoryChange;
 
     for (volume_id, listing_path) in listings_a_repo_change_re_reads(repo_root) {
-        crate::listing_host::directory_changed(&volume_id, &listing_path, DirectoryChange::FullRefresh);
+        crate::listing_host::directory_changed(
+            &cmdr_fs::volume::VolumeId::from_wire(volume_id),
+            &listing_path,
+            DirectoryChange::FullRefresh,
+        );
     }
 }
 

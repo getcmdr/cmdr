@@ -30,6 +30,8 @@
 //! `index-{volume_id}.db` filename. The right-split then holds even if that ever
 //! regressed. The serial itself is OPAQUE — we never interpret its contents.
 
+use std::borrow::Borrow;
+
 use super::VolumeId;
 
 /// Build the stable MTP device id for a device, preferring its serial number.
@@ -71,8 +73,10 @@ pub fn mtp_waiting_volume_id(device_id: &str) -> VolumeId {
 ///
 /// This is the ONE place volume-id parsing happens; every caller that needs the
 /// device id or storage id goes through here rather than re-implementing a split.
-pub fn split_volume_id(volume_id: &str) -> Option<(&str, u32)> {
-    let (device_id, storage_str) = volume_id.rsplit_once(':')?;
+///
+/// Reads an id or its text, like the registry\'s lookups: nothing here names a volume.
+pub fn split_volume_id(volume_id: &(impl Borrow<str> + ?Sized)) -> Option<(&str, u32)> {
+    let (device_id, storage_str) = volume_id.borrow().rsplit_once(':')?;
     let storage_id = storage_str.parse::<u32>().ok()?;
     Some((device_id, storage_id))
 }
@@ -80,13 +84,13 @@ pub fn split_volume_id(volume_id: &str) -> Option<(&str, u32)> {
 /// The device id half of an MTP volume id (`{device_id}:{storage_id}`), or
 /// `None` if the id isn't a well-formed MTP volume id. Convenience over
 /// [`split_volume_id`] for callers that only need the device.
-pub fn device_id_of_volume(volume_id: &str) -> Option<&str> {
+pub fn device_id_of_volume(volume_id: &(impl Borrow<str> + ?Sized)) -> Option<&str> {
     split_volume_id(volume_id).map(|(device_id, _)| device_id)
 }
 
 /// The storage id half of an MTP volume id, or `None` if malformed. Convenience
 /// over [`split_volume_id`] for callers that only need the storage.
-pub fn storage_id_of_volume(volume_id: &str) -> Option<u32> {
+pub fn storage_id_of_volume(volume_id: &(impl Borrow<str> + ?Sized)) -> Option<u32> {
     split_volume_id(volume_id).map(|(_, storage_id)| storage_id)
 }
 
@@ -98,7 +102,7 @@ pub fn is_mtp_device_id(id: &str) -> bool {
 
 /// Whether `volume_id` is a well-formed MTP volume id: an `mtp-`-prefixed device
 /// id plus a numeric storage tail. Shape-only (doesn't prove the volume exists).
-pub fn is_mtp_volume_id(volume_id: &str) -> bool {
+pub fn is_mtp_volume_id(volume_id: &(impl Borrow<str> + ?Sized)) -> bool {
     split_volume_id(volume_id).is_some_and(|(device_id, _)| is_mtp_device_id(device_id))
 }
 

@@ -78,7 +78,7 @@ pub(crate) const TRANSFER_FOREGROUND_IDLE_THRESHOLD: Duration = Duration::from_m
 /// True while any foreground operation holds a lease on the share, and for
 /// [`TRANSFER_FOREGROUND_IDLE_THRESHOLD`] after the last one ends.
 pub(crate) fn foreground_pending(host: &VolumeHost, volume_id: &VolumeId) -> bool {
-    activity::volume_busy_for_user(host.activity(), volume_id.as_str(), TRANSFER_FOREGROUND_IDLE_THRESHOLD)
+    activity::volume_busy_for_user(host.activity(), volume_id, TRANSFER_FOREGROUND_IDLE_THRESHOLD)
 }
 
 /// Park until `volume_id` has been quiet for [`TRANSFER_FOREGROUND_IDLE_THRESHOLD`].
@@ -90,7 +90,7 @@ pub(crate) fn foreground_pending(host: &VolumeHost, volume_id: &VolumeId) -> boo
 /// cancellation and the destination arm races it against cancellation AND its hard
 /// cap, so it never needs awareness of either itself.
 pub(crate) async fn wait_until_foreground_idle(host: &VolumeHost, volume_id: &VolumeId) {
-    activity::wait_until_volume_free(host.activity(), volume_id.as_str(), TRANSFER_FOREGROUND_IDLE_THRESHOLD).await;
+    activity::wait_until_volume_free(host.activity(), volume_id, TRANSFER_FOREGROUND_IDLE_THRESHOLD).await;
 }
 
 #[cfg(test)]
@@ -135,7 +135,7 @@ mod tests {
         let listing = Arc::new(BusyVolumes::new().holds_a_lease(browsed.as_str()));
         let host = host_watching(Arc::clone(&listing));
         assert!(
-            activity::volume_idle_for(host.activity(), browsed.as_str(), TRANSFER_FOREGROUND_IDLE_THRESHOLD),
+            activity::volume_idle_for(host.activity(), &browsed, TRANSFER_FOREGROUND_IDLE_THRESHOLD),
             "the timestamp half has already decayed, which is the case this covers"
         );
         assert!(foreground_pending(&host, &browsed), "the listing is still running");

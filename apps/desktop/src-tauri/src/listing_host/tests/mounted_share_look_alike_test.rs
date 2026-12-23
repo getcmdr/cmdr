@@ -17,6 +17,7 @@
 //! umount /tmp/look-alikes && docker stop look-alikes
 //! ```
 
+use cmdr_fs::testing::test_volume_id;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -49,10 +50,7 @@ impl Pane {
         let dir = PathBuf::from(share).join(folder);
         let volume_id = unique_test_id("mounted-share");
         let volume = Arc::new(LocalVolume::local_folder("Share", &*dir, crate::volume_host::host()));
-        get_volume_manager().register(
-            &cmdr_fs::testing::test_volume_id(&volume_id),
-            Arc::clone(&volume) as Arc<dyn Volume>,
-        );
+        get_volume_manager().register(&test_volume_id(&volume_id), Arc::clone(&volume) as Arc<dyn Volume>);
         let app = crate::test_support::native_app_path(&dir);
         assert_eq!(
             volume.unicode_forms(&app).await,
@@ -78,7 +76,9 @@ impl Pane {
 
     /// What the copy engine does once a file landed: tells the volume, by the name it wrote.
     async fn report(&self, event: MutationEvent) {
-        self.volume.notify_mutation(&self.volume_id, &self.app, event).await;
+        self.volume
+            .notify_mutation(&test_volume_id(&self.volume_id), &self.app, event)
+            .await;
     }
 
     /// The ⌘R every copy, move, and delete ends with.

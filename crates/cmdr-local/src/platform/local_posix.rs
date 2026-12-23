@@ -37,7 +37,8 @@ use cmdr_fs::volume::MountClass;
 use cmdr_fs::volume::Presence;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
-    CopyScanResult, ScanConflict, SourceItemInfo, SpaceInfo, Volume, VolumeError, VolumeReadStream, WatchCoverage,
+    CopyScanResult, ScanConflict, SourceItemInfo, SpaceInfo, Volume, VolumeError, VolumeId, VolumeReadStream,
+    WatchCoverage,
 };
 use cmdr_fs::volume::{
     EntryKind, ListingProgress, NodeIdentity, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates,
@@ -722,7 +723,7 @@ impl Volume for LocalPosixVolume {
 
     fn notify_mutation<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: cmdr_fs::volume::MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {

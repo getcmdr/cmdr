@@ -1,3 +1,4 @@
+use crate::testing::test_volume_id;
 use std::sync::Arc;
 
 use super::CellState;
@@ -44,7 +45,10 @@ fn watched() -> (Arc<RecordingVolumeEvents>, ConnectionReporter<State>) {
     let host = VolumeHost::builder()
         .events(Arc::clone(&events) as Arc<dyn VolumeEventSink>)
         .build();
-    (events, ConnectionReporter::new("vol-1", &host, State::Up))
+    (
+        events,
+        ConnectionReporter::new(&test_volume_id("vol-1"), &host, State::Up),
+    )
 }
 
 fn seen(events: &RecordingVolumeEvents) -> Vec<VolumeConnection> {

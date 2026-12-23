@@ -7,7 +7,7 @@
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::metadata::{AttributeRefusal, AttributeState};
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{MutationEvent, Volume};
+use cmdr_fs::volume::{MutationEvent, Volume, VolumeId};
 use cmdr_operation_log::rollback::ActRefusal;
 
 /// Replace the xattr `name` on `path` with `value`: one attribute, atomic per attribute on
@@ -24,7 +24,7 @@ pub(super) async fn write_xattr(
     volume.write_xattr(path, name, value).await?;
     // The panes showing the file's folder, by its app path, as the listings key them.
     if let Some(parent) = path.parent() {
-        listings.row_xattrs_may_have_changed(volume_id, parent, vec![path.to_owned()]);
+        listings.row_xattrs_may_have_changed(&VolumeId::from_wire(volume_id), parent, vec![path.to_owned()]);
     }
     Ok(())
 }
@@ -63,7 +63,11 @@ pub(super) async fn write_attributes(
 pub(crate) async fn notify_modified(volume: &dyn Volume, volume_id: &str, path: &AppPath) {
     if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
         volume
-            .notify_mutation(volume_id, parent, MutationEvent::Modified(name.wire().into_owned()))
+            .notify_mutation(
+                &VolumeId::from_wire(volume_id),
+                parent,
+                MutationEvent::Modified(name.wire().into_owned()),
+            )
             .await;
     }
 }

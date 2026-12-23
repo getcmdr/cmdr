@@ -3,6 +3,7 @@
 //! or recording host, are in `crates/cmdr-local/src/local_volume_test.rs`.
 
 use crate::test_support::AppTestDir;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{MutationEvent, Volume, WatchCoverage};
 use cmdr_local::LocalVolume;
 
@@ -105,7 +106,7 @@ async fn a_local_mutation_patches_the_pane_showing_its_folder() {
     std::fs::write(dir.native().join("landed.txt"), b"x").expect("writing the new file");
     volume
         .notify_mutation(
-            &volume_id,
+            &test_volume_id(&volume_id),
             dir.app_path(),
             MutationEvent::Created("landed.txt".to_string()),
         )
@@ -115,7 +116,7 @@ async fn a_local_mutation_patches_the_pane_showing_its_folder() {
     std::fs::rename(dir.native().join("landed.txt"), dir.native().join("renamed.txt")).expect("renaming the file");
     volume
         .notify_mutation(
-            &volume_id,
+            &test_volume_id(&volume_id),
             dir.app_path(),
             MutationEvent::Renamed {
                 from: "landed.txt".to_string(),
@@ -128,7 +129,7 @@ async fn a_local_mutation_patches_the_pane_showing_its_folder() {
     std::fs::remove_file(dir.native().join("renamed.txt")).expect("deleting the file");
     volume
         .notify_mutation(
-            &volume_id,
+            &test_volume_id(&volume_id),
             dir.app_path(),
             MutationEvent::Deleted("renamed.txt".to_string()),
         )

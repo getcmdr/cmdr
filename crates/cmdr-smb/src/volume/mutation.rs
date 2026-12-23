@@ -102,12 +102,8 @@ impl SmbVolume {
         if let Some((parent, name)) = parent_and_row_name(path)
             && let Some(parent_display) = self.display_path_for(parent)
         {
-            self.notify_mutation(
-                self.inner.volume_id.as_str(),
-                &parent_display,
-                MutationEvent::Modified(name),
-            )
-            .await;
+            self.notify_mutation(&self.inner.volume_id, &parent_display, MutationEvent::Modified(name))
+                .await;
         }
         Ok(())
     }
@@ -196,12 +192,8 @@ impl SmbVolume {
         if let Some((parent, name)) = parent_and_row_name(path)
             && let Some(parent_display) = self.display_path_for(parent)
         {
-            self.notify_mutation(
-                self.inner.volume_id.as_str(),
-                &parent_display,
-                MutationEvent::Deleted(name),
-            )
-            .await;
+            self.notify_mutation(&self.inner.volume_id, &parent_display, MutationEvent::Deleted(name))
+                .await;
         }
         Ok(())
     }
@@ -377,12 +369,8 @@ impl SmbVolume {
         if let Some((parent, name)) = parent_and_row_name(path)
             && let Some(parent_display) = self.display_path_for(parent)
         {
-            self.notify_mutation(
-                self.inner.volume_id.as_str(),
-                &parent_display,
-                MutationEvent::Created(name),
-            )
-            .await;
+            self.notify_mutation(&self.inner.volume_id, &parent_display, MutationEvent::Created(name))
+                .await;
         }
     }
 
@@ -401,7 +389,7 @@ impl SmbVolume {
         if from.parent() == to.parent() {
             // Same-directory rename
             self.notify_mutation(
-                self.inner.volume_id.as_str(),
+                &self.inner.volume_id,
                 &from_parent_display,
                 MutationEvent::Renamed {
                     from: from_name,
@@ -412,14 +400,14 @@ impl SmbVolume {
         } else {
             // Cross-directory move: remove from source, add in dest
             self.notify_mutation(
-                self.inner.volume_id.as_str(),
+                &self.inner.volume_id,
                 &from_parent_display,
                 MutationEvent::Deleted(from_name),
             )
             .await;
             if let Some(to_parent_display) = to.parent().and_then(|p| self.display_path_for(p)) {
                 self.notify_mutation(
-                    self.inner.volume_id.as_str(),
+                    &self.inner.volume_id,
                     &to_parent_display,
                     MutationEvent::Created(to_name),
                 )
@@ -451,7 +439,7 @@ impl SmbVolume {
                         } else {
                             DirectoryChange::Modified(entry)
                         };
-                        listings.directory_changed(self.inner.volume_id.as_str(), listing, change);
+                        listings.directory_changed(&self.inner.volume_id, listing, change);
                     }
                     Err(e) => {
                         warn!(
@@ -463,7 +451,7 @@ impl SmbVolume {
                 }
             }
             MutationEvent::Deleted(name) => {
-                listings.directory_changed(self.inner.volume_id.as_str(), listing, DirectoryChange::Removed(name));
+                listings.directory_changed(&self.inner.volume_id, listing, DirectoryChange::Removed(name));
             }
             MutationEvent::Renamed { from, to } => {
                 let Some(new_path) = child_of(parent_path, &to) else {
@@ -472,7 +460,7 @@ impl SmbVolume {
                 match self.get_metadata_impl(&new_path).await {
                     Ok(entry) => {
                         listings.directory_changed(
-                            self.inner.volume_id.as_str(),
+                            &self.inner.volume_id,
                             listing,
                             DirectoryChange::Renamed {
                                 old_name: from,

@@ -43,7 +43,7 @@ fn archive_volume(volume: &Arc<dyn Volume>) -> &ArchiveVolume {
 /// `ArchiveVolume` (the same instance the registry and future re-resolves see).
 /// A test build arms it with no OS stream (`cmdr-archive`'s `watch/DETAILS.md`).
 fn start_watch_on(volume: &Arc<dyn Volume>, parent_volume_id: &str) {
-    archive_volume(volume).start_content_watch(parent_volume_id, WatchCoverage::EveryWriter);
+    archive_volume(volume).start_content_watch(&test_volume_id(parent_volume_id), WatchCoverage::EveryWriter);
 }
 
 /// A temp directory with a `.zip` inside, cleaned up on drop. The zip lives in
@@ -123,7 +123,10 @@ async fn refresh_reflects_a_new_entry_and_leaves_outside_listings_alone() {
     // reliance on FSEvents timing).
     fixture.rewrite(&[stored("a.txt", b"a".to_vec()), stored("b.txt", b"bb".to_vec())]);
     AppListings
-        .refresh_archive_listings(&volume_id, &crate::test_support::native_app_path(&fixture.zip_path))
+        .refresh_archive_listings(
+            &test_volume_id(&volume_id),
+            &crate::test_support::native_app_path(&fixture.zip_path),
+        )
         .await;
 
     let mut inner = inner_listing.entry_names();
@@ -170,7 +173,10 @@ async fn a_truncated_midwrite_archive_keeps_the_previous_listing() {
     // directory / EOCD yet — an unreadable archive.
     std::fs::write(&fixture.zip_path, b"PK\x03\x04half-written-no-central-directory").expect("truncate");
     AppListings
-        .refresh_archive_listings(&volume_id, &crate::test_support::native_app_path(&fixture.zip_path))
+        .refresh_archive_listings(
+            &test_volume_id(&volume_id),
+            &crate::test_support::native_app_path(&fixture.zip_path),
+        )
         .await;
 
     let mut names = listing.entry_names();

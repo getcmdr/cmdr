@@ -55,8 +55,8 @@ use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, LockedContainer, PasswordLocked,
-    ScanBoundary, SequentialExtract, SpaceInfo, UnlockOutcome, Volume, VolumeError, VolumeReadStream, WatchCoverage,
-    XattrNames,
+    ScanBoundary, SequentialExtract, SpaceInfo, UnlockOutcome, Volume, VolumeError, VolumeId, VolumeReadStream,
+    WatchCoverage, XattrNames,
 };
 use errors::to_volume_error;
 use paths::{entry_path, root_row_text};
@@ -271,7 +271,7 @@ impl ArchiveVolume {
     /// `sftp://…` / `smb://…` directory and log a warning per archive
     /// registration, which reads like a broken watch in an error report rather
     /// than the expected answer.
-    pub fn start_content_watch(&self, parent_volume_id: &str, coverage: WatchCoverage) {
+    pub fn start_content_watch(&self, parent_volume_id: &VolumeId, coverage: WatchCoverage) {
         if !self.parent_is_local() {
             return;
         }
@@ -285,7 +285,7 @@ impl ArchiveVolume {
         *watch = super::watch::start_watch(
             native,
             self.archive_path.clone(),
-            parent_volume_id.to_string(),
+            parent_volume_id.clone(),
             Arc::clone(&self.cache),
             self.host.clone(),
         )

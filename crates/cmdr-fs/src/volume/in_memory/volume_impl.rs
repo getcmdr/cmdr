@@ -18,7 +18,7 @@ use crate::metadata::{
 use crate::volume::{
     BackendKind, ConnectionState, CopyScanResult, IndexWalk, LaneKey, NodeIdentity, Presence, RenameWork, ScanConflict,
     SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates, UnicodeForms, Volume,
-    VolumeError, VolumeReadStream, WriteAccess, WriteMode, XattrAnswer, XattrNames, XattrReadMode,
+    VolumeError, VolumeId, VolumeReadStream, WriteAccess, WriteMode, XattrAnswer, XattrNames, XattrReadMode,
 };
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -1073,7 +1073,7 @@ impl Volume for InMemoryVolume {
 
     fn notify_mutation<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         parent_path: &'a AppPath,
         mutation: crate::volume::MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {

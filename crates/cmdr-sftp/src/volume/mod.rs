@@ -357,7 +357,7 @@ pub async fn connect_sftp_volume(
                     params: std::sync::RwLock::new(params),
                     rung: std::sync::Mutex::new(rung),
                     session: tokio::sync::RwLock::new(Some(Arc::new(connection))),
-                    connection: ConnectionReporter::new(volume_id.as_str(), &host, ConnectionState::Connected),
+                    connection: ConnectionReporter::new(volume_id, &host, ConnectionState::Connected),
                     me: me.clone(),
                     reconnect_lock: tokio::sync::Mutex::new(()),
                     unmounted: AtomicBool::new(false),

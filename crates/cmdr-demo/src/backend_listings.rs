@@ -17,7 +17,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::rt::{Runtime, time};
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{DirectoryChange, DirectoryRead, SupportedDates};
+use cmdr_fs::volume::{DirectoryChange, DirectoryRead, SupportedDates, VolumeId};
 
 use cmdr_listing::{DirectorySortMode, EffectiveSort, Listings, SortColumn, SortOrder, TagReads, sort_entries};
 
@@ -66,14 +66,14 @@ impl BackendListings {
 }
 
 impl ListingHost for BackendListings {
-    fn begin_directory_read(&self, volume_id: &str, parent_path: &AppPath) -> DirectoryRead {
+    fn begin_directory_read(&self, volume_id: &VolumeId, parent_path: &AppPath) -> DirectoryRead {
         match self.listings.get() {
-            Some(listings) => listings.begin_directory_read(volume_id, parent_path),
+            Some(listings) => listings.begin_directory_read(volume_id.as_str(), parent_path),
             None => DirectoryRead::undated(),
         }
     }
 
-    fn directory_changed(&self, volume_id: &str, parent_path: &AppPath, change: DirectoryChange) {
+    fn directory_changed(&self, volume_id: &VolumeId, parent_path: &AppPath, change: DirectoryChange) {
         let feed = self.sizes.get();
         if let Some(feed) = feed {
             feed.sizes.changed(parent_path, &change);
@@ -81,7 +81,7 @@ impl ListingHost for BackendListings {
         let Some(listings) = self.listings.get() else {
             return;
         };
-        listings.directory_changed(volume_id, parent_path, change);
+        listings.directory_changed(volume_id.as_str(), parent_path, change);
         let Some(feed) = feed else {
             return;
         };
@@ -96,32 +96,37 @@ impl ListingHost for BackendListings {
         }
     }
 
-    fn authoritative_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>> {
-        self.listings.get()?.authoritative_listing(volume_id, path)
+    fn authoritative_listing(&self, volume_id: &VolumeId, path: &AppPath) -> Option<Vec<FileEntry>> {
+        self.listings.get()?.authoritative_listing(volume_id.as_str(), path)
     }
 
-    fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<String> {
+    fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<VolumeId> {
         self.listings
             .get()
             .map(|l| l.volume_ids_with_listings(volume_id_prefix))
             .unwrap_or_default()
+            .into_iter()
+            .map(VolumeId::from_wire)
+            .collect()
     }
 
-    fn open_listing_paths(&self, volume_id: &str) -> Vec<AppPathBuf> {
+    fn open_listing_paths(&self, volume_id: &VolumeId) -> Vec<AppPathBuf> {
         self.listings
             .get()
-            .map(|l| l.open_listing_paths(volume_id))
+            .map(|l| l.open_listing_paths(volume_id.as_str()))
             .unwrap_or_default()
     }
 
     fn refresh_archive_listings<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
             if let Some(listings) = self.listings.get() {
-                listings.refresh_archive_listings(volume_id, archive_path).await;
+                listings
+                    .refresh_archive_listings(volume_id.as_str(), archive_path)
+                    .await;
             }
         })
     }

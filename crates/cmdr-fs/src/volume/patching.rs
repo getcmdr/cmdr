@@ -39,7 +39,7 @@ pub trait PatchSource: Sync {
 /// Patches the listing that held `parent_path`, for one change to a child of it.
 pub async fn patch_mutation(source: &dyn PatchSource, parent_path: &AppPath, mutation: MutationEvent) {
     let listings = source.patch_listings();
-    let volume_id = source.patch_volume_id().as_str();
+    let volume_id = source.patch_volume_id();
     match mutation {
         MutationEvent::Created(ref name) | MutationEvent::Modified(ref name) => {
             // One stat, and a failure is simply no patch: the pane re-lists
