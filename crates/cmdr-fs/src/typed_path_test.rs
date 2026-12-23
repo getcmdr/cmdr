@@ -28,19 +28,20 @@ fn a_schemes_namer_is_its_backends() {
 }
 
 /// `links` maps a link's app path to what `<link>/..` is on that volume; a path under
-/// `/hung` never answers in time; every other `..` is lexical.
-struct Fake {
+/// `/hung` never answers in time; every other `..` is lexical. `/LONGNA~1` is listed as
+/// `/long name`.
+pub(crate) struct Fake {
     flavor: PathFlavor,
     links: HashMap<&'static str, &'static str>,
     asked: Mutex<Vec<String>>,
 }
 
 impl Fake {
-    fn posix() -> Self {
+    pub(crate) fn posix() -> Self {
         Self::new(PathFlavor::Posix)
     }
 
-    fn new(flavor: PathFlavor) -> Self {
+    pub(crate) fn new(flavor: PathFlavor) -> Self {
         Self {
             flavor,
             links: HashMap::from([("/x/link", "/real"), ("sftp://h:22/a/link", "sftp://h:22/srv")]),
@@ -48,7 +49,7 @@ impl Fake {
         }
     }
 
-    fn asked(&self) -> Vec<String> {
+    pub(crate) fn asked(&self) -> Vec<String> {
         self.asked.lock_ignore_poison().clone()
     }
 }
@@ -71,6 +72,14 @@ impl TypedPathHost for Fake {
             Some(parent) => AppPathBuf::parse(parent, PathFlavor::Posix).expect("a test path"),
             None => lexical_parent(path),
         })
+    }
+
+    async fn spelled_as_listed(&self, typed: TypedPath) -> TypedPath {
+        if typed.path.as_str() != "/LONGNA~1" {
+            return typed;
+        }
+        let path = AppPathBuf::parse("/long name", PathFlavor::Posix).expect("a test path");
+        TypedPath { path, ..typed }
     }
 }
 
@@ -137,6 +146,15 @@ async fn an_sftp_dot_dot_asks_the_server() {
         ("sftp://h:22/srv/b".to_string(), true)
     );
     assert_eq!(host.asked(), ["sftp://h:22/a/link"]);
+}
+
+#[tokio::test]
+async fn the_answer_is_spelled_as_the_host_lists_it() {
+    let host = Fake::posix();
+    assert_eq!(
+        person(&host, "/a/../LONGNA~1", None).await,
+        ("/long name".to_string(), false)
+    );
 }
 
 #[tokio::test]

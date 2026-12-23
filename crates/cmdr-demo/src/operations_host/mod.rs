@@ -16,6 +16,8 @@ mod events;
 #[cfg(test)]
 mod golden_test;
 mod sinks;
+#[cfg(all(test, not(target_family = "wasm")))]
+mod typed_destination_test;
 mod volumes;
 pub(crate) mod wire;
 
@@ -39,10 +41,6 @@ pub struct DemoOperations {
     volume_id: String,
     volume: Arc<dyn Volume>,
     /// The registry the engine resolves volume ids through.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "only the golden replay registers more volumes")
-    )]
     volumes: Arc<volumes::DemoVolumes>,
     sink: Arc<dyn EventSink>,
     log_db: Arc<LogDb>,

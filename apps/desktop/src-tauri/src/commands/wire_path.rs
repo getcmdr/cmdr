@@ -10,15 +10,16 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, NotAnAppPath, PathFlavor, is_scheme_url};
-use cmdr_fs::typed_path::{TypedBy, TypedPathRefusal};
-use cmdr_fs::volume::{Volume, VolumeError, anchor_at_root};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, NotAnAppPath, PathFlavor};
+use cmdr_fs::typed_destination::{self, TypedDestinationRefusal, resolve_destination};
+use cmdr_fs::typed_path::TypedPathRefusal;
+use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_operations::{VolumeScanError, WriteOperationError};
 
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::go_to_path::AppHost;
 pub(crate) use crate::wire_path::{
-    WirePathRefused, app_path, has_dot_dot_name, local, native, on_volume, parsed, pre_check_path, pre_check_paths,
+    WirePathRefused, app_path, has_dot_dot_name, local, native, on_volume, pre_check_path, pre_check_paths,
     read_on_volume, refused, start_path, start_paths,
 };
 
@@ -38,16 +39,7 @@ pub(crate) fn routes_over_its_parent(text: &str) -> bool {
 /// text that's no app path: a person typed it, and the typed-path resolver is what answers a
 /// `..` ([`destination`], `crates/cmdr-fs/DETAILS.md` § "Typed `..`: the volume answers it").
 pub(crate) fn anchored(root: &AppPath, text: &str) -> Option<AppPathBuf> {
-    if has_dot_dot_name(text) {
-        return None;
-    }
-    // `anchor_at_root` reads app spelling, so text that parses goes in as its own spelling;
-    // other text (relative to the root) stays as typed.
-    let spelled: Cow<'_, str> = match parsed(text) {
-        Ok(path) => Cow::Owned(path.wire().into_owned()),
-        Err(_) => Cow::Borrowed(text),
-    };
-    anchor_at_root(root, &spelled).ok()
+    typed_destination::anchored(root, text, PathFlavor::HOST)
 }
 
 /// A write start's destination box text, already resolved ([`transfer_destination`]),
@@ -73,6 +65,16 @@ pub(crate) enum DestinationRefusal {
     Unresolved(TypedPathRefusal),
     /// A `..` led off the volume: through a link to another disk, or above a share's root.
     OffVolume,
+}
+
+impl From<TypedDestinationRefusal> for DestinationRefusal {
+    fn from(refusal: TypedDestinationRefusal) -> Self {
+        match refusal {
+            TypedDestinationRefusal::NoAnchor => Self::NoAnchor,
+            TypedDestinationRefusal::Unresolved(why) => Self::Unresolved(why),
+            TypedDestinationRefusal::OffVolume => Self::OffVolume,
+        }
+    }
 }
 
 impl DestinationRefusal {
@@ -104,11 +106,11 @@ impl DestinationRefusal {
 /// The destination box's text (person-typed, VOLUME-RELATIVE or absolute, a local `~`
 /// already expanded by the caller) as the app path on `volume` a write lands on: text with
 /// no `..` is [`anchored`], byte for byte as before. A `..` is the person's, so it's answered
-/// the way `ls` would answer it: the part before it anchors on the volume's root, and the
-/// typed-path resolver (`AppHost::resolve_typed`, `TypedBy::Person`) asks THIS volume, the
-/// one doing the write, so `x/link/../dst` lands on the link target's sibling and the
-/// probes, the scan, and the write all name that one place. Bounded by the resolver's 2 s
-/// deadline.
+/// the way `ls` would answer it, by the rule the browser demo shares
+/// (`cmdr_fs::typed_destination`): the part before it anchors on the volume's root, and the
+/// typed-path resolver asks THIS volume, the one doing the write, so `x/link/../dst` lands on
+/// the link target's sibling and the probes, the scan, and the write all name that one place.
+/// Bounded by the resolver's 2 s deadline.
 ///
 /// `AppHost::on_volume`, ❌ not `AppHost::registry()`: the volume is already picked, and the
 /// registry's longest-root pick ties between volumes sharing a root (every `InMemoryVolume`
@@ -146,32 +148,7 @@ pub(crate) async fn probed_destination(
 
 /// [`destination`] with each `..` answered by `host`.
 async fn destination_over(volume: &dyn Volume, text: &str, host: &AppHost) -> Result<AppPathBuf, DestinationRefusal> {
-    let root = volume.root();
-    if !has_dot_dot_name(text) {
-        return anchored(root, text).ok_or(DestinationRefusal::NoAnchor);
-    }
-    let slashed = if PathFlavor::HOST == PathFlavor::Windows && !is_scheme_url(text) {
-        text.replace('\\', "/")
-    } else {
-        text.to_owned()
-    };
-    let (head, rest) = slashed.split_at(first_dot_dot(&slashed));
-    // A bare leading `..` (the box anchors relative text on the root) starts at the root.
-    let head = if head.split('/').all(|name| name.is_empty() || name == ".") {
-        "/"
-    } else {
-        head
-    };
-    let anchor = anchored(root, head).ok_or(DestinationRefusal::NoAnchor)?;
-    let typed_text = format!("{}/{rest}", anchor.wire().trim_end_matches('/'));
-    let typed = host
-        .resolve_typed(&typed_text, None, TypedBy::Person)
-        .await
-        .map_err(DestinationRefusal::Unresolved)?;
-    if !typed.path.is_on_volume(root) {
-        return Err(DestinationRefusal::OffVolume);
-    }
-    Ok(typed.path)
+    Ok(resolve_destination(volume.root(), text, host).await?)
 }
 
 /// The destination box text an engine start (or its conflict scan) takes on `volume_id`,
@@ -210,18 +187,6 @@ pub(crate) async fn transfer_destination(volume_id: &str, text: String) -> Resul
         Ok(resolved) => Ok(resolved.unwrap_or(text)),
         Err(refusal) => Err(refusal.into_write_error(text)),
     }
-}
-
-/// The byte offset of the first `..` name in `/`-separated text, or its length.
-fn first_dot_dot(text: &str) -> usize {
-    let mut offset = 0;
-    for name in text.split('/') {
-        if name == ".." {
-            return offset;
-        }
-        offset += name.len() + 1;
-    }
-    text.len()
 }
 
 #[cfg(test)]

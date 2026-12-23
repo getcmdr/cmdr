@@ -23,10 +23,17 @@ impl DemoOperations {
             "path_exists" | "destination_exists" => {
                 let a: PathExistsArgs = parse(command, args)?;
                 let here = a.volume_id.as_deref().is_none_or(|id| id == self.volume_id);
+                // The transfer dialog asks about its destination box here, so a person's `..` is
+                // read as the copy will read it.
+                let path = match self.box_destination(&self.volume_id, &a.path).await {
+                    Ok(Some(resolved)) => Some(resolved),
+                    Ok(None) => demo_path(&a.path).ok(),
+                    Err(_) => None,
+                };
                 // Text that names no app path names nothing the volume holds.
-                let exists = match demo_path(&a.path) {
-                    Ok(path) => here && self.volume.exists(&path).await,
-                    Err(_) => false,
+                let exists = match path {
+                    Some(path) => here && self.volume.exists(&path).await,
+                    None => false,
                 };
                 ok(TimedOut {
                     data: exists,

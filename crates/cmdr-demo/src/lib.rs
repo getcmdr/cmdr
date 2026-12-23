@@ -37,6 +37,7 @@ mod rt_self_test;
 pub mod search;
 pub mod selection_recents;
 pub mod tree;
+mod typed_paths;
 pub mod viewer;
 
 #[cfg(all(test, not(target_family = "wasm")))]
