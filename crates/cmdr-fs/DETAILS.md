@@ -2761,6 +2761,34 @@ holds the contract; the decisions:
   turns, each side's `read_range` reads one 4 MiB window to its end, then the other side the same window.
 - **It builds for the browser too**: it needs only `rt`'s spawn and clock, so the write engine calls it with no `cfg`.
 
+## Comparing two files' metadata
+
+`metadata::compare_local_metadata` (`src/metadata/compared.rs`) answers "do these two local files wear the same
+metadata?" for a clash's prompt whose bytes matched (`crates/cmdr-operations/DETAILS.md` § "Comparing a clash's files").
+The rule is plain code over a small reader trait, so macOS's names and values are tested on every OS; an OS arm only
+lists names, reads values, and reads the resource fork in slices.
+
+- **Only xattrs count, the resource fork among them** (#2209). Dates are on the prompt already; the mode, the ACL, and
+  Locked and Hidden aren't compared.
+- **What the system keeps for itself never counts** (`is_system_kept`): `com.apple.quarantine` and provenance, `macl`,
+  the last-opened date, the download record (`kMDItemWhereFroms`, `kMDItemDownloadedDate`, Linux's `user.xdg.*` URLs), a
+  verified disk image's checksum, and the bookkeeping of File Provider, Dropbox, and Google Drive. Two downloads of one
+  file differ in most of those, and nobody put them there, so counting them would make "Same contents" rare and the
+  difference meaningless. Everything not listed counts: a new macOS attribute that nearly always differs shows up as
+  "different metadata" on ordinary pairs, and its name belongs in the list. The list comes from the names' documented
+  uses, unmeasured on a Mac.
+- **Values are compared by what they say** (`Meaning`): tags as a set under Finder's own rule (§ "Finder tag names",
+  color included), a comment as its text, and an empty one of either as none. FinderInfo keeps the type, the creator,
+  and the flags someone set; its label color (Finder's mirror of a tag), its "Finder has seen it" bit, the icon
+  position, and the fields the kernel fills in are dropped (Apple's `Finder.h` layout, not re-measured). Without that,
+  tagging a file in Finder could read as "different metadata" rather than "different tags".
+- **`TagsDiffer` is only said when it's the whole difference**; tags plus anything else is `OthersDiffer`.
+- **`Unknown` for a refused read, a filesystem without xattrs, and all of Windows** (alternate data streams are #1375).
+  ❌ Never through the readers a copy uses (`local_xattrs`): they answer an empty list for "none" and "refused" alike,
+  which would read as "the same" or, against a tagged twin, as "different".
+- **The fork is compared 1 MiB at a time, and only when both lengths match**, asking `stopped` before each slice, so a
+  huge one never sits in memory and never outlives its clash.
+
 ## Mapped-file faults: a dead page reads as zeros
 
 `gix` maps pack files (plus `.idx`, the multi-pack index, the commit-graph, and packed-refs over 32 KiB), and Apple's

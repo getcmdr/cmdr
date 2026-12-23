@@ -255,7 +255,10 @@ impl ConflictSlot {
         };
         *compare = match verdict {
             ConflictCompareVerdict::Unreadable { .. } => Compare::Ready(Arc::clone(files)),
-            ConflictCompareVerdict::Same | ConflictCompareVerdict::Differs => Compare::Over,
+            ConflictCompareVerdict::Same
+            | ConflictCompareVerdict::SameExceptTags
+            | ConflictCompareVerdict::SameExceptMetadata
+            | ConflictCompareVerdict::Differs => Compare::Over,
         };
         true
     }

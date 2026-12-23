@@ -1043,10 +1043,12 @@ identically.
 Two things on `TransferConflictDialog` answer nothing and leave the prompt up:
 
 - **`ConflictCompareLine`**, with the size and date rows because it's a fact about the two files: "Comparing contents…"
-  with a bar, then whether they hold the same bytes, or which one couldn't be read and "Try again". The engine compares
-  by itself, and only when the clash says `comparing`, so the line has its height from the first frame and nothing below
-  it moves. A verdict goes to a live region; the bar carries the comparing text. State:
-  `../operation-session/DETAILS.md` § "A clash's comparison".
+  with a bar, then whether they hold the same bytes, or which one couldn't be read and "Try again". Equal bytes under
+  different tags or other metadata say so, with an info icon: ❌ never the green check, which says skipping leaves
+  nothing behind. A plain "Same contents" claims nothing about metadata Cmdr couldn't read. The engine compares by
+  itself, and only when the clash says `comparing`, so the line has its height from the first frame and nothing below it
+  moves. A verdict goes to a live region; the bar carries the comparing text. State: `../operation-session/DETAILS.md` §
+  "A clash's comparison".
 - **"Show differences…" (V)**, in the button grid over a divider of its own, whenever the clash carries
   `compareVolumes`. It opens the compare window (`#lib/file-compare/open-compare.ts`) with the existing file on the left
   and the incoming one on the right. It's a grid cell like the answers, so it takes their size, but ❌ not inside

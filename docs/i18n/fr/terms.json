@@ -4788,5 +4788,11 @@
     "forms": "Afficher les différences…; Première différence",
     "confidence": "high",
     "sources": "DC fr (Différences de la ligne en cours), git fr; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "metadata": {
+    "chosen": "métadonnées",
+    "confidence": "tentative",
+    "sources": "shipped catalog: errors.listing.attributeNotFound.explanation, settings.fileOperations.osJunkFiles.keywords (the reference pile wasn’t at hand)",
+    "forms": "plural, feminine: les métadonnées"
   }
 }

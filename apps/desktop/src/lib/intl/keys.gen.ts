@@ -3619,6 +3619,8 @@ export type MessageKey =
   | 'fileOperations.transferProgress.compareRetry'
   | 'fileOperations.transferProgress.compareRunning'
   | 'fileOperations.transferProgress.compareSame'
+  | 'fileOperations.transferProgress.compareSameExceptMetadata'
+  | 'fileOperations.transferProgress.compareSameExceptTags'
   | 'fileOperations.transferProgress.compareUnreadable'
   | 'fileOperations.transferProgress.conflictCancel'
   | 'fileOperations.transferProgress.conflictOverwrite'

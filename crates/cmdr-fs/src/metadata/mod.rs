@@ -42,6 +42,9 @@ mod blockers;
 mod caps;
 mod carried;
 mod classes;
+// The browser has no local files to compare, nor the tag codec.
+#[cfg(cmdr_host)]
+mod compared;
 mod flags;
 mod items;
 mod listed;
@@ -65,6 +68,8 @@ pub use blockers::{
 pub use caps::{MetadataAsk, MetadataCaps};
 pub use carried::CarriedMetadata;
 pub use classes::MetadataClasses;
+#[cfg(cmdr_host)]
+pub use compared::compare_local_metadata;
 pub use flags::UserFlags;
 pub use items::{MARK_OF_THE_WEB_XATTR, QUARANTINE_XATTR, StagedItem, StagedTimes, Xattr, is_download_mark};
 pub use listed::ListedFlags;
@@ -170,6 +175,20 @@ impl ClassOutcome {
             (a, _) => a,
         }
     }
+}
+
+/// What comparing two files' metadata found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MetadataComparison {
+    /// Everything that counts matches.
+    Same,
+    /// The Finder tags differ, and nothing else that counts does.
+    TagsDiffer,
+    /// Something other than the tags differs. The tags may too.
+    OthersDiffer,
+    /// A side couldn't report its metadata (a filesystem without attributes, a refused read,
+    /// Windows), or the comparison was stopped, so nothing is known.
+    Unknown,
 }
 
 /// Per class, what one apply call did. Returned by every apply function in

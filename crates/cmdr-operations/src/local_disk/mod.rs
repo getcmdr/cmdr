@@ -13,6 +13,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cmdr_fs::metadata::MetadataComparison;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::{MutationEvent, Volume, VolumeError};
@@ -81,6 +82,20 @@ pub(crate) fn is_mount_point(root: &Path) -> Option<bool> {
     {
         let _ = root;
         None
+    }
+}
+
+/// What two local files wear beyond their bytes (`cmdr_fs::metadata::compare_local_metadata`,
+/// blocking); `Unknown` with no local disk.
+pub(crate) fn compare_metadata(left: &Path, right: &Path, stopped: &dyn Fn() -> bool) -> MetadataComparison {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        cmdr_fs::metadata::compare_local_metadata(left, right, stopped)
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = (left, right, stopped);
+        MetadataComparison::Unknown
     }
 }
 

@@ -291,8 +291,8 @@ alone cannot tell you.
   "A row parked on a clash"). The pause is the other half, and the lifecycle status names that one already.
 - `conflict`: the conflict the operation is parked on, set from the event and cleared once the backend has ruled on the
   clash that was ANSWERED, whichever surface asked. A newer clash that arrived mid-answer stays (see below).
-- `conflictCompare`: whether a clash's two files hold the same bytes, as far as the engine has said (§ "A clash's
-  comparison").
+- `conflictCompare`: whether a clash's two files hold the same bytes (and tags and other metadata), as far as the engine
+  has said (§ "A clash's comparison").
 - `outcome` / `settled` / `settleEventReceived`: how it ended, whether it ended, and whether the backend task has torn
   down. The last is separate because `write-settled` says the task is gone, not how it finished. `outcome` is
   write-once, so a cancel racing a completion cannot flip an answer a view already rendered. A `cancelled` outcome

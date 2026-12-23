@@ -946,6 +946,14 @@
   "@fileOperations.transferProgress.compareSame": {
     "sourceHash": "1eef65f"
   },
+  "fileOperations.transferProgress.compareSameExceptTags": "Gleicher Inhalt, unterschiedliche Tags",
+  "@fileOperations.transferProgress.compareSameExceptTags": {
+    "sourceHash": "793268e"
+  },
+  "fileOperations.transferProgress.compareSameExceptMetadata": "Gleicher Inhalt, unterschiedliche Metadaten",
+  "@fileOperations.transferProgress.compareSameExceptMetadata": {
+    "sourceHash": "519221c"
+  },
   "fileOperations.transferProgress.compareDiffers": "Unterschiedlicher Inhalt",
   "@fileOperations.transferProgress.compareDiffers": {
     "sourceHash": "cac993a"

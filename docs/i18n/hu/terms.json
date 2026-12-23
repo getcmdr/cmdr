@@ -5019,5 +5019,11 @@
     "forms": "Eltérések megjelenítése…; Első eltérés; the adjective Different → Eltérő",
     "confidence": "high",
     "sources": "DC hu (Első eltérés; also különbség in prose); catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "metadata": {
+    "chosen": "metaadat",
+    "confidence": "tentative",
+    "sources": "shipped catalog: errors.listing.attributeNotFound.explanation, settings.fileOperations.osJunkFiles.keywords (the reference pile wasn’t at hand)",
+    "forms": "metaadatok (pl.), extra metaadatot"
   }
 }

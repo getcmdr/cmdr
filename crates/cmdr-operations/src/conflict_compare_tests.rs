@@ -438,6 +438,70 @@ async fn progress_is_throttled_and_counts_up_to_the_size() {
 }
 
 // ---------------------------------------------------------------------------
+// The metadata of two files of equal bytes
+// ---------------------------------------------------------------------------
+
+/// A disk gone silent under the metadata read costs the prompt nothing but the claim.
+#[tokio::test(start_paused = true)]
+async fn metadata_that_never_answers_is_unknown_and_waited_for_briefly() {
+    let started = tokio::time::Instant::now();
+    let heard = tokio::time::timeout(
+        METADATA_PATIENCE * 10,
+        metadata_within_patience(std::future::pending(), &CancellationToken::new()),
+    )
+    .await;
+    assert_eq!(heard, Ok(Some(MetadataComparison::Unknown)));
+    assert_eq!(started.elapsed(), METADATA_PATIENCE);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_clash_that_ends_while_the_metadata_is_read_is_told_nothing() {
+    let stop = CancellationToken::new();
+    stop.cancel();
+    let heard = tokio::time::timeout(
+        METADATA_PATIENCE * 10,
+        metadata_within_patience(std::future::pending(), &stop),
+    )
+    .await;
+    assert_eq!(heard, Ok(None));
+}
+
+#[test]
+fn only_a_difference_somebody_found_changes_the_verdict() {
+    for (found, verdict) in [
+        (MetadataComparison::Same, ConflictCompareVerdict::Same),
+        (MetadataComparison::Unknown, ConflictCompareVerdict::Same),
+        (MetadataComparison::TagsDiffer, ConflictCompareVerdict::SameExceptTags),
+        (
+            MetadataComparison::OthersDiffer,
+            ConflictCompareVerdict::SameExceptMetadata,
+        ),
+    ] {
+        assert_eq!(same_bytes_verdict(found), verdict, "{found:?}");
+    }
+}
+
+/// A volume that isn't a folder on this machine's disk can't say, so nothing is claimed,
+/// though one side plainly carries an attribute the other lacks.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sides_that_cant_report_their_metadata_read_as_the_same() {
+    let engine = TestOperations::new();
+    let op = engine.register("op-server");
+    let (src, dst) = (
+        volume_with("src", b"same bytes").await,
+        volume_with("dst", b"same bytes").await,
+    );
+    src.write_xattr(app_path!("/a.txt"), "user.cmdr-test", b"one")
+        .await
+        .expect("an attribute");
+    let (clash, _rx) = park(&op, &src, &dst, 10);
+
+    assert!(start(op.state(), "op-server", clash));
+
+    assert_eq!(verdicts(&engine, 1).await[0].verdict, ConflictCompareVerdict::Same);
+}
+
+// ---------------------------------------------------------------------------
 // Both engines' prompts
 // ---------------------------------------------------------------------------
 
@@ -529,6 +593,43 @@ fn a_local_clash_of_one_size_is_compared_while_the_resolver_waits() {
             (prompt.conflict_id, verdict)
         );
     }
+}
+
+/// An app's attribute, standing in for what Linux has no names for: `cmdr-fs`'s
+/// `metadata/compared_tests.rs` holds macOS's.
+#[cfg(unix)]
+#[test]
+fn a_local_clash_of_equal_bytes_says_when_the_metadata_differs() {
+    for (name, verdict) in [
+        ("user.cmdr-test", ConflictCompareVerdict::SameExceptMetadata),
+        ("user.xdg.origin.url", ConflictCompareVerdict::Same),
+    ] {
+        let folders = TwoFolders::holding(b"same", b"same");
+        if xattr::set(folders.source(), name, b"one").is_err() {
+            return; // A scratch disk that keeps no attributes.
+        }
+        let engine = TestOperations::new();
+        folders.local_prompt(&engine, || has_verdict(&engine));
+        let compared = engine.events().conflicts_compared.lock_ignore_poison().clone();
+        assert_eq!(compared.len(), 1);
+        assert_eq!(compared[0].verdict, verdict, "{name}");
+    }
+}
+
+/// Two files of different bytes are different, whatever they wear.
+#[cfg(unix)]
+#[test]
+fn metadata_is_no_answer_to_different_bytes() {
+    let folders = TwoFolders::holding(b"same", b"SAME");
+    if xattr::set(folders.source(), "user.cmdr-test", b"one").is_err() {
+        return;
+    }
+    let engine = TestOperations::new();
+    folders.local_prompt(&engine, || has_verdict(&engine));
+    assert_eq!(
+        engine.events().conflicts_compared.lock_ignore_poison()[0].verdict,
+        ConflictCompareVerdict::Differs
+    );
 }
 
 #[test]

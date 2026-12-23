@@ -1489,7 +1489,15 @@
   },
   "fileOperations.transferProgress.compareSame": "Same contents",
   "@fileOperations.transferProgress.compareSame": {
-    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after a check mark: the existing and the incoming file hold exactly the same data, so skipping loses nothing. A calm statement about the two files, not a command. Short; no punctuation at the end."
+    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after a check mark: the existing and the incoming file hold exactly the same data, and Cmdr found no difference in their tags or other metadata. When it did, fileOperations.transferProgress.compareSameExceptTags or compareSameExceptMetadata shows instead. A calm statement about the two files, not a command. Short; no punctuation at the end."
+  },
+  "fileOperations.transferProgress.compareSameExceptTags": "Same contents, different tags",
+  "@fileOperations.transferProgress.compareSameExceptTags": {
+    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after an info icon: the existing and the incoming file hold exactly the same data, but not the same Finder tags (the colored, named tags a person puts on a file), so skipping leaves the incoming file’s tags behind. Starts with the words of fileOperations.transferProgress.compareSame, and is about the same length. A calm statement about the two files, not a warning. Short; no punctuation at the end."
+  },
+  "fileOperations.transferProgress.compareSameExceptMetadata": "Same contents, different metadata",
+  "@fileOperations.transferProgress.compareSameExceptMetadata": {
+    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after an info icon: the existing and the incoming file hold exactly the same data, but something kept beside the data differs: a Finder comment, a custom icon, or information an app attached to the file. The tags may differ too. When only the tags differ, fileOperations.transferProgress.compareSameExceptTags shows instead; keep the two phrased alike. Starts with the words of fileOperations.transferProgress.compareSame. A calm statement about the two files, not a warning. Short; no punctuation at the end."
   },
   "fileOperations.transferProgress.compareDiffers": "Different contents",
   "@fileOperations.transferProgress.compareDiffers": {

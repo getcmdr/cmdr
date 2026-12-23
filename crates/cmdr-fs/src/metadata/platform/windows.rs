@@ -60,19 +60,8 @@ pub(crate) fn carries_xattr(_name: &OsString) -> bool {
     false
 }
 
-pub(crate) use super::no_forks::{local_xattrs_leaving_large_fork, stream_fork};
-
-pub(crate) fn local_xattrs(_file: &File) -> Vec<Xattr> {
-    Vec::new()
-}
-
-pub(crate) fn local_xattr_names(_file: &File) -> Vec<Xattr> {
-    Vec::new()
-}
-
-pub(crate) fn xattrs_at(_path: &Path) -> Vec<Xattr> {
-    Vec::new()
-}
+pub(crate) use super::no_forks::{local_xattrs_leaving_large_fork, measure_fork, read_fork_at, stream_fork};
+pub(crate) use super::no_xattr_reads::{list_xattrs, local_xattr_names, local_xattrs, read_xattr, xattrs_at};
 
 /// The Mark of the Web ([`MARK_OF_THE_WEB_XATTR`]) goes on a staged FILE as its
 /// `Zone.Identifier` stream, as Explorer's "Extract all" marks what it pulls out of a

@@ -6,6 +6,8 @@
 //! Each OS answers every class itself (`windows.rs` included): a build fails here at a class an
 //! arm doesn't answer, rather than inheriting another OS's.
 
+#[cfg(cmdr_host)]
+use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::fs::{File, Metadata};
 use std::path::Path;
@@ -26,6 +28,9 @@ mod no_bulk_acls;
 #[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
 mod no_forks;
 
+#[cfg(any(target_os = "windows", target_family = "wasm"))]
+mod no_xattr_reads;
+
 // Compiled into every OS's test run, so the attribute arithmetic is pinned everywhere.
 #[cfg(any(target_os = "windows", test))]
 mod windows_attributes;
@@ -43,6 +48,14 @@ const _: fn() -> u32 = probe_umask;
 const _: fn(&OsString) -> bool = carries_xattr;
 const _: fn(&File) -> Vec<Xattr> = local_xattrs;
 const _: fn(&File) -> Vec<Xattr> = local_xattr_names;
+#[cfg(cmdr_host)]
+const _: fn(&File) -> std::io::Result<Vec<OsString>> = list_xattrs;
+#[cfg(cmdr_host)]
+const _: fn(&File, &OsStr) -> std::io::Result<Option<Vec<u8>>> = read_xattr;
+#[cfg(cmdr_host)]
+const _: fn(&File) -> std::io::Result<u64> = measure_fork;
+#[cfg(cmdr_host)]
+const _: fn(&File, &mut [u8], usize) -> std::io::Result<usize> = read_fork_at;
 const _: fn(&File) -> (Vec<Xattr>, Option<u64>) = local_xattrs_leaving_large_fork;
 const _: fn(&File, u64, StagedItem<'_>) -> ClassOutcome = stream_fork;
 const _: fn(&Path) -> Vec<Xattr> = xattrs_at;
@@ -91,6 +104,10 @@ pub(super) use imp::clear_blockers;
 pub(super) use imp::flags_of;
 /// Which entries of a folder wear an ACL, in one pass (macOS); `None` elsewhere.
 pub(super) use imp::folder_acls;
+/// The names of the xattrs a copy carries, refusals told apart from "none": what comparing two
+/// files' metadata reads, where a copy's readers above answer an empty list for both.
+#[cfg(cmdr_host)]
+pub(super) use imp::list_xattrs;
 /// The names of those xattrs, each with an empty value.
 pub(super) use imp::local_xattr_names;
 /// The xattrs worth carrying off the open `file`. A file with none costs one `flistxattr`.
@@ -99,6 +116,9 @@ pub(super) use imp::local_xattrs;
 /// [`FORK_STREAM_THRESHOLD`](super::FORK_STREAM_THRESHOLD), whose length answers in its place
 /// (macOS; never one elsewhere). Only a file with a fork pays the call measuring it.
 pub(super) use imp::local_xattrs_leaving_large_fork;
+/// The length of a resource fork [`list_xattrs`] named.
+#[cfg(cmdr_host)]
+pub(super) use imp::measure_fork;
 /// A local item's permission bits (`0o7777`), off the stat the caller holds.
 pub(super) use imp::mode_of;
 /// Opens the folder holding `child` for one removal (`blockers.rs`).
@@ -107,6 +127,13 @@ pub(super) use imp::open_parent_folder;
 pub(super) use imp::probe_umask;
 /// The source's ACL, without following a link; `None` when it has none worth carrying.
 pub(super) use imp::read_acl;
+/// Up to a buffer's worth of that fork from a position, `0` past its end.
+#[cfg(cmdr_host)]
+pub(super) use imp::read_fork_at;
+/// One xattr [`list_xattrs`] named, whole; `None` when it went meanwhile. ❌ Never the resource
+/// fork, which comes in slices ([`read_fork_at`]).
+#[cfg(cmdr_host)]
+pub(super) use imp::read_xattr;
 /// Whether `path` itself wears a removal lock (`blockers.rs`).
 pub(super) use imp::removal_lock;
 /// [`removal_lock_of`] for an item a [`folder_acls`] read covered.

@@ -11247,8 +11247,18 @@ export type CompressionInfoDto = {
 
 // What comparing a clash's two files found.
 export type ConflictCompareVerdict =
-  // Every byte matched.
+  /**
+   *  Every byte matched. Where Cmdr could tell, so do the tags and other
+   *  metadata; where it couldn't, nothing is claimed about them.
+   */
   | { type: 'same' }
+  // Every byte matched, and the Finder tags are all that differs.
+  | { type: 'sameExceptTags' }
+  /**
+   *  Every byte matched, and metadata other than the tags differs (a comment,
+   *  a custom icon, an app's own attribute). The tags may differ too.
+   */
+  | { type: 'sameExceptMetadata' }
   // A byte or the length differs.
   | { type: 'differs' }
   /**

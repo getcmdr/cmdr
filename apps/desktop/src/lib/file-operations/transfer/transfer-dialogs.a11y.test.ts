@@ -600,23 +600,26 @@ describe('TransferConflictDialog a11y', () => {
     await expectNoA11yViolations(target)
   })
 
-  it.each<ConflictCompareVerdict>([{ type: 'same' }, { type: 'differs' }, { type: 'unreadable', side: 'source' }])(
-    'its verdict %o has no a11y violations',
-    async (verdict) => {
-      await initOperationSessions()
-      onTestFinished(destroyOperationSessions)
-      const target = container()
-      mount(ConflictCompareLine, {
-        target,
-        props: { conflictEvent: fileConflict({ comparing: true }), reclaimFocus: () => {} },
-      })
-      await tick()
-      comparedCb?.({ operationId: 'op-1', conflictId: 1, verdict })
-      await tick()
-      expect(target.querySelector<HTMLElement>('[data-compare]')?.dataset.compare).toBe(verdict.type)
-      await expectNoA11yViolations(target)
-    },
-  )
+  it.each<ConflictCompareVerdict>([
+    { type: 'same' },
+    { type: 'sameExceptTags' },
+    { type: 'sameExceptMetadata' },
+    { type: 'differs' },
+    { type: 'unreadable', side: 'source' },
+  ])('its verdict %o has no a11y violations', async (verdict) => {
+    await initOperationSessions()
+    onTestFinished(destroyOperationSessions)
+    const target = container()
+    mount(ConflictCompareLine, {
+      target,
+      props: { conflictEvent: fileConflict({ comparing: true }), reclaimFocus: () => {} },
+    })
+    await tick()
+    comparedCb?.({ operationId: 'op-1', conflictId: 1, verdict })
+    await tick()
+    expect(target.querySelector<HTMLElement>('[data-compare]')?.dataset.compare).toBe(verdict.type)
+    await expectNoA11yViolations(target)
+  })
 
   it('type-mismatch (folder over file) conflict has no a11y violations', async () => {
     const target = mountDialog({

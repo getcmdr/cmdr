@@ -1221,9 +1221,17 @@ offers, arm with its files (`ConflictSlot::arm_comparing`), and call `conflict_c
   read.
 - **A pause doesn't stop it.** A pause holds the operation's own reads and writes; the question is still on screen, and
   the person reading it is who the verdict is for.
-- **One `write-conflict-compared` per run**: `same`, `differs`, or `unreadable` with its side, ❌ never "differs" for a
-  read that didn't work. Only an unreadable one may run again (`Operations::retry_conflict_compare`); the other two are
-  final. Progress goes out every 200 ms, so a small pair's comparison sends none.
+- **One `write-conflict-compared` per run**: `same`, `sameExceptTags`, `sameExceptMetadata`, `differs`, or `unreadable`
+  with its side, ❌ never "differs" for a read that didn't work. Only an unreadable one may run again
+  (`Operations::retry_conflict_compare`); the rest are final. Progress goes out every 200 ms, so a small pair's
+  comparison sends none.
+- **Equal bytes get one more question: do the tags and other metadata match?** (#2209: someone who trusts "Same
+  contents" and skips would leave a tag or a custom icon behind.) `cmdr_fs::metadata::compare_local_metadata` answers
+  (desktop only: the browser has no local disk); what counts is its call (`crates/cmdr-fs/DETAILS.md` § "Comparing two
+  files' metadata"). Two real paths only: a side that isn't a folder on this machine, or can't say, leaves the verdict
+  at `same`, which claims nothing beyond the bytes. It runs on a blocking thread, only once the bytes match, for at most
+  `METADATA_PATIENCE` (2 s, which only a huge resource fork or a silent disk reaches; past it, `same`), and stops at its
+  next read when the clash ends.
 - **Both events are engine-wide** (`EngineEvents`), ❌ not the operation's sink: a retry starts from a command that
   holds no sink, and every surface showing the question needs them.
 - **The verdict isn't kept with the question.** `pending_write_conflict` is read by agents only, and no surface of the
