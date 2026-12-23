@@ -290,6 +290,9 @@ All under `apps/desktop/src-tauri/src/`.
 - `server_request.rs`: the one way a request reaches Cmdr's own api server (heartbeat, crash and error reports, the
   update check and download, the S3 price list). Each caller names its `Egress`, which is also the managed-policy gate,
   and gets a typed `ServerRequestError` back. Contract in the module doc
+- `wire_path.rs`: text the frontend sent, read as the path it names, with its typed refusals. The readings that ask a
+  volume (the transfer box's destination) are `commands/wire_path.rs`, over it. See
+  `apps/desktop/src-tauri/src/commands/DETAILS.md` § Sent paths
 - `update_schedule.rs`: when the frontend's background update check is due, persisted across relaunches. See
   `apps/desktop/src/lib/updates/DETAILS.md` § The schedule
 - `after_update.rs`: whether this run is the first of a newly installed version (a version stamp in the data dir), for

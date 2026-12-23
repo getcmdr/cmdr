@@ -90,7 +90,7 @@ nothing built. Builds on `docs/specs/agent-access-plan.md` (umbrella
   when nothing ends up changed, and a preset that moves a folder opens a new session.
 - **Path reading is one resolver, the caller as data**: `cmdr_fs::typed_path::TypedBy` (`Person` for the transfer box
   and Go to, `PersonViaCommandLine` for a deep link, `Agent` for tools). The window reads pane paths at
-  `apps/desktop/src-tauri/src/commands/wire_path.rs`, where a pane's `..` is a sender bug; agents at
+  `apps/desktop/src-tauri/src/wire_path.rs`, where a pane's `..` is a sender bug; agents at
   `apps/desktop/src-tauri/src/tools/agent_path.rs`, which adds the off-volume link check and the U+FFFD check. Different
   trust, one primitive.
 - **The window's door is typed and testable already.** Engine wire types derive `specta::Type` in their own crates

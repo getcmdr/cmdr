@@ -2,7 +2,7 @@
 //! the LINK, ❌ never on the folder it points at. POSIX resolves `x/link/` through
 //! the link, so before the trailing separators were dropped ahead of the engine, a
 //! raw IPC `delete_files` of `x/link/` emptied the target. The starts take app paths
-//! read at the caller's edge (`AppPathBuf::from_wire`, the app's `commands/wire_path.rs`),
+//! read at the caller's edge (`AppPathBuf::from_wire`, the app's `wire_path.rs`),
 //! which drops them; the bodies behind the starts trim a row-spelled value too
 //! (`wire_paths.rs`, its own cells).
 #![cfg(unix)] // POSIX symlinks and their trailing-slash resolution.
