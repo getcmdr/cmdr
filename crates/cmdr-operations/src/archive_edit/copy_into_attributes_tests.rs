@@ -333,6 +333,37 @@ async fn an_item_tagged_while_the_move_runs_stays() {
     assert_eq!(stayed(&done), (0, 0, 1));
 }
 
+/// On a local disk each file is asked about right before it goes, ❌ never a folder at a time: what
+/// somebody tags once the first one is gone still stays, and so does the folder they tag.
+#[cfg(unix)] // Windows has no extended attributes here.
+#[tokio::test]
+async fn an_item_tagged_between_two_deletes_stays() {
+    use crate::transfer::volume::watched_source::{Moment, WatchedSource};
+
+    let rig = Rig::new("out.zip");
+    let files = ["docs/1.txt", "docs/2.txt", "docs/3.txt"].map(|name| rig.write(name, b"same"));
+    let tagged_late = rig.write("photos/beach.jpg", b"same");
+    let volume = WatchedSource::batching(rig.local(), None);
+    let (targets, photos) = (files.clone(), rig.src("photos"));
+    volume.watch(move |moment| {
+        if moment == (Moment::Removed { nth: 1 }) {
+            for path in targets.iter().filter(|path| path.exists()).chain([&photos]) {
+                xattr::set(path, "user.xdg.tags", b"red").expect("tag it");
+            }
+        }
+    });
+
+    let done = rig.move_in(volume, &["docs", "photos"]).await;
+
+    assert_eq!(
+        files.iter().filter(|path| path.exists()).count(),
+        2,
+        "the first one went"
+    );
+    assert!(!tagged_late.exists() && rig.src("photos").exists());
+    assert_eq!(stayed(&done), (0, 0, 3));
+}
+
 /// Linux's own attributes mean nothing in a zip, so nothing there holds them.
 #[cfg(target_os = "linux")]
 #[tokio::test]
