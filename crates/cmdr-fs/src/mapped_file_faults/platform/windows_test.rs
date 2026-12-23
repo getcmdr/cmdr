@@ -89,12 +89,16 @@ fn a_map_of_any_length_shows_its_file_and_gives_its_addresses_back() {
         // SAFETY: as in `map`.
         let copy = unsafe { MmapOptions::new().map_copy_read_only(&file) }.expect("map the file");
         for map in [map(&file), copy] {
-            assert!(is_ours(&map), "{len} bytes: the recovery made the view");
+            assert!(is_ours(&map), "length {len}: the recovery made the view");
             assert_eq!(map.len(), len);
-            assert!(map.iter().all(|byte| *byte == FILE_BYTE), "{len} bytes");
+            assert!(map.iter().all(|byte| *byte == FILE_BYTE), "length {len}");
             let start = map.as_ptr() as usize;
             drop(map);
-            assert_eq!(state_of(start), MEM_FREE, "{len} bytes: nothing is left at its address");
+            assert_eq!(
+                state_of(start),
+                MEM_FREE,
+                "length {len}: nothing is left at its address"
+            );
         }
     }
 }
