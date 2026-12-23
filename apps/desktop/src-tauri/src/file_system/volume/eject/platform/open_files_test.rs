@@ -45,6 +45,23 @@ fn a_process_with_a_file_open_there_is_found_and_named() {
     assert!(!named.name.is_empty());
 }
 
+/// The walk reaches a refusal's words only through the holder scan's own seam
+/// (`holders/platform/linux.rs`), which answered "couldn't tell" for every drive before.
+#[tokio::test]
+async fn a_refused_unmount_names_who_holds_the_mount() {
+    use super::super::super::super::holders::{HolderScan, scan};
+
+    let (_dir, root) = share("open-files-scan");
+    let working = Sleeper::start(|command| {
+        command.current_dir(&root);
+    });
+    let HolderScan::Complete { named } = scan(vec![root], std::time::Duration::from_secs(5)).await else {
+        panic!("the walk found somebody, so it knows");
+    };
+    let pids: Vec<u32> = named.iter().map(|holder| holder.pid).collect();
+    assert_eq!(pids, [working.0.id()]);
+}
+
 #[test]
 fn a_process_working_there_is_found() {
     let (_dir, root) = share("open-files-cwd");
