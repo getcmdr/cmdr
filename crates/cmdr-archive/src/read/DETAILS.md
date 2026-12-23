@@ -759,7 +759,9 @@ data blocks decode to.
   continued lies before the split and reads. A block that decodes to 0 bytes (a split block) ends what the folder holds
   here. The one-pass extract refuses a wanted unreadable file before decoding anything, so a copy lands nothing rather
   than a part.
-- **Names**: UTF-8 when `_A_NAME_IS_UTF` is set, or when every file without the flag has a UTF-8 name; else the
+- **Names**: UTF-8 when `_A_NAME_IS_UTF` is set, or when every file without the flag has a UTF-8 name. The flag counts
+  only on a name that is UTF-8: gcab sets it on every name outside ASCII, whatever the bytes (verified on gcab 1.6's
+  output, 2026-12-23), and `bokm\xE5l` and `bokm\xF8l` would share the row `bokm\u{FFFD}l`. Every other name is in the
   cabinet's own code page, chosen once by the rule tars use (`name_decode.rs`, § "Filename encoding"): Windows-1252 is
   the ANSI code page makecab wrote outside East Asia, and the detector serves a Russian or a Chinese PC's cabinet as it
   does their tars. So a cabinet whose only Japanese names are half-width katakana or rarer kanji reads as Windows-1252,
@@ -838,11 +840,11 @@ single-byte flip of a small archive. `lha_header_test.rs` pins the parser's `Nee
 
 `cab_test.rs` reads libarchive's cabinet fixtures (`test-fixtures/cab/`, BSD-2: makecab's stored, MSZIP, and LZX
 cabinets, plus its LZX, name, two-folder, multi-cabinet, and regression cases), one gcab-made MSZIP cabinet (four
-blocks, a UTF-8 name), four lcab-made ones holding one Windows-1252 name each, and two holding windows-1251 and GBK
-names, provenance on `test_fixtures::cab_fixture`; `7z x` CRCs and libarchive's own expectations were the oracle.
-`test_fixtures::cab_archive` writes what no tool does on demand (Quantum folders from compcol's test vectors, reserve
-areas, continuation flags, unknown methods, hostile blocks), with an independently written checksum. It pins the
-one-pass extract (one decode per folder, overlapping files), bounded chunks, every hostile case typed, and every prefix
-and byte flip of the makecab fixtures. `cab_header_test.rs` pins the parsers' `NeedBytes` contract, the name caps, the
-compression field, and the checksum; `../volume_cab_test.rs` drives the `Volume` trait (the one-pass extract included)
-on a local and a remote parent.
+blocks, a UTF-8 name) and one whose Windows-1252 names it flagged UTF-8, four lcab-made ones holding one Windows-1252
+name each, and two holding windows-1251 and GBK names, provenance on `test_fixtures::cab_fixture`; `7z x` CRCs and
+libarchive's own expectations were the oracle. `test_fixtures::cab_archive` writes what no tool does on demand (Quantum
+folders from compcol's test vectors, reserve areas, continuation flags, unknown methods, hostile blocks), with an
+independently written checksum. It pins the one-pass extract (one decode per folder, overlapping files), bounded chunks,
+every hostile case typed, and every prefix and byte flip of the makecab fixtures. `cab_header_test.rs` pins the parsers'
+`NeedBytes` contract, the name caps, the compression field, and the checksum; `../volume_cab_test.rs` drives the
+`Volume` trait (the one-pass extract included) on a local and a remote parent.

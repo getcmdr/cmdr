@@ -288,14 +288,16 @@ pub(super) fn parse_in(
 /// Gives each of `entries` its name out of `files`, which are in the same order: as
 /// UTF-8 where the file says it is, or when every file that doesn't say so is;
 /// else in the one code page the rest share, as the writer's Windows had one.
+///
+/// A file that says UTF-8 and isn't goes with the rest: gcab flags every name
+/// outside ASCII, whatever its bytes are.
 fn decode_file_names(files: Vec<CabFile>, entries: &mut [(RawEntry, CabMember)]) {
     let says_utf8 = |file: &CabFile| file.attributes & ATTR_NAME_IS_UTF != 0;
-    let others_are_utf8 = files
-        .iter()
-        .all(|file| says_utf8(file) || std::str::from_utf8(&file.name).is_ok());
+    let is_utf8 = |file: &CabFile| std::str::from_utf8(&file.name).is_ok();
+    let others_are_utf8 = files.iter().all(|file| says_utf8(file) || is_utf8(file));
     let mut undecoded = Vec::new();
     for (index, file) in files.into_iter().enumerate() {
-        if others_are_utf8 || says_utf8(&file) {
+        if is_utf8(&file) && (says_utf8(&file) || others_are_utf8) {
             entries[index].0.name = ByteEncoding::Utf8.decode(&file.name);
         } else {
             undecoded.push(UndecodedName {

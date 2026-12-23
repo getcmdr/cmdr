@@ -272,6 +272,41 @@ async fn a_russian_and_a_chinese_cabinet_list_and_extract_their_own_names() {
     }
 }
 
+/// gcab sets the UTF-8 flag on every name outside ASCII and writes its bytes as they
+/// are, so the flag alone made `bokm\xE5l.txt` and `bokm\xF8l.txt` one row.
+#[tokio::test]
+async fn a_name_flagged_utf8_that_isnt_reads_in_the_cabinets_code_page() {
+    let (index, source) = index_of(cab_fixture("gcab-latin1-flagged")).expect("parses");
+    let extracted = as_text(extract_all(&index, source, "").await.expect("extracts"));
+    assert_eq!(
+        extracted,
+        holding_their_own_paths(&["bokmål.txt", "bokmøl.txt", "español.txt"])
+    );
+}
+
+/// A name whose flag is wrong has no say in how the files without the flag read.
+#[test]
+fn a_wrong_utf8_flag_leaves_the_other_names_as_they_were() {
+    let file = |name, attributes| CabFixtureFile {
+        name,
+        attributes,
+        ..CabFixtureFile::new("", b"")
+    };
+    let cab = cab_archive(
+        &one_folder(
+            CabFixtureMethod::Stored,
+            vec![
+                file(b"bokm\xE5l.txt", 0xA0),
+                file("løfte.txt".as_bytes(), 0xA0),
+                file("žába.txt".as_bytes(), 0x20),
+            ],
+        ),
+        &CabFixtureOptions::default(),
+    );
+    let (index, _) = index_of(&cab).expect("parses");
+    assert_eq!(names(&index, ""), ["bokmål.txt", "løfte.txt", "žába.txt"]);
+}
+
 /// How `name`, encoded in `encoding`, lists when it's alone in a cabinet.
 fn listed_alone(name: &str, encoding: &'static encoding_rs::Encoding) -> String {
     let bytes = encoded(name, encoding);

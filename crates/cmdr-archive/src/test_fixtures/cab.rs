@@ -25,6 +25,9 @@ use std::io::Write;
 ///   the cabinet records as is: gcab writes the UTC wall clock, where makecab
 ///   writes the local one, and `gcab -l` shows it local). `lines.txt` spans four
 ///   MSZIP blocks; `café.txt` carries `_A_NAME_IS_UTF`.
+/// - `gcab-latin1-flagged`: `gcab -c` (gcab 1.6, Linux, 2026-12-23), stored:
+///   `bokmål.txt`, `bokmøl.txt`, and `español.txt`, each holding its own name in
+///   UTF-8, their names raw Windows-1252 bytes that gcab flags `_A_NAME_IS_UTF`.
 /// - `lcab-bokmal`, `lcab-espanol`, `lcab-portugues`, and `lcab-ubersicht`:
 ///   `lcab -n <name> <fixture>.cab` (lcab 1.0b12, built from Ubuntu's source
 ///   package, Linux, 2026-12-23), each one stored file whose name is
@@ -51,6 +54,7 @@ pub fn cab_fixture(name: &str) -> &'static [u8] {
         "multi.p2" => include_bytes!("../../test-fixtures/cab/multi.p2.cab"),
         "skip_across_folders" => include_bytes!("../../test-fixtures/cab/skip_across_folders.cab"),
         "skip_malformed" => include_bytes!("../../test-fixtures/cab/skip_malformed.cab"),
+        "gcab-latin1-flagged" => include_bytes!("../../test-fixtures/cab/gcab-latin1-flagged.cab"),
         "gcab-mszip" => include_bytes!("../../test-fixtures/cab/gcab-mszip.cab"),
         "lcab-bokmal" => include_bytes!("../../test-fixtures/cab/lcab-bokmal.cab"),
         "lcab-espanol" => include_bytes!("../../test-fixtures/cab/lcab-espanol.cab"),
