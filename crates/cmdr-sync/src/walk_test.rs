@@ -315,6 +315,44 @@ async fn hidden_and_junk_entries_mark_their_folder_as_holding_more() {
 }
 
 #[tokio::test]
+async fn the_second_row_of_one_name_on_a_mounted_share_is_marked_and_never_entered() {
+    let rows = ["/L/cafe\u{301}.txt", "/L/cafe\u{301}", "/L/plain"];
+    let volume = || async {
+        ScriptedVolume::new()
+            .folder("/L")
+            .await
+            .file(rows[0], b"x")
+            .await
+            .folder(rows[1])
+            .await
+            .file("/L/cafe\u{301}/inside", b"x")
+            .await
+            .file(rows[2], b"x")
+            .await
+            .mounted_listing_twice(&rows[..2])
+            .shared()
+    };
+
+    let (left, _) = walk((volume().await, "/L"), empty_side().await).await.trees.unwrap();
+
+    let children: Vec<NodeId> = left.children(left.root()).collect();
+    assert_eq!(children.len(), 5);
+    for name in ["cafe\u{301}.txt", "cafe\u{301}"] {
+        let marks: Vec<(bool, ChildState)> = (children.iter())
+            .filter(|&&id| left.node(id).name == name)
+            .map(|&id| (left.unreached(id), left.child_state(id)))
+            .collect();
+        assert_eq!(
+            marks.iter().map(|mark| mark.0).collect::<Vec<_>>(),
+            [false, true],
+            "{name}"
+        );
+        assert_eq!(marks[1].1, ChildState::NotRead);
+    }
+    assert!(!left.unreached(at(&left, "plain")));
+}
+
+#[tokio::test]
 async fn an_unreadable_subfolder_is_unknown_and_the_walk_goes_on() {
     let left = ScriptedVolume::new()
         .folder("/L")

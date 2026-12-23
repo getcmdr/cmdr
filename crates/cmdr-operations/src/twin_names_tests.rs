@@ -16,11 +16,9 @@ use crate::event_sinks::CollectorEventSink;
 use crate::mutation_error::MutationError;
 use crate::rename::{BulkRenameRow, RenameStartError};
 use crate::source_binding::SourceFingerprint;
-use crate::synchronize::{SyncDeleteHow, SyncRun, SyncSide, SyncStep};
-use crate::target_binding::TargetExpectation;
 use crate::target_names::FolderClash;
 use crate::testing::{TestOperations, app_path_of, rename_target};
-use crate::types::{SpaceShortfall, StartAnswers, VolumeCopyConfig, WriteOperationConfig, WriteOperationError};
+use crate::types::{StartAnswers, VolumeCopyConfig, WriteOperationConfig, WriteOperationError};
 
 /// What the mount lists for a server's `café.txt`, in either form.
 const ROW: &str = "cafe\u{301}.txt";
@@ -299,44 +297,6 @@ async fn no_rename_that_runs_as_a_move_takes_a_name_nothing_can_reach() {
         assert!(is_taken(&renamed), "{start:?}: {renamed:?}");
     }
     assert_eq!(share.holds("share"), ["plain.txt"]);
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn no_sync_deletes_or_copies_a_name_two_files_share() {
-    let share = Share::twins("twin-names-sync");
-    let steps = [
-        SyncStep::Delete {
-            side: SyncSide::Right,
-            rel_path: ROW.into(),
-            how: SyncDeleteHow::Permanent,
-            target: TargetExpectation::Absent,
-            size_hint: None,
-            replacement: None,
-        },
-        SyncStep::Copy {
-            from: SyncSide::Right,
-            rel_path: ROW.into(),
-            landing_rel_path: None,
-            overwrite: false,
-            source: share.fingerprint(ROW),
-            target: TargetExpectation::Absent,
-            size_hint: None,
-            replacement: None,
-        },
-    ];
-    for step in steps {
-        let run = SyncRun {
-            left_volume_id: "root".into(),
-            left_root: share.folder("out"),
-            right_volume_id: "root".into(),
-            right_root: share.folder("share"),
-            steps: vec![step],
-            progress_interval_ms: 50,
-            space_shortfall: SpaceShortfall::Refuse,
-        };
-        let started = share.engine.start_sync(events(), run, Initiator::User).await;
-        assert!(is_shared(&started.map(|_| ())));
-    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

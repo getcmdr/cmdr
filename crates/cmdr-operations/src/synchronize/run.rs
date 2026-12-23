@@ -81,6 +81,9 @@ pub(super) struct DeleteItem {
     pub(super) replacement: Option<AppPathBuf>,
     /// How many names below its root: folders go deepest first.
     pub(super) depth: usize,
+    /// Its folder lists two files under its name (`twin_names.rs`), so its path may open the one
+    /// the comparison paired: it stays.
+    pub(super) shares_its_name: bool,
 }
 
 impl DeleteItem {
@@ -126,6 +129,9 @@ pub(super) struct CopyItem {
     /// The replaced entry's place this copy lands in, if it's part of a type
     /// replacement: it runs only once that place is empty.
     pub(super) replacement: Option<AppPathBuf>,
+    /// Its folder lists two files under its name (`twin_names.rs`): the one its path opens is
+    /// copied, and the completion names the other.
+    pub(super) shares_its_name: bool,
 }
 
 impl CopyItem {
@@ -224,7 +230,7 @@ pub(super) async fn drive(op: Admitted) {
             already_gone: None,
             attribute_skips: None,
             left_out: None,
-            out_of_reach: None,
+            out_of_reach: state.out_of_reach([]),
         }),
         Ending::Cancelled => events.emit_cancelled(WriteCancelledEvent {
             operation_id: id,
@@ -406,6 +412,10 @@ impl Runner {
     async fn delete(&mut self, item: &DeleteItem) -> Option<Ending> {
         let phase = phase_of(item);
         let volume = Arc::clone(self.volume(item.side));
+        if item.shares_its_name {
+            self.leave_unreached(&item.path, item.size, phase);
+            return None;
+        }
         match TargetExpectation::read(&*volume, &item.path).await {
             Err(_) => {
                 self.settle_unrun(
@@ -420,6 +430,9 @@ impl Runner {
             }
             // Already gone: what the step wanted holds (`delete/already_gone.rs`).
             Ok(TargetExpectation::Absent) => {
+                if self.left_unreached(&*volume, &item.path, item.size, phase).await {
+                    return None;
+                }
                 self.settle_unrun(&item.path, SourceItemOutcome::Done, true, None, item.size, phase);
                 return None;
             }
@@ -603,6 +616,12 @@ impl Runner {
                 return Some(Ending::Cancelled);
             }
             if !item.source_holds(&*source_volume).await {
+                if self
+                    .left_unreached(&*source_volume, &item.source, item.size, phase)
+                    .await
+                {
+                    continue;
+                }
                 // "Changed" and "gone" read differently: `source_removed` says which.
                 let gone = !source_volume.exists(&item.source).await;
                 self.settle_unrun(
@@ -632,7 +651,15 @@ impl Runner {
                 continue;
             }
             match TargetExpectation::read_landing(&*dest_volume, &item.landing).await {
-                Ok(live) if item.target.is_met_by(&live) => kept.push(item),
+                Ok(live) if item.target.is_met_by(&live) => {
+                    if live == TargetExpectation::Absent && self.name_taken(&*dest_volume, item, phase).await {
+                        continue;
+                    }
+                    if item.shares_its_name {
+                        self.note_unreached(&item.source);
+                    }
+                    kept.push(item);
+                }
                 Ok(_) => self.settle_unrun(
                     &item.source,
                     SourceItemOutcome::Skipped,
@@ -739,6 +766,8 @@ impl Runner {
     }
 }
 
+#[path = "run_out_of_reach.rs"]
+mod out_of_reach;
 #[path = "run_refused_folder.rs"]
 mod refused_folder;
 #[path = "run_removal.rs"]

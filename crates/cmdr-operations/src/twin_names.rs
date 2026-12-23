@@ -15,7 +15,8 @@
 //! backend finds a name by its own bytes (`look_alike.rs`). `DETAILS.md` § "Two files under one
 //! listed name".
 
-use std::path::PathBuf;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, Namer, PathArithmetic};
@@ -51,6 +52,35 @@ pub(crate) async fn refuse_shared_source_names(
         return Ok(());
     }
     on_the_blocking_pool(host, move || crate::local_disk::first_shared_name(&natives)).await
+}
+
+/// Those of `paths` (on `volume`) whose folder lists two files under their name, for a run that
+/// leaves them out one by one. Costs what [`refuse_shared_source_names`] does.
+pub(crate) async fn shared_names(
+    host: &EngineHost,
+    volume: &dyn Volume,
+    paths: impl Iterator<Item = &AppPathBuf>,
+) -> Result<HashSet<AppPathBuf>, WriteOperationError> {
+    if !on_disk(volume) {
+        return Ok(HashSet::new());
+    }
+    let asked: Vec<(AppPathBuf, PathBuf)> = paths
+        .filter(|path| !path.wire().is_ascii())
+        .filter_map(|path| Some((path.clone(), start_native_on(volume, path).ok()?)))
+        .collect();
+    if asked.is_empty() {
+        return Ok(HashSet::new());
+    }
+    on_the_blocking_pool(host, move || {
+        let (apps, natives): (Vec<AppPathBuf>, Vec<PathBuf>) = asked.into_iter().unzip();
+        let shared: HashSet<&Path> = crate::local_disk::shared_names(&natives)?.into_iter().collect();
+        let of_shared = apps
+            .into_iter()
+            .zip(&natives)
+            .filter(|(_, native)| shared.contains(native.as_path()));
+        Ok(of_shared.map(|(app, _)| app).collect())
+    })
+    .await
 }
 
 /// [`refuse_shared_source_names`] for a rename of `from`, as its typed refusal.
@@ -151,7 +181,8 @@ fn landing_label(source: &AppPath, to: Namer) -> Option<String> {
 
 /// Whether landing `name` in `dir`, a folder that was on `volume` before, would stand it beside an
 /// item that looks the same and that no path reaches (`out_of_reach.rs`). For a name deeper down
-/// than the ones a start refuses.
+/// than the ones a start refuses, and for telling an item that's gone from one that's there and
+/// that a lookup doesn't find.
 pub(crate) async fn lands_beside_unreached(
     state: &Arc<WriteOperationState>,
     volume: &dyn Volume,
@@ -187,10 +218,10 @@ fn on_disk(volume: &dyn Volume) -> bool {
 
 /// Runs a blocking check off the runtime's workers: the folder can be on a share whose server
 /// takes its time. A check that didn't finish refuses, since nothing then says it's safe.
-async fn on_the_blocking_pool(
+async fn on_the_blocking_pool<T: Send + 'static>(
     host: &EngineHost,
-    check: impl FnOnce() -> Result<(), WriteOperationError> + Send + 'static,
-) -> Result<(), WriteOperationError> {
+    check: impl FnOnce() -> Result<T, WriteOperationError> + Send + 'static,
+) -> Result<T, WriteOperationError> {
     host.runtime().spawn_blocking(check).await.unwrap_or_else(|error| {
         Err(WriteOperationError::IoError {
             path: String::new(),

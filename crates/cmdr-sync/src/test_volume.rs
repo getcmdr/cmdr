@@ -65,6 +65,10 @@ pub(crate) struct ScriptedVolume {
     /// Paths a stat reports as a link (Samba 4.23+ stats a Unix symlink as one,
     /// while its listing still shows the folder it points to).
     stat_links: HashSet<String>,
+    /// Rows the listing shows twice, as a mounted share shows two files under one name.
+    twice: HashSet<String>,
+    /// The mount point, for a volume that is one.
+    mounted: Option<AppPathBuf>,
     nodes: Mutex<HashMap<String, u64>>,
     pub(crate) seen: Arc<Seen>,
 }
@@ -83,6 +87,8 @@ impl ScriptedVolume {
             aliases: Vec::new(),
             reads: HashMap::new(),
             stat_links: HashSet::new(),
+            twice: HashSet::new(),
+            mounted: None,
             nodes: Mutex::new(HashMap::new()),
             seen: Arc::new(Seen::default()),
         }
@@ -129,6 +135,13 @@ impl ScriptedVolume {
     /// The folder row at `at` lists as `target`'s folder, its node `target`'s.
     pub(crate) fn alias(mut self, at: &str, target: &str) -> Self {
         self.aliases.push((at.to_owned(), target.to_owned()));
+        self
+    }
+
+    /// A share this machine mounted, listing each of `rows` twice.
+    pub(crate) fn mounted_listing_twice(mut self, rows: &[&str]) -> Self {
+        self.mounted = Some(path("/"));
+        self.twice = rows.iter().map(|row| (*row).to_owned()).collect();
         self
     }
 
@@ -210,6 +223,11 @@ impl ScriptedVolume {
                 }
             }
         }
+        let again: Vec<FileEntry> = (entries.iter())
+            .filter(|entry| self.twice.contains(&*entry.path.wire()))
+            .cloned()
+            .collect();
+        entries.extend(again);
         Ok(entries)
     }
 }
@@ -225,6 +243,10 @@ impl Volume for ScriptedVolume {
 
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+
+    fn local_path(&self) -> Option<AppPathBuf> {
+        self.mounted.clone()
     }
 
     fn backend_kind(&self) -> BackendKind {
