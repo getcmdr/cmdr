@@ -30,10 +30,7 @@ mod physical;
 mod platform;
 mod rules;
 
-#[cfg_attr(
-    not(test),
-    allow(unused_imports, reason = "the grant book (G6a) builds the first scope outside tests")
-)]
+#[allow(unused_imports, reason = "the grant book (G6a) builds the first scope outside tests")]
 pub(crate) use never::AppNeverGrantable;
 pub(crate) use never::kind_token;
 
