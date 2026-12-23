@@ -811,7 +811,9 @@ pure and bounds-checked, so its tests run on every OS.
   folder's own rows, Explorer, and `dir` show, so the total equals the rows it stands for; and a transfer that finds
   more than the scan counted raises its totals and says so (`cmdr-operations`' `raised_totals.rs`).
 - **The folder opens with a trailing separator**: Win32 drops a path's trailing spaces and dots, so a plain `C:\x\new `
-  would open its sibling `C:\x\new`.
+  would open its sibling `C:\x\new`. A single trailing dot drops even before a separator (Microsoft's "File path formats
+  on Windows systems"; Wine 9.0's `GetFullPathNameW` agrees, 2026-12-23), so on a walk whose root isn't verbatim
+  (`\\?\`), a folder `new.` beside `new` counts as `new` twice, here and in the ordinary listing alike.
 - **Measuring it**: `examples/size_walk_bench.rs`; commands and targets in
   `docs/notes/windows-port/size-walk-bulk-listing-2026-12.md`.
 

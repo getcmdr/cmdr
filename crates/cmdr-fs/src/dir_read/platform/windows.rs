@@ -78,6 +78,8 @@ fn open_folder(folder: &Path) -> io::Result<File> {
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
         // ❗ With a trailing separator: Win32 drops trailing spaces and dots off a path's last
         // name, so a plain `C:\x\new ` would open its sibling `C:\x\new` and count that instead.
+        // One dot before the separator still drops (`C:\x\new.\` is `C:\x\new\`), as it does for
+        // `std::fs::read_dir`: only a verbatim path tells those two apart.
         .open(folder.join(""))
 }
 
