@@ -175,12 +175,11 @@ links in place of path keys.
 
 **What a parser holds before the tree exists** has caps of its own, checked before the memory is spent:
 
-- **A tar member's metadata** (`tar_input::MAX_MEMBER_METADATA_BYTES`, 48 MiB): the `tar` crate reads long-name,
-  long-link, and pax records whole before it hands over the member they describe, with no limit (0.4.47, read
-  2026-12-23). So its input is read through an `Allowance`: each member handed over (`InputState::next_member`, ❌ the
-  only way to walk one) grants its stored data plus the 48 MiB, and a read past that fails `TooLarge`. The number is
-  what xattrs need: the largest we carry (16 MiB) raw plus bsdtar's base64 copy is 38 MiB. A record that comes back as
-  an entry of its own (a global pax header) is skipped before `pax_xattrs`, which would read it whole.
+- **A tar member's metadata** (`tar_input::MAX_MEMBER_METADATA_BYTES`, 48 MiB): the `tar` crate reads long names and
+  long links whole before it hands over the member they describe, with no limit (0.4.47, read 2026-12-23), and
+  `TarInput` holds a pax header's records. So `TarInput::spend` counts every header and record in front of a member, and
+  one that takes more fails `TooLarge` before it's read. The number is what xattrs need: the largest we carry (16 MiB)
+  raw plus bsdtar's base64 copy is 38 MiB. A global pax header is read for its size record alone, in its first 64 KiB.
 - **A 7z's header** (`sevenz::HEADER_MEMORY_LIMIT_KIB`, 1 GiB): the header is usually compressed, so its names have no
   bound in the file's size. `sevenz-rust2` charges the header and everything parsed from it before allocating. The
   number is what the 2,000,000 files the tree takes need, so an ordinary 7z meets that cap first (the constant's doc has
@@ -585,8 +584,7 @@ random access into the decoded stream.
   offset in the decoded stream (`TarMember::data_offset`, unique per member, so the later of two same-named members, the
   one the tree keeps, is served, never the first a name match would find; the one-pass producer matches the same way),
   and streams the target — O(prefix) per entry, bounded memory (data before the target is decoded and discarded). A
-  member's size is `tar::Entry::size`, ❌ never the header's: a pax tar puts a size past 8 GiB in a record and leaves 0
-  (GNU tar) or a cut-off number (bsdtar) in the header.
+  member's size is the one `TarInput` settled on (§ "What a tar's headers say").
 - **7z:** the header (metadata, at the file end like zip's CD) builds the index with NO decompression. `open_read`
   drives `for_each_entries_with_decision`; inside a SOLID block the entries share one decode stream, so an earlier entry
   must be fully CONSUMED (read and dropped) to advance the decoder to the target — skipping without reading desyncs it
@@ -696,6 +694,31 @@ length.
   scan.
 - **Multi-member gzip, concatenated xz streams, zstd and LZ4 frames all decode whole**, like their CLIs (§ "Codecs").
 
+## What a tar's headers say (`tar_input.rs`, `tar_pax.rs`)
+
+`TarInput` sits between the decoder and the `tar` crate, walks the headers itself, and hands the crate each one with its
+size settled. What a tar's metadata means is decided there, once for the index scan and every later walk. It passes on
+exactly as many bytes as it reads, so the crate's offsets stay the file's.
+
+- **Pax records are read by the length each one gives, and hidden from the crate** (it gets newlines, which end its
+  record list). The crate cuts records at newlines (0.4.47), but a value is any bytes. A long file name with a newline
+  lost its `path` record that way and came out under the 100 bytes in its header, over the file really named so; a
+  binary xattr value took the `size` record after it along. So the crate's `Entry` knows only header fields and GNU long
+  names: ❗ `parse` asks `Member::records` first.
+- **The size**: the member's own `size` record (the last one, if it has two), else a global pax header's, else the
+  header's. A pax tar puts a size past 8 GiB in the record and leaves 0 (GNU tar) or a cut-off number (bsdtar) in the
+  header. A record that is no size, and a binary (base-256) header size past 2^63, fail the whole archive as `Corrupt`:
+  nothing says where the next member starts. ❌ Never the header's number in its place: it's 0 there, and when the
+  contents start with zeros, 0 reads as an empty file at the archive's end.
+- **A record that can't be read** may have said anything about its member, a name or a size included, so the member
+  lists with no size and its read fails (`Unreadable::DamagedRecords`). `tar -x` complains and carries on; a listing has
+  nowhere to complain.
+- **The magic doesn't matter**: a pax header or a long name counts in a header without the `ustar` magic, as in
+  `tar -x`.
+
+GNU tar 1.35 and bsdtar 3.7.2 (Linux, 2026-12-23) were the oracle, on hand-made tars. They disagree on a global `size`:
+GNU tar and POSIX apply it, bsdtar passes over global headers.
+
 ## Hard links in a tar (`tar_links.rs`, `tar_input.rs`)
 
 A tar stores a file's data once, under the first of its names; each further name is an entry of type `1` that holds a
@@ -707,10 +730,9 @@ tar 1.35 and bsdtar 3.7.2 on Linux, run on hand-made tars, 2026-12-23):
   target a later entry replaces keeps its OLD contents under the link, and the new ones under its own name. A chain ends
   at the file it starts from, and a link to a symlink is that symlink (its row says so, and it copies out as one does).
 - **It leads nowhere** when no earlier entry has the name: a missing target, a later one, itself, a folder, a name the
-  sanitizer refuses. Then `TarMember::data_offset` and the size are `None`: it lists with no size, and a read is
-  `Corrupt`, which a copy words as a damaged entry and pins on the link's path. `None` also routes it to the per-file
-  read in a folder copy, whose OPEN fails. ❌ Never size 0: a destination may write an empty file without reading a
-  byte.
+  sanitizer refuses. Then it's `Unreadable::LeadsNowhere`: it lists with no size, and a read is `Corrupt`, which a copy
+  words as a damaged entry and pins on the link's path. `None` also routes it to the per-file read in a folder copy,
+  whose OPEN fails. ❌ Never size 0: a destination may write an empty file without reading a byte.
 - **Names compare in the archive's own bytes, before `decode_names`** (`path_key`): cleaned by the sanitizer when
   they're UTF-8, else minus their empty and `.` parts. A tool writes a file's name and a link to it in the same bytes,
   and two files whose names decode alike are told apart only there (one is numbered `é (1).txt` right after). The link
@@ -718,7 +740,7 @@ tar 1.35 and bsdtar 3.7.2 on Linux, run on hand-made tars, 2026-12-23):
 - **A link may carry data** (POSIX 2001 pax; cpio's habit of storing it with a later name). It becomes the contents of
   every name sharing the file, as bsdtar extracts it. GNU tar ignores such data.
 - **A size with no data behind it** is what POSIX 1988 asked writers for. The `tar` crate takes a size at its word and
-  would read the members after the link as its data, so `TarInput::look_at_header` zeroes it on the way in, unless a pax
+  would read the members after the link as its data, so `TarInput::link_has_data` zeroes it on the way in, unless a pax
   record went by or what follows is neither a header nor the archive's end (libarchive's heuristic). One case stays
   undecidable: no pax record, and data that starts with 1 KiB of zeros, reads as the archive's end.
 - **Xattrs** come from the target when the link has none (GNU tar records them once; bsdtar repeats them), within the
@@ -893,6 +915,8 @@ sidecar pairing, a traversal still quarantined, and two names that decode alike 
 `tar_links_test.rs` pins hard links (§ "Hard links in a tar") on tars GNU tar and bsdtar wrote
 (`test-fixtures/tar-hard-links/`, provenance on `written_by_tools`) and on hand-made ones for what no tool writes, and
 the one-pass extract's order, passes, and released names.
+
+`tar_pax_test.rs` pins § "What a tar's headers say", all on hand-made tars (`tar_fixtures.rs`).
 
 `tar_encodings_test.rs` pins the recognized encodings on tars GNU tar wrote (`test-fixtures/tar-names/`, listing, reads,
 and the one-pass extract), and that no name in `name_lists.rs` that reads right without the detector reads wrong with

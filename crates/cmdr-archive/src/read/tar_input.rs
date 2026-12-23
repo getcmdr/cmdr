@@ -1,162 +1,257 @@
-//! What the `tar` parser reads: the decoded stream, held to a limit on each
-//! member's metadata, and with a hard link's size set right where a tar claims
-//! one for data it doesn't hold.
+//! What the `tar` parser reads: the decoded stream, walked header by header
+//! ahead of it, so that what a header says is settled before the parser takes it
+//! at its word. Pax records are read here and hidden from it ([`super::tar_pax`]
+//! has why), each member's size is written into its header, and its metadata is
+//! held to a limit.
 
 use std::collections::VecDeque;
 use std::io::{self, Read};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::damage::{InputFaults, Tapped};
 use super::error::ArchiveError;
 use super::format::{TarCodec, open_tar_decoder};
 use super::source::{ArchiveByteSource, SourceReader};
+use super::tar_pax::{Malformed, PaxRecords};
 
 /// The most a tar may put between one member's data and the next's: the headers,
-/// long-name, long-link, and pax records of one member, which the `tar` crate
-/// reads whole before it hands the member over. Past it the read stops there and
-/// the archive is `TooLarge`.
+/// long-name, long-link, and pax records of one member, which are read whole
+/// before the member is handed over. Past it the read stops there and the archive
+/// is `TooLarge`.
 ///
 /// 48 MiB fits the largest xattr we carry (`apple_double::MAX_SIDECAR_BYTES`, 16
 /// MiB) as bsdtar writes it, raw and again in base64 (38 MiB). Names need a
 /// thousandth of that.
 const MAX_MEMBER_METADATA_BYTES: u64 = 48 * 1024 * 1024;
 
+/// The most of a global pax header that's read for its `size`. The rest of a
+/// longer one is passed over: real ones hold a comment of a few bytes.
+const MAX_GLOBAL_RECORDS_BYTES: u64 = 64 * 1024;
+
 /// A tar's unit: every header is one, and data is padded to it.
 const BLOCK: usize = 512;
 
-/// Where a header says what kind of entry it is.
-const KIND_AT: usize = 156;
+/// The magic of GNU tar's own headers, version included.
+const GNU_MAGIC: &[u8; 8] = b"ustar  \0";
 
-/// What the `tar` parser may still read of its input. Each member handed over
-/// grants its data plus [`MAX_MEMBER_METADATA_BYTES`] for whatever describes the
-/// next one, so metadata is what the limit catches, however long the data is.
-#[derive(Clone)]
-struct Allowance(Arc<AtomicU64>);
+/// What the pax header in front of a member said, handed over with the member.
+type Handover = Arc<Mutex<PaxRecords>>;
 
-impl Allowance {
-    fn grant(&self, data: u64) {
-        self.0
-            .store(data.saturating_add(MAX_MEMBER_METADATA_BYTES), Ordering::Relaxed);
-    }
-
-    fn left(&self) -> u64 {
-        self.0.load(Ordering::Relaxed)
-    }
-
-    /// How much of what's left is the last member's data: none, and the parser is
-    /// at the headers in front of the next one.
-    fn data_left(&self) -> u64 {
-        self.left().saturating_sub(MAX_MEMBER_METADATA_BYTES)
-    }
-
-    fn take(&self, read: usize) {
-        self.0.store(self.left().saturating_sub(read as u64), Ordering::Relaxed);
-    }
-}
-
-/// The `tar` parser's input: the decoded stream, tapped, read within its
-/// [`Allowance`].
+/// The `tar` parser's input: the decoded stream, tapped, with each header set
+/// right before it's handed out. It passes on as many bytes as it reads, so the
+/// parser's offsets are the stream's.
 pub(super) struct TarInput {
     decoded: Tapped<Box<dyn Read + Send>>,
-    allowance: Allowance,
-    /// Read off `decoded` and not handed out yet: a header, and the blocks that
-    /// were looked at to judge it.
+    /// Read off `decoded` to judge a header by what follows it, and not looked at
+    /// for its own sake yet.
     ahead: VecDeque<u8>,
-    /// Whether a pax record went by, so a hard link's size is its data's.
+    /// Headers settled and ready to hand out.
+    ready: VecDeque<u8>,
+    /// How much of a pax header's records is left, handed out as newlines: to the
+    /// parser an empty first line is the end of the records.
+    blank: u64,
+    /// How much of a member's data, or of a long name, goes through as it is.
+    passing: u64,
+    /// What's left of [`MAX_MEMBER_METADATA_BYTES`] for the next member.
+    metadata_left: u64,
+    /// The records of the pax header in front of the next member.
+    records: PaxRecords,
+    /// The size a global pax header gives every member after it.
+    global_size: Option<u64>,
+    /// Whether a pax header went by, so a hard link's size is its data's.
     is_pax: bool,
+    handover: Handover,
 }
 
 impl Read for TarInput {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let left = self.allowance.left();
-        if left == 0 && !buf.is_empty() {
-            // `OutOfMemory` is what `ArchiveError` types as `TooLarge`.
-            return Err(io::Error::new(
-                io::ErrorKind::OutOfMemory,
-                format!("a tar member's metadata exceeds the {MAX_MEMBER_METADATA_BYTES}-byte limit"),
-            ));
+        if buf.is_empty() {
+            return Ok(0);
         }
-        let data = self.allowance.data_left();
-        let at_block = left.min(MAX_MEMBER_METADATA_BYTES).is_multiple_of(BLOCK as u64);
-        if data == 0 && at_block && !buf.is_empty() {
-            self.look_at_header()?;
+        if self.ready.is_empty() && self.blank == 0 && self.passing == 0 {
+            self.settle_header()?;
         }
-        // Up to the data's end, or the block's: what's after either is a header
-        // to look at first.
-        let to_block_end = match left % BLOCK as u64 {
-            0 => BLOCK as u64,
-            rest => rest,
-        };
-        let limit = if data == 0 { to_block_end } else { data };
-        let within = buf.len().min(usize::try_from(limit).unwrap_or(usize::MAX));
+        if !self.ready.is_empty() {
+            return self.ready.read(buf);
+        }
+        let most = if self.blank > 0 { self.blank } else { self.passing };
+        let within = buf.len().min(usize::try_from(most).unwrap_or(usize::MAX));
+        let buf = &mut buf[..within];
+        if self.blank > 0 {
+            buf.fill(b'\n');
+            self.blank -= within as u64;
+            return Ok(within);
+        }
         let read = if self.ahead.is_empty() {
-            self.decoded.read(&mut buf[..within])?
+            self.decoded.read(buf)?
         } else {
-            self.ahead.read(&mut buf[..within])?
+            self.ahead.read(buf)?
         };
-        self.allowance.take(read);
+        self.passing -= read as u64;
         Ok(read)
     }
 }
 
 impl TarInput {
-    /// Looks at the header block the parser reads next, and sets a hard link's
-    /// size to 0 when the archive holds no data for it: POSIX had writers put the
-    /// file's size there in 1988 and no data after it, and lets pax tars store
-    /// data since 2001. The parser takes the size at its word, so it would read
-    /// the members after the link as its data.
-    ///
-    /// So the size stands once the archive showed a pax record, and otherwise
-    /// only when what follows is neither a header nor the archive's end, which is
-    /// how bsdtar tells them apart too.
-    fn look_at_header(&mut self) -> io::Result<()> {
-        self.fill(1)?;
-        // The kinds it matters for, before a checksum is summed for every member.
-        if !matches!(self.ahead.get(KIND_AT), Some(b'1' | b'x' | b'g')) {
-            return Ok(());
-        }
-        let Some(mut header) = self.header_at(0) else {
+    /// Settles the header block that's next. A block that isn't one (the
+    /// archive's end, or damage) goes to the parser as it is, to say so.
+    fn settle_header(&mut self) -> io::Result<()> {
+        self.spend(BLOCK as u64)?;
+        self.look(1)?;
+        let header = self.header_at(0);
+        let len = self.ahead.len().min(BLOCK);
+        self.ready.extend(self.ahead.drain(..len));
+        let Some(header) = header else {
             return Ok(());
         };
         let kind = header.entry_type();
-        self.is_pax |= kind.is_pax_local_extensions() || kind.is_pax_global_extensions();
-        if self.is_pax || !kind.is_hard_link() || header.entry_size().unwrap_or(0) == 0 {
-            return Ok(());
+        if kind.is_pax_local_extensions() || kind.is_pax_global_extensions() {
+            self.settle_pax_header(header)
+        } else if kind.is_gnu_longname() || kind.is_gnu_longlink() {
+            let len = padded(data_size(&header)?)?;
+            self.spend(len)?;
+            self.passing = len;
+            self.hand_out(with_known_magic(header));
+            Ok(())
+        } else {
+            self.settle_member(header)
         }
-        self.fill(3)?;
-        let ends_here = self.ahead.iter().skip(BLOCK).all(|byte| *byte == 0);
-        if ends_here || self.header_at(1).is_some() {
-            header.set_size(0);
-            header.set_cksum();
-            for (slot, byte) in self.ahead.iter_mut().zip(header.as_bytes()) {
-                *slot = *byte;
+    }
+
+    /// Takes a pax header's records, and hands out blanks in their place.
+    fn settle_pax_header(&mut self, header: tar::Header) -> io::Result<()> {
+        self.is_pax = true;
+        let is_global = header.entry_type().is_pax_global_extensions();
+        let size = data_size(&header)?;
+        let len = padded(size)?;
+        self.spend(len)?;
+        let held = if is_global {
+            size.min(MAX_GLOBAL_RECORDS_BYTES)
+        } else {
+            size
+        };
+        let mut bytes = Vec::new();
+        self.input().take(held).read_to_end(&mut bytes)?;
+        let rest = io::copy(&mut self.input().take(len - held), &mut io::sink())?;
+        if bytes.len() as u64 + rest < len {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        let records = PaxRecords::new(bytes);
+        if is_global {
+            if let Some(size) = records.size() {
+                self.global_size = Some(size.map_err(damaged)?);
+            }
+            // The parser hands a global header over like a member.
+            self.metadata_left = MAX_MEMBER_METADATA_BYTES;
+        } else {
+            self.records = records;
+        }
+        self.blank = len;
+        self.hand_out(with_known_magic(header));
+        Ok(())
+    }
+
+    /// Writes a member's size into its header: its own pax record's, else the
+    /// global one's, else the header's. A size that can't be read is damage, since
+    /// nothing says where the next member starts, ❌ never the next best number.
+    fn settle_member(&mut self, mut header: tar::Header) -> io::Result<()> {
+        let records = std::mem::take(&mut self.records);
+        let kind = header.entry_type();
+        let mut size = match (records.size(), self.global_size) {
+            (Some(size), _) => size.map_err(damaged)?,
+            (None, Some(size)) if !(kind.is_hard_link() || kind.is_symlink() || kind.is_dir()) => size,
+            (None, _) => data_size(&header)?,
+        };
+        if kind.is_hard_link() && size > 0 && !self.link_has_data()? {
+            size = 0;
+        }
+        header.set_size(size);
+        header.set_cksum();
+        let is_extended = kind.is_gnu_sparse() && header.as_gnu().is_some_and(tar::GnuHeader::is_extended);
+        self.hand_out(header);
+        if is_extended {
+            self.pass_sparse_headers()?;
+        }
+        self.passing = padded(size)?;
+        self.metadata_left = MAX_MEMBER_METADATA_BYTES;
+        *self.handover.lock_ignore_poison() = records;
+        Ok(())
+    }
+
+    /// Whether the hard link whose header was read last has the data its size
+    /// claims: POSIX had writers put the file's size there in 1988 and no data
+    /// after it, and lets pax tars store data since 2001. Taken at its word, a
+    /// size with nothing behind it reads the members after the link as its data.
+    ///
+    /// So it has data once the archive showed a pax header, and otherwise only
+    /// when what follows is neither a header nor the archive's end, which is how
+    /// bsdtar tells them apart too.
+    fn link_has_data(&mut self) -> io::Result<bool> {
+        if self.is_pax {
+            return Ok(true);
+        }
+        self.look(2)?;
+        let ends_here = self.ahead.iter().all(|byte| *byte == 0);
+        Ok(!ends_here && self.header_at(0).is_none())
+    }
+
+    /// Passes on the headers that carry the rest of a GNU sparse file's map,
+    /// which come before its data and outside its size.
+    fn pass_sparse_headers(&mut self) -> io::Result<()> {
+        loop {
+            self.spend(BLOCK as u64)?;
+            self.look(1)?;
+            let len = self.ahead.len().min(BLOCK);
+            let block: Vec<u8> = self.ahead.drain(..len).collect();
+            self.ready.extend(&block);
+            // Where the block says another one follows.
+            if block.get(504).is_none_or(|more| *more != 1) {
+                return Ok(());
             }
         }
+    }
+
+    /// Puts `header` in place of the one that was read last.
+    fn hand_out(&mut self, header: tar::Header) {
+        self.ready.clear();
+        self.ready.extend(header.as_bytes());
+    }
+
+    /// Takes `len` off the metadata a member may have, or refuses it.
+    fn spend(&mut self, len: u64) -> io::Result<()> {
+        self.metadata_left = self.metadata_left.checked_sub(len).ok_or_else(|| {
+            // `OutOfMemory` is what `ArchiveError` types as `TooLarge`.
+            io::Error::new(
+                io::ErrorKind::OutOfMemory,
+                format!("a tar member's metadata exceeds the {MAX_MEMBER_METADATA_BYTES}-byte limit"),
+            )
+        })?;
         Ok(())
     }
 
     /// Reads on until `blocks` blocks are ahead, or the stream ends.
-    fn fill(&mut self, blocks: usize) -> io::Result<()> {
-        let mut block = [0u8; BLOCK];
-        while self.ahead.len() < blocks * BLOCK {
-            let want = (blocks * BLOCK - self.ahead.len()).min(BLOCK);
-            match self.decoded.read(&mut block[..want]) {
-                Ok(0) => break,
-                Ok(read) => self.ahead.extend(&block[..read]),
-                Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
-                Err(err) => return Err(err),
-            }
-        }
+    fn look(&mut self, blocks: usize) -> io::Result<()> {
+        let missing = (blocks * BLOCK).saturating_sub(self.ahead.len());
+        let mut read = Vec::with_capacity(missing);
+        self.decoded.by_ref().take(missing as u64).read_to_end(&mut read)?;
+        self.ahead.extend(read);
         Ok(())
+    }
+
+    /// What's still to read: the blocks ahead, then the stream.
+    fn input(&mut self) -> impl Read {
+        Read::chain(&mut self.ahead, &mut self.decoded)
     }
 
     /// The block `index` blocks ahead, when it's a header whose checksum holds,
     /// summed as unsigned bytes or, like some old writers did, as signed ones.
     fn header_at(&self, index: usize) -> Option<tar::Header> {
-        let bytes: Vec<u8> = self.ahead.iter().skip(index * BLOCK).take(BLOCK).copied().collect();
-        if bytes.len() < BLOCK {
-            return None;
+        let mut bytes = [0u8; BLOCK];
+        let mut ahead = self.ahead.iter().skip(index * BLOCK);
+        for slot in &mut bytes {
+            *slot = *ahead.next()?;
         }
         let header = tar::Header::from_byte_slice(&bytes).clone();
         let claimed = i64::from(header.cksum().ok()?);
@@ -175,68 +270,91 @@ impl TarInput {
     }
 }
 
-/// The parser's side of its input: the faults it met, and its allowance.
+/// The size field of `header`. GNU tar's binary form holds more than a file can
+/// have, and the `tar` crate reads only its low eight bytes, so one that says more
+/// is damage here, as `tar -x` has it.
+fn data_size(header: &tar::Header) -> io::Result<u64> {
+    let field = &header.as_old().size;
+    let is_binary = field[0] & 0x80 != 0;
+    let size = header.entry_size()?;
+    if (is_binary && field[..4] != [0x80, 0, 0, 0]) || i64::try_from(size).is_err() {
+        return Err(damaged(Malformed));
+    }
+    Ok(size)
+}
+
+/// `size` with the padding that fills its last block.
+fn padded(size: u64) -> io::Result<u64> {
+    size.checked_next_multiple_of(BLOCK as u64)
+        .ok_or_else(|| damaged(Malformed))
+}
+
+fn damaged(_: Malformed) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "a tar member's size can't be read")
+}
+
+/// `header` with a magic the `tar` crate knows: it takes a pax header or a long
+/// name for what it is only then, and `tar -x` always.
+fn with_known_magic(mut header: tar::Header) -> tar::Header {
+    if header.as_ustar().is_none() && header.as_gnu().is_none() {
+        header.as_mut_bytes()[257..265].copy_from_slice(GNU_MAGIC);
+        header.set_cksum();
+    }
+    header
+}
+
+/// The parser's side of its input: the faults it met, and the records of the
+/// member it's at.
 pub(super) struct InputState {
     pub(super) faults: InputFaults,
-    allowance: Allowance,
+    handover: Handover,
+}
+
+/// One member, and what the pax header in front of it said. ❗ The entry knows
+/// nothing of that: its name and link name are the header's own.
+pub(super) struct Member<'a> {
+    pub(super) entry: tar::Entry<'a, TarInput>,
+    pub(super) records: PaxRecords,
 }
 
 impl InputState {
-    /// The next member, its error classified and its data granted. ❗ Every walk
-    /// goes through here: a member taken straight off `entries` grants nothing,
-    /// so the walk would stop inside its data.
+    /// The next member, its error classified.
     pub(super) fn next_member<'a>(
         &self,
         entries: &mut tar::Entries<'a, TarInput>,
-    ) -> Option<Result<tar::Entry<'a, TarInput>, ArchiveError>> {
-        let mut entry = match entries.next()? {
+    ) -> Option<Result<Member<'a>, ArchiveError>> {
+        let entry = match entries.next()? {
             Ok(entry) => entry,
             Err(err) => return Some(Err(self.faults.classify(err).into())),
         };
-        self.allowance.grant(stored_len(&mut entry));
-        Some(Ok(entry))
+        let records = std::mem::take(&mut *self.handover.lock_ignore_poison());
+        Some(Ok(Member { entry, records }))
     }
-}
-
-/// The bytes `entry`'s data takes in the stream, padding included. A GNU sparse
-/// member's `size` is its unpacked one, holes and all, so its stored size comes
-/// from where the `tar` crate takes it: the pax `size` record, else the header.
-fn stored_len(entry: &mut tar::Entry<'_, TarInput>) -> u64 {
-    let size = if entry.header().entry_type().is_gnu_sparse() {
-        pax_size(entry).unwrap_or_else(|| entry.header().entry_size().unwrap_or(0))
-    } else {
-        entry.size()
-    };
-    size.checked_next_multiple_of(BLOCK as u64).unwrap_or(u64::MAX)
-}
-
-/// The first pax `size` record's value, when it has a valid one.
-fn pax_size(entry: &mut tar::Entry<'_, TarInput>) -> Option<u64> {
-    let records = entry.pax_extensions().ok()??;
-    let record = records
-        .map_while(Result::ok)
-        .find(|record| record.key() == Ok("size"))?;
-    record.value().ok()?.parse().ok()
 }
 
 /// The `tar` parser over `source`'s decoded stream, and its input's state: a
 /// header or skip failure (`tar` says "unexpected EOF during skip" as `Other`)
 /// on bytes that arrived fine is damage, so the parser's errors pass
-/// [`InputFaults::classify`] (`super::damage`), and [`InputState::next_member`]
-/// keeps each member's metadata within the [`Allowance`]. Entry reads need no
-/// classifying: they only pass the input's own errors up.
+/// [`InputFaults::classify`] (`super::damage`). Entry reads need no classifying:
+/// they only pass the input's own errors up.
 pub(super) fn open_archive(
     source: Arc<dyn ArchiveByteSource>,
     codec: TarCodec,
 ) -> Result<(tar::Archive<TarInput>, InputState), ArchiveError> {
     let decoded = open_tar_decoder(codec, Box::new(SourceReader::new(source)))?;
     let faults = InputFaults::default();
-    let allowance = Allowance(Arc::new(AtomicU64::new(MAX_MEMBER_METADATA_BYTES)));
+    let handover = Handover::default();
     let input = TarInput {
         decoded: faults.tap(decoded),
-        allowance: allowance.clone(),
         ahead: VecDeque::new(),
+        ready: VecDeque::new(),
+        blank: 0,
+        passing: 0,
+        metadata_left: MAX_MEMBER_METADATA_BYTES,
+        records: PaxRecords::default(),
+        global_size: None,
         is_pax: false,
+        handover: Arc::clone(&handover),
     };
-    Ok((tar::Archive::new(input), InputState { faults, allowance }))
+    Ok((tar::Archive::new(input), InputState { faults, handover }))
 }

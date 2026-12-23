@@ -15,25 +15,25 @@ entries. Every format shares ONE tree + query surface.
   `format_for_name`), which lives in `crates/cmdr-fs/src/archive_format.rs` because `FileEntry.is_archive` reads it.
 - `zip.rs` / `tar.rs` / `sevenz.rs` / `compressed.rs` (a bare `.gz` as a one-file folder) / `lha.rs` / `cab.rs`: per-
   format parse + producer + `EntryStore` arm (LZH, cab: + a sans-IO `*_header.rs`, a `*_codec.rs` seam). `zip_times.rs`:
-  DOS times. `name_{decode,detect,encoding}.rs`: legacy name code pages. `tar_{input,links}.rs`: DETAILS § "Hard links
-  in a tar".
+  DOS times. `name_{decode,detect,encoding}.rs`: legacy name code pages. `tar_{input,pax,links}.rs`: DETAILS § "What a
+  tar's headers say".
 - `source.rs`: the `ArchiveByteSource` seam + `LocalFileSource` / `BytesSource` / `TailCachedSource`.
-- `reader.rs`: `ArchiveEntryReader`. `extract.rs`: `SubtreeExtractReader`, the decode-once bulk extract for sequential
-  formats.
-- `sidecars.rs`: each format's AppleDouble sidecars and the xattrs they carry.
+- `reader.rs`: `ArchiveEntryReader`. `extract.rs`: `SubtreeExtractReader`, the decode-once bulk extract.
+- `sidecars.rs`: each format's AppleDouble sidecars and their xattrs.
 - `rar/CLAUDE.md`: RAR.
 - `name.rs`: `sanitize_entry_name`, the Zip Slip defense, Kani-proven (`name/proofs.rs`). `cache.rs`:
   `ArchiveIndexCache`. `error.rs`: `ArchiveError` (+ `damage.rs`).
 
 ## Must-knows
 
-- **A tar's hard link reads its target's bytes, resolved by RAW name before names decode.** One that leads nowhere has
-  no size and fails its read, ❌ never an empty file.
+- **A tar's pax records reach `Member::records`, ❌ never the `tar` crate's `Entry`.**
+- **A tar's hard link reads its target's bytes, resolved by RAW name before names decode.** What a tar can't give
+  (`Unreadable`) fails its read, ❌ never an empty file.
 - **Zip Slip: `sanitize_entry_name` is the single choke point every entry passes before entering the tree; don't bypass
   it.** Don't swap in rc-zip's coarser `Entry::sanitized_name`.
 - **Format is decided by NAME SUFFIX (`format_for_name`), then confirmed by per-format magic (in `../boundary.rs`).**
   Longest suffix wins.
-- **We drive rc-zip's sans-IO fsm, NOT `rc-zip-tokio`** (it decodes on the executor).
+- **We drive rc-zip's sans-IO fsm, NOT `rc-zip-tokio`** (executor-bound).
 - **Decompression runs on the passed `Runtime`'s blocking pool**, ❌ never an ambient `spawn_blocking`; reads are
   chunked, ❌ no big entry whole in memory.
 - **Compressed tar, 7z, cab, RAR, and a single compressed file are SEQUENTIAL** (`ArchiveFormat::is_sequential`); plain

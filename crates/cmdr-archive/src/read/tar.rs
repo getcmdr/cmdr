@@ -18,6 +18,7 @@
 //!   see [`super::index`]), plus one for each further name of a big hard-linked
 //!   file ([`super::tar_links::passes`]).
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::Read;
@@ -35,8 +36,9 @@ use super::name_decode::{UndecodedName, decode_names};
 use super::raw::{MAX_PATH_BYTES, MAX_TREE_NODES, PathBudget, RawEntry, XattrBudget};
 use super::reader::{ArchiveEntryReader, CHUNK_SIZE, ChunkTx, discard, pump_chunks, pump_read};
 use super::source::{ArchiveByteSource, SourceRangeReader};
-use super::tar_input::{TarInput, open_archive};
+use super::tar_input::{Member, TarInput, open_archive};
 use super::tar_links::{self, HardLink, Pass, WantedFile, passes};
+use super::tar_pax::PaxRecords;
 use crate::apple_double;
 
 /// One tar member's read handle: where its data lives.
@@ -46,8 +48,29 @@ pub(super) struct TarMember {
     /// offset in the DECOMPRESSED stream, which the prefix decode matches the
     /// member by: unique per member, so the later of two same-named members (the
     /// one the tree keeps) is the one served, where a name match finds the first.
-    /// A hard link has its target's, and `None` when it leads nowhere.
-    pub(super) data_offset: Option<u64>,
+    /// A hard link has its target's.
+    pub(super) data_offset: Result<u64, Unreadable>,
+}
+
+/// Why a member that's listed has no contents to give: it lists with no size, and
+/// its read fails, ❌ never as an empty file or a guess.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Unreadable {
+    /// A hard link whose target isn't in the archive before it.
+    LeadsNowhere,
+    /// Its pax header has a record that can't be read, which may have said
+    /// anything about it.
+    DamagedRecords,
+}
+
+impl From<Unreadable> for ArchiveError {
+    fn from(why: Unreadable) -> Self {
+        let what = match why {
+            Unreadable::LeadsNowhere => "a hard link whose target isn't an earlier file of the archive",
+            Unreadable::DamagedRecords => "a pax header holds a record that can't be read",
+        };
+        ArchiveError::Corrupt(what.to_string())
+    }
 }
 
 /// The tar entry store: the outer codec plus each file's read handle.
@@ -69,7 +92,7 @@ impl TarStore {
         let wanted = by_path.into_iter().filter_map(|at| {
             let (path, size) = files[at];
             Some(WantedFile {
-                data_offset: self.members.get(path)?.data_offset?,
+                data_offset: self.members.get(path)?.data_offset.ok()?,
                 size,
                 file: at,
             })
@@ -83,12 +106,12 @@ impl TarStore {
     }
 
     /// Where the data of `inner` starts, or why it has none.
-    fn data_offset(&self, inner: &str) -> Result<u64, ArchiveError> {
+    pub(super) fn data_offset(&self, inner: &str) -> Result<u64, ArchiveError> {
         let member = self
             .members
             .get(inner)
             .ok_or_else(|| ArchiveError::NotFound(inner.to_string()))?;
-        member.data_offset.ok_or_else(leads_nowhere)
+        member.data_offset.map_err(ArchiveError::from)
     }
 
     /// The one-pass producer for `wanted` (sanitized path → member), each matched
@@ -154,11 +177,6 @@ impl TarStore {
     }
 }
 
-/// The failure of a hard link whose target isn't in the archive before it.
-pub(super) fn leads_nowhere() -> ArchiveError {
-    ArchiveError::Corrupt("a hard link whose target isn't an earlier file of the archive".to_string())
-}
-
 /// Parses a tar (decompressing the outer codec on the fly) into the
 /// format-neutral entry list. ONE forward scan: read each header, record the
 /// member, skip its data. Bounded memory — data is never buffered, only headers
@@ -175,14 +193,13 @@ pub(super) fn parse(
     let mut links: Vec<HardLink> = Vec::new();
 
     let mut entries = archive.entries().map_err(|err| input.faults.classify(err))?;
-    while let Some(entry) = input.next_member(&mut entries) {
-        let mut entry = entry?;
+    while let Some(member) = input.next_member(&mut entries) {
+        let Member { mut entry, records } = member?;
         let entry_type = entry.header().entry_type();
 
         // pax/GNU extension headers are metadata the `tar` crate folds into the
-        // real entry; if one leaks through as its own entry type, skip it (it has
-        // no browsable content). ❗ Before `pax_xattrs`, which would read such an
-        // entry whole, whatever size it claims.
+        // real entry; if one leaks through as its own entry type (a global pax
+        // header does), skip it: it has no browsable content.
         if entry_type.is_pax_global_extensions()
             || entry_type.is_pax_local_extensions()
             || entry_type.is_gnu_longname()
@@ -191,14 +208,14 @@ pub(super) fn parse(
             continue;
         }
 
-        let xattrs = pax_xattrs(&mut entry, &mut xattr_budget);
+        let xattrs = pax_xattrs(&records, &mut xattr_budget);
         let entry_size = entry.size();
         let header = entry.header();
 
         // The stand-in for a name that isn't UTF-8 keeps every ASCII byte in
         // place, which is all the trailing `/` and `._` checks below look at;
         // `decode_names` replaces it once the scan has seen every name.
-        let path = entry.path_bytes();
+        let path = records.get("path").map_or_else(|| entry.path_bytes(), Cow::Borrowed);
         let name = if path.len() > MAX_ENTRY_PATH_BYTES {
             // The sanitizer quarantines it by its length: hold enough to be too
             // long, not the whole name, and leave it out of the encoding's vote.
@@ -217,7 +234,10 @@ pub(super) fn parse(
         let is_symlink = entry_type.is_symlink();
         let is_link = entry_type.is_hard_link();
         if is_link {
-            let link = HardLink::new(out.len(), entry.link_name_bytes().as_deref());
+            let link = HardLink::new(
+                out.len(),
+                records.get("linkpath").or(entry.link_name_bytes().as_deref()),
+            );
             paths.take(link.target_len())?;
             links.push(link);
         }
@@ -226,7 +246,6 @@ pub(super) fn parse(
         // browsable file: special files carry no data (size 0), and a hard link
         // gets its target's once the scan has seen every entry.
         let is_dir = !is_symlink && !is_link && (entry_type.is_dir() || name.ends_with('/'));
-        // The entry's, ❌ never the header's: a pax record overrides that past 8 GiB.
         let size = if is_dir { 0 } else { entry_size };
         let modified = header.mtime().ok().and_then(|m| i64::try_from(m).ok());
         // Every tar header carries a mode field; a header too damaged to parse
@@ -234,7 +253,11 @@ pub(super) fn parse(
         // bits travel — setuid/setgid/sticky out of an untrusted archive are
         // never worth carrying.
         let mode = header.mode().ok().map(|m| m & 0o777).filter(|m| *m != 0);
-        let data_offset = entry.raw_file_position();
+        let data_offset = if records.is_damaged() && !is_dir {
+            Err(Unreadable::DamagedRecords)
+        } else {
+            Ok(entry.raw_file_position())
+        };
         // A forward scan can't come back for a `._name`'s bytes, so a possible
         // sidecar is read as it passes; the index decides whether it pairs.
         let sidecar_xattrs = (!is_dir && !is_symlink && apple_double::sibling_sidecar_target(&name).is_some())
@@ -246,7 +269,7 @@ pub(super) fn parse(
                 name,
                 is_dir,
                 is_symlink,
-                size: Some(size),
+                size: data_offset.is_ok().then_some(size),
                 // Tar stores no compressed per-entry size; report the plain size.
                 compressed_size: size,
                 modified,
@@ -256,9 +279,7 @@ pub(super) fn parse(
                 xattrs,
                 sidecar_xattrs,
             },
-            TarMember {
-                data_offset: Some(data_offset),
-            },
+            TarMember { data_offset },
         ));
 
         // Bound the index the same way the tree builder bounds nodes: a tar with
@@ -280,18 +301,14 @@ pub(super) fn parse(
 /// `LIBARCHIVE.xattr.*`, the same value base64-encoded, which this skips).
 const PAX_XATTR_PREFIX: &str = "SCHILY.xattr.";
 
-/// The xattrs `entry`'s pax records carry, filtered to names a file may take,
-/// each value capped like a sidecar and all of them by `budget`. A record that
-/// won't parse adds nothing.
-fn pax_xattrs<R: Read>(entry: &mut tar::Entry<'_, R>, budget: &mut XattrBudget) -> Vec<Xattr> {
-    let Ok(Some(records)) = entry.pax_extensions() else {
-        return Vec::new();
-    };
+/// The xattrs `records` carry, filtered to names a file may take, each value
+/// capped like a sidecar and all of them by `budget`.
+fn pax_xattrs(records: &PaxRecords, budget: &mut XattrBudget) -> Vec<Xattr> {
     records
-        .filter_map(Result::ok)
-        .filter_map(|record| {
-            let name = record.key().ok()?.strip_prefix(PAX_XATTR_PREFIX)?;
-            let value = record.value_bytes();
+        .iter()
+        .map_while(Result::ok)
+        .filter_map(|(key, value)| {
+            let name = std::str::from_utf8(key).ok()?.strip_prefix(PAX_XATTR_PREFIX)?;
             let kept = apple_double::admissible_xattr_name(name)
                 && value.len() as u64 <= apple_double::MAX_SIDECAR_BYTES
                 && budget.take(name.len(), value.len());
@@ -352,8 +369,8 @@ fn for_each_member(
 ) -> Result<ControlFlow<()>, ArchiveError> {
     let (mut archive, input) = open_archive(source, codec)?;
     let mut entries = archive.entries().map_err(|err| input.faults.classify(err))?;
-    while let Some(entry) = input.next_member(&mut entries) {
-        if visit(&mut entry?).is_break() {
+    while let Some(member) = input.next_member(&mut entries) {
+        if visit(&mut member?.entry).is_break() {
             return Ok(ControlFlow::Break(()));
         }
     }

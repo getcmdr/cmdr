@@ -62,6 +62,7 @@ mod source;
 mod tar;
 mod tar_input;
 mod tar_links;
+mod tar_pax;
 mod zip;
 mod zip_times;
 
@@ -83,6 +84,8 @@ mod sequential_producers_test;
 mod stream_position_test;
 #[cfg(test)]
 mod tar_encodings_test;
+#[cfg(test)]
+mod tar_fixtures;
 #[cfg(test)]
 mod tar_names_test;
 #[cfg(test)]

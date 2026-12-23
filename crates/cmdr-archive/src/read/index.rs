@@ -150,12 +150,12 @@ impl EntryStore {
     /// itself wherever the archive records it exactly, which is every format but
     /// a single compressed file whose header records none or only a first frame's,
     /// and a RAR entry whose header says its size is unknown (`None`: read to the
-    /// stream's end), or a tar's hard link that leads nowhere (its read fails).
+    /// stream's end), or a tar's member without contents to give (its read fails, `tar::Unreadable`).
     fn declared_length(&self, size: Option<u64>) -> Option<u64> {
         match self {
             EntryStore::Compressed(store) => store.declared_length(size),
             // The tree holds `None` only for an entry of unknown size, and for a
-            // tar's hard link that leads nowhere.
+            // tar's member without contents to give.
             EntryStore::Rar(_) | EntryStore::Tar(_) => size,
             EntryStore::Zip(_) | EntryStore::SevenZ(_) | EntryStore::Lha(_) | EntryStore::Cab(_) => {
                 Some(size.unwrap_or(0))
@@ -193,15 +193,15 @@ impl EntryStore {
         }
     }
 
-    /// Why a one-pass extract can't take a file of no
+    /// Why a one-pass extract can't take the file at `inner`, which has no
     /// [declared length](Self::declared_length).
-    fn unsized_member_error(&self) -> ArchiveError {
-        match self {
-            EntryStore::Tar(_) => super::tar::leads_nowhere(),
-            _ => ArchiveError::Unsupported(
-                "a one-pass extract of a file whose size the archive doesn't record".to_string(),
-            ),
+    fn unsized_member_error(&self, inner: &str) -> ArchiveError {
+        if let EntryStore::Tar(store) = self
+            && let Err(why) = store.data_offset(inner)
+        {
+            return why;
         }
+        ArchiveError::Unsupported("a one-pass extract of a file whose size the archive doesn't record".to_string())
     }
 
     /// Opens a streaming reader for the file at the already-normalized `inner`
@@ -748,8 +748,8 @@ impl ArchiveIndex {
     /// stream (the planner never routes those here).
     ///
     /// Every member has an exact length: a file the tree can't size (a RAR entry
-    /// of unknown size: `Unsupported`; a tar's hard link that leads nowhere:
-    /// `Corrupt`) refuses the whole request, ❌ never skipped,
+    /// of unknown size: `Unsupported`; a tar's member without
+    /// contents to give: `Corrupt`) refuses the whole request, ❌ never skipped,
     /// because a one-pass write declares each member's length up front. Read such
     /// a file alone through [`open_read`](Self::open_read), which declares it
     /// unknown.
@@ -764,7 +764,7 @@ impl ArchiveIndex {
         for root in roots {
             for (path, node) in self.files_under(normalize_lookup(root)) {
                 let Some(size) = self.store.declared_length(node.size) else {
-                    return SubtreeExtractReader::failed(self.store.unsized_member_error());
+                    return SubtreeExtractReader::failed(self.store.unsized_member_error(path));
                 };
                 wanted
                     .entry(path.to_string())
