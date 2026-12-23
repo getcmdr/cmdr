@@ -195,7 +195,7 @@ One line per task, with where its shape lives now. "Win" tasks were worth it wit
 16. [XS] Win. Done: `cmdr-http`'s `OsSystem` seam.
 17. [S] Win. Done: `cmdr-fs` metadata per OS in `metadata/platform/`.
 18. [M] Win. Done: one command per pinned seam for every command not tied to volumes.
-19. [S] Win. Done: the startup seam, `platform/startup/`.
+19. [S] Win. Done: the startup seam, `platform_startup/`.
 20. [M] Win. Done: one `volumes/` model (`apps/desktop/src-tauri/src/volumes/DETAILS.md`).
 21. [M] Win. Done: the remote backends and saved servers un-gated from `any(macos, linux)`.
 22. [M] Win. Done: `network/os_mount/`, the OS-mount half of `network/` behind its own seam.

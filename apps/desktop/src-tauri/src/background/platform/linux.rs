@@ -9,7 +9,7 @@ pub(crate) fn leave_dock(_app: &AppHandle<Wry>) {}
 
 pub(crate) fn enter_dock(_app: &AppHandle<Wry>) {}
 
-/// The native title bar, as `platform/startup/linux.rs` sets for the first window: the config's
+/// The native title bar, as `platform_startup/platform/linux.rs` sets for the first window: the config's
 /// `Overlay` style hides GTK's window controls.
 pub(crate) fn prepare_rebuilt_window(_app: &AppHandle<Wry>, window: &WebviewWindow<Wry>) {
     let _ = window.set_title_bar_style(tauri::TitleBarStyle::Visible);

@@ -129,6 +129,7 @@ mod operation_log_host;
 mod operations_host;
 mod permissions;
 mod platform;
+mod platform_startup;
 pub mod priority;
 mod prod_instance;
 mod proxy;
@@ -238,7 +239,7 @@ use tauri::Manager;
 // happen after another step belongs in the spine below.
 //
 // The same holds per OS: an order-free installer only one OS has (an observer, a
-// watcher, a native hook) goes in that OS's arm of `platform/startup/`, which runs at
+// watcher, a native hook) goes in that OS's arm of `platform_startup/`, which runs at
 // one point on the spine; anything else keeps its own line here.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -526,9 +527,9 @@ pub fn run() {
             restricted_paths::init(app.handle());
 
             // This OS's own installers: the volume watcher, the system-look observers, and the
-            // native hooks (`platform/startup/`). After the volume broadcast above (the watcher
+            // native hooks (`platform_startup/`). After the volume broadcast above (the watcher
             // emits), before the MTP watcher, the first volume list, and the menu bar below.
-            platform::startup::install(app.handle());
+            platform_startup::install(app.handle());
 
             // Register the virtual MTP device (before the watcher so it's in the initial
             // snapshot) when requested. Two activation paths, unified in

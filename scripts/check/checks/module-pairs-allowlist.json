@@ -42,7 +42,6 @@
     "file_system <-> mtp",
     "file_system <-> network",
     "file_system <-> operations_host",
-    "file_system <-> platform",
     "file_system <-> server_volumes",
     "file_system <-> volume_broadcast",
     "file_system <-> volume_host",
