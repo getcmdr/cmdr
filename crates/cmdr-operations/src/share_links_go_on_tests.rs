@@ -2,6 +2,7 @@
 //! other way: the "go on" reaches every engine, and a share reached through a link is still a share.
 
 use super::*;
+use crate::types::{ArchivePassword, CompressEncryption};
 
 /// The person's yes has to reach the engine that runs, or the same question comes back forever.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -319,4 +320,106 @@ async fn a_direct_connection_to_an_old_server_asks_like_a_mount_does() {
         assert_eq!(doubt_of(outcome, what), LinkDoubt::ServerTooOld);
     }
     rig.assert_nothing_moved("an old server, directly");
+}
+
+impl Rig {
+    /// Packs `picked` into a new zip on the disk, as "Move into the archive" does before it
+    /// deletes. Answers the compress's id.
+    async fn pack_to_move(&self, protected: bool) -> Result<String, WriteOperationError> {
+        // A file from the very second the compress reads it could still be changing, so it would stay.
+        for file in ["picked/own.txt", "picked/sub/more.txt"] {
+            let opened = std::fs::File::options().write(true).open(self.at(file)).expect("open");
+            let long_ago = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+            opened.set_modified(long_ago).expect("date it");
+        }
+        let events = Arc::new(CollectorEventSink::new());
+        let config = VolumeCopyConfig {
+            remember_originals: true,
+            ..VolumeCopyConfig::default()
+        };
+        let encryption = protected.then(|| CompressEncryption {
+            password: ArchivePassword::new("test-password-1".to_string()).expect("not empty"),
+            encrypt_filenames: false,
+        });
+        let started = self
+            .engine
+            .start_volume_compress(
+                Arc::clone(&events) as _,
+                SHARE.to_string(),
+                vec![app_path_of(&self.at("picked"))],
+                "root".to_string(),
+                app_path_of(&self.disk.join("out.zip")).wire().into_owned(),
+                config,
+                encryption,
+                Initiator::User,
+            )
+            .await;
+        let id = started
+            .as_ref()
+            .map(|started| started.operation_id.clone())
+            .unwrap_or_default();
+        Self::outcome(&events, started).await.map(|()| id)
+    }
+
+    async fn delete_packed(&self, packed_by: &str, accept: bool) -> Result<(), WriteOperationError> {
+        let events = Arc::new(CollectorEventSink::new());
+        let config = WriteOperationConfig {
+            packed_by: Some(packed_by.to_string()),
+            accept_hidden_links: accept,
+            ..WriteOperationConfig::default()
+        };
+        let picked = vec![app_path_of(&self.at("picked"))];
+        let started = self
+            .engine
+            .delete_files_start(
+                Arc::clone(&events) as _,
+                picked,
+                config,
+                Some(SHARE.to_string()),
+                Initiator::User,
+                None,
+            )
+            .await;
+        Self::outcome(&events, started).await
+    }
+}
+
+/// Packing removes nothing, and no connection gets more out of an old server, so only the delete
+/// after it asks. Asked twice, a protected zip could never go on: its password isn't kept for a
+/// second start.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_into_a_new_archive_off_an_old_server_asks_at_its_delete() {
+    if skip_without_symlinks() {
+        return;
+    }
+    for direct in [Ok(Reached::DirectlyOnAnOldServer), Err(LinkDoubt::ServerTooOld)] {
+        for protected in [false, true] {
+            let rig = Rig::new("pack-old", direct);
+            let packed_by = rig.pack_to_move(protected).await.expect("the compress runs");
+            rig.assert_nothing_moved("packing");
+
+            let refused = rig.delete_packed(&packed_by, false).await;
+            assert_eq!(doubt_of(refused, "its delete"), LinkDoubt::ServerTooOld);
+            rig.assert_nothing_moved("a refused delete");
+
+            rig.delete_packed(&packed_by, true).await.expect("the person's yes");
+            assert!(!rig.at("picked/own.txt").exists(), "what was packed goes");
+        }
+    }
+}
+
+/// Where a connection could still settle it, it's asked for before anything is packed: one made
+/// only for the delete would leave every original behind.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_into_a_new_archive_off_a_switched_off_share_packs_nothing() {
+    if skip_without_symlinks() {
+        return;
+    }
+    for why in [LinkDoubt::SwitchedOffForShare, LinkDoubt::SignInNeeded] {
+        let rig = Rig::new("pack-off", Err(why));
+        let refused = rig.pack_to_move(false).await.map(|_| ());
+        assert_eq!(doubt_of(refused, "packing"), why);
+        assert!(!rig.disk.join("out.zip").exists(), "nothing was packed");
+        rig.assert_nothing_moved("packing");
+    }
 }
