@@ -1574,6 +1574,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "Этот список еще обновляется, поэтому выделение не изменилось. Попробуйте еще раз чуть позже.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "Список этой папки не успел подготовиться, поэтому выделение не изменилось. Откройте папку заново и повторите попытку.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Выделено",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"

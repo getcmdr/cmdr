@@ -1581,6 +1581,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "La liste affichée ici se met encore à jour, votre sélection n’a donc pas changé. Réessayez dans un instant.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "La liste de ce dossier n’a pas été prête à temps, votre sélection n’a donc pas changé. Rouvrez le dossier et réessayez.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Sélectionné",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"

@@ -1571,6 +1571,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "這裡的列表還在更新，所以選取範圍沒有變動。請稍後再試一次。",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "這個資料夾的列表沒能及時準備好，所以選取範圍沒有變動。請重新開啟這個資料夾，然後再試一次。",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "已選取",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"

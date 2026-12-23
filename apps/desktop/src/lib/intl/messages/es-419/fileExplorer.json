@@ -63,6 +63,14 @@
   "@fileExplorer.attributes.appendOnly": {
     "sourceHash": "a13b066"
   },
+  "fileExplorer.selection.stillUpdatingToast": "La lista de aquí todavía se está actualizando, así que tu selección no cambió. Inténtalo de nuevo en un momento.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "fc40c28"
+  },
+  "fileExplorer.selection.neverReadyToast": "La lista de esta carpeta no se preparó a tiempo, así que tu selección no cambió. Vuelve a abrir la carpeta e inténtalo de nuevo.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "2c7cd8a"
+  },
   "fileExplorer.fileIcon.archiveBadge": "Esto es un archivo comprimido. Presiona {shortcut} para abrirlo como una carpeta.",
   "@fileExplorer.fileIcon.archiveBadge": {
     "sourceHash": "9b0090d"

@@ -1580,6 +1580,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "A lista aqui ainda está sendo atualizada, então sua seleção não mudou. Tente novamente em instantes.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "A lista desta pasta não ficou pronta a tempo, então sua seleção não mudou. Abra a pasta outra vez e tente de novo.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Selecionado",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"

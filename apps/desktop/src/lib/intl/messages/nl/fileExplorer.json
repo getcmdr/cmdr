@@ -1589,6 +1589,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "De lijst hier wordt nog bijgewerkt, dus je selectie is niet veranderd. Probeer het zo opnieuw.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "De lijst van deze map was niet op tijd klaar, dus je selectie is niet veranderd. Open de map opnieuw en probeer het nog eens.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Geselecteerd",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"

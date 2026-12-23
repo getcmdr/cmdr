@@ -1575,6 +1575,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "Listan här uppdateras fortfarande, så markeringen ändrades inte. Försök igen om en stund.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "Listan för den här mappen blev inte klar i tid, så markeringen ändrades inte. Öppna mappen igen och försök på nytt.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Markerat",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"

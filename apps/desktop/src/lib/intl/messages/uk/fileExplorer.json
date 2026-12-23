@@ -1574,6 +1574,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "Список тут ще оновлюється, тож вибір не змінився. Спробуйте ще раз за мить.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "Список цієї папки не встиг підготуватися, тож вибір не змінився. Відкрийте папку знову й спробуйте ще раз.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Вибрано",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"

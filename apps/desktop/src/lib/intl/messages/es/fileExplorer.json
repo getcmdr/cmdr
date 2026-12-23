@@ -1577,6 +1577,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "La lista de aquí todavía se está actualizando, así que tu selección no ha cambiado. Inténtalo de nuevo en un momento.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "La lista de esta carpeta no se ha preparado a tiempo, así que tu selección no ha cambiado. Vuelve a abrir la carpeta e inténtalo de nuevo.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Seleccionado",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"

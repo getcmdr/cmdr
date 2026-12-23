@@ -1578,6 +1578,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "Danh sách ở đây vẫn đang cập nhật, nên lựa chọn của bạn không thay đổi. Hãy thử lại sau giây lát.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "Danh sách của thư mục này chưa sẵn sàng kịp lúc, nên lựa chọn của bạn không thay đổi. Hãy mở lại thư mục rồi thử lại.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Đã chọn",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"

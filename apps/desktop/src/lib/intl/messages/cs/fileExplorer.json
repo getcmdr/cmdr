@@ -1575,6 +1575,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "Seznam se tu ještě aktualizuje, takže se výběr nezměnil. Zkuste to za chvíli znovu.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "Seznam této složky se nestihl včas připravit, takže se výběr nezměnil. Otevřete složku znovu a zkuste to ještě jednou.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Vybráno",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"
