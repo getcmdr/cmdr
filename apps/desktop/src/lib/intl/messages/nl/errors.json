@@ -1797,6 +1797,18 @@
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
   },
+  "errors.write.archiveEntryNotFound.title": "Kon het onderdeel niet vinden in deze zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr kon {name} niet vinden in {path}. De zip is misschien veranderd sinds Cmdr de inhoud toonde. Cmdr heeft de zip ongewijzigd gelaten.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Kijk wat er nu in de zip zit en probeer het opnieuw.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
+  },
   "errors.write.invalidName.title": "Ongeldige bestandsnaam",
   "@errors.write.invalidName.title": {
     "sourceHash": "0af3e69"

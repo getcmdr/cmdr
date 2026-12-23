@@ -1797,6 +1797,18 @@
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
   },
+  "errors.write.archiveEntryNotFound.title": "Nem sikerült megtalálni az elemet ebben a zipben",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "A Cmdr nem találta ezt az elemet: {name} ({path}). Lehet, hogy a zip megváltozott, mióta a Cmdr megjelenítette a tartalmát. A Cmdr változatlanul hagyta a zipet.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Nézd meg, mi van most a zipben, aztán próbáld újra.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
+  },
   "errors.write.invalidName.title": "Érvénytelen fájlnév",
   "@errors.write.invalidName.title": {
     "sourceHash": "0af3e69"

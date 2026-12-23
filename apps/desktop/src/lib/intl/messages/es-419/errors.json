@@ -535,6 +535,14 @@
   "@errors.write.writeError.title.compress": {
     "sourceHash": "016474b"
   },
+  "errors.write.archiveEntryNotFound.title": "No se pudo encontrar el elemento en este zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "72d2970"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr no encontró {name} en {path}. Puede que el zip haya cambiado desde que Cmdr mostró su contenido. Cmdr lo dejó como estaba.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "8bf9a9e"
+  },
   "errors.write.trashRefused.title": "{platform, select, windows {No se pudo mover a la Papelera de reciclaje} other {No se pudo mover al basurero}}",
   "@errors.write.trashRefused.title": {
     "sourceHash": "953a646"

@@ -1797,6 +1797,18 @@
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
   },
+  "errors.write.archiveEntryNotFound.title": "在這個 zip 裡找不到這個項目",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr 在 {path} 裡找不到 {name}。zip 的內容可能在 Cmdr 列出之後有了變化。Cmdr 沒有改動這個 zip。",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "看看 zip 裡現在有什麼，然後再試一次。",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
+  },
   "errors.write.invalidName.title": "檔名不合用",
   "@errors.write.invalidName.title": {
     "sourceHash": "0af3e69"

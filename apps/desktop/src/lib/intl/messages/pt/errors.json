@@ -1797,6 +1797,18 @@
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
   },
+  "errors.write.archiveEntryNotFound.title": "Não foi possível encontrar o item neste zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "O Cmdr não encontrou {name} em {path}. O zip pode ter mudado desde que o Cmdr mostrou o conteúdo dele. O Cmdr deixou o zip como estava.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Veja o que o zip contém agora e depois tente de novo.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
+  },
   "errors.write.invalidName.title": "Nome de arquivo inválido",
   "@errors.write.invalidName.title": {
     "sourceHash": "0af3e69"
