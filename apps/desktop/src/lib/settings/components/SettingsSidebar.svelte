@@ -426,7 +426,7 @@
     }
 
     .section-tree:focus {
-        outline: 2px solid var(--color-accent); /* allowed-focus-ring: inset ring on a scrolling tree (tabindex div), where an outer ring would be clipped */
+        outline: 2px solid var(--color-accent-ring); /* allowed-focus-ring: inset ring on a scrolling tree (tabindex div), where an outer ring would be clipped */
         outline-offset: -2px;
     }
 

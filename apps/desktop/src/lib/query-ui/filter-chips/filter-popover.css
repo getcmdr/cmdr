@@ -96,7 +96,7 @@
 }
 
 .list-cell:not(:disabled):focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-accent-ring);
   outline-offset: -1px;
 }
 
@@ -152,6 +152,6 @@
 }
 
 .popover-input:focus {
-  border-color: var(--color-accent);
+  border-color: var(--color-accent-ring);
   box-shadow: var(--shadow-focus);
 }

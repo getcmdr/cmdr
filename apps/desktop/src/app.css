@@ -210,6 +210,13 @@
      check gates both ratios for every accent. This is Cmdr gold's (dark
      override in the prefers-color-scheme block below). */
   --color-accent-selection: #b08505;
+  /* The accent as a focus ring: shaded only as far as 3:1 needs on every surface (toward black
+     on a light canvas, toward white on a dark one). `--color-focus-ring` and the focused text
+     field read it, and so does a component's own ring; ❌ never the raw `--color-accent`
+     (1.29:1 on `--color-bg-tertiary` with Apple Yellow; `pnpm check focus-ring`). First paint only, as above:
+     `accent-color.ts` writes the active accent's shade (`focusRingShade`), and the contrast
+     check gates it for every accent. */
+  --color-accent-ring: #a07905;
   /* The ink of text selected in a field, over `--color-accent-selection`. A step stronger than
      `--color-text-primary`: the fill needs 3:1 on the field AND 4.5:1 under this, and at the
      primary's `labelColor` strength no dark-mode shade clears both. */
@@ -692,11 +699,10 @@
   /* Text-field focus ring: thicker and solid (not a translucent glow), so a
      focused field reads unmistakably even against an accent-tinted surface.
      Sits outside the field's own 1px border, for a 3px accent edge in total. */
-  --shadow-focus-solid: 0 0 0 2px var(--color-accent);
+  --shadow-focus-solid: 0 0 0 2px var(--color-accent-ring);
   /* The ink layer of a two-layer focus ring: near-black in light mode, near-white in
-     dark, so the ring clears 3:1 against any surface whatever the user's accent (the
-     plain accent ring is 1.58:1 on white with Apple Yellow). Used under Increase
-     contrast. */
+     dark, so the ring stands far past the 3:1 `--color-accent-ring` stops at. Used under
+     Increase contrast. */
   --color-focus-ink: var(--color-text-primary);
 
   /* === Transitions === */
@@ -1035,6 +1041,7 @@
     /* === Interactive States (fallbacks; see light-mode comment above) === */
     --color-accent: #ffc206;
     --color-accent-text: var(--color-accent); /* Bright accent is already readable on dark backgrounds */
+    --color-accent-ring: var(--color-accent); /* Cmdr gold clears 3:1 on every dark surface */
     --color-accent-hover: color-mix(in oklch, var(--color-accent), white 10%);
     --color-accent-subtle: color-mix(in oklch, var(--color-accent), transparent 85%);
     /* Dark mode: lighten the accent (not darken) so the symlink badge pops against dark icons. */
@@ -1289,7 +1296,7 @@ html.increase-contrast {
   --color-text-tertiary: #4f4f4f;
   --color-cursor-outline: var(--color-accent-pop);
   --color-cursor-outline-unfocused: var(--color-control-border);
-  --shadow-focus-solid: 0 0 0 2px var(--color-focus-ink), 0 0 0 4px var(--color-accent);
+  --shadow-focus-solid: 0 0 0 2px var(--color-focus-ink), 0 0 0 4px var(--color-accent-ring);
   --color-selection-fg-primary: #a80000;
   --color-selection-fg-cursor: #8a0000;
   /* Stronger diff tints and edges; the compare view also outlines the inline spans. */
@@ -1386,7 +1393,7 @@ html.reduce-transparency {
    Global Focus Styles
    ============================================================================= */
 
-/* The one focus ring: a solid `--color-focus-ring` outline (the accent on macOS, WinUI's
+/* The one focus ring: a solid `--color-focus-ring` outline (`--color-accent-ring` on macOS, WinUI's
    focus stroke on Windows, `CanvasText` under a contrast theme; `app-controls*.css`),
    `--spacing-focus-ring-width` thick, `--spacing-focus-ring-offset` outside the element (all
    three tokens live in `app-controls.css`). Buttons and links get it here; any other

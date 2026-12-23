@@ -32,6 +32,8 @@ import { getAppLogger } from '#lib/logging/logger.js'
 import { clearDirectoryIconCache } from '#lib/icon-cache.js'
 import { getSetting, onSpecificSettingChange } from '#lib/settings/index.js'
 import { mixSrgb, readableFgOn, textSelectionFill, withAlpha } from '#lib/utils/srgb-mix.js'
+import { focusRingShade } from '#lib/utils/accent-contrast.js'
+import { ringSurfaces } from '#lib/accent-surfaces.js'
 import type { AccentFill, SystemAccent } from '#lib/ipc/bindings.js'
 import { onThemePainted, paintsDarkNow, themeAccent, themeFieldColors } from '#lib/theme/theme.js'
 
@@ -97,8 +99,8 @@ function applyAccentFill(): void {
 }
 
 /**
- * Writes the accent-derived tokens (`--color-accent-hover`, `-subtle`, `-text`)
- * as concrete sRGB hex/rgba on `:root`.
+ * Writes the accent-derived tokens (`--color-accent-hover`, `-subtle`, `-text`,
+ * `-selection`, `-ring`) as concrete sRGB hex/rgba on `:root`.
  *
  * Why: those tokens are defined in `app.css` as `color-mix(...)` expressions.
  * macOS 12 Monterey still ships with Safari 15.x in the wild, and Tauri's
@@ -155,6 +157,9 @@ function applyDerivedAccentTokens(): void {
   )
   // Text selection in fields: an opaque accent shade at 3:1 on the field and 4.5:1 under its text.
   root.setProperty('--color-accent-selection', textSelectionFill(accent, field))
+  // The keyboard focus ring: the accent, shaded only as far as 3:1 needs on every surface.
+  // Measured after `--color-accent-subtle` is written, since a tinted row is one of them.
+  root.setProperty('--color-accent-ring', focusRingShade(accent, ringSurfaces(dark)))
 }
 
 /** `--color-bg-primary` / `--color-text-on-selection` per scheme. Must mirror `app.css`. */

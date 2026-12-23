@@ -248,7 +248,7 @@
 
     .raw-byte-view:focus-visible:not([data-quiet-focus]) {
         /* allowed-focus-ring: inset ring; the view fills the window, so the outside offset would be clipped, and quiet focus must suppress it */
-        outline: 2px solid var(--color-accent);
+        outline: 2px solid var(--color-accent-ring);
         outline-offset: -2px;
     }
 

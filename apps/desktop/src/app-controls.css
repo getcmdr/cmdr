@@ -25,7 +25,7 @@
 
 :root {
   /* Focus ring (WinUI: `UseSystemFocusVisuals`, a two-ring rectangle) */
-  --color-focus-ring: var(--color-accent);
+  --color-focus-ring: var(--color-accent-ring);
   /* The shared ring (`app.css` § Global Focus Styles): its stroke and its gap from the element */
   --spacing-focus-ring-width: 2px;
   --spacing-focus-ring-offset: 2px;
@@ -87,8 +87,8 @@
   --color-field-bg-hover: var(--color-bg-primary);
   --color-field-bg-focus: var(--color-bg-primary);
   --color-field-border-bottom: var(--color-field-border);
-  --color-field-border-focus: var(--color-accent);
-  --color-field-border-bottom-focus: var(--color-accent);
+  --color-field-border-focus: var(--color-accent-ring);
+  --color-field-border-bottom-focus: var(--color-accent-ring);
   --shadow-field-focus: var(--shadow-focus-solid);
   --spacing-field-padding: var(--spacing-input);
   --spacing-field-min-height: auto;

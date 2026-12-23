@@ -408,9 +408,4 @@
         color: var(--color-text-primary);
         background: var(--color-bg-tertiary);
     }
-
-    .remove-button:focus-visible {
-        outline: none;
-        box-shadow: var(--shadow-focus);
-    }
 </style>

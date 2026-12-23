@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { initAccentColor, cleanupAccentColor } from './accent-color'
 import type { SystemAccent } from '#lib/ipc/bindings.js'
-import { mixSrgb } from '#lib/utils/srgb-mix.js'
+import { contrastRatio, mixSrgb } from '#lib/utils/srgb-mix.js'
 import type { ThemeAccent, ThemeFieldColors } from '#lib/theme/theme.js'
 
 // `vi.mock` is hoisted above the imports, so its factory can only reach these through `vi.hoisted`.
@@ -125,6 +125,19 @@ describe('accent color', () => {
     expect(token('--color-accent')).toBe('')
     expect(token('--color-accent-fill')).toBe('')
     expect(token('--color-accent-fill-fg')).toBe('')
+  })
+
+  it('writes the focus ring as the accent shaded to 3:1, and repaints it with the accent and the scheme', async () => {
+    state.accent = { hex: '#ffc601', fill: null }
+    await initAccentColor()
+    expect(token('--color-accent')).toBe('#ffc601')
+    const light = token('--color-accent-ring')
+    expect(contrastRatio(light, '#e8e8e8')).toBeGreaterThanOrEqual(3)
+    switchScheme(true)
+    expect(token('--color-accent-ring')).toBe('#ffc601')
+    state.osListener?.({ accent: { hex: '#a54fa7', fill: null } })
+    expect(token('--color-accent-ring')).not.toBe('#a54fa7')
+    expect(contrastRatio(token('--color-accent-ring'), '#333333')).toBeGreaterThanOrEqual(3)
   })
 
   describe('under a custom theme', () => {

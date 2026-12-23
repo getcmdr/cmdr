@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // Non-text contrast (WCAG 1.4.11): the edges and rings that carry a control's
 // shape or state, held to 3:1 against the surfaces they sit on.
@@ -35,7 +38,30 @@ var fieldSurfaces = []string{"color-bg-primary", "color-bg-secondary", "color-bg
 // on (`TabBar.svelte`).
 var activeTabSurface = []string{"color-bg-secondary"}
 
+// ringSurfaces are what a focus ring meets: the field surfaces, a tertiary
+// card or toolbar, and an accent-tinted row in a dialog (nonTextBackdrops),
+// which a listbox's active option draws its ring inside.
+var ringSurfaces = append(slices.Clone(fieldSurfaces), "color-bg-tertiary", "color-accent-subtle")
+
+// nonTextBackdrops name what a translucent surface sits on, where that isn't
+// `--color-bg-primary`.
+var nonTextBackdrops = map[string]string{"color-accent-subtle": "color-bg-dialog"}
+
 var nonTextScenarios = []nonTextScenario{
+	// The keyboard focus ring in the house look (`accent-color.ts` darkens the accent per
+	// accent, `focusRingShadeHex` here): the raw accent was 1.58:1 on white with Apple Yellow.
+	{
+		Selector: "focus ring",
+		MarkVar:  "color-focus-ring",
+		Surfaces: ringSurfaces,
+		Gated:    []rowContrastTier{tierDefault, tierIncrease},
+	},
+	{
+		Selector: "focused text field's edge and ring",
+		MarkVar:  "color-field-border-focus",
+		Surfaces: ringSurfaces,
+		Gated:    []rowContrastTier{tierDefault, tierIncrease},
+	},
 	{
 		Selector: ".text-field / Combobox / NumberInput edge",
 		MarkVar:  "color-field-border",
@@ -158,8 +184,12 @@ func (a *Analyzer) worstNonText(base *VarTable, sc nonTextScenario, surface stri
 			return worst
 		}
 		if !bg.Opaque() {
-			if primary, ok := resolveVar(vars, mode, "color-bg-primary"); ok {
-				bg = CompositeOver(bg, primary)
+			under, named := nonTextBackdrops[surface]
+			if !named {
+				under = "color-bg-primary"
+			}
+			if backdrop, ok := resolveVar(vars, mode, under); ok {
+				bg = CompositeOver(bg, backdrop)
 			}
 		}
 		if !mark.Opaque() {

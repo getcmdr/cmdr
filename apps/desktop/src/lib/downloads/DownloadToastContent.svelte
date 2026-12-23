@@ -345,8 +345,6 @@
     }
 
     .collapse-toggle:focus-visible {
-        outline: none;
-        box-shadow: var(--shadow-focus);
         border-radius: var(--radius-xs);
     }
 

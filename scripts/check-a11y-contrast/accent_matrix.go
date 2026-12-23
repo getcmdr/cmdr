@@ -93,7 +93,7 @@ var accentSensitiveDeps = func() map[string]bool {
 	// here is belt-and-braces in case a token reference is added that
 	// doesn't go through the mix (for example, a future direct alias).
 	for _, name := range []string{
-		"color-accent-hover", "color-accent-subtle", "color-accent-text", "color-accent-selection",
+		"color-accent-hover", "color-accent-subtle", "color-accent-text", "color-accent-selection", "color-accent-ring",
 		"color-cursor-active", "color-cursor-inactive",
 		"color-age-fresh", "color-age-recent", "color-age-aging", "color-age-old",
 		"color-size-bytes", "color-size-kb", "color-size-mb", "color-size-gb", "color-size-tb",
@@ -172,6 +172,9 @@ func setRuntimeAccent(out *VarTable, mode Mode, accentHex string) {
 		bucket["color-accent-text"] = mixSrgbHex(accentHex, "#ffffff", 0.45)
 	} else {
 		bucket["color-accent-text"] = mixSrgbHex(accentHex, "#000000", 0.65)
+	}
+	if surfaces, ok := ringSurfaceColors(out, mode); ok {
+		bucket["color-accent-ring"] = focusRingShadeHex(accentHex, surfaces[0], surfaces)
 	}
 	text, okText := resolveVar(out, mode, "color-text-on-selection")
 	if okField && okText {

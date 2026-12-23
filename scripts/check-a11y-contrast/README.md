@@ -91,11 +91,13 @@ One pass measures marks rather than text:
   names its looks: the default, Increase contrast, and Differentiate without color (the
   `html.differentiate-without-color` block in `app.css`, `VarTable.WithDifferentiateWithoutColor`). A look is either
   GATED (3:1, joins the WCAG gate) or MEASURED (a cue kept subtle there by design, printed under `--verbose` only).
-  Surface marks: the text field edge (`--color-field-border`), the focus ring's ink layer (`--color-focus-ink`), and the
-  tab accent bands (`--color-tab-band*`). Row marks, swept over pane tint × row state like the row matrix: the
-  marked-file bar (the `--color-selection-fg` cascade) and the focused and unfocused cursor hairlines
-  (`--color-cursor-outline*`; the unfocused one dashes under Increase contrast and Differentiate without color). An
-  unresolvable token fails rather than skips. These findings stay out of the APCA floor, whose Lc scale is for text.
+  Surface marks: the text field edge (`--color-field-border`), the focus ring and the focused field's edge
+  (`--color-focus-ring`, `--color-field-border-focus`, both the accent shaded per accent by `focusRingShadeHex` in
+  `accent_contrast.go`), the ring's ink layer (`--color-focus-ink`), and the tab accent bands (`--color-tab-band*`). Row
+  marks, swept over pane tint × row state like the row matrix: the marked-file bar (the `--color-selection-fg` cascade)
+  and the focused and unfocused cursor hairlines (`--color-cursor-outline*`; the unfocused one dashes under Increase
+  contrast and Differentiate without color). An unresolvable token fails rather than skips. These findings stay out of
+  the APCA floor, whose Lc scale is for text.
 
 ## Opacity (detect, don't compute)
 
@@ -435,6 +437,8 @@ analyzer.go          Walks parsed rules per mode, tracks cascade state by
 reporter.go          Pretty prints WCAG violations and optional warnings.
 apca.go              APCA 0.1.9 (W3) Lc math, the font-size/weight target
                      ladder, the enforced Lc-45 floor, and the advisory report.
+accent_contrast.go   The accent shades the app steps to a contrast target (the
+                     focus ring), mirrored from `accent-contrast.ts`.
 accent_matrix.go     Runtime accent variants (the 8 macOS system accents +
                      Cmdr gold) and the per-variant VarTable override.
 size_tiers.go        `.size-*` utility classes × known container bgs × every

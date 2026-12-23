@@ -42,6 +42,13 @@
         "light": "#694e01ff"
       }
     },
+    "color-accent-ring": {
+      "switches": [],
+      "values": {
+        "dark": "#ffc206ff",
+        "light": "#a07905ff"
+      }
+    },
     "color-accent-selection": {
       "switches": [],
       "values": {

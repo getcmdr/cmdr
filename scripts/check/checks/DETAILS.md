@@ -2756,34 +2756,35 @@ doubles as production code.
   dialogs gallery, and every row names a registered id), btn-restyle, typography (hand-rolled `font-size` /
   `font-weight` / `--color-text-*` in a component, which takes a `.type-*` class instead; opt-out
   `/* allowed-typography: <reason> */`), focus-ring (a component's own `outline` ring, or `outline: none` with no
-  replacement indicator; opt-out `/* allowed-focus-ring: <reason> */`), bare-poll, key-cancelable (every E2E
-  `KeyboardEvent` init is `cancelable`, itself or through `keyEventInit`; #1426), ipc-unused (every `tauri-commands`
-  wrapper and `commands.*` binding has a caller; § "IPC dead code"), e2e-stale-selector (ERROR; a Playwright selector
-  naming a class or `data-*` attribute that appears nowhere in `apps/desktop/src`, see § "E2E stale selectors"),
-  svelte-check (tsrs via `--tsgo`; § "svelte-check runs on TS 7 with a TS 6 backstop"), svelte-check-ts6 (CI-only TS 6
-  backstop), svelte-tests-related (named only, not in CI: `vitest related` over what the branch changed against
-  `origin/main`, committed or not, for an agent to run beside `--fast`; the full `svelte-tests` stays the gate),
-  import-cycles, jscpd (the frontend clone list, TypeScript and Svelte), message-keys-fresh (regenerate-and-diff
-  `keys.gen.ts` from the message catalogs), message-key-naming (the `area.feature.leaf` shape + known-area first
-  segment), message-keys-unused (catalog keys never referenced in `src/` or `src-tauri/src/`; error-level, with a closed
-  dynamic-prefix allowlist for runtime-built keys; one Aho-Corasick pass per file, so both message-key lanes are fast),
-  message-screenshots-fresh (ERROR on a structural break: a representative rule reaching no catalog key, or a rule or
-  `@key.screenshot` naming an image the committed capture report lacks; warns on stale couplings and on a rule every key
-  of which has its own capture; runs the coupler's `--check` and maps its exit code, reads no PNGs; a warn prints the
-  coupler's one-line summary, which also counts report keys the catalogs dropped, and saves the lists as `Details`. Not
-  an auto-fixer on purpose: `pnpm i18n:couple` is deterministic, but after a key rename it would clear the renamed key's
-  still-truthful screenshot, which the warn exists to spare until the next capture), i18n-catalogs
-  (`desktop-i18n-catalogs`, `IsFast`, ~8 s single-pass Node run of `apps/desktop/scripts/i18n-check-catalogs.ts` over
-  one shared catalog/AST/termbase load; runs in the light lane's `i18n` gated section because `docs/i18n/**` sits
-  outside the `svelte` filter, combining all 12 catalog checks: `parity` [ERROR on `{placeholder}`/`<tag>` or raw
-  `{token}` mismatch], `icu` [ERROR on invalid ICU or raw `''` escaping across all catalogs including `en`],
-  `platform-select` [ERROR on non-canonical `{platform, select, ...}` blocks or mismatched branch sets across all
-  catalogs including `en`], `plural` [ERROR on missing CLDR plural categories per platform branch], `aria-label` [ERROR
-  when a translated `fooAria` stops containing its visible `foo` label under WCAG 2.5.3], `coverage` [ERROR in `--ci`
-  and WARN locally on missing/identical/sourceTextOnly/untranslatedPlatformBranches for full locales or
-  redundant/unknown keys on overlays, plus WARN on `englishBranches`], `stale` [WARN in normal dev and `--ci`, escalated
-  to ERROR under `CMDR_I18N_STALE_STRICT=1` in `scripts/release.sh` when `@key.sourceHash` drifts], `termbase` [ERROR on
-  schema errors in `docs/i18n/concepts.json` or `<tag>/terms.json`, WARN past ratchet-down baselines in
+  replacement indicator, a glow alone included; opt-out `/* allowed-focus-ring: <reason> */`; or a focus cue in the raw
+  `--color-accent`, `.css` files too, no opt-out), bare-poll, key-cancelable (every E2E `KeyboardEvent` init is
+  `cancelable`, itself or through `keyEventInit`; #1426), ipc-unused (every `tauri-commands` wrapper and `commands.*`
+  binding has a caller; § "IPC dead code"), e2e-stale-selector (ERROR; a Playwright selector naming a class or `data-*`
+  attribute that appears nowhere in `apps/desktop/src`, see § "E2E stale selectors"), svelte-check (tsrs via `--tsgo`; §
+  "svelte-check runs on TS 7 with a TS 6 backstop"), svelte-check-ts6 (CI-only TS 6 backstop), svelte-tests-related
+  (named only, not in CI: `vitest related` over what the branch changed against `origin/main`, committed or not, for an
+  agent to run beside `--fast`; the full `svelte-tests` stays the gate), import-cycles, jscpd (the frontend clone list,
+  TypeScript and Svelte), message-keys-fresh (regenerate-and-diff `keys.gen.ts` from the message catalogs),
+  message-key-naming (the `area.feature.leaf` shape + known-area first segment), message-keys-unused (catalog keys never
+  referenced in `src/` or `src-tauri/src/`; error-level, with a closed dynamic-prefix allowlist for runtime-built keys;
+  one Aho-Corasick pass per file, so both message-key lanes are fast), message-screenshots-fresh (ERROR on a structural
+  break: a representative rule reaching no catalog key, or a rule or `@key.screenshot` naming an image the committed
+  capture report lacks; warns on stale couplings and on a rule every key of which has its own capture; runs the
+  coupler's `--check` and maps its exit code, reads no PNGs; a warn prints the coupler's one-line summary, which also
+  counts report keys the catalogs dropped, and saves the lists as `Details`. Not an auto-fixer on purpose:
+  `pnpm i18n:couple` is deterministic, but after a key rename it would clear the renamed key's still-truthful
+  screenshot, which the warn exists to spare until the next capture), i18n-catalogs (`desktop-i18n-catalogs`, `IsFast`,
+  ~8 s single-pass Node run of `apps/desktop/scripts/i18n-check-catalogs.ts` over one shared catalog/AST/termbase load;
+  runs in the light lane's `i18n` gated section because `docs/i18n/**` sits outside the `svelte` filter, combining all
+  12 catalog checks: `parity` [ERROR on `{placeholder}`/`<tag>` or raw `{token}` mismatch], `icu` [ERROR on invalid ICU
+  or raw `''` escaping across all catalogs including `en`], `platform-select` [ERROR on non-canonical
+  `{platform, select, ...}` blocks or mismatched branch sets across all catalogs including `en`], `plural` [ERROR on
+  missing CLDR plural categories per platform branch], `aria-label` [ERROR when a translated `fooAria` stops containing
+  its visible `foo` label under WCAG 2.5.3], `coverage` [ERROR in `--ci` and WARN locally on
+  missing/identical/sourceTextOnly/untranslatedPlatformBranches for full locales or redundant/unknown keys on overlays,
+  plus WARN on `englishBranches`], `stale` [WARN in normal dev and `--ci`, escalated to ERROR under
+  `CMDR_I18N_STALE_STRICT=1` in `scripts/release.sh` when `@key.sourceHash` drifts], `termbase` [ERROR on schema errors
+  in `docs/i18n/concepts.json` or `<tag>/terms.json`, WARN past ratchet-down baselines in
   `apps/desktop/scripts/i18n-termbase-baseline.json`], `mechanics` [ERROR on schema errors in
   `docs/i18n/<tag>/mechanics.json`, WARN past ratchet-down baselines in
   `apps/desktop/scripts/i18n-mechanics-baseline.json`; `--adopt-mechanics <tag>` records a new locale once],

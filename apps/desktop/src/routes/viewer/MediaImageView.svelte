@@ -251,7 +251,7 @@
 
   .media-image-stage:focus-visible {
     /* allowed-focus-ring: inset ring; the stage fills the window and clips its overflow */
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-accent-ring);
     outline-offset: -2px;
   }
 
