@@ -42,10 +42,7 @@ pub(crate) struct OnGround {
 }
 
 impl AgentScope {
-    #[cfg_attr(
-        not(test),
-        allow(dead_code, reason = "the grant book (G6a) builds the first scope outside tests")
-    )]
+    #[allow(dead_code, reason = "the grant book (G6a) builds the first scope outside tests")]
     pub(crate) fn new(resolved: Arc<ResolvedScope>, ground: Arc<Ground>) -> Self {
         Self { resolved, ground }
     }
@@ -406,10 +403,7 @@ pub(crate) struct KnownFolders {
 
 /// [`read_ground`] for this computer. `None` when there's no home to speak of, or while the Full
 /// Disk Access question is open: following `~/Documents` to see whether it's a link would answer it.
-#[cfg_attr(
-    not(test),
-    allow(dead_code, reason = "the grant book (G6a) builds the first scope outside tests")
-)]
+#[allow(dead_code, reason = "the grant book (G6a) builds the first scope outside tests")]
 pub(crate) fn read_this_computer(
     volumes: &VolumeFacts,
     walkable: &dyn Fn(&str) -> bool,
