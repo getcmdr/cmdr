@@ -156,7 +156,7 @@ fn bench_a_walked_drive() {
         volumes::forget_volume_for_test(VOLUME_ID);
         let _ = index.forget_volume(VOLUME_ID);
     }
-    println!("  {files} files, {PASSES} passes; matched, matched again, page rows, page total, all rows: {seen:?}");
+    println!("  files: {files}, passes: {PASSES}; matched, matched again, page rows, page total, all rows: {seen:?}");
     println!("  the walk, to its first rows     {}", best_and_median(first_rows));
     println!("  the walk, to its end            {}", best_and_median(walked));
     println!("  the same search again (Enter)   {}", best_and_median(again));

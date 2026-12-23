@@ -120,7 +120,10 @@ impl Found {
             ids.extend(batch.entries.iter().map(|entry| (entry.id, Some(entry.parent))));
             ids.sort_unstable();
             for (id, parent) in ids {
-                assert!(seen.last().is_none_or(|last| *last < id), "{id} comes after {seen:?}");
+                assert!(
+                    seen.last().is_none_or(|last| *last < id),
+                    "out of order: {id}, after {seen:?}"
+                );
                 assert!(
                     parent.is_none_or(|parent| seen.contains(&parent)),
                     "{id} is in {parent:?}"
