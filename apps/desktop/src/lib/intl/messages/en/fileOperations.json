@@ -33,11 +33,15 @@
   },
   "fileOperations.delete.trashTurnedOffWarningStrong": "{platform, select, windows {The Recycle Bin is turned off in Settings.} linuxGnome {The trash is turned off in Preferences.} linuxKde {The trash is turned off in Configure Cmdr.} other {The trash is turned off in Settings.}}",
   "@fileOperations.delete.trashTurnedOffWarningStrong": {
-    "description": "Bold first half of the warning banner at the top of the delete dialog, followed by fileOperations.delete.trashTurnedOffWarningRest. Shown when the person turned off “Use the trash” in Settings (settings.fileOperations.useTrash.label), so Delete removes the items for good instead of moving them to the trash. The windows branch names the Recycle Bin (use your language’s Windows name for it); the other branch (macOS and Linux) says “the trash” (use that OS’s localized name). “Settings” is Cmdr’s own Settings window, called Preferences on GNOME (linuxGnome) and Configure Cmdr on KDE (linuxKde)."
+    "description": "Bold first half of the warning banner at the top of the delete dialog, followed by fileOperations.delete.trashTurnedOffWarningRest. Shown when the person turned off “Use the trash” in Settings (settings.fileOperations.useTrash.label), so Delete removes the items for good instead of moving them to the trash. The windows branch names the Recycle Bin (use your language’s Windows name for it); the other branch (macOS and Linux) says “the trash” (use that OS’s localized name). “Settings” is Cmdr’s own Settings window, called Preferences on GNOME (linuxGnome) and Configure Cmdr on KDE (linuxKde).",
+    "screenshot": "delete-confirm.png",
+    "screenshotNote": "The delete confirmation dialog, pictured here. Your string is one of its variants: a different item count, an archive or symlink warning, or the progress line it shows while scanning."
   },
   "fileOperations.delete.trashTurnedOffWarningRest": "This delete is permanent: you can’t undo it or get the files back.",
   "@fileOperations.delete.trashTurnedOffWarningRest": {
-    "description": "Second half of the warning banner in the delete dialog, following fileOperations.delete.trashTurnedOffWarningStrong. A strong warning before the person confirms: once deleted, nothing restores the files, neither the trash nor Cmdr’s Undo. “undo” is the same word as Cmdr’s Undo button."
+    "description": "Second half of the warning banner in the delete dialog, following fileOperations.delete.trashTurnedOffWarningStrong. A strong warning before the person confirms: once deleted, nothing restores the files, neither the trash nor Cmdr’s Undo. “undo” is the same word as Cmdr’s Undo button.",
+    "screenshot": "delete-confirm.png",
+    "screenshotNote": "The delete confirmation dialog, pictured here. Your string is one of its variants: a different item count, an archive or symlink warning, or the progress line it shows while scanning."
   },
   "fileOperations.delete.s3VersionsKeptEnabled": "This bucket keeps versions, so the deleted files stay stored (and billed) as older versions until you remove them in your provider’s console.",
   "@fileOperations.delete.s3VersionsKeptEnabled": {
@@ -943,7 +947,9 @@
   },
   "fileOperations.transferProgress.scanTitleArchiveEdit": "Verifying before editing the archive…",
   "@fileOperations.transferProgress.scanTitleArchiveEdit": {
-    "description": "Progress-dialog title while looking over the files before changing a zip (copying or moving files into it, for example), seen when the dialog is opened from the queue. The operation's row in the queue calls it \"Editing archive\"; \"archive\" means a zip file. Keep the trailing ellipsis."
+    "description": "Progress-dialog title while looking over the files before changing a zip (copying or moving files into it, for example), seen when the dialog is opened from the queue. The operation's row in the queue calls it \"Editing archive\"; \"archive\" means a zip file. Keep the trailing ellipsis.",
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
   "fileOperations.transferProgress.scanTitleDelete": "Counting items to delete…",
   "@fileOperations.transferProgress.scanTitleDelete": {
@@ -1501,38 +1507,54 @@
   },
   "fileOperations.transferProgress.compareRunning": "Comparing contents…",
   "@fileOperations.transferProgress.compareRunning": {
-    "description": "Status under the size and date rows of the “File already exists” step in the copy/move dialog, next to a small progress bar, while Cmdr reads the existing and the incoming file to see whether they hold exactly the same data. It starts on its own; nobody asked for it. Also what a screen reader says for the bar. Its result replaces it: fileOperations.transferProgress.compareSame, compareDiffers, or compareUnreadable. Keep the ellipsis."
+    "description": "Status under the size and date rows of the “File already exists” step in the copy/move dialog, next to a small progress bar, while Cmdr reads the existing and the incoming file to see whether they hold exactly the same data. It starts on its own; nobody asked for it. Also what a screen reader says for the bar. Its result replaces it: fileOperations.transferProgress.compareSame, compareDiffers, or compareUnreadable. Keep the ellipsis.",
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
   "fileOperations.transferProgress.compareSame": "Same contents",
   "@fileOperations.transferProgress.compareSame": {
-    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after a check mark: the existing and the incoming file hold exactly the same data, and Cmdr found no difference in their tags or other metadata. When it did, fileOperations.transferProgress.compareSameExceptTags or compareSameExceptMetadata shows instead. A calm statement about the two files, not a command. Short; no punctuation at the end."
+    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after a check mark: the existing and the incoming file hold exactly the same data, and Cmdr found no difference in their tags or other metadata. When it did, fileOperations.transferProgress.compareSameExceptTags or compareSameExceptMetadata shows instead. A calm statement about the two files, not a command. Short; no punctuation at the end.",
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
   "fileOperations.transferProgress.compareSameExceptTags": "Same contents, different tags",
   "@fileOperations.transferProgress.compareSameExceptTags": {
-    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after an info icon: the existing and the incoming file hold exactly the same data, but not the same Finder tags (the colored, named tags a person puts on a file), so skipping leaves the incoming file’s tags behind. Starts with the words of fileOperations.transferProgress.compareSame, and is about the same length. A calm statement about the two files, not a warning. Short; no punctuation at the end."
+    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after an info icon: the existing and the incoming file hold exactly the same data, but not the same Finder tags (the colored, named tags a person puts on a file), so skipping leaves the incoming file’s tags behind. Starts with the words of fileOperations.transferProgress.compareSame, and is about the same length. A calm statement about the two files, not a warning. Short; no punctuation at the end.",
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
   "fileOperations.transferProgress.compareSameExceptMetadata": "Same contents, different metadata",
   "@fileOperations.transferProgress.compareSameExceptMetadata": {
-    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after an info icon: the existing and the incoming file hold exactly the same data, but something kept beside the data differs: a Finder comment, a custom icon, or information an app attached to the file. The tags may differ too. When only the tags differ, fileOperations.transferProgress.compareSameExceptTags shows instead; keep the two phrased alike. Starts with the words of fileOperations.transferProgress.compareSame. A calm statement about the two files, not a warning. Short; no punctuation at the end."
+    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after an info icon: the existing and the incoming file hold exactly the same data, but something kept beside the data differs: a Finder comment, a custom icon, or information an app attached to the file. The tags may differ too. When only the tags differ, fileOperations.transferProgress.compareSameExceptTags shows instead; keep the two phrased alike. Starts with the words of fileOperations.transferProgress.compareSame. A calm statement about the two files, not a warning. Short; no punctuation at the end.",
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
   "fileOperations.transferProgress.compareDiffers": "Different contents",
   "@fileOperations.transferProgress.compareDiffers": {
-    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after a “not equal” sign: the existing and the incoming file hold different data, although they’re the same size. A calm statement about the two files, not a warning. Short; no punctuation at the end."
+    "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, after a “not equal” sign: the existing and the incoming file hold different data, although they’re the same size. A calm statement about the two files, not a warning. Short; no punctuation at the end.",
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
   "fileOperations.transferProgress.compareUnreadable": "{side, select, source {Couldn’t read the incoming file.} other {Couldn’t read the existing file.}}",
   "@fileOperations.transferProgress.compareUnreadable": {
     "description": "Result under the size and date rows of the “File already exists” step in the copy/move dialog, when Cmdr couldn’t read one of the two files, so it can’t say whether they hold the same data. A “Try again” link (fileOperations.transferProgress.compareRetry) follows it, and every button still works. Call the two files what the rows above call them (fileOperations.transferProgress.newLabel, fileOperations.transferProgress.existingLabel).",
     "placeholders": {
       "side": "which file couldn’t be read: “source” for the incoming one (being copied or moved in), anything else for the existing one (already at the destination)"
-    }
+    },
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
   "fileOperations.transferProgress.compareRetry": "Try again",
   "@fileOperations.transferProgress.compareRetry": {
-    "description": "Link after “Couldn’t read the incoming file.” or “Couldn’t read the existing file.” (fileOperations.transferProgress.compareUnreadable) in the “File already exists” step of the copy/move dialog: compares the two files again."
+    "description": "Link after “Couldn’t read the incoming file.” or “Couldn’t read the existing file.” (fileOperations.transferProgress.compareUnreadable) in the “File already exists” step of the copy/move dialog: compares the two files again.",
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
   "fileOperations.transferProgress.showDifferences": "Show differences…",
   "@fileOperations.transferProgress.showDifferences": {
-    "description": "Button above the answers in the “File already exists” step of the copy/move dialog. Opens the existing and the incoming file side by side in the Compare by content window (commands.fileCompareByContent.label). It doesn’t answer the question; this step stays open. Short control label, a verb plus what it shows; keep the ellipsis."
+    "description": "Button above the answers in the “File already exists” step of the copy/move dialog. Opens the existing and the incoming file side by side in the Compare by content window (commands.fileCompareByContent.label). It doesn’t answer the question; this step stays open. Short control label, a verb plus what it shows; keep the ellipsis.",
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
   "fileOperations.transferProgress.conflictSkip": "Skip",
   "@fileOperations.transferProgress.conflictSkip": {

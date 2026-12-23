@@ -1002,13 +1002,11 @@
   },
   "settings.archiveExtensions.zip.label": "Archive extensions",
   "@settings.archiveExtensions.zip.label": {
-    "description": "Row label in Settings > Behavior > Opening files, right under the “Archives” row (settings.archives.zip.label). The row holds an editable, comma-separated list of the file extensions Cmdr browses as archives (.zip, .7z, .rar, …), which people can add to or remove from. “Extensions” are filename endings like .zip.",
-    "screenshot": "settings-behavior-opening-files.png"
+    "description": "Row label in Settings > Behavior > Opening files, right under the “Archives” row (settings.archives.zip.label). The row holds an editable, comma-separated list of the file extensions Cmdr browses as archives (.zip, .7z, .rar, …), which people can add to or remove from. “Extensions” are filename endings like .zip."
   },
   "settings.archiveExtensions.zip.description": "Files ending in these are archives you can browse. Separate them with commas.",
   "@settings.archiveExtensions.zip.description": {
-    "description": "Help text under the “Archive extensions” row (settings.archiveExtensions.zip.label) in Settings > Behavior > Opening files, beside an editable list of extensions such as “.7z, .rar, .zip”. “These” are the extensions in the list. Adding one makes Cmdr browse files with it like folders; removing one makes those files plain files.",
-    "screenshot": "settings-behavior-opening-files.png"
+    "description": "Help text under the “Archive extensions” row (settings.archiveExtensions.zip.label) in Settings > Behavior > Opening files, beside an editable list of extensions such as “.7z, .rar, .zip”. “These” are the extensions in the list. Adding one makes Cmdr browse files with it like folders; removing one makes those files plain files."
   },
   "settings.behavior.archiveExtensions.zip.keywords": "extension, file type, ending, suffix, add, remove, list",
   "@settings.behavior.archiveExtensions.zip.keywords": {
@@ -1016,13 +1014,11 @@
   },
   "settings.archiveExtensions.ooxml.label": "Document and package extensions",
   "@settings.archiveExtensions.ooxml.label": {
-    "description": "Row label in Settings > Behavior > Opening files, right under the “Documents and packages” row (settings.archives.ooxml.label). The row holds an editable, comma-separated list of the extensions of archive-based documents and app packages (.docx, .epub, .jar, .cbz, …). “Extensions” are filename endings like .docx.",
-    "screenshot": "settings-behavior-opening-files.png"
+    "description": "Row label in Settings > Behavior > Opening files, right under the “Documents and packages” row (settings.archives.ooxml.label). The row holds an editable, comma-separated list of the extensions of archive-based documents and app packages (.docx, .epub, .jar, .cbz, …). “Extensions” are filename endings like .docx."
   },
   "settings.archiveExtensions.ooxml.description": "Files ending in these count as documents and packages. Separate them with commas.",
   "@settings.archiveExtensions.ooxml.description": {
-    "description": "Help text under the “Document and package extensions” row (settings.archiveExtensions.ooxml.label) in Settings > Behavior > Opening files, beside an editable list of extensions such as “.docx, .epub, .jar”. “These” are the extensions in the list. Files with them follow the “Documents and packages” row's Enter choice (settings.archives.ooxml.label).",
-    "screenshot": "settings-behavior-opening-files.png"
+    "description": "Help text under the “Document and package extensions” row (settings.archiveExtensions.ooxml.label) in Settings > Behavior > Opening files, beside an editable list of extensions such as “.docx, .epub, .jar”. “These” are the extensions in the list. Files with them follow the “Documents and packages” row's Enter choice (settings.archives.ooxml.label)."
   },
   "settings.behavior.archiveExtensions.ooxml.keywords": "extension, file type, ending, suffix, add, remove, list, document",
   "@settings.behavior.archiveExtensions.ooxml.keywords": {
@@ -1030,13 +1026,11 @@
   },
   "settings.archiveExtensions.bundle.label": "App bundle extensions",
   "@settings.archiveExtensions.bundle.label": {
-    "description": "Row label in Settings > Behavior > Opening files, right under the “App bundles” row (settings.archives.bundle.label). The row holds an editable, comma-separated list of the extensions of macOS app bundles (.app, .bundle, .framework). “Extensions” are folder name endings like .app.",
-    "screenshot": "settings-behavior-opening-files.png"
+    "description": "Row label in Settings > Behavior > Opening files, right under the “App bundles” row (settings.archives.bundle.label). The row holds an editable, comma-separated list of the extensions of macOS app bundles (.app, .bundle, .framework). “Extensions” are folder name endings like .app."
   },
   "settings.archiveExtensions.bundle.description": "Folders ending in these count as app bundles. Separate them with commas.",
   "@settings.archiveExtensions.bundle.description": {
-    "description": "Help text under the “App bundle extensions” row (settings.archiveExtensions.bundle.label) in Settings > Behavior > Opening files, beside an editable list of extensions such as “.app, .bundle, .framework”. “These” are the extensions in the list. An app bundle is a macOS folder shown as one app; folders with these endings follow the “App bundles” row's Enter choice.",
-    "screenshot": "settings-behavior-opening-files.png"
+    "description": "Help text under the “App bundle extensions” row (settings.archiveExtensions.bundle.label) in Settings > Behavior > Opening files, beside an editable list of extensions such as “.app, .bundle, .framework”. “These” are the extensions in the list. An app bundle is a macOS folder shown as one app; folders with these endings follow the “App bundles” row's Enter choice."
   },
   "settings.behavior.archiveExtensions.bundle.keywords": "extension, ending, suffix, add, remove, list, bundle, application",
   "@settings.behavior.archiveExtensions.bundle.keywords": {
@@ -1048,29 +1042,25 @@
     "placeholders": {
       "extension": "the extension in both lists, with its dot, never translated (for example “.cbz”)",
       "list": "the other list's own row name, already translated (for example “Document and package extensions”, settings.archiveExtensions.ooxml.label)"
-    },
-    "screenshot": "settings-behavior-opening-files.png"
+    }
   },
   "settings.archiveExtensions.problem.reserved": "{extension} can’t be added here. Cmdr already browses the .exe files that hold an archive.",
   "@settings.archiveExtensions.problem.reserved": {
     "description": "Message under an extension list in Settings > Behavior > Opening files when someone types .exe into it. Windows programs can carry an archive inside (self-extracting archives), and Cmdr already checks each .exe for one and browses it like a folder when it does, so the extension can't be in a list. “Browses” means stepping inside like a folder, not running the program. Nothing is saved until it's fixed. Never use the words “error” or “failed”.",
     "placeholders": {
       "extension": "the extension, with its dot, never translated (“.exe”)"
-    },
-    "screenshot": "settings-behavior-opening-files.png"
+    }
   },
   "settings.archiveExtensions.problem.invalid": "“{text}” can’t be an extension. Take out any spaces, slashes, and extra dots.",
   "@settings.archiveExtensions.problem.invalid": {
     "description": "Message under an extension list in Settings > Behavior > Opening files when one comma-separated item can't be a filename ending (it has a space inside, a slash, or two dots in a row). Nothing is saved until it's fixed. Never use the words “error” or “failed”.",
     "placeholders": {
       "text": "the item as the person typed it (for example “.tar gz”), never translated"
-    },
-    "screenshot": "settings-behavior-opening-files.png"
+    }
   },
   "settings.archiveExtensions.problem.onlyDots": "A dot on its own isn’t an extension. Add the rest of the extension after it, or remove it.",
   "@settings.archiveExtensions.problem.onlyDots": {
-    "description": "Message under an extension list in Settings > Behavior > Opening files when one comma-separated item is only a dot (“.”). “The rest of the extension” is its letters, like “zip” in .zip. Nothing is saved until it's fixed. Never use the words “error” or “failed”.",
-    "screenshot": "settings-behavior-opening-files.png"
+    "description": "Message under an extension list in Settings > Behavior > Opening files when one comma-separated item is only a dot (“.”). “The rest of the extension” is its letters, like “zip” in .zip. Nothing is saved until it's fixed. Never use the words “error” or “failed”."
   },
   "settings.archives.hint.openInstead": "Press <openKey></openKey> to open one in its app instead.",
   "@settings.archives.hint.openInstead": {

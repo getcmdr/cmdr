@@ -208,8 +208,7 @@
   },
   "commands.searchQuickFind.label": "Find in this folder and subfolders",
   "@commands.searchQuickFind.label": {
-    "description": "Command name that searches the current folder and everything under it. Carries over what the user already typed in the pane. Appears in the command palette.",
-    "screenshot": "settings-keyboard-shortcuts.png"
+    "description": "Command name that searches the current folder and everything under it. Carries over what the user already typed in the pane. Appears in the command palette."
   },
   "commands.navGoToPath.label": "Go to folder…",
   "@commands.navGoToPath.label": {
