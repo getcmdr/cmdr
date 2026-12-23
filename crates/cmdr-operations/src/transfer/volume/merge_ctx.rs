@@ -18,12 +18,12 @@ use super::super::super::journal::{LandedFrom, TransferRoots};
 use super::super::super::ledger::WrittenFile;
 use super::super::super::locked_sources::LockedPlan;
 use super::super::super::state::WriteOperationState;
+use super::super::super::transfer_tree::NodeId;
 use super::super::super::types::VolumeCopyConfig;
 use super::super::transfer_probe::{OperationProbe, TaskRow};
 use super::displaced_destination::DisplacedLedger;
 use super::folder_metadata::FolderMetadata;
 use super::link_carry::LinkCarry;
-use super::links_last::WaitingLink;
 use super::piped_file::PipedFile;
 use super::preflight::SourceHint;
 use super::source_sweep::{SourceLedger, SourceStamp};
@@ -163,6 +163,18 @@ pub(super) struct MergeProbe {
     pub operation: Arc<OperationProbe>,
     /// The walker's own row. Every leaf of the subtree hangs off it.
     pub source_row: TaskRow,
+}
+
+/// A link the copy makes at the end.
+pub(super) struct WaitingLink {
+    pub(super) source: AppPathBuf,
+    /// Where it goes: its name in the folder the walk made or found for its own folder.
+    pub(super) dest: AppPathBuf,
+    /// What the scan counted for it, which the bars get however it ends.
+    pub(super) listed_size: u64,
+    pub(super) node: Option<NodeId>,
+    /// Its folder can't hold the name at all: `dest` is what the question shows.
+    pub(super) name_refused: bool,
 }
 
 /// Records exactly what a single `copy_single_path` call wrote to the

@@ -19,7 +19,7 @@ use zeroize::Zeroizing;
 
 use super::error::ArchiveError;
 use super::extract::{SubtreeMember, SubtreeTx};
-use super::links::LinkTarget;
+use super::link_target::LinkTarget;
 use super::raw::{MAX_TREE_NODES, RawEntry, held_name};
 use super::reader::{ArchiveEntryReader, StoredTap};
 use super::source::ArchiveByteSource;

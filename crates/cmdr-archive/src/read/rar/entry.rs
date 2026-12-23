@@ -2,7 +2,7 @@
 //! RAR 5 and RAR 4 headers both land here, so the store, the readers, and the
 //! one-pass producer never ask which version wrote an entry.
 
-use super::super::links::LinkTarget;
+use super::super::link_target::LinkTarget;
 use super::checksum::Expected;
 use super::v5::FileEncryption;
 

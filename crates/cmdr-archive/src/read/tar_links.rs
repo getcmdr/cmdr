@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use super::links::LinkTarget;
+use super::link_target::LinkTarget;
 use super::name::{MAX_ENTRY_PATH_BYTES, SanitizedName, sanitize_entry_name};
 use super::name_decode::UndecodedName;
 use super::raw::{RawEntry, XattrBudget};

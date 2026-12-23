@@ -14,7 +14,7 @@ use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use cmdr_fs::numbered_names::{numbered_name, split_extension, split_sequence};
 
 use super::error::ArchiveError;
-use super::links::LinkTarget;
+use super::link_target::LinkTarget;
 use super::name::{SanitizedName, sanitize_entry_name};
 use super::name_detect;
 use super::name_encoding::ByteEncoding;

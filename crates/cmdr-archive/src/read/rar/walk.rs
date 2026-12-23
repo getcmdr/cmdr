@@ -14,7 +14,7 @@ use jiff::tz::TimeZone;
 use zeroize::Zeroizing;
 
 use super::super::error::ArchiveError;
-use super::super::links::LinkTarget;
+use super::super::link_target::LinkTarget;
 use super::super::name::{SanitizedName, sanitize_entry_name};
 use super::super::raw::{MAX_PATH_BYTES, PathBudget};
 use super::super::source::ArchiveByteSource;

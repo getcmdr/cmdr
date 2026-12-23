@@ -20,7 +20,7 @@ use zip::result::ZipError;
 use cmdr_fs::rt::Runtime;
 
 use super::error::ArchiveError;
-use super::links::LinkTarget;
+use super::link_target::LinkTarget;
 use super::raw::RawEntry;
 use super::reader::{ArchiveEntryReader, CHUNK_SIZE, ChunkTx};
 use super::source::{ArchiveByteSource, SourceReader};
