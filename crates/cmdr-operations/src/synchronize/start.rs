@@ -14,7 +14,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, RelativeAppPath, respelled_text};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathArithmetic as _, RelativeAppPath, respelled_text};
 use cmdr_fs::volume::{Volume, WriteAccess};
 use cmdr_operation_log::types::Initiator;
 
@@ -379,6 +379,17 @@ fn not_under_its_root(text: &str) -> WriteOperationError {
     WriteOperationError::InvalidName {
         path: text.to_string(),
         message: "a synchronize step names a place under its folder, as plain names".into(),
+    }
+}
+
+impl CopyItem {
+    /// The source and the name the target has for it, when that isn't the source's own: rows pair
+    /// by folded name, so `café.txt` may be listed there in another Unicode form or letter case.
+    /// ❌ Without it the copy asks for the source's spelling, which the target binding doesn't
+    /// know, or which a case-sensitive server takes as a second file.
+    pub(super) fn landing_name(&self) -> Option<(AppPathBuf, String)> {
+        let landing = self.landing.file_name()?;
+        (self.source.file_name() != Some(landing)).then(|| (self.source.clone(), landing.wire().into_owned()))
     }
 }
 

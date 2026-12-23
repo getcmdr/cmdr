@@ -43,9 +43,9 @@ use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::target_binding::TargetExpectation;
 use super::super::transfer::volume::failed_path_text;
 use super::super::types::{
-    CancelRollback, SourceItemOutcome, TrashRefusedItems, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent,
-    WriteErrorEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationType,
-    WriteSourceItemDoneEvent,
+    CancelRollback, SourceItemOutcome, TransferLeaves, TrashRefusedItems, VolumeCopyConfig, WriteCancelledEvent,
+    WriteCompleteEvent, WriteErrorEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase,
+    WriteOperationType, WriteSourceItemDoneEvent,
 };
 use super::super::wire_paths::{start_key, start_native};
 use super::part_sink::{PartSink, Rebase, report_of, verdict_of};
@@ -705,6 +705,7 @@ impl Runner {
             progress_interval_ms: self.progress_interval_ms,
             conflict_resolution: policy(batch.overwrite),
             space_shortfall: self.space_shortfall,
+            leaves: TransferLeaves::per_source(kept.iter().filter_map(|item| item.landing_name())),
             ..VolumeCopyConfig::default()
         };
         let result = crate::copy_volumes_with_progress(

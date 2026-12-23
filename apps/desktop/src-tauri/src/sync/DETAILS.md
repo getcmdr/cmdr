@@ -110,7 +110,10 @@ plan (a share that went read-only, a drive swapped), and the confirmation is the
   landing takes the target's path of the nearest row it holds, then the source's names below that. Under the source's
   spelling, a case-sensitive target (SFTP, Samba) would grow a second `Photos/`, and the next mirror would plan
   deletes of everything in `photos/`. The engine refuses a landing that doesn't fold to `rel_path` name by name, so the
-  field can only respell, never redirect.
+  field can only respell, never redirect. The last name counts too: the engine hands the copy the target's own name for
+  each file (`synchronize/start.rs`, `CopyItem::landing_name`). Under the source's, a share macOS mounted (it lists every
+  accent decomposed) skipped each changed `café.txt` as "changed since the review", and a server that tells cases apart
+  got a second `Notes.txt` beside `notes.txt`.
 - **Space**: the run refuses a shortfall (`space_shortfall` default); the engine's `SpaceShortfall` isn't public yet,
   so there's no "copy anyway".
 
