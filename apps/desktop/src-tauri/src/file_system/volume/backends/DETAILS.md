@@ -55,7 +55,9 @@ SMB mounts are automatically upgraded to `SmbVolume` (direct smb2 connection) in
    landing on an OS-mounted share Cmdr hasn't upgraded tries that one share, behind a 60 s per-share cooldown.
    `network/DETAILS.md` § "A pane on an OS-mounted share tries the direct connection".
 
-All three paths check the `network.directSmbConnection` setting (global `AtomicBool`). Both are best-effort. Failures log a
+All three paths check the `network.directSmbConnection` setting (global `AtomicBool`), and so does
+`smb_upgrade::register_smb_volume` at act time, which also covers a mount Cmdr made itself (the Servers list, a saved
+share). Both are best-effort. Failures log a
 warning and the volume stays as `LocalPosixVolume`. The "Connect directly" UI action (`upgrade_to_smb_volume` command)
 and the MCP `upgrade_smb_to_direct` tool provide manual upgrade paths.
 

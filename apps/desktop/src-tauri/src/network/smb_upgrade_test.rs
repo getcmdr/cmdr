@@ -763,6 +763,38 @@ async fn different_volumes_upgrade_concurrently() {
     drop(first);
 }
 
+// ── "Connect directly to SMB shares", the setting for every share ─────────────
+
+/// A mount from the Servers list or a saved share dialed a direct session with the setting off:
+/// only the watcher's own upgrade asked it. This is the one door every such dial goes through.
+#[tokio::test]
+async fn no_mount_gets_a_direct_session_while_the_setting_is_off() {
+    use crate::file_system::{is_direct_smb_enabled, set_direct_smb_enabled};
+
+    let server = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("a port to be dialed on");
+    let port = server.local_addr().expect("the port it got").port();
+    let was_on = is_direct_smb_enabled();
+    set_direct_smb_enabled(false);
+
+    let dialed = tokio::select! {
+        _ = server.accept() => true,
+        () = register_smb_volume(
+            "127.0.0.1",
+            "setting-off",
+            "/Volumes/setting-off",
+            None,
+            None,
+            port,
+            FallbackNotice::Announce,
+        ) => false,
+    };
+
+    set_direct_smb_enabled(was_on);
+    assert!(!dialed, "the setting is off, so nothing may reach the server");
+}
+
 // ── The per-share "Use Cmdr's fast direct connection" switch ──────────────────
 
 /// A share the user switched off never gets a session nobody asked for: the auto

@@ -410,6 +410,12 @@ pub(crate) async fn register_smb_volume(
         log::debug!("{volume_id} is already a direct smb2 connection; skipping the upgrade");
         return;
     }
+    // "Connect directly to SMB shares" off means no share does, whoever mounted it: a mount
+    // from the Servers list and a saved share's both arrive here without having asked.
+    if !crate::file_system::is_direct_smb_enabled() {
+        log::debug!("Direct SMB connections are switched off; {volume_id} stays on the OS mount");
+        return;
+    }
     // The user's per-share switch, read at act time for the same reason: a toggle
     // flipped during the mDNS wait still counts. Both spellings go in, because the
     // statfs name and the address it resolved to are one server and either may be
