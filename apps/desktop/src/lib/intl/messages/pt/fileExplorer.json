@@ -405,6 +405,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {Abrindo {countText} arquivo…} many {Abrindo {countText} arquivos…} other {Abrindo {countText} arquivos…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{countText} de {totalText} arquivos não abriu} many {{countText} de {totalText} arquivos não abriram} other {{countText} de {totalText} arquivos não abriram}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "O que foi movido, renomeado ou apagado nesse meio-tempo:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Nenhum app está definido para abrir arquivos assim:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Programas e scripts só abrem um de cada vez:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Pelas suas regras, arquivos .{extension} abrem com {appName}, e esse app não está neste Mac:} windows {Pelas suas regras, arquivos .{extension} abrem com {appName}, e esse app não está neste PC:} other {Pelas suas regras, arquivos .{extension} abrem com {appName}, e esse app não está neste computador:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Outros apps ainda não conseguem abrir o que não é um arquivo comum do seu Mac:} windows {Outros apps ainda não conseguem abrir o que não é um arquivo comum do seu PC:} other {Outros apps ainda não conseguem abrir o que não é um arquivo comum do seu computador:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Outros apps não conseguem abrir um caminho longo demais, ou em que um nome termina em ponto ou espaço, ou é um nome reservado como CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {O macOS não conseguiu abrir:} windows {O Windows não conseguiu abrir:} other {Não foi possível abrir:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Sem resposta a tempo, então a abertura ainda pode acontecer:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "O Cmdr abre até {maxText} arquivos de uma vez. Selecione menos e tente de novo.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Só o arquivo sob o cursor abriu. Para abrir todos os arquivos selecionados, ative essa opção em Configurações.} linuxGnome {Só o arquivo sob o cursor abriu. Para abrir todos os arquivos selecionados, ative essa opção em Preferências.} linuxKde {Só o arquivo sob o cursor abriu. Para abrir todos os arquivos selecionados, ative essa opção em Configurar Cmdr.} other {Só o arquivo sob o cursor abriu. Para abrir todos os arquivos selecionados, ative essa opção em Ajustes.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Abrir {countText} arquivo?} many {Abrir {countText} arquivos?} other {Abrir {countText} arquivos?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "É muita coisa para abrir de uma vez, e alguns apps abrem uma janela para cada arquivo.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Abrir tudo",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd",

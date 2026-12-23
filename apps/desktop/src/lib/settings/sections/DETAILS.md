@@ -40,12 +40,13 @@ sections compose).
   `behavior.textEditorHintSeen`, `behavior.openTerminalHereToastSeen`, and the rest) live in Advanced's "Hints and
   warnings" card, not here. Each card frame gated via `anyVisible(shouldShow, ...)` (the card-group pattern).
 - **`OpeningFilesSection.svelte`**: `Behavior > Opening files`, everything that decides what opening a file does. Two
-  cards: "What Enter does" (`behavior.archiveEnter.zip` / `.ooxml` / `.bundle`, each a `SettingRow` +
-  `SettingToggleGroup`, with `ArchiveEnterHint.svelte` (+ the pure `archive-enter-hint.ts`) under the zip and documents
-  rows naming the live keys that override the row, `file-explorer/pane/DETAILS.md` § "Enter-behavior policy"; each Enter
-  row followed by its extension list, § "Extension lists" below), then `OpenRulesCard`. The format list, the matcher
-  behind each id, and the defaults live in `file-explorer/pane/opening/archive-enter-policy.ts`, pinned to these
-  registry entries and to this file by the parity tests there. Why one page: § "Open-with rules" below.
+  cards: "What Enter does" (the "Open all selected files" switch, `behavior.enterOpensSelection`, first because it's
+  about every file, then `behavior.archiveEnter.zip` / `.ooxml` / `.bundle`, each a `SettingRow` + `SettingToggleGroup`,
+  with `ArchiveEnterHint.svelte` (+ the pure `archive-enter-hint.ts`) under the zip and documents rows naming the live
+  keys that override the row, `file-explorer/pane/DETAILS.md` § "Enter-behavior policy"; each Enter row followed by its
+  extension list, § "Extension lists" below), then `OpenRulesCard`. The format list, the matcher behind each id, and the
+  defaults live in `file-explorer/pane/opening/archive-enter-policy.ts`, pinned to these registry entries and to this
+  file by the parity tests there. Why one page: § "Open-with rules" below.
 - **`ArchiveExtensionsField.svelte`** + **`archive-extension-fields.svelte.ts`**: the extension list under each Enter
   row on Opening files. § "Extension lists" below.
 - **`OpenRulesCard.svelte`** + **`OpenRuleEditor.svelte`**: the "Apps for file types" card on Opening files, Cmdr's own

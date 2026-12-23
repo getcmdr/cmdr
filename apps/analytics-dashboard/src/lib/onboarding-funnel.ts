@@ -77,6 +77,7 @@ export const discoveredFlags: readonly FunnelFlag[] = [
   flag('behavior.serversPinHintSeen', 'Saw the long Network group hint'),
   flag('advanced.exitFullScreenOnEscapeHintShown', 'Saw the Escape full-screen hint', true),
   flag('behavior.textEditorHintSeen', 'Saw the text editor hint', true),
+  flag('behavior.enterOpensSelectionHintSeen', 'Saw the “open all selected files” hint'),
   flag('behavior.openTerminalHereToastSeen', 'Saw the Open terminal here hint', true),
   flag('behavior.revealActivationNoticeSeen', 'Saw the “Show in Finder” notice', true),
   flag(

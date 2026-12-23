@@ -403,6 +403,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, other {正在打开 {countText} 个文件…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, other {{totalText} 个文件中有 {countText} 个没有打开}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "在这期间被移动、重命名或删除了：",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "没有设置用来打开这类文件的 App：",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "程序和脚本只能逐个打开：",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {你的规则设定用 {appName} 打开 .{extension} 文件，但这台 Mac 上没有这个 App：} windows {你的规则设定用 {appName} 打开 .{extension} 文件，但这台电脑上没有这个 App：} other {你的规则设定用 {appName} 打开 .{extension} 文件，但这台电脑上没有这个 App：}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {暂时还不能用其他 App 打开，因为不是你 Mac 上的普通文件：} windows {暂时还不能用其他 App 打开，因为不是你电脑上的普通文件：} other {暂时还不能用其他 App 打开，因为不是你电脑上的普通文件：}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "其他 App 无法通过路径打开。路径太长，或者路径中某个名称以句点或空格结尾，或者是 CON 这类保留名称：",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS 没能打开：} windows {Windows 没能打开：} other {没能打开：}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "没能及时收到响应，所以可能还是会打开：",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr 一次最多打开 {maxText} 个文件。请少选择一些，然后重试。",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {只打开了光标所在的文件。想打开所有选中的文件，请在“设置”中开启这个选项。} linuxGnome {只打开了光标所在的文件。想打开所有选中的文件，请在“首选项”中开启这个选项。} linuxKde {只打开了光标所在的文件。想打开所有选中的文件，请在“配置 Cmdr”中开启这个选项。} other {只打开了光标所在的文件。想打开所有选中的文件，请在“设置”中开启这个选项。}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, other {要打开 {countText} 个文件吗？}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "这次要一起打开的文件很多，而且有些 App 会为每个文件单独打开一个窗口。",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "全部打开",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "终端",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"

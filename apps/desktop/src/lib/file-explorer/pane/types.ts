@@ -560,6 +560,7 @@ export interface SearchResultsViewAPI {
   findItemIndex(name: string): number
   openCursorItem(): void
   getCursorEntry(): FileEntry | undefined
+  getEntries(): FileEntry[]
   isMissing(): boolean
 }
 

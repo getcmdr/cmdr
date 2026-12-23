@@ -405,6 +405,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {Öppnar {countText} fil…} other {Öppnar {countText} filer…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{countText} av {totalText} filer öppnades inte} other {{countText} av {totalText} filer öppnades inte}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Har flyttats, döpts om eller raderats under tiden:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Ingen app är inställd på att öppna sådana här filer:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Program och skript går bara att öppna ett i taget:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Dina regler öppnar .{extension}-filer med {appName}, och den appen finns inte på den här Macen:} windows {Dina regler öppnar .{extension}-filer med {appName}, och den appen finns inte på den här datorn:} other {Dina regler öppnar .{extension}-filer med {appName}, och den appen finns inte på den här datorn:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Andra appar kan inte öppna det här än, eftersom det inte ligger som en vanlig fil på din Mac:} windows {Andra appar kan inte öppna det här än, eftersom det inte ligger som en vanlig fil på din dator:} other {Andra appar kan inte öppna det här än, eftersom det inte ligger som en vanlig fil på din dator:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Andra appar kan inte öppna det här via sökvägen. Sökvägen är för lång, eller så slutar ett namn i den med punkt eller mellanslag, eller är reserverat, som CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS kunde inte öppna:} windows {Windows kunde inte öppna:} other {Gick inte att öppna:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Inget svar i tid, så det här kanske öppnas ändå:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr öppnar upp till {maxText} filer åt gången. Markera färre och försök igen.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Bara filen under markören öppnades. Vill du öppna alla markerade filer? Slå på det i Inställningar.} linuxGnome {Bara filen under markören öppnades. Vill du öppna alla markerade filer? Slå på det i Inställningar.} linuxKde {Bara filen under markören öppnades. Vill du öppna alla markerade filer? Slå på det i ”Anpassa Cmdr”.} other {Bara filen under markören öppnades. Vill du öppna alla markerade filer? Slå på det i Inställningar.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Öppna {countText} fil?} other {Öppna {countText} filer?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Det är många på en gång, och vissa appar öppnar ett fönster för varje fil.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Öppna alla",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd",

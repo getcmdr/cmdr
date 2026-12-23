@@ -113,3 +113,5 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   `shortcuts.system.securityScreen` → `a biztonsági képernyő`, `shortcuts.system.inputMethodToggle` →
   `beviteli módszer be- és kikapcsolása`, and `asztali környezet` for a Linux desktop in
   `shortcuts.conflict.takenByLinuxDesktops`.
+- **`fileExplorer.openSelection.reason.timedOut` → `Nem érkezett időben válasz, így még megnyílhat:`**: subjectless, so
+  it fits one file or many; confirm it reads naturally above a list of filenames.

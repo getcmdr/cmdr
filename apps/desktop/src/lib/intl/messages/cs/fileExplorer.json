@@ -405,6 +405,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {Otevírá se {countText} soubor…} few {Otevírají se {countText} soubory…} many {Otevírá se {countText} souboru…} other {Otevírá se {countText} souborů…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {Neotevřel se {countText} z celkem {totalText} souborů} few {Neotevřely se {countText} z celkem {totalText} souborů} many {Neotevřelo se {countText} z celkem {totalText} souborů} other {Neotevřelo se {countText} z celkem {totalText} souborů}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Mezitím přesunuto, přejmenováno nebo smazáno:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Není nastavená žádná aplikace, která by otevřela tento typ souboru:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Programy a skripty jde otevírat jen po jednom:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Podle vašich pravidel se soubory .{extension} otevírají v aplikaci {appName} a tato aplikace na tomto Macu není:} windows {Podle vašich pravidel se soubory .{extension} otevírají v aplikaci {appName} a tato aplikace na tomto počítači není:} other {Podle vašich pravidel se soubory .{extension} otevírají v aplikaci {appName} a tato aplikace na tomto počítači není:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Ostatní aplikace to zatím nedokážou otevřít, protože to na vašem Macu není uložené jako běžný soubor:} windows {Ostatní aplikace to zatím nedokážou otevřít, protože to na vašem počítači není uložené jako běžný soubor:} other {Ostatní aplikace to zatím nedokážou otevřít, protože to na vašem počítači není uložené jako běžný soubor:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Ostatní aplikace to nedokážou otevřít podle cesty. Cesta je příliš dlouhá, nebo některý název v ní končí tečkou či mezerou, případně je vyhrazený jako CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {Systému macOS se nepodařilo otevřít:} windows {Systému Windows se nepodařilo otevřít:} other {Nepodařilo se otevřít:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Odpověď nepřišla včas, takže se to ještě může otevřít:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr otevře najednou nejvýš {maxText} souborů. Vyberte jich méně a zkuste to znovu.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Otevřel se jen soubor pod kurzorem. Pokud chcete otevírat všechny vybrané soubory, zapněte to v Nastavení.} linuxGnome {Otevřel se jen soubor pod kurzorem. Pokud chcete otevírat všechny vybrané soubory, zapněte to v Předvolbách.} linuxKde {Otevřel se jen soubor pod kurzorem. Pokud chcete otevírat všechny vybrané soubory, zapněte to v okně Nastavit Cmdr.} other {Otevřel se jen soubor pod kurzorem. Pokud chcete otevírat všechny vybrané soubory, zapněte to v Nastavení.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Otevřít {countText} soubor?} few {Otevřít {countText} soubory?} many {Otevřít {countText} souboru?} other {Otevřít {countText} souborů?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "To je najednou hodně souborů a některé aplikace otevřou pro každý z nich vlastní okno.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Otevřít vše",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminál",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"

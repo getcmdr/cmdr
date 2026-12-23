@@ -176,6 +176,15 @@ export interface EntryActivation {
   isProbing: () => boolean
   /** Esc: stops the running `.exe` probe, so nothing launches. `false` when none runs. */
   cancelProbe: () => boolean
+  /** What Enter does on an entry, as far as its listing says. */
+  activationOf: (entry: FileEntry) => ActivationKind
+  /**
+   * Whether Enter hands the entry to an app, the looks only a press may take included: a link the
+   * listing left unfollowed may lead to a folder, and a later RAR part opens its set. For Enter on
+   * a selection (`selection-open.ts`). An `.exe` counts as launching without its probe, since a
+   * selection never starts one.
+   */
+  goesToAnApp: (entry: FileEntry) => Promise<boolean>
   /** What opening an entry would do, for a tool's question. */
   describe: (entry: FileEntry) => CursorItemDescription
   /** Open an entry for a tool, unless the gate says it isn't what was agreed to. */
@@ -306,6 +315,11 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
     } catch {
       return false
     }
+  }
+
+  async function goesToAnApp(entry: FileEntry): Promise<boolean> {
+    if (activationOf(entry) !== 'launch' || (await linkPointsAtFolder(entry))) return false
+    return (await archiveSetFirstPartOf(entry)) === null
   }
 
   async function handleNavigate(entry: FileEntry): Promise<void> {
@@ -447,6 +461,8 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
     openInDefaultApp,
     isProbing,
     cancelProbe,
+    activationOf,
+    goesToAnApp,
     describe,
     openForTool,
   }

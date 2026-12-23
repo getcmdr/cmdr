@@ -812,6 +812,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "Ouvrir tous les fichiers sélectionnés",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Quand plusieurs fichiers sont sélectionnés, la touche Entrée les ouvre tous, en transmettant à chaque app ses fichiers en une seule fois. Si cette option est désactivée, ou si un dossier est aussi sélectionné, la touche Entrée agit sur l’élément sous le curseur.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "plusieurs, multiple, sélection, lancer, ensemble, en même temps, d’un coup, liste de lecture, retour",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "Archives",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8",
@@ -2970,6 +2982,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "partage, serveur, dossier parent, remonter, racine, astuce, notification, deux points",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Masquer l’astuce « Ouvrir tous les fichiers sélectionnés »",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "La première fois que vous appuyez sur Entrée avec plusieurs fichiers sélectionnés, Cmdr signale le réglage qui permet de tous les ouvrir. Désactivez cette option pour revoir l’astuce.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "conseil, notification, message, avis, plusieurs, multiple, sélection, retour",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "serveur, serveurs, épingler, désépingler, réseau, sélecteur, liste, astuce",
   "@settings.behavior.serversPinHintSeen.keywords": {

@@ -629,3 +629,9 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   was absent, so the new terms came from rulings and shipped neighbors. (all)
 - Switched-off direct connections batch (#2336, four translators): a sentence added to a per-OS value needs every branch
   retyped, so three of them scripted it; an "append to each branch" form in `values.json` would do. (all)
+- Open-all-selected-files batch (#2192, four parallel translators, no reference pile): "program" (an executable, apart
+  from "app") and "script" have no concept, so 13 locales chose them from shipped neighbors (`aboutThis.kind.*`,
+  `ui.toolAsk.*`). Parallel translators sharing one scratch folder overwrote each other's scripts; the brief should send
+  throwaway files to the run directory. (all)
+- Shipped Russian `fileExplorer.open.noPlainPath` and `fileExplorer.reveal.noPlainPath` write `нём` where the style
+  guide wants `е`, and `mechanics` doesn't catch it. (ru)

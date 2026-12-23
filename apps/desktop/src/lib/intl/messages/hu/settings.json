@@ -810,6 +810,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "Összes kijelölt fájl megnyitása",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Ha több fájl van kijelölve, az Enter mindet megnyitja, és minden app egyszerre kapja meg a saját fájljait. Ha ez ki van kapcsolva, vagy mappa is van kijelölve, az Enter a kurzor alatti elemre vonatkozik.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "több fájl, többszörös, tömeges, egyszerre, együtt, mind, kijelölés, indítás, elindítás, lejátszási lista, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "Archívumok",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -2957,6 +2969,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "szülőmappa, feljebb, gyökérmappa, buborék, értesítés, súgó, két pont, pont pont",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Az „Összes kijelölt fájl megnyitása” tippjének elnyomása",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Amikor először nyomod meg az Entert úgy, hogy több fájl van kijelölve, a Cmdr megmutatja, melyik beállítással nyithatod meg mindet. Kapcsold ezt ki, hogy még egyszer lásd a tippet.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "buborék, értesítés, súgó, figyelmeztetés, több fájl, többszörös, tömeges, egyszerre, együtt, kijelölés",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "szerver, rögzítés, feloldás, hálózat, kötetválasztó, lista, tipp, buborék",
   "@settings.behavior.serversPinHintSeen.keywords": {

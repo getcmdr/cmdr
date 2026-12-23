@@ -108,3 +108,6 @@ settled wording into `terms.json` (and `decisions.md` when the reason is worth k
   `o que o Cmdr envia` and consent is `o seu ok`. Confirm the tone.
 - **A spreadsheet's sheet** (`aboutThis.verdict.given.sheetRows`, `ai.cloudConsent.askCmdr.item.contents`): `aba`, the
   everyday word, over Microsoft's `planilha`, which already names the file. Confirm.
+- **Several files on Enter** (`fileExplorer.openSelection.reason.*`): each reason heads one or many names, hence the
+  neutral `O que foi movido…`, `o que não é um arquivo comum…`, and `a abertura ainda pode acontecer`. No pile lookup.
+  Confirm they read naturally in a small toast.

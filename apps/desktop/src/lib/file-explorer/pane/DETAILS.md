@@ -139,7 +139,9 @@ suite:
   first part, OS default app). `opening-toast.ts`: the two-second "{file} is opening in {app}…" toast beside every
   OS-default-app launch. The app name is a LaunchServices lookup by EXTENSION (`default_app_name`), never by the file's
   URL, so a slow share can't delay it; the price is that a per-file Get Info "Open with" override isn't seen.
-  `default-app-open.ts`: the default-app open itself (§ "Opening a file in its default app").
+  `default-app-open.ts`: the default-app open itself (§ "Opening a file in its default app"). `selection-open.ts`: Enter
+  with several files selected (§ "Enter on a selection"); `selected-entries.ts` reads the rows, `closed-files.ts` words
+  what stayed closed, and `open-many-prompt.svelte.ts` holds the question before a big one.
 - `breadcrumb-bar.ts`: the displayed path plus the segment-click, context-menu, and volume-switch handlers. A Windows
   drive or share reads like Explorer's address bar, its whole path from the root (`C:\Windows`, the root alone as
   `C:\`), with the root as the first, clickable segment; every other volume reads relative to its mount point.
@@ -737,6 +739,25 @@ whole design:
   popup's Open follow the rules, so they say "app", not "default app"; an archive's right-click item names the rule's
   app when a rule covers the type (`FileMenuFacts::rule_app_name`), else keeps "Open in default app". Only the
   missing-app toast's button skips the rules, and it names the app it lands in (#1778).
+- **Enter on a selection (#2192)** goes through `selection-open.ts`, the KEY only: a double-click, the menu's Open, ⇧⏎,
+  ⌘↓, and `open_under_cursor` keep to one row. With `behavior.enterOpensSelection` off (the default) it's the ordinary
+  Enter, in the same tick. On, it opens every selected file through one `openSelection` call, and Rust groups them by
+  app (`apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Opening a selection").
+  - **It opens the selection only when Enter would hand the cursor's row and every selected row to an app**
+    (`activationOf`, then `goesToAnApp` for the looks a listing can't answer). A folder, an archive Enter browses or
+    asks about, or a file inside an archive (the viewer shows those) anywhere among them means Enter acts on the
+    cursor's row alone. One rule rather than "skip the folders": a half-opened selection looks like a bug.
+  - **The cursor's row needn't be selected**, as for F5 and F8: Insert and ⇧↓ leave the cursor one row past the last
+    selected one. The cursor on a folder or `..` still steps in.
+  - **Nothing is fetched.** A row `rowHasFileOnThisMac` rejects (a phone, a server) is left out and named; when no row
+    passes, Enter does its ordinary refusal or view on the cursor's row.
+  - **Above 20 files it asks** (`OpenManyDialog`, no default button, so a held Enter can't answer), and past 1,000 it
+    says so and opens nothing. It reads at most 1,000 rows, so a folder further down such a selection isn't seen. A
+    second Enter while one is opening is ignored.
+  - **What stayed closed is one persistent toast** on the "Opening…" toast's id: how many of how many, then each reason
+    with its first three names (`SelectionProblemsToastContent`).
+  - **The notice** (`behavior.enterOpensSelectionHintSeen`): the first Enter the setting WOULD have changed raises it,
+    after the ordinary open went out; a selection with a folder leaves it unspent. Toasts never take focus.
 - **❗ Nothing switches exhaustively over `VolumeKind`.** Every consumer is a positive-list comparison, so a new member
   compiles clean everywhere and silently falls out of each list. The five to walk when you add one:
   `pane/file-operations/clipboard-operations.ts` (the system-clipboard refusal — a missed kind puts an unusable scheme

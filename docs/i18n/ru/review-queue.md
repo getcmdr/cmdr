@@ -137,3 +137,7 @@ item once settled, and record the outcome in `terms.json` or `decisions.md`.
   (`Поиск`, `Выделить файлы`).
 - **Cloud AI consent notices** (`ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`): "the terms" is
   `то, что отправляет Cmdr` (`условия` reads legal), and "pls" is a plain `пожалуйста`. Confirm it sounds casual enough.
+- **Reasons above a file list** (`fileExplorer.openSelection.reason.notOnThisMac`,
+  `fileExplorer.openSelection.reason.noPlainPath`, `fileExplorer.openSelection.reason.timedOut`): a collective `это`
+  stands for the listed files, so the heading fits one or many (`Другие приложения не могут это открыть…`). Confirm it
+  reads naturally.
