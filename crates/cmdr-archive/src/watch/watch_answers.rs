@@ -114,7 +114,7 @@ fn deleting_the_folder_counts_as_deleting_the_archive() {
     let mut watched = Watched::new("archive-answers-root");
     let archive = watched.archive.clone();
 
-    std::fs::remove_dir_all(&watched.folders.watched).expect("delete the folder");
+    cmdr_fs::dir_read::remove_dir_all(&watched.folders.watched).expect("delete the folder");
 
     watched
         .heard

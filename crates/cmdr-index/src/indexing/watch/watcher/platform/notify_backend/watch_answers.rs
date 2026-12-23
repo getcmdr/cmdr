@@ -183,7 +183,7 @@ async fn a_tree_made_in_one_go_is_named_folder_by_folder_and_watched_to_its_bott
 async fn a_root_that_is_deleted_or_renamed_says_so() {
     let mut deleted = Watched::new("index-answers-root-deleted");
     let root = event_path(&deleted.folders.watched);
-    std::fs::remove_dir_all(&deleted.folders.watched).expect("delete the root");
+    cmdr_fs::dir_read::remove_dir_all(&deleted.folders.watched).expect("delete the root");
     let last = deleted
         .heard
         .next_where(|event| event.path == root && said(event) != Said::Modified);
