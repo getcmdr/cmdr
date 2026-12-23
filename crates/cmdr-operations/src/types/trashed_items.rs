@@ -115,3 +115,52 @@ impl MayBeDeletedItems {
         items.paths.truncate(Self::NAMED);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A synchronize run trashes in parts, and its ending has to say what all of them kept.
+    #[test]
+    fn two_parts_refusals_add_up_per_reason_with_the_strongest_first() {
+        use TrashRefusalKind::{InUse, NotPermitted, PastBinLimit};
+        let first = TrashRefusedItems::of([(PastBinLimit, 2), (InUse, 1)], vec!["/a".into()]).expect("a refusal");
+        let second = TrashRefusedItems::of([(InUse, 3), (NotPermitted, 1)], vec!["/b".into()]).expect("a refusal");
+
+        let both = first.and(second);
+
+        assert_eq!((both.item_count, both.reason), (7, NotPermitted));
+        let counts: Vec<_> = both
+            .by_reason
+            .iter()
+            .map(|group| (group.reason, group.item_count))
+            .collect();
+        assert_eq!(counts, [(NotPermitted, 1), (InUse, 4), (PastBinLimit, 2)]);
+        assert_eq!(both.finder_may_trash, ["/a", "/b"]);
+    }
+
+    #[test]
+    fn nothing_refused_is_no_refusal() {
+        assert_eq!(TrashRefusedItems::of([], Vec::new()), None);
+    }
+
+    #[test]
+    fn what_may_be_deleted_adds_up_and_names_only_the_first_few() {
+        let part = |names: &[&str]| {
+            let mut items = None;
+            for name in names {
+                MayBeDeletedItems::note(&mut items, (*name).to_string());
+            }
+            items
+        };
+        let mut all = None;
+        MayBeDeletedItems::add(&mut all, None);
+        assert_eq!(all, None);
+        MayBeDeletedItems::add(&mut all, part(&["/a", "/b", "/c"]));
+        MayBeDeletedItems::add(&mut all, part(&["/d", "/e", "/f", "/g"]));
+
+        let all = all.expect("some");
+        assert_eq!(all.item_count, 7);
+        assert_eq!(all.paths, ["/a", "/b", "/c", "/d", "/e"]);
+    }
+}
