@@ -15,7 +15,8 @@
 //!
 //! The answers:
 //!
-//! - **Skip**: the item stays where it is, counted as skipped. A move keeps its
+//! - **Skip**: the item stays where it is, counted as skipped and named in the
+//!   skip list (`skip_list.rs`). A move keeps its
 //!   source: the caller records it the way it records a conflict Skip, which is
 //!   what the source sweep spares.
 //! - **Skip with apply-to-all**: also latches
@@ -159,17 +160,23 @@ fn decided_without_asking(state: &WriteOperationState, item: &RefusedItem<'_>) -
             "refused name: skipping {}, nobody is there to ask",
             LogPrivate::path(&item.dest_path)
         );
-        state.skips.record(item.source_path.clone(), SkipCause::NameRefused);
-        return Some(RefusedNameAnswer::Skip);
+        return Some(skip(state, item));
     }
     if state.refused_names.skips_all() {
         log::info!(
             "refused name: skipping {} under an earlier \"Skip all\"",
             LogPrivate::path(&item.dest_path)
         );
-        return Some(RefusedNameAnswer::Skip);
+        return Some(skip(state, item));
     }
     None
+}
+
+/// Leaves `item` out, whoever or whatever decided it, named in the operation's
+/// skip list (`skip_list.rs`).
+fn skip(state: &WriteOperationState, item: &RefusedItem<'_>) -> RefusedNameAnswer {
+    state.skips.record(item.source_path.clone(), SkipCause::NameRefused);
+    RefusedNameAnswer::Skip
 }
 
 /// Arms the slot, THEN announces the wait, THEN emits: a surface can answer from
@@ -221,7 +228,7 @@ fn settle(
             if response.apply_to_all {
                 state.refused_names.latch_skip_all();
             }
-            RefusedNameAnswer::Skip
+            skip(state, item)
         }
         // No other answer can do anything with a name the destination won't
         // store (there's nothing to overwrite, and a free ` (1)` name is just as

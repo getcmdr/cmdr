@@ -1744,10 +1744,11 @@ M8a.
 - **The skip list** (`skip_list.rs`): each place that DECIDES a skip records it with a typed `SkipCause`: a clash that
   resolved to Skip (`conflict::resolve_conflict` and `transfer/volume/conflict.rs`'s wrapper, naming the destination's
   kind and size from facts the resolver already has; a compress's duplicate top name), `protected`, `locked`,
-  `sourceGone`, `nameRefused`. Capped at `SKIP_LIST_CAP` (100) named, counted past it.
-  `WriteSettledGuard:: reporting_skips` carries it on `write-settled` for a copy, a move, and a fresh compress; every
-  other operation's `skipped` is `None` (it keeps no list), ❌ never a wrong zero. A person's copy records too: the
-  field is additive (`null` on the wire when `None`; specta's unified mode can't express `skip_serializing_if`).
+  `sourceGone`, `nameRefused` (whether a person skipped it, their "Skip all" did, or nobody was there to ask). Capped at
+  `SKIP_LIST_CAP` (100) named, counted past it. `WriteSettledGuard:: reporting_skips` carries it on `write-settled` for
+  a copy, a move, and a fresh compress; every other operation's `skipped` is `None` (it keeps no list), ❌ never a wrong
+  zero. A person's copy records too: the field is additive (`null` on the wire when `None`; specta's unified mode can't
+  express `skip_serializing_if`).
 - **The leave-out hook**: `host::ProtectedEntries`, the app's sensitive rules (`operations_host::install` takes it from
   `lib.rs`, answered by `tools::hosted::content_gate`), two questions per entry, each answering the kinds of ground
   (`host::Grounds`: private, autostart, Cmdr's data): `sits_in` (where it sits) and `lands_in` (where it would land).
