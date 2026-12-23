@@ -85,6 +85,10 @@
 
     let detailsOpen = $state(false)
     let detailsElement: HTMLDetailsElement | undefined = $state()
+    /** The scroller: the whole screen, when it's taller than its pane. */
+    let paneElement: HTMLDivElement | undefined = $state()
+    /** One arrow press: about two lines of text. */
+    const LINE_PX = 40
 
     // Retry tracking (resets when component is destroyed/recreated on navigation)
     let retryCount = $state(0)
@@ -125,6 +129,30 @@
     $effect(() => {
         if (detailsOpen) detailsElement?.scrollIntoView({ block: 'nearest' })
     })
+
+    /**
+     * Scrolls on the keys that move the cursor in a list, which this screen has none of. Bare
+     * keys only: ⌘↑ still goes up a folder.
+     */
+    export function handleKeyDown(e: KeyboardEvent): boolean {
+        if (!paneElement || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false
+        const { scrollTop, scrollHeight, clientHeight } = paneElement
+        // A page keeps a line of the last one in sight.
+        const page = clientHeight - LINE_PX
+        const goals: Partial<Record<string, number>> = {
+            ArrowUp: scrollTop - LINE_PX,
+            ArrowDown: scrollTop + LINE_PX,
+            PageUp: scrollTop - page,
+            PageDown: scrollTop + page,
+            Home: 0,
+            End: scrollHeight,
+        }
+        const goal = goals[e.key]
+        if (goal === undefined) return false
+        e.preventDefault()
+        paneElement.scrollTop = Math.max(0, Math.min(goal, scrollHeight - clientHeight))
+        return true
+    }
 
     function handleRetry() {
         retryCount += 1
@@ -213,7 +241,7 @@
     })
 </script>
 
-<div class="error-pane" role={offersSignIn ? undefined : 'alert'} aria-live={offersSignIn ? undefined : 'assertive'}>
+<div class="error-pane" bind:this={paneElement} role={offersSignIn ? undefined : 'alert'} aria-live={offersSignIn ? undefined : 'assertive'}>
     <div class="content">
         <h2 class="title">
             {#if friendly.category === 'serious'}

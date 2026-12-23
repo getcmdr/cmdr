@@ -25,6 +25,8 @@ after the UI or the backend they talk to:
   edge flows that follow a moved root, place, or server.
 - `alt-views/`: the views that stand in for a listing (`ErrorPane`, `ListingStalledView`, `RemoteConnectView`,
   `VolumeUnreachableBanner`). `SearchResultsView` lives in `search-results/` with the snapshot pane's other parts.
+  `ErrorPane` scrolls when it's taller than the pane, and takes the bare arrow, Page, Home, and End keys for it
+  (`handleErrorScreenKeyDown` in the key router).
 - `connect/`: the dialers behind a remote wait (saved place, phone, SMB reconnect, share mount, live retry) and the one
   typed state `RemoteConnectView` renders.
 - `chrome/`: the location bar (`LocationBar.svelte` + `breadcrumb-bar.ts`), pane chrome keys, the status footer's rules

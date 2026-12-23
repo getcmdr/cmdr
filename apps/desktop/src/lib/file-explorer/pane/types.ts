@@ -465,6 +465,8 @@ export type PaneErrorState = 'listing-failed' | 'unreachable'
 export interface ErrorPaneAPI {
   /** Focuses Sign in, where a cancelled share-list sign-in leaves the pane; false when the screen offers none. */
   focusSignIn: () => Promise<boolean>
+  /** Scrolls the screen on a bare arrow, Page, Home, or End key; answers whether it took the key. */
+  handleKeyDown: (event: KeyboardEvent) => boolean
 }
 
 /** Typed interface for `RemoteConnectView`'s exported methods used by FilePane. */

@@ -36,6 +36,8 @@ export interface PaneKeyRouterDeps {
    * `share.back` and leaves every other key dead, ❌ never the hidden list's.
    */
   handleShareMountKeyDown: (event: KeyboardEvent) => boolean
+  /** The error screen's scroll keys: answers whether it took this one. False while none is up. */
+  handleErrorScreenKeyDown: (event: KeyboardEvent) => boolean
   getIsSearchResultsView: () => boolean
   getViewMode: () => ViewMode
   /** Whether the synthetic `..` row exists (no parent to go to without it). */
@@ -211,6 +213,7 @@ export function createPaneKeyRouter(deps: PaneKeyRouterDeps): PaneKeyRouter {
 
     // A mount running, its refusal, or its sign-in sheet replaced the share list's rows.
     if (deps.handleShareMountKeyDown(e)) return
+    if (deps.handleErrorScreenKeyDown(e)) return
 
     // Search-results pane: route Enter to the cursor row's activation, arrow keys
     // through the SearchResultsView's setCursorIndex. The view embeds FullList but

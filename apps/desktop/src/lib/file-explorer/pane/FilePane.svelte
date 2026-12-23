@@ -1957,6 +1957,7 @@
     const keyRouter = createPaneKeyRouter({
         getRenameActive: () => rename.active,
         handleShareMountKeyDown: (e) => shareList.mount.handleKeyDown(e),
+        handleErrorScreenKeyDown: (e) => errorPaneRef?.handleKeyDown(e) ?? false,
         getIsSearchResultsView: () => isSearchResultsView,
         getViewMode: () => viewMode,
         getHasParent: () => hasParent,

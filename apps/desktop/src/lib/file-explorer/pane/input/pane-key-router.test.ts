@@ -81,6 +81,7 @@ describe('createPaneKeyRouter', () => {
   let state: {
     renameActive: boolean
     shareMountHoldsKeys: boolean
+    errorScreenHoldsKeys: boolean
     isSearchResultsView: boolean
     viewMode: 'brief' | 'full'
     hasParent: boolean
@@ -97,6 +98,7 @@ describe('createPaneKeyRouter', () => {
     state = {
       renameActive: false,
       shareMountHoldsKeys: false,
+      errorScreenHoldsKeys: false,
       isSearchResultsView: false,
       viewMode: 'full',
       hasParent: true,
@@ -105,6 +107,7 @@ describe('createPaneKeyRouter', () => {
     deps = {
       getRenameActive: vi.fn(() => state.renameActive),
       handleShareMountKeyDown: vi.fn(() => state.shareMountHoldsKeys),
+      handleErrorScreenKeyDown: vi.fn(() => state.errorScreenHoldsKeys),
       getIsSearchResultsView: vi.fn(() => state.isSearchResultsView),
       getViewMode: vi.fn(() => state.viewMode),
       getHasParent: vi.fn(() => state.hasParent),
@@ -143,6 +146,14 @@ describe('createPaneKeyRouter', () => {
       router().handleKeyDown(e)
       expect(deps.handleShareMountKeyDown).toHaveBeenCalledWith(e)
       expect(deps.openEntry).not.toHaveBeenCalled()
+      expect(deps.handleFullModeKeys).not.toHaveBeenCalled()
+    })
+
+    it('lets the error screen scroll on its keys, and never moves the hidden list behind it', () => {
+      state.errorScreenHoldsKeys = true
+      const e = keyEvent({ key: 'ArrowDown' })
+      router().handleKeyDown(e)
+      expect(deps.handleErrorScreenKeyDown).toHaveBeenCalledWith(e)
       expect(deps.handleFullModeKeys).not.toHaveBeenCalled()
     })
 

@@ -345,3 +345,50 @@ describe('the technical details on a screen taller than its pane', () => {
     }
   })
 })
+
+describe('scrolling a screen taller than its pane from the keyboard', () => {
+  /** A mounted screen whose text is 900 px tall in a 600 px pane. */
+  async function mountTall(): Promise<{
+    pane: HTMLElement
+    press: (key: string, init?: KeyboardEventInit) => boolean
+  }> {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const props = { folderPath: '/Volumes/x/y', friendly: { ...base, category: 'transient', retryHint: true } }
+    const component = mount(ErrorPane, { target, props: props as never }) as unknown as ErrorPaneAPI
+    await tick()
+    const pane = target.querySelector<HTMLElement>('.error-pane')
+    if (!pane) throw new Error('no error screen')
+    Object.defineProperty(pane, 'scrollHeight', { value: 900 })
+    Object.defineProperty(pane, 'clientHeight', { value: 600 })
+    return {
+      pane,
+      press: (key, init) => component.handleKeyDown(new KeyboardEvent('keydown', { key, cancelable: true, ...init })),
+    }
+  }
+
+  it('goes down and back up by a line, a page, and to either end', async () => {
+    const { pane, press } = await mountTall()
+    expect(press('ArrowDown')).toBe(true)
+    const line = pane.scrollTop
+    expect(line).toBeGreaterThan(0)
+    press('ArrowUp')
+    expect(pane.scrollTop).toBe(0)
+    press('PageDown')
+    expect(pane.scrollTop).toBeGreaterThan(line)
+    press('Home')
+    expect(pane.scrollTop).toBe(0)
+    press('End')
+    expect(pane.scrollTop).toBe(300)
+    press('PageUp')
+    expect(pane.scrollTop).toBe(0)
+  })
+
+  it('leaves other keys, and an arrow with a modifier, to the pane (⌘↑ goes up a folder)', async () => {
+    const { pane, press } = await mountTall()
+    expect(press('Backspace')).toBe(false)
+    expect(press('ArrowDown', { metaKey: true })).toBe(false)
+    expect(press('ArrowDown', { shiftKey: true })).toBe(false)
+    expect(pane.scrollTop).toBe(0)
+  })
+})
