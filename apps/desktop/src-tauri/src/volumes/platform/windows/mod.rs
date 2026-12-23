@@ -350,6 +350,12 @@ pub(crate) fn smb_mounts() -> Option<Vec<(String, SmbMountInfo)>> {
     Some(Vec::new())
 }
 
+/// Nothing comes late: the mount table lists every share.
+pub(crate) fn once_late_shares_are_known(_pass: impl FnOnce() + Send + 'static) {}
+
+/// Every unmount has its own event, which takes the volume with it.
+pub(crate) fn let_go_if_unmounted(_mount_path: &str) {}
+
 /// Every volume root as `(mount point, source, fs type)`: a share's source is its UNC root,
 /// a local volume's its own root.
 pub(crate) fn mount_rows() -> Option<Vec<(String, String, String)>> {

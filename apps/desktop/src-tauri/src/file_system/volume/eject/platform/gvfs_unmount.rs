@@ -29,13 +29,17 @@ const GONE_CHECK_PAUSE: Duration = Duration::from_millis(250);
 /// `force` skips the look for holders and tells GVFS to do the same: for a share whose server is
 /// gone, where nobody holding it can save anything.
 pub(super) fn unmount(share_root: &str, force: bool) -> ToolOutcome {
-    unmount_with(
+    let outcome = unmount_with(
         force,
         || open_files::pids_under(crate::volumes::os_mount_path(share_root)).unwrap_or_default(),
         || run_gio(share_root, force),
         || crate::volumes::gvfs_shares::is_mounted(share_root),
         std::thread::sleep,
-    )
+    );
+    if outcome == ToolOutcome::Succeeded {
+        crate::volumes::gvfs_shares::note_unmounted(share_root);
+    }
+    outcome
 }
 
 /// [`unmount`] with everything it asks the OS as a parameter.

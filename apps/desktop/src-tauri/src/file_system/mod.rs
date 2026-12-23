@@ -232,7 +232,14 @@ fn register_discovered_volumes() {
             let Some(volume) = volume::mount_registration::volume_on_mount(&location.name, &location.path) else {
                 continue;
             };
-            get_volume_manager().register(&cmdr_fs::volume::VolumeId::from_unswept(&location.id), volume);
+            let volume_id = cmdr_fs::volume::VolumeId::from_unswept(&location.id);
+            // A share's direct session may be up before this sweep gets here, and `register` would
+            // put the slow mount back over it.
+            if location.category == crate::volumes::LocationCategory::Network {
+                get_volume_manager().register_if_absent(&volume_id, volume);
+            } else {
+                get_volume_manager().register(&volume_id, volume);
+            }
             log::debug!(
                 "  Registered volume: {} -> {}",
                 location.id,

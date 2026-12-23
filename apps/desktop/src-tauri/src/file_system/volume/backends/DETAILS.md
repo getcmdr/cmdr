@@ -46,6 +46,8 @@ SMB mounts are automatically upgraded to `SmbVolume` (direct smb2 connection) in
    present (no network activity, no macOS Local Network prompt). When mounts are present AND `network.directSmbConnection`
    is on (default `true`), it starts the browse — that's when the macOS prompt fires, once per app per data dir. Without
    this, dev profiles with auto-reconnected SMB shares would stay on the slow OS-mount path forever.
+   On Linux it runs once more when the GVFS shares are known (`volumes::once_late_shares_are_known`): startup can't
+   wait for that read (`volumes/platform/linux/DETAILS.md` § "Who may read the GVFS folder").
 
 2. **Mount detection** (`volumes/platform/lifecycle.rs::try_upgrade_smb_mount`): When FSEvents detects a new volume in `/Volumes/`
    and it's `smbfs`, spawns a background upgrade attempt, which holds the mDNS browse through `discover_server`.

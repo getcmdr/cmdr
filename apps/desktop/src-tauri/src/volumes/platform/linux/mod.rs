@@ -32,6 +32,7 @@ pub(crate) use cmdr_local::linux_mounts::{
 };
 pub(crate) use cmdr_local::space::get_volume_space as live_volume_space;
 pub(crate) use fs_type::{get_mount_point, is_network_fs_type, is_smb_fs_type};
+pub(crate) use gvfs_watcher::{let_go_if_unmounted, once_late_shares_are_known};
 pub(crate) use ids::volume_id_for_mount;
 pub(crate) use mounts::{mount_rows, registrable_mount_roots};
 pub(crate) use smb::{

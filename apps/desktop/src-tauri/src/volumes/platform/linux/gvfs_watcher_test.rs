@@ -318,3 +318,71 @@ async fn the_mount_tracker_and_its_daemon_are_heard_on_a_real_bus() {
         .expect("the signals end with the bus")
         .unwrap();
 }
+
+/// The shares `smb_mounts` answers with, by path.
+fn smb_mount_paths() -> Vec<String> {
+    let mounts = crate::volumes::smb_mounts().expect("the mount table is readable");
+    mounts.into_iter().map(|(path, _)| path).collect()
+}
+
+/// #2271: what the SMB paths ask for follows the watch.
+#[test]
+fn smb_mounts_lists_the_shares_the_watch_last_saw() {
+    let (dir, folder) = gvfs_dir("gvfs-smb-mounts");
+    let path = share_path(&folder, SHARE);
+    fs::create_dir(dir.join(SHARE)).unwrap();
+    assert!(!smb_mount_paths().contains(&path), "not read yet");
+
+    folder.take_stock();
+    assert!(smb_mount_paths().contains(&path));
+
+    fs::remove_dir(dir.join(SHARE)).unwrap();
+    folder.look();
+    assert!(!smb_mount_paths().contains(&path));
+}
+
+/// ❗ A frozen `gvfsd-fuse` holds the watch's read for good. Startup and a pane opening a folder
+/// both ask `smb_mounts`, and what startup does with every share runs once the daemon is back.
+#[test]
+fn a_gvfs_folder_that_never_answers_holds_up_nobody() {
+    use std::sync::mpsc;
+
+    static THAW: Mutex<Option<mpsc::Receiver<()>>> = Mutex::new(None);
+    let (thaw, frozen) = mpsc::channel();
+    *THAW.lock_ignore_poison() = Some(frozen);
+    let folder = Arc::new(ShareFolder {
+        dir: "/run/user/1000/gvfs".to_string(),
+        read: |dir| {
+            let frozen = THAW.lock_ignore_poison().take().expect("read once");
+            frozen.recv().expect("thawed");
+            Some(BTreeSet::from([format!("{dir}/{SHARE}")]))
+        },
+        known: Mutex::default(),
+    });
+    let path = share_path(&folder, SHARE);
+    let first_read = Arc::new(FirstRead::new());
+    let (ran, passes) = mpsc::channel();
+    let watch = std::thread::spawn({
+        let (folder, first_read) = (Arc::clone(&folder), Arc::clone(&first_read));
+        move || {
+            folder.take_stock();
+            first_read.done();
+        }
+    });
+
+    first_read.then(Box::new({
+        let ran = ran.clone();
+        move || ran.send(smb_mount_paths()).unwrap()
+    }));
+    assert!(!smb_mount_paths().contains(&path), "answered without waiting");
+    assert!(passes.try_recv().is_err(), "nothing to look at yet");
+
+    thaw.send(()).unwrap();
+    watch.join().unwrap();
+    assert!(
+        passes.recv().unwrap().contains(&path),
+        "the waiting pass sees the share"
+    );
+    first_read.then(Box::new(move || ran.send(Vec::new()).unwrap()));
+    assert!(passes.recv().is_ok(), "a pass that comes later runs at once");
+}
