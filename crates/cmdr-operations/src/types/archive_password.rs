@@ -12,6 +12,8 @@
 //! producer again from the plan, and every run needs it.
 
 use std::fmt;
+use std::fs::File;
+use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_archive::ArchiveIndex;
@@ -89,6 +91,27 @@ pub(crate) struct CompressSettings {
     pub(crate) remember_originals_on: Option<String>,
     /// What the finished archive may hold.
     pub(crate) read_limits: ReadLimits,
+    /// How a zip finds what a Mac keeps beside a file's bytes.
+    pub(crate) sidecars: SidecarReaders,
+}
+
+/// How a zip's producer reads the AppleDouble sidecar (tags, comments, resource forks) of an
+/// item on this computer: off the disk, or a test's own, since only a Mac's disk has any.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SidecarReaders {
+    /// Of a file being packed.
+    pub(crate) of_file: fn(&File) -> Option<Vec<u8>>,
+    /// Of the file or folder at a path.
+    pub(crate) at: fn(&Path) -> Option<Vec<u8>>,
+}
+
+impl Default for SidecarReaders {
+    fn default() -> Self {
+        Self {
+            of_file: cmdr_archive::mutator::local_file_sidecar,
+            at: cmdr_archive::mutator::local_folder_sidecar,
+        }
+    }
 }
 
 /// What an archive may hold for Cmdr to open it afterwards: the reader's own limits, or a
