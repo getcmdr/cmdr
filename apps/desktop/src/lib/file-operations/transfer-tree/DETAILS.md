@@ -177,7 +177,8 @@ also missed any keystroke without one (the MCP bridge sends none) and a layout t
   `row-format.test.ts` pins it. Each item is a standalone catalog phrase, so no key is a sentence fragment. No
   `aria-live`: the header readout speaks; a 5 Hz tree would talk over everything.
 - The bar: folders along the view's `axis` (`Files` or `Size` progress as its name), files by bytes, drawn only on rows
-  at work, without the shimmer (eight shimmering bars in a parallel SMB copy were busy).
+  at work, without the shimmer (eight shimmering bars in a parallel SMB copy were busy). It stops at 99% while the row
+  is at work (`../progress-readout.ts::shownFraction`, `../DETAILS.md` § "`TransferProgressReadout.svelte`").
 - The label middle-truncates (`useShortenMiddle`) and hovers its full relative path, rebuilt by `rowPaths` from the
   window's rows plus `ancestors`.
 
