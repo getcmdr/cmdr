@@ -16,12 +16,14 @@
 //! listed name".
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathArithmetic};
-use cmdr_fs::volume::Volume;
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, Namer, PathArithmetic};
+use cmdr_fs::volume::{Volume, VolumeError};
 
 use super::host::EngineHost;
 use super::mutation_error::MutationError;
+use super::state::WriteOperationState;
 use super::transfer::volume::label_of;
 use super::types::{TransferLeaves, WriteOperationError};
 use super::wire_paths::start_native_on;
@@ -145,6 +147,38 @@ fn landing_label(source: &AppPath, to: Namer) -> Option<String> {
         Some(name) => Some(String::from_utf8_lossy(&name.respelled_for(to).native_bytes()).into_owned()),
         None => label_of(source),
     }
+}
+
+/// Whether landing `name` in `dir`, a folder that was on `volume` before, would stand it beside an
+/// item that looks the same and that no path reaches (`out_of_reach.rs`). For a name deeper down
+/// than the ones a start refuses.
+pub(crate) async fn lands_beside_unreached(
+    state: &Arc<WriteOperationState>,
+    volume: &dyn Volume,
+    dir: &AppPath,
+    name: &AppName,
+) -> Result<bool, VolumeError> {
+    if !on_disk(volume) || name.wire().is_ascii() {
+        return Ok(false);
+    }
+    let (Ok(dir), Ok(name)) = (
+        start_native_on(volume, dir),
+        name.respelled_for(volume.namer()).to_native(),
+    ) else {
+        return Ok(false);
+    };
+    let asked = Arc::clone(state);
+    let holds = move || {
+        let holds = asked.out_of_reach.holds_name(&dir, &name);
+        holds.map_err(|error| VolumeError::from_io_at(&error, &dir))
+    };
+    let runtime = state.scope().host().runtime();
+    runtime.spawn_blocking(holds).await.unwrap_or_else(|error| {
+        Err(VolumeError::IoError {
+            message: format!("the name check didn't finish: {error}").into(),
+            raw_os_error: None,
+        })
+    })
 }
 
 fn on_disk(volume: &dyn Volume) -> bool {

@@ -7,8 +7,6 @@ use serde::{Deserialize, Serialize};
 /// mounted share or a USB stick can list two items under one name, and only one of the two opens
 /// (`crates/cmdr-operations/DETAILS.md` § "Two files under one listed name").
 ///
-/// A copy, move, or archive counts each of these as processed AND skipped; a delete counts neither.
-///
 /// ❗ The operation still completes, and everything else in it went. But what's here is often the
 /// only copy, so the frontend says it in a warning of its own, ❌ never as part of a count.
 /// Typed, never a sentence.
@@ -24,6 +22,9 @@ pub struct OutOfReach {
     /// How many of the folders a move was asked for are still in their old place because of
     /// either. The frontend counts none of them as moved.
     pub folders_kept: u32,
+    /// How many of the event's `files_skipped` (and so `files_processed`) are here. None of them
+    /// was at the destination already, which is what the skip wordings say.
+    pub skipped_files: usize,
 }
 
 /// One reason's items in an [`OutOfReach`].

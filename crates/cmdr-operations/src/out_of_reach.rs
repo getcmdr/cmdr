@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -29,6 +30,8 @@ const REMEMBERED: usize = 10_000;
 pub(crate) struct UnreachedItems {
     unreached: Mutex<Met>,
     names_taken: Mutex<Met>,
+    /// How many of the operation's skipped files these are ([`OutOfReach::skipped_files`]).
+    skipped_files: AtomicUsize,
     /// Per destination folder the operation landed a non-ASCII name in, what it listed when first
     /// asked: `None` where a listing can't mislead.
     listed: Mutex<HashMap<PathBuf, Option<Arc<ListedNames>>>>,
@@ -162,6 +165,36 @@ impl super::state::WriteOperationState {
         self.skips.record(source, SkipCause::NameTakenOutOfReach);
     }
 
+    /// Notes that `files` of what the operation counts as skipped are here, so no wording says they
+    /// were at the destination already.
+    pub(crate) fn note_out_of_reach_skips(&self, files: usize) {
+        self.out_of_reach.skipped_files.fetch_add(files, Ordering::Relaxed);
+    }
+
+    /// Counts `source`, a file skipped with a folder, when that folder is one whose name an item no
+    /// path reaches had taken.
+    pub(crate) fn count_if_left_out(&self, source: &Path) {
+        let left_out = {
+            let names_taken = self.out_of_reach.names_taken.lock_ignore_poison();
+            !names_taken.per_path.is_empty()
+                && (source.ancestors().skip(1)).any(|folder| {
+                    names_taken
+                        .per_path
+                        .contains_key(&super::wire_paths::engine_text(folder))
+                })
+        };
+        if left_out {
+            self.note_out_of_reach_skips(1);
+        }
+    }
+
+    /// [`Self::unreached_count`] for a completion that adds these items to its skipped files.
+    pub(crate) fn unreached_as_skipped(&self) -> usize {
+        let unreached = self.unreached_count();
+        self.note_out_of_reach_skips(unreached);
+        unreached
+    }
+
     /// How many items the operation has met so far that no path reaches.
     pub(crate) fn unreached_count(&self) -> usize {
         self.out_of_reach.unreached.lock_ignore_poison().count as usize
@@ -199,6 +232,7 @@ impl super::state::WriteOperationState {
             unreached: unreached.report(),
             names_taken: names_taken.report(),
             folders_kept: u32::try_from(folders_kept).unwrap_or(u32::MAX),
+            skipped_files: self.out_of_reach.skipped_files.load(Ordering::Relaxed),
         })
     }
 }

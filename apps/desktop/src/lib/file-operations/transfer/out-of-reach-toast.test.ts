@@ -21,7 +21,7 @@ function items(count: number): OutOfReachItems {
 }
 
 function left(parts: Partial<OutOfReach>): OutOfReach {
-  return { unreached: null, namesTaken: null, foldersKept: 0, ...parts }
+  return { unreached: null, namesTaken: null, foldersKept: 0, skippedFiles: 0, ...parts }
 }
 
 describe('the warning about items no path reaches', () => {
@@ -66,7 +66,7 @@ describe('the completion beside it', () => {
       filesSkipped: 1,
       fileCount: 0,
       folderCount: 1,
-      outOfReach: left({ unreached: items(1), foldersKept: 1 }),
+      outOfReach: left({ unreached: items(1), foldersKept: 1, skippedFiles: 1 }),
     }
     expect(composeTransferCompleteToast(move)).toBe('Move complete: moved 2 files.')
     expect(composeTransferCompleteToast({ ...move, folderCount: 3 })).toBe('Moved 2 folders.')
@@ -78,7 +78,7 @@ describe('the completion beside it', () => {
       operationType: 'copy',
       filesProcessed: 3,
       filesSkipped: 1,
-      outOfReach: left({ unreached: items(1) }),
+      outOfReach: left({ unreached: items(1), skippedFiles: 1 }),
     } as WriteCompleteEvent
     expect(doneTitle('copy', event)).toBe('Copied 2 files')
     expect(doneSkippedLine(event)).toBeNull()
