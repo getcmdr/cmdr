@@ -42,7 +42,7 @@ for archive-inner paths.
 ### Mount text is native
 
 The mount table, NSWorkspace's notifications, GVFS's folder, and the `LocationInfo` rows built from them carry a mount
-point as a `String` in the OS's own spelling. `mount_text::os_mount_path` is its one crossing to a `Path` (the
+point as a `String` in the OS's own spelling. `os_mount_path` (`crates/cmdr-fs/src/app_path/mount_text.rs`, re-exported here) is its one crossing to a `Path` (the
 registry's OS-event entry points, `mount_registration`, the eject chain, the startup sweep in `file_system/mod.rs`):
 named so the native reading stays greppable until discovery carries `PathBuf`s from where it reads them. ❌ Never app text: a stored favorite crosses through
 `Favorite::native_path` (`from_literal_store`, then `to_native`), wire text at `commands::wire_path::native`.
