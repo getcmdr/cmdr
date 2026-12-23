@@ -188,13 +188,13 @@ describe('getEntryAt', () => {
     // index means different rows to the window and to the cursor once a diff has
     // moved rows, and a path means the same row to both.
     const range = { start: 40, end: 42 }
-    expect(indexOfEntry('/dir/file2.txt', true, mockEntries, range)).toBe(42)
+    expect(indexOfEntry('/dir/file2.txt', true, mockEntries, range, 0)).toBe(42)
     expect(getEntryAt(42, true, '/parent', mockEntries, range)?.path).toBe('/dir/file2.txt')
-    expect(indexOfEntry('/dir/file1.txt', false, mockEntries, range)).toBe(40)
+    expect(indexOfEntry('/dir/file1.txt', false, mockEntries, range, 0)).toBe(40)
   })
 
   it('has no index for a path the window is not holding', () => {
-    expect(indexOfEntry('/dir/gone.txt', true, mockEntries, { start: 0, end: 2 })).toBeUndefined()
+    expect(indexOfEntry('/dir/gone.txt', true, mockEntries, { start: 0, end: 2 }, 0)).toBeUndefined()
   })
 
   it('handles cached range that does not start at 0', () => {

@@ -219,13 +219,19 @@ export function getEntryAt(
  * cursor is reconciled against every diff the moment it lands, so an index that
  * means one row to the cursor can mean another to the window; a path means the
  * same row to both.
+ *
+ * Two rows can share a path (`createRowKeys`); then `cursorIndex` picks its own row, so a
+ * chained rename steps on from the row it's on.
  */
 export function indexOfEntry(
   path: string,
   hasParent: boolean,
   cachedEntries: FileEntry[],
   cachedRange: { start: number; end: number },
+  cursorIndex: number,
 ): number | undefined {
+  const atCursor = cursorIndex - (hasParent ? 1 : 0) - cachedRange.start
+  if (atCursor >= 0 && cachedEntries[atCursor]?.path === path) return cursorIndex
   const found = cachedEntries.findIndex((entry) => entry.path === path)
   if (found === -1) return undefined
   return cachedRange.start + found + (hasParent ? 1 : 0)

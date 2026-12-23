@@ -43,8 +43,8 @@ Full details (save flow, validation tiers, cursor tracking, decisions): `DETAILS
   too. `DETAILS.md` § Ending a rename session.
 - **The field sits beside the listbox, ❌ never in the row** (`nested-interactive`), over the row's empty slot.
   `FilePane.handlePaneClick` and `isFileListBackgroundClick` skip `.rename-input`, or a click kills the rename.
-- **The editor mounts BY PATH** (`shouldMountRenameEditor`), so it follows its file through a watcher diff; only a diff
-  removing that file cancels (`listing-diff-sync`).
+- **The editor mounts BY PATH** (`renameEditorRow`), so it follows its file through a watcher diff; only a diff removing
+  that file cancels (`listing-diff-sync`).
 - **An open editor is the soft dialog `rename`** (`rename-editor-presence.ts`), synchronously, ❌ never from an effect.
   `DETAILS.md` § The editor as a state.
 - **Double-click opens, never renames**: the click-to-rename timer cancels on it.

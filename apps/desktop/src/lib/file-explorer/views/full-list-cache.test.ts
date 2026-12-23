@@ -169,7 +169,7 @@ describe('syncToProps', () => {
     // Still painted, but not actionable: index 1 means a different file now.
     expect(cache.entries.map((e) => e.name)).toEqual(['a.txt', 'b.txt'])
     expect(cache.getEntryAt(1)).toBeUndefined()
-    expect(cache.indexOfEntry('/dir/a.txt')).toBeUndefined()
+    expect(cache.indexOfEntry('/dir/a.txt', 0)).toBeUndefined()
     expect(cache.getEntryAt(0)?.name).toBe('..')
 
     utils.fetchVisibleRange.mockResolvedValueOnce({ entries: [entry('new.txt')], range: { start: 0, end: 1 } })
@@ -432,8 +432,8 @@ describe('indexOfEntry', () => {
     await cache.fetch({ startIndex: 0, endIndex: 10 })
 
     const row = cache.getEntryAt(2)
-    expect(cache.indexOfEntry(row?.path ?? '')).toBe(2)
-    expect(cache.indexOfEntry('/dir/not-loaded.txt')).toBeUndefined()
+    expect(cache.indexOfEntry(row?.path ?? '', 0)).toBe(2)
+    expect(cache.indexOfEntry('/dir/not-loaded.txt', 0)).toBeUndefined()
   })
 })
 

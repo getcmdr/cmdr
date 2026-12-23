@@ -26,7 +26,7 @@
     import TagDots from '../selection/TagDots.svelte'
     import InlineRenameEditor from '../rename/InlineRenameEditor.svelte'
     import RenameOverlay from '../rename/RenameOverlay.svelte'
-    import { shouldMountRenameEditor } from '../rename/rename-mount'
+    import { renameEditorRow } from '../rename/rename-mount'
     import {
         getImageIndexBadge,
         getFolderCoverageBadge,
@@ -316,6 +316,16 @@
     let listboxElement: HTMLDivElement | undefined = $state()
     /** The renamed row's empty name slot, which `RenameOverlay` lays the field over. */
     let renameSlot = $state<HTMLElement | null>(null)
+    /** The row whose name the rename field is editing. */
+    const renamingRow = $derived(
+        renameState?.active === true
+            ? renameEditorRow(
+                  renameState.target,
+                  visibleColumns.flatMap((column) => column.files),
+                  cursorIndex,
+              )
+            : undefined,
+    )
 
     function holdRenameSlot(node: HTMLElement) {
         renameSlot = node
@@ -438,7 +448,7 @@
 
     /** The UI index of a loaded row, or `undefined` when it isn't in the window. */
     export function indexOfEntry(path: string): number | undefined {
-        return indexOfEntryUtil(path, hasParent, actionableEntries(), cachedRange)
+        return indexOfEntryUtil(path, hasParent, actionableEntries(), cachedRange, cursorIndex)
     }
 
     /** Updates index size fields on cached directory entries AND on the ".." row. */
@@ -1271,7 +1281,7 @@
                                     {imageIndexBadge}
                                     dimmed={rowIsHiddenDimmed}
                                 />
-                                {#if renameState?.active && shouldMountRenameEditor(renameState.target, { path: file.path })}
+                                {#if globalIndex === renamingRow}
                                     <!-- The field itself is laid over this slot from beside the listbox. -->
                                     <span class="rename-slot" use:holdRenameSlot></span>
                                 {:else}
