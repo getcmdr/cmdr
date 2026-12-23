@@ -17,6 +17,7 @@ use crate::event_sinks::{CollectorEventSink, SinkDecorator};
 use crate::host::{Grounds, OperationEventSink, ProtectedEntries};
 use crate::state::OperationIntent;
 use crate::testing::TestOperations;
+use crate::transfer::conflict_responder_test_support::ConflictResponderSink;
 use crate::types::ConflictResolution;
 
 const POLICIES: [ConflictResolution; 6] = [
@@ -417,16 +418,19 @@ async fn a_folder_never_goes_through_a_link_that_was_there() {
 }
 
 /// Rule 5, and an extract beside this one: a link lands in a folder's place after the walk
-/// looked and before it makes the folder. The folder's create says "already there", which
-/// used to be all the walk needed to go in.
+/// looked and before it makes the folder, whether it saw nothing there or a real folder. The
+/// folder's create says "already there", which used to be all the walk needed to go in.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_link_that_turns_up_where_a_folder_goes_is_not_entered() {
     let items = [LinkItem::Dir("d/x"), LinkItem::File("d/x/file", b"evil")];
     for format in LinksFormat::ALL {
-        for source in ["d", "d/x"] {
+        for (source, was_a_folder) in [("d", false), ("d/x", false), ("d", true), ("d/x", true)] {
             let scene = scene(format, &items);
             std::fs::create_dir(scene.out("d")).expect("mkdir");
             let at = if source == "d" { "d/x" } else { "x" };
+            if was_a_folder {
+                std::fs::create_dir(scene.out(at)).expect("mkdir");
+            }
             let around = scene.around();
             let dest = Arc::new(racing::PlantsALink {
                 inner: scene.disk(),
@@ -436,7 +440,11 @@ async fn a_link_that_turns_up_where_a_folder_goes_is_not_entered() {
             });
             let ran = scene.copy(&[source], dest, ConflictResolution::Overwrite).await;
             assert!(ran.result.is_err(), "{format:?}: it says it couldn't");
-            assert_eq!(scene.around(), around, "{format:?} {source}");
+            assert_eq!(
+                scene.around(),
+                around,
+                "{format:?} {source}, a folder before: {was_a_folder}"
+            );
         }
     }
 }
@@ -470,6 +478,8 @@ mod racing {
             path: &'a AppPath,
         ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
             if path.wire() == self.at {
+                // An empty folder that was there makes way for it.
+                let _ = std::fs::remove_dir(&self.link);
                 cmdr_fs::testing::symlink(&self.target, &self.link).expect("plant the link");
             }
             self.inner.create_directory(path)
@@ -497,6 +507,7 @@ async fn a_folder_that_became_a_link_gets_no_link_and_no_date() {
                 std::fs::rename(&folder, folder.with_file_name("moved")).expect("move it away");
                 cmdr_fs::testing::symlink(&outside, &folder).expect("link");
             }),
+            after: 1,
             swapped: AtomicUsize::new(0),
         });
         let ran = scene
@@ -517,10 +528,11 @@ mod swapping {
     use std::future::Future;
     use std::pin::Pin;
 
-    /// A disk on which somebody runs `swap` once the first file is written.
+    /// A disk on which somebody runs `swap` right after file number `after` is written.
     pub(super) struct SwapsAFolder {
         pub(super) inner: Arc<LocalVolume>,
         pub(super) swap: Box<dyn Fn() + Send + Sync>,
+        pub(super) after: usize,
         pub(super) swapped: AtomicUsize,
     }
 
@@ -541,7 +553,7 @@ mod swapping {
         ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
             Box::pin(async move {
                 let written = self.inner.write_from_stream(dest, mode, length, stream, on_progress).await;
-                if self.swapped.fetch_add(1, Ordering::Relaxed) == 0 {
+                if self.swapped.fetch_add(1, Ordering::Relaxed) + 1 == self.after {
                     (self.swap)();
                 }
                 written
@@ -744,6 +756,108 @@ async fn an_agents_copy_makes_no_links() {
                 sources.len() as u64,
                 "{format:?} {sources:?}: each is named"
             );
+        }
+    }
+}
+
+/// What an earlier archive left at the very name picked now, a link to a folder or to a file:
+/// no folder, file, or batch of files goes through it, whatever the answer.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_picked_by_itself_goes_through_a_link_that_was_there() {
+    let items = [
+        LinkItem::File("x/file", b"evil"),
+        LinkItem::File("x/sub/file", b"evil"),
+        LinkItem::File("y", b"evil"),
+        LinkItem::File("z", b"evil"),
+        LinkItem::Link("x/link", b"evil"),
+    ];
+    let mut runs = tokio::task::JoinSet::new();
+    for format in LinksFormat::ALL {
+        for policy in POLICIES {
+            for sources in [
+                &["x"][..],
+                &["y"],
+                &["x/sub", "y", "z", "x", "x/file"],
+                &["x/file", "x/link"],
+            ] {
+                for disk in [0, 1] {
+                    let items = items.clone();
+                    runs.spawn(async move {
+                        let scene = scene(format, &items);
+                        let outside = scene.dir.join("outside");
+                        for (name, target) in [
+                            ("X", outside.clone()),
+                            ("x", outside.clone()),
+                            ("y", outside.join("file")),
+                            ("Z", outside.join("new")),
+                            ("sub", outside.join("sub")),
+                            ("file", outside.join("sub/file")),
+                            ("link", outside.join("new")),
+                        ] {
+                            if disk == 1 && name == "X" {
+                                continue;
+                            }
+                            cmdr_fs::testing::symlink(target, scene.out(name)).expect("link");
+                        }
+                        let around = scene.around();
+                        for round in 0..2 {
+                            let dest = Arc::clone(&disks(&scene)[disk].1);
+                            let ran = scene.copy(sources, dest, policy).await;
+                            let what = format!("{format:?}, {policy:?}, {sources:?}, disk {disk}, round {round}");
+                            assert_eq!(scene.around(), around, "{what}: {:?}", ran.result);
+                        }
+                    });
+                }
+            }
+        }
+    }
+    runs.join_all().await;
+}
+
+/// Rules 2 and 4 again once a person has answered, however long they took: the folder a link goes
+/// into became a link while they were asked, or the name itself became a folder. Either way what's
+/// there stays as it is, and nothing lands outside.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_changed_while_a_person_was_asked_is_looked_at_again() {
+    for format in LinksFormat::ALL {
+        for the_name_itself in [false, true] {
+            let scene = scene(format, &[LinkItem::Link("d/x", b"evil")]);
+            std::fs::create_dir(scene.out("d")).expect("mkdir");
+            std::fs::write(scene.out("d/x"), "mine").expect("write");
+            let around = scene.around();
+            let engine = TestOperations::new();
+            let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+            let (folder, outside) = (scene.out("d"), scene.dir.join("outside"));
+            let change = move || {
+                if the_name_itself {
+                    std::fs::remove_file(folder.join("x")).expect("the file");
+                    std::fs::create_dir(folder.join("x")).expect("a folder");
+                    std::fs::write(folder.join("x/mine"), "mine").expect("write");
+                } else {
+                    std::fs::rename(&folder, folder.with_file_name("moved")).expect("move it away");
+                    cmdr_fs::testing::symlink(&outside, &folder).expect("link");
+                }
+            };
+            let events =
+                Arc::new(ConflictResponderSink::new(&state, ConflictResolution::Overwrite, false).on_prompt(change));
+            let _ = scene
+                .copy_with(
+                    &["d"],
+                    scene.disk(),
+                    ConflictResolution::Stop,
+                    &state,
+                    Arc::clone(&events) as _,
+                )
+                .await;
+            let what = format!("{format:?}, the name itself: {the_name_itself}");
+            assert_eq!(
+                events.inner.conflicts.lock_ignore_poison().len(),
+                1,
+                "{what}: it was asked"
+            );
+            assert_eq!(scene.around(), around, "{what}");
+            let kept = if the_name_itself { "d/x/mine" } else { "moved/x" };
+            assert_eq!(std::fs::read(scene.out(kept)).expect("still there"), b"mine", "{what}");
         }
     }
 }
