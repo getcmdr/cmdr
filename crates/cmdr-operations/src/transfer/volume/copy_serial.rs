@@ -28,8 +28,8 @@ use super::super::super::ledger::WrittenFile;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{VolumeCopyConfig, WriteOperationPhase, WriteOperationType};
 use super::super::transfer_driver::{
-    DriverConfig, LeafProgressLedger, PostLoopIntent, SourceVerdict, TransferContext, TransferFut, TransferOutcome,
-    drive_transfer_serial_async, emit_source_outcome,
+    DriverConfig, LeafProgressLedger, PostLoopIntent, SourceLeaves, SourceVerdict, TransferContext, TransferFut,
+    TransferOutcome, drive_transfer_serial_async, emit_source_outcome,
 };
 use super::super::transfer_probe::{DriverPhase, OperationProbe, TaskRole, TaskRow};
 use super::copy::CopyCells;
@@ -66,8 +66,7 @@ pub(super) struct SerialCopy<'a> {
     pub(super) unknown_length_files: Vec<(AppPathBuf, usize)>,
     /// What the bulk pre-skip pass already credited, so the driver's prelude
     /// emits one progress event rather than replaying them one by one.
-    pub(super) bulk_skip_files: usize,
-    pub(super) bulk_skip_bytes: u64,
+    pub(super) bulk_skipped: SourceLeaves,
     pub(super) pre_skip_paths: &'a HashSet<AppPathBuf>,
     /// Taken by value: the driver hands it to its closures as an `Arc` and the
     /// caller never reads it again.
@@ -82,7 +81,10 @@ pub(super) struct SerialCopy<'a> {
 
 /// What the driver leaves for the caller's post-loop bookkeeping.
 pub(super) struct SerialOutcome {
+    /// The files bar's counter, a skipped folder's files and all.
     pub(super) files_done: usize,
+    /// What the terminal event reports (`LeafProgressLedger::files_processed`).
+    pub(super) files_processed: usize,
     pub(super) bytes_done: u64,
     pub(super) files_skipped: usize,
     pub(super) bytes_skipped: u64,
@@ -105,8 +107,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         total_files,
         total_bytes,
         unknown_length_files,
-        bulk_skip_files,
-        bulk_skip_bytes,
+        bulk_skipped,
         pre_skip_paths,
         mut source_hints,
         progress_interval,
@@ -130,8 +131,8 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     // completion reports: the driver's `files_done` counts top-level sources,
     // but the bar's denominator is the preflight LEAF count, so
     // `LeafProgress::complete` bumps this once per inner file and a top-level
-    // skip once (`DriverConfig::skip_ledger`).
-    let leaf_files_done = Arc::new(AtomicUsize::new(bulk_skip_files));
+    // skip by the files the scan counted for it (`DriverConfig::skip_ledger`).
+    let leaf_files_done = Arc::new(AtomicUsize::new(bulk_skipped.files));
     // ONE ledger for the whole copy, so the leaves a folder streams at once
     // each hold their own share of the in-flight byte total. The driver keeps
     // its own running `bytes_done` across sources (it counts the skipped ones
@@ -147,6 +148,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         progress_interval,
     );
     leaf_ledger.expect_unknown_length_files(unknown_length_files);
+    leaf_ledger.note_skipped_up_front(pre_skip_paths.len(), bulk_skipped.files);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Copy,
@@ -204,8 +206,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         dest_path,
         total_files,
         total_bytes,
-        bulk_skip_files,
-        bulk_skip_bytes,
+        bulk_skipped,
         pre_skip_paths,
         &driver_config,
         super::landing::top_level_precheck(state, &dest_volume, op_probe.clone(), super::landing::NewName::Respell),
@@ -531,7 +532,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             // with no bytes and no way to land as itself.
                             if !source_is_dir && created.files.lock_ignore_poison().is_empty() && has_no_content(&e) {
                                 return Ok(TransferOutcome::Skipped {
-                                    bytes_accounted: source_size.unwrap_or(0),
+                                    leaves: SourceHint::leaves_of(hint),
                                     reason: Some(SkipReason::NoContent),
                                 });
                             }
@@ -547,7 +548,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                         let dirs = std::mem::take(&mut *created.dirs.lock_ignore_poison());
                                         created_dirs.lock_ignore_poison().extend(dirs);
                                         return Ok(TransferOutcome::Skipped {
-                                            bytes_accounted: source_size.unwrap_or(0),
+                                            leaves: SourceHint::leaves_of(hint),
                                             reason: Some(SkipReason::NameRefused),
                                         });
                                     }
@@ -630,6 +631,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
 
     // The ledger's count, ❌ never `outcome.files_done` (top-level sources).
     let files_done = leaf_files_done.load(Ordering::Relaxed);
+    let files_processed = leaf_ledger.files_processed();
     let bytes_done = outcome.bytes_done;
     let files_skipped = outcome.files_skipped;
     let bytes_skipped = outcome.bytes_skipped;
@@ -647,6 +649,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
 
     SerialOutcome {
         files_done,
+        files_processed,
         bytes_done,
         files_skipped,
         bytes_skipped,

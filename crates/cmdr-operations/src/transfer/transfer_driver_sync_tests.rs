@@ -22,7 +22,7 @@ use super::super::super::state::OperationIntent;
 use super::super::super::test_support::park_holds_at;
 use super::super::super::types::{WriteOperationError, WriteOperationType};
 use super::test_support::{CallLog, copy_config, make_state, paths};
-use super::{PostLoopIntent, TransferContext, TransferOutcome, drive_transfer_serial_sync};
+use super::{PostLoopIntent, SourceLeaves, TransferContext, TransferOutcome, drive_transfer_serial_sync};
 use crate::testing::TestOperations;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_operation_log::types::OperationId;
@@ -262,7 +262,7 @@ fn sync_driver_skipped_outcome_bumps_counters_and_emits_progress() {
         |ctx| {
             if ctx.source_path == Path::new("/a") {
                 Ok(TransferOutcome::Skipped {
-                    bytes_accounted: 100,
+                    leaves: SourceLeaves::one(100),
                     reason: None,
                 })
             } else {
@@ -358,7 +358,7 @@ fn sync_driver_tracks_files_skipped_across_bulk_and_per_iter() {
         |ctx| {
             if ctx.source_path == Path::new("/per-iter") {
                 Ok(TransferOutcome::Skipped {
-                    bytes_accounted: 50,
+                    leaves: SourceLeaves::one(50),
                     reason: None,
                 })
             } else {

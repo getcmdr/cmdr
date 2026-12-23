@@ -30,8 +30,9 @@ use super::super::super::types::{
     WriteOperationError, WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteSourceItemDoneEvent,
 };
 use super::super::transfer_driver::{
-    ConflictDecision, ConflictDecisionInput, DriverConfig, PostLoopIntent, ResolveFut, SourceVerdict, TransferContext,
-    TransferFut, TransferOutcome, build_pre_skip_set, drive_transfer_serial_async, emit_source_outcome,
+    ConflictDecision, ConflictDecisionInput, DriverConfig, PostLoopIntent, ResolveFut, SourceLeaves, SourceVerdict,
+    TransferContext, TransferFut, TransferOutcome, build_pre_skip_set, drive_transfer_serial_async,
+    emit_source_outcome,
 };
 use super::super::volume_outage::{OutageFailure, through_outages};
 use super::conflict::resolve_volume_conflict;
@@ -508,8 +509,10 @@ pub async fn move_within_same_volume_with_progress(
     );
     // A rename moves no bytes (`total_bytes == 0`), so bulk-skipped sources
     // credit 0 bytes too — only the file counter tracks progress on this path.
-    let bulk_skip_files = pre_skip_paths.len();
-    let bulk_skip_bytes = 0u64;
+    let bulk_skipped = SourceLeaves {
+        files: pre_skip_paths.len(),
+        bytes: 0,
+    };
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Move,
@@ -542,8 +545,7 @@ pub async fn move_within_same_volume_with_progress(
             dest_app,
             total_files,
             total_bytes,
-            bulk_skip_files,
-            bulk_skip_bytes,
+            bulk_skipped,
             &pre_skip_paths,
             &driver_config,
             // A same-volume move keeps the entry it moves, name and all.
@@ -612,7 +614,9 @@ pub async fn move_within_same_volume_with_progress(
                                 // A rename moves no bytes (the byte axis stays at 0),
                                 // so a skip credits 0 bytes — the file counter alone
                                 // tracks progress on this path.
-                                ConflictDecision::Skip { bytes_accounted: 0 }
+                                ConflictDecision::Skip {
+                                    leaves: SourceLeaves::one(0),
+                                }
                             }
                             Some(rc) => {
                                 // Same-volume move replaces by renaming the SOURCE
@@ -786,7 +790,7 @@ pub async fn move_within_same_volume_with_progress(
                             // seen a folder born after its look. Skipped as the clash it is.
                             super::conflict::note_folder_clash_skip(&state, &source_app);
                             return Ok(TransferOutcome::Skipped {
-                                bytes_accounted: 0,
+                                leaves: SourceLeaves::one(0),
                                 reason: None,
                             });
                         }

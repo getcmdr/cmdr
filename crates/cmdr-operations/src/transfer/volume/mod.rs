@@ -239,6 +239,10 @@ mod failure_side_tests;
 #[cfg(test)]
 mod refused_name_tests;
 
+/// A top-level folder skipped whole still fills both progress bars.
+#[cfg(test)]
+mod skipped_folder_progress_tests;
+
 /// A name the destination's RULES refuse is refused before any write.
 #[cfg(test)]
 mod refused_class_tests;

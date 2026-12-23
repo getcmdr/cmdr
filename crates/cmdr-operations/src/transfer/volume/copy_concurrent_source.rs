@@ -25,7 +25,7 @@ use super::copy_concurrent_task::CopyTask;
 use super::landing::{DestFolder, Landing, NewName, landing_at};
 use super::listed_name::{TopLevel, label_of, top_level};
 use super::merge_ctx::MergeProbe;
-use super::preflight::SourceFileFacts;
+use super::preflight::{SourceFileFacts, SourceHint};
 use super::strategy::{Replaces, resolve_source_is_directory};
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_volume_error};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -369,16 +369,16 @@ impl ConcurrentCopy<'_> {
     /// destination refused and the person skipped (`copy_concurrent.rs`).
     pub(super) fn account_skipped_file(&self, source_path: &AppPath, reason: Option<SkipReason>) {
         self.skipped_whole(source_path, reason);
-        let hint_size = self.source_hints.get(source_path).and_then(|h| h.size).unwrap_or(0);
+        let leaves = SourceHint::leaves_of(self.source_hints.get(source_path).copied());
         // Through the ledger, which bumps `files_done` too: the tasks already in
         // the window report into it from other threads, and only its ordered
         // emit keeps this tick from landing behind theirs.
-        let snapshot = self.leaf_ledger.credit_skipped_source(hint_size);
+        let snapshot = self.leaf_ledger.credit_skipped_source(leaves);
         self.files_skipped_atomic.fetch_add(1, Ordering::Relaxed);
-        self.bytes_skipped_atomic.fetch_add(hint_size, Ordering::Relaxed);
+        self.bytes_skipped_atomic.fetch_add(leaves.bytes, Ordering::Relaxed);
 
         let mut last = self.last_progress_mutex.lock_ignore_poison();
-        if crate::rt::since(*last) >= self.progress_interval {
+        if self.leaf_ledger.fills_the_bars(leaves, &snapshot) || crate::rt::since(*last) >= self.progress_interval {
             *last = crate::rt::now();
             drop(last);
             self.leaf_ledger.emit(label_of(source_path), snapshot);

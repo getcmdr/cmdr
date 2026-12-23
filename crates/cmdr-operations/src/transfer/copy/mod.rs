@@ -34,7 +34,7 @@ use super::super::types::{
 use super::super::unique_name::{create_unique_dir, next_available_name};
 use super::super::validation::{lands_on_itself, validate_file_sizes_for_filesystem};
 use super::named_destination::Landings;
-use super::transfer_driver::{DriverConfig, PostLoopIntent, TransferOutcome, drive_transfer_serial_sync};
+use super::transfer_driver::{DriverConfig, PostLoopIntent, SourceLeaves, TransferOutcome, drive_transfer_serial_sync};
 
 mod dest_chain;
 mod folder_metadata;
@@ -587,7 +587,7 @@ pub(crate) fn copy_files_with_progress_inner(
             Ok(match landed {
                 FileVerdict::CarriedOut => TransferOutcome::Transferred { bytes: bytes_delta },
                 FileVerdict::Skipped => TransferOutcome::Skipped {
-                    bytes_accounted: bytes_delta,
+                    leaves: SourceLeaves::one(bytes_delta),
                     // The closure reported its own verdict above.
                     reason: None,
                 },

@@ -265,6 +265,23 @@ pub(super) struct TransferContext<'a, P: ?Sized = Path> {
     pub total_bytes: u64,
 }
 
+/// What one top-level source counts for in the operation's totals: what a skip of the whole
+/// source credits the bars, so both still reach their ends. A folder is every file the scan
+/// found under it, ❌ never one file and no bytes (#2248). The number of items REPORTED as
+/// skipped stays one per source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct SourceLeaves {
+    pub files: usize,
+    pub bytes: u64,
+}
+
+impl SourceLeaves {
+    /// One file, or one whole item where the operation counts items (a same-volume rename).
+    pub(super) const fn one(bytes: u64) -> Self {
+        Self { files: 1, bytes }
+    }
+}
+
 /// What the closure returns for a single per-source iteration.
 ///
 /// Outcomes drive the driver's progress accounting and post-loop intent.
@@ -273,12 +290,11 @@ pub(super) enum TransferOutcome {
     /// Source transferred successfully; `bytes` were written.
     Transferred { bytes: u64 },
     /// Source was skipped by closure-side logic (mid-flight conflict resolved
-    /// as Skip, same-inode self-copy detected, etc.). The driver bumps
-    /// `files_done` and adds `bytes_accounted` to `bytes_done` so the progress
-    /// bar reflects the skip immediately. `reason` is the typed one the
+    /// as Skip, same-inode self-copy detected, etc.). The driver credits
+    /// `leaves` to both bars so they reflect the skip immediately. `reason` is the typed one the
     /// source's `source_item_done` carries, where the closure knows it.
     Skipped {
-        bytes_accounted: u64,
+        leaves: SourceLeaves,
         reason: Option<SkipReason>,
     },
 }
@@ -529,14 +545,12 @@ pub(super) struct ConflictDecisionInput<'a> {
 /// Conflict-resolution outcome the resolver hands back to the driver.
 #[derive(Debug)]
 pub(super) enum ConflictDecision {
-    /// Skip this source. Driver bumps counters via skip accounting (both
-    /// `files_done += 1` and `bytes_done += bytes_accounted`) and continues.
-    /// The `transfer_one` closure is NOT invoked. `bytes_accounted` is the
-    /// source's byte size from the caller's pre-flight scan (volume copy
-    /// looks it up in `source_hints`; volume move has no scan and passes 0).
-    /// Without it, the size progress bar would stay at 0 % while the file
-    /// counter moved forward on Skip-All operations.
-    Skip { bytes_accounted: u64 },
+    /// Skip this source. Driver credits `leaves` to both bars via skip
+    /// accounting and continues. The `transfer_one` closure is NOT invoked.
+    /// `leaves` is what the caller's pre-flight scan counted for the source
+    /// (`source_hints`); a same-volume move has no scan and counts items.
+    /// Without it, the bars would end short of their totals.
+    Skip { leaves: SourceLeaves },
     /// Proceed with the given (possibly rewritten) destination path. Driver
     /// calls `transfer_one` with `dest_path = Some(this)`.
     ///

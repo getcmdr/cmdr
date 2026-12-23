@@ -43,7 +43,7 @@ use super::super::dest_name_index::DestNameIndex;
 use super::super::transfer_driver::{LeafProgressLedger, build_pre_skip_set};
 use super::super::volume_outage::through_outages;
 use super::link_carry::LinkCarry;
-use super::preflight::{scan_volume_sources, sources_in_tree_order};
+use super::preflight::{SourceHint, scan_volume_sources, sources_in_tree_order};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{DirectoryCreation, SpaceInfo, Volume, VolumeError};
@@ -838,6 +838,8 @@ pub async fn copy_volumes_with_progress(
     let bytes_skipped_atomic = Arc::new(AtomicU64::new(0));
     let last_progress_mutex = Arc::new(std::sync::Mutex::new(crate::rt::now()));
     let files_done;
+    // What the terminal event reports, where a source skipped whole is one item.
+    let files_processed;
     let bytes_done;
     let mut files_skipped;
     let mut bytes_skipped;
@@ -945,35 +947,30 @@ pub async fn copy_volumes_with_progress(
         }
     });
 
-    let mut bulk_skip_files = 0usize;
-    let mut bulk_skip_bytes = 0u64;
-    for path in &pre_skip_paths {
-        let size = source_hints.get(path).and_then(|h| h.size).unwrap_or(0);
-        bulk_skip_files += 1;
-        bulk_skip_bytes += size;
-    }
+    let bulk_skipped = SourceHint::leaves_of_all(&pre_skip_paths, &source_hints);
 
     // The concurrent path keeps its own bulk-skip emit so its shared atomics
     // stay consistent; the serial path delegates the bulk-skip prelude to
     // `drive_transfer_serial_async` (which emits one progress event from its
-    // own prelude using `bulk_skip_files` / `bulk_skip_bytes`).
-    if use_concurrent_path && bulk_skip_files > 0 {
-        let new_files = files_done_atomic.fetch_add(bulk_skip_files, Ordering::Relaxed) + bulk_skip_files;
+    // own prelude using `bulk_skipped`).
+    if use_concurrent_path && !pre_skip_paths.is_empty() {
+        let new_files = files_done_atomic.fetch_add(bulk_skipped.files, Ordering::Relaxed) + bulk_skipped.files;
+        leaf_ledger.note_skipped_up_front(pre_skip_paths.len(), bulk_skipped.files);
         pre_skip_paths.iter().for_each(|path| leaf_ledger.source_ended(path));
-        leaf_ledger.credit_finished(bulk_skip_bytes);
+        leaf_ledger.credit_finished(bulk_skipped.bytes);
         let new_bytes = leaf_ledger.finished_bytes();
-        files_skipped_atomic.fetch_add(bulk_skip_files, Ordering::Relaxed);
-        bytes_skipped_atomic.fetch_add(bulk_skip_bytes, Ordering::Relaxed);
+        files_skipped_atomic.fetch_add(pre_skip_paths.len(), Ordering::Relaxed);
+        bytes_skipped_atomic.fetch_add(bulk_skipped.bytes, Ordering::Relaxed);
         log::info!(
             "copy_volumes_with_progress: bulk-skipping {} pre-known conflicts ({} bytes) before main iteration",
-            bulk_skip_files,
-            bulk_skip_bytes
+            pre_skip_paths.len(),
+            bulk_skipped.bytes
         );
         // Tell the estimator: bulk-skip credit is past work, not throughput.
         // Unrecorded, the first per-task progress callback's delta against
         // `(0, 0)` pins `bytes_per_second` at GB/s level. Same pattern as the
         // driver's serial preludes.
-        state.note_skipped(bulk_skip_files, bulk_skip_bytes);
+        state.note_skipped(bulk_skipped.files, bulk_skipped.bytes);
         state.emit_progress_via_sink(
             &*events,
             WriteProgressEvent::new(
@@ -1062,6 +1059,7 @@ pub async fn copy_volumes_with_progress(
         copy_error = outcome.copy_error;
         // Sync counters for post-loop reporting.
         files_done = files_done_atomic.load(Ordering::Relaxed);
+        files_processed = leaf_ledger.files_processed();
         bytes_done = leaf_ledger.finished_bytes();
         files_skipped = files_skipped_atomic.load(Ordering::Relaxed);
         bytes_skipped = bytes_skipped_atomic.load(Ordering::Relaxed);
@@ -1081,8 +1079,7 @@ pub async fn copy_volumes_with_progress(
             total_files,
             total_bytes,
             unknown_length_files,
-            bulk_skip_files,
-            bulk_skip_bytes,
+            bulk_skipped,
             pre_skip_paths: &pre_skip_paths,
             source_hints: std::mem::take(&mut source_hints),
             progress_interval,
@@ -1092,6 +1089,7 @@ pub async fn copy_volumes_with_progress(
         })
         .await;
         files_done = outcome.files_done;
+        files_processed = outcome.files_processed;
         bytes_done = outcome.bytes_done;
         files_skipped = outcome.files_skipped;
         bytes_skipped = outcome.bytes_skipped;
@@ -1183,7 +1181,7 @@ pub async fn copy_volumes_with_progress(
         log::info!(
             "copy_volumes_with_progress: completed op={} files={} bytes={}{}",
             operation_id,
-            files_done,
+            files_processed,
             bytes_done,
             format_skipped_suffix(files_skipped, bytes_skipped),
         );
@@ -1212,7 +1210,7 @@ pub async fn copy_volumes_with_progress(
         events.emit_complete(WriteCompleteEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Copy,
-            files_processed: files_done,
+            files_processed,
             files_skipped,
             bytes_processed: bytes_done,
             appeared_during_move: None,
@@ -1256,7 +1254,7 @@ pub async fn copy_volumes_with_progress(
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Copy,
-            files_processed: files_done,
+            files_processed,
             rollback: reversal
                 .into_cancel_rollback()
                 .with_staged_leftovers(staged_leftovers)
@@ -1300,7 +1298,7 @@ pub async fn copy_volumes_with_progress(
             events.emit_cancelled(WriteCancelledEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: WriteOperationType::Copy,
-                files_processed: files_done,
+                files_processed,
                 // A plain Stop keeps what it wrote, so there is no reversal to
                 // report — but leftovers are still news, and this is the only
                 // event that carries them.

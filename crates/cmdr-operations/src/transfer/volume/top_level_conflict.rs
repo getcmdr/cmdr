@@ -108,12 +108,11 @@ impl TopLevelConflicts {
                     self.log_label,
                     LogPrivate::path(&source_path)
                 );
-                // Credit the source's byte size so the size bar matches the
-                // file counter when every source is skipped. Dirs report 0 in
-                // `source_hints` by convention (the recursive total isn't
-                // tracked there); per-file skips credit the real size.
-                let bytes_accounted = source_hint.and_then(|h| h.size).unwrap_or(0);
-                ConflictDecision::Skip { bytes_accounted }
+                // Credit what the scan counted for it, a folder's files and all, so both
+                // bars still reach their totals.
+                ConflictDecision::Skip {
+                    leaves: SourceHint::leaves_of(source_hint),
+                }
             }
             Some(rc) => {
                 // The operation settles a cross-type aside when it ends; the

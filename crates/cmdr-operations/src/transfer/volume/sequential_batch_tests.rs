@@ -11,6 +11,7 @@ use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{ExtractStep, InMemoryVolume, SequentialExtract, Volume, VolumeReadStream};
 
 use super::*;
+use crate::transfer::transfer_driver::SourceLeaves;
 
 /// An archive volume over a `.tar.gz` of `a.txt`, `b.txt`, `c.txt` (in that
 /// order), the batch over all three, and the paths.
@@ -45,6 +46,7 @@ fn batch() -> (TestDir, Arc<SequentialBatch>, Vec<AppPathBuf>) {
             let hint = SourceHint {
                 is_directory: false,
                 size: Some(5),
+                leaves: SourceLeaves::one(0),
                 modified_at: None,
                 created_at: None,
             };
@@ -210,6 +212,7 @@ async fn a_cancel_during_a_solid_drain_stops_within_a_chunk() {
             let hint = SourceHint {
                 is_directory: false,
                 size: Some(1),
+                leaves: SourceLeaves::one(0),
                 modified_at: None,
                 created_at: None,
             };
@@ -233,6 +236,7 @@ fn fewer_than_two_known_files_form_no_batch() {
     let hint = SourceHint {
         is_directory: false,
         size: Some(1),
+        leaves: SourceLeaves::one(0),
         modified_at: None,
         created_at: None,
     };

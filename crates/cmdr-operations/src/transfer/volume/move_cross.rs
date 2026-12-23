@@ -177,22 +177,16 @@ pub async fn move_volumes_with_progress(
     // A Locked top-level item the person said to leave goes the same way. One
     // deeper down stays out of its folder's walk (`MergeCtx::locked`).
     pre_skip_paths.extend(source_paths.iter().filter(|source| locked.skips_at(source)).cloned());
-    let mut bulk_skip_files = 0usize;
-    let mut bulk_skip_bytes = 0u64;
-    for path in &pre_skip_paths {
-        let size = source_hints.get(path).and_then(|h| h.size).unwrap_or(0);
-        bulk_skip_files += 1;
-        bulk_skip_bytes += size;
-    }
+    let bulk_skipped = SourceHint::leaves_of_all(&pre_skip_paths, &source_hints);
 
     // Operation-wide leaf-file counter for the File progress bar, and what the
     // completion reports. The driver's own `files_done` counts TOP-LEVEL sources
     // (one folder = 1), but the bar's denominator is the preflight LEAF count,
     // so the bar reads from this shared counter, which `LeafProgress::complete`
-    // bumps once per inner file and a top-level skip once
-    // (`DriverConfig::skip_ledger`). Seeded with the bulk-skipped leaves the
+    // bumps once per inner file and a top-level skip by the files the scan
+    // counted for it (`DriverConfig::skip_ledger`). Seeded with the bulk-skipped leaves the
     // driver credits up front.
-    let leaf_files_done = Arc::new(AtomicUsize::new(bulk_skip_files));
+    let leaf_files_done = Arc::new(AtomicUsize::new(bulk_skipped.files));
     // ONE ledger for the whole move, so the leaves a folder streams at once
     // each hold their own share of the in-flight byte total. Sources run one at
     // a time here, and the driver keeps its own running `bytes_done` across
@@ -210,6 +204,7 @@ pub async fn move_volumes_with_progress(
         state.progress_interval,
     );
     leaf_ledger.expect_unknown_length_files(unknown_length_files);
+    leaf_ledger.note_skipped_up_front(pre_skip_paths.len(), bulk_skipped.files);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Move,
@@ -317,8 +312,7 @@ pub async fn move_volumes_with_progress(
         dest_path,
         total_files,
         total_bytes,
-        bulk_skip_files,
-        bulk_skip_bytes,
+        bulk_skipped,
         &pre_skip_paths,
         &driver_config,
         super::landing::top_level_precheck(
@@ -439,7 +433,7 @@ pub async fn move_volumes_with_progress(
                             Ok(EntryKind::Directory) => {
                                 super::conflict::note_folder_clash_skip(&state, &source_path);
                                 return Ok(TransferOutcome::Skipped {
-                                    bytes_accounted: 0,
+                                    leaves: SourceHint::leaves_of(hint),
                                     reason: None,
                                 });
                             }
@@ -565,7 +559,7 @@ pub async fn move_volumes_with_progress(
                         // counted skip, before the sweep, so its only copy stays.
                         Err(e) if !source_is_dir && has_no_content(&e) => {
                             return Ok(TransferOutcome::Skipped {
-                                bytes_accounted: source_size.unwrap_or(0),
+                                leaves: SourceHint::leaves_of(hint),
                                 reason: Some(SkipReason::NoContent),
                             });
                         }
@@ -583,7 +577,7 @@ pub async fn move_volumes_with_progress(
                             match skip_if_refused(&merge_ctx, &subject, e).await {
                                 Ok(()) => {
                                     return Ok(TransferOutcome::Skipped {
-                                        bytes_accounted: source_size.unwrap_or(0),
+                                        leaves: SourceHint::leaves_of(hint),
                                         reason: Some(SkipReason::NameRefused),
                                     });
                                 }
@@ -697,7 +691,7 @@ pub async fn move_volumes_with_progress(
     }
 
     // The ledger's count, ❌ never `outcome.files_done` (top-level sources).
-    let files_done = leaf_files_done.load(Ordering::Relaxed);
+    let files_done = leaf_ledger.files_processed();
     let bytes_done = outcome.bytes_done;
     // Top-level skips the driver counted, PLUS the deep-merge children skipped
     // inside folder sources (invisible to the driver).

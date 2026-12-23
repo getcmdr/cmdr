@@ -2012,6 +2012,14 @@ The two halves that keep it honest:
   work is identical either way (`done` and `total` lose the same term), so this changes the RATE only, never the ETA's
   numerator. ❌ Don't reintroduce a "reseed the estimator baseline" call for this: the netting covers the bulk-skip
   preludes and the per-item skips with one rule, and a baseline reset can't express a skip that lands mid-window.
+- **A folder skipped whole credits every file the scan counted in it** (`SourceLeaves`, off its `SourceHint`), at a
+  clash, a refused name, a Locked folder left up front, or an agent's folder that would merge. The totals hold them all,
+  so "one file, no bytes" left both bars short and the ETA waiting for bytes that never came (#2248). The numbers come
+  from the scan's per-source result, ❌ never read back from the transfer tree, which only observes. What the operation
+  REPORTS stays one skipped item, and the completion's `files_processed` counts it as one too
+  (`LeafProgressLedger::files_processed`): the toast says "Copied N" from processed minus skipped, and those files
+  weren't copied. The skip that brings the files bar to its end goes out past the throttle (`fills_the_bars`). Pinned by
+  `volume/skipped_folder_progress_tests.rs`.
 - **Every skip site calls it.** The bulk-skip preludes (`transfer_driver/sync_driver.rs`, `async_driver.rs`,
   `volume/copy.rs`'s concurrent one), the per-iteration skips (`TransferOutcome::Skipped`, `ConflictDecision::Skip`),
   and the deep-merge decline (`volume/merge.rs`'s `MergeChildDecision::Skip`, via `SourceProgress::skip_leaf`). Miss one

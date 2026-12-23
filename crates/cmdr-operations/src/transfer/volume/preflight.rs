@@ -38,6 +38,7 @@ use super::super::super::types::{
     CancelRollback, VolumeCopyConfig, WriteCancelledEvent, WriteOperationError, WriteOperationPhase,
     WriteOperationType, WriteProgressEvent,
 };
+use super::super::transfer_driver::SourceLeaves;
 use super::super::volume_outage::{OutageAnnounce, OutageEnd, through_outages, wait_while_out};
 use super::folder_metadata::SourceFolderDates;
 use super::link_carry::LinkCarry;
@@ -74,6 +75,9 @@ pub(super) struct SourceHint {
     /// at its end (`Volume::unknown_length_files`), so a conflict's source size
     /// and "overwrite smaller" see an unknown, ❌ never a `0`.
     pub size: Option<u64>,
+    /// What the scan counted for it: every file under a folder. What a skip of
+    /// the whole source credits the bars ([`SourceHint::leaves_of`]).
+    pub leaves: SourceLeaves,
     /// The top-level path's own modification date (Unix seconds), from the
     /// stat the scan already did. What a copied top-level FOLDER is dated with
     /// once its contents land (`folder_metadata.rs`); `None` leaves it the
@@ -81,6 +85,28 @@ pub(super) struct SourceHint {
     pub modified_at: Option<u64>,
     /// Its creation date, from the same stat, for the same folder.
     pub created_at: Option<u64>,
+}
+
+impl SourceHint {
+    /// What skipping the source whole credits the bars, off its hint. A source nobody scanned
+    /// counts as one file of no known size: the skip still has to move the bar.
+    pub(super) fn leaves_of(hint: Option<Self>) -> SourceLeaves {
+        hint.map_or(SourceLeaves::one(0), |hint| hint.leaves)
+    }
+
+    /// What skipping all of `sources` up front credits.
+    pub(super) fn leaves_of_all<'a>(
+        sources: impl IntoIterator<Item = &'a AppPathBuf>,
+        hints: &HashMap<AppPathBuf, Self>,
+    ) -> SourceLeaves {
+        sources
+            .into_iter()
+            .map(|source| Self::leaves_of(hints.get(source).copied()))
+            .fold(SourceLeaves { files: 0, bytes: 0 }, |all, one| SourceLeaves {
+                files: all.files + one.files,
+                bytes: all.bytes + one.bytes,
+            })
+    }
 }
 
 /// `sources` in tree order, the order every volume driver starts them in
@@ -286,6 +312,10 @@ pub(super) async fn scan_volume_sources(
                 SourceHint {
                     is_directory: scan.top_level_is_directory,
                     size: (!scan.top_level_is_directory).then_some(scan.total_bytes),
+                leaves: SourceLeaves {
+                    files: scan.file_count,
+                    bytes: scan.total_bytes,
+                },
                     modified_at: scan.top_level_modified_at,
                     created_at: scan.top_level_created_at,
                 },
@@ -436,6 +466,10 @@ pub(super) async fn scan_volume_sources(
             SourceHint {
                 is_directory: scan.top_level_is_directory,
                 size: (!scan.top_level_is_directory).then_some(scan.total_bytes),
+                leaves: SourceLeaves {
+                    files: scan.file_count,
+                    bytes: scan.total_bytes,
+                },
                 modified_at: scan.top_level_modified_at,
                 created_at: scan.top_level_created_at,
             },
@@ -501,6 +535,7 @@ fn note_carried_links(source_hints: &mut HashMap<AppPathBuf, SourceHint>, links:
             SourceHint {
                 is_directory: false,
                 size: Some(0),
+                leaves: SourceLeaves::one(0),
                 modified_at: None,
                 created_at: None,
             },
@@ -580,6 +615,8 @@ pub(super) async fn top_level_move_hints(
                     SourceHint {
                         is_directory: false,
                         size: Some(scan.total_bytes),
+                        // A rename counts items and moves no bytes.
+                        leaves: SourceLeaves::one(0),
                         modified_at: scan.top_level_modified_at,
                         created_at: scan.top_level_created_at,
                     },
@@ -637,6 +674,7 @@ pub(super) async fn top_level_move_hints(
                     SourceHint {
                         is_directory,
                         size,
+                        leaves: SourceLeaves::one(0),
                         modified_at: entry.modified_at,
                         created_at: entry.created_at,
                     },

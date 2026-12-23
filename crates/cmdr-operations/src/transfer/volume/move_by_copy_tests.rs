@@ -307,6 +307,17 @@ async fn an_agents_move_by_copy_leaves_a_folder_that_meets_a_folder_whole() {
             complete[0].files_skipped, 1,
             "{on_clash:?}: counted as the one item it is"
         );
+        assert_eq!(
+            complete[0].files_processed, 4,
+            "{on_clash:?}: three files moved, one item skipped"
+        );
+        let progress = events.progress.lock_ignore_poison();
+        let last = progress.last().expect("the move reported");
+        assert_eq!(
+            (last.files_done, last.bytes_done),
+            (last.files_total, last.bytes_total),
+            "{on_clash:?}: the folder that stayed leaves neither bar short"
+        );
     }
 }
 
