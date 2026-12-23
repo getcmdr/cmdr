@@ -57,7 +57,6 @@ vi.mock('./listing-liveness', () => ({
   untrackLiveListing: h.untrackLiveListing,
 }))
 vi.mock('../../navigation/path-resolution', () => ({ resolveValidPath: h.resolveValidPath }))
-vi.mock('#lib/error-messages/listing-error.js', () => ({ renderListingError: (e: unknown) => ({ rendered: e }) }))
 vi.mock('#lib/icon-cache.js', () => ({ evictPerPathIconsForDir: vi.fn() }))
 vi.mock('../../rename/rename-activation', () => ({ cancelClickToRename: vi.fn() }))
 vi.mock('#lib/ui/toast/index.js', () => ({ dismissTransientToastsForPane: vi.fn() }))
@@ -159,7 +158,7 @@ describe('createListingLoader: a stalled listing', () => {
     })
 
     expect(state.stalled).toBeNull()
-    expect(state.friendlyError).not.toBeNull()
+    expect(state.listingError).not.toBeNull()
     expect(state.error).toBe('Socket is not connected')
     expect(spies.syncMcp).toHaveBeenCalled()
   })

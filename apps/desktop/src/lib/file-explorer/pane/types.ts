@@ -1,4 +1,4 @@
-import type { FileEntry, FriendlyError, NetworkHost } from '../types'
+import type { FileEntry, NetworkHost } from '../types'
 import type { DragAutoScrollFrameResult, DragAutoScrollPointer } from '../drag/drag-auto-scroll'
 import type { Initiator, ListingIndexSizesChanged, Location } from '#lib/tauri-commands/index.js'
 import type { FavoritesMenuOpenTrigger } from '../navigation/favorites-analytics'
@@ -10,7 +10,7 @@ import type { CursorReadOptions } from './listing/pressed-rows'
 import type { CreatePress } from './dialogs/dialog-props'
 import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './opening/entry-activation'
 import type { ResortResult, SortColumn } from '../types'
-import type { AttributeChangeRequest, PaneSelection } from '#lib/ipc/bindings.js'
+import type { AttributeChangeRequest, ListingError, PaneSelection } from '#lib/ipc/bindings.js'
 import type { ToggleableColumn } from '../views/full-list-column-model'
 
 /** Options for `startRename`. */
@@ -435,8 +435,8 @@ export interface FilePaneAPI {
   /** What the person typed (filter pattern, or the jump buffer, taken whole) for quick find. */
   takeTypedPattern(): string
 
-  /** Debug only: inject a FriendlyError into this pane's error state. */
-  injectError(friendly: FriendlyError): void
+  /** Debug only: inject a typed listing error into this pane's error state. */
+  injectError(error: ListingError): void
   /** Reactive: the full-pane error the pane renders, or `null` when it shows none. */
   getErrorState(): PaneErrorState | null
   /** Native drag auto-scroll: scrolls one animation frame when the pointer is in this pane's edge band. */

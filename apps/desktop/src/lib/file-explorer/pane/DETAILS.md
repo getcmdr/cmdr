@@ -862,7 +862,7 @@ no session behind it, so every listing on it would refuse until something dials.
   timing assumptions, once per live spell so a real error can't loop. ❗ The structural answer to the Cancel race: a
   Cancel within ~20 ms of a pick left "Not connected yet" over a share whose mount then finished; whatever order the
   cancel answer, the error, and the mount arrive in, "failed, then live" now heals. ❗ Only an error from the pane's OWN
-  volume (`FilePane`'s `friendlyErrorVolumeId`): Back from a share list's sign-in screen onto a live share switched the
+  volume (`FilePane`'s `listingErrorVolumeId`): Back from a share list's sign-in screen onto a live share switched the
   volume while the share list's error still showed, and the retry listed `smb://<server>/` on the share's volume before
   the pane's own load corrected it (QA 2026-11-26).
 - **A pick of the place the pane stands on dials it when it isn't connected** (`picked`, fed from the breadcrumb's
@@ -875,8 +875,8 @@ no session behind it, so every listing on it would refuse until something dials.
   server. A `followed` guard stops a refresh that lands before the pane's root catches up from entering twice.
   `cancelled` clears the view and says nothing. `reconnecting` KEEPS the spinner: the backoff loop owns it, and
   `smb-view-state`'s own `RemoteConnectState` takes over once the row reaches `disconnected`.
-- The listing still runs underneath and fails, setting `friendlyError`. That branch sits BEHIND this one in the chain,
-  so it never shows, and the reload on connect clears it.
+- The listing still runs underneath and fails, setting `listingError`. That branch sits BEHIND this one in the chain, so
+  it never shows, and the reload on connect clears it.
 
 ### A place whose root moved under the pane
 

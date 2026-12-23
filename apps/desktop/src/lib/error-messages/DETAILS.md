@@ -21,12 +21,13 @@ not by our golden fixture. The two paths share the `FriendlyErrorMessage` shape 
 
 1. Rust emits a `listing-error` event carrying a typed `ListingError` (category, reason + params, optional provider,
    action kind, retry hint, raw detail). Git failures ride as the `git` reason carrying a `FriendlyGitErrorKind`.
-2. `ErrorPane` calls `renderListingError(error)` (`listing-error.ts`): it picks the base message from the listing
-   factory (`getListingErrorMessage`), or the git factory (`getGitErrorMessage`) for the `git` reason, then, when a
-   `provider` is present, replaces the base suggestion with `getProviderSuggestion(provider, category)`. This reproduces
-   the old Rust `enrich_with_provider` override exactly. `archiveNeedsPassword` carries the typed `container` that
-   asked, and `resticRepo` gets `errors.listing.resticRepoNeedsPassword.*`. ❌ Never pick by path: a header-encrypted 7z
-   inside a snapshot sits under `Browse snapshots`, yet it's the archive that's locked.
+2. `FilePane` keeps that typed error and derives the words from it with `renderListingError(error)`
+   (`listing-error.ts`), so they follow a language switch. It picks the base message from the listing factory
+   (`getListingErrorMessage`), or the git factory (`getGitErrorMessage`) for the `git` reason, then, when a `provider`
+   is present, replaces the base suggestion with `getProviderSuggestion(provider, category)`. This reproduces the old
+   Rust `enrich_with_provider` override exactly. `archiveNeedsPassword` carries the typed `container` that asked, and
+   `resticRepo` gets `errors.listing.resticRepoNeedsPassword.*`. ❌ Never pick by path: a header-encrypted 7z inside a
+   snapshot sits under `Browse snapshots`, yet it's the archive that's locked.
 3. The factory pulls each string from the `errors.*` message catalog via `getMessage()` (a RAW catalog lookup, never ICU
    `t()`; see the catalog boundary below), substitutes its escaped runtime params (`{path}` / `{osMessage}` tokens), and
    substitutes localized macOS pane labels via `expandSystemStrings(...)`.

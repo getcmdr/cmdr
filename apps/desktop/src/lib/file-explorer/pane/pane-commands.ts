@@ -23,7 +23,8 @@ import {
 import type { SelectionActionArgs } from '../../../routes/(main)/explorer-api'
 import type { QuickLookKeyEventPayload } from '../quick-look/quick-look-state.svelte'
 import type { FilePaneAPI } from './types'
-import type { FileEntry, FriendlyError } from '../types'
+import type { FileEntry } from '../types'
+import type { ListingError } from '#lib/ipc/bindings.js'
 import type { createDialogState } from './dialogs/dialog-state.svelte'
 import type { ConfirmOptions } from './dialogs/dialog-props'
 import { verdictForNamePress, type ProgrammaticConfirmVerdict } from './dialogs/programmatic-confirm'
@@ -540,9 +541,9 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     paneRef.refreshView()
   }
 
-  /** Debug only: inject a FriendlyError into the specified pane. */
-  function injectError(pane: 'left' | 'right', friendly: FriendlyError) {
-    access.getPaneRef(pane)?.injectError(friendly)
+  /** Debug only: inject a typed listing error into the specified pane. */
+  function injectError(pane: 'left' | 'right', error: ListingError) {
+    access.getPaneRef(pane)?.injectError(error)
   }
 
   /** Debug only: reset a pane's error state by re-navigating to its current path. */

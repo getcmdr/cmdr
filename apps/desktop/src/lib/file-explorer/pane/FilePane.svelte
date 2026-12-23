@@ -5,7 +5,6 @@
     import { dependOn } from '#lib/utils/reactivity.js'
     import type {
         FileEntry,
-        FriendlyError,
         NetworkHost,
         SelectPayload,
         SortColumn,
@@ -57,7 +56,8 @@
     import SmbLinkConsentDialog from '../network/SmbLinkConsentDialog.svelte'
     import ErrorPane from './alt-views/ErrorPane.svelte'
     import ListingStalledView from './alt-views/ListingStalledView.svelte'
-    import type { ListingPhase, NfsMountSource, PaneSelection } from '#lib/ipc/bindings.js'
+    import type { ListingError, ListingPhase, NfsMountSource, PaneSelection } from '#lib/ipc/bindings.js'
+    import { renderListingError } from '#lib/error-messages/listing-error.js'
     import VolumeUnreachableBanner from './alt-views/VolumeUnreachableBanner.svelte'
     import SearchResultsView from './search-results/SearchResultsView.svelte'
     import type {
@@ -322,9 +322,12 @@
     let effectiveSortBy = $state<SortColumn | null>(null)
     let loading = $state(true)
     let error = $state<string | null>(null)
-    let friendlyError = $state<FriendlyError | null>(null)
-    /** The volume `friendlyError` came from: `live-retry.svelte.ts` retries only that volume's. */
-    let friendlyErrorVolumeId = $state<string | null>(null)
+    /** The typed error the listing ended in, off the wire. */
+    let listingError = $state<ListingError | null>(null)
+    /** Its words, rendered where they're shown, ❌ never kept: an error screen follows a language switch. */
+    const friendlyError = $derived(listingError && renderListingError(listingError))
+    /** The volume `listingError` came from: `live-retry.svelte.ts` retries only that volume's. */
+    let listingErrorVolumeId = $state<string | null>(null)
     /** The sign-in the error screen's button is asking about, while its dialog is up. */
     let linkConsentPair = $state<{ server: string; target: string } | null>(null)
 
@@ -480,10 +483,10 @@
         setError: (value) => {
             error = value
         },
-        setFriendlyError: (value) => {
-            friendlyError = value
+        setListingError: (value) => {
+            listingError = value
             // A late error of a superseded load never lands here (the loader drops it), so this is the load's volume.
-            friendlyErrorVolumeId = value ? volumeId : null
+            listingErrorVolumeId = value ? volumeId : null
         },
         setOpeningFolder: (value) => {
             openingFolder = value
@@ -802,7 +805,7 @@
     // A listing that failed lists again the moment its volume is live, by any route (`live-retry.svelte.ts`).
     createLiveRetry({
         getVolumeInfo: () => currentVolumeInfo,
-        getListingErrorVolumeId: () => (friendlyError !== null ? friendlyErrorVolumeId : null),
+        getListingErrorVolumeId: () => (friendlyError !== null ? listingErrorVolumeId : null),
         retry: () => void navigateToPath(currentPath),
     })
 
@@ -1997,10 +2000,10 @@
         announcer?.announce(message)
     }
 
-    /** Debug only: inject a FriendlyError into this pane to preview the error state. */
-    export function injectError(friendly: FriendlyError) {
+    /** Debug only: inject a typed error into this pane to preview the error state. */
+    export function injectError(injected: ListingError) {
         error = null
-        friendlyError = friendly
+        listingError = injected
         loading = false
     }
 
@@ -2444,7 +2447,7 @@
                 onGoUp={() => void navigateToParent()}
                 onGoHome={() => onOpenHome?.()}
                 onReviewLinkConsent={() => {
-                    linkConsentPair = friendlyError?.linkConsent ?? null
+                    linkConsentPair = friendlyError.linkConsent ?? null
                 }}
                 {onConnectThroughServers}
                 {isFocused}

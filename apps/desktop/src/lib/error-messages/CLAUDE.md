@@ -16,8 +16,8 @@ files. Writing rules: `docs/style-guide.md` (active voice, friendly, never the w
 - `git-error-messages.ts`: `getGitErrorMessage(kind)` resolves `errors.git.<kind>.*` (static copy, no params).
 - `provider-error-messages.ts`: `getProviderSuggestion(provider, category)` resolves `errors.provider.*` (shared
   `appBased.*` template with `{name}`/`{app}` tokens, plus bespoke per-provider keys; see DETAILS.md).
-- `listing-error.ts`: `renderListingError(error)` is the wire-`ListingError` → displayable adapter `ErrorPane` calls
-  (picks the base message, applies the provider override).
+- `listing-error.ts`: `renderListingError(error)` is the wire-`ListingError` → displayable adapter `FilePane` derives
+  through (picks the base message, applies the provider override).
 - `markdown-escape.ts`: `escapeMarkdown`. `compose.ts`: `esc(...)` (escape a param) + `expandSystemStrings(...)`
   (localized macOS pane labels).
 - `friendly-error-message.ts`: the shared `FriendlyErrorMessage` shape.

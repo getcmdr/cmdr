@@ -55,9 +55,6 @@ vi.mock('./listing-liveness', () => ({
   untrackLiveListing: h.untrackLiveListing,
 }))
 vi.mock('../../navigation/path-resolution', () => ({ resolveValidPath: h.resolveValidPath }))
-vi.mock('#lib/error-messages/listing-error.js', () => ({
-  renderListingError: (e: unknown) => ({ rendered: e }),
-}))
 vi.mock('#lib/icon-cache.js', () => ({ evictPerPathIconsForDir: vi.fn() }))
 vi.mock('../../rename/rename-activation', () => ({ cancelClickToRename: vi.fn() }))
 vi.mock('#lib/ui/toast/index.js', () => ({ dismissTransientToastsForPane: vi.fn() }))
@@ -307,7 +304,7 @@ describe('createListingLoader — error / MTP / cancel handling', () => {
     await vi.waitFor(() => {
       expect(state.error).toBe('permission denied')
     })
-    expect(state.friendlyError).toEqual({ rendered: { code: 'EACCES' } })
+    expect(state.listingError).toEqual({ code: 'EACCES' })
     expect(spies.onPathChange).toHaveBeenCalledWith('/a')
   })
 

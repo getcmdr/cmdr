@@ -46,7 +46,7 @@ import {
 } from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { CommandDispatchers } from './command-dispatch-context'
-import type { CommandRoad } from '#lib/ipc/bindings.js'
+import type { CommandRoad, ListingError } from '#lib/ipc/bindings.js'
 import { navCommandForDirection } from './mouse-nav'
 import { menuSortToCommand } from './menu-sort-command'
 import { setFolderExcluded } from '#lib/media-index/excluded-folders.js'
@@ -79,7 +79,7 @@ import { openTransferProgressPreview } from '#lib/dialog-gallery/transfer-progre
 import { isE2eRun } from '#lib/app-mode.js'
 import type { MountScope } from '#lib/utils/mount-scope.js'
 import type { ExplorerAPI } from './explorer-api'
-import type { FriendlyError, TransferOperationType } from '#lib/file-explorer/types.js'
+import type { TransferOperationType } from '#lib/file-explorer/types.js'
 
 const log = getAppLogger('mainListeners')
 
@@ -591,8 +591,8 @@ export async function setupDialogListeners(ctx: ListenerSetupContext): Promise<v
   // production bundle.
   if (import.meta.env.DEV || __CMDR_E2E_BUILD__) {
     await listenTauri('debug-inject-error', (event) => {
-      const { pane, friendly } = event.payload as { pane: 'left' | 'right'; friendly: FriendlyError }
-      getExplorer()?.injectError(pane, friendly)
+      const { pane, error } = event.payload as { pane: 'left' | 'right'; error: ListingError }
+      getExplorer()?.injectError(pane, error)
     })
     await listenTauri('debug-reset-error', (event) => {
       const { pane } = event.payload as { pane: 'left' | 'right' | 'both' }

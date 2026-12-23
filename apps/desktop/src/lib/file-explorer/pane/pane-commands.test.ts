@@ -791,9 +791,9 @@ describe('delegating commands', () => {
   it('injectError injects into the named pane', () => {
     const right = buildPaneRef()
     const cmds = create(buildAccess({ paneRefs: { right } }))
-    const friendly = { title: 'oops' } as Parameters<ReturnType<typeof create>['injectError']>[1]
-    cmds.injectError('right', friendly)
-    expect(right.injectError).toHaveBeenCalledWith(friendly)
+    const error = { rawDetail: 'EIO (5)' } as Parameters<ReturnType<typeof create>['injectError']>[1]
+    cmds.injectError('right', error)
+    expect(right.injectError).toHaveBeenCalledWith(error)
   })
 
   it("resetError re-navigates both panes for 'both', one pane otherwise", () => {
