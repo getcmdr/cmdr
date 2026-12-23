@@ -639,7 +639,7 @@ The rules at this edge:
   row): host flavor, else POSIX, so a phone's `/DCIM/x` reads on Windows too. `last_name` reads through it.
 - **Native text has its own doors**: `apps/desktop/src-tauri/src/native_text.rs` (`os_path`, `os_path_buf`,
   `env_path`) for a path the OS or the environment spelled (an env var, a settings value naming a binary or key file, a
-  process's executable, a test's native fixture literal), and `volumes::os_mount_path` for mount-table text. ❌ Neither
+  process's executable, a test's native fixture literal), and `cmdr_fs::app_path::mount_text::os_mount_path` for mount-table text. ❌ Neither
   takes app text.
 - **No app text crosses into `std::path` as text.** Each engine entry takes the app path (the scan preview, the git
   portal's rows, the operation log's lookup, the inspect tool's route and materializer, a promise drag's rows, which
