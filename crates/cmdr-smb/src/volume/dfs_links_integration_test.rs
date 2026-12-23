@@ -893,6 +893,127 @@ async fn smb_dfs_a_download_behind_a_link_resumes_after_the_target_drops() {
     vol.delete(&app_at(vol.root(), &folder)).await.unwrap();
 }
 
+/// The held reader's target, away for a moment (a server restarting): the first try meets
+/// nobody there, and a later one gets through (#2242).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "Requires smb2's smb-dfs-root and smb-dfs-target containers and CMDR_SMB_DFS_FIXTURE=1 (see this file's header)"]
+async fn smb_dfs_a_held_reader_waits_out_a_target_that_is_away_for_a_moment() {
+    if dfs_fixture_not_requested() {
+        return;
+    }
+    let (proxy, vol) = dfs_volume_behind_a_proxy().await;
+    let reader = vol
+        .open_random_reader(&app_at(vol.root(), "data/hello.txt"))
+        .await
+        .unwrap();
+
+    proxy.refuse_new(true);
+    proxy.cut();
+    let (read, ()) = tokio::join!(reader.read_at(6, 4), back_up_soon(&proxy));
+
+    assert_eq!(
+        read.expect("the reader reopens once the target is back"),
+        b"from".to_vec()
+    );
+    assert_eq!(vol.session_state(), ConnectionState::Direct);
+    reader.close().await.unwrap();
+}
+
+/// [`smb_dfs_a_held_reader_waits_out_a_target_that_is_away_for_a_moment`] for a download.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "Requires smb2's smb-dfs-root and smb-dfs-target containers and CMDR_SMB_DFS_FIXTURE=1 (see this file's header)"]
+async fn smb_dfs_a_download_waits_out_a_target_that_is_away_for_a_moment() {
+    if dfs_fixture_not_requested() {
+        return;
+    }
+    let (proxy, vol) = dfs_volume_behind_a_proxy().await;
+    let (folder, path, big) = upload_a_long_download(&vol).await;
+    let mut stream = vol.open_read_stream(&app_at(vol.root(), &path)).await.unwrap();
+    let mut got = stream.next_chunk().await.unwrap().unwrap();
+
+    proxy.refuse_new(true);
+    proxy.cut();
+    let rest = async {
+        while let Some(chunk) = stream.next_chunk().await {
+            got.extend(chunk.expect("the download carries on once the target is back"));
+        }
+    };
+    tokio::join!(rest, back_up_soon(&proxy));
+
+    assert!(got == big, "the resumed download reads back byte for byte");
+    vol.delete(&app_at(vol.root(), &path)).await.unwrap();
+    vol.delete(&app_at(vol.root(), &folder)).await.unwrap();
+}
+
+/// A target that stays away ends both with the typed "the link's server is out of reach",
+/// ❌ never as a lost share, which is up all along.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "Requires smb2's smb-dfs-root and smb-dfs-target containers and CMDR_SMB_DFS_FIXTURE=1 (see this file's header)"]
+async fn smb_dfs_a_target_that_stays_away_is_named_and_the_share_stays_up() {
+    if dfs_fixture_not_requested() {
+        return;
+    }
+    const SHORT: [Duration; 4] = [Duration::from_millis(50); 4];
+    resume::TEST_BACKOFF.lock_ignore_poison().replace(&SHORT);
+    let (proxy, vol) = dfs_volume_behind_a_proxy().await;
+    let (folder, path, _big) = upload_a_long_download(&vol).await;
+    let reader = vol
+        .open_random_reader(&app_at(vol.root(), "data/hello.txt"))
+        .await
+        .unwrap();
+    let mut stream = vol.open_read_stream(&app_at(vol.root(), &path)).await.unwrap();
+    stream.next_chunk().await.unwrap().unwrap();
+
+    proxy.refuse_new(true);
+    proxy.cut();
+
+    let read = reader.read_at(6, 4).await;
+    assert!(matches!(read, Err(VolumeError::LinkTargetUnreachable(_))), "{read:?}");
+    let stopped = loop {
+        match stream.next_chunk().await {
+            Some(Ok(_)) => {}
+            other => break other,
+        }
+    };
+    assert!(
+        matches!(stopped, Some(Err(VolumeError::LinkTargetUnreachable(_)))),
+        "{:?}",
+        stopped.map(|chunk| chunk.map(|bytes| bytes.len()))
+    );
+    assert_eq!(vol.session_state(), ConnectionState::Direct);
+
+    proxy.refuse_new(false);
+    vol.delete(&app_at(vol.root(), &path)).await.unwrap();
+    vol.delete(&app_at(vol.root(), &folder)).await.unwrap();
+}
+
+/// A volume whose link's target is reached through a proxy the test can cut.
+async fn dfs_volume_behind_a_proxy() -> (black_hole_proxy::BlackHoleProxy, SmbVolume) {
+    let target_port: u16 = DFS_TARGET_ADDR.rsplit(':').next().unwrap().parse().unwrap();
+    let proxy = black_hole_proxy::BlackHoleProxy::start(target_port).await;
+    let vol = dfs_volume_reaching_the_target_at(&format!("127.0.0.1:{}", proxy.port()), VolumeHost::detached()).await;
+    (proxy, vol)
+}
+
+/// A file behind the link that outlasts what a download reads ahead (some 6 MiB), so a cut
+/// after its first chunk always lands mid-file. Answers its folder, its path, and its bytes.
+async fn upload_a_long_download(vol: &SmbVolume) -> (String, String, Vec<u8>) {
+    let folder = run_folder();
+    vol.create_directory(&app_at(vol.root(), &folder)).await.unwrap();
+    let path = format!("{folder}/big.bin");
+    let big = payload(16 * 1024 * 1024);
+    upload(vol, &path, big.clone(), WriteMode::CreateOrReplace).await;
+    (folder, path, big)
+}
+
+/// Lets the target answer again after the first try at it (at once) and before the second (a
+/// second later).
+async fn back_up_soon(proxy: &black_hole_proxy::BlackHoleProxy) {
+    // allowed-test-sleep: the outage's own length, between two known tries
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    proxy.refuse_new(false);
+}
+
 /// Change attributes never crosses a DFS link: the link's own folder reads as a link (so a
 /// selected one is skipped, never written) and is where the share leads to another drive (so
 /// a walk counts it and never enters), while a path behind it is an ordinary item that

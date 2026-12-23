@@ -22,9 +22,9 @@ use smb2::client::stream::FileReader;
 
 use super::dfs_links::link_open_reader;
 use super::mapping::map_smb_error;
-use super::resume::Reattach;
+use super::resume::{Reattach, link_target_is_away};
 use super::session::SessionLease;
-use super::state::{SessionGeneration, ends_the_session};
+use super::state::{ConnectionState, SessionGeneration, ends_the_session};
 use super::{SmbVolume, SmbVolumeInner};
 
 /// A held-open SMB file. Carries the share and the session its handle belongs
@@ -115,7 +115,10 @@ impl SmbRandomReader {
             return Ok(now);
         }
         let mut tries = Reattach::new(&self.share);
+        let mut target_away = None;
         while tries.next().await.is_ok() {
+            // Only the last try's answer counts.
+            target_away = None;
             let Ok(SessionLease { tree, conn, generation }) = self.share.clone_session().await else {
                 continue;
             };
@@ -149,6 +152,9 @@ impl SmbRandomReader {
                 Err(e) if ends_the_session(&e) => {
                     self.share.note_smb_error(generation, &e);
                 }
+                Err(e) if link_target_is_away(&e) => {
+                    target_away = Some(self.report(generation, "reopen", e));
+                }
                 Err(e) => {
                     let refused = self.report(generation, "reopen", e);
                     if matches!(refused, VolumeError::SourceChanged(_)) {
@@ -158,8 +164,11 @@ impl SmbRandomReader {
                 }
             }
         }
-        // Out of tries: the loss stands as it came (the funnel already has it).
-        Err(map_smb_error(lost, &self.display_path))
+        // Out of tries. With the share up, it's the link's target that's out of reach; else
+        // the loss stands as it came (the funnel already has it).
+        Err(target_away
+            .filter(|_| self.share.connection_state() == ConnectionState::Direct)
+            .unwrap_or_else(|| map_smb_error(lost, &self.display_path)))
     }
 }
 

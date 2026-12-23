@@ -449,8 +449,14 @@ its file and the transfer engine ran it again from byte 0. Now each carries on, 
   it: the reader by `or_through_link` (smb2's `SmbClient::reopen_file_reader` on the target tree), the download by
   `resume_link_download` (the link resolved again on the new session). A reader whose share session is still up when its
   handle's connection went lost only the TARGET's, so it funnels nothing and reopens at once
-  (`installed_session_is_up`). A download keeps the known gap below: its target's loss still marks the session it rode
-  lost (the transfer session, or main), which then reconnects.
+  (`installed_session_is_up`). **A target that's out of reach takes the next try** (`link_target_is_away`), for both: a
+  server restarting behind the link is back in a moment, and even a healthy one can fail the first try, when that try's
+  client still holds its own connection to the target that died with the handle's (smb2 drops it on the error, and dials
+  a new one on the next call; #2242). Out of tries, the last `DfsTargetUnreachable` is the answer as long as the share
+  is up, since it's the link's other server a person has to look at. ❌ Never through `ends_the_session`: a dead link
+  would mark the whole share disconnected (vdavid/smb2#28). `DfsTargetNotAllowed`, a changed file, and a missing one end
+  it at once. A download keeps the known gap below: its target's loss still marks the session it rode lost (the transfer
+  session, or main), which then reconnects.
 - **The download's hold** moves to the new lease (`Resumed.on`), so a dead transfer session's hold doesn't keep the idle
   close away.
 - **Past these tries, the engine carries the copy on.** The streaming download names its version
@@ -461,9 +467,10 @@ its file and the transfer engine ran it again from byte 0. Now each carries on, 
 - Pinned by `reattach_integration_test.rs` (Docker: a reader across a no-FIN drop, eight racing reads, a rewritten file
   refused twice, a 32 MiB download byte for byte, a download refused for a file rewritten while the network stayed down
   through `BlackHoleProxy::refuse_new`), `dfs_links_integration_test.rs`
-  (`smb_dfs_a_held_reader_behind_a_link_reopens_after_the_target_drops`, which also proves the share never flapped, and
-  `smb_dfs_a_download_behind_a_link_resumes_after_the_target_drops`, through `BlackHoleProxy::cut`), and
-  `resume_test.rs` (the tries, server-free).
+  (`smb_dfs_a_held_reader_behind_a_link_reopens_after_the_target_drops`, which also proves the share never flapped,
+  `smb_dfs_a_download_behind_a_link_resumes_after_the_target_drops`, through `BlackHoleProxy::cut`, the two
+  `…_waits_out_a_target_that_is_away_for_a_moment`, and
+  `smb_dfs_a_target_that_stays_away_is_named_and_the_share_stays_up`), and `resume_test.rs` (the tries, server-free).
 
 ## Scanning: where the copy scan asks whether to carry on
 
