@@ -1,7 +1,8 @@
 //! Linux and Windows: no open rules (`openWithRules` is off), so no rule app is ever found and
 //! none listed. Linux has no Open with to hang them on. TODO(#729, O4): Windows finds a rule app
-//! through the Shell's handlers (`assoc::handlers`, as `open_with_windows.rs` does), lists them
-//! per extension, and picks with "Choose another app", in a `windows.rs` of its own.
+//! through the Shell's handlers (`shell_handlers_windows::handlers`, as `open_with_windows.rs`
+//! does), lists them per extension, and picks with "Choose another app", in a `windows.rs` of
+//! its own.
 
 use std::path::{Path, PathBuf};
 

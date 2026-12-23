@@ -336,7 +336,7 @@ already provider-agnostic: a streamed Drive file carries `SF_DATALESS` like any 
 ### Open with on Windows (`open_with_windows.rs`)
 
 - **The list is File Explorer's**: `SHAssocEnumHandlers(".ext", ASSOC_FILTER_RECOMMENDED)` through
-  `../platform/windows/assoc.rs`, each handler named by `IAssocHandler::GetUIName` and drawn from `GetIconLocation`
+  `shell_handlers_windows.rs`, each handler named by `IAssocHandler::GetUIName` and drawn from `GetIconLocation`
   (a classic `file,index` through `SHDefExtractIconW`, a packaged app's `@{…}` resource through `SHLoadIndirectString`
   to its PNG; `../icons/platform/windows/shell_image.rs::app_icon_at`).
 - **A candidate's `bundle_id` and `app_path` both carry the handler's id** (`GetName`: a program path for a classic
@@ -360,8 +360,8 @@ already provider-agnostic: a streamed Drive file carries `SF_DATALESS` like any 
   launch is fire-and-forget and logs its answer, a dismissed dialog quietly. After `Invoke` or the dialog the thread
   serves its apartment's messages for `shell::HANDOFF_LINGER` (3 s) before leaving: neither has a `SEE_MASK_NOASYNC`,
   and a DDE or asynchronous handler takes the files through those messages.
-- **A broken lookup is not "no apps"**: `assoc::handlers` answers a typed refusal, so the menu caches nothing and asks
-  again next time, and F4 never reads it as "the chosen editor is gone".
+- **A broken lookup is not "no apps"**: `shell_handlers_windows::handlers` answers a typed refusal, so the menu caches
+  nothing and asks again next time, and F4 never reads it as "the chosen editor is gone".
 - **"Choose another app" isn't offered over a program, script, or shortcut** (`windows_assoc_rules::runs_when_opened`:
   the default `PATHEXT`, `.ps1`, `.msi`, `.lnk`, `.scr`, `.reg`, …): its "Always use this app" would re-associate a
   type Windows runs.
@@ -718,9 +718,9 @@ Which app F4 opens a file in: the regular pane, the search-results pane, and the
 
 ### Text editor on Windows (`text_editor/platform/windows.rs`)
 
-- **The list is the Shell's plain-text handlers** (`assoc::apps_for("txt")`, what File Explorer's "Open with" offers for
-  a `.txt`); its marked default is the "System default (…)" row. `system` opens the file in that default whatever the
-  file's own type, as `open -t` does; with no plain-text handler at all, the file's own default app.
+- **The list is the Shell's plain-text handlers** (`shell_handlers_windows::apps_for("txt")`, what File Explorer's
+  "Open with" offers for a `.txt`); its marked default is the "System default (…)" row. `system` opens the file in that
+  default whatever the file's own type, as `open -t` does; with no plain-text handler at all, the file's own default app.
 - **Three shapes in one string, decided in `text_editor/platform/windows_rules.rs`** (pure, tested everywhere): the sentinel, a
   listed handler's id, or an absolute program path from "Choose an app…". A listed id wins, since a classic handler's
   id IS its program's path, so a pick of a listed program stores the handler. A choice naming nothing any more (an

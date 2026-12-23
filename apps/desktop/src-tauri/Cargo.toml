@@ -463,8 +463,9 @@ windows-sys = { version = "0.61", features = [
 # (`commands/file_system/drag/platform/windows/`): OLE's `IDropTarget`, the Shell's data object
 # and `SHDoDragDrop`, `CF_HDROP` reads, and the window and key reads around them; the same
 # features wry turns on, so no new crate. And "Open with" and F4's editors
-# (`platform/windows/assoc.rs`): `IAssocHandler` invoked on an item array's data object (ID lists
-# are `Win32_UI_Shell_Common`'s), its icon drawn from an `HICON` (`Win32_UI_WindowsAndMessaging`).
+# (`file_system/shell_handlers_windows.rs`): `IAssocHandler` invoked on an item array's data
+# object (ID lists are `Win32_UI_Shell_Common`'s), its icon drawn from an `HICON`
+# (`Win32_UI_WindowsAndMessaging`).
 windows = { version = "0.62", features = [
     "UI_ViewManagement",
     "Win32_Foundation",
