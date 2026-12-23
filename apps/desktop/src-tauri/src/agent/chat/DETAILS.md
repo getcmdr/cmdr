@@ -695,11 +695,17 @@ prompt that stops mid-sentence otherwise reads as the whole of what the user ask
 a byte cut, so it can land inside a multi-byte character; the read backs up to the last character
 boundary rather than discarding a large non-ASCII file entirely.
 
-**Absent and unreadable are two answers.** No file, or an empty one, is `Ok(None)`: no rules. A file
-that is there and can't be read (no permission, a folder in its place, not UTF-8, a link that leads
-nowhere) is `UnreadableCmdrMd`, with a warning in the log. A turn the user started runs without it,
-since they see what it does; a turn Cmdr starts doesn't run (`../wake/DETAILS.md` § The person's own
-rules).
+A file that opens with UTF-16's byte-order mark is read as UTF-16, since that's what `>` writes in Windows PowerShell.
+
+**Absent and unreadable are two answers.** No file, or an empty one, is `Ok(None)`: no rules. A file that is there and
+can't be read is `UnreadableCmdrMd`: no permission, a folder in its place, not text, a cloud file that doesn't come down.
+❗ A "not found" is only absent when the folder it should be in leads somewhere (`is_absent`): a `~/.cmdr` linked into a
+dotfiles folder on a drive that isn't connected answers "not found" too, as does a home on a network drive that's gone
+(Windows), and a file iCloud Drive evicted before macOS 14 (it leaves `.CMDR.md.icloud`).
+
+A turn the user started runs without rules it can't read, and carries a note in their place, so the agent says so and
+asks before it changes anything (`UNREADABLE_NOTE`). A turn Cmdr starts doesn't run (`../wake/DETAILS.md` § The person's
+own rules).
 
 `run_turn` is the driver and holds all the testable logic (no Tauri app needed): it takes
 the `AgentLlm`, a `ToolDispatcher`, a write `Connection`, the tools, the `TurnParams`, an

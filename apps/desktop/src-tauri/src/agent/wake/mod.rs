@@ -48,6 +48,7 @@ mod inbox;
 mod indicator;
 mod interest;
 mod job;
+mod lasting;
 mod persist;
 mod quiet;
 mod readiness;
