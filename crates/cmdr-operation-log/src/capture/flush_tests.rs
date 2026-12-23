@@ -11,6 +11,7 @@ use super::*;
 use crate::store::{open_read_connection, operation_log_db_path, read_operation};
 use crate::types::{EntryType, Initiator, ItemOutcome};
 use crate::writer::offer::held::{HeldWriter, Queued};
+use cmdr_fs::testing::wait_until;
 
 fn header(op_id: &OperationId, kind: OpKind) -> OpenOperation {
     OpenOperation {
@@ -307,6 +308,24 @@ fn the_timer_wakes_on_its_own_with_no_further_row() {
     }
 }
 
+/// With nothing waiting the timer sleeps with no timeout, so the first row has to wake it, or that
+/// row waits for its whole batch. Counted in sleeps: moving the clock would wake the timer itself.
+#[test]
+fn the_first_row_after_a_quiet_time_wakes_the_timer() {
+    let (writer, _held) = HeldWriter::new();
+    let journal = WriterJournal::stepped_with_timer(writer);
+    let op = OperationId::from_wire("op");
+    journal.open(header(&op, OpKind::Copy));
+    let patience = Duration::from_secs(6);
+    wait_until(patience, "the timer to fall asleep", || journal.timer_sleeps() == 1);
+    journal.record_items(&op, vec![row("a")]);
+    wait_until(
+        patience,
+        "the timer to wake for the row and sleep until it's due",
+        || journal.timer_sleeps() == 2,
+    );
+}
+
 /// A writer that stands still (a long prune, an index build) gets one batch from the timer, ❌ never
 /// one per tick: a queue the timer filled would make the operations wait on the database.
 #[test]
@@ -365,8 +384,52 @@ fn a_dropped_journal_takes_its_timer_along_and_writes_nothing_more() {
     assert!(held.next().is_none(), "the timer's thread let go of the writer, too");
 }
 
-/// The timer, full batches, a retraction, and the operation's end on several threads at once:
-/// however they interleave, each row lands once and in order.
+/// An operation's end races the timer over and over: its rows are all queued ahead of its end, each
+/// once and in order, and none comes after. The writer only queues, so the rounds cost no disk.
+#[test]
+fn no_row_is_queued_after_its_operations_end_however_the_timer_races_it() {
+    const ROUNDS: usize = 2_000;
+    let (writer, held) = HeldWriter::new();
+    let journal = WriterJournal::stepped(writer);
+    let racing = std::sync::atomic::AtomicBool::new(true);
+    std::thread::scope(|threads| {
+        threads.spawn(|| {
+            while racing.load(std::sync::atomic::Ordering::SeqCst) {
+                journal.flush_by_timer();
+            }
+        });
+        let ends = threads.spawn(move || {
+            for round in 0..ROUNDS {
+                let mut seqs = Vec::new();
+                loop {
+                    match held.next().expect("the journal outlives the rounds") {
+                        Queued::Other => assert!(seqs.is_empty(), "round {round}: rows before the header"),
+                        Queued::Rows(items) => seqs.extend(items.into_iter().map(|item| item.seq)),
+                        Queued::End => break,
+                        Queued::CaughtUp(_) => {}
+                    }
+                }
+                // A row that missed its own operation's end turns up in the next round.
+                assert_eq!(seqs, [0, 1, 2], "round {round}");
+            }
+        });
+        for round in 0..ROUNDS {
+            if ends.is_finished() {
+                break;
+            }
+            let op = OperationId::from_wire(format!("op-{round}"));
+            journal.open(header(&op, OpKind::Copy));
+            for name in ["a", "b", "c"] {
+                journal.record_items(&op, vec![row(name)]);
+            }
+            journal.finalize(&op, ended(OpKind::Copy));
+        }
+        racing.store(false, std::sync::atomic::Ordering::SeqCst);
+        // A failed round ends the reader early, and its panic is this cell's.
+    });
+}
+
+/// The same race on a real database, full batches included.
 #[test]
 fn the_timer_racing_full_batches_and_the_end_loses_and_doubles_nothing() {
     // Kept to a few hundred inserts past two batches: Windows runners pay about 200 µs a row.

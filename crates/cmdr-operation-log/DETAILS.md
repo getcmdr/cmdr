@@ -23,6 +23,8 @@ browser demo, where `std`'s clock and tokio's timer trap; natively each is the s
   equality keeps the file `sqlite3`-openable.
 - **One writer thread, one cross-volume DB, NO per-volume registry.** `record_items` BLOCKS under backpressure
   (lossless); a DB error drops that ONE row, and the completeness check degrades the op rather than under-reversing it.
+- **The flush timer holds the lock every op records under, so ❌ it never blocks on the writer.** It offers rows, and
+  waits for a writer that's behind only with nothing locked (§ "When a waiting row reaches the writer").
 - **Classification is typed end to end**: every `kind`, `initiator`, status, `row_role`, `outcome`, and
   `rollback_skip_reason` is a `types.rs` enum with a stable token, mapped ONLY there. Renaming a token is a schema
   change; renaming a variant is free.
@@ -1729,6 +1731,8 @@ subtree totals in `operation_tree_dirs`, kept exact by the writer.
   counts them), `units_rolled_back`, `units_held_back`, `units_unfinished` (all over `rollback_unit` rows, housekeeping
   included), and `housekeeping_waiting` (why "Roll back the rest" still has work at 0 of 0). Per-skip-reason counts are
   NOT stored per folder; a row carries its own.
+- **❌ Never write an outcome with raw SQL on an op whose summary is built**: the startup reconcile reads the summary
+  instead of the rows (§ "The `rolling_back` state machine + startup reconcile"), so it would settle on the old outcome.
 - **A DIR row is its own folder.** `operation_items.self_dir_id` is the folder at the row's AXIS-side path, interned by
   the writer at insert (`store::intern_child_dir`, the child of the already interned parent, so a `scheme://` root
   survives). The row counts in that folder's subtree, never its parent's, so unchecking a trashed folder subtracts
