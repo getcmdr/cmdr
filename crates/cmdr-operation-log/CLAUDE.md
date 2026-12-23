@@ -12,8 +12,8 @@ reconcile, then `interrupted.rs` ends what a crash left running), `store/` (the 
 `inverse.rs`, `folder_sweep.rs`, `rotation.rs`, `names.rs`, `in_use.rs`, `came_home.rs`, `last_try.rs`, `originals.rs`,
 `copy_links.rs`, `order.rs`, `skips.rs`, `runner.rs`, `self_collision.rs`, `tags.rs`, `attributes.rs`, plus the leaves
 `action_table.rs` and `target.rs`: the PLANNER; its executor is `crates/cmdr-operations/src/rollback.rs`), `tree.rs` (+
-`tree/`: the item tree's axis, roles, per-folder summary, windowed view, THE selection resolver), `tree_backfill.rs`
-(the summary backfill); writer halves in `src/writer/`.
+`tree/`: the item tree's axis, roles, per-folder summary, windowed view, selection), `tree_backfill.rs`; writer halves
+in `src/writer/`.
 
 ## Must-knows
 

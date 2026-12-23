@@ -332,6 +332,25 @@ async fn a_save_while_the_bytes_are_read_keeps_both() {
     assert_eq!(read(&moved.there, "/moved/a.jpg").await, b"mine!");
 }
 
+/// Reading both can take minutes, so a stop ends it. Nothing is deleted, and the record stays for
+/// the next undo.
+#[tokio::test(start_paused = true)]
+async fn a_stop_while_the_bytes_are_read_deletes_nothing_and_keeps_the_record() {
+    let moved = Moved::half_done(Between::TwoDrives, busy_error()).await;
+    let tries = moved.held.tries_at("/moved/a.jpg");
+    let reversal = Arc::new(moved.rig.reversal("stopped-while-reading"));
+    let stopper = Arc::clone(&reversal);
+    moved.held.once_opened(move || stopper.stop());
+    let report = moved.rig.rollback_driven_by("op", "inv-2", &reversal).await;
+    assert!(report.canceled, "{report:?}");
+    moved.assert_both().await;
+    assert_eq!(moved.held.tries_at("/moved/a.jpg"), tries, "no removal tried");
+
+    let report = moved.rig.rollback_as("op", "inv-3").await;
+    assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
+    moved.assert_only_home().await;
+}
+
 /// A holder that lets nobody read (Windows) is still a holder: the person closes that app, ❌
 /// never hears that one of the two changed.
 #[tokio::test(start_paused = true)]
