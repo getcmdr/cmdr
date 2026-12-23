@@ -19,9 +19,9 @@ use super::super::state::WriteOperationState;
 use super::super::transfer::leftover_cleanup::{LeftBehind, finish_in_background};
 use super::super::transfer::recovered_name::{KeptNewData, take_kept_originals, with_originals_kept};
 use super::super::types::{
-    AppearedDuringMove, CancelRollback, ProgressStep, RecoveredOriginal, StagedLeftoverFate, StagedLeftovers,
-    WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError, WriteOperationPhase,
-    WriteOperationType, WriteProgressEvent,
+    AppearedDuringMove, CancelRollback, OutOfReach, ProgressStep, RecoveredOriginal, StagedLeftoverFate,
+    StagedLeftovers, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
+    WriteOperationPhase, WriteOperationType, WriteProgressEvent,
 };
 use super::edit_error::EditError;
 use super::remote::pull_apply_upload_swap;
@@ -173,6 +173,8 @@ pub(super) struct EditLeftovers {
     scratch: Vec<StagedLeftovers>,
     /// The drive's name, for the line that says where they are.
     volume_name: String,
+    /// What it couldn't take along because no path reaches it (`crate::out_of_reach`).
+    out_of_reach: Option<OutOfReach>,
 }
 
 impl EditLeftovers {
@@ -222,6 +224,20 @@ impl EditLeftovers {
             originals,
             scratch,
             volume_name,
+            out_of_reach: None,
+        }
+    }
+
+    /// Carries what the edit couldn't take along. `moved_folders`: the folders a move into the
+    /// archive was asked for, as text (`WriteOperationState::out_of_reach`).
+    pub(super) fn without_reaching(
+        self,
+        state: &WriteOperationState,
+        moved_folders: impl IntoIterator<Item = String>,
+    ) -> Self {
+        Self {
+            out_of_reach: state.out_of_reach(moved_folders),
+            ..self
         }
     }
 }
@@ -314,7 +330,10 @@ pub(super) fn emit_archive_terminal(
         Ok(()) => events.emit_complete(WriteCompleteEvent {
             operation_id: op_id.to_string(),
             operation_type,
-            files_processed: final_progress.entries_changed,
+            // What no path reaches counts as processed and skipped, as in every other operation;
+            // no other skip of an archive edit is in `entries_changed`.
+            files_processed: final_progress.entries_changed
+                + left.out_of_reach.as_ref().map_or(0, |items| items.skipped_files),
             files_skipped: skipped_count,
             bytes_processed: final_progress.bytes_total,
             appeared_during_move: left.appeared_during_move,
@@ -325,7 +344,7 @@ pub(super) fn emit_archive_terminal(
             locked_kept: None,
             already_gone: None,
             attribute_skips: None,
-            out_of_reach: None,
+            out_of_reach: left.out_of_reach,
         }),
         Err(EditError::Cancelled) => events.emit_cancelled(WriteCancelledEvent {
             operation_id: op_id.to_string(),

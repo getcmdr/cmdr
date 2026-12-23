@@ -297,7 +297,8 @@ impl crate::Operations {
                                     locked_kept: None,
                                     already_gone: None,
                                     attribute_skips: None,
-                                    out_of_reach: None,
+                                    out_of_reach: state
+                                        .out_of_reach(inner_by_source.iter().map(|(src, _)| failed_path_text(src))),
                                 });
                                 ExecutionStatus::Done
                             }
@@ -369,7 +370,8 @@ impl crate::Operations {
                                     locked_kept: None,
                                     already_gone: None,
                                     attribute_skips: None,
-                                    out_of_reach: None,
+                                    out_of_reach: state
+                                        .out_of_reach(inner_by_source.iter().map(|(src, _)| failed_path_text(src))),
                                 });
                                 ExecutionStatus::Done
                             }

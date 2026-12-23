@@ -29,7 +29,9 @@ use super::leaf_validation::{refuse_per_source_leaves_here, validate_transfer_le
 use super::routed_writes::{first_routed, routed_transfer_refusal};
 use super::source_binding::ExpectedSources;
 use super::target_names::{NotAName, TargetNames};
-use super::transfer::volume::{PathRole, failed_path_text, native_roots, on_local_root, unregistered_volume_error};
+use super::transfer::volume::{
+    PathRole, failed_path_text, label_of, native_roots, on_local_root, unregistered_volume_error,
+};
 use super::twin_names::{refuse_shared_source_names, refuse_twin_transfer, refuse_unreachable_look_alikes};
 use super::types::{
     CompressEncryption, CompressSettings, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError,
@@ -843,6 +845,10 @@ impl crate::Operations {
 
         let dest_zip_path =
             resolve_dest_path(&dest_volume, &anchored.wire()).map_err(|_| no_such_destination(&dest_zip_path))?;
+        // An archive no lookup finds is one this one can't replace, and would stand beside.
+        if let (Some(folder), Some(name)) = (dest_zip_path.parent(), label_of(&dest_zip_path)) {
+            refuse_unreachable_look_alikes(self.host(), dest_volume.as_ref(), folder, vec![name], &[]).await?;
+        }
 
         self.compress_start_leaving_out(
             events,

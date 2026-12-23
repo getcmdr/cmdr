@@ -314,7 +314,7 @@ pub(super) async fn start(
                 WriteOperationType::Compress,
                 outcome,
                 skipped,
-                EditLeftovers::of(&state, &parent_volume_id, None),
+                EditLeftovers::of(&state, &parent_volume_id, None).without_reaching(&state, []),
                 &final_progress,
             );
             task_guard.disarm();
