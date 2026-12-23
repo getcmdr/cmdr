@@ -6,6 +6,9 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 
 ## Terms
 
+- **Several files on Enter** (`fileExplorer.openSelection.reason.*`): a bare `det här` heads a list of one or many
+  files. The reference pile was absent, so `går bara att öppna ett i taget` and `kanske öppnas ändå` are tentative.
+  Confirm they read natural in a small toast.
 - **Cloud AI consent notices** (`ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`): “the terms” is named by
   its heading (`Vad Cmdr skickar`), never `villkor`; “Pls” is carried by `gärna` (`Kolla gärna i …`). Confirm both.
 - **Brief / Full view → `Kortfattad` / `Fullständig`**: Cmdr-coined view-mode names; confirm they read as view modes.

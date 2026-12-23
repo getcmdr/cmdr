@@ -808,6 +808,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "Otevírat všechny vybrané soubory",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Když je vybráno víc souborů, klávesa Enter je otevře všechny a každá aplikace dostane své soubory najednou. Když je tato volba vypnutá nebo je vybraná i složka, klávesa Enter pracuje s položkou pod kurzorem.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "více, několik, hromadně, výběr, označené, spustit, najednou, společně, seznam skladeb, playlist, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "Archivy",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -2951,6 +2963,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "sdílená složka, nadřazená složka, kořen, nápověda, oznámení, upozornění, dvě tečky",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Potlačit tip k volbě „Otevírat všechny vybrané soubory“",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Když poprvé stisknete Enter a je vybráno víc souborů, Cmdr vás upozorní na nastavení, se kterým se otevřou všechny. Vypněte tuto volbu a tip se zobrazí ještě jednou.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "nápověda, oznámení, upozornění, více, několik, hromadně, výběr, označené",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "servery, připnout, odepnout, síť, seznam disků, oznámení, nápověda",
   "@settings.behavior.serversPinHintSeen.keywords": {

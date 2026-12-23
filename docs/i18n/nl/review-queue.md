@@ -6,6 +6,9 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 
 ## Terms
 
+- **Several files on Enter** (`fileExplorer.openSelection.reason.*`): a bare `dit` heads a list of one or many files.
+  The reference pile was absent, so `kun je alleen één voor één openen` and `misschien gaat dit alsnog open` are
+  tentative. Confirm they read natural in a small toast.
 - **Cloud AI consent notices** (`ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`): “the terms” is named by
   its heading (`Wat Cmdr verstuurt`), never `voorwaarden`; “Pls” is carried by `even` (`Kijk even in …`). Confirm both.
 - **`Bewerkingenwachtrij` vs `Bewerkingswachtrij`**: `-en-` pairs with the shipped `Bewerkingenlogboek`; Microsoft's

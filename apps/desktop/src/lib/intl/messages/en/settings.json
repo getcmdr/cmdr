@@ -960,6 +960,18 @@
     "description": "Card title in Settings > Behavior > Opening files, above the rows that pick what pressing Enter does on each kind of archive (archives, documents and packages, app bundles): browse inside, open, or ask. \"Enter\" is the Return/Enter key; keep it as your locale's keyboards label it.",
     "screenshot": "settings-behavior-opening-files.png"
   },
+  "settings.behavior.enterOpensSelection.label": "Open all selected files",
+  "@settings.behavior.enterOpensSelection.label": {
+    "description": "Row label (a switch, off by default) in Settings > Behavior > Opening files, first in the card settings.openingFiles.card.enter (“What Enter does”). On: with several files selected, Enter opens all of them, not only the one under the cursor."
+  },
+  "settings.behavior.enterOpensSelection.description": "With several files selected, Enter opens them all, handing each app its files in one go. When this is off, or a folder is selected too, Enter acts on the item under the cursor.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "description": "Help text under the switch settings.behavior.enterOpensSelection.label. \"Enter\" is the Return/Enter key. “Item” because a folder may be under the cursor. “Cursor” is the highlighted row in the file list, not the mouse pointer."
+  },
+  "settings.behavior.enterOpensSelection.keywords": "multiple, several, selection, launch, together, playlist, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "description": "Search keywords for the “Open all selected files” setting (settings.behavior.enterOpensSelection.label) in Settings > Behavior > Opening files. What it does: makes the Enter key open every selected file, each app started once with its files (five videos become one playlist), instead of only the file under the cursor. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
   "settings.archives.zip.label": "Archives",
   "@settings.archives.zip.label": {
     "description": "Row label in Settings > Behavior > Opening files for every archive format Cmdr browses like a folder (.zip, .7z, .rar, .tar, .tar.gz, and more; the row’s help text lists them). \"Cmdr\" is the product name; do not translate it. The plural noun for archive files in general, not one format.",
@@ -3687,6 +3699,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "share, server, parent, top folder, hint, toast",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "description": "Search keywords for the “Suppress the “..” in share top folders hint” setting (settings.behavior.shareParentRowHintSeen.label) in Settings > Advanced. What it does: turned off, brings back the one-time toast explaining that “..” in a network share’s top folder leads to the server’s other shares. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Suppress the “open all selected files” hint",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "description": "Advanced-section label (in the Hints and warnings card) for the switch that silences the one-time notice fileExplorer.openSelection.hint, which points to the setting settings.behavior.enterOpensSelection.label. On means the notice was already shown and won’t show again; the app turns it on by itself the moment the notice appears, and turning it off makes it show once more. The quoted words name that setting; quote your own translation of its label, lowercased if your language would."
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "The first time you press Enter with several files selected, Cmdr points to the setting that opens them all. Turn this off to see that hint once more.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "description": "Help text for the switch settings.behavior.enterOpensSelectionHintSeen.label. \"Enter\" is the Return/Enter key. “Cmdr” is the product name; keep it."
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "tip, toast, notice, multiple, several, selection, enter",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "description": "Search keywords for the “Suppress the “open all selected files” hint” setting (settings.behavior.enterOpensSelectionHintSeen.label) in Settings > Advanced. What it does: turned off, brings back the one-time notice about the setting that makes Enter open every selected file. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.behavior.serversPinHintSeen.keywords": "server, pin, unpin, network, switcher, hint, toast",
   "@settings.behavior.serversPinHintSeen.keywords": {

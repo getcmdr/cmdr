@@ -359,6 +359,10 @@
   "@settings.behavior.openTerminalHereToastSeen.description": {
     "sourceHash": "9e1f1a8"
   },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "La primera vez que presionas Intro con varios archivos seleccionados, Cmdr te indica la opción que los abre todos. Desactiva esto para volver a ver el aviso.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "96ae150"
+  },
   "settings.behavior.dockPinNudgeOfferedAt.description": "Cuándo se hizo la oferta única de agregar Cmdr al Dock.",
   "@settings.behavior.dockPinNudgeOfferedAt.description": {
     "sourceHash": "ff66693"

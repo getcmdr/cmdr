@@ -706,6 +706,17 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
     ],
   },
   {
+    dialogId: 'open-many-files',
+    label: 'Open many files',
+    hostWindow: 'main',
+    status: 'ready',
+    note: 'Opening nothing: the gallery closes on either button. In the app this opens on Enter with more than 20 files selected and “Open all selected files” on (Settings > Behavior > Opening files).',
+    states: [
+      { id: 'dozens', label: 'A few dozen files' },
+      { id: 'most', label: 'As many as one Enter opens' },
+    ],
+  },
+  {
     dialogId: 'smb-link-consent',
     label: 'Sign in through an SMB link',
     hostWindow: 'main',

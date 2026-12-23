@@ -20,16 +20,19 @@ import { popContextMenu } from './in-page-menus'
 import { withoutPicks } from '#lib/utils/display-path.js'
 
 export type {
+  ClosedFile,
   DriveItemLinks,
   EditorOpenOutcome,
   EditorOpenReport,
   GetInfoError,
   OpenInEditorError,
   OpenPathError,
+  OpenSelectionReport,
   OpenTerminalError,
   OpenTerminalOutcome,
   RetryOpenWithError,
   RevealError,
+  StayedClosed,
   TerminalApp,
   TerminalAppList,
   TextEditorApp,
@@ -81,6 +84,12 @@ export const openFileIgnoringRules = unwrapVoidIpc(
     throw new OpenPathFailure(err)
   },
 )
+
+/**
+ * Opens several files of one pane, each app started once with its files, in the order sent.
+ * Never refuses as a whole: the report names every file that stayed closed, and why.
+ */
+export const openSelection = forwardIpc(() => commands.openSelection)
 
 /**
  * Opens a URL in the system's default browser.

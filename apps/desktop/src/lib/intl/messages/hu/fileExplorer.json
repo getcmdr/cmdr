@@ -401,6 +401,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {{countText} fájl megnyitása…} other {{countText} fájl megnyitása…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{totalText} fájlból {countText} nem nyílt meg} other {{totalText} fájlból {countText} nem nyílt meg}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Időközben áthelyezve, átnevezve vagy törölve:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Nincs beállítva app az ilyen típusú fájlok megnyitásához:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Programok és szkriptek csak egyenként nyithatók meg:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {{appName} nincs ezen a Macen, pedig a szabályaid szerint minden .{extension} fájl ebben az appban nyílik meg:} windows {{appName} nincs ezen a gépen, pedig a szabályaid szerint minden .{extension} fájl ebben az appban nyílik meg:} other {{appName} nincs ezen a számítógépen, pedig a szabályaid szerint minden .{extension} fájl ebben az appban nyílik meg:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Másik appban még nem nyitható meg, mert nem szokásos fájl a Macen:} windows {Másik appban még nem nyitható meg, mert nem szokásos fájl a gépen:} other {Másik appban még nem nyitható meg, mert nem szokásos fájl a számítógépen:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Másik appban az útvonala alapján nem nyitható meg. Az útvonal túl hosszú, vagy egy benne lévő név pontra vagy szóközre végződik, esetleg fenntartott név, például CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {A macOS nem tudta megnyitni:} windows {A Windows nem tudta megnyitni:} other {Nem sikerült megnyitni:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Nem érkezett időben válasz, így még megnyílhat:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "A Cmdr egyszerre legfeljebb {maxText} fájlt nyit meg. Jelölj ki kevesebbet, aztán próbáld újra.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Csak a kurzor alatti fájl nyílt meg. Ha az összes kijelölt fájlt meg szeretnéd nyitni, kapcsold be ezt a Beállításokban.} linuxGnome {Csak a kurzor alatti fájl nyílt meg. Ha az összes kijelölt fájlt meg szeretnéd nyitni, kapcsold be ezt a Beállításokban.} linuxKde {Csak a kurzor alatti fájl nyílt meg. Ha az összes kijelölt fájlt meg szeretnéd nyitni, kapcsold be ezt a Cmdr beállításaiban.} other {Csak a kurzor alatti fájl nyílt meg. Ha az összes kijelölt fájlt meg szeretnéd nyitni, kapcsold be ezt a Beállításokban.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Megnyitsz {countText} fájlt?} other {Megnyitsz {countText} fájlt?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Ez egyszerre sok fájl, és egyes appok minden fájlhoz külön ablakot nyitnak.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Összes megnyitása",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminál",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"

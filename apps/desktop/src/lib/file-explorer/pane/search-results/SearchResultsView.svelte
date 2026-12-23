@@ -221,6 +221,11 @@
         return entries[cursorIndex]
     }
 
+    /** Every row as the view opens it, in its order, for Enter on a selection. */
+    export function getEntries(): FileEntry[] {
+        return entries
+    }
+
     /**
      * Returns `true` when this view rendered with a missing snapshot. Used by FilePane
      * to suppress the per-row IPC traffic (selection sync, listing stats) that would

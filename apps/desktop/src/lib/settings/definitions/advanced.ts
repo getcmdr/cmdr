@@ -431,6 +431,21 @@ export const advancedSettings: SettingDefinitionSource[] = [
     component: 'switch',
   },
   {
+    // The toast after the first Enter with several files selected, while Enter opens only the
+    // cursor's (`file-explorer/pane/opening/selection-open.ts`).
+    id: 'behavior.enterOpensSelectionHintSeen',
+    kind: 'state',
+    section: ['Advanced'],
+    cardKey: 'settings.advanced.card.hintsAndWarnings',
+    labelKey: 'settings.behavior.enterOpensSelectionHintSeen.label',
+    descriptionKey: 'settings.behavior.enterOpensSelectionHintSeen.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.behavior.enterOpensSelectionHintSeen.keywords',
+    type: 'boolean',
+    default: false,
+    component: 'switch',
+  },
+  {
     // The toast after F4 pointing at the text editor setting
     // (`text-editor/editor-hint.ts`). Linux never raises it.
     id: 'behavior.textEditorHintSeen',

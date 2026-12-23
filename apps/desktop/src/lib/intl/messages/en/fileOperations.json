@@ -1766,7 +1766,7 @@
   },
   "fileOperations.lockedSources.moreItems": "{count, plural, one {and {countText} more} other {and {countText} more}}",
   "@fileOperations.lockedSources.moreItems": {
-    "description": "Last line of the short list of Locked item names in the fileOperations.lockedSources.title prompt, when more items are Locked than the list shows. Lowercase on purpose: it continues the list above it.",
+    "description": "Last line of the short list of Locked item names in the fileOperations.lockedSources.title prompt, when more items are Locked than the list shows. The toast fileExplorer.openSelection.stayedClosed ends its lists of filenames with it too. Lowercase on purpose: it continues the list above it.",
     "placeholders": {
       "countText": "how many more items are Locked beyond the listed names, ready to drop into the sentence (for example 17)",
       "count": "the same number, used only to pick singular or plural"

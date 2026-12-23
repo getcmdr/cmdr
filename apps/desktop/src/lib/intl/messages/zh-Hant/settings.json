@@ -809,6 +809,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "開啟所有選取的檔案",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "選取多個檔案時，按 Enter 鍵會把它們全部開啟，每個 App 會一次收到要由它開啟的所有檔案。關閉這一項時，或同時選取了資料夾時，Enter 鍵只會作用於游標所在的項目。",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "多個, 多選, 批次, 一起, 同時, 一次, 全部, 所選, 啟動, 執行, 播放列表, 播放清單, 輸入鍵, 回車",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "封存檔",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -2951,6 +2963,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "共享, 伺服器, 上層, 上一層, 最上層, 通知, 小提醒",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "不顯示「開啟所有選取的檔案」提示",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "你第一次在選取多個檔案時按 Enter 鍵，Cmdr 會告訴你哪個設定可以把它們全部開啟。關閉這一項，就能再看一次這個提示。",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "小提醒, 通知, 訊息, 多個, 多選, 批次, 所選, 輸入鍵",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "伺服器, 釘選, 取消釘選, 網路, 切換器, 列表, 提示",
   "@settings.behavior.serversPinHintSeen.keywords": {

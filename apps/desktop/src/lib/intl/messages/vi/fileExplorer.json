@@ -401,6 +401,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, other {Đang mở {countText} tệp…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, other {Chưa mở được {countText} trên {totalText} tệp}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Đã được di chuyển, đổi tên hoặc xóa trong lúc đó:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Chưa có ứng dụng nào được đặt để mở loại tệp này:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Chương trình và tập lệnh chỉ mở được từng tệp một:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Theo quy tắc của bạn, tệp .{extension} mở bằng {appName}, nhưng ứng dụng đó không có trên máy Mac này:} windows {Theo quy tắc của bạn, tệp .{extension} mở bằng {appName}, nhưng ứng dụng đó không có trên PC này:} other {Theo quy tắc của bạn, tệp .{extension} mở bằng {appName}, nhưng ứng dụng đó không có trên máy tính này:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Chưa thể mở bằng ứng dụng khác, vì đây không phải là tệp thông thường trên máy Mac của bạn:} windows {Chưa thể mở bằng ứng dụng khác, vì đây không phải là tệp thông thường trên PC của bạn:} other {Chưa thể mở bằng ứng dụng khác, vì đây không phải là tệp thông thường trên máy tính của bạn:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Các ứng dụng khác không mở được theo đường dẫn. Đường dẫn quá dài, hoặc một tên trong đó kết thúc bằng dấu chấm hay dấu cách, hoặc là tên dành riêng như CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS không mở được:} windows {Windows không mở được:} other {Không mở được:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Không nhận được phản hồi kịp thời, nên tệp vẫn có thể sẽ mở:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr mở tối đa {maxText} tệp cùng lúc. Hãy chọn ít tệp hơn rồi thử lại.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Chỉ có tệp dưới con trỏ được mở. Để mở tất cả các tệp bạn đã chọn, hãy bật tính năng này trong Cài đặt.} linuxGnome {Chỉ có tệp dưới con trỏ được mở. Để mở tất cả các tệp bạn đã chọn, hãy bật tính năng này trong Tùy thích.} linuxKde {Chỉ có tệp dưới con trỏ được mở. Để mở tất cả các tệp bạn đã chọn, hãy bật tính năng này trong Cấu hình Cmdr.} other {Chỉ có tệp dưới con trỏ được mở. Để mở tất cả các tệp bạn đã chọn, hãy bật tính năng này trong Cài đặt.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, other {Mở {countText} tệp?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Mở cùng lúc ngần ấy tệp là khá nhiều, và một số ứng dụng sẽ mở riêng một cửa sổ cho mỗi tệp.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Mở tất cả",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd",

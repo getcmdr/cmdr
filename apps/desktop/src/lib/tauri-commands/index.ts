@@ -191,6 +191,7 @@ export type {
 export {
   openFile,
   openFileIgnoringRules,
+  openSelection,
   openExternalUrl,
   showFileContextMenu,
   showBreadcrumbContextMenu,
@@ -229,6 +230,9 @@ export type {
   MenuAnchor,
   OpenInEditorError,
   OpenPathError,
+  OpenSelectionReport,
+  ClosedFile,
+  StayedClosed,
   OpenTerminalError,
   OpenTerminalOutcome,
   PaneContextMenuFacts,

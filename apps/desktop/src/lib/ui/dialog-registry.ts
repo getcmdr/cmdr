@@ -123,6 +123,11 @@ export const SOFT_DIALOG_REGISTRY = [
     whileOpen: BLOCKS_OPERATIONS,
   },
   {
+    id: 'open-many-files',
+    description: 'Asks before Enter opens more than 20 selected files at once',
+    whileOpen: BLOCKS_OPERATIONS,
+  },
+  {
     id: 'tag-rename',
     description: 'Renames a Finder tag on the files that carry it, in this folder, inside it, or across the disk',
     whileOpen: BLOCKS_OPERATIONS,
