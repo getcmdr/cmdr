@@ -22,19 +22,11 @@ use cmdr_fs::log_private::{LogKind, LogPrivate};
 /// Gives `item` its name back.
 pub(super) async fn settle(ledger: &Ledger, host: &EngineHost, item: &TrackedItem) -> Outcome {
     match locate(host, item).await {
-        // Without its folder, "not there" says nothing about the item: a drive under a path of
-        // the startup disk's own (`/Volumes/USB`) isn't in, or another one is in under its id.
-        Located::Local(at) if !folder_is_there(&at.path) => Outcome::Deferred,
         Located::Local(at) => settle_at(ledger, host, item, at).await,
         Located::Volume(at) => settle_at(ledger, host, item, at).await,
         Located::Unreachable => Outcome::Deferred,
         Located::OutOfItsSpace => Outcome::LeftAlone,
     }
-}
-
-fn folder_is_there(path: &std::path::Path) -> bool {
-    path.parent()
-        .is_some_and(|folder| cmdr_fs::disk::symlink_metadata(folder).is_ok())
 }
 
 async fn settle_at<S: Surface>(ledger: &Ledger, host: &EngineHost, item: &TrackedItem, at: At<S>) -> Outcome {
@@ -51,6 +43,9 @@ async fn settle_at<S: Surface>(ledger: &Ledger, host: &EngineHost, item: &Tracke
         return Outcome::LeftAlone;
     }
     match at.surface.standing_at(path).await {
+        // Without its folder, "not there" says nothing about the item: a drive under a path of
+        // the startup disk's own (`/Volumes/USB`) isn't in, or another one is in under its id.
+        Standing::Missing if at.surface.has_no_folder(path).await => return Outcome::Deferred,
         // It never moved, or it left before the record could say so.
         Standing::Missing => return Outcome::AlreadyGone,
         Standing::Unknown => return Outcome::Deferred,

@@ -192,6 +192,32 @@ async fn a_record_of_any_other_name_moves_nothing() {
     }
 }
 
+/// ❗ The same on a server: the share under its id may be another one, or have lost the folder for a
+/// while, and the record waits there too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn it_waits_when_a_server_has_no_such_folder() {
+    use cmdr_fs::app_path::AppPath;
+    use cmdr_fs::volume::{InMemoryVolume, Volume};
+
+    let app = |path: &str| RecordPath::App(AppPath::from_normalized(path).expect("canonical").to_owned());
+    let mut fixture = Fixture::new();
+    let share = Arc::new(InMemoryVolume::new("share"));
+    fixture.engine.volumes().register("share", share as Arc<dyn Volume>);
+    fixture.item = TrackedItem {
+        kind: ItemKind::Parked {
+            destination: app("/d/Photos"),
+            onward: app("/d/Trip"),
+        },
+        home: ItemHome::VolumeSpace {
+            volume_id: "share".to_string(),
+        },
+        path: app(&format!("/d/{}", fixture.private)),
+    };
+
+    assert_eq!(fixture.settle().await, Outcome::Deferred);
+    assert_eq!(fixture.told(), []);
+}
+
 /// A drive that can't say what's at a name moves nothing there, and is asked again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_drive_that_cant_say_is_asked_again_later() {
