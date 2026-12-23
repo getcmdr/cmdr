@@ -373,11 +373,27 @@ with every other row its op has waiting:
   server that hangs (#2154). With no row waiting the thread sleeps with no timeout and costs nothing.
 - **The op finalizes.**
 
-**So a crash loses the rows of the last 250 ms or so, and nothing else**: the next launch finds whole committed batches
-only, and ends the op as rollbackable as missing rows allow (§ "Operations a crash interrupted": a move never, a plain
-copy for what it kept). A writer that's behind (a long prune, an index build) widens that by however far. Like any
-SQLite commit under WAL with `synchronous = NORMAL`, a flushed row survives the app dying; after a power cut the newest
-commits can be gone.
+**A staged move's rows wait longer: until its files are in place** (`OpJournal::hold_rows`, then `release_rows`;
+`transfer/move_op/cross_fs.rs`). It records each file under its final path while the copy still sits in
+`.cmdr-staging-<op_id>/` (§ "A staged write records where the file will LIVE"), and a crash there throws the copies away
+with every original still home. Written early, those rows would list files as moved that never left. So neither the
+timer nor a full batch takes them; the op's end does, less what a retraction took back. A release goes over in batches
+of 512, so a crash right after it keeps those already written. ❗ Only up to 65,536 rows (`HELD_BATCH`), which keeps a
+move of millions from holding a row in memory for each: a bigger one that crashes while it copies does list some. It's
+never undoable, so only the list is wrong.
+
+**So a crash loses the rows of the last 250 ms or so, and nothing else** (a staged move's: all it held): the next launch
+finds whole committed batches only, and ends the op as rollbackable as missing rows allow (§ "Operations a crash
+interrupted": a move never, a plain copy for what it kept). A writer that's behind (a long prune, an index build,
+another program holding the write lock) widens that by however far, and macOS lets the timer run late for a process it
+treats as background (400–450 ms measured, not 250: macOS 27.0, `taskpolicy -b`, 2026-12-23). Like any SQLite commit
+under WAL with `synchronous = NORMAL`, a flushed row survives the app dying; after a power cut the newest commits can be
+gone.
+
+**A batch waits for a program that holds the write lock** (a database browser, `sqlite3`) up to the 5 s busy timeout,
+since every write transaction begins IMMEDIATE (`store/connection.rs`). ❌ Not a deferred one: it reads before it
+writes, so SQLite refuses its first write at once and the batch loses every row. Pinned by
+`writer/tests.rs::a_batch_waits_for_another_program_to_let_go_of_the_history`.
 
 **What the timer can't see: rows the write engine hasn't recorded yet.** Three record late, and a crash before that
 loses more than the last moment: a volume transfer (a server, a phone) records a top-level source's files when that

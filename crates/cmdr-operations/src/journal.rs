@@ -578,6 +578,21 @@ pub(super) fn note_not_rollbackable(scope: &OpScope, reason: NotRollbackableReas
     }
 }
 
+/// The scope's operation stages: from here on its rows name places its files haven't reached, so
+/// the log keeps them in memory, and a crash leaves no row for a file that never arrived.
+pub(super) fn hold_rows(scope: &OpScope) {
+    if let Some(journal) = scope.journal() {
+        journal.hold_rows();
+    }
+}
+
+/// The staged files are where their rows say, so the log may have the rows.
+pub(super) fn release_rows(scope: &OpScope) {
+    if let Some(journal) = scope.journal() {
+        journal.release_rows();
+    }
+}
+
 /// A source whose rows [`retract_sources`] takes back.
 pub(super) struct Unlanded<'a> {
     pub(super) source: &'a Path,

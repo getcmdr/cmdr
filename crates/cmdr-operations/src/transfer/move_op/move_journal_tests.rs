@@ -31,6 +31,8 @@ use crate::types::{
 };
 use crate::{journal, journal_search};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_operation_log::OperationLog;
+use cmdr_operation_log::capture::CapturingJournal;
 use cmdr_operation_log::query::{OperationItemView, get_operation};
 use cmdr_operation_log::rollback::{RollbackRefusal, RollbackReport, execute_rollback, rollback_operation};
 use cmdr_operation_log::store::{OperationRow, open_read_connection, read_operation};
@@ -831,6 +833,61 @@ impl SinkDecorator for StopsAfterTheFirstSource<'_> {
             .cancel_write_operation(&OperationId::from_wire(event.operation_id.as_str()), self.rollback);
         self.inner.emit_source_item_done(event);
     }
+}
+
+/// Notes, as each item is reported, whether the log holds the move's rows back.
+struct NotesWhetherHeld {
+    inner: CollectorEventSink,
+    log: Arc<CapturingJournal>,
+    /// Per report: whether the original is gone, and whether the rows are held.
+    seen: std::sync::Mutex<Vec<(bool, bool)>>,
+}
+
+impl SinkDecorator for NotesWhetherHeld {
+    fn inner(&self) -> &dyn OperationEventSink {
+        &self.inner
+    }
+    fn emit_source_item_done(&self, event: WriteSourceItemDoneEvent) {
+        let held = !self.log.held.lock_ignore_poison().is_empty();
+        self.seen.lock_ignore_poison().push((event.source_removed, held));
+        self.inner.emit_source_item_done(event);
+    }
+}
+
+/// While a move between disks still copies, its rows name places no file is at yet. A crash then
+/// throws the copies away, so the history must hold none of those rows; once the files are in place
+/// it takes them, before the first original goes.
+#[test]
+fn a_cross_fs_move_keeps_its_rows_out_of_the_history_until_its_files_are_in_place() {
+    let log = Arc::new(CapturingJournal::new());
+    let operation_log = OperationLog::detached();
+    operation_log.set_journal(Some(log.clone()));
+    let engine = TestOperations::with(|builder| builder.operation_log(operation_log));
+    let fixture = MoveLoop::new("op-held");
+    let sources = ["a.txt", "b.txt"].map(|name| fixture.write(&format!("src/{name}"), name.as_bytes()));
+    std::fs::create_dir_all(fixture.path("dst")).expect("mk dst");
+    let events = NotesWhetherHeld {
+        inner: CollectorEventSink::new(),
+        log: log.clone(),
+        seen: std::sync::Mutex::default(),
+    };
+
+    fixture
+        .move_cross_fs_with(
+            &engine.new_state(),
+            &events,
+            &sources,
+            &fixture.path("dst"),
+            &WriteOperationConfig::default(),
+        )
+        .expect("the move ran");
+
+    assert_eq!(
+        *events.seen.lock_ignore_poison(),
+        [(false, true), (false, true), (true, false), (true, false)],
+        "held while each file is staged, handed over before an original goes"
+    );
+    assert_eq!(log.items.lock_ignore_poison().len(), 2);
 }
 
 /// A person who stops a move between disks while it still copies asked for that: it ends as a

@@ -30,6 +30,10 @@ pub(super) const RECORD_BATCH: usize = 512;
 #[cfg(not(target_family = "wasm"))]
 pub(super) const FLUSH_INTERVAL: Duration = Duration::from_millis(250);
 
+/// How many rows an op may hold ([`WaitingRows::hold`]) before they go to the writer all the same,
+/// so moving millions of files to another disk doesn't keep a row in memory for each.
+pub(super) const HELD_BATCH: usize = 64 * 1024;
+
 /// Per-`row_role` count of `record_item` calls the op ISSUED (items reached).
 /// The completeness yardstick — compared against the durably-written rows,
 /// NOT the planned `item_count`.
@@ -63,6 +67,8 @@ pub(super) struct WaitingRows {
     rows: Vec<JournalItem>,
     /// When the oldest of `rows` started waiting; `None` exactly when there are none.
     since: Option<Instant>,
+    /// They say where files will be, and none is there yet: the timer passes them by.
+    held: bool,
 }
 
 impl WaitingRows {
@@ -78,7 +84,19 @@ impl WaitingRows {
 
     /// Every row, once they make a full batch.
     pub(super) fn take_full_batch(&mut self) -> Option<Vec<JournalItem>> {
-        (self.rows.len() >= RECORD_BATCH).then(|| self.take())
+        let full = if self.held { HELD_BATCH } else { RECORD_BATCH };
+        (self.rows.len() >= full).then(|| self.take())
+    }
+
+    /// Keep the rows from here on back until [`Self::release`].
+    pub(super) fn hold(&mut self) {
+        self.held = true;
+    }
+
+    /// Stop holding, and take every row there is.
+    pub(super) fn release(&mut self) -> Vec<JournalItem> {
+        self.held = false;
+        self.take()
     }
 
     /// Every row, however few.
@@ -103,10 +121,10 @@ impl WaitingRows {
         gone
     }
 
-    /// When the timer hands these over.
+    /// When the timer hands these over; never while they're held.
     #[cfg(not(target_family = "wasm"))]
     fn due_at(&self) -> Option<Instant> {
-        self.since.map(|since| since + FLUSH_INTERVAL)
+        self.since.filter(|_| !self.held).map(|since| since + FLUSH_INTERVAL)
     }
 
     /// Queue every row on `writer` if it has room for them now; without room they keep waiting.
@@ -231,6 +249,23 @@ impl OpenOps {
     /// The op's send-order lock ([`OpAccum::send_order`]), while it's open.
     pub(super) fn send_order(&self, op_id: &OperationId) -> Option<Arc<Mutex<()>>> {
         Some(Arc::clone(&self.ops().get(op_id)?.send_order))
+    }
+
+    /// Queue `rows` in order, a [`RECORD_BATCH`] to a transaction, so a crash keeps every batch
+    /// written before it however many were handed over at once. Blocks while the writer has no
+    /// room: ❌ never call it with the ops lock held.
+    pub(super) fn send(&self, op_id: &OperationId, rows: Vec<JournalItem>) {
+        let mut rows = rows.into_iter();
+        loop {
+            let batch: Vec<_> = rows.by_ref().take(RECORD_BATCH).collect();
+            if batch.is_empty() {
+                return;
+            }
+            if let Err(e) = self.writer.record_items(op_id, batch) {
+                log::warn!(target: "operation_log", "handing over rows of {op_id} failed: {e}");
+                return;
+            }
+        }
     }
 
     /// Tell the timer a row started waiting.
