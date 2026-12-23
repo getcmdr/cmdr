@@ -464,7 +464,7 @@
   "@ui.toolAsk.lightWrite.createFile.body": {
     "sourceHash": "7fc27fe"
   },
-  "ui.toolAsk.lightWrite.tag.title": "{count, plural, other {Thay đổi thẻ của mục này?}}",
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, =1 {Thay đổi thẻ của mục này?} other {Thay đổi thẻ của các mục này?}}",
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
