@@ -147,7 +147,7 @@ pub fn remove_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()> {
         return Err(hidden_loops::too_deep_error());
     }
     #[cfg(any(test, feature = "testing"))]
-    if hidden_loops::played::plays(path) {
+    if hidden_loops::played::hides_links(path) {
         return hidden_loops::played::remove_as_mounted(path);
     }
     platform::remove_dir_all(path)

@@ -100,11 +100,17 @@ pub(crate) fn plays(path: &Path) -> bool {
     mount_of(path).is_some()
 }
 
+/// Whether `path` is on a played share that lists its links as what they point at. One that shows
+/// them (NFS, `sshfs`) is walked and removed like a local disk.
+pub(crate) fn hides_links(path: &Path) -> bool {
+    mount_of(path).is_some_and(|mount| mount.hides_links)
+}
+
 /// Whether a listing or an `lstat` of the link at `path` shows what it points at instead, on a
 /// played share. For the readers that ask the OS themselves (`cmdr-local`'s listers), so a
 /// volume over a played share hides its links in every listing call it has.
 pub fn hides_link_at(path: &Path) -> bool {
-    mount_of(path).is_some_and(|mount| mount.hides_links) && std::fs::metadata(path).is_ok()
+    hides_links(path) && std::fs::metadata(path).is_ok()
 }
 
 /// What a listing calls `path`, on a played share.
