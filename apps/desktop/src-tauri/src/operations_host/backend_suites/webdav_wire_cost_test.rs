@@ -17,14 +17,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_archive::ArchiveVolume;
-use cmdr_archive::test_fixtures::{COMPRESSED_NOTES, COMPRESSED_TAIL, compressed_fixture};
+use cmdr_archive::test_fixtures::gzipped;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_webdav::volume::testing::scratch_dir_at;
 
 use super::network_semantics_test_support::{local_volume, seed, try_read};
-use super::network_transfer_test_support::{assert_no_staging_litter, clean_deep};
+use super::network_transfer_test_support::{assert_no_staging_litter, clean_deep, self_describing_bytes};
 use super::webdav_refusing_proxy_test_support::{Answer, PathRule, Refusal, RefusingProxy, through_a_refusing_proxy};
 use super::webdav_test_support::{WebdavFixture, connect};
 use crate::operations_host::app_engine;
@@ -71,32 +71,34 @@ async fn copy_up(
     assert!(result.is_ok(), "{label}: {:?}", result.err().map(|f| f.error));
 }
 
-/// A gzip whose decoded length shows only at its end, on the local disk and
-/// browsed as the folder holding `notes.txt`. The dir outlives the volume.
-fn gz_source(outer: &str) -> (TestDir, PathBuf, Arc<dyn Volume>) {
+/// A decoded length past what the backend reads before a request goes out (1 MiB).
+const BIG: usize = 1024 * 1024 + 70_001;
+
+/// A gzip of `content`, whose decoded length shows only at its end, on the local
+/// disk and browsed as the folder holding `log.txt`. The dir outlives the volume.
+fn gz_source(content: &[u8]) -> (TestDir, PathBuf, Arc<dyn Volume>) {
     let dir = TestDir::new("wire-cost-gz");
-    let path = dir.join(outer);
-    std::fs::write(&path, compressed_fixture("two-members.txt.gz")).expect("write the fixture");
+    let path = dir.join("log.txt.gz");
+    std::fs::write(&path, gzipped(content)).expect("write the archive");
     let parent: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("parent").with_local_fs_access());
     let volume = ArchiveVolume::new_at(
         parent,
         cmdr_operations::testing::app_path_of(&path),
-        cmdr_archive::format_for_name(outer).expect("a compressed suffix"),
+        cmdr_archive::format_for_name("log.txt.gz").expect("a compressed suffix"),
         VolumeHost::detached(),
     );
     (dir, path, Arc::new(volume))
 }
 
-/// Copies `gz_source(outer)`'s one file into `dir` and checks it landed whole.
-async fn copy_the_gz_up(outer: &str, remote: &Arc<dyn Volume>, dir: &Path, label: &str) {
-    let (_kept, archive, source) = gz_source(outer);
-    let inner = archive.join("notes.txt");
+/// Copies a gzip's one file, `len` bytes of it, into `dir` and checks it landed
+/// whole.
+async fn copy_a_gz_up(len: usize, remote: &Arc<dyn Volume>, dir: &Path, label: &str) {
+    let content = self_describing_bytes(len, label);
+    let (_kept, archive, source) = gz_source(&content);
+    let inner = archive.join("log.txt");
     copy_up(source, &[inner], remote, dir, ConflictResolution::Overwrite, label).await;
-    assert_eq!(
-        try_read(remote.as_ref(), &dir.join("notes.txt")).await,
-        Some([COMPRESSED_NOTES, COMPRESSED_TAIL].concat()),
-        "{label}: the decoded file must land whole"
-    );
+    let landed = try_read(remote.as_ref(), &dir.join("log.txt")).await;
+    assert!(landed == Some(content), "{label}: the decoded file must land whole");
     assert_no_staging_litter(remote.as_ref(), dir, label).await;
 }
 
@@ -108,11 +110,32 @@ async fn copy_the_gz_up(outer: &str, remote: &Arc<dyn Volume>, dir: &Path, label
 async fn webdav_integration_a_file_of_unknown_length_costs_one_put_and_one_move() {
     let (proxy, remote, dir) = counted().await;
 
-    copy_the_gz_up("log.txt.gz", &remote, &dir, "wire-cost-unknown").await;
+    copy_a_gz_up(BIG, &remote, &dir, "wire-cost-unknown").await;
 
     assert_eq!(proxy.requests("PUT"), 1, "decoded and sent in one go");
     assert_eq!(proxy.requests("MOVE"), 1, "the engine's landing");
     assert!(remote.supports_unknown_length_writes(), "and the server took it");
+    clean_up_past_the_proxy(&dir).await;
+}
+
+/// A small one ends before a request goes out, so it names its length like any
+/// small file: a proxy that wants one on every upload has nothing to refuse.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
+async fn webdav_integration_a_small_file_of_unknown_length_is_sent_with_its_length() {
+    let (proxy, remote, dir) = counted_refusing(Refusal {
+        method: "PUT",
+        path: PathRule::AnyWithoutALength,
+        status: 411,
+        answer: Answer::BeforeTheBody,
+    })
+    .await;
+
+    copy_a_gz_up(2_000, &remote, &dir, "wire-cost-small").await;
+
+    assert_eq!((proxy.refused(), proxy.requests("PUT")), (0, 1), "one PUT, taken");
+    assert_eq!(proxy.requests("MOVE"), 1, "the engine's landing");
+    assert!(remote.supports_unknown_length_writes(), "nothing was learned");
     clean_up_past_the_proxy(&dir).await;
 }
 
@@ -130,14 +153,14 @@ async fn webdav_integration_a_proxy_that_wants_lengths_costs_one_refused_put_per
     })
     .await;
 
-    copy_the_gz_up("log.txt.gz", &remote, &dir, "wire-cost-411").await;
+    copy_a_gz_up(BIG, &remote, &dir, "wire-cost-411").await;
     assert_eq!(
         (proxy.refused(), proxy.requests("PUT")),
         (1, 2),
         "one refused, one with its length"
     );
 
-    copy_the_gz_up("log.txt.gz", &remote, &dir, "wire-cost-411-again").await;
+    copy_a_gz_up(BIG, &remote, &dir, "wire-cost-411-again").await;
     assert_eq!(
         (proxy.refused(), proxy.requests("PUT")),
         (1, 3),
@@ -165,7 +188,7 @@ async fn webdav_integration_a_proxy_that_refuses_unknown_lengths_with_a_400_is_r
         ("wire-cost-400-again", (2, 4)),
         ("wire-cost-400-settled", (2, 5)),
     ] {
-        copy_the_gz_up("log.txt.gz", &remote, &dir, label).await;
+        copy_a_gz_up(BIG, &remote, &dir, label).await;
         assert_eq!((proxy.refused(), proxy.requests("PUT")), expected, "{label}");
     }
     clean_up_past_the_proxy(&dir).await;

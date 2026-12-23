@@ -344,16 +344,17 @@ async fn a_big_file_goes_up_in_chunks_and_a_cancelled_one_leaves_nothing() {
     clean(&volume, &dir).await;
 }
 
-/// A source of unknown length goes up through the chunked upload whatever its
-/// size, chunks without a length and no total named, and lands byte-exact with
-/// its dates, ending exactly on a chunk's boundary and past one.
+/// A source of unknown length goes up through the chunked upload once it's past
+/// what is read ahead, chunks without a length and no total named, and lands
+/// byte-exact with its dates, ending exactly on a chunk's boundary and past one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs the Nextcloud WebDAV fixture: apps/desktop/test/webdav-servers/start.sh nextcloud (webdav-fixture-nextcloud)"]
 async fn a_source_of_unknown_length_goes_up_in_chunks_to_its_end() {
     if not_for_your_own_server("the fixture account's uploads home") {
         return;
     }
-    const CHUNK: usize = 1024 * 1024;
+    // v2's floor for a chunk, and past what's read before a request goes out.
+    const CHUNK: usize = 5 * 1024 * 1024;
     let (volume, dir) = nextcloud_with_scratch().await;
     volume.set_upload_chunk_size(CHUNK as u64);
     let modified = UNIX_EPOCH + Duration::from_secs(1_611_909_015);
@@ -447,7 +448,8 @@ async fn a_source_of_unknown_length_that_is_empty_or_damaged_ends_honestly() {
     if not_for_your_own_server("the fixture account's uploads home") {
         return;
     }
-    const CHUNK: usize = 1024 * 1024;
+    // v2's floor for a chunk, and past what's read before a request goes out.
+    const CHUNK: usize = 5 * 1024 * 1024;
     let (volume, dir) = nextcloud_with_scratch().await;
     volume.set_upload_chunk_size(CHUNK as u64);
 

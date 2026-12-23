@@ -11,8 +11,9 @@ The WebDAV backend: a `Volume` over one `reqwest` client and one account, shaped
 - `transport.rs`: `WebdavClient`, PROPFIND, connect probe. `digest.rs`: Digest sign-in. `propfind.rs`: `multistatus`
   parsing. `urls.rs`: remote paths as URLs. `chunking.rs`: Nextcloud's chunked-upload URLs and plan.
 - `volume/`: `mod.rs` (the volume, `connect_webdav_volume`, `send`), `paths.rs`, `query.rs`, `streams.rs` (GET),
-  `writes.rs` (the PUT), `unknown_length.rs`, `chunked_upload.rs`, `mutation.rs`, `delete_aside.rs`, `copy.rs`,
-  `scan.rs`, `reconnect.rs` (`http_session` hooks), `volume_impl.rs`, `testing.rs` (fixtures, `testing` feature).
+  `writes.rs` (the PUT), `read_ahead.rs`, `unknown_length.rs`, `chunked_upload.rs`, `mutation.rs`, `delete_aside.rs`,
+  `copy.rs`, `scan.rs`, `reconnect.rs` (`http_session` hooks), `volume_impl.rs`, `testing.rs` (fixtures, `testing`
+  feature).
 
 ## Must-knows
 
@@ -41,8 +42,8 @@ The WebDAV backend: a `Volume` over one `reqwest` client and one account, shaped
   them.
 - ❗ **A PUT of unknown length: its 2xx proves nothing** (ask the stored length back), and a failing source CUTS the
   body, ❌ never ends it. DETAILS § "An upload of unknown length".
-- ❗ **On a Nextcloud, a file past 64 MiB, or of unknown length, goes up in chunks**; the target sees nothing until the
-  assembling MOVE. DETAILS § "Chunked uploads (Nextcloud)".
+- ❗ **On a Nextcloud, a file past 64 MiB, or past 1 MiB and of unknown length, goes up in chunks**; the target sees
+  nothing until the assembling MOVE. DETAILS § "Chunked uploads (Nextcloud)".
 - ❗ **`Range` may be ignored**: a 200 to a ranged GET is skipped locally (fixture `webdav-fixture-norange`).
 - ❗ **Unbounded space reads `oc:size`, ❌ never `quota-used-bytes`** (an unlimited Nextcloud answers `0`). DETAILS §
   "What a real server answers".

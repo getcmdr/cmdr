@@ -179,6 +179,11 @@ impl FakeDav {
         self.tree().requests.iter().filter(|seen| *seen == method).count()
     }
 
+    /// The method of every request the tree has answered, in order.
+    pub(super) fn methods(&self) -> Vec<String> {
+        self.tree().requests.clone()
+    }
+
     /// The bytes of the file at `key` (a decoded URL path), if there's one.
     pub(super) fn stored(&self, key: &str) -> Option<Vec<u8>> {
         match self.tree().nodes.get(key) {

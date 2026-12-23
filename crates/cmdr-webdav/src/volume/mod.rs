@@ -30,6 +30,7 @@ use crate::chunking::{CHUNK_SIZE, MAX_CHUNKS};
 use crate::errors::{Attempted, WebdavConnectError, map_refusal, map_transport_error};
 use crate::params::WebdavConnectionParams;
 use crate::transport::WebdavClient;
+use read_ahead::READ_AHEAD;
 use unknown_length::UnknownLengths;
 
 mod chunked_upload;
@@ -39,6 +40,7 @@ mod mapping;
 mod mutation;
 mod paths;
 mod query;
+mod read_ahead;
 mod reconnect;
 mod scan;
 mod streams;
@@ -95,6 +97,10 @@ struct WebdavVolumeInner {
     /// The most chunks one such upload may have (`crate::chunking::MAX_CHUNKS`).
     /// A field for the same reason.
     upload_chunk_limit: AtomicU32,
+    /// How much of a source of unknown length is read before a request goes out
+    /// (`read_ahead::READ_AHEAD`). A field so a cell can send a small file the long
+    /// way.
+    upload_read_ahead: AtomicU64,
     /// Everything this backend asks the app around it.
     host: VolumeHost,
 }
@@ -230,6 +236,18 @@ impl WebdavVolume {
         self.inner.upload_chunk.store(bytes, Ordering::Relaxed);
     }
 
+    /// How much of a source of unknown length is read before a request goes out.
+    pub(super) fn upload_read_ahead(&self) -> u64 {
+        self.inner.upload_read_ahead.load(Ordering::Relaxed)
+    }
+
+    /// Shrinks the read-ahead, for a cell that sends a small file as one of
+    /// unknown length. `0` leaves only an empty source to be found out.
+    #[cfg(test)]
+    pub(super) fn set_upload_read_ahead(&self, bytes: u64) {
+        self.inner.upload_read_ahead.store(bytes, Ordering::Relaxed);
+    }
+
     /// Whether the connect probe found a Nextcloud's chunked uploads.
     #[cfg(test)]
     pub(super) async fn takes_chunked_uploads(&self) -> bool {
@@ -339,6 +357,7 @@ impl WebdavVolume {
                 unknown_lengths: UnknownLengths::new(),
                 upload_chunk: AtomicU64::new(CHUNK_SIZE),
                 upload_chunk_limit: AtomicU32::new(MAX_CHUNKS),
+                upload_read_ahead: AtomicU64::new(READ_AHEAD),
                 host,
             }),
         }
@@ -374,6 +393,8 @@ mod fake_uploads;
 mod get_length_test;
 #[cfg(test)]
 mod nextcloud_test;
+#[cfg(test)]
+mod read_ahead_test;
 #[cfg(test)]
 mod reconnect_test;
 #[cfg(test)]

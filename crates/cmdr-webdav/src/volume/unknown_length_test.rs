@@ -4,6 +4,9 @@
 //! `LengthRequired` with nothing left at the target, and the same file sent
 //! with its length has to land. What the real servers answer:
 //! `integration_test.rs` and `nextcloud_test.rs`.
+//!
+//! ❗ The sources here are tiny, so the read-ahead that would find out their
+//! length (`read_ahead_test.rs`) is off.
 
 use std::collections::VecDeque;
 use std::ops::ControlFlow;
@@ -26,7 +29,7 @@ use super::unknown_length::LengthNeeded;
 use crate::errors::{Attempted, map_bare_status};
 
 /// One thing a [`Scripted`] source does when asked for a piece.
-enum Step {
+pub(super) enum Step {
     Piece(Vec<u8>),
     /// Waits until the server has received some of the body.
     UntilSomeArrived(Arc<FakeDav>),
@@ -47,7 +50,7 @@ struct Scripted {
     read: u64,
 }
 
-fn scripted(steps: impl IntoIterator<Item = Step>) -> Box<dyn VolumeReadStream> {
+pub(super) fn scripted(steps: impl IntoIterator<Item = Step>) -> Box<dyn VolumeReadStream> {
     Box::new(Scripted {
         steps: steps.into_iter().collect(),
         read: 0,
@@ -55,7 +58,7 @@ fn scripted(steps: impl IntoIterator<Item = Step>) -> Box<dyn VolumeReadStream> 
 }
 
 /// `bytes` in pieces of `len`, the last one shorter.
-fn pieces(bytes: &[u8], len: usize) -> Box<dyn VolumeReadStream> {
+pub(super) fn pieces(bytes: &[u8], len: usize) -> Box<dyn VolumeReadStream> {
     scripted(bytes.chunks(len).map(|piece| Step::Piece(piece.to_vec())))
 }
 
@@ -110,11 +113,11 @@ impl VolumeReadStream for Scripted {
     }
 }
 
-fn pattern(len: usize) -> Vec<u8> {
+pub(super) fn pattern(len: usize) -> Vec<u8> {
     (0..len).map(|i| (i % 251) as u8).collect()
 }
 
-async fn write(
+pub(super) async fn write(
     volume: &WebdavVolume,
     path: &AppPath,
     length: StreamLength,
@@ -133,6 +136,7 @@ const TARGET: &str = "/dav/tree/notes.txt";
 async fn on_the_tree() -> (Arc<FakeDav>, WebdavVolume, cmdr_fs::app_path::AppPathBuf) {
     let server = Arc::new(FakeDav::start().await);
     let (volume, _) = server.connected().await;
+    volume.set_upload_read_ahead(0);
     let path = at(&volume, "tree/notes.txt");
     (server, volume, path)
 }
@@ -720,6 +724,7 @@ async fn on_a_nextcloud() -> (Arc<FakeDav>, WebdavVolume, cmdr_fs::app_path::App
     let volume = server.connected_as_nextcloud().await;
     assert!(volume.takes_chunked_uploads().await);
     volume.set_upload_chunk_size(CHUNK as u64);
+    volume.set_upload_read_ahead(0);
     let path = at(&volume, "notes.txt");
     (server, volume, path)
 }

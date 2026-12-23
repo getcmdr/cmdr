@@ -10,7 +10,8 @@
 //! removed.
 //!
 //! ❗ **A source of unknown length goes without one**, to the source's own end,
-//! rather than being read twice. Nothing on the wire then says how much was
+//! rather than being read twice, unless it ends within the first bytes
+//! (`read_ahead.rs`): then its length is known. Nothing on the wire then says how much was
 //! meant to arrive, so a source that fails has to ABORT the request (a clean
 //! end would store a prefix as the file), and the server is asked for the
 //! stored length afterwards. A server that won't have it answers
@@ -55,6 +56,7 @@ use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use tokio_util::sync::CancellationToken;
 
 use super::WebdavVolume;
+use super::read_ahead::read_ahead;
 use super::unknown_length::{LengthNeeded, OnSent, PROGRESS_TICK};
 use crate::errors::{Attempted, map_transport_error};
 use crate::transport::{MUTATION_BUDGET, REQUEST_BUDGET, WebdavClient, method};
@@ -371,11 +373,6 @@ impl WebdavVolume {
         on_sent: OnSent<'_>,
     ) -> Result<StreamWritten, VolumeError> {
         let remote = self.to_remote_path(dest)?;
-        // The server may have shown it needs lengths since the engine asked
-        // (another file's upload did): the same answer, before a byte goes out.
-        if length == StreamLength::Unknown && !self.takes_unknown_lengths() {
-            return Err(VolumeError::LengthRequired(remote));
-        }
         let client = self.clone_client().await?;
         match mode {
             WriteMode::CreateOrReplace => {
@@ -409,7 +406,9 @@ impl WebdavVolume {
 
     /// Uploads `stream` to `target`, with progress and cancel: one streaming
     /// `PUT`, or on a Nextcloud a file bigger than one chunk, or of unknown
-    /// length, goes through its chunked upload (`chunked_upload.rs`). Returns the
+    /// length, goes through its chunked upload (`chunked_upload.rs`). ❗ A source
+    /// of unknown length is read ahead first, with no request open: a small one
+    /// ends there, and is a small file like any other. Returns the
     /// bytes written and the creation date the server refused, if it did; ❗ every
     /// failure removes whatever the upload may have left at `target`, so the
     /// caller has nothing to clean.
@@ -424,6 +423,18 @@ impl WebdavVolume {
         // Read before the stream moves into the body. A source knows its dates
         // from its open, so nothing is lost by asking before the first byte.
         let dates = UploadDates::read(&*stream, self.keeps_dates());
+        let (length, stream) = match length {
+            StreamLength::Known(_) => (length, stream),
+            StreamLength::Unknown => {
+                let reading = read_ahead(stream, self.upload_read_ahead());
+                self.ticking(reading, 0, on_sent).await??
+            }
+        };
+        // The server may have shown it needs lengths since the engine asked
+        // (another file's upload did): the same answer, before a byte goes out.
+        if length == StreamLength::Unknown && !self.takes_unknown_lengths() {
+            return Err(VolumeError::LengthRequired(target.to_string()));
+        }
         if let Some(uploads) = client.chunked_uploads()
             && length.known().is_none_or(|size| size > self.upload_chunk_size())
         {
@@ -437,7 +448,7 @@ impl WebdavVolume {
     /// The whole file as one streaming `PUT` to `target`, asked back for its
     /// length when it went without one. Answers and cleans up as
     /// [`Self::put_streaming`] does.
-    pub(super) async fn put_whole(
+    async fn put_whole(
         &self,
         client: &Arc<WebdavClient>,
         target: &str,

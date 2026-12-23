@@ -45,6 +45,7 @@ pub(super) fn make_test_volume_with(root: &str, host: VolumeHost) -> WebdavVolum
             unknown_lengths: UnknownLengths::new(),
             upload_chunk: AtomicU64::new(crate::chunking::CHUNK_SIZE),
             upload_chunk_limit: AtomicU32::new(crate::chunking::MAX_CHUNKS),
+            upload_read_ahead: AtomicU64::new(super::read_ahead::READ_AHEAD),
             host,
         }),
     }

@@ -107,6 +107,8 @@ async fn upload_lengthless(volume: &WebdavVolume, rel: &str) -> Result<u64, Volu
 }
 
 async fn stream(volume: &WebdavVolume, rel: &str, length: StreamLength, hangs: bool) -> Result<u64, VolumeError> {
+    // The source is tiny, and the cells are about one that isn't.
+    volume.set_upload_read_ahead(0);
     let source = Pieces {
         left: 5,
         read: 0,

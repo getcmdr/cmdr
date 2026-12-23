@@ -6,8 +6,8 @@
 //! Each chunk is one of `writes.rs`'s streaming `PUT`s over a window of the
 //! one source stream, so the size guard, the read-ahead, progress, and cancel
 //! hold per chunk exactly as they do for a whole file. A source of unknown
-//! length always goes this way, chunk after chunk until it ends, so a proxy's
-//! cap on one request can't stop a big one. ❗ The target sees no
+//! length that isn't small (`read_ahead.rs`) always goes this way, chunk after
+//! chunk until it ends, so a proxy's cap on one request can't stop a big one. ❗ The target sees no
 //! byte until the assembling `MOVE`, and every failure before it leaves the
 //! target untouched and DELETEs the uploads collection (which cancels a v2
 //! upload's backend write too).
@@ -70,6 +70,9 @@ impl WebdavVolume {
     /// Uploads `stream` to `target` through `uploads`: exactly `length` bytes of
     /// it when that's known, to its end when it isn't. Returns what
     /// `put_streaming` does, and like it removes whatever a failure left behind.
+    ///
+    /// ❗ An upload with no chunk in it has nothing to assemble, so ❌ never for an
+    /// empty source: `put_streaming`'s read-ahead finds one out.
     #[allow(
         clippy::too_many_arguments,
         reason = "put_streaming's arguments, plus where and which dates"
@@ -85,14 +88,6 @@ impl WebdavVolume {
         on_sent: OnSent<'_>,
     ) -> Result<StreamWritten, VolumeError> {
         let source = SharedSource::new(stream);
-        // An upload with no chunk in it has nothing to assemble, so an empty
-        // source is the plain empty `PUT` its length now says it is.
-        if length == StreamLength::Unknown && !self.ticking(source.has_more(), 0, on_sent).await?? {
-            let nothing = Box::new(source.window(0));
-            return self
-                .put_whole(client, target, StreamLength::Known(0), nothing, dates, on_sent)
-                .await;
-        }
         let id = format!("cmdr-{}", uuid::Uuid::new_v4().simple());
         #[cfg(test)]
         STARTED

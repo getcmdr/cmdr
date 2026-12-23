@@ -180,6 +180,15 @@ pub fn compressed_fixture(name: &str) -> &'static [u8] {
     }
 }
 
+/// `content` as a single-member `.gz`, for a cell that needs more in one than the
+/// checked-in fixtures hold.
+pub fn gzipped(content: &[u8]) -> Vec<u8> {
+    use std::io::Write as _;
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    gz.write_all(content).expect("writing to memory");
+    gz.finish().expect("writing to memory")
+}
+
 /// `top.txt` inside every compressed tar fixture below (`test-fixtures/compressed-tar/`).
 /// Each wraps one ustar tar of `docs/`, `docs/readme.txt` ([`COMPRESSED_TAR_README`]),
 /// and this file, made on macOS 27.0 (2026-11-28) with `COPYFILE_DISABLE=1 bsdtar
