@@ -135,5 +135,9 @@ On mami (Windows 10 Pro 22H2, build 19045, 2026-11-18; `docs/notes/windows-port/
 release `tauri build --no-bundle` of `3224901455` plus this tooling, `msix -identity dev` packed and verified (55 MB),
 `msix` with the release identity failed on its placeholder as intended, and the dev package registered in Developer
 Mode, started from its `shell:AppsFolder` entry, listed `C:\Windows` and `D:\`, closed with Alt+F4, and unregistered
-with no package folder left. Not verified: a Store upload (needs the Partner Center identity) and "Open in Cmdr" in
-Explorer's menu.
+with no package folder left.
+
+The manifest's `Extensions` pack: `windows-store-package.yml` built the handler DLL, packed it with winapp's MakeAppx,
+which holds the manifest to its schema, and `verify-msix` passed (run 51243048875, 2026-12-23).
+
+Not verified: a Store upload (needs the Partner Center identity) and "Open in Cmdr" in Explorer's menu.
