@@ -885,3 +885,8 @@ fn a_file_open_in_the_viewer_stops_reading_and_says_why() {
     viewer.close_session(&opened.session_id).expect("closes");
     share.switch_on(Switch::EveryShare);
 }
+
+// ── Every step of an operation that changes what's there ─────────────────────
+
+#[path = "smb_switched_off_edits_test.rs"]
+mod edits;
