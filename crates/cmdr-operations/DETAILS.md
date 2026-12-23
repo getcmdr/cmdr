@@ -4283,11 +4283,11 @@ its way to.
 
 **What the sweep does with one** (`src/in_flight_sweep_parked.rs`): its old name if that's free, else its new one if
 that is (a crash right before the last step of a swap), else a ` (recovered)` name beside the old one. Every rename
-refuses a taken name, nothing is ever deleted, and an answer the drive can't give defers. A record on the startup disk
-whose FOLDER isn't there defers too: a drive under the disk's own path (`/Volumes/USB`) leaves no folder behind. In the
-middle of a three-way cycle both names are taken (the old one by the item that moved in, the new one by the one that
-hasn't left), so that item ends up ` (recovered)`: the sweep moves only what was hidden, ❌ never the other items to
-finish the cycle.
+refuses a taken name, nothing is ever deleted, and an answer the drive can't give defers. A record whose FOLDER isn't
+there defers too, on the startup disk (a drive under its own path, `/Volumes/USB`, leaves no folder behind) and on a
+mounted drive (another one can be in under an id made from its mount point). In the middle of a three-way cycle both
+names are taken (the old one by the item that moved in, the new one by the one that hasn't left), so that item ends up
+` (recovered)`: the sweep moves only what was hidden, ❌ never the other items to finish the cycle.
 
 **The history follows** (`OperationLog::note_back_from_private_name`): `crates/cmdr-operation-log/DETAILS.md` § "An item
 that was stuck under a private name".
@@ -4303,8 +4303,10 @@ only a record says whose it is, and the kind check is a strict parse of the name
 Pinned by `src/rename/batch_order_tests/cut_off_tests.rs` (the app dies before and after every step of a swap, a
 three-way cycle, and a case change, and of their undo; the drive there at launch or back later; a drive that goes and
 comes back in one run; a long batch whose first rows reached the log), `src/rename/bulk/case_only_tests.rs` (the
-two-step case change, on Linux too), `src/in_flight_sweep_parked_tests.rs` (one cell per state of the folder), and the
-app's `network/smb_switched_off_edits_test.rs`.
+two-step case change, on Linux too), `src/in_flight_sweep_parked_tests.rs` (one cell per state of the folder),
+`src/rename/batch_order_tests/killed_tests.rs` (a real process, killed between two real renames),
+`src/rename/real_image.rs` (an APFS image pulled in the middle of a swap and mounted elsewhere, in the `disk-images`
+lane), and the app's `network/smb_switched_off_edits_test.rs`.
 
 **Skips are log entries, not rollback units.** Non-landing rows are journaled with `ItemOutcome::Skipped` / `Failed` so
 the operation log stops claiming a smaller batch than the one that ran (they were dropped entirely before). They never

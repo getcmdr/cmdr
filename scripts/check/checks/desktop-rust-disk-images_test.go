@@ -33,6 +33,7 @@ func TestDiskImageLaneRunsTheRealImagePaths(t *testing.T) {
 		"transfer::real_image::",
 		"delete::real_image::",
 		"synchronize::real_image::",
+		"rename::real_image::",
 		"attributes::real_image::",
 		"indexing::tests::vanish_tests::",
 		"volumes::platform::imp::unmount_approver::real_image::",
