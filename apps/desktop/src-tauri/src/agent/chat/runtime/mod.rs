@@ -53,6 +53,7 @@ use crate::ignore_poison::IgnorePoison;
 use super::cancel;
 use super::context::{self, ContextEnvelope};
 use cmdr_md::read_cmdr_md;
+pub(crate) use cmdr_md::read_cmdr_md_unattended;
 
 mod analytics;
 mod cmdr_md;
@@ -316,7 +317,8 @@ struct PrefixParts {
 impl PrefixParts {
     fn read<R: Runtime>(app: &AppHandle<R>, prompt_budget: usize) -> Self {
         Self {
-            cmdr_md: read_cmdr_md(),
+            // The user is watching this turn, so rules Cmdr can't read don't stop it.
+            cmdr_md: read_cmdr_md().unwrap_or_default(),
             memory: crate::agent::memory::read_for_turn(app, prompt_budget),
             tools: crate::tools::agent_tool_declarations(),
         }
