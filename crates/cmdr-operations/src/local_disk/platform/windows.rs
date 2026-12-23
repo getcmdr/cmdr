@@ -11,6 +11,9 @@ use cmdr_fs::volume::host::VolumeHost;
 use super::super::WriteProbe;
 use super::LinkCopyFailure;
 
+/// Win32 decides what a folder name means here, and the create says so.
+pub(crate) const HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES: bool = false;
+
 /// The read-only attribute is the only mode-like fact a Windows file carries.
 pub(crate) fn mode_of(permissions: &std::fs::Permissions) -> u32 {
     if permissions.readonly() { 0o444 } else { 0o644 }

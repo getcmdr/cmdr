@@ -22,6 +22,7 @@ use super::delete::trash::trash_files_with_progress;
 use super::host::{OperationVolumes, SinkDecorator};
 use super::manager::{self, OperationDescriptor, OperationSummaryText};
 use super::preflight::{Preflight, read_sources, refuse_missing};
+use super::refused_destination::refuse_unholdable_destination;
 use super::source_binding::{ExpectedSources, retain_bound_sources, retain_bound_sources_with_sizes};
 use super::state::{WriteOperationState, WriteSettledGuard};
 use super::transfer::copy::copy_files_with_progress_inner;
@@ -346,6 +347,7 @@ impl Operations {
                 // existing ancestor.
                 validate_destination_not_inside_sources(&entries, &destination)?;
                 drop(entries);
+                refuse_unholdable_destination(&state.destination_names, &destination)?;
                 // Create the destination folder (and any missing ancestors) when it
                 // doesn't exist, so a copy into a brand-new folder just works.
                 ensure_destination_dir(&destination)?;
@@ -437,6 +439,7 @@ impl Operations {
                     // the dest may not exist yet, and the guard resolves it via its nearest
                     // existing ancestor.
                     validate_destination_not_inside_sources(gathered.iter().map(|source| &source.entry), &destination)?;
+                    refuse_unholdable_destination(&state.destination_names, &destination)?;
                     // Create the destination folder (and any missing ancestors) when it
                     // doesn't exist, so a move into a brand-new folder just works.
                     ensure_destination_dir(&destination)?;

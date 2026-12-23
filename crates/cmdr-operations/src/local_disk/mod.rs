@@ -23,7 +23,7 @@ use cmdr_fs::volume::{MutationEvent, Volume, VolumeError};
 /// below.
 pub(crate) mod platform;
 
-pub(crate) use platform::{ASKS_ABOUT_LOCKS, locked_against_removal};
+pub(crate) use platform::{ASKS_ABOUT_LOCKS, HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES, locked_against_removal};
 #[cfg(target_os = "macos")]
 pub(crate) use platform::{BsdFlags, bsd_flags, read_xattr};
 pub(crate) use platform::{

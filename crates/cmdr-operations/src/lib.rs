@@ -167,6 +167,7 @@ mod locked_sources;
 mod locked_sources_slot;
 mod queued_sources;
 mod raised_totals;
+mod refused_destination;
 mod refused_name;
 mod refused_names_latch;
 mod rename;
@@ -575,6 +576,8 @@ mod settle_event_tests;
 // The one cooperative-stop boundary every serial loop here asks at.
 #[cfg(test)]
 mod deep_chain_test_support;
+#[cfg(test)]
+mod fat_on_linux_test_support;
 #[cfg(test)]
 mod free_space_tests;
 #[cfg(test)]

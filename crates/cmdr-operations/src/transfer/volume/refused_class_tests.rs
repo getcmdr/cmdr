@@ -12,11 +12,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::validation::{NameRules, NameTier};
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 use super::super::conflict_responder_test_support::ConflictResponderSink;
 use super::{copy_volumes_with_progress, move_volumes_with_progress};
+use crate::fat_on_linux_test_support::fat_on_linux;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, RefusedNameReason, VolumeCopyConfig};
 
@@ -25,14 +25,6 @@ enum Driver {
     SerialCopy,
     ConcurrentCopy,
     CrossVolumeMove,
-}
-
-fn fat_on_linux() -> NameRules {
-    NameRules {
-        windows_characters: NameTier::Refuse,
-        reserved_names: NameTier::Warn,
-        ..NameRules::windows_format()
-    }
 }
 
 const SIBLING: &[u8] = b"the user's own bytes";

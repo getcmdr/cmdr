@@ -11,10 +11,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::validation::{NameRules, NameTier};
-
 use super::single_item::copy_single_item;
 use crate::conflict::ApplyToAll;
+use crate::fat_on_linux_test_support::fat_on_linux;
 use crate::ledger::CopyTransaction;
 use crate::scan_source_tracker::FileVerdict;
 use crate::state::WriteOperationState;
@@ -24,15 +23,6 @@ use crate::transfer_tree::TreeLeaf;
 use crate::types::{
     ConflictResolution, RefusedNameReason, WriteOperationConfig, WriteOperationError, WriteOperationType,
 };
-
-/// A Linux host's vfat stick: the characters and a trailing period refused.
-fn fat_on_linux() -> NameRules {
-    NameRules {
-        windows_characters: NameTier::Refuse,
-        reserved_names: NameTier::Warn,
-        ..NameRules::windows_format()
-    }
-}
 
 struct Copied {
     result: Result<FileVerdict, WriteOperationError>,

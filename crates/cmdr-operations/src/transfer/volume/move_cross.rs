@@ -24,6 +24,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::locked_sources::plan_locked_on_volume;
+use super::super::super::refused_destination::hold_to_the_name_rules;
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::{TreeLanding, TreeOrder};
 use super::super::super::types::{
@@ -108,12 +109,11 @@ pub async fn move_volumes_with_progress(
     if let Some(refusal) = super::copy::destination_refusal(&*dest_volume, dest_path).await {
         return Err(WriteFailure::synthetic(refusal));
     }
-    // Which names the destination refuses, asked once: every item's name is
-    // held to them before its write (`landing.rs::name_at_destination`, the walk).
-    state
-        .destination_names
-        .resolve_on(state.scope().host(), &dest_volume, dest_path)
-        .await;
+    // Which names the destination refuses, asked once: the folder's own is held to
+    // them here, every item's before its write (`landing.rs::name_at_destination`, the walk).
+    hold_to_the_name_rules(state, &dest_volume, dest_path)
+        .await
+        .map_err(WriteFailure::synthetic)?;
     // A drop here is waited out, as the copy's Phase 0.5 does (`copy.rs`).
     through_outages(state, &[&dest_volume], || dest_volume.create_directory_all(dest_path))
         .await

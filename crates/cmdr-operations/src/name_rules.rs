@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::filesystem_kind::FilesystemKind;
 use cmdr_fs::validation::{
-    HOST_PATH_LIMIT, LengthLimit, NameRules, PortabilityWarning, ValidationError, validate_filename,
+    HOST_PATH_LIMIT, LengthLimit, NameRules, NameTier, PortabilityWarning, ValidationError, validate_filename,
 };
 use cmdr_fs::volume::{BackendKind, Volume};
 
@@ -158,6 +158,10 @@ pub(crate) fn local_rules_at(dir: &Path) -> NameRules {
 /// the volume. ❗ Blocks for one local mount probe: an async caller runs it on
 /// the blocking pool.
 pub(crate) fn name_rules_on(volume: &dyn Volume, dir: &AppPath) -> NameRules {
+    #[cfg(test)]
+    if volume.as_any().is::<crate::fat_on_linux_test_support::FatOnLinux>() {
+        return crate::fat_on_linux_test_support::fat_on_linux();
+    }
     match probe_for_volume(volume, dir) {
         Probe::Known(kind) => backend_rules(kind),
         Probe::LocalPath(path) => probe_local(&path),
@@ -219,18 +223,35 @@ impl DestinationNames {
         let Some(name) = name.to_str() else {
             return false;
         };
-        matches!(
-            validate_filename(name, *rules),
-            Err(ValidationError::DisallowedCharacter { .. }
-                | ValidationError::ReservedName { .. }
-                | ValidationError::EndsWithSpaceOrPeriod)
-        )
+        refuses_the_class_of(name, *rules)
     }
 
     /// The first segment of `relative` the destination refuses, if any.
     pub(crate) fn first_refused<'p>(&self, relative: &'p Path) -> Option<&'p OsStr> {
         relative.iter().find(|segment| self.refuses(segment))
     }
+}
+
+/// Whether `rules` refuse `name` for its Windows class: a character, a device name, or a trailing
+/// space or period.
+fn refuses_the_class_of(name: &str, rules: NameRules) -> bool {
+    matches!(
+        validate_filename(name, rules),
+        Err(ValidationError::DisallowedCharacter { .. }
+            | ValidationError::ReservedName { .. }
+            | ValidationError::EndsWithSpaceOrPeriod)
+    )
+}
+
+/// Whether SOME destination refuses `name` for its Windows class: a check with no I/O, before
+/// asking which rules this one has.
+pub(crate) fn in_a_windows_class(name: &str) -> bool {
+    let strictest = NameRules {
+        windows_characters: NameTier::Refuse,
+        reserved_names: NameTier::Refuse,
+        ..NameRules::windows_format()
+    };
+    refuses_the_class_of(name, strictest)
 }
 
 /// Refuses a new name the folder's filesystem doesn't take: a `/` or a null

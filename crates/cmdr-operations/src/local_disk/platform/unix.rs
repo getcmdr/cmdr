@@ -10,6 +10,10 @@ use cmdr_fs::volume::host::VolumeHost;
 use super::super::WriteProbe;
 use super::LinkCopyFailure;
 
+/// Linux's FAT and exFAT drivers answer for `dir` when asked for `dir.`. macOS' keep every name,
+/// and its rules refuse none, so holding it to them changes nothing there.
+pub(crate) const HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES: bool = true;
+
 pub(crate) fn mode_of(permissions: &std::fs::Permissions) -> u32 {
     use std::os::unix::fs::PermissionsExt;
     permissions.mode()

@@ -31,6 +31,7 @@ use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::host::OperationErrorReport;
 use super::super::super::journal;
 use super::super::super::manager;
+use super::super::super::refused_destination::hold_to_the_name_rules;
 use super::super::super::source_binding::{ExpectedSources, retain_bound_sources_on};
 use super::super::super::state::{OperationIntent, WindDown, WriteOperationState};
 use super::super::super::transfer_tree::{TreeLanding, TreeOrder};
@@ -705,12 +706,11 @@ pub async fn copy_volumes_with_progress(
     if let Some(refusal) = destination_refusal(&*dest_volume, dest_path).await {
         return Err(WriteFailure::synthetic(refusal));
     }
-    // Which names the destination refuses, asked once: every item's name is
-    // held to them before its write (`landing.rs::name_at_destination`, the walk).
-    state
-        .destination_names
-        .resolve_on(state.scope().host(), &dest_volume, dest_path)
-        .await;
+    // Which names the destination refuses, asked once: the folder's own is held to
+    // them here, every item's before its write (`landing.rs::name_at_destination`, the walk).
+    hold_to_the_name_rules(state, &dest_volume, dest_path)
+        .await
+        .map_err(WriteFailure::synthetic)?;
 
     // Phase 0.5: Ensure the destination directory exists, creating it and any
     // missing ancestors on the dest volume (local, SMB, MTP, in-memory). This

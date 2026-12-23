@@ -95,10 +95,7 @@ fn refuse_a_refused_segment(
             break;
         }
     }
-    let error = WriteOperationError::InvalidName {
-        path: crate::wire_paths::engine_text(&refused_at),
-        message: "The destination's filesystem doesn't take this name".into(),
-    };
+    let error = crate::refused_destination::refused_by_the_rules(crate::wire_paths::engine_text(&refused_at));
     let verdict = if refused_at == dest_path {
         skip_if_refused(error, source, dest_path, write_weight, ctx, files_done, bytes_done)?
     } else {

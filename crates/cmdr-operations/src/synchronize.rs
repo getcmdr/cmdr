@@ -201,6 +201,10 @@ fn volume_id_of(run: &SyncRun, side: SyncSide) -> &str {
 #[cfg(test)]
 mod control_tests;
 #[cfg(test)]
+mod real_fat_tests;
+#[cfg(test)]
+mod refused_by_rules_tests;
+#[cfg(test)]
 mod refused_folder_tests;
 #[cfg(test)]
 mod test_support;

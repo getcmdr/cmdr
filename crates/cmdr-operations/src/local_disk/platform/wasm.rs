@@ -10,6 +10,8 @@ use cmdr_fs::volume::host::VolumeHost;
 use super::super::{WriteProbe, no_local_disk};
 use super::LinkCopyFailure;
 
+pub(crate) const HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES: bool = false;
+
 pub(crate) fn mode_of(permissions: &std::fs::Permissions) -> u32 {
     if permissions.readonly() { 0o444 } else { 0o644 }
 }

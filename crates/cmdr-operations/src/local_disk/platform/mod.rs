@@ -71,6 +71,9 @@ const _: fn(&str, PathBuf, VolumeHost) -> Arc<dyn Volume> = folder_volume;
 /// Whether [`locked_against_removal`] can ever answer `true` here, so a caller off the
 /// worker thread (the volume delete) skips the per-file hop where it never would.
 pub(crate) use imp::ASKS_ABOUT_LOCKS;
+/// Whether a transfer holds a destination folder it's about to make to the name rules
+/// (`refused_destination.rs`): where a driver can land it under another name with no error.
+pub(crate) use imp::HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES;
 /// Whether an NTFS disk keeps a node's id and birth time for good here, as this OS's own
 /// driver does (`super::keeps_node_identity`).
 pub(crate) use imp::NTFS_KEEPS_NODE_IDENTITY;

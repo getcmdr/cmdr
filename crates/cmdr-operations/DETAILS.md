@@ -306,10 +306,12 @@ The full top-level inventory is here:
   `WriteCompleteEvent::all_skipped` in `types`. `locked_sources.rs` is a move's question about Locked items and the plan
   its answer makes, parking on `locked_sources_slot.rs` the same way (§ "Moving Locked items"). `refused_name.rs` is a
   transfer's question about a name the destination refuses, asked through the conflict slot (§ "A name the destination
-  refuses"); its "Skip all" latch is `refused_names_latch.rs`, a leaf the state owns. Fixtures: `testing/` (an engine a
-  test owns, and what test cells outside the engine reach beyond its public list) and `test_support.rs` (the placeholder
-  conflict, the park-window wait, and the queued-operation fixture). Every backend's cells through this pipeline live
-  app-side, in `operations_host/backend_suites/`, because they need the app around the engine
+  refuses"); its "Skip all" latch is `refused_names_latch.rs`, a leaf the state owns, and `refused_destination.rs`
+  refuses a new destination folder for its name before it's made. Fixtures: `testing/` (an engine a test owns, and what
+  test cells outside the engine reach beyond its public list), `test_support.rs` (the placeholder conflict, the
+  park-window wait, and the queued-operation fixture), and `fat_on_linux_test_support.rs` (a volume that drops trailing
+  periods as Linux's FAT drivers do). Every backend's cells through this pipeline live app-side, in
+  `operations_host/backend_suites/`, because they need the app around the engine
   (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
   bench's door in: thin wrappers over six entry points, each with a no-op sink and an unregistered state on an engine
   the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`). The
@@ -3112,7 +3114,18 @@ the batch still has a good name. So the transfer parks on the person, per item: 
   (`src/synchronize/run_refused_folder.rs`): the folder is then a batch's `dest_parent`, which the copy engine makes
   before any item, so its refusal ends that call unasked. One entry the comparison left out (a `.DS_Store`) is enough to
   get there. The question names the folder whose name it is, and a Skip leaves out every batch under it. Pinned by
-  `src/synchronize/refused_folder_tests.rs`.
+  `src/synchronize/refused_folder_tests.rs`. The name rules are asked first (the next bullet), before the run looks at a
+  landing or makes any folder.
+- **A destination FOLDER the rules refuse is refused before it's made** (`refused_destination.rs`), at every level of
+  its path: by both volume engines ahead of their `create_directory_all`, by the local copy and move ahead of
+  `ensure_destination_dir`, and by a synchronize run, which asks about it. **Why**: a new destination folder is no item,
+  so nothing checked its name, and Linux's vfat and exfat drop a trailing period with no error, so `dir.`'s files landed
+  in `dir`, where the next mirror deletes them as strays (#2296, measured on real images:
+  `docs/notes/fat-folder-names-on-linux-2026-12-23.md`). ❌ Never decide by whether the folder exists: the driver
+  answers for `dir`. A refused name passes only when it opens a node its stripped name doesn't (`is_its_own_folder`), as
+  `dir.` does on ntfs3. For the same reason a run doesn't look at a landing whose own name is refused. Windows is left
+  out: its own API decides what such a name means. Pinned by `src/refused_destination_tests.rs`,
+  `src/synchronize/refused_by_rules_tests.rs`, and by hand on a mounted stick `src/synchronize/real_fat_tests.rs`.
 - **Data safety**: nothing of a refused item is at the destination (the failed landing took its temp back), and it is in
   no rollback ledger. A move keeps its source: a deep skip is `record_skip`ed (which the source sweep spares) and taken
   off the carried-source ledger; a top-level skip returns before the sweep; the local cross-FS move deletes only what
