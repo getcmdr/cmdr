@@ -50,7 +50,7 @@
     import { stallNoticeFor, waitLineFor } from './transfer-stall'
     import TransferStallNotice from './TransferStallNotice.svelte'
     import { archivePhaseLabel, isIndeterminateProgressPhase, progressCountKind } from '../progress-readout'
-    import { rollbackConfirmVariant, reversalTitleKey } from '../reversal-wording'
+    import { rollbackConfirmVariant, reversalTitleKey, windDownVariant } from '../reversal-wording'
     import TransferRollbackControls from './TransferRollbackControls.svelte'
     import { createTransferRollback } from './transfer-rollback.svelte'
     import { conflictPolicyCaption } from './conflict-policy-labels'
@@ -689,8 +689,9 @@
                 countText: formatInteger(filesTotal),
             })}
         {:else if isRollingBack}
-            <!-- What the cleanup does to the files: removes a copy's, carries a move's back. -->
-            {tString(reversalTitleKey(rollback.variant, phase))}
+            <!-- What the cleanup does to the files: removes a copy's, carries back a move's, or a
+                 folder's that a synchronize run didn't get to replace. -->
+            {tString(reversalTitleKey(windDownVariant(operationType), phase))}
         {:else if isCancelling || cancelEventReceived}
             {#if settleSlow}
                 {tString('fileOperations.transferProgress.titleCancellingSlow')}
