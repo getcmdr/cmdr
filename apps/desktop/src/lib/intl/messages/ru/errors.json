@@ -1797,6 +1797,18 @@
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
   },
+  "errors.write.archiveEntryNotFound.title": "Не удалось найти объект в этом zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr не нашел объект {name} в архиве {path}. Возможно, этот zip изменился с тех пор, как Cmdr показал его содержимое. Cmdr оставил архив без изменений.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Проверьте, что сейчас есть в zip, и попробуйте еще раз.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
+  },
   "errors.write.invalidName.title": "Недопустимое имя файла",
   "@errors.write.invalidName.title": {
     "sourceHash": "0af3e69"

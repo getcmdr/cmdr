@@ -1797,6 +1797,18 @@
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
   },
+  "errors.write.archiveEntryNotFound.title": "Élément introuvable dans ce zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr n’a pas trouvé {name} dans {path}. Le zip a peut-être changé depuis que Cmdr en a affiché le contenu. Cmdr l’a laissé tel quel.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Vérifiez ce que contient le zip maintenant, puis réessayez.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
+  },
   "errors.write.invalidName.title": "Nom de fichier invalide",
   "@errors.write.invalidName.title": {
     "sourceHash": "0af3e69"

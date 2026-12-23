@@ -1797,6 +1797,18 @@
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
   },
+  "errors.write.archiveEntryNotFound.title": "Не вдалося знайти елемент у цьому zip-архіві",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr не знайшов елемент «{name}» у zip-архіві «{path}». Можливо, архів змінився відтоді, як Cmdr показав його вміст. Cmdr залишив архів без змін.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Перевірте, що зараз є в zip-архіві, а тоді спробуйте ще раз.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
+  },
   "errors.write.invalidName.title": "Неприпустима назва файлу",
   "@errors.write.invalidName.title": {
     "sourceHash": "0af3e69"

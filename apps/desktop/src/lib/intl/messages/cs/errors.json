@@ -1797,6 +1797,18 @@
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
   },
+  "errors.write.archiveEntryNotFound.title": "Položku se v tomto zipu nepodařilo najít",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr nenašel položku {name} v archivu {path}. Zip se možná změnil od chvíle, kdy Cmdr načetl jeho obsah. Cmdr ho nechal tak, jak byl.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Zkontrolujte, co zip obsahuje teď, a zkuste to znovu.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
+  },
   "errors.write.invalidName.title": "Neplatný název souboru",
   "@errors.write.invalidName.title": {
     "sourceHash": "0af3e69"

@@ -1797,6 +1797,18 @@
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
   },
+  "errors.write.archiveEntryNotFound.title": "Det gick inte att hitta objektet i den här zip-filen",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr hittade inte {name} i {path}. Zip-filen kan ha ändrats sedan Cmdr visade innehållet. Cmdr lät zip-filen vara som den var.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Kontrollera vad zip-filen innehåller nu och försök sedan igen.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
+  },
   "errors.write.invalidName.title": "Ogiltigt filnamn",
   "@errors.write.invalidName.title": {
     "sourceHash": "0af3e69"

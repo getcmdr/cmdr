@@ -1797,6 +1797,18 @@
   "@errors.write.archiveEntryUnderFile.suggestion": {
     "sourceHash": "6ae33d1"
   },
+  "errors.write.archiveEntryNotFound.title": "Không tìm thấy mục này trong tệp zip",
+  "@errors.write.archiveEntryNotFound.title": {
+    "sourceHash": "bbb4383"
+  },
+  "errors.write.archiveEntryNotFound.message": "Cmdr không tìm thấy {name} trong {path}. Có thể tệp zip đã thay đổi từ khi Cmdr hiển thị nội dung của nó. Cmdr đã để nguyên tệp zip.",
+  "@errors.write.archiveEntryNotFound.message": {
+    "sourceHash": "3f929bc"
+  },
+  "errors.write.archiveEntryNotFound.suggestion": "Hãy xem tệp zip hiện có những gì, rồi thử lại.",
+  "@errors.write.archiveEntryNotFound.suggestion": {
+    "sourceHash": "172657b"
+  },
   "errors.write.invalidName.title": "Tên tệp không hợp lệ",
   "@errors.write.invalidName.title": {
     "sourceHash": "0af3e69"
