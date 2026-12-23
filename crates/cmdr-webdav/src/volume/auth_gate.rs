@@ -92,6 +92,9 @@ pub(super) struct Rules {
     /// How many more signed requests are refused with `stale=true`, whatever
     /// nonce and ❗ whatever password they were signed with.
     pub stale_answers: usize,
+    /// A signed upload is refused with `stale=true`, but not the empty `PUT` that only
+    /// asks: a server that judges the nonce once the body is in, by when it ran out.
+    pub uploads_outlive_nonces: bool,
     /// The next request with this method gets a 503, its sign-in unread. Once.
     pub breaks_at: Option<&'static str>,
     /// A `PUT` that names no length gets a 411, its sign-in unread: a proxy in
@@ -189,6 +192,7 @@ impl AuthGate {
             broken: None,
             garbles_signed_listings: false,
             stale_answers: 0,
+            uploads_outlive_nonces: false,
             breaks_at: None,
             wants_lengths: false,
             refuses_off_the_head: false,
@@ -352,13 +356,12 @@ impl Rules {
             Err((503, status(503, "Service Unavailable", "")))
         } else if self.wants_lengths && request.lengthless {
             Err((411, status(411, "Length Required", "")))
+        } else if self.uploads_outlive_nonces && method == "PUT" && request.condition.is_none() && request.is_signed() {
+            Err(self.challenge(self.offers, REALM, true))
         } else {
             self.sign_in(method, target, request.authorization.as_deref())
         };
-        let signed = request
-            .authorization
-            .as_deref()
-            .is_some_and(|value| value.starts_with("Digest "));
+        let signed = request.is_signed();
         let judged = match judged {
             Ok(_) if self.garbles_signed_listings && method == "PROPFIND" && signed => {
                 Err((207, status(207, "Multi-Status", "")))

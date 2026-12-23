@@ -80,15 +80,24 @@ through where Digest hadn't.
   auth one: a rate limiter's 429 never looked at the password.
 - ❗ **A 401 that doesn't offer Basic never gets it**, so a Digest-only folder inside such a server is as safe as a
   Digest-only server.
-- **A streamed `PUT` goes out once**, so what's asked is its folder (`write_question`). If Digest is turned down there
-  too and Basic gets through, the upload answers the fault `NonceRanOut` gives, and the engine's next try goes over
-  Basic. A nonce that sat and is checked first finds out before the first byte, and the file itself goes over Basic.
-- **A `PUT` alone may be what Digest fails on**: the folder says yes over Digest every time. So the second refusal in a
-  row sends the next one over Basic as the test, which is the engine's third and last try. If that's refused too, it was
-  about the file, the refusal is final, and the client stays on Digest. ❗ Refusals of `PUT`s that were in flight
-  together count once (`stream_refused`): one nonce running out under four parallel uploads isn't four in a row.
-- ❗ **A 400 to an upload without a length, into a folder Digest is fine with, is about the length** (§ "An upload of
-  unknown length"), ❌ not about the sign-in.
+- **A streamed `PUT` goes out once**, so a refused one is asked about with the same `PUT`, empty and under an `If`
+  nothing meets (`upload_question`), and that request goes through the rule above. If Basic gets it past where Digest
+  didn't, the upload answers the fault `NonceRanOut` gives, and the engine's next try goes over Basic. If neither does,
+  or Digest does and the answer was a 400, the refusal is final and ❗ the file isn't sent again. A nonce that sat and
+  is checked first finds out before the first byte, and the file itself goes over Basic.
+  - ❌ Not the folder's `MKCOL`, which a Digest-only client asks. **Why:** it says yes while the server refuses this one
+    file (a name it won't have, a file this account may not write), so the file went up three times, and the refusals
+    counted against Digest: the next healthy upload went over Basic, got through, and left the client there.
+  - It asks for nothing that changes: httpd 2.4.72 and rclone 1.76.1 answer 412 and Nextcloud 35.0.3 412 or, on a new
+    name, 404. nginx 1.29.8 ignores `If` and leaves an empty file, which goes with the clean-up every refused upload
+    gets (curl, 2026-12-23).
+- **A nonce may not last an upload**: a server that judges it once the body is in calls it `stale` every time, and says
+  yes to anything short. So the second refusal in a row that's about the nonce alone sends the next upload over Basic as
+  the test, which is the engine's third and last try. If that's refused too, the client stays on Digest. ❗ Refusals of
+  `PUT`s that were in flight together count once (`stream_refused`): one nonce running out under four parallel uploads
+  isn't four in a row.
+- ❗ **A 400 to an upload without a length that gets past empty is about the length** (§ "An upload of unknown length"),
+  ❌ not about the sign-in.
 - **A reconnect keeps to one failed sign-in**: `LastSignIn` on the volume follows the client, so a dial knows which
   sign-in the last one ended on and uses that one alone where both are offered. It's forgotten when it's refused, so a
   person signing in gets both tried. A 400 to the signed probe forgets it too: it judged no password, and the volume
@@ -99,16 +108,21 @@ through where Digest hadn't.
 **When the password still crosses the network over `http`**:
 
 - on every request: to a server that offers only Basic, offers it beside a Digest Cmdr can't answer, names neither, or
-  lets guests list the root and offers Basic for a write (or answers neither question with a 401); and once a client
-  that was offered both fell back
+  lets guests list the root and offers Basic for a write (or answers neither question with a 401); once a client that
+  was offered both fell back; and after an unattended reconnect of any client that ended on Basic, though the server has
+  come to offer both since
 - once per request: over a client on Digest that was offered both, each time a request ends in a 400 or in a 401 that
-  offers Basic, whatever the reason, a closed folder or a name the server won't have included; and on the third try of
-  an upload whose first two were turned down
-- at the connect: once, when the signed probe didn't get a listing, a wrong password included
+  offers Basic, whatever the reason, a closed folder or a name the server won't have included. A refused upload can send
+  it twice: the question about it, and the clean-up's DELETE
+- on the third try of an upload whose first two were turned down over the nonce
+- at the connect: once, when the signed probe didn't get a listing, a wrong password or a 5xx included
 
-**Known limit**: someone who can change the traffic can strip the Digest offer, or answer 401 to every signature, and
-get Basic. Over `http` nothing here can tell. The sheet's `http` warning stays
-(`apps/desktop/src/lib/servers/DETAILS.md`).
+**Known limit**: someone who can change the traffic can strip the Digest offer, add a Basic one, or answer 401 to every
+signature, and get Basic. Over `http` nothing here can tell. ❗ Someone who can only listen, but may write to the same
+server, can bring it about too, with a request that fails over Digest alone: the `Authorization` header repeats the
+path, so an httpd at its stock 8,190-byte header limit answers 400 to a signed path of 7,960 encoded bytes and serves it
+over Basic (httpd 2.4.72, curl, 2026-12-23), and a client that opens such a folder stays on Basic. The sheet's `http`
+warning stays (`apps/desktop/src/lib/servers/DETAILS.md`).
 
 Pinned by `volume/digest_fallback_test.rs` against `AuthGate`, which gets Digest wrong in each of these ways. No Docker
 fixture offers both.
@@ -166,11 +180,12 @@ and its count, behind a lock every request takes for the moment of signing:
   refuses is the write's answer (`PermissionDenied`), with no byte of the file sent.
 - **A `PUT` refused as `stale` anyway is the same `ConnectionTimeout`**, and the engine's per-file retry runs the file
   again on the nonce the refusal brought.
-- ❗ **One refused without `stale` asks about its FOLDER first** (the same `MKCOL`, on the new nonce): a 401 is final (a
-  5xx too, which says nothing), any other answer makes it that fault. ❌ Not a PROPFIND on the root: Apache refuses a
-  folder the account may not write to exactly this way, with a plain 401 and a new nonce, so the root's yes would stream
-  a big file three times over and report a timeout for what is "no permission". A server that allows the `MKCOL` and
-  refuses the `PUT` with a 401 still gets that: up to three uploads, and a timeout.
+- ❗ **One refused without `stale` asks about its FOLDER first** (the same `MKCOL`, on the new nonce; a client with a
+  way back to Basic asks about the upload itself, § "Both offered"): a 401 is final (a 5xx too, which says nothing), any
+  other answer makes it that fault. ❌ Not a PROPFIND on the root: Apache refuses a folder the account may not write to
+  exactly this way, with a plain 401 and a new nonce, so the root's yes would stream a big file three times over and
+  report a timeout for what is "no permission". A server that allows the `MKCOL` and refuses the `PUT` with a 401 still
+  gets that: up to three uploads, and a timeout.
 
 - **An upload of unknown length follows the same rules** (§ "An upload of unknown length"), and so does its measured
   resend, which a whole extra decode may have put past `NONCE_TRUST`. Its refusals go through `refused_upload`, ❗ which

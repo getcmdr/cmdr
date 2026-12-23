@@ -82,13 +82,15 @@ impl DigestSignIn {
 pub(super) struct BasicFallback {
     /// Basic got through, so this client is on it for the rest of its life.
     taken: AtomicBool,
-    /// Streamed `PUT`s turned down in a row though Digest works for their folder.
+    /// Streamed `PUT`s turned down in a row though Digest gets the same `PUT` past the
+    /// server with nothing in it.
     refused_streams: AtomicU8,
 }
 
 impl BasicFallback {
-    /// How many of those it takes to try one over Basic. ❗ Not the first: a nonce
-    /// that ran out as the file arrived looks the same.
+    /// How many of those it takes to try one over Basic: a server that judges a nonce
+    /// only once the body is in turns down every upload longer than the nonce lives.
+    /// ❗ Not the first: a nonce that ran out as the file arrived looks the same.
     const STREAMS_IN_A_ROW: u8 = 2;
 
     fn is_taken(&self) -> bool {
@@ -158,8 +160,8 @@ const STALE_RESENDS: u32 = 3;
 /// and every signature a failed sign-in.
 const CONNECT_STALE_RESENDS: u32 = 1;
 
-/// The `If` condition (RFC 4918 § 10.4) of a [`write_question`]: an entity tag no
-/// resource has.
+/// The `If` condition (RFC 4918 § 10.4) of a [`write_question`] and an
+/// [`upload_question`]: an entity tag no resource has.
 const NEVER: &str = r#"(["cmdr-only-asks"])"#;
 
 /// Asks `folder`'s server to judge a WRITE without one happening: a `MKCOL` on a
@@ -172,6 +174,22 @@ fn write_question(client: &reqwest::Client, folder: Url) -> RequestBuilder {
     client
         .request(method("MKCOL"), folder)
         .header("If", NEVER)
+        .timeout(REQUEST_BUDGET)
+}
+
+/// Asks about one upload, whose `PUT` to `target` was just turned down: the same
+/// request with nothing in it. ❗ The upload's own method and name, ❌ not its folder:
+/// a file this account may not write, or a name the server won't have, says nothing
+/// about the sign-in, and its folder would answer as if all were well.
+///
+/// ❗ On a server that ignores `If` it leaves an empty file, so only for an upload that
+/// failed: its caller removes whatever is at `target`.
+fn upload_question(client: &reqwest::Client, target: Url) -> RequestBuilder {
+    client
+        .request(Method::PUT, target)
+        .header("If", NEVER)
+        // ❗ Named, or a server that wants a length refuses the question itself.
+        .header(CONTENT_LENGTH, 0)
         .timeout(REQUEST_BUDGET)
 }
 
@@ -291,6 +309,7 @@ impl WebdavClient {
         // write in one and not in the other. (`join` can't fail on a URL
         // with a host.)
         let folder = request.url().join(".").unwrap_or_else(|_| proven_at.clone());
+        let target = request.url().clone();
         if !sign_in.streams_over_basic() && !session.lock_ignore_poison().is_fresh(Instant::now()) {
             let judged = session.lock_ignore_poison().judged();
             let renewal = match judged {
@@ -312,7 +331,6 @@ impl WebdavClient {
             return self.stream_over_basic(sign_in, http, request).await;
         }
 
-        let names_its_length = request.headers().contains_key(CONTENT_LENGTH);
         let refused_before = sign_in.fallback.as_ref().map_or(0, BasicFallback::refused_streams);
         let (mut response, refusal) = self.send_signed(session, &http, request, STALE_RESENDS).await?;
         let fallback = sign_in.fallback.as_ref().filter(|_| basic_may_help(&response));
@@ -320,25 +338,29 @@ impl WebdavClient {
             Some(Refusal::Stale) => true,
             // Digest has said its last word, so only Basic is left to ask.
             Some(Refusal::Final) => match fallback {
-                Some(fallback) => self.folder_takes_basic(fallback, folder).await?,
+                Some(fallback) => self.basic_gets_past(fallback, target).await?,
                 None => false,
             },
             // ❗ Expired, or not allowed? The refusal reads the same, and
-            // running the file again only helps the first, so the folder is
+            // running the file again only helps the first, so the server is
             // asked on the new nonce.
             Some(Refusal::PerhapsExpired) => {
-                let judged = self.ask_the_folder(sign_in, folder).await?;
+                let question = if sign_in.fallback.is_some() {
+                    upload_question(&self.http, target)
+                } else {
+                    write_question(&self.http, folder)
+                };
+                let judged = self.send_whole(sign_in, &self.http, question.build()?).await?.status();
                 judged != StatusCode::UNAUTHORIZED && !judged.is_server_error()
             }
-            // A 400 may be about the signature or about the request, and the
-            // folder tells there too.
+            // A 400 may be about the signature or about the file. ❗ Only a Basic that
+            // gets past it shows the first, and anything else ends it here, so a name
+            // the server won't have, or a length it misses (`unknown_length.rs`), never
+            // sends the file again.
             None if fallback.is_some() => {
-                let judged = self.ask_the_folder(sign_in, folder).await?;
-                // ❗ With no length named, the 400 of a server fine with the
-                // folder is about that (`unknown_length.rs`), ❌ not the sign-in.
-                (names_its_length || sign_in.fell_back())
-                    && !matches!(judged, StatusCode::UNAUTHORIZED | StatusCode::BAD_REQUEST)
-                    && !judged.is_server_error()
+                let question = upload_question(&self.http, target).build()?;
+                self.send_whole(sign_in, &self.http, question).await?;
+                sign_in.fell_back()
             }
             None => {
                 if let Some(fallback) = &sign_in.fallback
@@ -379,16 +401,10 @@ impl WebdavClient {
         Ok(response)
     }
 
-    /// What the server says to a write in `folder` that changes nothing.
-    async fn ask_the_folder(&self, sign_in: &DigestSignIn, folder: Url) -> Result<StatusCode, reqwest::Error> {
-        let question = write_question(&self.http, folder).build()?;
-        Ok(self.send_whole(sign_in, &self.http, question).await?.status())
-    }
-
-    /// The same over Basic alone. Whether it got through, and then this client is
-    /// on Basic.
-    async fn folder_takes_basic(&self, fallback: &BasicFallback, folder: Url) -> Result<bool, reqwest::Error> {
-        let answer = self.send_basic(write_question(&self.http, folder)).await?;
+    /// Whether Basic gets the upload to `target` past the server, asked with nothing in
+    /// it ([`upload_question`]). Then this client is on Basic.
+    async fn basic_gets_past(&self, fallback: &BasicFallback, target: Url) -> Result<bool, reqwest::Error> {
+        let answer = self.send_basic(upload_question(&self.http, target)).await?;
         if got_through(answer.status()) {
             fallback.take();
         }

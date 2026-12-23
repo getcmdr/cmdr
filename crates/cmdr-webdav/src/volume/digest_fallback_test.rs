@@ -44,6 +44,13 @@ fn signed(seen: &[Seen]) -> usize {
     seen.iter().filter(|one| one.is_signed()).count()
 }
 
+/// How often a file went out, ❌ not counting the empty `PUT` that only asks.
+fn uploads(seen: &[Seen]) -> usize {
+    seen.iter()
+        .filter(|one| one.method == "PUT" && one.condition.is_none())
+        .count()
+}
+
 fn is_a_timeout<T>(answer: &Result<T, VolumeError>) -> bool {
     answer.as_ref().err().and_then(VolumeError::transport_fault) == Some(TransportFault::Timeout)
 }
@@ -303,9 +310,9 @@ async fn an_upload_a_broken_digest_turns_down_lands_on_the_next_try() {
     }
 }
 
-/// ❗ A Digest that works for everything but a `PUT` passes the question about the
-/// folder every time. The second refusal in a row settles it, so the upload lands
-/// within the engine's three tries.
+/// ❗ A Digest that works for everything but a `PUT` is found out by the question about
+/// the upload, itself one, or by the second `stale` in a row, so the upload lands within
+/// the engine's three tries.
 #[tokio::test]
 async fn an_upload_lands_though_digest_fails_on_a_put_alone() {
     for how in EVERY_WAY {
@@ -321,6 +328,28 @@ async fn an_upload_lands_though_digest_fails_on_a_put_alone() {
             assert_eq!(gate.dav.stored("/dav/tree/big.bin"), Some(vec![b'x'; 5000]), "{what}");
             assert_stays_on_basic(&gate, &volume, &what).await;
         }
+    }
+}
+
+/// A server that judges the nonce once the body is in, by when a long upload has
+/// outlived it, says yes to everything short. Two such refusals in a row send the
+/// third try over Basic, as every one went before Cmdr tried Digest here.
+#[tokio::test]
+async fn an_upload_that_outlives_every_nonce_lands_on_the_third_try() {
+    for length in [StreamLength::Known(5000), StreamLength::Unknown] {
+        let gate = AuthGate::start(Offers::DigestAndBasic).await;
+        let volume = connected(&gate).await;
+        gate.rules().uploads_outlive_nonces = true;
+
+        let (landed, sent) = upload_as_the_engine_does(&volume, "tree/big.bin", length).await;
+
+        assert_eq!((landed.expect("lands over Basic"), sent), (5000, 3), "{length:?}");
+        assert_eq!(
+            gate.dav.stored("/dav/tree/big.bin"),
+            Some(vec![b'x'; 5000]),
+            "{length:?}"
+        );
+        assert_stays_on_basic(&gate, &volume, "a nonce no upload keeps").await;
     }
 }
 
@@ -389,13 +418,35 @@ async fn a_folder_closed_to_the_account_leaves_the_client_on_digest() {
             refused(stream(&volume, "tree/closed/a.bin", length, false).await);
             let seen = gate.take_seen();
             assert_eq!(outline(&seen)[0], ("PUT", Some(401)), "{seen:?}");
-            let puts = seen.iter().filter(|one| one.method == "PUT").count();
-            assert_eq!(puts, 1, "the file goes up once: {seen:?}");
-            // The question about the folder, and the clean-up's DELETE.
+            assert_eq!(uploads(&seen), 1, "the file goes up once: {seen:?}");
+            // The question about the upload, and the clean-up's DELETE.
             assert_eq!(basics(&seen), 2, "{seen:?}");
             assert_still_on_digest(&gate, &volume, "after a closed upload").await;
         }
     }
+}
+
+/// ❗ A file this account may not write, in a folder it may: the refusal is about that
+/// file, so it goes up once. ❌ Nor does it cost the next file its Digest: that one's
+/// upload over Basic would get through, and prove nothing.
+#[tokio::test]
+async fn a_file_closed_to_the_account_leaves_the_next_upload_on_digest() {
+    let gate = AuthGate::start(Offers::DigestAndBasic).await;
+    gate.rules().closed = Some("/dav/tree/closed.bin");
+    let volume = connected(&gate).await;
+
+    for _ in 0..3 {
+        let refused = stream(&volume, "tree/closed.bin", StreamLength::Known(5000), false).await;
+        assert!(
+            matches!(refused, Err(VolumeError::PermissionDenied { .. })),
+            "got {refused:?}"
+        );
+        assert_eq!(uploads(&gate.take_seen()), 1);
+    }
+
+    upload(&volume, "tree/open.bin").await.expect("another file");
+    assert_eq!(basics(&gate.take_seen()), 0);
+    assert_still_on_digest(&gate, &volume, "a file of its own closed").await;
 }
 
 /// ❗ An answer that never got as far as the sign-in is no proof that Basic works: a
@@ -428,9 +479,10 @@ async fn a_basic_turned_away_unjudged_leaves_the_client_on_digest() {
 }
 
 /// A server that says 400 to the upload itself says it over Basic too, so that's
-/// the answer in the end, ❌ not a reason to stay on Basic.
+/// the answer, ❌ not a reason to stay on Basic. ❗ Nor to send the file again: the
+/// question that settles it carries none of it.
 #[tokio::test]
-async fn a_400_about_the_file_leaves_the_client_on_digest() {
+async fn a_400_about_the_file_sends_it_once_and_leaves_the_client_on_digest() {
     let gate = AuthGate::start(Offers::DigestAndBasic).await;
     gate.dav.refuse_known_lengths("400 Bad Request");
     let volume = connected(&gate).await;
@@ -438,7 +490,9 @@ async fn a_400_about_the_file_leaves_the_client_on_digest() {
     let (failed, sent) = upload_as_the_engine_does(&volume, "tree/a.bin", StreamLength::Known(5000)).await;
 
     assert!(matches!(failed, Err(VolumeError::IoError { .. })), "got {failed:?}");
-    assert_eq!(sent, 3, "twice over Digest, and once to see if Basic gets it past");
+    assert_eq!(sent, 1);
+    let seen = gate.take_seen();
+    assert_eq!((uploads(&seen), basics(&seen)), (1, 1), "{seen:?}");
     assert_still_on_digest(&gate, &volume, "a 400 about the file").await;
 }
 
