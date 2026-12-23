@@ -392,6 +392,33 @@ async fn delete_clearing_blockers(
         })
 }
 
+/// Held by a reversal's start until it runs. Dropped unrun (cancelled while it waited in
+/// the queue), it gives the claimed operation back: nothing else would, and it read
+/// `rolling_back`, refusing every new undo, until the next launch's reconcile.
+struct UnrunReversal {
+    writer: OperationLogWriter,
+    /// The operation as the gate read it; `None` once the reversal runs and owns its ending.
+    original: Option<OperationRow>,
+}
+
+impl UnrunReversal {
+    fn starts(mut self) {
+        self.original = None;
+    }
+}
+
+impl Drop for UnrunReversal {
+    fn drop(&mut self) {
+        let Some(original) = &self.original else { return };
+        // The gate admits only `rollbackable` and `partially_rolled_back`, so the state it
+        // read is the one to go back to.
+        let op_id = OperationId::from_wire(original.op_id.as_str());
+        if let Err(e) = self.writer.set_rollback_state(&op_id, original.rollback_state, None) {
+            log::warn!(target: "operation_log", "rollback: giving back an unrun claim failed: {e}");
+        }
+    }
+}
+
 impl super::types::OperationSnapshot {
     /// Whether this operation's strategy can reverse. Whether to offer it right now is the
     /// view's call on top of it, keyed on the phase.
@@ -556,9 +583,14 @@ impl crate::Operations {
         // no throttle at all, and a million-item reversal emitting an event per item.
         let state = Arc::new(self.new_operation_state(Duration::from_millis(DEFAULT_PROGRESS_INTERVAL_MS)));
 
+        let unrun = UnrunReversal {
+            writer: writer.clone(),
+            original: Some(original.clone()),
+        };
         let writer = writer.clone();
         let state_for_op = Arc::clone(&state);
         let deferred = move |ops: crate::Operations| -> Pin<Box<dyn Future<Output = ()> + Send>> {
+            unrun.starts();
             Box::pin(async move {
                 let guard = ManagedTaskGuard::new(ops.manager(), inverse_op_id.clone());
                 // The engine's hands and its three live answers. The reversal is its OWN
