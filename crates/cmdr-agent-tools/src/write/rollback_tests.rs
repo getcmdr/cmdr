@@ -466,6 +466,19 @@ async fn an_operation_that_is_still_running_refuses_and_points_at_cancel() {
     assert_eq!(data["operationId"], holder.as_str());
 }
 
+/// Whether it ended is one more look at the journal, and a journal nobody can read says nothing
+/// about that: the engine still has it, so it's still running.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_running_operation_refuses_the_same_way_when_the_journal_cant_be_read() {
+    let (rig, log) = rig_with_journal("rollback-unreadable-journal");
+    let fixture = QueuedOperationFixture::park_on(&rig._engine, "rollback-live-unreadable");
+    std::fs::remove_file(log.writer().db_path()).expect("the journal goes");
+
+    let (_, token, _) = refused(rollback(&rig, &agent_call(), fixture.holder_id().as_str()).await);
+
+    assert_eq!(token, "stillRunning");
+}
+
 /// Holds an operation between "ended" and "off the list": its end is announced and on the host's
 /// record, and the engine lets go of it once `let_go` says so (or is dropped).
 struct HoldsTheEnd {
@@ -510,16 +523,15 @@ impl SettledOps for HoldsTheEnd {
     }
 }
 
-/// An agent hears that its copy is done and takes it back right away, while the engine still has
-/// it on its list: the rollback waits for the engine to let go, and starts only then.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_operation_that_ended_but_is_still_on_the_list_is_waited_for() {
+/// A copy of `docs/a.txt` into `out` that has ended and is still on the engine's list, until the
+/// sender says a word (or drops).
+async fn ended_and_still_on_the_list(label: &str) -> (Rig, TestOperationLog, String, mpsc::Sender<()>) {
     let (let_go, word) = mpsc::channel();
     let ends = Arc::new(HoldsTheEnd {
         ended: watch::Sender::new(Vec::new()),
         let_go: Mutex::new(word),
     });
-    let (rig, _log) = rig_ending_through("rollback-just-ended", Arc::clone(&ends));
+    let (rig, log) = rig_ending_through(label, Arc::clone(&ends));
     rig.make("docs/a.txt", "from a");
     rig.dir("out");
     let answer = copy_items(&rig.host, &agent_call(), &rig.params(&["docs/a.txt"], "out"))
@@ -528,14 +540,41 @@ async fn an_operation_that_ended_but_is_still_on_the_list_is_waited_for() {
     let id = answer["operationId"].as_str().expect("an id").to_string();
     let mut ended = ends.ended.subscribe();
     ended.wait_for(|ended| !ended.is_empty()).await.expect("the copy ends");
-    let on_the_list = || rig._engine.list_operations().iter().any(|op| op.operation_id == id);
-    assert!(on_the_list(), "test setup: ended, and still on the list");
+    assert!(on_the_list(&rig, &id), "test setup: ended, and still on the list");
+    (rig, log, id, let_go)
+}
+
+fn on_the_list(rig: &Rig, id: &str) -> bool {
+    rig._engine.list_operations().iter().any(|op| op.operation_id == id)
+}
+
+/// A call stopped while it waits for the engine to let go starts nothing: nobody waits for the
+/// answer any more, and nothing had begun.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_call_stopped_during_that_wait_starts_no_rollback() {
+    let (rig, _log, id, let_go) = ended_and_still_on_the_list("rollback-stopped-waiting").await;
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let stopped = CallCtx { cancel, ..agent_call() };
+
+    let (answer, ()) = tokio::join!(rollback(&rig, &stopped, &id), async { drop(let_go) });
+
+    let (_, token, _) = refused(answer);
+    assert_eq!(token, "stillRunning");
+    assert_eq!(names_in(&rig.root.join("out")), ["a.txt"]);
+}
+
+/// An agent hears that its copy is done and takes it back right away, while the engine still has
+/// it on its list: the rollback waits for the engine to let go, and starts only then.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_operation_that_ended_but_is_still_on_the_list_is_waited_for() {
+    let (rig, _log, id, let_go) = ended_and_still_on_the_list("rollback-just-ended").await;
 
     // Never let go: the answer is the one it always was, and nothing was touched.
     let (_, token, _) = refused(rollback(&rig, &agent_call(), &id).await);
     assert_eq!(token, "stillRunning");
     assert_eq!(names_in(&rig.root.join("out")), ["a.txt"]);
-    assert!(on_the_list());
+    assert!(on_the_list(&rig, &id));
 
     // Let go only once the rollback, asked first, waits. Dropping the sender lets every later
     // end through as well.
@@ -551,6 +590,9 @@ async fn a_stopped_call_leaves_the_rollback_running_and_it_still_finishes() {
     let (rig, log) = rig_with_journal("rollback-stopped");
     rig.make("docs/a.txt", "from a");
     let id = copied(&rig, &log, Initiator::Agent, &["docs/a.txt"]).await;
+    // A call stopped before that starts nothing (`a_call_stopped_during_that_wait_starts_no_rollback`).
+    let left = cmdr_operation_log::types::OperationId::from_wire(id.as_str());
+    rig._engine.operation_left_the_list(&left).await;
     let cancel = CancellationToken::new();
     cancel.cancel();
     let stopped = CallCtx { cancel, ..agent_call() };
