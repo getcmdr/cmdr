@@ -8,7 +8,7 @@
 //! Policy only. The ` (N)` name a Rename resolution lands on comes from
 //! `unique_name.rs`, which carries no conflict policy of its own.
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

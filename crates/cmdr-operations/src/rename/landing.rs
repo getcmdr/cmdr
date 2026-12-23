@@ -86,11 +86,12 @@ pub(super) async fn forced_landing(
 
 /// [`forced_landing`]'s local probe: two `lstat`s, run on the blocking pool.
 fn local_forced_landing(from: &std::path::Path, to: &std::path::Path) -> ForcedLanding {
-    match std::fs::symlink_metadata(to) {
+    match cmdr_fs::disk::symlink_metadata(to) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => ForcedLanding::Instant(Landing::Exclusive),
         Err(_) => ForcedLanding::Instant(Landing::MayReplace),
         Ok(target)
-            if std::fs::symlink_metadata(from).is_ok_and(|source| same_local_file((from, &source), (to, &target))) =>
+            if cmdr_fs::disk::symlink_metadata(from)
+                .is_ok_and(|source| same_local_file((from, &source), (to, &target))) =>
         {
             ForcedLanding::Instant(Landing::OntoItself)
         }

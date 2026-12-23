@@ -17,8 +17,8 @@
 //! That engine then finds no preview and walks for itself, the fail-closed miss every
 //! walker has. A wrong "no" costs only the wait it always cost.
 
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};

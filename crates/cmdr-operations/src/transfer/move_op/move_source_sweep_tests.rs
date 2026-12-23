@@ -19,6 +19,7 @@ use crate::testing::TestOperations;
 use crate::types::ConflictResolution;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::CopyScanResult;
+use std::fs;
 
 /// Seeds the scan preview a transfer dialog would have cached for `source`,
 /// listing exactly `files` and `dirs`. Anything else on disk under `source` is

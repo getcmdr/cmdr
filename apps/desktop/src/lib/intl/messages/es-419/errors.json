@@ -563,6 +563,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "145bbdc"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {La Papelera de reciclaje no puede admitir # elemento por su nombre, así que se quedó donde estaba.} many {La Papelera de reciclaje no puede admitir # elementos por sus nombres, así que se quedaron donde estaban.} other {La Papelera de reciclaje no puede admitir # elementos por sus nombres, así que se quedaron donde estaban.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "a7c98dd"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Otra app tiene abierto # elemento, así que se quedó donde estaba.} many {Otra app tiene abiertos # elementos, así que se quedaron donde estaban.} other {Otra app tiene abiertos # elementos, así que se quedaron donde estaban.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "fa2092d"

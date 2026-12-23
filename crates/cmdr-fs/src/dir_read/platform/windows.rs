@@ -72,15 +72,12 @@ fn sized_entry(record: Record, device: DeviceId) -> SizedEntry {
 /// A handle that lists `folder` (a final link followed, as `std::fs::read_dir` does) and shares
 /// everything.
 fn open_folder(folder: &Path) -> io::Result<File> {
-    OpenOptions::new()
+    let mut options = OpenOptions::new();
+    options
         .access_mode(FILE_LIST_DIRECTORY)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        // ❗ With a trailing separator: Win32 drops trailing spaces and dots off a path's last
-        // name, so a plain `C:\x\new ` would open its sibling `C:\x\new` and count that instead.
-        // One dot before the separator still drops (`C:\x\new.\` is `C:\x\new\`), as it does for
-        // `std::fs::read_dir`: only a verbatim path tells those two apart.
-        .open(folder.join(""))
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    crate::disk::open_with(&options, folder)
 }
 
 /// The next records of `folder`'s listing, or `None` past the last.

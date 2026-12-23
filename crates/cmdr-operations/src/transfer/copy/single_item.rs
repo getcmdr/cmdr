@@ -5,8 +5,8 @@
 //! Shared by `copy_files_with_progress_inner` (via the sync driver) and
 //! `move_op::move_with_staging` (which calls `copy_single_item` directly).
 
+use cmdr_fs::disk as fs;
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -361,12 +361,12 @@ pub(in crate::transfer) fn copy_single_item(
         let effective_parent = dest_path.parent().map(Path::to_path_buf);
         let parent = effective_parent.as_deref().unwrap_or(parent);
 
-        if !parent.exists() {
+        if !fs::exists(parent) {
             // Collect directories that don't exist BEFORE creating them
             // (so we know exactly which ones we're creating for rollback)
             let mut dirs_to_create: Vec<PathBuf> = Vec::new();
             let mut dir = parent.to_path_buf();
-            while !dir.exists() && !created_dirs.contains(&dir) {
+            while !fs::exists(&dir) && !created_dirs.contains(&dir) {
                 dirs_to_create.push(dir.clone());
                 match dir.parent() {
                     Some(p) => dir = p.to_path_buf(),
@@ -478,7 +478,7 @@ pub(in crate::transfer) fn copy_single_item(
             Ok(())
         };
 
-        if needs_safe_overwrite && actual_dest.is_dir() {
+        if needs_safe_overwrite && fs::is_dir(&actual_dest) {
             // File→folder overwrite for the symlink branch: route the existing
             // dest folder through `safe_overwrite_dir`, which puts the folder
             // back when the link is refused and keeps it findable across a crash.

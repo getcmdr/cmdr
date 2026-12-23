@@ -23,7 +23,7 @@
 //! retried once (`cmdr_fs::metadata::remove_file_clearing_blockers`); one this
 //! process can't clear (`schg`) is reported as [`SkipReason::Locked`].
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::io;
 use std::path::Path;
 

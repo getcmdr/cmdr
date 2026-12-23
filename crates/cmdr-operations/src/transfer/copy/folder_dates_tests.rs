@@ -5,6 +5,7 @@
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
+use std::fs;
 
 /// 2021-01-29 08:30:15 UTC.
 const FOLDER_DATE: i64 = 1_611_909_015;

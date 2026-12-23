@@ -135,7 +135,7 @@ fn scan_sources_internal(
                 state.landing_stays_out(&landing, grounds, || {
                     lands
                         .parent()
-                        .is_some_and(|folder| std::fs::symlink_metadata(folder).is_ok())
+                        .is_some_and(|folder| cmdr_fs::disk::symlink_metadata(folder).is_ok())
                 })
             }
         };

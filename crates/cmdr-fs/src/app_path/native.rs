@@ -89,13 +89,18 @@ fn forbidden_on_windows(c: char) -> bool {
 /// the part before the first `.`, trailing spaces dropped, compared without case.
 fn is_reserved_device_name(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or(name).trim_end_matches(' ');
-    let upper = stem.to_ascii_uppercase();
-    if matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$") {
+    if ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"]
+        .iter()
+        .any(|device| stem.eq_ignore_ascii_case(device))
+    {
         return true;
     }
-    let Some(tail) = upper.strip_prefix("COM").or_else(|| upper.strip_prefix("LPT")) else {
+    let Some((port, tail)) = stem.split_at_checked(3) else {
         return false;
     };
+    if !port.eq_ignore_ascii_case("COM") && !port.eq_ignore_ascii_case("LPT") {
+        return false;
+    }
     let mut chars = tail.chars();
     matches!((chars.next(), chars.next()), (Some('0'..='9' | '¹' | '²' | '³'), None))
 }
@@ -108,6 +113,40 @@ fn server_has_port(server: &str) -> bool {
         _ => server,
     };
     outside.contains(':') || server.contains('@')
+}
+
+/// Which spelling of a Windows path [`AppPath::windows_units`] writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WindowsForm {
+    /// `\\?\C:\x`: opens exactly the item it spells.
+    Verbatim,
+    /// `C:\x`, only where Win32 opens that very item.
+    Plain,
+    /// `C:\x` whatever its names are: what a listing under a plain folder reports.
+    Reported,
+}
+
+/// Whether the plain native Windows path `native` (its `OsStr` encoding: UTF-8, plus WTF-8 for an
+/// unpaired surrogate) holds a name Win32 reads as another: one ending in a period or a space, or
+/// a device name. `false` for a verbatim or device path, which Win32 takes as it is.
+///
+/// Asked per file call on Windows (`crate::disk`), so it allocates nothing.
+pub fn plain_form_names_another(native: &[u8]) -> bool {
+    let is_separator = |byte: &u8| matches!(byte, b'\\' | b'/');
+    if let [a, b, b'?' | b'.', c, ..] = native
+        && [a, b, c].into_iter().all(is_separator)
+    {
+        return false;
+    }
+    native.split(is_separator).any(|name| {
+        if matches!(name, b"" | b"." | b"..") {
+            return false;
+        }
+        // A device name is ASCII up to its first period (or holds a superscript digit), so a name
+        // that isn't text up to there is none.
+        let stem = name.split(|&byte| byte == b'.').next().unwrap_or(name);
+        name.ends_with(b".") || name.ends_with(b" ") || std::str::from_utf8(stem).is_ok_and(is_reserved_device_name)
+    })
 }
 
 /// Whether `name` means itself in a plain Win32 path: no trailing dot or space (Win32 strips
@@ -153,7 +192,7 @@ impl AppPath {
     /// `NotLocal`, `WrongFlavor` (a POSIX path), `ForbiddenCharacter`, `NoPortOnUnc`,
     /// `TooLong`, `ForeignEscape` (a byte escape), and `NotCanonical`.
     pub fn to_native_windows(&self) -> Result<Vec<u16>, NativeRefusal> {
-        self.windows_units(true)
+        self.windows_units(WindowsForm::Verbatim)
     }
 
     /// The UTF-16 units of the plain path (no `\\?\`), for an API that can't take a verbatim
@@ -165,7 +204,21 @@ impl AppPath {
     /// for every path whose plain form wouldn't name the same file. ❌ Never fall back to
     /// stripping `\\?\` by hand: that's exactly the wrong-file hazard.
     pub fn to_native_windows_plain(&self) -> Result<Vec<u16>, NativeRefusal> {
-        self.windows_units(false)
+        self.windows_units(WindowsForm::Plain)
+    }
+
+    /// The UTF-16 units of the path as Windows itself reports it: plain, each name as it is, one
+    /// Win32 would rewrite included (`C:\x\notes.`), as a folder listing under a plain root or a
+    /// watcher hands it over. The spelling to HOLD, join, and compare a native path by.
+    ///
+    /// ❗ Not to open: `C:\x\notes.` opens `C:\x\notes`. A held path opens through
+    /// [`crate::disk`], which goes verbatim where a name needs it.
+    ///
+    /// # Errors
+    ///
+    /// Everything [`Self::to_native_windows`] refuses, plus `NotPlainSafe(TooLong)` past 259 units.
+    pub fn to_native_windows_reported(&self) -> Result<Vec<u16>, NativeRefusal> {
+        self.windows_units(WindowsForm::Reported)
     }
 
     /// The root's shape as the text spells it, whatever this host is: each native crossing
@@ -179,7 +232,8 @@ impl AppPath {
         super::parse::validate_canonical_any(self.spelling()).map_err(|_| NativeRefusal::NotCanonical)
     }
 
-    fn windows_units(&self, verbatim: bool) -> Result<Vec<u16>, NativeRefusal> {
+    fn windows_units(&self, form: WindowsForm) -> Result<Vec<u16>, NativeRefusal> {
+        let verbatim = form == WindowsForm::Verbatim;
         self.check_canonical()?;
         let text = self.spelling();
         let (prefix, after_prefix) = match self.text_kind() {
@@ -207,7 +261,7 @@ impl AppPath {
                 if share.chars().any(forbidden_on_windows) {
                     return Err(NativeRefusal::ForbiddenCharacter);
                 }
-                if !verbatim {
+                if form == WindowsForm::Plain {
                     plain_safe(share)?;
                 }
                 escape::push_unescaped_units(server, &mut out)?;
@@ -221,7 +275,7 @@ impl AppPath {
             if name.chars().any(forbidden_on_windows) {
                 return Err(NativeRefusal::ForbiddenCharacter);
             }
-            if !verbatim {
+            if form == WindowsForm::Plain {
                 plain_safe(name)?;
             }
             if i > 0 {

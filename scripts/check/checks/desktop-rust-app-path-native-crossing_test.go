@@ -13,7 +13,7 @@ func TestAppPathNativeCrossingCount(t *testing.T) {
 		want       int
 	}{
 		{"to_native", "let p = path.to_native()?;", 1},
-		{"each method door", "f(a.to_native_plain(), b.to_native_row(), c.native_if_any(), d.to_native());", 4},
+		{"each method door", "f(a.to_native_plain(), b.to_native_row(), c.native_if_any(), d.to_native(), e.to_native_reported());", 5},
 		{"qualified from_native", "let a = AppPathBuf::from_native(p)?;", 1},
 		{"from_native_row", "let a = AppNameBuf::from_native_row(r);", 1},
 		{"bare from_native after a use", "let a = from_native(p);", 1},

@@ -2,6 +2,7 @@
 
 use super::*;
 use cmdr_fs::testing::TestDir;
+use std::fs;
 
 fn test_dir(name: &str) -> TestDir {
     TestDir::new(name)

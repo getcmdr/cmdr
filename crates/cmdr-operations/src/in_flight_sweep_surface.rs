@@ -118,7 +118,7 @@ impl Surface for LocalSurface {
     type Candidates<'a> = NameCandidates<'a>;
 
     async fn standing_at(&self, path: &Path) -> Standing {
-        match std::fs::symlink_metadata(path) {
+        match cmdr_fs::disk::symlink_metadata(path) {
             Ok(meta) if meta.is_file() => Standing::File { size: meta.len() },
             Ok(_) => Standing::Other,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Standing::Missing,
@@ -130,7 +130,7 @@ impl Surface for LocalSurface {
     }
 
     async fn remove_file(&self, path: &Path) -> Removal {
-        match std::fs::remove_file(path) {
+        match cmdr_fs::disk::remove_file(path) {
             Ok(()) => Removal::Removed,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Removal::AlreadyGone,
             Err(e) => {
@@ -159,7 +159,7 @@ impl Surface for LocalSurface {
     /// ❌ Never `remove_dir_all`: `std::fs::remove_dir` gives the empty-only
     /// promise in the kernel.
     async fn remove_empty_dir(&self, path: &Path) -> Removal {
-        match std::fs::remove_dir(path) {
+        match cmdr_fs::disk::remove_dir(path) {
             Ok(()) => Removal::Removed,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Removal::AlreadyGone,
             Err(e) => {

@@ -88,13 +88,13 @@ pub(crate) struct ItemFacts {
 /// acts on the link, and a link in an ordinary folder pointing at an evicted
 /// cloud file keeps ordinary behavior.
 pub(crate) fn is_online_only(path: &Path) -> bool {
-    std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata_is_online_only(&metadata))
+    cmdr_fs::disk::symlink_metadata(path).is_ok_and(|metadata| metadata_is_online_only(&metadata))
 }
 
 /// Reads the facts a routing decision needs off one resolved path, or `None`
 /// when it can't be stat'ed (already gone, a dead mount).
 fn item_facts(path: &Path) -> Option<ItemFacts> {
-    let metadata = std::fs::symlink_metadata(path).ok()?;
+    let metadata = cmdr_fs::disk::symlink_metadata(path).ok()?;
     Some(ItemFacts {
         is_directory: metadata.is_dir() && !metadata.is_symlink(),
         online_only: metadata_is_online_only(&metadata),
@@ -170,7 +170,7 @@ pub fn routing_for_selection(paths: &[PathBuf]) -> TrashRoutingAnswer {
 /// against has to be too. `None` when there's no readable home directory.
 fn canonical_home() -> Option<PathBuf> {
     let home = dirs::home_dir()?;
-    Some(std::fs::canonicalize(&home).unwrap_or(home))
+    Some(cmdr_fs::disk::canonicalize(&home).unwrap_or(home))
 }
 
 /// Whether any of `paths` reaches into a cloud drive we know by name.
@@ -214,7 +214,7 @@ impl SiblingResolver {
         let resolved_parent = self.parents.entry(parent.to_path_buf()).or_insert_with(|| {
             // An existing parent IS the nearest existing ancestor; a missing one
             // walks up exactly as `resolve_through_symlinks(path)` would.
-            std::fs::canonicalize(parent)
+            cmdr_fs::disk::canonicalize(parent)
                 .ok()
                 .or_else(|| resolve_through_symlinks(parent))
         });
@@ -254,7 +254,7 @@ fn resolve_through_symlinks(path: &Path) -> Option<PathBuf> {
         // in `..` — all cases where re-attaching names would be a guess.
         tail.push(cursor.file_name()?.to_os_string());
         let parent = cursor.parent()?.to_path_buf();
-        if let Ok(resolved) = std::fs::canonicalize(&parent) {
+        if let Ok(resolved) = cmdr_fs::disk::canonicalize(&parent) {
             // allowed-std-join: trash runs on the local `root` disk only
             return Some(tail.iter().rev().fold(resolved, |acc, name| acc.join(name)));
         }
@@ -622,7 +622,7 @@ mod windows_tests {
         let file = scratch.join("report.pdf");
         std::fs::write(&file, b"x").expect("a plain file");
         let folder = scratch.join("Work");
-        std::fs::create_dir(&folder).expect("a plain folder");
+        cmdr_fs::disk::create_dir(&folder).expect("a plain folder");
 
         let home = scratch.to_path_buf();
         let answer = routing_for(&home, &[file.clone(), folder]);

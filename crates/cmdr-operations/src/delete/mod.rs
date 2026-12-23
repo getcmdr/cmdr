@@ -80,6 +80,9 @@ mod listed_row_tests;
 /// The same delete beside the undo of its compress: the archive or the originals always stay.
 #[cfg(test)]
 mod packed_archive_tests;
+/// The same delete of a file whose name Win32 rewrites, beside the neighbor it would reach.
+#[cfg(all(test, target_os = "windows"))] // Only Win32 rewrites the names these cells use.
+mod packed_literal_name_tests;
 /// The same delete beside the `._name` files that go along with their items.
 #[cfg(test)]
 mod packed_sidecar_tests;

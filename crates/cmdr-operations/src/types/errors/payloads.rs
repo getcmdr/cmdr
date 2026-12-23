@@ -257,6 +257,10 @@ pub enum TrashRefusalKind {
     /// a File Provider folder the app can't reach, which is why the UI treats it as
     /// permission-adjacent rather than as a fact about the disk.
     NoTrashForVolume,
+    /// The Recycle Bin can't take an item with this name: Windows' Shell reads a name ending in
+    /// a period or space, or a device name (`aux.txt`), as another file, so Cmdr never asks it.
+    /// A permanent delete still works, and so does a rename first. Only Windows reports it.
+    NameNotRecyclable,
     /// A permission-shaped refusal (or a missing trash) for an item strictly inside a
     /// known cloud drive (`~/Library/CloudStorage/<domain>/`), after every in-process
     /// route was tried. macOS's File Provider daemon refuses `trashItemAtURL` from an

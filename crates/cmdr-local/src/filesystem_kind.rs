@@ -136,7 +136,9 @@ pub fn probe_mount_for_path(path: &std::path::Path) -> MountProbe {
         Some((String::from_utf16_lossy(&name[..len]), drive_type == DRIVE_REMOVABLE))
     }
 
-    let local = local_filesystem_name(path);
+    let local = cmdr_fs::disk::openable(path)
+        .ok()
+        .and_then(|path| local_filesystem_name(&path));
     let on_removable_drive = local.as_ref().is_some_and(|(_, removable)| *removable);
     MountProbe {
         info: FilesystemInfo::from_raw_type(local.map(|(name, _)| name)),

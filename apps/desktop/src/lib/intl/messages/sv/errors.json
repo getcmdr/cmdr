@@ -1813,6 +1813,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Papperskorgen kan inte ta emot # objekt på grund av namnet, så det stannade där det var.} other {Papperskorgen kan inte ta emot # objekt på grund av namnen, så de stannade där de var.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {En annan app har # objekt öppet, så det stannade där det var.} other {En annan app har # objekt öppna, så de stannade där de var.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1852,6 +1856,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Vissa ställen kan inte använda Papperskorgen, till exempel molnmappar och de flesta nätverksenheter. Du kan ändå radera objekten med kommandot Radera permanent.} other {Vissa ställen har ingen egen papperskorg, till exempel molnmappar och de flesta nätverksenheter. Du kan ändå radera objekten med kommandot Radera permanent.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows förväxlar ett namn som slutar med en punkt eller ett mellanslag, eller ett reserverat namn som ”aux”, med något annat. Byt namn på objekten först, eller radera dem permanent med {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows förväxlar ett namn som slutar med en punkt eller ett mellanslag, eller ett reserverat namn som ”aux”, med något annat. Byt namn på objekten först, eller radera dem med kommandot Radera permanent.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Din molntjänst lät inte Cmdr flytta # objekt till papperskorgen.} other {Din molntjänst lät inte Cmdr flytta # objekt till papperskorgen.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {

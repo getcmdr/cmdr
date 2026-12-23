@@ -2714,14 +2714,14 @@ Checks by app and tech:
   fails). ❗ It can't see a path built as text (`PathBuf::from(format!("{dir}/{name}"))`), a `components()` rebuild, a
   `.push(` onto a `PathBuf` with another name (`path`, `p`), a join split from its `Result` handler by a `let`, or an
   `extend` of names; `crates/cmdr-fs/DETAILS.md` § "App paths"), app-path-native-crossing (counts, per production Rust
-  file, each call of an app-path native door: `.to_native(`, `.to_native_plain(`, `.to_native_row(`, `.native_if_any(`,
-  `from_native(`, `from_native_row(`; not `from_native_os`, `from_native_units`, `from_native_text`, or
-  `from_native_unicode`, which are other doors; test files, `/testing/`, `test_support`, comments, and
-  `crates/cmdr-fs/src/app_path/`, where the doors are defined, are skipped. The app path crosses to the OS only at named
-  doors, so a new crossing is a reviewed decision: `app-path-native-crossing-allowlist.json` is a strict shrink-wrapping
-  ratchet (a local run lowers an entry to the current count and drops a file at zero; CI only reports), a file over its
-  count fails naming the sites, and raising or adding one needs David's OK, `§ "Allowlist consent"`. No opt-out
-  directive; cross at an existing door instead), platform-cfg-placement (negated OS cfgs, and OS cfgs outside a
+  file, each call of an app-path native door: `.to_native(`, `.to_native_plain(`, `.to_native_reported(`,
+  `.to_native_row(`, `.native_if_any(`, `from_native(`, `from_native_row(`; not `from_native_os`, `from_native_units`,
+  `from_native_text`, or `from_native_unicode`, which are other doors; test files, `/testing/`, `test_support`,
+  comments, and `crates/cmdr-fs/src/app_path/`, where the doors are defined, are skipped. The app path crosses to the OS
+  only at named doors, so a new crossing is a reviewed decision: `app-path-native-crossing-allowlist.json` is a strict
+  shrink-wrapping ratchet (a local run lowers an entry to the current count and drops a file at zero; CI only reports),
+  a file over its count fails naming the sites, and raising or adding one needs David's OK, `§ "Allowlist consent"`. No
+  opt-out directive; cross at an existing door instead), platform-cfg-placement (negated OS cfgs, and OS cfgs outside a
   `platform/` seam, on a per-file ratchet; § "Platform cfg placement"), os-test-gate-reason (an OS-gated test file or
   test module with no reason comment, on a shrink-only allowlist; § "OS-gated tests say why"), log-private-values (an
   unmarked path, name, or identity in a log macro, strict with no allowlist, and a marked value made into a `String`; §

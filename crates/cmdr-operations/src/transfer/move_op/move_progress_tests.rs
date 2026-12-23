@@ -17,6 +17,7 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, WriteOperationPhase};
+use std::fs;
 
 /// Cross-FS local move of a single file must emit at least one `Copying`-
 /// phase progress event with `files_done == N`. `move_with_staging` doesn't

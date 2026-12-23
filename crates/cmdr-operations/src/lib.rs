@@ -228,6 +228,8 @@ mod types;
 mod unblocked_removal;
 mod unique_name;
 mod validation;
+#[cfg(all(test, target_os = "windows"))] // Only Win32 rewrites the names these cells use.
+mod windows_literal_name_tests;
 mod wire_paths;
 mod write_start;
 

@@ -81,7 +81,7 @@ pub(crate) fn start_native_io(path: &AppPath) -> Result<PathBuf, std::io::Error>
         .to_canonical()
         .map_err(|_| native_refusal(NativeRefusal::NotCanonical))?;
     #[cfg(not(target_family = "wasm"))]
-    return canonical.to_native_plain().map_err(native_refusal);
+    return canonical.to_native_reported().map_err(native_refusal);
     #[cfg(target_family = "wasm")]
     {
         let _ = canonical;
@@ -231,7 +231,7 @@ pub(crate) fn typed_child(
 /// for a path with no plain native spelling, and always in the browser build.
 pub(crate) fn os_key(path: &AppPath) -> Option<PathBuf> {
     #[cfg(not(target_family = "wasm"))]
-    return path.to_native_plain().ok();
+    return path.to_native_reported().ok();
     #[cfg(target_family = "wasm")]
     {
         let _ = path;

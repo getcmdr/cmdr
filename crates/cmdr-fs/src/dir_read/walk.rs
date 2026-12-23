@@ -108,9 +108,9 @@ impl Walk {
     }
 
     fn root_entry(&mut self, root: PathBuf) -> Result<WalkEntry, WalkError> {
-        match std::fs::metadata(&root) {
+        match crate::disk::metadata(&root) {
             Ok(meta) => {
-                let is_link = std::fs::symlink_metadata(&root).is_ok_and(|m| m.file_type().is_symlink());
+                let is_link = crate::disk::symlink_metadata(&root).is_ok_and(|m| m.file_type().is_symlink());
                 Ok(WalkEntry {
                     path: root,
                     depth: 0,
@@ -323,9 +323,9 @@ impl WalkEntry {
     /// Its metadata: following the link for the root, not following one anywhere else.
     pub fn metadata(&self) -> io::Result<std::fs::Metadata> {
         if self.followed {
-            std::fs::metadata(&self.path)
+            crate::disk::metadata(&self.path)
         } else {
-            std::fs::symlink_metadata(&self.path)
+            crate::disk::symlink_metadata(&self.path)
         }
     }
 

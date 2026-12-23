@@ -190,7 +190,7 @@ impl WrittenIdentity {
     /// must stat the same way, or a copied link that dangles reads as absent.
     #[cfg(test)]
     pub(crate) fn at_local_path(path: &Path) -> Self {
-        Self::of_stat(path, std::fs::symlink_metadata(path).ok().as_ref())
+        Self::of_stat(path, cmdr_fs::disk::symlink_metadata(path).ok().as_ref())
     }
 
     /// The node id this entry was recorded with, if it carries one. `None`

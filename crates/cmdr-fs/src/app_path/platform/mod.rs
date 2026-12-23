@@ -16,11 +16,14 @@ const _: PathFlavor = HOST_FLAVOR;
 const _: Namer = HOST_NAMER;
 const _: fn(&OsStr) -> Cow<'_, str> = os_name_to_app;
 const _: fn(&str) -> Cow<'_, OsStr> = app_to_os;
+const _: fn(&std::path::Path) -> std::io::Result<Cow<'_, std::path::Path>> = openable;
 const _: fn(&super::AppPath) -> Option<std::path::PathBuf> = super::AppPath::native_if_any;
 #[cfg(cmdr_host)]
 const _: fn(&super::AppPath) -> Result<std::path::PathBuf, super::NativeRefusal> = super::AppPath::to_native;
 #[cfg(cmdr_host)]
 const _: fn(&super::AppPath) -> Result<std::path::PathBuf, super::NativeRefusal> = super::AppPath::to_native_plain;
+#[cfg(cmdr_host)]
+const _: fn(&super::AppPath) -> Result<std::path::PathBuf, super::NativeRefusal> = super::AppPath::to_native_reported;
 #[cfg(cmdr_host)]
 const _: fn(&super::AppName) -> Result<std::ffi::OsString, super::NativeRefusal> = super::AppName::to_native;
 #[cfg(cmdr_host)]
@@ -42,6 +45,16 @@ const _: fn(&std::path::Path) -> std::io::Result<std::path::PathBuf> = expand_sh
 /// What `GetLongPathNameW` answers, a missing path included.
 #[cfg(cmdr_host)]
 pub use imp::expand_short_names;
+
+/// The native path `path` as an OS call takes it: as given, or on Windows verbatim
+/// (`\\?\C:\x\notes.`) when a name in it would reach another file (`crate::disk`). For a call
+/// `disk` has no wrapper for, like a raw `W` one.
+///
+/// # Errors
+///
+/// `InvalidInput` for a path that needs the verbatim form and has none (a relative one), ❌ never
+/// the path as given, which would open the neighbor.
+pub use imp::openable;
 
 /// This OS's flavor: drives and UNC shares on Windows, `/` elsewhere (the browser build's
 /// demo tree is POSIX).

@@ -52,6 +52,10 @@ fn write_sequences_to(data: &[u8], digest_out: Option<&std::path::Path>) {
         data.hash(&mut hasher);
         // allowed-std-join: a native folder on the fuzzing machine's own disk, named by the lane
         let path = dir.join(format!("{:016x}", hasher.finish()));
+        #[allow(
+            clippy::disallowed_methods,
+            reason = "a digest named in hex, in the lane's own folder"
+        )]
         if let Err(e) = std::fs::write(&path, format!("{:016x}\n", ran.digest)) {
             panic!("couldn't write the digest to {}: {e}", path.display());
         }

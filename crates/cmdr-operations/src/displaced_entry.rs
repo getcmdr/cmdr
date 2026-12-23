@@ -4,7 +4,7 @@
 //! (`ledger.rs`) and the rename (`rename.rs`) hold these in every build,
 //! the browser's included, where the local landing isn't compiled.
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -158,7 +158,7 @@ impl DisplacedEntry {
     /// keeps its record so a sweep gives it a real one.
     pub(crate) fn discard(self) {
         let aside = self.aside.path();
-        let removed = if aside.is_dir() {
+        let removed = if fs::is_dir(aside) {
             cmdr_fs::dir_read::remove_dir_all(aside)
         } else {
             fs::remove_file(aside)

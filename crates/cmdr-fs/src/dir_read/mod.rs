@@ -212,7 +212,7 @@ impl DirEntry {
     pub fn file_type(&self) -> io::Result<FileType> {
         match self.raw.kind {
             Some(kind) => Ok(FileType(kind)),
-            None => Ok(std::fs::symlink_metadata(self.path())?.file_type().into()),
+            None => Ok(crate::disk::symlink_metadata(self.path())?.file_type().into()),
         }
     }
 

@@ -76,7 +76,7 @@ pub(in crate::transfer) fn create_scanned_dirs_at_destination(
         // this pass created (same pattern as the file loop's parent creation).
         let mut dirs_to_create: Vec<PathBuf> = Vec::new();
         let mut walk = dest.clone();
-        while !walk.exists() && !created_dirs.contains(&walk) {
+        while !cmdr_fs::disk::exists(&walk) && !created_dirs.contains(&walk) {
             dirs_to_create.push(walk.clone());
             match walk.parent() {
                 Some(p) => walk = p.to_path_buf(),

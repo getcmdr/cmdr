@@ -8,8 +8,8 @@
 //! since it refuses a later `chmod`. Contract and rationale: `../DETAILS.md` §
 //! "Folders keep their metadata".
 
+use cmdr_fs::disk as fs;
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -67,7 +67,7 @@ pub(super) fn create_dirs_like_their_sources(dirs: &[PathBuf], mapping: &DirMapp
         let mode = creation_mode(mapping.source_of(dir).as_deref());
         match crate::local_disk::create_dir_with_mode(dir, mode) {
             Ok(()) => {}
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && dir.is_dir() => {}
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && fs::is_dir(dir) => {}
             Err(e) => return Err(e),
         }
     }

@@ -11,6 +11,7 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use cmdr_fs::testing::TestDir;
+use std::fs;
 
 const USER_BYTES: &str = "THE PERSON'S OWN FILE";
 

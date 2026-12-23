@@ -106,7 +106,7 @@ pub fn resolve_physical<E>(
         };
         let place = resolved.join(&name);
         check(&place).map_err(WalkStop::Refused)?;
-        let metadata = std::fs::symlink_metadata(&place).map_err(|e| WalkStop::Io(e, place.clone()))?;
+        let metadata = crate::disk::symlink_metadata(&place).map_err(|e| WalkStop::Io(e, place.clone()))?;
         if !metadata.file_type().is_symlink() {
             resolved = place;
             continue;
@@ -115,7 +115,7 @@ pub fn resolve_physical<E>(
         if hops > MAX_LINK_HOPS {
             return Err(WalkStop::TooManyLinks);
         }
-        let link = std::fs::read_link(&place).map_err(|e| WalkStop::Io(e, place.clone()))?;
+        let link = crate::disk::read_link(&place).map_err(|e| WalkStop::Io(e, place.clone()))?;
         if link.is_absolute() {
             resolved = in_spelling_of(root_of(&link), &resolved);
         }

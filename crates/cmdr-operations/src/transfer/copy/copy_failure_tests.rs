@@ -5,6 +5,7 @@
 //! because an auto-rollback here deletes files that already REPLACED the user's
 //! originals, and the original is gone by then.
 
+use std::fs;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::*;

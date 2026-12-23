@@ -84,7 +84,7 @@ impl SidecarStamp {
         let mut sidecar = std::ffi::OsString::from("._");
         sidecar.push(name);
         // allowed-std-join: the local disk's own path, beside a file it just named
-        match std::fs::symlink_metadata(path.with_file_name(sidecar)) {
+        match cmdr_fs::disk::symlink_metadata(path.with_file_name(sidecar)) {
             Ok(metadata) => Ok(Some(Self {
                 size: metadata.len(),
                 modified: metadata.modified().ok(),
@@ -128,7 +128,7 @@ impl Look {
     /// The local file at `path`, the link itself for a link. A syscall: call it
     /// off the async runtime.
     fn of_local(path: &Path) -> std::io::Result<Self> {
-        let metadata = std::fs::symlink_metadata(path)?;
+        let metadata = cmdr_fs::disk::symlink_metadata(path)?;
         let changed =
             crate::local_disk::change_time(&metadata).filter(|_| !cmdr_fs::cloud_files::is_online_only_at(path));
         Ok(Self::Local(LocalStamp {

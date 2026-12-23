@@ -28,7 +28,7 @@ pub(crate) fn set_mode(_path: &Path, _mode: u32) -> std::io::Result<()> {
 }
 
 pub(crate) fn create_dir_with_mode(dir: &Path, _mode: u32) -> std::io::Result<()> {
-    std::fs::create_dir(dir)
+    cmdr_fs::disk::create_dir(dir)
 }
 
 pub(crate) fn with_mode(options: &mut std::fs::OpenOptions, _mode: u32) -> &mut std::fs::OpenOptions {
@@ -137,11 +137,12 @@ fn open_asking_for(path: &Path, access: u32) -> std::io::Result<std::fs::File> {
         FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
     };
 
-    std::fs::OpenOptions::new()
+    let mut options = std::fs::OpenOptions::new();
+    options
         .access_mode(access)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        .open(path)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    cmdr_fs::disk::open_with(&options, path)
 }
 
 /// `path` in the `\\?\` spelling, so one past `MAX_PATH` or in the app spelling (`D:/x`, what
@@ -168,7 +169,7 @@ pub(crate) fn important_free_bytes(_path: &Path) -> Option<u64> {
 /// ❗ A folder's read-only bit isn't a lock: Explorer sets it to mark a customized
 /// folder (`desktop.ini`), and nothing honors it as one. Never follows a link.
 pub(crate) fn is_locked_item(path: &Path) -> bool {
-    std::fs::symlink_metadata(verbatim(path)).is_ok_and(|meta| meta.is_file() && meta.permissions().readonly())
+    cmdr_fs::disk::symlink_metadata(verbatim(path)).is_ok_and(|meta| meta.is_file() && meta.permissions().readonly())
 }
 
 /// A read-only file: `std::fs::remove_file` deletes it anyway (it clears the
@@ -184,6 +185,9 @@ pub(crate) const ASKS_ABOUT_LOCKS: bool = true;
 /// Windows' own NTFS driver keeps the file reference and the creation time for as long as
 /// the file lives.
 pub(crate) const NTFS_KEEPS_NODE_IDENTITY: bool = true;
+
+/// `cmdr_fs::disk` writes `notes.` and `aux.txt` to NTFS verbatim, and NTFS holds them.
+pub(crate) const NTFS_KEEPS_NAMES_WIN32_REWRITES: bool = true;
 
 pub(crate) fn folder_volume(name: &str, root: PathBuf, host: VolumeHost) -> Arc<dyn Volume> {
     Arc::new(cmdr_local::LocalVolume::local_folder(name, root, host))

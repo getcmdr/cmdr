@@ -13,12 +13,12 @@ import (
 const appPathNativeCrossingAllowlistRelPath = "scripts/check/checks/app-path-native-crossing-allowlist.json"
 
 // appPathNativeCrossingPattern matches a call of a native door, the places an app path crosses
-// to or from the OS: `.to_native(`, `.to_native_plain(`, `.to_native_row(`, `.native_if_any(`,
+// to or from the OS: `.to_native(`, `.to_native_plain(`, `.to_native_reported(`, `.to_native_row(`, `.native_if_any(`,
 // and `from_native(` / `from_native_row(` (as `AppPathBuf::from_native(`, any other path-qualified
 // call, or a bare call after a `use`). `from_native_os`, `from_native_units`, `from_native_text`,
 // and `from_native_unicode` are other doors and don't match.
 var appPathNativeCrossingPattern = gateRegexp(regexp.MustCompile(
-	`\.(to_native|to_native_plain|to_native_row|native_if_any)\s*\(|\bfrom_native(_row)?\s*\(`))
+	`\.(to_native|to_native_plain|to_native_reported|to_native_row|native_if_any)\s*\(|\bfrom_native(_row)?\s*\(`))
 
 // appPathNativeFnDefinition tells a door's own definition from a call.
 var appPathNativeFnDefinition = regexp.MustCompile(`\bfn\s+$`)

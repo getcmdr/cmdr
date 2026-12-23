@@ -16,9 +16,9 @@
 //! `caf\xE9.txt` becomes `caf\xE9 (1).txt`. ❌ Never `to_string_lossy` here: it
 //! spells a name the source never had (#1316).
 
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -272,7 +272,7 @@ pub(super) fn find_unique_name(path: &Path, host: &EngineHost) -> PathBuf {
         let new_path = candidates.current();
 
         host.announce(&new_path);
-        match fs::OpenOptions::new().write(true).create_new(true).open(&new_path) {
+        match fs::open_with(fs::OpenOptions::new().write(true).create_new(true), &new_path) {
             Ok(_) => return new_path,
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                 candidates.advance();

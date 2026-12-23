@@ -792,16 +792,23 @@ branch.
 delete, the rollback executor, and the archive edit hold app paths end to end: a text exit reads
 `transfer::volume::failed_path_text`, an OS call `AppPath::native_if_any` (or `to_native`), and a local archive's
 working copy crosses at the start's `wire_paths::start_native` (a canonical local path at its plain native spelling,
-`os_key`: `C:\x` on Windows). A native body's text exit reads `wire_paths::engine_text` (the app's wire spelling, `C:/x`
-on Windows; the frontend's error copy shows it through `pathHtml`, so a person reads `C:\x`), ❌ never `display()`. The
-rollback executor's `InverseAct` carries the planner's app paths, so `rollback.rs` crosses only for the callees that
-still speak `std::path` (the trash bookkeeping, the listings seam, which keeps `Path::parent` as its key).
+`os_key`: `C:\x` on Windows, each name as it is). A native body's text exit reads `wire_paths::engine_text` (the app's
+wire spelling, `C:/x` on Windows; the frontend's error copy shows it through `pathHtml`, so a person reads `C:\x`), ❌
+never `display()`. The rollback executor's `InverseAct` carries the planner's app paths, so `rollback.rs` crosses only
+for the callees that still speak `std::path` (the trash bookkeeping, the listings seam, which keeps `Path::parent` as
+its key).
+
+**❗ Open a held native path through `cmdr_fs::disk`, ❌ never `std::fs`** (#1842): on Windows a held `C:\x\notes.`
+opens its neighbor `C:\x\notes`, so a delete through `std` takes the wrong file. `disk` has the same calls and goes
+verbatim where a name needs it; `clippy.toml` refuses `std`'s, and `Path`'s own (`exists`, `is_dir`, `canonicalize`), in
+production code on every OS. Rationale: `crates/cmdr-fs/DETAILS.md` § "Names Win32 rewrites". Every operation is pinned
+by `src/windows_literal_name_tests.rs`.
 
 **❗ Key by the plain native spelling, open by `to_native`** (Gotcha/Why, 25 Windows CI cells): `to_native` and
 `native_if_any` answer the verbatim `\\?\D:\x`, which no walk, watcher, or mount table reports, so a Locked plan, an
 announce, a reservation, or a preview compare keyed by it silently finds nothing. Key by `wire_paths::os_key` /
-`os_root_key` (`to_native_plain`). A scratch path the OS reported reads back at `wire_paths::os_reported` (the row door,
-then the canonical twin), ❌ never the row door alone. And `native_if_any` refuses a non-canonical value, which a
+`os_root_key` (`to_native_reported`). A scratch path the OS reported reads back at `wire_paths::os_reported` (the row
+door, then the canonical twin), ❌ never the row door alone. And `native_if_any` refuses a non-canonical value, which a
 volume's root can be (`local_folder` keeps a trailing `/`): cross a root at its canonical twin (`to_canonical()` first),
 or a Locked plan, a reservation, or a quarantine read silently finds nothing.
 
@@ -3136,7 +3143,10 @@ the batch still has a good name. So the transfer parks on the person, per item: 
   `copy_single_path`, where every driver asks. Length stays the destination's to answer. macOS needs none of it: its
   drivers warn (they store a stand-in, so `dup.` and `dup` stay two names), and a case-only twin is a look-alike
   `landing.rs` already settles. Pinned by `src/transfer/copy/refused_class_tests.rs` and
-  `src/transfer/volume/refused_class_tests.rs`.
+  `src/transfer/volume/refused_class_tests.rs`. **On Windows, NTFS takes a trailing period or space and a device name
+  from the local engines** (`DestinationNames::resolve_local`): the source holds that name already, NTFS keeps it, and
+  `cmdr_fs::disk` writes it exactly, so the item lands as it is, unasked (#1842). FAT, exFAT, and a disk the probe can't
+  name still ask, and so does the volume engine, whose sources come from elsewhere.
 - **Not covered**: on the LOCAL engine, a folder the destination refuses at its `create_dir` (with no rule saying so)
   still ends the copy (a refused file asks).
 

@@ -3,6 +3,7 @@
 
 use super::*;
 use cmdr_fs::testing::TestDir;
+use std::fs;
 
 /// Removes a trashed item and its record on drop.
 struct Landed(Option<PathBuf>);

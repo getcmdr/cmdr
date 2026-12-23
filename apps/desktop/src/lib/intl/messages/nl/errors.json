@@ -1813,6 +1813,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {De prullenbak kan # onderdeel niet opnemen vanwege de naam, dus het bleef op zijn plek.} other {De prullenbak kan # onderdelen niet opnemen vanwege hun naam, dus ze bleven op hun plek.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Een andere app heeft # onderdeel open, dus het bleef op zijn plek.} other {Een andere app heeft # onderdelen open, dus ze bleven op hun plek.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1852,6 +1856,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Sommige plekken hebben geen eigen prullenbak, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.} other {Sommige plekken hebben geen eigen prullenmand, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows ziet een naam die eindigt op een punt of spatie, of een gereserveerde naam zoals ‘aux’, voor iets anders aan. Hernoem de onderdelen eerst of verwijder ze definitief met {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows ziet een naam die eindigt op een punt of spatie, of een gereserveerde naam zoals ‘aux’, voor iets anders aan. Hernoem de onderdelen eerst of verwijder ze met de opdracht ‘Verwijder definitief’.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Je clouddienst liet Cmdr # onderdeel niet naar de prullenmand verplaatsen.} other {Je clouddienst liet Cmdr # onderdelen niet naar de prullenmand verplaatsen.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {

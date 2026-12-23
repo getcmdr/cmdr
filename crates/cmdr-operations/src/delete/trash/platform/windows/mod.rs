@@ -24,10 +24,10 @@
 mod bin;
 mod shell;
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPathBuf, NativeRefusal, NotPlainSafe};
 use cmdr_fs::volume::path_grammar::host_app_path;
 
 use super::super::super::super::mutation_error::MutationError;
@@ -56,14 +56,9 @@ pub fn move_to_trash_sync(path: &Path) -> Result<Option<PathBuf>, MutationError>
             path: crate::wire_paths::engine_text(path),
         });
     }
-    // The Shell parses a plain path, ❌ never the verbatim `\\?\` form the file APIs take.
-    let Some(plain) = shell_spelling(path) else {
-        return Err(MutationError::TrashRefused {
-            reason: TrashRefusalKind::Other,
-            detail: "the Shell can't name this path (too long, or a name Windows can't store plainly)".into(),
-            codes: None,
-        });
-    };
+    // The Shell parses a plain path, ❌ never the verbatim `\\?\` form the file APIs take. ❌ Nor
+    // the plain spelling of a name it would rewrite: asked to recycle `notes.`, it takes `notes`.
+    let plain = shell_spelling(path)?;
     // Asked before the Shell: a file too big for the bin is one the sink never sees
     // (`bin.rs`), and a drive with no bin at all gets a second wall in front of the veto.
     let file_size = fs::symlink_metadata(path)
@@ -142,10 +137,27 @@ pub(crate) fn forget_restored(in_trash: &Path) {
 }
 
 /// The plain Win32 spelling the Shell parses (`C:\Users\x`, `\\server\share\x`), from
-/// an app path or a native one, or `None` when the plain form would name a different
-/// file or can't be spelled at all.
-fn shell_spelling(path: &Path) -> Option<PathBuf> {
-    AppPathBuf::from_native(path).ok()?.to_native_plain().ok()
+/// an app path or a native one.
+///
+/// # Errors
+///
+/// `TrashRefused` when there's none that names this very item: `NameNotRecyclable` for a name
+/// Win32 rewrites, here or in a folder above, and `Other` for the rest (a path past `MAX_PATH`).
+fn shell_spelling(path: &Path) -> Result<PathBuf, MutationError> {
+    let refused = |reason, detail: &'static str| MutationError::TrashRefused {
+        reason,
+        detail: detail.into(),
+        codes: None,
+    };
+    let app = AppPathBuf::from_native(path)
+        .map_err(|_| refused(TrashRefusalKind::Other, "the Shell can't name this path"))?;
+    app.to_native_plain().map_err(|why| match why {
+        NativeRefusal::NotPlainSafe(NotPlainSafe::TrailingDotOrSpace | NotPlainSafe::ReservedName) => refused(
+            TrashRefusalKind::NameNotRecyclable,
+            "the Shell would read this name as another item's",
+        ),
+        _ => refused(TrashRefusalKind::Other, "the Shell can't name this path (too long)"),
+    })
 }
 
 /// The `$I…` record of the Recycle Bin item `$R…` at `item`, when `item` sits in a

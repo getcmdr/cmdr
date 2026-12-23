@@ -621,7 +621,7 @@ impl crate::Operations {
                     // as `None`, so its rollback rechecks existence only).
                     let (size, mtime) = archive_path
                         .native_if_any()
-                        .and_then(|native| std::fs::symlink_metadata(native).ok())
+                        .and_then(|native| cmdr_fs::disk::symlink_metadata(native).ok())
                         .map(|m| (Some(m.len() as i64), super::super::journal::mtime_secs(&m)))
                         .unwrap_or((None, None));
                     super::super::journal::record_compress_archive(

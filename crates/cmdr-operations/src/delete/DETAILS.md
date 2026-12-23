@@ -443,7 +443,7 @@ and where it sits can, asked in this order:
 root-owned file hard-linked into `/private/tmp`, and a file on a disk image whose `.Trashes/501` is `0500`, both 513
 over `NSOSStatusErrorDomain -5000`, 2026-11-10.) Rank in `strongest_refusal`: `NotPermitted` (may be a grant away),
 `Locked`, `FolderNotWritable`, `OwnedByAnotherUser`, `FinderNotAllowed`, `CloudDriveRefused`, `TrashNotWritable`,
-`InUse` (Windows), `NoTrashForVolume`, `Other`. Regression anchors: ERR-JQK62, ERR-KKQHK.
+`InUse` (Windows), `NoTrashForVolume`, `NameNotRecyclable` (Windows), `Other`. Regression anchors: ERR-JQK62, ERR-KKQHK.
 
 **The refusal carries the `NSError` codes as their own field**, underlying chain included (`error_codes`:
 `NSCocoaErrorDomain 513 < NSOSStatusErrorDomain -5000`), in `MutationError::TrashRefused::codes`, and a batch's
@@ -669,6 +669,11 @@ is one rename, so a folder costs one call.
 - **Refusals are read from the Shell's `HRESULT`**, ❌ never its words: a sharing or lock violation (the Win32 codes or
   `COPYENGINE_E_SHARING_VIOLATION_SRC`) is `InUse`, which the dialog words with a Retry (closing the item elsewhere is
   the fix), an access refusal `NotPermitted`, the rest `Other`. The `detail` carries the `HRESULT`.
+- **❗ A name Win32 rewrites is refused before the Shell** (`shell_spelling`, #1842): the Shell parses plain paths only,
+  so asked to recycle `notes.` it would take `notes`. Such an item (or one in such a folder) answers `NameNotRecyclable`
+  and stays; the dialog offers a rename or the permanent delete, which does reach it. ❌ Never rename it for the person
+  to get it in: the bin would then list, and Explorer restore, a name they never gave it. A folder with an ordinary name
+  recycles whole, whatever its contents are called.
 - **A read-only file recycles**: Windows moves one like any other, so it isn't Locked here (only the permanent delete
   and an Overwrite refuse it, `local_disk::locked_against_removal`).
 - **"Go to Recycle Bin" opens File Explorer** (the app's `open_trash_view`, in

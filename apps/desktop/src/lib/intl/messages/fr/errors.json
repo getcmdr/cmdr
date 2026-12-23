@@ -1813,6 +1813,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {La Corbeille ne peut pas accepter # élément à cause de son nom, donc cet élément est resté à sa place.} many {La Corbeille ne peut pas accepter # éléments à cause de leurs noms, donc ces éléments sont restés à leur place.} other {La Corbeille ne peut pas accepter # éléments à cause de leurs noms, donc ces éléments sont restés à leur place.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Une autre app garde # élément ouvert, donc cet élément est resté à sa place.} many {Une autre app garde # éléments ouverts, donc ces éléments sont restés à leur place.} other {Une autre app garde # éléments ouverts, donc ces éléments sont restés à leur place.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1852,6 +1856,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Certains emplacements n’ont pas de Corbeille propre, notamment les dossiers cloud et la plupart des lecteurs réseau. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».} other {Certains emplacements n’ont pas de corbeille propre, notamment les dossiers cloud et la plupart des disques réseau. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows confond avec autre chose un nom qui se termine par un point ou un espace, ou un nom réservé comme « aux ». Renommez d’abord les éléments, ou supprimez-les définitivement avec {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows confond avec autre chose un nom qui se termine par un point ou un espace, ou un nom réservé comme « aux ». Renommez d’abord les éléments, ou supprimez-les avec la commande « Supprimer définitivement ».",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Votre service cloud n’a pas laissé Cmdr placer # élément dans la corbeille.} many {Votre service cloud n’a pas laissé Cmdr placer # éléments dans la corbeille.} other {Votre service cloud n’a pas laissé Cmdr placer # éléments dans la corbeille.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {

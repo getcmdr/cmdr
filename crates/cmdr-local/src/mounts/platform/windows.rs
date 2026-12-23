@@ -23,6 +23,7 @@
 //! `FILE_FLAG_OPEN_REPARSE_POINT` names the junction itself in its on-disk case
 //! (`…\JFolder` for `…\jfolder`); followed, it names the target (`\\?\D:\`).
 
+use std::borrow::Cow;
 use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
@@ -75,7 +76,10 @@ pub(crate) fn is_mount_point(path: &Path) -> Option<bool> {
     if unsafe { GetDriveTypeW(wide(root).as_ptr()) } == DRIVE_REMOTE {
         return Some(false);
     }
-    let asked = if native.plain.len() < 248 {
+    // Verbatim for a long path, and for a name Win32 would rewrite: a plain `C:\data.\` asks
+    // about `C:\data`.
+    let opens_as_spelled = matches!(cmdr_fs::disk::openable(Path::new(&native.plain)), Ok(Cow::Borrowed(_)));
+    let asked = if native.plain.len() < 248 && opens_as_spelled {
         native.plain.clone()
     } else {
         format!(r"\\?\{}", native.plain)

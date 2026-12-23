@@ -68,19 +68,19 @@ fn is_same_apfs_volume(source: &Path, dest: &Path) -> bool {
     use cmdr_fs::file_identity::{Sameness, same_device};
 
     // Check same volume via device ID (works even when dest doesn't exist: we check parent)
-    let src_meta = match std::fs::metadata(source) {
+    let src_meta = match cmdr_fs::disk::metadata(source) {
         Ok(m) => m,
         Err(_) => return false,
     };
-    let dest_check_path = if dest.exists() {
+    let dest_check_path = if cmdr_fs::disk::exists(dest) {
         dest.to_path_buf()
     } else {
         match dest.parent() {
-            Some(p) if p.exists() => p.to_path_buf(),
+            Some(p) if cmdr_fs::disk::exists(p) => p.to_path_buf(),
             _ => return false,
         }
     };
-    let dest_meta = match std::fs::metadata(&dest_check_path) {
+    let dest_meta = match cmdr_fs::disk::metadata(&dest_check_path) {
         Ok(m) => m,
         Err(_) => return false,
     };

@@ -13,6 +13,7 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::StartAnswers;
+use std::fs;
 
 /// `.ssh` is protected where it sits; a repository's hooks are protected where they land.
 fn engine() -> TestOperations {

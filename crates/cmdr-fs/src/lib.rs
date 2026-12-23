@@ -50,6 +50,7 @@ pub mod cloud_files;
 pub mod cloud_provider;
 pub mod deadline;
 pub mod dir_read;
+pub mod disk;
 pub mod durable;
 pub mod entry;
 pub mod error_detail;

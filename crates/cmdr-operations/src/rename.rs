@@ -333,7 +333,7 @@ async fn rename_managed_inner(
         Some((from, _)) => {
             let from = from.clone();
             host.runtime()
-                .spawn_blocking(move || std::fs::symlink_metadata(&from).ok())
+                .spawn_blocking(move || cmdr_fs::disk::symlink_metadata(&from).ok())
                 .await
                 .ok()
                 .flatten()
@@ -435,7 +435,7 @@ async fn rename_managed_inner(
                         // folder (`Landing::MayReplace`), which `rename(2)` refuses
                         // while the folder holds anything.
                         let renamed = if landing.may_land_on_an_entry() {
-                            std::fs::rename(&from_syscall, &to_syscall)
+                            cmdr_fs::disk::rename(&from_syscall, &to_syscall)
                         } else {
                             super::displaced_entry::rename_no_replace(&from_syscall, &to_syscall)
                         };

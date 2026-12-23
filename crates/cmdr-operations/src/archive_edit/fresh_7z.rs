@@ -276,7 +276,7 @@ impl EntryReader {
             message: error.to_string(),
         };
         if let Source::Pending(path) = &self.source {
-            let file = File::open(path).map_err(|error| source_error(&self.name, error))?;
+            let file = cmdr_fs::disk::open(path).map_err(|error| source_error(&self.name, error))?;
             // One byte past the plan is enough to know the source grew.
             self.source = Source::Local(file.take(self.expected.saturating_add(1)));
         }

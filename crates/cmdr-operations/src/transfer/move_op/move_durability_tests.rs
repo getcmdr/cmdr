@@ -8,6 +8,7 @@
 //! and can fail one with a chosen errno.
 #![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
 
+use std::fs;
 use std::io;
 
 use super::cross_fs::move_with_staging;

@@ -36,7 +36,7 @@ const DRIVE_REMOTE: u32 = 4;
 /// copy creates the rest. `Unknown` when none can be found or read.
 pub(crate) fn write_access_at(path: &Path) -> WriteAccess {
     path.ancestors()
-        .find(|ancestor| ancestor.is_dir())
+        .find(|ancestor| cmdr_fs::disk::is_dir(ancestor))
         .map_or(WriteAccess::Unknown, write_access_of)
 }
 
@@ -47,6 +47,11 @@ pub(crate) fn write_access_at(path: &Path) -> WriteAccess {
 ///
 /// `path` is the OS's path, in the `\\?\` spelling if it may pass `MAX_PATH`.
 pub fn write_access_of(path: &Path) -> WriteAccess {
+    // Every call below names the item exactly, a folder `sub.` too, ❌ never its neighbor `sub`.
+    let Ok(path) = cmdr_fs::disk::openable(path) else {
+        return WriteAccess::Unknown;
+    };
+    let path = &*path;
     // `GetFileSecurityW` isn't documented to follow a link, and a link has a DACL of its own, so
     // the target is asked by its own path. That path also shows a share behind a local link.
     let (target, on_a_share) = match std::fs::canonicalize(path) {

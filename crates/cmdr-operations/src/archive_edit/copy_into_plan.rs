@@ -150,7 +150,7 @@ fn build_copy_into_changeset_inner(
             plan.skipped_count += 1;
             continue;
         }
-        let meta = std::fs::symlink_metadata(src).map_err(|e| {
+        let meta = cmdr_fs::disk::symlink_metadata(src).map_err(|e| {
             EditError::Op(WriteOperationError::ReadError {
                 path: crate::wire_paths::engine_text(src),
                 message: cmdr_fs::error_detail::ErrorDetail::from_io(&e),

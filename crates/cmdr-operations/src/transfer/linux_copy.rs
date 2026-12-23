@@ -6,7 +6,7 @@
 //! in-kernel data copy, still faster than userspace read/write.
 
 use super::super::state::WriteOperationState;
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::os::unix::io::AsRawFd;
 use std::path::Path;
@@ -40,7 +40,7 @@ pub(crate) fn copy_single_file_linux(
     state: &WriteOperationState,
     progress_callback: Option<&dyn Fn(u64, u64)>,
 ) -> Result<u64, WriteOperationError> {
-    let src_file = fs::File::open(source).map_err(|e| classify_copy_io_error(&e, source, destination))?;
+    let src_file = fs::open(source).map_err(|e| classify_copy_io_error(&e, source, destination))?;
 
     let src_metadata = src_file.metadata().map_err(|e| WriteOperationError::ReadError {
         path: crate::wire_paths::engine_text(source),
@@ -58,9 +58,7 @@ pub(crate) fn copy_single_file_linux(
     } else {
         options.create_new(true);
     }
-    let dst_file = options
-        .open(destination)
-        .map_err(|e| classify_copy_io_error(&e, source, destination))?;
+    let dst_file = fs::open_with(&options, destination).map_err(|e| classify_copy_io_error(&e, source, destination))?;
 
     // Pre-allocate space to avoid fragmentation.
     if total_size > 0 {
@@ -157,6 +155,7 @@ mod tests {
     use super::*;
     use crate::testing::TestOperations;
     use cmdr_fs::testing::TestDir;
+    use std::fs;
     use std::sync::Arc;
     use std::sync::atomic::Ordering;
     use std::time::Duration;

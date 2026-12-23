@@ -90,7 +90,7 @@ fn preflight_reaches(host: &host::EngineHost, volume_id: &str) -> bool {
 /// a volume that serves its own I/O.
 fn check_rename_permission_sync(path: &Path) -> Result<(), MutationError> {
     // Check that the file itself exists
-    if std::fs::symlink_metadata(path).is_err() {
+    if cmdr_fs::disk::symlink_metadata(path).is_err() {
         return Err(MutationError::NotFound {
             path: crate::wire_paths::engine_text(path),
         });
