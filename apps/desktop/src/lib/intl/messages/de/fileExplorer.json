@@ -1677,6 +1677,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Nur in der Cloud, deshalb nicht indiziert",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Seit der Indizierung geändert; wird neu indiziert",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1696,6 +1700,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{doneText} von {totalText} {total, plural, one {Bild} other {Bildern}} indiziert",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} Foto ist nur in der Cloud und deshalb nicht indiziert.} other {{countText} Fotos sind nur in der Cloud und deshalb nicht indiziert.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{doneText} von {totalText} {total, plural, one {Bild} other {Bildern}} indiziert.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Status der Bildersuche für dieses Laufwerk",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

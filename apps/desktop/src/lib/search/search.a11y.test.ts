@@ -313,6 +313,7 @@ describe('ImageSearchResults a11y', () => {
       waitingForImportance: false,
       coveredQualifyingCount: null,
       keptCount: null,
+      onlineOnlyCount: null,
       ...overrides,
     }
   }

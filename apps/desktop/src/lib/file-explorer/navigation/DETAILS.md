@@ -1020,15 +1020,16 @@ A SECOND small dot (`ImageIndexDriveBadge.svelte`) sits immediately after the fi
 placements (active-drive breadcrumb + each dropdown drive row), reporting IMAGE-search indexing per drive. Three states,
 mapped by the pure `image-index-drive-state.ts::imageIndexDriveState` (unit-tested): gray `off` (image search disabled,
 or the volume isn't image-indexed), pulsing yellow `indexing` (a pass is actively enriching OR the covered set isn't
-fully enriched), green `done` (idle and every covered image enriched). The dot reuses the freshness dot's 10px shape +
-pulse.
+fully enriched), green `done` (idle with nothing left to index). The dot reuses the freshness dot's 10px shape + pulse.
 
 - **State inputs**: `getMediaIndexEnabled()` (master toggle, reactive), the per-volume `mediaIndexVolumeState`
   (`enabled` + the covered/enriched counts), and `getVolumeEnrichActivity(volumeId)` (live, reactive; a PAUSED pass
   reads `indexing`, not `done`). The tooltip's `done / total` comes from `imageIndexDriveCoverage`: total is
   `coveredQualifyingCount ?? qualifyingCount` (the in-scope denominator, so a narrow scope can still reach `done`), done
-  is `enrichedCount` clamped to total. It hides itself entirely when `qualifyingCount` is `0` or `null`, so drives with
-  no images (or not scored yet) stay clean.
+  is `enrichedCount` clamped to it. Photos only in the cloud (`onlineOnlyCount`) are neither done nor work that's left:
+  they don't hold the dot at yellow, and the tooltip then counts them instead of saying "All N images"
+  (`#lib/media-index/online-only.ts`, the one wording every surface shares). It hides itself entirely when
+  `qualifyingCount` is `0` or `null`, so drives with no images (or not scored yet) stay clean.
 - **Data + refresh**: `VolumeBreadcrumb` owns a `SvelteMap<volumeId, MediaIndexVolumeState>` filled by
   `mediaIndexVolumeState` — the active drive on change, dropdown rows once on open — and refetched on that volume's
   `media-enrich-progress` / `media-enrich-terminal` (only for volumes already in the map, so off-screen drives aren't

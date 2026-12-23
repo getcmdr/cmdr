@@ -362,12 +362,14 @@ present, else `tString(tooltipKey)`.
 
 - **File state → badge**: the pure `getImageIndexBadge(state)` in `../views/file-list-utils.ts` (unit-tested, exhaustive
   over `FileIndexState`): `indexed` → `circle-check`, `pending` → `circle-dashed`, `stale` → `rotate-cw`, `failed` →
-  `circle-x`, `excluded` → `circle-slash`. `notApplicable` (non-media, incl. folders) and an absent state → `null` (no
-  badge). Returns `{ icon, tooltipKey }`.
+  `circle-x`, `excluded` → `circle-slash`, `onlineOnly` → `circle-dashed` like `pending` (the row's own cloud badge says
+  where the photo is; the tooltip says why it isn't indexed). `notApplicable` (non-media, incl. folders) and an absent
+  state → `null` (no badge). Returns `{ icon, tooltipKey }`.
 - **Folder coverage → badge**: the pure `getFolderCoverageBadge(coverage, t)` (also unit-tested): `null` when coverage
   is absent or `eligible === 0`; all-indexed (`accounted >= eligible`) → `circle-check`; some-pending
   (`accounted < eligible`) → `circle-dot` (a distinct hollow-with-center glyph, quieter than the file `pending` dashes).
-  It resolves the `accounted/eligible` tooltip via a passed-in `t` (`tString`), counts preformatted as `*Text` params.
+  A folder with photos only in the cloud (`onlineOnly`) is never all-indexed, and its tooltip counts them. It resolves
+  the `accounted/eligible` tooltip via a passed-in `t` (`tString`), counts preformatted as `*Text` params.
 - **Data flow mirrors `syncStatusMap`**: `FilePane` owns `indexStatusMap` (path → `FileIndexState`) AND
   `folderCoverageMap` (path → `FolderCoverage`), populated by `mediaIndexFileStatus` / `mediaIndexFolderCoverage` for
   the visible paths via the views' `onIndexStatusRequest` / `onFolderCoverageRequest` (same visible-range channel as

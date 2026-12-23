@@ -17,6 +17,8 @@
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
+    import { joinSentences } from '#lib/intl/sentence-join.js'
+    import { onlineOnlyLine, someIndexedLine } from '#lib/media-index/online-only.js'
     import { getMediaIndexEnabled } from '#lib/settings/reactive-settings.svelte.js'
     import { getVolumeEnrichActivity } from '#lib/indexing/media-enrich-state.svelte.js'
     import { imageIndexDriveState, imageIndexDriveCoverage } from './image-index-drive-state'
@@ -49,18 +51,23 @@
 
     const tooltipText = $derived.by(() => {
         if (state === 'off' || coverage === null) return tString('fileExplorer.imageIndex.drive.off')
+        const onlineOnly = onlineOnlyLine(coverage.onlineOnly, tString)
+        if (state === 'done' && onlineOnly !== null) {
+            return someIndexedLine(coverage.done, coverage.total, onlineOnly, tString)
+        }
         if (state === 'done') {
             return tString('fileExplorer.imageIndex.drive.done', {
                 total: coverage.total,
                 totalText: formatInteger(coverage.total),
             })
         }
-        return tString('fileExplorer.imageIndex.drive.indexing', {
+        const working = tString('fileExplorer.imageIndex.drive.indexing', {
             done: coverage.done,
             doneText: formatInteger(coverage.done),
             total: coverage.total,
             totalText: formatInteger(coverage.total),
         })
+        return joinSentences(onlineOnly === null ? [working] : [working, onlineOnly])
     })
 </script>
 

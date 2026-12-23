@@ -1685,6 +1685,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Staat alleen in de cloud, dus niet geïndexeerd",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Gewijzigd sinds het indexeren; wordt opnieuw geïndexeerd",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1704,6 +1708,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{doneText} van {totalText} {total, plural, one {afbeelding} other {afbeeldingen}} geïndexeerd",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} foto staat alleen in de cloud en is daarom niet geïndexeerd.} other {{countText} foto''s staan alleen in de cloud en zijn daarom niet geïndexeerd.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{doneText} van {totalText} {total, plural, one {afbeelding} other {afbeeldingen}} geïndexeerd.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Status van het doorzoeken van afbeeldingen voor deze schijf",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

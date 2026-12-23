@@ -23,6 +23,7 @@
      *   - a pass running for the vol → "still indexing images, results may be incomplete".
      *   - no images enriched yet     → "not indexed yet", distinct from a genuine miss.
      *   - enriched but no match      → an honest "no text found".
+     *   - photos only in the cloud   → how many the index left out, beside whichever of those holds.
      *   - a network volume not opted in / paused → the network-voice hints.
      *
      * Thumbnails reuse the EXISTING viewer preview scheme (`cmdr-media://`, drawn by
@@ -34,6 +35,7 @@
     import { getSetting, onSpecificSettingChange } from '#lib/settings/index.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
+    import { onlineOnlyLine } from '#lib/media-index/online-only.js'
     import Icon from '#lib/ui/Icon.svelte'
     import Spinner from '#lib/ui/Spinner.svelte'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
@@ -328,6 +330,13 @@
     const enabled = $derived(volumeState?.enabled ?? false)
     const indexing = $derived(volumeState?.indexing ?? false)
     const enrichedCount = $derived(volumeState?.enrichedCount ?? 0)
+    // Photos the index left out because only the cloud has them, and whether that's all there is: then
+    // "not indexed yet" would promise what no indexing run brings.
+    const onlineOnly = $derived(onlineOnlyLine(volumeState?.onlineOnlyCount, tString))
+    const onlyCloudPhotos = $derived.by(() => {
+        const covered = volumeState?.coveredQualifyingCount ?? volumeState?.qualifyingCount ?? 0
+        return enrichedCount === 0 && onlineOnly !== null && (volumeState?.onlineOnlyCount ?? 0) >= covered
+    })
     // Network-only honesty (network enrichment): a network volume must be opted in, and it pauses when the
     // drive disconnects mid-pass (its already-indexed rows survive, so we still show them).
     const paused = $derived(volumeState?.paused ?? false)
@@ -413,6 +422,9 @@
                     <span>{tString('search.imageResults.indexing')}</span>
                 </p>
             {/if}
+            {#if enabled && onlineOnly}
+                <p class="ir-notice type-description">{onlineOnly}</p>
+            {/if}
 
             {#if hasHits}
                 <ul class="ir-grid" role="list">
@@ -451,6 +463,8 @@
                 </ul>
             {:else if loading}
                 <div class="ir-state"><Spinner size="sm" /></div>
+            {:else if enabled && !indexing && onlyCloudPhotos}
+                <!-- The line above says it all. -->
             {:else if enabled && !indexing && enrichedCount === 0}
                 <p class="ir-notice type-description">{tString('search.imageResults.notIndexed')}</p>
             {:else if enabled && !indexing}

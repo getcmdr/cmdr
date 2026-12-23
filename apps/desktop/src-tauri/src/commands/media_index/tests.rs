@@ -146,7 +146,17 @@ mod file_status {
         stored: Option<&MediaStatusRow>,
         config: &NetworkEnrichConfig,
     ) -> FileIndexState {
-        classify_one("/photos/a.jpg", entry, stored, Some("e1"), None, config, "vol", false)
+        classify_one(
+            "/photos/a.jpg",
+            entry,
+            stored,
+            Some("e1"),
+            None,
+            config,
+            "vol",
+            false,
+            &|_| false,
+        )
     }
 
     /// Like [`classify`], but with a pass actively running for the volume (so a
@@ -156,7 +166,17 @@ mod file_status {
         stored: Option<&MediaStatusRow>,
         config: &NetworkEnrichConfig,
     ) -> FileIndexState {
-        classify_one("/photos/a.jpg", entry, stored, Some("e1"), None, config, "vol", true)
+        classify_one(
+            "/photos/a.jpg",
+            entry,
+            stored,
+            Some("e1"),
+            None,
+            config,
+            "vol",
+            true,
+            &|_| false,
+        )
     }
 
     fn cover_all() -> NetworkEnrichConfig {
@@ -269,6 +289,66 @@ mod file_status {
         );
     }
 
+    /// [`classify`] for a photo whose bytes are only in the cloud, with a pass running or not.
+    fn classify_online_only(
+        entry: &ImageEntry,
+        stored: Option<&MediaStatusRow>,
+        config: &NetworkEnrichConfig,
+        is_enriching: bool,
+    ) -> FileIndexState {
+        let path = "/photos/a.jpg";
+        classify_one(
+            path,
+            Some(entry),
+            stored,
+            Some("e1"),
+            None,
+            config,
+            "vol",
+            is_enriching,
+            &|asked| asked == path,
+        )
+    }
+
+    /// In the place of "Waiting to be indexed", a running pass or not: it isn't in the queue.
+    #[test]
+    fn a_covered_photo_only_in_the_cloud_says_so() {
+        let e = entry("/photos/a.jpg", 1, 2);
+        for is_enriching in [false, true] {
+            assert_eq!(
+                classify_online_only(&e, None, &cover_all(), is_enriching),
+                FileIndexState::OnlineOnly
+            );
+        }
+        // Nobody asked for this folder, so the cloud isn't why.
+        assert_eq!(
+            classify_online_only(&e, None, &NetworkEnrichConfig::default(), false),
+            FileIndexState::Excluded
+        );
+    }
+
+    /// Freeing a photo can move its date, and an OS upgrade outdates its entry, but the picture is
+    /// the one that was indexed. Another size means it isn't.
+    #[test]
+    fn an_indexed_photo_thats_freed_stays_indexed() {
+        let r = row("/photos/a.jpg", EnrichmentState::Done, 1, 2, "e1");
+        let redated = entry("/photos/a.jpg", 7, 2);
+        assert_eq!(classify(Some(&redated), Some(&r), &cover_all()), FileIndexState::Stale);
+        assert_eq!(
+            classify_online_only(&redated, Some(&r), &cover_all(), false),
+            FileIndexState::Indexed
+        );
+        let old_engine = row("/photos/a.jpg", EnrichmentState::Done, 1, 2, "e0");
+        assert_eq!(
+            classify_online_only(&entry("/photos/a.jpg", 1, 2), Some(&old_engine), &cover_all(), false),
+            FileIndexState::Indexed
+        );
+        assert_eq!(
+            classify_online_only(&entry("/photos/a.jpg", 7, 3), Some(&r), &cover_all(), false),
+            FileIndexState::Stale
+        );
+    }
+
     #[test]
     fn an_un_enriched_uncovered_image_is_excluded() {
         let e = entry("/photos/a.jpg", 1, 2);
@@ -322,6 +402,7 @@ mod file_status {
             &cover_all(),
             "vol",
             false,
+            &|_| false,
         );
         assert_eq!(out.len(), 3);
         assert_eq!(out[0].path, "/photos/folder");

@@ -1671,6 +1671,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Csak a felhőben van meg, ezért nincs indexelve",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Megváltozott az indexelés óta; újra lesz indexelve",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1690,6 +1694,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{doneText} / {totalText} {total, plural, one {kép} other {kép}} indexelve",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} fotó csak a felhőben van meg, ezért nincs indexelve.} other {{countText} fotó csak a felhőben van meg, ezért nincs indexelve.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{doneText} / {totalText} {total, plural, one {kép} other {kép}} indexelve.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Meghajtó képkeresési állapota",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

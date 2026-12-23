@@ -344,8 +344,8 @@ same wait in words (`settings.mediaIndex.importanceThreshold.waitingForDriveInde
 **Listen-first-then-query at init** (`initMediaEnrichState`): because enrichment can start at backend setup BEFORE the
 frontend mounts, so the pass-start event is lost. After registering the listeners, seed the ROOT volume from
 `media_index_volume_state` if it's enriching (`done = enrichedCount − keptCount` capped,
-`total = coveredQualifyingCount`), mirroring `initIndexState`'s root-only backfill; network volumes hydrate from their
-next progress tick.
+`total = coveredQualifyingCount` less the photos only in the cloud, which no pass works on), mirroring
+`initIndexState`'s root-only backfill; network volumes hydrate from their next progress tick.
 
 **`IndexingEnrichRow`** is the WRAPPER (owns its own rate/ETA sliding window over `done` + a 1 Hz tick, like
 `IndexingDriveRow`): an images bar + a bytes bar (both aria-labeled), an "N of M images" line, images/min

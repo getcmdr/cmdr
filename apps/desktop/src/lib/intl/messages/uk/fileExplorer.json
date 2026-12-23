@@ -1670,6 +1670,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Є лише в хмарі, тому не проіндексовано",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Змінено після індексування; буде проіндексовано знову",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1689,6 +1693,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{total, plural, one {Проіндексовано {doneText} з {totalText} зображення} few {Проіндексовано {doneText} з {totalText} зображень} many {Проіндексовано {doneText} з {totalText} зображень} other {Проіндексовано {doneText} з {totalText} зображення}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} фото є лише в хмарі, тому його не проіндексовано.} few {{countText} фото є лише в хмарі, тому їх не проіндексовано.} many {{countText} фото є лише в хмарі, тому їх не проіндексовано.} other {{countText} фото є лише в хмарі, тому їх не проіндексовано.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{total, plural, one {Проіндексовано {doneText} з {totalText} зображення} few {Проіндексовано {doneText} з {totalText} зображень} many {Проіндексовано {doneText} з {totalText} зображень} other {Проіндексовано {doneText} з {totalText} зображення}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Стан пошуку зображень для цього диска",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

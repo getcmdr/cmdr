@@ -27,6 +27,7 @@
     import { getDefaultValue, getSetting, setSetting, onSpecificSettingChange } from '#lib/settings/index.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
+    import { onlineOnlyLine } from '#lib/media-index/online-only.js'
     import { getEnabledMediaIndexVolumeIds } from '#lib/media-index/enabled-volumes.js'
     import { ROOT_VOLUME_ID } from '#lib/indexing/index.js'
     import {
@@ -230,7 +231,9 @@
         if (s.coveredQualifyingCount != null) {
             const covered = s.coveredQualifyingCount
             if (covered === 0) return null
-            const indexed = Math.max(0, Math.min(covered, s.enrichedCount - (s.keptCount ?? 0)))
+            // Photos only in the cloud aren't indexed, so they never round the line up to done.
+            const reachable = Math.max(0, covered - (s.onlineOnlyCount ?? 0))
+            const indexed = Math.max(0, Math.min(reachable, s.enrichedCount - (s.keptCount ?? 0)))
             if (indexed >= covered) {
                 return tString('settings.mediaIndex.progress.coveredDone', {
                     total: covered,
@@ -262,6 +265,8 @@
             totalText: formatInteger(s.qualifyingCount),
         })
     })
+
+    const cloudLine = $derived(localState?.enabled ? onlineOnlyLine(localState.onlineOnlyCount, tString) : null)
 
     // The quiet kept-rows line: images indexed under a BROADER past setting,
     // kept searchable (the slider is forward-only). Shown only when the fuller reclaim
@@ -368,6 +373,10 @@
         </div>
     {/if}
 
+    {#if cloudLine}
+        <p class="mi-cloud type-hint">{cloudLine}</p>
+    {/if}
+
     {#if keptLine}
         <p class="mi-kept type-hint">{keptLine}</p>
     {/if}
@@ -427,6 +436,7 @@
 
     /* The quiet kept-rows line: still-searchable images from a broader past setting.
        Tertiary + small so it reads as a reassuring aside, not a call to action. */
+    .mi-cloud,
     .mi-kept {
         margin: var(--spacing-xxs) 0 0;
     }
