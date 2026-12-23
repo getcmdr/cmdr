@@ -122,3 +122,18 @@ describe('the undone replacement notice', () => {
     expect(options.level).toBe('info')
   })
 })
+
+describe('the notice about an original whose name is taken (#2350)', () => {
+  it('names the drive, the name, and what the old one is called now', () => {
+    emit({
+      volumeName: 'Testnas',
+      kept: { kind: 'originalKept', name: 'photos', keptName: 'photos (recovered)' },
+    })
+
+    const [message, options] = addToast.mock.calls[0]
+    expect(message).toBe(
+      'Something else has the name photos on Testnas now, so Cmdr kept what was there before as photos (recovered).',
+    )
+    expect(options.level).toBe('info')
+  })
+})

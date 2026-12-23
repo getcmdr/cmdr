@@ -3574,6 +3574,7 @@ export type MessageKey =
   | 'fileOperations.errorDialog.technicalDetails'
   | 'fileOperations.errorDialog.technicalDetailsAria'
   | 'fileOperations.errorDialog.tooLargeAndMore'
+  | 'fileOperations.leftovers.originalKept'
   | 'fileOperations.leftovers.replacementUndone'
   | 'fileOperations.leftovers.stagingFolderKept'
   | 'fileOperations.leftovers.unfinishedLandingKept'

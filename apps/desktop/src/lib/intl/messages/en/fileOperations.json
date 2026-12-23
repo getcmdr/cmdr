@@ -2524,6 +2524,15 @@
       "keptName": "the name that part of the folder has now, e.g. Scans (unfinished). The ‘(unfinished)’ part is always English. Uncontrolled text, never translate it."
     }
   },
+  "fileOperations.leftovers.originalKept": "Something else has the name {name} on {volumeName} now, so Cmdr kept what was there before as {keptName}.",
+  "@fileOperations.leftovers.originalKept": {
+    "description": "Info toast shown when Cmdr starts up, or a drive or server is reconnected, and Cmdr finds a file or folder it had moved out of the way to replace it when a quit, a crash, or a lost connection cut that off. Its name is taken: usually by the finished replacement, sometimes by something that turned up since. So Cmdr keeps the old one, or what’s left of it, beside it under a name ending in ‘ (recovered)’. Both the old one and what has the name now can be a file or a folder, so use words that fit both. Nothing is asked of the person and nothing was lost. Matter-of-fact and reassuring; never use the words \"error\" or \"failed\". Sentence case.",
+    "placeholders": {
+      "name": "the name both had, which something else has now, e.g. Scans. Uncontrolled text, never translate it.",
+      "volumeName": "the drive or server as it names itself, e.g. Testnas. Uncontrolled text, never translate it.",
+      "keptName": "the name the old file or folder has now, e.g. Scans (recovered). The ‘(recovered)’ part is always English. Uncontrolled text, never translate it."
+    }
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr found files from an unfinished move on {volumeName} and left them in place, in a hidden folder named {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "description": "Info toast shown when a drive is reconnected (or Cmdr starts up) and Cmdr finds the working folder of a move that never finished, with files still inside it. Cmdr deliberately leaves every one of them where it is, because they can be the person’s only copy: the move may already have removed the originals. Nothing is asked of the person and nothing is at risk — this exists so files they might be missing have a findable home. {folderName} is a hidden folder, so say so: they need to turn on hidden files to see it. Never suggest deleting it. Reassuring and matter-of-fact; never use the words \"error\" or \"failed\". Sentence case.",

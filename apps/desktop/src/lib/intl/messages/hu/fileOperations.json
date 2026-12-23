@@ -1574,6 +1574,10 @@
   "@fileOperations.leftovers.replacementUndone": {
     "sourceHash": "f635ae0"
   },
+  "fileOperations.leftovers.originalKept": "Ezt a nevet most más viseli ezen a meghajtón ({volumeName}): {name}. Ami korábban ott volt, azt a Cmdr megtartotta ezen a néven: {keptName}.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
   "fileOperations.leftovers.stagingFolderKept": "A Cmdr egy félbemaradt áthelyezés fájljait találta ezen a meghajtón: {volumeName}. A helyükön hagyta őket, egy rejtett, „{folderName}” nevű mappában.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

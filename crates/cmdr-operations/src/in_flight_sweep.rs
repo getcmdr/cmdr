@@ -31,7 +31,8 @@
 //! - A file **held for a folder** (`HeldForFolder`) is an aside whose replacement is
 //!   a folder that provably didn't finish: the run changes the record's kind once it
 //!   did. A folder at the name moves beside it as ` (unfinished)`, ❌ never removed,
-//!   and the file goes back. Anything else at the name is the aside's rule.
+//!   and the file goes back, unless the folder holds all it was to hold by now:
+//!   somebody finished it. That, and anything else at the name, is the aside's rule.
 //! - A **staging directory** is a cross-filesystem move's half-built tree. It is
 //!   only ever `remove_dir`'d, ❌ never recursively: a destination that left
 //!   before Phase 3 leaves the whole staged tree in there, on a drive that comes
@@ -486,6 +487,14 @@ fn name_matches_kind(kind: &ItemKind, name: Option<String>) -> bool {
     }
 }
 
+/// Whom the sweep tells what it kept, and the drive it names. `None` for a Mac-internal path, which
+/// names no drive.
+#[derive(Clone, Copy)]
+struct Tell<'a> {
+    host: &'a EngineHost,
+    drive_name: Option<&'a str>,
+}
+
 /// The rules themselves, one arm per kind.
 async fn settle_kind<S: Surface>(
     host: &EngineHost,
@@ -495,6 +504,7 @@ async fn settle_kind<S: Surface>(
     destination: Option<&S::Path>,
     drive_name: Option<&str>,
 ) -> Outcome {
+    let tell = Tell { host, drive_name };
     match kind {
         ItemKind::Temp => surface.remove_temp(path).await.into_outcome(),
         // ❌ Never a removal: from the moment it was recorded the way may have
@@ -509,11 +519,11 @@ async fn settle_kind<S: Surface>(
                 Standing::Missing => Outcome::AlreadyGone,
                 Standing::Unknown => Outcome::Deferred,
                 Standing::File { size } if size == *expected_size => match surface.standing_at(destination).await {
-                    Standing::Missing => finish_landing(surface, path, destination).await,
+                    Standing::Missing => finish_landing(surface, path, destination, tell).await,
                     // What a crash before the clearing delete leaves: the name
                     // still holds what it held, and the temp is a spare copy.
                     Standing::File { .. } | Standing::Other => {
-                        recover(surface, path, destination, Rescued::Landing).await
+                        recover(surface, path, destination, Rescued::Landing, tell).await
                     }
                     Standing::Unknown => Outcome::Deferred,
                 },
@@ -554,7 +564,7 @@ async fn settle_kind<S: Surface>(
                 aside => aside,
             };
             match surface.standing_at(destination).await {
-                Standing::Missing => restore(surface, path, destination).await,
+                Standing::Missing => restore(surface, path, destination, tell).await,
                 // The one case where the aside is provably redundant: the
                 // replacement is a whole file of exactly the size it was
                 // supposed to reach.
@@ -565,9 +575,11 @@ async fn settle_kind<S: Surface>(
                     // they asked for — but removing a directory means recursing,
                     // and ❌ no sweep here recurses over something that was the
                     // user's. It gets a real name instead, and they decide.
-                    _ => recover(surface, path, destination, Rescued::Aside).await,
+                    _ => recover(surface, path, destination, Rescued::Aside, tell).await,
                 },
-                Standing::File { .. } | Standing::Other => recover(surface, path, destination, Rescued::Aside).await,
+                Standing::File { .. } | Standing::Other => {
+                    recover(surface, path, destination, Rescued::Aside, tell).await
+                }
                 Standing::Unknown => Outcome::Deferred,
             }
         }
@@ -590,13 +602,19 @@ async fn settle_kind<S: Surface>(
                 aside => aside,
             };
             match surface.standing_at(destination).await {
-                Standing::Missing => restore(surface, path, destination).await,
+                Standing::Missing => restore(surface, path, destination, tell).await,
                 Standing::Unknown => Outcome::Deferred,
-                Standing::Other if matches!(kind, ItemKind::HeldForFolder { .. }) => {
+                Standing::Other if let ItemKind::HeldForFolder { expected_size, .. } = kind => {
+                    match surface.holds_all(destination, *expected_size).await {
+                        // Somebody finished it since: it isn't the sweep's to take apart.
+                        Some(true) => return recover(surface, path, destination, Rescued::Aside, tell).await,
+                        Some(false) => {}
+                        None => return Outcome::Deferred,
+                    }
                     let Some(kept) = surface.keep_unfinished(destination).await else {
-                        return recover(surface, path, destination, Rescued::Aside).await;
+                        return recover(surface, path, destination, Rescued::Aside, tell).await;
                     };
-                    let outcome = restore(surface, path, destination).await;
+                    let outcome = restore(surface, path, destination, tell).await;
                     if matches!(outcome, Outcome::Restored) {
                         announce_replacement_undone::<S>(host, drive_name, destination, kept.borrow());
                     }
@@ -606,16 +624,20 @@ async fn settle_kind<S: Surface>(
                 // folder moves whole, this changes nothing.
                 Standing::Other if matches!(aside, Standing::Other) => match surface.gather(path, destination).await {
                     Renaming::Renamed => Outcome::Restored,
-                    Renaming::Occupied | Renaming::Refused => recover(surface, path, destination, Rescued::Aside).await,
+                    Renaming::Occupied | Renaming::Refused => {
+                        recover(surface, path, destination, Rescued::Aside, tell).await
+                    }
                 },
-                Standing::File { .. } | Standing::Other => recover(surface, path, destination, Rescued::Aside).await,
+                Standing::File { .. } | Standing::Other => {
+                    recover(surface, path, destination, Rescued::Aside, tell).await
+                }
             }
         }
     }
 }
 
 /// Puts an aside back at its own name, the destination having been free.
-async fn restore<S: Surface>(surface: &S, aside: &S::Path, destination: &S::Path) -> Outcome {
+async fn restore<S: Surface>(surface: &S, aside: &S::Path, destination: &S::Path, tell: Tell<'_>) -> Outcome {
     match surface.rename_no_replace(aside, destination).await {
         Renaming::Renamed => {
             log::info!(
@@ -628,14 +650,14 @@ async fn restore<S: Surface>(surface: &S, aside: &S::Path, destination: &S::Path
         }
         // Something appeared between the read and the rename. The bytes are
         // still the user's, so they go beside it rather than over it.
-        Renaming::Occupied => recover(surface, aside, destination, Rescued::Aside).await,
+        Renaming::Occupied => recover(surface, aside, destination, Rescued::Aside, tell).await,
         Renaming::Refused => Outcome::Deferred,
     }
 }
 
 /// Gives a landing's temp the name it was on its way to, the destination having
 /// been free: the landing rename the crash (or the give-up) cut off.
-async fn finish_landing<S: Surface>(surface: &S, temp: &S::Path, destination: &S::Path) -> Outcome {
+async fn finish_landing<S: Surface>(surface: &S, temp: &S::Path, destination: &S::Path, tell: Tell<'_>) -> Outcome {
     match surface.rename_no_replace(temp, destination).await {
         Renaming::Renamed => {
             log::info!(
@@ -648,7 +670,7 @@ async fn finish_landing<S: Surface>(surface: &S, temp: &S::Path, destination: &S
         }
         // Something took the name between the read and the rename: the new
         // bytes go beside it, ❌ never over it.
-        Renaming::Occupied => recover(surface, temp, destination, Rescued::Landing).await,
+        Renaming::Occupied => recover(surface, temp, destination, Rescued::Landing, tell).await,
         Renaming::Refused => Outcome::Deferred,
     }
 }
@@ -670,11 +692,22 @@ enum Rescued {
 /// The same convention `DisplacedEntry::keep_as_recovered_sibling` and the
 /// volume engine's rescue use, so a person meets one shape of rescued file
 /// rather than three.
-async fn recover<S: Surface>(surface: &S, aside: &S::Path, destination: &S::Path, rescued: Rescued) -> Outcome {
-    match keep_beside(surface, aside, destination, rescued).await {
-        Some(_) => Outcome::Recovered,
-        None => Outcome::Deferred,
+///
+/// An aside's new name is said out loud: the person's own file or folder isn't where they left it.
+async fn recover<S: Surface>(
+    surface: &S,
+    aside: &S::Path,
+    destination: &S::Path,
+    rescued: Rescued,
+    tell: Tell<'_>,
+) -> Outcome {
+    let Some(kept) = keep_beside(surface, aside, destination, rescued).await else {
+        return Outcome::Deferred;
+    };
+    if matches!(rescued, Rescued::Aside) {
+        announce_original_kept::<S>(tell.host, tell.drive_name, destination, kept.borrow());
     }
+    Outcome::Recovered
 }
 
 /// [`recover`], answering the name the bytes are kept under, or `None` when
@@ -755,7 +788,7 @@ fn report(tally: &SweepTally) {
 mod notices;
 #[path = "in_flight_sweep_surface.rs"]
 mod surface;
-use notices::{announce_landing_kept, announce_leftovers_kept, announce_replacement_undone};
+use notices::{announce_landing_kept, announce_leftovers_kept, announce_original_kept, announce_replacement_undone};
 use surface::{LocalSurface, Removal, Renaming, RescueNames, Standing, Surface, VolumeSurface};
 
 #[cfg(test)]

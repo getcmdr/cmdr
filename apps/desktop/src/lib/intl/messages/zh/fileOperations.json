@@ -1571,6 +1571,10 @@
   "@fileOperations.leftovers.replacementUndone": {
     "sourceHash": "f635ae0"
   },
+  "fileOperations.leftovers.originalKept": "{volumeName} 上的 {name} 这个名字现在属于别的项目，所以 Cmdr 把原来的项目保留为 {keptName}。",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr 在 {volumeName} 上发现了一次没完成的移动留下的文件，并把它们都留在了原处，也就是在一个名为 {folderName} 的隐藏文件夹里。",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

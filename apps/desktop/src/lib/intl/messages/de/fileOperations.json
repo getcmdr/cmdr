@@ -1578,6 +1578,10 @@
   "@fileOperations.leftovers.replacementUndone": {
     "sourceHash": "f635ae0"
   },
+  "fileOperations.leftovers.originalKept": "Den Namen {name} auf {volumeName} hat jetzt etwas anderes, deshalb hat Cmdr das bisherige Objekt als {keptName} behalten.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr hat auf {volumeName} Dateien aus einer nicht abgeschlossenen Bewegung gefunden und sie an ihrem Platz gelassen: in einem verborgenen Ordner namens {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"
