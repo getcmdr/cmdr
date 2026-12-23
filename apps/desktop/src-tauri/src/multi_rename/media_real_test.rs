@@ -92,7 +92,7 @@ async fn photos_movies_and_songs_on_the_local_disk_name_themselves() {
         ],
     );
     let session = app_multi_rename()
-        .open(listing.id().as_str(), true, None, 0)
+        .open(listing.id(), true, None, 0)
         .expect("the session opens");
     app_multi_rename()
         .start_media(&session.session_id, Arc::new(|_| {}))
