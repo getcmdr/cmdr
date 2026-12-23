@@ -725,3 +725,35 @@ fn batches_past_the_channel_capacity_all_land_in_order() {
     let seqs: Vec<i64> = items.iter().map(|i| i.seq).collect();
     assert_eq!(seqs, (0..batches as i64).collect::<Vec<_>>());
 }
+
+/// Another program can hold the history's write lock for a moment (a database browser saving, a
+/// second `sqlite3`). The batch waits for it, up to the busy timeout. A transaction that starts by
+/// READING can't: SQLite refuses its first write at once, and every row in the batch was dropped.
+#[test]
+fn a_batch_waits_for_another_program_to_let_go_of_the_history() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = operation_log_db_path(dir.path());
+    let writer = OperationLogWriter::spawn(&path).expect("spawn writer");
+    open_copy(&writer, "op");
+    writer.flush_blocking().expect("flush");
+
+    let other = cmdr_fs::sqlite_util::open(&path).expect("the other program");
+    other.execute_batch("BEGIN IMMEDIATE").expect("it takes the lock");
+    writer
+        .record_items(
+            &OperationId::from_wire("op"),
+            vec![
+                file_item(0, "/src", "a.txt", "/dst"),
+                file_item(1, "/src", "b.txt", "/dst"),
+            ],
+        )
+        .expect("record");
+    let letting_go = thread::spawn(move || {
+        // allowed-test-sleep: how long the other program holds the lock IS the subject
+        thread::sleep(std::time::Duration::from_millis(100));
+        other.execute_batch("COMMIT").expect("it lets go");
+    });
+
+    assert_eq!(finalize_done(&writer, "op").rollback_unit_rows, 2);
+    letting_go.join().expect("the other program");
+}
