@@ -37,6 +37,7 @@ import { getAppLogger } from '#lib/logging/logger.js'
 import { showQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
 import { startTransferOperation } from '#lib/file-operations/transfer/transfer-dispatch.js'
 import { getForegroundOperationId } from '#lib/file-operations/foreground-operation.svelte.js'
+import { completionPayload } from '#lib/file-operations/transfer/completion-payload.js'
 import { raiseCancelKeptToast } from '#lib/file-operations/transfer/cancel-rollback-toast.js'
 import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { getOperationSessions } from '#lib/file-operations/operation-session/window-operation-sessions.svelte.js'
@@ -102,28 +103,7 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
         // A dialog that shows it says this itself, once its own alert is answered.
         if (getForegroundOperationId() !== operationId) raiseCancelKeptToast(outcome.event)
       } else if (outcome.kind === 'complete') {
-        const event = outcome.event
-        deps.onCompleted(
-          props,
-          {
-            filesProcessed: event.filesProcessed,
-            filesSkipped: event.filesSkipped,
-            bytesProcessed: event.bytesProcessed,
-            appearedDuringMove: event.appearedDuringMove ?? null,
-            topLevelSkipped: event.topLevelSkipped ?? null,
-            refused: event.refused ?? null,
-            mayBeDeleted: event.mayBeDeleted ?? null,
-            metadataLeftBehind: event.metadataLeftBehind ?? null,
-            lockedKept: event.lockedKept ?? null,
-            durabilityUnconfirmed: event.durabilityUnconfirmed ?? null,
-            alreadyGone: event.alreadyGone ?? null,
-            attributeSkips: event.attributeSkips ?? null,
-            leftOut: event.leftOut ?? null,
-            skipReasons: event.skipReasons ?? [],
-            outOfReach: event.outOfReach ?? null,
-          },
-          operationId,
-        )
+        deps.onCompleted(props, completionPayload(outcome.event), operationId)
       }
     }
 

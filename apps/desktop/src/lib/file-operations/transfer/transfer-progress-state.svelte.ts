@@ -83,6 +83,7 @@ import { bindOperationSession } from '../operation-session/bind-operation-sessio
 import type { OperationOutcome, ScanReadout } from '../operation-session/operation-session.svelte'
 import { startTransferOperation, type TransferStartConfig, type TransferStartResult } from './transfer-dispatch'
 import { raiseMayBeDeletedToast } from '../delete/may-be-deleted-toast'
+import { completionPayload } from './completion-payload'
 import { raiseCancelRollbackToast } from './cancel-rollback-toast'
 import { logLevelFor } from './transfer-error-log-level'
 import { writeErrorForLog } from './write-error-for-log'
@@ -137,27 +138,6 @@ interface TransferDone {
    *  `startedAt`) to its completion, or `null` when the view never heard when it
    *  started. */
   elapsedMs: number | null
-}
-
-/** What the parent hears about a completion, nulls where the wire leaves a field out. */
-function completionPayload(event: WriteCompleteEvent): TransferCompletePayload {
-  return {
-    filesProcessed: event.filesProcessed,
-    filesSkipped: event.filesSkipped,
-    bytesProcessed: event.bytesProcessed,
-    appearedDuringMove: event.appearedDuringMove ?? null,
-    topLevelSkipped: event.topLevelSkipped ?? null,
-    refused: event.refused ?? null,
-    mayBeDeleted: event.mayBeDeleted ?? null,
-    metadataLeftBehind: event.metadataLeftBehind ?? null,
-    lockedKept: event.lockedKept ?? null,
-    durabilityUnconfirmed: event.durabilityUnconfirmed ?? null,
-    alreadyGone: event.alreadyGone ?? null,
-    attributeSkips: event.attributeSkips ?? null,
-    leftOut: event.leftOut ?? null,
-    skipReasons: event.skipReasons ?? [],
-    outOfReach: event.outOfReach ?? null,
-  }
 }
 
 const EMPTY_SCAN: ScanReadout = {
