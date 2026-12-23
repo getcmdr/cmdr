@@ -131,7 +131,7 @@ pub use imp::{
 mod windows_imp;
 
 #[cfg(target_os = "windows")]
-pub use windows_imp::{choose_another_app, compute_open_with_choices, open_paths_with};
+pub use windows_imp::{choose_another_app, compute_open_with_choices, open_paths_with, shell_handlers_windows};
 
 #[cfg(test)]
 mod tests {
