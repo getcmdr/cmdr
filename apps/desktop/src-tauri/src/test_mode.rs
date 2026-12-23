@@ -12,18 +12,18 @@
 //!   telemetry, but they must never replace production logic. With the env var unset, the code path
 //!   is exactly what production runs.
 //!
-//! The canonical env vars handled here are documented in
-//! `docs/testing.md` § "E2E env-var hooks". New soft hooks should be wired
-//! through helpers in this file rather than reading env vars from random call
-//! sites, that way the convention stays discoverable and the list of test
-//! hooks is grep-able from one place.
+//! The canonical env vars handled here are documented in `docs/testing.md` § "E2E env-var hooks". New
+//! soft hooks should be wired through helpers in this file rather than reading env vars from random call
+//! sites, that way the convention stays discoverable and the list of test hooks is grep-able from one place.
 //!
 //! Reading an unset env var is cheap (a single syscall, cached by libc on most platforms), but for hooks
 //! called in tight loops we still recommend caching the parsed result behind an `AtomicU64` or similar. The
 //! `COPY_THROTTLE_OVERRIDE` static below is the canonical shape, set via the `set_test_throttle` IPC command
 //! from a test, read on every copy loop tick.
 
+mod build_kind;
 pub mod tag_read_delay;
+pub(crate) use build_kind::E2E_HONORED;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, AtomicU8, Ordering};
