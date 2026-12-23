@@ -14,9 +14,9 @@ use cmdr_index::testing::host::{FakeVolumeProvider, test_lock};
 use cmdr_index::{CoverageDimension, Index, NoopEventSink};
 
 use super::*;
-use crate::search::execute::run_blocking;
 use crate::search::execute::testing::{Ran, run_live, run_live_as, run_live_into};
-use crate::search::live::{self, RunOrigin, WalkEnding};
+use crate::search::execute::{run_blocking, run_live_collected};
+use crate::search::live::{self, AnswerEnding, RunOrigin, WalkEnding};
 use crate::search::types::{PatternType, SearchQuery, SearchResult};
 use crate::search::volumes;
 
@@ -570,6 +570,35 @@ fn a_read_stops_when_the_last_search_on_it_does_and_not_before() {
     bench.drive.let_go();
     let second = second.join().expect("it ends");
     assert_eq!((second.walk, second.match_count), (WalkEnding::Completed, 2));
+}
+
+/// Handing an agent its answer is not a cancel. The read goes on, and what it finds is there for the next
+/// call, which is what makes "run it again" honest advice.
+#[test]
+fn an_agent_that_stops_waiting_does_not_stop_the_read() {
+    let bench = Bench::with(&drive_of(&[("s/a/one.txt", 1), ("s/b/two.txt", 2)]));
+    // Held, so no machine is fast or slow enough for the read to be over by then.
+    bench.drive.hold("s/b");
+    let agent = |budget| run_live_collected(query("s", "txt"), Some(VOLUME_ID), budget).expect("the search starts");
+    let cut_short = agent(Duration::from_millis(1));
+    assert!(
+        matches!(cut_short.ending, AnswerEnding::StillWalking),
+        "the answer says so: {:?}",
+        cut_short.ending
+    );
+    bench.drive.wait_until_held();
+    bench.drive.let_go();
+    cmdr_fs::testing::wait_until(PATIENCE, "the read to get to the end by itself", || {
+        grounds_of(VOLUME_ID).iter().all(|ground| ground.is_over())
+    });
+
+    bench.drive.listed();
+    let next = agent(PATIENCE);
+    let AnswerEnding::Settled(coverage) = &next.ending else {
+        panic!("it has everything at once: {:?}", next.ending);
+    };
+    assert_eq!((coverage.walk, next.match_count), (WalkEnding::NothingToWalk, 2));
+    assert!(bench.drive.listed().is_empty(), "nothing is read twice");
 }
 
 // ── Beside an index ──────────────────────────────────────────────────

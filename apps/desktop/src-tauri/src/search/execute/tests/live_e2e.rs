@@ -25,7 +25,7 @@ use super::super::coverage::{arena_for_coverage, coverage_of};
 use super::live_drive::*;
 use super::*;
 use crate::search::live::events::CollectorSearchEventSink;
-use crate::search::live::{self, AnswerEnding, CoverageKind, RunOrigin, SearchPhase, WalkEnding};
+use crate::search::live::{self, CoverageKind, RunOrigin, SearchPhase, WalkEnding};
 
 // ── How many arenas one coverage answer costs (Decision 12) ──────────
 
@@ -349,58 +349,6 @@ fn a_second_search_joins_the_read_the_first_one_is_in() {
     assert_eq!(gated.times_reached(), 1, "the folder was listed once");
 
     volumes::forget_volume_for_test(VOLUME_ID);
-}
-
-#[test]
-fn an_agent_that_stops_waiting_does_not_stop_the_walk() {
-    // The half of "streaming" a one-shot transport can still carry: handing back
-    // an answer is not a cancel. The read goes on, and what it finds is there for
-    // the next call — which is what makes "run it again" honest advice rather than
-    // "start over".
-    let _serialized = test_lock();
-    let _one_run_at_a_time = live::test_registry_lock();
-    let data = tempfile::tempdir().expect("index data dir");
-    let _search_data = volumes::install_data_dir_for_test(data.path());
-    let root = format!("{MOUNT_PREFIX}/{VOLUME_ID}");
-
-    let volumes = FakeVolumeProvider::shared();
-    volumes.register(VOLUME_ID, drive(&root)).mark_network(&root);
-    let (index, _installed) = Index::builder()
-        .data_dir(data.path())
-        .volumes(Arc::clone(&volumes) as Arc<_>)
-        .events(NoopEventSink::shared())
-        .install_for_test();
-
-    // A budget too short for any run to settle in.
-    let cut_short = agent_search(&root, std::time::Duration::from_millis(1));
-    assert!(
-        matches!(cut_short.ending, AnswerEnding::StillWalking),
-        "the answer says the walk is still going: {:?}",
-        cut_short.ending
-    );
-
-    // The read nobody is waiting for gets to the end anyway: an answer without one is whole.
-    cmdr_fs::testing::wait_until(
-        std::time::Duration::from_secs(7),
-        "the read to get to the end by itself",
-        || run_blocking(query_for(&root)).is_ok_and(|answer| answer.total_count == 3),
-    );
-
-    // So the next call has it all at once.
-    let next = agent_search(&root, std::time::Duration::from_secs(30));
-    assert_eq!(settled(&next.ending).walk, WalkEnding::NothingToWalk);
-    assert_eq!(
-        next.paths,
-        vec![
-            format!("{root}/a/nested/two.txt"),
-            format!("{root}/a/one.txt"),
-            format!("{root}/b/three.txt"),
-        ],
-        "and it holds everything the read found"
-    );
-
-    volumes::forget_volume_for_test(VOLUME_ID);
-    let _ = index.forget_volume(VOLUME_ID);
 }
 
 #[test]
