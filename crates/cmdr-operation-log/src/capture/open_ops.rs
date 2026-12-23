@@ -154,6 +154,9 @@ pub(super) struct OpAccum {
     pub(super) coverage: SearchCoverage,
     pub(super) coverage_reason: Option<SearchCoverageReason>,
     pub(super) waiting: WaitingRows,
+    /// A chunk's rows couldn't be committed ahead of its writes, so the op waits on the database no
+    /// more: each row follows its write from here on.
+    pub(super) records_after: bool,
     /// Monotonic per-op sequence, assigned in recording order so callers never
     /// track it. Files recorded during the op precede dirs recorded from the
     /// transaction at the end, so the dir rows land AFTER their contents and a
@@ -171,6 +174,7 @@ impl Default for OpAccum {
             coverage: SearchCoverage::Full,
             coverage_reason: None,
             waiting: WaitingRows::default(),
+            records_after: false,
             next_seq: 0,
         }
     }

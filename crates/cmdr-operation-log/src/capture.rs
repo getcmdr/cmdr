@@ -41,8 +41,12 @@ use super::writer::{
     FinalizeOperation, FinalizeOutcome, JournalItem, OpenOperation, OperationLogWriter, SourceItem, SourceItems,
 };
 
+/// A chunk of metadata writes, recorded before it happens.
+mod intended;
 /// The open operations' accumulated state, and the timer that flushes it.
 mod open_ops;
+
+pub use intended::IntendedRows;
 
 /// The per-item observer that journals a managed operation. Sibling to
 /// `OperationEventSink` (UI events), which stays unextended: each operation
@@ -62,6 +66,21 @@ pub trait OperationJournal: Send + Sync {
     /// Record a batch of item rows for an open operation. Accumulates the
     /// issued-count and overwrote signals the finalize decisions need.
     fn record_items(&self, op_id: &OperationId, items: Vec<JournalItem>);
+
+    /// Commit `items` as pending rows before their items are written, all of them or none, and wait
+    /// until they are: the first one's `seq`, the others following it in order. `None` when they
+    /// aren't there, and the caller records each write after it, as any other row. Waits for the
+    /// database, ❌ with no lock held, so an async caller goes through a blocking thread. The answer
+    /// here is a journal that can't record ahead.
+    ///
+    /// Every row answered for gets a [`Self::settle_items`], or stays pending.
+    fn intend_items(&self, _op_id: &OperationId, _items: Vec<JournalItem>) -> Option<i64> {
+        None
+    }
+
+    /// What became of rows [`Self::intend_items`] committed: `written` landed, each row carrying
+    /// its `seq` and the values the write left, and the ones at `never_written` never happened.
+    fn settle_items(&self, _op_id: &OperationId, _written: Vec<JournalItem>, _never_written: Vec<i64>) {}
 
     /// Record a batch of the originals a compress packed, out of `total` in all
     /// (`writer/originals.rs`), each batch's `seq`s going on from the last one's. Only an
@@ -154,7 +173,7 @@ pub struct FinalizeInputs {
 /// Note: `execution_status` is deliberately NOT an input — a failed or canceled
 /// op stays rollbackable for the items it reached. Only the per-kind rule
 /// and the overwrite/net-new facts decide eligibility.
-pub fn compute_eligibility(
+pub(crate) fn compute_eligibility(
     kind: OpKind,
     any_overwrote: bool,
     archive_subkind: Option<ArchiveSubkind>,
@@ -394,6 +413,47 @@ impl OperationJournal for WriterJournal {
         // writer backpressure, and holding the per-op map lock across that would
         // serialize unrelated ops.
         self.open.send(op_id, batch.unwrap_or_default());
+    }
+
+    fn intend_items(&self, op_id: &OperationId, mut items: Vec<JournalItem>) -> Option<i64> {
+        let mut intended = IssuedCounts::default();
+        // The `seq`s are taken under the lock, and the wait is outside it.
+        let first_seq = {
+            let mut ops = self.open.ops();
+            let accum = ops.get_mut(op_id).filter(|accum| !accum.records_after)?;
+            let first_seq = accum.next_seq;
+            for item in &mut items {
+                item.seq = accum.next_seq;
+                accum.next_seq += 1;
+                intended.add(item.row_role, 1);
+            }
+            first_seq
+        };
+        let committed = self.open.writer.intend_items(op_id, items);
+        let mut ops = self.open.ops();
+        let accum = ops.get_mut(op_id)?;
+        match committed {
+            Ok(()) => {
+                accum.issued.add(RowRole::RollbackUnit, intended.rollback_unit);
+                accum.issued.add(RowRole::SearchOnly, intended.search_only);
+                Some(first_seq)
+            }
+            Err(e) => {
+                log::warn!(target: "operation_log", "{op_id} records its rows after their writes from here on: {e}");
+                accum.records_after = true;
+                None
+            }
+        }
+    }
+
+    fn settle_items(&self, op_id: &OperationId, written: Vec<JournalItem>, never_written: Vec<i64>) {
+        if let Some(accum) = self.open.ops().get_mut(op_id) {
+            // Only a reversal unit is ever intended.
+            accum.issued.sub(RowRole::RollbackUnit, never_written.len() as u64);
+        }
+        if let Err(e) = self.open.writer.settle_items(op_id, written, never_written) {
+            log::warn!(target: "operation_log", "journal settle_items failed: {e}");
+        }
     }
 
     fn record_originals(&self, op_id: &OperationId, total: u64, originals: Vec<JournalItem>) {
@@ -660,6 +720,8 @@ impl OperationJournal for CapturingJournal {
 
 #[cfg(test)]
 mod flush_tests;
+#[cfg(test)]
+mod intended_tests;
 #[cfg(test)]
 mod retract_tests;
 #[cfg(test)]

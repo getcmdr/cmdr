@@ -345,7 +345,7 @@ fn next_batch(held: &HeldWriter) -> Vec<(i64, String)> {
         match held.next().expect("the journal still has a writer") {
             Queued::Rows(items) => return items.into_iter().map(|item| (item.seq, item.source_name)).collect(),
             Queued::Other => {}
-            Queued::CaughtUp(_) | Queued::End => panic!("rows were due first"),
+            Queued::Intended(..) | Queued::CaughtUp(_) | Queued::End => panic!("rows were due first"),
         }
     }
 }
@@ -474,7 +474,7 @@ fn no_row_is_queued_after_its_operations_end_however_the_timer_races_it() {
                         Queued::Other => assert!(seqs.is_empty(), "round {round}: rows before the header"),
                         Queued::Rows(items) => seqs.extend(items.into_iter().map(|item| item.seq)),
                         Queued::End => break,
-                        Queued::CaughtUp(_) => {}
+                        Queued::CaughtUp(_) | Queued::Intended(..) => {}
                     }
                 }
                 // A row that missed its own operation's end turns up in the next round.

@@ -383,3 +383,47 @@ fn the_status_says_why_a_summary_cant_be_read_yet() {
         "no tree reads a folder before the writer built its indexes"
     );
 }
+
+/// A row whose write may never happen isn't in the tree, and neither is a folder only it is in: not
+/// while it waits, not when the write never came. Once it's known, the summary counts it like any
+/// row, a folder among them, and it never has to be built again.
+#[test]
+fn a_row_waiting_for_its_write_counts_for_nothing_until_it_is_known() {
+    let j = journal();
+    j.open("op", OpKind::Attributes);
+    let op = OperationId::from_wire("op");
+    let changed = |seq, entry_type, dir: &str, name: &str| {
+        item(seq, entry_type, RowRole::RollbackUnit, ("v", dir, name), None, None)
+    };
+    let rows = vec![
+        changed(0, EntryType::File, "/known", "a"),
+        changed(1, EntryType::File, "/never", "b"),
+        changed(2, EntryType::Dir, "/", "never"),
+        changed(3, EntryType::Dir, "/", "known"),
+        changed(4, EntryType::File, "/known", "in-doubt"),
+    ];
+    j.writer.intend_items(&op, rows.clone()).expect("intend");
+    assert_eq!(j.golden("op"), [] as [String; 0]);
+    j.assert_exact("op");
+
+    j.writer
+        .settle_items(&op, vec![rows[0].clone(), rows[3].clone()], vec![1, 2])
+        .expect("settle");
+
+    j.assert_exact("op");
+    assert_eq!(
+        j.golden("op"),
+        [
+            "v:/ kids=1 direct=0 files=1 bytes=0 sel=2/1/0",
+            "v:/known self=3 kids=0 direct=1 files=1 bytes=0 sel=2/1/0",
+        ]
+    );
+
+    // The undo found out what became of the last one: from here on it's history too.
+    j.outcomes("op", &[(4, ItemOutcome::RolledBack, None)]);
+    j.assert_exact("op");
+    assert_eq!(
+        j.golden("op")[1],
+        "v:/known self=3 kids=0 direct=2 files=2 bytes=0 sel=2/1/0 rb=1"
+    );
+}
