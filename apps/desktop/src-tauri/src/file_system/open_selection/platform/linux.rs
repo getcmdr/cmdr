@@ -152,7 +152,7 @@ mod tests {
     }
 
     fn starts(dir: &TestDir) -> Vec<String> {
-        let mut texts: Vec<String> = std::fs::read_dir(dir.join("starts"))
+        let mut texts: Vec<String> = cmdr_fs::dir_read::read_dir(dir.join("starts"))
             .expect("the folder")
             .filter_map(Result::ok)
             .filter(|entry| entry.path().extension().is_some_and(|e| e != "tmp"))
