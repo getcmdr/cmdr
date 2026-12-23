@@ -429,6 +429,7 @@ fn v8_migration_leaves_an_older_compress_with_no_claim_about_its_originals() {
     run_migrations(&conn, &MIGRATIONS[..8]).expect("migrate to v8");
 
     assert_eq!(read_schema_version(&conn).expect("version"), 8);
+    run_migrations(&conn, MIGRATIONS).expect("migrate to current");
     let op = read_operation(&conn, "op").expect("read").expect("the row survives");
     assert_eq!(op.rollback_state, RollbackState::Rollbackable);
     assert_eq!(originals::read_originals_total(&conn, "op").expect("read"), None);

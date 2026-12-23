@@ -85,6 +85,11 @@ fn main() {
             op.bytes_total,
             coverage,
         );
+        if let Some(agent) = &op.agent {
+            let trust = if agent.verified { "verified" } else { "unverified" };
+            let claim = agent.client_name.as_deref().unwrap_or("nothing");
+            println!("  agent: {} ({trust}) {}  calls itself: {claim}", agent.name, agent.id);
+        }
         if let Some(rolls_back) = &op.rolls_back_op_id {
             println!("  rolls back: {rolls_back}");
         }
