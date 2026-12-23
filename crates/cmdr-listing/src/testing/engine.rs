@@ -362,9 +362,10 @@ pub struct FakeVolumes {
     route_check: RwLock<Option<RouteCheck>>,
 }
 
-/// Runs before each route answers. `Some` makes the answer undecided about that route, as
-/// the app's registry is when a parent couldn't say; `None` lets the routes answer.
-pub type RouteCheck = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Option<RoutedKind>> + Send>> + Send + Sync>;
+/// Runs before a route answers for the path it's given. `Some` makes the answer undecided
+/// about that route, as the app's registry is when a parent couldn't say; `None` lets the
+/// routes answer.
+pub type RouteCheck = Arc<dyn Fn(&AppPath) -> Pin<Box<dyn Future<Output = Option<RoutedKind>> + Send>> + Send + Sync>;
 
 /// A container on a registered volume that another volume serves.
 struct FakeRoute {
@@ -391,9 +392,19 @@ impl FakeVolumes {
         });
     }
 
-    /// Asks `check` first, every time the engine asks which volume serves a path.
+    /// Asks `check` first, every time the engine asks which volume serves a path in one of the
+    /// routes' containers. Any other path is the volume's own, with nothing to ask, as in the app.
     pub fn check_routes_with(&self, check: RouteCheck) {
         *self.route_check.write_ignore_poison() = Some(check);
+    }
+
+    /// What `read` makes of the route whose container `path` is in, if one is.
+    fn route_over<T>(&self, volume_id: &VolumeId, path: &AppPath, read: impl FnOnce(&FakeRoute) -> T) -> Option<T> {
+        self.routes
+            .read_ignore_poison()
+            .iter()
+            .find(|route| route.volume_id == *volume_id && path.starts_with(&route.boundary))
+            .map(read)
     }
 
     /// Makes `volume_id`, while nobody registered it, answer `NotConnected`.
@@ -412,10 +423,11 @@ impl ListingVolumes for FakeVolumes {
         volume_id: &'a VolumeId,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
-        let check = self.route_check.read_ignore_poison().clone();
+        let in_a_container = self.route_over(volume_id, path, |_| ()).is_some();
+        let check = self.route_check.read_ignore_poison().clone().filter(|_| in_a_container);
         Box::pin(async move {
             match check {
-                Some(check) => match check().await {
+                Some(check) => match check(path).await {
                     Some(kind) => ResolvedVolume::undecided(self.get(volume_id), path, kind),
                     None => self.resolve_local_only(volume_id, path),
                 },
@@ -425,19 +437,13 @@ impl ListingVolumes for FakeVolumes {
     }
 
     fn resolve_local_only(&self, volume_id: &VolumeId, path: &AppPath) -> ResolvedVolume {
-        let routes = self.routes.read_ignore_poison();
-        let route = routes
-            .iter()
-            .find(|route| route.volume_id == *volume_id && path.starts_with(&route.boundary));
-        match route {
-            Some(route) => ResolvedVolume {
-                volume: Some(Arc::clone(&route.volume)),
-                path: path.to_owned(),
-                routed: Some(route.kind),
-                unconfirmed: None,
-            },
-            None => ResolvedVolume::passthrough_at(self.get(volume_id), path),
-        }
+        self.route_over(volume_id, path, |route| ResolvedVolume {
+            volume: Some(Arc::clone(&route.volume)),
+            path: path.to_owned(),
+            routed: Some(route.kind),
+            unconfirmed: None,
+        })
+        .unwrap_or_else(|| ResolvedVolume::passthrough_at(self.get(volume_id), path))
     }
 
     fn unregistered<'a>(

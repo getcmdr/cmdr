@@ -367,6 +367,15 @@ pub(crate) fn gate_key_for(volume_id: &VolumeId, routed: Option<RoutedKind>, vol
     }
 }
 
+/// The key the gate counts the question which volume serves `path` against. A hung one says
+/// only that the server is silent about this container: counted against the drive, a few tries
+/// into it held every other folder on the server, the way back out included, for as long as
+/// the questions hung. Apart from the archive's own reads too ([`gate_key_for`]), since a big
+/// cloud-only file that's downloading still answers what it is.
+pub(crate) fn question_key_for(volume_id: &VolumeId, path: &AppPath) -> String {
+    format!("{volume_id}\u{0}?{}", path.wire())
+}
+
 /// Reads `path` until the volume answers, reporting a stall the moment the read
 /// goes `stall_after` without a new entry.
 ///

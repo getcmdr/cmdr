@@ -1271,10 +1271,11 @@ the read's rules:
 - **The same 8 s.** One `Silence` per listing runs from the first question to the last read, so the pane never waits out
   both in turn. An answer starts it over. An answer that decided nothing (`ResolvedVolume::unconfirmed`: a share the
   system mounts gives up after two seconds) doesn't.
-- **Cancel detaches it**, like a read. It has a slot in `HungReads` under the volume's id, so trying again and again on
-  a silent server runs at most four at once. Backends end a silent request by their own timeouts; for one that doesn't,
-  a question nobody waits for ends after `ABANDONED_QUESTION_LIMIT` (two minutes), or it would keep its slot, and with
-  it the gate, for good. ❌ Never on a phone, where a transaction dropped midway wedges it.
+- **Cancel detaches it**, like a read. It has a slot in `HungReads` under the path's own key (`question_key_for`), so
+  trying again and again on a silent server runs at most four at once, and the folder outside, or another archive, never
+  waits for them. Backends end a silent request by their own timeouts; for one that doesn't, a question nobody waits for
+  ends after `ABANDONED_QUESTION_LIMIT` (two minutes), or it would keep its slot for good. ❌ Never on a phone, where a
+  transaction dropped midway wedges it.
 - **Undecided means ask again.** The read then goes to the drive, which knows no folder inside an archive and refuses
   for good once it's back. That refusal says the drive answers, so the route is asked again (`AskAgain`: at once, then
   after 2 and 4 s, past the five seconds restic remembers an undecided folder), and only then is it the answer.

@@ -3,20 +3,20 @@
 //! A path into an archive or a restic repo is confirmed on its parent first, and on a
 //! server that stopped answering that question goes as quiet as the read would. So it
 //! runs under the read's rules (`stall.rs`): it reports the stall, a cancel detaches it,
-//! and it counts against the volume's gate, so trying again and again can't pile
-//! questions up. `DETAILS.md` § "The route is asked as part of the read".
+//! and it counts against a gate of the path's own, so trying again and again can't pile
+//! questions up, and no other folder waits for them. `DETAILS.md` § "The route is asked as part of the read".
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::app_path::AppPath;
-use cmdr_fs::volume::{BackendKind, ResolvedVolume, VolumeError};
+use cmdr_fs::volume::{BackendKind, ResolvedVolume, VolumeError, VolumeId};
 use futures_util::FutureExt;
 use tokio_util::sync::CancellationToken;
 
 use crate::host::{ListingVolumes, MountTable};
 use crate::rt::Runtime;
-use crate::stall::{Silence, StallPolicy, StallWatch, is_transient};
+use crate::stall::{Silence, StallPolicy, StallWatch, is_transient, question_key_for};
 use crate::stalled_on::{StalledOn, stalled_on};
 
 /// How long a question nobody waits for any more may still run. Every backend's own
@@ -35,7 +35,7 @@ pub(crate) struct RouteQuestion<'a> {
     /// The question went `stall_after` without an answer, with what it waits on.
     pub(crate) on_stalled: &'a (dyn Fn(StalledOn) + Sync),
     pub(crate) listing_id: &'a str,
-    pub(crate) volume_id: &'a str,
+    pub(crate) volume_id: &'a VolumeId,
     pub(crate) path: &'a AppPath,
     pub(crate) cancel: &'a CancellationToken,
 }
@@ -54,14 +54,15 @@ pub(crate) async fn ask_until_answered(
     watch: &StallWatch,
 ) -> Option<ResolvedVolume> {
     let parent = question.volumes.get(question.volume_id);
-    let slot = watch.reads.register(question.volume_id);
+    let gate_key = question_key_for(question.volume_id, question.path);
+    let slot = watch.reads.register(&gate_key);
     let read_id = slot.id();
     let may_drop = !parent
         .as_ref()
         .is_some_and(|parent| matches!(parent.backend_kind(), BackendKind::Mtp | BackendKind::Adb));
     let mut asked = {
         let volumes = Arc::clone(question.volumes);
-        let (volume_id, path) = (question.volume_id.to_string(), question.path.to_owned());
+        let (volume_id, path) = (question.volume_id.clone(), question.path.to_owned());
         let cancel = question.cancel.clone();
         Box::pin(async move {
             // The slot rides here, so it frees when the question ends, however long after
@@ -93,7 +94,7 @@ pub(crate) async fn ask_until_answered(
                     }),
                     () = crate::stall::sleep_until_opt(stall_at), if stall_at.is_some() => {
                         stall_at = None;
-                        watch.reads.set_hung(question.volume_id, read_id, true);
+                        watch.reads.set_hung(&gate_key, read_id, true);
                         if silence.stalled_on.is_some() {
                             continue;
                         }
