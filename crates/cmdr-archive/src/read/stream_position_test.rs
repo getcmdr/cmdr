@@ -1,4 +1,4 @@
-//! [`ArchiveIndex::stream_position`] against what each sequential format's
+//! [`ArchiveIndex::stream_positions`] against what each sequential format's
 //! one-pass producer really yields: sorting files by position must give the
 //! producer's own order, or a copy that asks for files in that order would ask
 //! for one the decode already went by and re-decode its prefix.
@@ -73,18 +73,16 @@ fn two_folder_cab() -> Vec<u8> {
 async fn sorted_and_yielded(bytes: Vec<u8>, format: ArchiveFormat, names: &[&str]) -> (Vec<String>, Vec<String>) {
     let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(bytes));
     let index = ArchiveIndex::parse(Arc::clone(&source), format, None).expect("parse");
-    let mut sorted: Vec<&str> = names.iter().rev().copied().collect();
-    sorted.sort_by_key(|name| {
-        index
-            .stream_position(name)
-            .unwrap_or_else(|| panic!("{name} has a position"))
-    });
+    let given: Vec<&str> = names.iter().rev().copied().collect();
+    let mut sorted: Vec<_> = index.stream_positions(&given).into_iter().zip(given).collect();
+    assert!(sorted.iter().all(|(position, _)| position.is_some()), "{sorted:?}");
+    sorted.sort();
     let mut reader = index.open_members_extract(names, source, None, &Runtime::current());
     let mut yielded = Vec::new();
     while let Some(member) = reader.next_member().await.expect("next member") {
         yielded.push(member.inner_path);
     }
-    (sorted.into_iter().map(str::to_owned).collect(), yielded)
+    (sorted.into_iter().map(|(_, name)| name.to_owned()).collect(), yielded)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -122,5 +120,5 @@ async fn every_sequential_format_yields_in_stream_position_order() {
 fn a_zip_has_no_stream_position() {
     let zip = crate::test_fixtures::build_zip(&[crate::test_fixtures::stored("a.txt", b"alpha")]);
     let index = ArchiveIndex::parse(Arc::new(BytesSource::new(zip)), ArchiveFormat::Zip, None).expect("parse");
-    assert_eq!(index.stream_position("a.txt"), None);
+    assert_eq!(index.stream_positions(&["a.txt"]), [None]);
 }
