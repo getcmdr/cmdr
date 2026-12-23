@@ -89,11 +89,21 @@ export function createTransferPaneEffects(
      *  settled transfer runs. Skipped for a pane that has navigated since the
      *  operation was born: the selection there is one the user made somewhere
      *  else, and this operation has no business clearing it. The same goes for a
-     *  selection a tool made here since. */
+     *  selection a tool made here since, and for one made after the pane left the
+     *  folder and came back. */
     clearSourcePaneAfterTransfer(): void {
       if (!sourcePaneStillShowsBirthFolder()) return
-      // A tool selected something else meanwhile: that's what its next call acts on.
+      // Not this operation's any more. A tool's next call acts on what the tool selected here.
       if (getSourcePaneRef()?.clearOperationSnapshot() === 'released') return
+      getSourcePaneRef()?.clearSelection()
+    },
+
+    /** Drops the selection a background start was pressed on. It never held it (the
+     *  dialog that would have is skipped), so there's no hold to ask: ❌ not
+     *  `clearSourcePaneAfterTransfer`, which reads "no hold" as "leave it alone". */
+    dropSelectionAtBackgroundStart(): void {
+      if (!sourcePaneStillShowsBirthFolder()) return
+      getSourcePaneRef()?.clearOperationSnapshot()
       getSourcePaneRef()?.clearSelection()
     },
 
@@ -109,7 +119,7 @@ export function createTransferPaneEffects(
         // copy, compress, and Change attributes leave its rows intact, so indices still hold)
         void getSourcePaneRef()?.selectAll()
       } else if (prevSnapshot == null) {
-        // No snapshot was taken, so there's nothing to restore: clear.
+        // The names were never read, so there's nothing to restore: clear.
         getSourcePaneRef()?.clearSelection()
       }
       // For 'all' + copy: source listing unchanged, existing indices still valid
