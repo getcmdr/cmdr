@@ -11,6 +11,7 @@ import type { McpSelectMode, ConfirmDialogType } from '#lib/commands/index.js'
 import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './opening/entry-activation'
 import { routeTypingKey } from './type-to-jump/type-to-jump-keys'
 import { readPressedRows } from './listing/pressed-rows'
+import { applyOnceRowsHold } from './listing/settled-rows'
 import { capabilitiesForPane } from './volume/volume-capabilities'
 import {
   readSelectedPathsForCopy as readSelectedPathsForCopyFrom,
@@ -465,32 +466,30 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
 
   /**
    * Returns true when the cursor landed on the named item, false when it wasn't found.
+   * Throws when the rows never held still, so nobody acts on whatever row the cursor was on.
    *
-   * The pane can leave the listing while the lookup is in flight (a quick `..`), and
-   * the backend drops a listing the pane abandons. An answer about a listing the pane
-   * no longer shows is "not found": its index can't place a cursor on the rows on
-   * screen, and its refusal isn't a failure. Told apart by listing identity, ❌ never
-   * by the refusal's message.
+   * The row number is checked against the rows on screen (`settled-rows.ts`). The pane can also
+   * leave the listing while the lookup is in flight (a quick `..`), and the backend drops a
+   * listing the pane abandons. An answer about a listing the pane no longer shows is "not
+   * found": its index can't place a cursor on the rows on screen, and its refusal isn't a
+   * failure. Told apart by listing identity, ❌ never by the refusal's message.
    */
   async function moveCursorByNameInFileListing(paneRef: FilePaneAPI, name: string): Promise<boolean> {
-    const listingId: string = paneRef.getListingId()
-    if (!listingId) return false
-    const stillShown = () => paneRef.getListingId() === listingId
-
-    let backendIndex: number | null
-    try {
-      backendIndex = await findFileIndex(listingId, name, access.getShowHiddenFiles())
-    } catch (error) {
-      if (!stillShown()) return false
-      throw error
+    if (!paneRef.getListingId()) return false
+    const landing: Promise<void>[] = []
+    const outcome = await applyOnceRowsHold(paneRef.getRowState(), {
+      read: (token) => findFileIndex(token.listingId, name, token.includeHidden),
+      apply: (backendIndex) => {
+        // Backend index doesn't include ".." entry, but frontend does
+        if (backendIndex === null) return
+        landing.push(paneRef.setCursorIndex(backendIndex + (paneRef.hasParentEntry() ? 1 : 0)))
+      },
+    })
+    if (outcome === 'keptChanging') {
+      throw new Error(`The pane's rows kept changing, so the cursor didn't move to "${name}". Try again in a moment.`)
     }
-    if (backendIndex === null || !stillShown()) return false
-
-    // Backend index doesn't include ".." entry, but frontend does
-    const hasParent: boolean = paneRef.hasParentEntry()
-    const frontendIndex = hasParent ? backendIndex + 1 : backendIndex
-    await paneRef.setCursorIndex(frontendIndex)
-    return true
+    await Promise.all(landing)
+    return landing.length > 0
   }
 
   /**
@@ -556,6 +555,22 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
   }
 
   /**
+   * Combines `rows` with the pane's selection AS IT IS NOW, in one synchronous write.
+   */
+  function selectRows(paneRef: FilePaneAPI, rows: number[], mode: McpSelectMode): void {
+    if (mode === 'replace') {
+      paneRef.setSelectedIndices(rows)
+      return
+    }
+    const selection = new Set<number>(paneRef.getSelectedIndices())
+    for (const row of rows) {
+      if (mode === 'add') selection.add(row)
+      else selection.delete(row)
+    }
+    paneRef.setSelectedIndices([...selection])
+  }
+
+  /**
    * Handle unified select command from MCP.
    * @param pane - Which pane to select in
    * @param start - Start index (0-based)
@@ -571,15 +586,14 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     const paneRef = access.getPaneRef(pane)
     if (!paneRef) throw new Error(`The ${pane} pane is unavailable`)
 
-    // Get current selection for add/subtract modes (local Set, not reactive state)
-    const currentSelection = new Set<number>(paneRef.getSelectedIndices())
-
     if (count === 0) {
       // Clear selection
-      paneRef.setSelectedIndices([])
+      selectRows(paneRef, [], 'replace')
     } else if (count === 'all') {
       // Select all, awaited so the sync below carries it
-      await paneRef.selectAll()
+      if (!(await paneRef.selectAll())) {
+        throw new Error(`The ${pane} pane's rows kept changing, so the selection didn't change. Try again in a moment.`)
+      }
     } else {
       // Calculate the indices to select
       const endIndex = start + count - 1
@@ -588,21 +602,7 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
         targetIndices.push(i)
       }
 
-      let newSelection: number[]
-      if (mode === 'add') {
-        // Add to current selection
-        targetIndices.forEach((i) => currentSelection.add(i))
-        newSelection = Array.from(currentSelection)
-      } else if (mode === 'subtract') {
-        // Remove from current selection
-        targetIndices.forEach((i) => currentSelection.delete(i))
-        newSelection = Array.from(currentSelection)
-      } else {
-        // Replace mode (default)
-        newSelection = targetIndices
-      }
-
-      paneRef.setSelectedIndices(newSelection)
+      selectRows(paneRef, targetIndices, mode)
     }
     // Push the new selection to the backend's PaneStateStore BEFORE the round-trip
     // replies ok, so a follow-up tool call (select → copy) reads fresh state.
@@ -612,8 +612,8 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
   /**
    * Select specific files by name (MCP `select` tool's `names` mode), so agents
    * don't have to map names → indexes themselves. Throws when the pane is
-   * unavailable or any name isn't in the listing — the MCP adapter forwards the
-   * message as the round-trip error.
+   * unavailable, any name isn't in the listing, or the rows never held still, with
+   * the selection untouched; the MCP adapter forwards the message as the round-trip error.
    *
    * @param mode - 'replace', 'add', or 'subtract'
    */
@@ -622,31 +622,32 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     if (!paneRef) throw new Error(`The ${pane} pane is unavailable`)
 
     await paneRef.whenLoadSettles()
-    const listingId = paneRef.getListingId()
-    if (!listingId) throw new Error(`The ${pane} pane has no file listing`)
+    if (!paneRef.getListingId()) throw new Error(`The ${pane} pane has no file listing`)
 
-    const found = await findFileIndices(listingId, names, access.getShowHiddenFiles())
-    const missing = names.filter((name) => !(name in found))
-    if (missing.length > 0) {
-      throw new Error(`Not found in the ${pane} pane: ${missing.join(', ')}`)
+    // ❗ A row number is only good for the rows it was read from: an unchecked one selected the
+    // neighbor in a changing folder (#2260).
+    let missing: string[] = []
+    const outcome = await applyOnceRowsHold(paneRef.getRowState(), {
+      read: (token) => findFileIndices(token.listingId, names, token.includeHidden),
+      apply: (found) => {
+        missing = names.filter((name) => !Object.hasOwn(found, name))
+        if (missing.length > 0) return
+        // Backend indices don't include the ".." row; frontend indices do
+        const offset = paneRef.hasParentEntry() ? 1 : 0
+        selectRows(
+          paneRef,
+          names.map((name) => found[name] + offset),
+          mode,
+        )
+      },
+    })
+    if (outcome === 'keptChanging') {
+      throw new Error(`The ${pane} pane's rows kept changing, so the selection didn't change. Try again in a moment.`)
     }
-
-    // Backend indices don't include the ".." row; frontend indices do
-    const hasParent: boolean = paneRef.hasParentEntry()
-    const targetIndices = names.map((name) => (hasParent ? found[name] + 1 : found[name]))
-
-    const currentSelection = new Set<number>(paneRef.getSelectedIndices())
-    let newSelection: number[]
-    if (mode === 'add') {
-      targetIndices.forEach((i) => currentSelection.add(i))
-      newSelection = Array.from(currentSelection)
-    } else if (mode === 'subtract') {
-      targetIndices.forEach((i) => currentSelection.delete(i))
-      newSelection = Array.from(currentSelection)
-    } else {
-      newSelection = targetIndices
+    if (outcome === 'otherListing') {
+      throw new Error(`The ${pane} pane moved to another listing meanwhile, so nothing was selected.`)
     }
-    paneRef.setSelectedIndices(newSelection)
+    if (missing.length > 0) throw new Error(`Not found in the ${pane} pane: ${missing.join(', ')}`)
     // Push the new selection to the backend's PaneStateStore BEFORE the round-trip
     // replies ok. Without this, select → copy reads stale (empty) selection in the
     // backend pre-check and the copy is wrongly rejected.

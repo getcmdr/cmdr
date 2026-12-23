@@ -536,7 +536,8 @@
     async function restoreCursorByFilename(pane: 'left' | 'right', filename: string) {
         const paneRef = getPaneRef(pane)
         if (!paneRef) return
-        await paneCommands.moveCursorByNameInFileListing(paneRef, filename)
+        // Nobody asked for this move, so a folder that never holds still keeps its cursor quietly.
+        await paneCommands.moveCursorByNameInFileListing(paneRef, filename).catch(() => {})
     }
 
     // Re-sort both panes when directorySortMode setting changes

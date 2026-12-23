@@ -41,6 +41,19 @@ vi.mock('#lib/logging/logger.js', () => ({
 }))
 
 import { createPaneCommands } from './pane-commands'
+import { createPaneRowState } from './listing/pane-row-state'
+
+/** The row state of a folder nothing changes in: `pane-commands.busy-folder.test.ts` has the other kind. */
+function stillRows(getListingId: () => string, includeHidden = true) {
+  const rowState = createPaneRowState({
+    getListingId,
+    getLoading: () => false,
+    getOperationActive: () => false,
+    getIncludeHidden: () => includeHidden,
+  })
+  rowState.initialize()
+  return rowState
+}
 
 /**
  * Builds a `FilePaneAPI` stub. Every method is a spy so the action-routing and
@@ -102,12 +115,13 @@ function buildPaneRef(
     getEffectiveTotalCount: () => overrides.effectiveTotalCount ?? 0,
     isRowStateReady: () => overrides.rowStateReady ?? true,
     getLastSequence: () => overrides.lastSequence ?? 0,
+    getRowState: () => stillRows(() => overrides.listingId ?? 'listing-1'),
     getEntriesSnapshot: () => Promise.resolve(overrides.entriesSnapshot ?? []),
     getEntriesCursorIndex: () => overrides.entriesCursorIndex ?? 0,
     // Action / select spies
     clearSelection: vi.fn(),
-    selectAll: vi.fn(),
-    invertSelection: vi.fn(),
+    selectAll: vi.fn(() => Promise.resolve(true)),
+    invertSelection: vi.fn(() => Promise.resolve(true)),
     toggleSelectionAtCursor: vi.fn(),
     toggleSelectionAndMoveDownAtCursor: vi.fn(),
     selectRange: vi.fn(),
@@ -116,7 +130,7 @@ function buildPaneRef(
     setCursorIndex: vi.fn(() => Promise.resolve()),
     trailingRowIndexNamed: vi.fn((): number | null => null),
     whenLoadSettles: vi.fn(() => Promise.resolve()),
-    syncStateToMcpNow: vi.fn(() => Promise.resolve()),
+    syncStateToMcpNow: vi.fn(() => Promise.resolve(true)),
     // Key-route spies
     handleKeyDown: vi.fn(),
     handleJumpKeystroke: vi.fn(),
@@ -261,6 +275,14 @@ describe('handleSelectionAction routing', () => {
 })
 
 describe('handleMcpSelect modes', () => {
+  it('answers a select-all that never landed with an error, and pushes nothing', async () => {
+    const ref = buildPaneRef()
+    ref.selectAll.mockResolvedValue(false)
+    const cmds = create(buildAccess({ paneRefs: { left: ref } }))
+    await expect(cmds.handleMcpSelect('left', 0, 'all', 'replace')).rejects.toThrow()
+    expect(ref.syncStateToMcpNow).not.toHaveBeenCalled()
+  })
+
   it('count 0 clears the selection', async () => {
     const ref = buildPaneRef({ selectedIndices: [1, 2] })
     const cmds = create(buildAccess({ paneRefs: { left: ref } }))
@@ -610,10 +632,10 @@ describe('moveCursorByNameInFileListing parent offset', () => {
     expect(found).toBe(false)
   })
 
-  it('passes showHiddenFiles through to findFileIndex', async () => {
+  it('looks the name up among the rows the pane shows, hidden files or not', async () => {
     findFileIndexSpy.mockResolvedValue(0)
-    const ref = buildPaneRef({ hasParent: false })
-    const cmds = create(buildAccess({ paneRefs: { left: ref }, showHiddenFiles: false }))
+    const ref = { ...buildPaneRef({ hasParent: false }), getRowState: () => stillRows(() => 'listing-1', false) }
+    const cmds = create(buildAccess({ paneRefs: { left: ref } }))
     await cmds.moveCursorByNameInFileListing(refOf(ref), 'target')
     expect(findFileIndexSpy).toHaveBeenCalledWith('listing-1', 'target', false)
   })
@@ -621,7 +643,11 @@ describe('moveCursorByNameInFileListing parent offset', () => {
   /** A pane whose listing moves on the moment the lookup is sent, the way a fast `..` does. */
   function paneThatMovesOnWhileAsked() {
     let listingId = 'listing-1'
-    const ref = { ...buildPaneRef({ hasParent: false }), getListingId: () => listingId }
+    const ref = {
+      ...buildPaneRef({ hasParent: false }),
+      getListingId: () => listingId,
+      getRowState: () => stillRows(() => listingId),
+    }
     const moveOn = () => {
       listingId = 'listing-2'
     }

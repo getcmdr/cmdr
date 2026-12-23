@@ -1,5 +1,6 @@
-import { findFileIndices, getSelectionSnapshot } from '#lib/tauri-commands/index.js'
+import { findFileIndices } from '#lib/tauri-commands/index.js'
 import type { PaneRowState } from './pane-row-state'
+import { applyToCurrentRows } from './settled-rows'
 
 /**
  * How long finished sources gather before ONE lookup finds their rows and ONE write
@@ -35,7 +36,7 @@ interface Queued {
 
 /**
  * Turns finished sources (by filename) into deselected rows, a batch at a time: per batch,
- * ONE `findFileIndices` plus ONE `getSelectionSnapshot` revision fence, then ONE
+ * ONE `findFileIndices` checked against the pane's rows (`settled-rows.ts`), then ONE
  * `removeIndices` write. At most one lookup is out at once.
  *
  * Rows found under a revision that has moved since (a diff landed mid-lookup) name other
@@ -76,27 +77,25 @@ export function createDeselectBatcher(deps: DeselectBatcherDeps) {
     inFlight = true
     let again: Queued[] = []
     try {
-      const found = await findFileIndices(
-        token.listingId,
-        batch.map((item) => item.name),
-        token.includeHidden,
-      )
-      const hits = batch.filter((item) => Object.hasOwn(found, item.name))
-      try {
-        // Answers only if the backend rows are still the ones `found` was read from.
-        await getSelectionSnapshot(token.listingId, token.includeHidden, [], token.sequence)
-      } catch {
-        again = hits
-        return
-      }
-      if (disposed || deps.getOperationSelectedNames() !== snapshot) return
-      if (!deps.rowState.matches(token)) {
-        again = hits
-        return
-      }
-      const offset = deps.getHasParent() ? 1 : 0
-      const indices = hits.map((item) => found[item.name] + offset)
-      if (indices.length > 0) deps.removeIndices(indices)
+      let hits = batch
+      const applied = await applyToCurrentRows(deps.rowState, {
+        read: async () => {
+          const found = await findFileIndices(
+            token.listingId,
+            batch.map((item) => item.name),
+            token.includeHidden,
+          )
+          hits = batch.filter((item) => Object.hasOwn(found, item.name))
+          return found
+        },
+        apply: (found) => {
+          if (disposed || deps.getOperationSelectedNames() !== snapshot) return
+          const offset = deps.getHasParent() ? 1 : 0
+          const indices = hits.map((item) => found[item.name] + offset)
+          if (indices.length > 0) deps.removeIndices(indices)
+        },
+      })
+      if (!applied && !disposed && deps.getOperationSelectedNames() === snapshot) again = hits
     } catch {
       // The listing is gone or unreadable: nothing left to deselect in it.
     } finally {

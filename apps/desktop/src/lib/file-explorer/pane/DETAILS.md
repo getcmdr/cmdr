@@ -174,6 +174,8 @@ suite:
   reference).
 - `pressed-rows.ts`: `readPressedRows`, the one revision-checked read of a press's rows, waiting out a busy folder (§
   Compare directories).
+- `settled-rows.ts`: the other direction, a NAME turned into a row number and written to the pane only while it still
+  names that file (§ Compare directories).
 - `snapshot-source-volume.ts`: which real volume a search-results pane's rows live on, for the delete and transfer
   openers. ❌ Never assume `root` there — any volume with a persisted index is searchable, SMB and MTP included.
 - `trash-availability.ts`: `paneOffersTrash`, the one answer to "can this pane trash rather than delete" (the volume's
@@ -2491,6 +2493,15 @@ is worded per mode and promises no more than that.
   a watcher insert above the selection reaches the backend before the pane hears the diff, and the old row numbers then
   name the neighbor, so a delete, cut, or drag acts on a file nobody picked. Commands on the CURSOR row read through its
   sibling `readCursorRow`, the same loop (§ "A command that ACTS on the cursor row").
+- **A name turned into a row number is checked before it's written** (`settled-rows.ts`). A file added or removed
+  between the lookup and the write shifts the rows below it, so an agent's `select` for `list.txt` once took `plan.txt`
+  and answered OK (#2260). `applyToCurrentRows` captures the revision, looks up, has the backend confirm it, checks the
+  pane, and writes in that same turn; ❗ read the pane's own selection inside `apply`, never before the lookup.
+  `applyOnceRowsHold` repeats it within `ROW_SETTLE_BUDGET_MS`, waiting out a re-sort (which lands with the selection it
+  was sent). MCP `select`, `move_cursor` by name (so `rename` too), and the tab-switch cursor restore use it, and
+  select-all in a folder with a view row (`overlay-rows.ts`). Rows that never hold still write nothing: a tool answers
+  with an error, ❌ never OK, and a person's ⌘A gets the rows-still-settling toast. The gradual deselect batcher shares
+  the single try.
 - **A `changed` refusal waits, it doesn't refuse.** In a busy folder (a download running) the watcher fires every few
   hundred ms, and refusing outright turned about a quarter of presses into a toast. `readPressedRows` retries every
   `PRESS_RETRY_MS` (100 ms) within `ROW_SETTLE_BUDGET_MS` (3 s), and only the budget running out shows the

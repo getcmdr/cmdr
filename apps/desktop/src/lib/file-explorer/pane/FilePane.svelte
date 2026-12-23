@@ -104,7 +104,7 @@
     import { typingFilters } from './type-to-jump/type-to-jump-keys'
     import { createSearchPaneKeys } from './input/search-pane-keys'
     import { computeHasParent, effectiveVolumeRootFor, isRoutedKind } from './listing/has-parent'
-    import { overlayRowsToSkip } from './listing/overlay-rows'
+    import { applyBesideOverlayRows } from './listing/overlay-rows'
     import { firstSelectedIndex } from '../selection/first-selected-index'
     import { sameKindIndices, sameKindTargetFor } from '../selection/select-same-kind'
     import { cursorRowAnchor } from './input/context-menu-anchor'
@@ -1191,17 +1191,19 @@
     }
 
     // Both leave out the rows an overlay adds beside real files, like `..` (`overlay-rows.ts`).
-    const overlayRowsHere = () =>
-        overlayRowsToSkip({ listingId, includeHidden, panePath: currentPath, paneKind: caps.kind, hasParent })
+    const besideOverlayRows = (apply: (skip: Set<number>) => void) =>
+        applyBesideOverlayRows(
+            rowState,
+            { listingId, includeHidden, panePath: currentPath, paneKind: caps.kind, hasParent },
+            apply,
+        )
 
-    export async function selectAll(): Promise<void> {
-        const skip = await overlayRowsHere()
-        selection.selectAll(hasParent, effectiveTotalCount, skip)
+    export function selectAll(): Promise<boolean> {
+        return besideOverlayRows((skip) => { selection.selectAll(hasParent, effectiveTotalCount, skip) })
     }
 
-    export async function invertSelection(): Promise<void> {
-        const skip = await overlayRowsHere()
-        selection.invertSelection(hasParent, effectiveTotalCount, skip)
+    export function invertSelection(): Promise<boolean> {
+        return besideOverlayRows((skip) => { selection.invertSelection(hasParent, effectiveTotalCount, skip) })
     }
 
     /**
