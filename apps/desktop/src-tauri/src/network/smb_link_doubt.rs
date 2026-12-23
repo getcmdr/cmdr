@@ -1,0 +1,108 @@
+//! Reaching a mounted share's server to tell its links from its folders, for the write engine
+//! (`cmdr-operations`' `share_links.rs`): a delete or a move through the OS's mount goes into a
+//! link as if it were a folder (#2298).
+//!
+//! An operation asks, not a person pressing "Connect directly", so this follows the switches: a
+//! share (or all of them) switched off is refused, ❌ never dialed. It announces nothing either:
+//! the dialog that asked says what came of it.
+
+use crate::file_system::volume::BackendKind;
+use crate::file_system::volume::manager::get_volume_manager;
+use crate::network::smb_connect_failure::UpgradeError;
+use crate::network::smb_direct_off::{self, AskedBy, DirectOffScope};
+use crate::network::smb_direct_switch::{ShareRead, read_share_within};
+use crate::network::smb_server_address::{
+    AutoSignIn, CredentialLookup, auto_sign_in, discover_server, get_keychain_password,
+};
+use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, try_smb_upgrade};
+use crate::volumes::{SmbMountInfo, get_smb_mount_info};
+use cmdr_fs::volume::ConnectionState;
+use cmdr_operations::LinkDoubt;
+use std::time::Duration;
+
+/// How long mDNS gets to name the server, as the other connects give it.
+const HOSTNAME_WAIT: Duration = Duration::from_millis(1500);
+
+/// Puts the share `volume_id` on its direct connection where that's allowed: `Ok` once it's
+/// served by one, at once when it already is.
+///
+/// # Errors
+///
+/// Why nobody can tell this share's links from its folders.
+pub(crate) async fn connect_to_see_links(volume_id: &str) -> Result<(), LinkDoubt> {
+    connect_to_see_links_within(volume_id, MOUNT_READ_LIMIT, get_smb_mount_info).await
+}
+
+/// [`connect_to_see_links`], with the mount read and its limit passed in so a test can stand in a
+/// share.
+async fn connect_to_see_links_within(
+    volume_id: &str,
+    limit: Duration,
+    read: impl FnOnce(&str) -> Option<SmbMountInfo> + Send + 'static,
+) -> Result<(), LinkDoubt> {
+    let manager = get_volume_manager();
+    let Some((volume_id, volume)) = manager.registered(volume_id) else {
+        return Err(LinkDoubt::NotReachable);
+    };
+    // A session a switch closed can serve the share for a moment longer (`smb_direct_switch.rs`).
+    if volume.backend_kind() == BackendKind::Smb && volume.connection_state() != Some(ConnectionState::SwitchedOff) {
+        return Ok(());
+    }
+    let ShareRead::Smb(info) = read_share_within(volume_id.as_str(), limit, read).await else {
+        return Err(match crate::file_system::is_direct_smb_enabled() {
+            true => LinkDoubt::NotReachable,
+            false => LinkDoubt::SwitchedOffForAll,
+        });
+    };
+    if let Some(off) = switched_off(&info) {
+        return Err(off);
+    }
+    let Some(mount_path) = crate::volumes::mount_text_of(volume.root()) else {
+        return Err(LinkDoubt::NotReachable);
+    };
+    let discovered = discover_server(&info.server, HOSTNAME_WAIT).await;
+    // A person started the operation, or said yes to the agent that did.
+    let saved = get_keychain_password(
+        &info.server,
+        discovered.hostname.as_deref(),
+        info.port,
+        &info.share,
+        &mount_path,
+        CredentialLookup::PersonStarted,
+    )
+    .await;
+    let (username, password) = match auto_sign_in(info.username.as_deref(), saved) {
+        AutoSignIn::Saved { username, password } => (Some(username), Some(password)),
+        AutoSignIn::Guest => (None, None),
+        AutoSignIn::StayOnMount { .. } => return Err(LinkDoubt::SignInNeeded),
+    };
+    // For the operation, ❌ not a click on "Connect directly": no switch is gone past.
+    let dialed = try_smb_upgrade(
+        &info,
+        AskedBy::Cmdr,
+        &mount_path,
+        username.as_deref(),
+        password.as_deref(),
+        &volume_id,
+    )
+    .await;
+    dialed.map_err(|error| match (switched_off(&info), error) {
+        (Some(off), _) => off,
+        // Off while it dialed, and on again by now.
+        (None, UpgradeError::SwitchedOff) => LinkDoubt::SwitchedOffForShare,
+        (None, UpgradeError::Refused(_)) => LinkDoubt::SignInNeeded,
+        (None, UpgradeError::Network { .. }) => LinkDoubt::NotReachable,
+    })
+}
+
+/// Which switch keeps the share behind `info` on its OS mount, if one does.
+fn switched_off(info: &SmbMountInfo) -> Option<LinkDoubt> {
+    smb_direct_off::switched_off(&[&info.server], &info.share).map(|scope| match scope {
+        DirectOffScope::EveryShare => LinkDoubt::SwitchedOffForAll,
+        DirectOffScope::ThisShare => LinkDoubt::SwitchedOffForShare,
+    })
+}
+
+#[cfg(test)]
+#[path = "smb_link_doubt_test.rs"]
+mod tests;

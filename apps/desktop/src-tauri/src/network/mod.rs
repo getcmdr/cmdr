@@ -115,6 +115,8 @@ pub(crate) mod smb_direct_switch;
 // What a person switched off: which switch covers a share, and closing the sessions it covers.
 pub(crate) mod smb_direct_off;
 pub(crate) mod smb_pane_upgrade;
+// The same dial for a delete or move that has to tell a share's links from its folders.
+pub(crate) mod smb_link_doubt;
 // "Always require SMB encryption": the setting OR the policy, pushed into every SMB session.
 pub mod smb_encryption;
 // The same requirement on the kernel mount: an SMB share macOS mounted is browsed only once it proves encrypted.
