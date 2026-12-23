@@ -74,17 +74,14 @@ describe('the footer actions', () => {
     expect(aboutThisFixtures.mismatch?.derived?.actions.more).toEqual([{ type: 'openWithDefaultApp', app: 'Preview' }])
   })
 
-  it('never puts a removal first, and a card that can only delete hides it behind More', async () => {
-    for (const id of Object.keys(aboutThisFixtures)) {
-      const target = await render(id)
-      const actions = footerActions(target)
-      expect(['moveToTrash', 'delete']).not.toContain(actions[0])
-      if (mounted) void unmount(mounted)
-      mounted = null
-      document.body.innerHTML = ''
-    }
-    const remote = await render('remote')
-    expect(footerActions(remote)).toEqual(['more'])
+  it.each(Object.keys(aboutThisFixtures))('never puts a removal first: %s', async (id) => {
+    const target = await render(id)
+    expect(['moveToTrash', 'delete']).not.toContain(footerActions(target)[0])
+  })
+
+  it('a card that can only delete hides it behind More', async () => {
+    const target = await render('remote')
+    expect(footerActions(target)).toEqual(['more'])
   })
 
   it('takes no focus on open: the body has it, never an action', async () => {
