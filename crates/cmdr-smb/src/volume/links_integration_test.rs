@@ -126,6 +126,35 @@ async fn smb_integration_entry_kind_names_a_listed_folder_link_in_one_frame() {
     ensure_clean(&vol, &dir).await;
 }
 
+/// What an operation asks before it removes a folder (#2298): this server can say, and asking
+/// costs a folder's question nothing extra on it afterwards.
+#[tokio::test]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_a_current_samba_tells_links_apart_at_no_extra_cost() {
+    let vol = make_counting_volume().await;
+    let dir = test_dir_name();
+    ensure_clean(&vol, &dir).await;
+    seed_links(&vol, &dir).await;
+
+    assert!(vol.tells_links_apart().await.unwrap());
+    let before = request_counts(&vol).await;
+    assert!(vol.tells_links_apart().await.unwrap());
+    assert_eq!(request_counts(&vol).await, before, "a server is asked once per volume");
+
+    for (name, kind) in [("dirlink", EntryKind::Symlink), ("target", EntryKind::Directory)] {
+        let (_, frames_before) = request_counts(&vol).await;
+        let asked = vol.entry_kind(&app_at(vol.root(), &format!("{dir}/{name}"))).await;
+        assert_eq!(asked.unwrap(), kind, "{name}");
+        let (_, frames_after) = request_counts(&vol).await;
+        assert_eq!(frames_after - frames_before, 1, "{name}: still one frame");
+    }
+
+    for link in ["dirlink", "filelink"] {
+        vol.delete(&app_at(vol.root(), &format!("{dir}/{link}"))).await.unwrap();
+    }
+    ensure_clean(&vol, &dir).await;
+}
+
 /// A SELECTED folder symlink copied off the share is copied as the folder it
 /// points to, the stance every cross-volume copy takes on a selected link
 /// (`crates/cmdr-operations/src/transfer/volume/copy_selected_link_tests.rs`

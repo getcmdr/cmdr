@@ -1230,8 +1230,8 @@ attributes".
   `smb-dfs-root` container, `link.txt -> target.txt`: `read_attributes` on the link answered the target's node, and
   Hidden written there read back on `target.txt`, smb2 0.44.0, 2026-12-17). Accepted: the change is only the four DOS
   bits, stays inside the share by default, and History undoes it exactly (journaled with the target's before and after).
-  Nothing cheap tells such a server apart: SMB2 carries no server version, and a probe needs a known link to open. The
-  fix is the SMB3 POSIX extensions, which report the link as one (#2062; decided in #2067).
+  Such a server is told apart now (`link_sense.rs`), but nothing asks it here yet. The fix is the SMB3 POSIX extensions,
+  which report the link as one (#2062; decided in #2067).
 - **Skips**: a refusal is `PermissionDenied` with no errno (SMB words its own), so the engine counts `NoAccess` (#2066);
   `ReadOnly` (a read-only share) counts as such.
 
@@ -1663,18 +1663,44 @@ date):
   `BackendKind::Smb.listings_mark_links()` is `false`, and the volume delete walk asks `entry_kind` of every listed
   folder before descending it (`crates/cmdr-operations/src/delete/DETAILS.md` § "A link is a leaf"). SMB's `entry_kind`
   is a bare `stat` (`query.rs::entry_kind_impl`), ❌ never `stat_through_link`: ONE compound frame per folder, `(1, 5)`,
-  link or not, where following a link would add two. A Windows share pays it too, since nothing tells the servers apart
-  up front. Every merge that reads a listing (a same-volume move's rename-merge, a copy onto the share) marks such links
-  first (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Symlinks are opaque to a move"); the move's source sweep
-  and `remove_tree` already asked `entry_kind` of every folder.
+  link or not, where following a link would add two; once `tells_links_apart` was asked, a Samba gets the name question
+  beside it (§ "Which servers name a link"). Every merge that reads a listing (a same-volume move's rename-merge, a copy
+  onto the share) marks such links first (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Symlinks are opaque to a
+  move"); the move's source sweep and `remove_tree` already asked `entry_kind` of every folder.
 - **4.23 honors `FILE_OPEN_REPARSE_POINT`**: a `stat` reports the link (`ReparseTag::SYMLINK`), so a SELECTED symlink is
   a leaf and deleting it removes the link alone. That stat calls every symlink a non-directory sized by its link text
   (six bytes for `-> target`), so a copy streamed a selected folder symlink as a file and its READ failed with
   `STATUS_INVALID_DEVICE_REQUEST`; `stat_through_link` resolves it to its target.
 - **4.20 ignores the flag**: a stat follows the link, and deleting a link deletes its target, whatever the client sends.
-  Known gap, accepted for now: on 4.20 neither the per-folder `entry_kind` nor `delete_link` sees the link, so deleting
-  a folder that holds a symlink to another folder in the share still deletes that folder's files. Closing it would mean
-  detecting the old server and refusing a recursive delete that might cross a link nobody can see (#613, option b).
+  Such a server is told by `link_sense.rs`, and what removes folders there asks the person first (below).
+
+### Which servers name a link
+
+`Volume::tells_links_apart` (`link_sense.rs`) says whether this server can, once per volume, in two round trips.
+Measured with a relative link to a folder beside it (smb2 0.45, real servers in containers, 2026-12-23). "Set" and
+"delete" are the two empty reparse requests below:
+
+| Samba           | `stat` of the link | It resolves to | Set              | Delete                | `LinkSense`   |
+| --------------- | ------------------ | -------------- | ---------------- | --------------------- | ------------- |
+| 4.23.8          | a link             | the target     | `ACCESS_DENIED`  | `ACCESS_DENIED`       | `Stat`        |
+| 4.22.6          | a link             | the target     | `ACCESS_DENIED`  | `NOT_A_REPARSE_POINT` | `StatAndName` |
+| 4.21.4, 4.21.10 | a folder           | the target     | `ACCESS_DENIED`  | `NOT_A_REPARSE_POINT` | `StatAndName` |
+| 4.18.9, 4.19.5  | a folder           | the link       | about the buffer | not needed            | `Blind`       |
+| 4.12.2          | a folder           | the link       | about the buffer | not needed            | `Blind`       |
+
+- **No version is on the wire**, so the server's age is read off what it does. The requests are
+  `FSCTL_SET_REPARSE_POINT` and `FSCTL_DELETE_REPARSE_POINT` with no data, on a handle to the share's own folder that
+  may only read attributes: newer Samba checks the handle's access first, older ones the request. Neither can change
+  anything either way.
+- **`FILE_SUPPORTS_REPARSE_POINTS`** in the file system's attributes means Windows, whose stat names links (from the
+  spec, not run against a Windows server). Every Samba leaves it unset.
+- **On `StatAndName`, `entry_kind` asks both questions at once**, so it waits no longer. A folder whose resolved name
+  isn't its own is compared with its parent's too, since below a link every name differs. 10,000 questions one after
+  another over loopback took 10.5 s on `Stat` and 12.9 s on `StatAndName` (debug build, 2026-12-23).
+- ❗ **4.21 names a link and still acts on its target**: a delete answers `DIRECTORY_NOT_EMPTY` (or removes an empty
+  target), and a rename moves the target away. So `delete` and `rename` refuse a link only its name gave away
+  (`refuse_acting_through`, `PermissionDenied`): the operation stops there, and nothing behind the link is touched.
+- **Any other answer reads as `Blind`**: a server nobody measured gets the person asked, ❌ never a guess that it can.
 
 **Windows** follows MS-SMB2 § 2.2.13 and MS-FSCC § 2.1.2.1 (spec-based, not run against a Windows server, 2026-10-20).
 No fixture serves a junction.

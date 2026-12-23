@@ -420,6 +420,19 @@ pub trait Volume: Send + Sync {
         Box::pin(async move { self.get_metadata(path).await.map(|entry| EntryKind::of(&entry)) })
     }
 
+    /// Whether [`entry_kind`](Self::entry_kind) can tell a link from a folder here.
+    ///
+    /// `true` for every backend that reads links itself. A server can be too old to say (Samba up
+    /// to 4.20 answers for the link's target), and then a walk that removes things may go through
+    /// one: the caller owes the person that warning before it starts.
+    ///
+    /// # Errors
+    ///
+    /// The server couldn't be asked. ❌ Never read that as either answer.
+    fn tells_links_apart<'a>(&'a self) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+        Box::pin(async { Ok(true) })
+    }
+
     /// The target of the symlink at `path`, exactly as stored and ❌ never
     /// resolved or followed, or `Ok(None)` when something other than a link sits
     /// there.

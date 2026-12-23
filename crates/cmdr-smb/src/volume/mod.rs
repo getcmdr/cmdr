@@ -35,6 +35,7 @@ mod copy;
 mod copy_xattrs;
 mod dfs_links;
 mod foreground_yield;
+mod link_sense;
 mod link_watch;
 mod links;
 mod liveness;
@@ -281,6 +282,8 @@ struct SmbVolumeInner {
     /// Whether the share has named streams, which is what an xattr is here. Learned
     /// once at connect (`xattrs.rs`), `true` until then.
     stores_xattrs: AtomicBool,
+    /// How this server is asked whether a folder is a link (`link_sense.rs`).
+    link_sense: link_sense::LinkSenseCell,
     /// Single-flight guard for `attempt_reconnect`. Concurrent callers (FE
     /// backoff cycle + lazy nav-time retry) wait on the same in-flight attempt
     /// instead of dog-piling the server.
@@ -441,6 +444,7 @@ impl SmbVolume {
                 watcher_cancel: std::sync::Mutex::new(None),
                 retired_watcher_session: std::sync::Mutex::new(None),
                 stores_xattrs: AtomicBool::new(true),
+                link_sense: link_sense::LinkSenseCell::default(),
                 reconnect_lock: Arc::new(tokio::sync::Mutex::new(())),
                 unmounted: Arc::new(AtomicBool::new(false)),
                 retirement: Arc::new(Retirement::new()),

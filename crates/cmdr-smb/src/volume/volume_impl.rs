@@ -211,6 +211,10 @@ impl Volume for SmbVolume {
         Box::pin(async move { self.entry_kind_impl(path).await })
     }
 
+    fn tells_links_apart<'a>(&'a self) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+        Box::pin(self.tells_links_apart_impl())
+    }
+
     fn reached_node<'a>(
         &'a self,
         path: &'a AppPath,
