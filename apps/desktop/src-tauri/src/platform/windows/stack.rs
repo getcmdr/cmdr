@@ -43,7 +43,9 @@ mod tests {
 
         #[inline(never)]
         fn deep_frame() {
-            std::hint::black_box(&[1u8; FRAME]);
+            // Mutable, or the array is promoted to a static and never touches the stack.
+            let mut frame = [1u8; FRAME];
+            std::hint::black_box(&mut frame);
         }
 
         let (before, after) = std::thread::Builder::new()
