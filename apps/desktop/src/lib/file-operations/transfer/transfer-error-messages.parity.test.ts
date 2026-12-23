@@ -1215,6 +1215,20 @@ const cases: Case[] = [
       suggestion: 'Try again to copy the version that’s there now.',
     },
   },
+  {
+    // A log still being written while it's packed: the file is the news, not the
+    // destination, and there's no archive to look for (#2261).
+    name: 'source_changed (compress)',
+    error: { type: 'source_changed', path: '/Users/test_user_1/logs/live.log' },
+    op: 'compress',
+    expected: {
+      title: 'A file changed during the compress',
+      message:
+        'The file at /Users/test_user_1/logs/live.log changed while Cmdr was compressing it, so Cmdr saved no archive. Your files stay where they were.',
+      suggestion:
+        'If another app is still writing to the file, as with a download or a log, wait until that app is done, or leave the file out. Then try again.',
+    },
+  },
 
   // Per-operation variant coverage: each verb-dependent field must render the
   // right copy for every operation it can occur under. The cases above already

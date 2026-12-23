@@ -3651,6 +3651,23 @@
     "description": "Recovery suggestion when the source file was replaced, or grew or shrank, mid-copy: running the copy again copies the version that is there now. Plain text.",
     "screenshot": "transfer-error-source_changed.png"
   },
+  "errors.write.sourceChangedInCompress.title": "A file changed during the compress",
+  "@errors.write.sourceChangedInCompress.title": {
+    "description": "Title of the compress error dialog when one of the files being packed into an archive (a zip or 7z file) grew, shrank, or was replaced while Cmdr was reading it, like a log still being written or a download still finishing. Plain text, a raw errors.* string (no ICU)."
+  },
+  "errors.write.sourceChangedInCompress.message": "The file at {path} changed while Cmdr was compressing it, so Cmdr saved no archive. Your files stay where they were.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "description": "Body of the same dialog. Names the one file that changed, out of possibly many being compressed. Cmdr stopped, so there's no new archive at the destination, and an older archive with that name is untouched. \"Your files stay where they were\" is about the files being compressed: it matters when the person asked Cmdr to move them into the archive, which would have removed them afterwards. \"Cmdr\" is the product name. Plain text, a raw errors.* string (no ICU).",
+    "placeholders": {
+      "path": {
+        "description": "The full path of the file that changed, inserted verbatim. Do not translate or reformat it."
+      }
+    }
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "If another app is still writing to the file, as with a download or a log, wait until that app is done, or leave the file out. Then try again.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "description": "Recovery suggestion for the same dialog. “That app is done” means it stopped writing to the file (the download is complete, say). \"Leave the file out\" means compressing the other files without this one, for a log that never stops growing. Plain text, a raw errors.* string (no ICU)."
+  },
   "errors.write.landingNotRecorded.title": "Cmdr didn’t replace this file",
   "errors.write.landingNotRecorded.message": "Cmdr couldn’t save its note about replacing {path}, so it left the file where it was. Nothing there changed.",
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Try again. If it keeps happening, check that your Mac’s disk has free space, then restart Cmdr.} windows {Try again. If it keeps happening, check that your PC has free space, then restart Cmdr.} other {Try again. If it keeps happening, check that your computer’s disk has free space, then restart Cmdr.}}",

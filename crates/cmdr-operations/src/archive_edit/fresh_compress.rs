@@ -528,7 +528,7 @@ async fn produce_direct(
                 .await
                 .map(|()| written)
             }
-            _ => Err(pipeline_failure(end, &stage_path, state)),
+            _ => Err(pipeline_failure(end, plan, &stage_path, state)),
         };
         let written = match checked {
             Ok(written) => written,
@@ -621,7 +621,7 @@ async fn produce_via_spool(
                     Err(failed) => failed,
                 }
             }
-            _ => pipeline_failure(end, &spool_path, state),
+            _ => pipeline_failure(end, plan, &spool_path, state),
         };
         match wait_out(state, failed, &source_volumes, &started_on, &mut outages, archive_path).await {
             Next::Again => {}
