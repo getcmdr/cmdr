@@ -67,7 +67,7 @@ export interface MatchAccessors {
 
 /**
  * Translates a glob string into an anchored RegExp. Mirrors the Rust
- * `glob_to_regex` in `src-tauri/src/search/query.rs`: `*` → `.*`, `?` → `.`,
+ * `glob_to_regex` in `crates/cmdr-scope/src/glob.rs`: `*` → `.*`, `?` → `.`,
  * everything else literal (regex metacharacters escaped). Anchored with `^…$`
  * for full-name matching.
  *
