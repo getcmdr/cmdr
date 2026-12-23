@@ -19,7 +19,7 @@ use std::time::Duration;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::Volume;
-use cmdr_listing::Listings;
+use cmdr_listing::{ListingId, Listings};
 use cmdr_media_meta::ReadError;
 use cmdr_multi_rename::error::MultiRenameError;
 use cmdr_multi_rename::history::{FieldHistoryEntry, MAX_FIELD_HISTORY, history_entries, history_seed};
@@ -245,7 +245,7 @@ impl DemoMultiRename {
     /// `open_multi_rename`: the session, then its media read, reporting to the page.
     fn open(&self, a: OpenArgs) -> Result<MultiRenameOpened, MultiRenameError> {
         let opened = self.engine.open(
-            &a.listing_id,
+            &ListingId::from_wire(a.listing_id),
             a.include_hidden,
             a.selected_indices.as_deref(),
             a.expected_sequence,
