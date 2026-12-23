@@ -759,7 +759,7 @@ pub(super) use landing::{NotOnDisk, back_to_temp, hold_aside, hold_for_landing};
 mod records;
 use records::{ItemHome, LIVE_TAG, Listed, RecordPath, home_for, unlist_volume_temp};
 pub(super) use records::{
-    ItemKind, Record, RecordHome, RecordedTemp, TrackedItem, TrackedRecord, VolumeHome, dest_home,
+    ItemKind, ROTATION_TEMP_PREFIX, Record, RecordHome, RecordedTemp, TrackedItem, TrackedRecord, VolumeHome, dest_home,
 };
 #[cfg(test)]
 pub(super) use records::{TempHome, VolumeTemp};

@@ -470,10 +470,12 @@ fn name_matches_kind(kind: &ItemKind, name: Option<String>) -> bool {
     };
     match kind {
         ItemKind::Temp | ItemKind::Landing { .. } => name.contains(cmdr_fs::staging::STAGING_TEMP_MARKER),
-        ItemKind::FileAside { .. }
-        | ItemKind::DisplacedFile { .. }
-        | ItemKind::DirOverwriteAside { .. }
-        | ItemKind::VolumeAside { .. } => name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER),
+        ItemKind::FileAside { .. } | ItemKind::DisplacedFile { .. } | ItemKind::DirOverwriteAside { .. } => {
+            name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER)
+        }
+        ItemKind::VolumeAside { .. } => {
+            name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER) || name.starts_with(records::ROTATION_TEMP_PREFIX)
+        }
         ItemKind::StagingDir => cmdr_fs::staging::is_staging_dir_name(&name),
     }
 }

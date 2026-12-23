@@ -13,7 +13,7 @@ use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::manager::{OperationDescriptor, OperationSummaryText};
 use crate::source_binding::SourceFingerprint;
 use crate::testing::{TestOperationLog, TestOperations, app_path_buf, app_paths_of};
-use crate::transfer::outage_volume_test_support::OutageVolume;
+use crate::transfer::outage_volume_test_support::{OutageVolume, RenameDrop};
 use crate::types::{RollbackSupport, VolumeCopyConfig, WriteOperationConfig, WriteOperationError, WriteOperationType};
 use crate::{BulkRenameRow, WriteErrorEvent};
 use cmdr_fs::app_path;
@@ -175,6 +175,54 @@ async fn a_waiting_batch_rename_renames_nothing_over_the_mount() {
     queue.switch_off_then_let_it_in().await;
     queue.assert_stopped_by_the_switch();
     assert_eq!(queue.names().await, ["a.txt", "b.txt"]);
+}
+
+/// Two files trading names, cut off at each rename on either side of it. One of them can be left
+/// under Cmdr's own dotted name, where nobody would look, so once the mount serves the share it
+/// gets a name back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_batch_rename_cut_off_mid_trade_leaves_no_file_under_cmdrs_own_name() {
+    for renames_before in 0..3 {
+        for side in [RenameDrop::BeforeTheServerSeesIt, RenameDrop::AfterTheServerPerformsIt] {
+            let case = format!("after {renames_before}, {side:?}");
+            let queue = Queue::on(TestOperations::new()).await;
+            let mut rows = Vec::new();
+            for (id, from, to) in [("1", "/dir/a.txt", "/dir/b.txt"), ("2", "/dir/b.txt", "/dir/a.txt")] {
+                let source = app_path_buf(from);
+                rows.push(BulkRenameRow {
+                    row_id: id.to_string(),
+                    expected_fingerprint: SourceFingerprint::capture_remote(queue.files.as_ref(), &source)
+                        .await
+                        .expect("the file is there"),
+                    source,
+                    destination: app_path_buf(to),
+                });
+            }
+            queue.direct.switch_off_at_the_drop();
+            queue.direct.drop_at_rename(renames_before, side);
+            crate::testing::start_bulk_rename(&queue.engine, queue.events(), SHARE.to_string(), rows, Initiator::User)
+                .expect("it starts");
+            let sink = Arc::clone(&queue.sink);
+            wait_until_async(WAIT, "the batch to settle", move || {
+                !sink.settled.lock_ignore_poison().is_empty()
+            })
+            .await;
+            queue.assert_stopped_by_the_switch();
+
+            queue
+                .engine
+                .volumes()
+                .register(SHARE, Arc::clone(&queue.files) as Arc<dyn Volume>);
+            let visible = async {
+                while queue.names().await.iter().any(|name| name.starts_with('.')) {
+                    tokio::task::yield_now().await;
+                }
+            };
+            let named = tokio::time::timeout(WAIT, visible).await;
+            assert!(named.is_ok(), "{case}: {:?}", queue.names().await);
+            assert_eq!(queue.names().await.len(), 2, "{case}: both are there");
+        }
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -1,6 +1,11 @@
 //! The bulk rename's remote engine: every row renames through its volume (`Volume::rename`),
 //! named by its app paths, and a hop is announced at each end's local twin, if any
 //! (`BulkRenameRecorder::note_write_on`). The local engine (`bulk.rs`) renames on the disk.
+//!
+//! ❗ A rotation holds one whole file under a name of Cmdr's own for a moment. When the server
+//! goes in that moment, putting it back fails as well, and nobody would find the file there: so
+//! it's left with the ledger that gives such files their names back once the volume serves
+//! again ([`leave_for_the_arrival`]).
 
 use std::sync::Arc;
 
@@ -8,8 +13,9 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::Volume;
 
 use super::super::super::host::EngineHost;
+use super::super::super::in_flight_temps::{self, ItemKind, VolumeHome};
 use super::super::super::source_binding::SourceFingerprint;
-use super::super::super::state::IntentCell;
+use super::super::super::state::WriteOperationState;
 use super::plan::{RenamePlanStep, build_execution_plan, settle_remote_conflicts};
 use super::recorder::BulkRenameRecorder;
 use super::{BulkRenameOutcome, BulkRenameRow, BulkRenameRun, complete_noop_rows, temporary_beside};
@@ -19,9 +25,15 @@ pub(super) async fn bulk_rename_remote(
     volume: &Arc<dyn Volume>,
     rows: &[BulkRenameRow],
     volume_id: &str,
-    intent: &IntentCell,
+    state: &WriteOperationState,
     recorder: &BulkRenameRecorder,
 ) -> BulkRenameRun {
+    let on = OnVolume {
+        volume: volume.as_ref(),
+        volume_id,
+        state,
+        recorder,
+    };
     let mut outcomes = vec![BulkRenameOutcome::Skipped; rows.len()];
     let mut active = Vec::with_capacity(rows.len());
     for row in rows {
@@ -38,22 +50,42 @@ pub(super) async fn bulk_rename_remote(
     .await;
     complete_noop_rows(rows, &active, &mut outcomes, recorder);
     for step in build_execution_plan(rows, &active) {
-        if intent.is_cancelled() {
+        if state.intent().is_cancelled() {
             return BulkRenameRun::settled(rows, outcomes, true, recorder);
         }
         match step {
             RenamePlanStep::Direct(index) => {
-                rename_remote_direct(volume.as_ref(), &rows[index], &mut outcomes[index], recorder).await;
+                rename_remote_direct(on.volume, &rows[index], &mut outcomes[index], recorder).await;
             }
             RenamePlanStep::CaseOnly(index) => {
-                rename_remote_case_only(volume.as_ref(), &rows[index], &mut outcomes[index], recorder).await;
+                rename_remote_case_only(&on, &rows[index], &mut outcomes[index]).await;
             }
             RenamePlanStep::Cycle(indices) => {
-                rename_remote_cycle(volume.as_ref(), rows, &indices, &mut outcomes, recorder).await;
+                rename_remote_cycle(&on, rows, &indices, &mut outcomes).await;
             }
         }
     }
     BulkRenameRun::settled(rows, outcomes, false, recorder)
+}
+
+/// What a rotation works with: the volume, and the operation it's a part of.
+struct OnVolume<'a> {
+    volume: &'a dyn Volume,
+    volume_id: &'a str,
+    state: &'a WriteOperationState,
+    recorder: &'a BulkRenameRecorder,
+}
+
+/// Leaves the file a rotation may have stranded at `temporary` to the ledger's sweep, which
+/// renames it to `home` once the volume serves again, or beside it with a visible name when
+/// `home` is taken. ❌ It never deletes one, and finds nothing to do when the rename that would
+/// have stranded it never happened.
+async fn leave_for_the_arrival(on: &OnVolume<'_>, temporary: &AppPath, home: &AppPath) {
+    let kind = ItemKind::VolumeAside {
+        destination: home.to_owned(),
+    };
+    let (record, _on_disk) = in_flight_temps::track_in(on.state, VolumeHome::new(on.volume_id), kind, temporary).await;
+    in_flight_temps::keep_for_arrival(on.state, record);
 }
 
 async fn rename_remote_direct(
@@ -76,12 +108,8 @@ async fn rename_remote_direct(
     };
 }
 
-async fn rename_remote_case_only(
-    volume: &dyn Volume,
-    row: &BulkRenameRow,
-    outcome: &mut BulkRenameOutcome,
-    recorder: &BulkRenameRecorder,
-) {
+async fn rename_remote_case_only(on: &OnVolume<'_>, row: &BulkRenameRow, outcome: &mut BulkRenameOutcome) {
+    let OnVolume { volume, recorder, .. } = *on;
     if !remote_fingerprint_matches(volume, row).await {
         return;
     }
@@ -90,7 +118,10 @@ async fn rename_remote_case_only(
         return;
     };
     recorder.note_write_on(volume, &row.source, &temporary);
-    if volume.rename(&row.source, &temporary, false).await.is_err() {
+    if let Err(error) = volume.rename(&row.source, &temporary, false).await {
+        if error.transport_fault().is_some() {
+            leave_for_the_arrival(on, &temporary, &row.source).await;
+        }
         *outcome = BulkRenameOutcome::Failed;
         return;
     }
@@ -104,6 +135,8 @@ async fn rename_remote_case_only(
         let destination_exists = volume.get_metadata(&row.destination).await.is_ok();
         if volume.rename(&temporary, &row.source, false).await.is_ok() {
             recorder.record_hop(row, &temporary, &row.source);
+        } else {
+            leave_for_the_arrival(on, &temporary, &row.source).await;
         }
         *outcome = if destination_exists {
             BulkRenameOutcome::Skipped
@@ -114,12 +147,12 @@ async fn rename_remote_case_only(
 }
 
 async fn rename_remote_cycle(
-    volume: &dyn Volume,
+    on: &OnVolume<'_>,
     rows: &[BulkRenameRow],
     indices: &[usize],
     outcomes: &mut [BulkRenameOutcome],
-    recorder: &BulkRenameRecorder,
 ) {
+    let OnVolume { volume, recorder, .. } = *on;
     for index in indices {
         if !remote_fingerprint_matches(volume, &rows[*index]).await {
             return;
@@ -131,7 +164,10 @@ async fn rename_remote_cycle(
         return;
     };
     recorder.note_write_on(volume, &rows[first].source, &temporary);
-    if volume.rename(&rows[first].source, &temporary, false).await.is_err() {
+    if let Err(error) = volume.rename(&rows[first].source, &temporary, false).await {
+        if error.transport_fault().is_some() {
+            leave_for_the_arrival(on, &temporary, &rows[first].source).await;
+        }
         outcomes[first] = BulkRenameOutcome::Failed;
         return;
     }
@@ -141,7 +177,7 @@ async fn rename_remote_cycle(
         let row = &rows[index];
         recorder.note_write_on(volume, &row.source, &row.destination);
         if volume.rename(&row.source, &row.destination, false).await.is_err() {
-            restore_remote_cycle(volume, rows, first, &temporary, &moved, recorder).await;
+            restore_remote_cycle(on, rows, first, &temporary, &moved).await;
             outcomes[index] = BulkRenameOutcome::Failed;
             return;
         }
@@ -154,7 +190,7 @@ async fn rename_remote_cycle(
         .await
         .is_err()
     {
-        restore_remote_cycle(volume, rows, first, &temporary, &moved, recorder).await;
+        restore_remote_cycle(on, rows, first, &temporary, &moved).await;
         outcomes[first] = BulkRenameOutcome::Failed;
         return;
     }
@@ -165,13 +201,13 @@ async fn rename_remote_cycle(
 }
 
 async fn restore_remote_cycle(
-    volume: &dyn Volume,
+    on: &OnVolume<'_>,
     rows: &[BulkRenameRow],
     first: usize,
     temporary: &AppPath,
     moved: &[usize],
-    recorder: &BulkRenameRecorder,
 ) {
+    let OnVolume { volume, recorder, .. } = *on;
     for index in moved.iter().rev().copied() {
         let row = &rows[index];
         recorder.note_write_on(volume, &row.destination, &row.source);
@@ -182,7 +218,14 @@ async fn restore_remote_cycle(
     recorder.note_write_on(volume, temporary, &rows[first].source);
     if volume.rename(temporary, &rows[first].source, false).await.is_ok() {
         recorder.record_hop(&rows[first], temporary, &rows[first].source);
+        return;
     }
+    // Its own name, unless a file of the rotation has taken it: then the one it was on its way to.
+    let home = match moved.is_empty() {
+        true => &rows[first].source,
+        false => &rows[first].destination,
+    };
+    leave_for_the_arrival(on, temporary, home).await;
 }
 
 /// A remote rotation's temporary: a fresh name the volume holds nothing under.

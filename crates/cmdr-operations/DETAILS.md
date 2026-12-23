@@ -72,17 +72,18 @@ Pre-flight scans reuse cached listings when the source volume reports `WatchCove
   Leftovers carry a KIND (❌ only a `temp` goes on sight); ❌ only the installed engine's `claim_ledger` opens the
   ledger. § "What the sweep does with each kind".
 - **Every mutation journals through its `OpScope`**; a VOLUME op passes its REAL volume id. Bulk rename journals each
-  hop as it lands: ❌ never batch to the end, nor put a rotation temp in `in_flight_temps` (its sweep DELETES it). A
-  single rename journals its source's size and mtime on every volume (one `get_metadata` probe off the local disk), or
-  the planner can't verify the undo and skips it as `unverifiablePrecondition`. A copy or move onto a local disk also
-  journals the node each item landed as (`journal_landed.rs`), which an undo and "Tell me about this" hold the item to.
-  It's read off an `lstat` the engine holds anyway, AFTER the item's last date write: APFS lowers a birth time to an
-  earlier modified time (verified on macOS 27.0.1: `touch -t` on a fresh file moved its `stat -f %B` back with it,
-  2026-11-13), so a node read before the dates go on would make every undo read the file as a stranger. A stat that
-  fails records none, ❌ never fails the operation. Accepted cost: a volume transfer landing on a local disk reads each
-  landed file's node one `node_identity` call at a time after its source (`LandedReadBack::nodes`), estimated 1–2 s for
-  50,000 files off a share, against a copy that takes minutes (by reading, 2026-11-14); one blocking batch per source is
-  the fix if it ever shows. `crates/cmdr-operation-log/DETAILS.md` § "A landed item must still be the node that landed".
+  hop as it lands: ❌ never batch to the end, nor put a rotation temp in `in_flight_temps` as a `Temp` (its sweep
+  DELETES one). A single rename journals its source's size and mtime on every volume (one `get_metadata` probe off the
+  local disk), or the planner can't verify the undo and skips it as `unverifiablePrecondition`. A copy or move onto a
+  local disk also journals the node each item landed as (`journal_landed.rs`), which an undo and "Tell me about this"
+  hold the item to. It's read off an `lstat` the engine holds anyway, AFTER the item's last date write: APFS lowers a
+  birth time to an earlier modified time (verified on macOS 27.0.1: `touch -t` on a fresh file moved its `stat -f %B`
+  back with it, 2026-11-13), so a node read before the dates go on would make every undo read the file as a stranger. A
+  stat that fails records none, ❌ never fails the operation. Accepted cost: a volume transfer landing on a local disk
+  reads each landed file's node one `node_identity` call at a time after its source (`LandedReadBack::nodes`), estimated
+  1–2 s for 50,000 files off a share, against a copy that takes minutes (by reading, 2026-11-14); one blocking batch per
+  source is the fix if it ever shows. `crates/cmdr-operation-log/DETAILS.md` § "A landed item must still be the node
+  that landed".
 - **A transfer carries both volumes as typed sides** (`transfer_sides.rs`), captured at start: a vanished drive can't be
   named later. A drive that LEFT is the mount table's answer, ❌ never an errno.
 - **Free space: `free_space.rs`**, `statvfs` first, slow NSURL only on a shortfall; a shortfall is the person's call
@@ -3779,9 +3780,16 @@ ordinary reverse-order replay. Consequence to expect: a two-file swap journals t
 An in-process restore records its reversal hops too, so the log stays a faithful list and the reversals cancel out under
 replay.
 
-**The temp is NOT an `in_flight_temps` entry**, tempting as the shape looks. That ledger's next-launch sweep calls
-`remove_file` on what it holds, which is right for the half-written `.cmdr-tmp-*` partials it exists for and destroys
-data here: a rotation temp holds a COMPLETE user file under a private name.
+**The temp is NEVER an `in_flight_temps` `Temp`**, tempting as the shape looks. That ledger's next-launch sweep calls
+`remove_file` on a `Temp`, which is right for the half-written `.cmdr-tmp-*` partials it exists for and destroys data
+here: a rotation temp holds a COMPLETE user file under a private name.
+
+**A rotation whose server went leaves its file to the ledger as a `VolumeAside`** (`rename/bulk/remote.rs`), the kind
+that only ever gives a file its name back: to its own one, or the one it was on its way to once another file of the
+rotation has its own, or beside a taken one as ` (recovered)`. The restore the rotation tries itself fails with the
+connection, and a dotfile with a UUID for a name is a lost file to whoever looks for it. It's recorded only then, so a
+rotation that goes through writes nothing extra, and also when the first hop's answer never came, since the sweep finds
+nothing to do if it never happened. Pinned by the app's `network/smb_switched_off_edits_test.rs`.
 
 **Skips are log entries, not rollback units.** Non-landing rows are journaled with `ItemOutcome::Skipped` / `Failed` so
 the operation log stops claiming a smaller batch than the one that ran (they were dropped entirely before). They never

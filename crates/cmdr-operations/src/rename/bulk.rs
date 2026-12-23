@@ -25,6 +25,7 @@ use super::super::types::{
     CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
     WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
+use crate::in_flight_temps::ROTATION_TEMP_PREFIX;
 use crate::local_disk::rename_exclusive as rename_local_exclusive;
 use crate::transfer::volume::label_of;
 use cmdr_fs::twin_path;
@@ -281,7 +282,7 @@ impl crate::Operations {
                         &volume,
                         &kept,
                         &volume_id_for_task,
-                        state_for_task.intent(),
+                        &state_for_task,
                         &recorder,
                     )
                     .await
@@ -639,7 +640,7 @@ impl Temporary {
 /// no folder, or one the name can't join.
 fn temporary_beside(source: &AppPath, row_id: &str) -> Option<AppPathBuf> {
     let folder = twin_path::folder_of_app(source)?;
-    let name = format!(".cmdr-bulk-rename-{row_id}-{}", Uuid::new_v4());
+    let name = format!("{ROTATION_TEMP_PREFIX}{row_id}-{}", Uuid::new_v4());
     crate::wire_paths::app_child(folder, &name).ok()
 }
 

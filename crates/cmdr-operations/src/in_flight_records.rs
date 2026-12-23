@@ -402,7 +402,8 @@ pub(crate) enum ItemKind<P = RecordPath> {
     DirOverwriteAside { destination: P },
     /// The destination a same-volume Overwrite renamed aside to free the name
     /// for the rename that replaces it
-    /// (`transfer/volume/displaced_destination.rs`).
+    /// (`transfer/volume/displaced_destination.rs`). Also the one whole file a batch rename
+    /// left under a name of its own ([`ROTATION_TEMP_PREFIX`]) when its server went.
     VolumeAside { destination: P },
     /// A cross-filesystem move's `.cmdr-staging-<op>` folder. ❗ The sweep only
     /// ever `remove_dir`s one: a destination that left before Phase 3 leaves a
@@ -548,6 +549,11 @@ impl RecordHome {
         }
     }
 }
+
+/// Starts the name a batch rename gives a file for the moment two files trade names
+/// (`rename/bulk.rs`). It holds a whole file of the person's, so ❗ only a kind that never
+/// deletes may name one.
+pub(crate) const ROTATION_TEMP_PREFIX: &str = ".cmdr-bulk-rename-";
 
 /// A volume's own namespace ([`ItemHome::VolumeSpace`]): where a volume engine
 /// records, its paths the app paths it addresses that volume with.
