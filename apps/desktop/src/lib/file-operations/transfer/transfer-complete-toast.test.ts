@@ -715,6 +715,30 @@ describe('the note about metadata the destination couldn’t keep', () => {
     )
   })
 
+  it('says after a move that the moved items lost them, since no original is left to look at', () => {
+    onTestFinished(withPlatform('macos'))
+    const movedTo = (classes: LostMetadata[]) =>
+      composeTransferCompleteToast({
+        operationType: 'move',
+        filesProcessed: 214,
+        filesSkipped: 0,
+        fileCount: 214,
+        folderCount: 0,
+        metadataLeftBehind: { classes },
+      })
+    expect(movedTo([{ class: 'extendedAttributes', itemCount: 3 }])).toBe(
+      'Moved 214 files. This destination can’t store some details, so the moved items no longer have them: Finder tags.',
+    )
+    expect(
+      movedTo([
+        { class: 'creationDates', itemCount: 214 },
+        { class: 'extendedAttributes', itemCount: 3 },
+      ]),
+    ).toBe(
+      'Moved 214 files. This destination can’t store some details, so the moved items no longer have them: creation dates and Finder tags.',
+    )
+  })
+
   it('says nothing more when nothing stayed behind', () => {
     expect(copiedTo(null)).toBe('Copied 214 files.')
   })
@@ -746,7 +770,7 @@ describe('the note about metadata the destination couldn’t keep', () => {
         metadataLeftBehind: { classes: [{ class: 'folderDates', itemCount: 1 }] },
       }),
     ).toBe(
-      'Moved 1 folder. 1 item appeared in “Work” during the move and stays there. This destination can’t store some details, so they stayed behind: folder dates.',
+      'Moved 1 folder. 1 item appeared in “Work” during the move and stays there. This destination can’t store some details, so the moved items no longer have them: folder dates.',
     )
   })
 })

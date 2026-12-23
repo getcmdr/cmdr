@@ -91,6 +91,10 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Este destino não consegue armazenar alguns detalhes, então os itens movidos não os têm mais: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} item bloqueado ficou onde estava.} many {{countText} itens bloqueados ficaram onde estavam.} other {{countText} itens bloqueados ficaram onde estavam.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"

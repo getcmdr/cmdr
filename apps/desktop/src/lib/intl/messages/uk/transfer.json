@@ -91,6 +91,10 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Це місце призначення не може зберігати деякі деталі, тож переміщені елементи їх більше не мають: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} замкнений елемент залишився там, де був.} few {{countText} замкнені елементи залишилися там, де були.} many {{countText} замкнених елементів залишилися там, де були.} other {{countText} замкненого елемента залишилися там, де були.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"

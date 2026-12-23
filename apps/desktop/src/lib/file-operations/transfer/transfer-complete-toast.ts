@@ -108,7 +108,7 @@ export interface TransferCompleteToastInput {
  */
 export function composeTransferCompleteToast(input: TransferCompleteToastInput): string {
   const sentences = joinSentences([composeOutcome(input), ...leftBehindInCompletion(input)])
-  const outcome = withLockedKept(withMetadataLeftBehind(sentences, input.metadataLeftBehind), input.lockedKept)
+  const outcome = withLockedKept(withMetadataLeftBehind(sentences, input), input.lockedKept)
   return [outcome, ...skipReasonSentences(input.skipReasons)].join('\n')
 }
 
@@ -255,11 +255,18 @@ const METADATA_CLASS_KEYS: Record<LostMetadataClass, MessageKey> = {
  * a source item had (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` §
  * "Copies keep the source's metadata"). Names
  * the classes in the backend's order and never the counts: the log carries those.
+ *
+ * ❗ A move has a sentence of its own: its originals are gone, so "stayed behind" would send the
+ * person looking for their tags in the old place.
  */
-function withMetadataLeftBehind(toast: string, left: MetadataLeftBehind | null | undefined): string {
+function withMetadataLeftBehind(
+  toast: string,
+  { operationType, metadataLeftBehind: left }: Pick<TransferCompleteToastInput, 'operationType' | 'metadataLeftBehind'>,
+): string {
   if (!left || left.classes.length === 0) return toast
   const classes = formatConjunctionList(left.classes.map((lost) => tString(METADATA_CLASS_KEYS[lost.class])))
-  return `${toast} ${tString('transfer.metadataLeftBehind', { classes })}`
+  const key = operationType === 'move' ? 'transfer.metadataLeftBehindAfterMove' : 'transfer.metadataLeftBehind'
+  return `${toast} ${tString(key, { classes })}`
 }
 
 /**

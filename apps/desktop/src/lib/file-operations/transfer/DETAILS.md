@@ -151,7 +151,8 @@ facts that none of those carry live here:
   read as the items staying in the archive (#2364). Absent on every other ending, so the historic wordings render
   byte-identical.
 - **A copy or move whose destination couldn't keep some metadata appends one calm sentence**, LAST, naming the classes
-  ("This destination can't store some details, so they stayed behind: creation dates and Finder tags."), off
+  ("This destination can't store some details, so they stayed behind: creation dates and Finder tags."; after a move,
+  whose originals are gone, "…, so the moved items no longer have them: creation dates and Finder tags."), off
   `WriteCompleteEvent.metadataLeftBehind`: typed classes and counts, never prose. Names only, after a colon, joined with
   the UI language's "and" (`formatConjunctionList`: an "or" inside a negation read stiff in fr, hu, and nl); the counts
   go to the backend's log line. The toast stays `success`: every byte landed. There's no queue-row line: the queue

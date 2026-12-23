@@ -91,6 +91,10 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Tento cíl neumí uložit některé podrobnosti o souborech, takže je přesunuté položky už nemají: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} zamčená položka zůstala na místě.} few {{countText} zamčené položky zůstaly na místě.} many {{countText} zamčené položky zůstalo na místě.} other {{countText} zamčených položek zůstalo na místě.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"

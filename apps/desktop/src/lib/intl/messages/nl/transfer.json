@@ -91,6 +91,10 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Deze bestemming kan sommige gegevens niet opslaan, dus de verplaatste onderdelen hebben ze niet meer: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} beveiligd onderdeel is gebleven waar het was.} other {{countText} beveiligde onderdelen zijn gebleven waar ze waren.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"

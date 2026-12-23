@@ -91,6 +91,10 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "這個目標位置無法儲存部分資訊，所以移動後的項目不再帶有這些資訊：{classes}。",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, other {有 {countText} 個已鎖定的項目留在原處。}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"

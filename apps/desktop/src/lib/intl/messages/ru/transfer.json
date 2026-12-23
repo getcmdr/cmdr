@@ -91,6 +91,10 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "В этом месте назначения нельзя сохранить некоторые сведения, поэтому у перемещенных объектов их больше нет: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, one {{countText} защищенный объект остался на месте.} few {{countText} защищенных объекта остались на месте.} many {{countText} защищенных объектов остались на месте.} other {{countText} защищенного объекта остались на месте.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"

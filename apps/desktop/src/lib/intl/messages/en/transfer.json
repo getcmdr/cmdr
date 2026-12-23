@@ -229,9 +229,18 @@
   },
   "transfer.metadataLeftBehind": "This destination can’t store some details, so they stayed behind: {classes}.",
   "@transfer.metadataLeftBehind": {
-    "description": "Extra sentence appended to the copy-complete or move-complete toast when the destination (a server, a phone, a cloud bucket) has no place for some of the information the original files carried beyond their contents, such as creation dates or Finder tags. Every file arrived; only that information stayed behind, and the originals still have it after a copy. Keep it calm and matter-of-fact: nothing went wrong.",
+    "description": "Extra sentence appended to the copy-complete toast when the destination (a server, a phone, a cloud bucket) has no place for some of the information the original files carried beyond their contents, such as creation dates or Finder tags. Every file arrived; only that information stayed behind, and the originals still have it. After a move, transfer.metadataLeftBehindAfterMove shows instead. Keep it calm and matter-of-fact: nothing went wrong.",
     "placeholders": {
       "classes": "the kinds of information that stayed behind, already joined into a list with the language’s own “and”, e.g. creation dates and Finder tags"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
+  "transfer.metadataLeftBehindAfterMove": "This destination can’t store some details, so the moved items no longer have them: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "description": "Extra sentence appended to the move-complete toast when the destination (a server, a phone, a cloud bucket) has no place for some of the information the original files carried beyond their contents, such as creation dates or Finder tags. Every file arrived, but the originals are gone after a move, and that information with them. So never say it stayed behind or can be found somewhere: say the moved items don’t have it anymore. Use the words of transfer.metadataLeftBehind (the same note after a copy) for the first half. Keep it calm and matter-of-fact.",
+    "placeholders": {
+      "classes": "the kinds of information that are gone, already joined into a list with the language’s own “and”, e.g. creation dates and Finder tags"
     },
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."

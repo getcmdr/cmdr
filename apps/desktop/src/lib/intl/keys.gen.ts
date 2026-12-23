@@ -7064,6 +7064,7 @@ export type MessageKey =
   | 'transfer.metadataClass.lockedAndHidden'
   | 'transfer.metadataClass.permissions'
   | 'transfer.metadataLeftBehind'
+  | 'transfer.metadataLeftBehindAfterMove'
   | 'transfer.movedPhrase'
   | 'transfer.notHeldByArchive'
   | 'transfer.skipReason.brokenLink'

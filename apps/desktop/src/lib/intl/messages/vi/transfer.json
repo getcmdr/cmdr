@@ -91,6 +91,10 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
+  "transfer.metadataLeftBehindAfterMove": "Đích này không lưu được một số thông tin, nên các mục đã di chuyển không còn những thông tin này nữa: {classes}.",
+  "@transfer.metadataLeftBehindAfterMove": {
+    "sourceHash": "a381a24"
+  },
   "transfer.lockedSkipped": "{count, plural, other {{countText} mục bị khóa vẫn nằm nguyên chỗ cũ.}}",
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
