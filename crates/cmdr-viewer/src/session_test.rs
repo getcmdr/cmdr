@@ -221,6 +221,21 @@ fn search_start_and_poll() {
     viewer().close_session(sid).unwrap();
 }
 
+/// Starts a search for `query` and cancels it while it's sure to be running, held before its scan.
+/// ❌ Not "cancel right after the start": even a big file searches in milliseconds, and a loaded
+/// machine kept the test's thread off the CPU (or behind the upgrade's `SESSIONS` lock) that long,
+/// so the search sometimes ended `Done` first, for good.
+///
+/// The cancel flag is set synchronously; the search thread sees it on its next iteration and exits,
+/// writing the final `SearchStatus::Cancelled` to the shared status mutex.
+fn cancel_a_running_search(sid: &str, query: &str) {
+    session::test_gate::SEARCH_PRE_SCAN.arm();
+    viewer().search_start(sid, query.to_string(), literal_mode()).unwrap();
+    session::test_gate::SEARCH_PRE_SCAN.wait_until_reached(Duration::from_secs(5));
+    viewer().search_cancel(sid).unwrap();
+    session::test_gate::SEARCH_PRE_SCAN.release();
+}
+
 #[test]
 fn search_cancel_works() {
     let dir = create_test_dir("search_cancel");
@@ -230,19 +245,7 @@ fn search_cancel_works() {
     let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
-    // Held before its scan, so the cancel below lands on a running search. ❌ Not
-    // "cancel immediately": the whole file searches in milliseconds, and a loaded
-    // CI runner kept this thread off the CPU (or behind the upgrade's `SESSIONS`
-    // lock) that long, so the search sometimes ended `Done` first.
-    session::test_gate::SEARCH_PRE_SCAN.arm();
-    viewer().search_start(sid, "hello".to_string(), literal_mode()).unwrap();
-    session::test_gate::SEARCH_PRE_SCAN.wait_until_reached(Duration::from_secs(5));
-
-    // The cancel flag is set synchronously; the search thread sees it on its
-    // next iteration and exits, writing the final `SearchStatus::Cancelled` to
-    // the shared status mutex.
-    viewer().search_cancel(sid).unwrap();
-    session::test_gate::SEARCH_PRE_SCAN.release();
+    cancel_a_running_search(sid, "hello");
 
     // Wait for the thread to observe the cancel and transition to Cancelled.
     // We accept Running (thread still in flight) along the way.
@@ -270,16 +273,12 @@ fn search_poll_after_cancel_surfaces_cancelled_then_idle_after_new_start() {
     // 2. Starting a fresh search after a cancel resets the observable status: the new search either
     //    reports `Running` while in flight or `Done` if it finishes between calls.
     let dir = create_test_dir("search_cancel_transition");
-    // Large enough to keep the thread busy long enough for the cancel to
-    // race the loop body (the inner loop checks the flag per chunk).
-    let content = "hello world\n".repeat(200_000);
-    let file = write_test_file(&dir, "test.txt", &content);
+    let file = write_test_file(&dir, "test.txt", "hello world\n");
 
     let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
-    viewer().search_start(sid, "hello".to_string(), literal_mode()).unwrap();
-    viewer().search_cancel(sid).unwrap();
+    cancel_a_running_search(sid, "hello");
 
     wait_until(Duration::from_secs(2), "poll to observe Cancelled", || {
         matches!(
@@ -598,8 +597,7 @@ fn test_new_search_after_watchdog_cancelled_starts_clean() {
     let open_result = viewer().open_session(&app_path_of_native(&file), "root").unwrap();
     let sid = &open_result.session_id;
 
-    viewer().search_start(sid, "hello".to_string(), literal_mode()).unwrap();
-    viewer().search_cancel(sid).unwrap();
+    cancel_a_running_search(sid, "hello");
 
     wait_until(Duration::from_secs(2), "poll to observe Cancelled", || {
         matches!(
