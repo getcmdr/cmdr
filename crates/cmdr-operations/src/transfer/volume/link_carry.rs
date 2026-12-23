@@ -14,7 +14,7 @@
 //! A move never builds one (`MergeCtx::links` stays `None`): it follows a link
 //! on purpose (`../DETAILS.md` § "Symlinks are opaque to a move").
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -222,7 +222,9 @@ pub(super) fn leads_nowhere(link: &AppPath, text: String) -> PathedVolumeError {
 /// It goes where the copy's walk goes, by the same rule (`cmdr_fs::volume::link_walk`): into
 /// a folder a link leads to, and ❌ never into a link back up its own path, which the copy
 /// leaves out. A walk that went there would find a file the copy won't land, and the old entry
-/// would go for nothing.
+/// would go for nothing. A `source` that is itself such a link counts as landing nothing too,
+/// though a copy that selects one follows it: that lands everything around it once more, which is
+/// no replacement for what stands there.
 ///
 /// For a caller about to clear the destination FOR that copy (a synchronize run's
 /// type replacement), before anything goes. So a file, link, or folder that can't be
@@ -239,6 +241,20 @@ pub(crate) async fn copy_would_land_nothing(
     nothing_to_land(state, source_volume, source, dest_volume, dest_folder)
         .await
         .map_err(PathedVolumeError::into_write_error)
+}
+
+/// Whether the link at `link` leads to a folder it sits in, by the rule a walk that met it would
+/// leave it out by.
+async fn leads_back_up(volume: &dyn Volume, link: &AppPath) -> bool {
+    let Some(folder) = link.parent() else {
+        return false;
+    };
+    let here = walk_root(volume, folder).await;
+    let mut root_links = RootLinks::default();
+    matches!(
+        descend_into(volume, link, true, None, &here, folder, &mut root_links).await,
+        Ok(Descending::LoopsBack)
+    )
 }
 
 /// Opens `file` for reading and lets it go again: whether a copy could start on it.
@@ -272,6 +288,9 @@ async fn nothing_to_land(
         EntryKind::Symlink => match links.lands_as(state, source_volume, dest_volume, source).await? {
             LandsAs::Something => return Ok(None),
             LandsAs::Nothing(reason) => return Ok(Some(reason)),
+            LandsAs::Folder if leads_back_up(&**source_volume, source).await => {
+                return Ok(Some(SkipReason::NoContent));
+            }
             LandsAs::Folder => vec![(source.to_owned(), walk_root(&**source_volume, source).await)],
         },
         EntryKind::Directory => vec![(source.to_owned(), walk_root(&**source_volume, source).await)],

@@ -442,3 +442,45 @@ async fn a_file_stays_when_the_folder_replacing_it_holds_only_links_that_land_no
         }
     }
 }
+
+/// The same for the replacing entry itself: a link back up its own path would land a copy of
+/// everything around it, which nobody picked, so what stands in its place stays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_or_folder_stays_when_the_link_replacing_it_leads_back_up() {
+    for target in ["..", "."] {
+        for replaces_folder in [false, true] {
+            let rig = Rig::local_mem().await;
+            rig.file(Left, "beside.txt", b"beside").await;
+            rig.file(Left, "d/new.txt", b"new").await;
+            symlink(target, rig.native(Left, "d/up")).expect("a link back up");
+            let only_copy = if replaces_folder { "d/up/only.txt" } else { "d/up" };
+            rig.file(Right, only_copy, b"the only copy").await;
+            let steps = vec![
+                in_replacement(rig.delete(Right, only_copy, SyncDeleteHow::Permanent).await, "d/up"),
+                copy_into_replacement(&rig, "d/up", "d/up").await,
+                rig.copy(Left, "d/new.txt", false).await,
+            ];
+
+            let (events, _) = rig.run(steps).await;
+
+            completed(&events);
+            let what = format!("a link to {target}, replacing a folder: {replaces_folder}");
+            assert_eq!(
+                rig.read(Right, only_copy).await.as_deref(),
+                Some(&b"the only copy"[..]),
+                "{what}"
+            );
+            assert_eq!(rig.read(Right, "d/up/beside.txt").await, None, "{what}");
+            assert_eq!(
+                rig.read(Right, "d/new.txt").await.as_deref(),
+                Some(&b"new"[..]),
+                "{what}"
+            );
+            assert_eq!(
+                verdict_for(&events, &rig.path(Left, "d/up")),
+                Some((SourceItemOutcome::Skipped, Some(SkipReason::NoContent))),
+                "{what}"
+            );
+        }
+    }
+}
