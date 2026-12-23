@@ -151,7 +151,7 @@ async fn one_volume_on_both_sides_is_one_pool() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_replacement_that_is_held_back_needs_no_room() {
     let rig = Rig::local_mem_with(in_memory("Right").with_space_info(1_000_000, 1_000)).await;
-    symlink("no/such/target", rig.native(Left, PLACE)).expect("a broken link");
+    symlink("no-such-target", rig.native(Left, PLACE)).expect("a broken link");
     rig.file(Left, "new.bin", b"new").await;
     rig.file(Right, PLACE, b"the old file").await;
     rig.file(Right, "extra.txt", b"extra").await;

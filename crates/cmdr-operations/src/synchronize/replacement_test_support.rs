@@ -9,6 +9,7 @@ use super::staged_volume_test_support::StagedVolume;
 use super::test_support::{Rig, in_memory, in_replacement};
 use super::{SyncDeleteHow, SyncSide, SyncStep};
 use crate::target_binding::TargetExpectation;
+use crate::testing::TestOperationLog;
 use crate::transfer::outage_volume_test_support::{ForwardingOutageVolume, OutageVolume};
 use crate::types::{KeptAsideReason, RecoveredOriginal};
 
@@ -52,10 +53,19 @@ pub(super) struct Swap {
 
 impl Swap {
     pub(super) async fn new(world: World, shape: Shape) -> Self {
+        let log = Arc::new(TestOperationLog::opened("synchronize"));
+        Self::with_log(world, shape, log).await
+    }
+
+    /// [`Self::new`], journaling into `log` (`Rig::with_log`), but for the local disk's own.
+    pub(super) async fn with_log(world: World, shape: Shape, log: Arc<TestOperationLog>) -> Self {
         let mut server = None;
         let (mut rig, from, to) = match world {
             World::Local => (Rig::local_mem().await, Right, Left),
-            World::Server | World::ObjectStore => (Rig::mem_mem().await, Left, Right),
+            World::Server | World::ObjectStore => {
+                let rig = Rig::with_log(in_memory("Left"), in_memory("Right"), log).await;
+                (rig, Left, Right)
+            }
         };
         if world != World::Local {
             // Its own lane, so no other cell's outage is this one's.

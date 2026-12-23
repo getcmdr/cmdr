@@ -1,6 +1,6 @@
-//! Every moment of a type replacement (#2350): the same run is stopped after its first call to the
-//! old entry's drive, its second, and so on to its last, by a crash, a Cancel, or a call the drive
-//! turns down. ❗ After each, the old entry or its full replacement is under its name, nothing the
+//! Every moment of a type replacement (#2350): the same run is stopped at its first call to the old
+//! entry's drive, its second, and so on to its last, by a crash or a Cancel after each that changes
+//! something, or by the drive turning any of them down. ❗ After each, the old entry or its full replacement is under its name, nothing the
 //! person had is gone without the whole replacement being there, nothing wears a scratch name, and
 //! Cmdr named every other place something ended up (but for the run's own copies, when a crash
 //! comes right after they moved out of the way).
@@ -19,7 +19,7 @@ use super::replacement_test_support::{PLACE, Shape, Swap, World};
 use super::test_support::settled;
 use crate::event_sinks::CollectorEventSink;
 use crate::in_flight_temps::Ledger;
-use crate::testing::TestOperations;
+use crate::testing::{TestOperationLog, TestOperations};
 use crate::transfer::volume::Firing;
 use crate::types::{KeptLeftover, WriteOperationError};
 
@@ -54,7 +54,7 @@ struct Counting {
 }
 
 impl Counting {
-    fn count(&self, _method: &'static str, _paths: Vec<AppPathBuf>, fallible: bool) -> Firing {
+    fn count(&self, method: &'static str, _paths: Vec<AppPathBuf>, fallible: bool) -> Firing {
         // A process that died makes no more calls; what's still running of it here gets nowhere.
         if self.dead.load(Ordering::SeqCst) {
             return Firing {
@@ -64,6 +64,10 @@ impl Counting {
         }
         // What comes before the run's first read touches nothing.
         if self.act.get().is_none() {
+            return Firing::default();
+        }
+        // A crash or a Cancel after a call that only reads is one after the last that didn't.
+        if self.stop != Stop::Refusal && !changes_something(method) {
             return Firing::default();
         }
         if self.calls.fetch_add(1, Ordering::SeqCst) + 1 != self.at {
@@ -81,6 +85,13 @@ impl Counting {
             after: Some(Box::pin(async move { act.get().expect("just seen")() })),
         }
     }
+}
+
+fn changes_something(method: &str) -> bool {
+    ["create", "write", "delete", "copy", "set_"]
+        .iter()
+        .any(|verb| method.starts_with(verb))
+        || method == "rename"
 }
 
 fn refusal() -> VolumeError {
@@ -127,8 +138,11 @@ fn named_by_the_launch(engine: &TestOperations) -> Vec<String> {
     notices.into_iter().map(|notice| name(notice.kept)).collect()
 }
 
+/// Files as an entry holds them: each name in it (none for the entry itself), and its bytes.
+type Files = &'static [(&'static str, &'static [u8])];
+
 /// Whether every file of `files` is there, whole, under `name`.
-async fn holds(swap: &Swap, name: &str, files: &[(&str, &[u8])]) -> bool {
+async fn holds(swap: &Swap, name: &str, files: Files) -> bool {
     for (rel, bytes) in files {
         let path = if rel.is_empty() {
             name.to_string()
@@ -144,12 +158,16 @@ async fn holds(swap: &Swap, name: &str, files: &[(&str, &[u8])]) -> bool {
 
 /// One run stopped at its call number `at`, looked at once everything settled. Answers whether the
 /// run got that far.
-async fn stopped_at(world: World, shape: Shape, stop: Stop, at: usize) -> bool {
+async fn stopped_at(world: World, shape: Shape, stop: Stop, at: usize, log: Arc<TestOperationLog>) -> bool {
     let what = format!("{world:?}, {shape:?}, {stop:?} at call {at}");
-    let mut swap = Swap::new(world, shape).await;
-    let data_dir = TestDir::new("synchronize_moments");
+    let mut swap = Swap::with_log(world, shape, log).await;
     let ledger = swap.rig.engine.stores().ledger().clone();
-    let _ = ledger.launch_in(&data_dir, &swap.rig.engine).wait();
+    // Only a next launch reads the records.
+    let data_dir = matches!(stop, Stop::Crash | Stop::CrashAfterACancel).then(|| {
+        let data_dir = TestDir::new("synchronize_moments");
+        let _ = ledger.launch_in(&data_dir, &swap.rig.engine).wait();
+        data_dir
+    });
     let inner = Arc::clone(&swap.rig.right);
     let act = Arc::new(OnceLock::new());
     let dead = Arc::new(AtomicBool::new(false));
@@ -196,17 +214,17 @@ async fn stopped_at(world: World, shape: Shape, stop: Stop, at: usize) -> bool {
     swap.rig.right = Arc::clone(&inner);
 
     let mut named = Vec::new();
-    if matches!(stop, Stop::Crash | Stop::CrashAfterACancel) {
+    if let Some(data_dir) = &data_dir {
         let next = TestOperations::new();
         next.volumes().register("left", Arc::clone(&swap.rig.left));
         next.volumes().register("right", inner);
-        let _ = Ledger::for_test().launch_in(&data_dir, &next).wait();
+        let _ = Ledger::for_test().launch_in(data_dir, &next).wait();
         named = named_by_the_launch(&next);
     } else {
         named.extend(named_by(&events));
     }
 
-    let (old, new): (&[(&str, &[u8])], &[(&str, &[u8])]) = match shape {
+    let (old, new): (Files, Files) = match shape {
         Shape::FolderForAFile => (
             &[("", b"the old file")],
             &[("a.jpg", b"new a"), ("deep/b.jpg", b"new b")],
@@ -243,21 +261,24 @@ async fn stopped_at(world: World, shape: Shape, stop: Stop, at: usize) -> bool {
 
 /// Stops the run at every call there is.
 async fn at_every_call(world: World, shape: Shape, stop: Stop) {
+    let log = Arc::new(TestOperationLog::opened("synchronize_moments"));
     let mut first = 1;
+    let mut reached_in_all = 0;
     loop {
-        let runs = (first..first + AT_ONCE).map(|at| stopped_at(world, shape, stop, at));
+        let runs = (first..first + AT_ONCE).map(|at| stopped_at(world, shape, stop, at, Arc::clone(&log)));
         let reached: Vec<bool> = futures_util::stream::iter(runs)
             .buffer_unordered(AT_ONCE)
             .collect()
             .await;
+        reached_in_all += reached.iter().filter(|reached| **reached).count();
         if reached.contains(&false) {
             break;
         }
         first += AT_ONCE;
     }
-    // Even the way back alone takes a few.
-    let few = if stop == Stop::CrashAfterACancel { 1 } else { AT_ONCE };
-    assert!(first + AT_ONCE > few, "a run makes more calls than that");
+    // Even an old folder's way back is one rename, and a whole run is several calls.
+    let fewest = if stop == Stop::CrashAfterACancel { 1 } else { 4 };
+    assert!(reached_in_all >= fewest, "too few calls to stop at: {reached_in_all}");
 }
 
 macro_rules! moments {
