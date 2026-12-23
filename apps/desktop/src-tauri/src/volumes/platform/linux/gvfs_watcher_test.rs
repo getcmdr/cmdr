@@ -3,6 +3,7 @@ use crate::file_system::volume::manager::test_support::{RetiringVolume, TestVolu
 use crate::test_support::{TestDir, wait_until_async};
 use std::cell::RefCell;
 use std::fs;
+use std::io;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
@@ -107,14 +108,14 @@ fn only_smb_share_folders_count() {
     let (dir, folder) = gvfs_dir("gvfs-other-backends");
     fs::create_dir(dir.join(SHARE)).unwrap();
     fs::create_dir(dir.join("sftp:host=testnas.local")).unwrap();
-    assert_eq!(folder.read(), Some(HashSet::from([share_path(&folder, SHARE)])));
+    assert_eq!(folder.read(), Some(BTreeSet::from([share_path(&folder, SHARE)])));
 }
 
 #[test]
 fn a_gvfs_that_never_started_has_no_shares() {
     let (dir, _) = gvfs_dir("gvfs-absent");
     let folder = ShareFolder::new(dir.join("gvfs").to_str().unwrap().to_string());
-    assert_eq!(folder.read(), Some(HashSet::new()));
+    assert_eq!(folder.read(), Some(BTreeSet::new()));
 }
 
 #[test]

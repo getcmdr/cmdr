@@ -6514,16 +6514,16 @@ export const commands = {
   setSmbAccountPreference: (host: NetworkHost, username: string | null) =>
     __TAURI_INVOKE<boolean>('set_smb_account_preference', { host, username }),
   /**
-   *  Unmounts all SMB shares mounted from `host`, answering the mount paths that went.
-   *  Uses a 15s timeout because `statfs` on hung mounts can block indefinitely
-   *  and `diskutil unmount` may wait for the OS to release the mount.
+   *  Unmounts all SMB shares mounted from `host`, answering the mount paths that went and, on
+   *  Linux, the shares that stayed and why. Bounded: 15 s for all of them on macOS and Windows, the
+   *  eject's own deadlines per share on Linux.
    *
    *  ❗ Takes the whole host, because what identifies its mounts is where it dials:
    *  every name it goes by (hostname, IP, the discovery name's host half), each on
    *  ITS port. A display label matched nothing `statfs` says, and a name without the
    *  port would take another server's mounts on the same machine.
    */
-  disconnectNetworkHost: (host: NetworkHost) => __TAURI_INVOKE<string[]>('disconnect_network_host', { host }),
+  disconnectNetworkHost: (host: NetworkHost) => __TAURI_INVOKE<ServerDisconnect>('disconnect_network_host', { host }),
   /**
    *  Whether a share from `host` is mounted, found the way [`disconnect_network_host`] finds what
    *  to unmount (`os_mount::smb_mounts_from_host`: the kernel's mount table snapshot, or Windows'
@@ -15750,6 +15750,13 @@ export type KeptLeftover =
       // The name it's kept under now (`notes (recovered).txt`).
       keptName: string
     }
+
+// A share a server's Disconnect couldn't unmount.
+export type KeptShare = {
+  // The share's name, as its row calls it.
+  name: string
+  error: EjectError
+}
 
 // What became of one key the file wrote.
 export type KeyOutcome =
@@ -25031,6 +25038,17 @@ export type ServerConnectOutcome =
   | { outcome: 'unreachable' }
   // The user called it off. ❗ Nothing was registered, remembered, or stored.
   | { outcome: 'cancelled' }
+
+// What a server's Disconnect did to the shares mounted from it.
+export type ServerDisconnect = {
+  // The mount paths that went.
+  unmounted: string[]
+  /**
+   *  The shares that are still mounted, and why. ❗ Linux only: macOS and Windows log a share
+   *  that stayed and leave this empty.
+   */
+  kept: KeptShare[]
+}
 
 // One field a server card shows.
 export type ServerField =

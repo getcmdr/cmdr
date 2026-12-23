@@ -115,7 +115,7 @@ pub(crate) async fn disconnect_volume(volume_id: &str) -> bool {
 
 /// The registered in-app-only volumes whose share sits on one of `targets`:
 /// the host-level Disconnect's synthetic half (there is no mount of theirs
-/// for `unmount_smb_shares_from_host` to take). A synthetic volume's saved
+/// for `unmount_host_shares` to take). A synthetic volume's saved
 /// row names its server; matching goes through it by identity, never by the
 /// id's shape.
 pub(crate) fn in_app_volume_ids_of(targets: &[SmbServer]) -> Vec<String> {

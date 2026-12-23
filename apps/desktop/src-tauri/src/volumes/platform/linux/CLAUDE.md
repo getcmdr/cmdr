@@ -1,7 +1,7 @@
 # Volumes (Linux)
 
 The Linux arm of the `volumes` seam: location discovery, plus live mount/unmount watching. Publishes the model in
-`../../mod.rs`; the seam and the macOS arm: `../../CLAUDE.md`. Distinct from `file_system/volume/`.
+`../../mod.rs`; the seam and the macOS arm: `../../CLAUDE.md`.
 
 ## Key files
 
@@ -12,7 +12,8 @@ Same filenames as the macOS arm. `mod.rs` holds the orchestrators (`list_locatio
 (cloud-sync dirs), `network_mounts.rs` (the GVFS share rows), `smb.rs` (CIFS mount-source and GVFS dirname parsing,
 plus `enrich_from_volume_registry`; keep it in step with the macOS twin, the frontend doesn't branch on platform),
 `watcher.rs` (the mount-table watch; diffs known state, registers with `VolumeManager`, emits `volume-mounted` /
-`volume-unmounted`), `gvfs_watcher.rs` (the same for GVFS shares, over D-Bus).
+`volume-unmounted`), `gvfs_watcher.rs` (the same for GVFS shares, over D-Bus), `gvfs_shares.rs` (which GVFS shares are
+mounted).
 
 ## Must-knows
 
@@ -31,6 +32,8 @@ plus `enrich_from_volume_registry`; keep it in step with the macOS twin, the fro
   table".
 - **GVFS shares never reach the table, and inotify can't see them**: GVFS's mount tracker (D-Bus) says when to look.
   DETAILS § "Watching GVFS shares".
+- **❌ Never read the GVFS folder, or `stat` a share in it, outside `gvfs_shares.rs`**: a frozen `gvfsd-fuse` or a dead
+  server never answers. DETAILS § "Who may read the GVFS folder".
 - **An unreadable mount table or GVFS folder is `None`, ❌ never empty**: read as empty, it unmounts every volume.
 - **The watchers register with `register_if_absent`**, ❌ never `register`, which would put the slow mount back over a
   share's direct session.
@@ -41,10 +44,8 @@ plus `enrich_from_volume_registry`; keep it in step with the macOS twin, the fro
   mounts are `squashfs` and EFI is `vfat`, real types you can't exclude without hiding a mounted ISO.
 - **Another account's FUSE mount (`user_id=` not ours, no `allow_other`) gets no row, registration, or watcher event**,
   yet stays in `mount_rows`. DETAILS § "Another account's FUSE mounts".
-- **GVFS network mounts: `supports_trash: false`, `is_ejectable: true`**: GVFS FUSE has no FreeDesktop trash
-  (`gio trash` silently fails), and users expect to disconnect a share. DETAILS § "Decisions".
+- **GVFS network mounts: `supports_trash: false`, `is_ejectable: true`.** DETAILS § "Decisions".
 - **Removable detection is path-based** (`/run/media/$USER/` or `/media/$USER/` → `is_ejectable`). `get_username()`
   falls back `$USER` → `$LOGNAME` → empty; empty makes everything non-ejectable, the safe default.
-- **`is_submount()` filters bind mounts nested under a real mount**, so dev `node_modules` / build-dir bind mounts don't
-  clutter the sidebar as separate volumes.
-Full details (decision rationale): `DETAILS.md`.
+- **`is_submount()` hides bind mounts nested under a real mount** (dev `node_modules`).
+More: `DETAILS.md`.

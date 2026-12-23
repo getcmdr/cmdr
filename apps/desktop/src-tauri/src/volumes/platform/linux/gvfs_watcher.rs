@@ -14,8 +14,7 @@ use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use futures_util::{Stream, StreamExt};
 use log::{debug, error, info};
-use std::collections::HashSet;
-use std::io;
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -44,9 +43,7 @@ static WATCH: Mutex<Option<tauri::async_runtime::JoinHandle<()>>> = Mutex::new(N
 /// Starts watching for GVFS shares on a background task. Where there's no session bus,
 /// there's no GVFS either: that's logged once, and nothing is watched.
 pub(super) fn start_gvfs_watcher() {
-    // SAFETY: `getuid` reads the process's real UID; always safe, no args or pointers.
-    let uid = unsafe { libc::getuid() };
-    let watch = tauri::async_runtime::spawn(watch_gvfs(format!("/run/user/{uid}/gvfs")));
+    let watch = tauri::async_runtime::spawn(watch_gvfs(super::gvfs_shares::gvfs_dir()));
     *WATCH.lock_ignore_poison() = Some(watch);
 }
 
@@ -220,14 +217,14 @@ async fn look_after_signals<Looked: Future<Output = ()>>(
 /// GVFS's folder, and the SMB shares it held at the last read.
 struct ShareFolder {
     dir: String,
-    known: Mutex<HashSet<String>>,
+    known: Mutex<BTreeSet<String>>,
 }
 
 impl ShareFolder {
     fn new(dir: String) -> Self {
         Self {
             dir,
-            known: Mutex::new(HashSet::new()),
+            known: Mutex::new(BTreeSet::new()),
         }
     }
 
@@ -280,26 +277,8 @@ impl ShareFolder {
         crate::volume_broadcast::emit_volumes_changed();
     }
 
-    /// The SMB share folders GVFS lists. No folder at all is no shares (GVFS hasn't
-    /// started). `None` when it can't be read: unknown, ❌ never "every share unmounted".
-    fn read(&self) -> Option<HashSet<String>> {
-        let listed = match cmdr_fs::dir_read::read_dir(&self.dir) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Some(HashSet::new()),
-            listed => listed.and_then(|entries| entries.collect::<io::Result<Vec<_>>>()),
-        };
-        match listed {
-            Ok(entries) => Some(
-                entries
-                    .iter()
-                    .filter(|entry| super::parse_gvfs_smb_dirname(&entry.file_name().to_string_lossy()).is_some())
-                    .map(|entry| entry.path().to_string_lossy().into_owned())
-                    .collect(),
-            ),
-            Err(e) => {
-                debug!("Can't read {}: {e}", LogPrivate::dir_path(&self.dir));
-                None
-            }
-        }
+    fn read(&self) -> Option<BTreeSet<String>> {
+        super::gvfs_shares::read(&self.dir)
     }
 }
 

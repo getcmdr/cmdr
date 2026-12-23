@@ -24,22 +24,17 @@ struct WantedShare<'a> {
 
 /// Finds the GVFS folder serving `wanted`, or `None` when GVFS serves no such share.
 ///
-/// Reads the folder names under `/run/user/<uid>/gvfs`, which `gvfsd-fuse` lists from
-/// its own mount table (no round trip to any server), and matches what each name says
+/// Reads the folder names under `/run/user/<uid>/gvfs` (`gvfs_shares::mounted`), which `gvfsd-fuse`
+/// lists from its own mount table (no round trip to any server), and matches what each name says
 /// (`volumes::parse_gvfs_smb_dirname`). ❌ Never build the path from parts: GVFS
 /// adds `port=` and `user=` when the mount URL carries them and URI-escapes the values,
 /// so a built path misses every authenticated or off-445 share.
 fn find_gvfs_mount(wanted: &WantedShare<'_>) -> Option<String> {
-    // SAFETY: `getuid` reads the process's real UID; always safe, no args or pointers.
-    let uid = unsafe { libc::getuid() };
-    let gvfs_dir = format!("/run/user/{uid}/gvfs");
-    let dirnames: Vec<String> = cmdr_fs::dir_read::read_dir(&gvfs_dir)
-        .ok()?
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .collect();
+    let mounted = crate::volumes::gvfs_shares::mounted()?;
     let hosts = crate::network::fresh_discovered_hosts();
-    let dirname = match_gvfs_mount(dirnames.iter().map(String::as_str), wanted, &hosts)?;
+    let (gvfs_dir, _) = mounted.first()?.rsplit_once('/')?;
+    let dirnames = mounted.iter().filter_map(|path| Some(path.rsplit_once('/')?.1));
+    let dirname = match_gvfs_mount(dirnames, wanted, &hosts)?;
     Some(format!("{gvfs_dir}/{dirname}"))
 }
 
@@ -301,14 +296,6 @@ fn classify_mount_error(stderr: &str, server: &str, share: &str, username: Optio
     } else {
         unexpected(server, share)
     }
-}
-
-/// Unmounts all SMB shares from a given host.
-///
-/// Linux GVFS unmount via `gio mount -u` is not wired up yet; returns empty.
-pub fn unmount_smb_shares_from_host(_targets: &[crate::network::server_identity::SmbServer]) -> Vec<String> {
-    log::debug!("unmount_smb_shares_from_host not yet implemented on Linux");
-    Vec::new()
 }
 
 #[cfg(test)]

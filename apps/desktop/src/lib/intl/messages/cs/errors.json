@@ -2705,9 +2705,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "Disk zatím neodpověděl, takže se může ještě vysunout sám.",
+  "errors.eject.timedOut": "{platform, select, macos {Disk zatím neodpověděl, takže se může ještě vysunout sám.} windows {Disk zatím neodpověděl, takže se může ještě vysunout sám.} other {Zatím nepřišla odpověď, takže se operace může ještě dokončit sama.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Disk nereaguje, takže zůstává připojený. Zkuste to za chvíli znovu.",
   "@errors.eject.notResponding": {

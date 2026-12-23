@@ -111,8 +111,7 @@ async function mountGuestShareThroughCmdr(): Promise<string> {
  * the SHARE's volume, then takes the share away from outside, the way the file manager or a
  * dropped network does. Hands the favorite's id to `onFavorite` for the cleanup.
  *
- * ❗ From outside, ❌ not Cmdr's eject: that reads a GVFS share as "no longer mounted" (it
- * isn't in the mount table) and does nothing.
+ * ❗ From outside, ❌ not Cmdr's eject (`unmount-smb.spec.ts` has that one): Cmdr has to notice.
  */
 async function favoriteAFolderThenLoseTheShare(onFavorite: (id: string) => void): Promise<void> {
   await mountGuestShareThroughCmdr()

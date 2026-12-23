@@ -357,7 +357,7 @@ fn scan_path_with(
 /// blocks 30–120 s on a wedged mount). It's sound only here, because the whole scan runs
 /// on the thread the budget abandons, and `proc_listpidspath` `stat`s the same path
 /// anyway. ❌ Never lift it out of that thread.
-fn root_device(path: &Path) -> Option<u64> {
+pub(super) fn root_device(path: &Path) -> Option<u64> {
     let metadata = std::fs::metadata(path).ok()?;
     cmdr_fs::file_identity::device_of(&metadata).map(cmdr_fs::file_identity::DeviceId::raw)
 }

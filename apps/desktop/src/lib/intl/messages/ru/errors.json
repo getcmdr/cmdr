@@ -2705,9 +2705,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "Диск еще не ответил, поэтому извлечение все еще может завершиться само.",
+  "errors.eject.timedOut": "{platform, select, macos {Диск еще не ответил, поэтому извлечение все еще может завершиться само.} windows {Диск еще не ответил, поэтому извлечение все еще может завершиться само.} other {Ответа пока нет, поэтому операция все еще может завершиться сама.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Диск не отвечает и остается подключенным. Попробуйте еще раз чуть позже.",
   "@errors.eject.notResponding": {

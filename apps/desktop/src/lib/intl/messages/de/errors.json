@@ -2705,9 +2705,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "Das Laufwerk hat noch nicht geantwortet, das Auswerfen klappt also womöglich trotzdem noch.",
+  "errors.eject.timedOut": "{platform, select, macos {Das Laufwerk hat noch nicht geantwortet, das Auswerfen klappt also womöglich trotzdem noch.} windows {Das Laufwerk hat noch nicht geantwortet, das Auswerfen klappt also womöglich trotzdem noch.} other {Es kam noch keine Antwort, der Vorgang klappt also womöglich trotzdem noch.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Das Laufwerk reagiert nicht und ist deshalb noch verbunden. Versuche es gleich noch einmal.",
   "@errors.eject.notResponding": {

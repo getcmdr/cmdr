@@ -2705,9 +2705,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "A meghajtó még nem válaszolt, de a kiadás magától is befejeződhet.",
+  "errors.eject.timedOut": "{platform, select, macos {A meghajtó még nem válaszolt, de a kiadás magától is befejeződhet.} windows {A meghajtó még nem válaszolt, de a kiadás magától is befejeződhet.} other {Még nem érkezett válasz, de a művelet magától is befejeződhet.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "A meghajtó nem válaszol, ezért még csatlakoztatva van. Próbáld újra egy kicsit később.",
   "@errors.eject.notResponding": {

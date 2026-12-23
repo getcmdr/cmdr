@@ -25,6 +25,7 @@
 
 use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsRawHandle, OwnedHandle};
+use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_fs::volume::windows_eject::{EjectRoute, RequestVerdict, request_verdict};
@@ -43,16 +44,36 @@ use windows_sys::Win32::System::Ioctl::{
     PREVENT_MEDIA_REMOVAL,
 };
 
+use super::super::holders::{VolumeHolder, root_device};
 use super::super::unmount_tool::{ToolOutcome, UnmountVerb};
 use super::super::{EjectError, EjectOutcome};
 use super::drive_flight::{DriveSide, RequestAnswer};
 use crate::volumes::UnitKey;
 use crate::volumes::storage::{ioctl, open_volume, volume_device};
 
-/// A disconnect (the reconnect view's, the unreachable banner's) drops the direct session, as on
-/// Linux, and leaves a mapped drive mapped. ⏏ and a server's Disconnect take the letter away
+/// A disconnect (the reconnect view's, the unreachable banner's) drops the direct session and
+/// leaves a mapped drive mapped. ⏏ and a server's Disconnect take the letter away
 /// (`run_tool_blocking`, `network::os_mount`'s Windows arm).
-pub(crate) const SMB_DISCONNECT_UNMOUNTS: bool = false;
+pub(crate) fn disconnect_unmounts(_mount_path: Option<&str>) -> bool {
+    false
+}
+
+pub(crate) fn is_mounted(mount_path: &str) -> Option<bool> {
+    cmdr_local::mounts::is_mount_point(crate::volumes::os_mount_path(mount_path))
+}
+
+pub(crate) fn mount_device(mount_path: &Path) -> Option<u64> {
+    root_device(mount_path)
+}
+
+/// No walk yet (it would be the Restart Manager), so every refusal here is "couldn't tell".
+pub(crate) fn pids_holding(_mount_path: &Path) -> Option<Vec<u32>> {
+    None
+}
+
+pub(crate) fn holder(_pid: u32) -> Option<VolumeHolder> {
+    None
+}
 
 pub(crate) fn tool_command(verb: UnmountVerb) -> &'static str {
     match verb {

@@ -205,6 +205,10 @@ pub(crate) fn let_go_of_share_root(root: &str) {
     lifecycle::handle_volume_unmounted(root);
 }
 
+// What only Linux has: GVFS's shares, which never reach the mount table.
+#[cfg(target_os = "linux")]
+pub(crate) use imp::{gvfs_shares, is_gvfs_share};
+
 /// Whether a row's `fs_type` names an SMB share, and whether it names a network filesystem that
 /// can hang. macOS reads `statfs` type names, Linux `/proc/mounts` ones; Windows tags every
 /// mapped share with [`NETWORK_FS_TYPE`].

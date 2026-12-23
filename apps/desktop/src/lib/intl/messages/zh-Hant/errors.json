@@ -2705,9 +2705,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "這個磁碟機還沒回應，過一會兒它可能會自己退出。",
+  "errors.eject.timedOut": "{platform, select, macos {這個磁碟機還沒回應，過一會兒它可能會自己退出。} windows {這個磁碟機還沒回應，過一會兒它可能會自己退出。} other {還沒收到回應，操作過一會兒可能會自己完成。}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "這個磁碟機沒有回應，所以仍保持連線。請稍後再試。",
   "@errors.eject.notResponding": {

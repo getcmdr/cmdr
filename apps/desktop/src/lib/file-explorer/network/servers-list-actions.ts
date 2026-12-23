@@ -36,6 +36,8 @@ import {
   type ServerRowMenuEntry,
 } from '../navigation/row-menu'
 import { runServerAccountAction, serverAccountFacts } from './share-list-sign-in'
+import { EjectFailure } from '../navigation/eject-error'
+import { ejectRefusalReport, wordEjectRefusal } from '../navigation/eject-error-messages'
 import { isVolumeBusy } from '#lib/stores/volume-busy-store.svelte.js'
 import { confirmDialog, confirmWithCheckbox } from '#lib/utils/confirm-dialog.js'
 import { openEditServerSheet } from '#lib/servers/open-sign-in.js'
@@ -430,10 +432,21 @@ export async function forgetSavedShare(volumeId: string, name: string): Promise<
  * shares, ❌ not a session the way a place's does. Zero unmounted is a normal answer, not a
  * fault. The backend never refuses (it answers what it unmounted), so anything thrown is the
  * IPC transport: logged, and worded as a sentence, ❌ never `String(e)`.
+ *
+ * ❗ A share that stayed mounted says so and why, in the words its own Unmount would use, and
+ * then nothing calls the server disconnected.
  */
 export async function disconnectSmbHost(host: NetworkHost, label: string): Promise<void> {
   try {
-    const unmounted = await disconnectNetworkHost(host)
+    const { unmounted, kept } = await disconnectNetworkHost(host)
+    for (const { name, error } of kept) {
+      const refusal = new EjectFailure(error)
+      addToast(
+        tString('fileExplorer.pane.detachShareFailedToast', { volumeName: name, message: wordEjectRefusal(refusal) }),
+        { level: 'error', report: ejectRefusalReport(refusal) },
+      )
+    }
+    if (kept.length > 0) return
     if (unmounted.length > 0) {
       addToast(tString('fileExplorer.network.browser.disconnected', { hostName: label }), { level: 'success' })
     } else {
