@@ -141,7 +141,7 @@ async fn stat_one(budget: Arc<Semaphore>, volume: Arc<dyn Volume>, path: String,
             }
             // A stored source that names no app path has nothing to stat: unknown, ❌ never
             // missing (the stat didn't say so).
-            let Ok(path) = crate::commands::wire_path::read_on_volume(&path) else {
+            let Ok(path) = cmdr_fs::app_path::app_text::read_on_volume(&path) else {
                 return SourceStat::Unknown;
             };
             runtime.block_on(async move { classify(volume.get_metadata(&path).await) })

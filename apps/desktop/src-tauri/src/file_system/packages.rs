@@ -36,7 +36,7 @@ pub(crate) fn lookup_candidates(paths: Vec<String>) -> Vec<String> {
             // A row's path is app text (a POSIX `/x` stays POSIX on Windows): its last
             // name by the app path's own split.
             matches!(
-                crate::commands::wire_path::read_on_volume(path),
+                cmdr_fs::app_path::app_text::read_on_volume(path),
                 Ok(path) if path.file_name().is_some_and(|name| needs_package_lookup(&name.wire()))
             )
         })

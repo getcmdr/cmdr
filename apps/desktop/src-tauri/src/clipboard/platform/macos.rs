@@ -125,7 +125,7 @@ pub(crate) async fn paste_as_file(
     // timeout that drops the write mid-flight.
     // The pane's folder, read as the app path its volume takes, ❌ never through
     // `PathBuf::from`, which would write beside a folder literally named with a live escape.
-    let dir = crate::commands::wire_path::on_volume(&expanded)?;
+    let dir = crate::wire_path::on_volume(&expanded)?;
     super::super::write_payload_replying(
         volume_id,
         dir,

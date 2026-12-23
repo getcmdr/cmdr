@@ -157,7 +157,7 @@ pub async fn open_in_editor(
     use crate::platform::shell::{HANDOFF_LINGER, ShellWait, on_shell_thread_lingering};
     use cmdr_fs::app_path::NativeRefusal;
 
-    let app_path = crate::commands::wire_path::app_path(&path)
+    let app_path = crate::wire_path::app_path(&path)
         .ok()
         .flatten()
         .ok_or(OpenInEditorError::LaunchRefused { errno: None })?;
