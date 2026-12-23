@@ -7,6 +7,7 @@
     import { hasCapability } from '#lib/platform/index.js'
     import { eventMatchesCommand } from '#lib/shortcuts/shortcut-dispatch.js'
     import { claimKey } from '#lib/shortcuts/claim-key.js'
+    import type { CommandId } from '#lib/commands/index.js'
     import Button from '#lib/ui/Button.svelte'
     import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
     import { renderErrorMarkdown } from './error-pane-utils'
@@ -131,25 +132,26 @@
     })
 
     /**
-     * Scrolls on the keys that move the cursor in a list, which this screen has none of. Bare
-     * keys only: ⌘↑ still goes up a folder.
+     * Scrolls on the keys that move the cursor in a list, which this screen has none of. By
+     * command, so a rebound key keeps its new meaning, and ⌘↑ still goes up a folder.
      */
     export function handleKeyDown(e: KeyboardEvent): boolean {
-        if (!paneElement || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false
+        if (!paneElement) return false
         const { scrollTop, scrollHeight, clientHeight } = paneElement
         // A page keeps a line of the last one in sight.
-        const page = clientHeight - LINE_PX
-        const goals: Partial<Record<string, number>> = {
-            ArrowUp: scrollTop - LINE_PX,
-            ArrowDown: scrollTop + LINE_PX,
-            PageUp: scrollTop - page,
-            PageDown: scrollTop + page,
-            Home: 0,
-            End: scrollHeight,
-        }
-        const goal = goals[e.key]
+        const page = Math.max(LINE_PX, clientHeight - LINE_PX)
+        const goals: [CommandId, number][] = [
+            ['nav.up', scrollTop - LINE_PX],
+            ['nav.down', scrollTop + LINE_PX],
+            ['nav.pageUp', scrollTop - page],
+            ['nav.pageDown', scrollTop + page],
+            ['nav.home', 0],
+            ['nav.end', scrollHeight],
+        ]
+        const goal = goals.find(([commandId]) => eventMatchesCommand(e, commandId))?.[1]
         if (goal === undefined) return false
-        e.preventDefault()
+        // ❗ Claimed: left to bubble, the command sends the key back here for a second page.
+        claimKey(e)
         paneElement.scrollTop = Math.max(0, Math.min(goal, scrollHeight - clientHeight))
         return true
     }
