@@ -3,9 +3,9 @@
 The Home folder row of an agent's grant says "what any program you run can read". That holds only if everything Full
 Disk Access guards in a home folder is left out of the row, or is a row of its own.
 
-**Not run yet.** The probe needs a Mac and was written on Linux (2026-12-23). Until it has run, what's below is read
-from `crates/cmdr-fs/src/tcc_paths.rs` and the plan, not measured. Replace this paragraph with
-`(verified on <macOS>, <method>, <date>)`.
+**Passed once, on a nearly empty home** (verified on macOS 27.0.1, build 26A434, the probe below run by an account
+without Full Disk Access and without a desktop session, 2026-12-24). That home has no iCloud, photos, or app data beyond
+developer tools, so a lived-in home still has to pass it before the first grant ships (G6a).
 
 ## What's left out
 
