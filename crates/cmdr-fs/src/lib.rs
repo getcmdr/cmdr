@@ -65,6 +65,7 @@ pub mod git_meta;
 pub mod go_to_path;
 pub mod icons;
 pub mod ignore_poison;
+pub mod listed_once;
 pub mod log_detail;
 pub mod log_error;
 pub mod log_json;

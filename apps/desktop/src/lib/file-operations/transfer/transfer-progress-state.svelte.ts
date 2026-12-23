@@ -153,6 +153,7 @@ function completionPayload(event: WriteCompleteEvent): TransferCompletePayload {
     alreadyGone: event.alreadyGone ?? null,
     attributeSkips: event.attributeSkips ?? null,
     leftOut: event.leftOut ?? null,
+    outOfReach: event.outOfReach ?? null,
   }
 }
 

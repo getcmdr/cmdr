@@ -155,6 +155,9 @@ pub(super) fn move_with_staging(
         )?
     };
 
+    // What no path reaches stays, with its folder: Phase 4 removes only what landed.
+    scan_result.note_out_of_reach(state);
+
     // Where the copy phase stages everything before Phase 3 renames it out.
     // allowed-std-join: the local move's native paths
     let staging_dir = destination.join(format!("{}{}", cmdr_fs::staging::STAGING_DIR_PREFIX, operation_id));
@@ -520,6 +523,7 @@ pub(super) fn move_with_staging(
                     &mut staging_move_tx,
                     &mut files_skipped,
                     &mut Some(&mut staged_skips),
+                    Some(source),
                     // The staged tree is this move's own: nothing in it is Locked.
                     &LockedPlan::none(),
                 )?;
@@ -830,8 +834,10 @@ pub(super) fn move_with_staging(
     events.emit_complete(WriteCompleteEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Move,
-        files_processed: files_done + already_in_place - locked_skipped_files + loops_left_out,
-        files_skipped: files_skipped + locked_skipped_files + loops_left_out,
+        files_processed: files_done + already_in_place - locked_skipped_files
+            + loops_left_out
+            + state.unreached_count(),
+        files_skipped: files_skipped + locked_skipped_files + loops_left_out + state.unreached_count(),
         bytes_processed: bytes_done,
         appeared_during_move: leftovers.appeared_during_move(),
         // The STAGING phase's verdict, which is where a conflict is resolved.
@@ -845,6 +851,7 @@ pub(super) fn move_with_staging(
         already_gone: None,
         attribute_skips: None,
         left_out: None,
+        out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
     });
 
     Ok(())

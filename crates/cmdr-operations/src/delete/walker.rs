@@ -305,6 +305,7 @@ pub(crate) fn delete_files_with_progress_inner(
         already_gone: None,
         attribute_skips: None,
         left_out: None,
+        out_of_reach: None,
     });
 
     Ok(())

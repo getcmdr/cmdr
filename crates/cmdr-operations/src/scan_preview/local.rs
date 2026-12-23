@@ -137,6 +137,7 @@ pub(crate) fn run_scan_preview(
 
     let loops_left_out = std::cell::RefCell::new(Vec::new());
 
+    let out_of_reach = std::cell::RefCell::new(Vec::new());
     let result: Result<(), WriteOperationError> = (|| {
         // Cheap per-file hook: a channel push, so it never delays the walk. A
         // dropped receiver (worker gone) just drops the sample (best-effort). The
@@ -162,6 +163,7 @@ pub(crate) fn run_scan_preview(
         let sidecars = cmdr_fs::apple_double::SidecarRule::new();
         let refuse_mounted_volume = |path: &Path| refused_at(path, MountedVolumeAction::Delete);
         let ctx = WalkContext {
+            on_out_of_reach: &|path| out_of_reach.borrow_mut().push(path.to_path_buf()),
             sidecars: &sidecars,
             os_junk: state.os_junk,
             // A preview is a dialog's: an agent's start reuses none
@@ -321,7 +323,8 @@ pub(crate) fn run_scan_preview(
                     )
                     .with_tree(tree)
                     .noting_loops(loops_left_out.into_inner())
-                    .leaving_out(state.os_junk),
+                    .leaving_out(state.os_junk)
+                    .without_reaching(out_of_reach.into_inner()),
                 ),
             );
 

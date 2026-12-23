@@ -65,6 +65,7 @@ mod strategy;
 mod stream_pipe;
 mod top_level_conflict;
 mod transfer_error;
+mod unreached_rows;
 
 // The public surface. Everything else in here is an implementation detail of
 // `volume/`; add a re-export rather than widening a submodule's visibility.

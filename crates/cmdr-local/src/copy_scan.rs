@@ -143,6 +143,10 @@ pub(crate) fn scan_subtree<'a>(
             // no bytes, which the copy then skips (`transfer/volume/link_cycle.rs`).
             file_count += walk.loops_left_out();
 
+            // One entry worth no bytes each, which the copy then skips
+            // (`transfer/volume/unreached_rows.rs`).
+            file_count += walk.unreached().len();
+
             // Top-level stat (also counts a selected file the walk met as a link,
             // and the scanned folder itself).
             // This runs regardless so we can populate `top_level_is_directory`

@@ -98,6 +98,7 @@ const ONE_FILE: TransferCompletePayload = {
   alreadyGone: null,
   attributeSkips: null,
   leftOut: null,
+  outOfReach: null,
 }
 
 const ADOPTED: AdoptedOperationData = {

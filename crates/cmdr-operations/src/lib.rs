@@ -124,6 +124,8 @@ mod journal_search;
 mod leaf_validation;
 mod local_disk;
 // The local-filesystem copy, move, delete, and trash starters.
+#[cfg(all(test, not(target_family = "wasm")))]
+mod deep_twins_tests;
 #[cfg(test)]
 mod foreign_escape_move_tests;
 mod ledger;
@@ -144,6 +146,7 @@ mod name_rules;
 #[cfg(test)]
 mod non_utf8_name_tests;
 mod operation_intent;
+mod out_of_reach;
 mod outage_slot;
 #[cfg(not(target_family = "wasm"))]
 mod overwrite;

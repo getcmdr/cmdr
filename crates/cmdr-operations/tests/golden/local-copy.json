@@ -25,6 +25,7 @@
             "metadataLeftBehind": null,
             "operationId": "<volatile>",
             "operationType": "copy",
+            "outOfReach": null,
             "refused": null,
             "topLevelSkipped": {
               "files": 0,

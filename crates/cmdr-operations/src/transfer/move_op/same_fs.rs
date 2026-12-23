@@ -72,6 +72,10 @@ pub(super) fn move_with_rename(
         }
         clock.lap("the walk for protected entries");
     }
+    // What a merge that couldn't take its whole folder did move, beyond the one item each counts as:
+    // that folder isn't moved, so its items are what the completion says.
+    let mut from_kept_folders = 0usize;
+    let mut kept_folders = 0usize;
     // Asked before the first rename: what `rename(2)` would refuse, and whether
     // the person wants it unlocked for the move (`locked_sources.rs`).
     let Some(locked) = plan_locked_local(
@@ -250,6 +254,7 @@ pub(super) fn move_with_rename(
                 // Same-FS merge operates on the original tree directly, so a
                 // skipped child just leaves the source non-empty; no skip-set
                 // bookkeeping is needed (there's no later source-delete phase).
+                let (steps_before, out_of_reach_before) = (move_tx.steps.len(), state.out_of_reach_count());
                 merge_move_directory(
                     source,
                     &dest_path,
@@ -261,8 +266,13 @@ pub(super) fn move_with_rename(
                     &mut move_tx,
                     &mut files_skipped,
                     &mut None,
+                    None,
                     &locked,
                 )?;
+                if state.out_of_reach_count() > out_of_reach_before {
+                    kept_folders += 1;
+                    from_kept_folders += move_tx.renamed_since(steps_before);
+                }
                 // The one row this item journals names the PRE-EXISTING
                 // destination folder, which also holds files this operation never
                 // touched — renaming it back would carry them off to the source.
@@ -480,8 +490,8 @@ pub(super) fn move_with_rename(
     events.emit_complete(WriteCompleteEvent {
         operation_id: operation_id.to_string(),
         operation_type: WriteOperationType::Move,
-        files_processed: files_done + already_in_place,
-        files_skipped,
+        files_processed: files_done + already_in_place + from_kept_folders - kept_folders + state.out_of_reach_count(),
+        files_skipped: files_skipped + state.unreached_count(),
         bytes_processed: 0, // Rename doesn't track bytes
         appeared_during_move: None,
         top_level_skipped: Some(top_level_skipped),
@@ -492,6 +502,7 @@ pub(super) fn move_with_rename(
         already_gone: None,
         attribute_skips: None,
         left_out: None,
+        out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
     });
 
     Ok(())

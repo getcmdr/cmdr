@@ -151,7 +151,9 @@ fn scan_sources_internal(
         left_out
     };
     let loops_left_out = std::cell::RefCell::new(Vec::new());
+    let out_of_reach = std::cell::RefCell::new(Vec::new());
     let ctx = WalkContext {
+        on_out_of_reach: &|path| out_of_reach.borrow_mut().push(path.to_path_buf()),
         sidecars: &sidecars,
         os_junk: state.os_junk,
         protected: state
@@ -271,6 +273,7 @@ fn scan_sources_internal(
         per_path: Vec::new(),
         tree: None,
         loops_left_out: loops_left_out.into_inner(),
+        out_of_reach: out_of_reach.into_inner(),
     })
 }
 

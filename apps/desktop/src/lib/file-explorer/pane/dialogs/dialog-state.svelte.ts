@@ -32,6 +32,7 @@ import { addToast, type NonErrorToastLevel } from '#lib/ui/toast/index.js'
 import { getSetting } from '#lib/settings/index.js'
 import { dismissQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { OUT_OF_REACH_TOAST } from '#lib/file-operations/transfer/out-of-reach-toast.js'
 import { planCompletionToasts } from '#lib/file-operations/transfer/transfer-complete-toast.js'
 import TrashCompleteToastContent from '#lib/file-operations/delete/TrashCompleteToastContent.svelte'
 import { raiseTrashRefusedToast } from '#lib/file-operations/delete/trash-refused-toast.js'
@@ -347,6 +348,7 @@ export function createDialogState(deps: DialogStateDeps) {
       alreadyGone,
       attributeSkips,
       leftOut,
+      outOfReach,
     }: TransferCompletePayload,
     settledOperationId: string | null,
     view: CompletionView = { keptOpen: false },
@@ -387,6 +389,7 @@ export function createDialogState(deps: DialogStateDeps) {
         alreadyGone,
         attributeSkips,
         leftOut,
+        outOfReach,
         onlyName: props?.sourcePaths.length === 1 ? shownName(lastName(props.sourcePaths[0])) : undefined,
       },
       { keptOpen: view.keptOpen, doneToasts: getSetting('behavior.notifications.operationDone') },
@@ -406,6 +409,7 @@ export function createDialogState(deps: DialogStateDeps) {
       },
       askFinderAction(props, refused),
     )
+    if (plan.outOfReach !== null) addToast(plan.outOfReach, OUT_OF_REACH_TOAST)
     // Last, so it lands newest: the items a delete or trash found already gone.
     maybeShowAlreadyGoneToast(alreadyGone)
   }

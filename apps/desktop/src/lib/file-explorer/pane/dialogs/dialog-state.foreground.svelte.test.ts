@@ -304,6 +304,7 @@ describe("an adopted view's outcomes touch no pane", () => {
       alreadyGone: null,
       attributeSkips: null,
       leftOut: null,
+      outOfReach: null,
     })
 
     expect(rightPane.spies.clearSelection).not.toHaveBeenCalled()
@@ -336,6 +337,7 @@ describe("an adopted view's outcomes touch no pane", () => {
       alreadyGone: null,
       attributeSkips: null,
       leftOut: null,
+      outOfReach: null,
     })
 
     dialogs.startTransferProgress(moveProps())
@@ -352,6 +354,7 @@ describe("an adopted view's outcomes touch no pane", () => {
       alreadyGone: null,
       attributeSkips: null,
       leftOut: null,
+      outOfReach: null,
     })
 
     expect(removeEntryFromAllSnapshots).not.toHaveBeenCalled()
@@ -420,6 +423,7 @@ describe('a view whose pane has moved on since the operation was born', () => {
       alreadyGone: null,
       attributeSkips: null,
       leftOut: null,
+      outOfReach: null,
     })
 
     expect(refreshListing).toHaveBeenCalled()
@@ -445,6 +449,7 @@ describe('a view whose pane has moved on since the operation was born', () => {
       alreadyGone: null,
       attributeSkips: null,
       leftOut: null,
+      outOfReach: null,
     })
 
     expect(rightPane.spies.clearSelection).toHaveBeenCalled()

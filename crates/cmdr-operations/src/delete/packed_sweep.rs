@@ -251,6 +251,7 @@ pub(super) async fn delete_packed_originals(
         already_gone: None,
         attribute_skips: None,
         left_out: None,
+        out_of_reach: None,
     });
     Ok(OriginalsGone {
         files: tally.0,

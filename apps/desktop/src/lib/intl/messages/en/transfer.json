@@ -256,6 +256,64 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
+  "transfer.outOfReach.item": "“{name}” in “{folderName}”",
+  "@transfer.outOfReach.item": {
+    "description": "One item inside the sentences transfer.outOfReach.stayed, leftOut, and taken: a file or folder and the folder it’s in. It can stand at the start of a sentence or inside a list, so write it as a noun phrase that works in both. Use your language’s quotation marks.",
+    "placeholders": {
+      "name": "the file’s or folder’s own name, e.g. café.txt",
+      "folderName": "the name of the folder it’s in, e.g. letters (a name, not a path)"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
+  "transfer.outOfReach.more": "{countText} more",
+  "@transfer.outOfReach.more": {
+    "description": "The last part of the list in transfer.outOfReach.stayed, leftOut, and taken when there are more items than the sentence names: “A, B, C, and 12 more”. The language’s own “and” is added in front, so leave it out here.",
+    "placeholders": {
+      "countText": "how many further items there are, already formatted (e.g. 1,234). Can be one"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{items} is still where it was, and so is the folder holding it. This computer can’t open it by its name: often, another item there has a name that looks the same.} other {{countText} items are still where they were, and so are the folders holding them: {items}. This computer can’t open them by their names: often, another item there has a name that looks the same.}}",
+  "@transfer.outOfReach.stayed": {
+    "description": "After a move or a delete: these items couldn’t be moved or deleted, so they and their folders are still in the old place. Background: a network share or USB stick can hold two files whose names look the same but store an accent differently, like two called “café.txt”. The computer lists both and can only open one of them. Shown in a warning toast of its own that stays until closed. Calm and clear, and it must not sound as if anything was lost. Avoid the words \"error\" and \"failed\".",
+    "placeholders": {
+      "count": "how many items (decides singular or plural)",
+      "countText": "the same number, already formatted (e.g. 1,234)",
+      "items": "with one item, that item, written by transfer.outOfReach.item (“café.txt” in “letters”); with more, the first few as a list in your language, e.g. “café.txt” in “letters” and “naïve.md” in “notes”"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{items} was left out. This computer can’t open it by its name: often, another item there has a name that looks the same.} other {{countText} items were left out: {items}. This computer can’t open them by their names: often, another item there has a name that looks the same.}}",
+  "@transfer.outOfReach.leftOut": {
+    "description": "After a copy, a compress, or a synchronize: these items aren’t in the copy or the archive. Background: a network share or USB stick can hold two files whose names look the same but store an accent differently, like two called “café.txt”. The computer lists both and can only open one of them. Shown in a warning toast of its own that stays until closed. Calm and clear, and it must not sound as if anything was lost. Avoid the words \"error\" and \"failed\".",
+    "placeholders": {
+      "count": "how many items (decides singular or plural)",
+      "countText": "the same number, already formatted (e.g. 1,234)",
+      "items": "with one item, that item, written by transfer.outOfReach.item (“café.txt” in “letters”); with more, the first few as a list in your language, e.g. “café.txt” in “letters” and “naïve.md” in “notes”"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{items} is in the way of an item with a name that looks the same, so Cmdr left the new one where it was. This computer can’t open the one in the way, so Cmdr can’t replace it either.} other {{countText} items are in the way of items with names that look the same, so Cmdr left the new ones where they were: {items}. This computer can’t open the ones in the way, so Cmdr can’t replace them either.}}",
+  "@transfer.outOfReach.taken": {
+    "description": "After a copy, a move, or a synchronize into a folder that was there before: the destination already lists an item whose name looks the same as an incoming one, and this computer can’t open it. “{items}” is the item at the destination. The incoming item wasn’t copied or moved and is still in its old place. Background: a network share or USB stick can hold two files whose names look the same but store an accent differently, like two called “café.txt”. The computer lists both and can only open one of them. Shown in a warning toast of its own that stays until closed. Calm and clear, and it must not sound as if anything was lost. Avoid the words \"error\" and \"failed\".",
+    "placeholders": {
+      "count": "how many items (decides singular or plural)",
+      "countText": "the same number, already formatted (e.g. 1,234)",
+      "items": "with one item, that item, written by transfer.outOfReach.item (“café.txt” in “letters”); with more, the first few as a list in your language, e.g. “café.txt” in “letters” and “naïve.md” in “notes”"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
+  "transfer.outOfReach.tip": "To reach every item on a network share, connect to it directly in Cmdr, or rename the item on the server.",
+  "@transfer.outOfReach.tip": {
+    "description": "The closing advice after any of the transfer.outOfReach sentences: how to get to an item this computer can’t open by its name. “Connect to it directly” means signing in to the server inside Cmdr instead of using the share the operating system opened; use the words of errors.write.sharesItsName.suggestion.",
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
   "transfer.metadataClass.creationDates": "creation dates",
   "@transfer.metadataClass.creationDates": {
     "description": "One kind of file information a copy couldn’t carry to its destination, as it appears inside the list in transfer.metadataLeftBehind (“…, so they stayed behind: {classes}.”), so write it as a lowercase plural noun phrase that reads in a list after a colon. This one: the date a file or folder was first created (the file manager’s “Date Created” column).",

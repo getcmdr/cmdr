@@ -316,6 +316,13 @@ impl CreatedPaths {
         self.skipped_sources.lock_ignore_poison().push((source, reason));
     }
 
+    /// Tallies `items` of a source folder that no path reaches (`unreached_rows.rs`). ❌ Never
+    /// under their paths: each names another item, which the move does carry and sweep.
+    pub(super) fn record_unreached(&self, items: usize) {
+        self.skipped_files
+            .fetch_add(items, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// The typed reason a folder left out whole was, or `None` when its skips
     /// have no reason of their own, or not all the same one.
     pub(super) fn skip_reason(&self) -> Option<SkipReason> {

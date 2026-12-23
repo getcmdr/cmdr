@@ -86,6 +86,18 @@ impl TwinNames {
     }
 }
 
+impl TwinNames {
+    /// The names `dir` lists, for a caller with many names to ask about; `None` where a listing
+    /// can't mislead, or there's nothing to read. Blocking, as [`Self::first_ambiguous`].
+    ///
+    /// # Errors
+    ///
+    /// Why `dir` couldn't be read.
+    pub fn listed_in(dir: &Path) -> io::Result<Option<ListedNames>> {
+        names_listed_in(dir)
+    }
+}
+
 /// `dir`'s names, or `None` where they can't mislead (APFS, and every folder on Linux and Windows,
 /// which list a name's own bytes) or there's nothing to read.
 fn names_listed_in(dir: &Path) -> io::Result<Option<ListedNames>> {
@@ -95,7 +107,11 @@ fn names_listed_in(dir: &Path) -> io::Result<Option<ListedNames>> {
         names.iter().for_each(|name| listed.add(name));
         return Ok(Some(listed));
     }
-    if !crate::reading::lists_names_respelled(dir) {
+    #[cfg(any(test, feature = "testing"))]
+    let played = cmdr_fs::testing::plays_twins_in(dir);
+    #[cfg(not(any(test, feature = "testing")))]
+    let played = false;
+    if !played && !crate::reading::lists_names_respelled(dir) {
         return Ok(None);
     }
     let unread = |error: io::Error| match error.kind() {
@@ -122,8 +138,8 @@ fn names_listed_in(dir: &Path) -> io::Result<Option<ListedNames>> {
 
 /// The non-ASCII names a folder lists, by composed form, each spelling with how often it's listed.
 // DEFAULT-OK: empty is where the tally starts, before any name was read.
-#[derive(Default)]
-struct ListedNames {
+#[derive(Debug, Default)]
+pub struct ListedNames {
     by_form: HashMap<String, Vec<(String, usize)>>,
 }
 
@@ -165,7 +181,9 @@ impl ListedNames {
         }
     }
 
-    fn holds_look_alike(&self, name: &str) -> bool {
+    /// Whether the folder lists an item whose name looks like `name`. For a caller whose lookup of
+    /// `name` found nothing: that item is then one no path reaches.
+    pub fn holds_look_alike(&self, name: &str) -> bool {
         self.by_form.get(composed(name).as_ref()).is_some_and(|spellings| {
             // Listed in the very spelling asked, a name can still open nothing: macOS composes
             // every lookup, so a file a server holds decomposed is out of its reach.

@@ -1,0 +1,238 @@
+//! What one operation met that no path reaches, for its completion to name
+//! (`types/out_of_reach.rs`), and the question a landing asks before it takes a free name: does the
+//! folder list it for such an item?
+//!
+//! The starts refuse such an item when it's picked itself (`twin_names.rs`). Deeper down it's one
+//! item of many: it stays where it is, the rest goes on, and the person hears which one and why.
+//! `DETAILS.md` § "Two files under one listed name".
+
+use std::collections::HashMap;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::log_private::LogPrivate;
+
+use super::local_disk::ListedNames;
+use super::types::{OutOfReach, OutOfReachItem, OutOfReachItems, SkipCause};
+
+/// How many items the completion names per reason; the rest are counted.
+const NAMED: usize = 3;
+/// How many items one operation tells apart. Past it an item met twice counts twice.
+const REMEMBERED: usize = 10_000;
+
+/// The items one operation couldn't reach. Lives on the op state
+/// (`WriteOperationState::out_of_reach`).
+// DEFAULT-OK: a fresh operation has met none.
+#[derive(Debug, Default)]
+pub(crate) struct UnreachedItems {
+    unreached: Mutex<Met>,
+    names_taken: Mutex<Met>,
+    /// Per destination folder the operation landed a non-ASCII name in, what it listed when first
+    /// asked: `None` where a listing can't mislead.
+    listed: Mutex<HashMap<PathBuf, Option<Arc<ListedNames>>>>,
+}
+
+// DEFAULT-OK: nothing met yet.
+#[derive(Debug, Default)]
+struct Met {
+    named: Vec<OutOfReachItem>,
+    count: u32,
+    /// How often each source path was met in ONE pass over its folder: a retry or a move's sweep
+    /// lists the folder again, which is no second item.
+    per_path: HashMap<String, u32>,
+}
+
+impl Met {
+    /// Whether this told us of an item that hadn't been met before.
+    fn note(&mut self, source: &str, items: u32, folder: &str) -> bool {
+        let before = self.per_path.get(source).copied().unwrap_or(0);
+        if items <= before {
+            return false;
+        }
+        if before > 0 || self.per_path.len() < REMEMBERED {
+            self.per_path.insert(source.to_string(), items);
+        }
+        self.count += items - before;
+        if self.named.len() < NAMED {
+            self.named.push(OutOfReachItem {
+                name: last_name(source).to_string(),
+                folder_name: last_name(folder).to_string(),
+            });
+        }
+        true
+    }
+
+    fn report(&self) -> Option<OutOfReachItems> {
+        (self.count > 0).then(|| OutOfReachItems {
+            item_count: self.count,
+            named: self.named.clone(),
+        })
+    }
+}
+
+/// The last name of an app-spelled path text, or the whole of a root's.
+fn last_name(path: &str) -> &str {
+    let path = path.trim_end_matches('/');
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+fn folder_text(path: &str) -> &str {
+    path.trim_end_matches('/')
+        .rsplit_once('/')
+        .map_or(path, |(folder, _)| folder)
+}
+
+impl UnreachedItems {
+    /// Whether `dir` lists an item that looks like `name` while a lookup of `name` finds nothing, so
+    /// a write there would stand a second one beside it. Asked before landing in a folder that may
+    /// hold more than this operation put there. Blocking: one `statfs`, and a listing where names
+    /// can mislead, per folder; nothing at all for an ASCII name.
+    ///
+    /// # Errors
+    ///
+    /// The folder couldn't be read, or the name not looked up: ❌ never "it's free" then.
+    pub(crate) fn holds_name(&self, dir: &Path, name: &OsStr) -> std::io::Result<bool> {
+        let Some(name) = name.to_str().filter(|name| !name.is_ascii()) else {
+            return Ok(false);
+        };
+        let known = self.listed.lock_ignore_poison().get(dir).cloned();
+        let listed = match known {
+            Some(listed) => listed,
+            None => {
+                let listed = super::local_disk::listed_names(dir)?.map(Arc::new);
+                let mut folders = self.listed.lock_ignore_poison();
+                folders.insert(dir.to_path_buf(), listed.clone());
+                listed
+            }
+        };
+        if !listed.is_some_and(|listed| listed.holds_look_alike(name)) {
+            return Ok(false);
+        }
+        // allowed-std-join: the local disk's own folder and a name that lands in it
+        match std::fs::symlink_metadata(dir.join(name)) {
+            Ok(_) => return Ok(false),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        // The folder as it is now: the operation itself may have moved that item away.
+        super::local_disk::holds_out_of_reach(dir, name)
+    }
+}
+
+impl super::state::WriteOperationState {
+    /// Notes the item (or `items` of them, under one name) at `source` that no path reaches, as one
+    /// pass over its folder met it: it stays where it is.
+    pub(crate) fn note_unreached(&self, source: String, items: u32) {
+        let folder = folder_text(&source).to_string();
+        if !self
+            .out_of_reach
+            .unreached
+            .lock_ignore_poison()
+            .note(&source, items, &folder)
+        {
+            return;
+        }
+        log::info!(
+            target: "out_of_reach",
+            "leaving {} where it is: its folder lists it, and no path reaches it",
+            LogPrivate::path(&source)
+        );
+        self.skips.record(source, SkipCause::OutOfReach);
+    }
+
+    /// Notes that the item at `source` isn't brought into `folder`, which lists its name for an
+    /// item no path reaches.
+    pub(crate) fn note_name_taken_out_of_reach(&self, source: String, folder: &str) {
+        if !self
+            .out_of_reach
+            .names_taken
+            .lock_ignore_poison()
+            .note(&source, 1, folder)
+        {
+            return;
+        }
+        log::info!(
+            target: "out_of_reach",
+            "not bringing {}: {} lists that name for an item no path reaches",
+            LogPrivate::path(&source),
+            LogPrivate::dir_path(folder)
+        );
+        self.skips.record(source, SkipCause::NameTakenOutOfReach);
+    }
+
+    /// How many items the operation has met so far that no path reaches.
+    pub(crate) fn unreached_count(&self) -> usize {
+        self.out_of_reach.unreached.lock_ignore_poison().count as usize
+    }
+
+    /// How many items it has left behind so far, for either reason.
+    pub(crate) fn out_of_reach_count(&self) -> usize {
+        self.unreached_count() + self.out_of_reach.names_taken.lock_ignore_poison().count as usize
+    }
+
+    /// The completion event's field, `None` when everything was in reach. `moved_folders`: the
+    /// folders a MOVE was asked for, as text ([`super::wire_paths::engine_text`]'s spelling),
+    /// empty for every other operation.
+    pub(crate) fn out_of_reach(&self, moved_folders: impl IntoIterator<Item = String>) -> Option<OutOfReach> {
+        let unreached = self.out_of_reach.unreached.lock_ignore_poison();
+        let names_taken = self.out_of_reach.names_taken.lock_ignore_poison();
+        if unreached.count == 0 && names_taken.count == 0 {
+            return None;
+        }
+        let kept = |folder: &String| {
+            let under = format!("{}/", folder.trim_end_matches('/'));
+            (unreached.per_path.keys())
+                .chain(names_taken.per_path.keys())
+                .any(|source| source.starts_with(&under))
+        };
+        let folders_kept = moved_folders.into_iter().filter(kept).count();
+        Some(OutOfReach {
+            unreached: unreached.report(),
+            names_taken: names_taken.report(),
+            folders_kept: u32::try_from(folders_kept).unwrap_or(u32::MAX),
+        })
+    }
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod tests {
+    use crate::testing::TestOperations;
+
+    #[test]
+    fn it_names_the_first_few_and_counts_each_item_once() {
+        let engine = TestOperations::new();
+        let state = engine.new_state();
+        assert_eq!(state.out_of_reach([]), None);
+        for name in ["\u{e1}", "\u{e9}", "\u{ed}", "\u{f3}"] {
+            state.note_unreached(format!("/share/old/{name}"), 1);
+        }
+        state.note_unreached("/share/old/\u{e1}".into(), 1);
+        assert_eq!(state.unreached_count(), 4, "a second pass meets the same item");
+        state.note_unreached("/share/old/\u{e1}".into(), 2);
+        assert_eq!(state.unreached_count(), 5, "three rows under one name are two of them");
+
+        let report = state.out_of_reach([]).expect("something stayed");
+        let items = report.unreached.expect("of this kind");
+        assert_eq!((items.item_count, items.named.len()), (5, 3));
+        assert_eq!(
+            (items.named[0].name.as_str(), items.named[0].folder_name.as_str()),
+            ("\u{e1}", "old")
+        );
+        assert_eq!((report.names_taken, report.folders_kept), (None, 0));
+        assert_eq!(state.skips.snapshot().total, 5);
+    }
+
+    #[test]
+    fn it_counts_the_moved_folders_something_stayed_in() {
+        let engine = TestOperations::new();
+        let state = engine.new_state();
+        state.note_unreached("/share/letters/old/\u{e1}".into(), 1);
+        state.note_name_taken_out_of_reach("/share/photos/\u{e9}".into(), "/out/photos");
+        let folders = ["/share/letters", "/share/photos", "/share/photo", "/share/else"];
+        let report = state.out_of_reach(folders.map(String::from)).expect("something stayed");
+        assert_eq!(report.folders_kept, 2);
+        assert_eq!(report.names_taken.expect("one").named[0].folder_name, "photos");
+    }
+}

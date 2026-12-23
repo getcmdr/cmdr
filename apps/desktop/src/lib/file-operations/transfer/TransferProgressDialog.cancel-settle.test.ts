@@ -363,6 +363,7 @@ describe('TransferProgressDialog cancel-settle gate', () => {
           alreadyGone: null,
           attributeSkips: null,
           leftOut: null,
+          outOfReach: null,
         },
         { keptOpen: false },
       )

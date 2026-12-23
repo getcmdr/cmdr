@@ -34,6 +34,7 @@ use super::super::left_in_source::junk_volume_delete_refused;
 use super::super::volume_outage::through_outages;
 use super::listed_name::{label_of, listed_path};
 use super::transfer_error::{AtPath, PathedVolumeError, failed_path_text};
+use super::unreached_rows::take_out_unreached;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -119,6 +120,8 @@ impl SourceLedger {
 pub(crate) struct FolderLeftovers {
     pub(crate) appeared: u32,
     pub(crate) changed: u32,
+    /// Items no path reaches: they stay, and so do the folders holding them.
+    pub(crate) unreached: u32,
     /// Some reading took a `NotFound` as "already gone". A drive that left
     /// answers exactly that way, so a caller that can ask the mount table asks
     /// it before reporting the source removed (`held_sweeps.rs`).
@@ -139,6 +142,7 @@ pub(crate) struct FolderLeftovers {
 /// `ENOTEMPTY` would only be its symptom. The sweep keeps going past a failure,
 /// so it clears what it can.
 async fn sweep_moved_folder(
+    state: &WriteOperationState,
     volume: &Arc<dyn Volume>,
     folder: &AppPath,
     ledger: &SourceLedger,
@@ -146,6 +150,7 @@ async fn sweep_moved_folder(
     locked: &LockedPlan,
 ) -> Result<FolderLeftovers, PathedVolumeError> {
     let sweep = Sweep {
+        state,
         volume,
         ledger,
         skipped,
@@ -194,6 +199,7 @@ async fn sweep_moved_folder(
 
 /// What every folder of one sweep reads.
 struct Sweep<'s> {
+    state: &'s WriteOperationState,
     volume: &'s Arc<dyn Volume>,
     ledger: &'s SourceLedger,
     skipped: &'s HashSet<AppPathBuf>,
@@ -235,7 +241,7 @@ impl Sweep<'_> {
         let opened = self.locked.unlock_at(&dir_app);
         // As the copy walk listed it: a sidecar it left behind travels with its
         // owner, which the kernel removes with the owner.
-        let entries = match self.volume.list_directory_as_source(&dir_app).await {
+        let mut entries = match self.volume.list_directory_as_source(&dir_app).await {
             Ok(entries) => entries,
             Err(VolumeError::NotFound(_)) => {
                 left.read_gone = true;
@@ -243,12 +249,15 @@ impl Sweep<'_> {
             }
             Err(e) => return Err(e).at_source(&*dir_app),
         };
+        let unreached = take_out_unreached(self.volume, &mut entries).await;
+        unreached.note(self.state);
+        left.unreached += u32::try_from(unreached.len()).unwrap_or(u32::MAX);
         Ok(Some(SweepLevel {
             dir_app,
             opened,
             entries,
             next: 0,
-            remains: false,
+            remains: !unreached.is_empty(),
             first_failure: None,
             doomed_app: Vec::new(),
             husk_app: Vec::new(),
@@ -502,7 +511,7 @@ pub(crate) async fn sweep_carried_source(
     through_outages(state, &[volume], || {
         let after_a_wait = runs > 0;
         runs += 1;
-        sweep_once(volume, source, carried, skipped, locked, after_a_wait)
+        sweep_once(state, volume, source, carried, skipped, locked, after_a_wait)
     })
     .await
 }
@@ -510,6 +519,7 @@ pub(crate) async fn sweep_carried_source(
 /// One run of [`sweep_carried_source`]. `after_a_wait`: an earlier run met an
 /// outage, so a top-level item already gone may be that run's own delete.
 async fn sweep_once(
+    state: &WriteOperationState,
     volume: &Arc<dyn Volume>,
     source: &AppPath,
     carried: &CarriedSource,
@@ -530,7 +540,9 @@ async fn sweep_once(
         CarriedSource::Folder(ledger) => match volume.entry_kind(source).await {
             // A selected link the walk followed: the link goes, its target stays.
             Ok(EntryKind::Symlink) => delete_top_level().await,
-            Ok(_) | Err(VolumeError::NotFound(_)) => sweep_moved_folder(volume, source, ledger, skipped, locked).await,
+            Ok(_) | Err(VolumeError::NotFound(_)) => {
+                sweep_moved_folder(state, volume, source, ledger, skipped, locked).await
+            }
             Err(e) => Err(e).at_source(source),
         },
         CarriedSource::File(before) => {

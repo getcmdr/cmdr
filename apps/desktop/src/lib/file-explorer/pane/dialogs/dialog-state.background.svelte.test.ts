@@ -454,6 +454,7 @@ describe('an archive password, for a job with no dialog', () => {
       alreadyGone: null,
       attributeSkips: null,
       leftOut: null,
+      outOfReach: null,
     })
     await settle()
 

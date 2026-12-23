@@ -793,6 +793,7 @@ pub async fn move_volumes_with_progress(
                 already_gone: None,
                 attribute_skips: None,
                 left_out: None,
+                out_of_reach: state.out_of_reach(source_paths.iter().map(|source| failed_path_text(source))),
             });
             Ok(())
         }

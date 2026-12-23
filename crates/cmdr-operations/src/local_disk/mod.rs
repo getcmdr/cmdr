@@ -235,6 +235,50 @@ pub(crate) fn first_out_of_reach(
     }
 }
 
+/// The non-ASCII names a folder lists (`cmdr_local::ListedNames`).
+#[cfg(not(target_family = "wasm"))]
+pub(crate) use cmdr_local::ListedNames;
+
+/// No local disk, so no listing of one.
+#[cfg(target_family = "wasm")]
+#[derive(Debug)]
+pub(crate) struct ListedNames;
+
+#[cfg(target_family = "wasm")]
+impl ListedNames {
+    pub(crate) fn holds_look_alike(&self, _name: &str) -> bool {
+        false
+    }
+}
+
+/// The names `dir` lists, `None` where a listing can't mislead
+/// (`cmdr_local::TwinNames::listed_in`, blocking).
+pub(crate) fn listed_names(dir: &Path) -> std::io::Result<Option<ListedNames>> {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        cmdr_local::TwinNames::listed_in(dir)
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = dir;
+        Ok(None)
+    }
+}
+
+/// Whether `dir` lists a look-alike of `name` that no lookup reaches, read afresh
+/// (`cmdr_local::TwinNames::first_out_of_reach`, blocking).
+pub(crate) fn holds_out_of_reach(dir: &Path, name: &str) -> std::io::Result<bool> {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        cmdr_local::TwinNames::first_out_of_reach(dir, &[name], &[]).map(|found| found.is_some())
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = (dir, name);
+        Ok(false)
+    }
+}
+
 /// Tells the panes about a create on the local disk.
 pub(crate) fn patch_listings_after(listings: &dyn ListingHost, volume_id: &str, parent: &Path, event: MutationEvent) {
     #[cfg(not(target_family = "wasm"))]

@@ -202,6 +202,7 @@ async fn drive(op: Admitted) {
             files_skipped: walker.skipped_items,
             attribute_skips: (walker.skips.total() > 0).then_some(walker.skips),
             left_out: None,
+            out_of_reach: None,
             ..WriteCompleteEvent::all_skipped(operation_id.as_str(), OP_TYPE, 0)
         }
     });

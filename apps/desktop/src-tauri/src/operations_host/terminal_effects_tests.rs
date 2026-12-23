@@ -99,6 +99,7 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         already_gone: None,
         attribute_skips: None,
         left_out: None,
+        out_of_reach: None,
     }
 }
 

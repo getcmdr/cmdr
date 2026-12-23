@@ -19,6 +19,7 @@ import type {
   MetadataLeftBehind,
   DurabilityUnconfirmed,
   LockedKept,
+  OutOfReach,
   TopLevelSkipped,
   TrashRefusedItems,
   OpKind,
@@ -179,6 +180,9 @@ export interface TransferCompletePayload {
   /** What a compress left out of its new archive. `null` on every other ending, and when all of
    *  it went in. */
   leftOut: LeftOutOfArchive | null
+  /** What stayed behind because no path on this computer reaches it. `null` when everything was in
+   *  reach, which is the ordinary case. */
+  outOfReach: OutOfReach | null
 }
 
 /**

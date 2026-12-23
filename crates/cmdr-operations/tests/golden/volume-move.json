@@ -25,6 +25,7 @@
             "metadataLeftBehind": null,
             "operationId": "<volatile>",
             "operationType": "move",
+            "outOfReach": null,
             "refused": null,
             "topLevelSkipped": null
           }

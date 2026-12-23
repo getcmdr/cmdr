@@ -65,6 +65,7 @@ fn a_local_merge_walks_the_deepest_tree_macos_can_name_and_removes_its_spine_dee
             &mut move_tx,
             &mut 0,
             &mut None,
+            None,
             &LockedPlan::none(),
         );
         (merged, move_tx)

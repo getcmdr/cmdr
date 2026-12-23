@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::apple_double::SidecarRule;
+use cmdr_fs::listed_once::{ListedOnce, is_listed};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 
@@ -85,6 +86,10 @@ pub(super) struct WalkContext<'a, E> {
     /// (`cmdr_fs::dir_read::hidden_loops`). The caller owes it an answer: a transfer counts
     /// it as skipped, and a delete refuses, since the link would stay behind.
     pub(super) on_hidden_loop: &'a dyn Fn(&Path),
+    /// Told of each item the walk leaves out because no path reaches it
+    /// (`cmdr_fs::listed_once`), by the path its row spells, once per row. The caller owes it an
+    /// answer: the item stays, and the person hears so.
+    pub(super) on_out_of_reach: &'a dyn Fn(&Path),
     /// `Some` stops the walk at a directory another filesystem is mounted on
     /// (`mount_boundary::is_mount_boundary`), failing with this error for that
     /// mount point. A delete's walks set it, its preview's included: a delete
@@ -364,7 +369,20 @@ impl<E> Walk<'_, '_, E> {
 
         // The `lstat` with the node's id and link count, which the hardlink dedup keys on
         // (one open on Windows, where no `Metadata` carries them).
-        let stat = NodeStat::lstat(path).map_err(|e| (ctx.on_io_error)(path, e))?;
+        let stat = match NodeStat::lstat(path) {
+            Ok(stat) => stat,
+            // Its folder lists it and no lookup finds it, which no picked item is
+            // (`twin_names.rs`): left where it is, ❌ never the end of the walk.
+            Err(e)
+                if e.kind() == std::io::ErrorKind::NotFound
+                    && path.parent() != Some(self.source_root)
+                    && is_listed(path) =>
+            {
+                (ctx.on_out_of_reach)(path);
+                return Ok(None);
+            }
+            Err(e) => return Err((ctx.on_io_error)(path, e)),
+        };
         let metadata = stat.metadata();
         let device = device_of(metadata);
 
@@ -441,14 +459,36 @@ impl<E> Walk<'_, '_, E> {
                 let app = AppPathBuf::from_native(path).ok()?;
                 ctx.listings.authoritative_listing(vid, &app)
             }) {
-                Some(cached) => Children::Cached(cached.into_iter()),
+                Some(mut cached) => {
+                    let mut rows = ListedOnce::default();
+                    cached.retain(|entry| {
+                        let repeats = cached_native_name(&entry.name.wire()).is_ok_and(|name| {
+                            let repeats = rows.repeats(&name);
+                            if repeats {
+                                // allowed-std-join: a local walk's native folder and the native name its cached row spells
+                                (ctx.on_out_of_reach)(&path.join(&name));
+                            }
+                            repeats
+                        });
+                        !repeats
+                    });
+                    Children::Cached(cached.into_iter())
+                }
                 None => {
                     let entries = cmdr_fs::dir_read::read_dir(path).map_err(|e| (ctx.on_io_error)(path, e))?;
+                    let mut rows = ListedOnce::default();
                     let kept: Vec<PathBuf> = entries
                         .flatten()
                         .filter(|entry| {
                             let is_directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
                             !is_left_out(ctx, path, device, &entry.file_name(), is_directory)
+                        })
+                        .filter(|entry| {
+                            let repeats = rows.repeats(entry.file_name_ref());
+                            if repeats {
+                                (ctx.on_out_of_reach)(&entry.path());
+                            }
+                            !repeats
                         })
                         .map(|entry| entry.path())
                         .collect();
@@ -493,7 +533,10 @@ impl<E> Walk<'_, '_, E> {
                     }
                     // allowed-std-join: a local walk's native folder and the native name its cached row spells
                     let child_path = dir.path.join(&native_name);
-                    if entry.is_directory && !entry.is_symlink {
+                    // A row nothing could be read about may be one no lookup finds: visited, so its
+                    // own `lstat` settles it.
+                    let unread = entry.size.is_none() && !entry.is_symlink && !native_name.is_ascii();
+                    if (entry.is_directory && !entry.is_symlink) || unread {
                         return Ok(Some(child_path));
                     }
                     self.record_cached_file(&entry, child_path);

@@ -12,7 +12,7 @@
 //! the STAGED tree and collects skipped children; `same_fs` walks the originals
 //! and needs no skip set), so its contract is written in terms of both.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -31,6 +31,7 @@ use super::super::types::{WriteOperationConfig, WriteOperationError};
 #[cfg(test)]
 use super::super::types::{SourceItemOutcome, WriteOperationType, WriteSourceItemDoneEvent};
 use super::super::validation::{is_real_directory, path_exists_or_is_symlink, refuse_if_cant_tell};
+use cmdr_fs::listed_once::{ListedOnce, is_listed};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::rollback::ItemResult;
 use cmdr_operation_log::types::SkipReason;
@@ -109,6 +110,12 @@ impl MoveTransaction {
     /// Take the newest step off the ledger, to reverse it.
     fn pop(&mut self) -> Option<MoveStep> {
         self.steps.pop()
+    }
+
+    /// How many items were renamed into place since the ledger held `steps` steps.
+    fn renamed_since(&self, steps: usize) -> usize {
+        let since = self.steps.iter().skip(steps);
+        since.filter(|step| matches!(step, MoveStep::Renamed(_))).count()
     }
 
     /// Every item this move renamed into place, oldest first.
@@ -440,6 +447,9 @@ fn move_resolved_into_place(
 /// `None`: it operates on the original tree directly and a skipped child simply
 /// leaves the source dir non-empty, so the `remove_dir` below won't fire.
 ///
+/// `staged_from` is the original folder a STAGED `source_dir` copies, so what stays behind is named
+/// where the person has it; `None` when `source_dir` is the original.
+///
 /// `locked` is the same-FS move's answer about Locked items: a skipped child
 /// stays like a conflict Skip, and one the person agreed to unlock is unlocked
 /// right before its rename and locked again where it lands. A Locked
@@ -463,6 +473,7 @@ fn merge_move_directory(
     move_tx: &mut MoveTransaction,
     files_skipped: &mut usize,
     skipped_paths: &mut Option<&mut HashSet<PathBuf>>,
+    staged_from: Option<&Path>,
     locked: &LockedPlan,
 ) -> Result<(), WriteOperationError> {
     let mut merge = LocalMerge {
@@ -474,6 +485,7 @@ fn merge_move_directory(
         move_tx,
         files_skipped,
         skipped_paths,
+        staged: staged_from.map(|original| (source_dir, original)),
         locked,
     };
     // The levels the merge is inside, outermost first: ❌ never a call per level,
@@ -512,6 +524,8 @@ struct LocalMerge<'m, 's> {
     move_tx: &'m mut MoveTransaction,
     files_skipped: &'m mut usize,
     skipped_paths: &'m mut Option<&'s mut HashSet<PathBuf>>,
+    /// The staged root and the original it copies, for a staged tree.
+    staged: Option<(&'m Path, &'m Path)>,
     locked: &'m LockedPlan,
 }
 
@@ -530,12 +544,41 @@ struct MergingDir {
 }
 
 impl LocalMerge<'_, '_> {
+    /// Where the person has `child`, an item of the tree this merge moves.
+    fn original_text(&self, child: &Path) -> String {
+        let original = self.staged.and_then(|(staged, original)| {
+            // allowed-std-join: the local move engine's native paths
+            child.strip_prefix(staged).ok().map(|under| original.join(under))
+        });
+        crate::wire_paths::engine_text(original.as_deref().unwrap_or(child))
+    }
+
+    /// Leaves `child` where it is, as a conflict Skip does: a cross-FS Phase 4 won't delete an
+    /// original that never landed.
+    fn leave(&mut self, child: PathBuf) {
+        if let Some(set) = self.skipped_paths.as_deref_mut() {
+            set.insert(child);
+        }
+        *self.files_skipped += 1;
+    }
+
     fn open(&self, source_dir: &Path, dest_dir: &Path) -> Result<MergingDir, WriteOperationError> {
         let unlocked_dir = self.locked.unlock(source_dir);
-        let entries: Vec<std::io::Result<PathBuf>> = cmdr_fs::dir_read::read_dir(source_dir)
-            .with_path(source_dir)?
-            .map(|entry| entry.map(|entry| entry.path()))
-            .collect();
+        // A row whose path is an earlier row's is an item no path reaches: it stays, and its
+        // folder with it (`out_of_reach.rs`).
+        let mut rows = ListedOnce::default();
+        let mut unreached: HashMap<PathBuf, u32> = HashMap::new();
+        let mut entries: Vec<std::io::Result<PathBuf>> = Vec::new();
+        for entry in cmdr_fs::dir_read::read_dir(source_dir).with_path(source_dir)? {
+            match entry {
+                Ok(entry) if rows.repeats(entry.file_name_ref()) => {
+                    let items = unreached.entry(entry.path()).or_default();
+                    *items += 1;
+                    self.state.note_unreached(self.original_text(&entry.path()), *items);
+                }
+                entry => entries.push(entry.map(|entry| entry.path())),
+            }
+        }
         Ok(MergingDir {
             source_dir: source_dir.to_path_buf(),
             dest_dir: dest_dir.to_path_buf(),
@@ -570,10 +613,7 @@ impl LocalMerge<'_, '_> {
 
             // Locked and staying: like a conflict Skip, it keeps its folder too.
             if locked.skips(&source_child) {
-                if let Some(set) = self.skipped_paths.as_deref_mut() {
-                    set.insert(source_child.clone());
-                }
-                *self.files_skipped += 1;
+                self.leave(source_child);
                 continue;
             }
 
@@ -582,6 +622,11 @@ impl LocalMerge<'_, '_> {
             // and it's the ONLY identity a cancelled merge has to reverse from, since
             // the journal marks a directory merge unreversible.
             let child_stat = fs::symlink_metadata(&source_child).ok();
+            // Listed, and no lookup finds it: it stays, ❌ never the end of the merge.
+            if child_stat.is_none() && is_listed(&source_child) {
+                state.note_unreached(self.original_text(&source_child), 1);
+                continue;
+            }
 
             if is_real_directory(&source_child) && is_real_directory(&dest_child) {
                 // Both are real directories: merge into it next. A symlink on
@@ -619,15 +664,16 @@ impl LocalMerge<'_, '_> {
                         unlocked.landed_at(&resolved.path);
                     }
                     None => {
-                        // Skip: source file stays in place. Record it so a cross-FS
-                        // Phase 4 won't delete the original that never landed.
-                        if let Some(set) = self.skipped_paths.as_deref_mut() {
-                            set.insert(source_child.clone());
-                        }
-                        *self.files_skipped += 1;
+                        self.leave(source_child);
                         continue;
                     }
                 }
+            } else if (state.out_of_reach.holds_name(&dir.dest_dir, &file_name)).with_path(&dir.dest_dir)? {
+                // The lookup calls the name free, and the folder lists it for an item no path reaches.
+                let into = crate::wire_paths::engine_text(&dir.dest_dir);
+                state.note_name_taken_out_of_reach(self.original_text(&source_child), &into);
+                self.leave(source_child);
+                continue;
             } else {
                 // No conflict, just rename
                 state.scope().host().announce(&source_child);

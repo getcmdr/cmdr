@@ -19,9 +19,9 @@ use serde::{Deserialize, Serialize};
 use cmdr_operation_log::rollback::SkipBreakdown;
 
 use super::{
-    AttributeSkips, CompareVolumes, ConflictId, KnownSize, LeftOutOfArchive, OperationSnapshot, ProgressAxis,
-    RecoveredOriginal, StagedLeftovers, TransferActivity, TrashRefusalKind, WriteOperationError, WriteOperationPhase,
-    WriteOperationType,
+    AttributeSkips, CompareVolumes, ConflictId, KnownSize, LeftOutOfArchive, OperationSnapshot, OutOfReach,
+    ProgressAxis, RecoveredOriginal, StagedLeftovers, TransferActivity, TrashRefusalKind, WriteOperationError,
+    WriteOperationPhase, WriteOperationType,
 };
 
 // ============================================================================
@@ -207,6 +207,10 @@ pub struct WriteCompleteEvent {
     /// operation's, means it packed everything. See [`LeftOutOfArchive`].
     #[serde(default)]
     pub left_out: Option<LeftOutOfArchive>,
+    /// What stayed behind because no path on this computer reaches it. `None`, the ordinary case,
+    /// means everything was in reach. See [`OutOfReach`].
+    #[serde(default)]
+    pub out_of_reach: Option<OutOfReach>,
 }
 
 impl WriteCompleteEvent {
@@ -229,6 +233,7 @@ impl WriteCompleteEvent {
             already_gone: None,
             attribute_skips: None,
             left_out: None,
+            out_of_reach: None,
         }
     }
 }

@@ -49,6 +49,7 @@ pub mod disk_images;
 pub mod metadata_fixture;
 #[cfg(cmdr_host)]
 mod platform;
+pub(crate) mod played_twin;
 mod pretend_listing;
 pub mod scan_recording;
 pub mod tcp_proxy;
@@ -61,6 +62,7 @@ pub use app_paths::app_path_of_native;
 pub use app_paths::app_path_of_wire;
 #[cfg(cmdr_host)]
 pub use platform::*;
+pub use played_twin::{PlayedTwin, plays_twins_in};
 pub use pretend_listing::{PretendListing, pretend_names_in};
 pub use wedged_volume::WedgedVolume;
 
