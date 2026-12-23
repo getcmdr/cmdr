@@ -418,12 +418,12 @@ where
         }
     }
 
-    // One final post-loop check: a `RollingBack` or `Stopped` transition could
-    // land after the last iteration's check and before we return Completed.
-    // Today's `copy_files_with_progress_inner` post-loop intent check exists
-    // exactly for this race (commit `1de4255d`). We mirror it here so a
-    // future caller doesn't have to remember.
-    if state.intent().load() != OperationIntent::Running {
+    // A Rollback can land after the last iteration's check, and it undoes what's
+    // done, so it still ends the loop as cancelled. A Stop then has nothing left
+    // to stop: every source is through, and the operation reads as done. (What a
+    // caller still owes after the loop asks about the Stop itself:
+    // `held_sweeps.rs`.)
+    if state.intent().load() == OperationIntent::RollingBack {
         return TransferLoopOutcome {
             files_done,
             bytes_done,

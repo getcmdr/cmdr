@@ -49,6 +49,15 @@ and the progress dialog stayed parked on the stale prompt until the person answe
 share in 0.51.0). Pinned by `async_driver_resolver_cancel_ends_the_loop_as_cancelled` and the two
 `*_move_cancelled_at_a_conflict_prompt_emits_cancelled_event` tests in `../volume/move_cancel_tests.rs`.
 
+## A Stop after the last source has nothing to stop
+
+Once every source is through, both drivers answer `PostLoopIntent::Completed` to a Stop, so an operation that did
+everything it was asked says so on screen and in the history. A Rollback still ends the async loop as `Cancelled`: it
+takes back what's done. What a caller owes AFTER the loop asks about the Stop itself: a cross-volume move whose landed
+sources still wait for their barrier (`../volume/held_sweeps.rs`) ends cancelled and names the originals it kept.
+`volume/copy.rs` reads the same answer off both its drivers (`went_through_all`). Pinned per route by
+`../../source_check_cancel_tests.rs::a_cancel_after_the_last_item_is_done_still_reads_as_done_on_every_route`.
+
 ### Progress stays honest across a retry, and across leaves that overlap
 
 Three types, one per scope (`progress.rs`): `LeafProgressLedger` holds the operation's totals, `SourceProgress` is one

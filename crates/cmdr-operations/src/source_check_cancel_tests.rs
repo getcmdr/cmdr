@@ -23,14 +23,14 @@ use crate::types::{VolumeCopyConfig, WriteOperationConfig, WriteOperationStartRe
 
 const WAIT: Duration = Duration::from_secs(10);
 
-/// Cancels the operation the moment its check reports the first source, when `cancels`.
-struct CancelsDuringTheCheck {
+/// Cancels the operation the moment it reports its first source, when `cancels`.
+struct CancelsOnTheFirstSource {
     engine: crate::Operations,
     inner: Arc<CollectorEventSink>,
     cancels: bool,
 }
 
-impl SinkDecorator for CancelsDuringTheCheck {
+impl SinkDecorator for CancelsOnTheFirstSource {
     fn inner(&self) -> &dyn OperationEventSink {
         &*self.inner
     }
@@ -88,12 +88,17 @@ async fn start(
     events: Arc<dyn OperationEventSink>,
     source: AppPathBuf,
     destination: String,
+    changed: bool,
 ) -> WriteOperationStartResult {
     let local = matches!(
         route,
         Route::LocalCopy | Route::LocalMove | Route::LocalTrash | Route::LocalDelete
     );
-    let expected = reviewed_as_a_folder(&source, local);
+    let expected = if changed {
+        reviewed_as_a_folder(&source, local)
+    } else {
+        None
+    };
     let (from, to) = match route {
         _ if local => ("root", "root"),
         Route::VolumeMoveWithin => ("one", "one"),
@@ -147,9 +152,9 @@ async fn start(
     .expect("it starts")
 }
 
-/// Runs `route` over one changed source to its end, and answers what the sink heard and what the
-/// journal holds.
-async fn run(route: Route, cancels: bool) -> (Arc<CollectorEventSink>, ExecutionStatus) {
+/// Runs `route` over one source to its end, `changed` since it was reviewed or not reviewed at
+/// all, and answers what the sink heard and what the journal holds.
+async fn run(route: Route, changed: bool, cancels: bool) -> (Arc<CollectorEventSink>, ExecutionStatus) {
     let log = TestOperationLog::new("source-check-cancel");
     let engine = TestOperations::journaling_into(&log);
     engine.register_local_root();
@@ -170,19 +175,19 @@ async fn run(route: Route, cancels: bool) -> (Arc<CollectorEventSink>, Execution
         _ => (app_path!("/from/a.txt").to_owned(), "/to".to_string()),
     };
     let collector = Arc::new(CollectorEventSink::new());
-    let events: Arc<dyn OperationEventSink> = Arc::new(CancelsDuringTheCheck {
+    let events: Arc<dyn OperationEventSink> = Arc::new(CancelsOnTheFirstSource {
         engine: (*engine).clone(),
         inner: Arc::clone(&collector),
         cancels,
     });
 
-    let started = start(route, &engine, events, source, destination).await;
+    let started = start(route, &engine, events, source, destination, changed).await;
     wait_until_async(WAIT, "the operation to settle", || {
         !collector.settled.lock_ignore_poison().is_empty()
     })
     .await;
 
-    assert!(on_disk.exists(), "{route:?}: nothing touched the source");
+    assert!(!changed || on_disk.exists(), "{route:?}: nothing touched the source");
     let conn = open_read_connection(log.db()).expect("the log reads");
     let row = read_operation(&conn, &started.operation_id)
         .expect("the log reads")
@@ -193,7 +198,7 @@ async fn run(route: Route, cancels: bool) -> (Arc<CollectorEventSink>, Execution
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_cancel_while_the_sources_are_checked_is_journaled_as_canceled_on_every_route() {
     for route in ROUTES {
-        let (events, journaled) = run(route, true).await;
+        let (events, journaled) = run(route, true, true).await;
 
         assert_eq!(journaled, ExecutionStatus::Canceled, "{route:?}");
         assert_eq!(events.cancelled.lock_ignore_poison().len(), 1, "{route:?}: one cancel");
@@ -206,8 +211,27 @@ async fn a_cancel_while_the_sources_are_checked_is_journaled_as_canceled_on_ever
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_check_that_leaves_nothing_to_do_is_journaled_as_done_on_every_route() {
     for route in ROUTES {
-        let (events, journaled) = run(route, false).await;
+        let (events, journaled) = run(route, true, false).await;
 
+        assert_eq!(journaled, ExecutionStatus::Done, "{route:?}");
+        assert_eq!(events.complete.lock_ignore_poison().len(), 1, "{route:?}: one complete");
+        assert!(events.cancelled.lock_ignore_poison().is_empty(), "{route:?}");
+        assert!(events.errors.lock_ignore_poison().is_empty(), "{route:?}");
+    }
+}
+
+/// ❗ A cancel that lands once the last item is done has nothing left to stop: the operation did
+/// everything it was asked, so both places say done.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancel_after_the_last_item_is_done_still_reads_as_done_on_every_route() {
+    for route in ROUTES {
+        let (events, journaled) = run(route, false, true).await;
+
+        // Its original is still in both places: a Stop before the closing barrier keeps it.
+        if route == Route::VolumeMove {
+            assert_eq!(journaled, ExecutionStatus::Canceled, "{route:?}");
+            continue;
+        }
         assert_eq!(journaled, ExecutionStatus::Done, "{route:?}");
         assert_eq!(events.complete.lock_ignore_poison().len(), 1, "{route:?}: one complete");
         assert!(events.cancelled.lock_ignore_poison().is_empty(), "{route:?}");

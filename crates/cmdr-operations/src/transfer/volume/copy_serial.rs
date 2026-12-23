@@ -90,6 +90,8 @@ pub(super) struct SerialOutcome {
     pub(super) bytes_skipped: u64,
     /// The failure, if any. The caller's post-loop owns rollback and cleanup.
     pub(super) copy_error: Option<WriteFailure>,
+    /// Whether every source was gone through, so a Stop that came after has nothing to stop.
+    pub(super) went_through_all: bool,
 }
 
 /// Runs every source through the shared serial driver, one at a time.
@@ -634,6 +636,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     let bytes_done = outcome.bytes_done;
     let files_skipped = outcome.files_skipped;
     let bytes_skipped = outcome.bytes_skipped;
+    let went_through_all = matches!(outcome.intent, PostLoopIntent::Completed);
     match outcome.intent {
         PostLoopIntent::Completed | PostLoopIntent::Cancelled => {
             // Both drop into the post-loop branch below, which keys off
@@ -653,5 +656,6 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         files_skipped,
         bytes_skipped,
         copy_error,
+        went_through_all,
     }
 }

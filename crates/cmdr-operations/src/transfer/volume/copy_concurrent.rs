@@ -115,6 +115,9 @@ pub(super) struct ConcurrentOutcome {
     /// The first failure, if any: a task's, a panic, or conflict resolution's.
     /// The driver stops starting new work and drains on one.
     pub(super) copy_error: Option<WriteFailure>,
+    /// Whether every source was prepared and came back without a failure, a cancelled one's
+    /// included, so a Stop that came after has nothing to stop.
+    pub(super) went_through_all: bool,
 }
 
 /// Runs the sliding window to completion, cancellation, or the first failure
@@ -478,12 +481,15 @@ impl<'a> ConcurrentDriver<'a> {
         // they're only in its own ledger. Hand them over exactly as
         // `record_failure` does for one that came back, or a Rollback can't see
         // them and a reversal from history has no row for them.
-        for (_, abandoned) in std::mem::take(&mut self.settled.unsettled) {
+        let abandoned = std::mem::take(&mut self.settled.unsettled);
+        let went_through_all = self.sources.len() == 0 && abandoned.is_empty() && self.settled.copy_error.is_none();
+        for (_, abandoned) in abandoned {
             abandoned.hand_over(&self.ctx);
         }
 
         ConcurrentOutcome {
             copy_error: self.settled.copy_error,
+            went_through_all,
         }
     }
 
