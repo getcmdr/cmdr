@@ -149,18 +149,20 @@ sections compose).
   - the RAM gauge) is wrapped in an unlabeled `SectionCard`, and that wrapper sits INSIDE the
     `{#if modelInstalled && (shouldShow('ai.localContextSize') || shouldShow('ai.localUnloadWhenIdle'))}` guard, so no
     empty card renders before the model is installed. The `.status-card`, install/`.actions` buttons, and the delete
-    dialog stay OUTSIDE any card on purpose (already visually distinct full-bleed blocks). **The window starts at
-    32,768**: below that an Ask Cmdr turn can't fit its own prefix plus a paged tool result, so smaller sizes are absent
-    from the picker and a stored one resolves to the 32,768 default (`agent/chat/DETAILS.md` § A local window too small
-    to use). **The Server row renders the backend's `serverState`** (`notInstalled` / `stopped` / `failed` / `unloaded`
-    / `loading` / `running`, from `apps/desktop/src-tauri/src/ai/on_demand.rs`) through the pure `local-server-row.ts`,
-    and decides nothing itself: each state has its copy and ONE button (Stop server while loaded or loading, Load now
-    when unloaded, Try again after a failed start, Start server after a Stop). The "unloads in" countdown is
-    `unloadsInSecs`, rounded up to whole minutes and refreshed with the 5 s memory poll while running; every state
-    change also arrives as an event (`ai-starting`, `ai-server-ready`, `ai-server-down`). The RAM gauge counts the model
-    only while it's loaded; unloaded, its size shows as the faded segment with "Cmdr AI ~N GB when loaded". A
-    context-size change while unloaded goes straight to the backend (`pushConfigToBackend`), since the next load uses
-    it; while loaded it still needs Apply. The `ai.localUnloadWhenIdle` switch shares the card.
+    dialog stay OUTSIDE any card on purpose (already visually distinct full-bleed blocks). They keep the gap two
+    `SectionCard`s keep (`--spacing-xl`), and the button row isn't rendered while it has no button (verifying,
+    starting), since an empty one would still take its gap. **The window starts at 32,768**: below that an Ask Cmdr turn
+    can't fit its own prefix plus a paged tool result, so smaller sizes are absent from the picker and a stored one
+    resolves to the 32,768 default (`agent/chat/DETAILS.md` § A local window too small to use). **The Server row renders
+    the backend's `serverState`** (`notInstalled` / `stopped` / `failed` / `unloaded` / `loading` / `running`, from
+    `apps/desktop/src-tauri/src/ai/on_demand.rs`) through the pure `local-server-row.ts`, and decides nothing itself:
+    each state has its copy and ONE button (Stop server while loaded or loading, Load now when unloaded, Try again after
+    a failed start, Start server after a Stop). The "unloads in" countdown is `unloadsInSecs`, rounded up to whole
+    minutes and refreshed with the 5 s memory poll while running; every state change also arrives as an event
+    (`ai-starting`, `ai-server-ready`, `ai-server-down`). The RAM gauge counts the model only while it's loaded;
+    unloaded, its size shows as the faded segment with "Cmdr AI ~N GB when loaded". A context-size change while unloaded
+    goes straight to the backend (`pushConfigToBackend`), since the next load uses it; while loaded it still needs
+    Apply. The `ai.localUnloadWhenIdle` switch shares the card.
 - **`DeleteAiModelDialog.svelte`**: the "Delete the local AI model?" confirmation `AiLocalSection` opens
   (`dialogId: 'delete-ai-model'`, `role="alertdialog"`). Props are `modelSizeFormatted` / `isDeleting` / `onConfirm` /
   `onCancel`; the section owns the flags and the `uninstallAi()` call, so the dialog performs nothing itself. While
