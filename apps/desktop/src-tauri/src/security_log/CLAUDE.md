@@ -20,8 +20,8 @@ dir, with an opt-out (`securityLog.enabled`, Settings › Updates & privacy). Th
   (a notice isn't the record), plus every repeat inside an open episode (`Heard::Repeat`); only the file obeys the
   opt-out, and never sees a repeat. ❌ Don't add a second event enum for a new consumer.
 - **Never blocks or fails the caller.** A failed write drops that one line with a warning.
-- **The writer checks `data_wipe::has_wiped()` before every write**, so a line recorded at quit can't recreate the file
-  after "Delete all Cmdr data". ❌ It never creates the data dir either.
+- **The writer checks `data_wipe::has_wiped` (handed to `init`) before every write**, so a line recorded at quit can't
+  recreate the file after "Delete all Cmdr data". ❌ It never creates the data dir either.
 - **Turning off writes one last "turned off" line**; turning on writes "turned on" first. A policy requiring the log
   overrides the switch, and its own change is recorded while the log is still on.
 - **Repeating rejections go through `note_*_rejection`, ❌ never `record` per request**: one "started", then one
