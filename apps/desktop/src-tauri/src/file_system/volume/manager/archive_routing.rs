@@ -445,6 +445,10 @@ impl VolumeManager {
         // registration, and it and the arming run on the blocking pool, ❌ never
         // the caller's thread (an executor, under `resolve`): on a hung share
         // either can wait for minutes.
+        //
+        // The id is the registry's own key. A drive that left since the caller looked it up
+        // has none, so no watch starts: the archive's coverage stays `None`, and nothing
+        // trusts its listing unread.
         if self.register_if_absent(&archive_id, archive.clone())
             && parent_is_local
             && crate::file_system::watcher::app_handle_present()
