@@ -1,5 +1,5 @@
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed, Ordering::SeqCst};
+use std::sync::{Barrier, Mutex};
 
 use super::{Backing, ReadFault, RemovedView, Swap, ViewMemory, ViewTable, ZEROS_PER_FAULT};
 
@@ -173,6 +173,104 @@ fn a_removed_view_is_nobodys_and_its_slot_serves_the_next_one() {
         !table.recover(START, ReadFault::NoAccess, &memory),
         "the new view has its file, whatever became of the old one"
     );
+}
+
+/// Zeros are memory like any other: Windows can write them to the paging file, and fail to read them
+/// back. Running that read again forever would hang the app where it used to crash.
+#[test]
+fn zeros_that_cant_be_read_back_end_in_the_crash_rather_than_in_a_loop() {
+    let table = table_with_a_view();
+    let memory = NotedMemory::new(Swap::Reserved);
+    assert!(table.recover(START, ReadFault::PageIn, &memory));
+    let tries = (0..1_000_000)
+        .take_while(|_| table.recover(START, ReadFault::PageIn, &memory))
+        .count();
+    assert!(tries < 1_000_000);
+
+    // The next view in the slot starts afresh.
+    table.remove(START).expect("the view is there");
+    assert!(table.add(START, LEN, SECTION));
+    assert!(table.recover(START, ReadFault::PageIn, &memory));
+    assert!(table.recover(START, ReadFault::PageIn, &memory));
+}
+
+/// Two views' memory, which notes a handler that touches either while its owner has it back.
+#[derive(Default)]
+struct OwnedMemory {
+    // Relaxed throughout: the order has to come from the table.
+    mapped: [AtomicBool; 2],
+    touched_after_unmap: AtomicBool,
+}
+
+impl OwnedMemory {
+    fn touch(&self, start: usize) {
+        for _ in 0..3 {
+            if !self.mapped[start / START - 1].load(Relaxed) {
+                self.touched_after_unmap.store(true, Relaxed);
+            }
+            std::thread::yield_now();
+        }
+    }
+}
+
+impl ViewMemory for OwnedMemory {
+    fn swap_file_for_reservation(&self, start: usize, _len: usize) -> Swap {
+        self.touch(start);
+        Swap::Reserved
+    }
+
+    fn commit_zeros(&self, start: usize, _len: usize) -> bool {
+        self.touch(start);
+        true
+    }
+
+    fn announce_zeros(&self) {}
+
+    fn yield_now(&self) {
+        std::thread::yield_now();
+    }
+}
+
+/// Stray reads against a view that goes away meanwhile, on whatever CPU runs the suite: ARM64 on a
+/// Mac, whose looser memory order is the one to worry about. Every thread's work is counted, and the
+/// waits between rounds block, so a busy machine makes this slower and nothing else.
+#[test]
+fn no_handler_touches_a_view_its_owner_has_back() {
+    const ROUNDS: usize = if cfg!(miri) { 20 } else { 500 };
+    const READERS: usize = 3;
+    let table: ViewTable<2> = ViewTable::new();
+    let memory = OwnedMemory::default();
+    let round_edge = Barrier::new(READERS + 1);
+    let answered = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..READERS {
+            scope.spawn(|| {
+                for round in 0..ROUNDS {
+                    round_edge.wait();
+                    for turn in 0..10 {
+                        let fault = [ReadFault::PageIn, ReadFault::NoAccess][turn % 2];
+                        if table.recover(START * (1 + round % 2), fault, &memory) {
+                            answered.fetch_add(1, Relaxed);
+                        }
+                    }
+                    round_edge.wait();
+                }
+            });
+        }
+        for round in 0..ROUNDS {
+            let view = round % 2;
+            memory.mapped[view].store(true, Relaxed);
+            assert!(table.add(START * (1 + view), LEN, SECTION));
+            round_edge.wait();
+            std::thread::yield_now();
+            let removed = table.remove(START * (1 + view));
+            memory.mapped[view].store(false, Relaxed);
+            round_edge.wait();
+            assert!(removed.is_some());
+        }
+    });
+    assert!(answered.load(Relaxed) > 0, "the readers met a live view");
+    assert!(!memory.touched_after_unmap.load(Relaxed));
 }
 
 /// A swap that stops half-way until told, to look at the table from other threads meanwhile.

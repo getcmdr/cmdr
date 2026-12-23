@@ -13,6 +13,11 @@ use std::sync::atomic::{AtomicU8, AtomicU32, AtomicUsize, Ordering::SeqCst};
 /// pack costs 128 faults rather than 2,048.
 pub(in crate::mapped_file_faults) const ZEROS_PER_FAULT: usize = 64 * 1024;
 
+/// How many page-ins may fail in a view that's zeros already. Each thread whose page-in failed just
+/// before the swap ended brings one. More means the zeros themselves can't be read back (Windows can
+/// write them to a paging file that then fails), and running that read again would never end.
+const LATE_PAGE_INS: u32 = 4_096;
+
 /// What the CPU reported about a read that faulted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::mapped_file_faults) enum ReadFault {
@@ -80,9 +85,10 @@ const LIVE: u8 = 2;
 struct Slot {
     stage: AtomicU8,
     /// Handlers looking at this slot. While it's above zero, a live slot's fields don't change
-    /// (but for `backing`, which only a pinned handler moves).
+    /// (but for `backing` and `late_page_ins`, which only a pinned handler moves).
     pins: AtomicU32,
     backing: AtomicU8,
+    late_page_ins: AtomicU32,
     start: AtomicUsize,
     len: AtomicUsize,
     section: AtomicUsize,
@@ -94,6 +100,7 @@ impl Slot {
             stage: AtomicU8::new(FREE),
             pins: AtomicU32::new(0),
             backing: AtomicU8::new(Backing::File as u8),
+            late_page_ins: AtomicU32::new(0),
             start: AtomicUsize::new(0),
             len: AtomicUsize::new(0),
             section: AtomicUsize::new(0),
@@ -143,6 +150,7 @@ impl<const N: usize> ViewTable<N> {
             return false;
         };
         slot.backing.store(Backing::File as u8, SeqCst);
+        slot.late_page_ins.store(0, SeqCst);
         slot.start.store(start, SeqCst);
         slot.len.store(len, SeqCst);
         slot.section.store(section, SeqCst);
@@ -219,6 +227,9 @@ fn recover_in(slot: &Slot, address: usize, fault: ReadFault, memory: &impl ViewM
         Backing::Swapping => {
             memory.yield_now();
             true
+        }
+        Backing::Zeros if fault == ReadFault::PageIn && slot.late_page_ins.fetch_add(1, SeqCst) >= LATE_PAGE_INS => {
+            false
         }
         Backing::Zeros => {
             memory.announce_zeros();
