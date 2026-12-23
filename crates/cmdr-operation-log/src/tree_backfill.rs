@@ -24,7 +24,7 @@ use std::sync::Arc;
 use rusqlite::Connection;
 
 use crate::OperationLog;
-use crate::store::{OperationLogStoreError, open_read_connection};
+use crate::store::{IS_HISTORY_SQL, OperationLogStoreError, open_read_connection};
 use crate::tree::status::{BackfillProgress, BackfillRegistry, Claim, UnbuiltReason};
 use crate::tree::summary::{
     AGGREGATE_CHUNK, OpTreeContext, RowFacts, TreeDelta, read_facts_after, read_op_tree_context,
@@ -243,7 +243,9 @@ impl TreeBackfill {
         };
         let total: i64 = self
             .conn
-            .prepare_cached("SELECT COUNT(*) FROM operation_items WHERE op_id = ?1")?
+            .prepare_cached(&format!(
+                "SELECT COUNT(*) FROM operation_items WHERE op_id = ?1 AND {IS_HISTORY_SQL}"
+            ))?
             .query_row(rusqlite::params![self.op_id], |row| row.get(0))?;
         let progress = BackfillProgress {
             done: 0,

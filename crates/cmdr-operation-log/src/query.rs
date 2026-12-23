@@ -41,8 +41,8 @@ use rusqlite::Connection;
 
 use super::store::fold_name;
 use super::store::{
-    ITEM_COLUMNS, OPERATION_COLUMNS, OperationItemRow, OperationLogStoreError, OperationRow, fill_beside_the_row,
-    join_leaf_text, map_item_row, map_operation_row, resolve_dir,
+    IS_HISTORY_SQL, ITEM_COLUMNS, OPERATION_COLUMNS, OperationItemRow, OperationLogStoreError, OperationRow,
+    fill_beside_the_row, join_leaf_text, map_item_row, map_operation_row, resolve_dir,
 };
 use super::types::{EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason};
 
@@ -281,13 +281,15 @@ pub fn get_operation(
     };
 
     let total_items: u32 = conn.query_row(
-        "SELECT COUNT(*) FROM operation_items WHERE op_id = ?1",
+        &format!("SELECT COUNT(*) FROM operation_items WHERE op_id = ?1 AND {IS_HISTORY_SQL}"),
         rusqlite::params![op_id],
         |row| row.get::<_, i64>(0).map(|n| n as u32),
     )?;
 
-    let item_sql =
-        format!("SELECT {ITEM_COLUMNS} FROM operation_items WHERE op_id = ?1 ORDER BY seq ASC LIMIT ?2 OFFSET ?3");
+    let item_sql = format!(
+        "SELECT {ITEM_COLUMNS} FROM operation_items WHERE op_id = ?1 AND {IS_HISTORY_SQL} \
+         ORDER BY seq ASC LIMIT ?2 OFFSET ?3"
+    );
     let rows = {
         let mut stmt = conn.prepare_cached(&item_sql)?;
         let mut q = stmt.query(rusqlite::params![op_id, item_limit, item_offset])?;
@@ -349,6 +351,7 @@ fn build_search_query(
     // Name predicate on the joined items (only present when a name filter is set).
     let joins_items = filters.name.is_some();
     if let Some(name) = &filters.name {
+        where_clauses.push(format!("i.{IS_HISTORY_SQL}"));
         let folded = fold_name(&name.text);
         match name.match_kind {
             NameMatch::Exact => {

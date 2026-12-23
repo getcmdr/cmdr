@@ -239,12 +239,23 @@ token_enum! {
         Failed => "failed",
         RolledBack => "rolled_back",
         // Recorded before the item's metadata write, and nothing said since whether it landed: a
-        // crash, or a volume that left in the middle of it. Never something that happened, and it
-        // can't cross a wire.
+        // crash, or a volume that left in the middle of it. Never something that happened, so every
+        // read but the undo's leaves it out (`ItemOutcome::is_history`), and it can't cross a wire.
         // `DETAILS.md` § "A metadata write is recorded before it happens".
         #[serde(skip)]
         #[specta(skip)]
         Pending => "pending",
+    }
+}
+
+impl ItemOutcome {
+    /// Whether a row with this outcome says what became of its item, so a person or an agent may
+    /// see it.
+    pub(crate) fn is_history(self) -> bool {
+        match self {
+            Self::Done | Self::Skipped | Self::Failed | Self::RolledBack => true,
+            Self::Pending => false,
+        }
     }
 }
 

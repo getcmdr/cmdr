@@ -59,9 +59,10 @@ impl SummaryBatch {
         self.context.is_some_and(|c| c.built) && !self.broken
     }
 
-    /// Count a row that just inserted.
+    /// Count a row that just inserted, or that a pending one just became. A pending row itself
+    /// counts for nothing.
     pub(super) fn add_inserted(&mut self, facts: &RowFacts) {
-        if !self.maintains() {
+        if !self.maintains() || !facts.outcome.is_history() {
             return;
         }
         if facts.entry_type == EntryType::Dir && facts.self_dir_id.is_none() {
@@ -92,6 +93,9 @@ impl SummaryBatch {
 
     /// Move a row from its old outcome to its new one.
     pub(super) fn add_change(&mut self, before: &RowFacts, after: &RowFacts) {
+        if !before.outcome.is_history() {
+            return self.add_inserted(after);
+        }
         if let (true, Some(context)) = (self.maintains(), self.context) {
             self.delta.add_row(context.kind, context.axis, before, -1);
             self.delta.add_row(context.kind, context.axis, after, 1);
