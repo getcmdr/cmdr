@@ -24,10 +24,11 @@ workspace = true
 #    hashers) from `#[cfg(test)]`-only to `pub`, so the APP's SMB suites — the
 #    ones that drive the transfer pipeline and belong on that side of the seam —
 #    share one set of fixtures with this crate's own instead of growing a second,
-#    drifting copy. `blake3` comes along for the hashers.
+#    drifting copy. `blake3` comes along for the hashers, and tokio's `io-util` for
+#    the in-memory server (`volume/testing/memory_server.rs`).
 #
 # Never enable in a production build.
-testing = ["smb2/testing", "dep:blake3"]
+testing = ["smb2/testing", "dep:blake3", "tokio/io-util"]
 
 [dependencies]
 # The `Volume` trait, every type it exchanges, and the host seams this backend
