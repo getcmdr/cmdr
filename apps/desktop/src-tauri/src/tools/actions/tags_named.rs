@@ -62,6 +62,9 @@ pub(super) async fn execute_named<R: Runtime>(
     let operation_id = written
         .journal_off_thread(ctx.caller.initiator(), applied.is_ok())
         .await;
+    if let Some(operation_id) = &operation_id {
+        crate::tools::hosted::operation_credit::credit_to_caller(ctx, operation_id);
+    }
     let outcome = applied?;
     super::refresh_listing_tags(&state, outcome.updates);
     let _ = super::super::flush_pane_state(app, &pane).await;
@@ -132,6 +135,10 @@ pub(super) async fn execute_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx
         .start_tag_rename(events, volume_id, config, ctx.caller.initiator())
         .await
         .map_err(|e| ToolError::internal(format!("Couldn't start the rename: {e:?}")))?;
+    crate::tools::hosted::operation_credit::credit_to_caller(
+        ctx,
+        &cmdr_operation_log::types::OperationId::from_wire(&started.operation_id),
+    );
     Ok(json!(format!(
         "OK: Renaming the tag in the {pane} pane's folder. operationId: {} (await operation_complete for the outcome; operations_rollback undoes it).",
         started.operation_id
