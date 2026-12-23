@@ -186,7 +186,7 @@ export function lastName(path: string, flavor: PathFlavor = hostPathFlavor()): s
  *
  * Why cut, not fold: the OS reads `b/..` as the parent of `b`'s link TARGET, so a lexical fold can
  * name another folder; only a volume answers a `..`, and the backend refuses one in a pane's path
- * (`commands/wire_path.rs`). The folder the `..` climbed out of is a real place every spelling agrees on.
+ * (`src-tauri/src/wire_path.rs`). The folder the `..` climbed out of is a real place every spelling agrees on.
  */
 export function beforeFirstDotDot(path: string, flavor: PathFlavor = hostPathFlavor()): string {
   const names = path.split('/')

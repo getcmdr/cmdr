@@ -199,7 +199,7 @@ pub(crate) async fn launch_default_app(path: String, deadline: Duration) -> Resu
 fn shell_paths_of(path: &str) -> Result<ShellLaunchPaths, OpenPathError> {
     use cmdr_fs::app_path::NativeRefusal;
 
-    let app_path = crate::commands::wire_path::app_path(path)
+    let app_path = crate::wire_path::app_path(path)
         .ok()
         .flatten()
         .ok_or(OpenPathError::NotOnThisMac)?;

@@ -571,7 +571,11 @@ of `file_system/{write_ops,volume_copy,attributes}.rs`, `rename.rs`, and `operat
 
 ### Sent paths
 
-A path the frontend sends is read as an app path at the command edge, `wire_path.rs`, through
+Two files hold it. `../wire_path.rs` only turns the text into a path (`app_path`, `native`, `local`, `start_path`,
+`on_volume`) and asks no volume, so modules below the command edge read through it too. `wire_path.rs` here re-exports
+it for the commands and adds the readings that ask a volume (`routes_over_its_parent`, the destination box's).
+
+A path the frontend sends is read as an app path at the command edge, through
 `AppPathBuf::from_wire` (its canonical form, trailing dots and spaces, and case: `crates/cmdr-fs/DETAILS.md` § "App
 paths"). Why each rule, so it can't change which file a path names, or changes it toward the safe answer:
 

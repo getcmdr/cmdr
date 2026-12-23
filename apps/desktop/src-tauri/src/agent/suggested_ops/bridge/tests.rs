@@ -462,7 +462,7 @@ async fn one_present_file_leaves_something_to_run() {
 }
 
 /// #1524's item-4 twin: preflight stats the path the review's live facts stat, the stored text
-/// decoded through the app path (`wire_path::read_on_volume`, then crossed at `to_native`), ❌
+/// decoded through the app path (`app_text::read_on_volume`, then crossed at `to_native`), ❌
 /// never the text as a `PathBuf`. The cases are where the two could part: a name holding an
 /// escape-range code point (stored as its escapes, which only the crossing decodes), and a
 /// trailing `/`, which the app path drops and a stat of a file refuses.
@@ -476,8 +476,8 @@ async fn preflight_stats_the_path_the_live_facts_stat() {
     let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
 
     for stored in [stored_text(&file), format!("{}/", stored_text(&file))] {
-        let live = crate::commands::wire_path::read_on_volume(&stored).expect("the live facts' app path");
-        let typed = crate::commands::wire_path::start_paths([stored.as_str()]).expect("the start's app path");
+        let live = app_path::app_text::read_on_volume(&stored).expect("the live facts' app path");
+        let typed = crate::wire_path::start_paths([stored.as_str()]).expect("the start's app path");
 
         let preflight = super::capture_expected_sources(&volume, &typed).await;
         // What preflight stats: the start path, crossed at `to_native` (`read_local_at`).
@@ -920,13 +920,12 @@ async fn a_rename_the_review_started_settles_its_group_and_its_thread_line() {
     )
     .expect("preflight");
     let ops = page_ops(&conn, group_id, 10, 0).expect("ops");
-    let typed =
-        crate::commands::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())).expect("app paths");
+    let typed = crate::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())).expect("app paths");
     let volume = crate::file_system::volume::manager::get_volume_manager()
         .get("root")
         .expect("root volume");
     let expected = super::capture_expected_sources(volume.as_ref(), &typed).await.expected;
-    let parent = crate::commands::wire_path::start_path(&parent).expect("the parent's app path");
+    let parent = crate::wire_path::start_path(&parent).expect("the parent's app path");
     let rows = super::rename_rows(&parent, &ops, &typed, &expected).expect("rows");
     let ClaimOutcome::Claimed(claimed) = crate::agent::suggested_ops::approve(&conn, group_id, 200).expect("approve")
     else {

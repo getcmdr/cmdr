@@ -557,7 +557,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
             }
             // No `..` reaches here: the dispatch's path door (`tools/agent_path.rs`) answered
             // it as the volume does, so the pane never stands on a path holding one (rows
-            // under it would refuse every delete as a sender bug, `commands/wire_path.rs`).
+            // under it would refuse every delete as a sender bug, `wire_path.rs`).
 
             // Virtual paths (mtp://, smb://) skip the local check; local paths are
             // probed on the blocking pool under a timeout.

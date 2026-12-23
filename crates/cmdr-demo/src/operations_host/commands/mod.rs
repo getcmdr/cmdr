@@ -26,7 +26,7 @@ impl DemoOperations {
     /// `invoke::demo_path`: POSIX on every host, as the demo's volume is (`from_wire` reads only
     /// drives on a Windows test host); a trailing `/` goes, a `..` is refused. Text the page
     /// can't have sent (relative, empty, a `..`) is refused as the desktop refuses it: the
-    /// generic I/O failure, its details naming the path (`commands/wire_path.rs`).
+    /// generic I/O failure, its details naming the path (the app's `wire_path.rs`).
     fn wire_path(&self, text: &str) -> Result<AppPathBuf, cmdr_operations::WriteOperationError> {
         let expanded = self.expand_home(text);
         crate::invoke::demo_path(&expanded).map_err(|why| cmdr_operations::WriteOperationError::IoError {
