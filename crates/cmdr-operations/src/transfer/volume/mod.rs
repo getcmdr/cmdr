@@ -235,6 +235,11 @@ mod dest_precheck_failure_tests;
 #[cfg(test)]
 mod failure_side_tests;
 
+/// A name copied or moved between volumes that spell names differently lands as itself, or is
+/// refused.
+#[cfg(test)]
+mod cross_alphabet_names_tests;
+
 /// A name the destination refuses asks Skip / Skip all / Stop per item.
 #[cfg(test)]
 mod refused_name_tests;

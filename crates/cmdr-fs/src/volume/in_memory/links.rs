@@ -134,6 +134,7 @@ impl InMemoryVolume {
         normalized: AppPathBuf,
         target: &Path,
     ) -> Result<(), crate::volume::VolumeError> {
+        self.refuse_foreign_names(&normalized)?;
         let metadata = FileEntry {
             size: Some(0),
             modified_at: Some(self.now_secs()),

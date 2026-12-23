@@ -50,8 +50,8 @@ pub use edit::{edited_address, edited_spelling};
 pub(crate) use escape::literal as literal_in;
 pub use escape::literal as typed_spelling;
 pub use escape::{
-    EscapeRefusal, Namer, canonical_name, escape_bytes, escape_units, is_escape, native_name_length, shown_name,
-    unescape_bytes, unescape_units,
+    EscapeRefusal, Namer, canonical_name, escape_bytes, escape_units, is_escape, native_name_length, respelled_text,
+    shown_name, unescape_bytes, unescape_units,
 };
 pub use listed_folder::ListedFolder;
 pub use native::{NativeRefusal, NotPlainSafe};
@@ -781,5 +781,7 @@ mod double_slash_test;
 mod edit_test;
 #[cfg(test)]
 mod lenient_test;
+#[cfg(test)]
+mod respell_test;
 #[cfg(test)]
 mod tests;

@@ -1160,6 +1160,11 @@ because the resolver is handed the entry's own path, an Overwrite's safe-replace
   (`../../look_alike.rs::look_alike_in`): never for an ASCII name (one form) and never on a volume whose own lookups
   match any form (`Volume::matches_names_in_any_unicode_form`: `LocalPosixVolume` on macOS, since APFS resolves both).
   So an ordinary copy pays nothing, and an accented one onto a share pays one listing of the parent per miss.
+- **A name is asked about in the destination's own alphabet** (#1244): `where_it_lands` respells it first
+  (`ListedName::respelled_for`, by `Volume::namer`), so the probe, the index lookup, and the landing all name the entry
+  a destination of the other kind would list. Why there: a name respelled only as it lands would be asked about under a
+  spelling nothing holds, hear "free", and meet the user's file at the landing. A name that isn't text stays as listed
+  and the destination refuses it, asked per item. `crates/cmdr-fs/DETAILS.md` § "App paths" has the rule.
 - **Ambiguity is refused, never guessed.** Two look-alikes and a source spelled like neither is
   `VolumeError::AmbiguousName`, which a transfer maps to `WriteOperationError::DestinationExists` (the truth, with no
   Retry that would ask again). A device's same-named siblings (`VolumeError::DuplicateName`, MTP) map the same way.

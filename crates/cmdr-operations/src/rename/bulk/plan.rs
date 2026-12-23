@@ -43,7 +43,7 @@ fn spelled_new(volume: &dyn Volume, path: &AppPath) -> AppPathBuf {
     }
     // Native text re-enters through the native door (`look_alike::spelled_new_path`'s rule),
     // so a literal escape-range character stays literal.
-    cmdr_fs::app_path::AppNameBuf::from_native_text(spelled.as_ref(), cmdr_fs::app_path::Namer::HOST)
+    cmdr_fs::app_path::AppNameBuf::from_native_text(spelled.as_ref(), volume.namer())
         .ok()
         .and_then(|name| crate::wire_paths::named_child(folder, &name).ok())
         .unwrap_or_else(|| path.to_owned())

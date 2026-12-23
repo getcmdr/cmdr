@@ -14,6 +14,11 @@
 //! - **Only a free name gets respelled** ([`Volume::spell_new_name`]): an entry
 //!   that exists is only ever addressed by its stored bytes.
 //!
+//! - **Every name is asked about in the destination's own alphabet**
+//!   (`AppName::respelled_for`): a name holding an escape-range code point as text
+//!   is spelled one way by a byte-named volume and another by a UTF-16 one. A name
+//!   that isn't text keeps its escapes, and the destination refuses it.
+//!
 //! A listed name joins its folder as a typed app path ([`ListedName`], the
 //! app path's own join, in the leaf `listed_name.rs` beside the walk's
 //! crossings back to `std::path`). `DETAILS.md` § "Look-alike names and
@@ -222,6 +227,9 @@ pub(super) async fn where_it_lands(
     folder: DestFolder<'_>,
     new_name: NewName,
 ) -> Result<Landing, VolumeError> {
+    // The destination's own alphabet, before anything is asked or joined: a name both sides
+    // hold as text is one name, however each spells it (#1244).
+    let name = &name.respelled_for(dest_volume.namer());
     let under = ListedFolder::new(dest_dir);
     let asked = join_under(&under, &name.app)?;
     let free = |asked: AppPathBuf| -> Result<Landing, VolumeError> {

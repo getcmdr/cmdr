@@ -175,13 +175,16 @@ fn an_inner_path_with_no_text_names_no_entry() {
     let raw = inner(&AppPathBuf::from_native_posix(b"/dir/caf\xE9", PathFlavor::Posix).expect("a native path"));
     assert_eq!(normalize_inner_path(&raw), None);
     assert_eq!(join_inner_path(&raw, "new.txt"), None);
-    let literal = AppNameBuf::from_native_text("x\u{10FEE9}", Namer::HOST).expect("one name");
-    let literal = inner(&cmdr_fs::app_path!("/dir").join(&literal).expect("joins"));
-    assert_eq!(normalize_inner_path(&literal).as_deref(), Some("dir/x\u{10FEE9}"));
-    assert_eq!(
-        join_inner_path(&literal, "new.txt").as_deref(),
-        Some("dir/x\u{10FEE9}/new.txt")
-    );
+    // Off a server, a disk, or a share, whichever alphabet it spells the name in (#1244).
+    for namer in [Namer::Bytes, Namer::Units] {
+        let literal = AppNameBuf::from_native_text("x\u{10FEE9}", namer).expect("one name");
+        let literal = inner(&cmdr_fs::app_path!("/dir").join(&literal).expect("joins"));
+        assert_eq!(normalize_inner_path(&literal).as_deref(), Some("dir/x\u{10FEE9}"));
+        assert_eq!(
+            join_inner_path(&literal, "new.txt").as_deref(),
+            Some("dir/x\u{10FEE9}/new.txt")
+        );
+    }
     let empty = RelativeAppPath::new("").expect("the archive's root");
     assert_eq!(join_inner_path(empty, "new.txt").as_deref(), Some("new.txt"));
 }

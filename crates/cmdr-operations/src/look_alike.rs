@@ -11,7 +11,7 @@
 //! `Report` and `report` read as two names, and a case-sensitive destination
 //! keeps both on purpose. `DETAILS.md` § "Look-alike names".
 
-use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, Namer, PathArithmetic};
+use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, PathArithmetic};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
@@ -165,7 +165,8 @@ pub(crate) async fn place_new_entry(
 /// a spelling with no typed join keeps `path` as it was.
 ///
 /// ❗ The name is native text here (`folder_and_name`), so a respelled one re-enters through
-/// the native door (`AppNameBuf::from_native_text`, in `spelled_new_path_at`), ❌ never a listed name's: read as app
+/// the native door in the volume's own alphabet (`AppNameBuf::from_native_text`, in
+/// `spelled_new_path_at`), ❌ never a listed name's: read as app
 /// spelling, a name a person typed with a literal escape-range character (`x\u{10FEE9}`)
 /// became the live escape of another byte (`x\xE9`). A name the volume keeps as is is
 /// `path` itself.
@@ -181,7 +182,7 @@ pub(crate) fn spelled_new_path_at(volume: &dyn Volume, path: &AppPath) -> Option
     if spelled == name {
         return None;
     }
-    let spelled = AppNameBuf::from_native_text(spelled.as_ref(), Namer::HOST).ok()?;
+    let spelled = AppNameBuf::from_native_text(spelled.as_ref(), volume.namer()).ok()?;
     crate::wire_paths::named_child(dir, &spelled).ok()
 }
 

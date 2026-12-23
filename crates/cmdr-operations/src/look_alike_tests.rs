@@ -254,3 +254,25 @@ fn a_look_alike_clash_compares_whole_backslash_names() {
         Path::new("/dst/y\\a.txt")
     ));
 }
+
+/// A new name goes back in the alphabet of the volume it's on, ❌ never the host's: a share
+/// spells a literal escape-range character in UTF-16 units and a server in bytes, whatever
+/// this computer's own disk does (#1244).
+#[test]
+fn a_new_name_keeps_the_volumes_own_alphabet() {
+    use cmdr_fs::volume::BackendKind;
+    for kind in [BackendKind::Smb, BackendKind::Sftp] {
+        let volume = InMemoryVolume::new("v")
+            .with_backend_kind(kind)
+            .with_composed_new_names();
+        let named = |text: &str| {
+            let name = AppNameBuf::from_native_text(text, kind.namer()).expect("a plain name");
+            app_path!("/dir").join(&name).expect("joins")
+        };
+        assert_eq!(
+            spelled_new_path(&volume, &named("cafe\u{301}\u{10FEE9}")),
+            named("caf\u{e9}\u{10FEE9}"),
+            "{kind:?}"
+        );
+    }
+}

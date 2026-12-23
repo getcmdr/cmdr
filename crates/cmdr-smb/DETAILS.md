@@ -1702,9 +1702,9 @@ a `C:` name as a drive, so a share path went to the wrong place there. What each
   "Path not found: Z://Z:/"). `to_display_path` joins with one `/` after a root that ends in its own.
 - `to_smb_path` reads an app path through SMB's own alphabet (`smb_spelling_of`, UTF-16 units) and `app_path_of` builds
   names through its inverse (`app_name_of`), `crates/cmdr-fs/DETAILS.md` § "App paths" (#1310): a name listed with an
-  escape-range code point or an unpaired surrogate reaches the server as listed, and a byte escape (a Linux name joined
-  onto a share) is `NotFound`. `smb_path_of` takes LISTED text (the scan's re-list of a row's display path passes that
-  straight in).
+  escape-range code point or an unpaired surrogate reaches the server as listed, and a byte escape (a Linux name that
+  isn't UTF-8 joined onto a share) is `NotFound`. `smb_path_of` takes LISTED text (the scan's re-list of a row's display
+  path passes that straight in).
 - A listing row's `path` keeps `to_display_path`'s text (the mount root as the OS spells it), so panes see the same
   bytes as before. The listing-cache patches are typed: `display_path_for` / `app_path_of` join the share path's names
   onto the mount root by the app path's own join (empty and `.` names drop, a `..` is no patch), the name is the row's

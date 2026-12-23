@@ -320,6 +320,8 @@ impl Volume for InMemoryVolume {
 
                 let normalized = self.normalize(path).into_owned();
 
+                self.refuse_foreign_names(&normalized)?;
+
                 // Mirror `std::fs::create_dir`: error on an existing entry rather
                 // than overwriting it. This is what lets the folder-merge walker use
                 // `AlreadyExists` as the "this level pre-existed, merge into it"
@@ -595,6 +597,7 @@ impl Volume for InMemoryVolume {
 
                 let from_normalized = self.normalize(from).into_owned();
                 let to_normalized = self.normalize(to).into_owned();
+                self.refuse_foreign_names(&to_normalized)?;
 
                 if !force && from_normalized != to_normalized && entries.contains_key(&to_normalized) {
                     return Err(VolumeError::AlreadyExists(shown(&to_normalized)));

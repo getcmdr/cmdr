@@ -55,6 +55,34 @@ async fn a_conflict_scan_refuses_only_the_source_name_that_is_not_one_plain_name
     assert_eq!(found, expected, "{conflicts:?}");
 }
 
+/// A source name off a volume of the other alphabet (a share's on macOS and Linux, a server's
+/// on Windows) that this disk holds as the same text is a conflict, reported under the name it
+/// was asked by (#1244).
+#[tokio::test]
+async fn a_conflict_scan_finds_a_name_the_source_spells_in_the_other_alphabet() {
+    use cmdr_fs::app_path::{AppNameBuf, Namer};
+    let dir = AppTestDir::new("names_other_alphabet");
+    let text = "x\u{10FEE9}.txt";
+    std::fs::write(dir.native().join(text), b"x").expect("the disk holds the name");
+    let volume = volume_at(&dir);
+    for namer in [Namer::Bytes, Namer::Units] {
+        let asked = AppNameBuf::from_native_text(text, namer).expect("a plain name");
+        let asked = asked.wire().into_owned();
+        let items = [SourceItemInfo {
+            name: asked.clone(),
+            size: 1,
+            modified: None,
+            is_directory: false,
+        }];
+        let conflicts = volume
+            .scan_for_conflicts(&items, volume.root())
+            .await
+            .expect("the scan");
+        let found: Vec<&str> = conflicts.iter().map(|c| c.source_path.as_str()).collect();
+        assert_eq!(found, [asked.as_str()], "{namer:?}");
+    }
+}
+
 /// Names the app path spells with an escape: a Linux name that isn't UTF-8, and on macOS (whose
 /// APFS refuses one) a name holding a literal escape-range code point, the same row shape there.
 /// Every row the volume hands back for such a name is its escaped app spelling, so a pane holds

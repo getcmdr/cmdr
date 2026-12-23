@@ -365,6 +365,30 @@ impl super::AppName {
     pub fn native_text_in(&self, namer: Namer) -> Option<Cow<'_, str>> {
         escape::native_text_in(self.spelling(), namer)
     }
+
+    /// This name as a volume naming things in `to`'s units spells it: what a copy to another
+    /// kind of volume names its new entry, and what it asks the destination about. A name
+    /// holding an escape-range code point as text crosses into `to`'s alphabet; a name that
+    /// isn't Unicode text stays as it is, and the destination refuses it typed. Borrowed for
+    /// nearly every name. [`respelled_text`](super::respelled_text) has the rule.
+    pub fn respelled_for(&self, to: Namer) -> Cow<'_, super::AppName> {
+        match escape::respelled_text(self.spelling(), to) {
+            Cow::Borrowed(_) => Cow::Borrowed(self),
+            Cow::Owned(text) => Cow::Owned(super::AppNameBuf(text)),
+        }
+    }
+}
+
+impl super::RelativeAppPath {
+    /// [`super::AppName::respelled_for`], name by name, so one name that isn't text doesn't
+    /// hold back the others.
+    pub fn respelled_for(&self, to: Namer) -> Cow<'_, super::RelativeAppPath> {
+        if !escape::has_escape(self.spelling()) {
+            return Cow::Borrowed(self);
+        }
+        let names: Vec<_> = self.names().map(|name| escape::respelled_text(name, to)).collect();
+        Cow::Owned(super::RelativeAppPathBuf(names.join("/")))
+    }
 }
 
 impl AppPath {

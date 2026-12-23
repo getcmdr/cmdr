@@ -80,10 +80,10 @@ impl AppName {
     }
 
     /// The text this name spells natively, what an extension or a name rule reads: the
-    /// name itself when it holds no escape (nearly every name), its native bytes when those
-    /// are UTF-8 (a literal escape-range code point a row spelled), else `None` (a
-    /// Linux name that isn't UTF-8, a Windows unpaired surrogate), as a `std::path` name's
-    /// `to_str` had none.
+    /// name itself when it holds no escape (nearly every name), its escapes decoded when they
+    /// spell text in the alphabet they use (a literal escape-range code point a row spelled,
+    /// off a byte-named or a unit-named volume), else `None` (a Linux name that isn't UTF-8,
+    /// a Windows unpaired surrogate), as a `std::path` name's `to_str` had none.
     pub fn native_text(&self) -> Option<Cow<'_, str>> {
         native_text_of(self.spelling())
     }
@@ -92,11 +92,9 @@ impl AppName {
 /// [`AppName::native_text`] over one name's own spelling, for this crate's splits that scan
 /// a path's text name by name (`archive_format`).
 pub(crate) fn native_text_of(spelling: &str) -> Option<Cow<'_, str>> {
-    if !spelling.chars().any(super::is_escape) {
-        return Some(Cow::Borrowed(spelling));
-    }
-    let bytes = super::unescape_bytes(spelling).ok()?;
-    String::from_utf8(bytes.into_owned()).ok().map(Cow::Owned)
+    // Each alphabet refuses the other's escapes, so at most one of them answers.
+    let in_alphabet = |namer| super::escape::native_text_in(spelling, namer);
+    in_alphabet(super::Namer::Bytes).or_else(|| in_alphabet(super::Namer::Units))
 }
 
 /// `PartialEq` between a typed value and text, both ways, by the typed value's wire text.

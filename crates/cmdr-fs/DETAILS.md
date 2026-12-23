@@ -263,6 +263,17 @@ the decisions it rests on, and how it's kept that way (§ "Keeping it that way")
   root holding an escape-range code point (a configured bucket, key id, or server folder) is refused at connect. Pinned
   by `src/app_path/backend_alphabet_test.rs`, `remote_paths_test`'s
   `a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door`, and a cell per backend.
+- **A name crosses to another kind of volume through `respelled_for(namer)`** (#1244, Decision/Why): a name holding an
+  escape-range code point as TEXT is one both alphabets can hold, but each escapes it its own way, so under its source's
+  spelling the destination refused a name it could store. `AppName::respelled_for` (`respelled_text` for text,
+  `RelativeAppPath::respelled_for` name by name) decodes it and escapes it again for the destination. A name that isn't
+  text (a raw byte, an unpaired surrogate) keeps its foreign escapes, so the crossing still refuses it typed. It takes
+  no source namer: canonical escapes are all of one alphabet, which IS the source's, so a caller can't pass the wrong
+  one. Both steps are injective, so two names never become one. Rejected: respelling inside each backend's own path
+  translation, which would give one server name two app spellings, and two rows. ❗ Comparing names from two volumes
+  needs one alphabet too: `scan_walk::conflicts_against` and `cmdr-sync`'s `pair_names` respell both sides into bytes
+  first. Pinned over generated names by `src/app_path/respell_test.rs`, and end to end for every pair of backend kinds
+  by `crates/cmdr-operations/src/transfer/volume/cross_alphabet_names_tests.rs`.
 - **A path written out as TEXT is `to_text`, read back with `from_text`** (#1524, Gotcha/Why): with escapes live
   (`ESCAPES_LIVE`) both are the value's own spelling and every name round-trips, any bytes included. The pair stays the
   named way text leaves and comes back (`as_str` / `into_string` are banned exits): while escapes were off, every door
