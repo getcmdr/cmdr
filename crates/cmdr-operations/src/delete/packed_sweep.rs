@@ -29,12 +29,13 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::metadata::UserFlags;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::journal::OriginalsGone;
 use super::super::packed_attributes::Answers;
-use super::super::packed_originals::{PackedOriginals, Verdict, judge_file, local_file};
+use super::super::packed_originals::{PackedOriginals, Verdict, judge_file, local_file, missed_listed_flags};
 use super::super::sidecar_pairs::{Rows, items_first};
 use super::super::state::WriteOperationState;
 use super::super::transfer::left_in_source::LeftInSource;
@@ -391,6 +392,16 @@ impl Sweep<'_> {
     /// Sweeps a folder the compress walked, deepest folders first. The folders
     /// it's inside live on the heap, ❌ never in nested futures (#1541).
     async fn sweep_folder(&self, folder: &AppPath, stayed: &mut Stayed) -> Result<(), SweepStop> {
+        // Its flags, which a nested folder's row in its parent's listing says. A local one's are
+        // read right before it goes.
+        let top_row = match local_file(&**self.volume, folder) {
+            Some(_) => None,
+            None => match self.volume.get_metadata(folder).await {
+                Ok(row) => Some(row),
+                Err(VolumeError::NotFound(_)) => return Ok(()),
+                Err(error) => return Err(SweepStop::at(folder, error)),
+            },
+        };
         let mut inside: Vec<Level> = Vec::new();
         inside.extend(self.open(folder.to_owned(), stayed).await?);
         while let Some(level) = inside.last_mut() {
@@ -427,7 +438,12 @@ impl Sweep<'_> {
                 continue;
             }
             let Some(level) = inside.pop() else { break };
-            let stays = level.stays || !self.remove_folder(&level.dir, stayed).await?;
+            let row = match inside.last() {
+                Some(parent) => parent.rows.by_path.get(&level.dir),
+                None => top_row.as_ref(),
+            };
+            let flags = row.map_or(UserFlags::NONE, missed_listed_flags);
+            let stays = level.stays || !self.remove_folder(&level.dir, flags, stayed).await?;
             if let Some(parent) = inside.last_mut() {
                 parent.stays |= stays;
             }
@@ -534,7 +550,9 @@ impl Sweep<'_> {
             let Some(row) = rows.by_path.get(file) else { continue };
             let mut verdict = judge_file(self.state, &**self.volume, self.packed, file, row).await;
             // Deleting it may take its `._name` along. A local file's own look has that one.
-            if verdict == Verdict::Unchanged && local_file(&**self.volume, file).is_none() {
+            if verdict == Verdict::Unchanged && local_file(&**self.volume, file).is_some() {
+                verdict = self.judge_skipped_sidecars(rows.sidecars_of(file)).await?;
+            } else if verdict == Verdict::Unchanged {
                 verdict = self.judge_sidecars(rows.sidecars_of(file)).await?;
                 if verdict == Verdict::Unchanged && !self.is_plain(file, files[index..].iter().chain(later)).await? {
                     verdict = Verdict::NotHeld;
@@ -600,7 +618,13 @@ impl Sweep<'_> {
     /// is seen here, and a WebDAV server deletes a folder with whatever it holds.
     /// ❗ Its `._name` goes along with it, so that one is judged too, and so are the tags and
     /// flags it wears itself: nothing about a folder's dates shows a change of those.
-    async fn remove_folder(&self, dir: &AppPath, stayed: &mut Stayed) -> Result<bool, SweepStop> {
+    /// `listed_flags`: the ones its row said a person would miss, for one that isn't on a local disk.
+    async fn remove_folder(
+        &self,
+        dir: &AppPath,
+        listed_flags: UserFlags,
+        stayed: &mut Stayed,
+    ) -> Result<bool, SweepStop> {
         let sidecar = self.sidecar_beside(dir).await?;
         let verdict = self
             .judge_sidecars(sidecar.iter().map(|(path, row)| (path, row)))
@@ -614,7 +638,7 @@ impl Sweep<'_> {
         let Some(rows) = rows? else {
             return Ok(true);
         };
-        let held = held?;
+        let held = held? && listed_flags.is_empty();
         let mut junk = Vec::new();
         let mut newcomers = 0;
         for (path, entry) in &rows {

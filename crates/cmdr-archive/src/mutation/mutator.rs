@@ -54,14 +54,14 @@ use cmdr_fs::staging::{StagingTemp, temp_sibling_prefix};
 
 pub use super::changeset::{AddEntry, AddSource, Changeset, MutationError};
 pub use super::local_sidecar::{
-    apple_double_is_worth_keeping, archive_holds_xattrs_at, local_file_sidecar, local_folder_sidecar,
-    may_be_worth_keeping, sidecar_holds,
+    apple_double_would_be_missed, archive_holds_xattrs_at, local_file_sidecar, local_folder_sidecar, may_be_missed,
+    sidecar_holds,
 };
 use super::plan::{RetainedPlan, plan_retained};
 pub use super::tail::TailRewrite;
 use super::tail::{self, ZipEnd};
 use crate::apple_double;
-pub use crate::apple_double::{AttributesPrint, FINDER_INFO_XATTR, worth_keeping};
+pub use crate::apple_double::{AttributesPrint, FINDER_INFO_XATTR, would_be_missed};
 
 /// Chunk size for streaming an added file's bytes into the compressor: bounds
 /// peak in-flight memory regardless of the file's size (principle 5 — never

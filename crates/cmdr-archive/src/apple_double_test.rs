@@ -272,3 +272,26 @@ fn a_print_tells_apart_whatever_a_person_would_miss() {
         None
     );
 }
+
+/// Every browser download on a Mac says where it came from. A sidecar still carries that, but it
+/// mustn't keep the original of an archive that has no sidecars.
+#[test]
+fn a_download_record_goes_into_a_sidecar_and_nobody_would_miss_it() {
+    let where_froms = "com.apple.metadata:kMDItemWhereFroms";
+    assert!(worth_keeping(where_froms, b"bplist00"));
+    assert!(!would_be_missed(where_froms, b"bplist00"));
+    assert_eq!(AttributesPrint::of(&[xattr(where_froms, b"bplist00")]), None);
+
+    for missed in [
+        TAGS,
+        "com.apple.metadata:kMDItemFinderComment",
+        RESOURCE_FORK_XATTR,
+        "user.anything",
+        // Comparing two files ignores these. A delete for good doesn't.
+        "com.apple.TextEncoding",
+        "com.dropbox.attributes",
+        "org.example.notes#N",
+    ] {
+        assert!(would_be_missed(missed, b"value"), "{missed}");
+    }
+}

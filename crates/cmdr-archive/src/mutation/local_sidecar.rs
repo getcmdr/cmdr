@@ -10,7 +10,7 @@ use std::path::Path;
 use cmdr_fs::metadata::{self, Xattr, XattrValue};
 use cmdr_fs::os_junk_files::RUNNING_ON_MACOS;
 
-use crate::apple_double::{self, AttributesPrint, FINDER_INFO_XATTR, MAX_SIDECAR_BYTES, worth_keeping};
+use crate::apple_double::{self, AttributesPrint, FINDER_INFO_XATTR, MAX_SIDECAR_BYTES, would_be_missed};
 
 /// The AppleDouble sidecar for the open local file `file`, or `None` when it
 /// carries no xattr worth keeping (David's call: an ordinary zip stays free of
@@ -61,7 +61,7 @@ fn sidecar_value(name: &OsStr, read: io::Result<XattrValue>) -> Option<Vec<u8>> 
 
 /// What the sidecar `bytes` gives back to whoever extracts it: read back, ❌ never taken from
 /// what went in. `None` for one no reader here takes (past the cap) or that holds nothing
-/// worth keeping.
+/// anybody would miss.
 pub fn sidecar_holds(bytes: &[u8]) -> Option<AttributesPrint> {
     if bytes.len() as u64 > MAX_SIDECAR_BYTES {
         return None;
@@ -69,9 +69,9 @@ pub fn sidecar_holds(bytes: &[u8]) -> Option<AttributesPrint> {
     AttributesPrint::of(&apple_double::parse(bytes))
 }
 
-/// Whether everything worth keeping among the xattrs of the local item at `path` is in the
+/// Whether everything a person would miss among the xattrs of the local item at `path` is in the
 /// archive, which holds `held` of it. `false` for any doubt: the item is about to be deleted
-/// for good. One `listxattr` for an item with nothing worth keeping. Blocking.
+/// for good. One `listxattr` for an item with nothing of the kind. Blocking.
 pub fn archive_holds_xattrs_at(path: &Path, held: Option<&AttributesPrint>) -> bool {
     let Ok(names) = metadata::xattr_names_at(path) else {
         return false;
@@ -80,7 +80,7 @@ pub fn archive_holds_xattrs_at(path: &Path, held: Option<&AttributesPrint>) -> b
     let mut room = MAX_SIDECAR_BYTES;
     for name in names {
         let text = name.to_string_lossy();
-        if !may_be_worth_keeping(&text) {
+        if !may_be_missed(&text) {
             continue;
         }
         // Nothing holds it, so only a value that says nothing could still let the item go.
@@ -99,13 +99,13 @@ pub fn archive_holds_xattrs_at(path: &Path, held: Option<&AttributesPrint>) -> b
     AttributesPrint::of(&xattrs).is_none_or(|now| held == Some(&now))
 }
 
-/// Whether an xattr named `name` can be worth keeping an original for, whatever its value.
-pub fn may_be_worth_keeping(name: &str) -> bool {
-    name == apple_double::RESOURCE_FORK_XATTR || worth_keeping(name, &[1])
+/// Whether somebody could miss an xattr named `name`, depending on its value.
+pub fn may_be_missed(name: &str) -> bool {
+    name == apple_double::RESOURCE_FORK_XATTR || would_be_missed(name, &[1])
 }
 
-/// Whether the AppleDouble file `bytes` holds something worth keeping. `true` for bytes that
+/// Whether the AppleDouble file `bytes` holds something a person would miss. `true` for bytes that
 /// aren't one, since nothing says what they are.
-pub fn apple_double_is_worth_keeping(bytes: &[u8]) -> bool {
+pub fn apple_double_would_be_missed(bytes: &[u8]) -> bool {
     apple_double::parse_known(bytes).is_none_or(|xattrs| AttributesPrint::of(&xattrs).is_some())
 }

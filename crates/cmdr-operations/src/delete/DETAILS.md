@@ -265,9 +265,9 @@ originals must still be there". Pinned by `packed_archive_tests.rs`. The TRASH d
 - **Everything else**: the listing row's size, whole-second mtime, and node id where the backend has one. A folder is
   listed again when its rows are over 5 seconds old (ten listing times, for a slow one). Rows are compared with rows and
   a top-level file's stat with its stat, because S3 dates the two differently.
-- **Inside a zip**: a source with an entry whose `__MACOSX` sidecar is worth keeping stays, and the others go. Then the
-  zip itself, right before the edit (`archive_edit/driver.rs`, after a remote one's pull). Its entries change only when
-  it does, and a changed zip can't say which, so all of them stay.
+- **Inside a zip**: a source with an entry whose `__MACOSX` sidecar a person would miss stays, and the others go. Then
+  the zip itself, right before the edit (`archive_edit/driver.rs`, after a remote one's pull). Its entries change only
+  when it does, and a changed zip can't say which, so all of them stay.
 
 **Unproven keeps.** Unlike a move's `SourceStamp`, where a field nobody reports drops out, a file whose date couldn't
 show a save stays: no date (or epoch 0), or one so close to the read that a later save could land on the same tick (10
@@ -275,27 +275,38 @@ seconds on a server or phone, 2 on a local disk with coarse dates, 0.1 with fine
 
 **What the archive doesn't hold keeps its original.** An archive has the contents; tags, comments, a custom icon, and a
 resource fork are in it only as an AppleDouble sidecar, which a 7z, a zip with clutter skipped, and anything packed from
-a server or phone don't get. So right before each delete the item's xattrs are asked again, and what's `worth_keeping`
-(`crates/cmdr-archive/src/apple_double.rs`) must be in the archive, or the item stays (`Verdict::NotHeld`,
-`notHeldCount`). When in doubt, it stays: a listing or value that didn't read, a fork past the sidecar's 16 MiB. A kept
-folder's other files still go. Pinned by `packed_attributes_tests.rs`.
+a server or phone don't get. So right before each delete the item's xattrs are asked again, and whatever
+`would_be_missed` (`crates/cmdr-archive/src/apple_double.rs`) must be in the archive, or the item stays
+(`Verdict::NotHeld`, `notHeldCount`). When in doubt, it stays: a listing or value that didn't read, a fork past the
+sidecar's 16 MiB. A kept folder's other files still go. Pinned by `packed_attributes_tests.rs`.
 
 - **Compared, not flagged**: the zip producer notes a print of each sidecar as it reads BACK (`mutator::sidecar_holds`),
   and the delete prints the live values. So a value the sidecar left out, one it cut short, and tags added to a folder
   while Cmdr asked (no date shows those on APFS) all come out as "not held".
-- **Hidden, Locked, and the other user flags** keep an item too, off the `lstat` the look already takes: no archive has
-  a place for them, and `CarriedMetadata::worth_keeping` counts them as missed. ❌ Not Hidden on a dot file, whose name
-  hides it already: Samba marks every one. A locked file used to stop the whole delete with a "permission denied".
+- **Decision/Why: an ordinary download goes (#2257).** `would_be_missed` is what a sidecar is written for
+  (`worth_keeping`) minus where a file was downloaded (`cmdr_fs::metadata::is_download_record`) and a second last-used
+  date. Every Mac browser writes `kMDItemWhereFroms`, so counting it would keep nearly everything in Downloads. A zip's
+  sidecar still carries it. Anything else stays the original: a text's encoding, a screenshot's marks, a sync app's
+  notes. ❌ Not the longer list comparing two files ignores, which takes names that do say something.
+- **Hidden, Locked, and the other user flags** keep an item too: no archive has a place for them, and
+  `CarriedMetadata::worth_keeping` counts them as missed. Off the `lstat` the look already takes, or off the listed row
+  (`missed_listed_flags`; SMB's DOS attributes), so neither costs a round trip, except one per picked server folder. ❌
+  Not Hidden on a dot file, whose name hides it already: Samba marks every one. ❌ Nor where Finder Info says it, as on
+  a custom icon's `Icon\r`: a sidecar holds that one. A locked file used to stop the whole delete with a "permission
+  denied".
 - **What doesn't keep one**: an ACL (who may open it here, meaningless where the archive is extracted, and inherited by
   whole shared folders), a creation date (almost every edited file has an older one, so nothing would ever go), a hard
   link (each name's contents are packed), and a sparse file's holes (they read as the zeros they stand for).
 - **A server** (`../packed_attributes.rs`): `Volume::list_xattrs_many`, 256 files an ask, good for 5 seconds like the
   rows, so there's no round trip per file: 50,000 files were 198 asks, and on a local disk the extra `listxattr` was
-  lost in the noise (debug build, in-memory server, 2026-12-23). A backend that shows no xattrs (SFTP, S3, a phone)
-  costs nothing and can't say. An SMB server that can't list a file's streams keeps every file.
+  lost in the noise (debug build, in-memory server, 2026-12-23). An ask is 8 round trips to a delete's one, so it added
+  3% to a delete at 20 ms a round trip, and 10% at 100 ms, where answers go stale before all 256 are used (same setup, a
+  simulated delay). A share the OS mounted answers one file at a time instead. A backend that shows no xattrs (SFTP, S3,
+  a phone) costs nothing and can't say. An SMB server that can't list a file's streams keeps every file.
 - **A `._name` that didn't go in** (skipped as clutter, or beside a file picked by itself) is read on a server before
   its item goes: that's where such a share keeps the tags. macOS leaves an empty one beside most files (blank fork, zero
-  Finder Info), which keeps nothing.
+  Finder Info), which keeps nothing. On a local disk one skipped as clutter is read too: a share mounted on Linux, or a
+  folder copied off one, keeps the tags there, and the kernel never shows them as the item's own.
 - **A 7z made on a FAT or exFAT stick** holds the tags as the `._name` file it packed, and the item still stays: its
   xattrs read the same as on any disk, and this only keeps more.
 - **Windows' alternate data streams** aren't seen (#1375), so nothing there keeps a file for one.

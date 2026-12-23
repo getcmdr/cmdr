@@ -102,6 +102,63 @@ async fn a_server_item_with_attributes_stays_and_so_does_one_that_cannot_say() {
     assert_eq!(counts(Some(left)), (0, 0, 0));
 }
 
+/// A share says Hidden and Read-only on the row itself, and no archive has a place for them.
+#[tokio::test]
+async fn a_hidden_or_read_only_server_item_stays_and_a_dot_file_goes() {
+    use cmdr_fs::metadata::DosAttributes;
+
+    let cell = Cell::new();
+    let inner = cell
+        .server(&[
+            ("/docs/hidden.txt", b"same"),
+            ("/docs/locked.txt", b"same"),
+            ("/docs/archived.txt", b"same"),
+            ("/docs/.dot", b"same"),
+            ("/docs/sub/a.txt", b"same"),
+            ("/docs/customized/a.txt", b"same"),
+            ("/picked/a.txt", b"same"),
+        ])
+        .await;
+    for (path, bit) in [
+        ("/docs/hidden.txt", DosAttributes::HIDDEN),
+        ("/docs/locked.txt", DosAttributes::READ_ONLY),
+        // Windows sets this one on every file it writes.
+        ("/docs/archived.txt", DosAttributes::ARCHIVE),
+        // Samba marks every dot file hidden; the name already says it.
+        ("/docs/.dot", DosAttributes::HIDDEN),
+        ("/docs/sub", DosAttributes::HIDDEN),
+        // On a folder it's Explorer's customization marker, never a lock.
+        ("/docs/customized", DosAttributes::READ_ONLY),
+        ("/picked", DosAttributes::HIDDEN),
+    ] {
+        let path = posix(path);
+        let mut state = inner.read_attributes(&path).await.expect("read the attributes");
+        state.dos = bit;
+        inner.write_attributes(&path, &state).await.expect("set the attribute");
+    }
+    let sources = [posix("/docs"), posix("/picked")];
+    let packed_by = cell.compress(REMOTE, &sources, &ActOn::quiet()).await;
+
+    let done = cell.delete(REMOTE, &sources, &packed_by).await;
+
+    for kept in ["/docs/hidden.txt", "/docs/locked.txt", "/docs/sub", "/picked"] {
+        assert!(inner.exists(&posix(kept)).await, "must stay: {kept}");
+    }
+    for gone in [
+        "/docs/archived.txt",
+        "/docs/.dot",
+        "/docs/sub/a.txt",
+        "/docs/customized",
+        "/picked/a.txt",
+    ] {
+        assert!(!inner.exists(&posix(gone)).await, "must go: {gone}");
+    }
+    assert_eq!(
+        done.appeared_during_move.expect("what stayed is news").not_held_count,
+        4
+    );
+}
+
 /// 1,000 files are a few asks, whether they sit in a folder or were picked one by one.
 #[tokio::test]
 async fn a_server_is_asked_about_many_files_at_once() {
@@ -236,9 +293,21 @@ mod on_this_mac {
         set(&cell.local("docs/folder"), TAGS, b"bplist00 Blue\n4");
         cell.write("docs/icon/plain.txt", b"same");
         set(&cell.local("docs/icon"), FINDER_INFO, &custom_icon());
+        // The icon itself: a fork, in a file Finder hides through its Finder Info.
+        let icon = cell.write("docs/icon/Icon\r", b"");
+        set(&icon, FORK, &[7; 10_000]);
+        let mut info = [0; 32];
+        info[..8].copy_from_slice(b"iconMACS");
+        info[8] = 0x40;
+        set(&icon, FINDER_INFO, &info);
         let download = cell.write("docs/plain/download.txt", b"same");
         set(&download, QUARANTINE, b"0083;0;Safari;");
         set(&download, "com.apple.lastuseddate#PS", &[1; 16]);
+        set(
+            &download,
+            "com.apple.metadata:kMDItemWhereFroms",
+            b"bplist00 https://example.com",
+        );
         set(&cell.local("docs/plain"), QUARANTINE, b"0083;0;Safari;");
         let sources = vec![app_path_of(&cell.local("docs"))];
         (cell, sources)
@@ -256,7 +325,7 @@ mod on_this_mac {
 
             cell.delete(LOCAL, &sources, &packed_by).await;
 
-            for kept in ["tagged.txt", "commented.txt", "Font", "folder", "icon"] {
+            for kept in ["tagged.txt", "commented.txt", "Font", "folder", "icon/Icon\r"] {
                 assert!(
                     cell.local(&format!("docs/{kept}")).exists(),
                     "{archive}: must stay: {kept}"

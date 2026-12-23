@@ -26,7 +26,7 @@
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 
-use cmdr_fs::metadata::{Xattr, is_download_mark};
+use cmdr_fs::metadata::{Xattr, is_download_mark, is_download_record};
 
 /// The folder a Finder-made zip keeps its sidecars in, at the archive root.
 pub(crate) const MACOSX_FOLDER: &str = "__MACOSX";
@@ -54,6 +54,9 @@ const QUARANTINE_XATTR: &str = "com.apple.quarantine";
 /// When LaunchServices last opened the file: on most files a person has
 /// opened. Carried, but never by itself a reason to write a sidecar.
 const LAST_USED_DATE_XATTR: &str = "com.apple.lastuseddate#PS";
+
+/// The names macOS 27 also keeps a last-used date under (`com.apple.last-used.time#PS`).
+const LAST_USED_PREFIX: &str = "com.apple.last-used.";
 
 /// The protected namespace (`com.apple.system.Security` is the ACL): the kernel
 /// refuses a user write, so a sidecar naming one is either confused or hostile.
@@ -364,7 +367,7 @@ pub(crate) fn sidecar_for(names: Vec<OsString>, mut get: impl FnMut(&OsStr) -> O
 /// Finder Info that's all zeros or a fork that says nothing ([`is_blank_fork`]);
 /// everything else is. A sidecar that IS written
 /// carries the quarantine and the last-used date too.
-pub fn worth_keeping(name: &str, value: &[u8]) -> bool {
+pub(crate) fn worth_keeping(name: &str, value: &[u8]) -> bool {
     match name {
         PROVENANCE_XATTR | LAST_USED_DATE_XATTR => false,
         // allowed-native-text: an xattr key, not a path
@@ -384,18 +387,30 @@ fn is_blank_fork(fork: &[u8]) -> bool {
     fork.is_empty() || (fork.len() == BLANK_LEN && fork.get(16..16 + BLANK_TAG.len()) == Some(BLANK_TAG))
 }
 
-/// What an item's xattrs [`worth_keeping`] come to: equal prints mean equal names and values.
+/// Whether a person would miss the xattr `name` with `value` once the item is deleted for good:
+/// [`worth_keeping`], minus where a file was downloaded and macOS 27's second last-used date.
+/// Narrower than what a sidecar is written for, because every browser download on a Mac says
+/// where it came from, and an ordinary download has to go. ❌ Never the list comparing two files
+/// ignores (`cmdr_fs::metadata`'s `SYSTEM_KEPT`): that one takes names that do say something.
+pub fn would_be_missed(name: &str, value: &[u8]) -> bool {
+    // allowed-native-text: an xattr key, not a path
+    let download_record = is_download_record(OsStr::new(name));
+    worth_keeping(name, value) && !download_record && !name.starts_with(LAST_USED_PREFIX)
+}
+
+/// What the xattrs of an item that [`would_be_missed`] come to: equal prints mean equal names and
+/// values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AttributesPrint([u8; 32]);
 
 impl AttributesPrint {
-    /// `None` when there's nothing worth keeping.
+    /// `None` when nobody would miss any of them.
     pub(crate) fn of(xattrs: &[Xattr]) -> Option<Self> {
         use sha2::Digest as _;
 
         let mut worth: Vec<(&[u8], &[u8])> = xattrs
             .iter()
-            .filter(|xattr| worth_keeping(&xattr.name.to_string_lossy(), &xattr.value))
+            .filter(|xattr| would_be_missed(&xattr.name.to_string_lossy(), &xattr.value))
             .map(|xattr| (xattr.name.as_encoded_bytes(), xattr.value.as_slice()))
             .collect();
         if worth.is_empty() {

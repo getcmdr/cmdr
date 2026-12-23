@@ -24,11 +24,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use cmdr_archive::mutator::AttributesPrint;
+use cmdr_archive::mutator::{AttributesPrint, FINDER_INFO_XATTR};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::{FileEntry, ListedNode};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::metadata::{CarriedMetadata, UserFlags};
+use cmdr_fs::metadata::{CarriedMetadata, DosAttributes, ListedFlags, UserFlags, XattrValue, read_xattr_at};
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::{LaneKey, Volume, VolumeError};
@@ -268,7 +268,7 @@ pub(crate) enum Verdict {
     Changed,
     /// Nothing shows a change, and nothing could have.
     Unproven,
-    /// It is, but it wears something worth keeping that the archive doesn't hold: tags, a
+    /// It is, but it wears something a person would miss that the archive doesn't hold: tags, a
     /// comment, a resource fork, a flag.
     NotHeld,
     /// Nothing is there any more.
@@ -486,7 +486,10 @@ pub(crate) async fn judge_file(
     };
     let (stamp, held) = (*stamp, packed.held.get(path).copied());
     let Some(file) = local_file(volume, path) else {
-        return stamp.judge(&Look::of_listed(listed));
+        return match stamp.judge(&Look::of_listed(listed)) {
+            Verdict::Unchanged if !missed_listed_flags(listed).is_empty() => Verdict::NotHeld,
+            verdict => verdict,
+        };
     };
     state
         .scope()
@@ -511,21 +514,61 @@ fn judge_local(stamp: &Stamp, held: Option<&AttributesPrint>, file: &Path) -> Ve
 }
 
 /// Whether the archive, which holds `held` of the xattrs of the local item at `path`, holds
-/// everything worth keeping that it wears.
+/// everything a person would miss of what it wears.
 fn archive_holds(path: &Path, flags: UserFlags, held: Option<&AttributesPrint>) -> bool {
-    // A dot file is hidden by its name already, and Samba marks every one of them.
-    let dotted = path
-        .file_name()
-        .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."));
-    let flags = if dotted {
-        flags.without(UserFlags::HIDDEN)
-    } else {
-        flags
-    };
+    let name = path.file_name().unwrap_or_default();
+    let mut flags = missed_flags(name.as_encoded_bytes(), flags);
+    // Its Finder Info goes into a sidecar like any xattr, so the comparison below answers for it.
+    if flags.contains(UserFlags::HIDDEN) && is_hidden_by_finder_info(path) {
+        flags = flags.without(UserFlags::HIDDEN);
+    }
     flags.is_empty() && cmdr_archive::mutator::archive_holds_xattrs_at(path, held)
 }
 
-/// Whether the archive holds everything worth keeping that the local folder at `folder` wears,
+/// The `flags` of an item named `name` that a person would miss. Not Hidden on a dot file: its
+/// name hides it already, and Samba marks every one of them.
+fn missed_flags(name: &[u8], flags: UserFlags) -> UserFlags {
+    if name.starts_with(b".") {
+        flags.without(UserFlags::HIDDEN)
+    } else {
+        flags
+    }
+}
+
+/// [`missed_flags`] of a row that isn't on a local disk, as its listing says. No archive has a
+/// place for any of them. Read-only counts on a file alone: on a folder it's Explorer's
+/// customization marker, never a lock.
+pub(crate) fn missed_listed_flags(row: &FileEntry) -> UserFlags {
+    let flags = match row.listed_flags {
+        None => UserFlags::NONE,
+        Some(ListedFlags::User(flags)) => flags,
+        Some(ListedFlags::Dos(dos)) => {
+            let mut flags = UserFlags::NONE;
+            if dos.contains(DosAttributes::HIDDEN) {
+                flags = flags | UserFlags::HIDDEN;
+            }
+            if dos.contains(DosAttributes::READ_ONLY) && !row.is_directory {
+                flags = flags | UserFlags::LOCKED;
+            }
+            flags
+        }
+    };
+    missed_flags(row.name.wire().as_bytes(), flags)
+}
+
+/// Whether the local item at `path` is hidden because its Finder Info says so, as the `Icon\r` of
+/// a folder with a custom icon is: macOS then reports the Hidden flag too, and brings it back
+/// along with the Finder Info (verified on macOS 27.0 APFS, `xattr` + `ditto`, 2026-12-23).
+fn is_hidden_by_finder_info(path: &Path) -> bool {
+    /// `kIsInvisible`, in the high byte of the Finder flags of a file and a folder alike.
+    const INVISIBLE: (usize, u8) = (8, 0x40);
+    matches!(
+        read_xattr_at(path, FINDER_INFO_XATTR.as_ref(), 32),
+        Ok(XattrValue::Whole(info)) if info.get(INVISIBLE.0).is_some_and(|byte| byte & INVISIBLE.1 != 0)
+    )
+}
+
+/// Whether the archive holds everything a person would miss of what the local folder at `folder` wears,
 /// asked right now: nothing else shows that a folder got new tags. `false` for any doubt.
 pub(crate) async fn holds_local_folder(
     state: &WriteOperationState,

@@ -747,7 +747,7 @@ impl Volume for ArchiveVolume {
         })
     }
 
-    /// The names worth keeping an entry for, from the index and, for an entry that has one, its
+    /// The names a person would miss an entry for, from the index and, for an entry that has one, its
     /// `__MACOSX` sidecar. One load for all of `paths`.
     fn list_xattrs_many<'a>(
         &'a self,

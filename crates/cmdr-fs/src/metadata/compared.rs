@@ -23,7 +23,7 @@ use std::fs::File;
 use std::io;
 use std::path::Path;
 
-use super::{MetadataComparison, is_download_mark, platform};
+use super::{MetadataComparison, is_download_mark, is_download_record, platform};
 use crate::finder_tags::{FINDER_TAGS_XATTR, decode_strict, tag_key};
 use crate::log_private::LogPrivate;
 
@@ -90,18 +90,13 @@ impl AttributeReader for LocalAttributes {
 }
 
 /// Attributes the system or an app keeps for itself, by name.
-const SYSTEM_KEPT: [&str; 11] = [
+const SYSTEM_KEPT: [&str; 7] = [
     // Which process wrote the file, which apps may open it, and that it's macOS's own.
     "com.apple.provenance",
     "com.apple.macl",
     "com.apple.rootless",
     // The encoding a text was saved in, which every Cocoa app notes and nothing else does.
     "com.apple.TextEncoding",
-    // Where and when it was downloaded, like the quarantine: two downloads of one file.
-    "com.apple.metadata:kMDItemWhereFroms",
-    "com.apple.metadata:kMDItemDownloadedDate",
-    "user.xdg.origin.url",
-    "user.xdg.referrer.url",
     // That it's a screenshot (its kind and place: the prefixes below).
     "com.apple.metadata:kMDItemIsScreenCapture",
     // That a disk image was already verified.
@@ -138,7 +133,9 @@ const SYSTEM_KEPT_PREFIXES: [&str; 15] = [
 /// Whether `name` is the system's own bookkeeping, which often differs between two ordinary
 /// copies and which nobody would miss.
 fn is_system_kept(name: &OsStr) -> bool {
+    // Two downloads of one file differ in both.
     is_download_mark(name)
+        || is_download_record(name)
         || name.to_str().is_some_and(|name| {
             SYSTEM_KEPT.contains(&name)
                 || SYSTEM_KEPT_PREFIXES.iter().any(|prefix| name.starts_with(prefix))

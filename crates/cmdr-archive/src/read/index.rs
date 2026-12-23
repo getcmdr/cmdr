@@ -657,7 +657,7 @@ impl ArchiveIndex {
         Some(
             xattrs
                 .into_iter()
-                .filter(|xattr| apple_double::worth_keeping(&xattr.name.to_string_lossy(), &xattr.value))
+                .filter(|xattr| apple_double::would_be_missed(&xattr.name.to_string_lossy(), &xattr.value))
                 .map(|xattr| xattr.name.to_string_lossy().into_owned())
                 .collect(),
         )

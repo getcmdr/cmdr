@@ -170,6 +170,10 @@ impl Cell {
         server.create_directory(app_path!("/docs")).await.expect("mkdir");
         server.create_directory(app_path!("/docs/sub")).await.expect("mkdir");
         for (path, bytes) in files {
+            let folder = path.rsplit_once('/').map_or("", |(folder, _)| folder);
+            if !folder.is_empty() && !server.exists(&posix(folder)).await {
+                server.create_directory(&posix(folder)).await.expect("mkdir");
+            }
             server.create_file(&posix(path), bytes).await.expect("seed");
             server.set_modified_at(&*posix(path), Some(unix(an_hour_ago())));
         }

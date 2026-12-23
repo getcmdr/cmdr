@@ -72,7 +72,9 @@ pub use classes::MetadataClasses;
 #[cfg(cmdr_host)]
 pub use compared::compare_local_metadata;
 pub use flags::UserFlags;
-pub use items::{MARK_OF_THE_WEB_XATTR, QUARANTINE_XATTR, StagedItem, StagedTimes, Xattr, is_download_mark};
+pub use items::{
+    MARK_OF_THE_WEB_XATTR, QUARANTINE_XATTR, StagedItem, StagedTimes, Xattr, is_download_mark, is_download_record,
+};
 pub use listed::ListedFlags;
 #[cfg(cmdr_host)]
 pub use local_attributes::{read_local_attributes, write_local_attributes};

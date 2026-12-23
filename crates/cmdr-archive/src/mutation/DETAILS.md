@@ -129,7 +129,9 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   and either is written right after its item, dated like it. ONLY when the source carries an xattr worth keeping
   (David's call, so an ordinary zip stays clean for Windows users): provenance, quarantine, the last-used date
   (`com.apple.lastuseddate#PS`, on most opened files), and an all-zero FinderInfo aren't, and cost one name-only
-  `flistxattr`. A written sidecar carries the quarantine and the last-used date too. macOS only. The host's fresh-ZIP
+  `flistxattr`. A blank resource fork and Windows' mark of the web aren't either. A written sidecar carries the
+  quarantine and the last-used date too. What a DELETE of the original asks is narrower (`would_be_missed`,
+  `crates/cmdr-operations/src/delete/DETAILS.md` § "Originals a compress packed"). macOS only. The host's fresh-ZIP
   producer calls the same two functions. Never into a document (§ Documents).
 - **A resource fork is read through `cmdr_fs::metadata`'s strict readers**, ❌ never the `xattr` crate: that hands back
   the first 4 KiB of a longer fork as if it were all of it, so every zip lost the rest (found 2026-12-23, macOS 27.2).

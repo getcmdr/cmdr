@@ -1,11 +1,11 @@
 //! Whether an original that isn't on a local disk wears something its archive doesn't hold. A
-//! compress writes no sidecar for one (`archive_edit/fresh_zip.rs`), so anything
-//! `worth_keeping` keeps it. A local one is judged beside its `lstat` (`packed_originals.rs`).
+//! compress writes no sidecar for one (`archive_edit/fresh_zip.rs`), so anything a person would
+//! miss (`would_be_missed`) keeps it. A local one is judged beside its `lstat` (`packed_originals.rs`).
 
 use std::collections::HashMap;
 use std::time::Duration;
 
-use cmdr_archive::mutator::{FINDER_INFO_XATTR, apple_double_is_worth_keeping, may_be_worth_keeping, worth_keeping};
+use cmdr_archive::mutator::{FINDER_INFO_XATTR, apple_double_would_be_missed, may_be_missed, would_be_missed};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
@@ -17,7 +17,7 @@ const ASKED_TOGETHER: usize = 256;
 /// The longest `._name` read whole, as long as any sidecar in an archive.
 const LONGEST_SIDECAR: u64 = 16 * 1024 * 1024;
 
-/// Whether each of `paths` is without anything worth keeping, in order. A path that couldn't
+/// Whether each of `paths` is without anything a person would miss, in order. A path that couldn't
 /// say isn't. No frame on a volume that stores no xattrs.
 ///
 /// # Errors
@@ -36,12 +36,12 @@ pub(crate) async fn are_plain(volume: &dyn Volume, paths: &[AppPathBuf]) -> Resu
                 continue;
             }
         };
-        let mut worth = names.iter().filter(|name| may_be_worth_keeping(name)).peekable();
+        let mut worth = names.iter().filter(|name| may_be_missed(name)).peekable();
         let only_finder_info = worth.peek().is_some() && worth.all(|name| name == FINDER_INFO_XATTR);
         if only_finder_info {
             unsure.push(index);
         }
-        plain.push(!names.iter().any(|name| may_be_worth_keeping(name)));
+        plain.push(!names.iter().any(|name| may_be_missed(name)));
     }
     let asked: Vec<AppPathBuf> = unsure.iter().map(|index| paths[*index].clone()).collect();
     if !asked.is_empty() {
@@ -50,7 +50,7 @@ pub(crate) async fn are_plain(volume: &dyn Volume, paths: &[AppPathBuf]) -> Resu
             .await;
         for (index, info) in unsure.into_iter().zip(infos) {
             plain[index] = match info {
-                Ok(info) => info.is_none_or(|info| !worth_keeping(FINDER_INFO_XATTR, &info)),
+                Ok(info) => info.is_none_or(|info| !would_be_missed(FINDER_INFO_XATTR, &info)),
                 Err(error) => matches!(settle(error)?, VolumeError::NotFound(_)),
             };
         }
@@ -68,7 +68,7 @@ fn settle(error: VolumeError) -> Result<VolumeError, VolumeError> {
 }
 
 /// Whether the `._name` file at `path`, which the archive doesn't have, is without anything
-/// worth keeping. One that can't be read, or isn't an AppleDouble file, isn't.
+/// a person would miss. One that can't be read, or isn't an AppleDouble file, isn't.
 ///
 /// # Errors
 ///
@@ -93,7 +93,7 @@ pub(crate) async fn is_plain_sidecar(
         Ok::<_, VolumeError>(Some(bytes))
     };
     match read.await {
-        Ok(bytes) => Ok(bytes.is_some_and(|bytes| !apple_double_is_worth_keeping(&bytes))),
+        Ok(bytes) => Ok(bytes.is_some_and(|bytes| !apple_double_would_be_missed(&bytes))),
         Err(error) => settle(error).map(|_| false),
     }
 }
@@ -108,7 +108,7 @@ pub(crate) struct Answers {
 }
 
 impl Answers {
-    /// Whether `file` is without anything worth keeping. Asks about the files `with_later` names
+    /// Whether `file` is without anything a person would miss. Asks about the files `with_later` names
     /// in the same go (`file` first, [`ASKED_TOGETHER`] at most), and again once the answers are
     /// over `fresh` old (ten times what an ask takes, for a slow server).
     ///

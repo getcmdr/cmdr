@@ -16,7 +16,7 @@ use crate::file_identity::FileId;
 use crate::ignore_poison::RwLockIgnorePoison;
 use crate::metadata::{
     AttributeModel, AttributeModelAnswer, AttributeRefusal, AttributeState, AttributeWriteError, DosAttributes,
-    MODE_BITS, UserFlags,
+    ListedFlags, MODE_BITS, UserFlags,
 };
 use crate::volume::{EntryKind, VolumeError};
 
@@ -155,6 +155,9 @@ fn land(
     }
     entry.extra.flags = target.flags;
     entry.dos = target.dos;
+    if !target.dos.is_empty() || entry.metadata.listed_flags.is_some() {
+        entry.metadata.listed_flags = ListedFlags::from_dos(target.dos);
+    }
     Ok(attributes_of(entry))
 }
 

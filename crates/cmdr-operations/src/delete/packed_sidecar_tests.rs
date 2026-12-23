@@ -128,6 +128,39 @@ async fn a_server_file_whose_sidecar_was_skipped_as_clutter_stays_with_it() {
     assert_eq!(done.appeared_during_move.expect("news").not_held_count, 1);
 }
 
+/// The same on a local disk that isn't one of a Mac's: a share mounted on Linux, or files copied
+/// off one, keep an item's tags in an ordinary `._name` the disk itself never reads.
+#[tokio::test]
+async fn a_local_file_whose_sidecar_was_skipped_as_clutter_stays_with_it() {
+    let tags = apple_double_sidecar(&[("com.apple.metadata:_kMDItemUserTags", b"bplist00 Red")]);
+    let quarantine = apple_double_sidecar(&[("com.apple.quarantine", b"0083;0;Safari;")]);
+    let cell = Cell::new();
+    for (name, bytes) in [
+        ("docs/tagged.txt", b"same".as_slice()),
+        ("docs/._tagged.txt", &tags),
+        ("docs/download.txt", b"same"),
+        ("docs/._download.txt", &quarantine),
+        ("docs/sub/a.txt", b"same"),
+        ("docs/._sub", &tags),
+    ] {
+        cell.write(name, bytes);
+    }
+    let sources = [app_path_of(&cell.local("docs"))];
+    let packed_by = cell
+        .compress_as("out.zip", OsJunkFiles::Skip, LOCAL, &sources, &ActOn::quiet())
+        .await;
+
+    let done = cell.delete(LOCAL, &sources, &packed_by).await;
+
+    for kept in ["tagged.txt", "._tagged.txt", "sub", "._sub"] {
+        assert!(cell.local(&format!("docs/{kept}")).exists(), "must stay: {kept}");
+    }
+    for gone in ["download.txt", "sub/a.txt"] {
+        assert!(!cell.local(&format!("docs/{gone}")).exists(), "must go: {gone}");
+    }
+    assert_eq!(done.appeared_during_move.expect("news").not_held_count, 2);
+}
+
 /// The fork xnu writes into a `._name` that has none (`RF_EMPTY_TAG`).
 fn blank_fork() -> Vec<u8> {
     let mut fork = vec![0; 286];
