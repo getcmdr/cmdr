@@ -101,6 +101,29 @@ fn a_reparse_point_with_no_tag_refuses_the_whole_listing() {
     }
 }
 
+/// A call that succeeds and writes nothing must not hand out the last call's records again: the
+/// listing would never end.
+#[test]
+fn a_forgotten_answer_never_reads_as_the_next_one() {
+    let mut bytes = packed(&[record("a", 0x20, 0, 1, 1), record("b", 0x20, 0, 2, 2)]);
+    bytes.resize(bytes.len().next_multiple_of(8), 0);
+    let mut buffer: Vec<u64> = bytes
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|word| u64::from_ne_bytes(*word))
+        .collect();
+    let read = |buffer: &[u64]| {
+        let bytes: Vec<u8> = buffer.iter().flat_map(|word| word.to_ne_bytes()).collect();
+        records(&bytes)
+    };
+    assert_eq!(read(&buffer).map(|found| found.len()), Some(2), "the control");
+
+    forget(&mut buffer);
+
+    assert_eq!(read(&buffer), None);
+}
+
 /// A name past the buffer, an odd name length, a next record that overlaps this one or sits
 /// past the end, a negative size, an empty name, or no room for a record: no listing at all.
 #[test]

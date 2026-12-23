@@ -84,6 +84,7 @@ fn open_folder(folder: &Path) -> io::Result<File> {
 /// The next records of `folder`'s listing, or `None` past the last.
 fn next_records(folder: &File, buffer: &mut [u64]) -> io::Result<Option<Vec<Record>>> {
     let size = u32::try_from(size_of_val(buffer)).expect("64 KiB fits");
+    bulk_records::forget(buffer);
     // SAFETY: `folder` owns the open handle for this whole call, and `buffer` is writable,
     // 8-byte aligned, and exactly `size` bytes, which the call never writes past.
     let ok = unsafe {

@@ -60,6 +60,13 @@ pub(crate) fn records(buffer: &[u8]) -> Option<Vec<Record>> {
     }
 }
 
+/// Blanks the first record's fixed fields, so [`records`] refuses the buffer until a call fills
+/// it: one that succeeds and writes nothing must not hand out its last answer again, forever.
+pub(crate) fn forget(buffer: &mut [u64]) {
+    let head = FILE_NAME.div_ceil(size_of::<u64>()).min(buffer.len());
+    buffer[..head].fill(0);
+}
+
 fn is_dot_entry(name: &[u16]) -> bool {
     const DOT: u16 = b'.' as u16;
     matches!(name, [DOT] | [DOT, DOT])
