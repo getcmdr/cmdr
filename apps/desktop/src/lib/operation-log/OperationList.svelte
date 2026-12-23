@@ -72,7 +72,7 @@
         <span class="op-summary type-small-heading">{operationSummary(row)}</span>
         <span class="op-line type-small-note">
             <span class="op-meta">
-                <span>{initiatorLabel(row.initiator)}</span>
+                <span class="op-initiator">{initiatorLabel(row.initiator)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{formatDateTime(row.endedAt ?? row.startedAt)}</span>
             </span>
@@ -136,15 +136,20 @@
         min-width: 0;
     }
 
-    /* Wraps between its parts (who, the dot, when), never inside one, so a long initiator
-       ("Agent, avec vos modifications") gives way before the state does. */
+    /* One line, since the row's height is fixed: a second one runs into the next row. A long
+       initiator ("Agent, avec vos modifications") shortens, so when and the state stay whole. */
     .op-meta {
         display: inline-flex;
-        flex-wrap: wrap;
         align-items: center;
         gap: var(--spacing-xs);
         min-width: 0;
+        white-space: nowrap;
+    }
+
+    .op-initiator {
+        min-width: 0;
         overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .op-state {

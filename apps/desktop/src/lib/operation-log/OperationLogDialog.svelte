@@ -412,7 +412,8 @@
     .master {
         display: flex;
         flex-direction: column;
-        flex: 0 0 300px;
+        /* Wide enough for who, when, and the longest state on one line in German and French. */
+        flex: 0 0 344px;
         min-height: 0;
         border-right: 1px solid var(--color-border-subtle);
         background: var(--color-bg-secondary);
