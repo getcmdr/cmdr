@@ -402,3 +402,37 @@ async fn a_ustar_names_folder_counts_whatever_the_headers_version() {
         }
     }
 }
+
+/// A name ends at its first NUL, however many follow, as `tar -x` has it (GNU tar 1.35
+/// and bsdtar 3.5.3, run on 2026-12-23): no file on disk can have one in its name.
+#[tokio::test]
+async fn a_name_ends_at_its_first_nul() {
+    let long = format!("d/{}", "n".repeat(120));
+    let tar = tar_of(&[
+        member(b'L', "././@LongLink", "", format!("{long}\0\0\0\0")),
+        file("cut", "long"),
+        member(b'K', "././@LongLink", "", format!("{long}\0\0rest")),
+        link("to-long", "cut"),
+        file("cut", "pax").records(&[("path", b"by-pax\0rest")]),
+        link("to-pax", "cut").records(&[("linkpath", b"by-pax\0")]),
+        file("cut", "out").records(&[("path", b"../out\0x")]),
+        file("cut", "up").records(&[("path", b"..\0x")]),
+    ]);
+    for codec in CODECS {
+        let archive = open(codec, &tar);
+        for (path, contents) in [
+            (long.as_str(), "long"),
+            ("to-long", "long"),
+            ("by-pax", "pax"),
+            ("to-pax", "pax"),
+        ] {
+            assert_eq!(
+                archive.read(path).await.as_deref(),
+                Ok(contents.as_bytes()),
+                "{codec:?} {path}"
+            );
+        }
+        // The ones that lead out of the archive are left out by what's in front of the NUL.
+        assert_eq!(archive.index.list("").expect("the root lists").len(), 4);
+    }
+}

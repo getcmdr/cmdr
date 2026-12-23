@@ -712,6 +712,7 @@ exactly as many bytes as it reads, so the crate's offsets stay the file's.
 - **A size field of nothing but NULs is 0**: GNU tar writes its label's so. Any other the crate can't read is damage.
 - **GNU tar's label (`V`) is no file, and the rest of a file from another volume (`M`) is unreadable**
   (`Unreadable::Continued`): bsdtar extracts that rest as the file.
+- **A name or a link name ends at its first NUL**, wherever it's written. The cut comes before the sanitizer.
 - **The magic doesn't matter**: a pax header or a long name counts in a header without the `ustar` magic, and so does
   Solaris's own kind of pax header (`X`), as in `tar -x`. Nor does the version after `ustar`: the crate takes a name's
   folder (its `prefix` field) only from version `00`, so `TarInput` writes that one.

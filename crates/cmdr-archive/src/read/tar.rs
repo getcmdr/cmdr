@@ -257,12 +257,13 @@ pub(super) fn parse(
             .get(SPARSE_NAME)
             .or(records.get("path"))
             .map_or_else(|| entry.path_bytes(), Cow::Borrowed);
+        let path = until_nul(&path);
         let name = if path.len() > MAX_ENTRY_PATH_BYTES {
             // The sanitizer quarantines it by its length: hold enough to be too
             // long, not the whole name, and leave it out of the encoding's vote.
             String::from_utf8_lossy(&path[..=MAX_ENTRY_PATH_BYTES]).into_owned()
         } else {
-            String::from_utf8(path.into_owned()).unwrap_or_else(|err| {
+            String::from_utf8(path.to_vec()).unwrap_or_else(|err| {
                 let stand_in = String::from_utf8_lossy(err.as_bytes()).into_owned();
                 undecoded.push(UndecodedName {
                     entry: out.len(),
@@ -275,10 +276,9 @@ pub(super) fn parse(
         let is_symlink = entry_type.is_symlink();
         let is_link = entry_type.is_hard_link();
         if is_link {
-            let link = HardLink::new(
-                out.len(),
-                records.get("linkpath").or(entry.link_name_bytes().as_deref()),
-            );
+            let in_header = entry.link_name_bytes();
+            let target = records.get("linkpath").or(in_header.as_deref());
+            let link = HardLink::new(out.len(), target.map(until_nul));
             paths.take(link.target_len())?;
             links.push(link);
         }
@@ -354,6 +354,12 @@ pub(super) fn parse(
     // A name that is UTF-8 stays as it is, whatever else the archive holds.
     decode_names(&mut out, &undecoded)?;
     Ok(out)
+}
+
+/// `name` up to its first NUL, where `tar -x` ends it: no file can have one in its
+/// name, and some writers fill a long name up with them.
+fn until_nul(name: &[u8]) -> &[u8] {
+    name.split(|byte| *byte == 0).next().unwrap_or_default()
 }
 
 /// The prefix bsdtar writes each raw xattr under in a pax record (it also writes
