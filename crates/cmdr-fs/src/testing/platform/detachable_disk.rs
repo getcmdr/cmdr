@@ -3,7 +3,8 @@
 //! drive coming out: Windows removes the disk without asking them.
 //!
 //! It takes an administrator's token (`diskpart`'s own rule), which CI's runner has.
-//! [`DetachableDisk::attach_or_skip`] answers `None`, with the skip marker, without one.
+//! [`DetachableDisk::attach_or_skip`] answers `None`, with the skip marker, without one, and fails
+//! on CI, so a green Windows lane means the drive really was pulled.
 
 use std::os::windows::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
@@ -28,7 +29,7 @@ impl DetachableDisk {
     ///
     /// # Panics
     ///
-    /// When `diskpart` runs and refuses.
+    /// When `diskpart` runs and refuses, or on CI without the token.
     #[allow(
         clippy::print_stderr,
         reason = "the skip notice belongs in the test's captured output, like `skip_without_symlinks`'s"
@@ -56,6 +57,10 @@ impl DetachableDisk {
         let output = match disk.diskpart(&script) {
             Ok(output) => output,
             Err(error) if error.raw_os_error() == Some(ERROR_ELEVATION_REQUIRED as i32) => {
+                assert!(
+                    std::env::var_os("CI").is_none(),
+                    "CI's runner attaches a virtual disk, so a skip there hides these cells"
+                );
                 eprintln!("{SKIP_MARKER}attaching a virtual disk needs an elevated shell");
                 return None;
             }
