@@ -100,6 +100,7 @@ function journalRow(over: Partial<JournalRow> = {}): JournalRow {
     bytesTotal: 0,
     searchCoverage: 'full',
     searchCoverageReason: null,
+    agent: null,
     devSummary: null,
     ...over,
   }

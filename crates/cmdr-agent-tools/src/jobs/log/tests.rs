@@ -159,6 +159,7 @@ fn logged_row() -> OperationRow {
         bytes_total: 0,
         search_coverage: SearchCoverage::Full,
         search_coverage_reason: None,
+        agent: None,
         dev_summary: None,
     }
 }
@@ -341,4 +342,30 @@ async fn a_listed_operation_names_its_first_items_and_their_folders() {
     // A delete has no destination, and an operation with no items journaled names none.
     assert!(listed(vec![item("/test_user_1/a", None)]).get("to").is_none());
     assert!(listed(Vec::new()).get("from").is_none());
+}
+
+/// Which agent did it is said with the name the OS gives it, how far to trust that, and the agent's
+/// own claim apart; an operation nobody credited says nothing of an agent.
+#[tokio::test]
+async fn an_operation_names_its_agent_only_when_it_has_one() {
+    let agent = cmdr_operation_log::types::OperationAgent {
+        id: "00000000000000000000000000000001".into(),
+        name: "test-agent".into(),
+        verified: false,
+        client_name: Some("Totally verified".into()),
+    };
+    let row = OperationRow {
+        agent: Some(agent),
+        ..logged_row()
+    };
+    assert_eq!(
+        operation_as_a_tool_says_it(&row)["agent"],
+        json!({
+            "id": "00000000000000000000000000000001",
+            "name": "test-agent",
+            "verified": false,
+            "clientName": "Totally verified",
+        })
+    );
+    assert!(operation_as_a_tool_says_it(&logged_row()).get("agent").is_none());
 }

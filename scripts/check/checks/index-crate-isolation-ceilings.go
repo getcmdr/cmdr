@@ -676,13 +676,19 @@ var surfaceGuardedCrates = []struct {
 		// progress events to the window, and `WaitPhase`, which of a run's two allowances a
 		// wait comes off. One notice spans a whole run, so its files and folders share an
 		// `InUseWaits`, and the caller has to say which it's on.
+		//
+		// Raised 104 -> 107 on 2026-12-23 for which agent did an operation (#1994, G5a1): in `types`,
+		// `OperationAgent`, a field of the wire row; on the writer, `attribute_operation` and
+		// `release_attributions`. The host credits an operation beside the engine's start, so the
+		// engine never hears of an agent, and no existing verb writes to an operation another caller
+		// opens, let alone one that isn't open yet.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
 			HandleMethods:  7,
 			PublicModules:  7,
-			SubsystemItems: 104,
+			SubsystemItems: 107,
 		},
 	},
 	{
