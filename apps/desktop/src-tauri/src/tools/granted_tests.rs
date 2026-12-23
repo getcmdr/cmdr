@@ -158,6 +158,43 @@ async fn a_create_outside_asks_as_given_and_never_says_whats_there() {
     assert_eq!(journaled(&rig), 0);
 }
 
+/// A plan follows links and asks the write rules, so planning a place outside would answer "protected" for
+/// a folder that leads to credentials and ask about any other: a probe. So nobody plans it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_create_outside_isnt_planned_before_a_person_answers() {
+    let rig = rig("create-unplanned", Given::home(&[]));
+    std::os::unix::fs::symlink(rig.home(".ssh"), rig.home("Documents/keys")).expect("a link");
+    rig.person(ToolAskResponse::Declined);
+    for folder in ["Documents/keys", "Documents/gone"] {
+        let refused = rig
+            .refusal("create_folder", json!({ "parent": rig.text(folder), "name": "new" }))
+            .await;
+        assert_eq!(token(&refused), "declined", "{folder}");
+    }
+}
+
+/// The volume named beside a path could have the resolver move it, to a place the question never showed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_yes_never_moves_to_another_volume() {
+    let rig = rig_with(
+        "create-moved",
+        |_| Given::home(&[]),
+        |mounts| mounts.moved("moved", "home", "elsewhere"),
+    );
+    std::fs::create_dir_all(rig.at("elsewhere/Documents")).expect("a folder");
+    let asked = rig.person(ToolAskResponse::Allowed);
+    let refused = rig
+        .refusal(
+            "create_folder",
+            json!({ "parent": rig.text("Documents"), "volumeId": "moved", "name": "new" }),
+        )
+        .await;
+    assert_eq!(token(&refused), "changedWhileAsking");
+    assert_eq!(asked.lock().expect("no poison").len(), 1);
+    assert!(!rig.at("elsewhere/Documents/new").exists());
+    assert!(!rig.home("Documents/new").exists());
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_yes_to_a_create_outside_makes_it_where_the_question_said() {
     let rig = rig("create-yes", Given::home(&[]));
