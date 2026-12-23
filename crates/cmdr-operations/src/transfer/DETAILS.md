@@ -2681,8 +2681,10 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
 - **One file's wait isn't the operation's.** With the session live, seven files may move while the eighth waits to run
   again. So such a wait names the server (and holds the clock) only while no file moves: `OutageSlot::file_in_flight`
   counts the copies, `begin_retry` takes one out of the count, and a file keeps saying it waits until a byte moves,
-  since its next run may hang like the last. ❗ The stall watchdog keeps its abort clocks running then
-  (`only_retries_wait`): it may be the only thing that ends such a hang.
+  since its next run may hang like the last. ❗ Only a count that GREW is a byte moving: a write that's carried on
+  reports where it starts, and SMB each chunk it queues, before the server has answered (`stream_pipe_steps.rs`). ❗ The
+  stall watchdog keeps its abort clocks running then (`only_retries_wait`): it may be the only thing that ends such a
+  hang.
 - **A late error is the old session's, and is run again at once.** In the concurrent window one task's reconnect
   installs a new session while a sibling's call is still in flight on the one it replaced; that call's transport error
   then arrives with the volume already live, which used to read as "not an outage" and end the copy (`ERR-VEZUB`, #489).
