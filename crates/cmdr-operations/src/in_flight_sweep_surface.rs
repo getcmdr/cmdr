@@ -319,12 +319,13 @@ impl Surface for VolumeSurface {
                 let name = entry.name.wire();
                 match EntryKind::of(&entry) {
                     EntryKind::Directory => waiting.push(entry.path.as_app_path().to_owned()),
-                    EntryKind::File
+                    // A link has the few bytes of its target, on both sides.
+                    EntryKind::File | EntryKind::Symlink
                         if !OsJunkFiles::Skip.leaves_out_str(&name, false) && !is_staging_temp_name(&name) =>
                     {
                         found = found.saturating_add(entry.size.unwrap_or(0));
                     }
-                    EntryKind::File | EntryKind::Symlink => {}
+                    _ => {}
                 }
             }
             if found >= bytes {
