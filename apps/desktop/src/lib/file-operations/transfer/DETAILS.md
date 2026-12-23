@@ -754,16 +754,25 @@ engine that would complete instead. OS junk files the person chose to leave out 
 their folder. A moving compress sends `rename`, not the fixed `overwrite`, as its inner-conflict policy: two same-named
 sources (a search result's) then both go in, so no original it removes is missing from the archive.
 
+**The archive says what it's missing** (`compress-left-out.ts`): links, special files, and names no archive can hold
+never go in, moving or not. So a compress's completion carries `leftOut` (a count, the first three names, a typed
+reason), the toast adds "2 items aren't in the archive: a and b." with why, and turns into a warning; the done state
+says the same in place of its "already existed" line. The picked items among them (`topLevelSkipped`) come off
+"Compressed 2 files".
+
+**The question names the archive.** It can open minutes after the compress, when nothing is selected any more, so
+`archiveName` puts "They're in “qa1.zip” now." on top and drops "selected" from the title.
+
 **A permanent delete keeps every original that changed.** The dispatch asks the compress to remember what it read
 (`rememberOriginals`), and the follow-up names that compress (`packedBy`) on both ways out, ❗ even when its id is
 unknown: a delete naming no compress takes whatever is there. The backend then deletes only what's still as it was
 packed (`crates/cmdr-operations/src/delete/DETAILS.md` § "Originals a compress packed"), and what stayed gets a warning
-toast of its own (`planCompletionToasts`' `kept`), in the words an ordinary move uses for the same thing. When the
-archive itself is gone or changed by then (someone undid the compress while Cmdr asked), everything stays and the toast
-says that instead (`archiveUnconfirmed`). The TRASH takes everything, newcomers included, because Undo brings it back.
-Pinned by `compress-move-sources.test.ts`, `dialog-state.compress-move.svelte.test.ts`,
-`TransferDialog.compress-move.test.ts`, `compress-basic.spec.ts` (the trash), and `mtp-move-into-archive.spec.ts` (no
-trash).
+toast of its own (`planCompletionToasts`' `kept`), in the words an ordinary move uses for the same thing; one whose tags
+or other attributes the archive doesn't hold has a sentence of its own (`notHeldCount`). When the archive itself is gone
+or changed by then (someone undid the compress while Cmdr asked), everything stays and the toast says that instead
+(`archiveUnconfirmed`). The TRASH takes everything, newcomers included, because Undo brings it back. Pinned by
+`compress-move-sources.test.ts`, `dialog-state.compress-move.svelte.test.ts`, `TransferDialog.compress-move.test.ts`,
+`compress-basic.spec.ts` (the trash), and `mtp-move-into-archive.spec.ts` (no trash).
 
 ### Rename mode (F2 on a big S3 folder)
 

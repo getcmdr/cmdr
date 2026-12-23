@@ -127,6 +127,29 @@ async fn a_server_is_asked_about_many_files_at_once() {
     }
 }
 
+/// The completion says what the archive is missing, so "Compressed 1 folder" isn't taken for all of it.
+#[tokio::test]
+async fn a_compress_names_the_links_it_left_out() {
+    let cell = Cell::new();
+    cell.write("docs/a.txt", b"same");
+    cmdr_fs::testing::symlink("a.txt", cell.local("docs/latest")).expect("symlink");
+    cmdr_fs::testing::symlink("docs", cell.local("shortcut")).expect("symlink");
+    let events = ActOn::quiet();
+    let sources = ["docs", "shortcut"].map(|name| app_path_of(&cell.local(name)));
+
+    cell.compress(LOCAL, &sources, &events).await;
+
+    let done = events.completed().await;
+    let left_out = done.left_out.expect("a link is left out");
+    let names = ["shortcut", "latest"].map(str::to_string).to_vec();
+    assert_eq!((left_out.item_count, left_out.names), (2, names));
+    assert_eq!(left_out.reason, crate::types::LeftOutReason::Links);
+    assert_eq!(done.files_skipped, 2);
+    // A pane shows a link to a folder as a folder, so that's the count that drops by one.
+    let tops = done.top_level_skipped.expect("one was picked");
+    assert_eq!((tops.files, tops.folders), (0, 1));
+}
+
 /// A zip's own `__MACOSX` entries go with the entries they belong to, and no compress reads them.
 #[tokio::test]
 async fn an_entry_of_a_zip_that_wears_attributes_stays_in_it() {

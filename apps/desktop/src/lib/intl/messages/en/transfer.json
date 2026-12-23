@@ -1,13 +1,22 @@
 {
-  "transfer.trash": "{platform, select, windows {Moved {countText} {count, plural, one {file} other {files}} to the Recycle Bin} other {Moved {countText} {count, plural, one {file} other {files}} to trash}}",
+  "transfer.trash": "{platform, select, windows {Moved {countText} {count, plural, one {item} other {items}} to the Recycle Bin} other {Moved {countText} {count, plural, one {item} other {items}} to trash}}",
   "@transfer.trash": {
-    "description": "Brief status toast shown right after the user sends files to the trash (the F8 shortcut). Confirms the move succeeded. \"trash\" in the other branch (macOS and Linux) is the system trash: use your language's settled term for it. The Windows branch names the Recycle Bin, Windows' own name for it. The screenshot shows the macOS wording.",
+    "description": "Brief status toast shown right after the user sends items to the trash (the F8 shortcut), when Cmdr can't tell how many of them were files and how many were folders. Confirms the move succeeded. \"trash\" in the other branch (macOS and Linux) is the system trash: use your language's settled term for it. The Windows branch names the Recycle Bin, Windows' own name for it. Reads like transfer.trashSplit, which names files and folders. The screenshot shows the macOS wording.",
     "placeholders": {
-      "countText": "number of files moved to trash, ready to drop into the sentence (e.g. 1,234)",
-      "count": "the same number of files (decides whether the noun is singular or plural)"
+      "countText": "number of items moved to trash, ready to drop into the sentence (e.g. 1,234)",
+      "count": "the same number of items (decides whether the noun is singular or plural)"
     },
     "screenshot": "toast-transfer-complete.png",
-    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash."
+  },
+  "transfer.trashSplit": "{platform, select, windows {Moved {phrase} to the Recycle Bin} other {Moved {phrase} to trash}}",
+  "@transfer.trashSplit": {
+    "description": "Brief status toast shown right after the user sends files, folders, or both to the trash (the F8 shortcut). Confirms the move succeeded. {phrase} is the already-built \"2 files and 1 folder\" fragment (transfer.movedPhrase), so word the sentence around it in a way that fits any mix, singular or plural: transfer.compress.split does the same. \"trash\" in the other branch (macOS and Linux) is the system trash: use your language's settled term for it. The Windows branch names the Recycle Bin. The screenshot shows the macOS wording.",
+    "placeholders": {
+      "phrase": "the already-built \"2 files and 1 folder\" fragment (from transfer.movedPhrase); insert it as-is"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash."
   },
   "transfer.delete": "Delete complete: {countText} {count, plural, one {file} other {files}}",
   "@transfer.delete": {
@@ -21,7 +30,7 @@
   },
   "transfer.compress.split": "Compressed {phrase}.",
   "@transfer.compress.split": {
-    "description": "Success toast after the user compresses files into a new zip, when Cmdr knows the file-vs-folder breakdown. {phrase} is the already-built '2 files and 1 folder' fragment (shared with copy/move via transfer.movedPhrase). Compress never skips items, so there's no skipped variant.",
+    "description": "Success toast after the user compresses files into a new zip, when Cmdr knows the file-vs-folder breakdown. {phrase} is the already-built '2 files and 1 folder' fragment (shared with copy/move via transfer.movedPhrase). When something was left out, transfer.compress.leftOut follows in the same toast.",
     "placeholders": {
       "phrase": "the file/folder count fragment, e.g. '2 files and 1 folder'"
     },
@@ -37,6 +46,36 @@
     },
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
+  "transfer.compress.leftOut": "{countText} {count, plural, one {item isn’t} other {items aren’t}} in the archive: {names}.",
+  "@transfer.compress.leftOut": {
+    "description": "Sentence after \"Compressed 1 folder.\" in the success toast, and alone under the title of the finished progress dialog, when some of what the user compressed was left out of the new archive: links, sockets and other special files, or items with a name no archive can hold. The user must learn the archive is incomplete, so be clear, but nothing broke. transfer.compress.leftOutWhy can follow it.",
+    "placeholders": {
+      "countText": "number of items left out, ready to drop into the sentence (e.g. 1,234)",
+      "count": "the same number of items (decides singular or plural)",
+      "names": "the names of the first few, as a list, e.g. \"latest, build, and 4 more\" (filenames, not paths; the last part is transfer.compress.leftOutMore)"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is an extra sentence in the same toast, after a compress."
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {{countText} more} other {{countText} more}}",
+  "@transfer.compress.leftOutMore": {
+    "description": "The end of the list of names in transfer.compress.leftOut when there are more than fit: \"latest, build, and 4 more\". Stands for more items (files, links) that were left out of an archive.",
+    "placeholders": {
+      "countText": "how many more items there are, ready to drop in (e.g. 1,234)",
+      "count": "the same number (decides singular or plural)"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is part of an extra sentence in the same toast, after a compress."
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr doesn’t put links into archives.} special {Cmdr doesn’t put special files into archives.} other {Cmdr doesn’t put links or special files into archives.}}",
+  "@transfer.compress.leftOutWhy": {
+    "description": "Follows transfer.compress.leftOut and says why those items aren't in the archive. A link is a symbolic link (an alias for another file); a special file is a Unix socket, pipe, or device, which holds no contents of its own.",
+    "placeholders": {
+      "reason": "\"link\" when everything left out is a link, \"special\" when it's all special files, anything else for some of both"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is an extra sentence in the same toast, after a compress."
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {file} other {files}} and {foldersText} {folders, plural, one {folder} other {folders}}} foldersOnly {{foldersText} {folders, plural, one {folder} other {folders}}} other {{filesText} {files, plural, one {file} other {files}}}}",
   "@transfer.movedPhrase": {

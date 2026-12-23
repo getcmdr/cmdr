@@ -152,9 +152,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {папку} few {папки} many {папок} other {папки}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, =1 {Елемент уже} one {Елементи вже} few {Елементи вже} many {Елементи вже} other {Елементи вже}} в архіві «{archiveName}».",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Цей елемент — посилання. Буде видалено лише посилання, а не те, на що воно вказує.} other {Цей елемент — символічне посилання. Буде видалено лише посилання, а не цільовий обʼєкт.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {

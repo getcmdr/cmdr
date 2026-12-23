@@ -9,6 +9,7 @@ use std::future::Future;
 use super::*;
 use crate::testing::TestOperations;
 use crate::transfer::volume::forward_volume_methods;
+use crate::types::{LeftOutOfArchive, LeftOutReason};
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_local::LocalPosixVolume;
 
@@ -222,7 +223,53 @@ async fn a_selected_symlink_is_skipped_even_where_stat_follows_links() {
     .unwrap_or_else(|_| panic!("plan"));
 
     assert!(plan.entries.is_empty(), "the link's target is never packed");
-    assert_eq!(plan.skipped, 1);
+    assert_eq!(
+        plan.left_out.for_event(),
+        Some(LeftOutOfArchive {
+            item_count: 1,
+            names: vec!["link".into()],
+            reason: LeftOutReason::Links,
+        })
+    );
+    assert_eq!(
+        plan.left_out.tops.files + plan.left_out.tops.folders,
+        1,
+        "it was picked"
+    );
+}
+
+/// The first few by name, all of them by count, and one reason that's true of every one.
+#[test]
+fn what_was_left_out_names_the_first_few_and_says_why() {
+    let mut left_out = LeftOut::default();
+    assert_eq!(left_out.for_event(), None);
+    let mut reasons = Vec::new();
+    for (name, why) in [
+        ("/a/pipe", Unpackable::SpecialFile),
+        ("/a/one", Unpackable::Link),
+        ("/a/two", Unpackable::Link),
+        ("/a/three", Unpackable::Link),
+        ("/a/odd", Unpackable::Other),
+    ] {
+        left_out.note(&crate::testing::app_path_buf(name), why);
+        reasons.push(left_out.for_event().expect("something is left out").reason);
+    }
+
+    let event = left_out.for_event().expect("something is left out");
+    assert_eq!(
+        (event.item_count, event.names),
+        (5, vec!["pipe".into(), "one".into(), "two".into()])
+    );
+    assert_eq!(
+        reasons,
+        [
+            LeftOutReason::SpecialFiles,
+            LeftOutReason::LinksAndSpecialFiles,
+            LeftOutReason::LinksAndSpecialFiles,
+            LeftOutReason::LinksAndSpecialFiles,
+            LeftOutReason::Other,
+        ]
+    );
 }
 
 #[cfg(unix)]
@@ -256,7 +303,17 @@ async fn planning_skips_local_symlinks_and_special_files_without_a_stat_each() {
         plan.entries.iter().map(|entry| entry.name.as_str()).collect::<Vec<_>>(),
         vec!["tree/", "tree/real.txt"]
     );
-    assert_eq!(plan.skipped, 2, "the symlink and the socket are skipped, never lost");
+    let left_out = plan
+        .left_out
+        .for_event()
+        .expect("the symlink and the socket are skipped, never lost");
+    assert_eq!(left_out.item_count, 2);
+    assert_eq!(left_out.reason, LeftOutReason::LinksAndSpecialFiles);
+    assert_eq!(
+        (plan.left_out.tops.files, plan.left_out.tops.folders),
+        (0, 0),
+        "nobody picked those"
+    );
 }
 
 #[tokio::test]
@@ -295,7 +352,7 @@ async fn duplicate_top_names_honor_rename_and_skip_policies() {
         .await
         .unwrap_or_else(|_| panic!("skip plan"));
     assert_eq!(skipped.entries.len(), 1);
-    assert_eq!(skipped.skipped, 1);
+    assert_eq!(skipped.left_out.count, 1);
 }
 
 /// A zip's root `__MACOSX` holds its sidecars and is hidden from every
@@ -334,7 +391,7 @@ async fn a_selected_macosx_folder_is_skipped_and_a_local_folder_is_its_own_sourc
         plan.entries.iter().map(|entry| entry.name.as_str()).collect::<Vec<_>>(),
         vec!["docs/"]
     );
-    assert_eq!(plan.skipped, 1);
+    assert_eq!(plan.left_out.count, 1);
     assert!(matches!(&plan.entries[0].source, PlannedSource::Local(path) if path.ends_with("docs")));
 }
 

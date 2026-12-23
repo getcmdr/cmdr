@@ -326,7 +326,7 @@
       "reason": "TODO: move the Stop arm's prompt (the dispatch-mutex latch re-check, the metadata gather, and the arm/announce/emit/await, about 170 lines) into a `conflict_prompt.rs` sibling, mirroring how `refused_name.rs` owns its own prompt. The skip list's wrapper (#1993), which re-declares the resolver's twelve parameters so every skip is named with what stood at the destination, tipped it past 800."
     },
     "crates/cmdr-operations/src/transfer/volume/copy.rs": {
-      "lines": 1316,
+      "lines": 1448,
       "reason": "TODO: the managed entry point and the engine are two jobs. Move `copy_between_volumes` (volume-capability validation, the both-local shortcut that converts a `VolumeCopyConfig` and delegates to the local pipeline, and the `spawn_managed` wiring, about 285 lines) and `scan_for_volume_copy` (the dialog's preview scan, about 95 lines) into a `copy_start.rs` sibling, mirroring `delete/volume_start.rs`, which exists for exactly this reason. What remains is about 930 lines including roughly 80 lines of `#[cfg(test)] #[path]` declarations for 24 suites, and it holds together: `copy_volumes_with_progress` is one phase runner from the dest-inside-source guard through Phase 0.5 create, temp reaping, `DestNameIndex` build, preflight scan, space check, bulk skip, driver call, and the rollback-or-cancel tail, threading about 25 locals end to end. Its two drivers already left for `copy_concurrent.rs` and `copy_serial.rs` behind 25-field and 20-field context structs, so carving out the terminal tail as well would mean a third such struct and read worse than what is there."
     },
     "crates/cmdr-operations/src/transfer/volume/copy_concurrent.rs": {

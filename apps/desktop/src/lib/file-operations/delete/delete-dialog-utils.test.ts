@@ -52,6 +52,12 @@ describe('generateDeleteTitle', () => {
     })
   })
 
+  it('says nothing is selected when Cmdr asks about the originals of an archive', () => {
+    const items = summarizeDeleteItems([makeItem(), makeItem({ name: 'src', isDirectory: true })])
+    expect(titleFromCounts(items, false, true)).toBe('Delete 1 file and 1 folder')
+    expect(titleFromCounts(items, false)).toBe('Delete 1 selected file and 1 folder')
+  })
+
   describe('selected items (isFromCursor = false)', () => {
     it('returns singular file correctly', () => {
       const items = [makeItem()]

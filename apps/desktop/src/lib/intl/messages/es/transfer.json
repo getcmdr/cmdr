@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {{count, plural, one {Se ha movido {countText} archivo a la Papelera de reciclaje} many {Se han movido {countText} archivos a la Papelera de reciclaje} other {Se han movido {countText} archivos a la Papelera de reciclaje}}} other {{count, plural, one {Se ha movido {countText} archivo a la papelera} many {Se han movido {countText} archivos a la papelera} other {Se han movido {countText} archivos a la papelera}}}}",
+  "transfer.trash": "{platform, select, windows {{count, plural, one {Se ha movido {countText} elemento a la Papelera de reciclaje} many {Se han movido {countText} elementos a la Papelera de reciclaje} other {Se han movido {countText} elementos a la Papelera de reciclaje}}} other {{count, plural, one {Se ha movido {countText} elemento a la papelera} many {Se han movido {countText} elementos a la papelera} other {Se han movido {countText} elementos a la papelera}}}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Se ha movido a la Papelera de reciclaje: {phrase}} other {Se ha movido a la papelera: {phrase}}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Eliminación completada: {count, plural, one {{countText} archivo} many {{countText} archivos} other {{countText} archivos}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "{count, plural, one {Se ha comprimido {countText} archivo} many {Se han comprimido {countText} archivos} other {Se han comprimido {countText} archivos}}.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{count, plural, one {{countText} elemento no está} many {{countText} elementos no están} other {{countText} elementos no están}} en el archivo comprimido: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {{countText} más} many {{countText} más} other {{countText} más}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr no guarda enlaces en archivos comprimidos.} special {Cmdr no guarda archivos especiales en archivos comprimidos.} other {Cmdr no guarda enlaces ni archivos especiales en archivos comprimidos.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {archivo} many {archivos} other {archivos}} y {foldersText} {folders, plural, one {carpeta} many {carpetas} other {carpetas}}} foldersOnly {{foldersText} {folders, plural, one {carpeta} many {carpetas} other {carpetas}}} other {{filesText} {files, plural, one {archivo} many {archivos} other {archivos}}}}",
   "@transfer.movedPhrase": {

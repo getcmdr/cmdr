@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {{countText} {count, plural, one {Datei} other {Dateien}} in den Papierkorb bewegt} other {{countText} {count, plural, one {Datei} other {Dateien}} in den Papierkorb bewegt}}",
+  "transfer.trash": "{platform, select, windows {{countText} {count, plural, one {Objekt} other {Objekte}} in den Papierkorb bewegt} other {{countText} {count, plural, one {Objekt} other {Objekte}} in den Papierkorb bewegt}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {{phrase} in den Papierkorb bewegt} other {{phrase} in den Papierkorb bewegt}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Löschen abgeschlossen: {countText} {count, plural, one {Datei} other {Dateien}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "{countText} {count, plural, one {Datei} other {Dateien}} komprimiert.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{countText} {count, plural, one {Objekt ist} other {Objekte sind}} nicht im Archiv: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{countText} {count, plural, one {weiteres} other {weitere}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr nimmt keine Links in Archive auf.} special {Cmdr nimmt keine Spezialdateien in Archive auf.} other {Cmdr nimmt weder Links noch Spezialdateien in Archive auf.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {Datei} other {Dateien}} und {foldersText} {folders, plural, one {Ordner} other {Ordner}}} foldersOnly {{foldersText} {folders, plural, one {Ordner} other {Ordner}}} other {{filesText} {files, plural, one {Datei} other {Dateien}}}}",
   "@transfer.movedPhrase": {

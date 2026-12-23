@@ -35,6 +35,7 @@ use super::fresh_publish::{Published, Target, publish_stage};
 use super::fresh_rows::CompressRows;
 use super::fresh_validate::{ExpectedIndex, check_entry_names, validate_stage};
 use super::fresh_zip::HeldXattrs;
+use super::left_out::LeftOut;
 use super::outage_wait::{Next, StepError, wait_out};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{
@@ -256,9 +257,9 @@ pub(super) async fn start(
                 Err(EditError::Cancelled) => ExecutionStatus::Canceled,
                 Err(EditError::Op(_)) => ExecutionStatus::Failed,
             };
-            let (skipped, packed, outcome) = match outcome {
-                Ok(Ran { skipped, packed }) => (skipped, packed, Ok(())),
-                Err(ended) => (0, None, Err(ended)),
+            let (left_out, packed, outcome) = match outcome {
+                Ok(Ran { left_out, packed }) => (left_out, packed, Ok(())),
+                Err(ended) => (LeftOut::default(), None, Err(ended)),
             };
             let final_progress = hooks.latest_progress();
             if execution_status == ExecutionStatus::Done {
@@ -314,8 +315,8 @@ pub(super) async fn start(
                 op_id.as_str(),
                 WriteOperationType::Compress,
                 outcome,
-                skipped,
-                EditLeftovers::of(&state, &parent_volume_id, None),
+                left_out.count,
+                EditLeftovers::of(&state, &parent_volume_id, None).leaving_out(&left_out),
                 &final_progress,
             );
             task_guard.disarm();
@@ -456,15 +457,14 @@ async fn run(
         )
     });
     Ok(Ran {
-        skipped: plan.skipped,
+        left_out: plan.left_out,
         packed,
     })
 }
 
 /// How a compress that published its archive went.
 struct Ran {
-    /// Items the plan left out.
-    skipped: usize,
+    left_out: LeftOut,
     /// What it packed, when it will move its sources.
     packed: Option<PackedOriginals>,
 }

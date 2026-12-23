@@ -8,7 +8,7 @@ Delete or trash: confirmation, scan preview, and progress (`TransferProgressDial
 - **DeleteDialog.svelte**: the confirmation (list, scan stats, banners, a trash switch hidden wherever permanent is
   forced), confirm, and Shift-hold. Role: `dialog` (trash) or `alertdialog` (permanent).
 - **delete-scan-state.svelte.ts** (+ test): scan preview, online-only answer, home-folder refusal.
-- **delete-dialog-utils.ts** (+ test): pure title, path-abbreviation, and symlink-notice helpers.
+- **delete-dialog-utils.ts** (+ test): pure title, path, and symlink-notice helpers.
 - **TrashCompleteToastContent.svelte** + **trash-undo.ts** (journal rollback, worded; `edit.undoTrash`) +
   **go-to-trash.ts** (toast button + `file.goToTrash`).
 - **already-gone-toast.ts** + **AlreadyGoneToastContent.svelte**: the note for items already gone. DETAILS § Edge cases.

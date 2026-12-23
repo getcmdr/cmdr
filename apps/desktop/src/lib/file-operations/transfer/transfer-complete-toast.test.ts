@@ -385,19 +385,19 @@ describe('composeTransferCompleteToast', () => {
   })
 
   describe('trash and delete (no skip concept, no split)', () => {
-    it('trash uses historic short wording', () => {
+    it('trash says items without the counts', () => {
       expect(composeTransferCompleteToast({ operationType: 'trash', filesProcessed: 3, filesSkipped: 0 })).toBe(
-        'Moved 3 files to trash',
+        'Moved 3 items to trash',
       )
     })
 
     it('trash, single file', () => {
       expect(composeTransferCompleteToast({ operationType: 'trash', filesProcessed: 1, filesSkipped: 0 })).toBe(
-        'Moved 1 file to trash',
+        'Moved 1 item to trash',
       )
     })
 
-    it('trash ignores selection counts (stays file-level, honest)', () => {
+    it('trash ignores selection counts that don’t add up', () => {
       expect(
         composeTransferCompleteToast({
           operationType: 'trash',
@@ -406,7 +406,7 @@ describe('composeTransferCompleteToast', () => {
           fileCount: 1,
           folderCount: 1,
         }),
-      ).toBe('Moved 3 files to trash')
+      ).toBe('Moved 3 items to trash')
     })
 
     it('delete uses historic short wording', () => {
@@ -942,5 +942,77 @@ describe('a "Move into the archive" delete that kept originals', () => {
   it('adds nothing to a delete that took everything', () => {
     const plan = planCompletionToasts({ operationType: 'delete', filesProcessed: 5, filesSkipped: 0 }, quiet)
     expect(plan.kept).toBeNull()
+  })
+})
+
+describe('a compress that left items out', () => {
+  const compressed = (over: Partial<Parameters<typeof planCompletionToasts>[0]>) =>
+    planCompletionToasts(
+      { operationType: 'compress', filesProcessed: 4, filesSkipped: 0, fileCount: 0, folderCount: 1, ...over },
+      { keptOpen: false, doneToasts: true },
+    )
+
+  it('says the archive is missing them, names them, and warns', () => {
+    const plan = compressed({ filesSkipped: 1, leftOut: { itemCount: 1, names: ['latest'], reason: 'links' } })
+    expect(plan.message).toBe(
+      'Compressed 1 folder. 1 item isn’t in the archive: latest. Cmdr doesn’t put links into archives.',
+    )
+    expect(plan.level).toBe('warn')
+  })
+
+  it('names the first few and counts the rest', () => {
+    const plan = compressed({
+      filesSkipped: 1204,
+      leftOut: { itemCount: 1204, names: ['a', 'b', 'c'], reason: 'linksAndSpecialFiles' },
+    })
+    expect(plan.message).toBe(
+      'Compressed 1 folder. 1,204 items aren’t in the archive: a, b, c, and 1,201 more. Cmdr doesn’t put links or special files into archives.',
+    )
+  })
+
+  it('gives no reason when there isn’t one for all of them', () => {
+    const plan = compressed({ filesSkipped: 2, leftOut: { itemCount: 2, names: ['a', 'b'], reason: 'other' } })
+    expect(plan.message).toBe('Compressed 1 folder. 2 items aren’t in the archive: a and b.')
+  })
+
+  it('counts only the picked items that went in', () => {
+    const leftOut = { itemCount: 1, names: ['pipe'], reason: 'specialFiles' as const }
+    const topLevelSkipped = { files: 1, folders: 0 }
+    expect(compressed({ fileCount: 2, folderCount: 0, filesSkipped: 1, topLevelSkipped, leftOut }).message).toBe(
+      'Compressed 1 file. 1 item isn’t in the archive: pipe. Cmdr doesn’t put special files into archives.',
+    )
+    expect(compressed({ fileCount: 1, folderCount: 0, filesSkipped: 1, topLevelSkipped, leftOut }).message).toBe(
+      '1 item isn’t in the archive: pipe. Cmdr doesn’t put special files into archives.',
+    )
+  })
+
+  it('still speaks with the done notifications off, and leaves it to a done state kept open', () => {
+    const input = {
+      operationType: 'compress' as const,
+      filesProcessed: 4,
+      filesSkipped: 1,
+      leftOut: { itemCount: 1, names: ['latest'], reason: 'links' as const },
+    }
+    expect(planCompletionToasts(input, { keptOpen: false, doneToasts: false }).message).not.toBeNull()
+    expect(planCompletionToasts(input, { keptOpen: true, doneToasts: true }).message).toBeNull()
+  })
+})
+
+describe('a move to trash', () => {
+  const trashed = (filesProcessed: number, fileCount?: number, folderCount?: number) =>
+    composeTransferCompleteToast({ operationType: 'trash', filesProcessed, filesSkipped: 0, fileCount, folderCount })
+
+  it('says how many files and folders went', () => {
+    expect(trashed(1, 1, 0)).toBe('Moved 1 file to trash')
+    expect(trashed(1, 0, 1)).toBe('Moved 1 folder to trash')
+    expect(trashed(2, 1, 1)).toBe('Moved 1 file and 1 folder to trash')
+  })
+
+  it('says items when it can’t tell which', () => {
+    expect(trashed(2)).toBe('Moved 2 items to trash')
+    // The OS refused one of the three: a file or the folder.
+    expect(trashed(2, 2, 1)).toBe('Moved 2 items to trash')
+    // Refused or not, every one was a folder.
+    expect(trashed(2, 0, 3)).toBe('Moved 2 folders to trash')
   })
 })

@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {Přesunuto do koše: {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}} other {Přesunuto do koše: {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}}}",
+  "transfer.trash": "{platform, select, windows {Přesunuto do koše: {countText} {count, plural, one {položka} few {položky} many {položky} other {položek}}} other {Přesunuto do koše: {countText} {count, plural, one {položka} few {položky} many {položky} other {položek}}}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Přesunuto do koše: {phrase}} other {Přesunuto do koše: {phrase}}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Mazání dokončeno: {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "Zkomprimováno: {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{count, plural, one {{countText} položka není} few {{countText} položky nejsou} many {{countText} položky není} other {{countText} položek není}} v archivu: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{countText} {count, plural, one {další} few {další} many {další} other {dalších}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr odkazy do archivů neukládá.} special {Cmdr speciální soubory do archivů neukládá.} other {Cmdr odkazy ani speciální soubory do archivů neukládá.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}} a {foldersText} {folders, plural, one {složka} few {složky} many {složky} other {složek}}} foldersOnly {{foldersText} {folders, plural, one {složka} few {složky} many {složky} other {složek}}} other {{filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}}}",
   "@transfer.movedPhrase": {

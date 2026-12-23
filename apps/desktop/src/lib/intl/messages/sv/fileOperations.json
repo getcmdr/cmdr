@@ -152,9 +152,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {fil} other {filer}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {mapp} other {mappar}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, one {Objektet ligger} other {Objekten ligger}} nu i ”{archiveName}”.",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Det här objektet är en länk. Bara länken raderas, inte det som den pekar på.} other {Det här objektet är en symlänk. Bara länken raderas, inte målet.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {

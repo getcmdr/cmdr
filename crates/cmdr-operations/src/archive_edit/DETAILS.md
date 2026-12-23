@@ -421,6 +421,10 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   files a transfer leaves out". For a compress that moves its sources, the producer notes what each sidecar holds
   (`HeldXattrs`), so the delete keeps an original whose tags didn't go in whole.
 
+  **What stays out is named** (`left_out.rs`): links, special files, textless names, a duplicate the person skipped, a
+  protected item. The plan keeps the count, the first three names, and what kind they are; the completion carries them
+  as `left_out`, and the picked ones among them as `top_level_skipped`, a link counting as what a pane shows it as.
+
   **Validation precedes publication.** After producer close and destination close/sync, producer bytes, writer bytes,
   and staged stat size must agree. `ArchiveVolume` then parses the staged ZIP, which must read back as exactly the
   planned tree (`ExpectedIndex`): each planned name run through the reader's own `sanitize_entry_name`, plus the

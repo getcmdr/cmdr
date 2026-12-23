@@ -152,9 +152,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {složku} few {složky} many {složky} other {složek}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, one {Už je} few {Už jsou} many {Už jsou} other {Už jsou}} v archivu „{archiveName}“.",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Tato položka je odkaz. Smaže se jen odkaz, ne to, kam vede.} other {Tato položka je symbolický odkaz. Smaže se jen odkaz, ne jeho cíl.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {

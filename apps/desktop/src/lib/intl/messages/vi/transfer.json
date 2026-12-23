@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {Đã chuyển {countText} {count, plural, other {tệp}} vào Thùng rác} other {Đã chuyển {countText} {count, plural, other {tệp}} vào thùng rác}}",
+  "transfer.trash": "{platform, select, windows {Đã chuyển {countText} {count, plural, other {mục}} vào Thùng rác} other {Đã chuyển {countText} {count, plural, other {mục}} vào thùng rác}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Đã chuyển {phrase} vào Thùng rác} other {Đã chuyển {phrase} vào thùng rác}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Xóa hoàn tất: {countText} {count, plural, other {tệp}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "Đã nén {countText} {count, plural, other {tệp}}.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{countText} {count, plural, other {mục}} không có trong tệp nén: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, other {{countText} mục khác}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr không đưa liên kết mềm vào tệp nén.} special {Cmdr không đưa tệp đặc biệt vào tệp nén.} other {Cmdr không đưa liên kết mềm hay tệp đặc biệt vào tệp nén.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, other {tệp}} và {foldersText} {folders, plural, other {thư mục}}} foldersOnly {{foldersText} {folders, plural, other {thư mục}}} other {{filesText} {files, plural, other {tệp}}}}",
   "@transfer.movedPhrase": {

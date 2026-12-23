@@ -151,9 +151,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} 個{count, plural, other {檔案}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} 個{count, plural, other {資料夾}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, other {現在已在}}「{archiveName}」中。",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {這個項目是連結。只會刪除連結本身，不會刪除它指向的內容。} other {這個項目是符號連結。只會刪除連結本身，不會刪除它指向的目標。}}",
   "@fileOperations.delete.symlinkNoticeSingle": {

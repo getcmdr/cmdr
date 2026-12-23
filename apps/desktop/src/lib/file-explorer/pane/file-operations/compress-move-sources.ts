@@ -161,6 +161,7 @@ export async function removeCompressedSources(
     // stray Enter must never answer a permanent delete.
     opensOnItsOwn: true,
     packedBy,
+    ...(props.destinationPath ? { archiveName: lastName(props.destinationPath) } : {}),
   })
 }
 

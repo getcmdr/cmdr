@@ -14,6 +14,7 @@ import type {
   AlreadyGone,
   AttributeChangeRequest,
   AttributeSkips,
+  LeftOutOfArchive,
   AppearedDuringMove,
   MetadataLeftBehind,
   DurabilityUnconfirmed,
@@ -175,6 +176,9 @@ export interface TransferCompletePayload {
   /** What a Change attributes run left as it was, per typed reason. `null` on every other ending
    *  and on a run that changed everything it reached. */
   attributeSkips: AttributeSkips | null
+  /** What a compress left out of its new archive. `null` on every other ending, and when all of
+   *  it went in. */
+  leftOut: LeftOutOfArchive | null
 }
 
 /**
@@ -476,6 +480,8 @@ export interface DeleteDialogPropsData {
   opensOnItsOwn?: boolean
   /** The compress whose originals these are (`TransferProgressPropsData.packedBy`). */
   packedBy?: string
+  /** The name of the archive that compress made: the dialog says that's where they are now. */
+  archiveName?: string
 }
 
 export interface DialogStateDeps {
