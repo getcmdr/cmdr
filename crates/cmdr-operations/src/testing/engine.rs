@@ -18,9 +18,7 @@ use cmdr_operation_log::store::operation_log_db_path;
 use cmdr_operation_log::types::OperationId;
 use cmdr_operation_log::writer::OperationLogWriter;
 
-use super::super::host::testing::{
-    FakeVolumes, PaneListings, RecordingEngineEvents, RecordingOwnWrites, pane_order_host,
-};
+use super::super::host::testing::{FakeVolumes, PaneListings, RecordingEngineEvents, RecordingOwnWrites};
 use super::super::state::WriteOperationState;
 use super::super::{Operations, OperationsBuilder};
 use cmdr_fs::testing::TestDir;
@@ -105,12 +103,11 @@ impl TestOperations {
         &self.volumes
     }
 
-    /// Registers a local volume over `/` as `root`, the id a local operation
-    /// names (and a `None` volume id means), so it takes the timed `Volume`
-    /// path production takes.
+    /// Registers the local disk (`scratch_disk_root`: `/`, or the scratch drive on
+    /// Windows) as `root`, the id a local operation names (and a `None` volume id
+    /// means), so it takes the timed `Volume` path production takes.
     pub fn register_local_root(&self) {
-        let root = crate::local_disk::folder_volume("Test root", "/", pane_order_host());
-        self.volumes.register("root", root);
+        self.volumes.register("root", crate::host::testing::scratch_disk_root());
     }
 
     /// Every path this engine announced before writing it.

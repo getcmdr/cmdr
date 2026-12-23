@@ -749,8 +749,8 @@ The blend coefficient is an unvalidated starting point (the importance weights t
 
 ## The goldens (`execute/tests/goldens.rs`)
 
-End-to-end answers pinned as JSON (`execute/tests/goldens/macos.json`, `linux.json`): a fixed corpus written into a
-real index through `IndexStore`, loaded by the production loader, and about 45 queries plus five live-run traces through
+End-to-end answers pinned as JSON (`execute/tests/goldens/macos.json`, `linux.json`, `windows.json`): a fixed corpus
+written into a real index through `IndexStore`, loaded by the production loader, and about 45 queries plus five live-run traces through
 ONE entry, `golden_run`, whose signature stays fixed while its body follows the code. They're the proof a refactor
 changed nothing; a moved golden is a bug, ❌ never a re-record, apart from a deliberate behavior change said in its
 commit.
@@ -759,9 +759,12 @@ commit.
   under no `$HOME`, so `realpath` keeps them literal and the `~` substitution never fires. Weights go in as an argument.
 - **Id order**: root, then depth-first with each folder's children in byte order of their names, so an in-memory source
   that assigns ids the same way can be required to agree on every `entry_id`.
-- **Per platform**: case folding and Unicode-form matching differ, so each platform has its own file. Record the Linux one
-  in the Linux check container (`scripts/check/checks/desktop-rust-linux-container.go` names the image), with
-  `CMDR_RECORD_SEARCH_GOLDENS=1`.
+- **Per platform**: case folding, Unicode-form matching, and the boot disk's root (`/`, or `C:/` on Windows, whose
+  `root` index is mount-rooted) differ, so each platform has its own file, and every machine holds all three
+  (`the_other_platforms_goldens_hold_under_its_rules`): the rules and the root are values. Record a platform's file on
+  that platform, with `CMDR_RECORD_SEARCH_GOLDENS=1`: the Linux one in the Linux check container
+  (`scripts/check/checks/desktop-rust-linux-container.go` names the image), the Windows one on Windows, or from Linux
+  through a `x86_64-pc-windows-gnu` test build under Wine.
 - **They bite**: dropping a pattern form, reversing a tie-break, or double-counting an exclusion each moves goldens (seen
   red, 2026-11-04).
 - **Speed**: the scan, allocation, and load numbers the extraction stays within:

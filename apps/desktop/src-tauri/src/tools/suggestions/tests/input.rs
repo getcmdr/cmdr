@@ -3,7 +3,7 @@
 
 use serde_json::json;
 
-use super::{NOW, local_facts, selector_call, sole};
+use super::{NOW, boot_disk_facts, local_facts, selector_call, sole};
 use crate::tools::resources::volumes::VolumeKind;
 use crate::tools::suggestions::input::{
     GroupProblem, PlanRefusal, PlannedOps, PlannedSources, SourceShape, plan_sweep,
@@ -183,7 +183,7 @@ fn a_selector_supplies_the_volume_and_the_title_itself() {
 fn an_age_predicate_arrives_in_days_and_leaves_in_seconds() {
     // The model states whole days ago; the index compares unix seconds. Converting here is
     // what keeps the model out of epoch arithmetic it does unreliably.
-    let planned = plan_sweep(&selector_call(), NOW, &local_facts()).expect("valid");
+    let planned = plan_sweep(&selector_call(), NOW, &boot_disk_facts()).expect("valid");
     let PlannedOps::Sources {
         sources: PlannedSources::Selector { selector, .. },
         shape,

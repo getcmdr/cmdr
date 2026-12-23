@@ -27,6 +27,17 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::SystemTime;
 
+/// Where [`FixtureRepo::backup`] files `source` (the backed-up folder's app path) inside its
+/// snapshot, its names joined by `/`: the path without its root, and on Windows the drive as
+/// a folder of its own (`C:/x` sits at `C/x`), as `rustic_core`'s archiver spells a prefix.
+pub fn path_in_snapshot(source: &AppPath) -> String {
+    let text = source.wire();
+    match text.split_once(":/") {
+        Some((drive, below)) => format!("{drive}/{below}"),
+        None => text.trim_start_matches('/').to_string(),
+    }
+}
+
 /// A restic repo in memory, opened with its password and ready to take
 /// snapshots.
 pub struct FixtureRepo {

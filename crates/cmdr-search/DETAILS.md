@@ -106,7 +106,7 @@ would be millions of virtual calls and, worse, a `dyn` iterator can't `par_chunk
 - **`NameRules`** (`name_rules.rs`, a private leaf promised at the crate root) carries the default case rule, whether a
   pattern meets names in either Unicode normal form, and the `NameFold` an exclusion keys on. `NameRules::host()` is the
   `cfg`-derived desktop answer, pinned to the old answers by `the_host_rules_are_what_this_machine_always_answered`;
-  `MACOS` and `LINUX` let any machine run either platform's rules (the host's goldens do, both ways).
+  `MACOS`, `LINUX`, and `WINDOWS` let any machine run any platform's rules (the host's goldens hold all three).
 
 ## Rows held in memory (`memory.rs`)
 

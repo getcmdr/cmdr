@@ -16,7 +16,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::test_support::*;
-use cmdr_fs::volume::{InMemoryVolume, Volume};
+use cmdr_fs::volume::InMemoryVolume;
 use cmdr_operation_log::rollback::*;
 use cmdr_operation_log::store::{open_read_connection, read_inverse_op, read_operation_items};
 use cmdr_operation_log::types::{
@@ -760,7 +760,6 @@ async fn a_canceled_original_op_rolls_back_exactly_its_completed_items() {
     assert!(!exists(&dst, "/done.txt").await, "the one completed copy is undone");
 }
 
-#[cfg(unix)] // Windows: a POSIX fixture path read in the host flavor (`DriveRelative`), #1899
 #[tokio::test]
 async fn a_restore_recreates_the_folder_the_move_emptied() {
     // A move of a FOLDER empties the source tree and removes it, so putting one of
@@ -784,14 +783,7 @@ async fn a_restore_recreates_the_folder_the_move_emptied() {
     )
     .expect("pin mtime");
     let original = work.path().join("src/album/song.txt");
-    rig.vm.register(
-        "root",
-        Arc::new(cmdr_local::LocalVolume::local_folder(
-            "Test root",
-            "/",
-            crate::host::testing::pane_order_host(),
-        )) as Arc<dyn Volume>,
-    );
+    rig.vm.register("root", crate::host::testing::scratch_disk_root());
     rig.seed(
         "op",
         OpKind::Move,
@@ -801,9 +793,9 @@ async fn a_restore_recreates_the_folder_the_move_emptied() {
         vec![file_unit(
             0,
             "root",
-            &original.to_string_lossy(),
+            &crate::testing::app_path_of(&original).wire(),
             "root",
-            &landed.to_string_lossy(),
+            &crate::testing::app_path_of(&landed).wire(),
             4,
         )],
     );

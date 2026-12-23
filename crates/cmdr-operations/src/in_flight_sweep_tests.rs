@@ -787,7 +787,7 @@ impl CaseInsensitiveServer {
         let entry = entries
             .into_iter()
             .find(|entry| entry.name.wire().eq_ignore_ascii_case(&name))?;
-        AppPathBuf::from_text(&entry.path.wire()).ok()
+        Some(crate::testing::app_path_buf(&entry.path.wire()))
     }
 }
 

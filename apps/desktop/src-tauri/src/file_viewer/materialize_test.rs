@@ -888,12 +888,9 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join(archive_name);
     std::fs::write(&zip, zip_bytes).expect("write the locked zip");
-    let inner = zip.join("secret.txt");
-    let inner = inner.to_str().expect("utf8 path");
+    let inner = app_path_of_native(&zip.join("secret.txt"));
 
-    let first = viewer()
-        .open_session(&app_path_of_wire(inner), "root")
-        .expect_err("no password yet");
+    let first = viewer().open_session(&inner, "root").expect_err("no password yet");
     assert!(
         matches!(
             first,
@@ -905,10 +902,8 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
         "got {first:?}"
     );
 
-    unlock_archive_at(inner, "not the password");
-    let wrong = viewer()
-        .open_session(&app_path_of_wire(inner), "root")
-        .expect_err("a wrong password");
+    unlock_archive_at(&inner.wire(), "not the password");
+    let wrong = viewer().open_session(&inner, "root").expect_err("a wrong password");
     assert!(
         matches!(
             wrong,
@@ -921,9 +916,9 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
     );
     assert!(temps_in(extract.path()).is_empty(), "a refused pull leaves no temp");
 
-    unlock_archive_at(inner, password);
+    unlock_archive_at(&inner.wire(), password);
     let opened = viewer()
-        .open_session(&app_path_of_wire(inner), "root")
+        .open_session(&inner, "root")
         .expect("the right password opens it");
     assert_eq!(opened.file_name, "secret.txt");
     let temps = temps_in(extract.path());
@@ -936,7 +931,6 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
     viewer().close_session(&opened.session_id).expect("close");
 }
 
-#[cfg(unix)] // Windows: the cell spells a relative wire path, #1899
 #[test]
 fn an_aes_zip_entry_asks_for_its_password_and_opens_once_given() {
     use cmdr_archive::test_fixtures::{CryptoFixtureFile, build_aes_zip};
@@ -956,7 +950,6 @@ fn an_aes_zip_entry_asks_for_its_password_and_opens_once_given() {
 
 /// ZipCrypto's one-byte check can let a wrong password through to the stream, where the
 /// CRC catches it mid-pull: that still reads as a wrong attempt, not a damaged archive.
-#[cfg(unix)] // Windows: the cell spells a relative wire path, #1899
 #[test]
 fn a_zipcrypto_entry_asks_for_its_password_and_opens_once_given() {
     use cmdr_archive::test_fixtures::{CryptoFixtureFile, build_zipcrypto_zip};

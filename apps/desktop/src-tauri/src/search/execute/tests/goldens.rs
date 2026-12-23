@@ -15,8 +15,10 @@
 //! - **Id order**: rows insert root first, then depth-first with each folder's
 //!   children in byte order of their names, the order an in-memory source assigns
 //!   ids in, so the two can be required to agree on `entry_id`s.
-//! - **Per platform**: case folding and NFD normalization differ, so each platform
-//!   has its own file (`goldens/macos.json`, `goldens/linux.json`).
+//! - **Per platform**: case folding, NFD normalization, and where the boot disk is rooted
+//!   (`/`, or `C:/` on Windows) differ, so each platform has its own file
+//!   (`goldens/macos.json`, `goldens/linux.json`, `goldens/windows.json`), and every
+//!   machine holds all three ([`Platform`]).
 //! - **Recording**: `CMDR_RECORD_SEARCH_GOLDENS=1` rewrites this platform's file.
 //!   Only for a new case or a registered behavior change, said in the commit.
 
@@ -692,6 +694,14 @@ pub(super) fn home_cases() -> Vec<(&'static str, &'static str, SearchQuery)> {
 }
 
 pub(super) fn target_for(volume: Volume, query: &SearchQuery) -> Target {
+    target_on(volume, query, true)
+}
+
+/// [`target_for`] on a platform whose boot disk this machine spells the same way
+/// (`boot_disk_is_ours`), or another's: `/` and `C:/` name no root of each other's, and
+/// Windows' `realpath` of `/` answers the current drive, so another's disk reads in its own
+/// namespace alone.
+fn target_on(volume: Volume, query: &SearchQuery, boot_disk_is_ours: bool) -> Target {
     let include_paths = query.include_paths.clone().unwrap_or_default();
     Target {
         volume_id: match volume {
@@ -704,32 +714,106 @@ pub(super) fn target_for(volume: Volume, query: &SearchQuery) -> Target {
         // The boot disk reads through `std::fs`; the share is a backend volume. The corpus
         // paths exist nowhere, so `realpath` would keep them literal either way.
         namespace: match volume {
-            Volume::Root => crate::search::index_source::PathNamespace::Os,
+            Volume::Root if boot_disk_is_ours => crate::search::index_source::PathNamespace::Os,
+            Volume::Root => crate::search::index_source::PathNamespace::Backend,
             Volume::Share => crate::search::index_source::PathNamespace::Backend,
         },
     }
 }
 
-/// Where a platform's goldens live.
-fn golden_file(platform: &str) -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("src/search/execute/tests/goldens/{platform}.json"))
+/// A platform with goldens of its own: its file, its name rules, and the drive its boot
+/// disk is rooted at.
+struct Platform {
+    name: &'static str,
+    rules: NameRules,
+    /// `C:` on Windows, whose `root` index is mount-rooted at the system drive
+    /// (`volumes::boot_mount_root`); empty where the root is `/`.
+    boot_drive: &'static str,
 }
 
-/// This build's platform, the one `NameRules::host()` answers for.
-fn host_platform() -> &'static str {
-    if cfg!(target_os = "macos") { "macos" } else { "linux" }
+const PLATFORMS: [Platform; 3] = [
+    Platform {
+        name: "macos",
+        rules: NameRules::MACOS,
+        boot_drive: "",
+    },
+    Platform {
+        name: "linux",
+        rules: NameRules::LINUX,
+        boot_drive: "",
+    },
+    Platform {
+        name: "windows",
+        rules: NameRules::WINDOWS,
+        boot_drive: "C:",
+    },
+];
+
+impl Platform {
+    /// This build's platform, the one `NameRules::host()` answers for.
+    fn host() -> &'static Self {
+        PLATFORMS
+            .iter()
+            .find(|platform| platform.rules == NameRules::host())
+            .expect("this machine's platform has goldens")
+    }
+
+    /// Where this platform's goldens live.
+    fn golden_file(&self) -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("src/search/execute/tests/goldens/{}.json", self.name))
+    }
+
+    fn read_goldens(&self) -> BTreeMap<String, Value> {
+        let text = std::fs::read_to_string(self.golden_file()).expect("read the goldens");
+        serde_json::from_str(&text).expect("the goldens parse")
+    }
+
+    /// The boot disk's mount root, as `volumes::boot_mount_root` gives it to a load.
+    fn boot_mount_root(&self) -> Option<String> {
+        (!self.boot_drive.is_empty()).then(|| format!("{}/", self.boot_drive))
+    }
+
+    /// A boot disk path of the cases (`/cmdr-golden/Docs`) as this platform spells it. A
+    /// `~` path and a bare name stay as they are.
+    fn on_boot_disk(&self, path: &str) -> String {
+        if path.starts_with('/') {
+            format!("{}{path}", self.boot_drive)
+        } else {
+            path.to_string()
+        }
+    }
+
+    /// `query` as this platform asks it: its boot disk paths on the boot disk. A share's
+    /// paths are the server's namespace, the same everywhere.
+    fn query_on(&self, volume: Volume, mut query: SearchQuery) -> SearchQuery {
+        if matches!(volume, Volume::Root) {
+            for paths in [&mut query.include_paths, &mut query.exclude_dir_names] {
+                for path in paths.iter_mut().flatten() {
+                    *path = self.on_boot_disk(path);
+                }
+            }
+        }
+        query
+    }
+
+    /// Where `query` runs on this platform's `volume`.
+    fn target_for(&self, volume: Volume, query: &SearchQuery) -> Target {
+        target_on(volume, query, self.boot_drive == Self::host().boot_drive)
+    }
 }
 
-fn read_goldens(platform: &str) -> BTreeMap<String, Value> {
-    let text = std::fs::read_to_string(golden_file(platform)).expect("read the goldens");
-    serde_json::from_str(&text).expect("the goldens parse")
-}
-
-/// Every case's answer under `rules` (through [`golden_run`] for this machine's own
-/// rules, [`golden_run_under`] for another's), over freshly written corpora.
-fn answers_under(rules: NameRules) -> BTreeMap<String, Value> {
+/// Every case's answer on `platform` (through [`golden_run`] for this machine's own,
+/// [`golden_run_under`] for another's), over freshly written corpora.
+fn answers_on(platform: &Platform) -> BTreeMap<String, Value> {
+    let rules = platform.rules;
     let dir = tempfile::tempdir().expect("a temp dir for the golden indexes");
-    let root = load(dir.path(), "index-root-golden.db", &root_corpus(), None);
+    let boot_mount_root = platform.boot_mount_root();
+    let root = load(
+        dir.path(),
+        "index-root-golden.db",
+        &root_corpus(),
+        boot_mount_root.as_deref(),
+    );
     let share = load(dir.path(), "index-share-golden.db", &share_corpus(), Some(SHARE_ROOT));
     let (root_weights, share_weights) = (root_weights(), share_weights());
     let volume = |v: Volume| match v {
@@ -740,7 +824,8 @@ fn answers_under(rules: NameRules) -> BTreeMap<String, Value> {
     let mut actual: BTreeMap<String, Value> = BTreeMap::new();
     for (name, v, query) in cases() {
         let (loaded, weights) = volume(v);
-        let target = target_for(v, &query);
+        let query = platform.query_on(v, query);
+        let target = platform.target_for(v, &query);
         let answer = if rules == NameRules::host() {
             golden_run(&query, &target, loaded, weights)
         } else {
@@ -753,8 +838,10 @@ fn answers_under(rules: NameRules) -> BTreeMap<String, Value> {
     }
     for (name, home, query) in home_cases() {
         let (loaded, weights) = volume(Volume::Root);
-        let target = target_for(Volume::Root, &query);
-        let answer = golden_run_under(rules, Some(home), &query, &target, loaded, weights);
+        let query = platform.query_on(Volume::Root, query);
+        let target = platform.target_for(Volume::Root, &query);
+        let home = platform.on_boot_disk(home);
+        let answer = golden_run_under(rules, Some(&home), &query, &target, loaded, weights);
         actual.insert(
             name.to_string(),
             answer.unwrap_or_else(|message| json!({ "error": message })),
@@ -762,9 +849,11 @@ fn answers_under(rules: NameRules) -> BTreeMap<String, Value> {
     }
     for (name, v, query) in live_cases() {
         let (loaded, weights) = volume(v);
+        let query = platform.query_on(v, query);
+        let target = platform.target_for(v, &query);
         actual.insert(
             name.to_string(),
-            golden_live_trace(rules, &query, &target_for(v, &query), loaded, weights),
+            golden_live_trace(rules, &query, &target, loaded, weights),
         );
     }
     actual
@@ -795,27 +884,26 @@ pub(super) fn assert_same(expected: &BTreeMap<String, Value>, actual: &BTreeMap<
 
 #[test]
 fn search_answers_match_the_goldens() {
-    let actual = answers_under(NameRules::host());
+    let host = Platform::host();
+    let actual = answers_on(host);
     if std::env::var_os("CMDR_RECORD_SEARCH_GOLDENS").is_some() {
         let text = serde_json::to_string_pretty(&actual).expect("goldens serialize") + "\n";
-        std::fs::write(golden_file(host_platform()), text).expect("write the goldens");
+        std::fs::write(host.golden_file(), text).expect("write the goldens");
         return;
     }
-    assert_same(&read_goldens(host_platform()), &actual);
+    assert_same(&host.read_goldens(), &actual);
 }
 
-/// The other platform's goldens, answered here under that platform's name rules: the
-/// rules are a value, so a Mac's answers are checkable on Linux CI and the other way
-/// round. The corpus spells its scope paths exactly as stored, so the host index's own
+/// The other platforms' goldens, answered here under each one's name rules and boot root:
+/// both are values, so a Mac's and a Windows PC's answers are checkable on Linux CI, and
+/// the other way round. The corpus spells its scope paths exactly as stored, so the host index's own
 /// path fold (which the rules don't reach) resolves them the same either way.
 #[test]
 fn the_other_platforms_goldens_hold_under_its_rules() {
-    let (platform, rules) = if NameRules::host() == NameRules::MACOS {
-        ("linux", NameRules::LINUX)
-    } else {
-        ("macos", NameRules::MACOS)
-    };
-    assert_same(&read_goldens(platform), &answers_under(rules));
+    let host = Platform::host().name;
+    for platform in PLATFORMS.iter().filter(|platform| platform.name != host) {
+        assert_same(&platform.read_goldens(), &answers_on(platform));
+    }
 }
 
 // ── A source that can't be read ──────────────────────────────────────

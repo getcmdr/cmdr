@@ -161,7 +161,7 @@ async fn deleting_inside_a_remote_archive_reports_its_upload() {
     engine
         .route_archive_delete(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            &crate::testing::app_paths_of([archive_path.join("drop.txt")]),
+            &[cmdr_fs::app_path!("/device/bundle.zip/drop.txt").to_owned()],
             &parent_id,
             0,
             None,

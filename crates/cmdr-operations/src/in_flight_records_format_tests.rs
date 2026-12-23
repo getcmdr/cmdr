@@ -238,14 +238,19 @@ fn an_untagged_line_keeps_an_escape_range_code_point_literal() {
 /// normalizes the same way, so the record stays the same.
 #[test]
 fn a_mount_record_states_its_path_by_components() {
-    let home = RecordHome::mount("usb-1", Path::new("/Volumes/USB"));
-    assert_eq!(home.record_path(Path::new("/Volumes/USB/a/b")), PathBuf::from("a/b"));
-    assert_eq!(home.record_path(Path::new("/Volumes/USB/a/b/")), PathBuf::from("a/b"));
-    assert_eq!(home.record_path(Path::new("/Volumes/USB/./a/b")), PathBuf::from("a/b"));
-    assert_eq!(
-        home.record_path(Path::new("/Volumes/USB-1/a")),
-        PathBuf::from("/Volumes/USB-1/a")
-    );
+    // A stick's mount root as this host spells one: a folder on a drive on Windows, where
+    // `/Volumes/USB` names nothing.
+    let mount = if cfg!(windows) {
+        "C:/Volumes/USB"
+    } else {
+        "/Volumes/USB"
+    };
+    let at = |rest: &str| format!("{mount}{rest}");
+    let home = RecordHome::mount("usb-1", Path::new(mount));
+    assert_eq!(home.record_path(Path::new(&at("/a/b"))), PathBuf::from("a/b"));
+    assert_eq!(home.record_path(Path::new(&at("/a/b/"))), PathBuf::from("a/b"));
+    assert_eq!(home.record_path(Path::new(&at("/./a/b"))), PathBuf::from("a/b"));
+    assert_eq!(home.record_path(Path::new(&at("-1/a"))), PathBuf::from(at("-1/a")));
 
     let record = item(
         ItemKind::Temp,
@@ -254,11 +259,11 @@ fn a_mount_record_states_its_path_by_components() {
         },
         "a/b",
     );
-    let root = &row_spelled("/Volumes/USB");
-    assert!(record.names("usb-1", root, &row_spelled("/Volumes/USB/a/b")));
-    assert!(record.names("usb-1", root, &row_spelled("/Volumes/USB/a/b/")));
-    assert!(!record.names("usb-1", root, &row_spelled("/Volumes/USB/a/b/c")));
-    assert!(!record.names("usb-2", root, &row_spelled("/Volumes/USB/a/b")));
+    let root = &row_spelled(mount);
+    assert!(record.names("usb-1", root, &row_spelled(&at("/a/b"))));
+    assert!(record.names("usb-1", root, &row_spelled(&at("/a/b/"))));
+    assert!(!record.names("usb-1", root, &row_spelled(&at("/a/b/c"))));
+    assert!(!record.names("usb-2", root, &row_spelled(&at("/a/b"))));
 }
 
 /// A volume-space record keeps the path as given, and matches by the app path's
