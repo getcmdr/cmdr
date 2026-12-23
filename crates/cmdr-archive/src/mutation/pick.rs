@@ -329,11 +329,11 @@ impl Finder<'_> {
             if let Some(item) = item_at(tree, wanted) {
                 return Ok(item);
             }
-            let hider = self.changeset.replaced_files.iter().find_map(|file| {
-                let file = file.trim_matches('/');
-                let hides_it = file != wanted && is_at_or_under(wanted, file) && !self.lifted.contains(file);
-                Some((file, tree.zip_entry_at(file)?)).filter(|_| hides_it)
-            });
+            let hides_it = |file: &str| file != wanted && is_at_or_under(wanted, file) && !self.lifted.contains(file);
+            let replaced = self.changeset.replaced_files.iter().map(|file| file.trim_matches('/'));
+            let hider = replaced
+                .filter(|file| hides_it(file))
+                .find_map(|file| Some((file, tree.zip_entry_at(file)?)));
             let Some((file, entry)) = hider else {
                 return Err(not_found(path));
             };

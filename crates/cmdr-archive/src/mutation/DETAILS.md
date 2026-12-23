@@ -250,7 +250,9 @@ as if all went well and changed nothing, an Overwrite left the old file behind t
 - **An Overwrite's new file takes the plain `/` name, unless a hidden file has it.** No two entries can share a stored
   name here, so the new file then takes the replaced one's name (`plan.rs::stored_names`): it's written last, so it
   shows, and the hidden one is as hidden as it was. A FOLDER replacing such a file is refused (`DuplicateEntryName`),
-  since the hidden file would outrank it, and so is the archive-root `mimetype`, which is written first.
+  since the hidden file would outrank it, and so is the archive-root `mimetype`, which is written first. The hidden
+  file's sidecar does go in an Overwrite: the tree reads the last sidecar at a path, so it would dress the new file in
+  the hidden one's xattrs.
 - **A rename changes the parts that differ and nothing else** (`read::renamed_entry_name`): `dir\a.txt` becomes
   `new\a.txt`. So two spellings of one path stay two names under a renamed folder, and a `\` zip stays one.
 - **A path under a replaced file is looked up with that file gone**, since the copy-into planner plans against that view
