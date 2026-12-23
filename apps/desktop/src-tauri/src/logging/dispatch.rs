@@ -21,6 +21,7 @@
 //!           .level(Debug)                      // always, regardless of RUST_LOG/verbose
 //!           .level_for("mdns_sd", Info)        // its dumps were most of the file
 //!           .level_for("exacl", Warn)          // one line per file with no ACL
+//!           .level_for(<PROXY_ADDRESS_LOGGERS>, Info) // a proxy's address
 //!           .chain(<LiveStorage writer>)       // 50 MB per file, KeepN read live
 //! ```
 //!
@@ -195,6 +196,13 @@ const NEVER_LOGGED: &[&str] = &["rmcp", "jiff"];
 /// it itself, so these lines are dropped like [`NEVER_LOGGED`]'s.
 const GENAI_ADAPTERS: &str = "genai::adapter::adapters::";
 
+/// The HTTP stack's modules that log the address of the proxy a connection goes through, at Debug
+/// (reqwest 0.13.5: `proxy(http://…:3128/) intercepts`; hyper-util 0.1.20: `connecting to …:3128`;
+/// their lines never hold its password). ❗ Both chains keep them at Info: the file would hold the
+/// address in the clear, and `cmdr://logs` masks the host but not the port. `cmdr-http` logs that a
+/// connection goes through a proxy, without saying which.
+const PROXY_ADDRESS_LOGGERS: [&str; 2] = ["reqwest::connect", "hyper_util::client::legacy::connect"];
+
 /// Whether a record's target belongs to a crate in [`NEVER_LOGGED`], or is a `genai` adapter's
 /// streamer ([`GENAI_ADAPTERS`]).
 pub(crate) fn never_logged(target: &str) -> bool {
@@ -284,17 +292,21 @@ fn is_or_is_inside(target: &str, module: &str) -> bool {
 /// The file chain: Debug and up, plain text, into `writer`. The test dispatch builds it too, so
 /// the tests assert the line shape and levels that actually ship.
 ///
-/// Two crates are held back here, and an error report never ships their debug lines anyway
+/// [`PROXY_ADDRESS_LOGGERS`] are held back here, and two crates for their volume; an error report
+/// never ships third-party debug lines anyway
 /// (`provenance.rs`): `mdns_sd` at Info (its debug output was ~60% of a bundle's lines and of the
 /// log's disk use), and `exacl` at Warn (one `debug` line per file with no ACL: 200,000 lines, 40.6 MB,
 /// for one 200k-file move, rotating the log mid-run).
 fn file_chain(writer: Box<dyn Write + Send>) -> fern::Dispatch {
-    fern::Dispatch::new()
+    let mut chain = fern::Dispatch::new()
         .format(write_file_line)
         .level(log::LevelFilter::Debug)
         .level_for("mdns_sd", log::LevelFilter::Info)
-        .level_for("exacl", log::LevelFilter::Warn)
-        .chain(writer)
+        .level_for("exacl", log::LevelFilter::Warn);
+    for module in PROXY_ADDRESS_LOGGERS {
+        chain = chain.level_for(module, log::LevelFilter::Info);
+    }
+    chain.chain(writer)
 }
 
 /// Renders one file line: `LEVEL [·]target  message`, the `·` marking our own code
@@ -392,7 +404,7 @@ fn level_color(level: log::Level) -> &'static str {
 /// keeps these at Debug (it inherits the chain's Debug level) for local debugging; an
 /// error report ships only our own crates' Debug (`provenance`).
 fn default_noise_overrides() -> Vec<(&'static str, log::LevelFilter)> {
-    vec![
+    let mut overrides = vec![
         ("nusb", log::LevelFilter::Warn),
         ("zbus", log::LevelFilter::Warn),
         ("tracing::span", log::LevelFilter::Warn),
@@ -408,7 +420,9 @@ fn default_noise_overrides() -> Vec<(&'static str, log::LevelFilter)> {
         // Error, and that one still comes through. (genai 0.6.5,
         // `adapter/adapters/openai/streamer.rs`, read 2026-09-06.)
         ("genai::adapter::adapters::openai::streamer", log::LevelFilter::Error),
-    ]
+    ];
+    overrides.extend(PROXY_ADDRESS_LOGGERS.map(|module| (module, log::LevelFilter::Info)));
+    overrides
 }
 
 fn parse_level_filter(s: &str) -> Option<log::LevelFilter> {

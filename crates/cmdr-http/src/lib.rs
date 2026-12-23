@@ -167,8 +167,11 @@ fn builder_telling(
     // connection and, for plain-HTTP requests, per request.
     builder.proxy(reqwest::Proxy::custom(move |url| {
         let route = route::decide(url, &env, system.as_ref());
-        if let Route::Refused(refusal) = &route {
-            refused((*refusal).into());
+        match &route {
+            Route::Direct => {}
+            // ❗ Never which one: the address stays out of the log.
+            Route::Proxy(_) => log::debug!(target: "cmdr_http", "connecting through a proxy"),
+            Route::Refused(refusal) => refused((*refusal).into()),
         }
         proxy_for(route)
     }))

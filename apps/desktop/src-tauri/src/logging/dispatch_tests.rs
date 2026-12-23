@@ -162,6 +162,36 @@ fn exacl_debug_stays_out_of_both_chains() {
     assert!(buf_to_string(&d.file).contains("exacl-warning"));
 }
 
+/// ❗ `reqwest` and `hyper-util` log the address of the proxy a connection goes through at Debug, which
+/// the file would keep in the clear. Whatever they warn about stays.
+#[test]
+fn a_proxys_address_stays_out_of_both_chains() {
+    let _g = test_lock();
+    let d = build_dispatch_for_test(Some("debug"), true, false);
+    for (module, line) in [
+        ("reqwest::connect", "proxy(http://gate.test:3128/) intercepts"),
+        (
+            "hyper_util::client::legacy::connect::http",
+            "connecting to 192.0.2.1:3128",
+        ),
+    ] {
+        dispatch_from(&*d.logger, log::Level::Debug, module, module, line);
+        dispatch_from(
+            &*d.logger,
+            log::Level::Warn,
+            module,
+            module,
+            &format!("{module}-warning"),
+        );
+    }
+    // The terminal styles a target, so the text after it is what both chains share.
+    for (chain, text) in [("terminal", buf_to_string(&d.stdout)), ("file", buf_to_string(&d.file))] {
+        assert!(!text.contains("3128"), "{chain}: {text:?}");
+        assert!(text.contains("reqwest::connect-warning"), "{chain}: {text:?}");
+        assert!(text.contains("connect::http-warning"), "{chain}: {text:?}");
+    }
+}
+
 /// `genai`'s adapter streamers log a failed stream's raw body, which a header-echoing gateway fills
 /// with the key and custom header values. Cmdr logs its own scrubbed copy, so theirs reach nothing.
 #[test]

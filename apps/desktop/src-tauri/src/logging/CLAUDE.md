@@ -30,7 +30,7 @@ Dispatch-tree shape, why fern, timestamp formats, and decisions: `DETAILS.md`.
 ## Must-knows
 
 - **Two independent chains; don't collapse them into a shared level.** The terminal (`stderr`) defaults to Info under
-  `RUST_LOG`; the file is Debug always, for error reports, with only `mdns_sd` (Info) and `exacl` (Warn) held back.
+  `RUST_LOG`; the file is Debug always, for error reports, holding back only `mdns_sd`, `exacl`, and `PROXY_ADDRESS_LOGGERS`.
 - **`never_logged` drops `rmcp` (passwords), `jiff` (deadlocks), and genai's streamers (raw bodies) above both
   chains.** DETAILS § "Dispatch tree".
 - **The storm watchdog keys per call site (module + line), ❌ never per target; no lock per record.** A hand-built

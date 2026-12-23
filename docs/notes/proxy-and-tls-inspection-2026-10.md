@@ -88,8 +88,8 @@ System proxy changes went on the Wi-Fi service with `networksetup`, restored by 
 - **The real release app, static system proxy**: held a passthrough system proxy across Cmdr 0.50.0's scheduled update
   check. The proxy logged `CONNECT api.getcmdr.com:443` at 10:40:07.38 and `CONNECT getcmdr.com:443` at 10:40:07.95, and
   Cmdr's own log (`~/Library/Logs/com.veszelovszki.cmdr/cmdr.log`) shows
-  `reqwest::connect proxy(http://127.0.0.1:18444/) intercepts 'Some("api.getcmdr.com")'`. That DEBUG line is the
-  quickest way to see whether a user's Cmdr is using their proxy.
+  `reqwest::connect proxy(http://127.0.0.1:18444/) intercepts 'Some("api.getcmdr.com")'`. Since then the log keeps that
+  line out, for the address in it: look for `cmdr_http`'s "connecting through a proxy" instead.
 - **Env var, inspecting proxy, CA trusted**: the test CA was trusted at the admin level, the domain MDM-deployed company
   roots live in (`security add-trusted-cert -d -r trustRoot`, which shows a GUI password prompt). GET
   `getcmdr.com/latest.json`, `api.getcmdr.com/`, and `huggingface.co/` → all 200, and the proxy logged a completed

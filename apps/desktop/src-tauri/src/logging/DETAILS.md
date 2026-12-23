@@ -18,6 +18,7 @@ root Dispatch (level Trace: pure ceiling, per-chain filters do real gating)
           .level(Debug)                      // always, regardless of RUST_LOG/verbose
           .level_for("mdns_sd", Info)        // held back (below)
           .level_for("exacl", Warn)          // held back (below)
+          .level_for(<PROXY_ADDRESS_LOGGERS>, Info) // held back (below)
           .chain(CoalescingWriter(LiveStorage(RotatingFile(50 MB, KeepN)))) // N = ceil(cap_mb / 50), read live
 ```
 
@@ -32,6 +33,12 @@ report never ships a third-party crate's debug output anyway (next section). `ex
 via `default_noise_overrides`, which `RUST_LOG=exacl=debug` still overrides): its `failx` logs one `debug` line per file
 with no ACL (macOS answers ENOENT), and a 200,000-file move wrote 200,000 of them, 40.6 MB, rotating `cmdr.log` mid-run
 (dev build, 2026-12-12, #1951).
+
+`PROXY_ADDRESS_LOGGERS` (`reqwest::connect` and `hyper_util::client::legacy::connect`) stay at Info in both chains the
+same way: at Debug they log the address of the proxy each connection goes through, a working one's too, so `cmdr.log`
+would hold it in the clear, and `cmdr://logs` masks the host but not the port. Neither logs the proxy's password, and `rustls` logs nothing here (verified on
+reqwest 0.13.5 and hyper-util 0.1.20 in the app's test build, every line down to trace, 2026-12-23). To see whether a
+user's Cmdr goes through their proxy, look for `cmdr_http`'s "connecting through a proxy", which names none.
 
 Both chains write a record's text through `dispatch.rs::message_text`, which takes every S3 app path's access key id out
 (`cmdr_fs::volume::without_s3_key_ids`: `s3://AKIA…@host:443/b` → `s3://host:443/b`, #706). It runs on the whole line,

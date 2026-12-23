@@ -36,7 +36,7 @@ doesn't change.
 ### A broken address in a variable
 
 **Decision: refuse, not direct** (David, #2278, 2026-12-23), unlike reqwest's own reader: someone who set a proxy
-expects their traffic to go through it, and all of Cmdr's proxy sources follow one rule. `EnvProxy::new` holds each
+expects their traffic to go through it, and all of Cmdr's proxy sources follow one rule. `env.rs::route_from` holds each
 value to `entries.rs::is_usable`, the check the system's proxies pass too. Refused:
 
 - A value that makes no URL (`proxy.corp:notaport`), has no host (`socks5://`), or whose host reqwest's second parse
@@ -60,6 +60,9 @@ warm-up's own question, which stops no connection) with a `RefusedProxy`: the va
 for everything they lead to, a PAC's answer and § "Dropped versioned SOCKS on Windows" included. ❗ The type has no room
 for an address, and `lib_test.rs::a_refused_proxy_never_gives_its_address_away` holds the listener, every log line down
 to trace, and the caller's error to that.
+
+A working proxy's address stays out of the log too: this crate logs only "connecting through a proxy", and the app holds
+back the HTTP stack's own lines (`apps/desktop/src-tauri/src/logging/DETAILS.md`, `PROXY_ADDRESS_LOGGERS`).
 
 The app turns the launch's first refusal into its one notice (`apps/desktop/src-tauri/src/proxy.rs`), which the main
 window words (`apps/desktop/src/lib/refused-proxy/refused-proxy-notice.ts`). A variable's notice asks for a restart,
