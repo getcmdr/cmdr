@@ -6,7 +6,7 @@ use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, RelativeAppPath, RelativeAppPathBuf};
 use cmdr_fs::testing::AppTestDir;
 
-use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+use cmdr_fs::volume::{InMemoryVolume, TransportFault, Volume, VolumeError};
 
 use std::sync::Arc;
 
@@ -47,7 +47,10 @@ async fn confirm_archive_boundary_on_parent(
     parent: &dyn Volume,
     path: &AppPath,
 ) -> Option<(AppPathBuf, RelativeAppPathBuf, ArchiveFormat)> {
-    built_in().confirm_on_parent(parent, path, &runtime()).await
+    built_in()
+        .confirm_on_parent(parent, path, &runtime())
+        .await
+        .expect("the parent answers")
 }
 
 async fn confirm_remote_archive_boundary(parent: &dyn Volume, path: &AppPath) -> Option<ArchiveFormat> {
@@ -294,14 +297,21 @@ async fn an_added_name_is_confirmed_as_the_format_its_bytes_say_on_a_local_or_re
     assert_eq!(
         confirm
             .confirm_on_parent(&local, &at(&zip_mod, "a.txt"), &runtime())
-            .await,
+            .await
+            .unwrap(),
         split(&zip_mod, "a.txt")
     );
     assert_eq!(
-        confirm.confirm_on_parent(&local, &seven_z_mod, &runtime()).await,
+        confirm
+            .confirm_on_parent(&local, &seven_z_mod, &runtime())
+            .await
+            .unwrap(),
         split_as(&seven_z_mod, "", ArchiveFormat::SevenZ)
     );
-    assert_eq!(confirm.confirm_on_parent(&local, &text_mod, &runtime()).await, None);
+    assert_eq!(
+        confirm.confirm_on_parent(&local, &text_mod, &runtime()).await.unwrap(),
+        None
+    );
 
     let remote_mod = app_path!("/device/packed.ktmod");
     let remote = remote_parent_with(remote_mod, &seven_z).await;
@@ -386,7 +396,10 @@ async fn a_folder_named_like_an_archive_hands_over_to_the_next_archive_name() {
     let pack = at(dir.app_path(), "mods.ktmod/pack.ktmod");
     let local = InMemoryVolume::new("Local").with_local_fs_access();
     assert_eq!(
-        confirm.confirm_on_parent(&local, &at(&pack, "a.txt"), &runtime()).await,
+        confirm
+            .confirm_on_parent(&local, &at(&pack, "a.txt"), &runtime())
+            .await
+            .unwrap(),
         split(&pack, "a.txt")
     );
     assert_eq!(
@@ -406,7 +419,8 @@ async fn a_folder_named_like_an_archive_hands_over_to_the_next_archive_name() {
     assert_eq!(
         confirm
             .confirm_on_parent(&remote, app_path!("/device/mods.ktmod/pack.ktmod/a.txt"), &runtime())
-            .await,
+            .await
+            .unwrap(),
         split(app_path!("/device/mods.ktmod/pack.ktmod"), "a.txt")
     );
 }
@@ -443,8 +457,28 @@ async fn a_removed_built_in_name_is_no_archive_candidate_at_all() {
     let zip = app_path!("/device/bundle.zip");
     let parent = remote_parent_with(zip, ZIP_BYTES).await;
     assert_eq!(
-        confirm.confirm_on_parent(&parent, &at(zip, "inner"), &runtime()).await,
+        confirm
+            .confirm_on_parent(&parent, &at(zip, "inner"), &runtime())
+            .await
+            .unwrap(),
         None
     );
     assert!(parent.read_range_log().is_empty(), "a plain file costs no read");
+}
+
+/// A dropped connection says nothing about what's at the path, where a missing file or one
+/// that refuses does.
+#[tokio::test]
+async fn a_remote_parent_whose_connection_failed_rules_nothing_out() {
+    let zip = app_path!("/device/photos.zip");
+    let inner = app_path!("/device/photos.zip/a.txt");
+    let parent = remote_parent_with(zip, ZIP_BYTES).await;
+    let (confirm, runtime) = (built_in(), runtime());
+    let ask = || confirm.confirm_on_parent(&parent, inner, &runtime);
+
+    parent.set_stat_answering(zip, VolumeError::ConnectionTimeout("no answer".into()));
+    assert_eq!(ask().await, Err(TransportFault::Timeout));
+
+    parent.set_stat_answering(zip, VolumeError::NotFound("gone".into()));
+    assert_eq!(ask().await, Ok(None));
 }
