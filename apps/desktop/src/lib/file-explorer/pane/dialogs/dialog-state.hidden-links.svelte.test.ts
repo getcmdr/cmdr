@@ -49,6 +49,7 @@ function makeState() {
 }
 
 const question: DeleteDialogPropsData = {
+  initiator: 'user',
   sourcePaneSide: 'left',
   items: summarizeDeleteItems([{ name: 'album', isDirectory: true, isSymlink: false }]),
   sourcePaths: ['/mnt/share/album'],
