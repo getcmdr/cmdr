@@ -195,8 +195,6 @@ fn every_bar_row_registers_its_commands_first_default_key() {
     );
 }
 
-/// An exception that no longer differs, or names a row the bar doesn't build there, is a stale
-/// excuse: it would hide the next real drift on that row.
 /// The tray's Quit row isn't in the bar, but it makes the same promise: Windows and Linux once
 /// showed a `Ctrl+Q` there that did nothing (#2158).
 #[test]
@@ -218,6 +216,8 @@ fn the_trays_quit_row_shows_only_a_key_that_quits() {
     }
 }
 
+/// An exception that no longer differs, or names a row the bar doesn't build there, is a stale
+/// excuse: it would hide the next real drift on that row.
 #[test]
 fn every_exception_still_differs() {
     for exception in EXCEPTIONS {
