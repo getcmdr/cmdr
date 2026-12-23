@@ -180,3 +180,126 @@ fn a_replay_batch_deletes_only_on_a_volume_still_at_its_root() {
         "a real removal is still a delete"
     );
 }
+
+/// A replay runs while a walk of the volume's last life still holds the ground: it walks
+/// nothing, so it doesn't wait. What changed meanwhile arrives, and the old walk, whose
+/// writer closed with its life, can't write beside it or take anything away.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_replay_under_an_old_walk_catches_up_on_its_own() {
+    use crate::indexing::reconcile::reconciler::reconcile_subtree;
+
+    let volume_id = "replay-under-an-old-walk";
+    let tree = tempfile::Builder::new()
+        .prefix("cmdr_test_")
+        .tempdir_in(std::env::current_dir().expect("cwd"))
+        .expect("tempdir in cwd");
+    std::fs::write(tree.path().join("kept.txt"), "x").expect("file");
+    std::fs::write(tree.path().join("doomed.txt"), "x").expect("file");
+    let db_dir = tempfile::tempdir().expect("temp dir");
+    let db_path = db_dir.path().join("replay.db");
+    IndexStore::open(&db_path).expect("open store");
+    let root = native_text(tree.path()).into_owned();
+    let space = IndexPathSpace::mount_rooted(root.clone());
+
+    // The last life: it indexed the volume, its walk still holds the ground, and the stop
+    // closed its writer.
+    let old_writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).expect("spawn writer");
+    let conn = IndexStore::open_read_connection(&db_path).expect("read connection");
+    let work = VolumeWork::for_test(volume_id);
+    reconcile_subtree(tree.path(), &space, &conn, &old_writer, &work, None).expect("index the volume");
+    let old_walk = cover::Claim::take(volume_id, vec![root.clone()], cover::Holder::a_background_walk());
+    old_writer.shutdown();
+
+    std::fs::remove_file(tree.path().join("doomed.txt")).expect("delete");
+    std::fs::write(tree.path().join("new.txt"), "x").expect("file");
+
+    let writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).expect("spawn writer");
+    let ground = cover::Claim::take(volume_id, vec![root.clone()], cover::Holder::Rewriting);
+    assert!(
+        ground.mine().is_empty(),
+        "precondition: the old walk still holds the ground"
+    );
+    let (watcher, watched) = tokio::sync::mpsc::unbounded_channel();
+    let (fallback_tx, _fallback_rx) = tokio::sync::oneshot::channel();
+    let replay = crate::indexing::host::runtime::spawn(run_replay_event_loop(
+        watched,
+        writer.clone(),
+        crate::NoopEventSink::shared(),
+        ReplayConfig {
+            volume_id: volume_id.to_string(),
+            space,
+            since_event_id: SINCE,
+            estimated_total: None,
+            heal_after_replay: false,
+            work: work.clone(),
+            ground,
+            budget: ReplayBudget::with_limit(1_000),
+            pace: None,
+            chunks: ReplayChunks::SHIPPING,
+        },
+        fallback_tx,
+        None,
+        Arc::new(std::sync::atomic::AtomicBool::new(true)),
+    ));
+    let event = |name: &str, id: u64, flags| make_event(&native_text(&tree.path().join(name)), id, flags);
+    let file = watcher::FsEventFlags {
+        item_is_file: true,
+        ..Default::default()
+    };
+    for event in [
+        event(
+            "doomed.txt",
+            SINCE + 1,
+            watcher::FsEventFlags {
+                item_removed: true,
+                ..file.clone()
+            },
+        ),
+        event(
+            "new.txt",
+            SINCE + 2,
+            watcher::FsEventFlags {
+                item_created: true,
+                ..file
+            },
+        ),
+        make_event(
+            &root,
+            SINCE + 3,
+            watcher::FsEventFlags {
+                history_done: true,
+                ..Default::default()
+            },
+        ),
+    ] {
+        watcher.send(event).expect("send");
+    }
+
+    let names = || {
+        let conn = IndexStore::open_read_connection(&db_path).expect("read connection");
+        let mut names: Vec<String> = IndexStore::list_children_on(ROOT_ID, &conn)
+            .expect("list the root")
+            .into_iter()
+            .map(|row| row.name)
+            .collect();
+        names.sort();
+        names
+    };
+    let caught_up = vec!["kept.txt".to_string(), "new.txt".to_string()];
+    cmdr_fs::testing::wait_until_async(Duration::from_secs(6), "the replay to catch up", || {
+        names() == caught_up
+    })
+    .await;
+
+    assert!(
+        old_writer.send(WriteMessage::TruncateData).is_err(),
+        "the old walk has no writer to write with"
+    );
+    drop(old_walk);
+    writer.flush().await.expect("flush");
+    assert_eq!(names(), caught_up, "and its ending takes nothing away");
+
+    drop(watcher);
+    let _ = replay.await;
+    writer.shutdown();
+}

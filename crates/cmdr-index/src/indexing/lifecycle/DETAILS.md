@@ -1228,7 +1228,10 @@ and either `GroundBeing…` keeps the instance and remembers its walk:
 
 ❌ Don't make the stop wait instead: only the removable stop may (§ "When a volume has been let go"), and a read that
 hangs outlasts any bound. A journal replay is the exception to the wait: it walks nothing, so it runs without the ground
-and logs it (`start_replay`). The old holder's writer is gone with its life, so the two can't write over each other.
+and logs it (`start_replay`). The old holder's writer closed with its life, so the two can't write over each other
+(`watch::event_loop::tests::replay::a_replay_under_an_old_walk_catches_up_on_its_own`,
+`off_on::a_stopped_walk_has_no_writer_left`). Turning a drive off and on DURING a rescan never takes this route: the
+rescan's note (or its cleared completion marker) sends the start to a walk.
 
 Anchors: `cover::cold_drive_tests::off_on`, which holds the old walk open with `cover/finish_gate.rs`, and
 `cover::network_tests::a_share_turned_off_and_on_during_its_first_scan_gets_a_new_scan`.

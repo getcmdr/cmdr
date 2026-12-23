@@ -339,4 +339,88 @@ mod real_journal {
         let drive = with_its_proof_row(ColdDrive::watched_for_real("cover-move-real-journal-test"));
         the_drive_keeps_indexing_at_its_new_mount_point(&drive, std::time::Duration::from_secs(60));
     }
+
+    /// What a REAL volume rename delivers to the stream still watching the old mount point,
+    /// and what is left there: the two facts the event gate's "is the root still there"
+    /// question rests on (`reconcile/DETAILS.md` § "The delete gates").
+    fn rename_a_real_volume(spec: cmdr_fs::testing::disk_images::ImageSpec) {
+        use crate::indexing::watch::watcher::DriveWatcher;
+        use cmdr_fs::testing::disk_images::{DiskImage, DiskImageSession};
+
+        let session = DiskImageSession::acquire();
+        let mut image = DiskImage::attach(&session, spec).expect("attach the image");
+        let old_root = image.volumes()[0].mount_point.clone();
+        std::fs::write(old_root.join("one.txt"), "x").expect("a file on the volume");
+
+        let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
+        let runtime = tokio::runtime::Runtime::new().expect("a runtime");
+        let _entered = runtime.enter();
+        let mut watcher = DriveWatcher::start(&old_root, 0, sender).expect("watch the volume");
+        let mut seen = Vec::new();
+        let mut collect = |budget: std::time::Duration, done: &dyn Fn(&str) -> bool| {
+            let deadline = std::time::Instant::now() + budget;
+            loop {
+                while let Ok(event) = events.try_recv() {
+                    let hit = done(&event.path);
+                    seen.push(event);
+                    if hit {
+                        return true;
+                    }
+                }
+                if std::time::Instant::now() > deadline {
+                    return false;
+                }
+                // allowed-test-sleep: polls a real OS watcher's delivery, which has no event to await.
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+        };
+        // The stream is live once it delivers a change of ours; a lone early one can be lost.
+        let live = (0..20).any(|n| {
+            let name = format!("live-{n}.txt");
+            std::fs::write(old_root.join(&name), "x").expect("a change to deliver");
+            collect(std::time::Duration::from_secs(1), &|path| path.contains("live-"))
+        });
+        assert!(live, "precondition: the stream delivers before the rename");
+
+        let new_root = image.rename_volume(0).expect("rename the volume").mount_point.clone();
+        assert_ne!(new_root, old_root);
+        let old_after = std::fs::symlink_metadata(&old_root);
+        std::fs::remove_file(new_root.join("one.txt")).expect("delete at the new root");
+        std::fs::write(new_root.join("after.txt"), "x").expect("create at the new root");
+        let old_text = native_text(&old_root).into_owned();
+        assert!(
+            collect(std::time::Duration::from_secs(20), &|path| path == old_text),
+            "the old mount point's own event arrives"
+        );
+        // And what comes right behind it, which would hold the two changes above.
+        collect(std::time::Duration::from_secs(2), &|_| false);
+        watcher.stop();
+
+        assert!(
+            matches!(&old_after, Err(e) if e.kind() == std::io::ErrorKind::NotFound),
+            "the old mount point is gone the moment the rename returns: {old_after:?}"
+        );
+        let new_text = native_text(&new_root).into_owned();
+        let root_event = seen.iter().find(|event| event.path == old_text).expect("just seen");
+        assert!(
+            root_event.flags.item_renamed && root_event.flags.item_is_dir,
+            "it says the folder was renamed: {root_event:?}"
+        );
+        assert!(
+            !seen.iter().any(|event| event.path.starts_with(&new_text)),
+            "and the old watch hears nothing at the new name: {seen:?}"
+        );
+    }
+
+    #[test]
+    #[ignore = "attaches a real disk image; runs in the opt-in macOS disk-image lane"]
+    fn a_renamed_apfs_volume_leaves_nothing_at_its_old_mount_point() {
+        rename_a_real_volume(cmdr_fs::testing::disk_images::ImageSpec::Apfs);
+    }
+
+    #[test]
+    #[ignore = "attaches a real disk image; runs in the opt-in macOS disk-image lane"]
+    fn a_renamed_hfs_volume_leaves_nothing_at_its_old_mount_point() {
+        rename_a_real_volume(cmdr_fs::testing::disk_images::ImageSpec::Hfs);
+    }
 }

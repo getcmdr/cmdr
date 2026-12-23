@@ -289,7 +289,7 @@ pays for a whole fixture it doesn't use.
 
 A `ColdDrive` is on the SCRIPTED journal by default (`../../watch/watcher/fake_journal.rs`): a change reaches it because
 the test recorded it, delivered live or replayed from a stored id, so the default lane pins the index's own logic and
-never waits on `fseventsd`. Two OS facts that logic rests on are pinned on the REAL journal instead, one cell each:
+never waits on `fseventsd`. The OS facts that logic rests on are pinned on the REAL journal instead:
 
 - **A live stream on a walked branch delivers.** `cold_drive_tests/branches.rs`'s
   `a_change_inside_a_walked_branch_reaches_the_index_...`, the one real-delivery cell in the default lane (`real-notify`
@@ -301,4 +301,12 @@ never waits on `fseventsd`. Two OS facts that logic rests on are pinned on the R
   the opt-in macOS disk-image lane (verified on macOS 27.0.1, that cell, 1.2 s at load 8, 2026-10-19). It was a
   default-lane cell until a busy `fseventsd` pushed the replay past its 30 s wait 19 times in 2026-10 (#418).
 
-❌ Don't move either back to the scripted journal: it can only replay what a test tells it, so it would assert the fake.
+- **A renamed volume's old mount point reports itself renamed and is gone at once.** `moves.rs`'s
+  `real_journal::a_renamed_*_volume_leaves_nothing_at_its_old_mount_point`, on real APFS and HFS+ images, same lane
+  (`../../reconcile/DETAILS.md` § "The delete gates").
+- **A drive turned off and on during a rescan ends current.** `off_on.rs`'s
+  `real_journal::off_and_on_during_a_rescan_ends_with_a_drive_fsevents_keeps_current`, same lane: what changed while
+  nothing listened is in the index, a deleted file is out of it, and a later change arrives live.
+
+❌ Don't move any of these back to the scripted journal: it can only replay what a test tells it, so it would assert the
+fake.
