@@ -312,6 +312,7 @@ export type ConnectionState =
   | 'needs_sign_in'
   | 'needs_host_key_approval'
   | 'saved'
+  | 'switched_off'
 
 /**
  * What the registered backend for a volume can do, straight from Rust's

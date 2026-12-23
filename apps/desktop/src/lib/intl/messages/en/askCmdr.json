@@ -897,6 +897,12 @@
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "direct connections are switched off",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "description": "What came back, after the “Tried connecting to your server” label: the person switched off Cmdr’s direct connections to network shares, and this share opens only through one, so nothing was tried. Lowercase where your language allows.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
   "askCmdr.tool.outcome.connection.notSaved": "not a saved server",
   "@askCmdr.tool.outcome.connection.notSaved": {
     "description": "What came back, after the “Tried connecting to your server” label: the assistant asked for a server the person never saved in Cmdr, and it may only connect saved ones. Lowercase where your language allows.",

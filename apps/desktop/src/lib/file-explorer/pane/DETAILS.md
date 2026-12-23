@@ -2839,7 +2839,8 @@ The producers:
   the dial.
 - `smb-view-state.svelte.ts` maps the reconnect manager's status onto `connecting` (with a `cycle`), `signed_out`,
   `host_key_changed`, and `guest_session_refused`, in ONE exhaustive `switch`. ❗ Exhaustive, ❌ not a list of
-  per-status booleans: a status without its own arm used to render a plain listing over a dead session.
+  per-status booleans: a status without its own arm used to render a plain listing over a dead session. A volume that
+  reads `os_mount` ends the cycle: its direct session was switched off, and the mount serves the share.
 - `device-connect.svelte.ts` owns `waiting_for_device` and a phone's `connecting` / `refused`. Its sentences come from
   `#lib/adb/adb-connect-errors.ts`, so the view stays generic and the words stay Android's.
 - `share-mount.svelte.ts` (rendered by `FilePane.svelte` on a share list) owns a share mount's states: its wait as
@@ -2847,9 +2848,10 @@ The producers:
   reads "testshare on Testnas"), with a `hint` once it runs past 10 s (`../network/DETAILS.md` § "A mount that waits");
   an `auth_required` refusal as `signed_out` with the producer's own `title` and `hint` ("Sign in to open …", ❌ not
   "Signed out of …": nothing dropped) and a `back`, with the sheet opened over it at once since the person just started
-  the mount; and every other `MountError` as `refused` with the `renderMountError` sentence, `retry`, and `back`. ❗ The
-  controller keeps no password: Try again mounts with no credentials, and a sheet's answer the server never judged (out
-  of reach, share missing) is already the backend's session credential
+  the mount; and every other `MountError` as `refused` with the `renderMountError` sentence, `retry`, and `back`
+  (`direct_connection_off` has `switchOnDirect` instead of `retry`, here and in `place-connect.svelte.ts`:
+  `../network/DETAILS.md`). ❗ The controller keeps no password: Try again mounts with no credentials, and a sheet's
+  answer the server never judged (out of reach, share missing) is already the backend's session credential
   (`share_list_sign_in.rs::mount_with_sheet_answer`); only the username stays, as the sheet's prefill. `back` (both
   arms, "Go back") returns to the share list. The view is keyed on "is it a wait", so a Try again's wait starts quiet
   again like a fresh one.

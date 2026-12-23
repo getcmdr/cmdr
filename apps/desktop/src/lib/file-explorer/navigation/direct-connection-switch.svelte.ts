@@ -4,8 +4,9 @@
  *
  * The choice is per share and lives in Rust (`src-tauri/src/network/DETAILS.md` § "The
  * per-share direct-connection switch"), asked for by volume id. Rust also does what
- * switching OFF means (a direct share goes back to the macOS mount right away, and the
- * `volumes-changed` push repaints the dot). Switching ON only saves there, so a share
+ * switching OFF means (the direct connection closes right away, whatever is running on it; the
+ * share goes back to the macOS mount or, kept inside Cmdr only, is disconnected, and the
+ * `volumes-changed` push repaints the row). Switching ON only saves there, so a share
  * still on the OS mount then goes through the ONE "Connect directly" flow, with its
  * sign-in sheet and toasts.
  */

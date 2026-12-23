@@ -148,6 +148,12 @@
     "screenshot": "servers-hub.png",
     "screenshotNote": "Shown inside a file pane while it connects to a server: \"Connecting…\", \"Signed out\", a changed host key, or a \"Reconnecting…\" state with a countdown and Retry/Cancel controls. This shows the servers list those connections start from; your string appears in the pane, in the same network context."
   },
+  "servers.paneState.switchOnDirect": "Switch on and open",
+  "@servers.paneState.switchOnDirect": {
+    "description": "Button under servers.refusal.directConnectionOffForAll and servers.refusal.directConnectionOffForShare. It switches Cmdr's direct connections back on (the setting, the share's own switch, or both, whichever is off) and opens the share. VERB phrase, imperative.",
+    "screenshot": "servers-hub.png",
+    "screenshotNote": "Shown inside a file pane while it connects to a server: \"Connecting…\", \"Signed out\", a changed host key, or a \"Reconnecting…\" state with a countdown and Retry/Cancel controls. This shows the servers list those connections start from; your string appears in the pane, in the same network context."
+  },
   "servers.paneState.disconnect": "Disconnect",
   "@servers.paneState.disconnect": {
     "description": "Button that drops the server’s session and leaves the pane. VERB, imperative. A server has nothing to unplug, so it says Disconnect rather than Eject.",
@@ -233,6 +239,24 @@
       "host": "the server’s hostname or address, like \"testnas.local\""
     },
     "screenshot": "server-sign-in-refused-local-network.png"
+  },
+  "servers.refusal.directConnectionOffForAll": "Direct connections to SMB shares are switched off, and Cmdr keeps “{share}” to itself, so there’s no other way to open it.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "description": "Shown inside a file pane when someone opens a network share (SMB) while two of Cmdr's settings together leave no way to: \"Connect directly to SMB shares\" (settings.network.directSmbConnection.label) is off, and \"Keep SMB shares inside Cmdr only\" (settings.network.smbInAppOnly.label) is on, so Cmdr won't ask the system to connect the share either. \"Keeps … to itself\" is that second setting. A button right below switches direct connections on and opens the share (servers.paneState.switchOnDirect). Also what AI tools connected to Cmdr read about the pane. Calm: nothing is broken. Plain text. \"SMB\" and \"Cmdr\" are names; keep them.",
+    "placeholders": {
+      "share": "the share’s name, like \"media\""
+    },
+    "screenshot": "servers-hub.png",
+    "screenshotNote": "Shown inside a file pane while it connects to a server: \"Connecting…\", \"Signed out\", a changed host key, or a \"Reconnecting…\" state with a countdown and Retry/Cancel controls. This shows the servers list those connections start from; your string appears in the pane, in the same network context."
+  },
+  "servers.refusal.directConnectionOffForShare": "The direct connection is switched off for “{share}”, and Cmdr keeps this share to itself, so there’s no other way to open it.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "description": "The same as servers.refusal.directConnectionOffForAll, but the person switched the direct connection off for this one share only (\"Use Cmdr's fast direct connection\" in the share's menu, fileExplorer.navigation.useDirectConnection).",
+    "placeholders": {
+      "share": "the share’s name, like \"media\""
+    },
+    "screenshot": "servers-hub.png",
+    "screenshotNote": "Shown inside a file pane while it connects to a server: \"Connecting…\", \"Signed out\", a changed host key, or a \"Reconnecting…\" state with a countdown and Retry/Cancel controls. This shows the servers list those connections start from; your string appears in the pane, in the same network context."
   },
   "servers.refusal.localNetworkHint": "If the server is on, check that Cmdr is allowed under {localNetwork}.",
   "@servers.refusal.localNetworkHint": {

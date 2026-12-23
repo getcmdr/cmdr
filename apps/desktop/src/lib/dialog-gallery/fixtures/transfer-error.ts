@@ -120,6 +120,15 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
     // "Always require SMB encryption" on, and a guest share that can't encrypt.
     error: { type: 'smb_encryption_required', path: '/Volumes/public/photos/2026/DSC09241.arw' },
   },
+  direct_connection_off: {
+    operationType: 'copy',
+    // "Connect directly to SMB shares" switched off while the copy ran.
+    error: {
+      type: 'direct_connection_off',
+      path: '/Volumes/archive/photos/2026/DSC09241.arw',
+      volumeName: 'archive',
+    },
+  },
   smb_negotiation_invalid: {
     operationType: 'copy',
     // An SMB 3.0 server whose answer to FSCTL_VALIDATE_NEGOTIATE_INFO didn't match.

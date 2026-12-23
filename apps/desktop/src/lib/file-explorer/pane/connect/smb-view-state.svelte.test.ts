@@ -30,6 +30,7 @@ const { ipc, manager, resolveValidPathSpy, addToastSpy } = vi.hoisted(() => ({
     cancel: vi.fn(),
     startCycle: vi.fn(),
     retryNow: vi.fn(),
+    servedByOsMount: vi.fn(),
   },
   resolveValidPathSpy: vi.fn().mockResolvedValue('/valid'),
   addToastSpy: vi.fn(),
@@ -95,6 +96,22 @@ describe('createSmbViewState', () => {
   afterEach(() => {
     dispose?.()
     dispose = undefined
+  })
+
+  it('ends the cycle of a share whose direct connection was switched off, once the system mount serves it', () => {
+    const share: VolumeInfo = {
+      id: 'smb-vol',
+      name: 'media',
+      path: '/Volumes/media',
+      category: 'network',
+      isEjectable: true,
+      connectionState: 'disconnected',
+    }
+    create({ volumeInfo: share })
+    expect(manager.servedByOsMount).not.toHaveBeenCalled()
+    dispose?.()
+    create({ volumeInfo: { ...share, connectionState: 'os_mount' } })
+    expect(manager.servedByOsMount).toHaveBeenCalledWith('smb-vol')
   })
 
   it('Cancel stops the cycle and leaves the volume for home, never back onto the dead one (ERR-VZ4CV)', () => {

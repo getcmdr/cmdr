@@ -293,6 +293,7 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   reply_signature_refused: { category: 'needs_action', retryHint: false },
   // No Retry: the server answers the same until it or the setting changes (#966).
   smb_encryption_required: { category: 'needs_action', retryHint: false },
+  direct_connection_off: { category: 'needs_action', retryHint: true },
   // No Retry: the same server answers the same (#1000).
   smb_negotiation_invalid: { category: 'needs_action', retryHint: false },
   smb_encryption_unavailable: { category: 'needs_action', retryHint: false },
@@ -572,11 +573,15 @@ function sourceNotRemovedMessage(
   error: Extract<WriteOperationError, { type: 'source_not_removed' }>,
   operationType: TransferOperationType,
 ): FriendlyErrorMessage {
-  const cause = getUserFriendlyMessage(error.cause, operationType)
+  // ❗ Not the switch's own "start it again": that would only meet the files that arrived.
+  const why =
+    error.cause.type === 'direct_connection_off'
+      ? w('sourceNotRemoved.directConnectionOff', { volumeName: escapeHtml(error.cause.volumeName) })
+      : getUserFriendlyMessage(error.cause, operationType).suggestion
   return {
     title: w('sourceNotRemoved.title'),
     message: w('sourceNotRemoved.message', { landedAt: pathHtml(error.landedAt), path: pathHtml(error.path) }),
-    suggestion: `${cause.suggestion} ${w('sourceNotRemoved.suggestion')}`,
+    suggestion: `${why} ${w('sourceNotRemoved.suggestion')}`,
   }
 }
 
@@ -757,7 +762,10 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
     case 'archive_entry_under_file':
       return archiveEditMessage(error)
     case 'archive_missing_part':
-      return archiveMissingPartMessage(error.part)
+      // The part's name, since bringing that one file back is the fix.
+      return familyMessage('archiveMissingPart', { part: escapeHtml(error.part) })
+    case 'direct_connection_off':
+      return familyMessage('directConnectionOff', { volumeName: escapeHtml(error.volumeName) })
     case 'archive_entry_damaged':
       return {
         title: w('archiveEntryDamaged.title'),
@@ -783,13 +791,12 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
   }
 }
 
-/** A multi-part archive's missing part, named: bringing that one file back is the fix. */
-function archiveMissingPartMessage(part: string): FriendlyErrorMessage {
-  const params = { part: escapeHtml(part) }
+/** A family whose message and suggestion fill in the same names. */
+function familyMessage(family: string, params: Record<string, string>): FriendlyErrorMessage {
   return {
-    title: w('archiveMissingPart.title'),
-    message: w('archiveMissingPart.message', params),
-    suggestion: w('archiveMissingPart.suggestion', params),
+    title: w(`${family}.title`),
+    message: w(`${family}.message`, params),
+    suggestion: w(`${family}.suggestion`, params),
   }
 }
 

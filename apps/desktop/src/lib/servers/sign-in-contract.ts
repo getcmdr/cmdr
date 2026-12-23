@@ -28,7 +28,7 @@ import type {
   SftpHostKeyIdentity,
   SignInShape,
 } from '#lib/ipc/bindings.js'
-import type { ConnectRefusalKind, RefusalHint } from './connect-refusals'
+import type { ConnectRefusalKind, DirectOffShare, RefusalHint } from './connect-refusals'
 
 /**
  * A server identity a person is asked to trust before a dial can go on: an SSH
@@ -135,9 +135,10 @@ export type SignInAttemptOutcome =
   | { kind: 'host_key_revoked'; key: SftpHostKeyIdentity }
   /**
    * `hint`: a softer line under the refusal, for something besides the server worth checking. `region`:
-   * `region_mismatch` only, the region the server says the bucket lives in.
+   * `region_mismatch` only, the region the server says the bucket lives in. `directOff`:
+   * `direct_connection_off` only, the share to switch back on.
    */
-  | { kind: 'refused'; refusal: ConnectRefusalKind; hint?: RefusalHint; region?: string }
+  | { kind: 'refused'; refusal: ConnectRefusalKind; hint?: RefusalHint; region?: string; directOff?: DirectOffShare }
   /** The user pressed Cancel. ❗ Says nothing: they know. */
   | { kind: 'cancelled' }
 

@@ -33,7 +33,7 @@ import {
 import { smbReconnectManager } from '#lib/file-explorer/network/smb-reconnect-manager.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { ConnectionState } from '#lib/file-explorer/types.js'
-import type { ConnectRefusalKind } from './connect-refusals'
+import type { ConnectRefusalKind, DirectOffShare } from './connect-refusals'
 import { needsAHuman, readConnectOutcome, type ServerDialOutcome } from './server-outcomes'
 
 const log = getAppLogger('servers')
@@ -46,8 +46,9 @@ export type ConnectFlowResult =
   | { kind: 'reconnecting' }
   /** The user pressed Cancel. ❗ Says nothing: they know. */
   | { kind: 'cancelled' }
-  /** Something to tell the user, with a Try again beside it. `region`: `region_mismatch`'s named region. */
-  | { kind: 'refused'; refusal: ConnectRefusalKind; region?: string }
+  /** Something to tell the user, with a Try again beside it. `region`: `region_mismatch`'s named region.
+   * `directOff`: `direct_connection_off`'s share, whose offer takes Try again's place. */
+  | { kind: 'refused'; refusal: ConnectRefusalKind; region?: string; directOff?: DirectOffShare }
   /** Nothing to do: the session is already serving. */
   | { kind: 'already_live' }
 
@@ -209,8 +210,11 @@ function readOutcome(outcome: ServerDialOutcome): ConnectFlowResult {
     case 'host_key_revoked':
       return { kind: 'refused', refusal: 'host_key_revoked' }
     case 'refused':
-      return outcome.region
-        ? { kind: 'refused', refusal: outcome.refusal, region: outcome.region }
-        : { kind: 'refused', refusal: outcome.refusal }
+      return {
+        kind: 'refused',
+        refusal: outcome.refusal,
+        ...(outcome.region && { region: outcome.region }),
+        ...(outcome.directOff && { directOff: outcome.directOff }),
+      }
   }
 }

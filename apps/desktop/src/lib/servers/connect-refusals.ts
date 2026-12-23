@@ -13,7 +13,7 @@
 
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
-import type { ServerProtocol, UnreachableHint } from '#lib/ipc/bindings.js'
+import type { DirectOffScope, ServerProtocol, UnreachableHint } from '#lib/ipc/bindings.js'
 import { systemStrings } from '#lib/system-strings.svelte.js'
 
 /**
@@ -49,6 +49,11 @@ export type ConnectRefusalKind =
    * ❗ Not `timed_out`: the fix is restarting the helper on this Mac, ❌ never anything about the server.
    */
   | 'sign_in_helper_stuck'
+  /**
+   * SMB: direct connections are switched off, and shares are kept inside Cmdr only, so nothing else opens this
+   * one (`RefusalSubject.directOff` names it and says which switch). Nothing was dialed, and the pane offers the switch.
+   */
+  | 'direct_connection_off'
   | 'unreachable'
   | 'host_key_untrusted'
   | 'host_key_revoked'
@@ -155,6 +160,7 @@ const REFUSAL_KEYS: Record<ConnectRefusalKind, MessageKey> = {
   invalid_url: 'servers.refusal.invalidUrl',
   timed_out: 'servers.refusal.timedOut',
   sign_in_helper_stuck: 'servers.refusal.signInHelperStuck',
+  direct_connection_off: 'servers.refusal.directConnectionOffForAll',
   unreachable: 'servers.refusal.unreachable',
   host_key_untrusted: 'servers.refusal.hostKeyUntrusted',
   host_key_revoked: 'servers.refusal.hostKeyRevoked',
@@ -199,6 +205,20 @@ const S3_REFUSAL_KEYS: Partial<Record<ConnectRefusalKind, MessageKey>> = {
   secret_not_moved: 'servers.refusal.s3SecretNotMoved',
 }
 
+/** A share that can't open because its direct connection is switched off, by the names the backend's switch goes by. */
+export interface DirectOffShare {
+  server: string
+  share: string
+  scope: DirectOffScope
+}
+
+/** What a share that's kept inside Cmdr only says while its direct connection is switched off. */
+export function wordDirectConnectionOff({ share, scope }: Omit<DirectOffShare, 'server'>): string {
+  return scope === 'every_share'
+    ? tString('servers.refusal.directConnectionOffForAll', { share })
+    : tString('servers.refusal.directConnectionOffForShare', { share })
+}
+
 /** What the place is called in a refusal: its host where there is one, else its name. */
 export interface RefusalSubject {
   /** The server's own name, from the place's path. */
@@ -213,6 +233,8 @@ export interface RefusalSubject {
   takenBy?: string | null
   /** `share_mounted` and `share_eject_refused`: the share still mounted from the old address. */
   share?: string | null
+  /** `direct_connection_off` only: the share, and which switch is off. */
+  directOff?: DirectOffShare
   /** `share_eject_refused` only: why its eject didn't go through, already worded (`renderEjectError`). */
   ejectReason?: string | null
 }
@@ -233,6 +255,9 @@ export function wordConnectRefusal(kind: ConnectRefusalKind, subject: RefusalSub
       name: subject.share ?? subject.host,
       reason: subject.ejectReason ?? '',
     })
+  }
+  if (kind === 'direct_connection_off') {
+    return wordDirectConnectionOff(subject.directOff ?? { share: subject.host, scope: 'every_share' })
   }
   const key = (subject.protocol === 's3' ? S3_REFUSAL_KEYS[kind] : undefined) ?? REFUSAL_KEYS[kind]
   return tString(key, { host: subject.host, username: subject.username })
@@ -319,6 +344,8 @@ const REFUSAL_FIELDS: Record<ConnectRefusalKind, RefusalField> = {
   timed_out: 'address',
   // No field fixes a helper on this Mac: restarting it in Terminal does.
   sign_in_helper_stuck: 'form',
+  // A switch in Cmdr, not a field: the pane offers it.
+  direct_connection_off: 'form',
   unreachable: 'address',
   host_key_untrusted: 'form',
   host_key_revoked: 'form',

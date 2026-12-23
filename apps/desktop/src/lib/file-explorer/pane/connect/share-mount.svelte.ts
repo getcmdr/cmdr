@@ -30,6 +30,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import { eventMatchesCommand } from '#lib/shortcuts/index.js'
 import { claimKey } from '#lib/shortcuts/claim-key.js'
 import { isMountSignInQuestion, openSmbSignInSheet, refusalForMountError } from '../../network/smb-sign-in'
+import { allowDirectConnection } from '../../network/allow-direct-connection'
 import { asMountError } from '../../network/mount-error'
 import { renderMountError } from '../../network/mount-error-messages'
 import type { SignInAttemptOutcome } from '#lib/servers/sign-in-contract.js'
@@ -366,6 +367,11 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
     if (lastMountAttempt) void mount(lastMountAttempt.share, null)
   }
 
+  /** Switches direct connections back on for the refused share, and mounts it again. */
+  function switchOnAndRetry() {
+    if (mountError?.type === 'direct_connection_off') void allowDirectConnection(mountError).then(retry)
+  }
+
   /** The running mount as the ONE remote-wait state every pane renders. */
   const view = $derived.by((): ShareMountView | null => {
     if (mounting) {
@@ -397,7 +403,13 @@ export function createShareMount(deps: ShareMountDeps): ShareMount {
             signIn: signInAgain,
             back,
           }
-        : { kind: 'refused', refusal: renderMountError(mountError, current?.host.name), retry, back }
+        : {
+            kind: 'refused',
+            refusal: renderMountError(mountError, current?.host.name),
+            // ❌ No Try again over a switched-off direct connection: only the switch changes the answer.
+            ...(mountError.type === 'direct_connection_off' ? { switchOnDirect: switchOnAndRetry } : { retry }),
+            back,
+          }
     return { name: target.share, server: target.server, address: target.address, state }
   })
 

@@ -31,6 +31,7 @@ const COVERED: Record<ConnectionState, true> = {
   needs_sign_in: true,
   needs_host_key_approval: true,
   saved: true,
+  switched_off: true,
 }
 const STATES = Object.keys(COVERED) as ConnectionState[]
 

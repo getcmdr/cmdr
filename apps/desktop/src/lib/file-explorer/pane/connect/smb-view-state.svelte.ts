@@ -174,7 +174,8 @@ export function createSmbViewState(deps: SmbViewStateDeps): SmbViewState {
   $effect(() => {
     if (!isSmbVolume) return
     const targetVolumeId = deps.getVolumeId()
-    const isDisconnected = deps.getCurrentVolumeInfo()?.connectionState === 'disconnected'
+    const connectionState = deps.getCurrentVolumeInfo()?.connectionState
+    const isDisconnected = connectionState === 'disconnected'
     const onSuccess = () => {
       const path = deps.getCurrentPath()
       log.info('[FilePane] SMB reconnect succeeded for {volumeId}, reloading {path}', {
@@ -184,6 +185,7 @@ export function createSmbViewState(deps: SmbViewStateDeps): SmbViewState {
       deps.loadDirectory(path)
     }
     const unsubscribe = smbReconnectManager.subscribe(targetVolumeId, onSuccess)
+    if (connectionState === 'os_mount') smbReconnectManager.servedByOsMount(targetVolumeId)
     // Landing on a Disconnected share with no cycle running (the user navigated
     // to one that was already broken) starts it, through `connectPlace`'s arm 1.
     // ❗ Through the FLOW rather than straight to `startCycle`, so the module

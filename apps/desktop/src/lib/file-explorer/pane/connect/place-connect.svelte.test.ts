@@ -13,7 +13,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushSync } from 'svelte'
 import type { VolumeInfo } from '../../types'
 
-const { connectPlace, cancelPlaceConnect, resolveValidPath } = vi.hoisted(() => ({
+const { connectPlace, cancelPlaceConnect, resolveValidPath, allowDirectConnection } = vi.hoisted(() => ({
+  allowDirectConnection: vi.fn().mockResolvedValue(undefined),
   connectPlace: vi.fn(),
   cancelPlaceConnect: vi.fn().mockResolvedValue(undefined),
   resolveValidPath: vi.fn(),
@@ -21,7 +22,9 @@ const { connectPlace, cancelPlaceConnect, resolveValidPath } = vi.hoisted(() => 
 
 vi.mock('#lib/servers/connect-flow.js', () => ({ connectPlace, cancelPlaceConnect }))
 vi.mock('../../navigation/path-resolution', () => ({ resolveValidPath }))
+vi.mock('../../network/allow-direct-connection', () => ({ allowDirectConnection }))
 vi.mock('#lib/servers/connect-refusals.js', () => ({
+  wordDirectConnectionOff: ({ share, scope }: { share: string; scope: string }) => `${share} is off for ${scope}`,
   wordPaneRefusal: (kind: string, subject: { host: string; username: string; name: string }) =>
     `${kind} for ${subject.username} at ${subject.host}, named ${subject.name}`,
 }))
@@ -213,6 +216,34 @@ describe('createPlaceConnect', () => {
       expect(sub.state).toBeNull()
     })
     expect(connectPlace).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers to switch direct connections on for a share they keep shut, then opens it', async () => {
+    const directOff = { server: '192.168.50.10', share: 'media', scope: 'every_share' }
+    info = {
+      ...savedPlace,
+      id: 'smb-media',
+      name: 'media',
+      fsType: 'smbfs',
+      path: 'smb-in-app://192.168.50.10:445/media',
+    }
+    connectPlace.mockResolvedValue({ kind: 'refused', refusal: 'direct_connection_off', directOff })
+    const { sub } = create()
+    await vi.waitFor(() => {
+      expect(sub.state?.kind).toBe('refused')
+    })
+    if (sub.state?.kind !== 'refused') throw new Error('not refused')
+    expect(sub.state.refusal).toBe('media is off for every_share')
+    // ❌ No Try again: only the switch changes the answer.
+    expect(sub.state.retry).toBeUndefined()
+
+    connectPlace.mockResolvedValue({ kind: 'connected', volumeId: 'smb-media' })
+    sub.state.switchOnDirect?.()
+    await vi.waitFor(() => {
+      expect(connectPlace).toHaveBeenCalledTimes(2)
+    })
+    expect(allowDirectConnection).toHaveBeenCalledWith(directOff)
+    expect(allowDirectConnection.mock.invocationCallOrder[0]).toBeLessThan(connectPlace.mock.invocationCallOrder[1])
   })
 
   it('words a refusal for an account that is an email address from its own host and account', async () => {

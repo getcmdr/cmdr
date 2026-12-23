@@ -599,6 +599,13 @@ that isn't one (the IPC call itself broke) reads as `unexpected`, its text going
 same sentence plus the typed `reason`. Why the variants are cut the way they are: `src-tauri/src/network/DETAILS.md` §
 "A mount refusal is data, and the frontend words it".
 
+**A share kept shut by a switch offers the switch.** With shares kept inside Cmdr only and direct connections switched
+off, opening one answers `direct_connection_off`, from the share list (`MountError`) and for a saved place
+(`ServerConnectOutcome`) alike. Both panes say which switch it is (`wordDirectConnectionOff`) and put "Switch on and
+open" where Try again would be, which would only be refused again. `allow-direct-connection.ts` is that button: the
+share's own switch, plus the setting when it's off too, and the backend has both before the pane opens the share again.
+Why there's no way in: `src-tauri/src/network/DETAILS.md` § "Keeping an SMB share inside Cmdr only".
+
 ## A mount that waits
 
 A NetFS mount can hang behind a stuck macOS sign-in helper for the whole mount timeout (#604), so the share-mount

@@ -3,7 +3,7 @@ import { SvelteMap } from 'svelte/reactivity'
 import { type ViewerRow } from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { createRowHeightMap, getLineHeight } from './viewer-line-heights.svelte'
-import { createViewerRowFetch, FETCH_BATCH } from './viewer-row-fetch.svelte'
+import { createViewerRowFetch, FETCH_BATCH, type ReadStop } from './viewer-row-fetch.svelte'
 import { onDebouncedScaleChange } from '#lib/text-size.svelte.js'
 import { pluralize } from '#lib/utils/pluralize.js'
 import { dependOn } from '#lib/utils/reactivity.js'
@@ -77,7 +77,7 @@ interface ScrollDeps {
   setTotalRows: (v: number) => void
   getEstimatedRows: () => number
   getBackendType: () => 'fullLoad' | 'byteSeek' | 'lineIndex'
-  onTimeoutError: () => void
+  onReadStopped: (reason: ReadStop) => void
   /** Every row's text, in order, for the height map. `fullLoad` only. */
   getAllRowTexts: () => string[] | null
   getTextWidth: () => number
@@ -361,8 +361,8 @@ export function createViewerScroll(deps: ScrollDeps) {
       evictDistantRows()
     },
     setTotalRows: updateTotalRows,
-    onTimeoutError: () => {
-      deps.onTimeoutError()
+    onReadStopped: (reason) => {
+      deps.onReadStopped(reason)
     },
   })
 

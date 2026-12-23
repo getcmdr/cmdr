@@ -39,10 +39,13 @@ const CASES: { [K in MountError['type']]: Extract<MountError, { type: K }> } = {
   gvfs_missing: { type: 'gvfs_missing' },
   signed_in_as_another: { type: 'signed_in_as_another', server: ADDRESS },
   port_not_supported: { type: 'port_not_supported', server: ADDRESS, port: 11481 },
+  direct_connection_off: { type: 'direct_connection_off', server: ADDRESS, share: SHARE, scope: 'every_share' },
   unexpected: { type: 'unexpected', server: ADDRESS, share: SHARE, detail: 'NetFS answered -1234' },
 }
 
 const ALL: MountError[] = Object.values(CASES)
+/** The refusals about a server. ❌ Not the switched-off one: the answer is in Cmdr, whichever server the share is on. */
+const ABOUT_A_SERVER = ALL.filter((error) => 'server' in error && error.type !== 'direct_connection_off')
 
 describe('renderMountError', () => {
   it('gives every variant a sentence from the catalog', () => {
@@ -78,13 +81,15 @@ describe('renderMountError', () => {
     for (const error of ALL) {
       const message = renderMountError(error)
       if ('share' in error) expect(message, `the share, in ${error.type}`).toContain(`“${SHARE}”`)
-      if ('server' in error) expect(message, `the server, in ${error.type}`).toContain(`“${ADDRESS}”`)
+    }
+    for (const error of ABOUT_A_SERVER) {
+      expect(renderMountError(error), `the server, in ${error.type}`).toContain(`“${ADDRESS}”`)
     }
     expect(renderMountError(CASES.permission_denied), 'the refused account').toContain('“test_user_1”')
   })
 
   it('prefers the name the pane shows for the server over the address the mount used', () => {
-    for (const error of ALL.filter((e) => 'server' in e)) {
+    for (const error of ABOUT_A_SERVER) {
       const message = renderMountError(error, 'Testnas')
       expect(message, error.type).toContain('“Testnas”')
       expect(message, error.type).not.toContain(ADDRESS)

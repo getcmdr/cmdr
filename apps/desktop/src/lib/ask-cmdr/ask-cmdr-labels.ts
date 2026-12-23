@@ -306,6 +306,7 @@ const CONNECTION_KEYS: Record<ConnectOutcome, MessageKey | null> = {
   needsApproval: 'askCmdr.tool.outcome.connection.needsApproval',
   rejected: 'askCmdr.tool.outcome.connection.rejected',
   unreachable: 'askCmdr.tool.outcome.connection.unreachable',
+  directConnectionOff: 'askCmdr.tool.outcome.connection.directConnectionOff',
   notSaved: 'askCmdr.tool.outcome.connection.notSaved',
   cancelled: 'askCmdr.tool.outcome.connection.cancelled',
 }

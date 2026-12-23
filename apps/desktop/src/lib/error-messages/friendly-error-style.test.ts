@@ -121,6 +121,7 @@ const LISTING_REASONS: ListingErrorReason[] = [
   { reason: 'linkTargetUnreachable', path: PATH },
   { reason: 'linkNeedsConsent', path: PATH, server: 'testnas.local', target: 'fs01.local' },
   { reason: 'smbEncryptionRequired', path: PATH },
+  { reason: 'smbDirectConnectionOff', path: PATH },
   { reason: 'smbNegotiationInvalid', path: PATH },
   { reason: 'smbEncryptionUnavailable', path: PATH },
   { reason: 'shareListSignIn', refusal: { type: 'auth_required', message: 'diagnostic' }, server: 'Testnas' },

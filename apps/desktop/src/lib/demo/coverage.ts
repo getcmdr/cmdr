@@ -181,6 +181,7 @@ export const notInDemo = {
   listSharesWithSystemSavedPassword: NETWORK,
   getSmbDirectConnectionEnabled: NETWORK,
   setSmbDirectConnectionEnabled: NETWORK,
+  allowSmbDirectConnection: NETWORK,
   getSmbShareParent: NETWORK,
   setSmbShareParentRow: NETWORK,
   reconnectVolume: NETWORK,
