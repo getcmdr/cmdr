@@ -4,8 +4,8 @@
 //! stores outlive their volume's mount, so an agent can ask which folders matter on
 //! an unmounted drive (the importance subsystem's headline). Four query modes:
 //!
-//! - `?path=<abs-path>` — one folder's `WeightLookup`: Scored (score + the `explain`
-//!   signal breakdown), Floored (with the floor reason), or Unscored.
+//! - `?path=<abs-path>` — one folder's `WeightLookup`: Scored (score and why, as a
+//!   ranked row says it), Floored (with the floor reason), or Unscored.
 //! - `?top=<n>&volume=<id>` — the top-N folders by score (volume optional ⇒ all
 //!   scored volumes, merged).
 //! - `?threshold=<f>` — folders scoring at or above `f`, row count capped with a
@@ -57,10 +57,13 @@ const TOP_N_MAX: usize = 500;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum PathImportance {
     /// The folder has a stored weight on `volume_id`, with its `explain` breakdown.
+    /// ❌ An agent gets `why`, never `explanation`, whose arithmetic gives the visit
+    /// count away ([`signal_reason`]).
     Scored {
         volume_id: String,
         weight: ScoredWeight,
         explanation: Option<Explanation>,
+        why: String,
     },
     /// The folder floors by its path (no row), with the reason why.
     Floored { reason: FloorReason },
@@ -76,7 +79,7 @@ pub(crate) struct RankedFolder {
     pub volume_id: String,
     pub path: String,
     pub score: f64,
-    /// Its strongest signals in reading order, like `projectRoot, changed today, 6 visits`.
+    /// Its strongest signals in reading order, like `projectRoot, changed today, holds projects`.
     /// Filled once the list is final, so a folded-away row never pays for it.
     pub why: String,
     /// Descendants within the read window folded into this row ([`collapse_descendants`]).
@@ -198,11 +201,18 @@ pub(crate) fn snapshot_path(data_dir: &Path, boot: &BootDisk, path: &str, now_se
 pub(crate) fn snapshot_path_on(data_dir: &Path, volume_id: &str, path: &str, now_secs: u64) -> PathImportance {
     let index = ImportanceIndex::open(data_dir, volume_id, available_for(volume_id)).with_kind(floor_kind(volume_id));
     match index.lookup(path) {
-        Ok(WeightLookup::Scored(weight)) => PathImportance::Scored {
-            volume_id: volume_id.to_string(),
-            weight,
-            explanation: index.explain(path, now_secs).ok().flatten(),
-        },
+        Ok(WeightLookup::Scored(weight)) => {
+            let explanation = index.explain(path, now_secs).ok().flatten();
+            PathImportance::Scored {
+                volume_id: volume_id.to_string(),
+                why: explanation
+                    .as_ref()
+                    .map(|explanation| why_text(&weight.signals, explanation, now_secs))
+                    .unwrap_or_default(),
+                weight,
+                explanation,
+            }
+        }
         Ok(WeightLookup::Floored(reason)) => PathImportance::Floored { reason },
         Ok(WeightLookup::Unscored) | Err(_) => PathImportance::Unscored,
     }
@@ -374,7 +384,7 @@ pub(crate) fn snapshot_threshold(
 }
 
 /// A folder's strongest signals as a terse phrase list, the ones that actually added
-/// points, strongest first: `projectRoot, changed today, 6 visits`. At most three.
+/// points, strongest first: `projectRoot, changed today, holds projects`. At most three.
 pub(crate) fn why_text(signals: &FolderSignals, explanation: &Explanation, now_secs: u64) -> String {
     const MAX_REASONS: usize = 3;
     let mut contributions: Vec<_> = explanation
@@ -396,7 +406,9 @@ pub(crate) fn why_text(signals: &FolderSignals, explanation: &Explanation, now_s
 }
 
 /// One signal's reason in a few words, or `None` when it says nothing useful (the
-/// constant visibility term, a neutral path class).
+/// constant visibility term, a neutral path class) or says how often or how recently
+/// the person opened the folder, which no agent gets: `docs/security.md`
+/// § Folder-importance visit signal.
 fn signal_reason(signal: SignalKind, signals: &FolderSignals, now_secs: u64) -> Option<String> {
     match signal {
         SignalKind::PathClass => match signals.path_class {
@@ -409,10 +421,7 @@ fn signal_reason(signal: SignalKind, signals: &FolderSignals, now_secs: u64) -> 
             _ => Some("holds projects".to_string()),
         },
         SignalKind::MtimeRecency => signals.mtime_secs.map(|t| format!("changed {}", age(now_secs, t))),
-        SignalKind::VisitActivity => signals
-            .visit_count
-            .map(|n| crate::pluralize::pluralize(u64::from(n), "visit")),
-        SignalKind::LastUsed => signals.last_used_secs.map(|t| format!("opened {}", age(now_secs, t))),
+        SignalKind::VisitActivity | SignalKind::LastUsed => None,
         SignalKind::ExtensionDiversity => Some(format!(
             "{}, {}",
             crate::pluralize::pluralize(u64::from(signals.file_count), "file"),
@@ -455,20 +464,6 @@ fn format_score(score: f64) -> String {
     format!("{score:.3}")
 }
 
-/// The camelCase label for a signal, matching the JSON serialization agents see
-/// elsewhere.
-fn signal_label(signal: SignalKind) -> &'static str {
-    match signal {
-        SignalKind::ExtensionDiversity => "extensionDiversity",
-        SignalKind::MtimeRecency => "mtimeRecency",
-        SignalKind::ProjectMarker => "projectMarker",
-        SignalKind::PathClass => "pathClass",
-        SignalKind::Visibility => "visibility",
-        SignalKind::VisitActivity => "visitActivity",
-        SignalKind::LastUsed => "lastUsed",
-    }
-}
-
 /// The camelCase label for a floor reason.
 fn floor_reason_label(reason: FloorReason) -> &'static str {
     match reason {
@@ -495,25 +490,14 @@ pub(crate) fn build_path_text(raw_path: &str, snapshot: &PathImportance) -> Stri
     let mut lines = vec![format!("path: {raw_path}")];
     match snapshot {
         PathImportance::Scored {
-            volume_id,
-            weight,
-            explanation,
+            volume_id, weight, why, ..
         } => {
             lines.push("status: scored".to_string());
             lines.push(format!("volume: {volume_id}"));
             lines.push(format!("score: {}", format_score(weight.score.value())));
             lines.push(format!("generation: {}", weight.as_of_generation));
-            if let Some(explanation) = explanation {
-                lines.push("signals:".to_string());
-                for c in &explanation.contributions {
-                    lines.push(format!(
-                        "  - {}: weight {:.3}, raw {:.3}, +{:.3}",
-                        signal_label(c.signal),
-                        c.weight,
-                        c.raw,
-                        c.contribution
-                    ));
-                }
+            if !why.is_empty() {
+                lines.push(format!("why: {why}"));
             }
         }
         PathImportance::Floored { reason } => {
@@ -578,7 +562,7 @@ pub(crate) fn build_overview_text(volumes: &[VolumeOverview]) -> String {
         "cmdr://importance — folder-importance scores (which folders matter), offline-capable.".to_string(),
         String::new(),
         "Query modes:".to_string(),
-        "  ?path=<abs-path>        one folder's score + signal breakdown, or why it floors (~ expands)".to_string(),
+        "  ?path=<abs-path>        one folder's score and why, or why it floors (~ expands)".to_string(),
         "  ?top=<n>&volume=<id>    the top-N folders by score (volume optional ⇒ all scored volumes)".to_string(),
         "  ?threshold=<f>          folders scoring at or above f (0.0-1.0), capped".to_string(),
         "  &under=<path>           with top or threshold: only folders at or below path; its children get own rows"
