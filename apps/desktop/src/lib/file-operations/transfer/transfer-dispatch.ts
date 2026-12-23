@@ -366,6 +366,7 @@ function dispatchCompress(
       compressionLevel,
       osJunkFiles,
       rememberOriginals: config.compressMovesSources ?? false,
+      acceptHiddenLinks: config.acceptHiddenLinks,
     },
     config.compressPassword
       ? { password: config.compressPassword, ...(config.compressEncryptFilenames ? { encryptFilenames: true } : {}) }
