@@ -96,6 +96,26 @@ pub struct SystemTextSizeChanged {
     pub multiplier: f32,
 }
 
+/// Everything the OS has to say about locale, in the two halves the app keeps
+/// apart.
+///
+/// `None` on either half means "no OS answer here, use the webview's own
+/// default" — the right behavior off macOS, and on macOS the honest answer when
+/// the region is missing or unreadable.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OsLocales {
+    /// The catalog the UI should open while `appearance.language` is `'system'`
+    /// (`hu`, `en`, `en-GB`). Always a tag we ship a catalog for, so it carries a
+    /// region only when a regional catalog exists. ❌ Never a formatting tag:
+    /// that's `format`, which is composed from the OS region instead.
+    pub ui: Option<String>,
+    /// The tag whose conventions dates, numbers, and calendars follow (`en-SE`).
+    /// Follows the OS and ❌ never the `appearance.language` setting: a
+    /// Hungarian UI on a US-English/Swedish-region Mac still formats `en-SE`.
+    pub format: Option<String>,
+}
+
 /// `os-locales-changed`: the user changed their macOS language or region while
 /// the app was running, and one of the two answers actually moved. `locales` is
 /// the fresh pair, exactly what `get_os_locales` would return now. Only emitted
@@ -104,7 +124,7 @@ pub struct SystemTextSizeChanged {
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 pub struct OsLocalesChanged {
-    pub locales: crate::intl::OsLocales,
+    pub locales: OsLocales,
 }
 
 /// `menu-bar-rebuilt`: the native menu bar was thrown away and built again in a
