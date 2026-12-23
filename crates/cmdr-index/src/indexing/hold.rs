@@ -30,6 +30,7 @@
 //! `lifecycle::state`.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -502,6 +503,45 @@ pub(crate) fn zombify_vanished(volume_id: &str) {
         log::warn!(
             "'{volume_id}': a drive that's gone is still held by (generation, shares) {zombies:?}; none of it holds up the drive's next life"
         );
+    }
+}
+
+// ── Reads of a volume with no index ──────────────────────────────────
+
+/// The reads running on volumes with no index instance, whose stop signal nothing else holds. An
+/// indexed volume's read hangs off the instance instead.
+static UNINDEXED_READS: LazyLock<Mutex<HashMap<u64, (String, CancellationToken)>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static NEXT_READ: AtomicU64 = AtomicU64::new(0);
+
+/// One read's entry in [`UNINDEXED_READS`], for as long as it runs.
+pub(in crate::indexing) struct UnindexedRead(u64);
+
+impl UnindexedRead {
+    /// Sign `work` up. What's registered is the token the read itself looks at, ❌ not its parent: that
+    /// one reaches it a scheduler hop later, and an eject's wait would start before it.
+    pub(in crate::indexing) fn register(volume_id: &str, work: &VolumeWork) -> Self {
+        let read = NEXT_READ.fetch_add(1, Ordering::Relaxed);
+        UNINDEXED_READS
+            .lock_ignore_poison()
+            .insert(read, (volume_id.to_string(), work.cancel.clone()));
+        Self(read)
+    }
+}
+
+impl Drop for UnindexedRead {
+    fn drop(&mut self) {
+        UNINDEXED_READS.lock_ignore_poison().remove(&self.0);
+    }
+}
+
+/// Stop every read of `volume_id` that no index instance would stop. For a volume about to be unmounted;
+/// its hold is what says when they've let go.
+pub(in crate::indexing) fn stop_unindexed_reads(volume_id: &str) {
+    for (volume, cancel) in UNINDEXED_READS.lock_ignore_poison().values() {
+        if volume == volume_id {
+            cancel.cancel();
+        }
     }
 }
 

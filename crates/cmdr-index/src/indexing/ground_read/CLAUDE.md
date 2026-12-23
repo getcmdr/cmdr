@@ -17,8 +17,9 @@ what the walkers find and batches it. The walking is shared: `../scanner/ground_
   Never number an entry before its folder is.
 - **`listed` comes with or after the last entry of that folder, ❌ never before**: the caller takes a listed folder for
   complete.
-- **A read of a volume with no index answers to nobody's stop signal**, so it signs up in `UNINDEXED_READS`, and every
-  teardown that waits for a volume calls `stop_unindexed_reads` first. Left out, an eject waits for a read nobody told.
+- **A read of a volume with no index answers to nobody's stop signal**, so it signs up in `UNINDEXED_READS`
+  (`../hold.rs`), and every teardown that waits for a volume calls `stop_unindexed_reads` first. Left out, an eject
+  waits for a read nobody told.
 - **Rows and a cancel go out while a listing hangs** (`EMIT_INTERVAL`): ❌ never wait for the next listing to look.
 - **A volume in the middle of a full scan is refused**, since the scan is listing the same ground.
 
