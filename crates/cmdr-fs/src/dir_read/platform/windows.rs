@@ -20,7 +20,6 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 use super::bulk_records::{self, Record};
 use super::{SizedEntry, SizedListing};
-pub(crate) use crate::app_path::exact_spelling as as_listed;
 use crate::file_identity::{DeviceId, FileId, SizedNode};
 
 pub(crate) use super::std_reader::{RawEntry, Stream, remove_dir_all};
@@ -73,12 +72,12 @@ fn sized_entry(record: Record, device: DeviceId) -> SizedEntry {
 /// A handle that lists `folder` (a final link followed, as `std::fs::read_dir` does) and shares
 /// everything.
 fn open_folder(folder: &Path) -> io::Result<File> {
-    OpenOptions::new()
+    let mut options = OpenOptions::new();
+    options
         .access_mode(FILE_LIST_DIRECTORY)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        // ❗ Never the plain path of a name ending in a dot or a space: that opens its sibling.
-        .open(as_listed(folder))
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    crate::disk::open_with(&options, folder)
 }
 
 /// The next records of `folder`'s listing, or `None` past the last.

@@ -2,7 +2,7 @@
 //! every source on the destination's filesystem renames (`same_fs`), else the move
 //! stages a copy (`cross_fs`).
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

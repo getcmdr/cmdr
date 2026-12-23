@@ -126,7 +126,7 @@ pub(crate) fn carried_local(
 ) -> Result<Vec<CarriedProtected>, WriteOperationError> {
     let mut stack: Vec<(PathBuf, Option<PathBuf>)> = sources
         .iter()
-        .filter(|source| std::fs::symlink_metadata(source).is_ok_and(|meta| meta.is_dir()))
+        .filter(|source| cmdr_fs::disk::symlink_metadata(source).is_ok_and(|meta| meta.is_dir()))
         .filter_map(|source| {
             let name = source.file_name()?;
             // allowed-std-join: the local move's native destination and a source's own name
@@ -184,7 +184,7 @@ pub(crate) fn carried_local(
             }
             if let (Some(landing), Some(lands)) = (&landing, &lands)
                 && landing_matters(lands_grounds, sits, || {
-                    *lands_existed.get_or_init(|| std::fs::symlink_metadata(lands).is_ok())
+                    *lands_existed.get_or_init(|| cmdr_fs::disk::symlink_metadata(lands).is_ok())
                 })
             {
                 let hit = CarriedProtected::LandsIn {

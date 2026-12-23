@@ -6,8 +6,8 @@
 //! landing, and tracked rollback live in the submodules.
 
 use crate::scope::OpScope;
+use cmdr_fs::disk as fs;
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 // The sibling test modules reach it through `use super::*`.
@@ -278,9 +278,7 @@ pub(crate) fn copy_files_with_progress_inner(
     validate_file_sizes_for_filesystem(destination, &scan_result.files)?;
     // Which names the destination refuses, asked once (one mount probe): every
     // item is held to them before its write (`copy_single_item`).
-    state
-        .destination_names
-        .resolve(|| crate::name_rules::local_rules_at(destination));
+    state.destination_names.resolve_local(destination);
 
     // Phase 2: Copy files in sorted order with rollback support
     let mut transaction = CopyTransaction::new();
@@ -317,7 +315,7 @@ pub(crate) fn copy_files_with_progress_inner(
         if !lands_on_itself(source, &original_dest) {
             continue;
         }
-        let unique_dest = if source.is_dir() {
+        let unique_dest = if fs::is_dir(source) {
             // A directory claims its name eagerly, and the `create_dir` loop IS
             // the reservation. Recorded so rollback owns it.
             let claimed =

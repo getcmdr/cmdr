@@ -72,6 +72,8 @@ the next section.
   the compared components), `platform/` (the `OsStr` and `PathBuf` crossing per OS), `app_text.rs` (the two readings of
   app text every layer shares: `parse`, and `of_native`, an OS answer as app text; the app re-exports both, and the
   Tauri-free agent tools read through them). § "App paths".
+- `disk.rs`: `std::fs`'s calls for a native path the app holds, opening exactly the item it spells. § "Names Win32
+  rewrites".
 - `entry.rs` + `icons/`: `FileEntry` and the classifiers behind `get_icon_id`. `src/entry/shown_size.rs`:
   `ShownSizes::of`, the ONE copy of the "Size display" rule (logical / physical with a content fallback / smart, where a
   dataless file shows its content size), and `ShownSums`, whose subset-never-passes-the-whole property test pins #1357.
@@ -352,6 +354,10 @@ the decisions it rests on, and how it's kept that way (§ "Keeping it that way")
   - `to_native_plain` (Windows: no `\\?\`, for the shell and child processes) refuses `NotPlainSafe` wherever the plain
     form would name a DIFFERENT file: a trailing dot or space (a plain `dup.` reads `dup`), a reserved device name with
     or without an extension (`nul.txt` writes nowhere), past 259 units. ❌ Never strip `\\?\` by hand instead.
+  - `to_native_reported` (Windows: plain and literal, `C:\x\notes.`) is the spelling a listing under a plain folder, a
+    watcher, and the mount table report: the one a native path is HELD, joined, and compared by. ❗ It opens through
+    `cmdr_fs::disk`, ❌ never `std::fs` (§ "Names Win32 rewrites"). Past 259 units it refuses, as `to_native_plain`
+    does.
   - `to_native_row` is `AppPathBuf::from_native_row`'s exact inverse: the OS path a row-door value was read from, its
     spelling kept (a trailing `/`, a POSIX fixture root on Windows), each escape decoded; it refuses only the other
     alphabet's escapes and a NUL. For a path the OS spelled and the app keys by (a registered mount root handed back to
@@ -788,14 +794,11 @@ it can't panic a release build.
 - **`remove_dir_all` is `std`'s algorithm over the tolerant stream**: descriptor-relative (`openat` `O_NOFOLLOW`,
   `unlinkat`), so a folder swapped for a link mid-delete can't redirect it (CVE-2022-21658); a link at the root is
   removed, never followed; a child that vanished meanwhile is fine.
-- **On Windows a folder opens as `as_listed` spells it**: the path itself, but the verbatim one (`\\?\`) where a name on
-  the way ends in a dot or a space. Win32 drops those off a plain path (Microsoft's "File path formats on Windows
-  systems"), so a plain `C:\x\new.` listed `C:\x\new`, and a parent holding both counted one twice and missed the other
-  (#2225; the red cell passes on Wine 9.0, 2026-12-23). Both listings, `WalkEntry`'s reads, and the drive index's stats
-  (`lstat_listed`) go through it. The paths a walk hands back stay plain, because the index and the mount checks compare
-  them. ❗ It's for READING a listed item: `file_identity`'s by-path readers don't use it, since a guard has to ask
-  about the item the write engine will open, and that engine still opens the plain path (#1842). `remove_dir_all`
-  doesn't either.
+- **On Windows a folder `new.` opens as itself, ❌ never as `new`** (#2225): both listings, `WalkEntry`'s reads,
+  `remove_dir_all`, and `file_identity`'s by-path readers go through `disk` (§ "Names Win32 rewrites"), and the drive
+  index's stats with them (`lstat_listed`, `as_listed`). The paths a walk hands back stay plain, because the index and
+  the mount checks compare them. A guard asks about the very item the write engine opens, since that one goes through
+  `disk` too.
 - **The test seam is the close itself** (`platform::Closer`): tests swap in one that really closes, then answers
   `ENXIO`, since no test can pull a drive (`src/dir_read/tests.rs`, `walk_tests.rs`).
 
@@ -836,6 +839,33 @@ pure and bounds-checked, so its tests run on every OS.
   more than the scan counted raises its totals and says so (`cmdr-operations`' `raised_totals.rs`).
 - **Measuring it**: `examples/size_walk_bench.rs`; commands and targets in
   `docs/notes/windows-port/size-walk-bulk-listing-2026-12.md`.
+
+## Names Win32 rewrites
+
+Win32 rewrites a plain path before the filesystem sees it: a name's trailing periods and spaces go (`C:\x\notes.` opens
+`C:\x\notes`), and `aux.txt` is a device. NTFS holds all of them (Macs, Linux, and WSL make them), and a listing reports
+them as they are. So `std::fs` on such a path acts on the NEIGHBOR: a delete of `notes.` would take `notes`, and a copy
+of a folder holding both read one file twice (#1842). Only a verbatim `\\?\` path says the name exactly.
+
+- **One spelling held, one rule at the call.** A native path is held, joined, and compared in the plain literal spelling
+  (`AppPath::to_native_reported`), and `src/disk.rs` (`std::fs`'s calls, same names) opens it: `openable` hands the path
+  on as given, or verbatim when one of its names needs it. A path that needs it and has no verbatim form (a relative
+  one) is refused, ❌ never opened as given.
+- **Decision**: verbatim only for the names that need it, ❌ not for every local path. **Why**: what can't change can't
+  break. An ordinary path, a long one, and a share's reach `std` byte for byte as before (pinned by
+  `src/disk_windows_test.rs`), so no share, redirector, or path past `MAX_PATH` meets a new form. A verbatim path held
+  throughout would also be a second spelling: std compares `\\?\C:\x` and `C:\x` as different paths, and every key the
+  engine compares with a walk, a watcher, or the mount table (a reservation, a Locked plan, an announced write) would
+  silently miss, as 25 Windows CI cells once did (`crates/cmdr-operations/DETAILS.md` § "Key patterns and gotchas").
+- **Decision**: at the call, ❌ not in the held path (verbatim from the first odd name down). **Why**: a mixed tree
+  would hold two spellings under one root, so each `strip_prefix`, `starts_with`, and `parent` in the engine could miss,
+  and one forgotten join would still reach the neighbor. A forgotten CALL can't happen quietly: `cmdr-operations`'
+  `clippy.toml` refuses `std::fs` and `Path`'s own calls, on every OS.
+- **What `openable` costs**: one scan of the path's bytes, no allocation, nothing on macOS and Linux.
+- **A raw `W` call** (`FindFirstFileExW`, `GetVolumePathNameW`) takes `openable`'s path, or `to_native`'s.
+- Tested on every OS as data (`plain_form_names_another`, `src/app_path/reported_test.rs`), on Windows by `disk`'s own
+  cells and `cmdr-operations`' `windows_literal_name_tests.rs`. ❗ Wine 9.0 keeps such names apart but
+  `GetFinalPathNameByHandleW` drops the trailing period, so `canonicalize`'s cells fail there (2026-12-23).
 
 ## A walk never loops through a link it can't see
 
@@ -1140,6 +1170,10 @@ about), or `Ok(None)`; `cmdr-operations`' `name_rules.rs` resolves a folder to i
   `dup.` a name Explorer can't open, and `x\y` into a subfolder. macOS and Linux have no floor (their path APIs refuse
   nothing a filesystem doesn't). `cmdr-operations`' local probe applies it, so every local answer is safe by
   construction. The Windows half is pinned by `cfg(windows)` tests the Windows builder runs.
+- **A name an item already HAS is another question** (Windows, #1842): the floor is for a name a person or a plan gives.
+  NTFS holds `notes.` and `aux.txt`, so the local copy and move engines land one that's already on this computer as it
+  is (`cmdr-operations`' `name_rules.rs::DestinationNames::resolve_local`), ❌ not on FAT, exFAT, or a disk the probe
+  can't name.
 - **An SMB share warns about both, on every host**: smb2 and smbfs carry the characters as stand-ins both ways
   (`crates/cmdr-smb/DETAILS.md`), and Samba stores a device name and lists it back mangled (`CON` → `CR23RR~9`). The SMB
   specs forbid no device name (MS-FSCC § 2.1.5.2, v20251121), so a bare `CON` warns too.

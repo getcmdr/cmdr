@@ -24,7 +24,7 @@ pub(crate) fn set_mode(_path: &Path, _mode: u32) -> std::io::Result<()> {
 }
 
 pub(crate) fn create_dir_with_mode(dir: &Path, _mode: u32) -> std::io::Result<()> {
-    std::fs::create_dir(dir)
+    cmdr_fs::disk::create_dir(dir)
 }
 
 pub(crate) fn with_mode(options: &mut std::fs::OpenOptions, _mode: u32) -> &mut std::fs::OpenOptions {
@@ -67,6 +67,9 @@ pub(crate) const ASKS_ABOUT_LOCKS: bool = false;
 
 /// No local disk here.
 pub(crate) const NTFS_KEEPS_NODE_IDENTITY: bool = false;
+
+/// No disk in the browser.
+pub(crate) const NTFS_KEEPS_NAMES_WIN32_REWRITES: bool = false;
 
 /// Unreachable there (archive edits refuse on a host with no local disk); an
 /// empty in-memory folder is the honest stand-in for "no disk here".

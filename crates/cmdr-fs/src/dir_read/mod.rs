@@ -107,20 +107,17 @@ pub fn read_dir<P: AsRef<Path>>(path: P) -> io::Result<ReadDir> {
     Ok(ReadDir::new(path, stream))
 }
 
-/// The spelling of `path` that opens the very item a listing named: `path` itself, but on Windows
-/// the verbatim one (`\\?\`) where a name on the way ends in a dot or a space, which Win32 drops
-/// off a plain path, so `C:\x\new.` would open `C:\x\new` (#2225).
-///
-/// ❗ For READING a listed item only. What the caller keeps, compares, and hands on stays the plain
-/// path: the index and the mount checks compare those, and the write engine opens plain ones
-/// (#1842), so a guard that asks about an item must read the one the engine will write.
+/// The spelling of `path` that opens the very item a listing named ([`crate::disk::openable`]), for
+/// a call that takes a path and can't refuse one: a path that has no such spelling (a relative one,
+/// which nothing lists) stays as given. What the caller keeps, compares, and hands on stays the
+/// plain path.
 pub fn as_listed(path: &Path) -> Cow<'_, Path> {
-    platform::as_listed(path)
+    crate::disk::openable(path).unwrap_or(Cow::Borrowed(path))
 }
 
-/// `NodeStat::lstat` of the very item a listing named at `path` ([`as_listed`]).
+/// `NodeStat::lstat` of the very item a listing named at `path`, as every by-path read here is.
 pub fn lstat_listed(path: &Path) -> io::Result<NodeStat> {
-    NodeStat::lstat(&as_listed(path))
+    NodeStat::lstat(path)
 }
 
 /// Removes `path` and everything under it, like `std::fs::remove_dir_all`: a link at `path`
@@ -243,7 +240,7 @@ impl DirEntry {
         }
         match self.raw.kind {
             Some(kind) => Ok(FileType(kind)),
-            None => Ok(std::fs::symlink_metadata(as_listed(&self.path()))?.file_type().into()),
+            None => Ok(crate::disk::symlink_metadata(self.path())?.file_type().into()),
         }
     }
 

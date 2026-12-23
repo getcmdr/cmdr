@@ -18,8 +18,8 @@
 //! the data until Phase 3 lands and Phase 4 runs, and a recursive delete acts on
 //! what is on disk NOW rather than on what this move carried.
 
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
-use std::fs;
 
 use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::os_error::OsErrorClass;
@@ -158,7 +158,7 @@ impl SourceSweep {
             // The source itself closes its own list. An ordinary scan already
             // names it; a seeded preview may not, and a directory that never
             // gets the chance to go would report itself left behind.
-            if source.is_dir() && !per_source[index].scanned_dirs.iter().any(|dir| dir == source) {
+            if fs::is_dir(source) && !per_source[index].scanned_dirs.iter().any(|dir| dir == source) {
                 per_source[index].scanned_dirs.push(source.clone());
             }
         }

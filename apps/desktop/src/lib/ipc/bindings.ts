@@ -29115,6 +29115,12 @@ export type TrashRefusalKind =
    */
   | 'noTrashForVolume'
   /**
+   *  The Recycle Bin can't take an item with this name: Windows' Shell reads a name ending in
+   *  a period or space, or a device name (`aux.txt`), as another file, so Cmdr never asks it.
+   *  A permanent delete still works, and so does a rename first. Only Windows reports it.
+   */
+  | 'nameNotRecyclable'
+  /**
    *  A permission-shaped refusal (or a missing trash) for an item strictly inside a
    *  known cloud drive (`~/Library/CloudStorage/<domain>/`), after every in-process
    *  route was tried. macOS's File Provider daemon refuses `trashItemAtURL` from an

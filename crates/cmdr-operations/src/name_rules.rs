@@ -87,16 +87,17 @@ fn backend_rules(kind: FilesystemKind) -> NameRules {
 /// its nearest existing ancestor, the disk it'll be created on.
 /// ❗ One `statfs` (a `/proc/mounts` read on Linux) plus a `stat` per missing
 /// level, which a hung network mount can hold.
-fn probe_local(path: &Path) -> NameRules {
+fn probe_local(path: &Path) -> (FilesystemKind, NameRules) {
     let existing = path
         .ancestors()
-        .find(|ancestor| std::fs::symlink_metadata(ancestor).is_ok())
+        .find(|ancestor| cmdr_fs::disk::symlink_metadata(ancestor).is_ok())
         .unwrap_or(path);
-    crate::local_disk::filesystem_at(existing)
-        .map_or(FilesystemKind::Other, |filesystem| filesystem.kind)
+    let kind = crate::local_disk::filesystem_at(existing).map_or(FilesystemKind::Other, |filesystem| filesystem.kind);
+    let rules = kind
         .name_rules()
         .for_host_local_disk()
-        .with_path_limit(Some(HOST_PATH_LIMIT))
+        .with_path_limit(Some(HOST_PATH_LIMIT));
+    (kind, rules)
 }
 
 /// The name rules of the filesystem holding `dir` on `volume_id`, for the
@@ -112,7 +113,7 @@ pub(crate) async fn name_rules_at(host: &EngineHost, volume_id: &str, dir: &Path
         Probe::Known(kind) => backend_rules(kind),
         Probe::LocalPath(path) => host
             .runtime()
-            .spawn_blocking(move || probe_local(&path))
+            .spawn_blocking(move || probe_local(&path).1)
             .await
             .unwrap_or_else(|_| unprobed_local_rules()),
         Probe::Unanswerable => unprobed_local_rules(),
@@ -148,19 +149,13 @@ fn rules_with_no_native_folder(host: &EngineHost, volume_id: &str) -> NameRules 
     }
 }
 
-/// The name rules of a local `dir`, as a local probe finds them: the local
-/// engine's door. ❗ Blocks for one mount probe.
-pub(crate) fn local_rules_at(dir: &Path) -> NameRules {
-    probe_local(dir)
-}
-
 /// The name rules of `dir` on `volume`, [`name_rules_at`] for a caller holding
 /// the volume. ❗ Blocks for one local mount probe: an async caller runs it on
 /// the blocking pool.
 pub(crate) fn name_rules_on(volume: &dyn Volume, dir: &AppPath) -> NameRules {
     match probe_for_volume(volume, dir) {
         Probe::Known(kind) => backend_rules(kind),
-        Probe::LocalPath(path) => probe_local(&path),
+        Probe::LocalPath(path) => probe_local(&path).1,
         Probe::Unanswerable => unprobed_local_rules(),
     }
 }
@@ -184,13 +179,43 @@ pub(crate) fn name_rules_on(volume: &dyn Volume, dir: &AppPath) -> NameRules {
 // refuses nothing more than before this check existed, and the landing still answers for itself.
 #[derive(Default)]
 pub(crate) struct DestinationNames {
-    rules: OnceLock<NameRules>,
+    rules: OnceLock<HeldNames>,
+}
+
+/// What a transfer's destination takes.
+#[derive(Clone, Copy)]
+struct HeldNames {
+    rules: NameRules,
+    /// The rules refuse a trailing space or period and a device name to a NEW name, but the disk
+    /// keeps a copied item's as it is ([`DestinationNames::resolve_local`]).
+    keeps_names_win32_rewrites: bool,
 }
 
 impl DestinationNames {
     /// Resolves the rules once; a second call (or a test's preset) keeps the first.
     pub(crate) fn resolve(&self, rules: impl FnOnce() -> NameRules) {
-        let _ = self.rules.get_or_init(rules);
+        let _ = self.rules.get_or_init(|| HeldNames {
+            rules: rules(),
+            keeps_names_win32_rewrites: false,
+        });
+    }
+
+    /// [`Self::resolve`] for the local engines, whose sources are this computer's files too.
+    /// ❗ Blocks for one mount probe.
+    ///
+    /// On Windows, NTFS holds the names Win32 rewrites (`notes.`, `aux.txt`), and the local
+    /// engines write them exactly (`cmdr_fs::disk`), so a copy or move that finds one on NTFS
+    /// lands it as it is instead of asking about it (#1842). ❌ Not FAT or exFAT, nor a disk whose
+    /// format the probe can't name (a mapped share): the rules' refusal stands there.
+    pub(crate) fn resolve_local(&self, dir: &Path) {
+        let _ = self.rules.get_or_init(|| {
+            let (kind, rules) = probe_local(dir);
+            HeldNames {
+                rules,
+                keeps_names_win32_rewrites: kind == FilesystemKind::Ntfs
+                    && crate::local_disk::NTFS_KEEPS_NAMES_WIN32_REWRITES,
+            }
+        });
     }
 
     /// [`Self::resolve`] for a destination volume, its local probe on the
@@ -212,19 +237,20 @@ impl DestinationNames {
 
     /// Whether the destination refuses `name` (one path segment) by its rules.
     pub(crate) fn refuses(&self, name: &OsStr) -> bool {
-        let Some(rules) = self.rules.get() else {
+        let Some(held) = self.rules.get() else {
             return false;
         };
         // A name that isn't UTF-8 has no Windows class to check.
         let Some(name) = name.to_str() else {
             return false;
         };
-        matches!(
-            validate_filename(name, *rules),
-            Err(ValidationError::DisallowedCharacter { .. }
-                | ValidationError::ReservedName { .. }
-                | ValidationError::EndsWithSpaceOrPeriod)
-        )
+        match validate_filename(name, held.rules) {
+            Err(ValidationError::DisallowedCharacter { .. }) => true,
+            Err(ValidationError::ReservedName { .. } | ValidationError::EndsWithSpaceOrPeriod) => {
+                !held.keeps_names_win32_rewrites
+            }
+            _ => false,
+        }
     }
 
     /// The first segment of `relative` the destination refuses, if any.
@@ -305,7 +331,7 @@ impl crate::Operations {
         };
         match probe_for(self.host(), volume_id, &native) {
             Probe::Known(kind) => backend_rules(kind),
-            Probe::LocalPath(path) => probe_local(&path),
+            Probe::LocalPath(path) => probe_local(&path).1,
             Probe::Unanswerable => unprobed_local_rules(),
         }
     }

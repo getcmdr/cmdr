@@ -1837,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Корзина не может принять # объект из-за его имени, поэтому он остался на месте.} few {Корзина не может принять # объекта из-за их имен, поэтому они остались на месте.} many {Корзина не может принять # объектов из-за их имен, поэтому они остались на месте.} other {Корзина не может принять # объекта из-за их имен, поэтому они остались на месте.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {# объект открыт в другом приложении, поэтому остался на месте.} few {# объекта открыты в другом приложении, поэтому остались на месте.} many {# объектов открыто в другом приложении, поэтому они остались на месте.} other {# объекта открыто в другом приложении, поэтому они остались на месте.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1876,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {В некоторых местах нет своей Корзины, в том числе в облачных папках и на большинстве сетевых дисков. Объекты все равно можно удалить командой «Удалить безвозвратно».} other {В некоторых местах нет своей Корзины, в том числе в облачных папках и на большинстве сетевых дисков. Объекты все равно можно удалить командой «Удалить безвозвратно».}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Имя, которое заканчивается точкой или пробелом, или зарезервированное имя, например «aux», Windows принимает за что-то другое. Сначала переименуйте объекты или удалите их безвозвратно, нажав {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Имя, которое заканчивается точкой или пробелом, или зарезервированное имя, например «aux», Windows принимает за что-то другое. Сначала переименуйте объекты или удалите их командой «Удалить безвозвратно».",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Ваше облачное хранилище не позволило Cmdr переместить # объект в Корзину.} few {Ваше облачное хранилище не позволило Cmdr переместить # объекта в Корзину.} many {Ваше облачное хранилище не позволило Cmdr переместить # объектов в Корзину.} other {Ваше облачное хранилище не позволило Cmdr переместить # объекта в Корзину.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {

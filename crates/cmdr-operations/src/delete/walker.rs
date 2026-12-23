@@ -1,7 +1,7 @@
 //! The local-FS delete: a depth-first scan, then `fs::remove_*` per entry.
 //! The volume-aware twin is `volume_walker.rs`.
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

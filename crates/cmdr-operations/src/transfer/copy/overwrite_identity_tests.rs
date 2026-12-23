@@ -7,6 +7,7 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use cmdr_fs::testing::TestDir;
+use std::fs;
 
 fn temp(name: &str) -> TestDir {
     TestDir::new(&format!("copy_overwrite_identity_{}_{}", name, uuid::Uuid::new_v4()))

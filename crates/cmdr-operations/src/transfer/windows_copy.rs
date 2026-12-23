@@ -98,7 +98,7 @@ pub(super) fn copy_single_file_windows(
     // and is closed again before the copy opens the source its own way.
     let (carried, times, total, source_attributes) = {
         use std::os::windows::fs::MetadataExt as _;
-        let src_file = std::fs::File::open(source).map_err(|e| classify_copy_io_error(&e, source, temp))?;
+        let src_file = cmdr_fs::disk::open(source).map_err(|e| classify_copy_io_error(&e, source, temp))?;
         let src_meta = src_file
             .metadata()
             .map_err(|e| classify_copy_io_error(&e, source, temp))?;
@@ -294,7 +294,7 @@ fn writable_temp(temp: &Path, source_attributes: u32) -> io::Result<std::fs::Fil
     use std::os::windows::fs::MetadataExt as _;
     use windows_sys::Win32::Storage::FileSystem::SetFileAttributesW;
 
-    let now = std::fs::metadata(temp)?.file_attributes() & SETTABLE;
+    let now = cmdr_fs::disk::metadata(temp)?.file_attributes() & SETTABLE;
     let wanted = (now & !READONLY) | (source_attributes & NOT_CONTENT_INDEXED);
     if wanted != now {
         let wide = wide(&verbatim(temp));
@@ -304,14 +304,14 @@ fn writable_temp(temp: &Path, source_attributes: u32) -> io::Result<std::fs::Fil
             return Err(io::Error::last_os_error());
         }
     }
-    std::fs::File::options().write(true).open(temp)
+    cmdr_fs::disk::open_with(std::fs::File::options().write(true), temp)
 }
 
 /// Removes whatever a refused `CopyFileExW` left at the temp (it normally deletes
 /// its own), so the chunked loop's create starts from nothing: a hidden leftover
 /// would refuse its truncating create.
 fn remove_leftover(temp: &Path) {
-    match std::fs::remove_file(temp) {
+    match cmdr_fs::disk::remove_file(temp) {
         Ok(()) => {}
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
         Err(e) => log::debug!(

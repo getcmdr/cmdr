@@ -34,6 +34,10 @@
 //! These run under the `bench` profile on the system allocator, so they don't mix
 //! with test-suite figures (`docs/notes/index-extraction-baseline.md`).
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "a bench makes and reads its own fixtures, all with plain names"
+)]
 use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

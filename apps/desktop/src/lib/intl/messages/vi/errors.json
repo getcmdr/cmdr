@@ -1837,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, other {Thùng rác không nhận được # mục vì tên của chúng, nên các mục đó vẫn nằm nguyên chỗ cũ.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, other {# mục vẫn nằm nguyên chỗ cũ vì đang được một ứng dụng khác mở.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1876,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Một số nơi không có Thùng rác riêng, trong đó có các thư mục đám mây và hầu hết ổ đĩa mạng. Bạn vẫn có thể xóa các mục này bằng lệnh Xóa vĩnh viễn.} other {Một số nơi không có thùng rác riêng, trong đó có các thư mục đám mây và hầu hết ổ đĩa mạng. Bạn vẫn có thể xóa các mục này bằng lệnh Xóa vĩnh viễn.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows hiểu nhầm một tên kết thúc bằng dấu chấm hoặc dấu cách, hay một tên dành riêng như “aux”, thành thứ khác. Hãy đổi tên các mục này trước, hoặc xóa vĩnh viễn chúng bằng {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows hiểu nhầm một tên kết thúc bằng dấu chấm hoặc dấu cách, hay một tên dành riêng như “aux”, thành thứ khác. Hãy đổi tên các mục này trước, hoặc xóa chúng bằng lệnh Xóa vĩnh viễn.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, other {Dịch vụ đám mây của bạn không cho Cmdr chuyển # mục vào thùng rác.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {

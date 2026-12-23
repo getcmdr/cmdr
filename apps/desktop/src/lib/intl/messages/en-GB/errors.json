@@ -119,6 +119,14 @@
   "@errors.write.writeError.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows takes a name that ends in a full stop or space, or one it reserves, like “aux”, for something else. Rename the items first, or delete them permanently with {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows takes a name that ends in a full stop or space, or one it reserves, like “aux”, for something else. Rename the items first, or delete them with the Delete permanently command.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
+  },
   "errors.write.ioError.title.trash": "{platform, select, windows {Couldn’t move to the Recycle Bin} other {Couldn’t move to the Bin}}",
   "@errors.write.ioError.title.trash": {
     "sourceHash": "f9058f1"

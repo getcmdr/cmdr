@@ -6,6 +6,7 @@
 //! `transfer_sides::test_hook`, so no test needs a real drive.
 
 use std::collections::HashSet;
+use std::fs;
 
 use super::cross_fs::move_with_staging;
 use super::source_sweep::{LandedOriginal, SourceSweep, delete_sources_after_move};

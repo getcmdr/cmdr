@@ -348,7 +348,7 @@ impl RecordingOwnWrites {
 
 impl OwnWrites for RecordingOwnWrites {
     fn announce(&self, path: &Path) {
-        let existed = path.symlink_metadata().is_ok();
+        let existed = cmdr_fs::disk::symlink_metadata(path).is_ok();
         self.announced.lock_ignore_poison().push((path.to_path_buf(), existed));
     }
 }

@@ -350,6 +350,31 @@ async fn write_access_of_a_folder_link_is_its_targets() {
     assert_eq!(allowed, WriteAccess::Writable, "to the open folder: {allowed:?}");
 }
 
+/// A folder `open.` answers for itself, ❌ never for the `open` a plain Win32 path reaches.
+#[test]
+fn write_access_of_a_folder_with_a_trailing_period_is_its_own() {
+    use cmdr_fs::volume::{UnwritableReason, WriteAccess};
+    let test_dir = AppTestDir::new("win_write_access_period");
+    let verbatim = test_dir.native();
+    for folder in ["open", "open."] {
+        std::fs::create_dir(verbatim.join(folder)).expect("mkdir");
+    }
+    let plain = std::path::PathBuf::from(verbatim.to_string_lossy().trim_start_matches(r"\\?\"));
+    icacls(&verbatim.join("open"), &["/deny", "*S-1-1-0:(WD)"]);
+
+    let odd = crate::write_access_of(&plain.join("open."));
+    let neighbor = crate::write_access_of(&plain.join("open"));
+    icacls(&verbatim.join("open"), &["/remove:d", "*S-1-1-0"]);
+
+    assert_eq!(odd, WriteAccess::Writable);
+    assert_eq!(
+        neighbor,
+        WriteAccess::Unwritable {
+            reason: UnwritableReason::NoPermission
+        }
+    );
+}
+
 /// A share's DACL names the server's accounts, so a local `AccessCheck` can't refuse there, however
 /// the path reaches the share: its UNC name, or a local symlink to it. This PC's own admin share
 /// stands in for a NAS.

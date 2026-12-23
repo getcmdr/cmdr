@@ -13,6 +13,7 @@ use crate::ledger::{WrittenFile, WrittenIdentity};
 use crate::testing::TestOperations;
 use crate::transfer_tree::TreeLeaf;
 use cmdr_operation_log::types::OperationId;
+use std::fs;
 
 fn make_state(engine: &TestOperations, progress_interval_ms: u64) -> Arc<WriteOperationState> {
     Arc::new(engine.new_operation_state(Duration::from_millis(progress_interval_ms)))

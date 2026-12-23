@@ -1837,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {A Lomtár a neve miatt nem tud befogadni # elemet, ezért a helyén maradt.} other {A Lomtár a nevük miatt nem tud befogadni # elemet, ezért a helyükön maradtak.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Egy másik appban meg van nyitva # elem, ezért a helyén maradt.} other {Egy másik appban meg van nyitva # elem, ezért a helyükön maradtak.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1876,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Néhány helyen nincs saját Lomtár, például a felhős mappákban és a legtöbb hálózati meghajtón. Az elemeket viszont törölheted a Végleges törlés paranccsal.} other {Néhány helyen nincs saját Kuka, például a felhős mappákban és a legtöbb hálózati meghajtón. Az elemeket viszont törölheted a Végleges törlés paranccsal.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "A Windows összetéveszti valami mással az olyan nevet, amely pontra vagy szóközre végződik, vagy foglalt, például „aux”. Előbb nevezd át az elemeket, vagy töröld őket véglegesen ezzel: {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "A Windows összetéveszti valami mással az olyan nevet, amely pontra vagy szóközre végződik, vagy foglalt, például „aux”. Előbb nevezd át az elemeket, vagy töröld őket a Végleges törlés paranccsal.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {A felhőtárhelyed nem engedte, hogy a Cmdr a Kukába helyezzen # elemet.} other {A felhőtárhelyed nem engedte, hogy a Cmdr a Kukába helyezzen # elemet.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {

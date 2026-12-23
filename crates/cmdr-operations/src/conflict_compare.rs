@@ -203,7 +203,7 @@ fn volume_ids(state: &WriteOperationState) -> Option<(&str, &str)> {
 /// Metadata only: asking downloads nothing. The disk and cloud questions cost more
 /// (a mount lookup), so only two plain files of one size are asked them.
 fn native_facts(source: &Path, destination: &Path) -> Option<(SideFacts, SideFacts)> {
-    let entry = |path| std::fs::symlink_metadata(path).ok();
+    let entry = |path| cmdr_fs::disk::symlink_metadata(path).ok();
     let (ours, theirs) = (entry(source)?, entry(destination)?);
     let ask = ours.is_file() && theirs.is_file() && ours.len() == theirs.len();
     let facts = |entry: std::fs::Metadata, path| SideFacts {

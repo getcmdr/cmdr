@@ -41,9 +41,9 @@ paths (`crate::file_system::volume::VolumeError`); other crates use `cmdr_fs::�
   every word, and `FileEntry.git_meta` / `restic_meta` state FACTS, ❌ never a sentence. DETAILS § The one place prose
   is produced here.
 - **A removable-volume test uses `testing::disk_images` (macOS)**, ❌ never its own `hdiutil` / `diskutil`.
-- **List, walk, and delete folders through `dir_read`**: `std`'s and `walkdir`'s panic when a drive leaves, so clippy
-  refuses them. DETAILS § "Reading a folder whose drive can leave". Size totals: `walk_sizes`; own walks ask
-  `dir_read::hidden_loops::LoopGuard`.
+- **List, walk, and delete folders through `dir_read`, open files through `disk`**, ❌ never `std::fs`: its listing
+  panics when a drive leaves, and Windows opens a plain `notes.` as `notes`. DETAILS § "Names Win32 rewrites". Size
+  totals: `walk_sizes`; own walks ask `dir_read::hidden_loops::LoopGuard`.
 - **A secret-holding file comes from `private_file`**, ❌ never `OpenOptions` + a mode (Windows ignores modes).
 - **Log a user value as `LogPrivate`, a path-carrying error as `LogError(&e)`.** ❌ Never a `String` of either, ❌ no
   marking `Display`.
@@ -52,4 +52,4 @@ paths (`crate::file_system::volume::VolumeError`); other crates use `cmdr_fs::�
 - **A stat-and-listing backend implements `ScanSource`, `MakesDirectories`, `PatchSource`, ❌ never its own walk**
   (DETAILS § Bodies a backend gets for free). `secret_store.rs` is its only door to the credential store.
 
-Rationale, boundary decisions, and what stayed in the app: `DETAILS.md`. Read it before any non-trivial work.
+Rationale: `DETAILS.md`. Read it before any non-trivial work.

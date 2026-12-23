@@ -2,7 +2,7 @@
 //! routes for a cloud drive that refuses it (`carbon.rs`, `provider_trash.rs`,
 //! `finder.rs`; the order is `../../routes.rs`, cmdr-reports#164, #166).
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 
 use super::super::super::super::mutation_error::MutationError;

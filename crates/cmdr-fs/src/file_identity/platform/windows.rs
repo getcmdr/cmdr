@@ -155,11 +155,12 @@ fn open_for_id(path: &Path, follow: Follow) -> std::io::Result<std::fs::File> {
         Follow::Links => FILE_FLAG_BACKUP_SEMANTICS,
         Follow::NotLinks => FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
     };
-    OpenOptions::new()
+    let mut options = OpenOptions::new();
+    options
         .access_mode(FILE_READ_ATTRIBUTES)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .custom_flags(flags)
-        .open(path)
+        .custom_flags(flags);
+    crate::disk::open_with(&options, path)
 }
 
 /// `FileIdInfo`'s answer, or `Err` with the Win32 code when the call failed.
@@ -222,8 +223,8 @@ pub(crate) fn link_count(_metadata: &Metadata) -> Option<u64> {
 pub(crate) fn read_node(path: &Path, follow: Follow) -> std::io::Result<super::super::NodeParts> {
     let Ok(file) = open_for_id(path, follow) else {
         let metadata = match follow {
-            Follow::Links => std::fs::metadata(path)?,
-            Follow::NotLinks => std::fs::symlink_metadata(path)?,
+            Follow::Links => crate::disk::metadata(path)?,
+            Follow::NotLinks => crate::disk::symlink_metadata(path)?,
         };
         return Ok((metadata, None, None));
     };

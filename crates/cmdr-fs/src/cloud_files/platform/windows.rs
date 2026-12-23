@@ -13,6 +13,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 use super::super::{PlaceholderState, placeholder_state};
 
 pub(crate) fn placeholder_state_at(path: &Path) -> Option<PlaceholderState> {
+    let path = crate::disk::openable(path).ok()?;
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     // SAFETY: `WIN32_FIND_DATAW` is plain old data (integers and fixed arrays), so all-zero is
     // a valid value for the call to overwrite.

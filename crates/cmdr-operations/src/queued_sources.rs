@@ -281,7 +281,7 @@ fn announce_gone(events: &dyn OperationEventSink, operation_id: &str, sources: &
 /// is not evidence the file is gone and the flag drives snapshot purging.
 pub(super) fn local_source_is_gone(source: &Path) -> bool {
     matches!(
-        std::fs::symlink_metadata(source),
+        cmdr_fs::disk::symlink_metadata(source),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound
     )
 }

@@ -214,7 +214,7 @@ fn destination_in_archive(archive_path: &Path, inner: &str) -> ArchiveDestinatio
 }
 
 fn local_facts(path: &Path, is_directory: bool) -> (Option<u64>, Option<i64>) {
-    let meta = std::fs::metadata(path).ok();
+    let meta = cmdr_fs::disk::metadata(path).ok();
     let size = meta.as_ref().filter(|_| !is_directory).map(std::fs::Metadata::len);
     let modified = meta
         .as_ref()

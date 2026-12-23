@@ -8,6 +8,7 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::ledger::WrittenIdentity;
 use crate::testing::TestOperations;
+use std::fs;
 
 /// Every child a directory-into-directory merge renames is recorded with the
 /// identity it landed with.

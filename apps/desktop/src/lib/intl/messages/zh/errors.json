@@ -1836,6 +1836,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, other {回收站因为名称的缘故收不下 # 个项目，所以它们留在了原处。}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, other {有 # 个项目正被另一个 App 打开着，所以留在了原处。}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1875,6 +1879,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {有些位置没有自己的回收站，比如云端文件夹和大多数网络驱动器。你还是可以用“彻底删除”命令把这些项目删掉。} other {有些位置没有自己的废纸篓，比如云端文件夹和大多数网络驱动器。你还是可以用“彻底删除”命令把这些项目删掉。}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows 会把以句点或空格结尾的名称，或者“aux”这类保留名称，当成别的东西。请先给这些项目重命名，或者用 {deletePermanentlyKey} 把它们彻底删除。",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows 会把以句点或空格结尾的名称，或者“aux”这类保留名称，当成别的东西。请先给这些项目重命名，或者用“彻底删除”命令把它们删掉。",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, other {你的云盘不让 Cmdr 把 # 个项目移到废纸篓。}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {

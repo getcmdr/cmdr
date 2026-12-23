@@ -17,6 +17,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
+use std::fs;
 
 const OUTSIDE: &str = "OUTSIDE THE SELECTION";
 

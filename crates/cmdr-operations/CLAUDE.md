@@ -1,7 +1,7 @@
 # Write operations (`cmdr-operations`)
 
-Copy, move, delete, trash, rename, create, and zip edits as managed ops behind one `Operations` handle. Tauri-free; the
-app hosts it in `apps/desktop/src-tauri/src/operations_host/`.
+Copy, move, delete, trash, rename, create, and zip edits as managed ops behind one `Operations` handle. Tauri-free;
+hosted in `apps/desktop/src-tauri/src/operations_host/`.
 
 ## Module map
 
@@ -10,7 +10,7 @@ app hosts it in `apps/desktop/src-tauri/src/operations_host/`.
 
 ## Must-knows
 
-Each in full, with its why: DETAILS § "Must-knows, in full".
+In full: DETAILS § "Must-knows, in full".
 
 - **The host is a value**: seams and the `VolumeHost` come through `Operations::builder`, an op reaches its engine
   through its `OpScope`, and nothing here names the app. ❌ No `static` engine state; a test owns its engine
@@ -37,6 +37,7 @@ Each in full, with its why: DETAILS § "Must-knows, in full".
   without the twin a delete empties the target. A start's source list, the preview's, and the conflict check's first
   collapse repeats (`wire_paths::distinct_sources`). A native body's path TEXT leaves through `wire_paths::engine_text`,
   ❌ never `display()` (Windows `\`).
+- **Files open through `cmdr_fs::disk`, ❌ never `std::fs`**: Windows opens `notes.` as `notes`.
 - **An answered move skips a folder meeting a folder; a person's merges.** With `requires_rollbackable`, every
   `note_not_rollbackable` site refuses BEFORE the act (DETAILS § "An agent's write").
 - **Emit through `OperationEventSink`**; `write-settled` fires once, AFTER the terminal event.
@@ -52,4 +53,4 @@ Each in full, with its why: DETAILS § "Must-knows, in full".
 - **Every preview runs under a `ScanWatchdog`**; whoever settles it CLAIMS the outcome.
 - **A FAILED op is retained out-of-band**; `retain_failure` emits only after the record is GONE.
 
-Architecture, flows, and decisions: `DETAILS.md`. Read it before any non-trivial work here.
+Depth: `DETAILS.md`, before any non-trivial work.

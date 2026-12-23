@@ -23,7 +23,7 @@ use cmdr_fs::volume::{MutationEvent, Volume, VolumeError};
 /// below.
 pub(crate) mod platform;
 
-pub(crate) use platform::{ASKS_ABOUT_LOCKS, locked_against_removal};
+pub(crate) use platform::{ASKS_ABOUT_LOCKS, NTFS_KEEPS_NAMES_WIN32_REWRITES, locked_against_removal};
 #[cfg(target_os = "macos")]
 pub(crate) use platform::{BsdFlags, bsd_flags, read_xattr};
 pub(crate) use platform::{
@@ -121,7 +121,7 @@ pub(crate) fn is_on_network_mount(path: &Path) -> bool {
 pub(crate) fn is_on_own_disk(path: &Path) -> bool {
     #[cfg(not(target_family = "wasm"))]
     {
-        path.canonicalize().is_ok_and(|resolved| {
+        cmdr_fs::disk::canonicalize(path).is_ok_and(|resolved| {
             let probe = cmdr_local::filesystem_kind::probe_mount_for_path(&resolved);
             mount_is_own_disk(probe.source.as_deref(), probe.info.raw_type.as_deref())
         })

@@ -22,7 +22,7 @@ pub(crate) fn change_time(metadata: &std::fs::Metadata) -> Option<(i64, i64)> {
 
 pub(crate) fn set_mode(path: &Path, mode: u32) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+    cmdr_fs::disk::set_permissions(path, std::fs::Permissions::from_mode(mode))
 }
 
 pub(crate) fn create_dir_with_mode(dir: &Path, mode: u32) -> std::io::Result<()> {
@@ -36,7 +36,7 @@ pub(crate) fn with_mode(options: &mut std::fs::OpenOptions, mode: u32) -> &mut s
 }
 
 pub(crate) fn copy_link(source: &Path, link: &Path) -> Result<(), LinkCopyFailure> {
-    let target = std::fs::read_link(source).map_err(LinkCopyFailure::Read)?;
+    let target = cmdr_fs::disk::read_link(source).map_err(LinkCopyFailure::Read)?;
     std::os::unix::fs::symlink(&target, link).map_err(LinkCopyFailure::Make)
 }
 

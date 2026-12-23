@@ -7,8 +7,8 @@
 //! because the dry run has spoken for the operation.
 
 use crate::rt::Instant;
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -265,7 +265,7 @@ impl DryRun<'_> {
 
             // Check for conflict
             if !self.lands_on_itself
-                && (dest_path.exists() || fs::symlink_metadata(&dest_path).is_ok())
+                && (fs::exists(&dest_path) || fs::symlink_metadata(&dest_path).is_ok())
                 && let Some(conflict) = create_conflict_info(path, &dest_path, metadata)?
             {
                 // Emit conflict event for streaming
@@ -292,14 +292,14 @@ impl DryRun<'_> {
             };
 
             // Track this directory
-            if let Ok(canonical) = path.canonicalize() {
+            if let Ok(canonical) = fs::canonicalize(path) {
                 self.visited.insert(canonical);
             }
 
             // Check if destination exists and is not a directory (type conflict)
             if !self.lands_on_itself
-                && dest_path.exists()
-                && !dest_path.is_dir()
+                && fs::exists(&dest_path)
+                && !fs::is_dir(&dest_path)
                 && let Some(conflict) = create_conflict_info(path, &dest_path, metadata)?
             {
                 self.events.emit_scan_conflict(conflict.clone());

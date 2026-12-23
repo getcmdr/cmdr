@@ -24,7 +24,7 @@ pub(crate) fn read_archive_mark(archive: &Path) -> Option<Vec<u8>> {
     stream_path.push(":");
     // allowed-std-join: a stream name on the local archive's own native path, not a child
     stream_path.push(MARK_XATTR);
-    let file = match std::fs::File::open(&stream_path) {
+    let file = match cmdr_fs::disk::open(&stream_path) {
         Ok(file) => file,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
         Err(e) => {

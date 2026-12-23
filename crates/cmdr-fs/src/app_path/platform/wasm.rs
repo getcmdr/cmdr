@@ -38,3 +38,9 @@ impl super::super::AppName {
         Err(super::super::NativeRefusal::NotLocal)
     }
 }
+
+/// See the re-export in `mod.rs`: nothing here rewrites a name.
+#[inline]
+pub fn openable(path: &std::path::Path) -> std::io::Result<Cow<'_, std::path::Path>> {
+    Ok(Cow::Borrowed(path))
+}

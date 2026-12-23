@@ -1837,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Кошик не може прийняти # елемент через його назву, тож він лишився на місці.} few {Кошик не може прийняти # елементи через їхні назви, тож вони лишилися на місці.} many {Кошик не може прийняти # елементів через їхні назви, тож вони лишилися на місці.} other {Кошик не може прийняти # елемента через їхні назви, тож вони лишилися на місці.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {# елемент відкритий в іншій програмі, тож лишився на місці.} few {# елементи відкриті в іншій програмі, тож лишилися на місці.} many {# елементів відкрито в іншій програмі, тож вони лишилися на місці.} other {# елемента відкрито в іншій програмі, тож вони лишилися на місці.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1876,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Деякі місця не мають власного Кошика, зокрема хмарні папки й більшість мережевих дисків. Ви все одно можете видалити ці елементи командою «Видалити остаточно».} other {Деякі місця не мають власного Смітника, зокрема хмарні папки й більшість мережевих дисків. Ви все одно можете видалити ці елементи командою «Видалити остаточно».}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Назву, що закінчується крапкою чи пробілом, або зарезервовану назву, як-от «aux», Windows сприймає як щось інше. Спершу перейменуйте елементи або видаліть їх остаточно, натиснувши {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Назву, що закінчується крапкою чи пробілом, або зарезервовану назву, як-от «aux», Windows сприймає як щось інше. Спершу перейменуйте елементи або видаліть їх командою «Видалити остаточно».",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Ваше хмарне сховище не дозволило Cmdr перемістити # елемент у Смітник.} few {Ваше хмарне сховище не дозволило Cmdr перемістити # елементи у Смітник.} many {Ваше хмарне сховище не дозволило Cmdr перемістити # елементів у Смітник.} other {Ваше хмарне сховище не дозволило Cmdr перемістити # елемента у Смітник.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {

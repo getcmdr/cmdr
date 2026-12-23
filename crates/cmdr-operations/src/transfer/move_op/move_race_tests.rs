@@ -13,6 +13,7 @@
 //! pins the reversal's own rename the same way, for the same reason.
 
 use super::*;
+use std::fs;
 
 /// Something took the name between the check and the rename. The move refuses,
 /// and the file that got there first keeps its bytes.

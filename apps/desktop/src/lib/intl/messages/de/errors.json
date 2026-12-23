@@ -1837,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Der Papierkorb kann # Objekt wegen seines Namens nicht aufnehmen, deshalb ist es geblieben, wo es war.} other {Der Papierkorb kann # Objekte wegen ihrer Namen nicht aufnehmen, deshalb sind sie geblieben, wo sie waren.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Eine andere App hat # Objekt geöffnet, deshalb ist es geblieben, wo es war.} other {Eine andere App hat # Objekte geöffnet, deshalb sind sie geblieben, wo sie waren.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1876,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Manche Orte haben keinen eigenen Papierkorb, darunter Cloud-Ordner und die meisten Netzlaufwerke. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.} other {Manche Orte haben keinen eigenen Papierkorb, darunter Cloud-Ordner und die meisten Netzlaufwerke. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows verwechselt einen Namen, der mit einem Punkt oder Leerzeichen endet, oder einen reservierten wie „aux“ mit etwas anderem. Benenne die Objekte zuerst um oder lösche sie mit {deletePermanentlyKey} endgültig.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows verwechselt einen Namen, der mit einem Punkt oder Leerzeichen endet, oder einen reservierten wie „aux“ mit etwas anderem. Benenne die Objekte zuerst um oder lösche sie mit dem Befehl „Endgültig löschen“.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Dein Cloud-Speicher hat Cmdr # Objekt nicht in den Papierkorb bewegen lassen.} other {Dein Cloud-Speicher hat Cmdr # Objekte nicht in den Papierkorb bewegen lassen.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {

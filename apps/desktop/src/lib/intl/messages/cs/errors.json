@@ -1837,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Koš nemůže přijmout # položku kvůli jejímu názvu, takže zůstala na místě.} few {Koš nemůže přijmout # položky kvůli jejich názvům, takže zůstaly na místě.} many {Koš nemůže přijmout # položky kvůli jejich názvům, takže zůstaly na místě.} other {Koš nemůže přijmout # položek kvůli jejich názvům, takže zůstaly na místě.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Jiná aplikace má otevřenou # položku, takže zůstala na místě.} few {Jiná aplikace má otevřené # položky, takže zůstaly na místě.} many {Jiná aplikace má otevřené # položky, takže zůstaly na místě.} other {Jiná aplikace má otevřených # položek, takže zůstaly na místě.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1876,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Některá místa nemají vlastní koš, třeba cloudové složky a většina síťových disků. Pořád můžete položky smazat příkazem „Smazat trvale“.} other {Některá místa nemají vlastní koš, třeba cloudové složky a většina síťových disků. Pořád můžete položky smazat příkazem „Smazat trvale“.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Název, který končí tečkou nebo mezerou, nebo vyhrazený název, třeba „aux“, si systém Windows splete s něčím jiným. Položky nejdřív přejmenujte, nebo je trvale smažte zkratkou {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Název, který končí tečkou nebo mezerou, nebo vyhrazený název, třeba „aux“, si systém Windows splete s něčím jiným. Položky nejdřív přejmenujte, nebo je smažte příkazem „Smazat trvale“.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položku do koše.} few {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položky do koše.} many {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položky do koše.} other {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položek do koše.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {

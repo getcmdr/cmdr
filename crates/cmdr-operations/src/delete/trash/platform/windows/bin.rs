@@ -17,7 +17,7 @@
 //! (`shell.rs`): a file still being written grows, the limit is a setting anyone can change,
 //! and a call takes a while to get there. A change in the instant after that still gets by.
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::Path;
 
 use cmdr_local::recycle_bin::drive_bin;

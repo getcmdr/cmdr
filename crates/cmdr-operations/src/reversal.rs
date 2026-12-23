@@ -29,7 +29,7 @@
 //! it, so a retry also needs the file as the last try saw it ([`LastTry`]). Still held ⇒ [`SkipReason::InUse`]. The waits are the history engine's
 //! (`cmdr_operation_log::rollback::InUseWaits`).
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::io;
 use std::path::Path;
 

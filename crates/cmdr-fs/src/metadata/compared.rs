@@ -31,7 +31,7 @@ use crate::log_private::LogPrivate;
 /// listings and a few small reads, plus the resource forks in slices when both have one of the
 /// same length. Asks `stopped` between reads.
 pub fn compare_local_metadata(left: &Path, right: &Path, stopped: &dyn Fn() -> bool) -> MetadataComparison {
-    let opened = |path: &Path| match File::open(path) {
+    let opened = |path: &Path| match crate::disk::open(path) {
         Ok(file) => Some(LocalAttributes { file }),
         Err(e) => {
             log::debug!(target: "metadata", "couldn't open {} to compare its metadata: {e}", LogPrivate::path(path));

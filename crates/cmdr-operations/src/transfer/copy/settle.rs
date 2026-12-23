@@ -6,7 +6,7 @@
 //! exit, kept apart from the copy flow so the two landing branches (a symlink
 //! carried as-is, a regular file) settle through one door and can't drift.
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

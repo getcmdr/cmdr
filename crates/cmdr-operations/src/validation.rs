@@ -4,10 +4,10 @@
 //! guard, writability and disk-space checks, same-file / same-filesystem inode
 //! comparisons, path/name length limits, and symlink-loop detection.
 
+use cmdr_fs::disk as fs;
 use cmdr_fs::file_identity::{FileId, Follow, Sameness, same_device, same_device_at};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::source_entry::SourceEntry;
@@ -199,7 +199,7 @@ pub(crate) fn validate_destination_not_inside_sources<'e>(
                 levels.as_ref().is_some_and(|levels| levels.contains(&id))
             }
             None => {
-                let canonical_source = entry.path.canonicalize().map_err(|e| WriteOperationError::IoError {
+                let canonical_source = fs::canonicalize(&entry.path).map_err(|e| WriteOperationError::IoError {
                     path: crate::wire_paths::engine_text(&entry.path),
                     message: format!("Couldn't resolve source path: {e}").into(),
                 })?;
@@ -243,7 +243,7 @@ fn level_identities(destination: &Path) -> std::io::Result<Vec<FileId>> {
 /// op is about to create, even when several levels of it don't exist yet. Any
 /// non-NotFound I/O error propagates so the caller can fail closed.
 fn canonicalize_or_nearest_ancestor(path: &Path) -> std::io::Result<PathBuf> {
-    match path.canonicalize() {
+    match fs::canonicalize(path) {
         Ok(canonical) => return Ok(canonical),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e),
@@ -261,7 +261,7 @@ fn canonicalize_or_nearest_ancestor(path: &Path) -> std::io::Result<PathBuf> {
         let parent = current
             .parent()
             .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
-        match parent.canonicalize() {
+        match fs::canonicalize(parent) {
             Ok(canonical_parent) => {
                 let mut result = canonical_parent;
                 for seg in missing_tail.iter().rev() {
@@ -321,7 +321,7 @@ pub(crate) fn refusing_folder(path: &Path) -> Option<String> {
         if dir.as_os_str().is_empty() {
             break;
         }
-        if dir.exists() {
+        if fs::exists(dir) {
             if folder_write_refusal(dir).is_some() {
                 return Some(crate::wire_paths::engine_text(dir));
             }
@@ -329,7 +329,7 @@ pub(crate) fn refusing_folder(path: &Path) -> Option<String> {
         }
         candidate = dir.parent();
     }
-    if path.is_dir() && folder_write_refusal(path).is_some() {
+    if fs::is_dir(path) && folder_write_refusal(path).is_some() {
         return Some(crate::wire_paths::engine_text(path));
     }
     None
@@ -542,7 +542,7 @@ pub(crate) use path_length::{validate_path_length, validate_path_length_text};
 
 /// Checks if a path creates a symlink loop.
 pub(super) fn is_symlink_loop(path: &Path, visited: &HashSet<PathBuf>) -> bool {
-    if let Ok(canonical) = path.canonicalize() {
+    if let Ok(canonical) = fs::canonicalize(path) {
         visited.contains(&canonical)
     } else {
         false
@@ -598,6 +598,7 @@ mod refusing_folder_tests {
     //! rather than inferring it.
     use super::*;
     use crate::types::PermissionRefusal;
+    use std::fs;
     use std::os::unix::fs::PermissionsExt;
     use tempfile::TempDir;
 
@@ -760,6 +761,7 @@ mod path_exists_or_is_symlink_tests {
     //! ENOENT against the target's parent).
     use super::*;
     use cmdr_fs::testing::symlink;
+    use std::fs;
     use tempfile::TempDir;
 
     #[test]

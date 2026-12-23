@@ -594,7 +594,7 @@ async fn produce_via_spool(
         let started_on = StartedOn::now(&source_volumes);
         // A run after an outage starts on an empty spool: the producer writes
         // it `CreateNew`.
-        if let Err(error) = std::fs::remove_file(&spool_full)
+        if let Err(error) = cmdr_fs::disk::remove_file(&spool_full)
             && error.kind() != std::io::ErrorKind::NotFound
         {
             return Err(io_write_error(&spool_path, error));

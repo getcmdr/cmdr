@@ -1,8 +1,8 @@
 //! The chain of destination levels a copied file lands under, and the one
 //! question the copy asks of it: is every level a directory in its own right?
 
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::error_classification::IoResultExt;

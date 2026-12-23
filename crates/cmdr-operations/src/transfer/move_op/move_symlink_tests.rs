@@ -17,6 +17,7 @@ use super::*;
 use crate::testing::TestOperations;
 use crate::types::ConflictResolution;
 use cmdr_fs::testing::symlink;
+use std::fs;
 
 /// The fixture every cell here starts from: a target directory holding one file
 /// that lives OUTSIDE the moved selection, so anything that reaches it is

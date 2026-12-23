@@ -12,8 +12,8 @@
 //! the STAGED tree and collects skipped children; `same_fs` walks the originals
 //! and needs no skip set), so its contract is written in terms of both.
 
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

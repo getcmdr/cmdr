@@ -222,7 +222,7 @@ pub(super) fn record_trashed(
         note_not_rollbackable(scope, NotRollbackableReason::TrashLocationUnknown);
     }
     let dest_identity = in_trash
-        .and_then(|path| Some((path, std::fs::symlink_metadata(path).ok()?)))
+        .and_then(|path| Some((path, cmdr_fs::disk::symlink_metadata(path).ok()?)))
         .and_then(|(path, metadata)| NodeIdentity::of_at(&metadata, path));
     // Under the op's own volume, as the header names it: `root` on a Mac, Windows' `D:` drive (#1433).
     record_row(

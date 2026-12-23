@@ -9,9 +9,9 @@
 //! one into a conflict preview.
 
 use crate::rt::Instant;
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
 use std::ffi::OsStr;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -423,7 +423,7 @@ impl<E> Walk<'_, '_, E> {
                 Entering::TooDeep => return Err((ctx.on_symlink_loop)(path)),
             };
 
-            if let Ok(canonical) = path.canonicalize() {
+            if let Ok(canonical) = fs::canonicalize(path) {
                 self.visited.insert(canonical);
             }
 

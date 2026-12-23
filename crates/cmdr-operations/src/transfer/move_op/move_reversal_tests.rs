@@ -8,6 +8,7 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::CancelRollbackOutcome;
+use std::fs;
 
 /// The item at the landed path isn't the one this move put there any more, so
 /// renaming it back would take somebody else's file away. Its unchanged

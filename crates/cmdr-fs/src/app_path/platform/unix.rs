@@ -63,6 +63,15 @@ impl AppPath {
         self.to_native()
     }
 
+    /// [`AppPath::to_native`]: macOS and Linux report a path as they open it.
+    ///
+    /// # Errors
+    ///
+    /// As [`AppPath::to_native`].
+    pub fn to_native_reported(&self) -> Result<PathBuf, NativeRefusal> {
+        self.to_native()
+    }
+
     /// [`AppPath::to_native`], or `None` where there's no native path: for a caller
     /// that also builds for the browser, where no path has one.
     pub fn native_if_any(&self) -> Option<PathBuf> {
@@ -121,7 +130,8 @@ fn os_bytes(text: &str) -> Vec<u8> {
     out
 }
 
-/// A Unix path has one spelling.
-pub fn exact_spelling(path: &Path) -> Cow<'_, Path> {
-    Cow::Borrowed(path)
+/// See the re-export in `mod.rs`: nothing here rewrites a name.
+#[inline]
+pub fn openable(path: &Path) -> std::io::Result<Cow<'_, Path>> {
+    Ok(Cow::Borrowed(path))
 }

@@ -513,7 +513,7 @@ fn produce(
         let carries_sidecar = matches!(entry.source, FreshZipSource::Local(_));
         let actual = match &mut entry.source {
             FreshZipSource::Local(path) | FreshZipSource::LocalWithoutSidecar(path) => {
-                let mut file = std::fs::File::open(&*path).map_err(|error| FreshZipError::Source {
+                let mut file = cmdr_fs::disk::open(&*path).map_err(|error| FreshZipError::Source {
                     entry: entry.name.clone(),
                     message: error.to_string(),
                 })?;

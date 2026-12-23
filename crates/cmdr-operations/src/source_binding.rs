@@ -140,7 +140,7 @@ impl SourceFingerprint {
     /// [`SourceUnread::Gone`] when nothing is at the path, else
     /// [`SourceUnread::Unreadable`]. Typed by the errno's kind, ❌ never its text.
     pub fn read_local(path: &Path) -> Result<Self, SourceUnread> {
-        let metadata = std::fs::symlink_metadata(path).map_err(|e| match e.kind() {
+        let metadata = cmdr_fs::disk::symlink_metadata(path).map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory => SourceUnread::Gone,
             _ => SourceUnread::Unreadable,
         })?;

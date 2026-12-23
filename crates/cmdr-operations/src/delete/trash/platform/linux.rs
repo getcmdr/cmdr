@@ -1,7 +1,7 @@
 //! Linux: the `trash` crate's XDG trash, with the in-trash location read back from the
 //! layout it writes (`super::xdg`), since the crate doesn't report it.
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 
 use super::super::super::super::mutation_error::MutationError;
@@ -62,7 +62,7 @@ impl Expected {
         // The crate records the canonical parent plus the item's own name (`trash` 5.4
         // `canonicalize_paths`), so a symlink in the item's place is named, not followed.
         let name = path.file_name()?;
-        let original = path.parent()?.canonicalize().ok()?.join(name); // allowed-std-join: a local native path
+        let original = fs::canonicalize(path.parent()?).ok()?.join(name); // allowed-std-join: a local native path
         let slots = candidate_trashes(&original)
             .iter()
             .filter_map(|trash| xdg::next_free_slot(trash, name))

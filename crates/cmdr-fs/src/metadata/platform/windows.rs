@@ -323,11 +323,9 @@ pub(crate) fn set_dates(item: StagedItem<'_>, created: Option<SystemTime>, times
         StagedItem::Path(path) => (path, FILE_FLAG_BACKUP_SEMANTICS),
         StagedItem::Link(path) => (path, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT),
     };
-    OpenOptions::new()
-        .access_mode(FILE_WRITE_ATTRIBUTES)
-        .custom_flags(flags)
-        .open(path)?
-        .set_times(file_times)
+    let mut options = OpenOptions::new();
+    options.access_mode(FILE_WRITE_ATTRIBUTES).custom_flags(flags);
+    crate::disk::open_with(&options, path)?.set_times(file_times)
 }
 
 /// `ERROR_NOT_SUPPORTED` means the destination can't hold the class at all.
@@ -343,7 +341,7 @@ mod tests;
 /// mode and no user flag here. A link is any name-surrogate reparse point (a symlink or a
 /// junction), as `std` and the listing read it; a OneDrive placeholder is a file.
 pub(crate) fn read_attributes(path: &Path) -> std::io::Result<AttributeState> {
-    let meta = std::fs::symlink_metadata(path)?;
+    let meta = crate::disk::symlink_metadata(path)?;
     Ok(AttributeState {
         mode: None,
         flags: UserFlags::NONE,

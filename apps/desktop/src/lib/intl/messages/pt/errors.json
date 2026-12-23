@@ -1837,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {A Lixeira não pode receber # item por causa do nome, por isso ele ficou onde estava.} many {A Lixeira não pode receber # itens por causa dos nomes, por isso eles ficaram onde estavam.} other {A Lixeira não pode receber # itens por causa dos nomes, por isso eles ficaram onde estavam.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {# item está aberto em outro app, por isso ficou onde estava.} many {# itens estão abertos em outro app, por isso ficaram onde estavam.} other {# itens estão abertos em outro app, por isso ficaram onde estavam.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1876,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Alguns lugares não têm uma Lixeira própria, entre eles as pastas na nuvem e a maioria das unidades de rede. Você ainda pode apagar os itens com o comando “Apagar permanentemente”.} other {Alguns lugares não têm um Lixo próprio, entre eles as pastas na nuvem e a maioria dos discos de rede. Você ainda pode apagar os itens com o comando “Apagar permanentemente”.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "O Windows confunde com outra coisa um nome que termina em ponto ou espaço, ou um nome reservado, como “aux”. Renomeie os itens primeiro ou apague-os permanentemente com {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "O Windows confunde com outra coisa um nome que termina em ponto ou espaço, ou um nome reservado, como “aux”. Renomeie os itens primeiro ou apague-os com o comando “Apagar permanentemente”.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {O seu serviço de nuvem não deixou o Cmdr mover # item para o Lixo.} many {O seu serviço de nuvem não deixou o Cmdr mover # itens para o Lixo.} other {O seu serviço de nuvem não deixou o Cmdr mover # itens para o Lixo.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {

@@ -13,8 +13,8 @@
 //! between them, and the conflict-landing and directory-merge helpers both
 //! engines share, live in `move_op` itself.
 
+use cmdr_fs::disk as fs;
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -64,7 +64,7 @@ use cmdr_fs::staging::StagingTemp;
 fn leave_staged_source(state: &WriteOperationState, source: &Path, staged_path: &Path, final_path: &Path) {
     // Whether phase 2 wrote a file for it: only then must the journal hold rows to take back.
     let staged_rows = holds_a_staged_file(staged_path);
-    let removed = if staged_path.is_dir() {
+    let removed = if fs::is_dir(staged_path) {
         cmdr_fs::dir_read::remove_dir_all(staged_path)
     } else {
         fs::remove_file(staged_path)
@@ -172,9 +172,7 @@ pub(super) fn move_with_staging(
     validate_file_sizes_for_filesystem(destination, &scan_result.files)?;
     // The staged copy lands under the destination's own filesystem, so its
     // rules hold every item before its write (`copy_single_item`).
-    state
-        .destination_names
-        .resolve(|| crate::name_rules::local_rules_at(destination));
+    state.destination_names.resolve_local(destination);
 
     // Asked before the first byte is staged: Phase 4 has to delete every
     // original, and Locked ones refuse, so the person decides now whether to

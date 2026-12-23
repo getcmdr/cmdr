@@ -66,11 +66,15 @@ const _: fn(&Path) -> bool = is_locked_item;
 const _: fn(&Path) -> bool = locked_against_removal;
 const _: bool = ASKS_ABOUT_LOCKS;
 const _: bool = NTFS_KEEPS_NODE_IDENTITY;
+const _: bool = NTFS_KEEPS_NAMES_WIN32_REWRITES;
 const _: fn(&str, PathBuf, VolumeHost) -> Arc<dyn Volume> = folder_volume;
 
 /// Whether [`locked_against_removal`] can ever answer `true` here, so a caller off the
 /// worker thread (the volume delete) skips the per-file hop where it never would.
 pub(crate) use imp::ASKS_ABOUT_LOCKS;
+/// Whether an NTFS disk here takes a name Win32 rewrites (a trailing period or space, a device
+/// name) and keeps it as it is, so a local copy lands one unasked (`name_rules.rs`).
+pub(crate) use imp::NTFS_KEEPS_NAMES_WIN32_REWRITES;
 /// Whether an NTFS disk keeps a node's id and birth time for good here, as this OS's own
 /// driver does (`super::keeps_node_identity`).
 pub(crate) use imp::NTFS_KEEPS_NODE_IDENTITY;

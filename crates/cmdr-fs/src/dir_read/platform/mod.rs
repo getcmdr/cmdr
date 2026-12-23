@@ -2,7 +2,6 @@
 //! `std` reader panics on a refused close), `std`'s own on Windows (`FindClose`'s answer
 //! is only `debug_assert`ed there) and in the browser build (which lists nothing).
 
-use std::borrow::Cow;
 use std::ffi::OsString;
 use std::io;
 use std::path::Path;
@@ -54,7 +53,6 @@ const _: fn(&Stream) -> Option<DeviceId> = Stream::device;
 const _: fn(&RawEntry, &Path) -> io::Result<std::fs::Metadata> = RawEntry::metadata;
 const _: fn(&Path) -> io::Result<()> = remove_dir_all;
 const _: fn(&Path) -> SizedListing = list_with_sizes;
-const _: fn(&Path) -> Cow<'_, Path> = as_listed;
 
 /// One listed entry: its `name`, its `kind` where the listing said, and its `metadata`
 /// (not following a link) on request.
@@ -70,10 +68,6 @@ pub(super) use imp::remove_dir_all;
 /// one per entry. Only where a listing carries them and an entry's own read costs an open
 /// (Windows); elsewhere `NotOffered`, since one `lstat` already answers it all.
 pub(super) use imp::list_with_sizes;
-
-/// The spelling of a path that opens the very item it names: the path itself, but on Windows the
-/// verbatim one (`\\?\`) where Win32 would read a plain one as another item.
-pub(super) use imp::as_listed;
 
 /// The test seam: a close the OS refuses, since no test can pull a drive.
 #[cfg(all(unix, test))]

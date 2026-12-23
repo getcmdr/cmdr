@@ -6,7 +6,7 @@
 //! cleanup helpers detach best-effort deletes off the operation's critical
 //! path.
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc;
