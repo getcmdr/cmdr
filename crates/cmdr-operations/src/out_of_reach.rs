@@ -167,6 +167,13 @@ impl super::state::WriteOperationState {
         self.out_of_reach.unreached.lock_ignore_poison().count as usize
     }
 
+    /// Whether an item no path reaches stays somewhere under `folder`, so the folder stays too.
+    pub(crate) fn stays_unreached_under(&self, folder: &str) -> bool {
+        let under = format!("{}/", folder.trim_end_matches('/'));
+        let unreached = self.out_of_reach.unreached.lock_ignore_poison();
+        unreached.per_path.keys().any(|item| item.starts_with(&under))
+    }
+
     /// How many items it has left behind so far, for either reason.
     pub(crate) fn out_of_reach_count(&self) -> usize {
         self.unreached_count() + self.out_of_reach.names_taken.lock_ignore_poison().count as usize

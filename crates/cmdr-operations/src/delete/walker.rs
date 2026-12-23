@@ -11,8 +11,8 @@ use super::super::scan::scan_sources;
 use super::super::scan_source_tracker::{FileVerdict, SourceItemTracker};
 use super::super::state::WriteOperationState;
 use super::super::types::{
-    CancelRollback, DryRunResult, WriteCancelledEvent, WriteCompleteEvent, WriteOperationConfig, WriteOperationError,
-    WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
+    CancelRollback, DryRunResult, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteOperationConfig,
+    WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
 
 // ============================================================================
@@ -133,6 +133,9 @@ pub(crate) fn delete_files_with_progress_inner(
         return Ok(());
     }
 
+    // What no path reaches stays, and every folder above it (`out_of_reach.rs`).
+    scan_result.note_out_of_reach(state);
+
     // The scan's per-directory mount test may have run in a preview, before a
     // drive was mounted inside the selection; the list would then name the
     // drive's files. Asked again here, right before anything is removed.
@@ -221,13 +224,19 @@ pub(crate) fn delete_files_with_progress_inner(
         // every file is a `CarriedOut` and the tracker's verdict is always
         // `Done`.
         if let Some(finished) = tracker.record(file_info, FileVerdict::CarriedOut) {
+            let source_path = crate::wire_paths::engine_text(&finished.source_path);
+            // Every file under this top-level item is unlinked, so what can keep it there is an
+            // item no path reaches.
+            let kept = state.stays_unreached_under(&source_path);
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
-                source_path: crate::wire_paths::engine_text(&finished.source_path),
-                // Every file under this top-level item is unlinked. Delete has no
-                // Skip, so there is no way for it to still be there.
-                source_removed: true,
-                outcome: finished.outcome,
+                source_path,
+                source_removed: !kept,
+                outcome: if kept {
+                    SourceItemOutcome::Skipped
+                } else {
+                    finished.outcome
+                },
                 skip_reason: None,
             });
         }
@@ -261,6 +270,8 @@ pub(crate) fn delete_files_with_progress_inner(
         }
     }
 
+    // The first folder that stayed for a reason nothing has told the person yet.
+    let mut first_kept: Option<(&PathBuf, std::io::Error)> = None;
     // Delete directories (in reverse order - deepest first)
     for dir in scan_result.dirs.iter().rev() {
         // The cooperative boundary (delete phase, between dirs).
@@ -278,7 +289,28 @@ pub(crate) fn delete_files_with_progress_inner(
 
         // Only remove if empty (files should already be deleted)
         state.scope().host().announce(dir);
-        let _ = fs::remove_dir(dir);
+        match fs::remove_dir(dir) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) if state.stays_unreached_under(&crate::wire_paths::engine_text(dir)) => {}
+            // The rest still goes; deepest first, so this one is the cause of any above it.
+            Err(error) => _ = first_kept.get_or_insert((dir, error)),
+        }
+    }
+
+    // A folder that's still there was never deleted, ❌ so this never ends as done: something
+    // arrived in it meanwhile, or the OS wouldn't let it go.
+    if let Some((dir, error)) = first_kept {
+        state.scope().status().update(
+            operation_id,
+            WriteOperationPhase::Deleting,
+            None,
+            files_done,
+            scan_result.file_count,
+            bytes_done,
+            scan_result.dedup_bytes,
+        );
+        return Err::<(), _>(error).with_path(dir);
     }
 
     // No fsync after a delete: a non-durable delete fails annoyance-class (a
@@ -305,7 +337,7 @@ pub(crate) fn delete_files_with_progress_inner(
         already_gone: None,
         attribute_skips: None,
         left_out: None,
-        out_of_reach: None,
+        out_of_reach: state.out_of_reach([]),
     });
 
     Ok(())

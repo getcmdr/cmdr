@@ -96,6 +96,8 @@ pub(crate) use transfer_error::unregistered_volume_error;
 pub(crate) use transfer_error::{
     PathRole, failed_path_text, map_failure_after_wait, map_finalize_failure, map_volume_error, source_not_removed,
 };
+/// The rows of a folder's listing that no path reaches, for the volume delete's own walk.
+pub(crate) use unreached_rows::take_out_unreached;
 
 /// A both-local transfer's source as the native engines walk it: re-rooted on
 /// its volume's local path (`join`, so an absolute path wins over the root).

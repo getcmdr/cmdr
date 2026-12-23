@@ -31,8 +31,8 @@ use cmdr_fs::volume::{EntryKind, Volume};
 struct SourceCountdown {
     /// Each source still counting down, keyed by its text, with the source itself.
     remaining: HashMap<String, (AppPathBuf, usize)>,
-    /// Sources a folder of which the delete left standing (best effort: a
-    /// folder still holding something refuses, and stays).
+    /// Sources a folder of which the delete left standing: one still holding
+    /// something refuses, and stays.
     kept: std::collections::HashSet<String>,
 }
 
@@ -94,13 +94,18 @@ impl SourceCountdown {
         let Some((source_path, _)) = self.remaining.remove(&source) else {
             return;
         };
+        let kept = self.kept.contains(&source);
         events.emit_source_item_done(WriteSourceItemDoneEvent {
             operation_id: operation_id.to_string(),
             source_path: failed_path_text(&source_path),
-            // Delete has no Skip: every file under it is unlinked. Only its own
-            // folder can have stayed.
-            source_removed: !self.kept.contains(&source),
-            outcome: SourceItemOutcome::Done,
+            // Every file the scan listed under it is unlinked, so only a folder can
+            // have stayed, over something no path reaches or that arrived meanwhile.
+            source_removed: !kept,
+            outcome: if kept {
+                SourceItemOutcome::Skipped
+            } else {
+                SourceItemOutcome::Done
+            },
             skip_reason: None,
         });
     }
@@ -657,6 +662,8 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         }
     }
 
+    // The first folder that stayed for a reason nothing has told the person yet.
+    let mut first_kept: Option<WriteOperationError> = None;
     // Delete directories (already in deepest-first order from scan_volume_recursive)
     for entry in entries.iter().filter(|e| e.is_dir) {
         // The cooperative boundary (delete phase, between dirs).
@@ -688,16 +695,25 @@ pub(super) async fn delete_volume_files_with_progress_probed(
                     message: "Operation cancelled by user".into(),
                 });
             }
-            // Best effort, as it always was: a folder still holding something
-            // the delete couldn't take refuses, and stays.
+            // A folder still holding something refuses, and stays; the rest still goes.
+            // Deepest first, so the first such folder is the cause of any above it.
             Err(EntryStop::Failed { error, lost: None }) if error.transport_fault().is_none() => {
                 countdown.entry_done(events, operation_id, &entry.path, false);
+                if first_kept.is_none() && !state.stays_unreached_under(&failed_path_text(&entry.path)) {
+                    let stop = EntryStop::Failed { error, lost: None };
+                    first_kept = Some(stop.into_error(&entry.path, volume.as_ref()));
+                }
             }
             // An outage that ended it, or a folder someone else swapped for
             // something else meanwhile: reported, ❌ never swallowed into a
             // delete that reads as complete.
             Err(stop) => return Err(stop.into_error(&entry.path, volume.as_ref())),
         }
+    }
+
+    // As the local walker: a folder that's still there was never deleted.
+    if let Some(error) = first_kept {
+        return Err(error);
     }
 
     // Emit completion
@@ -716,7 +732,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         already_gone: None,
         attribute_skips: None,
         left_out: None,
-        out_of_reach: None,
+        out_of_reach: state.out_of_reach([]),
     });
 
     Ok(())

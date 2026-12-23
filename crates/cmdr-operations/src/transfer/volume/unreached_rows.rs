@@ -13,7 +13,7 @@ use super::super::super::state::WriteOperationState;
 use super::transfer_error::failed_path_text;
 
 /// The paths of the rows [`take_out_unreached`] took out, one per row.
-pub(super) struct Unreached(Vec<AppPathBuf>);
+pub(crate) struct Unreached(Vec<AppPathBuf>);
 
 impl Unreached {
     pub(super) fn is_empty(&self) -> bool {
@@ -25,7 +25,7 @@ impl Unreached {
     }
 
     /// Tells the operation what stays behind, for its completion to name.
-    pub(super) fn note(&self, state: &WriteOperationState) {
+    pub(crate) fn note(&self, state: &WriteOperationState) {
         for (at, path) in self.0.iter().enumerate() {
             let rows = self.0[..=at].iter().filter(|earlier| *earlier == path).count();
             state.note_unreached(failed_path_text(path), u32::try_from(rows).unwrap_or(u32::MAX));
@@ -36,7 +36,7 @@ impl Unreached {
 /// Takes the rows no path reaches out of `entries`, a listing of one folder on `volume`: a second
 /// row under one name, whose path opens the first, and a row whose own lookup finds nothing. Costs
 /// nothing for ASCII names, and a lookup only for a row the listing could read nothing about.
-pub(super) async fn take_out_unreached(volume: &Arc<dyn Volume>, entries: &mut Vec<FileEntry>) -> Unreached {
+pub(crate) async fn take_out_unreached(volume: &Arc<dyn Volume>, entries: &mut Vec<FileEntry>) -> Unreached {
     let mut unreached = Vec::new();
     if volume.local_path().is_none() || entries.iter().all(|entry| entry.name.wire().is_ascii()) {
         return Unreached(unreached);
