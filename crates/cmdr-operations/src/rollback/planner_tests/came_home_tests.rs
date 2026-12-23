@@ -8,8 +8,12 @@ use std::sync::Arc;
 use super::test_support::*;
 use crate::transfer::volume::held_volume::{HeldVolume, busy_error};
 use cmdr_fs::app_path;
-use cmdr_fs::app_path::AppPath;
-use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::entry::FileEntry;
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::{
+    BackendKind, EntryKind, InMemoryVolume, ListingProgress, NodeIdentity, Volume, VolumeError, VolumeReadStream,
+};
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::{ItemOutcome, OpKind, RollbackState, SkipReason};
 use cmdr_operation_log::writer::JournalItem;
@@ -491,4 +495,122 @@ async fn a_stop_while_waiting_for_the_moved_copy_keeps_the_record() {
 
     assert_eq!(moved.again().await.final_state, RollbackState::RolledBack);
     moved.assert_only_home().await;
+}
+
+/// One server two places of the app lead to. It can't say which node a file is, and once
+/// `linked`, its `/home` is a link to `/moved`, with that date.
+struct RelinkedServer {
+    inner: Arc<InMemoryVolume>,
+    linked: std::sync::Mutex<Option<u64>>,
+    /// Whether it has refused its one delete yet.
+    refused: std::sync::atomic::AtomicBool,
+}
+
+impl RelinkedServer {
+    /// Where `path` leads.
+    fn led(&self, path: &AppPath) -> AppPathBuf {
+        let text = path.wire().into_owned();
+        let led = match self.linked.lock_ignore_poison().is_some() {
+            true => text.replacen("/home/", "/moved/", 1),
+            false => text,
+        };
+        AppPath::from_normalized(&led).expect("canonical").to_owned()
+    }
+}
+
+type Reply<'a, T> = std::pin::Pin<Box<dyn Future<Output = Result<T, VolumeError>> + Send + 'a>>;
+
+crate::forward_volume_methods!(impl Volume for RelinkedServer, inner => every_other_method {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Reply<'a, ()> {
+        if self.refused.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            return self.inner.delete(path);
+        }
+        Box::pin(async { Err(denied()) })
+    }
+
+    fn node_identity<'a>(&'a self, _path: &'a AppPath) -> Reply<'a, Option<NodeIdentity>> {
+        Box::pin(async { Ok(None) })
+    }
+
+    fn entry_kind<'a>(&'a self, path: &'a AppPath) -> Reply<'a, EntryKind> {
+        Box::pin(async move {
+            if self.linked.lock_ignore_poison().is_some() && path.wire() == "/home" {
+                return Ok(EntryKind::Symlink);
+            }
+            self.inner.entry_kind(&self.led(path)).await
+        })
+    }
+
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> Reply<'a, FileEntry> {
+        Box::pin(async move { self.inner.get_metadata(&self.led(path)).await })
+    }
+
+    fn list_directory<'a>(
+        &'a self,
+        path: &'a AppPath,
+        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+    ) -> Reply<'a, Vec<FileEntry>> {
+        Box::pin(async move {
+            let mut listed = self.inner.list_directory(path, on_progress).await?;
+            if let Some(date) = *self.linked.lock_ignore_poison() {
+                for home in listed.iter_mut().filter(|entry| entry.path.wire() == "/home") {
+                    home.is_symlink = true;
+                    home.modified_at = Some(date);
+                }
+            }
+            Ok(listed)
+        })
+    }
+
+    fn open_read_stream_with_hint<'a>(
+        &'a self,
+        path: &'a AppPath,
+        hint: Option<u64>,
+    ) -> Reply<'a, Box<dyn VolumeReadStream>> {
+        Box::pin(async move { self.inner.open_read_stream_with_hint(&self.led(path), hint).await })
+    }
+});
+
+/// ❗ The person deleted the home folder on a server and put a link to the moved one in its place:
+/// "the file at home" is the moved copy, the only one left. The link is older than the undo by its
+/// date, since it was moved there or the server's clock is behind, and the server names no node.
+/// So any link on the way keeps both, whatever its date.
+#[tokio::test(start_paused = true)]
+async fn an_old_link_to_the_moved_folder_on_a_server_keeps_the_only_copy() {
+    let rig = Rig::on_this_runtime();
+    let disk = InMemoryVolume::new("Server")
+        .with_backend_kind(BackendKind::Sftp)
+        .with_space_info(1_000_000, 1_000_000);
+    let disk = Arc::new(disk);
+    mkdir(&disk, "/home").await;
+    mkdir(&disk, "/moved").await;
+    put(&disk, "/moved/a.jpg", b"photo").await;
+    let server = Arc::new(RelinkedServer {
+        inner: Arc::clone(&disk),
+        linked: std::sync::Mutex::new(None),
+        refused: std::sync::atomic::AtomicBool::new(false),
+    });
+    for place in ["home", "there"] {
+        rig.vm.register(place, Arc::clone(&server) as Arc<dyn Volume>);
+    }
+    rig.seed(
+        "op",
+        OpKind::Move,
+        "home",
+        Some("there"),
+        RollbackState::Rollbackable,
+        vec![file_unit(0, "home", "/home/a.jpg", "there", "/moved/a.jpg", 5)],
+    );
+    let report = rig.rollback("op").await;
+    assert_eq!(reasons(&report), [SkipReason::MovedCopyStays], "{report:?}");
+
+    *server.linked.lock_ignore_poison() = Some(1);
+    let report = rig.rollback_as("op", "inv-2").await;
+
+    assert_eq!(reasons(&report), [SkipReason::BothKept], "{report:?}");
+    assert_eq!(read(&disk, "/moved/a.jpg").await, b"photo");
 }

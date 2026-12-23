@@ -14,7 +14,7 @@ use cmdr_fs::volume::{Volume, VolumeError};
 
 use super::super::store::{CameHome, FileLook, RollbackUnit};
 use super::super::types::SkipReason;
-use super::copy_links::LinksSinceCopy;
+use super::copy_links::{LinksSinceCopy, can_lead_to};
 use super::target::missing_item;
 use super::{ActRefusal, InverseAct, ItemResult, RollbackRunner};
 
@@ -104,6 +104,17 @@ async fn still_the_two(unit: &RollbackUnit, record: &CameHome, moved: End<'_>, h
         .is_err()
     {
         return false;
+    }
+    // ❗ Where a file has no node to know it by, its path may lead to the other one by now.
+    for (end, look, other) in [(home, &record.home, moved), (moved, &record.moved, home)] {
+        if look.identity.is_none()
+            && can_lead_to(end.volume.as_ref(), other.volume.as_ref())
+            && LinksSinceCopy::none_leads_to(end.volume.as_ref(), end.path)
+                .await
+                .is_err()
+        {
+            return false;
+        }
     }
     // The looks come last, right before the act.
     let live_moved = moved.look().await;

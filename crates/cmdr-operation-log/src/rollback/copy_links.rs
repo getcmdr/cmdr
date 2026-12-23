@@ -45,6 +45,19 @@ impl LinksSinceCopy {
         }
     }
 
+    /// `Ok` when there's no link at all, however old, at `path` on `volume` or on the way to it.
+    ///
+    /// For a file whose volume can't say which node it is: only the links tell then that the
+    /// path doesn't lead to another file by now, and a link's date is a weak word for that. One
+    /// moved into place keeps its old date, and a server's clock isn't this computer's.
+    pub(super) async fn none_leads_to(volume: &dyn Volume, path: &AppPath) -> Result<(), SkipReason> {
+        let any = Self::new(i64::MIN);
+        any.made_before(volume, path, SkipReason::Drift).await?;
+        any.way_made_before(volume, path, None, SkipReason::Drift)
+            .await
+            .map(|_way| ())
+    }
+
     /// When the copy started, in Unix seconds.
     pub(super) fn copied_at(&self) -> i64 {
         self.copied_at
@@ -155,7 +168,7 @@ async fn link_modified(volume: &dyn Volume, path: &AppPath) -> Result<Option<u64
 /// Whether a link on `from` could lead to something on `to` at all, so that an undo asks only
 /// where it matters: a disk's link reaches anything mounted, a server's or a phone's only what's
 /// on it, ❌ never this computer's disk, and the rest keep no links.
-fn can_lead_to(from: &dyn Volume, to: &dyn Volume) -> bool {
+pub(super) fn can_lead_to(from: &dyn Volume, to: &dyn Volume) -> bool {
     match from.backend_kind() {
         BackendKind::Local => true,
         BackendKind::Smb | BackendKind::Sftp | BackendKind::Nfs | BackendKind::Adb => to.local_path().is_none(),

@@ -876,6 +876,12 @@ because of what stands somewhere else**, and it does that only on a record's wor
 - **A row without a record** (written before v10, a damaged one, or the app quit between the delete and the record) is
   an occupied restore target, as ever: `RestoreTargetOccupied`, nothing deleted.
 
+**Decision/Why: any link counts where a file has no node.** A path that leads to the other file makes the two look alike
+and hold the same bytes, since they're one. Where the volume names a node, that can't pass. A server mostly doesn't, and
+there the date of a link is a weak word: one moved into place keeps its old date, and the server's clock isn't this
+computer's. So a link at such a file's place or on the way to it, however old, keeps both (`none_leads_to`), at the cost
+of an undo behind a server's link that never finishes by itself.
+
 **Decision/Why: the bytes, and not the looks alone.** A look can lie on both sides. A tag editor saves in place at the
 same size and puts the date back, so size, date, and node all hold while the only copy of the edit is the one about to
 go. And a store that dates a file by itself, in whole seconds, can't show a second save within that second: a WebDAV
