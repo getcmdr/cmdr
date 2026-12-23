@@ -13,7 +13,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::types::SkipReason;
 
-use super::test_support::{Scene, tree};
+use super::super::links_last_test_support::{Scene, tree};
 use crate::types::{ConflictResolution, SourceItemOutcome};
 
 /// The date the builders give every entry.
@@ -33,7 +33,7 @@ const FRAMEWORK: &[LinkItem<'_>] = &[
 ];
 
 fn framework_tree(under: &str) -> Vec<(String, Option<PathBuf>)> {
-    let at = |path: &str, target: Option<&str>| (format!("{under}{path}"), target.map(PathBuf::from));
+    let at = |path: &str, target: Option<&str>| (format!("{under}{path}"), target.map(Into::into));
     vec![
         at("App", None),
         at("App/Kit", Some("Versions/Current/Kit")),

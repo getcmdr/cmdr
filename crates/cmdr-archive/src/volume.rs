@@ -43,9 +43,10 @@ use std::sync::{Arc, Mutex};
 use zeroize::Zeroizing;
 
 use super::{
-    ArchiveByteSource, ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveIndexCache, ArchiveNode, HeaderTarget,
-    LinkPointsAt, LocalFileSource,
+    ArchiveByteSource, ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveIndexCache, ArchiveNode, LinkPointsAt,
+    LocalFileSource,
 };
+use crate::read::HeaderTarget;
 use cmdr_fs::archive_format::has_supported_archive_extension;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;

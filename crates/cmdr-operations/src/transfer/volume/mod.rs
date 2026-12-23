@@ -35,6 +35,8 @@ mod landed_flags;
 mod landing;
 mod link_carry;
 mod links_last;
+#[cfg(all(test, unix))] // A real disk's links, modes, and dates.
+mod links_last_test_support;
 mod listed_name;
 mod local_mounts;
 mod merge;

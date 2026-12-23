@@ -1,5 +1,6 @@
 //! Links moved out of a zip: gone from it only once they're links on the disk, and kept
 //! in it, whole folder and all, when they can't be made (`transfer/volume/links_last.rs`).
+//! Into another archive they never go at all.
 #![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, and links read off a real disk.
 
 use std::path::PathBuf;
@@ -169,4 +170,64 @@ async fn a_link_whose_name_a_folder_has_stays_in_the_zip() {
     assert_eq!(complete.files_skipped, 1);
     assert!(zip.out("alone").is_dir());
     assert_eq!(zip.target("alone").await, points_at("../somewhere"));
+}
+
+/// Into another archive no link is made: each stays out and is counted, and a move then keeps
+/// the source whole (`copy_into.rs`).
+#[tokio::test]
+async fn links_stay_out_of_another_zip_and_a_move_keeps_the_archive_they_came_from() {
+    for format in LinksFormat::ALL {
+        for is_move in [false, true] {
+            let engine = TestOperations::new();
+            let dir = TestDir::new("links-into-a-zip");
+            let from = dir.join(format.file_name());
+            let bytes = links_archive(format, APP);
+            std::fs::write(&from, &bytes).expect("write the source archive");
+            let into = dir.join("into.zip");
+            write_multi_zip(&into, &[("keep.txt", b"keep")]);
+            let parent: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("parent").with_local_fs_access());
+            let source: Arc<dyn Volume> = Arc::new(ArchiveVolume::new_at(
+                parent,
+                crate::testing::app_path_of(&from),
+                cmdr_archive::format_for_name(format.file_name()).expect("a known name"),
+                VolumeHost::detached(),
+            ));
+
+            let events = Arc::new(CollectorEventSink::new());
+            engine
+                .route_archive_copy_into(
+                    Arc::clone(&events) as Arc<dyn OperationEventSink>,
+                    source,
+                    ["App", "alone"].map(|inner| from.join(inner)).into(),
+                    into.clone(),
+                    unique_lane_id(),
+                    ConflictResolution::Overwrite,
+                    0,
+                    is_move,
+                    None,
+                    None,
+                )
+                .await
+                .expect("start the copy into the zip");
+            wait_until_async(Duration::from_secs(20), "the write-complete event", || {
+                !events.complete.lock_ignore_poison().is_empty() || !events.errors.lock_ignore_poison().is_empty()
+            })
+            .await;
+
+            let complete = events.complete.lock_ignore_poison().pop();
+            let complete =
+                complete.unwrap_or_else(|| panic!("{format:?} finished: {:?}", events.errors.lock_ignore_poison()));
+            assert_eq!(complete.files_skipped, 3, "{format:?}, move {is_move}");
+            let landed = read_entry(&into, "App/Versions/A/Kit");
+            assert_eq!(landed.as_deref(), Some(b"the code".as_slice()), "{format:?}");
+            for link in ["App/Kit", "App/Versions/Current", "alone"] {
+                assert_eq!(read_entry(&into, link), None, "{format:?} packed {link}");
+            }
+            assert_eq!(
+                std::fs::read(&from).expect("the source"),
+                bytes,
+                "{format:?} kept whole"
+            );
+        }
+    }
 }

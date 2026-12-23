@@ -970,10 +970,10 @@ and the tree builder (incl. the node-count cap and the collision orders).
 `lzma-rust2`'s `XzWriter`, `zstd`, `lz4rip`'s frame encoder, `compcol`'s brotli and LZW encoders, and `sevenz-rust2`'s
 `compress` feature — this crate's own path stays decode-only) and covers the tar synthetic tree, a per-codec round-trip
 of a 300 KB member (every `TarCodec`), bounded-chunk streaming, the tar Zip Slip quarantine (a hostile `../evil.txt`
-injected as a raw ustar header), the symlink-extracts-to-nothing safety, and 7z browse + solid-block extract of a later
-member. It also pins the ONE-PASS extractor: a `CountingSource` (counts offset-0 reads = decode passes) proves
-`open_subtree_extract` decodes a compressed tar / solid 7z subtree exactly once (not once per file), delivers only the
-subtree's files, and round-trips a later chunk-spanning member.
+injected as a raw ustar header), and 7z browse + solid-block extract of a later member. It also pins the ONE-PASS
+extractor: a `CountingSource` (counts offset-0 reads = decode passes) proves `open_subtree_extract` decodes a compressed
+tar / solid 7z subtree exactly once (not once per file), delivers only the subtree's files, and round-trips a later
+chunk-spanning member.
 
 `tar_names_test.rs` pins tar names that aren't UTF-8, on a plain tar and a `.tar.gz`: two Latin-1 names apart with their
 own bytes, UTF-8 names unchanged beside one, a folder's children, a lone Latin-1 name never read as Japanese, one
@@ -982,6 +982,9 @@ sidecar pairing, a traversal still quarantined, and two names that decode alike 
 `tar_links_test.rs` pins hard links (§ "Hard links in a tar") on tars GNU tar and bsdtar wrote
 (`test-fixtures/tar-hard-links/`, provenance on `written_by_tools`) and on hand-made ones for what no tool writes, and
 the one-pass extract's order, passes, and released names.
+
+`links_test.rs` pins § "Links" for every format on `test_fixtures::links_archive`'s hand-made archives, and on what
+p7zip and Info-ZIP wrote (`test-fixtures/links/`). The fuzz target `archive_index` holds the same rules on mutated ones.
 
 `tar_pax_test.rs` pins § "What a tar's headers say", all on hand-made tars (`tar_fixtures.rs`).
 
