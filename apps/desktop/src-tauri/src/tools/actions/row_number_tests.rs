@@ -15,7 +15,13 @@ fn app_answering(reply: Value) -> (tauri::App<MockRuntime>, Heard) {
     let app = mock_app();
     app.manage(PaneStateStore::new());
     let heard = Heard::default();
-    for event in ["mcp-select", "mcp-select-names", "mcp-move-cursor", "mcp-find-results"] {
+    for event in [
+        "mcp-select",
+        "mcp-select-names",
+        "mcp-move-cursor",
+        "mcp-scroll-to",
+        "mcp-find-results",
+    ] {
         let (handle, heard, reply) = (app.handle().clone(), heard.clone(), reply.clone());
         app.listen(event, move |raw| {
             let payload: Value = serde_json::from_str(raw.payload()).expect("a JSON payload");
@@ -43,6 +49,10 @@ async fn move_cursor(app: &tauri::App<MockRuntime>, params: Value) -> ToolResult
     nav::execute_nav_command_with_params(app.handle(), "move_cursor", &params).await
 }
 
+async fn scroll_to(app: &tauri::App<MockRuntime>, params: Value) -> ToolResult {
+    nav::execute_nav_command_with_params(app.handle(), "scroll_to", &params).await
+}
+
 #[tokio::test]
 async fn a_row_number_with_no_revision_is_refused_before_anything_happens() {
     let (app, heard) = app_answering(json!({ "ok": true }));
@@ -54,6 +64,7 @@ async fn a_row_number_with_no_revision_is_refused_before_anything_happens() {
         )
         .await,
         move_cursor(&app, json!({ "pane": "right", "index": 12 })).await,
+        scroll_to(&app, json!({ "pane": "right", "index": 12 })).await,
     ];
     for refusal in refusals {
         let refusal = refusal.expect_err("no revision, no row");
@@ -77,12 +88,16 @@ async fn an_old_revision_keeps_its_own_token_and_moves_no_focus() {
         )
         .await,
         move_cursor(&app, json!({ "pane": "right", "index": 12, "rowRevision": 7 })).await,
+        // It moves the cursor too, and a rename without a name acts on the cursor's file.
+        scroll_to(&app, json!({ "pane": "right", "index": 12, "rowRevision": 7 })).await,
     ];
     for refusal in refusals {
         let refusal = refusal.expect_err("an old revision");
         assert_eq!(refusal.data, Some(json!({ "refusal": "rowsChanged" })));
     }
-    for (event, payload) in heard.lock().expect("no poison in a test").iter() {
+    let heard = heard.lock().expect("no poison in a test");
+    assert_eq!(heard.len(), 3);
+    for (event, payload) in heard.iter() {
         assert_eq!(payload["rowRevision"], json!(7), "{event}");
     }
     assert_eq!(focused(&app), "left");
@@ -102,6 +117,10 @@ async fn a_current_revision_goes_through_and_focuses_the_pane() {
         .await
         .expect("the window said yes");
     assert_eq!(focused(&app), "left");
+    scroll_to(&app, json!({ "pane": "right", "index": 12, "rowRevision": 7 }))
+        .await
+        .expect("the window said yes");
+    assert_eq!(focused(&app), "right");
 }
 
 #[tokio::test]

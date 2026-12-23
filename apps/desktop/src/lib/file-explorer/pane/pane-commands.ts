@@ -524,16 +524,6 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
   }
 
   /**
-   * Scroll to load a region around a specific index in a large directory.
-   * Used by MCP scroll_to tool.
-   */
-  function scrollTo(pane: 'left' | 'right', index: number) {
-    const paneRef = access.getPaneRef(pane)
-    // For now, just set cursor to that index - virtualization handles the rest
-    void paneRef?.setCursorIndex(index)
-  }
-
-  /**
    * Refresh the focused pane: re-read whatever it is showing, then re-render.
    * Behind ⌘R (`pane.refresh`) and the MCP refresh tool (a round-trip — throws on
    * failure so the adapter reports the real outcome).
@@ -780,7 +770,6 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     moveCursorByName,
     moveCursorByNameInFileListing,
     restoreCursorByName,
-    scrollTo,
     refreshPane,
     injectError,
     resetError,

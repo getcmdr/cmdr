@@ -299,6 +299,8 @@ describe('mcp-refresh listener (round-trip)', () => {
   it.each([
     ['mcp-select', { pane: 'left', start: 4, count: 2, rowRevision: 7, mode: 'add' }],
     ['mcp-move-cursor', { pane: 'left', to: 4, rowRevision: 7 }],
+    // Scrolling moves the cursor, and a rename without a name acts on the cursor's file.
+    ['mcp-scroll-to', { pane: 'left', to: 4, rowRevision: 7 }],
   ])('%s leaves focus to the call itself, so a refused row number moves none', async (event, payload) => {
     const dispatch = vi.fn(() => Promise.reject(new TypedRefusal('rowsChanged', 'The rows changed.')))
     const setFocusedPane = vi.fn()

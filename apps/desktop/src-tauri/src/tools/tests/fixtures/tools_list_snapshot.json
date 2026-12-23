@@ -102,7 +102,7 @@
     },
     {
       "name": "scroll_to",
-      "description": "Move the cursor to an index in a large (paginated) directory and load the rows around it into cmdr://state. move_cursor and select reach any row by name without it.",
+      "description": "Move the cursor to a row by index + rowRevision, which loads the rows around it into cmdr://state. move_cursor and select reach any row by name without it.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -117,11 +117,16 @@
           "index": {
             "type": "integer",
             "description": "Zero-based index to scroll to"
+          },
+          "rowRevision": {
+            "type": "integer",
+            "description": "From the same cmdr://state read as index"
           }
         },
         "required": [
           "pane",
-          "index"
+          "index",
+          "rowRevision"
         ],
         "additionalProperties": false
       },
@@ -131,7 +136,7 @@
     },
     {
       "name": "move_cursor",
-      "description": "Focus a pane and move its cursor to a row, by filename (safest) or by index + rowRevision. Flushes pane state, so a following copy / move / delete / rename acts on this row. A missing filename or out-of-range index is an honest error, never a silent no-op.",
+      "description": "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. A rename then acts on this row, and so does a delete or compress with nothing selected.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -180,7 +185,7 @@
     },
     {
       "name": "select",
-      "description": "Select files in a pane by names (safest), by an index range (start + count + rowRevision), or all; count=0 clears. Focuses the pane and flushes state, so a following copy / move / delete / compress acts on this selection.",
+      "description": "Focus a pane and select files in it by names (safest), an index range (start + count + rowRevision), or all; count=0 clears. A following copy / move / delete / compress acts on this selection.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -77,7 +77,7 @@ class Mcp:
 
 
 def row_revision(mcp: Mcp) -> int:
-    """The left pane's `rowRevision`, which `move_cursor` wants beside a row number."""
+    """The left pane's `rowRevision`, which `move_cursor` and `scroll_to` want beside a row number."""
     answer = mcp.rpc("resources/read", {"uri": "cmdr://state"})
     state = answer["result"]["contents"][0]["text"]
     for line in state.split("\nleft:\n", 1)[1].splitlines():
@@ -109,8 +109,8 @@ def block(mcp: Mcp, first: int, moves: int) -> list[float]:
     across the whole listing re-renders and re-fetches, which would put that cost
     in both arms and hide the thing being measured.
     """
-    mcp.call("scroll_to", {"pane": "left", "index": first})
     revision = row_revision(mcp)
+    mcp.call("scroll_to", {"pane": "left", "index": first, "rowRevision": revision})
     move(mcp, first, revision)
     return [move(mcp, first + step, revision) for step in range(moves)]
 

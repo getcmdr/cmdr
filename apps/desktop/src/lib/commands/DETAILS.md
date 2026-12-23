@@ -36,10 +36,10 @@ interface CommandMatch {
 interface CommandArgsOverrides {
   'view.setMode': { pane: PaneId; mode: ViewMode; fromMenu: boolean } // fromMenu: skip vs push menu state
   'sort.set': { pane: PaneId; column: SortColumn; order: 'asc' | 'desc' }
-  'selection.mcpSelect': { pane: PaneId; start: number; count: number | 'all'; mode: McpSelectMode }
+  'selection.mcpSelect': { pane: PaneId; rows: McpSelectRows; mode: McpSelectMode } // a range carries its rowRevision
   'selection.mcpSelectByNames': { pane: PaneId; names: string[]; mode: McpSelectMode }
-  'cursor.moveTo': { pane: PaneId; to: number | string }
-  'cursor.scrollTo': { pane: PaneId; index: number }
+  'cursor.moveTo': { pane: PaneId; to: McpRowNumber | string }
+  'cursor.scrollTo': { pane: PaneId; to: McpRowNumber | string }
   'volume.selectByName': { pane: PaneId; name?: string; volumeId?: string; mcpRequestId?: string } // id wins; the MCP reply's round-trip id
   'tab.mcpAction':
     | { pane: PaneId; action: McpTabAction; tabId?: string; pinned?: boolean; mcpRequestId?: undefined }

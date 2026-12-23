@@ -151,6 +151,7 @@ test.describe('MCP agent tools', () => {
     const byRow = [
       ['select', { pane: 'left', start: 1, count: 1 }],
       ['move_cursor', { pane: 'left', index: 1 }],
+      ['scroll_to', { pane: 'left', index: 1 }],
     ] as const
     for (const [tool, args] of byRow) {
       expect((await mcpCallRaw(tool, args)).error?.data?.refusal).toBe('invalidParams')

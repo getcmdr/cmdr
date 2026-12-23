@@ -216,7 +216,6 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'openItemUnderCursorInDefaultApp',
     'openFolderUnderCursorInNewTab',
     'moveCursor',
-    'scrollTo',
     'showServersInFocusedPane',
     'openSmbHandOffInFocusedPane',
     'selectAddedServerInFocusedPane',
@@ -613,12 +612,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     },
   },
 
-  // --- Cursor (scrollTo is fire-and-forget; the two round-trip ids are pinned separately) ---
+  // --- Cursor (`cursor.moveTo` is pinned separately, for its await) ---
   {
     id: 'cursor.scrollTo',
-    args: { pane: 'left', index: 7 },
+    args: { pane: 'left', to: { index: 7, rowRevision: 3 } },
     expect: (e) => {
-      expect(e.scrollTo).toHaveBeenCalledExactlyOnceWith('left', 7)
+      expect(e.moveCursor).toHaveBeenCalledExactlyOnceWith('left', { index: 7, rowRevision: 3 }, 'tool')
     },
   },
 

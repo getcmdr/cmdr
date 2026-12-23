@@ -56,9 +56,13 @@ pub fn scroll_to_schema() -> Value {
             "index": {
                 "type": "integer",
                 "description": "Zero-based index to scroll to"
+            },
+            "rowRevision": {
+                "type": "integer",
+                "description": "From the same cmdr://state read as index"
             }
         },
-        "required": ["pane", "index"],
+        "required": ["pane", "index", "rowRevision"],
         "additionalProperties": false
     })
 }

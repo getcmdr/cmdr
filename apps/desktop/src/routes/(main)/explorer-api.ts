@@ -381,7 +381,6 @@ export interface ExplorerAPI {
    */
   openSearchSnapshotInPane: (snapshotId: string, pane?: 'left' | 'right', options?: { inPlace: boolean }) => void
   moveCursor: (pane: 'left' | 'right', to: McpRowNumber | string, by: PaneMoveBy) => Promise<void>
-  scrollTo: (pane: 'left' | 'right', index: number) => void
   refreshPane: () => Promise<void>
   /** Takes the focused pane to the Servers list (the `servers.show` command). */
   showServersInFocusedPane: () => void

@@ -1283,10 +1283,6 @@
         })
     }
 
-    export function scrollTo(pane: 'left' | 'right', index: number) {
-        paneCommands.scrollTo(pane, index)
-    }
-
     /**
      * Select a volume by name for a specific pane.
      * Used by MCP select_volume tool.

@@ -132,7 +132,7 @@ export interface CommandArgsOverrides {
   'selection.mcpSelect': { pane: PaneId; rows: McpSelectRows; mode: McpSelectMode }
   'selection.mcpSelectByNames': { pane: PaneId; names: string[]; mode: McpSelectMode }
   'cursor.moveTo': { pane: PaneId; to: McpRowNumber | string }
-  'cursor.scrollTo': { pane: PaneId; index: number }
+  'cursor.scrollTo': { pane: PaneId; to: McpRowNumber | string }
   'volume.selectByName': { pane: PaneId; name?: string; volumeId?: string; mcpRequestId?: string }
   'tab.mcpAction':
     | { pane: PaneId; action: McpTabAction; tabId?: string; pinned?: boolean; mcpRequestId?: undefined }

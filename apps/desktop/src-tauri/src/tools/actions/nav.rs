@@ -589,48 +589,27 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
             let index_param = params.get("index");
             let filename_param = params.get("filename");
 
-            let (to, row_revision) = match (index_param, filename_param) {
-                (Some(_), Some(_)) => {
-                    return Err(ToolError::invalid_params(
-                        "Provide either 'index' or 'filename', not both",
-                    ));
-                }
-                (None, None) => {
-                    return Err(ToolError::invalid_params("Provide either 'index' or 'filename'"));
-                }
-                (Some(idx), None) => {
-                    let index = idx
-                        .as_i64()
-                        .ok_or_else(|| ToolError::invalid_params("'index' must be an integer"))?;
-                    if index < 0 {
-                        return Err(ToolError::invalid_params("index must be >= 0"));
-                    }
-                    (json!(index), Some(super::row_revision_param(params, "index")?))
+            match (index_param, filename_param) {
+                (Some(_), Some(_)) => Err(ToolError::invalid_params(
+                    "Provide either 'index' or 'filename', not both",
+                )),
+                (None, None) => Err(ToolError::invalid_params("Provide either 'index' or 'filename'")),
+                (Some(index), None) => {
+                    let done = format!("OK: Moved cursor in {pane} pane to {index}");
+                    move_to_row(app, "mcp-move-cursor", pane, params, done).await
                 }
                 (None, Some(name)) => {
                     let filename = name
                         .as_str()
                         .ok_or_else(|| ToolError::invalid_params("'filename' must be a string"))?;
-                    (json!(filename), None)
+                    if let Some(store) = app.try_state::<PaneStateStore>() {
+                        store.set_focused_pane(pane.to_string());
+                    }
+                    let payload = json!({"pane": pane, "to": filename});
+                    let done = format!("OK: Moved cursor in {pane} pane to {name}");
+                    mcp_round_trip(app, "mcp-move-cursor", payload, done).await
                 }
-            };
-
-            let focus = || {
-                if let Some(store) = app.try_state::<PaneStateStore>() {
-                    store.set_focused_pane(pane.to_string());
-                }
-            };
-            let done = format!("OK: Moved cursor in {pane} pane to {to}");
-            let mut payload = json!({"pane": pane, "to": to});
-            let Some(row_revision) = row_revision else {
-                focus();
-                return mcp_round_trip(app, "mcp-move-cursor", payload, done).await;
-            };
-            // A refused row number moves nothing, the focus included, so focus follows the answer.
-            payload["rowRevision"] = json!(row_revision);
-            let answer = mcp_round_trip(app, "mcp-move-cursor", payload, done).await?;
-            focus();
-            Ok(answer)
+            }
         }
         "scroll_to" => {
             let pane = params
@@ -639,25 +618,43 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
                 .ok_or_else(|| ToolError::invalid_params("Missing 'pane' parameter"))?;
             let index = params
                 .get("index")
-                .and_then(|v| v.as_i64())
                 .ok_or_else(|| ToolError::invalid_params("Missing 'index' parameter"))?;
 
             if !["left", "right"].contains(&pane) {
                 return Err(ToolError::invalid_params("pane must be 'left' or 'right'"));
             }
-            if index < 0 {
-                return Err(ToolError::invalid_params("index must be >= 0"));
-            }
 
-            if let Some(store) = app.try_state::<PaneStateStore>() {
-                store.set_focused_pane(pane.to_string());
-            }
-
-            app.emit("mcp-scroll-to", json!({"pane": pane, "index": index}))?;
-            Ok(json!(format!("OK: Scrolled {pane} pane to index {index}")))
+            let done = format!("OK: Scrolled {pane} pane to index {index}, and moved its cursor there");
+            move_to_row(app, "mcp-scroll-to", pane, params, done).await
         }
         _ => Err(ToolError::invalid_params(format!("Unknown nav command: {name}"))),
     }
+}
+
+/// Puts `pane`'s cursor on the row `params` numbers, which the window checks against the
+/// `rowRevision` beside it. A refused number moves nothing, the focus included, so the focused-pane
+/// store follows the answer.
+async fn move_to_row<R: Runtime>(
+    app: &AppHandle<R>,
+    event: &str,
+    pane: &str,
+    params: &Value,
+    done: String,
+) -> ToolResult {
+    let index = params
+        .get("index")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| ToolError::invalid_params("'index' must be an integer"))?;
+    if index < 0 {
+        return Err(ToolError::invalid_params("index must be >= 0"));
+    }
+    let row_revision = super::row_revision_param(params, "index")?;
+    let payload = json!({"pane": pane, "to": index, "rowRevision": row_revision});
+    let answer = mcp_round_trip(app, event, payload, done).await?;
+    if let Some(store) = app.try_state::<PaneStateStore>() {
+        store.set_focused_pane(pane.to_string());
+    }
+    Ok(answer)
 }
 
 #[cfg(test)]

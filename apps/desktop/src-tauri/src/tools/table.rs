@@ -80,7 +80,7 @@ mcp_tools! {
     "scroll_to" => {
         id: ScrollTo,
         brief: "Move the cursor to an index in a large folder and load the rows around it.",
-        desc: "Move the cursor to an index in a large (paginated) directory and load the rows around it into cmdr://state. move_cursor and select reach any row by name without it.",
+        desc: "Move the cursor to a row by index + rowRevision, which loads the rows around it into cmdr://state. move_cursor and select reach any row by name without it.",
         schema: schemas::scroll_to_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
@@ -93,7 +93,7 @@ mcp_tools! {
     "move_cursor" => {
         id: MoveCursor,
         brief: "Move a pane's cursor to a row, by filename or index.",
-        desc: "Focus a pane and move its cursor to a row, by filename (safest) or by index + rowRevision. Flushes pane state, so a following copy / move / delete / rename acts on this row. A missing filename or out-of-range index is an honest error, never a silent no-op.",
+        desc: "Focus a pane and move its cursor to a row, by filename (safest) or index + rowRevision. A rename then acts on this row, and so does a delete or compress with nothing selected.",
         schema: schemas::move_cursor_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
@@ -118,7 +118,7 @@ mcp_tools! {
     "select" => {
         id: Select,
         brief: "Select files in a pane by name, by index range, or all of them.",
-        desc: "Select files in a pane by names (safest), by an index range (start + count + rowRevision), or all; count=0 clears. Focuses the pane and flushes state, so a following copy / move / delete / compress acts on this selection.",
+        desc: "Focus a pane and select files in it by names (safest), an index range (start + count + rowRevision), or all; count=0 clears. A following copy / move / delete / compress acts on this selection.",
         schema: schemas::select_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,

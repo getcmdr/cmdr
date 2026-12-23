@@ -196,8 +196,8 @@ Architecture details: `apps/desktop/src-tauri/src/tools/actions/DETAILS.md` § "
 ## Selecting or moving to a row by number
 
 Prefer names: a name can't become another file. A row number can, the moment a file comes or goes or the pane re-sorts,
-so `select` with `start` and `count`, and `move_cursor` with `index`, need the `rowRevision` that `cmdr://state` shows
-in that pane's block, from the same read as the number:
+so `select` with `start` and `count`, `move_cursor` with `index`, and `scroll_to` need the `rowRevision` that
+`cmdr://state` shows in that pane's block, from the same read as the number:
 
 ```bash
 ./scripts/mcp-call.sh --read-resource 'cmdr://state'
@@ -208,10 +208,10 @@ in that pane's block, from the same read as the number:
 ```
 
 It changes when the rows do (another folder, a file added or removed, a sort, a filter, hidden files), never for the
-cursor or the selection. Without it the call answers `data.refusal: "invalidParams"`, with an old one `"rowsChanged"`:
-nothing happened either way, so read the state again and find the row again. ❌ Don't pair an old row number with a new
-revision. `none` means the folder keeps changing, so name the files. `names`, `filename`, `all`, and `count: 0` need no
-revision.
+cursor, the selection, a file growing in place, or a search that finds more at the end. Without it the call answers
+`data.refusal: "invalidParams"`, with an old one `"rowsChanged"`: nothing happened either way, so read the state again
+and find the row again. ❌ Don't pair an old row number with a new revision. `none` means the folder keeps changing, so
+name the files. `names`, `filename`, `all`, and `count: 0` need no revision.
 
 ## Why isn't this operation moving?
 

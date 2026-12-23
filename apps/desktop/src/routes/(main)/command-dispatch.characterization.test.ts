@@ -1138,7 +1138,7 @@ describe('characterization — every dispatchable id dispatches without throwing
     'selection.mcpSelect': { pane: 'left', rows: 'all', mode: 'replace' },
     'selection.mcpSelectByNames': { pane: 'left', names: ['a.txt'], mode: 'replace' },
     'cursor.moveTo': { pane: 'left', to: 'a.txt' },
-    'cursor.scrollTo': { pane: 'left', index: 0 },
+    'cursor.scrollTo': { pane: 'left', to: { index: 0, rowRevision: 7 } },
     'volume.selectByName': { pane: 'left', name: 'X' },
     'tab.mcpAction': { pane: 'left', action: 'activate', tabId: 't', pinned: false },
     'dialog.confirm': { type: 'delete-confirmation' },

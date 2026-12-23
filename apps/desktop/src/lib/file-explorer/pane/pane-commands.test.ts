@@ -825,13 +825,6 @@ describe('delegating commands', () => {
     expect(ref.applyIndices).toHaveBeenCalledWith([1, 3], 'remove')
   })
 
-  it('scrollTo sets the cursor index on the requested pane', () => {
-    const right = buildPaneRef()
-    const cmds = create(buildAccess({ paneRefs: { right } }))
-    cmds.scrollTo('right', 42)
-    expect(right.setCursorIndex).toHaveBeenCalledWith(42)
-  })
-
   it('refreshPane forces a backend re-read, then re-renders', async () => {
     // Pre-fix this only bumped the render counter — a stale cache stayed stale.
     // The `true` is the honesty half: on a volume whose watcher claims to see

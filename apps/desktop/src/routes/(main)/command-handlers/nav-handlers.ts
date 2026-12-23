@@ -80,8 +80,10 @@ export const navHandlers = {
     await explorerRef?.moveCursor(pane, to, 'tool')
   },
 
-  'cursor.scrollTo': ({ explorerRef, dispatchArgs }) => {
-    const { pane, index } = dispatchArgs as CommandArgs['cursor.scrollTo']
-    explorerRef?.scrollTo(pane, index)
+  'cursor.scrollTo': async ({ explorerRef, dispatchArgs }) => {
+    // MCP `scroll_to`: the list loads the rows around its cursor, so scrolling IS a cursor move,
+    // and a row number gets the same check and answer as `move_cursor`'s.
+    const { pane, to } = dispatchArgs as CommandArgs['cursor.scrollTo']
+    await explorerRef?.moveCursor(pane, to, 'tool')
   },
 } satisfies Partial<CommandHandlerRecord>

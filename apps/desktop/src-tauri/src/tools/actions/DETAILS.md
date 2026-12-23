@@ -190,15 +190,16 @@ its reply is allowed to mean (`parse_mcp_response`, `parse_operation_start_respo
   on the first. The window sends at most 20 paths per name, and `total` says when that isn't all.
   A row range takes only rows that hold a file: never `..`, whose selection aimed `tag` at the folder above, and never
   past the end. A range with none is an error.
-- **A row number travels with the revision it was read at** (`select` with `start`, `move_cursor` with `index`; #2284). A
+- **A row number travels with the revision it was read at** (`select` with `start`, `move_cursor` with `index`, and
+  `scroll_to`, which moves the cursor too, and a `rename` without a name acts on the cursor's file; #2284). A
   file that comes or goes makes row 12 another file, and the next copy, move, or delete is about the wrong one. The
   agent takes `rowRevision` from the pane's block in `cmdr://state` and passes it back. Missing: `invalidParams` with
   `missingProperties`, before anything is sent (`row_revision_param`). Old: the window refuses with
   `data.refusal: "rowsChanged"`, its own token because `rowsUnsettled` means "ask again" and this one means "read
   again". Either way nothing changes, the pane focus included, so for a row number the focused-pane store follows the
   answer. The refusal never says the current revision: an agent that got it would resend the old row number with it.
-  `scroll_to` moves the cursor by number unchecked, and its description says it moves it. What the revision counts, and
-  why it isn't the state's top-level `generation`: `src/lib/file-explorer/pane/DETAILS.md` § Compare directories.
+  `move_cursor` and `scroll_to` share `nav.rs::move_to_row`. What the revision counts, and why it isn't the state's
+  top-level `generation`: `src/lib/file-explorer/pane/DETAILS.md` § Compare directories.
 - **Rows that never hold still are an error, ❌ never OK** (`select`, `move_cursor` by name, and every `flush_pane_state`
   before a tool resolves a selection or cursor to files). The window looks the names up again within its budget, then
   refuses with `data.refusal: "rowsUnsettled"`. Its budget ends inside the 5 s round trip, so a call that timed out
