@@ -113,7 +113,7 @@ backfill steps, emitted by `commands/operation_log.rs`), here because it needs t
   the macro.
 - **Wire names live only here**, one literal per wrapper. The payload's doc comments and `#[serde]` attributes still
   reach `bindings.ts` from the engine, so they stay part of the wire.
-- A settle callback the engine hands back (`MutationSettled`) goes out through `commands/settled.rs::broadcast_settled`,
+- A settle callback the engine hands back (`MutationSettled`) goes out through `settled.rs::broadcast_settled`,
   which takes the wrapper constructor (`wire::MutationSettled`) as its `wire` argument.
 - A pin: `wire::tests::a_wrapped_payload_reaches_the_wire_unchanged` mounts a mock app and checks the raw JSON under
   `write-settled` equals the payload's own.

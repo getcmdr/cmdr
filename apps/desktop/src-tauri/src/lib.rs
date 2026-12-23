@@ -161,6 +161,8 @@ mod saved_servers;
 #[cfg(target_os = "macos")]
 pub mod services_menu;
 mod settings;
+// The IPC side of a mutation's late end: the engine hands it to a callback, this broadcasts it.
+mod settled;
 // The saved-and-live SFTP and WebDAV servers, as volume rows.
 mod server_volumes;
 // Windows' "Open in Cmdr" in Explorer, the jump list, and a second launch handing off to the

@@ -17,7 +17,6 @@
     "background <-> tools",
     "cli <-> menu",
     "cli <-> reveal",
-    "clipboard <-> commands",
     "clipboard <-> operations_host",
     "commands <-> file_system",
     "commands <-> index_host",

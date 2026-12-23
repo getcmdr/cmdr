@@ -63,8 +63,6 @@ pub mod settings;
 pub mod share_link;
 // The protocol-agnostic server family, over the per-protocol wiring.
 pub mod servers;
-// The IPC side of a mutation's late end: the engine hands it to a callback, this broadcasts it.
-pub(crate) mod settled;
 pub mod sftp;
 pub mod smb_diagnostics;
 // Synchronize folders (⌘S): the dialog's sessions and presets.
