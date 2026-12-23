@@ -85,6 +85,35 @@ fn a_socks_address_without_a_version_means_socks5_with_the_proxy_resolving_names
     }
 }
 
+/// ❗ The other side of refusing: an address that reached its proxy before the check still does.
+#[test]
+fn an_address_reqwest_can_use_is_kept_as_typed() {
+    for value in [
+        "HTTP://Proxy.Corp:3128",
+        "https://proxy.corp",
+        "http://proxy.corp:3128/",
+        "http://[2001:db8::1]:3128",
+        "http://test_user_1:secret@[::ffff:192.0.2.1]:3128",
+        "http://test_user_1@proxy.corp:3128",
+        "http://:secret@proxy.corp:3128",
+        "http://prøxy.corp:3128",
+        "http://build_proxy:3128",
+        "http://proxy~1$!:3128",
+        "SOCKS4A://proxy.corp",
+        "socks5://[2001:db8::1]",
+    ] {
+        assert_each_variable(value, proxy(value));
+    }
+    for value in [
+        "proxy.corp",
+        "[2001:db8::1]:3128",
+        "test_user_1:secret@[2001:db8::1]:3128",
+        "LocalHost:3128",
+    ] {
+        assert_each_variable(value, proxy(&format!("http://{value}")));
+    }
+}
+
 /// Every variable, on every scheme it decides for, in both spellings.
 const VARIABLES: [(&str, &[&str]); 6] = [
     ("HTTPS_PROXY", &["https"]),

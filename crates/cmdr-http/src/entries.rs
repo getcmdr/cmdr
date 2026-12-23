@@ -164,12 +164,13 @@ pub(crate) fn is_usable(proxy: &str) -> bool {
 
 /// Whether a parsed URL's host is one reqwest's second, stricter parse (hyper-util's, as an
 /// `http::Uri`) takes too: that one refuses the `%` a SOCKS URL spells `prøxy.test` with, and
-/// `"`, `{`, or `` ` ``, which a URL allows. No real host name holds anything but these.
+/// `"`, `{`, or `` ` ``, which a URL allows. ❗ All it does take passes, odd or not: a name from
+/// `/etc/hosts` or a Windows network can hold `~`, `$`, or `!`, and such a proxy worked before.
 fn is_plain_host(host: &str) -> bool {
     !host.is_empty()
         && host
             .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_' | b':' | b'[' | b']'))
+            .all(|byte| byte.is_ascii_alphanumeric() || b".-_:[]~!$&'()*+,;=".contains(&byte))
 }
 
 fn proxy_url(scheme: &str, host: &str, port: u16, credentials: Option<&(String, String)>) -> String {
