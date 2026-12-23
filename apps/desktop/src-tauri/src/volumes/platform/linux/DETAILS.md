@@ -103,6 +103,8 @@ share folder blocks for as long as the share's server is silent. `gvfs_shares.rs
 - **Someone acting on a share** (an eject, a mount, a server's Disconnect) reads it fresh under a 1 s limit
   (`is_mounted`, `mounted`). While an abandoned read is still stuck, the next one answers "couldn't tell" at once, so a
   frozen daemon costs one second and one thread, however often someone asks.
+- **The volume list and the startup sweep** (`network_mounts.rs`) do the same, falling back to what the watch last saw,
+  and probe no share: a restored tab waits for the sweep, and one dead server used to hold up the whole list.
 - **Anyone who can't wait at all** reads nothing: `last_listed` is what the watch saw last, and `smb_mounts` answers from
   it beside `/proc/mounts`. Startup asks it, and so does a pane each time it opens a folder.
 
