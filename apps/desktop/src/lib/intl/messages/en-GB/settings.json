@@ -207,9 +207,9 @@
   "@settings.appearance.tintColorsAria": {
     "sourceHash": "c649cd7"
   },
-  "settings.appearance.card.listColoring": "List colouring",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Colours and stripes",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.advanced.warningBanner": "These settings are for advanced users. Incorrect values may cause performance issues or unexpected behaviour.",
   "@settings.advanced.warningBanner": {

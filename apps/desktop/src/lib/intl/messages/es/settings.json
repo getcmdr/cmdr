@@ -3745,9 +3745,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Coloreado de la lista",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Colores y franjas",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Fecha y hora",
   "@settings.appearance.card.dateAndTime": {

@@ -275,7 +275,7 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Färbt Datumsangaben überall in Cmdr nach Alter. App blendet ältere Daten zur Standard-Textfarbe aus. Welken geht von Grün für frische Dateien über Gelb für alternde bis Braun für alte.",
+  "settings.appearance.dateColors.description": "Färbt Datumsangaben überall in Cmdr nach Alter. App lässt ältere Angaben zur Standard-Textfarbe verblassen. Welken geht von Grün für frische Dateien über Gelb für alternde bis Braun für alte.",
   "@settings.appearance.dateColors.description": {
     "sourceHash": "8fac4fa"
   },
@@ -3753,9 +3753,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Listenfärbung",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Farben und Streifen",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Datum und Uhrzeit",
   "@settings.appearance.card.dateAndTime": {

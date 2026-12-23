@@ -4762,10 +4762,11 @@
     "description": "Heading of the Theme card in Settings > Appearance > Colors and formats. The card holds three rows: the Theme picker (a color theme: a built-in or custom file of colors and fonts, settings.theme.active.label), Light or dark mode (light, dark, or follow the system, settings.theme.mode.label), and App color. The heading names the color theme, so use the same word as the Theme picker’s label.",
     "screenshot": "settings-appearance.png"
   },
-  "settings.appearance.card.listColoring": "List coloring",
-  "@settings.appearance.card.listColoring": {
-    "description": "Heading of the list-coloring card (size colors, date colors, striped rows) in Settings > Appearance > Colors and formats.",
-    "screenshot": "settings-appearance.png"
+  "settings.appearance.card.colorsAndStripes": "Colors and stripes",
+  "@settings.appearance.card.colorsAndStripes": {
+    "description": "Heading of the card with three rows, Size colors, Date colors, and Striped rows (every second row of a file list gets a shaded background), in Settings > Appearance > Colors and formats. The two colors count everywhere in Cmdr, not only in the file list, so don’t say “list” here. Two short nouns; for the stripes, use the word your Striped rows label (settings.listing.stripedRows.label) builds on.",
+    "screenshot": "settings-appearance.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "settings.appearance.card.dateAndTime": "Date and time",
   "@settings.appearance.card.dateAndTime": {

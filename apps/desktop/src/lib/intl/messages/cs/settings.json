@@ -273,7 +273,7 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Obarví data podle stáří, všude v Cmdru. „Aplikace“ starší data postupně tlumí k výchozí barvě textu. „Vadnutí“ barví čerstvé soubory zeleně, stárnoucí žlutě a staré hnědě.",
+  "settings.appearance.dateColors.description": "Obarví časové údaje podle stáří, všude v Cmdru. „Aplikace“ starší údaje postupně tlumí k výchozí barvě textu. „Vadnutí“ barví čerstvé soubory zeleně, stárnoucí žlutě a staré hnědě.",
   "@settings.appearance.dateColors.description": {
     "sourceHash": "8fac4fa"
   },
@@ -3743,9 +3743,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Barvení seznamu",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Barvy a pruhované řádky",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Datum a čas",
   "@settings.appearance.card.dateAndTime": {

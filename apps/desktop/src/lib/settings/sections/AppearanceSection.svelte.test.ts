@@ -2,7 +2,7 @@
  * Tier-3 tests for `AppearanceSection.svelte` (Appearance › Colors and formats).
  *
  * Pins the card grouping under search: the page renders four cards (Theme,
- * List coloring, Date and time, Pane tints), and a search that matches only one
+ * Colors and stripes, Date and time, Pane tints), and a search that matches only one
  * card's rows leaves NO empty card frames standing. Card visibility is
  * section-owned via `{#if anyVisible(shouldShow, ...memberIds)}` over the SAME
  * `shouldShow` predicate the rows use, so an all-filtered-out card hides its
@@ -81,21 +81,21 @@ describe('AppearanceSection card groups', () => {
   it('renders the four cards with no search', async () => {
     const target = await mountSection()
     expect(cardLabels(target)).toEqual(
-      expect.arrayContaining(['Theme', 'List coloring', 'Date and time', 'Pane tints']),
+      expect.arrayContaining(['Theme', 'Colors and stripes', 'Date and time', 'Pane tints']),
     )
     target.remove()
   })
 
   it('renders only the matching card when searching, leaving no empty cards', async () => {
     // Pre-fix each `SectionCard` drew its frame unconditionally, so a search that
-    // matched only the Theme rows still painted List coloring / Date and time /
+    // matched only the Theme rows still painted Colors and stripes / Date and time /
     // Pane tints as empty boxes. The fix gates each card frame on
     // `anyVisible(shouldShow, ...memberIds)`, the SAME predicate the rows use, so
     // an all-filtered-out card hides too.
     const target = await mountSection('theme')
     const labels = cardLabels(target)
     expect(labels).toContain('Theme')
-    expect(labels).not.toContain('List coloring')
+    expect(labels).not.toContain('Colors and stripes')
     expect(labels).not.toContain('Date and time')
     expect(labels).not.toContain('Pane tints')
     // Exactly one card frame is left standing (the Theme card).
