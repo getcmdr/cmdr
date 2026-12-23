@@ -57,9 +57,10 @@ but", on every volume.
 
 `ScopeContext::volumes` maps the label between the brackets to ids. **One label may have several ids**: a share reached
 at two addresses is two volumes (#335), and listing both makes a rule cover both. Telling two volumes with one name
-apart (`[Untitled (2)]`) is the caller's job, as is rewriting the text when a volume is renamed. A label the caller
-doesn't know matches nothing and is listed in `unknown_volume_lines`: a drive that was forgotten shouldn't make the rest
-of a scope unusable.
+apart (`[Untitled (2)]`) is the caller's job, as is rewriting the text when a volume is renamed. A label is met in
+either Unicode form on every platform, since the two look the same: a typed `é` is one character, and a Mac volume can
+carry it as two. A label the caller doesn't know matches nothing and is listed in `unknown_volume_lines`: a drive that
+was forgotten shouldn't make the rest of a scope unusable.
 
 ## Named sets
 

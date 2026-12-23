@@ -296,6 +296,25 @@ fn a_volume_reached_at_two_addresses_is_one_name() {
 }
 
 #[test]
+fn a_volume_name_is_met_in_either_unicode_form() {
+    // A person types `é` as one character, and a Mac volume can carry it as two. An exclude that
+    // missed its volume over that would let the folder in.
+    for (typed, label) in [("Caf\u{e9}", "Cafe\u{301}"), ("Cafe\u{301}", "Caf\u{e9}")] {
+        for names in [MAC, SENSITIVE] {
+            let rules = parse(&format!("![{typed}]/secret")).expect("it parses");
+            let ctx = ScopeContext {
+                names,
+                volumes: &[VolumeLabel { label, id: "boot" }],
+                ..no_home()
+            };
+            let scope = Scope::compile(&rules, &ctx).expect("it compiles");
+            assert_eq!(scope.evaluate("/secret/a"), is_out(1), "{typed:?} for {label:?}");
+            assert_eq!(scope.unknown_volume_lines(), [0; 0], "{typed:?} for {label:?}");
+        }
+    }
+}
+
+#[test]
 fn the_start_is_the_whole_scopes_not_the_volumes() {
     // The naspi rules alone start with an exclude; the scope doesn't.
     let scope = compile_on("~/\n![naspi]/junk", "smb-1", SENSITIVE).expect("it compiles");
@@ -331,6 +350,30 @@ fn a_set_can_hold_folders_on_any_volume() {
     assert_eq!(boot.evaluate("/secret"), is_in(1));
     let nas = compile_on(text, "smb-2", SENSITIVE).expect("it compiles");
     assert_eq!(nas.evaluate("/secret"), is_out(2));
+}
+
+#[test]
+fn a_set_with_a_folder_on_an_unknown_volume_is_reported_by_the_line_that_names_it() {
+    let members = parse("[gone]/secret\n~/Private").expect("the set parses");
+    let sets = [NamedSet {
+        name: "private",
+        members: members
+            .into_iter()
+            .filter_map(|rule| match rule.target {
+                Target::Pattern(pattern) => Some(pattern),
+                Target::Set(_) => None,
+            })
+            .collect(),
+    }];
+    let ctx = ScopeContext {
+        home: Some("/Users/me"),
+        sets: &sets,
+        ..no_home()
+    };
+    let scope = Scope::compile(&parse("**\n!@private").expect("it parses"), &ctx).expect("it compiles");
+    assert_eq!(scope.unknown_volume_lines(), [2]);
+    // Its other members still hold.
+    assert_eq!(scope.evaluate("/Users/me/Private/a"), is_out(2));
 }
 
 #[test]

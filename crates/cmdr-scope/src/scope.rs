@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use regex::{Regex, RegexBuilder};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::fold::{NameComparison, NameFold};
 use crate::glob::{Form, Segment, Token, in_form, name_regex, path_regex};
@@ -157,7 +158,8 @@ impl Scope {
         })
     }
 
-    /// The lines naming a volume the caller doesn't know, ascending. They match nothing.
+    /// The lines naming a volume the caller doesn't know, ascending. They match nothing there. A
+    /// line that names a set counts when a member of the set does.
     pub fn unknown_volume_lines(&self) -> &[usize] {
         &self.unknown_volume_lines
     }
@@ -335,7 +337,12 @@ impl Builder {
                 on_boot.then_some(home.trim_end_matches('/'))
             }
             Place::Volume(label) => {
-                let mut known = ctx.volumes.iter().filter(|volume| volume.label == label).peekable();
+                // Two Unicode forms of a label look the same, so a rule typed in one means both.
+                let mut known = ctx
+                    .volumes
+                    .iter()
+                    .filter(|volume| volume.label.nfc().eq(label.nfc()))
+                    .peekable();
                 if known.peek().is_none() && self.unknown_volume_lines.last() != Some(&line) {
                     self.unknown_volume_lines.push(line);
                 }
