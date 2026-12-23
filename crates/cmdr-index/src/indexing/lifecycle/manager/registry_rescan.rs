@@ -2,6 +2,8 @@
 //! fresh scan" trigger below the manager comes back in through, re-resolving the
 //! manager by volume id rather than holding one.
 
+use super::super::cover;
+use super::super::rescan_request::ScanStartError;
 use super::super::state::{self, Handover};
 use crate::indexing::watch::event_loop::LiveLoopEnd;
 
@@ -34,8 +36,22 @@ pub(in crate::indexing) async fn perform_registry_rescan(volume_id: &str, trigge
         // The blocking-prelude scan start. The same door "Rescan now" goes
         // through, so a volume the machine is still building has its phases
         // restarted rather than its half-built index truncated.
-        if let Err(ref e) = mgr.cover_or_scan(trigger) {
-            log::warn!("Scanner rescan for '{volume_id}' failed to start: {e}");
+        match mgr.cover_or_scan(trigger) {
+            Ok(()) => {}
+            // ⚠️ The watcher is gone by now, so whatever triggered this can't recur: moving on
+            // left a volume that read as current with nothing hearing its changes. So the
+            // walk is remembered, as "Rescan now" does, and the volume says it's stale until
+            // then. ❗ Remembered with the manager out: a holder that ends in this window is
+            // answered by the handback's `run_if_owed`, and a stop that claims it forgets the
+            // walk as it finishes.
+            Err(e @ (ScanStartError::GroundBeingWalked | ScanStartError::GroundBeingRewritten)) => {
+                log::info!("Scanner rescan for '{volume_id}' waits for the walk in its way ({e})");
+                cover::remember_rescan(volume_id);
+                mgr.report_the_wait();
+            }
+            Err(e @ (ScanStartError::AlreadyScanning | ScanStartError::Internal(_))) => {
+                log::warn!("Scanner rescan for '{volume_id}' failed to start: {e}");
+            }
         }
     });
     match handover {

@@ -128,9 +128,8 @@ pub fn trigger_verification(volume_id: &str, dir_path: &str) {
 /// the walk the caller asked for, and it composes with everything else on the
 /// drive rather than blocking it. So there is nothing to wait for.
 ///
-/// The other automatic rescan door, `manager::perform_registry_rescan`, remembers
-/// nothing on purpose. Its triggers (a journal gap, a coalesced shallow anchor)
-/// recur on their own, and nobody is watching a button for them.
+/// The automatic rescan door, `manager::perform_registry_rescan`, remembers a refusal the
+/// same way: it takes the volume's watcher down first, so nothing would ever ask again.
 ///
 /// Takes the `Running` manager OUT of the registry under the lock (publishing a
 /// transient `IndexPhase::Detached`), DROPS the guard, then runs `start_scan` — whose
