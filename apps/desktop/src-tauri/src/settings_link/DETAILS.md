@@ -24,7 +24,7 @@ Up: `CLAUDE.md`. Issue: [#2420](https://github.com/getcmdr/cmdr/issues/2420).
 - **It doesn't yet (a cold launch)**: park, and raise nothing. Startup shows the window when it's
   ready, and on Windows it already exists by then, hidden, so a raise would show it unpainted. `window-services.ts` calls
   `drain_pending_settings_link` once `onOpenSettingsLink` is subscribed.
-- **The window was sent away in the background** (`background::is_windowless`): rebuild it and park. The park
+- **The window was sent away in the background** (`main_window_visibility::is_windowless`): rebuild it and park. The park
   remembers which window drained it (`background::windows_sent_away`, which moves as a close starts), so a link can't go
   to a window on its way out.
 - **Onboarding is up**: the frontend holds the link until the wizard closes (`apps/desktop/src/lib/settings/DETAILS.md` §

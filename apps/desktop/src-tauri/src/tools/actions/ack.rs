@@ -152,7 +152,7 @@ pub async fn wait_for_ack<R: Runtime>(
 ) -> Result<(), ToolError> {
     // With no window, the action went to nobody: say so now rather than wait out the budget
     // and call it unknown.
-    if crate::background::is_windowless() {
+    if crate::main_window_visibility::is_windowless() {
         return Err(crate::tools::ask::no_window());
     }
     let start = tokio::time::Instant::now();

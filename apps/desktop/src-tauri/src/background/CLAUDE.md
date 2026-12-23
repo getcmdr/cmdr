@@ -21,8 +21,9 @@ A stored `agents.enabled: true` does the same with the mode off (never the debug
   item's Quit is `quit_through_gate`, and with work the gate would ask about, it opens the window first.
 - **A destroyed frontend's state goes with it**: every pane listing (and its FSEvents watcher), the dialog tracker, open
   questions, reveal parking. A rebuilt window opens fresh listings, so skipping this leaks two per cycle.
-- **`is_windowless()` stays true until the rebuilt window calls `background_main_ready`**. Tools that need the window
-  refuse with the typed `noWindow` meanwhile (`wait_for_ack`, the round trips), and `cmdr://state` says `window: none`.
+- **`main_window_visibility::is_windowless()` stays true until the rebuilt window calls `background_main_ready`**. Tools
+  that need the window refuse with the typed `noWindow` meanwhile (`wait_for_ack`, the round trips), and `cmdr://state`
+  says `window: none`.
 - **A windowless launch doesn't need the mode on**: `--background` (`cmdr mcp` waking Cmdr) comes up windowless when
   the mode is on OR agents can reach it, a macOS login launch only with the mode on (`launch.rs`). The item shows
   whenever there's no window; with the mode off it goes once the window is back, and Cmdr then quits on close as ever.

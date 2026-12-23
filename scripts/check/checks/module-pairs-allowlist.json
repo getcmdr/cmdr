@@ -12,7 +12,6 @@
     "app_lifecycle <-> quit",
     "app_text <-> file_system",
     "background <-> licensing",
-    "background <-> main_window_show",
     "background <-> reveal",
     "background <-> tools",
     "cli <-> menu",

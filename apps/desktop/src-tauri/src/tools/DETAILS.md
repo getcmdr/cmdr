@@ -608,7 +608,7 @@ gate and before the handler, only when `admit` answers Ask, so direct mode never
   frontend mounts, so a call there used to put up a question nothing listened for, and wait until the mount woke it.
 - **With no window (background mode, `../background/`), every tool that needs the frontend refuses with `noWindow`**,
   the same `data.refusal` a question gets: `wait_for_ack` and the round trips (`mcp_round_trip_parsed`,
-  `resource_round_trip`) check `background::is_windowless()` first, so a pane or dialog tool answers at once instead of
+  `resource_round_trip`) check `main_window_visibility::is_windowless()` first, so a pane or dialog tool answers at once instead of
   timing out as `outcome_unknown`. `cmdr://state`'s `window:` line says so up front.
 - **Decision: raw `emit_to` for the two events**, with the specta structs naming the wire and the types. The specta
   helper panics when events aren't mounted, and one of these sends runs in a destructor.

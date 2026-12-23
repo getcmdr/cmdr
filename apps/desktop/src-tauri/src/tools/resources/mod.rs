@@ -267,7 +267,7 @@ async fn resource_round_trip<R: Runtime>(
     mut payload: Value,
 ) -> Result<String, String> {
     // With no window there's no frontend to build the answer.
-    if crate::background::is_windowless() {
+    if crate::main_window_visibility::is_windowless() {
         return Err("Cmdr has no window open".to_string());
     }
     let request_id = uuid::Uuid::new_v4().to_string();

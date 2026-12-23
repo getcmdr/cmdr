@@ -35,6 +35,7 @@ use tauri::{AppHandle, Manager, Runtime, Wry};
 use tauri_specta::Event as _;
 
 use crate::ignore_poison::IgnorePoison;
+use crate::main_window_visibility::{is_windowless, set_windowless, take_windowless};
 use crate::window_events::{CommandRoad, ExecuteCommand};
 
 pub(crate) use window::open_main_window;
@@ -59,9 +60,6 @@ static ENABLED: AtomicBool = AtomicBool::new(false);
 static AGENTS: AtomicBool = AtomicBool::new(false);
 /// Whether the first-close sheet has been shown, as `settings.json` last said.
 static CLOSE_SHEET_SHOWN: AtomicBool = AtomicBool::new(false);
-/// True from the moment a background close starts until a rebuilt main window's frontend says
-/// it's ready: no main window, or one that can't act yet. Tools and pending clicks read it.
-static WINDOWLESS: AtomicBool = AtomicBool::new(false);
 /// How many main windows a background close has sent away.
 static SENT_AWAY: AtomicU32 = AtomicU32::new(0);
 /// The first-close sheet is being asked about (the event went out, no answer yet).
@@ -144,13 +142,6 @@ pub(crate) fn agents_from_settings<R: Runtime>(app: &AppHandle<R>) -> (bool, boo
 /// Whether background mode is on.
 pub(crate) fn is_enabled() -> bool {
     ENABLED.load(Ordering::Acquire)
-}
-
-/// Whether Cmdr runs with no window that can act: none at all, or a rebuilt one whose frontend
-/// isn't ready yet. With background mode off, only a launch `cmdr` woke for an agent sets it
-/// (`launch.rs`).
-pub(crate) fn is_windowless() -> bool {
-    WINDOWLESS.load(Ordering::Acquire)
 }
 
 /// How many main windows a background close has sent away so far, counted as each close starts. A
@@ -287,7 +278,7 @@ fn close_sheet_answered(app: &AppHandle<Wry>, quit: bool) {
 /// always does, and the main window is destroyed off this call's stack (destroying a window
 /// inside its own `CloseRequested` is the reentrancy `child_window_lifecycle` avoids).
 fn go_windowless(app: &AppHandle<Wry>) {
-    WINDOWLESS.store(true, Ordering::Release);
+    set_windowless(true);
     SENT_AWAY.fetch_add(1, Ordering::AcqRel);
     for label in app.webview_windows().into_keys() {
         if crate::child_window_lifecycle::is_child_window(&label) {
@@ -381,7 +372,7 @@ pub(crate) fn when_frontend_ready(app: &AppHandle<Wry>, action: WhenReady) {
 /// The rebuilt main window's frontend is up and listening: tools may act again, and what was
 /// asked meanwhile runs.
 fn main_ready(app: &AppHandle<Wry>) {
-    if !WINDOWLESS.swap(false, Ordering::AcqRel) {
+    if !take_windowless() {
         return;
     }
     log::info!(target: LOG_TARGET, "the main window is back");

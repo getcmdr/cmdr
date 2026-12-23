@@ -102,7 +102,7 @@ fn dispatch(app: &AppHandle<Wry>, request: ShellRequest, arrival: Arrival) {
         }
         ShellRequest::Task { task } => {
             log::info!(target: "shell_open", "Jump list task {task:?}, {arrival:?}");
-            if crate::background::is_windowless() {
+            if crate::main_window_visibility::is_windowless() {
                 // No window hears it: rebuild one, and run the task once it listens.
                 crate::background::when_frontend_ready(app, WhenReady::Command(task.command_id()));
                 return;

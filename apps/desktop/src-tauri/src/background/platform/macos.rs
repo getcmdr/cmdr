@@ -77,7 +77,7 @@ pub(crate) fn on_run_event(app: &AppHandle<Wry>, event: &RunEvent) {
         has_visible_windows: false,
         ..
     } = event
-        && crate::background::is_windowless()
+        && crate::main_window_visibility::is_windowless()
     {
         crate::background::when_frontend_ready(app, crate::background::WhenReady::Show);
     }
