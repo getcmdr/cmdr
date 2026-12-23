@@ -12,13 +12,16 @@ mod unsupported;
 #[cfg(any(target_os = "windows", test))]
 mod virtual_offer;
 
-type StartDrag = fn(tauri::AppHandle, Vec<String>, String, Option<String>) -> Result<(), String>;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    type StartDrag = fn(tauri::AppHandle, Vec<String>, String, Option<String>) -> Result<(), String>;
 
-const _: StartDrag = start_drag;
-const _: fn(String) = prepare_self_drag_overlay;
-const _: fn() = clear_self_drag_overlay;
-const _: fn(String) = set_self_drag_resolved_op;
-const _: fn(&tauri::Webview<tauri::Wry>) = install_drop_target;
+    let _: StartDrag = start_drag;
+    let _: fn(String) = prepare_self_drag_overlay;
+    let _: fn() = clear_self_drag_overlay;
+    let _: fn(String) = set_self_drag_resolved_op;
+    let _: fn(&tauri::Webview<tauri::Wry>) = install_drop_target;
+}
 
 /// Starts a native drag of `paths` with `icon_path` as its image; `source_volume_id` decides
 /// whether the session hands out file URLs or promises the bytes.

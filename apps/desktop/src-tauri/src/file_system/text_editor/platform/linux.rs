@@ -4,6 +4,10 @@
 use super::super::TextEditorList;
 
 /// Nothing listed, nothing chosen.
+#[expect(
+    dead_code,
+    reason = "Linux has no editor choice yet, so no command asks for the list"
+)]
 pub fn list_text_editors(_setting: &str) -> TextEditorList {
     TextEditorList::default()
 }

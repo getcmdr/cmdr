@@ -7,7 +7,10 @@ use super::SystemMemoryInfo;
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn() -> SystemMemoryInfo = system_memory_info;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> SystemMemoryInfo = system_memory_info;
+}
 
 /// This OS's memory breakdown, in non-overlapping categories that sum to the total.
 pub(super) use imp::system_memory_info;

@@ -13,8 +13,11 @@ use super::NotificationPermission;
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn(&AppHandle, &str, &str) -> Result<(), String> = show;
-const _: fn() -> Pin<Box<dyn Future<Output = NotificationPermission> + Send>> = || Box::pin(permission());
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&AppHandle, &str, &str) -> Result<(), String> = show;
+    let _: fn() -> Pin<Box<dyn Future<Output = NotificationPermission> + Send>> = || Box::pin(permission());
+}
 
 /// Shows a notification with this title and body. An `Err` carries the OS's message for the log.
 pub(super) use imp::show;

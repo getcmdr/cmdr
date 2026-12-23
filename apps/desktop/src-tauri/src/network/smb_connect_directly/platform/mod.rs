@@ -12,13 +12,16 @@ mod imp;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod unsupported;
 
-// An `async fn` doesn't coerce to a fn pointer, so this pin names each one's argument and the
-// output its future resolves to.
-const _: fn(&str) = |volume_id| {
-    fn resolves_to<T, F: Future<Output = T>>(_: F) {}
-    resolves_to::<bool, _>(system_has_saved_password(volume_id));
-    resolves_to::<UpgradeResult, _>(connect_directly_with_system_saved_password(volume_id));
-};
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    // An `async fn` doesn't coerce to a fn pointer, so this pin names each one's argument and the
+    // output its future resolves to.
+    let _: fn(&str) = |volume_id| {
+        fn resolves_to<T, F: Future<Output = T>>(_: F) {}
+        resolves_to::<bool, _>(system_has_saved_password(volume_id));
+        resolves_to::<UpgradeResult, _>(connect_directly_with_system_saved_password(volume_id));
+    };
+}
 
 /// Whether the system keychain holds an SMB password another app (Finder) saved for
 /// `volume_id`'s server, read WITHOUT the consent dialog, so the frontend can decide whether to

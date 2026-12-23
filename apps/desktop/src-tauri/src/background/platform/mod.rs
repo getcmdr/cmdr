@@ -21,13 +21,16 @@ pub(crate) struct TrayStyle {
     pub(crate) left_click_opens_window: bool,
 }
 
-const _: fn(&AppHandle<Wry>) = leave_dock;
-const _: fn(&AppHandle<Wry>) = enter_dock;
-const _: fn(&AppHandle<Wry>, &WebviewWindow<Wry>) = prepare_rebuilt_window;
-const _: fn() -> bool = launched_as_login_item;
-const _: fn(&AppHandle<Wry>, &RunEvent) = on_run_event;
-const _: fn() -> TrayStyle = tray_style;
-const _: fn() = forget_parked_reveals;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&AppHandle<Wry>) = leave_dock;
+    let _: fn(&AppHandle<Wry>) = enter_dock;
+    let _: fn(&AppHandle<Wry>, &WebviewWindow<Wry>) = prepare_rebuilt_window;
+    let _: fn() -> bool = launched_as_login_item;
+    let _: fn(&AppHandle<Wry>, &RunEvent) = on_run_event;
+    let _: fn() -> TrayStyle = tray_style;
+    let _: fn() = forget_parked_reveals;
+}
 
 /// Back in the Dock before a rebuilt window appears, so it opens as a regular app's window.
 pub(crate) use imp::enter_dock;

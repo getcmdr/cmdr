@@ -14,11 +14,14 @@ use super::select::{GroupFact, Os};
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn() -> Os = os;
-const _: fn() -> GroupFact = own_group;
-const _: fn() -> bool = secret_service_answers;
-const _: fn(&Path) -> Option<Arc<dyn GrantStore>> = keychain_store;
-const _: fn(&Path) = forget_keychain_item;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> Os = os;
+    let _: fn() -> GroupFact = own_group;
+    let _: fn() -> bool = secret_service_answers;
+    let _: fn(&Path) -> Option<Arc<dyn GrantStore>> = keychain_store;
+    let _: fn(&Path) = forget_keychain_item;
+}
 
 /// This OS.
 pub(super) use imp::os;

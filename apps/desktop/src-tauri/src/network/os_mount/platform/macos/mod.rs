@@ -27,11 +27,6 @@ pub(crate) fn remember_os_sign_in(_server: &str, _username: &str, _password: &st
 /// Nothing was handed over.
 pub(crate) fn forget_os_sign_in(_server: &str) {}
 
-/// Finder's saved item is `system_saved_password`'s to read.
-pub(crate) fn os_saved_account(_server: &str) -> Option<String> {
-    None
-}
-
 /// The helper's process name, for the restart check.
 const SIGN_IN_HELPER: &str = "NetAuthSysAgent";
 

@@ -13,12 +13,15 @@ mod imp;
 #[cfg(unix)]
 mod unix;
 
-const _: fn() -> Option<String> = os_build;
-const _: fn() -> Option<String> = hardware_model;
-const _: fn() -> Option<u32> = cpu_physical;
-const _: fn() -> Option<u32> = cpu_logical;
-const _: fn() -> Option<String> = thermal_state;
-const _: fn(&Path) -> (Option<u64>, Option<u64>) = volume_space;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> Option<String> = os_build;
+    let _: fn() -> Option<String> = hardware_model;
+    let _: fn() -> Option<u32> = cpu_physical;
+    let _: fn() -> Option<u32> = cpu_logical;
+    let _: fn() -> Option<String> = thermal_state;
+    let _: fn(&Path) -> (Option<u64>, Option<u64>) = volume_space;
+}
 
 /// The OS build number, which pins the exact OS more tightly than the product version (macOS:
 /// `25F80`).

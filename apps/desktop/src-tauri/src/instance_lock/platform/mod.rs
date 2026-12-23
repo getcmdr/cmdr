@@ -8,7 +8,10 @@ use std::time::Duration;
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn(&str, &str, Duration) = show_alert;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&str, &str, Duration) = show_alert;
+}
 
 /// Shows `title` and `body` with a single OK and blocks this thread until it's dismissed, it times
 /// out after `timeout`, or the OS has no surface (then it returns at once). ❌ Never pumps the

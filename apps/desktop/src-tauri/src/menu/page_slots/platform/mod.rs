@@ -17,13 +17,16 @@ mod imp;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod no_slots;
 
-const _: fn(&mut PageSlots, Slot, &mut HashSet<String>) -> Vec<Row> = PageSlots::fill;
-const _: fn(PageSlots, &MenuState<tauri::Wry>) = PageSlots::keep::<tauri::Wry>;
-// An `async fn` doesn't coerce to a fn pointer, so this pin names its argument and output.
-const _: fn() = || {
-    fn resolves_to<T, F: Future<Output = T>>(_: F) {}
-    resolves_to::<PageSlots, _>(read(None));
-};
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&mut PageSlots, Slot, &mut HashSet<String>) -> Vec<Row> = PageSlots::fill;
+    let _: fn(PageSlots, &MenuState<tauri::Wry>) = PageSlots::keep::<tauri::Wry>;
+    // An `async fn` doesn't coerce to a fn pointer, so this pin names its argument and output.
+    let _: fn() = || {
+        fn resolves_to<T, F: Future<Output = T>>(_: F) {}
+        resolves_to::<PageSlots, _>(read(None));
+    };
+}
 
 /// What a page menu's slots were filled from: [`read`] answers it before the menu's facts are
 /// stashed, [`PageSlots::fill`] draws each slot it can (nothing for the rest), and

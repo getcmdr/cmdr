@@ -5,7 +5,10 @@ use super::NativeEditSelector;
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn(&tauri::AppHandle<tauri::Wry>, NativeEditSelector) = run::<tauri::Wry>;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&tauri::AppHandle<tauri::Wry>, NativeEditSelector) = run::<tauri::Wry>;
+}
 
 /// Runs `selector` in the focused window's focused field.
 pub(super) use imp::run;

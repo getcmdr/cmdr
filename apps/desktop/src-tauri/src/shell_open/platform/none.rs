@@ -13,6 +13,10 @@ pub(crate) fn hand_off<R: Runtime>(_app: &AppHandle<R>) -> bool {
 
 pub(crate) fn start(_app: &AppHandle<Wry>) {}
 
+#[cfg_attr(
+    target_os = "linux",
+    expect(dead_code, reason = "the reveal drain that calls it is a macOS and Windows command")
+)]
 pub(crate) fn drain_pending_task(_app: &AppHandle<Wry>) {}
 
 pub(crate) fn refresh_jump_list() {}

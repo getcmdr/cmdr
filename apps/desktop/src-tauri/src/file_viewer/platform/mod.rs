@@ -10,7 +10,10 @@ use cmdr_fs::volume::SpaceInfo;
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn(&Path) -> Option<SpaceInfo> = drive_space;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&Path) -> Option<SpaceInfo> = drive_space;
+}
 
 /// The space of the drive holding `dir` (a folder that exists), cheap enough to ask on every
 /// kept copy (`copy_cache.rs`'s budget), `None` when the drive can't be asked.

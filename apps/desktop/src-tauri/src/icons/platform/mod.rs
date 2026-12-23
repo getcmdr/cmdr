@@ -23,16 +23,19 @@ mod icon_threads;
 /// Each path's icon as a data URL (`None` when the OS has none), keyed `path:{path}`.
 pub(super) type PathIcons = Vec<(String, Option<String>)>;
 
-const _: fn(&Path) -> Option<String> = fetch_icon_for_path;
-const _: fn(Vec<String>) -> PathIcons = fetch_path_icons;
-const _: fn(&str, bool) -> Option<String> = icon_for_id;
-const _: fn(&str, bool) -> Option<DynamicImage> = fresh_extension_icon;
-const _: fn(fn() -> bool) -> bool = with_object_pool;
-const _: fn() -> bool = tag_tinting_disabled;
-const _: fn(&Path, &str) -> Option<Vec<u8>> = extended_attribute;
-const _: fn(&str) -> bool = may_read_own_icon;
-const _: fn(&Path) -> bool = draws_own_folder_icon;
-const _: fn(&Path) -> Option<SystemTime> = icon_source_modified;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&Path) -> Option<String> = fetch_icon_for_path;
+    let _: fn(Vec<String>) -> PathIcons = fetch_path_icons;
+    let _: fn(&str, bool) -> Option<String> = icon_for_id;
+    let _: fn(&str, bool) -> Option<DynamicImage> = fresh_extension_icon;
+    let _: fn(fn() -> bool) -> bool = with_object_pool;
+    let _: fn() -> bool = tag_tinting_disabled;
+    let _: fn(&Path, &str) -> Option<Vec<u8>> = extended_attribute;
+    let _: fn(&str) -> bool = may_read_own_icon;
+    let _: fn(&Path) -> bool = draws_own_folder_icon;
+    let _: fn(&Path) -> Option<SystemTime> = icon_source_modified;
+}
 
 /// Whether the folder at native `path` carries a custom icon its OS keeps in a file of its own
 /// that Cmdr may draw as-is (Windows: a `desktop.ini` naming a local icon). False where the OS

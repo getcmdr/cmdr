@@ -9,10 +9,13 @@ use crate::network::keychain::SmbCredentials;
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn(&NetworkHost) -> Vec<String> = candidates;
-const _: fn(&[String]) -> Option<String> = saved_account;
-const _: fn(&[String]) -> Option<SmbCredentials> = saved_password;
-const _: bool = READS_PASSWORD;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&NetworkHost) -> Vec<String> = candidates;
+    let _: fn(&[String]) -> Option<String> = saved_account;
+    let _: fn(&[String]) -> Option<SmbCredentials> = saved_password;
+    let _: bool = READS_PASSWORD;
+}
 
 /// Whether Cmdr can read the password the OS saved (macOS, behind a consent dialog), or only its
 /// account (Windows: Credential Manager keeps the password for its own sign-in).

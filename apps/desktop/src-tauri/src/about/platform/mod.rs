@@ -38,17 +38,20 @@ pub(crate) struct StatExtras {
     pub(crate) mode: Option<u32>,
 }
 
-const _: fn() -> OsCaps = os_caps;
-const _: fn(&str) -> HomeFolders = home_folders;
-const _: fn(&std::fs::Metadata) -> StatExtras = stat_extras;
-const _: fn(&std::path::Path) -> Fact<Download> = download;
-const _: fn(ReadXattr<'_>) -> Fact<Download> = download_record;
-const _: fn(&std::path::Path) -> Fact<Usage> = last_opened;
-const _: fn(&std::path::Path) -> Fact<AppRef> = default_app;
-const _: fn(&std::path::Path, AboutTarget, Option<&str>) -> Fact<Signature> = signature;
-const _: fn() -> Vec<KnownApp> = installed_apps;
-const _: fn(&str) -> Option<KnownApp> = app_with_id;
-const _: fn(&str) -> Result<Vec<String>, UnknownWhy> = receipts;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> OsCaps = os_caps;
+    let _: fn(&str) -> HomeFolders = home_folders;
+    let _: fn(&std::fs::Metadata) -> StatExtras = stat_extras;
+    let _: fn(&std::path::Path) -> Fact<Download> = download;
+    let _: fn(ReadXattr<'_>) -> Fact<Download> = download_record;
+    let _: fn(&std::path::Path) -> Fact<Usage> = last_opened;
+    let _: fn(&std::path::Path) -> Fact<AppRef> = default_app;
+    let _: fn(&std::path::Path, AboutTarget, Option<&str>) -> Fact<Signature> = signature;
+    let _: fn() -> Vec<KnownApp> = installed_apps;
+    let _: fn(&str) -> Option<KnownApp> = app_with_id;
+    let _: fn(&str) -> Result<Vec<String>, UnknownWhy> = receipts;
+}
 
 /// What this OS keeps about any item, for the plan.
 pub(crate) use imp::os_caps;

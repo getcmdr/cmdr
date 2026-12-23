@@ -62,8 +62,11 @@ impl SyncKnowledge {
     }
 }
 
-const _: fn(&Path) -> SyncKnowledge = sync_status_for;
-const _: fn(&Path, &Path) -> Option<String> = provider_name;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&Path) -> SyncKnowledge = sync_status_for;
+    let _: fn(&Path, &Path) -> Option<String> = provider_name;
+}
 
 /// What the OS knows about one native path's cloud state. May block for as long as
 /// the owning provider takes (macOS's XPC), so it runs only on the service's pool.

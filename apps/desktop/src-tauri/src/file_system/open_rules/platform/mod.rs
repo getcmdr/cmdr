@@ -33,11 +33,14 @@ pub(crate) mod always;
 #[cfg(test)]
 mod always_test;
 
-const _: fn(&RuleApp) -> Option<PathBuf> = find_app;
-const _: fn(&Path) -> Option<String> = app_icon;
-const _: fn() -> u64 = apps_generation;
-const _: fn(&[String]) -> Vec<OpenRuleAppChoice> = app_choices;
-const _: fn(&tauri::AppHandle) -> Option<RuleApp> = pick_app;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&RuleApp) -> Option<PathBuf> = find_app;
+    let _: fn(&Path) -> Option<String> = app_icon;
+    let _: fn() -> u64 = apps_generation;
+    let _: fn(&[String]) -> Vec<OpenRuleAppChoice> = app_choices;
+    let _: fn(&tauri::AppHandle) -> Option<RuleApp> = pick_app;
+}
 
 /// Where the rule's app is now, or `None` when it's gone (or this OS offers no rules). Blocking:
 /// a lookup, and a `stat` of a saved path that can hang on a dead mount.

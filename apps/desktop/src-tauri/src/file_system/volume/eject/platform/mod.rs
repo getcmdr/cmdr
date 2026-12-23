@@ -12,11 +12,14 @@ mod imp;
 #[cfg(unix)]
 mod unix;
 
-const _: fn(UnmountVerb) -> &'static str = tool_command;
-const _: fn(UnmountVerb, &str) -> ToolOutcome = run_tool_blocking;
-const _: fn(&str) -> bool = is_ejectable;
-const _: fn(&str) -> bool = is_network_mount;
-const _: bool = SMB_DISCONNECT_UNMOUNTS;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(UnmountVerb) -> &'static str = tool_command;
+    let _: fn(UnmountVerb, &str) -> ToolOutcome = run_tool_blocking;
+    let _: fn(&str) -> bool = is_ejectable;
+    let _: fn(&str) -> bool = is_network_mount;
+    let _: bool = SMB_DISCONNECT_UNMOUNTS;
+}
 
 /// The command `verb` runs, as a log line names it.
 pub(super) use imp::tool_command;

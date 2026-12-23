@@ -16,7 +16,22 @@ mod imp;
 #[cfg(any(target_os = "windows", test))]
 mod msix_appdata;
 
-const _: fn(&cmdr_fs::app_path::AppPath) -> Result<TrashView, cmdr_operations::MutationError> = open_trash_view;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&cmdr_fs::app_path::AppPath) -> Result<TrashView, cmdr_operations::MutationError> = open_trash_view;
+    // An `async fn` doesn't coerce to a fn pointer, so these pins name each one's arguments and the
+    // output its future resolves to.
+    let _: fn() = || {
+        fn resolves_to<T, F: Future<Output = T>>(_: F) {}
+        resolves_to::<Result<(), RevealError>, _>(reveal_in_file_manager(String::new()));
+        resolves_to::<Result<(), GetInfoError>, _>(get_info(String::new()));
+        resolves_to::<Result<EditorOpenReport, OpenInEditorError>, _>(open_in_editor(
+            String::new(),
+            String::new(),
+            false,
+        ));
+    };
+}
 
 /// What [`open_trash_view`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
@@ -64,15 +79,6 @@ pub enum RevealError {
 /// Windows' Recycle Bin, one Shell view of every drive's bin, opens in File Explorer when
 /// `path`'s drive keeps one. [`TrashView::NoView`] on macOS and Linux, with no I/O.
 pub(super) use imp::open_trash_view;
-
-// An `async fn` doesn't coerce to a fn pointer, so these pins name each one's arguments and the
-// output its future resolves to.
-const _: fn() = || {
-    fn resolves_to<T, F: Future<Output = T>>(_: F) {}
-    resolves_to::<Result<(), RevealError>, _>(reveal_in_file_manager(String::new()));
-    resolves_to::<Result<(), GetInfoError>, _>(get_info(String::new()));
-    resolves_to::<Result<EditorOpenReport, OpenInEditorError>, _>(open_in_editor(String::new(), String::new(), false));
-};
 
 /// Shows `path` in the OS's file manager, or says why it didn't.
 pub(super) use imp::reveal_in_file_manager;

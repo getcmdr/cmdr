@@ -13,8 +13,11 @@ mod imp;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod service_name;
 
-const _: fn() -> SystemStore = system_store;
-const _: fn() -> String = item_name;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> SystemStore = system_store;
+    let _: fn() -> String = item_name;
+}
 
 /// This OS's system store, chosen once at first access. ❌ Never a plaintext file: an OS whose
 /// system store is out of reach falls back to an encrypted one (Linux) or to none at all.

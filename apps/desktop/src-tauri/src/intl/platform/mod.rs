@@ -13,12 +13,15 @@ mod imp;
 #[cfg(target_os = "linux")]
 mod locale_env;
 
-const _: fn() -> Option<String> = webview_ui_locale;
-const _: fn() -> String = os_ui_locale;
-const _: fn() -> Option<String> = format_locale;
-const _: fn(Arc<dyn Fn() + Send + Sync>) = observe_locale_signals;
-const _: fn() = forget_system_language_caches;
-const _: fn() -> super::native_strings::NativeOs = native_text_os;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> Option<String> = webview_ui_locale;
+    let _: fn() -> String = os_ui_locale;
+    let _: fn() -> Option<String> = format_locale;
+    let _: fn(Arc<dyn Fn() + Send + Sync>) = observe_locale_signals;
+    let _: fn() = forget_system_language_caches;
+    let _: fn() -> super::native_strings::NativeOs = native_text_os;
+}
 
 /// The tag whose conventions the user formats in (`en-SE`), or `None` when the OS has no usable
 /// answer and the webview's own default should stand. Read fresh on every call.

@@ -12,7 +12,10 @@ use super::aggregate::{ShellProgress, Tone};
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn(ShellProgress) -> ProgressBarState = bar_state;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(ShellProgress) -> ProgressBarState = bar_state;
+}
 
 /// The bar this OS draws for `progress`. Always carries both a status and a
 /// value: tao keeps the previous value when one is missing, so a half-set

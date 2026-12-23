@@ -8,7 +8,10 @@ use std::path::{Path, PathBuf};
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-const _: fn(&Path) -> Vec<(PathBuf, &'static str, char)> = default_seed;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn(&Path) -> Vec<(PathBuf, &'static str, char)> = default_seed;
+}
 
 /// The folders a first launch seeds as favorites, in menu order, each with the name its row
 /// shows and its default picker letter (`../letters.rs`).
