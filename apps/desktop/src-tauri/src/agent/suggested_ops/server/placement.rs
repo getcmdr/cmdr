@@ -87,18 +87,23 @@ impl SavedServers {
             DraftProtocol::Nfs => {
                 let server = cmdr_nfs::NfsServer::new(draft.host.as_deref().unwrap_or_default(), draft.port);
                 let own_row = crate::network::nfs_known_places::server_id(&server);
-                (target_of(draft).ok_or(AddClash::Unkeyable)?, Some(own_row))
+                (
+                    target_of(draft).ok_or(AddClash::Unkeyable)?,
+                    Some(own_row.into_unswept()),
+                )
             }
             _ => (target_of(draft).ok_or(AddClash::Unkeyable)?, None),
         };
         let id = place_id(target.clone()).ok_or(AddClash::Unkeyable)?;
-        if self.place(&id).is_some() {
-            return Err(AddClash::AlreadySaved { server_id: id });
+        if self.place(id.as_str()).is_some() {
+            return Err(AddClash::AlreadySaved {
+                server_id: id.into_unswept(),
+            });
         }
         Ok(PlacedAdd {
             own_row,
             target: Some(target),
-            place_id: Some(id),
+            place_id: Some(id.into_unswept()),
         })
     }
 

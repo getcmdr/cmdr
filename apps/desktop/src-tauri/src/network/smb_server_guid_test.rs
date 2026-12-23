@@ -152,7 +152,7 @@ fn saved_row(address: &str) -> String {
     let row = row(address, "testshare", None);
     let place = known_shares::place_id(&row);
     known_shares::update_known_share(row);
-    place
+    place.into_unswept()
 }
 
 fn proof_of(place: &str) -> GuidProof {

@@ -1,6 +1,8 @@
 //! A mount's identity: which SMB volume it is and where it sits inside its share, read off the
 //! mount itself (`statfs`, `/proc/mounts`, or Windows' drive table), bounded by [`MOUNT_READ_LIMIT`].
 
+use cmdr_fs::volume::VolumeId;
+
 /// What a mount is, as the OS records it: which volume it belongs to, and where
 /// it sits inside that volume's share.
 ///
@@ -11,7 +13,7 @@
 pub(crate) struct MountIdentity {
     /// From `smb_volume_id(server, port, share)`: the SHARE's identity, so a mount
     /// anchored inside a share is the same volume as the share itself.
-    pub(crate) volume_id: String,
+    pub(crate) volume_id: VolumeId,
     /// Where the mount sits inside the share (`SmbVolume`'s `share_root`), empty
     /// for the ordinary mount at the share root.
     pub(crate) share_root: String,
@@ -62,7 +64,7 @@ pub(crate) async fn read_identity_within(
 /// The same id `register_smb_volume` keys the volume by, so a saved share place
 /// (`smb_saved_shares`) and the live mount can't disagree about which volume is
 /// which.
-pub(crate) async fn mounted_volume_id(mount_path: &str) -> Option<String> {
+pub(crate) async fn mounted_volume_id(mount_path: &str) -> Option<VolumeId> {
     match read_identity_within(mount_path, MOUNT_READ_LIMIT, identity_from_statfs).await {
         IdentityRead::Answered(identity) => identity.map(|identity| identity.volume_id),
         IdentityRead::NotResponding => None,

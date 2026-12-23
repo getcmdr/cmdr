@@ -598,7 +598,7 @@ pub async fn disconnect_network_host(host: NetworkHost) -> Vec<String> {
     // In-app-only shares of this host have no mount to unmount: their
     // sessions are dropped the remote-place way.
     for volume_id in &in_app_ids {
-        crate::network::smb_in_app_only::disconnect_volume(volume_id).await;
+        crate::network::smb_in_app_only::disconnect_volume(volume_id.as_str()).await;
     }
     unmounted
 }

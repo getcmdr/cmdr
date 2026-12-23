@@ -33,7 +33,11 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
     use crate::network::smb_server_address::system_keychain_aliases;
     use crate::secrets::system_keychain_smb;
 
-    let MountedShare { mount_path, info } = match claim_mounted_share(volume_id).await {
+    let MountedShare {
+        volume_id,
+        mount_path,
+        info,
+    } = match claim_mounted_share(volume_id).await {
         Ok(share) => share,
         Err(answer) => return answer,
     };
@@ -63,7 +67,7 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
         &mount_path,
         Some(&creds.username),
         Some(&creds.password),
-        volume_id,
+        &volume_id,
     )
     .await;
     match upgraded {

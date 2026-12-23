@@ -2,6 +2,7 @@
 //! open listing, the way the browser demo's panes see a copy land.
 
 use cmdr_fs::app_path;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 
 use cmdr_listing::testing::{TestEngine, TestListing};
@@ -29,7 +30,7 @@ async fn creates_renames_and_deletes_reach_an_open_listing() {
         .volume("mem")
         .path("/docs")
         .insert(&engine, "backend-listings");
-    let volume = InMemoryVolume::new("Mem").with_pane_patches("mem", backend_listings(&engine));
+    let volume = InMemoryVolume::new("Mem").with_pane_patches(test_volume_id("mem"), backend_listings(&engine));
     volume.create_directory(app_path!("/docs")).await.expect("docs");
 
     volume

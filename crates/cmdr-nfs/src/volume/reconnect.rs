@@ -220,7 +220,7 @@ impl NfsVolumeInner {
     /// `/etc/exports` edit) keeps backing off, ❌ never asks a person to sign
     /// in.
     fn redial_failure(&self, err: NfsConnectError) -> VolumeError {
-        let id = || self.volume_id.clone();
+        let id = || self.volume_id.to_string();
         match err {
             NfsConnectError::Cancelled => VolumeError::Cancelled(id().into()),
             NfsConnectError::TimedOut => VolumeError::ConnectionTimeout(id().into()),

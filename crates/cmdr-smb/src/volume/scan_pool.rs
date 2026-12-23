@@ -59,7 +59,7 @@ use super::{SmbConnectionParams, SmbVolume};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{Volume, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{Volume, VolumeError, VolumeId, VolumeReadStream};
 use smb2::client::tree::Tree;
 use smb2::types::SessionId;
 use smb2::{DirectoryReader, SmbClient};
@@ -187,7 +187,7 @@ pub(super) struct ScanPool {
     /// main session refreshes credentials mid-scan (password change), members
     /// failing auth just give up and listings fall back to the main session.
     params: SmbConnectionParams,
-    volume_id: String,
+    volume_id: VolumeId,
     /// The runtime member reconnects spawn onto, taken from the share's host.
     /// ❌ Never `tokio::spawn`: a pool can be opened from a context with no
     /// ambient reactor.
@@ -204,7 +204,7 @@ impl ScanPool {
     pub(super) fn from_slots(
         slots_sessions: Vec<Option<MemberSession>>,
         params: SmbConnectionParams,
-        volume_id: String,
+        volume_id: VolumeId,
         runtime: tokio::runtime::Handle,
     ) -> Arc<Self> {
         let n = slots_sessions.len();
@@ -407,7 +407,11 @@ impl ScanPool {
 /// one of them hangs 30 s and fails. The `Cargo.toml` floor is what keeps this
 /// safe, so don't lower it, and don't reintroduce a delay between logins to
 /// work around a hang that a version bump fixes properly.
-pub(super) async fn open_slots(params: &SmbConnectionParams, n: usize, volume_id: &str) -> Vec<Option<MemberSession>> {
+pub(super) async fn open_slots(
+    params: &SmbConnectionParams,
+    n: usize,
+    volume_id: &VolumeId,
+) -> Vec<Option<MemberSession>> {
     let mut futs = FuturesUnordered::new();
     for i in 0..n {
         let params = params.clone();

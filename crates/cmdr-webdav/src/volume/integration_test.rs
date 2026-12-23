@@ -52,7 +52,7 @@ async fn dial(
     let host = VolumeHost::builder().credentials(Arc::new(credentials)).build();
     connect_webdav_volume(
         "fixture",
-        &format!("webdav-test-{cell}"),
+        &cmdr_fs::testing::test_volume_id(&format!("webdav-test-{cell}")),
         params,
         host,
         CancellationToken::new(),

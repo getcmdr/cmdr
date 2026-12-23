@@ -91,7 +91,7 @@ async fn through_a_proxy() -> Proxied {
         .build();
     let volume = connect_webdav_volume(
         "fixture",
-        &format!("webdav-test-proxied-{}", proxy.port()),
+        &cmdr_fs::testing::test_volume_id(&format!("webdav-test-proxied-{}", proxy.port())),
         params,
         host,
         CancellationToken::new(),

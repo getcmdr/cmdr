@@ -396,6 +396,14 @@ impl VolumeManager {
         Some(self.volumes.read_ignore_poison().get(id)?.volume.clone())
     }
 
+    /// [`Self::get`], with the id the volume is registered under: what a caller holding only
+    /// text registers a successor by, ❌ never by adopting its own text.
+    pub fn registered(&self, id: &str) -> Option<(VolumeId, Arc<dyn Volume>)> {
+        let volumes = self.volumes.read_ignore_poison();
+        let (id, entry) = volumes.get_key_value(id)?;
+        Some((id.clone(), entry.volume.clone()))
+    }
+
     /// Finds a registered volume by a mount path, matching ANY known root of an
     /// entry, not only the active one.
     ///

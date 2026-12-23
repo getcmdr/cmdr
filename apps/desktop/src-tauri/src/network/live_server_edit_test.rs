@@ -132,7 +132,7 @@ impl Volume for DeadSession {
 
 fn place(id: &str, live: &Arc<dyn Volume>, saved_start_folder: Option<&str>) -> ConnectedPlace {
     ConnectedPlace {
-        volume_id: id.to_string(),
+        volume_id: cmdr_fs::testing::test_volume_id(id),
         live: Arc::clone(live),
         app_prefix: PREFIX.to_string(),
         saved_start_folder: saved_start_folder.map(str::to_string),

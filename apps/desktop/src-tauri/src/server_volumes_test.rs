@@ -620,8 +620,8 @@ fn an_s3_path_in_a_saved_bucket_names_the_bucket_place_over_the_account_root() {
     let prefix = "s3://AKIASERVERVOLUMES@s3.eu-west-1.amazonaws.com:443";
 
     let in_bucket = server_volume_for_path(&format!("{prefix}/photos/2025/a.jpg")).expect("a saved place");
-    assert_eq!(Some(in_bucket.id.to_string()), photos.volume_id());
+    assert_eq!(Some(in_bucket.id), photos.volume_id());
     assert_eq!(in_bucket.fs_type.as_deref(), Some("s3"));
     let elsewhere = server_volume_for_path(&format!("{prefix}/backups/a.tar")).expect("the account root");
-    assert_eq!(Some(elsewhere.id.to_string()), root.volume_id());
+    assert_eq!(Some(elsewhere.id), root.volume_id());
 }

@@ -66,8 +66,7 @@ pub(crate) fn install_if_listed(serial: &str, volume: Arc<AdbVolume>) -> Install
     if !state.devices.iter().any(|d| d.serial == serial) {
         return Installed::DeviceGone;
     }
-    let volume_id = cmdr_fs::volume::VolumeId::from_unswept(volume.volume_id());
-    if !get_volume_manager().register_if_absent(&volume_id, Arc::clone(&volume) as Arc<dyn Volume>) {
+    if !get_volume_manager().register_if_absent(volume.volume_id(), Arc::clone(&volume) as Arc<dyn Volume>) {
         return Installed::KeptIncumbent;
     }
     state.volumes.insert(serial.to_string(), volume);
@@ -103,7 +102,7 @@ pub(crate) fn apply_device_list(devices: Vec<AdbDevice>) {
     for (serial, volume) in gone {
         log::info!(target: "volume", "adb device {serial} left; retiring its volume");
         volume.note_device_gone();
-        get_volume_manager().unregister(volume.volume_id());
+        get_volume_manager().unregister(volume.volume_id().as_str());
     }
     notify_devices_changed("adb");
 }
@@ -218,7 +217,7 @@ impl DeviceVolumeProvider for AdbDeviceProvider {
         Box::pin(async move {
             cached_devices()
                 .iter()
-                .any(|d| cmdr_fs::volume::adb_volume_id(&d.serial).into_unswept() == volume_id)
+                .any(|d| cmdr_fs::volume::adb_volume_id(&d.serial).as_str() == volume_id)
         })
     }
 
@@ -246,7 +245,7 @@ impl DeviceVolumeProvider for AdbDeviceProvider {
         Box::pin(async move {
             let serial = cached_devices()
                 .into_iter()
-                .find(|d| cmdr_fs::volume::adb_volume_id(&d.serial).into_unswept() == volume_id)
+                .find(|d| cmdr_fs::volume::adb_volume_id(&d.serial).as_str() == volume_id)
                 .map(|d| d.serial)
                 .ok_or_else(|| format!("no adb device owns volume {volume_id}"))?;
             forget_volume(&serial);

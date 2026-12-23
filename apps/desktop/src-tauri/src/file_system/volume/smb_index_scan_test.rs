@@ -46,7 +46,7 @@ fn guest_port() -> u16 {
 /// which is private to the `smb` module).
 async fn connect_public() -> Arc<dyn Volume> {
     let port = guest_port();
-    let volume_id = smb_volume_id("127.0.0.1", port, "public").into_unswept();
+    let volume_id = smb_volume_id("127.0.0.1", port, "public");
     let params = SmbConnectionParams::new("127.0.0.1", "public", port, None, None);
     let vol = connect_smb_volume(
         "public",

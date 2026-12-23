@@ -376,6 +376,13 @@ impl FakeS3 {
             self.addr,
         );
         let place = super::paths::Place::of(&params).expect("the fake's place has an app root");
-        S3Volume::assemble("fake", "s3-fake", place, params, client, VolumeHost::detached())
+        S3Volume::assemble(
+            "fake",
+            &cmdr_fs::testing::test_volume_id("s3-fake"),
+            place,
+            params,
+            client,
+            VolumeHost::detached(),
+        )
     }
 }

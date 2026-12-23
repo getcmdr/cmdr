@@ -185,7 +185,7 @@ async fn probe_pass() {
         let probed = cmdr_smb::connection::probe_server_guid(host, port, PROBE_TIMEOUT).await;
         match probed.map(ServerGuid::from_negotiated) {
             Ok(Some(guid)) => {
-                let saved = record_probed_guid(&place, &guid);
+                let saved = record_probed_guid(place.as_str(), &guid);
                 log::debug!(
                     target: "smb_server_guid",
                     "{place}: probe read server GUID {} (saved row: {saved})",

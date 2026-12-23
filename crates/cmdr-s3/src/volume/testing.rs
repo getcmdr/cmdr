@@ -150,8 +150,7 @@ pub async fn connect_fixture(service: FixtureService, bucket: Option<&str>) -> S
 /// [`connect_fixture`] through `host`.
 pub async fn connect_fixture_with_host(service: FixtureService, bucket: Option<&str>, host: VolumeHost) -> S3Volume {
     let params = fixture_params(service, bucket);
-    let volume_id =
-        cmdr_fs::volume::s3_volume_id(params.host(), params.port(), FIXTURE_ACCESS_KEY, bucket).into_unswept();
+    let volume_id = cmdr_fs::volume::s3_volume_id(params.host(), params.port(), FIXTURE_ACCESS_KEY, bucket);
     match connect_s3_volume("fixture", &volume_id, params, host, CancellationToken::new()).await {
         Ok(volume) => volume,
         Err(e) => panic!(

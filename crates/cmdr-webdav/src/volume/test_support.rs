@@ -39,7 +39,7 @@ pub(super) fn make_test_volume_with(root: &str, host: VolumeHost) -> WebdavVolum
         ),
         inner: Arc::new_cyclic(|me| WebdavVolumeInner {
             session: HttpSession::new(me, "webdav-test", &host, None, true),
-            volume_id: "webdav-test".to_string(),
+            volume_id: cmdr_fs::testing::test_volume_id("webdav-test"),
             params: std::sync::RwLock::new(params),
             keeps_dates: AtomicBool::new(false),
             last_sign_in: crate::transport::LastSignIn::default(),

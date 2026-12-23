@@ -36,7 +36,7 @@ use std::time::{Duration, Instant};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::VolumeHost;
-use cmdr_fs::volume::{DirectoryChange, ListingWatch, SelfHandle, WatchCoverage};
+use cmdr_fs::volume::{DirectoryChange, ListingWatch, SelfHandle, VolumeId, WatchCoverage};
 use log::{debug, info, warn};
 use smb2::SmbClient;
 use tokio::sync::oneshot;
@@ -209,7 +209,7 @@ impl SmbVolume {
 struct WatchedLink {
     share: SelfHandle<SmbVolumeInner>,
     host: VolumeHost,
-    volume_id: String,
+    volume_id: VolumeId,
     mount_path: Arc<RwLock<PathBuf>>,
     params: Arc<tokio::sync::RwLock<SmbConnectionParams>>,
     label: String,
@@ -233,9 +233,9 @@ impl WatchedLink {
             return;
         };
         let listings = self.host.listings();
-        for path in listings.open_listing_paths(&self.volume_id) {
+        for path in listings.open_listing_paths(self.volume_id.as_str()) {
             if path.starts_with(&root) {
-                listings.directory_changed(&self.volume_id, &path, DirectoryChange::FullRefresh);
+                listings.directory_changed(self.volume_id.as_str(), &path, DirectoryChange::FullRefresh);
             }
         }
     }

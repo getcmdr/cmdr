@@ -121,7 +121,7 @@ pub async fn connect_saved_place(
 pub async fn saved_nfs_place_for_mount(
     mounted_from: cmdr_fs::volume::friendly_error::NfsMountSource,
 ) -> Option<String> {
-    nfs_known_places::saved_place_for_mount(&mounted_from).map(|place| place.volume_id())
+    nfs_known_places::saved_place_for_mount(&mounted_from).map(|place| place.volume_id().into_unswept())
 }
 
 /// Dials a server the user just typed, in add mode.
@@ -524,7 +524,7 @@ pub async fn update_saved_server(server: ServerTarget, editing: Option<String>) 
 #[tauri::command]
 #[specta::specta]
 pub fn saved_server_id(server: ServerTarget) -> Option<String> {
-    target_ids::place_id(server)
+    target_ids::place_id(server).map(cmdr_fs::volume::VolumeId::into_unswept)
 }
 
 /// Names the saved S3 account the listing calls `id`, and moves it to `endpoint`
@@ -689,7 +689,7 @@ pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
                     .rows
                     .iter()
                     .filter(|row| row.is_share())
-                    .map(known_shares::place_id),
+                    .map(|row| known_shares::place_id(row).into_unswept()),
             )
             .collect();
         crate::favorites::store::forget_volume_letters(&gone);

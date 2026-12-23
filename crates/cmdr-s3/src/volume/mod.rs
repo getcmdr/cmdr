@@ -17,11 +17,11 @@ use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::entry::FileEntry;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::settings::BackendName;
 use cmdr_fs::volume::http_session::{HttpBackend, HttpSession};
 use cmdr_fs::volume::remote_paths::RemoteRoot;
+use cmdr_fs::volume::{VolumeError, VolumeId};
 use tokio_util::sync::CancellationToken;
 
 use crate::multipart::MIN_PART_SIZE;
@@ -77,7 +77,7 @@ pub struct S3Volume {
 /// The connection-scoped half.
 struct S3VolumeInner {
     /// The key every piece of durable per-volume state is filed under.
-    volume_id: String,
+    volume_id: VolumeId,
     /// How to reach the place again. Behind a lock for the same reason as
     /// `cmdr-webdav`'s (an edit may move what a redial asks for); read through
     /// `params()`, a snapshot.
@@ -119,7 +119,7 @@ impl S3VolumeInner {
 
 impl S3Volume {
     /// The volume id every listing-cache lookup and connection event uses.
-    pub fn volume_id(&self) -> &str {
+    pub fn volume_id(&self) -> &VolumeId {
         &self.inner.volume_id
     }
 
@@ -260,7 +260,7 @@ pub fn follow_account_move(host: &VolumeHost, from: &S3ConnectionParams, to: &S3
 /// where it stands and leaves ❗ nothing behind: no volume, no secret written.
 pub async fn connect_s3_volume(
     name: &str,
-    volume_id: &str,
+    volume_id: &VolumeId,
     params: S3ConnectionParams,
     host: VolumeHost,
     cancel: CancellationToken,
@@ -316,7 +316,7 @@ async fn build_and_probe(
 impl S3Volume {
     fn assemble(
         name: &str,
-        volume_id: &str,
+        volume_id: &VolumeId,
         place: paths::Place,
         params: S3ConnectionParams,
         client: S3Client,
@@ -329,8 +329,8 @@ impl S3Volume {
             root: place.root,
             app_root: place.app,
             inner: Arc::new_cyclic(|me| S3VolumeInner {
-                session: HttpSession::new(me, volume_id, &host, Some(client), auto_reconnect),
-                volume_id: volume_id.to_string(),
+                session: HttpSession::new(me, volume_id.as_str(), &host, Some(client), auto_reconnect),
+                volume_id: volume_id.clone(),
                 params: std::sync::RwLock::new(params),
                 host,
                 ledger,

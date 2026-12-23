@@ -41,8 +41,7 @@ async fn listed(volume: &S3Volume, path: &AppPath) -> Vec<(String, bool)> {
 
 async fn connect_with(service: FixtureService, bucket: Option<&str>, secret: &str) -> Result<S3Volume, S3ConnectError> {
     let params = fixture_params(service, bucket);
-    let volume_id =
-        cmdr_fs::volume::s3_volume_id(params.host(), params.port(), FIXTURE_ACCESS_KEY, bucket).into_unswept();
+    let volume_id = cmdr_fs::volume::s3_volume_id(params.host(), params.port(), FIXTURE_ACCESS_KEY, bucket);
     connect_s3_volume(
         "fixture",
         &volume_id,
@@ -128,8 +127,7 @@ async fn a_missing_bucket_and_a_missing_secret_are_named(service: FixtureService
     assert_eq!(missing, Some(S3ConnectError::NoSuchBucket), "{}", service.key);
 
     let params = fixture_params(service, None);
-    let volume_id =
-        cmdr_fs::volume::s3_volume_id(params.host(), params.port(), FIXTURE_ACCESS_KEY, None).into_unswept();
+    let volume_id = cmdr_fs::volume::s3_volume_id(params.host(), params.port(), FIXTURE_ACCESS_KEY, None);
     let nothing_stored = connect_s3_volume(
         "fixture",
         &volume_id,

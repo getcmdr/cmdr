@@ -62,10 +62,10 @@ impl HttpBackend for S3VolumeInner {
                 | S3ConnectError::NeedsCredentials,
             ) => Err(DialRefusal::Rejected),
             Err(S3ConnectError::Cancelled) => Err(DialRefusal::Transient(VolumeError::Cancelled(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             ))),
             Err(S3ConnectError::TimedOut) => Err(DialRefusal::Transient(VolumeError::ConnectionTimeout(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             ))),
             Err(
                 S3ConnectError::Unreachable(_)
@@ -78,7 +78,7 @@ impl HttpBackend for S3VolumeInner {
                 | S3ConnectError::CertificateRejected
                 | S3ConnectError::NotAnS3Endpoint,
             ) => Err(DialRefusal::Transient(VolumeError::DeviceDisconnected(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             ))),
         }
     }

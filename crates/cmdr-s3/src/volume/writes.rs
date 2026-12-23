@@ -287,7 +287,7 @@ impl S3Volume {
         let mut reader = PartReader::new(stream);
         let volume_id = self.volume_id().to_string();
         let mut between = || match progress.at(0) {
-            ControlFlow::Break(()) => Err(VolumeError::Cancelled(volume_id.clone().into())),
+            ControlFlow::Break(()) => Err(VolumeError::Cancelled(volume_id.to_string().into())),
             ControlFlow::Continue(()) => Ok(()),
         };
         let bytes = reader

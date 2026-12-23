@@ -32,7 +32,7 @@ use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::mkdir_all::{self, LeadsTo, MakesDirectories};
 use cmdr_fs::volume::patching::{PatchSource, patch_created, patch_deleted, patch_modified, patch_renamed};
 use cmdr_fs::volume::scan_walk::Walking;
-use cmdr_fs::volume::{DirectoryCreation, VolumeError};
+use cmdr_fs::volume::{DirectoryCreation, VolumeError, VolumeId};
 use log::debug;
 use openssh_sftp_client::Error as SftpError;
 use openssh_sftp_client::UnixTimeStamp;
@@ -427,7 +427,7 @@ impl MakesDirectories for SftpVolume {
 /// watcher here, so a patch is the ONLY thing that keeps a pane honest after a
 /// write. The rules: `cmdr_fs::volume::patching`.
 impl PatchSource for SftpVolume {
-    fn patch_volume_id(&self) -> &str {
+    fn patch_volume_id(&self) -> &VolumeId {
         self.volume_id()
     }
 

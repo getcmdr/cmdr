@@ -162,7 +162,7 @@ async fn a_typed_folder_splits_into_the_export_and_a_start_folder() {
     let params = volume.params();
     assert_eq!(params.export(), "/insecure");
     assert_eq!(params.start_folder.as_deref(), Some("/photos/2024 summer"));
-    assert_eq!(volume.volume_id(), fixture_params("/insecure").volume_id());
+    assert_eq!(volume.volume_id(), &fixture_params("/insecure").volume_id());
 }
 
 #[tokio::test]

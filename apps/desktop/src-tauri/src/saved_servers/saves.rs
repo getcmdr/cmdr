@@ -14,6 +14,7 @@ use crate::network::sftp_known_servers::KnownSftpServer;
 use crate::network::sftp_volume_wiring;
 use crate::network::webdav_known_servers::KnownWebdavServer;
 use crate::network::webdav_volume_wiring;
+use cmdr_fs::volume::VolumeId;
 
 /// Saves `server` with no saved entry behind the request: an "Add anyway".
 ///
@@ -55,7 +56,9 @@ pub(crate) async fn save_edit(id: &str, server: ServerTarget) -> SavedServerOutc
         (SavedEntry::Webdav(saved), Entry::Webdav(edit)) => crate::server_move::edit_webdav(saved, edit).await,
         // A place's endpoint is its ACCOUNT's, which only the account's own edit
         // moves (`update_saved_s3_account`), so a place's edit keeps its id.
-        (SavedEntry::S3(_), entry @ Entry::S3 { .. }) if entry.s3_place_id().as_deref() == Some(id) => {
+        (SavedEntry::S3(_), entry @ Entry::S3 { .. })
+            if entry.s3_place_id().as_ref().map(VolumeId::as_str) == Some(id) =>
+        {
             save_entry(entry).await
         }
         // ❗ The host, port, and export are the place itself; the uid, groups, name,
@@ -166,7 +169,7 @@ enum Entry {
 }
 
 impl Entry {
-    fn s3_place_id(&self) -> Option<String> {
+    fn s3_place_id(&self) -> Option<VolumeId> {
         match self {
             Self::S3 { place, .. } => place.volume_id(),
             _ => None,
@@ -175,7 +178,7 @@ impl Entry {
 
     fn nfs_place_id(&self) -> Option<String> {
         match self {
-            Self::Nfs { place, .. } => Some(place.volume_id()),
+            Self::Nfs { place, .. } => Some(place.volume_id().into_unswept()),
             _ => None,
         }
     }

@@ -375,10 +375,10 @@ async fn a_saved_server_reaches_the_state_resource() {
     });
 
     let volumes = snapshot_volumes().await;
-    let id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept();
+    let id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
     let row = volumes
         .iter()
-        .find(|v| v.id == id)
+        .find(|v| v.id == id.as_str())
         .expect("a saved server is a volume the agent can see");
 
     assert_eq!(row.kind, VolumeKind::Sftp, "❌ never `local`: the fs_type names it");

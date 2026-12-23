@@ -281,7 +281,7 @@ async fn main() {
         connect_smb_volume(
             share,
             MountAnchor::at_share_root(MOUNT),
-            &id,
+            &cmdr_fs::testing::test_volume_id(&id),
             params,
             VolumeHost::detached(),
         )

@@ -163,7 +163,7 @@ pub fn get_known_nfs_places() -> Vec<SavedNfsPlace> {
     crate::network::nfs_known_places::all()
         .into_iter()
         .map(|entry| SavedNfsPlace {
-            volume_id: entry.volume_id(),
+            volume_id: entry.volume_id().into_unswept(),
             display_name: crate::network::nfs_known_places::server_name(&entry),
             host: entry.host,
             port: entry.port,

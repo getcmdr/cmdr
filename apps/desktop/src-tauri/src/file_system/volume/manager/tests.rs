@@ -81,6 +81,17 @@ fn test_find_by_root_returns_registered_entry() {
 }
 
 #[test]
+fn a_caller_with_text_gets_the_id_the_volume_is_registered_under() {
+    let manager = VolumeManager::new();
+    manager.register(&test_volume_id("test-id"), Arc::new(InMemoryVolume::new("Test")));
+
+    let (id, volume) = manager.registered("test-id").expect("registered above");
+    assert_eq!(id, test_volume_id("test-id"));
+    assert_eq!(volume.name(), "Test");
+    assert!(manager.registered("nobody").is_none(), "text alone makes no id");
+}
+
+#[test]
 fn test_find_by_root_returns_none_for_unknown_root() {
     let manager = VolumeManager::new();
     manager.register(&test_volume_id("test-id"), Arc::new(InMemoryVolume::new("Test")));

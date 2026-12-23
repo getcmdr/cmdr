@@ -15,12 +15,12 @@ use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic
 use crate::entry::FileEntry;
 use crate::volume::host::listings::ListingHost;
 use crate::volume::scan_walk::Walking;
-use crate::volume::{DirectoryChange, MutationEvent};
+use crate::volume::{DirectoryChange, MutationEvent, VolumeId};
 
 /// What patching a listing needs from a backend.
 pub trait PatchSource: Sync {
     /// The id every cached listing on this volume is filed under.
-    fn patch_volume_id(&self) -> &str;
+    fn patch_volume_id(&self) -> &VolumeId;
 
     /// The listing cache to patch.
     fn patch_listings(&self) -> &dyn ListingHost;
@@ -39,7 +39,7 @@ pub trait PatchSource: Sync {
 /// Patches the listing that held `parent_path`, for one change to a child of it.
 pub async fn patch_mutation(source: &dyn PatchSource, parent_path: &AppPath, mutation: MutationEvent) {
     let listings = source.patch_listings();
-    let volume_id = source.patch_volume_id();
+    let volume_id = source.patch_volume_id().as_str();
     match mutation {
         MutationEvent::Created(ref name) | MutationEvent::Modified(ref name) => {
             // One stat, and a failure is simply no patch: the pane re-lists

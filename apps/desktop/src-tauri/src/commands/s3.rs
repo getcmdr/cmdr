@@ -135,7 +135,7 @@ pub struct SavedS3Place {
 impl SavedS3Place {
     fn of(entry: KnownS3Place) -> Option<Self> {
         Some(Self {
-            volume_id: entry.volume_id()?,
+            volume_id: entry.volume_id()?.into_unswept(),
             display_name: s3_known_places::account_name(&entry),
             provider: entry.provider,
             access_key_id: entry.access_key_id,

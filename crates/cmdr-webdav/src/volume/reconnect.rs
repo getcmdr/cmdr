@@ -68,10 +68,10 @@ impl HttpBackend for WebdavVolumeInner {
             }
             Err(WebdavConnectError::NeedsCredentials) => Err(DialRefusal::NeedsUser),
             Err(WebdavConnectError::Cancelled) => Err(DialRefusal::Transient(VolumeError::Cancelled(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             ))),
             Err(WebdavConnectError::TimedOut) => Err(DialRefusal::Transient(VolumeError::ConnectionTimeout(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             ))),
             Err(WebdavConnectError::Unreachable(what) | WebdavConnectError::Transport(what)) => {
                 Err(DialRefusal::Transient(VolumeError::DeviceDisconnected(what.into())))
@@ -84,7 +84,7 @@ impl HttpBackend for WebdavVolumeInner {
                 | WebdavConnectError::CertificateRejected
                 | WebdavConnectError::NotAWebdavServer,
             ) => Err(DialRefusal::Transient(VolumeError::DeviceDisconnected(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             ))),
         }
     }

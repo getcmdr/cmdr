@@ -601,7 +601,7 @@ async fn connect_target() -> Target {
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(10480);
-            let volume_id = smb_volume_id("127.0.0.1", port, "public").into_unswept();
+            let volume_id = smb_volume_id("127.0.0.1", port, "public");
             let params = SmbConnectionParams::new("127.0.0.1", "public", port, None, None);
             let volume = connect_smb_volume(
                 "public",
@@ -631,7 +631,7 @@ async fn connect_target() -> Target {
             let host = std::env::var("SMB2_TEST_NAS_HOST").unwrap_or_else(|_| "192.168.50.10".to_owned());
             let share = std::env::var("SMB2_TEST_NAS_SHARE").unwrap_or_else(|_| "testshare".to_owned());
             let user = std::env::var("SMB2_TEST_NAS_USER").unwrap_or_else(|_| "test_user_3".to_owned());
-            let volume_id = smb_volume_id(&host, 445, &share).into_unswept();
+            let volume_id = smb_volume_id(&host, 445, &share);
             let params = SmbConnectionParams::new(&host, &share, 445, Some(user.as_str()), Some(password.as_str()));
             let volume = connect_smb_volume(
                 &share,

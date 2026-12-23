@@ -11,6 +11,7 @@
 
 use super::*;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::test_volume_id;
 
 pub(super) use super::MountAnchor;
 pub(super) use super::session::{SessionLease, TransferLease};
@@ -94,7 +95,7 @@ fn make_test_volume_from(
     let share_name = params.share_name.clone();
     let mount_path = cmdr_fs::native_text::os_path(mount_path).to_path_buf();
     let share_root = share_root.to_string();
-    let volume_id = volume_id.to_string();
+    let volume_id = test_volume_id(volume_id);
     let params = Arc::new(tokio::sync::RwLock::new(params));
     let transfer = transfer_session::TransferSession::new(Arc::clone(&params), volume_id.clone(), host.runtime());
     SmbVolume {
@@ -192,7 +193,7 @@ pub(super) async fn request_counts(vol: &SmbVolume) -> (u64, u64) {
 /// count as extra `(1, 5)` frames, up to 20 of them in one window (#638).
 pub(super) async fn make_counting_volume() -> SmbVolume {
     let params = docker_guest_params();
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", params.port, "public").into_unswept();
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", params.port, "public");
     let (client, tree) = build_session(&params, None)
         .await
         .unwrap_or_else(|e| panic!("Couldn't connect to the Docker SMB container. Is it running? ({e:?})"));

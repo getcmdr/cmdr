@@ -324,7 +324,7 @@ impl NfsVolume {
             let moved = match answer {
                 Ok(attrs) => child.as_ref().and_then(|(_, stamp)| *stamp) != Some(stamp_of(&attrs)),
                 Err(NfsError::Status(NfsStat3::Stale)) if level == 0 => {
-                    return Err(VolumeError::DeviceDisconnected(self.inner.volume_id.clone().into()));
+                    return Err(VolumeError::DeviceDisconnected(self.inner.volume_id.to_string().into()));
                 }
                 Err(NfsError::Status(NfsStat3::Stale | NfsStat3::NoEnt)) => true,
                 Err(err) => return Err(map_nfs_error(&err, dir)),
@@ -492,7 +492,7 @@ impl NfsVolume {
     fn root_failure(&self, err: &NfsError, remote: &str) -> VolumeError {
         match err {
             NfsError::Status(NfsStat3::Stale | NfsStat3::BadHandle) => {
-                VolumeError::DeviceDisconnected(self.inner.volume_id.clone().into())
+                VolumeError::DeviceDisconnected(self.inner.volume_id.to_string().into())
             }
             other => map_nfs_error(other, remote),
         }

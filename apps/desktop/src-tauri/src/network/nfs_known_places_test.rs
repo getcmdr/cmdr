@@ -29,8 +29,8 @@ fn every_export_on_one_server_is_its_own_entry() {
     let media = place("exports.test", "/Media");
     remember(public.clone());
     remember(media.clone());
-    assert!(find(&public.volume_id()).is_some());
-    assert!(find(&media.volume_id()).is_some());
+    assert!(find(public.volume_id().as_str()).is_some());
+    assert!(find(media.volume_id().as_str()).is_some());
     assert_ne!(public.volume_id(), media.volume_id());
     assert_eq!(public.server_id(), media.server_id(), "one server, two places");
 }
@@ -48,7 +48,7 @@ fn a_changed_uid_is_the_same_place() {
     assert_eq!(before.volume_id(), after.volume_id());
     remember(before.clone());
     remember(after.clone());
-    let stored = find(&before.volume_id()).expect("still one entry");
+    let stored = find(before.volume_id().as_str()).expect("still one entry");
     assert_eq!((stored.uid, stored.gid), (1026, 1026), "the edit replaced the entry");
     assert_eq!(
         all().iter().filter(|entry| entry.host == "uid.test").count(),
@@ -64,7 +64,7 @@ fn an_export_spelled_two_ways_is_one_entry() {
     remember(typed.clone());
     remember(canonical.clone());
     assert_eq!(typed.volume_id(), canonical.volume_id());
-    let stored = find(&typed.volume_id()).expect("saved");
+    let stored = find(typed.volume_id().as_str()).expect("saved");
     assert_eq!(stored.export, "/volume1/data", "stored canonical");
     assert_eq!(all().iter().filter(|e| e.host == "spelling.test").count(), 1);
 }
@@ -93,13 +93,13 @@ fn a_reconnect_cant_repin_a_place_the_user_unpinned() {
         pinned: true,
         ..public.clone()
     });
-    assert!(set_pinned(&public.volume_id(), false));
+    assert!(set_pinned(public.volume_id().as_str(), false));
     remember(KnownNfsPlace {
         pinned: true,
         auto_reconnect: false,
         ..public.clone()
     });
-    let stored = find(&public.volume_id()).expect("still saved");
+    let stored = find(public.volume_id().as_str()).expect("still saved");
     assert!(!stored.pinned, "the stored pin wins on a replace");
     assert!(!stored.auto_reconnect, "everything else is the new entry");
 }
@@ -135,12 +135,12 @@ fn forgetting_the_last_place_forgets_the_servers_name() {
     remember(public.clone());
     remember(media.clone());
     adopt_typed_name(&public, "Basement");
-    assert!(forget(&public.volume_id()));
-    assert!(find(&media.volume_id()).is_some(), "a sibling stays");
+    assert!(forget(public.volume_id().as_str()));
+    assert!(find(media.volume_id().as_str()).is_some(), "a sibling stays");
     assert_eq!(server_name(&media), "Basement", "the name stays while a place does");
-    assert!(forget(&media.volume_id()));
+    assert!(forget(media.volume_id().as_str()));
     assert_eq!(server_name(&media), "", "the last place takes the name along");
-    assert!(!forget(&media.volume_id()), "nothing left to forget");
+    assert!(!forget(media.volume_id().as_str()), "nothing left to forget");
 }
 
 #[test]

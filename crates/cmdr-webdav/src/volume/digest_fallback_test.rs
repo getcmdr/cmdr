@@ -220,7 +220,14 @@ async fn https_keeps_basic_whatever_is_offered() {
             .credentials(Arc::new(credentials))
             .certificates(Arc::clone(&certificates) as Arc<_>)
             .build();
-        connect_webdav_volume("gate", "webdav-gate", params.clone(), host, CancellationToken::new()).await
+        connect_webdav_volume(
+            "gate",
+            &cmdr_fs::testing::test_volume_id("webdav-gate"),
+            params.clone(),
+            host,
+            CancellationToken::new(),
+        )
+        .await
     };
     let WebdavConnectError::CertificateNeedsApproval(prompt) = refusal(connect().await) else {
         panic!("a self-signed certificate asks first");

@@ -65,7 +65,14 @@ async fn archive_refreshes_for(action: FileNotifyAction, filename: &str) -> Vec<
 /// SHARE-relative, so it carries the anchor.
 async fn refreshes_through(anchor: MountAnchor, action: FileNotifyAction, filename: &str) -> Vec<(String, String)> {
     let (host, listings) = recording_host();
-    process_event_batch(&host, batch(action, filename), VOLUME_ID, &no_live_share(), &anchor).await;
+    process_event_batch(
+        &host,
+        batch(action, filename),
+        &cmdr_fs::testing::test_volume_id(VOLUME_ID),
+        &no_live_share(),
+        &anchor,
+    )
+    .await;
     listings
         .archive_refreshes()
         .into_iter()

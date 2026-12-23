@@ -51,7 +51,7 @@ async fn connected(target: &FixtureTarget, display_name: &str, attempt_id: &str)
     else {
         panic!("a fixture with its password stored must connect");
     };
-    volume_id
+    volume_id.into_unswept()
 }
 
 /// The saved entry for the fixture account.
@@ -400,7 +400,7 @@ async fn webdav_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
     unpinned.pinned = false;
     webdav_known_servers::forget(&unpinned.url, &unpinned.username);
     webdav_known_servers::remember(unpinned);
-    webdav_volume_wiring::disconnect(&volume_id).await;
+    webdav_volume_wiring::disconnect(volume_id.as_str()).await;
 
     let again =
         webdav_volume_wiring::connect_and_register("Fixture server", None, params.clone(), "webdav-pin-2", None).await;
@@ -409,7 +409,7 @@ async fn webdav_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
     };
     assert!(!saved().pinned, "the unpin survives the reconnect");
 
-    webdav_volume_wiring::disconnect(&volume_id).await;
+    webdav_volume_wiring::disconnect(volume_id.as_str()).await;
 }
 
 /// ❗ **A one-shot secret connects and stays out of the store.**
@@ -449,7 +449,7 @@ async fn webdav_integration_a_one_shot_secret_connects_and_leaves_the_store_empt
         "❗ a one-shot secret is never written: that is the whole meaning of the switch"
     );
 
-    webdav_volume_wiring::disconnect(&volume_id).await;
+    webdav_volume_wiring::disconnect(volume_id.as_str()).await;
 }
 
 /// The other half of the switch: `remember: true` writes the secret first, so the
@@ -481,7 +481,7 @@ async fn webdav_integration_a_remembered_secret_is_in_the_store_after_the_dial()
         "the switch means exactly one thing: the secret is in the store"
     );
 
-    webdav_volume_wiring::disconnect(&volume_id).await;
+    webdav_volume_wiring::disconnect(volume_id.as_str()).await;
 }
 
 // ── Editing a connected place ────────────────────────────────────────
@@ -509,7 +509,7 @@ async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same
         panic!("a fixture with its password stored must connect");
     };
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let narrow = manager.get(&volume_id).expect("just registered");
+    let narrow = manager.get(volume_id.as_str()).expect("just registered");
     let client_before = narrow
         .as_any()
         .downcast_ref::<WebdavVolume>()
@@ -522,7 +522,7 @@ async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same
     let outcome = webdav_volume_wiring::save_without_connecting(edited(&target, "/")).await;
 
     assert_eq!(outcome, SavedServerOutcome::Saved);
-    let wide = manager.get(&volume_id).expect("still registered");
+    let wide = manager.get(volume_id.as_str()).expect("still registered");
     let wide_root = format!("{prefix}/");
     assert_eq!(
         wide.root(),
@@ -571,7 +571,7 @@ async fn webdav_integration_widening_a_connected_root_applies_live_over_the_same
         "the rebuilt client serves the wider root"
     );
 
-    webdav_volume_wiring::disconnect(&volume_id).await;
+    webdav_volume_wiring::disconnect(volume_id.as_str()).await;
 }
 
 /// ❗ **A root the server doesn't have is refused over the live client, and

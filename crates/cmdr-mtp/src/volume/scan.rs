@@ -174,7 +174,7 @@ impl MtpVolume {
                     .manager
                     .host()
                     .listings()
-                    .authoritative_listing(&self.volume_id, &group.original_parent);
+                    .authoritative_listing(self.volume_id.as_str(), &group.original_parent);
 
                 // One cold listing per parent, without reporting its siblings.
                 let entries = match cached {

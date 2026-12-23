@@ -41,16 +41,11 @@ impl VolumeId {
     }
 }
 
-/// The edges of #1871's sweep: where an id meets a declaration that still says `String` or
-/// `&str`. A slice that types the declaration deletes the call, and the last slice deletes
-/// this block. ❌ Never a new caller in code that's already typed.
+/// The edge of #1871's sweep: where an id meets a declaration that still says `String`. A
+/// slice that types the declaration deletes the call, and the last slice deletes this block.
+/// ❌ Never a new caller in code that's already typed, and ❌ no way back in: text becomes an
+/// id again only at [`from_wire`](VolumeId::from_wire).
 impl VolumeId {
-    /// A minted id that reached here through a declaration still typed as text.
-    /// [`from_wire`](Self::from_wire) is for text that really was serialized.
-    pub fn from_unswept(id: &str) -> Self {
-        Self(id.to_owned())
-    }
-
     /// The id for a declaration still typed as text.
     pub fn into_unswept(self) -> String {
         self.0

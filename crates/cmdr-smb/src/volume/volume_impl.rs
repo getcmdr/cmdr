@@ -105,7 +105,7 @@ impl Volume for SmbVolume {
         // Serialize transfers that hit the same share over one session.
         // `volume_id` already encodes `server+port+share` (via
         // `smb_volume_id`), exactly the server+share granularity we want.
-        LaneKey::new(self.inner.volume_id.clone())
+        LaneKey::new(self.inner.volume_id.to_string())
     }
 
     fn list_directory<'a>(

@@ -17,7 +17,7 @@ use cmdr_brief_columns::{
     compute_brief_column_text_widths, widths_from_parallel,
 };
 use cmdr_fs::deadline::TimedOut;
-use cmdr_fs::volume::{ResolvedVolume, Volume};
+use cmdr_fs::volume::{ResolvedVolume, Volume, VolumeId};
 use cmdr_listing::host::{ListingVolumes, Unregistered};
 use cmdr_listing::{
     CompareDirectoriesError, CompareDirectoriesMode, DirectorySortMode, ListingId, ListingRequest, Listings, OnNoMatch,
@@ -141,7 +141,7 @@ impl Demo {
                 .with_bandwidth(DEVICE_BYTES_PER_SEC)
                 .with_yielding(DEVICE_SLICE)
                 .with_capacity(capacity)
-                .with_pane_patches(volume_id.clone(), Arc::clone(&panes) as _),
+                .with_pane_patches(VolumeId::from_wire(volume_id.clone()), Arc::clone(&panes) as _),
         );
         // The drive index's stand-in, for the panes, the dialogs, the status bar, and ⌘F.
         let sizes = Arc::new(FolderSizes::new(Arc::clone(&store)));

@@ -19,7 +19,7 @@ use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::settings::BackendName;
 use cmdr_fs::volume::remote_paths::RemoteRoot;
-use cmdr_fs::volume::{ConnectionReporter, VolumeError};
+use cmdr_fs::volume::{ConnectionReporter, VolumeError, VolumeId};
 use tokio_util::sync::CancellationToken;
 
 use crate::auth::{AuthRungUsed, UnattendedReconnect};
@@ -81,7 +81,7 @@ pub struct SftpVolume {
 struct SftpVolumeInner {
     /// From `sftp_volume_id(host, port, username)`, the key every piece of
     /// durable per-volume state is filed under.
-    volume_id: String,
+    volume_id: VolumeId,
     /// How to reach the server, and how to reach it again. Behind a lock
     /// because an edit to a connected place moves the root, key file, and agent
     /// switch the next redial uses (`SftpVolume::set_redial_params`); the
@@ -137,7 +137,7 @@ impl SftpVolumeInner {
 
 impl SftpVolume {
     /// The volume id every listing-cache lookup and connection event uses.
-    pub fn volume_id(&self) -> &str {
+    pub fn volume_id(&self) -> &VolumeId {
         &self.inner.volume_id
     }
 
@@ -222,7 +222,7 @@ impl SftpVolume {
             .read()
             .await
             .clone()
-            .ok_or_else(|| VolumeError::DeviceDisconnected(self.inner.volume_id.clone().into()))
+            .ok_or_else(|| VolumeError::DeviceDisconnected(self.inner.volume_id.to_string().into()))
     }
 
     /// Drops the live session.
@@ -323,7 +323,7 @@ impl SftpVolume {
 /// takes a guard at all.
 pub async fn connect_sftp_volume(
     name: &str,
-    volume_id: &str,
+    volume_id: &VolumeId,
     params: SftpConnectionParams,
     host: VolumeHost,
     cancel: CancellationToken,
@@ -353,11 +353,11 @@ pub async fn connect_sftp_volume(
                 name: name.to_string(),
                 root,
                 inner: Arc::new_cyclic(|me| SftpVolumeInner {
-                    volume_id: volume_id.to_string(),
+                    volume_id: volume_id.clone(),
                     params: std::sync::RwLock::new(params),
                     rung: std::sync::Mutex::new(rung),
                     session: tokio::sync::RwLock::new(Some(Arc::new(connection))),
-                    connection: ConnectionReporter::new(volume_id, &host, ConnectionState::Connected),
+                    connection: ConnectionReporter::new(volume_id.as_str(), &host, ConnectionState::Connected),
                     me: me.clone(),
                     reconnect_lock: tokio::sync::Mutex::new(()),
                     unmounted: AtomicBool::new(false),

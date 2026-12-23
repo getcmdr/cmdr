@@ -128,7 +128,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
             log::warn!(target: "volume", "a saved S3 place's provider no longer makes an endpoint; skipping its row");
             continue;
         };
-        let id = VolumeId::from_unswept(&s3_known_places::place_id(&params));
+        let id = s3_known_places::place_id(&params);
         let root = RemoteRoot::new(
             cmdr_fs::volume::s3_app_root(params.host(), params.port(), params.access_key_id()),
             std::path::Path::new(&params.remote_root()),
@@ -148,7 +148,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
 
     for entry in nfs_known_places::all() {
         let params = entry.params();
-        let id = VolumeId::from_unswept(&params.volume_id());
+        let id = params.volume_id();
         // The export IS the root: an NFS place's paths are export-relative.
         let root = RemoteRoot::new(params.app_root(), std::path::Path::new("/"));
         places.push(ServerPlace {

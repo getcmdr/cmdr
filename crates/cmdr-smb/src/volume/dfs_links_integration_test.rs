@@ -76,7 +76,7 @@ async fn dfs_volume_reaching_the_target_at(target_addr: &str, host: VolumeHost) 
     connect_smb_volume(
         "dfs",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),
-        &cmdr_fs::volume::smb_volume_id("127.0.0.1", DFS_ROOT_PORT, "dfs").into_unswept(),
+        &cmdr_fs::volume::smb_volume_id("127.0.0.1", DFS_ROOT_PORT, "dfs"),
         params,
         host,
     )
@@ -123,7 +123,7 @@ async fn smb_dfs_a_dead_link_target_refuses_the_path_and_leaves_the_share_up() {
     let vol = connect_smb_volume(
         "dfs",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),
-        &cmdr_fs::volume::smb_volume_id("127.0.0.1", DFS_ROOT_PORT, "dfs").into_unswept(),
+        &cmdr_fs::volume::smb_volume_id("127.0.0.1", DFS_ROOT_PORT, "dfs"),
         params,
         VolumeHost::detached(),
     )
@@ -188,7 +188,7 @@ async fn smb_dfs_a_link_to_another_host_hears_nothing_without_consent() {
     let vol = connect_smb_volume(
         "dfs",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),
-        &cmdr_fs::volume::smb_volume_id("localhost", DFS_ROOT_PORT, "dfs").into_unswept(),
+        &cmdr_fs::volume::smb_volume_id("localhost", DFS_ROOT_PORT, "dfs"),
         params,
         VolumeHost::detached(),
     )

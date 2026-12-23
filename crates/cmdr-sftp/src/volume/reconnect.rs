@@ -235,7 +235,7 @@ impl SftpVolumeInner {
         let attended = offered.is_some();
         if self.unmounted.load(Ordering::Relaxed) {
             return Err(Stalled::Transient(VolumeError::DeviceDisconnected(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             )));
         }
         let _guard = self.reconnect_lock.lock().await;
@@ -243,7 +243,7 @@ impl SftpVolumeInner {
         // a winning attempt can land inside it.
         if self.unmounted.load(Ordering::Relaxed) {
             return Err(Stalled::Transient(VolumeError::DeviceDisconnected(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             )));
         }
         if self.session.read().await.is_some() {
@@ -271,7 +271,7 @@ impl SftpVolumeInner {
                 if self.unmounted.load(Ordering::Relaxed) {
                     drop(connection);
                     return Err(Stalled::Transient(VolumeError::DeviceDisconnected(
-                        self.volume_id.clone().into(),
+                        self.volume_id.to_string().into(),
                     )));
                 }
                 // ❗ Installed, given the next generation, and marked
@@ -301,10 +301,10 @@ impl SftpVolumeInner {
             // Reported as a transient loss rather than `unreachable!()` so a
             // future caller that DOES hand one in gets a retry, not a panic.
             Err(SftpConnectError::Cancelled) => Err(Stalled::Transient(VolumeError::Cancelled(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             ))),
             Err(SftpConnectError::TimedOut) => Err(Stalled::Transient(VolumeError::ConnectionTimeout(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             ))),
             Err(SftpConnectError::Unreachable(what) | SftpConnectError::Transport(what)) => {
                 Err(Stalled::Transient(VolumeError::DeviceDisconnected(what.into())))
@@ -413,7 +413,7 @@ impl SftpVolumeInner {
             Stalled::NeedsUser => {
                 self.connection.emit_if_changed(ConnectionState::NeedsCredentials);
                 VolumeError::PermissionDenied {
-                    path: self.volume_id.clone(),
+                    path: self.volume_id.to_string(),
                     raw_os_error: None,
                 }
             }
@@ -430,7 +430,7 @@ impl SftpVolumeInner {
                     self.volume_id
                 );
                 VolumeError::PermissionDenied {
-                    path: self.volume_id.clone(),
+                    path: self.volume_id.to_string(),
                     raw_os_error: None,
                 }
             }

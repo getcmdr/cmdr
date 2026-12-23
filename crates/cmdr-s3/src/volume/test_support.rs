@@ -35,7 +35,7 @@ pub(super) fn make_test_volume_with(bucket: Option<&str>, host: VolumeHost) -> S
         app_root: place.app,
         inner: Arc::new_cyclic(|me| S3VolumeInner {
             session: HttpSession::new(me, "s3-test", &host, None, true),
-            volume_id: "s3-test".to_string(),
+            volume_id: cmdr_fs::testing::test_volume_id("s3-test"),
             params: std::sync::RwLock::new(params),
             ledger: super::upload_ledger::UploadLedger::at(host.state_dir("s3")),
             host,

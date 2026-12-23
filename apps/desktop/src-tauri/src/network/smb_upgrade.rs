@@ -27,6 +27,7 @@ use crate::network::smb_server_address::{
 };
 use crate::volumes::SmbMountInfo;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 #[cfg(test)]
 use crate::network::smb_mount_identity::MountIdentity;
@@ -206,7 +207,7 @@ impl Drop for UpgradePass {
 /// the mount watcher on a remount, "Connect directly", and the per-share switch.
 #[derive(Default)]
 pub(crate) struct AdopterTries {
-    tried: std::collections::HashSet<String>,
+    tried: std::collections::HashSet<VolumeId>,
 }
 
 impl AdopterTries {
@@ -228,8 +229,8 @@ impl AdopterTries {
     }
 }
 
-fn adopter_volume_id(info: &SmbMountInfo) -> String {
-    crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share).into_unswept()
+fn adopter_volume_id(info: &SmbMountInfo) -> VolumeId {
+    crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share)
 }
 
 /// This run's [`AdopterTries`].
@@ -248,10 +249,10 @@ pub(crate) fn shares_to_adopt(
     kernel_smb_mounts: Vec<(String, SmbMountInfo)>,
     served_by_smb_volume: impl Fn(&str) -> bool,
 ) -> Vec<(String, SmbMountInfo)> {
-    let mut picked: Vec<(String, String, SmbMountInfo)> = Vec::new();
+    let mut picked: Vec<(VolumeId, String, SmbMountInfo)> = Vec::new();
     for (mount_path, info) in kernel_smb_mounts {
-        let volume_id = crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share).into_unswept();
-        if served_by_smb_volume(&volume_id) {
+        let volume_id = crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share);
+        if served_by_smb_volume(volume_id.as_str()) {
             continue;
         }
         match picked.iter_mut().find(|(id, _, _)| *id == volume_id) {
@@ -283,7 +284,7 @@ pub(crate) fn shares_to_adopt(
 /// keeps that default legal for any backend. Awaited so the retirement completes
 /// before `register` swaps the new volume in.
 pub(crate) async fn register_replacing_predecessor(
-    volume_id: &str,
+    volume_id: &VolumeId,
     new_volume: std::sync::Arc<dyn crate::file_system::volume::Volume>,
 ) {
     let manager = crate::file_system::volume::manager::get_volume_manager();
@@ -292,22 +293,22 @@ pub(crate) async fn register_replacing_predecessor(
     // only records the new root, so retiring the incumbent here would leave the ID
     // pointing at a volume whose watcher we just stopped: the share stays listed
     // and silently stops seeing its own changes.
-    let refused = manager.would_keep_incumbent(volume_id, new_volume.root());
+    let refused = manager.would_keep_incumbent(volume_id.as_str(), new_volume.root());
     // Carry the mount roots across before anyone is retired. The registry keeps
     // the roots it has for this ID either way, so whichever instance ends up
     // holding it has to know where each of them sits inside the share, or a later
     // promotion has to refuse a root that is perfectly good.
-    carry_mount_roots(manager.get(volume_id).as_deref(), new_volume.as_ref());
-    if !refused && let Some(prev) = manager.get(volume_id) {
+    carry_mount_roots(manager.get(volume_id.as_str()).as_deref(), new_volume.as_ref());
+    if !refused && let Some(prev) = manager.get(volume_id.as_str()) {
         log::debug!("Replacing existing volume at id={volume_id}; retiring the predecessor (session stays up)");
         let _ = tokio::task::spawn_blocking(move || prev.on_superseded()).await;
     }
-    manager.register(&cmdr_fs::volume::VolumeId::from_unswept(volume_id), new_volume);
+    manager.register(volume_id, new_volume);
     // The panes open on this share were read by the backend just replaced, the
     // kernel mount's paths decompose every name, and the direct connection matches
     // names byte-for-byte: re-read them through the new one, in its spelling.
     if !refused {
-        crate::listing_host::listings().respell_on_volume(volume_id);
+        crate::listing_host::listings().respell_on_volume(volume_id.as_str());
     }
 
     // Tell the frontend the volume's connection state changed (os_mount → direct).
@@ -398,15 +399,15 @@ pub(crate) async fn register_smb_volume(
     let share_root = identity.as_ref().map(|i| i.share_root.clone()).unwrap_or_default();
     let volume_id = identity
         .map(|i| i.volume_id)
-        .unwrap_or_else(|| crate::file_system::volume::smb_volume_id(server, port, share).into_unswept());
+        .unwrap_or_else(|| crate::file_system::volume::smb_volume_id(server, port, share));
 
     // Serialize against any other attempt on this same volume, then re-check under
     // the lock. Another path (a manual "Connect directly", the mount-time upgrade,
     // an earlier pass) may have finished the job while we waited on mDNS or on the
     // lock itself. Replacing a healthy direct volume costs a whole session setup
     // and hands every in-flight holder to a superseded instance for no reason.
-    let _upgrade_guard = lock_volume_upgrade(&volume_id).await;
-    if is_already_direct(&volume_id) {
+    let _upgrade_guard = lock_volume_upgrade(volume_id.as_str()).await;
+    if is_already_direct(volume_id.as_str()) {
         log::debug!("{volume_id} is already a direct smb2 connection; skipping the upgrade");
         return;
     }
@@ -433,7 +434,14 @@ pub(crate) async fn register_smb_volume(
             server = LogPrivate::host(&resolved_server),
         );
         let reason = UpgradeFailure::Unreachable;
-        crate::network::os_mount_notice::announce_os_mount_fallback(server, &volume_id, share, reason, None, notice);
+        crate::network::os_mount_notice::announce_os_mount_fallback(
+            server,
+            volume_id.as_str(),
+            share,
+            reason,
+            None,
+            notice,
+        );
         return;
     };
 
@@ -457,7 +465,7 @@ pub(crate) async fn register_smb_volume(
     .await
     {
         Ok(volume) => {
-            crate::network::smb_server_guid::record_session_guid(&volume, &volume_id, share, username).await;
+            crate::network::smb_server_guid::record_session_guid(&volume, volume_id.as_str(), share, username).await;
             // Overwrite-with-retire so SmbVolume always wins over any
             // LocalPosixVolume the watcher may have registered in the race
             // window, and any prior SmbVolume is retired (not torn down) before
@@ -476,10 +484,10 @@ pub(crate) async fn register_smb_volume(
             // scan), resume it — the backend-autonomous recovery that keeps a NAS
             // index from silently going dark after a disconnect/restart. No-op for
             // a never-enabled share.
-            crate::index_host::index().resume_after_reconnect(volume_id.clone());
+            crate::index_host::index().resume_after_reconnect(volume_id.to_string());
         }
         Err(dial) => {
-            let security = record_security_refusal(&volume_id, &dial);
+            let security = record_security_refusal(volume_id.as_str(), &dial);
             let reason = UpgradeFailure::of_dial(&dial, mount);
             // A refusal says the share needs an account, which the notice offers to sign in with.
             let sign_in = CredentialsNeededReason::of_refused_dial(&dial.error, username);
@@ -513,7 +521,7 @@ pub(crate) async fn register_smb_volume(
                     LogPrivate::volume(share)
                 );
             } else if reason == UpgradeFailure::EncryptionRequired
-                && crate::network::smb_mount_gate::refuses(&volume_id).await
+                && crate::network::smb_mount_gate::refuses(volume_id.as_str()).await
             {
                 log::debug!(
                     "Not announcing the kernel-mount fallback for share={:?}: the mount is refused for encryption too",
@@ -521,7 +529,12 @@ pub(crate) async fn register_smb_volume(
                 );
             } else {
                 crate::network::os_mount_notice::announce_os_mount_fallback(
-                    server, &volume_id, share, reason, sign_in, notice,
+                    server,
+                    volume_id.as_str(),
+                    share,
+                    reason,
+                    sign_in,
+                    notice,
                 );
             }
         }
@@ -604,7 +617,7 @@ pub(crate) async fn return_to_os_mount(volume_id: &str) -> bool {
 
     let _upgrade_guard = lock_volume_upgrade(volume_id).await;
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let Some(current) = manager.get(volume_id) else {
+    let Some((volume_id, current)) = manager.registered(volume_id) else {
         return false;
     };
     if current.backend_kind() != BackendKind::Smb {
@@ -618,7 +631,7 @@ pub(crate) async fn return_to_os_mount(volume_id: &str) -> bool {
     let Some(os_mount) = crate::network::smb_mount_gate::os_mount_volume(current.name(), &mount_root) else {
         return false;
     };
-    register_replacing_predecessor(volume_id, os_mount).await;
+    register_replacing_predecessor(&volume_id, os_mount).await;
     log::info!(
         "Handed {volume_id} back to the macOS mount at {}",
         LogPrivate::dir_path(&mount_root)
@@ -637,7 +650,7 @@ pub(crate) async fn try_smb_upgrade(
     mount_path: &str,
     username: Option<&str>,
     password: Option<&str>,
-    volume_id: &str,
+    volume_id: &VolumeId,
 ) -> Result<(), UpgradeError> {
     use cmdr_smb::volume::connect_smb_volume;
     use std::sync::Arc;
@@ -666,8 +679,8 @@ pub(crate) async fn try_smb_upgrade(
     // Same lock and re-check as the auto path: the 1.5 s mDNS wait upstream is
     // enough time for another path to have upgraded this volume already, and if one
     // is mid-attempt we want its answer rather than a second connection racing it.
-    let _upgrade_guard = lock_volume_upgrade(volume_id).await;
-    if is_already_direct(volume_id) {
+    let _upgrade_guard = lock_volume_upgrade(volume_id.as_str()).await;
+    if is_already_direct(volume_id.as_str()) {
         log::debug!("{volume_id} is already a direct smb2 connection; nothing to upgrade");
         return Ok(());
     }
@@ -699,7 +712,7 @@ pub(crate) async fn try_smb_upgrade(
     .await
     {
         Ok(volume) => {
-            crate::network::smb_server_guid::record_session_guid(&volume, volume_id, share, username).await;
+            crate::network::smb_server_guid::record_session_guid(&volume, volume_id.as_str(), share, username).await;
             register_replacing_predecessor(volume_id, Arc::new(volume)).await;
             log::info!(
                 "Registered SmbVolume for {} (id={})",
@@ -718,7 +731,7 @@ pub(crate) async fn try_smb_upgrade(
         Err(dial) => {
             // Its `SecurityRecord` goes unread: the manual path has no fallback notice to quiet,
             // and the caller surfaces the typed `UpgradeError` itself.
-            record_security_refusal(volume_id, &dial);
+            record_security_refusal(volume_id.as_str(), &dial);
             // `info` IS the caller's answered read of the mount, under
             // `MOUNT_READ_LIMIT`: there's no `SmbMountInfo` without one.
             let mount = MountEvidence::Answered;

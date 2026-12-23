@@ -39,7 +39,14 @@ async fn dial_as_typed(address: &str) -> Result<WebdavVolume, WebdavConnectError
         .runtime(tokio::runtime::Handle::current())
         .credentials(Arc::new(credentials))
         .build();
-    connect_webdav_volume("gate", "webdav-gate", params, host, CancellationToken::new()).await
+    connect_webdav_volume(
+        "gate",
+        &cmdr_fs::testing::test_volume_id("webdav-gate"),
+        params,
+        host,
+        CancellationToken::new(),
+    )
+    .await
 }
 
 /// A connected volume, and only what the gate sees from here on.

@@ -312,7 +312,8 @@ impl FakeDav {
             .events(Arc::clone(&events) as Arc<dyn VolumeEventSink>)
             .credentials(credentials)
             .build();
-        let volume = connect_webdav_volume("fake", "webdav-fake", params, host, CancellationToken::new())
+        let id = cmdr_fs::testing::test_volume_id("webdav-fake");
+        let volume = connect_webdav_volume("fake", &id, params, host, CancellationToken::new())
             .await
             .expect("the fake server answers the connect probe");
         volume.set_silence_timings(SHORT);

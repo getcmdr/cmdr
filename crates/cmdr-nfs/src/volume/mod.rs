@@ -16,11 +16,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::settings::BackendName;
 use cmdr_fs::volume::http_session::{HttpBackend, HttpSession};
 use cmdr_fs::volume::remote_paths::RemoteRoot;
+use cmdr_fs::volume::{VolumeError, VolumeId};
 use tokio_util::sync::CancellationToken;
 
 use crate::dial::DialOptions;
@@ -70,7 +70,7 @@ pub struct NfsVolume {
 struct NfsVolumeInner {
     /// The key every piece of durable per-volume state is filed under, minted
     /// from the RESOLVED export (`params.volume_id()`).
-    volume_id: String,
+    volume_id: VolumeId,
     /// How to reach the export again, as the dial resolved it. Behind a lock
     /// because the auto-reconnect switch and the start folder move on the live
     /// volume; the identity never does. Read it through `params()`, a snapshot.
@@ -101,7 +101,7 @@ impl NfsVolumeInner {
 
 impl NfsVolume {
     /// The volume id every listing-cache lookup and connection event uses.
-    pub fn volume_id(&self) -> &str {
+    pub fn volume_id(&self) -> &VolumeId {
         &self.inner.volume_id
     }
 
@@ -177,7 +177,7 @@ impl NfsVolume {
             name: name.to_string(),
             root,
             inner: Arc::new_cyclic(|me| NfsVolumeInner {
-                session: HttpSession::new(me, &volume_id, &host, Some(client), auto_reconnect)
+                session: HttpSession::new(me, volume_id.as_str(), &host, Some(client), auto_reconnect)
                     .with_silence_timings(silence),
                 volume_id,
                 params: std::sync::RwLock::new(params),

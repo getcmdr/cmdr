@@ -59,13 +59,13 @@ async fn smb_integration_a_pane_in_an_accented_folder_survives_the_upgrade_to_a_
     let successor = connect_smb_volume(
         "public",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),
-        &volume_id,
+        &cmdr_fs::testing::test_volume_id(&volume_id),
         docker_guest_params(),
         crate::volume_host::host(),
     )
     .await
     .expect("the direct connection to the Docker SMB container");
-    register_replacing_predecessor(&volume_id, Arc::new(successor)).await;
+    register_replacing_predecessor(&cmdr_fs::testing::test_volume_id(&volume_id), Arc::new(successor)).await;
 
     let respelled = || {
         listing

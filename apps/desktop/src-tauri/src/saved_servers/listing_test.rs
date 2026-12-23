@@ -453,10 +453,13 @@ fn a_saved_servers_id_is_the_listings_own_whatever_the_url_spelling() {
         .id
         .clone();
     assert_eq!(
-        place_id(typed(&format!("http://{host}:8080/dav"))),
+        place_id(typed(&format!("http://{host}:8080/dav"))).map(cmdr_fs::volume::VolumeId::into_unswept),
         Some(listed.clone())
     );
-    assert_eq!(place_id(typed(&format!("http://{host}:8080/dav/"))), Some(listed));
+    assert_eq!(
+        place_id(typed(&format!("http://{host}:8080/dav/"))).map(cmdr_fs::volume::VolumeId::into_unswept),
+        Some(listed)
+    );
     assert_eq!(place_id(typed("not a url")), None);
 }
 

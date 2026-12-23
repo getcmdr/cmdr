@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::volume::remote_paths::RemoteRoot;
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::{Volume, VolumeError, VolumeId};
 
 use super::saved_server_fields::SavedServerOutcome;
 use crate::file_system::volume::manager::{RootReplacement, VolumeManager};
@@ -28,7 +28,7 @@ pub const CHECK_BUDGET: Duration = Duration::from_secs(5);
 /// A saved place as it is registered right now.
 pub struct ConnectedPlace {
     /// The id it's registered under, which an edit never changes.
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// The instance serving it.
     pub live: Arc<dyn Volume>,
     /// The prefix every app path on it carries, from `cmdr_fs::volume::ids`.
@@ -51,7 +51,7 @@ pub struct PlaceEdit<'a> {
 /// An edit the live session accepted: what to install once the store holds it.
 #[must_use]
 pub struct AcceptedEdit {
-    volume_id: String,
+    volume_id: VolumeId,
     /// The instance the check asked, and the only one the install replaces.
     checked: Arc<dyn Volume>,
     /// The instance to swap in, when the label or the root moved.
@@ -112,7 +112,7 @@ pub async fn check(
     }
 
     let root_changed = (root_moved || landing_moved).then(|| VolumeRootChanged {
-        volume_id: place.volume_id.clone(),
+        volume_id: place.volume_id.to_string(),
         old_root: old_root.wire().into_owned(),
         new_root: new_root.app_root().wire().into_owned(),
         old_landing: old_landing.wire().into_owned(),
@@ -166,7 +166,7 @@ impl AcceptedEdit {
     /// in through the registry's non-retiring replace, then tells the panes.
     pub fn install(self, manager: &VolumeManager) {
         if let Some(successor) = self.successor {
-            match manager.replace_root_in_place(&self.volume_id, &self.checked, successor) {
+            match manager.replace_root_in_place(self.volume_id.as_str(), &self.checked, successor) {
                 RootReplacement::Replaced { .. } => volume_broadcast::emit_volumes_changed(),
                 // The place disconnected between the check and now. The store holds
                 // the edit and the next connect dials it, so there's no live root to

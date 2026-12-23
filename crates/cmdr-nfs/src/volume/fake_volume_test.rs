@@ -442,7 +442,7 @@ async fn a_typed_path_under_the_export_resolves_to_the_export_and_a_start_folder
     let params = volume.params();
     assert_eq!(params.export(), FAKE_EXPORT);
     assert_eq!(params.start_folder.as_deref(), Some("/photos/2024"));
-    assert_eq!(volume.volume_id(), params.volume_id());
+    assert_eq!(volume.volume_id(), &params.volume_id());
     assert_eq!(volume.root().wire(), format!("{}/", params.app_root()));
     assert_eq!(volume.sign_in_prompt(), SignInShape::Nothing);
 }

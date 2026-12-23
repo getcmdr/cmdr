@@ -45,7 +45,14 @@ async fn run(events: Vec<(FileNotifyAction, &str)>, delay_for: fn(&str) -> Durat
     };
 
     let started = tokio::time::Instant::now();
-    process_event_batch_with(&host, batch, VOLUME_ID, &MountAnchor::at_share_root(MOUNT), stat).await;
+    process_event_batch_with(
+        &host,
+        batch,
+        &cmdr_fs::testing::test_volume_id(VOLUME_ID),
+        &MountAnchor::at_share_root(MOUNT),
+        stat,
+    )
+    .await;
     let took = started.elapsed();
 
     let heard = listings

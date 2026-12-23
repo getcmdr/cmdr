@@ -148,7 +148,10 @@ async fn an_encoded_object_reads_back_as_its_stored_bytes() {
     );
 
     let get = S3Request::new(Method::GET, "http", &host, "/b/page.html".into());
-    let mut opened = client.open(get, "volume", "/b/page.html").await.unwrap();
+    let mut opened = client
+        .open(get, &cmdr_fs::testing::test_volume_id("volume"), "/b/page.html")
+        .await
+        .unwrap();
     let mut streamed = Vec::new();
     while let Some(piece) = opened.chunk().await {
         streamed.extend(piece.unwrap());

@@ -27,7 +27,7 @@ async fn volume_through(proxy: &FrameProxy) -> SmbVolume {
     connect_smb_volume(
         "public",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),
-        &cmdr_fs::volume::smb_volume_id("127.0.0.1", proxy.port(), "public").into_unswept(),
+        &cmdr_fs::volume::smb_volume_id("127.0.0.1", proxy.port(), "public"),
         SmbConnectionParams::new("127.0.0.1", "public", proxy.port(), None, None),
         VolumeHost::detached(),
     )

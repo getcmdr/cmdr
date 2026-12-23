@@ -30,7 +30,7 @@ use std::time::{Duration, SystemTime};
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{ServerCopyProgress, StreamWritten, Volume, VolumeError, WriteMode};
+use cmdr_fs::volume::{ServerCopyProgress, StreamWritten, Volume, VolumeError, VolumeId, WriteMode};
 use futures_util::StreamExt;
 use futures_util::stream::FuturesUnordered;
 use log::{debug, warn};
@@ -166,7 +166,7 @@ struct PartCopy {
     /// The source's path, what a `SourceChanged` names.
     source_remote: String,
     remote: String,
-    volume_id: String,
+    volume_id: VolumeId,
     /// Set when the server says the upload is gone (`NoSuchUpload`).
     gone: Arc<AtomicBool>,
     /// A back-off before sending, for a part sent again.
@@ -701,7 +701,7 @@ impl S3Volume {
             source_etag: from.object.etag.clone(),
             source_remote: from.remote.to_string(),
             remote: target.remote.to_string(),
-            volume_id: self.volume_id().to_string(),
+            volume_id: self.volume_id().clone(),
             gone: Arc::clone(gone),
             delay,
         };
@@ -770,7 +770,7 @@ fn settle_part(
     part: &impl Fn(u32, u32, Option<Duration>) -> PartCopy,
     total: u64,
     progress: &dyn ServerCopyProgress,
-    volume_id: &str,
+    volume_id: &VolumeId,
 ) -> Result<(), VolumeError> {
     match finished {
         Ok((landed, length)) => {

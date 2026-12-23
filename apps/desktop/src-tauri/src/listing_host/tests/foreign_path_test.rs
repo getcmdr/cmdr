@@ -63,7 +63,11 @@ impl Volume for SwappedMidListing {
         Box::pin(async move {
             let successor = self.successor.lock().expect("test lock").take();
             if let Some(successor) = successor {
-                crate::network::smb_upgrade::register_replacing_predecessor(&self.volume_id, successor).await;
+                crate::network::smb_upgrade::register_replacing_predecessor(
+                    &cmdr_fs::testing::test_volume_id(&self.volume_id),
+                    successor,
+                )
+                .await;
             }
             self.kernel.list_directory(path, on_progress).await
         })

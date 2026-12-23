@@ -16,7 +16,7 @@ use std::time::SystemTime;
 use bytes::Bytes;
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::pluralize::pluralize_grouped;
-use cmdr_fs::volume::{HttpEntityVersion, SourceVersion, StreamLength, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{HttpEntityVersion, SourceVersion, StreamLength, VolumeError, VolumeId, VolumeReadStream};
 use futures_util::Stream;
 use futures_util::StreamExt;
 use reqwest::header::{CONTENT_RANGE, ETAG, LAST_MODIFIED, RANGE};
@@ -45,7 +45,7 @@ pub(super) struct WebdavReadStream {
     read: u64,
     /// Bytes still to discard, for a 200 answer to a ranged request.
     skip: u64,
-    volume_id: String,
+    volume_id: VolumeId,
     path: String,
     /// The client's silence watch: every chunk is the server being there.
     liveness: Arc<Liveness>,
@@ -198,7 +198,7 @@ impl WebdavVolume {
             offset,
             read: 0,
             skip,
-            volume_id: self.volume_id().to_string(),
+            volume_id: self.volume_id().clone(),
             path: remote,
             liveness: Arc::clone(client.liveness()),
         })
@@ -246,7 +246,7 @@ impl WebdavVolume {
             size_hint: None,
             offset,
             read: 0,
-            volume_id: self.volume_id().to_string(),
+            volume_id: self.volume_id().clone(),
             path: remote,
             body: Box::pin(response.bytes_stream()),
             liveness: Arc::clone(client.liveness()),

@@ -667,15 +667,15 @@ impl Drop for UndialedPhone {
 async fn undialed_phone(serial: &str, tree: FakeTree) -> UndialedPhone {
     crate::adb::volume_wiring::install_device_provider();
     let fake = a_listed_phone(serial, tree).await;
-    let volume_id = cmdr_fs::volume::adb_volume_id(serial).into_unswept();
+    let volume_id = cmdr_fs::volume::adb_volume_id(serial);
     assert!(
-        get_volume_manager().get(&volume_id).is_none(),
+        get_volume_manager().get(volume_id.as_str()).is_none(),
         "precondition: nothing dialed {serial}"
     );
     let sdcard = PathBuf::from(format!("{}/sdcard", cmdr_fs::volume::adb_app_root(serial)));
     UndialedPhone {
         fake,
-        volume_id,
+        volume_id: volume_id.into_unswept(),
         sdcard,
     }
 }

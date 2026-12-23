@@ -31,7 +31,7 @@ use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::mkdir_all::{self, LeadsTo, MakesDirectories};
 use cmdr_fs::volume::patching::{PatchSource, patch_created, patch_deleted, patch_renamed};
 use cmdr_fs::volume::scan_walk::Walking;
-use cmdr_fs::volume::{DirectoryCreation, RenameWork, VolumeError, WriteMode};
+use cmdr_fs::volume::{DirectoryCreation, RenameWork, VolumeError, VolumeId, WriteMode};
 use log::{debug, warn};
 
 use super::errors::map_s3_error;
@@ -444,7 +444,7 @@ impl MakesDirectories for S3Volume {
 /// What the shared listing-cache patcher needs. ❗ There's no watcher here, so
 /// a patch is the ONLY thing that keeps a pane honest after a write.
 impl PatchSource for S3Volume {
-    fn patch_volume_id(&self) -> &str {
+    fn patch_volume_id(&self) -> &VolumeId {
         self.volume_id()
     }
 

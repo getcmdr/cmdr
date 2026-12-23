@@ -64,7 +64,7 @@ pub async fn make_docker_volume() -> SmbVolume {
 pub async fn make_docker_volume_with_host(host: VolumeHost) -> SmbVolume {
     let params = docker_guest_params();
     let port = params.port;
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public").into_unswept();
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public");
     connect_smb_volume(
         "public",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),
@@ -83,7 +83,7 @@ pub async fn make_docker_volume_with_host(host: VolumeHost) -> SmbVolume {
 /// The volume id names `port`, so it never collides with a direct connection's.
 pub async fn make_docker_volume_through(port: u16, host: VolumeHost) -> SmbVolume {
     let params = SmbConnectionParams::new("127.0.0.1", "public", port, None, None);
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public").into_unswept();
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public");
     connect_smb_volume(
         "public",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),
@@ -105,7 +105,7 @@ pub async fn make_docker_volume_through(port: u16, host: VolumeHost) -> SmbVolum
 pub async fn make_docker_volume_anchored(share_root: &str, mount_root: &str) -> SmbVolume {
     let params = docker_guest_params();
     let port = params.port;
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public").into_unswept();
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public");
     connect_smb_volume(
         "public",
         MountAnchor::new(mount_root, share_root),
@@ -140,7 +140,7 @@ pub async fn make_docker_share_volume(share: &str) -> SmbVolume {
 pub async fn make_docker_share_volume_with_host(share: &str, host: VolumeHost) -> SmbVolume {
     let port = many_shares_port();
     let params = SmbConnectionParams::new("127.0.0.1", share, port, None, None);
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, share).into_unswept();
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, share);
     connect_smb_volume(
         share,
         MountAnchor::at_share_root(format!("{TEST_MOUNT_ROOT}-{share}")),

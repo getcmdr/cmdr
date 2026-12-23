@@ -168,7 +168,7 @@ async fn a_walk_over_a_directory_reports_nothing_however_many_entries_it_holds()
         changes
             .iter()
             .skip(1)
-            .all(|(id, path, _)| *id == volume.volume_id && Some(&*path.wire()) == parent_url.to_str()),
+            .all(|(id, path, _)| *id == volume.volume_id.as_str() && Some(&*path.wire()) == parent_url.to_str()),
         "every change inside the walked directory names it by its canonical URL: {:?}",
         changes.iter().map(|(id, path, _)| (id, path)).collect::<Vec<_>>()
     );
@@ -261,11 +261,15 @@ async fn a_mutation_event_names_a_child_by_its_listed_row_text() {
 
     let before = listings.change_count();
     volume
-        .notify_mutation(&volume.volume_id, dir, MutationEvent::Created(listed.to_string()))
+        .notify_mutation(
+            volume.volume_id.as_str(),
+            dir,
+            MutationEvent::Created(listed.to_string()),
+        )
         .await;
     volume
         .notify_mutation(
-            &volume.volume_id,
+            volume.volume_id.as_str(),
             dir,
             MutationEvent::Renamed {
                 from: "dir-old".to_string(),

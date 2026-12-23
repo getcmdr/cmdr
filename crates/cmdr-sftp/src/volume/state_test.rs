@@ -54,7 +54,7 @@ fn a_transition_names_the_volume_it_is_about() {
 
     let transitions = events.transitions();
     assert_eq!(transitions.len(), 1);
-    assert_eq!(transitions[0].0, volume.volume_id());
+    assert_eq!(transitions[0].0, volume.volume_id().as_str());
     assert_eq!(transitions[0].1, VolumeConnection::NeedsCredentials);
 }
 

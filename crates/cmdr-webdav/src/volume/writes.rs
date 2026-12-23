@@ -49,7 +49,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{CarriedMetadata, ClassOutcome, MetadataClasses, MetadataReport};
 use cmdr_fs::pluralize::pluralize_grouped;
 use cmdr_fs::staging::temp_sibling_name;
-use cmdr_fs::volume::{ScanStop, StreamLength, StreamWritten, VolumeError, VolumeReadStream, WriteMode};
+use cmdr_fs::volume::{ScanStop, StreamLength, StreamWritten, VolumeError, VolumeId, VolumeReadStream, WriteMode};
 use log::debug;
 use reqwest::Method;
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE};
@@ -307,7 +307,7 @@ impl PutFailure {
     /// Answering at once would have the retry start its new `PUT` straight
     /// into the pause, for the server to cut off again. A cancel while waiting
     /// is `Cancelled`, like any other.
-    pub(super) async fn settle(self, target: &str, volume_id: &str) -> VolumeError {
+    pub(super) async fn settle(self, target: &str, volume_id: &VolumeId) -> VolumeError {
         match self {
             Self::Refused(error) => error,
             Self::CutByPause(pause) => {

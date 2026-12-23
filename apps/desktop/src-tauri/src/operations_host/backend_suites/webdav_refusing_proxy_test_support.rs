@@ -266,7 +266,7 @@ pub(super) async fn through_a_refusing_proxy(refusal: Refusal) -> (RefusingProxy
         .build();
     let volume = connect_webdav_volume(
         "fixture",
-        &format!("webdav-test-refusing-{}", proxy.port),
+        &cmdr_fs::testing::test_volume_id(&format!("webdav-test-refusing-{}", proxy.port)),
         params,
         host,
         CancellationToken::new(),

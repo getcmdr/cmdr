@@ -5,6 +5,7 @@ use super::wire::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol, Ser
 use super::{ServerConnectOutcome, outcome_from_nfs};
 use crate::network::nfs_known_places::{self, KnownNfsPlace};
 use crate::network::nfs_volume_wiring;
+use cmdr_fs::volume::VolumeId;
 
 /// Every saved NFS place, grouped under its SERVER: one [`SavedServer`] per host
 /// plus port, its places the saved exports, each with its own id, pin, and
@@ -19,7 +20,7 @@ use crate::network::nfs_volume_wiring;
 /// and each export reads as its own path (`nfs_known_places::place_label`).
 pub(super) fn nfs_servers(
     manager: &crate::file_system::volume::manager::VolumeManager,
-    app_roots: &std::collections::HashMap<String, String>,
+    app_roots: &std::collections::HashMap<VolumeId, String>,
 ) -> Vec<SavedServer> {
     let mut servers: Vec<SavedServer> = Vec::new();
     for entry in nfs_known_places::all() {
@@ -30,8 +31,8 @@ pub(super) fn nfs_servers(
         };
         let server_id = entry.server_id();
         let place = SavedPlace {
-            connected: manager.get(&volume_id).is_some(),
-            volume_id,
+            connected: manager.get(volume_id.as_str()).is_some(),
+            volume_id: volume_id.into_unswept(),
             name: nfs_known_places::place_label(&entry),
             pinned: entry.pinned,
             app_root,
@@ -40,7 +41,7 @@ pub(super) fn nfs_servers(
             username: None,
             auto_reconnect: Some(entry.auto_reconnect),
         };
-        match servers.iter_mut().find(|server| server.id == server_id) {
+        match servers.iter_mut().find(|server| server.id == server_id.as_str()) {
             Some(server) => {
                 server.places.push(place);
                 if server.last_connected_at.as_deref() < Some(entry.last_connected_at.as_str()) {
@@ -48,7 +49,7 @@ pub(super) fn nfs_servers(
                 }
             }
             None => servers.push(SavedServer {
-                id: server_id,
+                id: server_id.into_unswept(),
                 protocol: ServerProtocol::Nfs,
                 display_name: nfs_known_places::server_label(&entry),
                 name_source: ServerNameSource::of_account(&nfs_known_places::server_name(&entry)),

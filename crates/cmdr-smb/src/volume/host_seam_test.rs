@@ -110,7 +110,7 @@ async fn unwatched_docker_volume(host: VolumeHost) -> SmbVolume {
     let (client, tree) = build_session(&params, None)
         .await
         .unwrap_or_else(|e| panic!("no fixture container at 127.0.0.1:{port} ({e:?})"));
-    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public").into_unswept();
+    let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public");
     SmbVolume::new(
         "public",
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),

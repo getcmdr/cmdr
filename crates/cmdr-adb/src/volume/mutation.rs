@@ -6,6 +6,7 @@
 //! created / deleted / renamed shapes: `cmdr_fs::volume::patching`.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::volume::VolumeId;
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::host::listings::ListingHost;
@@ -15,7 +16,7 @@ use cmdr_fs::volume::scan_walk::Walking;
 use super::AdbVolume;
 
 impl PatchSource for AdbVolume {
-    fn patch_volume_id(&self) -> &str {
+    fn patch_volume_id(&self) -> &VolumeId {
         self.volume_id()
     }
 

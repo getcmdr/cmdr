@@ -141,8 +141,7 @@ impl S3Target {
             Self::Live(account) => account,
         };
         let params = self.params(bucket);
-        let volume_id =
-            cmdr_fs::volume::s3_volume_id(params.host(), params.port(), &account.key_id, bucket).into_unswept();
+        let volume_id = cmdr_fs::volume::s3_volume_id(params.host(), params.port(), &account.key_id, bucket);
         let credentials = InMemoryCredentials::new().with_entry(
             &params.credential_service(),
             Some(&account.key_id),

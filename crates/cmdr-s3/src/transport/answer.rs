@@ -5,8 +5,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::liveness::Liveness;
+use cmdr_fs::volume::{VolumeError, VolumeId};
 use http::{HeaderMap, StatusCode};
 
 use super::map_transport_error;
@@ -97,7 +97,7 @@ pub(crate) struct Opened {
     pub(super) response: reqwest::Response,
     /// The client's silence watch: every chunk is the server being there.
     pub(super) liveness: Arc<Liveness>,
-    pub(super) volume_id: String,
+    pub(super) volume_id: VolumeId,
     pub(super) path: String,
 }
 

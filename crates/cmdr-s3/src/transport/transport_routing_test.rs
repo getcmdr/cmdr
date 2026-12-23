@@ -306,7 +306,10 @@ async fn a_streamed_get_follows_the_bucket_too() {
     let aws = FakeAws::start(true).await;
     let client = aws.client(true);
 
-    let mut opened = client.open(get(&client, "far"), "v", "/far/k").await.unwrap();
+    let mut opened = client
+        .open(get(&client, "far"), &cmdr_fs::testing::test_volume_id("v"), "/far/k")
+        .await
+        .unwrap();
 
     assert_eq!(opened.status, StatusCode::OK);
     let mut body = Vec::new();

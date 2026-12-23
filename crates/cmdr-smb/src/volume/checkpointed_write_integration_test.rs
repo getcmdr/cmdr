@@ -507,7 +507,7 @@ async fn checkpoint_cost_volume(host: &str) -> SmbVolume {
             .to_owned()
     });
     let params = SmbConnectionParams::new(host, &share, 445, user.as_deref(), password.as_deref());
-    let volume_id = cmdr_fs::volume::smb_volume_id(host, 445, &share).into_unswept();
+    let volume_id = cmdr_fs::volume::smb_volume_id(host, 445, &share);
     connect_smb_volume(
         &share,
         MountAnchor::at_share_root(TEST_MOUNT_ROOT),

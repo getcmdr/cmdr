@@ -7,8 +7,8 @@
 //! `reqwest::Error`'s typed predicates, or the `rustls::Error` under it.
 
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::tls::{CertificatePrompt, CertificatePromptKind};
+use cmdr_fs::volume::{VolumeError, VolumeId};
 use log::debug;
 use reqwest::{Response, StatusCode};
 
@@ -170,7 +170,7 @@ pub(crate) fn map_bare_status(status: StatusCode, path: &str, attempted: Attempt
 /// A connection that couldn't be made or was cut mid-flight is the volume
 /// being gone, which is what starts the reconnect loop; a timeout is its own
 /// variant so the transfer layer can retry rather than remount.
-pub(crate) fn map_transport_error(err: &reqwest::Error, volume_id: &str, path: &str) -> VolumeError {
+pub(crate) fn map_transport_error(err: &reqwest::Error, volume_id: &VolumeId, path: &str) -> VolumeError {
     if err.is_timeout() {
         return VolumeError::ConnectionTimeout(path.to_string().into());
     }

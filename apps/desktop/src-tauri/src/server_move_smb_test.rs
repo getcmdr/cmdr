@@ -398,11 +398,11 @@ async fn eject_and_save_takes_down_every_old_address_mount_then_moves() {
         vec![
             OldMount::Volume {
                 share: "first".to_string(),
-                volume_id: ids[0].to_string()
+                volume_id: cmdr_fs::testing::test_volume_id(ids[0])
             },
             OldMount::Volume {
                 share: "second".to_string(),
-                volume_id: ids[1].to_string()
+                volume_id: cmdr_fs::testing::test_volume_id(ids[1])
             },
         ]
     );

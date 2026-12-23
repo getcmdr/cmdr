@@ -76,7 +76,7 @@ pub(crate) fn saved() -> SavedServers {
         "AKIAEXAMPLE@s3",
         DraftProtocol::S3,
         vec![(
-            &s3_bucket_id,
+            s3_bucket_id.as_str(),
             ServerDraft {
                 account_id: Some(S3_ACCOUNT.into()),
                 bucket: Some("invoices".into()),
@@ -138,7 +138,7 @@ pub(crate) fn saved() -> SavedServers {
         (SFTP_ID, sftp_id),
         (WEBDAV_ID, webdav_id),
         (NFS_ID, nfs_id),
-        (S3_BUCKET_ID, s3_bucket_id),
+        (S3_BUCKET_ID, s3_bucket_id.into_unswept()),
     ] {
         let place = saved
             .rows

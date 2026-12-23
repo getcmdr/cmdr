@@ -241,7 +241,7 @@ pub(crate) fn smb_secret_scope(
         let row = group
             .rows
             .iter()
-            .find(|row| row.is_share() && crate::network::known_shares::place_id(row) == id)?;
+            .find(|row| row.is_share() && crate::network::known_shares::place_id(row).as_str() == id)?;
         let mut names = group.credential_names(hosts);
         // The name the row itself was filed under, whatever port it spells: a share's
         // own entry has been keyed by it since before rows carried an address.
@@ -395,7 +395,7 @@ fn is_host_of(group: &SmbHostGroup, row: &KnownNetworkShare, hosts: &[NetworkHos
 fn share_place(row: &KnownNetworkShare, manager: &crate::file_system::volume::manager::VolumeManager) -> SavedPlace {
     let volume_id = crate::network::known_shares::place_id(row);
     SavedPlace {
-        connected: manager.get(&volume_id).is_some(),
+        connected: manager.get(volume_id.as_str()).is_some(),
         app_root: row
             .mount_path
             .clone()
@@ -405,7 +405,7 @@ fn share_place(row: &KnownNetworkShare, manager: &crate::file_system::volume::ma
         username: row.username.clone(),
         // A share has no such switch: the kernel mount's own reconnect is macOS's.
         auto_reconnect: None,
-        volume_id,
+        volume_id: volume_id.into_unswept(),
     }
 }
 

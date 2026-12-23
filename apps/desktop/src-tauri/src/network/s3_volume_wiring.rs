@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::volume::VolumeId;
 use cmdr_s3::volume::BucketVersioning;
 use cmdr_s3::{S3ConnectError, S3ConnectionParams, S3Volume, UnattendedReconnect};
 
@@ -26,7 +27,7 @@ pub enum S3Connection {
     /// A live volume, registered under `volume_id`.
     Connected {
         /// The id every listing and tab is filed under.
-        volume_id: String,
+        volume_id: VolumeId,
     },
     /// The server named the keys as wrong (`SignatureDoesNotMatch`,
     /// `InvalidAccessKeyId`).
@@ -76,7 +77,7 @@ pub fn cancel_connect(attempt_id: &str) -> bool {
 
 /// Calls off every connect dialing `place`, for a move that took it to a new
 /// address (`server_move.rs`). Answers how many were running.
-pub fn cancel_dials_to(place: &str) -> usize {
+pub fn cancel_dials_to(place: &VolumeId) -> usize {
     ATTEMPTS.cancel_dials_to(place)
 }
 
@@ -206,7 +207,7 @@ pub async fn save_without_connecting(place: KnownS3Place, display_name: &str) ->
         // validated there first.
         return SavedServerOutcome::Unreachable;
     };
-    on_live_volume(&volume_id, |live| live.set_auto_reconnect(place.auto_reconnect));
+    on_live_volume(volume_id.as_str(), |live| live.set_auto_reconnect(place.auto_reconnect));
     s3_known_places::adopt_typed_name(&place, display_name);
     s3_known_places::remember(place);
     SavedServerOutcome::Saved

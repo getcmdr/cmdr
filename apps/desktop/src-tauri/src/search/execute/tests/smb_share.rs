@@ -77,7 +77,7 @@ struct Share {
 impl Share {
     async fn connect() -> Self {
         let port = smb2::testing::unicode_port();
-        let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public").into_unswept();
+        let volume_id = cmdr_fs::volume::smb_volume_id("127.0.0.1", port, "public");
         let mount_root = format!("{MOUNT_PREFIX}/cmdr-search-{}", test_dir_name());
         let volume = connect_smb_volume(
             "public",
@@ -91,16 +91,13 @@ impl Share {
             panic!("Failed to connect to the unicode SMB container at 127.0.0.1:{port}. Is it running? ({e:?})")
         });
         let volume = Arc::new(volume);
-        get_volume_manager().register(
-            &cmdr_fs::testing::test_volume_id(&volume_id),
-            Arc::clone(&volume) as Arc<dyn Volume>,
-        );
+        get_volume_manager().register(&volume_id, Arc::clone(&volume) as Arc<dyn Volume>);
 
         let top = test_dir_name();
         ensure_clean(&volume, &top).await;
         let share = Self {
             volume,
-            volume_id,
+            volume_id: volume_id.into_unswept(),
             mount_root,
             top,
         };

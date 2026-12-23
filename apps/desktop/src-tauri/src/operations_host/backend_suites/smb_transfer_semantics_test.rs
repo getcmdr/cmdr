@@ -354,13 +354,17 @@ async fn smb_integration_a_running_copy_survives_the_volume_being_replaced() {
     let successor = connect_smb_volume(
         "public",
         MountAnchor::at_share_root("/tmp/smb-test-mount"),
-        &volume_id,
+        &cmdr_fs::testing::test_volume_id(&volume_id),
         docker_guest_params(),
         crate::volume_host::host(),
     )
     .await
     .expect("second connection to the Docker SMB container");
-    crate::network::smb_upgrade::register_replacing_predecessor(&volume_id, Arc::new(successor)).await;
+    crate::network::smb_upgrade::register_replacing_predecessor(
+        &cmdr_fs::testing::test_volume_id(&volume_id),
+        Arc::new(successor),
+    )
+    .await;
 
     assert!(
         in_flight_at_swap < FILE_COUNT,

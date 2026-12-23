@@ -18,11 +18,11 @@ use std::sync::Weak;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::settings::BackendName;
 use cmdr_fs::volume::http_session::{HttpBackend, HttpSession};
 use cmdr_fs::volume::remote_paths::RemoteRoot;
+use cmdr_fs::volume::{VolumeError, VolumeId};
 use reqwest::{RequestBuilder, Response};
 use tokio_util::sync::CancellationToken;
 
@@ -73,7 +73,7 @@ pub struct WebdavVolume {
 /// The connection-scoped half: what every instance of this volume shares.
 struct WebdavVolumeInner {
     /// The key every piece of durable per-volume state is filed under.
-    volume_id: String,
+    volume_id: VolumeId,
     /// How to reach the server, and how to reach it again. Behind a lock
     /// because an edit to a connected place moves the root the next re-probe
     /// asks for (`WebdavVolume::set_redial_root`); the identity never moves.
@@ -117,7 +117,7 @@ impl WebdavVolumeInner {
 
 impl WebdavVolume {
     /// The volume id every listing-cache lookup and connection event uses.
-    pub fn volume_id(&self) -> &str {
+    pub fn volume_id(&self) -> &VolumeId {
         &self.inner.volume_id
     }
 
@@ -279,7 +279,7 @@ impl WebdavVolume {
 /// written.
 pub async fn connect_webdav_volume(
     name: &str,
-    volume_id: &str,
+    volume_id: &VolumeId,
     params: WebdavConnectionParams,
     host: VolumeHost,
     cancel: CancellationToken,
@@ -341,7 +341,7 @@ pub(super) async fn build_and_probe(
 impl WebdavVolume {
     fn assemble(
         name: &str,
-        volume_id: &str,
+        volume_id: &VolumeId,
         params: WebdavConnectionParams,
         (client, last_sign_in, keeps_dates): (WebdavClient, LastSignIn, bool),
         host: VolumeHost,
@@ -355,8 +355,8 @@ impl WebdavVolume {
             name: name.to_string(),
             root,
             inner: Arc::new_cyclic(|me| WebdavVolumeInner {
-                session: HttpSession::new(me, volume_id, &host, Some(client), auto_reconnect),
-                volume_id: volume_id.to_string(),
+                session: HttpSession::new(me, volume_id.as_str(), &host, Some(client), auto_reconnect),
+                volume_id: volume_id.clone(),
                 params: std::sync::RwLock::new(params),
                 keeps_dates: AtomicBool::new(keeps_dates),
                 last_sign_in,

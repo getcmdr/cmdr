@@ -59,7 +59,7 @@ pub fn count_panics() -> PanicCount {
 /// wire answers `DeviceDisconnected`. Its id and app root come from `params`, the
 /// way a dial's would.
 pub fn offline_volume(name: &str, params: SftpConnectionParams, rung: AuthRungUsed, host: VolumeHost) -> SftpVolume {
-    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
+    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
     SftpVolume {
         name: name.to_string(),
         root: RemoteRoot::new(
@@ -73,7 +73,7 @@ pub fn offline_volume(name: &str, params: SftpConnectionParams, rung: AuthRungUs
             session: tokio::sync::RwLock::new(None),
             // A volume with no session behind it is one whose session went away,
             // which is what the reconnect cells are about.
-            connection: cmdr_fs::volume::ConnectionReporter::new(&volume_id, &host, ConnectionState::Connected),
+            connection: cmdr_fs::volume::ConnectionReporter::new(volume_id.as_str(), &host, ConnectionState::Connected),
             me: me.clone(),
             reconnect_lock: tokio::sync::Mutex::new(()),
             unmounted: AtomicBool::new(false),
@@ -258,7 +258,7 @@ pub async fn connect_fixture(host: &VolumeHost, params: SftpConnectionParams) ->
 
 /// The same flow, as a `Result`, for a cell asserting on the refusal.
 pub async fn approve_and_connect(host: &VolumeHost, params: SftpConnectionParams) -> Result<SftpVolume, String> {
-    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
+    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
     let first = connect_sftp_volume(
         "fixture",
         &volume_id,

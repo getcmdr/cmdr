@@ -29,6 +29,7 @@ use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, try_smb_upgrade};
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::deadline::blocking_with_timeout;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use std::time::Duration;
 
 mod platform;
@@ -88,6 +89,8 @@ pub enum UpgradeResult {
 /// The OS mount a direct session would take over from.
 #[derive(Debug)]
 struct MountedShare {
+    /// The id the share is registered under.
+    volume_id: VolumeId,
     mount_path: String,
     info: SmbMountInfo,
 }
@@ -128,7 +131,7 @@ async fn find_mounted_share_within(
     limit: Duration,
     read: impl FnOnce(&str) -> MountRead + Send + 'static,
 ) -> Result<MountedShare, UpgradeResult> {
-    let Some(volume) = get_volume_manager().get(volume_id) else {
+    let Some((volume_id, volume)) = get_volume_manager().registered(volume_id) else {
         return Err(UpgradeResult::VolumeGone);
     };
     if volume.backend_kind() == cmdr_fs::volume::BackendKind::Smb {
@@ -148,7 +151,11 @@ async fn find_mounted_share_within(
         return Err(UpgradeResult::MountNotResponding);
     };
     match mount {
-        MountRead::Smb(info) => Ok(MountedShare { mount_path, info }),
+        MountRead::Smb(info) => Ok(MountedShare {
+            volume_id,
+            mount_path,
+            info,
+        }),
         MountRead::NotSmb => Err(UpgradeResult::NotSmbMount),
         MountRead::Gone => Err(UpgradeResult::VolumeGone),
     }
@@ -196,7 +203,11 @@ fn credentials_needed(
 /// Upgrades `volume_id` with the credentials Cmdr stored for its share, or answers
 /// `CredentialsNeeded` when there are none or the server turns them down.
 pub(crate) async fn connect_directly(volume_id: &str) -> UpgradeResult {
-    let MountedShare { mount_path, info } = match claim_mounted_share(volume_id).await {
+    let MountedShare {
+        volume_id,
+        mount_path,
+        info,
+    } = match claim_mounted_share(volume_id).await {
         Ok(share) => share,
         Err(answer) => return answer,
     };
@@ -229,7 +240,7 @@ pub(crate) async fn connect_directly(volume_id: &str) -> UpgradeResult {
     };
     log::info!("Found Keychain credentials for user={:?}", LogPrivate::user(&username));
 
-    let upgraded = try_smb_upgrade(&info, &mount_path, Some(&username), Some(&password), volume_id).await;
+    let upgraded = try_smb_upgrade(&info, &mount_path, Some(&username), Some(&password), &volume_id).await;
     match upgraded {
         Ok(()) => UpgradeResult::Success,
         Err(UpgradeError::Refused(refusal)) => {
@@ -248,7 +259,11 @@ pub(crate) async fn connect_directly_with_credentials(
     password: Option<String>,
     remember_in_keychain: bool,
 ) -> UpgradeResult {
-    let MountedShare { mount_path, info } = match claim_mounted_share(volume_id).await {
+    let MountedShare {
+        volume_id,
+        mount_path,
+        info,
+    } = match claim_mounted_share(volume_id).await {
         Ok(share) => share,
         Err(answer) => return answer,
     };
@@ -258,7 +273,7 @@ pub(crate) async fn connect_directly_with_credentials(
     let hostname = discovered.hostname.as_deref();
     let display_name = friendly_server_name(&info.server);
 
-    let upgraded = try_smb_upgrade(&info, &mount_path, username.as_deref(), password.as_deref(), volume_id).await;
+    let upgraded = try_smb_upgrade(&info, &mount_path, username.as_deref(), password.as_deref(), &volume_id).await;
     match upgraded {
         Ok(()) => {
             if remember_in_keychain && let (Some(u), Some(p)) = (&username, &password) {
