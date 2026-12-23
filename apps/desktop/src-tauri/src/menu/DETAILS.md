@@ -281,7 +281,7 @@ Exceptions that do NOT use `"execute-command"`. Every context-menu lane among th
   the focused-selection case via the frontend (`pane-commands.ts::toggleTagOnFocusedSelection` →
   `toggle_tags` IPC); no default shortcut.
   - **Applied = every selected path carries the color** (`FileContextInfo.applied_tag_colors`, computed from
-    `tags::applied_colors` at menu-build time); `toggle_color` then removes it (all-have) or adds it (some/none have).
+    `tags::applied_colors` at menu-build time); `toggle_colors` then removes it (all-have) or adds it (some/none have).
     The row's hover caption says which of the two a click does, and nothing else can happen.
   - **The plain items' look is the fallback**: an applied color's circle composites a white check INTO it rather than
     leaning on a gutter checkmark (`tag_icons.rs`, 36 px shown at 18 pt, in the row's light-mode colors with its

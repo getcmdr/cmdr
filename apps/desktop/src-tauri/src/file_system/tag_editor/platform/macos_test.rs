@@ -104,7 +104,7 @@ async fn staged_edits_land_as_one_write_per_file_and_keep_every_other_tag() {
     ])
     .unwrap();
 
-    let mut written = TagWrites::default();
+    let mut written = TagWrites::unrecorded();
     let outcome = edit_tags(disk(), vec![a.clone(), b.clone(), c.clone()], &edits, &mut written)
         .await
         .unwrap();
@@ -126,7 +126,7 @@ async fn adding_a_tag_a_file_has_in_another_spelling_writes_nothing() {
     }])
     .unwrap();
 
-    let mut written = TagWrites::default();
+    let mut written = TagWrites::unrecorded();
     edit_tags(disk(), vec![a.clone()], &edits, &mut written).await.unwrap();
     assert_eq!(xattr::get(native(&a), TAGS_XATTR).unwrap(), before, "bytes untouched");
     assert_eq!(written.changed_count(), 0, "nothing to journal");
@@ -144,7 +144,7 @@ async fn an_undecodable_file_is_skipped_never_overwritten() {
     }])
     .unwrap();
 
-    let mut written = TagWrites::default();
+    let mut written = TagWrites::unrecorded();
     let outcome = edit_tags(disk(), vec![bad.clone()], &edits, &mut written)
         .await
         .unwrap();

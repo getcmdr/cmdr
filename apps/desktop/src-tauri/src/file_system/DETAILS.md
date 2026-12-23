@@ -804,14 +804,14 @@ What a tag is, why reading them is deferred, and how the listing carries them fo
 **Two readers.** `parse_tags_plist` is lenient, for display: a bad plist or a non-array root reads as no tags, and non-string elements are dropped. `tags_io::read_for_merge` is the write path's: `XattrReadMode::Verified`, so a missing file is an error, then `parse_tags_plist_strict`, and a typed `TagReadError` (`Unreadable(VolumeError)` / `Undecodable`) otherwise. Decision/Why: a
 read-modify-write that took "couldn't read" for "untagged" replaced every tag on the file with the one being toggled
 (#541; reachable through write-without-read permission, an ACL, or a value another tool wrote oddly). Every merging
-write (`tags_io::toggle_color`, the MCP `set` and `toggle`) goes through it and SKIPS a file it refuses, listing it
+write (`tags_io::toggle_colors`, the MCP `set` and `toggle`) goes through it and SKIPS a file it refuses, listing it
 in `TagToggleOutcome.skipped`; a skipped file also stays out of the all-have decision. `report_skips` logs each one and
 emits `tags-skipped { count }` to the main window, which raises the `fileExplorer.tags.skipped` warning toast
 (`apps/desktop/src/lib/file-explorer/pane/file-operations/tags-skipped-toast.ts`). Pinned in `tags_write_test.rs` (malformed, non-string element, mode
 `0200`, mixed selection).
 
-`tags_io::toggle_color(volume_id, paths, color)` is the higher-level op behind both triggers: it reads each path's current tags,
-applies Finder's multi-file rule (if EVERY path already carries the color, remove it from all; otherwise add the
+`tags_io::toggle_colors(volume_id, paths, colors)` is the higher-level op behind both triggers: it reads each path's current tags,
+works out every color it was given in memory (so two colors are still one write per file), applies Finder's multi-file rule (if EVERY path already carries the color, remove it from all; otherwise add the
 canonical system tag — `Red\n6`, …, `Gray\n1` — to every path that lacks it), preserves all other tags, skips rewriting
 files already in the target state, and returns the new per-path sets. The `toggle_tags(listing_id, paths, color)` IPC
 command wraps it in the write tier above and feeds the result to `Listings::apply_row_facts` (`RowFacts::Tags`) so the panes refresh
@@ -827,11 +827,13 @@ file is never half-written; a multi-file toggle that fails mid-loop leaves earli
 error (the IPC command logs it rather than surfacing a hard failure — tags are low-stakes and the panes still reflect
 what's on disk).
 
-**Every tag write is undoable from the operation log.** The writers (`write_tags` under `apply_merge`, `clear_tags`,
-`toggle_color`) note each file they changed in a `TagWrites` (`tags_journal.rs`): the raw value it replaced and the one
-it wrote. The caller journals that as ONE `tag` operation once its action ends, with its initiator: the keyboard
-command and the menu circles as `user`, the MCP `tag` tool by caller. A failure partway still journals the files before
-it. ❌ No writer writes a file whose current value it couldn't read: that file is a typed `TagSkip` in the outcome (`TagReadError::Unreadable`), because a write with no before can't be undone. Why bytes, why the empty array stands in for "no attribute", and the undo's recheck:
+**Every tag write is undoable from the operation log, also after a crash in the middle of it.** One action is ONE `tag`
+operation (`TagWrites`, `tags_journal.rs`), with its initiator: the keyboard command and the menu circles as `user`, the
+MCP `tag` tool by caller. Every writer (`apply_merge` under `toggle_colors` and `edit_tags`, and `clear_tags`) works out all
+its writes first and hands them to `tags_io::write_files`, the ONE place that writes tags: it opens the operation with
+the first write, and puts a chunk of up to 256 files in the history, each with the raw value it holds and the one it's
+about to get, before it writes the first of them (`crates/cmdr-operation-log/DETAILS.md` § "A metadata write is recorded
+before it happens"). A failure partway keeps the files before it. ❌ No writer writes a file whose current value it couldn't read: that file is a typed `TagSkip` in the outcome (`TagReadError::Unreadable`), because a write with no before can't be undone. Why bytes, why the empty array stands in for "no attribute", and the undo's recheck:
 `crates/cmdr-operation-log/DETAILS.md` § "A tag write restores the exact prior value".
 
 **Other clients' tags.** The share watcher opts into the metadata bits (`smb2::WatchOptions::metadata`), and a change on a row asks `ListingHost::row_xattrs_may_have_changed`, which `tags_io::refresh_rows` answers by reading those rows again for any pane showing their folder. Apart from `directory_changed` because a re-stat can't see a tag: no new size, and on a QNAP no new date either. A pane on an OS-mounted share hears no such thing: FSEvents on `smbfs` sees only this machine.
@@ -868,7 +870,7 @@ same way in the summary, the apply, the suggestions, and the rename.
 
 ### Finder tags MCP consumer
 
-The MCP `tag` tool wraps `tags::toggle_color` / `set_tags` (and `system_color_name` for canonical names), plus `add` / `remove` through `tags_io::edit_tags` and `rename` through the engine's `start_tag_rename` (the sink is the engine host's own, `operation_sink`; `tools/actions/tags_named.rs`), resolving
+The MCP `tag` tool wraps `tags::toggle_colors` / `set_tags` (and `system_color_name` for canonical names), plus `add` / `remove` through `tags_io::edit_tags` and `rename` through the engine's `start_tag_rename` (the sink is the engine host's own, `operation_sink`; `tools/actions/tags_named.rs`), resolving
 target paths off the pane state and refreshing via `Listings::apply_row_facts` (`RowFacts::Tags`). `set` and `toggle` merge, so they skip
 unreadable files and name them in the tool result; `clear` keeps nothing, so it overwrites a value it can't decode, but it skips a file it can't READ the same way, since a write with no known before couldn't be undone. `cmdr://state` file entries also surface a
 `[tags:…]` marker mirrored from `PaneFileEntry.tags`. See `tools/resources/DETAILS.md`.
@@ -1205,7 +1207,7 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
 
 ## Tag analytics
 
-`toggle_color` reports `tag_toggled` at its single exit, so all three triggers (the seven keyboard commands, the
+`toggle_colors` reports `tag_toggled` at its single exit, so all three triggers (the seven keyboard commands, the
 context-menu circles, and the MCP `tag` tool) are covered without any of them having to remember. The trade is that
 the event can't say WHICH trigger fired; a `surface` parameter would have meant threading one through every caller and
 every test for a question none of them asks yet. ❌ The `color` prop is the Finder palette's canonical name (a closed

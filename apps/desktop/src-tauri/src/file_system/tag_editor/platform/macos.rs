@@ -105,10 +105,10 @@ async fn edit_and_patch(
     paths: Vec<String>,
     edits: &[TagEdit],
 ) -> TagEditReply {
-    let mut written = TagWrites::default();
+    let mut written = TagWrites::by(Initiator::User);
     let edited = crate::file_system::tags_io::edit_tags(volume_id, paths, edits, &mut written).await;
     let changed = count_u32(written.changed_count());
-    let operation_id = written.journal_off_thread(Initiator::User, edited.is_ok()).await;
+    let operation_id = written.finish_off_thread(edited.is_ok()).await;
     let skipped = match edited {
         Ok(outcome) => {
             crate::file_system::tags::report_skips(app, &outcome.skipped);

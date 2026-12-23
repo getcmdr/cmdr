@@ -49,7 +49,6 @@ pub mod tags_io;
 pub mod tags_io;
 #[cfg(all(test, target_os = "macos"))] // Finder tags are a macOS xattr
 mod tags_io_integration_test;
-/// A tag write's entry in the operation log, so the history can undo it.
 #[cfg(target_os = "macos")]
 pub mod tags_journal;
 /// "Open terminal here": macOS and Windows carry a terminal table; Linux has none yet.

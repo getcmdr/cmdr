@@ -1,7 +1,7 @@
 //! The `tag` tool: set, toggle, or clear macOS Finder color tags on files; add or remove named
 //! tags; rename a tag across a folder (the managed operation the rename dialog starts).
 //!
-//! Thin adapter over `file_system::tags_io` (`toggle_color` / `apply_merge`) — the same
+//! Thin adapter over `file_system::tags_io` (`toggle_colors` / `apply_merge`) — the same
 //! primitives the context-menu tag toggle uses. It resolves target paths off the
 //! pane state (names, else the pane's selection, via `pane_target_paths`), then
 //! patches the cached listing so the panes re-render the colored dots (reusing
@@ -81,7 +81,7 @@ async fn execute_tag_macos<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params
     ctx.refuse_if_the_pane_moved(&state.path, &paths)?;
 
     let volume_id = state.volume_id.as_deref();
-    let mut written = crate::file_system::tags_io::TagWrites::default();
+    let mut written = crate::file_system::tags_io::TagWrites::by(ctx.caller().initiator());
     let applied = apply_tag_action(volume_id, verb, &paths, &colors, &mut written)
         .await
         .map_err(|e| {
@@ -92,10 +92,8 @@ async fn execute_tag_macos<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params
             };
             ToolError::internal(format!("{what}: {e}"))
         });
-    // Journal what landed, even when a later file refused: those files changed.
-    let operation_id = written
-        .journal_off_thread(ctx.caller().initiator(), applied.is_ok())
-        .await;
+    // What landed stays in the history, even when a later file refused: those files changed.
+    let operation_id = written.finish_off_thread(applied.is_ok()).await;
     if let Some(operation_id) = &operation_id {
         crate::tools::hosted::operation_credit::credit_to_caller(ctx, operation_id);
     }
@@ -231,27 +229,12 @@ pub(crate) async fn apply_tag_action(
     colors: &[u8],
     written: &mut crate::file_system::tags_io::TagWrites,
 ) -> Result<crate::file_system::tags::TagToggleOutcome, crate::file_system::tags_io::TagWriteError> {
-    use crate::file_system::tags::{TagSkip, TagToggleOutcome};
-    use crate::file_system::tags_io::{TagVerb, apply_merge, clear_tags, read_for_merge, toggle_color};
+    use crate::file_system::tags::TagToggleOutcome;
+    use crate::file_system::tags_io::{TagVerb, apply_merge, clear_tags, read_for_merge, toggle_colors};
 
     match verb {
         TagVerb::Clear => clear_tags(volume_id, paths.to_vec(), written).await,
-        TagVerb::Toggle => {
-            // Toggle each requested color across all paths. Each `toggle_color`
-            // reads current on-disk state, so the last color's result reflects
-            // every prior toggle — it's the refresh snapshot. `colors` is
-            // validated non-empty for toggle, so `last` is always assigned. An
-            // unreadable file is skipped by every pass, so the first pass's
-            // skips are the whole list.
-            let mut last = TagToggleOutcome::default();
-            let mut skipped: Option<Vec<TagSkip>> = None;
-            for &color in colors {
-                last = toggle_color(volume_id, paths.to_vec(), color, written).await?;
-                skipped.get_or_insert(std::mem::take(&mut last.skipped));
-            }
-            last.skipped = skipped.unwrap_or_default();
-            Ok(last)
-        }
+        TagVerb::Toggle => toggle_colors(volume_id, paths.to_vec(), colors, written).await,
         TagVerb::Set => {
             let (current, skipped) = read_for_merge(volume_id, paths.to_vec()).await;
             let updates = apply_merge(current, |tags| desired_tags_for_set(tags, colors), written).await?;
@@ -393,7 +376,7 @@ mod tests {
         let paths = vec![bad.to_string_lossy().into_owned(), good.to_string_lossy().into_owned()];
 
         for action in [TagVerb::Set, TagVerb::Toggle] {
-            let mut written = crate::file_system::tags_io::TagWrites::default();
+            let mut written = crate::file_system::tags_io::TagWrites::unrecorded();
             let outcome = apply_tag_action(Some(DISK), action, &paths, &[6, 4], &mut written)
                 .await
                 .unwrap();
