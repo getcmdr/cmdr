@@ -229,7 +229,7 @@
   },
   "operationLog.tree.unexpandableNotRecorded": "Cmdr didn’t record what’s inside this folder.",
   "@operationLog.tree.unexpandableNotRecorded": {
-    "description": "Explanation of a folder row in the Operation log’s item tree that can’t be opened: the folder was moved or trashed as one piece and Cmdr kept no list of its contents. Rolling back still brings the whole folder back. The apostrophe is a curly typographic apostrophe (U+2019).",
+    "description": "Explanation of a folder row in the Operation log’s item tree that can’t be opened: the folder was moved, renamed, or trashed as one piece and Cmdr kept no list of its contents. Rolling back still brings the whole folder back. The apostrophe is a curly typographic apostrophe (U+2019).",
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to the item tree on the right: a column header, a row’s status, or the line under the tree that explains the row under the cursor, so this screenshot may not show it."
   },
