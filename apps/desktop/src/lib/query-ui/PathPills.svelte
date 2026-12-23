@@ -17,7 +17,8 @@
      *     whose children are presentational, and Tab stops would break its arrow-key flow. The
      *     row reads the path from the `sr-only` copy, and the keyboard route to a result's
      *     folder is Enter on the row, then going up. `lib/query-ui/DETAILS.md`.
-     *   - macOS and Linux only: split strictly on `/`. No `\` handling.
+     *   - A pill's `fullPath` is where a click goes; people read `displayPath` of it. How a path splits
+     *     (drives, shares, servers, phones): `path-pills-layout.ts`'s `splitPath`.
      *   - Pill chrome: `--radius-sm`, `--spacing-xxs / --spacing-xs` padding,
      *     `--font-size-xs`, hover background = `--color-bg-tertiary`.
      */
@@ -30,9 +31,10 @@
         PILL_MIN_WIDTH_PX,
         PILL_SEPARATOR_GAP_PX,
         scheduleStableWidthMeasure,
-        splitPath,
         type Layout,
     } from './path-pills-layout'
+    import { resultPathSegments } from './result-path-segments'
+    import { displayPath } from '#lib/utils/display-path.js'
 
     interface Props {
         /** Path to render (typically `entry.parentPath`; may also be the entry's own path). */
@@ -46,7 +48,7 @@
 
     const { path, onPick }: Props = $props()
 
-    const segments = $derived(splitPath(path))
+    const segments = $derived(resultPathSegments(path))
 
     // ── Measure-driven collapse ────────────────────────────────────────────────
     //
@@ -190,13 +192,13 @@
 
 {#if segments.length > 0}
     <!-- The row's option reads the whole path from here; the strip below is the mouse's. -->
-    <span class="sr-only">{path}</span>
+    <span class="sr-only">{displayPath(path)}</span>
     <span class="path-pills" bind:this={container} aria-hidden="true" onclick={handleStripClick}>
         {#each layout.leading as seg, i (seg.fullPath)}
             {#if i > 0}
                 <span class="sep">/</span>
             {/if}
-            <span class="pill" data-path={seg.fullPath} use:tooltip={seg.fullPath}>{seg.label}</span>
+            <span class="pill" data-path={seg.fullPath} use:tooltip={displayPath(seg.fullPath)}>{seg.label}</span>
         {/each}
         {#if layout.collapsed.length > 0}
             {#if layout.leading.length > 0}
@@ -208,7 +210,7 @@
             {#if i > 0 || layout.leading.length > 0 || layout.collapsed.length > 0}
                 <span class="sep">/</span>
             {/if}
-            <span class="pill" data-path={seg.fullPath} use:tooltip={seg.fullPath}>{seg.label}</span>
+            <span class="pill" data-path={seg.fullPath} use:tooltip={displayPath(seg.fullPath)}>{seg.label}</span>
         {/each}
     </span>
 {/if}

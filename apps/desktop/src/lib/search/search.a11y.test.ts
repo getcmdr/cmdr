@@ -465,6 +465,7 @@ describe('SearchDialog a11y', () => {
       target,
       props: {
         onNavigate: () => {},
+        onOpenFolder: () => {},
         onClose: () => {},
         scopePresets: { currentFolder: '/Users/test', currentFolderUnavailableReason: '', volumeRoot: '/' },
       },
@@ -481,6 +482,7 @@ describe('SearchDialog a11y', () => {
       target,
       props: {
         onNavigate: () => {},
+        onOpenFolder: () => {},
         onClose: () => {},
         scopePresets: { currentFolder: '/Users/test', currentFolderUnavailableReason: '', volumeRoot: '/' },
       },
@@ -499,6 +501,7 @@ describe('SearchDialog a11y', () => {
       target,
       props: {
         onNavigate: () => {},
+        onOpenFolder: () => {},
         onClose: () => {},
         scopePresets: { currentFolder: '/Users/test', currentFolderUnavailableReason: '', volumeRoot: '/' },
       },

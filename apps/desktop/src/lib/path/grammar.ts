@@ -198,6 +198,16 @@ export function beforeFirstDotDot(path: string, flavor: PathFlavor = hostPathFla
   return floor !== null && kept.length < floor.length ? floor : kept
 }
 
+/**
+ * A scheme URL's authority with its `/` (`sftp://h:22/srv` → `sftp://h:22/`), or `null` for any other
+ * path. The highest place such a path can name, for a caller whose volume isn't at hand: the
+ * volume's own root may sit deeper (`VolumeInfo.path`), so ask that first.
+ */
+export function schemeUrlRoot(path: string): string | null {
+  const scheme = SCHEME.exec(path)
+  return scheme === null ? null : schemeRoot(path, scheme[0].length)
+}
+
 /** A scheme URL's authority with its `/` (`sftp://h:22/`), `start` being where the authority begins. */
 function schemeRoot(path: string, start: number): string {
   const slash = path.indexOf('/', start)

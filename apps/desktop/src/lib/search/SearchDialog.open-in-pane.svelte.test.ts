@@ -168,6 +168,23 @@ describe('SearchDialog "Open in pane"', () => {
     cleanup()
   })
 
+  it('opens the folder whose path pill was clicked, instead of revealing it in its parent', async () => {
+    const onOpenFolder = vi.fn()
+    const onNavigate = vi.fn()
+    const { overlay, cleanup } = await mountDialog({ onOpenFolder, onNavigate })
+    setQuery('*.pdf')
+    setMode('filename')
+    await seedResults()
+    await tick()
+
+    const pill = [...overlay.querySelectorAll<HTMLElement>('.result-row .pill')].find((p) => p.textContent === 'test')
+    pill?.click()
+
+    expect(onOpenFolder).toHaveBeenCalledExactlyOnceWith('/Users/test')
+    expect(onNavigate).not.toHaveBeenCalled()
+    cleanup()
+  })
+
   it('stores the snapshot in the snapshot store under the returned id', async () => {
     let openedId: string | null = null
     const { cleanup } = await mountDialog({

@@ -8,6 +8,9 @@ vi.mock('./path-pills-layout', async (importOriginal) => {
   return { ...actual, scheduleStableWidthMeasure: vi.fn(actual.scheduleStableWidthMeasure) }
 })
 
+const { volumes } = vi.hoisted(() => ({ volumes: [] as { name: string; path: string; category: string }[] }))
+vi.mock('#lib/stores/volume-store.svelte.js', () => ({ getVolumes: () => volumes }))
+
 function renderPills(path: string, onPick: (p: string) => void = () => {}) {
   const target = document.createElement('div')
   document.body.appendChild(target)
@@ -78,6 +81,25 @@ describe('PathPills', () => {
     expect(pillTooltip(pills[0])).toBe('docs')
     expect(pillTooltip(pills[1])).toBe('docs/notes')
     vi.useRealTimers()
+    target.remove()
+  })
+
+  it('starts a server path at its volume, by name, and hands over whole paths', async () => {
+    volumes.push({ name: 'Test account', path: 's3://test_key@s3.test:443/', category: 'network' })
+    const onPick = vi.fn()
+    const target = renderPills('s3://test_key@s3.test:443/photos/2024', onPick)
+    await tick()
+    vi.useFakeTimers()
+    const pills = Array.from(target.querySelectorAll<HTMLElement>('.pill'))
+    expect(pills.map((p) => p.textContent.trim())).toEqual(['Test account', 'photos', '2024'])
+    pills[0].click()
+    pills[1].click()
+    expect(onPick.mock.calls).toEqual([['s3://test_key@s3.test:443/'], ['s3://test_key@s3.test:443/photos']])
+    // The path a person reads leaves the account's key id out (`displayPath`).
+    expect(pillTooltip(pills[1])).toBe('s3://s3.test:443/photos')
+    expect(target.querySelector('.sr-only')?.textContent).toBe('s3://s3.test:443/photos/2024')
+    vi.useRealTimers()
+    volumes.length = 0
     target.remove()
   })
 

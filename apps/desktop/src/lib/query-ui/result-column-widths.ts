@@ -13,7 +13,8 @@ import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
 import type { ColumnListColumn } from '#lib/ui/column-list-types.js'
 import { sizeDisplayParts } from '#lib/ui/size-display.js'
 import { formattedDate } from '#lib/settings/reactive-settings.svelte.js'
-import { PILL_CHROME_PX, PILL_MIN_WIDTH_PX, PILL_SEPARATOR_GAP_PX, splitPath, totalWidth } from './path-pills-layout'
+import { PILL_CHROME_PX, PILL_MIN_WIDTH_PX, PILL_SEPARATOR_GAP_PX, totalWidth } from './path-pills-layout'
+import { resultPathSegments } from './result-path-segments'
 
 /**
  * Floor on the Name track, in CSS pixels. A list of very short names shouldn't squeeze
@@ -30,7 +31,7 @@ export const ICON_TRACK_PX = 24
 /** One row's cell texts, exactly as the row renders them. */
 export interface ResultRowTexts {
   name: string
-  /** The Path cell's pill labels, uncollapsed (`splitPath(parentPath)`). */
+  /** The Path cell's pill labels, uncollapsed (`resultPathSegments(parentPath)`). */
   pathLabels: string[]
   /** The Size cell's text; empty when the entry has no size. */
   size: string
@@ -42,7 +43,7 @@ export interface ResultRowTexts {
 export function resultRowTexts(entry: SearchResultEntry): ResultRowTexts {
   return {
     name: entry.name,
-    pathLabels: splitPath(entry.parentPath).map((s) => s.label),
+    pathLabels: resultPathSegments(entry.parentPath).map((s) => s.label),
     size:
       entry.size == null
         ? ''
