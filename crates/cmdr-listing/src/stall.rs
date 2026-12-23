@@ -87,7 +87,8 @@ struct ReadState {
 ///
 /// One per engine (`Inner::stall_watch`); a test makes its own.
 pub(crate) struct HungReads {
-    volumes: Mutex<HashMap<String, HashMap<u64, ReadState>>>,
+    /// Reads by gate key ([`gate_key_for`]).
+    gates: Mutex<HashMap<String, HashMap<u64, ReadState>>>,
     /// Pinged whenever a read leaves or stops being hung, which can open the gate.
     loosened: Notify,
     next_id: AtomicU64,
@@ -96,23 +97,23 @@ pub(crate) struct HungReads {
 impl HungReads {
     pub(crate) fn new() -> Self {
         Self {
-            volumes: Mutex::new(HashMap::new()),
+            gates: Mutex::new(HashMap::new()),
             loosened: Notify::new(),
             next_id: AtomicU64::new(0),
         }
     }
 
     /// Files a read that hasn't started yet. Its slot goes when the returned guard drops.
-    fn register(self: &Arc<Self>, volume_id: &str) -> ReadSlot {
+    fn register(self: &Arc<Self>, gate_key: &str) -> ReadSlot {
         let read_id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        self.volumes
+        self.gates
             .lock_ignore_poison()
-            .entry(volume_id.to_string())
+            .entry(gate_key.to_string())
             .or_default()
             .insert(read_id, ReadState::default());
         ReadSlot {
             reads: Arc::clone(self),
-            volume_id: volume_id.to_string(),
+            gate_key: gate_key.to_string(),
             read_id,
         }
     }
@@ -128,8 +129,8 @@ impl HungReads {
             tokio::pin!(loosened);
             loosened.as_mut().enable();
             {
-                let mut volumes = self.volumes.lock_ignore_poison();
-                let Some(reads) = volumes.get_mut(&slot.volume_id) else {
+                let mut gates = self.gates.lock_ignore_poison();
+                let Some(reads) = gates.get_mut(&slot.gate_key) else {
                     return false;
                 };
                 let any_hung = reads.values().any(|r| r.admitted && r.hung);
@@ -148,10 +149,10 @@ impl HungReads {
         }
     }
 
-    fn set_hung(&self, volume_id: &str, read_id: u64, hung: bool) {
+    fn set_hung(&self, gate_key: &str, read_id: u64, hung: bool) {
         let changed = {
-            let mut volumes = self.volumes.lock_ignore_poison();
-            match volumes.get_mut(volume_id).and_then(|reads| reads.get_mut(&read_id)) {
+            let mut gates = self.gates.lock_ignore_poison();
+            match gates.get_mut(gate_key).and_then(|reads| reads.get_mut(&read_id)) {
                 Some(read) if read.hung != hung => {
                     read.hung = hung;
                     true
@@ -164,13 +165,13 @@ impl HungReads {
         }
     }
 
-    fn release(&self, volume_id: &str, read_id: u64) {
+    fn release(&self, gate_key: &str, read_id: u64) {
         {
-            let mut volumes = self.volumes.lock_ignore_poison();
-            if let Some(reads) = volumes.get_mut(volume_id) {
+            let mut gates = self.gates.lock_ignore_poison();
+            if let Some(reads) = gates.get_mut(gate_key) {
                 reads.remove(&read_id);
                 if reads.is_empty() {
-                    volumes.remove(volume_id);
+                    gates.remove(gate_key);
                 }
             }
         }
@@ -182,14 +183,15 @@ impl HungReads {
 /// the kernel lets go of the read, not when the listing that asked moves on.
 struct ReadSlot {
     reads: Arc<HungReads>,
-    /// A gate key ([`gate_key_for`]), so not always a volume's id: ❌ never a `VolumeId`.
-    volume_id: String,
+    /// What the read counts against ([`gate_key_for`]): not always a volume's id, so ❌ never
+    /// a `VolumeId`.
+    gate_key: String,
     read_id: u64,
 }
 
 impl Drop for ReadSlot {
     fn drop(&mut self) {
-        self.reads.release(&self.volume_id, self.read_id);
+        self.reads.release(&self.gate_key, self.read_id);
     }
 }
 
