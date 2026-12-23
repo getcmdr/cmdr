@@ -9,7 +9,7 @@
 //!
 //! The fixture is `cmdr_fs::testing::metadata_fixture` (macOS). Elsewhere: the
 //! extract cell in `volume/copy_extract_out_tests.rs`, the APFS → HFS+ cell in
-//! `real_image.rs`, the SMB cells in `operations_host/backend_suites/network_dates_test_support.rs`, and
+//! `real_image.rs`, the SMB cells in `crates/cmdr-operations/tests/backend_suites/network_dates_test_support.rs`, and
 //! the resource-fork cells in `metadata_fork_tests.rs`.
 
 #[cfg(target_os = "macos")]

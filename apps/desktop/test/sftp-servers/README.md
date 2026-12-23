@@ -1,7 +1,7 @@
 # The SFTP fixture stack
 
 Eleven real OpenSSH servers in Docker, one per thing that breaks an SFTP client, plus a twelfth nothing in CI touches.
-`crates/cmdr-sftp`'s Docker cells and the app's SFTP suites both talk to these.
+`crates/cmdr-sftp`'s Docker cells and the write engine's SFTP suites both talk to these.
 
 ```bash
 ./start.sh          # core: every server the integration lane uses

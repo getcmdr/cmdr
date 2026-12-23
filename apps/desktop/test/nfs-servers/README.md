@@ -1,7 +1,7 @@
 # The NFS fixture stack
 
 One real Linux kernel NFS server (knfsd) in Docker, the server every QNAP, Synology, and TrueNAS runs, exporting
-`/secure` and `/insecure`. `crates/cmdr-nfs`'s Docker cells and the app's NFS suites both talk to it.
+`/secure` and `/insecure`. `crates/cmdr-nfs`'s Docker cells and the write engine's NFS suites both talk to it.
 
 ```bash
 ./start.sh          # core: the one server the integration lane uses

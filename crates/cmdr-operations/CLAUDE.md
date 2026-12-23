@@ -6,7 +6,8 @@ hosted in `apps/desktop/src-tauri/src/operations_host/`.
 ## Module map
 
 `lib.rs` (handle, public list), `handle.rs` (builder), `src/host/` (seams), `manager.rs` (lanes, admission), `state.rs`,
-`scope.rs` (`OpScope`), `ledger.rs` + `reversal.rs`, `types.rs`, `testing/`. Rest: DETAILS § "Files (top level)".
+`scope.rs` (`OpScope`), `ledger.rs` + `reversal.rs`, `types.rs`, `testing/`, `tests/backend_suites/` (server cells).
+Rest: DETAILS § "Files (top level)".
 
 ## Must-knows
 

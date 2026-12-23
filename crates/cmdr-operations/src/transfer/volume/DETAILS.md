@@ -168,8 +168,8 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   `copy.rs`. A `copy_tests/` child sits one level deeper again, so `super::` there is the suite and `super::super::` is
   `copy`. Check which scope you are in before touching a `super::` chain here; a wrongly-deepened one can still compile
   against a same-named module at the other level.
-- **`operations_host/backend_suites/copy_bench.rs` is `#[ignore]`d** and needs a QNAP NAS plus `SMB2_TEST_NAS_PASSWORD`,
-  so it never runs in CI.
+- **`crates/cmdr-operations/tests/backend_suites/copy_bench.rs` is `#[ignore]`d** and needs a QNAP NAS plus
+  `SMB2_TEST_NAS_PASSWORD`, so it never runs in CI.
 - **Five test-support files, split by what they fake.** `forward_volume_test_support.rs` holds
   `forward_volume_methods!`, the macro every `Volume` double builds its boilerplate from, with an arm for every trait
   method but `as_any` and the feature-gated `inject_error` (`forward_volume_tests.rs` reads the trait's source and fails
@@ -586,10 +586,10 @@ any SD card, and a volume-wide answer refused every copy onto a real Pixel. Back
 default, which is their `get_space_info`. `copy_volumes_with_progress`' Phase 2 goes through it. Pinned by
 `copy_space_tests.rs`, which is exactly this matrix: the three answers (can't tell, a real ceiling, no ceiling), the
 real ceiling being the one that stops the tolerance growing into ignoring a genuine "no room", and end to end by
-`operations_host/backend_suites/sftp_transfer_integration_test.rs`. A real ceiling that refuses is still a question for
-the person: the refusal is `InsufficientSpace`, and "Copy anyway" re-runs the copy with `SpaceShortfall::Proceed`, which
-skips the Phase 2 comparison. Unlike the local engine, this one never looks at what's already at the destination
-(`../../../DETAILS.md` § "The free-space pre-flight").
+`crates/cmdr-operations/tests/backend_suites/sftp_transfer_integration_test.rs`. A real ceiling that refuses is still a
+question for the person: the refusal is `InsufficientSpace`, and "Copy anyway" re-runs the copy with
+`SpaceShortfall::Proceed`, which skips the Phase 2 comparison. Unlike the local engine, this one never looks at what's
+already at the destination (`../../../DETAILS.md` § "The free-space pre-flight").
 
 **A destination folder that takes no writes is refused BEFORE its space is measured.** `copy.rs::destination_refusal`
 asks `Volume::write_access_at(dest_path)` first: in `copy_volumes_with_progress` (Phase 0.4, before Phase 0.5 creates
@@ -1195,11 +1195,11 @@ because the resolver is handed the entry's own path, an Overwrite's safe-replace
 - Pinned by `look_alike_tests.rs` (InMemory: deep Skip, Overwrite in place, the prompt names the stored entry and says
   it's a look-alike, an exact clash doesn't, Rename, folder merge, serial and concurrent top level, ambiguity refused,
   new names composed and as given) and, against a live server, the shared
-  `apps/desktop/src-tauri/src/operations_host/backend_suites/network_look_alike_test_support.rs` scenarios (Skip,
-  Overwrite leaves one entry, folder merge, new names composed, an existing decomposed entry kept under its own bytes,
-  same-server move) driven by `apps/desktop/src-tauri/src/operations_host/backend_suites/smb_look_alike_test.rs`,
-  `apps/desktop/src-tauri/src/operations_host/backend_suites/sftp_look_alike_test.rs`, and
-  `apps/desktop/src-tauri/src/operations_host/backend_suites/webdav_look_alike_test.rs`.
+  `crates/cmdr-operations/tests/backend_suites/network_look_alike_test_support.rs` scenarios (Skip, Overwrite leaves one
+  entry, folder merge, new names composed, an existing decomposed entry kept under its own bytes, same-server move)
+  driven by `crates/cmdr-operations/tests/backend_suites/smb_look_alike_test.rs`,
+  `crates/cmdr-operations/tests/backend_suites/sftp_look_alike_test.rs`, and
+  `crates/cmdr-operations/tests/backend_suites/webdav_look_alike_test.rs`.
 
 **The conflict-dispatch mutex serializes the human across concurrent / nested merges.**
 `WriteOperationState::conflict_dispatch_lock` (a `tokio::sync::Mutex`, next to `conflict_slot` — same concern: one
@@ -1672,8 +1672,8 @@ Cells: `strategy_server_side_copy_tests.rs` (who's asked, a pair that's never as
 the fallback, staging, the final-name copy on a whole-publish destination, a sibling place of one account, cancel, and
 the checkpoint parking a paused copy) with counting doubles; `crates/cmdr-sftp/src/volume/copy_test.rs`,
 `crates/cmdr-s3/src/volume/copy_test.rs`, and `crates/cmdr-smb/src/volume/copy_test.rs` for what real servers do;
-`operations_host/backend_suites/s3_rename_integration_test.rs` for a cross-bucket copy through the engine, on the server
-or streamed.
+`crates/cmdr-operations/tests/backend_suites/s3_rename_integration_test.rs` for a cross-bucket copy through the engine,
+on the server or streamed.
 
 ## A same-volume move whose renames copy
 
@@ -1720,8 +1720,9 @@ skipped, and a folder merged into it and moved on with it. Pinned by
 
 Cells: `move_by_copy_tests.rs` (routing, batched sweep, an agent's folder clash, a rename to a new name on both kinds of
 volume, a stop keeping every source) with `InMemoryVolume::with_renames_by_copy`, which refuses `rename` outright so a
-move that forgot to route fails loudly; `operations_host/backend_suites/s3_rename_integration_test.rs` against both S3
-fixtures (a 1,005-object folder rename paging its deletes, a multipart-copy rename keeping the date, pause and cancel).
+move that forgot to route fails loudly; `crates/cmdr-operations/tests/backend_suites/s3_rename_integration_test.rs`
+against both S3 fixtures (a 1,005-object folder rename paging its deletes, a multipart-copy rename keeping the date,
+pause and cancel).
 
 ## The single-shot exemption
 
@@ -1763,7 +1764,7 @@ reports `AlreadyExists`, same as a refused landing. ❌ Don't send it with `File
 success with the other writer's file gone (verified on the fixture's Samba, 2026-09-23). A `ClaimedByTheCaller`
 single-shot write passes `CreateOrReplace`, since the caller's `O_EXCL` placeholder sits at the name. `WriteMode` is a
 required argument, so every caller states which it means. Pinned on a live share by
-`operations_host/backend_suites/smb_transfer_safety_test.rs::smb_integration_a_single_shot_upload_never_replaces_a_name_taken_mid_upload`,
+`crates/cmdr-operations/tests/backend_suites/smb_transfer_safety_test.rs::smb_integration_a_single_shot_upload_never_replaces_a_name_taken_mid_upload`,
 and per backend by `cmdr_fs::volume::conformance::assert_write_from_stream_create_new_refuses_to_clobber`.
 
 **Backend obligations** taken on with a `true` answer, all in `crates/cmdr-smb/src/volume/write_stream.rs`:
@@ -2126,17 +2127,17 @@ every real store, so a folder dated when it's created lists "now" by the end of 
   every writable one's, through the engine on configured `InMemoryVolume` doubles: each class kept, reported, or never
   had; expectations computed from the caps), a plain file reporting nothing anywhere, and a real local source onto
   SFTP's caps;
-  `operations_host/backend_suites/sftp_transfer_integration_test.rs::sftp_integration_a_tagged_upload_reports_its_tags_and_an_untagged_one_nothing`
+  `crates/cmdr-operations/tests/backend_suites/sftp_transfer_integration_test.rs::sftp_integration_a_tagged_upload_reports_its_tags_and_an_untagged_one_nothing`
   against the real server; `metadata_losses_tests.rs` (a lossless pair never asks the stream).
-- **Through the engine**: `operations_host/backend_suites/network_dates_test_support.rs`'s mtime scenarios (ADB, MTP,
-  SMB, SFTP; WebDAV copy-off only) and creation-date scenarios (`a_copy_onto_the_server_keeps_the_creation_dates`,
-  `a_copy_off_the_server_keeps_the_creation_dates`, `a_copy_within_the_server_keeps_the_creation_dates`: a one-frame
-  file, a streamed file, and a folder each, on the SMB cells); `in_memory_dates_test.rs`; `copy_metadata_tests.rs` (onto
-  local disk: file and folder birth, the folded mode); `copy_flags_tests.rs` (Hidden and Locked on files, a folder, and
-  an Overwrite; onto SMB's caps only a Locked file costs a call after its landing);
-  `apps/desktop/src-tauri/src/operations_host/backend_suites/smb_flags_test.rs` (onto and off a real share, and a
-  rollback of Locked copies there); `copy_extract_apple_double_tests.rs` (a Finder-made zip and a macOS tar: tags on
-  files and folders, no `__MACOSX`); and S3's
+- **Through the engine**: `crates/cmdr-operations/tests/backend_suites/network_dates_test_support.rs`'s mtime scenarios
+  (ADB, MTP, SMB, SFTP; WebDAV copy-off only) and creation-date scenarios
+  (`a_copy_onto_the_server_keeps_the_creation_dates`, `a_copy_off_the_server_keeps_the_creation_dates`,
+  `a_copy_within_the_server_keeps_the_creation_dates`: a one-frame file, a streamed file, and a folder each, on the SMB
+  cells); `in_memory_dates_test.rs`; `copy_metadata_tests.rs` (onto local disk: file and folder birth, the folded mode);
+  `copy_flags_tests.rs` (Hidden and Locked on files, a folder, and an Overwrite; onto SMB's caps only a Locked file
+  costs a call after its landing); `crates/cmdr-operations/tests/backend_suites/smb_flags_test.rs` (onto and off a real
+  share, and a rollback of Locked copies there); `copy_extract_apple_double_tests.rs` (a Finder-made zip and a macOS
+  tar: tags on files and folders, no `__MACOSX`); and S3's
   `s3_transfer_integration_test.rs::copying_onto_a_bucket_lands_every_byte_and_the_mtime`.
 - **Folder dates**: `conformance::assert_apply_metadata_dates_a_folder` per backend (local, in-memory, SFTP, SMB);
   `copied_folders_onto_the_server_keep_their_dates` and `copied_folders_off_the_server_keep_their_dates` through the
@@ -2652,7 +2653,7 @@ nested, whatever it points at. `link_carry.rs` decides; `stream_pipe.rs::land_li
 
 Pinned by `link_carry_tests.rs`, `conformance::assert_a_link_lands_verbatim` (local, in-memory, and the SFTP Docker
 cell), `operations_host/restic_copy_out_tests.rs` (a real repo, both destination shapes), and
-`operations_host/backend_suites/sftp_transfer_semantics_test.rs::sftp_integration_a_copy_onto_the_server_lands_links_as_links`.
+`crates/cmdr-operations/tests/backend_suites/sftp_transfer_semantics_test.rs::sftp_integration_a_copy_onto_the_server_lands_links_as_links`.
 
 ## A followed link never leads back up its own path
 

@@ -8,7 +8,7 @@
 //! caller believed free refuses that as a clash nobody resolved
 //! (`staged_write.rs::land`): a copy that waited out the outage then failed with
 //! `DestinationExists` over the file it had just written. The live-SMB cell
-//! `operations_host/backend_suites/smb_outage_test.rs::smb_integration_a_copy_waits_out_a_dropped_network_and_finishes`
+//! `crates/cmdr-operations/tests/backend_suites/smb_outage_test.rs::smb_integration_a_copy_waits_out_a_dropped_network_and_finishes`
 //! hit it whenever the cut fell inside a landing. So the landing stops at the
 //! step the transport cut off (`staged_write::LandingError::CutOff`), and
 //! `CutOffLanding::resume` settles it from what the destination shows.

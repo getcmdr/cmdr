@@ -89,7 +89,7 @@ services:
   # silence, where a real one waits about a minute (nginx's
   # `client_body_timeout`, Apache's `Timeout`). A paused upload stalls its PUT
   # body, so this is the server a pause outlasts in seconds
-  # (`apps/desktop/src-tauri/src/operations_host/backend_suites/webdav_pause_test.rs`).
+  # (`crates/cmdr-operations/tests/backend_suites/webdav_pause_test.rs`).
   webdav-fixture-impatient:
     <<: *fixture
     environment:

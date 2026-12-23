@@ -7,7 +7,7 @@
 //! clash is), and a row renaming an entry to its own other spelling lands. The
 //! batch-only question is the one the rotation adds: a look-alike that a row of
 //! the SAME batch moves away is vacated, not taken. Docker twins:
-//! `operations_host/backend_suites/smb_look_alike_test.rs`.
+//! `crates/cmdr-operations/tests/backend_suites/smb_look_alike_test.rs`.
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppName, AppPathBuf, PathArithmetic};
