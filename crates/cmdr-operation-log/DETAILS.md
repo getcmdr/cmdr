@@ -355,23 +355,62 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
   (`search_row_incomplete`). Compared against ISSUED, never the planned `item_count`. The correcting re-finalize fires
   only on a real drop, so it's rare.
 
-The `WriterJournal` also **batches** rows (a per-op buffer flushed at `RECORD_BATCH` or finalize, so a huge op coalesces
-into batched writer transactions) and **auto-assigns `seq`** in recording order, so record points never track it. A row
-costs the op a buffer push, never a transaction: at 200,000 moved items the journal was ~1.6% of the rename loop's
-thread, the rest the writer's own (`docs/notes/move-start-200k-2026-12-13.md`, #1968). **A crash mid-batch loses the
-unsent tail and nothing else**: the next launch finds whole committed batches only, and ends the op as rollbackable as
-missing rows allow (§ "Operations a crash interrupted": a move never, a plain copy for what it kept). Pinned by
-`capture/tests.rs::a_crash_mid_batch_keeps_whole_batches_and_no_move_claims_a_rollback`.
+The `WriterJournal` also **batches** rows and **auto-assigns `seq`** in recording order, so record points never track it
+(§ "When a waiting row reaches the writer").
+
+### When a waiting row reaches the writer
+
+A recorded row waits in memory (`src/capture/open_ops.rs`), and whichever of these comes first hands it to the writer,
+with every other row its op has waiting:
+
+- **512 rows wait** (`RECORD_BATCH`), so a huge op coalesces into batched writer transactions. A row costs the op a
+  buffer push, never a transaction: at 200,000 moved items the journal was ~1.6% of the rename loop's thread, the rest
+  the writer's own (`docs/notes/move-start-200k-2026-12-13.md`, #1968).
+- **250 ms passed since the first of them was recorded** (`FLUSH_INTERVAL`), on the timer's own thread
+  (`operation-log-flush`), so it holds for an op that stands still too: a big file, a clash waiting for its person, a
+  server that hangs (#2154). With no row waiting the thread sleeps with no timeout and costs nothing.
+- **The op finalizes.**
+
+**So a crash loses the rows of the last 250 ms or so, and nothing else**: the next launch finds whole committed batches
+only, and ends the op as rollbackable as missing rows allow (§ "Operations a crash interrupted": a move never, a plain
+copy for what it kept). A writer that's behind (a long prune, an index build) widens that by however far. Like any
+SQLite commit under WAL with `synchronous = NORMAL`, a flushed row survives the app dying; after a power cut the newest
+commits can be gone.
+
+**What the timer can't see: rows the write engine hasn't recorded yet.** Three record late, and a crash before that
+loses more than the last moment: a volume transfer (a server, a phone) records a top-level source's files when that
+source is done, so ONE big folder's rows all come at its end; the app's tag writers journal once the whole action ended
+(§ "Per-kind record points and granularity", tag); and a copy's created folders come after its files.
+
+How the timer, a full batch, the op's end, and a retraction stay out of each other's way:
+
+- **One lock over every open op's rows.** The timer takes rows and queues them without letting go of it. So whoever
+  takes rows next finds each one either still waiting or already queued ahead, and nothing is written twice, lost, or
+  out of `seq` order. A finalize removes the op under that lock, so the timer can't reach an op that ended.
+- **The timer only OFFERS** (`writer/offer.rs`, a `try_send`): ❌ never a blocking send, since every op records under
+  the lock it holds. Without room the rows go back and wait on.
+- **After offering it waits, with nothing locked, until the writer has caught up.** ❗ Else a writer that stands still
+  for minutes would find a message per op per tick in its bounded queue, and once that's full an op's own batch blocks
+  on the database.
+- **A row for an op that isn't open is dropped with a warning**: its counts are settled, and a fresh accumulator would
+  start `seq` at 0 again and get flushed.
+
+The browser build has no timer: no thread to run it on, and its database lives in the page's memory anyway.
+
+Pinned by `src/capture/flush_tests.rs`, whose clock moves by hand (`WriterJournal::stepped`), with the timer's thread
+run against a writer that only queues (`writer/offer.rs`'s `HeldWriter`); by
+`capture/tests.rs::a_crash_mid_batch_keeps_whole_batches_and_no_move_claims_a_rollback`; and through the real engine by
+`cmdr-operations`' `journal_capture_tests.rs::a_copy_waiting_on_a_clash_has_its_landed_files_in_the_history`.
 
 ### Why a reader waits for `write-settled`
 
 **A reader can only trust an op's rows once `write-settled` has fired**, and that is a consequence of the batching
-above, not a nicety. An op smaller than `RECORD_BATCH` (512 rows) has its whole tail sitting in the in-memory buffer
-until `finalize` flushes it, and every write path emits its terminal event (`write-complete` / `write-cancelled` /
+above, not a nicety. An op's newest rows sit in memory until `finalize` flushes them (all of them, for an op quicker
+than `FLUSH_INTERVAL`), and every write path emits its terminal event (`write-complete` / `write-cancelled` /
 `write-error`) from inside the handler, BEFORE `journal::finalize_op` runs. `finalize_operation` then blocks on the
 writer thread's reply, so it doubles as the durability barrier, and only after it returns does the `WriteSettledGuard`
-drop and emit `write-settled`. So a frontend reading `get_operation_log_detail` on a terminal event sees an EMPTY page
-for any ordinary-sized op. The frontend side of this contract lives in
+drop and emit `write-settled`. So a frontend reading `get_operation_log_detail` on a terminal event sees a page that
+misses its last rows, and an EMPTY one for a quick op. The frontend side of this contract lives in
 `apps/desktop/src/lib/file-operations/settled-operations.ts`.
 
 ### Per-kind record points and granularity
@@ -591,17 +630,18 @@ engine then calls `OpJournal::retract_sources` for them, in one batch: the journ
 each source and everything under it, so nothing names a destination the move never reached, and the op stays eligible.
 The retraction is the writer message `RetractSources` (`src/writer/retract.rs`), one pass over the op's rows however
 many sources it names (a canceled selection can leave thousands), queued behind the rows already sent, plus a sweep of
-the journal's own unsent buffer. It runs in ONE transaction with its summary change: the rows go, the folders they left
-empty lose their `operation_tree_dirs` rows (and their parents' `child_dirs`), so the summary still equals a
+the rows still waiting in the journal. It runs in ONE transaction with its summary change: the rows go, the folders they
+left empty lose their `operation_tree_dirs` rows (and their parents' `child_dirs`), so the summary still equals a
 from-scratch aggregate. A retracted DIR row can't do that (its folder's `self_seq` can't be unset by a delta), so the
 op's summary goes unbuilt and the next open rebuilds it. The issued counts drop by what was taken back, so completeness
 never reads a retraction as a dropped row. `retract_sources` answers `None` when the writer couldn't say the rows are
 gone, and the caller then notes `StagedConflictResolved`. Otherwise it answers how many rows went per source, and a
 caller that staged something for the source treats zero as unconfirmed too (a key that matched nothing leaves the rows).
 Any thread may call it: a per-op send-order lock is held across `record_items`' taking a batch and sending it and across
-a retraction's sweep and send, so no batch lands after the retraction that should cover it. Without a retraction (an op
-that doesn't require a rollbackable result) those rows still name the naive final path, so history and name search for
-such an operation point at a location the file isn't at, and the not-rollbackable flag keeps that from doing harm.
+a retraction's sweep and send, so no batch lands after the retraction that should cover it (the flush timer queues what
+it takes before a sweep can start). Without a retraction (an op that doesn't require a rollbackable result) those rows
+still name the naive final path, so history and name search for such an operation point at a location the file isn't at,
+and the not-rollbackable flag keeps that from doing harm.
 
 ### Provenance — initiator threads through every write-start command
 
@@ -1302,8 +1342,9 @@ change left as it was journals nothing.
 - **No redo.** Its inverse is an `attributes` op whose rows hold the values swapped (what it wrote over what it found),
   as a record only: an undo is never rolled back (§ "No rollback of a rollback"), so the swap is never checked. A
   reversal's write that lands something other than `before` (setgid dropped again) still counts reversed.
-- **An interrupted change stays rollbackable** (`interrupted.rs`): each item journals right after its write, so a crash
-  leaves exactly the items it changed.
+- **An interrupted change stays rollbackable** (`interrupted.rs`): each item is recorded right after its write, so what
+  the log holds is undoable item by item. The items of the last moment before a crash can be missing from it (§ "When a
+  waiting row reaches the writer"), and stay changed.
 
 Pinned by `crates/cmdr-operations/src/rollback/planner_tests/attributes_tests.rs` (exact restore, a mode or a flag
 changed since, gone, already back, a folder where a file was, a row with no values, a Locked file, no redo, and both
@@ -2073,9 +2114,10 @@ switch and retention limits from settings, and the runtime retention runs on. Th
 the write engine, whose `OperationVolumes` is its supertrait.
 
 - **Decision: the log spawns only on what its host passes in.** Retention runs on the `Handle` its host passes in
-  (`retention.rs`), the rollback planner's spawn is injected, and the writer is a named `std::thread::Builder` thread.
-  Why: the one pool everything shares is the host's call, as in the engine. The crate's `clippy.toml` refuses the
-  ambient spawns.
+  (`retention.rs`), the rollback planner's spawn is injected, and the writer and the flush timer are named
+  `std::thread::Builder` threads (the timer because a runtime's workers can all be busy with the ops it covers). Why:
+  the one pool everything shares is the host's call, as in the engine. The crate's `clippy.toml` refuses the ambient
+  spawns.
 
 - **Decision: wire types document themselves at the type, not per field.** Why: the `serde` + `specta` types
   (`OperationRow`, `OperationDetail`, `OperationItemView`, `RollbackRefusal`, `RollbackDispatch`, `SkipBreakdown`, the
