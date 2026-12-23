@@ -201,6 +201,11 @@ unreadable folders) follow. Start calls `sync_start` with `fileOperations.progre
 updates the list in place, and a `reviewChanged` answer (a side's trash, writability, route, or a setting changed since)
 swaps in the new review and stays on the review step with `sync.problem.reviewChanged`, never starting.
 
+A start refused because a side's folders may be links (`folders_may_be_links`, `crates/cmdr-operations/DETAILS.md` §
+"Links a share hides") keeps `hiddenLinks` and shows the reason with its buttons: "Go on anyway" starts with the
+person's word, and "Connect directly" / "Turn on direct connection" connects, then reads both folders again and comes
+back to the review, since what was compared through the mount took links for folders.
+
 ## Presets
 
 The dialog mounts the shared Presets control (`#lib/presets/CLAUDE.md`) over `presets-host.ts`, backed by

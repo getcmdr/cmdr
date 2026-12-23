@@ -14,6 +14,7 @@
  */
 
 import {
+  checkHiddenLinks,
   startScanPreview,
   cancelScanPreview,
   onScanPreviewProgress,
@@ -28,12 +29,16 @@ import { ScanThroughput } from '../scan-throughput'
 import { holdOperationStartReply } from '../transfer/transfer-dispatch'
 import type { CloudOnlineOnlyExtent } from './delete-dialog-utils'
 import type { HomeFolderRelation } from '#lib/ipc/bindings.js'
+import type { WriteOperationError } from '#lib/file-explorer/types.js'
 
 /** Why the backend won't delete this selection: it's the person's own home folder, or holds it. */
 export interface HomeFolderRefusal {
   path: string
   relation: HomeFolderRelation
 }
+
+/** Nobody can tell this selection's folders from links on their share, and why. */
+export type HiddenLinksDoubt = Extract<WriteOperationError, { type: 'folders_may_be_links' }>
 
 /** ❗ The safe default when no answer ever lands is the TRASH, which is
  *  today's behavior. The scan watchdog already bounds the walk by inactivity,
@@ -53,6 +58,8 @@ export interface DeleteScanStateDeps {
   getSourceVolumeId: () => string
   /** Whether the dialog has unmounted. The start can outlive it. */
   getDestroyed: () => boolean
+  /** Whether a link could hide in this selection: folders on a volume with no trash, as a share is. */
+  getMayHoldHiddenLinks: () => boolean
 }
 
 export function createDeleteScanState(deps: DeleteScanStateDeps) {
@@ -90,6 +97,10 @@ export function createDeleteScanState(deps: DeleteScanStateDeps) {
   /** The backend refused this delete up front: the selection is the person's own
    *  home folder, or holds it. The dialog shows why in place of the confirm UI. */
   let homeFolderRefusal = $state<HomeFolderRefusal | null>(null)
+  /** Folders here may be links nobody can see (`checkHiddenLinks`). Asked beside the walk, since
+   *  it may connect to the share first; a confirm that beats the answer meets the same refusal
+   *  at the start. */
+  let hiddenLinks = $state<HiddenLinksDoubt | null>(null)
   let scanComplete = $state(false)
   /** The walk stopped short, so the tallies aren't the selection's size (#1358): "0 bytes /
    *  0 files" from a walk that never ran read as "nothing to delete". */
@@ -218,9 +229,15 @@ export function createDeleteScanState(deps: DeleteScanStateDeps) {
     if (deps.getDestroyed()) void cancelScanPreview(mintedId)
   }
 
+  async function askAboutHiddenLinks(): Promise<void> {
+    const answer = await checkHiddenLinks(deps.getSourcePaths(), deps.getSourceVolumeId())
+    if (!deps.getDestroyed() && answer?.type === 'folders_may_be_links') hiddenLinks = answer
+  }
+
   /** Starts the walk. Called from the dialog's `onMount`; confirm awaits `scanStarted`. */
   function start() {
     scanStarted = startScan()
+    if (deps.getMayHoldHiddenLinks()) void askAboutHiddenLinks()
   }
 
   /** Waits for the walk to say whether anything is online-only. An agent waiting
@@ -267,6 +284,10 @@ export function createDeleteScanState(deps: DeleteScanStateDeps) {
     /** Set when the backend refused the delete for the home folder's sake, else `null`. */
     get homeFolderRefusal() {
       return homeFolderRefusal
+    },
+    /** Why nobody can tell this selection's folders from links, else `null`. */
+    get hiddenLinks() {
+      return hiddenLinks
     },
     /** `'mixed'` once the walk met an online-only file, else `null`. */
     get onlineOnlyFoundByWalk() {

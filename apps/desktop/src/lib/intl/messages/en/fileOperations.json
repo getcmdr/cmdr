@@ -2440,6 +2440,18 @@
     "description": "Button on the \"destination may not have enough space\" dialog that starts the same copy again without the free-space check. The space figure is only an estimate, so the user may go ahead; the copy stops if the destination really fills up. Short control label.",
     "screenshot": "transfer-error-insufficient_space.png"
   },
+  "fileOperations.errorDialog.turnOnDirectConnection": "Turn on direct connection",
+  "@fileOperations.errorDialog.turnOnDirectConnection": {
+    "description": "Button on the dialog that refuses to delete, move, or synchronize folders on a network share while its direct connection is off. It turns the direct connection on for that share and connects. Use the same words for \"direct connection\" as fileExplorer.navigation.connectDirectly. Short control label."
+  },
+  "fileOperations.errorDialog.connectDirectly": "Connect directly",
+  "@fileOperations.errorDialog.connectDirectly": {
+    "description": "Button on the warning that folders on a network share may be links to other folders. It connects Cmdr straight to the share's server, asking for a password if it needs one, so Cmdr can tell. Use the same words as fileExplorer.navigation.connectDirectly. Short control label."
+  },
+  "fileOperations.errorDialog.goOnAnyway": "Go on anyway",
+  "@fileOperations.errorDialog.goOnAnyway": {
+    "description": "Button on the warning that folders on a network share may be links to other folders. It starts the same delete, move, or synchronization knowing that. Short control label."
+  },
   "fileOperations.errorDialog.close": "Close",
   "@fileOperations.errorDialog.close": {
     "description": "Button that dismisses the transfer-error dialog. Short control label.",

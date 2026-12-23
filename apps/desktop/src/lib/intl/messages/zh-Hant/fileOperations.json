@@ -1523,6 +1523,18 @@
   "@fileOperations.errorDialog.copyAnyway": {
     "sourceHash": "f794181"
   },
+  "fileOperations.errorDialog.turnOnDirectConnection": "開啟直接連線",
+  "@fileOperations.errorDialog.turnOnDirectConnection": {
+    "sourceHash": "2cf6e6e"
+  },
+  "fileOperations.errorDialog.connectDirectly": "直接連線",
+  "@fileOperations.errorDialog.connectDirectly": {
+    "sourceHash": "367540b"
+  },
+  "fileOperations.errorDialog.goOnAnyway": "仍要繼續",
+  "@fileOperations.errorDialog.goOnAnyway": {
+    "sourceHash": "3e04b07"
+  },
   "fileOperations.errorDialog.close": "關閉",
   "@fileOperations.errorDialog.close": {
     "sourceHash": "7d9eb7a"

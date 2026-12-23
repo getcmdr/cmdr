@@ -17,6 +17,7 @@ import type {
   HomeFolderRelation,
   ItemKinds,
   KeptAsideReason,
+  LinkDoubt,
   LockedContainer,
   OsJunkFiles,
   MountedVolumeAction,
@@ -115,6 +116,8 @@ export interface WriteOperationConfig {
   /** Delete only: the id of the compress whose originals these are, so the ones that changed since
    *  it packed them stay. */
   packedBy?: string
+  /** The person was told folders here may be links to other folders, and chose to go on. */
+  acceptHiddenLinks?: boolean
 }
 
 /** Result of starting a write operation. */
@@ -301,6 +304,11 @@ export type WriteOperationError =
   // reader drops. Refused before anything is written.
   | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
   | { type: 'symlink_loop'; path: string }
+  // A folder on a network share may be a link to another folder, and nobody can tell. Refused
+  // before anything is removed; `why` says whether the person may go on.
+  | { type: 'folders_may_be_links'; path: string; volumeId: string; share: string; why: LinkDoubt }
+  // A link on a mounted share leads back up its own path, and the mount can't remove it.
+  | { type: 'link_leads_back'; path: string; leadsTo: string }
   // The destination's file system can't hold a symlink the copy carries. The link
   // is made under a temp name first, so whatever held `path` is untouched.
   | { type: 'links_not_supported'; path: string }

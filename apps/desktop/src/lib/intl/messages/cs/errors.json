@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Složky tady mohou být odkazy na jiné složky",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Sdílená složka „{share}“ zobrazuje odkazy na jiné složky jako obyčejné složky a rozlišit je dokáže jen její server. Dokud je přímé připojení vypnuté, Cmdr se ho nemůže zeptat, a proto se zastavil dřív, než cokoli odstranil.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Sdílená složka „{share}“ zobrazuje odkazy na jiné složky jako obyčejné složky a její server je příliš starý na to, aby je rozlišil. Pokud je vybraná složka odkaz nebo nějaký obsahuje, pokračováním odstraníte i soubory, ke kterým ten odkaz vede.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Sdílená složka „{share}“ zobrazuje odkazy na jiné složky jako obyčejné složky a Cmdr se musí nejdřív přihlásit, než se jejího serveru může zeptat, co je odkaz. Pokud je vybraná složka odkaz nebo nějaký obsahuje, pokračováním odstraníte i soubory, ke kterým ten odkaz vede.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Sdílená složka „{share}“ zobrazuje odkazy na jiné složky jako obyčejné složky a Cmdr se nedokázal přímo připojit k jejímu serveru a zeptat se, co je odkaz. Pokud je vybraná složka odkaz nebo nějaký obsahuje, pokračováním odstraníte i soubory, ke kterým ten odkaz vede.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Zapněte pro tuto sdílenou složku přímé připojení a Cmdr vás vezme zpět ke stejné otázce.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Přímé připojení je vypnuté pro všechny sdílené složky. Můžete ho zapnout jen pro tuto a Cmdr vás vezme zpět ke stejné otázce.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Pokračujte jen tehdy, když víte, že tam žádné odkazy nejsou.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "Odkaz tady vede zpět do své vlastní složky",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Nic nebylo smazáno. „{name}“ ve složce „{folder}“ je odkaz, který vede zpět do „{target}“, a odstranit ho může jen server.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Odstraňte odkaz přímo na serveru a pak to zkuste znovu.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Nalezena smyčka odkazů",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

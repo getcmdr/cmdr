@@ -49,6 +49,10 @@ export const CONFLICT_KEYS = {
 export const ERROR_KEYS = {
   retry: 'R',
   copyAnyway: 'A',
+  /** Folders that may be links: go ahead knowing that. */
+  goOnAnyway: 'G',
+  /** Folders that may be links: connect to the share directly, so Cmdr can tell. */
+  connectDirectly: 'D',
   close: 'C',
 } as const
 

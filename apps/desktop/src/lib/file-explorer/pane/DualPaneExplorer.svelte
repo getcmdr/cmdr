@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { HiddenLinksDoubt } from '#lib/file-operations/delete/delete-scan-state.svelte.js'
     import type { ColumnWidthsState } from '../views/full-list-column-widths'
     import {
         serializeVisibleColumns,
@@ -1793,6 +1794,9 @@
     }}
     onTransferErrorCopyAnyway={() => { dialogs.handleTransferErrorCopyAnyway(); }}
     onTransferErrorAskFinder={() => { dialogs.handleTransferErrorAskFinder(); }}
+    onTransferErrorGoOnAnyway={() => { dialogs.handleTransferErrorGoOnAnyway(); }}
+    onTransferErrorConnectDirectly={() => { dialogs.handleTransferErrorConnectDirectly(); }}
+    onDeleteConnectDirectly={(error: HiddenLinksDoubt) => { dialogs.handleDeleteConnectDirectly(error); }}
     onUnlockSubmit={(answer: { password: string; remember: boolean }) => {
         dialogs.handleUnlockSubmit(answer)
     }}

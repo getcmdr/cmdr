@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushSync, mount, unmount } from 'svelte'
 import TransferErrorDialog from './TransferErrorDialog.svelte'
 import type { WriteOperationError } from '#lib/file-explorer/types.js'
+import type { LinkDoubt } from '#lib/ipc/bindings.js'
 import { DECISION_KEYS_ARM_MS, ERROR_KEYS } from '../decision-keys'
 import { ARM_QUIET_MS } from '#lib/ui/started-elsewhere-guard.js'
 import { buttonLabel } from '../test-button-label'
@@ -30,10 +31,15 @@ const shortfall: WriteOperationError = {
 const onClose = vi.fn()
 const onRetry = vi.fn()
 const onCopyAnyway = vi.fn()
+const onGoOnAnyway = vi.fn()
+const onConnectDirectly = vi.fn()
 
 let mounted: ReturnType<typeof mount> | null = null
 
-function render(error: WriteOperationError, handlers: { retry?: boolean; copyAnyway?: boolean } = {}): HTMLElement {
+function render(
+  error: WriteOperationError,
+  handlers: { retry?: boolean; copyAnyway?: boolean; hiddenLinks?: boolean } = {},
+): HTMLElement {
   const target = document.createElement('div')
   document.body.appendChild(target)
   mounted = mount(TransferErrorDialog, {
@@ -44,6 +50,7 @@ function render(error: WriteOperationError, handlers: { retry?: boolean; copyAny
       onClose,
       ...(handlers.retry ? { onRetry } : {}),
       ...(handlers.copyAnyway ? { onCopyAnyway } : {}),
+      ...(handlers.hiddenLinks ? { onGoOnAnyway, onConnectDirectly } : {}),
     },
   })
   flushSync()
@@ -73,6 +80,8 @@ beforeEach(() => {
   onClose.mockClear()
   onRetry.mockClear()
   onCopyAnyway.mockClear()
+  onGoOnAnyway.mockClear()
+  onConnectDirectly.mockClear()
 })
 
 afterEach(() => {
@@ -105,6 +114,45 @@ describe('TransferErrorDialog keys', () => {
     arm()
     press(target, letter(ERROR_KEYS.copyAnyway))
     expect(onCopyAnyway).toHaveBeenCalledTimes(1)
+  })
+
+  const mayBeLinks = (why: LinkDoubt): WriteOperationError => ({
+    type: 'folders_may_be_links',
+    path: '/Volumes/share/album',
+    volumeId: 'smb-1',
+    share: 'share',
+    why,
+  })
+
+  it('goes on with G, or connects with D, where nobody can tell links from folders', () => {
+    const target = render(mayBeLinks('signInNeeded'), { hiddenLinks: true })
+    arm()
+    press(target, letter(ERROR_KEYS.goOnAnyway))
+    expect(onGoOnAnyway).toHaveBeenCalledTimes(1)
+    press(target, letter(ERROR_KEYS.connectDirectly))
+    expect(onConnectDirectly).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it.each(['switchedOffForShare', 'switchedOffForAll'] as const)('never goes on while switched off (%s)', (why) => {
+    const target = render(mayBeLinks(why), { hiddenLinks: true })
+    arm()
+    press(target, letter(ERROR_KEYS.goOnAnyway))
+    press(target, { key: 'Enter', code: 'Enter' })
+    expect(onGoOnAnyway).not.toHaveBeenCalled()
+    expect(onConnectDirectly).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    press(target, letter(ERROR_KEYS.connectDirectly))
+    expect(onConnectDirectly).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers no connection to a server too old to say, which is connected already', () => {
+    const target = render(mayBeLinks('serverTooOld'), { hiddenLinks: true })
+    arm()
+    press(target, letter(ERROR_KEYS.connectDirectly))
+    expect(onConnectDirectly).not.toHaveBeenCalled()
+    press(target, letter(ERROR_KEYS.goOnAnyway))
+    expect(onGoOnAnyway).toHaveBeenCalledTimes(1)
   })
 
   it('closes on C and on Enter', () => {

@@ -450,6 +450,22 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
     operationType: 'delete',
     error: { type: 'mounted_volume_inside', mountPoint: '/Users/test_user_11/projects/backup/nas', action: 'delete' },
   },
+  // A delete on a share whose direct connection the person switched off.
+  folders_may_be_links: {
+    operationType: 'delete',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/Photos/album',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'switchedOffForShare',
+    },
+  },
+  // A delete that met a link back up its own path, on a share nobody can ask.
+  link_leads_back: {
+    operationType: 'delete',
+    error: { type: 'link_leads_back', path: '/Volumes/Photos/album/2024/current', leadsTo: '/Volumes/Photos/album' },
+  },
   // A permanent delete an agent started on the person's own home folder.
   home_folder: {
     operationType: 'delete',
@@ -656,6 +672,39 @@ const extraStates: Record<string, TransferErrorFixture> = {
   'mounted_volume_inside-move': {
     operationType: 'move',
     error: { type: 'mounted_volume_inside', mountPoint: '/Users/test_user_11/projects/backup/nas', action: 'move' },
+  },
+  // A delete on a share while every direct connection is off.
+  'folders_may_be_links-all-off': {
+    operationType: 'delete',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/Photos/album',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'switchedOffForAll',
+    },
+  },
+  // A move off a share whose server is too old to name its links.
+  'folders_may_be_links-old-server': {
+    operationType: 'move',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/Photos/album',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'serverTooOld',
+    },
+  },
+  // A move off a share Cmdr has no password for.
+  'folders_may_be_links-sign-in': {
+    operationType: 'move',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/Photos/album',
+      volumeId: 'smb://testnas.local/photos',
+      share: 'Photos',
+      why: 'signInNeeded',
+    },
   },
   // A trash of `/Users`, which holds the home folder.
   'home_folder-holds': {

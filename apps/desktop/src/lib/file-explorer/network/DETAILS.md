@@ -448,6 +448,9 @@ The sequence, and who speaks at each step:
    Cmdr's store.
 5. Anything still short of a session goes to the one sign-in sheet.
 
+A caller with something to do next passes `onConnected`: it runs once a session is up, whichever step got there, the
+sign-in sheet included, and never otherwise.
+
 Three properties callers rely on:
 
 - **It never resolves without having said something.** Every branch, a thrown IPC error included, raises a toast first.

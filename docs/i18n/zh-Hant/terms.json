@@ -398,7 +398,11 @@
     "chosen": "返回",
     "confidence": "high",
     "forms": "a standalone back button → 返回; back to a view → 回到…; the wizard's back step → 上一步 (pairs with 下一步)",
-    "sources": "AP-TW = AP-HK SystemSettings accessibility labels; MS is useless here (BACK 鍵)"
+    "sources": "AP-TW = AP-HK SystemSettings accessibility labels; MS is useless here (BACK 鍵)",
+    "exceptions": {
+      "errors.write.linkLeadsBack.title": "A link leading back to a folder (指回), not going back in history",
+      "errors.write.linkLeadsBack.message": "A link leading back to a folder (指回), not going back in history"
+    }
   },
   "background": {
     "chosen": "背景",

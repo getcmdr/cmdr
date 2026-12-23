@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Az itteni mappák között más mappákra mutató linkek lehetnek",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Ez a megosztás: „{share}” a más mappákra mutató linkeket sima mappaként mutatja, és csak a szervere tudja megkülönböztetni őket. A Cmdr nem tudja megkérdezni, amíg a közvetlen kapcsolat ki van kapcsolva, ezért megállt, mielőtt bármit eltávolított volna.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Ez a megosztás: „{share}” a más mappákra mutató linkeket sima mappaként mutatja, és a szervere túl régi ahhoz, hogy megkülönböztesse őket. Ha egy kiválasztott mappa link, vagy van benne link, a folytatás azokat a fájlokat is eltávolítja, amelyekhez a link vezet.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Ez a megosztás: „{share}” a más mappákra mutató linkeket sima mappaként mutatja, és a Cmdrnek be kell jelentkeznie, mielőtt megkérdezhetné a szerverétől, melyik micsoda. Ha egy kiválasztott mappa link, vagy van benne link, a folytatás azokat a fájlokat is eltávolítja, amelyekhez a link vezet.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Ez a megosztás: „{share}” a más mappákra mutató linkeket sima mappaként mutatja, és a Cmdr nem tudott közvetlenül csatlakozni a szerveréhez, hogy megkérdezze, melyik micsoda. Ha egy kiválasztott mappa link, vagy van benne link, a folytatás azokat a fájlokat is eltávolítja, amelyekhez a link vezet.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Kapcsold be a közvetlen kapcsolatot ehhez a megosztáshoz, és a Cmdr visszavisz ugyanehhez a kérdéshez.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "A közvetlen kapcsolat minden megosztásnál ki van kapcsolva. Bekapcsolhatod csak ehhez a megosztáshoz, és a Cmdr visszavisz ugyanehhez a kérdéshez.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Csak akkor folytasd, ha tudod, hogy nincs köztük link.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "Egy itteni link a saját mappájába vezet vissza",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Semmi sem lett törölve. „{name}” (ebben a mappában: „{folder}”) egy link, amely ide vezet vissza: „{target}”, és csak a szerver tudja eltávolítani.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Távolítsd el a linket magán a szerveren, aztán próbáld újra.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Linkhurok észlelve",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

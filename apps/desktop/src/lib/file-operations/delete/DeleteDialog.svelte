@@ -36,9 +36,9 @@
     import { pathParam, t, tString } from '#lib/intl/messages.svelte.js'
     import type { ConfirmOptions, ConfirmOrigin, DeleteConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
     import StartInBackgroundButton from '../StartInBackgroundButton.svelte'
-    import { createDeleteScanState } from './delete-scan-state.svelte'
+    import { createDeleteScanState, type HiddenLinksDoubt } from './delete-scan-state.svelte'
     import { isStartInBackgroundKey, swallowHeldKeyRepeat } from '../start-in-background-key'
-    import { homeFolderMessage } from '../transfer/transfer-error-messages'
+    import { hiddenLinksMessage, homeFolderMessage, isSwitchedOff } from '../transfer/transfer-error-messages'
     import { isInsideSignedPackage } from '#lib/file-explorer/pane/volume/archive-paths.js'
 
     const log = getAppLogger('deleteDialog')
@@ -93,6 +93,9 @@
         /** The archive these items were just packed into, for a dialog Cmdr opened by itself. */
         archiveName?: string
         onCancel: () => void
+        /** Turns the share's direct connection on, connects, and opens this dialog again: offered
+         *  where Cmdr can't tell the share's links from its folders without it. */
+        onConnectDirectly?: (doubt: HiddenLinksDoubt) => void
     }
 
     const {
@@ -114,6 +117,7 @@
         opensOnItsOwn = false,
         archiveName,
         onCancel,
+        onConnectDirectly,
     }: Props = $props()
 
     /** Set first thing in `onDestroy`. A plain `let`, read by the scan start, which can outlive the dialog. */
@@ -125,6 +129,7 @@
         getSourcePaths: () => sourcePaths,
         getSourceVolumeId: () => sourceVolumeId,
         getDestroyed: () => destroyed,
+        getMayHoldHiddenLinks: () => !supportsTrash && !isArchive && items.folderCount > 0,
     })
 
     /** Settings turned off a trash this volume has: the reason the banner gives. */
@@ -158,9 +163,22 @@
     /** The backend won't delete this: it's the person's own home folder, or holds
      *  it. The dialog then says why and offers only Close (`home_folder.rs`). */
     const homeFolderRefusal = $derived(scan.homeFolderRefusal)
+    /** Nobody can tell this share's links from its folders (`share_links.rs`). */
+    const hiddenLinks = $derived(scan.hiddenLinks)
+    const hiddenLinksText = $derived(hiddenLinks ? hiddenLinksMessage(hiddenLinks) : null)
+    /** The person's own switch is why: no going on, only connecting. */
+    const refusedForHiddenLinks = $derived(hiddenLinks !== null && isSwitchedOff(hiddenLinks.why))
     /** The refusal's words, the same the error dialog shows for a start that skipped this dialog. */
     const refusalText = $derived(
-        homeFolderRefusal ? homeFolderMessage(homeFolderRefusal.path, homeFolderRefusal.relation, 'delete') : null,
+        homeFolderRefusal
+            ? homeFolderMessage(homeFolderRefusal.path, homeFolderRefusal.relation, 'delete')
+            : refusedForHiddenLinks
+              ? hiddenLinksText
+              : null,
+    )
+    /** The way out a refusal or the warning offers. A server too old to say stays too old. */
+    const offersConnecting = $derived(
+        onConnectDirectly !== undefined && hiddenLinks !== null && hiddenLinks.why !== 'serverTooOld',
     )
 
     const dialogTitle = $derived(generateDeleteTitle(items, isFromCursor, archiveName !== undefined))
@@ -180,6 +198,9 @@
     )
     const confirmVariant = $derived<'primary' | 'danger'>(isPermanent ? 'danger' : 'primary')
     const dialogRole = $derived<'dialog' | 'alertdialog'>(isPermanent && !refusalText ? 'alertdialog' : 'dialog')
+    // `delete-warning-text` only exists while a banner renders, so point
+    // `aria-describedby` at the banner's condition, not at `isPermanent`.
+    const hiddenLinksWarning = $derived(refusedForHiddenLinks ? null : hiddenLinksText)
     const hasWarningBanner = $derived(isArchive || trashOffInSettings || routedForOnlineOnly || !supportsTrash)
     /** The items sit inside a signed app or code package, which any edit leaves unsigned. */
     const pathCrossesSignedPackage = $derived(isArchive && isInsideSignedPackage(sourceFolderPath))
@@ -275,13 +296,19 @@
         return false
     }
 
+    /** Who pressed, and whether they had read that folders here may be links: only a person can
+     *  choose to go on, and only over the warning they saw. */
+    function originOf(mcpRequestId: string | undefined): ConfirmOrigin | undefined {
+        if (mcpRequestId !== undefined) return { mcpRequestId }
+        return hiddenLinks !== null && !refusedForHiddenLinks ? { acceptHiddenLinks: true } : undefined
+    }
+
     /** Resolves `true` once the press reached `onConfirm` / `onConfirmInBackground`,
      *  `false` when a guard stopped it (an MCP `dialog_confirm` answers the agent
      *  from that). */
     async function handleConfirm({ startInBackground = false, mcpRequestId }: ConfirmOptions = {}): Promise<boolean> {
         if (confirming) return false
         if (startInBackground && !canTrashInBackground) return false
-        const origin: ConfirmOrigin | undefined = mcpRequestId !== undefined ? { mcpRequestId } : undefined
         confirming = true
         handedBackForOnlineOnly = false
         log.info('Delete confirmed: isPermanent={isPermanent}, items={count}, inBackground={inBackground}', {
@@ -291,13 +318,15 @@
         })
         // Seconds on a huge selection (the IPC carries every path); Cancel stays live meanwhile.
         await scan.scanStarted
-        // ❌ Never delete past here after a cancel or a close; a home-folder refusal has only Close.
-        if (backedOut() || scan.homeFolderRefusal) {
+        // ❌ Never delete past here after a cancel or a close; a refusal has no Delete. An agent's
+        // press on hidden links goes through to the start, whose refusal tells it why.
+        if (backedOut() || scan.homeFolderRefusal || (refusedForHiddenLinks && mcpRequestId === undefined)) {
             confirming = false
             return false
         }
 
         if (!(await onlineOnlyVerdictAllows(mcpRequestId))) return false
+        const origin = originOf(mcpRequestId)
 
         if (startInBackground) {
             // Asked again after the awaits: Shift could have gone down meanwhile.
@@ -398,12 +427,17 @@
         {#if refusalText}
             <!-- The home folder, or a folder holding it: why not, in place of the
                  whole confirm UI. The backend refuses the delete itself too. -->
-            <div class="refusal" role="alert" data-test="delete-home-folder-refusal">
+            <div
+                class="refusal"
+                role="alert"
+                data-test={homeFolderRefusal ? 'delete-home-folder-refusal' : 'delete-hidden-links-refusal'}
+            >
                 <span class="refusal-icon" aria-hidden="true">
-                    <Icon name="house" size={18} />
+                    <Icon name={homeFolderRefusal ? 'house' : 'link'} size={18} />
                 </span>
                 <div id="delete-refusal-text" class="refusal-text">
-                    <!-- eslint-disable-next-line svelte/no-at-html-tags -- Built by homeFolderMessage from the catalog with the path escaped; no other input. -->
+                    {#if refusedForHiddenLinks}<p><strong>{refusalText.title}</strong></p>{/if}
+                    <!-- eslint-disable-next-line svelte/no-at-html-tags -- Built by homeFolderMessage or hiddenLinksMessage from the catalog, the path and the share's name escaped; no other input. -->
                     <p>{@html refusalText.message}</p>
                     <!-- eslint-disable-next-line svelte/no-at-html-tags -- Catalog text only. -->
                     <p>{@html refusalText.suggestion}</p>
@@ -446,6 +480,26 @@
                         {tString('fileOperations.delete.noTrashWarningRest')}
                     {/if}
                 </p>
+            </div>
+        {/if}
+        {#if hiddenLinksWarning}
+            <div class="warning-banner" role="alert" data-test="delete-hidden-links-warning">
+                <span class="warning-icon" aria-hidden="true">
+                    <Icon name="link" size={18} />
+                </span>
+                <div class="hidden-links type-caption">
+                    <p><strong>{hiddenLinksWarning.title}</strong></p>
+                    <p>
+                        <!-- eslint-disable-next-line svelte/no-at-html-tags -- Built by hiddenLinksMessage from the catalog, the share's name escaped; no other input. -->
+                        {@html hiddenLinksWarning.message}
+                    </p>
+                    <p>{hiddenLinksWarning.suggestion}</p>
+                    {#if offersConnecting && hiddenLinks}
+                        <Button variant="secondary" size="mini" onclick={() => onConnectDirectly?.(hiddenLinks)}
+                            >{tString('fileOperations.errorDialog.connectDirectly')}</Button
+                        >
+                    {/if}
+                </div>
             </div>
         {/if}
         <S3VersionsNote {sourceVolumeId} samplePath={sourcePaths[0]} />
@@ -587,7 +641,14 @@
 
     {#snippet footer()}
         {#if refusalText}
-            <Button variant="primary" onclick={handleCancel}>{tString('fileOperations.button.close')}</Button>
+            <Button variant={offersConnecting ? 'secondary' : 'primary'} onclick={handleCancel}
+                >{tString(offersConnecting ? 'fileOperations.button.cancel' : 'fileOperations.button.close')}</Button
+            >
+            {#if offersConnecting && hiddenLinks}
+                <Button variant="primary" isDefault onclick={() => onConnectDirectly?.(hiddenLinks)}
+                    >{tString('fileOperations.errorDialog.turnOnDirectConnection')}</Button
+                >
+            {/if}
         {:else}
         <Button variant="secondary" onclick={handleCancel}>{tString('fileOperations.button.cancel')}</Button>
         {#if canTrashInBackground}
@@ -739,6 +800,17 @@
         align-items: center;
         justify-content: flex-end;
         gap: var(--spacing-sm);
+    }
+
+    .hidden-links {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--spacing-xs);
+    }
+
+    .hidden-links p {
+        margin: 0;
     }
 
     .scan-stat {

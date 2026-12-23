@@ -110,6 +110,7 @@ describe('createDeleteScanState', () => {
       getSourcePaths: () => ['/cloud/folder'],
       getSourceVolumeId: () => 'root',
       getDestroyed: () => destroyed,
+      getMayHoldHiddenLinks: () => false,
     })
   }
 

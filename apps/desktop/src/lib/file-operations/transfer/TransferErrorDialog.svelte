@@ -2,7 +2,13 @@
     import { onMount } from 'svelte'
     import type { WriteOperationError, TransferOperationType, FriendlyError } from '#lib/file-explorer/types.js'
     import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
-    import { getUserFriendlyMessage, getTechnicalDetails, getErrorDisplayMeta, offersRetry } from './transfer-error-messages'
+    import {
+        getUserFriendlyMessage,
+        getTechnicalDetails,
+        getErrorDisplayMeta,
+        isSwitchedOff,
+        offersRetry,
+    } from './transfer-error-messages'
     import FallbackErrorContent from './FallbackErrorContent.svelte'
     import AskFinderOffer from '../delete/AskFinderOffer.svelte'
     import { offersAskFinder } from '../delete/ask-finder'
@@ -30,9 +36,15 @@
         /** Trashes the items a cloud drive refused through Finder. Offered only for a
          *  refusal that names such items (`../delete/ask-finder.ts`). */
         onAskFinder?: () => void
+        /** Starts the same operation again, knowing that folders here may be links to other
+         *  folders. Offered only where nobody can tell, ❌ never where the person's own switch is
+         *  why (`folders_may_be_links`). */
+        onGoOnAnyway?: () => void
+        /** Turns the share's direct connection on, connects, and asks the same question again. */
+        onConnectDirectly?: () => void
     }
 
-    const { operationType, error, progressAtStop = null, onClose, onRetry, onCopyAnyway, onAskFinder }: Props = $props()
+    const { operationType, error, progressAtStop = null, onClose, onRetry, onCopyAnyway, onAskFinder, onGoOnAnyway, onConnectDirectly }: Props = $props()
 
     /** "Ask Finder to delete": prominent, in the body, under what the OS said (cmdr-reports#164). */
     const showAskFinder = $derived(
@@ -56,6 +68,25 @@
         onCopyAnyway !== undefined && operationType === 'copy' && error.type === 'insufficient_space',
     )
 
+    /** Why nobody can tell this share's links from its folders, when that's the problem. */
+    const linkDoubt = $derived(error.type === 'folders_may_be_links' ? error.why : null)
+    const showGoOnAnyway = $derived(onGoOnAnyway !== undefined && linkDoubt !== null && !isSwitchedOff(linkDoubt))
+    /** A server too old to say stays too old, however it's reached. */
+    const showConnectDirectly = $derived(
+        onConnectDirectly !== undefined && linkDoubt !== null && linkDoubt !== 'serverTooOld',
+    )
+    const connectLabel = $derived(
+        linkDoubt !== null && isSwitchedOff(linkDoubt)
+            ? tString('fileOperations.errorDialog.turnOnDirectConnection')
+            : tString('fileOperations.errorDialog.connectDirectly'),
+    )
+    /** The question itself is what these two answer, so Close is its Cancel. */
+    const closeLabel = $derived(
+        showGoOnAnyway || showConnectDirectly
+            ? tString('fileOperations.button.cancel')
+            : tString('fileOperations.errorDialog.close'),
+    )
+
     /** Container styling per category. */
     const containerStyle = $derived(
         category === 'serious'
@@ -77,10 +108,12 @@
         title: titleText,
     })
 
-    /** Retry and Copy anyway are offered only with their handler, so `run` never meets a missing one. */
+    /** Every choice but Close is offered only with its handler, so `run` never meets a missing one. */
     const keyChoices = $derived<DecisionChoice[]>([
         { key: ERROR_KEYS.retry, enabled: showRetry, run: () => onRetry?.() },
         { key: ERROR_KEYS.copyAnyway, enabled: showCopyAnyway, run: () => onCopyAnyway?.() },
+        { key: ERROR_KEYS.goOnAnyway, enabled: showGoOnAnyway, run: () => onGoOnAnyway?.() },
+        { key: ERROR_KEYS.connectDirectly, enabled: showConnectDirectly, run: () => onConnectDirectly?.() },
         { key: ERROR_KEYS.close, enabled: true, run: onClose },
     ])
 
@@ -181,13 +214,23 @@
                 >{tString('fileOperations.errorDialog.copyAnyway')}</Button
             >
         {/if}
+        {#if onGoOnAnyway && showGoOnAnyway}
+            <Button variant="secondary" onclick={onGoOnAnyway} aria-keyshortcuts={ERROR_KEYS.goOnAnyway} keyHint={ERROR_KEYS.goOnAnyway}
+                >{tString('fileOperations.errorDialog.goOnAnyway')}</Button
+            >
+        {/if}
+        {#if onConnectDirectly && showConnectDirectly}
+            <Button variant="secondary" onclick={onConnectDirectly} aria-keyshortcuts={ERROR_KEYS.connectDirectly} keyHint={ERROR_KEYS.connectDirectly}
+                >{connectLabel}</Button
+            >
+        {/if}
         <!-- One primary action: with "Ask Finder to delete" up, that's it, and Close steps back (Enter still closes). -->
         <Button
             variant={showAskFinder ? 'secondary' : 'primary'}
             onclick={onClose}
             aria-keyshortcuts="{ERROR_KEYS.close} Enter"
             keyHint={ERROR_KEYS.close}
-            >{tString('fileOperations.errorDialog.close')}</Button
+            >{closeLabel}</Button
         >
     {/snippet}
 </ModalDialog>

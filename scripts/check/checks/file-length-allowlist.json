@@ -101,6 +101,10 @@
       "lines": 1887,
       "reason": "Bumped 2026-12-19 for resizable columns (#804): the `columnWidthsState` / `onColumnWidthsStateChange` props, the `createFullListColumns` wiring, the sideways-scroll offset the header mirrors, and the manual-widths CSS; the logic itself lives in `full-list-columns.svelte.ts`, `full-list-column-resize.svelte.ts`, and `full-list-column-widths.ts`. Earlier bumped 2026-11-26 for the generic trailing action row (`trailingRow` / `onActivateTrailingRow` props, its row count, and its `TrailingActionRow` mount), which is already its own component and helper (`trailing-row.ts`). TODO: The script (about 635 lines) is already down to wiring since `full-list-cache.svelte.ts`, `full-list-git-column.svelte.ts`, `full-list-mouse.ts`, and `measure-column-widths.ts` left, and about 130 of it is the `Props` interface, which can't move. The remaining bulk is the Size cell: one `col-size` span spanning about 90 markup lines over five nested branches (`sizeOverride`, the `dir` and `scanning` placeholders, the lower-bound prefix, the size triads, the hourglass, the mismatch warning) plus about 60 lines of `.col-size` and `.size-*` style. Pull it into a `FullListSizeCell.svelte` taking `file`, `sizeOverride`, `dirDisplaySize`, `fileDisplaySize`, `sizeFormatOpts`, `isSizeUpdating`, and `showSizeMismatchWarning`; it keeps importing `getDirSizeDisplayState` and `pickSizeDisplay` from `full-list-utils.ts`, so the renderer-and-measurer single-source contract that `views/CLAUDE.md` pins stays intact. That is roughly 150 lines out and leaves the row template readable."
     },
+    "apps/desktop/src/lib/file-operations/delete/DeleteDialog.svelte": {
+      "lines": 863,
+      "reason": "TODO: the dialog's two \"instead of the usual body\" states (the home folder's refusal, and folders that may be links on a share) and the links warning carry about 90 lines of markup and style. Move them into a `DeleteRefusal.svelte` and a `HiddenLinksWarning.svelte` beside it, leaving the confirm UI here."
+    },
     "apps/desktop/src/lib/file-operations/queue/QueueRow.svelte": {
       "lines": 989,
       "reason": "One ARIA grid row: every cell (status, the actions and their keyboard exports, the reason, scan, readout, and live-tree lines) reads the same handful of derived facts about the operation (lifecycle status, phase, the bound session, the reversal variant), and the page's keys reach through `show` / `cancelOrDismiss` / `focusControl` into the buttons. A cell component would take most of those as props and give no new boundary. The logic already lives outside (`row-tree.ts`, `failure-reason.ts`, `reversal-wording.ts`, `transfer-stall.ts`, the session, and the drag in `queue-drag.svelte.ts`); what's left is markup plus the dense rationale comments the row's data-safety calls lean on, and the drag-to-reorder look (grip, lifted card, drop line), which styles the row's own box and so can't move out."
@@ -148,6 +152,10 @@
     "apps/desktop/src/lib/settings/types.ts": {
       "lines": 974,
       "reason": "TODO: two concerns share the file. Move `SettingsValues` (the stored-value map, one line per setting, about 370 lines) and the value unions it uses (`UiDensity` through `LanguageSetting`) into `settings-values.ts`, re-exported from here, so this file keeps only the registry's definition, constraint, and search shapes."
+    },
+    "apps/desktop/src/lib/sync/sync-state.svelte.ts": {
+      "lines": 818,
+      "reason": "One cohesive job: the session behind the Synchronize dialog, a single closure over about twenty pieces of state (rows, filters, review, notice, hidden links) that its methods share. The start's answers are its newest part; a file of their own would take the whole closure as parameters."
     },
     "apps/desktop/src/lib/tauri-commands/index.ts": {
       "lines": 1393,
@@ -350,7 +358,7 @@
       "reason": "TODO: the engine's wire vocabulary in one file, crossing 800 by the `WriteOperationType::Tag` arm. Move the conflict answers (`ConflictResolution`, `ConflictId`, `ConflictResolutionOutcome`, `LockedSourcesAnswerOutcome`, `SourcesGoneAnswerOutcome`, about 130 lines) into `types/conflict.rs`, leaving the operation, phase, lifecycle, and config types here."
     },
     "crates/cmdr-operations/src/types/errors.rs": {
-      "lines": 890,
+      "lines": 920,
       "reason": "TODO: `WriteOperationError` is one wire enum (every variant reaches `bindings.ts`), crossing 800 by the `LandsOnItsOwnArchive` variant. Move its accessors (`item_path_of!`, `item_path`, `on_item_instead`, `with_new_files_kept`, and the other `impl WriteOperationError` helpers below the enum, about 150 lines) into `types/errors/accessors.rs` beside `payloads.rs`, leaving the enum and its docs here."
     },
     "crates/cmdr-operations/src/types/events.rs": {

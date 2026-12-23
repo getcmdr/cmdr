@@ -32,6 +32,7 @@ import type { CloudOnlineOnlyExtent, DeleteItems } from '#lib/file-operations/de
 import type { OverviewRead } from '#lib/file-operations/attributes/overview-read.js'
 import type { TransferOperationType, ConflictResolution, WriteOperationError } from '../../types'
 import type { DuplicateFollowUp } from '../file-operations/duplicate-rename'
+import type { TransferDialogPropsData } from '../file-operations/transfer-operations'
 import type { FilePaneAPI } from '../types'
 import type { PaneRevealAPI } from '../../navigation/navigate-and-select'
 
@@ -81,6 +82,9 @@ export interface TransferConfirmPayload {
 /** Who waits on a confirm's start: an MCP `dialog_confirm`, by its round-trip id. */
 export interface ConfirmOrigin {
   mcpRequestId?: string
+  /** The person read that folders here may be links to other folders, and pressed Delete all the
+   *  same. ❌ Never set for an agent's press: nobody told a person. */
+  acceptHiddenLinks?: boolean
 }
 
 /** How a programmatic confirm presses the button: Confirm, or (with
@@ -223,6 +227,12 @@ export interface TransferProgressPropsData {
   osJunkFiles?: OsJunkFiles
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
+  /** The person chose to go on where nobody can tell a share's links from its folders. */
+  acceptHiddenLinks?: boolean
+  /** The dialog this start was confirmed in, to open again once a share's direct connection can
+   *  tell links from folders. Absent for a start no dialog asked about (a paste, a drop with
+   *  confirmations skipped still has one). */
+  askedIn?: ConfirmedDialog
   /** Compress only: the zip's password. Lives in this birth slot until it's nulled on
    *  cancel, completion, or an error, and NEVER reaches a retry or an archive-password
    *  re-dispatch (`dialog-state.svelte.ts::retryPropsFrom`): an encrypted compress is
@@ -350,6 +360,11 @@ export interface AlertDialogPropsData {
   /** A path the alert is about, shown as a copyable block instead of inside `message`. */
   path?: string
 }
+
+/** A confirmation dialog as it opened, ready to open again. */
+export type ConfirmedDialog =
+  | { kind: 'delete'; props: DeleteDialogPropsData }
+  | { kind: 'transfer'; props: TransferDialogPropsData }
 
 export interface TransferErrorPropsData {
   operationType: TransferOperationType

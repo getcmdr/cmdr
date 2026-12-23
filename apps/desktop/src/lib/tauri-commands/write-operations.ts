@@ -175,6 +175,19 @@ export async function checkHomeFolderGuard(
   }
 }
 
+/** The typed refusal a delete of `sources` would meet because folders on their network share may
+ *  be links nobody can see, or `null` when it may go ahead. ❌ Never awaited before a dialog
+ *  opens: it may connect to the share first, which takes as long as a sign-in. A call that throws
+ *  answers `null`: the start itself refuses typed anyway. The rule is Rust's
+ *  (`crates/cmdr-operations/src/share_links.rs`). */
+export async function checkHiddenLinks(sources: string[], volumeId: string): Promise<WriteOperationError | null> {
+  try {
+    return await commands.checkHiddenLinks(sources, volumeId)
+  } catch {
+    return null
+  }
+}
+
 /** Whether a move within the local disk renames in place: the folders holding the
  *  sources (`sourceFolders`, one per distinct parent, never every source) on the
  *  destination's filesystem. The Move dialog skips its scan preview on a yes, since the

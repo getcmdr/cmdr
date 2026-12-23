@@ -42,6 +42,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   cancelTagRenameCount: vi.fn(() => Promise.resolve()),
   getTagSuggestions: vi.fn(() => Promise.resolve([])),
   // The disk-backed dialogs: scan preview, space, conflict lookups, suggestions.
+  checkHiddenLinks: vi.fn(() => Promise.resolve(null)),
   startScanPreview: vi.fn(() => Promise.resolve({ previewId: 'gallery-scan', cached: false })),
   cancelScanPreview: vi.fn(() => Promise.resolve()),
   // Change attributes' read, cancelled when its "Still reading" state closes.
