@@ -109,7 +109,7 @@
         candidate === null
             ? ''
             : reversalVariant !== null
-              ? tString(reversalLabelKey(reversalVariant))
+              ? tString(reversalLabelKey(reversalVariant, candidate.row.progress?.phase ?? null))
               : archivePhase !== null
                 ? tString(archivePhase.key, archivePhase.params)
                 : tString('queue.row.label', { type: candidate.row.snapshot.operationType }),

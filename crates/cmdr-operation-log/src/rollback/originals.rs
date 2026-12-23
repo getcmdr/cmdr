@@ -19,7 +19,7 @@ use super::super::store::{OperationLogStoreError, RollbackUnit, UnitReader, open
 use super::super::types::{EntryType, SkipReason};
 use super::super::writer::OperationLogWriter;
 use super::live_roots::LiveRoots;
-use super::{ROLLBACK_PAGE, RollbackRunner, SnapshotVerdict, VolumeLookup, verify_snapshot};
+use super::{ROLLBACK_PAGE, RollbackProgress, RollbackRunner, SnapshotVerdict, VolumeLookup, verify_snapshot};
 
 /// Whether a copy's original is still where it was copied from (`unit.source_path`
 /// on `unit.source_volume_id`), as the file that was copied: present, a file, and
@@ -139,6 +139,9 @@ impl PackedOriginals<'_> {
     /// of them and checks them all again on resume: what was seen before a long pause
     /// authorizes no delete. A stop answers a refusal at once: the caller reads the stop,
     /// not the reason.
+    ///
+    /// Reports each original as a step of its own, counted from zero again after a pause: on a
+    /// slow server this is most of the undo, and the archive's one item says nothing of it.
     pub(super) async fn stay(&self, volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner) -> Result<(), SkipReason> {
         loop {
             match self.check_each(volumes, runner).await {
@@ -180,6 +183,7 @@ impl PackedOriginals<'_> {
             let Some(last) = page.last() else { break };
             after = last.seq;
             for row in &page {
+                report_checked(runner, seen, total, Some(&row.name));
                 // A place the undo can't name says nothing about the archive's own path, which
                 // is what `UnreadablePath` would claim.
                 let unplaced = |_: SkipReason| SkipReason::UnverifiablePrecondition;
@@ -211,6 +215,7 @@ impl PackedOriginals<'_> {
                 }
             }
         }
+        report_checked(runner, seen, total, None);
         if seen == total {
             Ok(Pass::AllThere)
         } else {
@@ -221,6 +226,19 @@ impl PackedOriginals<'_> {
             Err(SkipReason::UnverifiablePrecondition.into())
         }
     }
+}
+
+/// Tell the runner `checked` of the `total` originals are done, and that `next` is looked at
+/// now.
+fn report_checked(runner: &dyn RollbackRunner, checked: u64, total: u64, next: Option<&str>) {
+    runner.report_progress(RollbackProgress {
+        checking_originals: true,
+        files_done: checked,
+        files_total: total,
+        bytes_done: 0,
+        bytes_total: 0,
+        current_name: next,
+    });
 }
 
 /// Whether the original at `path` is still what was packed: a file at the recorded size

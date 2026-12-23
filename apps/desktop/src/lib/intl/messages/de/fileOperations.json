@@ -678,6 +678,10 @@
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
   },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Es wird geprüft, ob die Originale noch da sind …",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
+  },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Alte Tags werden zurückgesetzt} one {Alte Tags werden für {countText} Datei zurückgesetzt} other {Alte Tags werden für {countText} Dateien zurückgesetzt}} …",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
     "sourceHash": "71e6947"

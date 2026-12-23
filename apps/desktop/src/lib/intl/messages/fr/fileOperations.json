@@ -680,6 +680,10 @@
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
   },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Vérification de la présence des originaux…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
+  },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Restauration des anciens tags} one {Restauration des anciens tags de {countText} fichier} many {Restauration des anciens tags de {countText} fichiers} other {Restauration des anciens tags de {countText} fichiers}}…",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
     "sourceHash": "71e6947"

@@ -131,12 +131,12 @@ async function mountAdopted(
 
 /** A reversal's bar has honest totals from its first frame: the backend counts
  *  the journal's rollback rows before the first act, so there is no scan phase. */
-async function emitReversalTick(operationType: string, filesTotal: number): Promise<void> {
+async function emitReversalTick(operationType: string, filesTotal: number, phase = 'rolling_back'): Promise<void> {
   for (const cb of [...progressCbs]) {
     cb({
       operationId: ADOPTED,
       operationType,
-      phase: 'rolling_back',
+      phase,
       currentFile: 'report.pdf',
       filesDone: 12,
       filesTotal,
@@ -183,6 +183,20 @@ describe('TransferProgressDialog, adopting a REVERSAL', () => {
     await emitReversalTick('move', 1240)
 
     expect(title(target)).toBe('Putting 1,240 files back…')
+
+    void unmount(component)
+  })
+
+  it('names the check of an undone compress until the delete starts, counting the originals', async () => {
+    const { component, target } = await mountAdopted({ operationType: 'delete', reverses: 'archiveEdit' })
+    await emitReversalTick('delete', 5000, 'checking_originals')
+
+    expect(title(target)).toBe('Checking that the originals are still there…')
+    expect(title(target), 'nothing is being deleted yet').not.toContain('Deleting')
+    expect(target.textContent, 'its own count, of files and folders').toContain('12 / 5,000')
+
+    await emitReversalTick('delete', 1)
+    expect(title(target)).toBe('Deleting the file it created…')
 
     void unmount(component)
   })

@@ -623,10 +623,15 @@ hadn't, so the two could contradict each other two seconds apart.
 - `rollbackConfirmVariant(kind)`: `OpKind` → `RollbackConfirmVariant`, mirroring `inverse_kind`. Moved here from
   `#lib/operation-log/operation-log-labels.ts` so `queue/` and `#lib/status-corner/` can reach it without depending on
   the operation-log module (which depends on this one).
-- `reversalLabelKey(variant)`: the count-free name, for the queue row's label and the corner chip's action word. Both
-  sit next to a readout or tooltip that already carries the numbers, so a count here would only repeat them.
-- `reversalTitleKey(variant)`: the counted progress-dialog title ("Putting 1,240 files back..."), with a `=0` arm for
-  the frames before the journal count lands, so it never reads "0 files".
+- `reversalLabelKey(variant, phase)`: the count-free name, for the queue row's label and the corner chip's action word.
+  Both sit next to a readout or tooltip that already carries the numbers, so a count here would only repeat them.
+- `reversalTitleKey(variant, phase)`: the counted progress-dialog title ("Putting 1,240 files back..."), with a `=0` arm
+  for the frames before the journal count lands, so it never reads "0 files".
+
+Both take the `phase`, for the one step that isn't the reversal itself: undoing a compress first checks that everything
+it packed is still there (`checking_originals`), and "Deleting…" over a check that can take minutes named a delete that
+hadn't started. The phase wins over the variant, and its title has no count: the bar counts the originals there. ❗ Ask
+`isReversalPhase` (`progress-readout.ts`), ❌ never `phase === 'rolling_back'`, whether an operation is reversing.
 
 Because the confirmation body and both progress keys are picked from ONE variant, the only way they can disagree is a
 copy edit to one of them, which `reversal-wording.test.ts` asserts against per `OpKind`.

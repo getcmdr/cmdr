@@ -4,6 +4,7 @@
  * toggle, since it's a question about the whole list. DETAILS § "The inline tree".
  */
 
+import { isReversalPhase } from '../progress-readout'
 import { treeOperationFor } from '../transfer-tree/tree-operation'
 import type { TransferTreeOperation } from '../transfer-tree/row-format'
 import type { OperationRow } from './operations-store.svelte'
@@ -18,7 +19,7 @@ export function rowTreeOperation(row: OperationRow): TransferTreeOperation | nul
   const { status, operationType, reverses } = row.snapshot
   if (status !== 'running' && status !== 'paused') return null
   const phase = row.progress?.phase ?? null
-  return treeOperationFor({ operationType, phase, reversing: phase === 'rolling_back' || reverses !== null })
+  return treeOperationFor({ operationType, phase, reversing: isReversalPhase(phase) || reverses !== null })
 }
 
 /**

@@ -123,6 +123,10 @@
   "@fileOperations.transferProgress.scanTitleTrash": {
     "sourceHash": "00b29c1"
   },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Comprobando que los originales siguen en su lugar…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "2348b33"
+  },
   "fileOperations.transferProgress.canceledAlertTitle": "{platform, select, windows {{type, select, copy {Copia cancelada} move {Movimiento cancelado} compress {Compresión cancelada} delete {Eliminación cancelada} sync {Sincronización cancelada} trash {Movimiento a la Papelera de reciclaje cancelado} attributes {Cambio de atributos cancelado} other {Operación cancelada}}} other {{type, select, copy {Copia cancelada} move {Movimiento cancelado} compress {Compresión cancelada} delete {Eliminación cancelada} sync {Sincronización cancelada} trash {Movimiento al basurero cancelado} attributes {Cambio de atributos cancelado} other {Operación cancelada}}}}",
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "9bf2043"

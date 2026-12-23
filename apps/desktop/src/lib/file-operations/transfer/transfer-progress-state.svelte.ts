@@ -51,6 +51,7 @@
  * need no reactivity. Don't convert them to `$state`.
  */
 
+import { isReversalPhase } from '../progress-readout'
 import {
   getOperationLogDetail,
   releaseTransferTree,
@@ -300,7 +301,8 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
 
   /** A rollback is under way whichever surface asked for it: this view's own
    *  in-flight command, or the backend reporting the phase. */
-  const isRollingBack = (): boolean => (bound.current?.rollingBack ?? false) || bound.current?.phase === 'rolling_back'
+  const isRollingBack = (): boolean =>
+    (bound.current?.rollingBack ?? false) || isReversalPhase(bound.current?.phase ?? null)
 
   /** How many files the backend has told us about, for a close-out that has to
    *  report a number before the operation finished saying. */

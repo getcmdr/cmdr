@@ -37,6 +37,11 @@ describe('progressCountKind', () => {
     expect(progressCountKind('copy', 'preparing')).toBe('items')
     expect(progressCountKind('delete', 'preparing')).toBe('items')
   })
+
+  it('counts items while an undone compress checks what it packed, folders included', () => {
+    expect(progressCountKind('delete', 'checking_originals')).toBe('items')
+    expect(progressCountKind('delete', 'rolling_back')).toBe('files')
+  })
 })
 
 describe('createEtaSmoother', () => {
