@@ -694,7 +694,7 @@
                 scanBytesPerSec={scanRates?.bytesPerSecond ?? null}
                 scanCurrentDir={progress.currentDir ?? null}
                 currentFile={progress.currentFile == null ? null : withoutEscapes(progress.currentFile)}
-                paused={isPaused}
+                paused={isPaused || awaitingAnswer}
                 {waitLine}
                 fileTotal={scanFileTotal({ indexed: progress.expectedFilesTotal ?? null })}
                 countsItems={snapshot.operationType === 'attributes'}
