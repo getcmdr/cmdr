@@ -426,7 +426,7 @@ async fn a_selected_hidden_link_back_up_a_pane_listing_calls_a_folder_is_named_i
         .await;
 
         assert!(
-            matches!(&result, Err(super::super::types::WriteOperationError::SymlinkLoop { path }) if path.ends_with("project/up")),
+            matches!(&result, Err(super::super::types::WriteOperationError::LinkLeadsBack { path, .. }) if path.ends_with("project/up")),
             "{ids:?}: {result:?}"
         );
         assert!(

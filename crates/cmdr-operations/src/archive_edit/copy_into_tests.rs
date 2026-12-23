@@ -979,6 +979,7 @@ async fn a_running_copy_into_a_zip_is_journaled_as_an_edit() {
             None,
             super::super::journal::ArchiveProvenance::edit(Initiator::User),
             crate::types::TransferLeaves::default(),
+            false,
         )
         .await
         .expect("start the copy");

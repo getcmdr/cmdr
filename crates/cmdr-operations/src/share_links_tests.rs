@@ -55,6 +55,13 @@ struct PlayedShare {
 }
 
 impl PlayedShare {
+    /// The link at `path` as it lies on the disk, whatever the played mount calls it: what a
+    /// server that names links goes by.
+    fn link_on_disk(&self, path: &AppPath) -> Option<PathBuf> {
+        let on_disk = crate::wire_paths::os_key_under(&self.inner.local_path()?, path)?;
+        (self.reached == Reached::Directly && is_link(&on_disk)).then_some(on_disk)
+    }
+
     fn hide(&self, mut rows: Vec<FileEntry>) -> Vec<FileEntry> {
         rows.iter_mut().for_each(|row| row.is_symlink = false);
         rows
@@ -105,9 +112,7 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
     fn get_metadata<'a>(&'a self, path: &'a AppPath) -> Answer<'a, Result<FileEntry, VolumeError>> {
         Box::pin(async move {
             let mut entry = self.inner.get_metadata(path).await?;
-            if self.reached != Reached::Directly {
-                entry.is_symlink = false;
-            }
+            entry.is_symlink = self.link_on_disk(path).is_some();
             Ok(entry)
         })
     }
@@ -115,13 +120,28 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
     fn entry_kind<'a>(&'a self, path: &'a AppPath) -> Answer<'a, Result<EntryKind, VolumeError>> {
         Box::pin(async move {
             self.questions.fetch_add(1, Ordering::Relaxed);
+            if self.link_on_disk(path).is_some() {
+                return Ok(EntryKind::Symlink);
+            }
             let kind = self.inner.entry_kind(path).await?;
-            if self.reached == Reached::Directly || kind != EntryKind::Symlink {
+            if kind != EntryKind::Symlink {
                 return Ok(kind);
             }
             // Through the link, as the server lists it.
             let folder = self.inner.get_metadata(path).await?.is_directory;
             Ok(if folder { EntryKind::Directory } else { EntryKind::File })
+        })
+    }
+
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Answer<'a, Result<(), VolumeError>> {
+        Box::pin(async move {
+            match self.link_on_disk(path) {
+                // Windows takes a folder's link as a folder.
+                Some(link) => std::fs::remove_file(&link)
+                    .or_else(|_| std::fs::remove_dir(&link))
+                    .map_err(|e| VolumeError::from_io_at(&e, &link)),
+                None => self.inner.delete(path).await,
+            }
         })
     }
 
