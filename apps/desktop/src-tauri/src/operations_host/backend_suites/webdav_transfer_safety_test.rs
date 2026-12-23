@@ -24,6 +24,9 @@ use super::network_safety_test_support::{
 use super::webdav_test_support::fixture;
 use cmdr_operations::ConflictResolution;
 
+#[path = "webdav_new_file_test.rs"]
+mod new_file;
+
 /// The landing is `MOVE` with `Overwrite: F`, so the SERVER refuses the name
 /// another writer took while our bytes were on the wire.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

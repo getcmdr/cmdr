@@ -2097,6 +2097,18 @@
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
   },
+  "errors.write.noOverwriteGuard.title": "Den här servern kan inte skydda befintliga filer",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "Servern kan inte garantera att en ny fil lämnar en befintlig fil i fred, så Cmdr placerade ingen fil på {path}. Där har inget ändrats.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Välj ett annat mål, eller be den som driver servern att stödja WebDAV-metoden MOVE med huvudet Overwrite.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
+  },
   "errors.write.cantTellIfSameFile.title": "Det här kan vara filen du kopierar",
   "@errors.write.cantTellIfSameFile.title": {
     "sourceHash": "80f2303"
@@ -2564,6 +2576,10 @@
   "errors.volume.holdsUnlistedItems": "Mappen ”{path}” ser tom ut, men lagringen sparar objekt där under namn som Cmdr inte kan visa. Radera dem först med ett annat S3-program.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Den här servern kan inte garantera att befintliga filer lämnas i fred, så Cmdr skapade ingenting.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "Filen ”{path}” ändrades medan Cmdr kopierade filen, så Cmdr sparade ingenting. Försök igen för att kopiera den nya versionen.",
   "@errors.volume.sourceChanged": {

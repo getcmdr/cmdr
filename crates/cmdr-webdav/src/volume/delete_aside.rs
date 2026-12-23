@@ -125,7 +125,7 @@ impl WebdavVolume {
                     client,
                     (from, *from_is_collection),
                     remote,
-                    (remote, Attempted::TakingAName),
+                    (remote, Attempted::MovingToAFreeName),
                 )
                 .await
             {
@@ -155,7 +155,7 @@ impl WebdavVolume {
         why: VolumeError,
     ) -> VolumeError {
         let back = self
-            .move_without_replacing(client, (aside, true), remote, (remote, Attempted::TakingAName))
+            .move_without_replacing(client, (aside, true), remote, (remote, Attempted::MovingToAFreeName))
             .await;
         let taken = match back {
             Ok(()) => return why,
@@ -166,7 +166,7 @@ impl WebdavVolume {
             for attempt in 1..=KEEP_TRIES {
                 let kept = kept_name(remote, attempt);
                 match self
-                    .move_without_replacing(client, (aside, true), &kept, (&kept, Attempted::TakingAName))
+                    .move_without_replacing(client, (aside, true), &kept, (&kept, Attempted::MovingToAFreeName))
                     .await
                 {
                     Ok(()) => return noted(why, &format!("a new {remote} took its name, so it's kept as {kept}")),

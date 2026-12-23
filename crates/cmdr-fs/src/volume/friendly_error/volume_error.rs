@@ -271,6 +271,8 @@ fn classify(err: &VolumeError, path_display: String, native: &dyn Fn() -> Option
         // Delete-only (an S3 folder whose keys can't list); a listing never deletes.
         // Mapped defensively to the generic serious I/O reason.
         VolumeError::HoldsUnlistedItems(_) => kinds::io_serious(&path_display, &raw, raw.clone()),
+        // Create-only; a listing never writes. Mapped defensively.
+        VolumeError::NoOverwriteGuard(_) => kinds::not_supported(raw),
         // A refused reply: the generic serious reason until the notice work (#457) gives it its
         // own words. Never a retry hint: asking again over the same path invites the same answer.
         VolumeError::SignatureInvalid(_) => kinds::io_serious(&path_display, &raw, raw.clone()),

@@ -2097,6 +2097,18 @@
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
   },
+  "errors.write.noOverwriteGuard.title": "Tento server neumí ochránit existující soubory",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "Server nedokáže zaručit, že nový soubor nenahradí ten existující, takže Cmdr do umístění {path} nic neuložil. Nic se tam nezměnilo.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Vyberte jiný cíl, nebo požádejte toho, kdo server spravuje, aby povolil metodu WebDAV MOVE s hlavičkou Overwrite.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
+  },
   "errors.write.cantTellIfSameFile.title": "Může jít o soubor, který právě kopírujete",
   "@errors.write.cantTellIfSameFile.title": {
     "sourceHash": "80f2303"
@@ -2564,6 +2576,10 @@
   "errors.volume.holdsUnlistedItems": "Složka „{path}“ vypadá jako prázdná, ale úložiště v ní uchovává položky s názvy, které Cmdr nedokáže zobrazit. Nejdřív je smažte v jiném nástroji pro S3.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Tento server nedokáže zaručit, že existující soubory zůstanou beze změny, takže Cmdr nic nevytvořil.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "Soubor „{path}“ se změnil, zatímco ho Cmdr kopíroval, takže Cmdr nic neuložil. Zkuste to znovu a zkopíruje se nová verze.",
   "@errors.volume.sourceChanged": {

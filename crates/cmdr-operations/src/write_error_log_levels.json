@@ -477,6 +477,13 @@
     {
       "level": "warn",
       "error": {
+        "type": "no_overwrite_guard",
+        "path": "webdav://test_user_1@testnas.local:443/docs/notes.txt"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "cant_tell_if_same_file",
         "path": "D:/Shared/test_user_1/notes.txt"
       }

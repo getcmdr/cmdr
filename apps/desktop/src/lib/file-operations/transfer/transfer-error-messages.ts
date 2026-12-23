@@ -228,6 +228,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // can't do yet, so the identical request can only meet it again.
   source_in_cold_storage: { category: 'needs_action', retryHint: false },
   folder_holds_unlisted_items: { category: 'needs_action', retryHint: false },
+  // No Retry: the same server can promise no more the next time.
+  no_overwrite_guard: { category: 'needs_action', retryHint: false },
   // No Retry: the same filesystem gives the same "can't tell" again.
   cant_tell_if_same_file: { category: 'needs_action', retryHint: false },
   // Retry: nothing was saved and the source is whole, so the same copy again
@@ -670,6 +672,9 @@ const NAMED_ITEM_FAMILY: Partial<Record<WriteOperationError['type'], string>> = 
   // An S3 folder that lists empty but keeps keys no path can address (`p//x`):
   // named, so the dialog explains the empty pane instead of saying "not empty".
   folder_holds_unlisted_items: 'folderHoldsUnlistedItems',
+  // A WebDAV server that can't be trusted to leave a taken name alone. It names the
+  // file that was left out, since the ones before it may have landed.
+  no_overwrite_guard: 'noOverwriteGuard',
   // A selection straddling a view (a backup's snapshots, an archive's inside, a
   // repository's history) and its drive. The item to leave out is the user's to find.
   sources_span_volumes: 'sourcesSpanVolumes',

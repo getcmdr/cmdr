@@ -2097,6 +2097,18 @@
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
   },
+  "errors.write.noOverwriteGuard.title": "Dieser Server kann vorhandene Dateien nicht schützen",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "Der Server kann nicht zusichern, dass eine neue Datei eine vorhandene unangetastet lässt, darum hat Cmdr unter {path} keine angelegt. Dort hat sich nichts geändert.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Wähle ein anderes Ziel, oder bitte die Person, die den Server betreibt, die WebDAV-Methode MOVE mit dem Header Overwrite zu unterstützen.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
+  },
   "errors.write.cantTellIfSameFile.title": "Das könnte die Datei sein, die du gerade kopierst",
   "@errors.write.cantTellIfSameFile.title": {
     "sourceHash": "80f2303"
@@ -2564,6 +2576,10 @@
   "errors.volume.holdsUnlistedItems": "„{path}“ wirkt leer, aber der Speicher bewahrt darin Objekte unter Namen auf, die Cmdr nicht anzeigen kann. Lösche sie zuerst mit einem anderen S3-Programm.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Dieser Server kann nicht zusichern, dass vorhandene Dateien unangetastet bleiben, darum hat Cmdr nichts angelegt.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "„{path}“ hat sich geändert, während Cmdr die Datei kopiert hat, deshalb hat Cmdr nichts gespeichert. Versuche es erneut, um die neue Version zu kopieren.",
   "@errors.volume.sourceChanged": {

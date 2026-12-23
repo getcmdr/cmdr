@@ -2097,6 +2097,18 @@
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
   },
+  "errors.write.noOverwriteGuard.title": "Цей сервер не може захистити наявні файли",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "Сервер не гарантує, що новий файл не замінить уже наявний, тож Cmdr не створив файл за шляхом {path}. Там нічого не змінилося.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Виберіть інше місце призначення або попросіть того, хто керує сервером, увімкнути метод WebDAV MOVE із заголовком Overwrite.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
+  },
   "errors.write.cantTellIfSameFile.title": "Можливо, це той самий файл, який ви копіюєте",
   "@errors.write.cantTellIfSameFile.title": {
     "sourceHash": "80f2303"
@@ -2564,6 +2576,10 @@
   "errors.volume.holdsUnlistedItems": "Папка «{path}» здається порожньою, але сховище зберігає в ній елементи з назвами, які Cmdr не може показати. Спершу видаліть їх в іншій програмі для S3.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Цей сервер не гарантує, що наявні файли залишаться недоторканими, тож Cmdr нічого не створив.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "Файл «{path}» змінився, поки Cmdr його копіював, тож Cmdr нічого не зберіг. Спробуйте ще раз, щоб скопіювати нову версію.",
   "@errors.volume.sourceChanged": {

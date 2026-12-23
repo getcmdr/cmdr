@@ -44,6 +44,10 @@ const THEIRS: &[u8] = b"someone else's file, written while ours was in flight";
 struct TakenAtLanding {
     inner: InMemoryVolume,
     taken: &'static str,
+    /// Whether the server renames at all. One that doesn't (a WebDAV server
+    /// answering `MOVE` with 501) sends the file back to be written at its final
+    /// name.
+    renames: bool,
 }
 
 impl Volume for TakenAtLanding {
@@ -93,6 +97,9 @@ impl Volume for TakenAtLanding {
             if to.file_name().is_some_and(|n| n == self.taken) && !self.inner.exists(to_app).await {
                 self.inner.create_file(to_app, THEIRS).await?;
             }
+            if !self.renames {
+                return Err(VolumeError::NotSupported);
+            }
             self.inner.rename(from, to_app, force).await
         })
     }
@@ -107,6 +114,25 @@ async fn copy_with_a_name_taken_at_landing(
     taken: &'static str,
     policy: ConflictResolution,
 ) -> (Arc<TakenAtLanding>, WriteOperationError) {
+    let dest = TakenAtLanding {
+        inner: InMemoryVolume::new("Dest"),
+        taken,
+        renames: true,
+    };
+    let (dest, copied) = copy_into(engine, names, dest, policy).await;
+    let Err(error) = copied else {
+        panic!("a copy whose landing met a name nobody resolved must not report success");
+    };
+    (dest, error)
+}
+
+/// Copies `names` from a fresh source into `/dest` on `dest`.
+async fn copy_into(
+    engine: &TestOperations,
+    names: &[&str],
+    dest: TakenAtLanding,
+    policy: ConflictResolution,
+) -> (Arc<TakenAtLanding>, Result<(), WriteOperationError>) {
     let source = Arc::new(InMemoryVolume::new("Source"));
     for name in names {
         source
@@ -117,10 +143,7 @@ async fn copy_with_a_name_taken_at_landing(
             .await
             .expect("seeding the source");
     }
-    let dest = Arc::new(TakenAtLanding {
-        inner: InMemoryVolume::new("Dest"),
-        taken,
-    });
+    let dest = Arc::new(dest);
     dest.create_directory(app_path!("/dest"))
         .await
         .expect("the destination folder");
@@ -143,10 +166,7 @@ async fn copy_with_a_name_taken_at_landing(
         },
     )
     .await;
-    let Err(failure) = result else {
-        panic!("a copy whose landing met a name nobody resolved must not report success");
-    };
-    (dest, failure.error)
+    (dest, result.map(|_| ()).map_err(|failure| failure.error))
 }
 
 /// `name` in the destination folder, by the app path's own join: a `std::path` join puts
@@ -218,6 +238,45 @@ async fn serial_a_name_taken_at_landing_survives_under_rename_too() {
     let (dest, error) =
         copy_with_a_name_taken_at_landing(&engine, &["photo.jpg"], "photo.jpg", ConflictResolution::Rename).await;
     assert_theirs_survives(&dest, &error, "photo.jpg").await;
+}
+
+/// ❗ The same on a server that can't rename: the fallback writes at the final name,
+/// where a write that may replace took the other writer's file, and the clean-up of
+/// "our partial" deleted it.
+#[tokio::test]
+async fn a_name_taken_before_the_fallback_to_the_final_name_is_never_replaced() {
+    for names in [&["photo.jpg"][..], &["a.jpg", "photo.jpg", "z.jpg"]] {
+        let engine = TestOperations::new();
+        let dest = TakenAtLanding {
+            inner: InMemoryVolume::new("Dest"),
+            taken: "photo.jpg",
+            renames: false,
+        };
+        let (dest, copied) = copy_into(&engine, names, dest, ConflictResolution::Skip).await;
+        let error = copied.expect_err("a taken name fails the copy");
+        assert_theirs_survives(&dest, &error, "photo.jpg").await;
+    }
+}
+
+/// And with nobody in the way, the file lands there whole.
+#[tokio::test]
+async fn a_server_that_cant_rename_still_gets_its_files() {
+    let engine = TestOperations::new();
+    let dest = TakenAtLanding {
+        inner: InMemoryVolume::new("Dest"),
+        taken: "nobody takes this",
+        renames: false,
+    };
+    let (dest, copied) = copy_into(&engine, &["photo.jpg"], dest, ConflictResolution::Skip).await;
+
+    copied.expect("it lands without a rename");
+    let listed = dest
+        .inner
+        .list_directory(app_path!("/dest"), None)
+        .await
+        .expect("a listing");
+    let sizes: Vec<_> = listed.iter().map(|e| (e.name.wire().into_owned(), e.size)).collect();
+    assert_eq!(sizes, [("photo.jpg".to_string(), Some("SRC-photo.jpg".len() as u64))]);
 }
 
 /// Copies `names` into `/dest` on a share whose landing rename number
@@ -489,6 +548,7 @@ async fn rename_pick_whose_name_is_taken_at_landing(
         source.create_file(path, bytes).await.expect("seeding the source");
     }
     let dest = Arc::new(TakenAtLanding {
+        renames: true,
         inner: InMemoryVolume::new("Dest"),
         taken,
     });

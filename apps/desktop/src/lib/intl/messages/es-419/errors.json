@@ -643,6 +643,10 @@
   "@errors.write.archiveEntryDamaged.message": {
     "sourceHash": "b04ad92"
   },
+  "errors.write.noOverwriteGuard.message": "El servidor no puede garantizar que un archivo nuevo respete uno existente, así que Cmdr no puso ninguno en {path}. Ahí no cambió nada.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "07d445c"
+  },
   "errors.write.cantTellIfSameFile.message": "{platform, select, windows {Esta unidad no indica si {path} es el mismo archivo que estás copiando, solo que accesible por otra ruta. Reemplazar ese archivo podría haber eliminado tu original, así que Cmdr detuvo la copia aquí y dejó ese archivo como estaba.} other {Esta unidad no indica si {path} es el mismo archivo que estás copiando, solo que accesible por otra ruta. Reemplazar ese archivo podría haber eliminado tu original, así que Cmdr detuvo la copia aquí y dejó ese archivo como estaba.}}",
   "@errors.write.cantTellIfSameFile.message": {
     "sourceHash": "c38f618"
@@ -878,6 +882,10 @@
   "errors.volume.cancelled": "Cmdr detuvo esto porque se lo pediste.",
   "@errors.volume.cancelled": {
     "sourceHash": "09a878e"
+  },
+  "errors.volume.noOverwriteGuard": "Este servidor no puede garantizar que respete los archivos existentes, así que Cmdr no creó nada.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "cecfd43"
   },
   "errors.volume.sourceChanged": "El archivo “{path}” cambió mientras Cmdr hacía la copia, así que Cmdr no guardó nada. Vuelve a intentarlo para copiar la versión nueva.",
   "@errors.volume.sourceChanged": {

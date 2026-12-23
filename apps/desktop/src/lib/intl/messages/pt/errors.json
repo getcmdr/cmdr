@@ -2097,6 +2097,18 @@
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
   },
+  "errors.write.noOverwriteGuard.title": "Este servidor não consegue proteger os arquivos existentes",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "O servidor não pode garantir que um novo arquivo preserve um já existente, então o Cmdr não colocou nenhum em {path}. Nada mudou ali.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Escolha outro destino, ou peça a quem administra o servidor para oferecer suporte ao método MOVE do WebDAV com o cabeçalho Overwrite.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
+  },
   "errors.write.cantTellIfSameFile.title": "Este pode ser o arquivo que você está copiando",
   "@errors.write.cantTellIfSameFile.title": {
     "sourceHash": "80f2303"
@@ -2564,6 +2576,10 @@
   "errors.volume.holdsUnlistedItems": "A pasta “{path}” parece vazia, mas o armazenamento guarda itens nela com nomes que o Cmdr não consegue mostrar. Apague-os primeiro com outra ferramenta de S3.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Este servidor não pode garantir que os arquivos existentes sejam preservados, então o Cmdr não criou nada.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "O arquivo “{path}” mudou enquanto o Cmdr o copiava, então o Cmdr não salvou nada. Tente de novo para copiar a nova versão.",
   "@errors.volume.sourceChanged": {

@@ -2096,6 +2096,18 @@
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
   },
+  "errors.write.noOverwriteGuard.title": "这台服务器无法保护已有的文件",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "服务器无法保证新文件不会替换已有的文件，所以 Cmdr 没有把文件放到 {path}。那里没有任何变化。",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "换一个目标位置，或者请管理这台服务器的人启用 WebDAV 的 MOVE 方法并支持 Overwrite 标头。",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
+  },
   "errors.write.cantTellIfSameFile.title": "这可能就是你正在拷贝的文件",
   "@errors.write.cantTellIfSameFile.title": {
     "sourceHash": "80f2303"
@@ -2563,6 +2575,10 @@
   "errors.volume.holdsUnlistedItems": "“{path}”看起来是空的，但存储里仍有一些项目放在这个文件夹下，它们的名称 Cmdr 无法显示。请先用别的 S3 工具删除这些项目。",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "这台服务器无法保证不动已有的文件，所以 Cmdr 什么都没有创建。",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "“{path}”在 Cmdr 拷贝期间发生了变化，所以 Cmdr 什么都没保存。再试一次就能拷贝新版本。",
   "@errors.volume.sourceChanged": {

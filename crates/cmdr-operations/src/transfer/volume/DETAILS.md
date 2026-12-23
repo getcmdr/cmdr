@@ -435,8 +435,8 @@ staged"), and the final name is the user's: a free name someone may have taken m
 refuses, and a post-loop sweep of the name used to delete their file), a swap's ORIGINAL, or a `Rename` pick's name,
 whose placeholder `take_back_unfilled_reservations` owns and which, once our landing cleared it, holds someone's save or
 our own landed file (`#575`). Pinned by `copy_landing_race_tests.rs` (both drivers) and, on live WebDAV, SFTP, and SMB
-servers, `a_name_taken_mid_upload_is_never_replaced`. A write that fell back to the final name unstaged (a destination
-that can't rename) cleans its own partial there instead (`remove_unstaged_partial`). Pinned by
+servers, `a_name_taken_mid_upload_is_never_replaced`. That holds for the fallback of a destination that can't rename
+too: its write at the final name is a `CreateNew`, whose partial is the backend's to clean. Pinned by
 `copy_rollback_tests.rs::{cancel_mid_merge_stream_preserves_preexisting_dest_file, rollback_mid_merge_stream_preserves_preexisting_dest_file, cancel_mid_merge_stream_concurrent_preserves_preexisting_dest_file}`
 (serial Cancel, serial Rollback, concurrent Cancel) and `rollback_after_rename_keeps_preexisting_dest_file` (file→file
 Rename rollback removes only the `name (1)` it landed). **Don't** drop the `created` ledger in the `Err`/cancel arms. A

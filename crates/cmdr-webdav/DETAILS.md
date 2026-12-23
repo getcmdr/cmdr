@@ -254,14 +254,16 @@ The probe's answers, in connect terms:
 ## The error table
 
 `errors::map_refusal(response, path, attempted)`, by status (a stale Digest nonce aside: § "Digest").
-`Attempted::TakingAName` is set by `create_file` (`If-None-Match: *`), `create_directory` (MKCOL), and a no-clobber MOVE
-(`Overwrite: F`); everything else is `Reaching`.
+`Attempted::TakingAName` is set by `create_directory` (MKCOL) and a new file on a Nextcloud (`If-None-Match: *`),
+`MovingToAFreeName` by a no-clobber MOVE (`Overwrite: F`); everything else is `Reaching`. The two differ on 405 alone: a
+MKCOL's says the name is taken, a MOVE's that the server has no MOVE (nginx answers it so when `dav_methods` leaves MOVE
+out), so there it's `NotSupported`.
 
-| Status  | `Reaching`            | `TakingAName`   |
+| Status  | `Reaching`            | taking a name   |
 | ------- | --------------------- | --------------- |
 | 401/403 | `PermissionDenied`    | same            |
 | 404     | `NotFound`            | same            |
-| 405     | `NotSupported`        | `AlreadyExists` |
+| 405     | `NotSupported`        | see above       |
 | 409     | `NotFound` (ancestor) | same            |
 | 412     | `IoError`             | `AlreadyExists` |
 | 423     | `IoError` errno EBUSY | same            |
@@ -272,8 +274,8 @@ The probe's answers, in connect terms:
 The two path-carrying variants carry the path, never the server's wording (`crates/cmdr-sftp/DETAILS.md` § the error
 policy has the reasoning; it is the same here). Transport errors: timeout → `ConnectionTimeout(path)`; connection gone →
 `DeviceDisconnected(volume_id)`; body/decode → `IoError`. Per-request budgets: 60 s on a PROPFIND (`PROPFIND_BUDGET`),
-10 min on MOVE, COPY, DELETE, MKCOL, and `create_file`'s in-memory PUT (`MUTATION_BUDGET`); the streaming PUT and GET
-have none (`transport.rs` has the `read_timeout` reasoning, `streams.rs` the download idle budget).
+10 min on MOVE, COPY, DELETE, MKCOL, and a new file's in-memory PUT (`MUTATION_BUDGET`); the streaming PUT and GET have
+none (`transport.rs` has the `read_timeout` reasoning, `streams.rs` the download idle budget).
 
 **A file where a folder should be can't be read off a status.** A MKCOL on a name a FILE holds, and one on a path under
 that file, answer differently per server, and neither answer says "file":
@@ -423,12 +425,13 @@ refusal, the ` (recovered)` rescue, and the discard of an unplaced temp. One own
 
 **`CreateNew` still stages here**: a PUT to `<dest>.cmdr-tmp-<uuid>` (`cmdr_fs::staging::temp_sibling_name`, shortened
 to fit the server's name limit), then a MOVE onto `dest` with `Overwrite: F`, which Apache `mod_dav` and sabre/dav both
-refuse with 412 over a taken name (`Attempted::TakingAName` maps it to `AlreadyExists`; the conformance cell and
-`nextcloud_test.rs::the_write_path_lands_a_file_byte_exact_on_sabre_dav` pin each). A conditional PUT
-(`If-None-Match: *`) straight to `dest` would refuse too, but after it failed for any other reason nothing says whether
-what's at the name is our partial or another writer's file, so the cleanup couldn't be both safe and complete. The
-engine never sends `CreateNew` here; it's the trait's contract for any other caller. `copy_within` is one COPY with
-`Overwrite: T`, `Depth: infinity`, progress reported once with the source's PROPFIND size.
+refuse with 412 over a taken name (mapped to `AlreadyExists`; the conformance cell and
+`nextcloud_test.rs::the_write_path_lands_a_file_byte_exact_on_sabre_dav` pin each); § "A new file never replaces one"
+has what makes that refusal trustworthy anywhere else. A conditional PUT (`If-None-Match: *`) straight to `dest` would
+refuse too, but after it failed for any other reason nothing says whether what's at the name is our partial or another
+writer's file, so the cleanup couldn't be both safe and complete. The engine sends `CreateNew` here only once its own
+landing MOVE was answered 501, and is refused before a byte goes up. `copy_within` is one COPY with `Overwrite: T`,
+`Depth: infinity`, progress reported once with the source's PROPFIND size.
 
 **A byte count that disagrees with `size` is a failed write**, in either direction, and whatever the PUT stored is
 DELETEd. From the engine that path is its temp, so the landing never runs and the user's filename never sees it. All
@@ -479,6 +482,55 @@ that here, and the app's `webdav_integration_a_cancelled_upload_leaves_nothing_b
 transfer pipeline. ❗ The crate cell's source is deliberately slow (16 pieces, 40 ms each): cancellation reaches this
 backend through the 200 ms progress tick, so a body that outruns one tick can only ever be cancelled before its first
 byte, which is not the case worth guarding.
+
+## A new file never replaces one
+
+`create_file` (New file, Paste as file, an agent's `create_file`) and a `CreateNew` stream (`new_file.rs`) may not empty
+or replace what holds the name, on any server.
+
+**`create_file` doesn't trust `If-None-Match: *`.** A single conditional PUT to the name was the whole guard once, and
+two real servers ignore it: a PUT onto a taken name answered 204 on nginx and 201 on rclone, the old content gone, while
+Cmdr reported success and a second paste overwrote the first `pasted.txt`. All of them refuse `Overwrite: F`:
+
+| Server                                     | `If-None-Match: *` PUT, name taken | MOVE `Overwrite: F`, name taken | Empty PUT, no length |
+| ------------------------------------------ | ---------------------------------- | ------------------------------- | -------------------- |
+| nginx 1.29.8, `ngx_http_dav_module`        | ❗ 204, replaced                   | 412, kept                       | ❗ 500               |
+| rclone 1.76.1 `serve webdav`               | ❗ 201, replaced                   | 412, kept                       | 201                  |
+| httpd 2.4 `mod_dav`, Nextcloud (sabre/dav) | 412, kept                          | 412, kept                       | 201                  |
+
+(verified with `curl` and the crate's cells against each in Docker, 2026-12-23. nginx was built from source with
+`nginx-dav-ext-module` 3.0.0, which gives it the PROPFIND Cmdr connects with; point `CMDR_WEBDAV_TEST_URL` at one to run
+the cells there.)
+
+So, in order:
+
+1. **A look** (`Depth: 0` PROPFIND): a taken name is `AlreadyExists` before anything goes up, which is also what a
+   numbered paste climbs on. ❗ Any answer but 404 ends it; a name that can't be looked up isn't free.
+2. **The question**, the first time in a folder on a connection: two empty `.cmdr-tmp-*` siblings, and a MOVE of one
+   onto the other with `Overwrite: F`. Only a 412 is a yes. A MOVE that goes through, a 405, or a 501 is a no, and the
+   write is refused with `NoOverwriteGuard`; anything else (a 403, no room) is that failure, and is asked again next
+   time. By folder because one address can be several backends (nginx `location`s).
+3. **The PUT**, to a third sibling. ❗ With `Content-Length` even at 0, which `reqwest` leaves out and nginx answers 500
+   to. ❌ Never add that header to a PUT on the name itself: the 500 was what kept New file from emptying a file there.
+4. **The MOVE** onto the name, `Overwrite: F`. A refusal takes only the temp away.
+
+**What's left between a check and a write.** Between Cmdr's look and its MOVE, nothing: the server judges the MOVE.
+Inside the server, its own check and rename (nginx, httpd, and rclone stat, then rename), which no client can close. A
+server that changes how it treats `Overwrite` mid-connection isn't noticed until the next connect.
+
+**A Nextcloud keeps the one conditional PUT** (told by the connect probe's `nc:creation_time`, as `keeps_dates` is): it
+honors the header, and a share may let an account add files without moving or deleting them. There a direct PUT answers
+201 while the temp's MOVE and its DELETE both answer 403, so staging would break New file and strand a temp nobody can
+remove (verified on Nextcloud 35, a share with permissions 5, `curl`, 2026-12-23). It isn't asked the question either:
+its trash would keep both files. ❗ The same rights on any other server are refused as `PermissionDenied`, and do leave
+the two empty temps.
+
+**Rejected**: proving `If-None-Match` the same way and keeping the direct PUT where it holds. A PUT that dies half-way
+would leave a partial at the person's name, with nothing to say whose it is.
+
+Cost: one PROPFIND, one PUT, and one MOVE per new file, plus five small requests the first time in a folder. Cells:
+`new_file_test.rs` (the fake ignores `If-None-Match`, and `Overwrite` on request) and the app's
+`webdav_new_file_test.rs`.
 
 ## An upload of unknown length
 

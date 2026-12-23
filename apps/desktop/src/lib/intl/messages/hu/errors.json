@@ -2097,6 +2097,18 @@
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
   },
+  "errors.write.noOverwriteGuard.title": "Ez a szerver nem tudja megvédeni a meglévő fájlokat",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "A szerver nem tudja garantálni, hogy egy új fájl nem írja felül a meglévőt, ezért a Cmdr nem hozott létre fájlt itt: {path}. Ott semmi sem változott.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Válassz másik célt, vagy kérd meg azt, aki a szervert üzemelteti, hogy tegye elérhetővé a WebDAV MOVE metódusát az Overwrite fejléccel.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
+  },
   "errors.write.cantTellIfSameFile.title": "Lehet, hogy ez az a fájl, amit éppen másolsz",
   "@errors.write.cantTellIfSameFile.title": {
     "sourceHash": "80f2303"
@@ -2564,6 +2576,10 @@
   "errors.volume.holdsUnlistedItems": "„{path}” üresnek látszik, de a tárhely olyan nevek alatt tárol benne elemeket, amelyeket a Cmdr nem tud megjeleníteni. Előbb töröld őket egy másik S3-kezelő programmal.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Ez a szerver nem tudja garantálni, hogy a meglévő fájlok érintetlenek maradnak, ezért a Cmdr nem hozott létre semmit.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "„{path}” megváltozott, miközben a Cmdr másolta, ezért a Cmdr nem mentett semmit. Próbáld újra az új változat másolásához.",
   "@errors.volume.sourceChanged": {

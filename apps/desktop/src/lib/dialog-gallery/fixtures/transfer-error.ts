@@ -394,6 +394,11 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       path: 's3://AKIAIOSFODNN7EXAMPLE@s3.eu-west-1.amazonaws.com:443/family-photos/2019/exports',
     },
   },
+  // A copy to a WebDAV server with no MOVE, or one that ignores `Overwrite: F`.
+  no_overwrite_guard: {
+    operationType: 'copy',
+    error: { type: 'no_overwrite_guard', path: 'webdav://test_user_1@testnas.local:443/docs/notes.txt' },
+  },
   // An Overwrite onto a file a Windows share reports no file id for.
   cant_tell_if_same_file: {
     operationType: 'copy',

@@ -349,6 +349,8 @@ export type WriteOperationError =
   | { type: 'source_in_cold_storage'; path: string }
   // An S3 folder that lists empty but keeps keys no path can address (`p//x`).
   | { type: 'folder_holds_unlisted_items'; path: string }
+  // A WebDAV server that can't promise to leave a taken name alone.
+  | { type: 'no_overwrite_guard'; path: string }
   // An Overwrite onto a file the OS can't tell apart from its source.
   | { type: 'cant_tell_if_same_file'; path: string }
   | { type: 'source_changed'; path: string }

@@ -1518,8 +1518,9 @@ call site derives the staging identically via `volume::strategy::staging_for(&re
 not four. Every write site then runs that choice through `resolve_staging`, the single place a staged write can become
 `SingleShot`, and ❌ never for `StageOverOriginal` (the original surviving the whole write is the stronger guarantee).
 The one write that is `SingleShot` from the start is an in-place Overwrite on a destination that publishes every write
-whole (`staged_write::Replaces::InPlace`, `volume/DETAILS.md` § "Whole-publish destinations"). `WriteStaging::Unstaged`
-is `stream_pipe_file`'s fallback for a destination that can't rename (below), ❌ never a swap's.
+whole (`staged_write::Replaces::InPlace`, `volume/DETAILS.md` § "Whole-publish destinations").
+`SingleShot(ExpectedFree)` is also `stream_pipe_file`'s fallback for a destination that can't rename (below), ❌ never a
+swap's.
 
 **Generated validated files reuse the same ownership.** `StagedWrite::begin_generated` always mints and records a
 sibling stage, and announces the archive and its temp like `begin` (it takes the archive as an `Announced`). A publisher
@@ -1803,8 +1804,13 @@ local op's temps are recorded and retired synchronously and anything left is a t
 
 **Cost**: one extra rename per staged file. On SMB that is one round trip, which roughly doubles the wire cost of a file
 that would otherwise take the compound CREATE+WRITE+FLUSH+CLOSE fast path — the exemption below is what keeps a
-10k-tiny-file copy to a NAS from paying it. A destination that can't rename can't stage; `stream_pipe_file` then re-runs
-the file unstaged (a `NotSupported` landing), which no production backend triggers — Local, SMB, and MTP all rename.
+10k-tiny-file copy to a NAS from paying it. A destination that can't rename can't stage: a WebDAV server that answers
+`MOVE` with 501 (a `NotSupported` landing). `stream_pipe_file` then re-runs the file at its final name as
+`SingleShot(ExpectedFree)`, whose `CreateNew` has the backend refuse a name taken since the copy looked and clean up
+only its own partial. ❌ Never with a write that may replace: that took a file someone saved there during the upload,
+and the clean-up of "our partial" deleted it (#2247). `cmdr-webdav` refuses that write too, as `NoOverwriteGuard`, since
+it can't guard the name without a `MOVE`. A name the caller claimed gets no fallback. Pinned by
+`volume/copy_landing_race_tests.rs::a_name_taken_before_the_fallback_to_the_final_name_is_never_replaced`.
 
 Pinned by `volume/copy_staged_write_tests.rs` (abandon the copy future mid-stream — the in-process equivalent of the
 force-quit — and assert nothing sits at a final name, for a fresh copy, an overwrite, and a merge child) and
@@ -2373,12 +2379,8 @@ which is what makes the retry safe by construction rather than by care:
 
 **Staging across an attempt boundary.** Each attempt re-derives its staging and mints its own `.cmdr-tmp-<uuid>`, so
 nothing partial survives an attempt and no byte is written twice. `StagedWrite::abandon_attempt` clears the previous
-attempt's target first — one case WIDER than the terminal `abandon`, because between two attempts the next writer is us:
-it also removes what an `Unstaged` attempt left at the final name, which is only the partial we just gave up on. Leaving
-it would make the next attempt depend on how each backend treats a write onto an existing path (`LocalPosixVolume`
-truncates, `InMemoryVolume` refuses with `AlreadyExists`, MTP can make a duplicate object). A `SingleShot` write is
-still left entirely to its backend. The one exception keeps the temp on purpose: a write that can be carried on from its
-last confirmed byte (§ "Carrying a file on after a long outage").
+attempt's temp first. A `SingleShot` write is left entirely to its backend. The one exception keeps the temp on purpose:
+a write that can be carried on from its last confirmed byte (§ "Carrying a file on after a long outage").
 
 **What is retryable, and why by type.** Exactly a transport fault: `VolumeError::transport_fault`
 (`crates/cmdr-fs/src/volume/transport_fault.rs`), the ONE classifier the retry, the outage wait below, the
@@ -2733,8 +2735,7 @@ running the file again from its first. Only when all three hold, else the file s
 - the source named its version (`VolumeReadStream::source_version`, asked of the stream the backend handed out, before
   any wrapper),
 - the destination continues writes (`Volume::continues_writes`), and
-- the write went to a temp of its own (`StagedWrite::writes_a_temp`: never a single-shot frame at the final name, never
-  an unstaged write).
+- the write went to a temp of its own (`StagedWrite::writes_a_temp`: never a single-shot write at the final name).
 
 **Why**: before this, a 20 GB download that met a NAS reboot at 19 GB read 19 GB twice, and a flapping link could keep a
 big file from ever finishing. The backend's own reconnect (SMB's `resume.rs`, about 15 s of tries) bridges a blip; this

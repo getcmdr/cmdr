@@ -371,6 +371,18 @@ fn test_map_volume_error_cold_storage() {
 }
 
 #[test]
+fn a_destination_that_cant_guard_a_taken_name_stays_typed_to_the_dialog() {
+    // As a generic `IoError` the dialog would offer a Retry, which the same server
+    // answers the same way.
+    let err = map_volume_error(
+        "/ctx",
+        PathRole::Destination,
+        VolumeError::NoOverwriteGuard("/dav/a.txt".to_string()),
+    );
+    assert!(matches!(err, WriteOperationError::NoOverwriteGuard { path } if path == "/ctx"));
+}
+
+#[test]
 fn a_folder_holding_only_unlisted_items_stays_typed_to_the_dialog() {
     // An S3 folder whose only keys can't list (`p//x`) shows empty: as a generic
     // `IoError` or a "not empty" the dialog would contradict the pane, and a

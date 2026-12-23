@@ -1857,6 +1857,12 @@ export const commands = {
        */
       | { type: 'folder_holds_unlisted_items'; path: string }
       /**
+       *  The destination can't promise to leave an existing file alone (a WebDAV server
+       *  that won't move a file onto a free name, or moves it onto a taken one), so
+       *  Cmdr put nothing at `path`. Not transient: the same server answers the same.
+       */
+      | { type: 'no_overwrite_guard'; path: string }
+      /**
        *  A replace (a copy's or move's Overwrite, a folder move's merge, a compress onto
        *  an existing archive) met an item the OS can't tell from its source
        *  (`Sameness::Unknown`, no file id). They might be one, so it refused first.
@@ -30977,6 +30983,17 @@ export type VolumeError =
    */
   | { type: 'holdsUnlistedItems'; data: string }
   /**
+   *  The destination can't promise that something new leaves what already holds
+   *  its name alone, so nothing was put there. Carries the path that was asked for.
+   *
+   *  A WebDAV server raises it when it has no `MOVE`, or performs one onto a taken
+   *  name although it was told not to replace anything (`cmdr-webdav`
+   *  `new_file.rs`). A fact about the server, ❌ never a transport fault; and ❌
+   *  never [`NotSupported`](Self::NotSupported), which a caller may answer by
+   *  writing some other way.
+   */
+  | { type: 'noOverwriteGuard'; data: string }
+  /**
    *  A reply on a signed session carried a bad or missing signature, so the backend refused
    *  it rather than trust what it said. Carries what the backend reported, for the
    *  technical-details panel.
@@ -32393,6 +32410,12 @@ export type WriteOperationError =
    *  name them. Not transient: a retry meets the same keys.
    */
   | { type: 'folder_holds_unlisted_items'; path: string }
+  /**
+   *  The destination can't promise to leave an existing file alone (a WebDAV server
+   *  that won't move a file onto a free name, or moves it onto a taken one), so
+   *  Cmdr put nothing at `path`. Not transient: the same server answers the same.
+   */
+  | { type: 'no_overwrite_guard'; path: string }
   /**
    *  A replace (a copy's or move's Overwrite, a folder move's merge, a compress onto
    *  an existing archive) met an item the OS can't tell from its source

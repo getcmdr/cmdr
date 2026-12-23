@@ -930,6 +930,19 @@ const cases: Case[] = [
   },
 
   {
+    // Names the file that was left out: the ones before it may have landed.
+    name: 'no_overwrite_guard',
+    error: { type: 'no_overwrite_guard', path: '/webdav/docs/notes.txt' },
+    expected: {
+      title: 'This server can’t protect existing files',
+      message:
+        'The server can’t promise that a new file leaves an existing one alone, so Cmdr didn’t put one at /webdav/docs/notes.txt. Nothing there changed.',
+      suggestion:
+        'Pick another destination, or ask whoever runs the server to support the WebDAV MOVE method with its Overwrite header.',
+    },
+  },
+
+  {
     // Names the archived file: one object deep in a copied folder is the whole
     // problem, and a restore is asked for by name.
     name: 'source_in_cold_storage',

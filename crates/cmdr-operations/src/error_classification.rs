@@ -287,6 +287,7 @@ impl WriteOperationError {
             | Self::FileInUse { .. }
             | Self::SourceInColdStorage { .. }
             | Self::FolderHoldsUnlistedItems { .. }
+            | Self::NoOverwriteGuard { .. }
             | Self::CantTellIfSameFile { .. }
             | Self::SourceChanged { .. }
             | Self::FilesTooLargeForFilesystem { .. }

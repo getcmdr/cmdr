@@ -2097,6 +2097,18 @@
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
   },
+  "errors.write.noOverwriteGuard.title": "Máy chủ này không thể bảo vệ các tệp đã có",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "Máy chủ không thể bảo đảm rằng tệp mới sẽ giữ nguyên tệp đã có, nên Cmdr không đặt tệp nào tại {path}. Ở đó không có gì thay đổi.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Hãy chọn đích khác, hoặc nhờ người quản lý máy chủ hỗ trợ phương thức MOVE của WebDAV cùng đầu đề Overwrite.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
+  },
   "errors.write.cantTellIfSameFile.title": "Đây có thể chính là tệp bạn đang sao chép",
   "@errors.write.cantTellIfSameFile.title": {
     "sourceHash": "80f2303"
@@ -2564,6 +2576,10 @@
   "errors.volume.holdsUnlistedItems": "“{path}” trông như trống, nhưng dịch vụ lưu trữ vẫn giữ các mục trong đó dưới những tên mà Cmdr không hiển thị được. Hãy xóa các mục đó bằng một công cụ S3 khác trước.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Máy chủ này không thể bảo đảm giữ nguyên các tệp đã có, nên Cmdr không tạo gì cả.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "“{path}” đã thay đổi trong lúc Cmdr đang sao chép, nên Cmdr không lưu gì cả. Hãy thử lại để sao chép phiên bản mới.",
   "@errors.volume.sourceChanged": {

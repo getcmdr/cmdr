@@ -273,7 +273,8 @@ impl Volume for WebdavVolume {
         true
     }
 
-    /// ❗ The refusal is `If-None-Match: *`'s, not a check of ours.
+    /// ❗ Never a `PUT` to `path` that only a header keeps off a taken name
+    /// (`new_file.rs`).
     fn create_file<'a>(
         &'a self,
         path: &'a AppPath,

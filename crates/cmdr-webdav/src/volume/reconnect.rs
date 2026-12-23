@@ -61,6 +61,7 @@ impl HttpBackend for WebdavVolumeInner {
             Ok((client, keeps_dates)) => {
                 self.keeps_dates.store(keeps_dates, Ordering::Relaxed);
                 self.unknown_lengths.forget();
+                self.overwrite_guards.forget();
                 Ok(client)
             }
             Err(WebdavConnectError::AuthenticationRejected | WebdavConnectError::AuthMethodUnsupported) => {

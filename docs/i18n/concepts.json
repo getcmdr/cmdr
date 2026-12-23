@@ -2600,6 +2600,10 @@
         "key": "fileExplorer.columns.movedAnnouncement",
         "why": "Reordering a list column, not relocating files"
       },
+      {
+        "key": "errors.write.noOverwriteGuard.suggestion",
+        "why": "MOVE is the name of a WebDAV request, kept in English"
+      },
       "move down",
       "move to a new computer",
       "moving to a new mac",
@@ -2721,7 +2725,14 @@
     "distinct": ["new-folder", "create"],
     "en": "New file",
     "match": ["new file", "create file", "create new file"],
-    "notMatch": ["your new file", "complete new"],
+    "notMatch": [
+      "your new file",
+      "complete new",
+      {
+        "key": "errors.write.noOverwriteGuard.message",
+        "why": "any file that arrives by a copy, not the command"
+      }
+    ],
     "sense": "The command that creates an empty file."
   },
   "new-folder": {
@@ -2892,6 +2903,12 @@
     "distinct": ["replace", "skip", "merge"],
     "en": "overwrite",
     "match": ["overwrite", "overwrites", "overwriting", "overwritten"],
+    "notMatch": [
+      {
+        "key": "errors.write.noOverwriteGuard.suggestion",
+        "why": "Overwrite is the name of an HTTP header, kept in English"
+      }
+    ],
     "sense": "Replacing an existing file at the destination with the incoming one."
   },
   "owner": {

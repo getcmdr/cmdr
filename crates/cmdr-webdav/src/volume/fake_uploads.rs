@@ -9,7 +9,7 @@
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
-use super::fake_dav::Node;
+use super::fake_tree::{NEXTCLOUD, Node};
 
 /// What the fake does with a `PUT` that names no length.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,8 +97,14 @@ pub(super) fn row(key: &str, node: &Node, hides_length: bool) -> String {
             ),
         ),
     };
+    // What tells the connect probe that a server keeps dates.
+    let created = if key.starts_with(NEXTCLOUD) {
+        "<nc:creation_time xmlns:nc=\"http://nextcloud.org/ns\">0</nc:creation_time>"
+    } else {
+        ""
+    };
     format!(
-        "<D:response><D:href>{}{slash}</D:href><D:propstat><D:prop>{kind}</D:prop>\
+        "<D:response><D:href>{}{slash}</D:href><D:propstat><D:prop>{kind}{created}</D:prop>\
          <D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>",
         href.join("/")
     )

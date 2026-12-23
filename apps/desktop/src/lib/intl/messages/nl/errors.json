@@ -2097,6 +2097,18 @@
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
   },
+  "errors.write.noOverwriteGuard.title": "Deze server kan bestaande bestanden niet beschermen",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "De server kan niet garanderen dat een nieuw bestand een bestaand bestand met rust laat, dus Cmdr heeft er geen op {path} geplaatst. Daar is niets veranderd.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Kies een andere bestemming, of vraag wie de server beheert om de WebDAV-methode MOVE met de header Overwrite te ondersteunen.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
+  },
   "errors.write.cantTellIfSameFile.title": "Dit is misschien het bestand dat je kopieert",
   "@errors.write.cantTellIfSameFile.title": {
     "sourceHash": "80f2303"
@@ -2564,6 +2576,10 @@
   "errors.volume.holdsUnlistedItems": "‘{path}’ lijkt leeg, maar de opslag bewaart er onderdelen in onder namen die Cmdr niet kan tonen. Verwijder ze eerst met een ander S3-programma.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Deze server kan niet garanderen dat bestaande bestanden met rust worden gelaten, dus Cmdr heeft niets aangemaakt.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "‘{path}’ is tijdens het kopiëren gewijzigd, dus Cmdr heeft niets bewaard. Probeer het opnieuw om de nieuwe versie te kopiëren.",
   "@errors.volume.sourceChanged": {

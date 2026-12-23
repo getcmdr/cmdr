@@ -19,7 +19,7 @@ use super::fake_uploads::LengthlessPuts;
 use super::testing::{FIXTURE_PASSWORD, FIXTURE_USER, at};
 use super::{WebdavVolume, connect_webdav_volume};
 use crate::digest::NONCE_TRUST;
-use crate::errors::WebdavConnectError;
+use crate::errors::{Attempted, WebdavConnectError};
 use crate::params::WebdavConnectionParams;
 
 pub(super) async fn dial(gate: &AuthGate) -> Result<WebdavVolume, WebdavConnectError> {
@@ -94,6 +94,20 @@ impl VolumeReadStream for Pieces {
     fn modified_at(&self) -> Option<std::time::SystemTime> {
         None
     }
+}
+
+/// A `PUT` whose body is in memory, and which asks nothing first, so it's the request
+/// that meets whatever the server does next.
+pub(super) async fn put_in_memory(volume: &WebdavVolume, rel: &str, body: &'static [u8]) -> Result<(), VolumeError> {
+    let remote = volume.to_remote_path(&at(volume, rel))?;
+    let client = volume.clone_client().await?;
+    let request = client
+        .request(reqwest::Method::PUT, client.url_for(&remote, false))
+        .body(body);
+    volume
+        .send(&client, request, &remote, Attempted::Reaching)
+        .await
+        .map(|_| ())
 }
 
 /// A streamed upload of 5,000 bytes.
@@ -550,8 +564,7 @@ async fn an_expired_nonce_is_renewed_and_the_request_goes_again() {
             .await
             .expect("a listing past the expiry");
         gate.rules().expire();
-        volume
-            .create_file(&at(&volume, "tree/note.txt"), b"in memory, so it can go twice")
+        put_in_memory(&volume, "tree/note.txt", b"so it can go twice")
             .await
             .expect("a PUT past the expiry");
         volume

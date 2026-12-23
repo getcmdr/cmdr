@@ -480,6 +480,12 @@ pub enum WriteOperationError {
     FolderHoldsUnlistedItems {
         path: String,
     },
+    /// The destination can't promise to leave an existing file alone (a WebDAV server
+    /// that won't move a file onto a free name, or moves it onto a taken one), so
+    /// Cmdr put nothing at `path`. Not transient: the same server answers the same.
+    NoOverwriteGuard {
+        path: String,
+    },
     /// A replace (a copy's or move's Overwrite, a folder move's merge, a compress onto
     /// an existing archive) met an item the OS can't tell from its source
     /// (`Sameness::Unknown`, no file id). They might be one, so it refused first.
@@ -701,6 +707,7 @@ macro_rules! item_path_of {
             | WriteOperationError::FileInUse { path }
             | WriteOperationError::SourceInColdStorage { path }
             | WriteOperationError::FolderHoldsUnlistedItems { path }
+            | WriteOperationError::NoOverwriteGuard { path }
             | WriteOperationError::CantTellIfSameFile { path }
             | WriteOperationError::SourceChanged { path }
             | WriteOperationError::LandingNotRecorded { path }

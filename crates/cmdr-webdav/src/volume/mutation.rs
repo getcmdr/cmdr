@@ -1,8 +1,9 @@
-//! Changing what's on the server: PUT, MKCOL, DELETE, MOVE, and a folder's dates (PROPPATCH).
+//! Changing what's on the server: MKCOL, DELETE, MOVE, and a folder's dates
+//! (PROPPATCH). A new file's PUT is `new_file.rs`'s.
 //!
-//! Every refusal is the SERVER's, ❌ never a check of ours: `If-None-Match: *`
-//! and `Overwrite: F` are preconditions the server evaluates atomically, where
-//! a stat-then-write would be a TOCTOU window.
+//! A taken name is the SERVER's to refuse, ❌ never only a check of ours: `MKCOL`
+//! and `Overwrite: F` are judged where the write happens, and a stat-then-write
+//! leaves a window.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::sync::Arc;
@@ -19,7 +20,6 @@ use cmdr_fs::volume::scan_walk::Walking;
 use cmdr_fs::volume::{DirectoryCreation, VolumeError};
 use log::debug;
 use reqwest::Method;
-use reqwest::header::IF_NONE_MATCH;
 
 use super::WebdavVolume;
 use crate::errors::{Attempted, map_refusal, map_transport_error};
@@ -27,20 +27,6 @@ use crate::propfind::PropfindEntry;
 use crate::transport::{Depth, MUTATION_BUDGET, ProppatchOutcome, WebdavClient, method};
 
 impl WebdavVolume {
-    /// A PUT that only lands on a name nothing holds.
-    pub(super) async fn create_file_impl(&self, path: &AppPath, content: &[u8]) -> Result<(), VolumeError> {
-        let remote = self.to_remote_path(path)?;
-        let client = self.clone_client().await?;
-        let request = client
-            .request(Method::PUT, client.url_for(&remote, false))
-            .header(IF_NONE_MATCH, "*")
-            .body(content.to_vec())
-            .timeout(MUTATION_BUDGET);
-        self.send(&client, request, &remote, Attempted::TakingAName).await?;
-        patch_created(self, path).await;
-        Ok(())
-    }
-
     /// One MKCOL.
     pub(super) async fn create_directory_impl(&self, path: &AppPath) -> Result<(), VolumeError> {
         let remote = self.to_remote_path(path)?;
@@ -177,7 +163,7 @@ impl WebdavVolume {
         let attempted = if force {
             Attempted::Reaching
         } else {
-            Attempted::TakingAName
+            Attempted::MovingToAFreeName
         };
         self.send(&client, request, &remote_to, attempted).await?;
         patch_renamed(self, from, to).await;

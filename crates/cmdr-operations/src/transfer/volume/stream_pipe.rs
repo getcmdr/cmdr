@@ -245,7 +245,6 @@ pub(super) async fn stream_pipe_source(
         state,
         on_file_progress,
         staging,
-        writing_at_the_final_name: false,
         attempt: 1,
         outages: 0,
         unanswered_create: None,
@@ -294,7 +293,6 @@ pub(super) async fn land_link(
         state,
         on_file_progress: &no_progress,
         staging,
-        writing_at_the_final_name: false,
         attempt: 1,
         outages: 0,
         unanswered_create: None,
@@ -346,18 +344,17 @@ struct FileRun<'a> {
     /// The staging the caller asked for, until a destination that can't land a
     /// staged write sends the file back to be written at its final name.
     ///
-    /// A destination that can't rename can't stage. No production backend is
-    /// in that position (Local, SMB, and MTP all rename), but a minimal `Volume`
-    /// impl must stay usable as a copy destination, so a `NotSupported` landing
-    /// re-runs the file unstaged (`WriteStaging::Unstaged`) instead of failing.
-    /// ❌ Never a swap: an unstaged write over the original would replace it
-    /// before the new bytes are whole, so a swap's `NotSupported` fails the file.
+    /// A destination that can't rename can't stage: a WebDAV server that answers
+    /// `MOVE` with 501, or a minimal `Volume` impl, which must stay usable as a copy
+    /// destination. So a `NotSupported` landing on a name nobody claimed re-runs the
+    /// file as `WriteStaging::SingleShot(ExpectedFree)` instead of failing. ❗ That
+    /// asks for [`WriteMode::CreateNew`](cmdr_fs::volume::WriteMode::CreateNew):
+    /// the name was free when the copy looked, a whole upload ago, and a write
+    /// that may replace would take a file someone saved there since, or delete it
+    /// as "our partial". ❌ Never a swap: an unstaged write over the original would
+    /// replace it before the new bytes are whole, so a swap's `NotSupported` fails
+    /// the file.
     staging: WriteStaging,
-    /// Set once that fallback happened. From then on a failed attempt's partial
-    /// sits AT the final name and is ours, so the terminal failure removes it
-    /// here: the driver only knows the staging it asked for, and nothing else
-    /// ever cleans a final name.
-    writing_at_the_final_name: bool,
     /// Which attempt at THIS file we're on, 1-based. A transport blip
     /// (`VolumeError::transport_fault`) runs the file again from its first byte
     /// on a fresh source stream and a fresh staging temp, up to
@@ -412,7 +409,7 @@ enum Stop {
     /// fault carries its step's whole state, and only a failure pays for that.
     Faulted(Box<Fault>),
     /// Run the file again from its first checkpoint, with no wait: a retry
-    /// after its backoff, or the unstaged fallback.
+    /// after its backoff, or the fallback to the final name.
     RunAgain,
     /// The file failed for good.
     Over(PathedVolumeError),
@@ -724,7 +721,6 @@ impl FileRun<'_> {
         // The staged bytes are a partial (a mid-stream failure, or the cancel
         // the backend turned into `Cancelled`); drop them.
         staged.abandon(dest_volume).await;
-        remove_unstaged_partial(self.writing_at_the_final_name, dest_volume, dest_path).await;
         // A cancel landed while an attempt was failing on something we WOULD
         // have run again. The cancel is the reason this file stops here, so
         // report it as one: the post-loop keys `write-cancelled` off a
@@ -764,22 +760,5 @@ impl FileRun<'_> {
                 false
             }
         }
-    }
-}
-
-/// Removes the partial a failed write left AT its final name, which happens only
-/// after a destination that can't land a staged write sent the file back to be
-/// written there unstaged. Best-effort: the write's own error is the one to
-/// report.
-async fn remove_unstaged_partial(writing_at_the_final_name: bool, dest_volume: &Arc<dyn Volume>, dest_app: &AppPath) {
-    if !writing_at_the_final_name {
-        return;
-    }
-    if let Err(e) = dest_volume.delete(dest_app).await {
-        log::debug!(
-            target: "copy",
-            "stream_pipe_file: couldn't remove the unstaged partial {}: {e}",
-            LogPrivate::file_path(dest_app), e = LogError(&e)
-        );
     }
 }

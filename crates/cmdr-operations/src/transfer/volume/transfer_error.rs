@@ -705,6 +705,9 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         VolumeError::HoldsUnlistedItems(_) => WriteOperationError::FolderHoldsUnlistedItems {
             path: context_path.to_string(),
         },
+        VolumeError::NoOverwriteGuard(_) => WriteOperationError::NoOverwriteGuard {
+            path: context_path.to_string(),
+        },
         VolumeError::NoContent(path) => WriteOperationError::IoError {
             path,
             message: "Has no bytes to copy (a link or a special file)".into(),

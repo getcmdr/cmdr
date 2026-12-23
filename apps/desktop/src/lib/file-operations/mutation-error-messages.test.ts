@@ -45,6 +45,7 @@ const VOLUME_CASES: VolumeError[] = [
   { type: 'sourceChanged', data: '/docs/report.pdf' },
   { type: 'noContent', data: '/backup/Users/me/link' },
   { type: 'holdsUnlistedItems', data: '/photos/exports' },
+  { type: 'noOverwriteGuard', data: '/docs/notes.txt' },
   { type: 'ambiguousName', data: '/Volumes/share/café.txt' },
   { type: 'duplicateName', data: '/DCIM/IMG_0001.JPG' },
   { type: 'staleDestinationHandle', data: '/DCIM/Camera' },

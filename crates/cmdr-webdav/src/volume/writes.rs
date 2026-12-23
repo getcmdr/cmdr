@@ -48,7 +48,6 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{CarriedMetadata, ClassOutcome, MetadataClasses, MetadataReport};
 use cmdr_fs::pluralize::pluralize_grouped;
-use cmdr_fs::staging::temp_sibling_name;
 use cmdr_fs::volume::{ScanStop, StreamLength, StreamWritten, VolumeError, VolumeReadStream, WriteMode};
 use log::debug;
 use reqwest::Method;
@@ -56,21 +55,12 @@ use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use tokio_util::sync::CancellationToken;
 
 use super::WebdavVolume;
+use super::new_file::Sibling;
 use super::read_ahead::read_ahead;
 use super::unknown_length::{LengthNeeded, OnSent, PROGRESS_TICK};
 use crate::errors::{Attempted, map_transport_error};
-use crate::transport::{MUTATION_BUDGET, REQUEST_BUDGET, WebdavClient, method};
+use crate::transport::{MUTATION_BUDGET, REQUEST_BUDGET, WebdavClient};
 use cmdr_fs::volume::liveness::Liveness;
-
-/// A staging name nothing else will pick, beside the destination: its name
-/// plus the marker every backend's leftover sweep recognizes and a UUID,
-/// shortened to fit the server's name limit (`cmdr_fs::staging::names`).
-fn staging_sibling(remote: &str) -> String {
-    match remote.rsplit_once('/') {
-        Some((dir, name)) => format!("{dir}/{}", temp_sibling_name(name)),
-        None => temp_sibling_name(remote),
-    }
-}
 
 /// What the body stream counts, and ❗ these are two different numbers on
 /// purpose: the read-ahead means one piece can be out of the source but not yet
@@ -357,13 +347,13 @@ impl WebdavVolume {
     /// keeps.
     ///
     /// **`CreateNew` stages here**, on a `.cmdr-tmp-*` sibling MOVEd onto `dest`
-    /// with `Overwrite: F`, which the server refuses with 412 when the name is
-    /// taken: their file stays, only our temp goes, and a partial never touches
-    /// the name. A conditional `PUT` straight to `dest` couldn't promise the
-    /// second half: after one fails, nothing says whether what's at the name is
-    /// our partial or another writer's file. The transfer engine never asks for
-    /// it (it lands its own temp); it's here so the trait's contract holds for
-    /// any caller.
+    /// with `Overwrite: F` (`new_file.rs`), which the server refuses with 412 when
+    /// the name is taken: their file stays, only our temp goes, and a partial
+    /// never touches the name. A conditional `PUT` straight to `dest` couldn't
+    /// promise the second half: after one fails, nothing says whether what's at
+    /// the name is our partial or another writer's file. The transfer engine
+    /// asks for it only once its own landing `MOVE` was answered 501, and is
+    /// refused here before a byte goes up.
     pub(super) async fn write_from_stream_impl(
         &self,
         dest: &AppPath,
@@ -383,22 +373,17 @@ impl WebdavVolume {
                 self.put_streaming(&client, &remote, length, stream, on_sent).await
             }
             WriteMode::CreateNew | WriteMode::CreateNewInFreshFolder => {
-                let temp = staging_sibling(&remote);
+                self.expect_free(&client, &remote).await?;
+                let temp = Sibling::of(&remote);
                 debug!(
                     "WebdavVolume::write_from_stream: {remote} via {temp}",
                     remote = LogPrivate::file_path(&remote),
-                    temp = LogPrivate::file_path(&temp)
+                    temp = LogPrivate::file_path(&temp.remote)
                 );
-                let written = self.put_streaming(&client, &temp, length, stream, on_sent).await?;
-                let request = client
-                    .request(method("MOVE"), client.url_for(&temp, false))
-                    .header("Destination", client.url_for(&remote, false).as_str())
-                    .header("Overwrite", "F")
-                    .timeout(MUTATION_BUDGET);
-                if let Err(e) = self.send(&client, request, &remote, Attempted::TakingAName).await {
-                    self.remove_best_effort(&temp).await;
-                    return Err(e);
-                }
+                let written = self
+                    .put_streaming(&client, &temp.remote, length, stream, on_sent)
+                    .await?;
+                self.land_new(&client, &temp, &remote).await?;
                 Ok(written)
             }
         }

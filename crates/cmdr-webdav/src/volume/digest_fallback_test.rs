@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use super::auth_gate::{AuthGate, Breaks, BrokenDigest, Offers, Seen};
-use super::digest_test::{connected, dial, let_the_nonce_sit, outline, refusal, stream, upload};
+use super::digest_test::{connected, dial, let_the_nonce_sit, outline, put_in_memory, refusal, stream, upload};
 use super::testing::{FIXTURE_PASSWORD, FIXTURE_USER, at};
 use super::{WebdavVolume, connect_webdav_volume, tls_front};
 use crate::errors::WebdavConnectError;
@@ -258,8 +258,7 @@ async fn a_digest_that_breaks_later_hands_over_to_basic() {
             breaks(&gate, how);
 
             if writes {
-                volume
-                    .create_file(&at(&volume, "tree/a.txt"), b"whole")
+                put_in_memory(&volume, "tree/a.txt", b"whole")
                     .await
                     .unwrap_or_else(|e| panic!("{what}: {e:?}"));
                 assert_eq!(gate.dav.stored("/dav/tree/a.txt"), Some(b"whole".to_vec()), "{what}");

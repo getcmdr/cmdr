@@ -14,7 +14,7 @@ use cmdr_fs::volume::{StreamLength, Volume, VolumeError, VolumeReadStream, Write
 
 use super::WebdavVolume;
 use super::fake_dav::FakeDav;
-use super::fake_uploads::{BodyEnd, LengthlessPuts, Listings};
+use super::fake_uploads::{BodyEnd, LengthlessPuts};
 use super::read_ahead::{READ_AHEAD, read_ahead};
 use super::testing::at;
 use super::unknown_length_test::{Step, pattern, pieces, scripted, write};
@@ -244,12 +244,14 @@ async fn a_small_source_lands_at_once_on_a_server_that_wants_lengths() {
     }
 }
 
-/// `CreateNew` stages a small one like any other, and asks nothing about it: a
-/// listing that never answers would hold it up.
+/// `CreateNew` stages a small one like any other, after one look at its name, and
+/// asks nothing about it afterwards.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_small_create_new_is_one_put_and_one_move() {
     let setup = Setup::plain().await;
-    setup.server.listings(Listings::Held);
+    // The folder's first new file asks about `Overwrite` too (`new_file.rs`).
+    let first = at(&setup.volume, "tree/first.txt");
+    setup.volume.create_file(&first, b"").await.expect("lands");
     let before = setup.server.methods().len();
 
     setup
@@ -264,7 +266,7 @@ async fn a_small_create_new_is_one_put_and_one_move() {
         .await
         .expect("lands");
 
-    assert_eq!(setup.asked_since(before), ["PUT", "MOVE"]);
+    assert_eq!(setup.asked_since(before), ["PROPFIND", "PUT", "MOVE"]);
     assert_eq!(setup.server.stored(setup.target), Some(pattern(2_000)));
 }
 

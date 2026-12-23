@@ -53,7 +53,7 @@ pub enum WriteMode {
     /// mid-upload) is refused with [`VolumeError::AlreadyExists`](super::VolumeError::AlreadyExists) and left
     /// untouched, the same contract as [`Volume::create_file`](super::Volume::create_file).
     /// Backends use their atomic primitive where they have one (`O_EXCL`,
-    /// SMB's `FileCreate`, `SSH_FXF_EXCL`, WebDAV's `If-None-Match: *`) and
+    /// SMB's `FileCreate`, `SSH_FXF_EXCL`, WebDAV's `Overwrite: F`) and
     /// check just before writing where they don't (MTP, ADB).
     CreateNew,
     /// [`CreateNew`](Self::CreateNew) for a name inside a folder THIS operation

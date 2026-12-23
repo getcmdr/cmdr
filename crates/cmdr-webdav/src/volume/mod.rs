@@ -30,6 +30,7 @@ use crate::chunking::{CHUNK_SIZE, MAX_CHUNKS};
 use crate::errors::{Attempted, WebdavConnectError, map_refusal, map_transport_error};
 use crate::params::WebdavConnectionParams;
 use crate::transport::{LastSignIn, WebdavClient};
+use new_file::OverwriteGuards;
 use read_ahead::READ_AHEAD;
 use unknown_length::UnknownLengths;
 
@@ -38,6 +39,7 @@ mod copy;
 mod delete_aside;
 mod mapping;
 mod mutation;
+mod new_file;
 mod paths;
 mod query;
 mod read_ahead;
@@ -92,6 +94,8 @@ struct WebdavVolumeInner {
     /// Whether the server takes uploads of unknown length, as far as they've
     /// shown. Per connection: every connect asks afresh.
     unknown_lengths: UnknownLengths,
+    /// Where a MOVE has shown it leaves a taken name alone (`new_file.rs`).
+    overwrite_guards: OverwriteGuards,
     /// The chunk a big upload to a Nextcloud is cut into, and the size past
     /// which it is (`crate::chunking::CHUNK_SIZE`). A field rather than the
     /// constant so a cell can chunk a small file.
@@ -361,6 +365,7 @@ impl WebdavVolume {
                 keeps_dates: AtomicBool::new(keeps_dates),
                 last_sign_in,
                 unknown_lengths: UnknownLengths::new(),
+                overwrite_guards: OverwriteGuards::default(),
                 upload_chunk: AtomicU64::new(CHUNK_SIZE),
                 upload_chunk_limit: AtomicU32::new(MAX_CHUNKS),
                 upload_read_ahead: AtomicU64::new(READ_AHEAD),
@@ -396,9 +401,13 @@ mod lifecycle_test;
 #[cfg(test)]
 mod fake_dav;
 #[cfg(test)]
+mod fake_tree;
+#[cfg(test)]
 mod fake_uploads;
 #[cfg(test)]
 mod get_length_test;
+#[cfg(test)]
+mod new_file_test;
 #[cfg(test)]
 mod nextcloud_test;
 #[cfg(test)]

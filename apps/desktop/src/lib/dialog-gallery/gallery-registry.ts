@@ -405,6 +405,7 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'file_in_use', label: 'File open somewhere else (SMB)' },
       { id: 'source_in_cold_storage', label: 'Archived source (S3 Glacier)' },
       { id: 'folder_holds_unlisted_items', label: 'Folder keeps unlistable keys (S3)' },
+      { id: 'no_overwrite_guard', label: 'Server that can’t guard existing files (WebDAV)' },
       { id: 'cant_tell_if_same_file', label: 'Overwrite that might hit its own source (Windows share)' },
       { id: 'cant_tell_if_same_file-move', label: 'Move onto what might be its own source (Windows share)' },
       { id: 'cant_tell_if_same_file-compress', label: 'Compress onto what might be a source file (Windows share)' },

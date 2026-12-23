@@ -684,7 +684,11 @@ async fn a_shortened_create_new_leaves_neither_the_name_nor_its_temp() {
 
     assert!(matches!(failed, Err(VolumeError::LengthRequired(_))), "{failed:?}");
     assert_eq!(server.nodes(), Vec::<String>::new());
-    assert_eq!(server.requests("MOVE"), 0);
+    assert_eq!(
+        server.requests("MOVE"),
+        1,
+        "the question about `Overwrite` alone (`new_file.rs`)"
+    );
 }
 
 /// What one connection showed isn't held against the next: a reconnect asks

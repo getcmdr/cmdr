@@ -99,8 +99,8 @@ async fn listing_dates_honor_the_shared_claim_contract() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn create_file_refuses_to_clobber() {
-    // `PUT` overwrites by default; the refusal has to come from `If-None-Match: *`
-    // or a probe, so this is the cell that notices either going missing.
+    // `PUT` overwrites by default, and nginx and rclone ignore `If-None-Match: *` on
+    // it, so this is the cell to aim at a server of your own.
     let (volume, dir) = stock_server_with_scratch().await;
     let notes = child(&dir, "notes.txt");
     volume.create_file(&notes, b"the user's notes").await.expect(FIXTURE);
