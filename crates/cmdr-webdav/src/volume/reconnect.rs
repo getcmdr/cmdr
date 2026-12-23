@@ -57,7 +57,7 @@ impl HttpBackend for WebdavVolumeInner {
         let params = self.params();
         // ❗ Asked per dial, so a pin approved since the last client counts.
         let pinned = self.host.certificates().pinned(params.host(), params.port());
-        match build_and_probe(&params, secret, pinned, &CancellationToken::new()).await {
+        match build_and_probe(&params, secret, pinned, &self.last_sign_in, &CancellationToken::new()).await {
             Ok((client, keeps_dates)) => {
                 self.keeps_dates.store(keeps_dates, Ordering::Relaxed);
                 self.unknown_lengths.forget();

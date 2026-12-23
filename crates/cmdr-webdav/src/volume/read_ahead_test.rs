@@ -71,7 +71,7 @@ impl Setup {
 async fn a_source_that_ends_within_the_limit_is_one_put_with_its_length() {
     for len in [0, 1, 2_000, LIMIT - 1, LIMIT] {
         for setup in Setup::both().await {
-            let what = format!("{len} bytes to {}", setup.target);
+            let what = format!("length {len}, {}", setup.target);
             let bytes = pattern(len);
             let before = setup.server.methods().len();
 

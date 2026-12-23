@@ -11,10 +11,10 @@ silent under a waiting request (§ "Silent or slow"). `connect_webdav_volume` re
 `CredentialStore` (service `scheme://host:port`, scope `username`; nothing stored is `NeedsCredentials`), builds a
 `WebdavClient` (`user_agent("Cmdr")`, a 10 s connect timeout and no `read_timeout`, redirects off, a cookie jar (§
 "Session cookies"), plus a pool-free twin for the silence probe), and proves it with one `PROPFIND Depth: 0` on the
-root. That probe also settles how the client signs in, for as long as it lives: Basic on every request, or Digest (§
-"Digest"); `WebdavClient::send` puts the sign-in on, so ❌ no request goes out through `RequestBuilder::send`. The probe
-rides `tokio::select!` against the cancel token; a cancel leaves nothing behind. On success the backend records the
-PII-free analytics event `webdav_connected`.
+root. That probe also settles how the client signs in: Basic on every request, or Digest, which can hand over to Basic
+once where the server offers both (§ "Digest"); `WebdavClient::send` puts the sign-in on, so ❌ no request goes out
+through `RequestBuilder::send`. The probe rides `tokio::select!` against the cancel token; a cancel leaves nothing
+behind. On success the backend records the PII-free analytics event `webdav_connected`.
 
 **Decision: the client turns every response decoder off and the crate declares `http2` itself.** The app's reqwest has
 `gzip` and `http2` unified in through `genai`, which `cmdr-webdav` built alone never saw. Decoders: a file manager
@@ -33,8 +33,8 @@ password with a hash over the method, the request target, and a nonce the server
 crosses the network. `digest.rs` reads the challenge and signs, pure; `transport/sign_in.rs`'s `Auth` holds which
 sign-in a client uses.
 
-**Which one: Basic wherever the server offers it, Digest only where it doesn't.** So a server that worked over Basic
-keeps sending exactly the requests it did. The probe finds out:
+**Which one: over `http`, Digest wherever the server offers one Cmdr can answer, with Basic as the way back where it
+offers that too (§ "Both offered"). Over `https`, Basic wherever it's offered.** The probe finds out:
 
 - **Over `http` it asks first, with no sign-in on it** (`ask_how_to_sign_in`), and reads the 401. ❗ That's what keeps
   the password off the wire where the root wants Digest. It costs one small request per connect (two where guests may
@@ -45,21 +45,74 @@ keeps sending exactly the requests it did. The probe finds out:
   root, which just proved it exists, so RFC 4918 § 9.3.1 makes it a 405 (`write_question`). It carries an `If` naming an
   entity tag nothing has, for the root deleted in between, which a bare `MKCOL` would make again.
 - **What the 401 says decides**: Digest with no Basic beside it signs in with Digest, or is `AuthMethodUnsupported` with
-  the password never sent when Cmdr can't answer it. Anything else, a 401 naming only other schemes (Bearer, NTLM) or
-  none and an answer that isn't a 401 included, leaves Basic in place, tried as ever: some servers take it unsaid. Only
-  its refusal is then `AuthMethodUnsupported`.
+  the password never sent when Cmdr can't answer it. A Digest Cmdr can answer with Basic beside it goes over Digest too,
+  if it was the PROPFIND that got the 401. Anything else, Basic beside a Digest Cmdr can't answer, a 401 naming only
+  other schemes (Bearer, NTLM) or none and an answer that isn't a 401 included, leaves Basic in place, tried as ever:
+  some servers take it unsaid. Only its refusal is then `AuthMethodUnsupported`.
 - **A question that gets no answer ends the connect.** Deliberate: failing beats sending the password blind.
 - **Over `https` Basic goes out at once**, under TLS, and a 401 offering Digest and no Basic is answered with Digest.
   **Known limit**: an `https` server that wants Digest only for writes takes the probe's PROPFIND, so Basic stays
   (inside TLS), its folders list, and every write is refused.
 - **Known limit**: an `http` server open to everyone at the root, where only a subfolder wants Digest, answers neither
   question with a 401, so Basic stays, the password goes out in the clear on every request, and the subfolder is
-  refused. **Decision: no undecided state and no move to Digest mid-session. Why:** a server with optional sign-in shows
-  a signed-in person more than a guest without ever sending a 401, so an undecided client would quietly show less; and
-  one mixing Basic and Digest folders would lose its Basic ones.
-- ❗ **A client that picked Digest never sends Basic again**, the silence watch's `ping` included (it goes unsigned: any
-  status proves the server is there). Pinned on everything the server saw:
+  refused. **Decision: no undecided state and no move from Basic to Digest mid-session. Why:** a server with optional
+  sign-in shows a signed-in person more than a guest without ever sending a 401, so an undecided client would quietly
+  show less; and one mixing Basic and Digest folders would lose its Basic ones.
+- ❗ **A Digest-only server is never sent the password**, the silence watch's `ping` included (over Digest it goes
+  unsigned: any status proves the server is there). The way back to Basic is a value the client holds
+  (`DigestSignIn::fallback`), there only when the connect saw Basic offered. Pinned on everything the server saw:
   `volume/digest_test.rs::a_digest_server_never_sees_the_password`.
+
+#### Both offered
+
+A plain `http` server that offers Basic and Digest gets Digest, so the password doesn't cross the network. But a server
+can offer Digest and do it badly while its Basic works: an account missing from the Digest list, a proxy that rewrites
+the path the signature covers, a folder that takes only Basic, a nonce that never holds. So `transport/sign_in.rs`'s
+`BasicFallback` goes back to Basic, ❗ only after Digest was turned down for good, and stays there only once Basic got
+through where Digest hadn't.
+
+- **At the connect**, a signed probe answered with anything but a listing is asked once more over Basic, and that answer
+  decides. A connection that broke ends the connect, with no password sent.
+- **Afterwards, a signed request that ends in a 400, or in a 401 that offers Basic**, once its nonce retries are spent,
+  goes again over Basic. If that gets through, the client is on Basic for the rest of its life. If not (400, 401, 403,
+  407, or a 5xx, which proves nothing), Digest's refusal is the answer and the client stays on Digest: a folder this
+  account may not open says no to both.
+- ❗ **A 401 that doesn't offer Basic never gets it**, so a Digest-only folder inside such a server is as safe as a
+  Digest-only server.
+- **A streamed `PUT` goes out once**, so what's asked is its folder (`write_question`). If Digest is turned down there
+  too and Basic gets through, the upload answers the fault `NonceRanOut` gives, and the engine's next try goes over
+  Basic. A nonce that sat and is checked first finds out before the first byte, and the file itself goes over Basic.
+- **A `PUT` alone may be what Digest fails on**: the folder says yes over Digest every time. So the second refusal in a
+  row sends the next one over Basic as the test, which is the engine's third and last try. If that's refused too, it was
+  about the file, the refusal is final, and the client stays on Digest. ❗ Refusals of `PUT`s that were in flight
+  together count once (`stream_refused`): one nonce running out under four parallel uploads isn't four in a row.
+- ❗ **A 400 to an upload without a length, into a folder Digest is fine with, is about the length** (§ "An upload of
+  unknown length"), ❌ not about the sign-in.
+- **A reconnect keeps to one failed sign-in**: `LastSignIn` on the volume follows the client, so a dial knows which
+  sign-in the last one ended on and uses that one alone where both are offered. It's forgotten when it's refused, so a
+  person signing in gets both tried. A 400 to the signed probe forgets it too: it judged no password, and the volume
+  would otherwise stay down with nothing to ask a person.
+- **A root guests may list keeps Basic**: a signed PROPFIND proves nothing there, and a server that ignores the Digest
+  sign-in could show less without a word.
+
+**When the password still crosses the network over `http`**:
+
+- on every request: to a server that offers only Basic, offers it beside a Digest Cmdr can't answer, names neither, or
+  lets guests list the root and offers Basic for a write (or answers neither question with a 401); and once a client
+  that was offered both fell back
+- once per request: over a client on Digest that was offered both, each time a request ends in a 400 or in a 401 that
+  offers Basic, whatever the reason, a closed folder or a name the server won't have included; and on the third try of
+  an upload whose first two were turned down
+- at the connect: once, when the signed probe didn't get a listing, a wrong password included
+
+**Known limit**: someone who can change the traffic can strip the Digest offer, or answer 401 to every signature, and
+get Basic. Over `http` nothing here can tell. The sheet's `http` warning stays
+(`apps/desktop/src/lib/servers/DETAILS.md`).
+
+Pinned by `volume/digest_fallback_test.rs` against `AuthGate`, which gets Digest wrong in each of these ways. No Docker
+fixture offers both.
+
+#### Signing and nonces
 
 **What it speaks**: `MD5`, `MD5-sess`, `SHA-256`, `SHA-256-sess`, `qop=auth`, and RFC 2069's form for a server naming no
 `qop`; the strongest hash wins when several are offered. A non-ASCII username goes as `username*` where the server says
@@ -79,10 +132,10 @@ and its count, behind a lock every request takes for the moment of signing:
   servers never say `stale`), since it may be the account's. Anything streamed aside, every body here is in memory, so
   `Request::try_clone` hands it over.
 - ❗ **A nonce the server never took, refused without `stale`, is the password being wrong, and ends there**
-  (`Refusal::Final`). So over `http` a connect with a wrong password is ONE failed sign-in, and so is the unattended
-  reconnect's one try; over `https` a Digest server counts two, the refused Basic and the Digest answer, and a typed
-  `http` address whose `https` twin answers can cost all three. A password changed on the server mid-session costs one
-  extra attempt, once, since it looks like an expiry until the second refusal.
+  (`Refusal::Final`). So over `http` a connect with a wrong password is ONE failed sign-in, two where the server offers
+  both, and the unattended reconnect's one try is always one; over `https` a Digest server counts two, the refused Basic
+  and the Digest answer, and a typed `http` address whose `https` twin answers can cost all of them. A password changed
+  on the server mid-session costs one extra attempt, once, since it looks like an expiry until the second refusal.
 - ❗ **A refusal that names another realm than the request was signed for isn't about the account**, so it gets the one
   extra try too. A nested folder with its own `AuthName` leaves its challenge in the session, and when it refused this
   account, the next request anywhere else read as a wrong password: "no permission" on an open folder (httpd 2.4.72, a
@@ -767,14 +820,14 @@ one place that default is spelled. `getWebdavUnattendedReconnect(volumeId)`, and
 
 ### `https` first, for a typed `http` address
 
-Basic auth rides every request to a server that offers it, so over `http` the password crosses the network readable
-(#540; David's call, 2026-10-19: warn, and try `https` first). `connectServer` (a typed address) dials through
-`WebdavConnectionParams::dial_preferring_https` (`https_first.rs`): when the address is `http`, an unauthenticated
-`OPTIONS` to its `https_twin` (same host and path, an explicit port kept, the default one moved to 443) decides. An
-answer carrying a `DAV` header (any status) over a TLS handshake this Mac trusts moves the dial, so the server is saved,
-keyed, and identified by the `https` URL from the start. A plain-`http` port, an untrusted certificate (the self-signed
-NAS), a refusal, 4 s of silence, and an answer without `DAV` all fall back to the typed address, and the sheet's warning
-stays up for it (`apps/desktop/src/lib/servers/DETAILS.md`).
+Basic auth puts the password on every request, so over `http` it crosses the network readable wherever Digest can't
+stand in for it (§ "Both offered"; #540; David's call, 2026-10-19: warn, and try `https` first). `connectServer` (a
+typed address) dials through `WebdavConnectionParams::dial_preferring_https` (`https_first.rs`): when the address is
+`http`, an unauthenticated `OPTIONS` to its `https_twin` (same host and path, an explicit port kept, the default one
+moved to 443) decides. An answer carrying a `DAV` header (any status) over a TLS handshake this Mac trusts moves the
+dial, so the server is saved, keyed, and identified by the `https` URL from the start. A plain-`http` port, an untrusted
+certificate (the self-signed NAS), a refusal, 4 s of silence, and an answer without `DAV` all fall back to the typed
+address, and the sheet's warning stays up for it (`apps/desktop/src/lib/servers/DETAILS.md`).
 
 - ❗ **Only a `DAV` answer counts** (#540): a 443 serving another vhost, or a 301 back to `http`, answers `OPTIONS` too.
   A server that wants auth before it says `DAV` reads as "doesn't answer", which errs toward the typed address.

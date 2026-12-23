@@ -29,7 +29,7 @@ use tokio_util::sync::CancellationToken;
 use crate::chunking::{CHUNK_SIZE, MAX_CHUNKS};
 use crate::errors::{Attempted, WebdavConnectError, map_refusal, map_transport_error};
 use crate::params::WebdavConnectionParams;
-use crate::transport::WebdavClient;
+use crate::transport::{LastSignIn, WebdavClient};
 use read_ahead::READ_AHEAD;
 use unknown_length::UnknownLengths;
 
@@ -87,6 +87,8 @@ struct WebdavVolumeInner {
     /// Nextcloud), as its last connect probe said (`transport.rs`'s `PROBE_BODY`).
     /// Read by `metadata_caps`, which can't wait on the client's lock.
     keeps_dates: AtomicBool,
+    /// Which sign-in the last client ended on, which a reconnect keeps to.
+    last_sign_in: LastSignIn,
     /// Whether the server takes uploads of unknown length, as far as they've
     /// shown. Per connection: every connect asks afresh.
     unknown_lengths: UnknownLengths,
@@ -297,7 +299,8 @@ pub async fn connect_webdav_volume(
         return Err(WebdavConnectError::NeedsCredentials);
     };
     let pinned = host.certificates().pinned(params.host(), params.port());
-    let (client, keeps_dates) = build_and_probe(&params, &secret.secret, pinned, &cancel).await?;
+    let last_sign_in = LastSignIn::default();
+    let (client, keeps_dates) = build_and_probe(&params, &secret.secret, pinned, &last_sign_in, &cancel).await?;
     if cancel.is_cancelled() {
         return Err(WebdavConnectError::Cancelled);
     }
@@ -307,7 +310,7 @@ pub async fn connect_webdav_volume(
         name,
         volume_id,
         params,
-        (client, keeps_dates),
+        (client, last_sign_in, keeps_dates),
         host,
     ))
 }
@@ -315,11 +318,13 @@ pub async fn connect_webdav_volume(
 /// A client for `params` with `password`, trusting the `pinned` certificate on
 /// top of the OS's, proven by one PROPFIND on the root, and whether that answer
 /// says the server keeps dates (Nextcloud's `creation_time` in a 2xx
-/// `propstat`; `DETAILS.md` § "Dates").
+/// `propstat`; `DETAILS.md` § "Dates"). `last_sign_in` is what the volume's last
+/// client ended on (`WebdavClient::probe`).
 pub(super) async fn build_and_probe(
     params: &WebdavConnectionParams,
     password: &str,
     pinned: Option<String>,
+    last_sign_in: &LastSignIn,
     cancel: &CancellationToken,
 ) -> Result<(WebdavClient, bool), WebdavConnectError> {
     let mut client = WebdavClient::new(params.base_url.clone(), &params.username, password, pinned)?;
@@ -327,7 +332,7 @@ pub(super) async fn build_and_probe(
     let root_url = client.url_for(&root, true);
     let entries = tokio::select! {
         () = cancel.cancelled() => Err(WebdavConnectError::Cancelled),
-        probed = client.probe(root_url) => probed,
+        probed = client.probe(root_url, last_sign_in) => probed,
     }?;
     let keeps_dates = entries.iter().any(|entry| entry.nc_creation_time.is_some());
     Ok((client, keeps_dates))
@@ -338,7 +343,7 @@ impl WebdavVolume {
         name: &str,
         volume_id: &str,
         params: WebdavConnectionParams,
-        (client, keeps_dates): (WebdavClient, bool),
+        (client, last_sign_in, keeps_dates): (WebdavClient, LastSignIn, bool),
         host: VolumeHost,
     ) -> Self {
         let root = RemoteRoot::new(
@@ -354,6 +359,7 @@ impl WebdavVolume {
                 volume_id: volume_id.to_string(),
                 params: std::sync::RwLock::new(params),
                 keeps_dates: AtomicBool::new(keeps_dates),
+                last_sign_in,
                 unknown_lengths: UnknownLengths::new(),
                 upload_chunk: AtomicU64::new(CHUNK_SIZE),
                 upload_chunk_limit: AtomicU32::new(MAX_CHUNKS),
@@ -375,6 +381,8 @@ mod conformance_test;
 mod connection_drop_test;
 #[cfg(test)]
 mod delete_aside_test;
+#[cfg(test)]
+mod digest_fallback_test;
 #[cfg(test)]
 mod digest_test;
 #[cfg(test)]
@@ -403,6 +411,8 @@ mod sharing_test;
 mod slow_server_test;
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod tls_front;
 #[cfg(test)]
 mod tls_trust_test;
 #[cfg(test)]

@@ -42,6 +42,7 @@ pub(super) fn make_test_volume_with(root: &str, host: VolumeHost) -> WebdavVolum
             volume_id: "webdav-test".to_string(),
             params: std::sync::RwLock::new(params),
             keeps_dates: AtomicBool::new(false),
+            last_sign_in: crate::transport::LastSignIn::default(),
             unknown_lengths: UnknownLengths::new(),
             upload_chunk: AtomicU64::new(crate::chunking::CHUNK_SIZE),
             upload_chunk_limit: AtomicU32::new(crate::chunking::MAX_CHUNKS),

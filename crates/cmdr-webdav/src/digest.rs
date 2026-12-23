@@ -187,11 +187,12 @@ impl<'a> Cursor<'a> {
     }
 }
 
-/// How a 401 says to sign in, in the one order Cmdr takes it.
+/// How a 401 says to sign in. Which one Cmdr takes is `transport/sign_in.rs`'s.
 pub(crate) enum SignInOffer {
-    /// Basic is among the schemes. ❗ It wins over Digest, so a server that has
-    /// always worked over Basic keeps doing exactly that.
+    /// Basic, and no Digest Cmdr can answer.
     Basic,
+    /// Basic, and a Digest challenge Cmdr can answer.
+    BasicOrDigest(DigestChallenge),
     /// No Basic, and a Digest challenge Cmdr can answer.
     Digest(DigestChallenge),
     /// No Basic, and a Digest Cmdr can't answer: one that insists on `auth-int`
@@ -206,14 +207,19 @@ pub(crate) enum SignInOffer {
 impl SignInOffer {
     pub(crate) fn read<'a>(headers: impl IntoIterator<Item = &'a [u8]>) -> Self {
         let challenges = parse_challenges(headers);
-        if challenges.iter().any(|challenge| challenge.scheme == "basic") {
-            return Self::Basic;
-        }
+        let basic = challenges.iter().any(|challenge| challenge.scheme == "basic");
         match DigestChallenge::strongest(&challenges) {
+            Some(digest) if basic => Self::BasicOrDigest(digest),
+            None if basic => Self::Basic,
             Some(digest) => Self::Digest(digest),
             None if challenges.iter().any(|challenge| challenge.scheme == "digest") => Self::UnanswerableDigest,
             None => Self::Neither,
         }
+    }
+
+    /// Whether Basic is among the schemes.
+    pub(crate) fn names_basic(&self) -> bool {
+        matches!(self, Self::Basic | Self::BasicOrDigest(_))
     }
 }
 

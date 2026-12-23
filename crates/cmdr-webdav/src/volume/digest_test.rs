@@ -22,7 +22,7 @@ use crate::digest::NONCE_TRUST;
 use crate::errors::WebdavConnectError;
 use crate::params::WebdavConnectionParams;
 
-async fn dial(gate: &AuthGate) -> Result<WebdavVolume, WebdavConnectError> {
+pub(super) async fn dial(gate: &AuthGate) -> Result<WebdavVolume, WebdavConnectError> {
     dial_as_typed(&format!("http://127.0.0.1:{}/dav/", gate.port)).await
 }
 
@@ -43,13 +43,13 @@ async fn dial_as_typed(address: &str) -> Result<WebdavVolume, WebdavConnectError
 }
 
 /// A connected volume, and only what the gate sees from here on.
-async fn connected(gate: &AuthGate) -> WebdavVolume {
+pub(super) async fn connected(gate: &AuthGate) -> WebdavVolume {
     let volume = dial(gate).await.expect("the gate lets the right password in");
     gate.take_seen();
     volume
 }
 
-fn refusal(dialed: Result<WebdavVolume, WebdavConnectError>) -> WebdavConnectError {
+pub(super) fn refusal(dialed: Result<WebdavVolume, WebdavConnectError>) -> WebdavConnectError {
     match dialed {
         Ok(_) => panic!("connected, where a refusal was owed"),
         Err(refusal) => refusal,
@@ -57,7 +57,7 @@ fn refusal(dialed: Result<WebdavVolume, WebdavConnectError>) -> WebdavConnectErr
 }
 
 /// Methods and the gate's own refusals, which is what most cells are about.
-fn outline(seen: &[Seen]) -> Vec<(&str, Option<u16>)> {
+pub(super) fn outline(seen: &[Seen]) -> Vec<(&str, Option<u16>)> {
     seen.iter().map(|one| (one.method.as_str(), one.refused)).collect()
 }
 
@@ -97,7 +97,7 @@ impl VolumeReadStream for Pieces {
 }
 
 /// A streamed upload of 5,000 bytes.
-async fn upload(volume: &WebdavVolume, rel: &str) -> Result<u64, VolumeError> {
+pub(super) async fn upload(volume: &WebdavVolume, rel: &str) -> Result<u64, VolumeError> {
     stream(volume, rel, StreamLength::Known(5000), false).await
 }
 
@@ -106,7 +106,12 @@ async fn upload_lengthless(volume: &WebdavVolume, rel: &str) -> Result<u64, Volu
     stream(volume, rel, StreamLength::Unknown, false).await
 }
 
-async fn stream(volume: &WebdavVolume, rel: &str, length: StreamLength, hangs: bool) -> Result<u64, VolumeError> {
+pub(super) async fn stream(
+    volume: &WebdavVolume,
+    rel: &str,
+    length: StreamLength,
+    hangs: bool,
+) -> Result<u64, VolumeError> {
     // The source is tiny, and the cells are about one that isn't.
     volume.set_upload_read_ahead(0);
     let source = Pieces {
@@ -128,7 +133,7 @@ async fn stream(volume: &WebdavVolume, rel: &str, length: StreamLength, hangs: b
 }
 
 /// The nonce hasn't been used for longer than a streamed upload trusts one.
-async fn let_the_nonce_sit(volume: &WebdavVolume) {
+pub(super) async fn let_the_nonce_sit(volume: &WebdavVolume) {
     volume
         .clone_client()
         .await
@@ -139,10 +144,17 @@ async fn let_the_nonce_sit(volume: &WebdavVolume) {
 // ── Which sign-in ────────────────────────────────────────────────────
 
 /// ❗ THE cell for the password: whatever a Digest server is sent, over a whole
-/// session's worth of requests, no `Basic` header is among it.
+/// session's worth of requests, no `Basic` header is among it. Nor is there one
+/// where Basic is offered beside a Digest that works.
 #[tokio::test]
 async fn a_digest_server_never_sees_the_password() {
-    let gate = AuthGate::start(Offers::Digest).await;
+    for offers in [Offers::Digest, Offers::DigestAndBasic] {
+        assert_never_sees_the_password(offers).await;
+    }
+}
+
+async fn assert_never_sees_the_password(offers: Offers) {
+    let gate = AuthGate::start(offers).await;
     let volume = dial(&gate).await.expect("Digest signs in");
 
     volume.list_directory(volume.root(), None).await.expect("a listing");
@@ -189,7 +201,7 @@ async fn a_digest_server_never_sees_the_password() {
 /// `http`.
 #[tokio::test]
 async fn a_basic_server_is_asked_once_and_then_served_as_ever() {
-    for offers in [Offers::Basic, Offers::DigestAndBasic, Offers::Unnamed] {
+    for offers in [Offers::Basic, Offers::Unnamed] {
         let gate = AuthGate::start(offers).await;
         let volume = dial(&gate).await.expect("Basic signs in");
         volume.list_directory(volume.root(), None).await.expect("a listing");

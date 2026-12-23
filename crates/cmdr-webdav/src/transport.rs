@@ -15,13 +15,13 @@ use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use crate::chunking::ChunkedUploads;
-use crate::digest::{Judged, SignInOffer};
 use crate::errors::{WebdavConnectError, classify_connect_error};
 use crate::propfind::{PropfindEntry, every_propstat_succeeded, parse_multistatus};
 use crate::urls::join_remote;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::liveness::Liveness;
-use sign_in::{Auth, challenges};
+use sign_in::Auth;
+pub(crate) use sign_in::LastSignIn;
 
 mod sign_in;
 
@@ -155,7 +155,8 @@ pub(crate) struct WebdavClient {
     base: Url,
     username: String,
     password: String,
-    auth: Auth,
+    /// Shared with the volume's [`LastSignIn`], which outlives this client.
+    auth: Arc<Auth>,
     /// What the server has said lately (`cmdr_fs::volume::liveness`). Dies with this
     /// client: a reconnect builds a new one.
     liveness: Arc<Liveness>,
@@ -218,7 +219,7 @@ impl WebdavClient {
             base,
             username: username.to_string(),
             password: password.to_string(),
-            auth: Auth::Basic,
+            auth: Arc::new(Auth::Basic),
             liveness: Arc::new(Liveness::new()),
             chunked_uploads: None,
         })
@@ -361,35 +362,44 @@ impl WebdavClient {
     /// answer, which is both the tell and the id its uploads home is filed
     /// under (`chunking.rs`).
     ///
-    /// It also settles how this client signs in, ❗ asking a plain `http` server
-    /// first ([`Self::ask_how_to_sign_in`]), so a Digest one never sees the
-    /// password. Over `https` Basic goes out at once, as it always has, and a 401
-    /// that offers Digest and no Basic is answered with Digest.
-    pub(crate) async fn probe(&mut self, root_url: Url) -> Result<Vec<PropfindEntry>, WebdavConnectError> {
+    /// It also settles how this client signs in (`sign_in.rs`), ❗ asking a plain
+    /// `http` server first, so one that takes Digest never sees the password unless
+    /// its Digest doesn't work and it offers Basic too. Over `https` Basic goes out
+    /// at once, as it always has, and a 401 that offers Digest and no Basic is
+    /// answered with Digest.
+    ///
+    /// `last` is the sign-in the volume's last client ended on, for a reconnect to
+    /// keep to ([`LastSignIn`]); this updates it.
+    pub(crate) async fn probe(
+        &mut self,
+        root_url: Url,
+        last: &LastSignIn,
+    ) -> Result<Vec<PropfindEntry>, WebdavConnectError> {
         debug!(
             target: "volume",
             "webdav probe: PROPFIND host={:?} path={:?}",
             LogPrivate::host(root_url.host_str().unwrap_or_default()),
             LogPrivate::dir_path(root_url.path())
         );
-        if root_url.scheme() == "http" {
-            self.ask_how_to_sign_in(&root_url).await?;
-        }
-        let mut response = self.send_probe(root_url.clone()).await?;
-        if response.status() == StatusCode::UNAUTHORIZED && matches!(self.auth, Auth::Basic) {
-            match SignInOffer::read(challenges(&response)) {
-                SignInOffer::Basic => return Err(WebdavConnectError::AuthenticationRejected),
-                SignInOffer::UnanswerableDigest | SignInOffer::Neither => {
-                    return Err(WebdavConnectError::AuthMethodUnsupported);
-                }
-                SignInOffer::Digest(challenge) => {
-                    self.sign_in_with_digest(challenge, Judged::Everything, root_url.clone());
-                    response = self.send_probe(root_url).await?;
-                }
+        let probed = self.probe_signed_in(root_url, last).await;
+        match &probed {
+            Ok(_) => last.follow(&self.auth),
+            Err(WebdavConnectError::AuthenticationRejected | WebdavConnectError::AuthMethodUnsupported) => {
+                last.forget();
             }
+            Err(_) => {}
         }
+        probed
+    }
+
+    /// What the connect probe's answer says, in connect terms. ❗ The outer `Err` is
+    /// a connection that broke under the body, the inner one the server's answer.
+    async fn read_probe(
+        &mut self,
+        response: Response,
+    ) -> Result<Result<Vec<PropfindEntry>, WebdavConnectError>, WebdavConnectError> {
         let status = response.status();
-        match status {
+        Ok(match status {
             StatusCode::MULTI_STATUS => {
                 let user_id = response.headers().get(USER_ID_HEADER).and_then(|v| v.to_str().ok());
                 self.chunked_uploads = ChunkedUploads::detect(&self.base, user_id);
@@ -401,16 +411,16 @@ impl WebdavClient {
                 let body = self
                     .read_body(response, MAX_PROBE_BODY)
                     .await
-                    .map_err(|e| WebdavConnectError::Transport(e.to_string()))?
-                    .ok_or(WebdavConnectError::NotAWebdavServer)?;
-                parse_multistatus(&String::from_utf8_lossy(&body)).map_err(|_| WebdavConnectError::NotAWebdavServer)
+                    .map_err(|e| WebdavConnectError::Transport(e.to_string()))?;
+                body.and_then(|body| parse_multistatus(&String::from_utf8_lossy(&body)).ok())
+                    .ok_or(WebdavConnectError::NotAWebdavServer)
             }
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(WebdavConnectError::AuthenticationRejected),
             s if s.is_server_error() => Err(WebdavConnectError::Transport(format!("HTTP {s}"))),
             // 200 with HTML, 404 on the DAV root, 405 on PROPFIND: something
             // answered and it isn't a WebDAV endpoint at this path.
             _ => Err(WebdavConnectError::NotAWebdavServer),
-        }
+        })
     }
 
     fn connect_error(&self, error: &reqwest::Error) -> WebdavConnectError {
