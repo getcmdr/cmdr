@@ -3083,6 +3083,9 @@ reached it; a caller that binds the native engines adds the gate there first.
 
 ## Synchronize
 
+The plan for keeping a replaced entry until its replacement is complete (#2350):
+`crates/cmdr-operations/safe-swaps-plan.md`.
+
 `synchronize.rs` + `synchronize/` (`start.rs`, `plan.rs`, `run.rs`, `parts.rs`, `part_sink.rs`, `retry.rs`). One managed
 operation (`WriteOperationType::Sync`) that carries out a reviewed plan of copies and deletes between a left and a right
 root on any two volumes. The plan is the app's (`cmdr-sync`, mapped onto `SyncStep`s); the engine's half adds order, a
