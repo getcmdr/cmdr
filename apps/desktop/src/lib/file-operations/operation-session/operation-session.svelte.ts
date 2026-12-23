@@ -26,7 +26,12 @@
  * own `$derived`, in their own scope, where the ownership is correct.
  */
 
-import { listOperations, type OperationSnapshot, type WriteProgressEvent } from '#lib/tauri-commands/index.js'
+import {
+  listOperations,
+  type OperationSnapshot,
+  type TransferActivity,
+  type WriteProgressEvent,
+} from '#lib/tauri-commands/index.js'
 import type {
   WriteCancelledEvent,
   WriteCompleteEvent,
@@ -65,6 +70,12 @@ export type OperationOutcome =
  *  `SETTLED_WITHOUT_ENDING_GRACE_MS`. */
 const SEED_MISS_GRACE_MS = 1_000
 
+/** How long the line about files in use stays up after a tick stops saying it. An
+ *  undo meeting one busy file after another waits for each, with a try in between,
+ *  and the line would blink at every one. Longer than a try on a slow server, and
+ *  too short to read as news once the last file is free. */
+const IN_USE_GAP_MS = 400
+
 /** What the scanning phase says about itself. Zeroes outside a scan. */
 export interface ScanReadout {
   filesFound: number
@@ -92,6 +103,9 @@ export interface OperationSession extends OperationSessionCommands {
   readonly status: OperationSnapshot['status'] | null
   /** The latest `write-progress` tick, or `null` before the first one. */
   readonly progress: WriteProgressEvent | null
+  /** What the operation waits on, to DISPLAY: the latest tick's, except that the
+   *  word on a file in use stays up through a gap of {@link IN_USE_GAP_MS}. */
+  readonly activityDisplay: TransferActivity | null
   /** What the operation is doing: `scanning` while it counts, then the write
    *  phases. `null` before the first tick. */
   readonly phase: WriteOperationPhase | null
@@ -157,6 +171,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
   let scanExpectedFilesTotal = $state.raw<number | null>(null)
   let scanCountedBefore = $state.raw(false)
   let progress = $state.raw<WriteProgressEvent | null>(null)
+  let activityDisplay = $state.raw<TransferActivity | null>(null)
   let readout = $state.raw<TransferReadout | null>(null)
   let etaSecondsDisplay = $state.raw<Seconds | null>(null)
   let conflict = $state.raw<WriteConflictEvent | null>(null)
@@ -191,6 +206,29 @@ export function createOperationSession(operationId: string, fanout: OperationEve
   /** Pending `gone` after a seed miss. See {@link SEED_MISS_GRACE_MS}. */
   let seedMissTimer: ReturnType<typeof setTimeout> | null = null
 
+  /** Pending end of the line about files in use. See {@link IN_USE_GAP_MS}. */
+  let inUseGapTimer: ReturnType<typeof setTimeout> | null = null
+
+  function showActivity(activity: TransferActivity | null): void {
+    const waitedOnFile = activityDisplay?.waitingOn === 'inUse'
+    // Any other wait is news of its own (a pause, a dropped volume), so it shows at once.
+    const nothingToSay = activity === null || activity.waitingOn === 'moving'
+    if (waitedOnFile && nothingToSay) {
+      inUseGapTimer ??= setTimeout(() => {
+        endInUseGap()
+        activityDisplay = progress?.activity ?? null
+      }, IN_USE_GAP_MS)
+      return
+    }
+    endInUseGap()
+    activityDisplay = activity
+  }
+
+  function endInUseGap(): void {
+    if (inUseGapTimer !== null) clearTimeout(inUseGapTimer)
+    inUseGapTimer = null
+  }
+
   /** Whether the attach said where the operation stands: its registry row, or how
    *  it ended. ❗ A buffered tick says neither. A rollback emits no terminal event,
    *  so for one that was over before anybody claimed it, the tick is all there is.
@@ -214,6 +252,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     }
 
     progress = event
+    showActivity(event.activity ?? null)
     const branded = transferReadout(event)
     readout = branded
     etaSecondsDisplay = etaSmoother.push(branded.etaSeconds)
@@ -287,7 +326,11 @@ export function createOperationSession(operationId: string, fanout: OperationEve
   /** First outcome wins: a cancel that races a completion must not flip the
    *  answer under a view that already rendered it. */
   function settle(next: OperationOutcome): void {
-    if (outcome === null) outcome = next
+    if (outcome !== null) return
+    outcome = next
+    // An ended operation waits for nothing.
+    endInUseGap()
+    activityDisplay = null
   }
 
   /**
@@ -444,6 +487,9 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     get progress(): WriteProgressEvent | null {
       return progress
     },
+    get activityDisplay(): TransferActivity | null {
+      return activityDisplay
+    },
     get phase(): WriteOperationPhase | null {
       return progress?.phase ?? null
     },
@@ -542,6 +588,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     dispose(): void {
       disposed = true
       if (seedMissTimer !== null) clearTimeout(seedMissTimer)
+      endInUseGap()
       attachment.detach()
     },
   }

@@ -292,6 +292,10 @@ alone cannot tell you.
   new phase. Compression makes that boundary observable: `Compressing` counts source bytes, `Transferring` counts
   compressed output bytes, and both finishing phases carry zero totals. Reusing samples would produce an estimate for
   the wrong workload.
+- `activityDisplay`: what the operation waits on, for the stall notice and the wait line. The tick's own `activity`,
+  except that the word on a file in use stays up through a 400 ms gap (`IN_USE_GAP_MS`). An undo meeting one busy file
+  after another tries the next one between two waits, and each view would blink at every file. Any other wait, a pause,
+  and the operation's end take it down at once.
 - `scan`: the counting readout, including the frontend-computed rates the backend does not emit during a scan. They go
   `null` on the same waits, and after a dropped server they're measured afresh, so its absence isn't in them.
 - `awaitingAnswer`: the narrower half of `awaitingHuman` — parked on a clash nobody has answered yet, which is a thing

@@ -14,7 +14,7 @@ use cmdr_operation_log::rollback::InUseWaits;
 // DEFAULT-OK: a fresh operation has waited for nothing and nobody stopped its waiting.
 #[derive(Default)]
 pub(crate) struct PutBackWaits {
-    left: Mutex<InUseWaits>,
+    left: Mutex<InUseWaits<'static>>,
     /// Somebody stopped the waiting: nothing of this operation waits any more.
     over: AtomicBool,
     /// Answers for the next local renames home, and what else happens at each: no portable

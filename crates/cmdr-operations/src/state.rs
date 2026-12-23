@@ -149,6 +149,9 @@ pub struct WriteOperationState {
     /// say "waiting for the NAS" rather than "stalled". Drives
     /// [`human_wait`](Self::human_wait) from its own edges, like a pause does.
     pub outage: Arc<OutageSlot>,
+    /// What this operation's undo is giving a moment because something else holds
+    /// it, once that has taken long enough to say (`state/activity.rs`).
+    in_use: std::sync::Mutex<Option<cmdr_operation_log::rollback::ItemsInUse>>,
     /// How patient this operation's outage waits are. Always the default in the
     /// app; a test shrinks it through
     /// `with_outage_policy` (test builds only).
@@ -426,6 +429,7 @@ impl WriteOperationState {
             stop_work,
             pause_gate: Arc::new(PauseGate::new(Arc::clone(&human_wait))),
             outage: Arc::new(OutageSlot::new(Arc::clone(&human_wait))),
+            in_use: std::sync::Mutex::new(None),
             outage_policy: OutagePolicy::default(),
             cleanup_policy: CleanupPolicy::default(),
             born: crate::rt::now(),

@@ -773,6 +773,17 @@ thousands of held files cost one extra call each, never half a second each. A wa
 up naps: macOS stretches a background process's 25 ms nap to about 160 ms (measured 2026-12-23, macOS 27.0, `agents`
 account), which made every wait six times as long.
 
+**A wait that lasts says what for** (`src/rollback/wait_notice.rs`). Once a run has waited half a second in all, the
+runner hears which item it waits for (`RollbackRunner::report_waiting`), and hears `None` when that item's turn is over,
+or the wait at the end is. The in-flight reversals tell their operation the same way, and both end up as the wait reason
+`InUse` (`crates/cmdr-operations/DETAILS.md` § "Naming a wait").
+
+- **Counted over the run, by the waits as planned.** One item's three waits are exactly the half second, so a count per
+  item would speak only at the very end. A late wakeup counts for nothing, so a short hold stays silent on a busy
+  machine too.
+- **One name, or a count.** The first item told of is named. From the second on, the line counts what's in use, and it
+  never goes back to a name in that run, or a folder of busy files would flick through their names.
+
 Not every item gets every try (`Retries::of`):
 
 - **Renames and attributes changes only on the spot**: their neighbours' undo depends on the order (a name another
@@ -813,7 +824,7 @@ opens with and ends at the row that went onto that name (`last_seq`):
 
 What keeps the item from staying hidden on the way:
 
-- **The way back has its own waits** (`Rotations::way_back`), and ❌ neither a stop nor a pause cuts them short. They're
+- **The way back has its own waits** (`WaitPhase::WayBack`), and ❌ neither a stop nor a pause cuts them short. They're
   bounded, and an undo that used its allowance up on held files still gets them.
 - **A pause doesn't park the run while an item is on the private name** (`holds_one_away`, `InUseWaits::set_parks`): it
   parks after the rotation.
@@ -2006,7 +2017,7 @@ the write engine, whose `OperationVolumes` is its supertrait.
 
 ### The public surface is capped
 
-`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 102
+`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 104
 items in them, with no headroom: measured at the extraction, re-measured when the journal API took `OperationId`,
 tightened when the test-only accessors went behind `cfg(test)`, raised for the item tree's backfill (`tree_backfills`,
 and in `query` the backfill job, its four wire types, `BackfillRegistry`, `BackfillProgress`, and `UnbuiltReason`; start
@@ -2018,12 +2029,13 @@ other read answers by an item's DESTINATION, and the rule that keeps the answer 
 it recorded) sits beside the schema that stores the node, where a host reading raw rows would have to re-derive it, and
 raised by one for the app's activity view (`query::operations_started_by`): a keyset feed over several initiators, which
 neither the offset-paged recent feed nor the single-initiator, end-ordered search answers, and raised by one for the
-waits both reversal families share (`rollback::InUseWaits`; § "An item something else holds"), and raised by three for
-what the runner answers about a move back that's half done and what its row keeps (`rollback::HalfMoved`,
-`store::FileLook`, `store::CameHome`; § "A move back that's half done")
-(`scripts/check/checks/index-crate-isolation-ceilings.go`). A helper only this crate's tests call stays `#[cfg(test)]`
-(`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count promises nothing to no
-caller. By module:
+waits both reversal families share (`rollback::InUseWaits`; § "An item something else holds"), raised by three for what
+the runner answers about a move back that's half done and what its row keeps (`rollback::HalfMoved`, `store::FileLook`,
+`store::CameHome`; § "A move back that's half done"), and raised by two for what a person reads during the waits
+(`ItemsInUse`, which rides the write engine's progress events, and `WaitPhase`, which of the run's three allowances a
+wait comes off) (`scripts/check/checks/index-crate-isolation-ceilings.go`). A helper only this crate's tests call stays
+`#[cfg(test)]` (`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count promises
+nothing to no caller. By module:
 
 - **Root**: `OperationLog` (the handle), `OpJournal`, `OpenError`, `new_operation_id`, and the seven modules below. The
   handle's methods are `detached`, `open`, `set_recording`, `writer`, `spawn_retention`, `journal_open`, and

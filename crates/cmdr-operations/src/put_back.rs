@@ -52,7 +52,7 @@ pub(super) fn put_back_local(state: &WriteOperationState, aside: &Path, name: &P
         let Some(wait) = waits.next(retries) else { return result };
         retries += 1;
         let began = state.intent().load();
-        if !InUseWaits::block(wait, &|| stops(state, began)) {
+        if !InUseWaits::block_quietly(wait, &|| stops(state, began)) {
             waits.end();
         }
     }
@@ -89,7 +89,7 @@ pub(super) async fn put_back_on_volume(
         let Some(wait) = waits.next(retries) else { return result };
         retries += 1;
         let began = state.intent().load();
-        if !InUseWaits::wait(wait, &|| stops(state, began)).await {
+        if !InUseWaits::wait_quietly(wait, &|| stops(state, began)).await {
             waits.end();
         }
     }

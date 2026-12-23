@@ -757,6 +757,14 @@
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
   },
+  "fileOperations.transferProgress.waitingForItemInUse": "Wachten op {name} (in gebruik)…",
+  "@fileOperations.transferProgress.waitingForItemInUse": {
+    "sourceHash": "02e71db"
+  },
+  "fileOperations.transferProgress.waitingForItemsInUse": "{count, plural, one {Wachten op {countText} onderdeel dat in gebruik is…} other {Wachten op {countText} onderdelen die in gebruik zijn…}}",
+  "@fileOperations.transferProgress.waitingForItemsInUse": {
+    "sourceHash": "a4fb2c6"
+  },
   "fileOperations.transferProgress.outgrewCount": "Meer gevonden dan eerst geteld",
   "@fileOperations.transferProgress.outgrewCount": {
     "sourceHash": "e731adb"

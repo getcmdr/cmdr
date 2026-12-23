@@ -137,7 +137,7 @@ fn reversing_a_move_drains_its_ledger() {
     let mut move_tx = MoveTransaction::new();
     move_tx.record(source.clone(), WrittenFile::local(landed.clone()));
 
-    move_tx.rollback(&winding_down());
+    move_tx.rollback(&winding_down(), |_| {});
 
     assert!(source.exists(), "the item came back");
     assert!(!landed.exists());

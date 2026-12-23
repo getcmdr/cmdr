@@ -18,6 +18,7 @@
 //! every caller keeps its `types::WriteProgressEvent` / `types::WriteOperationError`
 //! path.
 
+use cmdr_operation_log::rollback::ItemsInUse;
 use cmdr_operation_log::types::OpKind;
 use serde::{Deserialize, Serialize};
 
@@ -474,6 +475,11 @@ pub enum TransferWaitReason {
     /// on its own, for a bounded time (`transfer/volume_outage.rs`).
     /// [`TransferActivity::reconnecting_volume`] names which one.
     Reconnecting,
+    /// An undo met an item something else holds (another app has it open, a
+    /// server is still closing it) and gives it a moment before trying again.
+    /// Seconds at most. [`TransferActivity::items_in_use`] says which one, or
+    /// how many.
+    InUse,
 }
 
 /// The live shape of a running transfer, on every progress event AND on
@@ -519,6 +525,9 @@ pub struct TransferActivity {
     /// Carried here rather than looked up by the view: the queue window knows
     /// an operation's paths, not its volumes.
     pub reconnecting_volume: Option<String>,
+    /// What an undo is giving a moment, while [`waiting_on`](Self::waiting_on)
+    /// is [`InUse`](TransferWaitReason::InUse), and `None` otherwise.
+    pub items_in_use: Option<ItemsInUse>,
 }
 
 impl TransferActivity {

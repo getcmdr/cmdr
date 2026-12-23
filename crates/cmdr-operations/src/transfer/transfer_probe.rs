@@ -360,7 +360,10 @@ impl OperationProbe {
         // known, and an opening or a receive rate under it is noise.
         let deliberate = matches!(
             waiting_on,
-            TransferWaitReason::Paused | TransferWaitReason::Conflict | TransferWaitReason::Reconnecting
+            TransferWaitReason::Paused
+                | TransferWaitReason::Conflict
+                | TransferWaitReason::Reconnecting
+                | TransferWaitReason::InUse
         );
         TransferActivity {
             in_flight,
@@ -369,6 +372,7 @@ impl OperationProbe {
             opening_source: !deliberate && self.opening_first_source(),
             source_inbound_bytes_per_second: if deliberate { None } else { self.inbound_rate() },
             reconnecting_volume: self.state.reconnecting_volume(waiting_on),
+            items_in_use: self.state.items_in_use(waiting_on),
         }
     }
 
@@ -407,6 +411,7 @@ impl OperationProbe {
             opening_source: false,
             source_inbound_bytes_per_second: None,
             reconnecting_volume: self.state.reconnecting_volume(waiting_on),
+            items_in_use: self.state.items_in_use(waiting_on),
             ..activity
         }
     }
@@ -439,6 +444,10 @@ impl OperationProbe {
         // operation can't move until it's back, whatever any one task says.
         if self.state.outage.waiting_for().is_some() {
             return TransferWaitReason::Reconnecting;
+        }
+        // The transfer's own undo, giving something in use a moment.
+        if self.state.waits_for_items_in_use() {
+            return TransferWaitReason::InUse;
         }
         let tasks = self.tasks.lock_ignore_poison();
         let reasons: Vec<TransferWaitReason> = tasks

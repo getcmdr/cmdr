@@ -1191,6 +1191,24 @@
     "screenshot": "transfer-dialog.png",
     "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
+  "fileOperations.transferProgress.waitingForItemInUse": "Waiting for {name}, which is in use…",
+  "@fileOperations.transferProgress.waitingForItemInUse": {
+    "description": "Shown for a few seconds at most while Cmdr undoes a copy or a move and something else holds one of the files or folders: another app has it open, or a server is still closing it. Cmdr gives it a moment, then tries again on its own; nothing went wrong, so keep it calm. Replaces the line under the progress bars, in the progress dialog and in the rows of the operation queue window. If the item is still in use after that, the undo leaves it where it is and says so in fileOperations.cancelRollback.reason.inUse.named, so use the same words for \"in use\". Keep it short. The ellipsis says the wait is ongoing.",
+    "placeholders": {
+      "name": "the name of the file or folder that is in use (for example photo-005.bin); any text, and a long one is shortened in the middle"
+    },
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
+  },
+  "fileOperations.transferProgress.waitingForItemsInUse": "{count, plural, one {Waiting for {countText} item that’s in use…} other {Waiting for {countText} items that are in use…}}",
+  "@fileOperations.transferProgress.waitingForItemsInUse": {
+    "description": "Same line as fileOperations.transferProgress.waitingForItemInUse, once the undo has met more than one file or folder in use, so it counts them rather than showing one name after another. \"Items\" because each can be a file or a folder. The count can go back to one. Keep it short, and calm: nothing went wrong.",
+    "placeholders": {
+      "countText": "how many files and folders are in use right now, already formatted for display (e.g. 3)"
+    },
+    "screenshot": "transfer-dialog.png",
+    "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
+  },
   "fileOperations.transferProgress.outgrewCount": "Found more than first counted",
   "@fileOperations.transferProgress.outgrewCount": {
     "description": "Replaces the time-left text while a copy, move, or delete is still working but has already done more than the count Cmdr made before it started (for example, a folder turned out to hold more files than first seen). Both progress bars then sit full, so this tells the person the work is still going and why there's no time left to show. Appears on both surfaces that show a running transfer: the copy/move/delete progress dialog and the rows of the operation queue window. It sits right-aligned under the progress bars, so keep it short.",

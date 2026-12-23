@@ -16039,6 +16039,17 @@ export type ItemOutcome = 'done' | 'skipped' | 'failed' | 'rolledBack'
  */
 export type ItemText = string
 
+// What an undo is waiting for: something else has these items open.
+export type ItemsInUse = {
+  /**
+   *  The one item's name, or `None` once there was more than one: then only `count` is
+   *  worth showing, since the names would flicker past.
+   */
+  name: string | null
+  // How many items are in use right now, as far as the undo has found out.
+  count: number
+}
+
 /**
  *  Why a [`RecoveredOriginal`] isn't at its own name.
  *
@@ -29330,6 +29341,11 @@ export type TransferActivity = {
    *  an operation's paths, not its volumes.
    */
   reconnectingVolume: string | null
+  /**
+   *  What an undo is giving a moment, while [`waiting_on`](Self::waiting_on)
+   *  is [`InUse`](TransferWaitReason::InUse), and `None` otherwise.
+   */
+  itemsInUse: ItemsInUse | null
 }
 
 /**
@@ -29508,6 +29524,13 @@ export type TransferWaitReason =
    *  [`TransferActivity::reconnecting_volume`] names which one.
    */
   | 'reconnecting'
+  /**
+   *  An undo met an item something else holds (another app has it open, a
+   *  server is still closing it) and gives it a moment before trying again.
+   *  Seconds at most. [`TransferActivity::items_in_use`] says which one, or
+   *  how many.
+   */
+  | 'inUse'
 
 // Human-readable values so the frontend can populate filter UI.
 export type TranslateDisplay = {

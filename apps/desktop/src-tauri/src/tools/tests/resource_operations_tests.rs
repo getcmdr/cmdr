@@ -88,6 +88,7 @@ fn waiting(
         opening_source: false,
         source_inbound_bytes_per_second: None,
         reconnecting_volume: None,
+        items_in_use: None,
     });
     op
 }

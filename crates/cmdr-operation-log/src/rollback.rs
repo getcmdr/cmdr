@@ -432,20 +432,19 @@ pub async fn execute_rollback_with_selection(
         },
         links: LinksSinceCopy::new(original.started_at),
     };
-    let mut waits = InUseWaits::default();
+    let mut waits = InUseWaits::telling(|in_use| runner.report_waiting(in_use));
     let mut held_back = HeldBack::default();
     let mut rotations = Rotations::default();
     let mut stayed = StayedNames::default();
     let original_op_id = original.operation_id();
     let resumed_rename =
         original.kind == OpKind::Rename && original.rollback_state == RollbackState::PartiallyRolledBack;
-    let mut sweep = FolderSweep {
+    let sweep = FolderSweep {
         volumes,
         writer,
         original,
         inverse_op_id,
         runner,
-        waits: InUseWaits::default(),
     };
     let mut before = i64::MAX;
     if resumed_rename {
@@ -514,7 +513,13 @@ pub async fn execute_rollback_with_selection(
             // A folder this move made may stand on the very name `unit` goes back to
             // (`a → b, b → c`): it's empty by now, so it goes first.
             if sweep
-                .run(&held_folders.in_the_way_of(&unit), &mut originals, &mut stand, &mut acc)
+                .run(
+                    &held_folders.in_the_way_of(&unit),
+                    &mut originals,
+                    &mut stand,
+                    &mut acc,
+                    &mut waits,
+                )
                 .await
             {
                 canceled = true;
@@ -554,6 +559,7 @@ pub async fn execute_rollback_with_selection(
                 volumes,
                 runner,
                 originals: &mut originals,
+                waits: &mut waits,
                 writer,
                 original_op_id: &original_op_id,
             };
@@ -602,7 +608,7 @@ pub async fn execute_rollback_with_selection(
             }
             // Something else still holds it: it goes to the end of the line, undecided, so
             // the bar doesn't count it yet.
-            let Some(unit) = held_back.keep(original.kind, unit, last_try, &result) else {
+            let Some(unit) = held_back.keep(original.kind, unit, last_try, &result, &mut waits) else {
                 continue;
             };
             if credits {
@@ -612,6 +618,7 @@ pub async fn execute_rollback_with_selection(
                 volumes,
                 runner,
                 originals: &mut originals,
+                waits: &mut waits,
                 writer,
                 original_op_id: &original_op_id,
             };
@@ -633,6 +640,7 @@ pub async fn execute_rollback_with_selection(
         volumes,
         runner,
         originals: &mut originals,
+        waits: &mut waits,
         writer,
         original_op_id: &original_op_id,
     };
@@ -641,8 +649,8 @@ pub async fn execute_rollback_with_selection(
     // What something else held gets its last try here, before the folders that would
     // otherwise stay for it. After a stop or an unread page nothing is tried any more, but
     // each was found in use, so each is recorded as that.
-    if !held_back.is_empty() {
-        let mut trying = !read_failed && !canceled && InUseWaits::settle(&|| runner.should_stop()).await;
+    if let Some(first) = held_back.first_name() {
+        let mut trying = !read_failed && !canceled && waits.settle(first, &|| runner.should_stop()).await;
         // Whatever the earlier tries saw of the links on the way, they saw before that wait.
         originals.links.forget();
         for (tried, (mut unit, mut last_try, held_for)) in held_back.into_units().into_iter().enumerate() {
@@ -688,7 +696,7 @@ pub async fn execute_rollback_with_selection(
     // failed to read (the unread files may still sit inside these dirs).
     if !canceled && !read_failed {
         canceled = sweep
-            .run(&held_folders.rest(), &mut originals, &mut stand, &mut acc)
+            .run(&held_folders.rest(), &mut originals, &mut stand, &mut acc, &mut waits)
             .await;
     }
     acc.flush(writer, inverse_op_id, &original.operation_id());
@@ -748,6 +756,7 @@ mod self_collision;
 mod skips;
 mod tags;
 mod target;
+mod wait_notice;
 #[cfg(test)]
 use action_table::inverse_action;
 use action_table::{InverseAction, item_action, sweeps_folders_last};
@@ -758,8 +767,8 @@ use folder_sweep::{FolderSweep, HeldFolders};
 pub use gate::{
     InversePlan, InverseSummary, check_rollbackable, rollback_operation, rollback_operation_with_selection,
 };
-pub use in_use::InUseWaits;
 use in_use::{HeldBack, reverse_with_retries};
+pub use in_use::{InUseWaits, WaitPhase};
 use inverse::{moved_on, reverse_item};
 use last_try::LastTry;
 use live_roots::LiveRoots;
@@ -777,6 +786,7 @@ use self_collision::{SelfCollision, SpellingTwin, classify_self_collision, listi
 pub use skips::{SkipBreakdown, SkipTally};
 use tags::restore_tags;
 use target::{removal_target, vanished_item};
+pub use wait_notice::ItemsInUse;
 
 // The end-to-end cells drive the write engine's real executor, so they live
 // beside it: `crates/cmdr-operations/src/rollback/planner_tests/`.

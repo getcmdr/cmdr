@@ -276,13 +276,16 @@
      *  resolves the same catalog keys the progress dialog uses. */
     const showScanLine = $derived(isScanning && (isRunning || isPaused || isQueued))
 
+    /** What the operation waits on: the session's word, which keeps the line about files in
+     *  use from blinking, and the row's own tick until the session has heard one. */
+    const activity = $derived(op?.activityDisplay ?? progress?.activity)
     /** Non-null once the BACKEND reports this transfer has stopped moving for a
      *  reason that isn't deliberate. Same classifier the copy dialog uses, so
      *  the two windows can't disagree about whether something is stuck. */
-    const stall = $derived(stallNoticeFor(progress?.activity))
+    const stall = $derived(stallNoticeFor(activity))
     /** The same wait line the dialog shows while bytes are on their way but none
      *  has landed. */
-    const waitLine = $derived(waitLineFor(progress?.activity))
+    const waitLine = $derived(waitLineFor(activity))
     /** The volume an instant op (rename, new folder, new file) is waiting to come
      *  back, or `null`. It has no readout to carry the wait line, and its only
      *  progress events are the backend's word that the wait started and ended

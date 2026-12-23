@@ -760,6 +760,14 @@
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
   },
+  "fileOperations.transferProgress.waitingForItemInUse": "En attente : quelque chose utilise {name}…",
+  "@fileOperations.transferProgress.waitingForItemInUse": {
+    "sourceHash": "02e71db"
+  },
+  "fileOperations.transferProgress.waitingForItemsInUse": "{count, plural, one {En attente : {countText} élément est utilisé…} many {En attente : {countText} éléments sont utilisés…} other {En attente : {countText} éléments sont utilisés…}}",
+  "@fileOperations.transferProgress.waitingForItemsInUse": {
+    "sourceHash": "a4fb2c6"
+  },
   "fileOperations.transferProgress.outgrewCount": "Plus que le premier décompte",
   "@fileOperations.transferProgress.outgrewCount": {
     "sourceHash": "e731adb"

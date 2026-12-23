@@ -19,7 +19,7 @@ use super::super::types::{ItemOutcome, OpKind, OperationId, SkipReason};
 use super::super::writer::{ItemOutcomeUpdate, OperationLogWriter};
 use super::ItemResult;
 use super::bookkeeping::{RunAcc, original_outcome_of};
-use super::in_use::InUseWaits;
+use super::in_use::{InUseWaits, WaitPhase, held_name};
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
 use super::originals::OriginalChecks;
@@ -32,9 +32,6 @@ use super::runner::{RollbackRunner, VolumeLookup};
 #[derive(Default)]
 pub(super) struct Rotations {
     open: Option<Rotation>,
-    /// The waiting every way back of the run may do. Its own, ❌ never the run's: an undo that
-    /// waited its allowance out on held files would give up on a hidden one at once.
-    way_back: InUseWaits,
 }
 
 struct Rotation {
@@ -69,10 +66,11 @@ fn went_home(result: &ItemResult) -> bool {
 }
 
 /// What undoing a hop again takes, and the journal it's written down in.
-pub(super) struct Hands<'a, 'o> {
+pub(super) struct Hands<'a, 'o, 'w> {
     pub(super) volumes: &'a dyn VolumeLookup,
     pub(super) runner: &'a dyn RollbackRunner,
     pub(super) originals: &'a mut OriginalChecks<'o>,
+    pub(super) waits: &'a mut InUseWaits<'w>,
     pub(super) writer: &'a OperationLogWriter,
     pub(super) original_op_id: &'a OperationId,
 }
@@ -107,7 +105,7 @@ impl Rotations {
     /// ❗ If `unit` is its last hop, writes the others down for good, so an app that quits right
     /// after it leaves that one row, which the next undo finds done. Without this, it would take
     /// a finished rotation for one whose first item is gone.
-    pub(super) async fn before(&mut self, unit: &RollbackUnit, hands: Hands<'_, '_>, acc: &mut RunAcc) {
+    pub(super) async fn before(&mut self, unit: &RollbackUnit, hands: Hands<'_, '_, '_>, acc: &mut RunAcc) {
         let Some(rotation) = &self.open else { return };
         if unit.seq < rotation.last_seq {
             self.abandon(false, hands, acc).await;
@@ -125,7 +123,7 @@ impl Rotations {
         unit: RollbackUnit,
         result: ItemResult,
         last_seq: Option<i64>,
-        hands: Hands<'_, '_>,
+        hands: Hands<'_, '_, '_>,
         acc: &mut RunAcc,
     ) {
         if self.open.is_none()
@@ -152,16 +150,16 @@ impl Rotations {
                 returned: false,
             });
         } else if let Some(rotation) = self.open.take() {
-            rotation.close(&unit, result, hands, &mut self.way_back, acc).await;
+            rotation.close(&unit, result, hands, acc).await;
         }
     }
 
     /// Ends a rotation whose last hop never came: the undo `stopped`, or the selection left
     /// that row out.
-    pub(super) async fn abandon(&mut self, stopped: bool, hands: Hands<'_, '_>, acc: &mut RunAcc) {
+    pub(super) async fn abandon(&mut self, stopped: bool, hands: Hands<'_, '_, '_>, acc: &mut RunAcc) {
         if let Some(rotation) = self.open.take() {
             let refused = (!stopped).then_some(SkipReason::RestoreTargetOccupied);
-            rotation.give_up(refused, hands, &mut self.way_back, acc).await;
+            rotation.give_up(refused, hands, acc).await;
         }
     }
 }
@@ -173,20 +171,13 @@ impl Rotation {
     }
 
     /// The last hop, `last`, came to `result`.
-    async fn close(
-        self,
-        last: &RollbackUnit,
-        result: ItemResult,
-        hands: Hands<'_, '_>,
-        waits: &mut InUseWaits,
-        acc: &mut RunAcc,
-    ) {
+    async fn close(self, last: &RollbackUnit, result: ItemResult, hands: Hands<'_, '_, '_>, acc: &mut RunAcc) {
         let gone = matches!(result, ItemResult::Skipped(SkipReason::Vanished));
         if let ItemResult::Skipped(reason) = result
             && !gone
             && !went_home(&result)
         {
-            self.give_up(Some(reason), hands, waits, acc).await;
+            self.give_up(Some(reason), hands, acc).await;
             return;
         }
         for (index, hop) in self.hops.into_iter().enumerate() {
@@ -206,19 +197,13 @@ impl Rotation {
     /// stayed: the first one for `refused`, or nothing when the undo stopped, as for any item
     /// it never got to. The last hop's row stays as it is, so the next undo has the whole
     /// rotation again.
-    async fn give_up(
-        mut self,
-        refused: Option<SkipReason>,
-        mut hands: Hands<'_, '_>,
-        waits: &mut InUseWaits,
-        acc: &mut RunAcc,
-    ) {
+    async fn give_up(mut self, refused: Option<SkipReason>, mut hands: Hands<'_, '_, '_>, acc: &mut RunAcc) {
         // ❗ A quit on the way back must find every row waiting again, each saying where its item
         // is: back until right before it moves.
         write_down(self.hops.iter().map(|hop| (hop.unit.seq, so_far(&hop.result))), &hands);
         for hop in self.hops.iter_mut().rev().filter(|hop| hop.is_home()) {
             write_down([(hop.unit.seq, (ItemOutcome::Done, None))], &hands);
-            if !go_forward_again(&hop.unit, &mut hands, waits).await {
+            if !go_forward_again(&hop.unit, &mut hands).await {
                 // The name it would take is still held, so nothing older can move either.
                 break;
             }
@@ -269,7 +254,7 @@ fn so_far(result: &ItemResult) -> (ItemOutcome, Option<SkipReason>) {
 }
 
 /// Writes these rows' outcomes down, by `seq`, right now.
-fn write_down(rows: impl IntoIterator<Item = (i64, (ItemOutcome, Option<SkipReason>))>, hands: &Hands<'_, '_>) {
+fn write_down(rows: impl IntoIterator<Item = (i64, (ItemOutcome, Option<SkipReason>))>, hands: &Hands<'_, '_, '_>) {
     let updates = rows.into_iter().map(|(seq, (outcome, skip_reason))| ItemOutcomeUpdate {
         seq,
         outcome,
@@ -321,7 +306,7 @@ pub(super) fn rejoin_halves(conn: &Connection, writer: &OperationLogWriter, op_i
 /// undo, through every check an undo makes: it's still the same item, and the name is free.
 /// ❗ A stop or a pause doesn't cut its waits short: they're what keeps the item from staying
 /// hidden, and they're bounded.
-async fn go_forward_again(unit: &RollbackUnit, hands: &mut Hands<'_, '_>, waits: &mut InUseWaits) -> bool {
+async fn go_forward_again(unit: &RollbackUnit, hands: &mut Hands<'_, '_, '_>) -> bool {
     let (Some(volume_id), Some(path)) = (&unit.dest_volume_id, &unit.dest_path) else {
         return false;
     };
@@ -347,12 +332,20 @@ async fn go_forward_again(unit: &RollbackUnit, hands: &mut Hands<'_, '_>, waits:
         if matches!(result, ItemResult::Reversed) {
             return true;
         }
-        let Some(wait) = waits.before_retry(&result, retries) else {
+        let again = hands
+            .waits
+            .again(
+                WaitPhase::WayBack,
+                || held_name(&flipped),
+                &result,
+                &mut retries,
+                &|| false,
+            )
+            .await;
+        if !again {
             log::warn!(target: "operation_log", "rollback: a rotation's hop couldn't be put back where it was");
             return false;
-        };
-        retries += 1;
-        InUseWaits::wait(wait, &|| false).await;
+        }
     }
 }
 
