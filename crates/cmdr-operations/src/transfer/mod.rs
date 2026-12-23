@@ -21,6 +21,7 @@ pub(super) mod dest_name_index;
 mod interrupted_landing;
 pub(super) mod left_in_source;
 pub(super) mod leftover_cleanup;
+#[cfg(not(target_family = "wasm"))]
 mod links_left_out;
 #[cfg(target_os = "linux")]
 pub(super) mod linux_copy;
