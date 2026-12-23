@@ -449,7 +449,7 @@ pub(in crate::transfer) fn copy_single_item(
 
         // A drive that can't hold links leaves this one out, and the rest carries
         // on (`links_left_out.rs`), settled before the person is asked about the name.
-        if links.refused_at(state, &dest_path, &create_symlink) {
+        if links.refused_at(state, &dest_path, create_symlink) {
             links.leave_out(state, source, &dest_path)?;
             record_file_done(
                 &progress_ctx,
@@ -499,11 +499,11 @@ pub(in crate::transfer) fn copy_single_item(
             // File→folder overwrite for the symlink branch: route the existing
             // dest folder through `safe_overwrite_dir`, which puts the folder
             // back when the link is refused and keeps it findable across a crash.
-            safe_overwrite_dir(state, &actual_dest, &create_symlink)
+            safe_overwrite_dir(state, &actual_dest, create_symlink)
         } else if needs_safe_overwrite {
             // Over a file or a link: made beside it, then renamed over it, so a
             // refused link leaves the person's file as it was.
-            stage_and_land_link(state, state.scope().host().announce(&actual_dest), &create_symlink)
+            stage_and_land_link(state, state.scope().host().announce(&actual_dest), create_symlink)
         } else {
             // Nothing there: a link is made in one step, so it can't be partial.
             create_symlink(&actual_dest)
